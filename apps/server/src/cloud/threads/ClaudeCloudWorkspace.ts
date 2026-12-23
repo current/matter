@@ -34,7 +34,7 @@ import {
   shareClaudeCloudMirror,
   syncClaudeCloudMirror,
 } from "./claudeCloudMirror.ts";
-import { claudeCloudUnsharedNote } from "./claudeCloudLaunchBranch.ts";
+import { claudeCloudUnsharedNote, setClaudeCloudLaunchBranch } from "./claudeCloudLaunchBranch.ts";
 import { claudeCloudThreadOf, type ClaudeCloudWorkspaceShare } from "./claudeCloudThreadBackend.ts";
 
 const GIT_TIMEOUT_MS = 30_000;
@@ -51,6 +51,10 @@ const Workspace = Schema.Struct({
   synced: Schema.String,
   /** Whether a session was started from it; the next one starts from the worktree itself. */
   launched: Schema.Boolean,
+  /** The branch the session cloned, and whether Matter put it on GitHub for that. */
+  launchBranch: Schema.optional(
+    Schema.Struct({ branch: Schema.String, commit: Schema.String, created: Schema.Boolean }),
+  ),
 });
 type Workspace = typeof Workspace.Type;
 
@@ -193,9 +197,8 @@ export const make = Effect.gen(function* () {
     // A session started elsewhere already has its branch, which the worktree joins.
     const joins =
       known === null && importedFrom !== null && claudeCloudThreadOf(importedFrom) === threadId;
-    const { commit } = joins
-      ? yield* sessionCommit(source, importedFrom)
-      : yield* cloud.prepareThreadBranch(source);
+    const launchBranch = joins ? null : yield* cloud.prepareThreadBranch(source);
+    const { commit } = launchBranch ?? (yield* sessionCommit(source, importedFrom!));
     const sharing = yield* projections.getThreadWorktreePaths({ includeArchived: true });
     const own =
       !joins &&
@@ -220,6 +223,9 @@ export const make = Effect.gen(function* () {
       placeholder,
       synced: commit,
       launched: joins,
+      ...(launchBranch === null
+        ? {}
+        : { launchBranch: { branch: launchBranch.branch, commit, created: launchBranch.created } }),
     });
     yield* moveThread(records, cwd);
   });
@@ -332,9 +338,48 @@ export const make = Effect.gen(function* () {
     return launched;
   });
 
+  const setLaunchBranchNow = Effect.fn("ClaudeCloudWorkspace.setLaunchBranch")(function* (
+    threadId: ThreadId,
+    sessionIds: ReadonlyArray<string>,
+    wanted: boolean,
+  ) {
+    const workspace = yield* read(threadId);
+    const mine = workspace?.launchBranch;
+    if (workspace === null || mine?.created !== true) return;
+    const cwd = (yield* exists(workspace.path)) ? workspace.path : workspace.source;
+    if (!(yield* exists(cwd))) return;
+    if (!wanted) {
+      const files = yield* fileSystem.readDirectory(directory);
+      const others = yield* Effect.forEach(files, (name) =>
+        fileSystem
+          .readFileString(path.join(directory, name))
+          .pipe(Effect.map((raw) => Option.getOrNull(decode(raw)))),
+      );
+      const shared = others.some(
+        (other) =>
+          other !== null &&
+          other.threadId !== threadId &&
+          other.source === workspace.source &&
+          other.launchBranch?.branch === mine.branch,
+      );
+      if (shared) return;
+    }
+    const branches = wanted
+      ? []
+      : yield* Effect.forEach(sessionIds, (sessionId) => sessions.getSession({ sessionId }));
+    yield* setClaudeCloudLaunchBranch({
+      ...mine,
+      wanted,
+      sessionBranches: branches.flatMap(({ branch }) => branch ?? []),
+      git: gitIn(cwd),
+    });
+  });
+
   return {
     prepare,
     launch,
+    setLaunchBranch: (threadId: ThreadId, sessionIds: ReadonlyArray<string>, wanted: boolean) =>
+      quietly(threadId, setLaunchBranchNow(threadId, sessionIds, wanted)),
     share,
     sync: (input: Parameters<typeof follow>[0]) => quietly(input.threadId, follow(input, "sync")),
   };

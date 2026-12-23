@@ -71,6 +71,12 @@ const notFound = (message: string) =>
 export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
   backend: Pick<ClaudeCloudThreadBackend, "writeBinding" | "takePrompt"> & {
     readonly bindingOf: (sessionId: string) => Effect.Effect<ClaudeCloudThreadBinding | null>;
+    /** Takes the branch a thread's launch put on GitHub off again, or puts it back. */
+    readonly setLaunchBranch: (
+      threadId: ThreadId,
+      sessionIds: ReadonlyArray<string>,
+      wanted: boolean,
+    ) => Effect.Effect<void>;
   },
 ) {
   const cloud = yield* ClaudeCloudService.ClaudeCloudService;
@@ -360,26 +366,18 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
             ? false
             : null;
       // A chat Matter filed away by its age stays open on claude.ai.
-      if (
-        archived === null ||
-        commandId?.startsWith(AUTO_SETTLE_COMMAND) ||
-        commandId?.startsWith(ARCHIVED_THERE_COMMAND)
-      ) {
-        return Effect.void;
-      }
-      const bound = claudeCloudSessionsOf(event.threadId);
-      return bound.length === 0
-        ? Effect.void
-        : Effect.forEach(bound, (sessionId) => setArchived(sessionId, archived)).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("claude-cloud.archive-not-sent", {
-                threadId: event.threadId,
-                cause,
-              }),
-            ),
-            Effect.forkIn(scope),
-            Effect.asVoid,
-          );
+      if (archived === null || commandId?.startsWith(AUTO_SETTLE_COMMAND)) return Effect.void;
+      const { threadId } = event;
+      const bound = claudeCloudSessionsOf(threadId);
+      const toArchive = commandId?.startsWith(ARCHIVED_THERE_COMMAND) ? [] : bound;
+      return Effect.forEach(toArchive, (sessionId) => setArchived(sessionId, archived)).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("claude-cloud.archive-not-sent", { threadId, cause }),
+        ),
+        Effect.andThen(backend.setLaunchBranch(threadId, bound, !archived)),
+        Effect.forkIn(scope),
+        Effect.asVoid,
+      );
     }),
     Effect.catchCause((cause) => Effect.logWarning("claude-cloud.threads-not-followed", { cause })),
   );

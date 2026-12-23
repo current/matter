@@ -108,8 +108,6 @@ export const CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS: Readonly<
 export const CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS: Readonly<
   Record<ClaudeCloudPromptAnswering, string>
 > = {
-  allow: msg(
-    "Matter allows edits, reads and local commands itself. Each answer shows in the session.",
-  ),
+  allow: msg("Matter allows edits, reads and local commands itself."),
   ask: msg("Sessions wait until you or the chat's agent answer."),
 };

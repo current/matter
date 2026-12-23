@@ -66,7 +66,7 @@ export const claudeCloudHistoryEvents = (input: {
   readonly providerInstanceId: ProviderInstanceId;
   readonly events: ReadonlyArray<ClaudeCloudEvent>;
 }): ReadonlyArray<OrchestrationV2DomainEvent> =>
-  mapClaudeCloudEvents({ sessionId: input.sessionId, events: input.events }).turnItems.flatMap(
+  mapClaudeCloudEvents({ sessionId: input.sessionId, events: input.events }).flatMap(
     (mapped, index) => {
       const at = mapped.updatedAt;
       const item = {

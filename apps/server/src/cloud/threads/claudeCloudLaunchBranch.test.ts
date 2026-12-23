@@ -6,7 +6,11 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as Effect from "effect/Effect";
 
-import { claudeCloudLeftOutNote, prepareClaudeCloudBranch } from "./claudeCloudLaunchBranch.ts";
+import {
+  claudeCloudLeftOutNote,
+  prepareClaudeCloudBranch,
+  setClaudeCloudLaunchBranch,
+} from "./claudeCloudLaunchBranch.ts";
 
 const repository = Effect.acquireRelease(
   Effect.sync(() => {
@@ -27,6 +31,23 @@ const repository = Effect.acquireRelease(
       run,
       remoteSubject: (branch: string) =>
         run(["--git-dir", "../origin.git", "log", "-1", "--format=%s", branch]).stdout.trim(),
+      setBranch: (
+        branch: string,
+        at: string,
+        wanted: boolean,
+        sessionBranches: ReadonlyArray<string> = [],
+      ) =>
+        setClaudeCloudLaunchBranch({
+          branch,
+          commit: run(["rev-parse", at]).stdout.trim(),
+          wanted,
+          sessionBranches,
+          git: (args) =>
+            Effect.sync(() => {
+              const { status, stdout, stderr } = run(args);
+              return { exitCode: status, stdout, stderr };
+            }),
+        }),
       prepare: (branch: string, mayPush: boolean) =>
         prepareClaudeCloudBranch({
           branch,
@@ -59,7 +80,7 @@ it.effect("a new worktree branch launches, and its own commits stay here unless 
     assert.deepStrictEqual(yield* git.prepare("feature", false), {
       from: "base",
       leftOut: 0,
-      pushed: true,
+      created: true,
     });
     assert.strictEqual(git.remoteSubject("feature"), "base");
 
@@ -67,7 +88,7 @@ it.effect("a new worktree branch launches, and its own commits stay here unless 
     assert.deepStrictEqual(yield* git.prepare("feature", false), {
       from: "base",
       leftOut: 1,
-      pushed: false,
+      created: false,
     });
     assert.strictEqual(git.remoteSubject("feature"), "base");
 
@@ -75,15 +96,40 @@ it.effect("a new worktree branch launches, and its own commits stay here unless 
     assert.deepStrictEqual(yield* git.prepare("second", false), {
       from: "base",
       leftOut: 1,
-      pushed: true,
+      created: true,
     });
     assert.strictEqual(git.remoteSubject("second"), "base");
     assert.deepStrictEqual(yield* git.prepare("second", true), {
       from: "mine",
       leftOut: 0,
-      pushed: true,
+      created: false,
     });
     assert.strictEqual(git.remoteSubject("second"), "mine");
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a branch created for a launch goes with its chat, and nobody's work with it", () =>
+  Effect.gen(function* () {
+    const git = yield* repository;
+    git.commit("base");
+    git.run(["push", "-q", "origin", "main"]);
+    git.run(["checkout", "-q", "-b", "feature"]);
+    yield* git.prepare("feature", false);
+
+    yield* git.setBranch("feature", "main", false, ["claude/pushed-nothing"]);
+    assert.strictEqual(git.remoteSubject("feature"), "");
+    yield* git.setBranch("feature", "main", true);
+    assert.strictEqual(git.remoteSubject("feature"), "base");
+
+    git.run(["push", "-q", "origin", "main:refs/heads/claude/work"]);
+    yield* git.setBranch("feature", "main", false, ["claude/work"]);
+    assert.strictEqual(git.remoteSubject("feature"), "base");
+
+    git.commit("mine");
+    git.run(["push", "-q", "origin", "feature"]);
+    yield* git.setBranch("feature", "main", false);
+    yield* git.setBranch("feature", "main", true);
+    assert.strictEqual(git.remoteSubject("feature"), "mine");
   }).pipe(Effect.scoped),
 );
 

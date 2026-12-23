@@ -1,36 +1,22 @@
 import {
   type ClaudeCloudAccountProblemNote,
   type ClaudeCloudArchiveRequest,
-  type ClaudeCloudAutoAnswer,
-  type ClaudeCloudEffort,
   type ClaudeCloudErrorCode,
-  type ClaudeCloudInterruptRequest,
-  type ClaudeCloudPendingRequest,
-  type ClaudeCloudPermissionMode,
   type ClaudeCloudRemoteSession,
   type ClaudeCloudRemoteSessionsResponse,
   type ClaudeCloudRenameRequest,
-  type ClaudeCloudRespondRequest,
   type ClaudeCloudSessionState,
-  type ClaudeCloudSetPermissionRequest,
-  type ClaudeCloudTranscriptResponse,
-  type OrchestrationV2TurnItem,
   type ProviderInstanceId,
   type TrackedClaudeCloudSession,
-  CLAUDE_CLOUD_SESSION_PERMISSION_MODE,
   ClaudeCloudSessionId,
-  claudeCloudAllowsPromptsFor,
   claudeCloudSessionUrl,
   parseClaudeCloudPermissionMode,
   parseClaudeCloudSessionRef,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Digest from "effect/crypto/Digest";
-import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -41,7 +27,6 @@ import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import {
@@ -50,23 +35,7 @@ import {
 } from "../provider/claudeResetCredits.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
-import {
-  applyEffortEvent,
-  claudeCloudCodeSessionId,
-  controlResponseEvent,
-  findOpenToolRequest,
-  interruptEvent,
-  isAutoAllowable,
-  openToolRequests,
-  permissionResult,
-  requestToolName,
-  setModelEvent,
-  setPermissionModeEvent,
-} from "./claudeCloudControl.ts";
-import {
-  type ClaudeCloudTranscriptActivity,
-  mapClaudeCloudEvents,
-} from "./claudeCloudTranscript.ts";
+import { claudeCloudCodeSessionId } from "./claudeCloudControl.ts";
 import {
   claudeCloudThreadOf,
   noticeClaudeCloudSession,
@@ -80,10 +49,6 @@ const EVENTS_PAGE_LIMIT = 1000;
 const MAX_EVENT_PAGES = 50;
 const HTTP_TIMEOUT_MS = 20_000;
 const KEYCHAIN_TIMEOUT_MS = 10_000;
-const TRANSCRIPT_CACHE_MAX_ENTRIES = 12;
-const TRANSCRIPT_FETCH_MIN_INTERVAL_MS = 1_000;
-// Agents' status reads take a transcript this recent rather than reading again.
-const OPEN_PROMPT_MAX_AGE_MS = 5_000;
 
 export const CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL =
   "Claude's sign-in needs a refresh: run any Claude chat or `claude` once.";
@@ -178,7 +143,6 @@ const RemoteSessionEventsPageSchema = Schema.Struct({
 });
 
 const decodeSessionId = Schema.decodeUnknownOption(ClaudeCloudSessionId);
-const encodeUnknownJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
 
 const GITHUB_REPO_PATTERN =
@@ -288,16 +252,10 @@ const extractBranch = (
 export function mapClaudeCloudSessionState(input: {
   readonly sessionStatus: string | null | undefined;
   readonly postTurnSummaryCategory: string | null | undefined;
-  readonly transcriptActivity?: ClaudeCloudTranscriptActivity | null;
 }): ClaudeCloudSessionState {
   if (input.sessionStatus === "archived") return "archived";
-  // A permission prompt keeps the session "running" in the API while it waits on the user.
-  if (input.transcriptActivity === "needs_input") return "needs_input";
   if (input.sessionStatus === "running" || input.sessionStatus === "pending") return "running";
   if (input.postTurnSummaryCategory === "need_input") return "needs_input";
-  if (input.transcriptActivity !== undefined && input.transcriptActivity !== null) {
-    return input.transcriptActivity;
-  }
   return "idle";
 }
 
@@ -305,9 +263,6 @@ const mapRemoteSession = (input: {
   readonly raw: RemoteSessionApi;
   readonly instanceId: ProviderInstanceId;
   readonly tracked: TrackedClaudeCloudSession | null;
-  readonly transcriptActivity?: ClaudeCloudTranscriptActivity | null;
-  /** The transcript's newest reported mode; the session record often leaves it out. */
-  readonly transcriptPermissionMode?: ClaudeCloudPermissionMode | null;
 }): ClaudeCloudRemoteSession | null => {
   const validId = decodeSessionId(input.raw.id);
   if (Option.isNone(validId)) return null;
@@ -345,9 +300,6 @@ const mapRemoteSession = (input: {
     state: mapClaudeCloudSessionState({
       sessionStatus: input.raw.session_status,
       postTurnSummaryCategory: summaryObj?.status_category,
-      ...(input.transcriptActivity === undefined
-        ? {}
-        : { transcriptActivity: input.transcriptActivity }),
     }),
     unread: input.raw.unread === true,
     origin: nonEmpty(input.raw.origin),
@@ -362,11 +314,8 @@ const mapRemoteSession = (input: {
     summary: nonEmpty(summaryObj?.status_detail) ?? nonEmpty(summaryObj?.recent_action),
     needsAction: nonEmpty(summaryObj?.needs_action),
     contextUsage,
-    // The session's own record follows mode changes; status events that carry one are dropped as noise.
     permissionMode:
-      parseClaudeCloudPermissionMode(input.raw.session_context?.permission_mode) ??
-      input.transcriptPermissionMode ??
-      null,
+      parseClaudeCloudPermissionMode(input.raw.session_context?.permission_mode) ?? null,
     tracked: input.tracked,
   };
 };
@@ -393,8 +342,7 @@ const trackedFallbackSession = (tracked: TrackedClaudeCloudSession): ClaudeCloud
 const eventUuid = (event: Readonly<Record<string, unknown>>): string | null =>
   nonEmpty(typeof event.uuid === "string" ? event.uuid : null);
 
-// Events the transcript never shows; dropping them at ingest keeps cached sessions small.
-/** More sessions and prompts than are ever watched at once (200 are tracked). */
+/** More sessions than are ever watched at once. */
 const REMEMBERED_MAX = 1_000;
 const dropOldest = <K>(
   kept: { readonly size: number; keys(): Iterator<K>; delete(key: K): boolean },
@@ -406,14 +354,6 @@ const dropOldest = <K>(
     kept.delete(oldest.value);
   }
 };
-
-const NOISE_EVENT_TYPES = new Set(["env_manager_log", "tool_progress", "rate_limit_event"]);
-const NOISE_SYSTEM_SUBTYPES = new Set(["status", "hook_started", "hook_response"]);
-const isTranscriptNoise = (event: Readonly<Record<string, unknown>>): boolean =>
-  (typeof event.type === "string" && NOISE_EVENT_TYPES.has(event.type)) ||
-  (event.type === "system" &&
-    typeof event.subtype === "string" &&
-    NOISE_SYSTEM_SUBTYPES.has(event.subtype));
 
 const sortSessionsNewestFirst = (sessions: Array<ClaudeCloudRemoteSession>) =>
   sessions.sort((a, b) => {
@@ -431,98 +371,9 @@ interface CachedCredentials extends OAuthToken {
   readonly organizationUuid: string | null;
 }
 
-// The API can store an event moments after later ones, so a cursor at the newest event skips it.
-// Each refresh re-reads this much history and slots late events in by time.
-const EVENT_OVERLAP_MS = 60_000;
-
-const eventTimeMs = (event: Readonly<Record<string, unknown>>): number | null => {
-  const ms = typeof event.created_at === "string" ? Date.parse(event.created_at) : Number.NaN;
-  return Number.isFinite(ms) ? ms : null;
-};
-
-interface EventMark {
-  readonly id: string;
-  readonly at: number;
-}
-
-/** The newest event at least the overlap older than the newest one; refreshes read after it. */
-const overlapCursor = (marks: ReadonlyArray<EventMark>): string | null => {
-  const newest = marks.at(-1);
-  if (newest === undefined) return null;
-  for (let index = marks.length - 1; index >= 0; index -= 1) {
-    if (marks[index]!.at <= newest.at - EVENT_OVERLAP_MS) return marks[index]!.id;
-  }
-  return null;
-};
-
-/** Keeps the cursor mark and everything after it. */
-const trimMarks = (marks: ReadonlyArray<EventMark>): ReadonlyArray<EventMark> => {
-  const cursor = overlapCursor(marks);
-  if (cursor === null) return marks;
-  const index = marks.findIndex((mark) => mark.id === cursor);
-  return marks.slice(index);
-};
-
-const insertByTime = (
-  events: Array<Record<string, unknown>>,
-  event: Record<string, unknown>,
-): void => {
-  const at = eventTimeMs(event);
-  let index = events.length;
-  if (at !== null) {
-    while (index > 0) {
-      const previous = eventTimeMs(events[index - 1]!);
-      if (previous === null || previous <= at) break;
-      index -= 1;
-    }
-  }
-  events.splice(index, 0, event);
-};
-
-interface TranscriptCacheEntry {
-  readonly sessionId: string;
-  readonly instanceId: ProviderInstanceId;
-  readonly lastFetchedAt: number;
-  /** Fetched events with times, trimmed to the overlap window plus its cursor. */
-  readonly eventMarks: ReadonlyArray<EventMark>;
-  readonly rawEvents: ReadonlyArray<Record<string, unknown>>;
-  readonly seenEventUuids: ReadonlySet<string>;
-  readonly session: ClaudeCloudRemoteSession;
-  readonly rev: number;
-  readonly itemState: ReadonlyMap<string, { readonly json: string; readonly rev: number }>;
-  readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
-  readonly pendingRequest: ClaudeCloudPendingRequest | null;
-  readonly activity: ClaudeCloudTranscriptActivity | null;
-  readonly permissionMode: ClaudeCloudPermissionMode | null;
-  /** Which of Matter's own answers the mapping drew, so a new one maps again. */
-  readonly autoAnswerKey: string;
-}
-
 interface ClaudeCloudSessionsApiEventsPage {
   readonly events: ReadonlyArray<Record<string, unknown>>;
   readonly lastId: string | null;
-}
-
-interface ClaudeCloudAutoAnswerOutcome {
-  readonly session: ClaudeCloudRemoteSession;
-  /** What still waits after Matter's answers: a question, a plan, or a prompt left to the agent. */
-  readonly pendingRequest: ClaudeCloudPendingRequest | null;
-  readonly answered: ReadonlyArray<ClaudeCloudAutoAnswer>;
-  /** Matter's post failed: the prompt shows again and is retried after a back-off. */
-  readonly failed: boolean;
-}
-
-/** Waits before retrying a failed automatic answer; after the last, the prompt stays shown. */
-const AUTO_ANSWER_RETRY_MS: ReadonlyArray<number> = [5_000, 15_000, 60_000];
-
-/** Journal entries kept per session; older ones drop off the transcript. */
-const AUTO_ANSWER_JOURNAL_MAX = 50;
-
-const autoAnswerKeyOf = (tracked: TrackedClaudeCloudSession | null) =>
-  (tracked?.autoAnswers ?? []).map((answer) => answer.requestId).join(",");
-
-export interface ClaudeCloudSessionsApiOptions {
-  readonly mapEvents?: typeof mapClaudeCloudEvents;
 }
 
 export class ClaudeCloudSessionsApi extends Context.Service<
@@ -540,32 +391,12 @@ export class ClaudeCloudSessionsApi extends Context.Service<
       readonly afterId?: string | null;
       readonly instanceId?: ProviderInstanceId;
     }) => Effect.Effect<ClaudeCloudSessionsApiEventsPage, ClaudeCloudService.ClaudeCloudError>;
-    readonly getTranscript: (input: {
-      readonly sessionId: string;
-      readonly sinceRev?: number;
-      readonly instanceId?: ProviderInstanceId;
-    }) => Effect.Effect<ClaudeCloudTranscriptResponse, ClaudeCloudService.ClaudeCloudError>;
     /** Posts events as the CLI does: a user message, a control request or a control response. */
     readonly postSessionEvents: (input: {
       readonly sessionId: string;
       readonly instanceId?: ProviderInstanceId;
       readonly events: ReadonlyArray<Record<string, unknown>>;
     }) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
-    readonly interruptSession: (
-      input: ClaudeCloudInterruptRequest,
-    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
-    /**
-     * Answers a permission, question or plan prompt, for the user or the launching chat's agent.
-     * An agent's Always allow adds only narrow rules (`narrow`).
-     */
-    readonly respondToRequest: (
-      input: ClaudeCloudRespondRequest,
-      options?: { readonly narrow?: boolean },
-    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
-    /** Changes a session's permission mode. Full access (`fullAccess`) is the user's only. */
-    readonly setPermissionMode: (
-      input: ClaudeCloudSetPermissionRequest,
-    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
     readonly setArchived: (
       input: ClaudeCloudArchiveRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
@@ -573,36 +404,10 @@ export class ClaudeCloudSessionsApi extends Context.Service<
     readonly renameSession: (
       input: ClaudeCloudRenameRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
-    /**
-     * Switches a session's model and effort with the control requests the CLI's own model picker
-     * posts. Used right after a launch, in case `--model`/`--effort` did not reach the session.
-     */
-    readonly configureSession: (input: {
-      readonly sessionId: string;
-      readonly instanceId?: ProviderInstanceId;
-      readonly model?: string;
-      readonly effort?: ClaudeCloudEffort;
-    }) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
-    /**
-     * Reads a tracked session fresh and allows its open in-sandbox permission prompts when the
-     * user's setting (or the session's Full access) says Matter answers them. Each prompt once,
-     * with plain allow; a failed post backs off and leaves the prompt shown.
-     */
-    readonly autoAnswer: (
-      session: TrackedClaudeCloudSession,
-    ) => Effect.Effect<ClaudeCloudAutoAnswerOutcome, ClaudeCloudService.ClaudeCloudError>;
-    /** What a session waits on, from a cached read (at most 5 s old). Never writes. */
-    readonly openPrompt: (input: {
-      readonly sessionId: string;
-      readonly instanceId?: ProviderInstanceId;
-    }) => Effect.Effect<ClaudeCloudPendingRequest | null, ClaudeCloudService.ClaudeCloudError>;
-    readonly knownInstanceId: (sessionRef: string) => Effect.Effect<ProviderInstanceId | undefined>;
   }
 >()("t3/cloud/ClaudeCloudSessionsApi") {}
 
-export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
-  options?: ClaudeCloudSessionsApiOptions,
-) {
+export const make = Effect.gen(function* () {
   const cloud = yield* ClaudeCloudService.ClaudeCloudService;
   const runner = yield* ClaudeCloudRunner.ClaudeCloudRunner;
   const httpClient = yield* HttpClient.HttpClient;
@@ -614,46 +419,15 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
   const hostEnv = yield* HostProcess.Environment;
   const hostUsername = yield* HostProcess.Username;
   const fsServices = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-  const serviceScope = yield* Effect.scope;
-  const mapEvents = options?.mapEvents ?? mapClaudeCloudEvents;
 
   const tokenCache = yield* Ref.make<ReadonlyMap<ProviderInstanceId, CachedCredentials>>(new Map());
   const knownInstances = yield* Ref.make<ReadonlyMap<string, ProviderInstanceId>>(new Map());
-  const transcriptCache = yield* Ref.make<ReadonlyMap<string, TranscriptCacheEntry>>(new Map());
-  const inFlightFetches = new Map<
-    string,
-    Deferred.Deferred<TranscriptCacheEntry, ClaudeCloudService.ClaudeCloudError>
-  >();
-
   const rememberSessionInstance = (sessionId: string, instanceId: ProviderInstanceId) =>
     Ref.update(knownInstances, (current) => {
       if (current.get(sessionId) === instanceId) return current;
       const next = new Map(current);
       next.set(sessionId, instanceId);
       dropOldest(next, REMEMBERED_MAX);
-      return next;
-    });
-
-  const touchTranscriptCache = (sessionId: string) =>
-    Ref.modify(transcriptCache, (current) => {
-      const entry = current.get(sessionId);
-      if (entry === undefined) return [undefined, current] as const;
-      const next = new Map(current);
-      next.delete(sessionId);
-      next.set(sessionId, entry);
-      return [entry, next] as const;
-    });
-
-  const putTranscriptCache = (entry: TranscriptCacheEntry) =>
-    Ref.update(transcriptCache, (current) => {
-      const next = new Map(current);
-      next.delete(entry.sessionId);
-      next.set(entry.sessionId, entry);
-      while (next.size > TRANSCRIPT_CACHE_MAX_ENTRIES) {
-        const oldestKey = next.keys().next().value;
-        if (oldestKey === undefined) break;
-        next.delete(oldestKey);
-      }
       return next;
     });
 
@@ -1135,212 +909,6 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     );
   });
 
-  const buildTranscriptResponse = (
-    entry: TranscriptCacheEntry,
-    sinceRev: number | undefined,
-  ): ClaudeCloudTranscriptResponse => {
-    const isFull =
-      sinceRev === undefined || !Number.isInteger(sinceRev) || sinceRev < 0 || sinceRev > entry.rev;
-    const turnItems = isFull
-      ? [...entry.turnItems]
-      : entry.turnItems.filter((item) => (entry.itemState.get(item.id)?.rev ?? 0) > sinceRev);
-    return {
-      session: entry.session,
-      rev: entry.rev,
-      full: isFull,
-      turnItems,
-      pendingRequest: entry.pendingRequest,
-      canInterrupt: entry.session.state === "running" || entry.session.state === "needs_input",
-    };
-  };
-
-  const refreshTranscriptEntry = Effect.fn("ClaudeCloudSessionsApi.refreshTranscriptEntry")(
-    function* (
-      id: string,
-      existing: TranscriptCacheEntry | undefined,
-      requestedInstanceId?: ProviderInstanceId,
-    ) {
-      const effectiveInstanceId = requestedInstanceId ?? existing?.instanceId;
-      const { candidates, tracked } = yield* resolveAccountCandidates(id, effectiveInstanceId);
-
-      const afterId = existing === undefined ? null : overlapCursor(existing.eventMarks);
-      let account: ClaudeCloudService.ClaudeCloudAccountLaunch;
-      let rawSession: RemoteSessionApi;
-      let delta: ClaudeCloudSessionsApiEventsPage;
-
-      if (candidates.length === 1) {
-        account = candidates[0]!;
-        [rawSession, delta] = yield* Effect.all(
-          [fetchRawSession(account, id), fetchEventsAfterForAccount(account, id, afterId)],
-          { concurrency: "unbounded" },
-        );
-        yield* rememberSessionInstance(id, account.instanceId);
-      } else {
-        const resolved = yield* resolveSessionWithRaw(id, effectiveInstanceId);
-        account = resolved.account;
-        rawSession = resolved.raw;
-        delta = yield* fetchEventsAfterForAccount(account, id, afterId);
-      }
-
-      const seenEventUuids = new Set(existing?.seenEventUuids ?? []);
-      const rawEvents = [...(existing?.rawEvents ?? [])];
-      const eventMarks = [...(existing?.eventMarks ?? [])];
-      let added = 0;
-      for (const event of delta.events) {
-        const uuid = eventUuid(event);
-        if (uuid !== null) {
-          if (seenEventUuids.has(uuid)) continue;
-          seenEventUuids.add(uuid);
-          const at = eventTimeMs(event);
-          if (at !== null) eventMarks.push({ id: uuid, at });
-        }
-        if (isTranscriptNoise(event)) continue;
-        insertByTime(rawEvents, event);
-        added += 1;
-      }
-      eventMarks.sort((a, b) => a.at - b.at);
-
-      const autoAnswerKey = autoAnswerKeyOf(tracked);
-      const mappedTranscript =
-        existing !== undefined && added === 0 && existing.autoAnswerKey === autoAnswerKey
-          ? {
-              turnItems: existing.turnItems,
-              pendingRequest: existing.pendingRequest,
-              activity: existing.activity,
-              permissionMode: existing.permissionMode,
-            }
-          : mapEvents({
-              sessionId: id,
-              events: rawEvents,
-              ...(tracked?.autoAnswers === undefined ? {} : { autoAnswers: tracked.autoAnswers }),
-            });
-      const prevItemState = existing?.itemState ?? new Map();
-      let nextRev = existing?.rev ?? 0;
-      const nextItemState = new Map<string, { readonly json: string; readonly rev: number }>();
-
-      for (const item of mappedTranscript.turnItems) {
-        const serialized = encodeUnknownJson(item);
-        const prev = prevItemState.get(item.id);
-        if (prev !== undefined && prev.json === serialized) {
-          nextItemState.set(item.id, prev);
-        } else {
-          nextRev += 1;
-          nextItemState.set(item.id, { json: serialized, rev: nextRev });
-        }
-      }
-
-      const session = mapRemoteSession({
-        raw: rawSession,
-        instanceId: account.instanceId,
-        tracked,
-        transcriptActivity: mappedTranscript.activity,
-        transcriptPermissionMode: mappedTranscript.permissionMode,
-      });
-      if (session === null) {
-        return yield* fail(
-          "api_unavailable",
-          "Claude sessions API returned an invalid session id.",
-        );
-      }
-
-      const entry: TranscriptCacheEntry = {
-        sessionId: id,
-        instanceId: account.instanceId,
-        lastFetchedAt: yield* Clock.currentTimeMillis,
-        eventMarks: trimMarks(eventMarks),
-        rawEvents,
-        seenEventUuids,
-        session,
-        rev: nextRev,
-        itemState: nextItemState,
-        turnItems: mappedTranscript.turnItems,
-        pendingRequest: mappedTranscript.pendingRequest,
-        activity: mappedTranscript.activity,
-        permissionMode: mappedTranscript.permissionMode,
-        autoAnswerKey,
-      };
-      yield* putTranscriptCache(entry);
-      return entry;
-    },
-  );
-
-  /** The cached transcript when younger than `maxAgeMs`, else one fresh read (shared in flight). */
-  const loadEntry = Effect.fn("ClaudeCloudSessionsApi.loadEntry")(function* (
-    id: string,
-    instanceId: ProviderInstanceId | undefined,
-    maxAgeMs: number,
-  ) {
-    const existing = yield* touchTranscriptCache(id);
-    const now = yield* Clock.currentTimeMillis;
-
-    if (
-      existing !== undefined &&
-      (instanceId === undefined || instanceId === existing.instanceId) &&
-      now - existing.lastFetchedAt < maxAgeMs
-    ) {
-      return existing;
-    }
-
-    const active = inFlightFetches.get(id);
-    if (active !== undefined) return yield* Deferred.await(active);
-
-    const deferred = yield* Deferred.make<
-      TranscriptCacheEntry,
-      ClaudeCloudService.ClaudeCloudError
-    >();
-    inFlightFetches.set(id, deferred);
-
-    // Runs in the service's scope: the caller that started it may go away while others wait.
-    yield* refreshTranscriptEntry(id, existing, instanceId).pipe(
-      Effect.onExit((exit) =>
-        Effect.gen(function* () {
-          if (inFlightFetches.get(id) === deferred) {
-            inFlightFetches.delete(id);
-          }
-          yield* Deferred.done(deferred, exit);
-        }),
-      ),
-      Effect.forkIn(serviceScope),
-    );
-    return yield* Deferred.await(deferred);
-  });
-
-  const getTranscript = Effect.fn("ClaudeCloudSessionsApi.getTranscript")(function* (input: {
-    readonly sessionId: string;
-    readonly sinceRev?: number;
-    readonly instanceId?: ProviderInstanceId;
-  }) {
-    const id = yield* requireValidSessionId(input.sessionId);
-    const entry = yield* loadEntry(id, input.instanceId, TRANSCRIPT_FETCH_MIN_INTERVAL_MS);
-    const response = buildTranscriptResponse(entry, input.sinceRev);
-    const pending = response.pendingRequest;
-    if (pending?.kind !== "permission" || pending.requestId === undefined) return response;
-    // The cached read may predate tracking; the tracked list is held in memory.
-    const tracked = (yield* cloud.listSessions()).find((session) => session.id === id);
-    if (tracked === undefined) return response;
-    if (!(yield* willAutoAnswer(entry, tracked, pending.requestId))) return response;
-    // Matter is answering it: answer now rather than on the watcher's next check, and show no
-    // Deny/Allow banner meanwhile. The journal line replaces it once the answer is in.
-    yield* autoAnswer(tracked).pipe(Effect.ignore, Effect.forkIn(serviceScope));
-    return { ...response, pendingRequest: null };
-  });
-
-  const openPrompt = Effect.fn("ClaudeCloudSessionsApi.openPrompt")(function* (input: {
-    readonly sessionId: string;
-    readonly instanceId?: ProviderInstanceId;
-  }) {
-    const id = yield* requireValidSessionId(input.sessionId);
-    return (yield* loadEntry(id, input.instanceId, OPEN_PROMPT_MAX_AGE_MS)).pendingRequest;
-  });
-
-  /** The next transcript read goes to the API, so a write shows on the following poll. */
-  const markTranscriptStale = (id: string) =>
-    Ref.update(transcriptCache, (current) => {
-      const entry = current.get(id);
-      if (entry === undefined) return current;
-      return new Map(current).set(id, { ...entry, lastFetchedAt: 0 });
-    });
-
   /** The account that reads the session: writes go to its owner, never to another sign-in. */
   const ownerOf = Effect.fn("ClaudeCloudSessionsApi.ownerOf")(function* (
     sessionRef: string,
@@ -1361,7 +929,6 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       `/v1/code/sessions/${encodeURIComponent(claudeCloudCodeSessionId(id))}/events`,
       { events: events.map((payload) => ({ payload })) },
     );
-    yield* markTranscriptStale(id);
   });
 
   const postSessionEvents = Effect.fn("ClaudeCloudSessionsApi.postSessionEvents")(
@@ -1375,70 +942,6 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     },
   );
 
-  const interruptSession = Effect.fn("ClaudeCloudSessionsApi.interruptSession")(function* (
-    input: ClaudeCloudInterruptRequest,
-  ) {
-    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
-    yield* postEvents(account, id, [
-      interruptEvent({ requestId: SecureRandom.uuidV4Unsafe(), uuid: SecureRandom.uuidV4Unsafe() }),
-    ]);
-  });
-
-  const respondToRequest = Effect.fn("ClaudeCloudSessionsApi.respondToRequest")(function* (
-    input: ClaudeCloudRespondRequest,
-    options?: { readonly narrow?: boolean },
-  ) {
-    const id = yield* requireValidSessionId(input.sessionId);
-    // Always a fresh read: the prompt may have been answered on claude.ai a moment ago.
-    const entry = yield* loadEntry(id, input.instanceId, 0);
-    const request = findOpenToolRequest(entry.rawEvents, input.requestId);
-    if (request === null) {
-      return yield* fail("not_found", "This request was already answered or withdrawn.");
-    }
-    const result = permissionResult(request, { ...input, narrow: options?.narrow === true });
-    if (result === "no_always_allow") {
-      return yield* fail(
-        "invalid_request",
-        options?.narrow === true
-          ? "This request offers no narrow rule to always allow; allow it once instead."
-          : "This request offers no rule to always allow.",
-      );
-    }
-    if (result === "answers_required") {
-      return yield* fail("invalid_request", "Pick an answer for each question first.");
-    }
-    const account = yield* accountFor(entry.instanceId);
-    yield* postEvents(account, id, [
-      controlResponseEvent({
-        requestId: input.requestId,
-        result,
-        uuid: SecureRandom.uuidV4Unsafe(),
-      }),
-    ]);
-  });
-
-  const setPermissionMode = Effect.fn("ClaudeCloudSessionsApi.setPermissionMode")(function* (
-    input: ClaudeCloudSetPermissionRequest,
-  ) {
-    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
-    const fullAccess = input.permissionLevel === "auto" && input.fullAccess === true;
-    yield* postEvents(account, id, [
-      setPermissionModeEvent({
-        mode: CLAUDE_CLOUD_SESSION_PERMISSION_MODE[input.permissionLevel],
-        requestId: SecureRandom.uuidV4Unsafe(),
-        uuid: SecureRandom.uuidV4Unsafe(),
-      }),
-    ]);
-    // Only once the session took the mode, so a failed change never widens what Matter allows.
-    yield* cloud.updateTrackedSession(id, (session) =>
-      fullAccess === (session.fullAccess === true)
-        ? session
-        : fullAccess
-          ? { ...session, fullAccess: true }
-          : (({ fullAccess: _dropped, ...rest }) => rest)(session),
-    );
-  });
-
   const setArchived = Effect.fn("ClaudeCloudSessionsApi.setArchived")(function* (
     input: ClaudeCloudArchiveRequest,
   ) {
@@ -1449,7 +952,6 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       {},
       { conflictOk: true },
     );
-    yield* markTranscriptStale(id);
     // Whoever archives it is done with the run; a report still queued in its chat is stale.
     if (input.archived) yield* cloud.withdrawQueuedReports(id);
   });
@@ -1466,227 +968,22 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       { method: "PATCH" },
     );
     yield* cloud.updateTrackedSession(id, (session) => ({ ...session, title: input.title }));
-    yield* markTranscriptStale(id);
-  });
-
-  const configureSession = Effect.fn("ClaudeCloudSessionsApi.configureSession")(function* (input: {
-    readonly sessionId: string;
-    readonly instanceId?: ProviderInstanceId;
-    readonly model?: string;
-    readonly effort?: ClaudeCloudEffort;
-  }) {
-    if (input.model === undefined && input.effort === undefined) return;
-    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
-    yield* postEvents(account, id, [
-      ...(input.model === undefined
-        ? []
-        : [
-            setModelEvent({
-              model: input.model,
-              requestId: SecureRandom.uuidV4Unsafe(),
-              uuid: SecureRandom.uuidV4Unsafe(),
-            }),
-          ]),
-      ...(input.effort === undefined
-        ? []
-        : [
-            applyEffortEvent({
-              effort: input.effort,
-              requestId: SecureRandom.uuidV4Unsafe(),
-              uuid: SecureRandom.uuidV4Unsafe(),
-            }),
-          ]),
-    ]);
-  });
-
-  // Request ids posted from this process; the journal on disk covers restarts.
-  const autoAnswering = new Set<string>();
-  // Failed posts per request: how many, and when the next try may run.
-  const autoAnswerFailures = new Map<
-    string,
-    { readonly count: number; readonly retryAt: number }
-  >();
-  // One answer pass per session at a time, so the page and the watcher never post twice.
-  const autoAnswerLocks = new Map<string, Semaphore.Semaphore>();
-  const lockFor = (id: string) => {
-    const existing = autoAnswerLocks.get(id);
-    if (existing !== undefined) return existing;
-    const created = Semaphore.makeUnsafe(1);
-    autoAnswerLocks.set(id, created);
-    dropOldest(autoAnswerLocks, REMEMBERED_MAX);
-    return created;
-  };
-
-  const dueForAnswer = (
-    entry: TranscriptCacheEntry,
-    tracked: TrackedClaudeCloudSession,
-    now: number,
-  ) => {
-    const journaled = new Set(tracked.autoAnswers?.map((answer) => answer.requestId));
-    return openToolRequests(entry.rawEvents).filter(({ requestId, request }) => {
-      const key = `${entry.sessionId}:${requestId}`;
-      const failure = autoAnswerFailures.get(key);
-      return (
-        isAutoAllowable(request, entry.session.branch) &&
-        !journaled.has(requestId) &&
-        !autoAnswering.has(key) &&
-        (failure === undefined ||
-          (failure.count <= AUTO_ANSWER_RETRY_MS.length && now >= failure.retryAt))
-      );
-    });
-  };
-
-  /** Whether Matter is answering this prompt right now: allowed, in the sandbox, never failed. */
-  const willAutoAnswer = Effect.fn("ClaudeCloudSessionsApi.willAutoAnswer")(function* (
-    entry: TranscriptCacheEntry,
-    tracked: TrackedClaudeCloudSession,
-    requestId: string,
-  ) {
-    const { enabled, settings } = yield* cloud.currentSettings;
-    if (!enabled || !claudeCloudAllowsPromptsFor(settings, tracked)) return false;
-    if (autoAnswerFailures.has(`${entry.sessionId}:${requestId}`)) return false;
-    const request = findOpenToolRequest(entry.rawEvents, requestId);
-    return request !== null && isAutoAllowable(request, entry.session.branch);
-  });
-
-  const autoAnswer = Effect.fn("ClaudeCloudSessionsApi.autoAnswer")(function* (
-    tracked: TrackedClaudeCloudSession,
-  ) {
-    const id = yield* requireValidSessionId(tracked.id);
-    return yield* lockFor(id).withPermit(
-      Effect.gen(function* () {
-        const entry = yield* loadEntry(id, tracked.instanceId, 0);
-        const { enabled, settings } = yield* cloud.currentSettings;
-        const unchanged = {
-          session: entry.session,
-          pendingRequest: entry.pendingRequest,
-          answered: [],
-          failed: false,
-        } satisfies ClaudeCloudAutoAnswerOutcome;
-        if (!enabled || !claudeCloudAllowsPromptsFor(settings, tracked)) return unchanged;
-        const now = yield* Clock.currentTimeMillis;
-        const answers = dueForAnswer(entry, tracked, now).flatMap(({ requestId, request }) => {
-          // Plain allow only: a session's own suggestion (`Bash(npm:*)`) could later let an
-          // outward command through without anyone seeing it.
-          const result = permissionResult(request, { decision: "allow" });
-          return typeof result === "string" ? [] : [{ requestId, request, result }];
-        });
-        if (answers.length === 0) return unchanged;
-        const keys = answers.map((answer) => `${id}:${answer.requestId}`);
-        for (const key of keys) autoAnswering.add(key);
-        dropOldest(autoAnswering, REMEMBERED_MAX);
-        const posted = yield* accountFor(entry.instanceId).pipe(
-          Effect.flatMap((account) =>
-            postEvents(
-              account,
-              id,
-              answers.map((answer) =>
-                controlResponseEvent({
-                  requestId: answer.requestId,
-                  result: answer.result,
-                  uuid: SecureRandom.uuidV4Unsafe(),
-                }),
-              ),
-            ),
-          ),
-          // Cut off before anything was journaled: the next pass answers what is still open.
-          Effect.onInterrupt(() =>
-            Effect.sync(() => {
-              for (const key of keys) autoAnswering.delete(key);
-            }),
-          ),
-          Effect.result,
-        );
-        if (posted._tag === "Failure") {
-          for (const key of keys) {
-            autoAnswering.delete(key);
-            const count = (autoAnswerFailures.get(key)?.count ?? 0) + 1;
-            autoAnswerFailures.set(key, {
-              count,
-              retryAt: now + (AUTO_ANSWER_RETRY_MS[count - 1] ?? Number.POSITIVE_INFINITY),
-            });
-          }
-          dropOldest(autoAnswerFailures, REMEMBERED_MAX);
-          yield* Effect.logWarning("Matter couldn't allow a Claude Cloud permission prompt.", {
-            sessionId: id,
-            requestIds: answers.map((answer) => answer.requestId),
-            error: posted.failure.message,
-          });
-          return { ...unchanged, failed: true } satisfies ClaudeCloudAutoAnswerOutcome;
-        }
-        for (const key of keys) autoAnswerFailures.delete(key);
-        const at = DateTime.formatIso(DateTime.makeUnsafe(now));
-        const answered = answers.map((answer): ClaudeCloudAutoAnswer => ({
-          requestId: answer.requestId,
-          tool: requestToolName(answer.request),
-          decision: "allow",
-          at,
-        }));
-        yield* cloud.updateTrackedSession(id, (session) => ({
-          ...session,
-          autoAnswers: [...(session.autoAnswers ?? []), ...answered].slice(
-            -AUTO_ANSWER_JOURNAL_MAX,
-          ),
-        }));
-        const left = entry.pendingRequest;
-        return {
-          session: entry.session,
-          pendingRequest:
-            left?.requestId !== undefined &&
-            answered.some((answer) => answer.requestId === left.requestId)
-              ? null
-              : left,
-          answered,
-          failed: false,
-        } satisfies ClaudeCloudAutoAnswerOutcome;
-      }),
-    );
-  });
-
-  const accountFor = Effect.fn("ClaudeCloudSessionsApi.accountFor")(function* (
-    instanceId: ProviderInstanceId,
-  ) {
-    const accounts = yield* cloud.listClaudeAccounts();
-    const account = accounts.find((entry) => entry.instanceId === instanceId);
-    if (account === undefined || !account.account.ready) {
-      return yield* fail(
-        "account_not_ready",
-        "The Claude account that reads this session isn't ready.",
-      );
-    }
-    return account;
-  });
-
-  const knownInstanceId = Effect.fn("ClaudeCloudSessionsApi.knownInstanceId")(function* (
-    sessionRef: string,
-  ) {
-    const id = parseClaudeCloudSessionRef(sessionRef) ?? sessionRef.trim();
-    return (yield* Ref.get(knownInstances)).get(id);
   });
 
   return ClaudeCloudSessionsApi.of({
     listRemoteSessions,
     getSession,
     listEventsAfter,
-    getTranscript,
     postSessionEvents,
-    interruptSession,
-    respondToRequest,
-    setPermissionMode,
     setArchived,
     renameSession,
-    configureSession,
-    autoAnswer,
-    openPrompt,
-    knownInstanceId,
   });
 });
 
-const layer = Layer.effect(ClaudeCloudSessionsApi, make());
+const layer = Layer.effect(ClaudeCloudSessionsApi, make);
 
 /**
- * The API with the add-on service and runner. One reference for the HTTP routes and /mcp, so
- * layer memoization shares one transcript cache between them.
+ * The API with the add-on service and runner.
  */
 export const layerWithService = layer.pipe(
   Layer.provideMerge(ClaudeCloudService.layerWithRunner),

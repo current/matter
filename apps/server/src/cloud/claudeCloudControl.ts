@@ -1,5 +1,3 @@
-import type { ClaudeCloudPermissionMode, ClaudeCloudRespondDecision } from "@t3tools/contracts";
-
 /**
  * The control messages Matter posts into a cloud session's event stream, shaped as the Claude CLI
  * and claude.ai post them (`POST /v1/code/sessions/{id}/events`). Pure, so tests pin the wire.
@@ -16,35 +14,6 @@ const text = (value: unknown): string | undefined =>
 /** v2 session paths take the `cse_` form of an id; the list reports `session_`. */
 export function claudeCloudCodeSessionId(id: string): string {
   return id.startsWith("session_") ? `cse_${id.slice("session_".length)}` : id;
-}
-
-/**
- * The `can_use_tool` request with this id while the session still waits on it: not answered,
- * cancelled, or overtaken by the turn's end. Its raw `request` body, or null.
- */
-export function findOpenToolRequest(
-  events: ReadonlyArray<unknown>,
-  requestId: string,
-): JsonRecord | null {
-  let open: JsonRecord | null = null;
-  for (const event of events) {
-    if (!isRecord(event)) continue;
-    const type = event.type;
-    if (type === "control_request") {
-      const request = event.request;
-      if (event.request_id === requestId && isRecord(request) && request.subtype === "can_use_tool")
-        open = request;
-      continue;
-    }
-    if (type === "control_response" || type === "control_cancel_request") {
-      const response = event.response;
-      const id = (isRecord(response) ? response.request_id : undefined) ?? event.request_id;
-      if (id === requestId) open = null;
-      continue;
-    }
-    if (type === "result") open = null;
-  }
-  return open;
 }
 
 /** Every `can_use_tool` request the session still waits on, oldest first. */
@@ -182,90 +151,6 @@ export function isAutoAllowable(request: JsonRecord, ownBranch: string | null = 
   return false;
 }
 
-/**
- * The rules an agent's Always allow may add: only `addRules` entries naming a tool and an exact
- * rule, never a wildcard (`Bash(npm:*)` would later let `npm publish` through), an MCP tool or a
- * mode change.
- */
-export function narrowAlwaysAllowSuggestions(suggestions: unknown): ReadonlyArray<JsonRecord> {
-  if (!Array.isArray(suggestions)) return [];
-  return suggestions.filter((suggestion): suggestion is JsonRecord => {
-    if (!isRecord(suggestion) || suggestion.type !== "addRules") return false;
-    if (suggestion.behavior !== undefined && suggestion.behavior !== "allow") return false;
-    const rules = suggestion.rules;
-    return (
-      Array.isArray(rules) &&
-      rules.length > 0 &&
-      rules.every((rule) => {
-        if (!isRecord(rule)) return false;
-        const tool = text(rule.toolName);
-        const content = text(rule.ruleContent);
-        return (
-          tool !== undefined &&
-          !tool.startsWith("mcp__") &&
-          content !== undefined &&
-          !content.includes("*")
-        );
-      })
-    );
-  });
-}
-
-/** The prompt's tool, as the session names it. */
-export function requestToolName(request: JsonRecord): string {
-  return text(request.display_name) ?? text(request.tool_name) ?? "a tool";
-}
-
-export interface ToolRequestAnswer {
-  readonly decision: ClaudeCloudRespondDecision;
-  /** An agent's answer: Always allow adds only narrow rules (`narrowAlwaysAllowSuggestions`). */
-  readonly narrow?: boolean | undefined;
-  readonly answers?: Readonly<Record<string, string>> | undefined;
-  readonly message?: string | undefined;
-}
-
-export type ToolRequestAnswerProblem = "no_always_allow" | "answers_required";
-
-/** The permission result Claude reads, as its SDK's `PermissionResult`. */
-export function permissionResult(
-  request: JsonRecord,
-  answer: ToolRequestAnswer,
-): JsonRecord | ToolRequestAnswerProblem {
-  const toolUseID = text(request.tool_use_id);
-  const toolName = text(request.tool_name);
-  if (answer.decision === "deny") {
-    const isPlan = toolName === "ExitPlanMode";
-    const message =
-      text(answer.message) ??
-      (isPlan
-        ? "The user wants to keep planning. Ask what to change."
-        : "The user denied this in Matter.");
-    return { behavior: "deny", message, ...(toolUseID ? { toolUseID } : {}) };
-  }
-  const input = isRecord(request.input) ? request.input : {};
-  const isQuestion = Array.isArray(input.questions) && input.questions.length > 0;
-  if (isQuestion && (answer.answers === undefined || Object.keys(answer.answers).length === 0)) {
-    return "answers_required";
-  }
-  const suggestions =
-    answer.narrow === true
-      ? narrowAlwaysAllowSuggestions(request.permission_suggestions)
-      : request.permission_suggestions;
-  if (
-    answer.decision === "allow_always" &&
-    (!Array.isArray(suggestions) || suggestions.length === 0)
-  ) {
-    return "no_always_allow";
-  }
-  return {
-    behavior: "allow",
-    updatedInput: isQuestion ? { ...input, answers: answer.answers } : input,
-    ...(answer.decision === "allow_always" ? { updatedPermissions: suggestions } : {}),
-    ...(toolUseID ? { toolUseID } : {}),
-    ...(toolName ? { tool_name: toolName } : {}),
-  };
-}
-
 export function controlResponseEvent(input: {
   readonly requestId: string;
   readonly result: JsonRecord;
@@ -349,17 +234,4 @@ export function isReadOnlyBashCommand(command: string): boolean {
   // Redirects, substitutions, variables, escapes and background jobs are never taken for a read.
   if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(command)) return false;
   return command.split(/&&|\|\||[;|\n]/).every((part) => READ_ONLY_COMMAND.test(part.trim()));
-}
-
-export function setPermissionModeEvent(input: {
-  readonly mode: ClaudeCloudPermissionMode;
-  readonly requestId: string;
-  readonly uuid: string;
-}) {
-  return {
-    type: "control_request",
-    request_id: `set-mode-${input.requestId}`,
-    request: { subtype: "set_permission_mode", mode: input.mode },
-    uuid: input.uuid,
-  };
 }

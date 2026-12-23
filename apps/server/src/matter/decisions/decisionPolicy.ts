@@ -15,7 +15,6 @@ export function eligibleThread(thread: OrchestrationV2AppThread) {
     !thread.workflowRun &&
     !matterBotFamilyBotId(thread) &&
     !thread.id.startsWith("aside:") &&
-    !thread.id.startsWith("claude-cloud:") &&
     !thread.lineage.parentThreadId
   );
 }

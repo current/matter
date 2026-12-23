@@ -105,6 +105,7 @@ const make = Effect.gen(function* () {
   const imports = yield* ClaudeCloudThreadImport.make({
     writeBinding,
     takePrompt,
+    setLaunchBranch: workspace.setLaunchBranch,
     bindingOf: (sessionId) => {
       const nativeThreadId = claudeCloudNativeThreadOf(sessionId);
       return nativeThreadId === undefined ? Effect.succeed(null) : readBinding(nativeThreadId);

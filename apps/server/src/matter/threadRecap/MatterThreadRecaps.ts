@@ -1,5 +1,4 @@
 import {
-  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   MatterThreadRecap,
   MatterThreadRecapErrorCode,
   type MatterThreadRecapResponse,
@@ -18,7 +17,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import * as ClaudeCloudSessionsApi from "../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as MatterPredictionRunner from "../composerPredictions/MatterPredictionRunner.ts";
@@ -74,9 +72,6 @@ const make = Effect.gen(function* () {
   const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
   const runner = yield* MatterPredictionRunner.MatterPredictionRunner;
   const scope = yield* Effect.scope;
-  // Cloud chats (`claude-cloud:<session>`) have no projection: their transcript comes from the
-  // sessions API, where the server has the Claude Cloud add-on wired in.
-  const cloudSessions = yield* Effect.serviceOption(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi);
   const stateFile = yield* StateFile.make<StoredRecapsFile>({
     filePath: path.join(serverConfig.stateDir, RECAPS_FILENAME),
     empty: { version: 1, recaps: [] },
@@ -120,21 +115,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const readCloudThread = Effect.fn("MatterThreadRecaps.readCloudThread")(function* (
-    sessionId: string,
-  ) {
-    if (Option.isNone(cloudSessions) || sessionId === "") return yield* fail("not_found");
-    const transcript = yield* cloudSessions.value
-      .getTranscript({ sessionId })
-      .pipe(Effect.mapError(() => fail("failed")));
-    const items = transcript.turnItems;
-    return { instanceId: transcript.session.instanceId, items, itemKey: recapItemKey(items) };
-  });
-
   const readThread = Effect.fn("MatterThreadRecaps.readThread")(function* (threadId: ThreadId) {
-    if (threadId.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)) {
-      return yield* readCloudThread(threadId.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length));
-    }
     const thread = yield* projectionStore
       .findThread(threadId)
       .pipe(Effect.mapError(() => fail("failed")));

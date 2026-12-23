@@ -14666,6 +14666,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               findToolCall(context, toolResult.tool_use_id) === undefined
             ) {
               if (!claudeToolResultSettlesSubagent(toolResult, output)) continue;
+              // Its notification said it was stopped; the interrupted call that follows is no failure.
+              if (subagent.task.status === "cancelled" && isClaudeToolResultError(toolResult))
+                continue;
               const result = claudeSubagentResultText(output);
               yield* updateClaudeSubagentNode({
                 context,

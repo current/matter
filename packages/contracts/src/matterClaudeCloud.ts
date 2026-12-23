@@ -2,13 +2,12 @@ import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import type { AddonConfig } from "./matterAddons.ts";
-import { OrchestrationV2TurnItem } from "./orchestrationV2.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 /**
- * Matter's Claude Cloud add-on: start Anthropic-managed cloud sessions with the user's own
- * claude.ai subscription, message them, and teleport them into local worktree threads.
- * Settings live in the add-on's non-secret config; tracked sessions in `claude-cloud-sessions.json`.
+ * Matter's Claude Cloud add-on: threads that run in Anthropic-managed cloud sessions, on the
+ * user's own claude.ai subscription. Settings live in the add-on's non-secret config. An older
+ * Matter tracked its sessions in `claude-cloud-sessions.json`, which is read and never deleted.
  */
 
 export const CLAUDE_CLOUD_ADDON_ID = "claude-cloud";
@@ -58,15 +57,6 @@ export const ClaudeCloudPermissionLevel = Schema.Literals([
 export type ClaudeCloudPermissionLevel = typeof ClaudeCloudPermissionLevel.Type;
 
 export const CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL: ClaudeCloudPermissionLevel = "auto";
-
-/** The CLI's `--permission-mode` for each level; it reaches the session only at launch. */
-export const CLAUDE_CLOUD_CLI_PERMISSION_MODE: Readonly<
-  Record<ClaudeCloudPermissionLevel, string>
-> = {
-  "approval-required": "manual",
-  "auto-accept-edits": "acceptEdits",
-  auto: "auto",
-};
 
 /**
  * How Matter answers a tracked session's permission prompts: allow in-sandbox work itself (file
@@ -191,20 +181,6 @@ export function claudeCloudSettingsFromConfig(config: AddonConfig): ClaudeCloudA
   };
 }
 
-/**
- * Whether Matter answers this tracked session's in-sandbox permission prompts by itself. Every
- * tracked session was launched by Matter, from a chat or by the user; sessions started on claude.ai
- * are never tracked, even once messaged from Matter.
- */
-export function claudeCloudAllowsPromptsFor(
-  settings: Pick<ClaudeCloudAddonSettings, "promptAnswering">,
-  session: Pick<TrackedClaudeCloudSession, "fullAccess" | "teleportedThreadId"> | null | undefined,
-): boolean {
-  if (session === null || session === undefined || session.teleportedThreadId !== null)
-    return false;
-  return session.fullAccess === true || settings.promptAnswering !== "ask";
-}
-
 /** `cse_…` (CCR v2) and `session_…` (CCR v1) ids, as the CLI and claude.ai print them. */
 export const ClaudeCloudSessionId = TrimmedNonEmptyString.check(
   Schema.isPattern(/^(?:cse|session)_[A-Za-z0-9_-]{4,200}$/),
@@ -323,9 +299,7 @@ export const TrackedClaudeCloudSession = Schema.Struct({
   teleportedWorktreePath: Schema.NullOr(Schema.String),
   /** The last state Matter told the source thread about; cleared when the session runs again. */
   reportedState: Schema.optionalKey(Schema.NullOr(ClaudeCloudSessionState)),
-  /** Launched or set to Full access: Matter allows its permission prompts even under Ask me. */
   fullAccess: Schema.optionalKey(Schema.Boolean),
-  /** Permission prompts Matter allowed on its own, newest last; shown in the transcript. */
   autoAnswers: Schema.optionalKey(Schema.Array(ClaudeCloudAutoAnswer)),
 });
 export type TrackedClaudeCloudSession = typeof TrackedClaudeCloudSession.Type;
@@ -364,15 +338,8 @@ export const ClaudeCloudStatus = Schema.Struct({
 });
 export type ClaudeCloudStatus = typeof ClaudeCloudStatus.Type;
 
-const Prompt = TrimmedNonEmptyString.check(Schema.isMaxLength(CLAUDE_CLOUD_PROMPT_MAX_LENGTH));
 const Title = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
 const SessionRef = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
-
-export const ClaudeCloudEligibilityRequest = Schema.Struct({
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-  projectId: Schema.optionalKey(ProjectId),
-});
-export type ClaudeCloudEligibilityRequest = typeof ClaudeCloudEligibilityRequest.Type;
 
 export const ClaudeCloudRepositoryState = Schema.Struct({
   cwd: Schema.String,
@@ -393,79 +360,11 @@ export const ClaudeCloudBlocker = Schema.Literals([
 ]);
 export type ClaudeCloudBlocker = typeof ClaudeCloudBlocker.Type;
 
-export const ClaudeCloudEligibility = Schema.Struct({
-  account: ClaudeCloudAccountStatus,
-  repository: Schema.NullOr(ClaudeCloudRepositoryState),
-  /** Launch-blocking problems. `unpushed_commits` clears with `pushFirst` or auto-push. */
-  blockers: Schema.Array(ClaudeCloudBlocker),
-  /** Uncommitted changes stay local; the cloud VM never sees them. */
-  warnings: Schema.Array(Schema.String),
-});
-export type ClaudeCloudEligibility = typeof ClaudeCloudEligibility.Type;
-
-const ClaudeCloudModel = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
-
-/** The levels `claude --effort` and the session's `apply_flag_settings` accept. */
-export const ClaudeCloudEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
-export type ClaudeCloudEffort = typeof ClaudeCloudEffort.Type;
-
-export const ClaudeCloudLaunchRequest = Schema.Struct({
-  prompt: Prompt,
-  title: Schema.optionalKey(Title),
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-  projectId: Schema.optionalKey(ProjectId),
-  /** Push the current branch first when it has unpushed commits. */
-  pushFirst: Schema.optionalKey(Schema.Boolean),
-  /** Defaults to the add-on's level. */
-  permissionLevel: Schema.optionalKey(ClaudeCloudPermissionLevel),
-  /** With Auto (or no level): launch in Full access. */
-  fullAccess: Schema.optionalKey(Schema.Boolean),
-  /** Launch from this chat's checkout; Matter reports back to it when the run ends. */
-  threadId: Schema.optionalKey(ThreadId),
-  /** A Claude model id or alias; defaults to the account's workspace default. */
-  model: Schema.optionalKey(ClaudeCloudModel),
-  effort: Schema.optionalKey(ClaudeCloudEffort),
-});
-export type ClaudeCloudLaunchRequest = typeof ClaudeCloudLaunchRequest.Type;
-
-export const ClaudeCloudLaunchResult = Schema.Struct({
-  session: TrackedClaudeCloudSession,
-  pushed: Schema.Boolean,
-  warnings: Schema.Array(Schema.String),
-});
-export type ClaudeCloudLaunchResult = typeof ClaudeCloudLaunchResult.Type;
-
-export const ClaudeCloudFollowUpRequest = Schema.Struct({
-  /** A session id or its claude.ai link. */
-  sessionId: SessionRef,
-  prompt: Prompt,
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-});
-export type ClaudeCloudFollowUpRequest = typeof ClaudeCloudFollowUpRequest.Type;
-
 export const ClaudeCloudFollowUpResult = Schema.Struct({
   sessionId: ClaudeCloudSessionId,
   reply: Schema.NullOr(Schema.String),
 });
 export type ClaudeCloudFollowUpResult = typeof ClaudeCloudFollowUpResult.Type;
-
-export const ClaudeCloudTeleportRequest = Schema.Struct({
-  sessionId: SessionRef,
-  projectId: ProjectId,
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-  /** The first message in the local session; a short status request by default. */
-  prompt: Schema.optionalKey(Prompt),
-});
-export type ClaudeCloudTeleportRequest = typeof ClaudeCloudTeleportRequest.Type;
-
-export const ClaudeCloudTeleportResult = Schema.Struct({
-  sessionId: ClaudeCloudSessionId,
-  worktreePath: Schema.String,
-  branch: Schema.NullOr(Schema.String),
-  /** The Matter thread holding the teleported session, once imported. */
-  threadId: Schema.NullOr(ThreadId),
-});
-export type ClaudeCloudTeleportResult = typeof ClaudeCloudTeleportResult.Type;
 
 /**
  * A cloud session as the claude.ai account sees it, including ones started in the Claude app or
@@ -514,99 +413,6 @@ export const ClaudeCloudRemoteSessionsResponse = Schema.Struct({
 });
 export type ClaudeCloudRemoteSessionsResponse = typeof ClaudeCloudRemoteSessionsResponse.Type;
 
-/** One question of an AskUserQuestion prompt, with the choices claude.ai offers. */
-export const ClaudeCloudRequestQuestion = Schema.Struct({
-  question: Schema.String,
-  header: Schema.NullOr(Schema.String),
-  multiSelect: Schema.Boolean,
-  options: Schema.Array(
-    Schema.Struct({ label: Schema.String, description: Schema.NullOr(Schema.String) }),
-  ),
-});
-export type ClaudeCloudRequestQuestion = typeof ClaudeCloudRequestQuestion.Type;
-
-/** Something the session waits on. The user answers it in Matter, as on claude.ai. */
-export const ClaudeCloudPendingRequest = Schema.Struct({
-  kind: Schema.Literals(["permission", "question", "plan"]),
-  title: Schema.String,
-  detail: Schema.NullOr(Schema.String),
-  /** The session's id for the request, answered through `respond`. Absent from older servers. */
-  requestId: Schema.optionalKey(Schema.String),
-  /** What "Always allow" would allow from now on, in words; null when the session offers none. */
-  alwaysAllow: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  /** A question prompt's questions, in order. */
-  questions: Schema.optionalKey(Schema.Array(ClaudeCloudRequestQuestion)),
-});
-export type ClaudeCloudPendingRequest = typeof ClaudeCloudPendingRequest.Type;
-
-/**
- * A session's transcript as Matter turn items, so it renders through the same timeline as a
- * local thread. Items carry `threadId` `claude-cloud:<sessionId>` and no run, node or provider ids.
- */
-export const ClaudeCloudTranscriptResponse = Schema.Struct({
-  session: ClaudeCloudRemoteSession,
-  /** Pass back as `sinceRev` to receive only items added or changed after it. */
-  rev: NonNegativeInt,
-  /** `turnItems` is the whole transcript (first load, or the server lost the client's rev). */
-  full: Schema.Boolean,
-  turnItems: Schema.Array(OrchestrationV2TurnItem),
-  pendingRequest: Schema.NullOr(ClaudeCloudPendingRequest),
-  canInterrupt: Schema.Boolean,
-});
-export type ClaudeCloudTranscriptResponse = typeof ClaudeCloudTranscriptResponse.Type;
-
-export const ClaudeCloudInterruptRequest = Schema.Struct({
-  sessionId: SessionRef,
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-});
-export type ClaudeCloudInterruptRequest = typeof ClaudeCloudInterruptRequest.Type;
-
-/** An answer to a pending request, from the user, the chat's agent, or Matter itself. */
-export const ClaudeCloudRespondDecision = Schema.Literals(["allow", "allow_always", "deny"]);
-export type ClaudeCloudRespondDecision = typeof ClaudeCloudRespondDecision.Type;
-
-export const ClaudeCloudRespondRequest = Schema.Struct({
-  sessionId: SessionRef,
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-  requestId: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
-  decision: ClaudeCloudRespondDecision,
-  /** A question prompt's answers, by question text; several choices join with ", ". */
-  answers: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(2_000))),
-  ),
-  /** Why the user denied it, or what to change in a plan; Claude reads it. */
-  message: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2_000))),
-});
-export type ClaudeCloudRespondRequest = typeof ClaudeCloudRespondRequest.Type;
-
-/** Changes a running session's permissions. `fullAccess` with Auto is Full access; the user's only. */
-export const ClaudeCloudSetPermissionRequest = Schema.Struct({
-  sessionId: SessionRef,
-  instanceId: Schema.optionalKey(ProviderInstanceId),
-  permissionLevel: ClaudeCloudPermissionLevel,
-  fullAccess: Schema.optionalKey(Schema.Boolean),
-});
-export type ClaudeCloudSetPermissionRequest = typeof ClaudeCloudSetPermissionRequest.Type;
-
-/** The mode a session takes for each level; the API calls Supervised `default`. */
-export const CLAUDE_CLOUD_SESSION_PERMISSION_MODE: Readonly<
-  Record<ClaudeCloudPermissionLevel, ClaudeCloudPermissionMode>
-> = {
-  "approval-required": "default",
-  "auto-accept-edits": "acceptEdits",
-  auto: "auto",
-};
-
-/** The level a reported mode reads as in Matter's picker, or null for modes it can't set. */
-export function claudeCloudPermissionLevelForMode(
-  mode: ClaudeCloudPermissionMode | null | undefined,
-): ClaudeCloudPermissionLevel | null {
-  for (const [level, value] of Object.entries(CLAUDE_CLOUD_SESSION_PERMISSION_MODE)) {
-    if (value === mode) return level as ClaudeCloudPermissionLevel;
-  }
-  return null;
-}
-
 export const ClaudeCloudArchiveRequest = Schema.Struct({
   sessionId: SessionRef,
   instanceId: Schema.optionalKey(ProviderInstanceId),
@@ -647,10 +453,8 @@ export const ClaudeCloudErrorCode = Schema.Literals([
   "not_found",
   "cli_failed",
   "launch_timeout",
-  "teleport_failed",
   /** The sessions API refused or could not be reached; sends through the CLI may still work. */
   "api_unavailable",
-  "interrupt_unsupported",
   /** The account is close to its usage limit, so agent launches wait for the user. */
   "usage_limit",
 ]);

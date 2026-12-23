@@ -1,9 +1,5 @@
 import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
-  type ClaudeCloudAutoAnswer,
-  type ClaudeCloudPendingRequest,
-  type ClaudeCloudPermissionMode,
-  type ClaudeCloudRequestQuestion,
   MessageId,
   NodeId,
   type OrchestrationV2PlanStep,
@@ -11,7 +7,6 @@ import {
   type OrchestrationV2TurnItem,
   type OrchestrationV2TurnItemStatus,
   type OrchestrationV2WebSearchResult,
-  parseClaudeCloudPermissionMode,
   PlanId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -30,17 +25,6 @@ import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
-export type ClaudeCloudTranscriptActivity = "running" | "idle" | "needs_input" | "failed";
-
-export interface ClaudeCloudTranscriptMapping {
-  readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
-  readonly pendingRequest: ClaudeCloudPendingRequest | null;
-  /** From the newest events: running between a user message and its `result`; needs_input while a can_use_tool / question / plan request is unanswered; failed when the last result is an error. null when nothing can be told. */
-  readonly activity: ClaudeCloudTranscriptActivity | null;
-  /** The newest permission mode a system event reported, or null. */
-  readonly permissionMode: ClaudeCloudPermissionMode | null;
-}
-
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 const CLAUDE_INSTANCE = ProviderInstanceId.make("claudeAgent");
 
@@ -49,7 +33,6 @@ const TEXT_EDGE_CHARS = 20_000;
 const VALUE_STRING_EDGE_CHARS = 8_000;
 const VALUE_MAX_JSON_CHARS = 2 * TEXT_EDGE_CHARS;
 const WEB_FETCH_SNIPPET_MAX_CHARS = 8_000;
-const REQUEST_DETAIL_MAX_CHARS = 400;
 const EPOCH = DateTime.makeUnsafe(0);
 
 type Item = OrchestrationV2TurnItem;
@@ -535,189 +518,6 @@ interface ToolCall {
   backgroundSummary: string | undefined;
 }
 
-interface PendingControlRequest {
-  readonly requestId: string;
-  readonly toolUseId: string | undefined;
-  readonly eventIndex: number;
-  readonly request: ClaudeCloudPendingRequest;
-}
-
-const PERMISSION_DETAIL_MAX_FIELDS = 4;
-
-const fieldWords = (key: string) => {
-  const words = key
-    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replaceAll(/[_-]+/g, " ")
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
-
-const scalarText = (value: unknown): string | undefined => {
-  if (typeof value === "string") return nonEmptyString(value)?.trim();
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (!Array.isArray(value)) return undefined;
-  const items = value.map(scalarText).filter((item) => item !== undefined);
-  return items.length === value.length && items.length > 0 ? items.join(", ") : undefined;
-};
-
-/**
- * A tool's input as a short line a person reads in a permission prompt, never raw JSON:
- * the command or path when there is one, `owner/repo with push access` for a repository, and
- * otherwise its plain fields as `Label: value`.
- */
-export function readableToolInput(input: unknown): string | undefined {
-  const subject =
-    firstStringField(input, ["command", "cmd", "script"]) ??
-    firstStringField(input, ["file_path", "path", "url", "filename", "fileName"]);
-  if (subject !== undefined) return subject;
-  if (!isRecord(input)) return scalarText(input);
-  const used = new Set<string>();
-  let lead: string | undefined;
-  const owner = scalarText(input.owner);
-  const repoKey = input.repo === undefined ? "repository" : "repo";
-  const repo = scalarText(input[repoKey]);
-  if (repo !== undefined) {
-    lead = owner === undefined || repo.includes("/") ? repo : `${owner}/${repo}`;
-    used.add(repoKey).add("owner");
-    const access = scalarText(input.access) ?? scalarText(input.permission);
-    if (access !== undefined) {
-      lead = `${lead} with ${access} access`;
-      used.add("access").add("permission");
-    }
-  }
-  const fields = Object.entries(input).flatMap(([key, value]) => {
-    if (used.has(key)) return [];
-    const text = scalarText(value);
-    return text === undefined ? [] : [`${fieldWords(key)}: ${text}`];
-  });
-  const parts = [...(lead === undefined ? [] : [lead]), ...fields].slice(
-    0,
-    PERMISSION_DETAIL_MAX_FIELDS,
-  );
-  return parts.length === 0 ? undefined : parts.join(" · ");
-}
-
-/**
- * What "Always allow" would add, in words, from the request's own suggestions; null when the
- * session offers none. Rules read as their tool's name, with the rule's scope when it has one.
- */
-function alwaysAllowWords(request: unknown): string | null {
-  const suggestions = get(request, "permission_suggestions");
-  if (!Array.isArray(suggestions) || suggestions.length === 0) return null;
-  const toolName = nonEmptyString(get(request, "tool_name"));
-  const displayName = nonEmptyString(get(request, "display_name")) ?? toolName;
-  const parts = suggestions.flatMap((suggestion): Array<string> => {
-    const type = get(suggestion, "type");
-    if (type === "setMode") {
-      const mode = nonEmptyString(get(suggestion, "mode"));
-      return mode === "acceptEdits" ? ["file edits"] : mode === undefined ? [] : [mode];
-    }
-    if (type === "addDirectories") {
-      const directories = get(suggestion, "directories");
-      return Array.isArray(directories)
-        ? directories.flatMap((dir) => nonEmptyString(dir) ?? [])
-        : [];
-    }
-    const rules = get(suggestion, "rules");
-    if (!Array.isArray(rules)) return [];
-    return rules.flatMap((rule) => {
-      const ruleTool = nonEmptyString(get(rule, "toolName"));
-      const name = ruleTool === toolName ? displayName : ruleTool;
-      if (name === undefined) return [];
-      const content = nonEmptyString(get(rule, "ruleContent"));
-      return [content === undefined ? name : `${name} ${content}`];
-    });
-  });
-  if (parts.length === 0) return null;
-  return truncate([...new Set(parts)].join(", "), 200);
-}
-
-function requestQuestions(input: unknown): Array<ClaudeCloudRequestQuestion> {
-  const questions = get(input, "questions");
-  if (!Array.isArray(questions)) return [];
-  return questions.flatMap((entry) => {
-    const question = nonEmptyString(get(entry, "question"));
-    if (question === undefined) return [];
-    const options = get(entry, "options");
-    return [
-      {
-        question,
-        header: nonEmptyString(get(entry, "header")) ?? null,
-        multiSelect: get(entry, "multiSelect") === true,
-        options: Array.isArray(options)
-          ? options.flatMap((option) => {
-              const label = nonEmptyString(get(option, "label"));
-              return label === undefined
-                ? []
-                : [{ label, description: nonEmptyString(get(option, "description")) ?? null }];
-            })
-          : [],
-      },
-    ];
-  });
-}
-
-/** The transcript line for a prompt Matter allowed, so the user can see what it let through. */
-/** The transcript line for a prompt Matter allowed: the tool and what it was allowed to do. */
-function autoAnswerLine(answer: ClaudeCloudAutoAnswer, request: unknown): string {
-  const what = readableToolInput(get(request, "input"));
-  const allowed = what === undefined ? answer.tool : `${answer.tool}: ${what}`;
-  const line =
-    answer.decision === "allow_always"
-      ? `Matter allowed ${allowed} from now on`
-      : `Matter allowed ${allowed}`;
-  return truncate(line, 200);
-}
-
-function pendingRequestFor(request: unknown, requestId: string): ClaudeCloudPendingRequest {
-  return { ...describeRequest(request), requestId };
-}
-
-function describeRequest(request: unknown): ClaudeCloudPendingRequest {
-  const toolName = nonEmptyString(get(request, "tool_name")) ?? "a tool";
-  const displayName = nonEmptyString(get(request, "display_name")) ?? toolName;
-  const input = get(request, "input");
-  if (toolName === "ExitPlanMode") {
-    const plan = nonEmptyString(get(input, "plan"));
-    const heading = plan
-      ?.split("\n")
-      .map((line) => line.replace(/^#+\s*/, "").trim())
-      .find((line) => line.length > 0);
-    return {
-      kind: "plan",
-      title: "Plan ready for review",
-      detail: heading === undefined ? null : truncate(heading, REQUEST_DETAIL_MAX_CHARS),
-    };
-  }
-  const questions = get(input, "questions");
-  if (Array.isArray(questions) && questions.length > 0) {
-    const first = questions[0];
-    const question = nonEmptyString(get(first, "question")) ?? nonEmptyString(get(first, "header"));
-    const options = get(first, "options");
-    const labels = Array.isArray(options)
-      ? options.flatMap((option) => {
-          const label = nonEmptyString(get(option, "label"));
-          return label === undefined ? [] : [label.trim()];
-        })
-      : [];
-    const more = questions.length > 1 ? ` (+${questions.length - 1} more)` : "";
-    return {
-      kind: "question",
-      title: `${truncate(question ?? "Claude has a question", 180)}${more}`,
-      detail: labels.length === 0 ? null : truncate(labels.join(" · "), REQUEST_DETAIL_MAX_CHARS),
-      questions: requestQuestions(input),
-    };
-  }
-  const detail = readableToolInput(input);
-  return {
-    kind: "permission",
-    title: truncate(displayName, 200),
-    detail: detail === undefined ? null : truncate(detail, REQUEST_DETAIL_MAX_CHARS),
-    alwaysAllow: alwaysAllowWords(request),
-  };
-}
-
 /**
  * Maps a Claude Cloud session's stream-json events (`GET /v1/sessions/{id}/events`) to Matter turn
  * items shaped like the Claude adapter's, so the transcript renders through the same timeline.
@@ -727,10 +527,7 @@ function describeRequest(request: unknown): ClaudeCloudPendingRequest {
 export function mapClaudeCloudEvents(input: {
   readonly sessionId: string;
   readonly events: ReadonlyArray<unknown>;
-  /** Prompts Matter allowed itself: each shows as a line where it was asked, never as pending. */
-  readonly autoAnswers?: ReadonlyArray<ClaudeCloudAutoAnswer>;
-}): ClaudeCloudTranscriptMapping {
-  const autoAnswers = new Map(input.autoAnswers?.map((answer) => [answer.requestId, answer]));
+}): ReadonlyArray<OrchestrationV2TurnItem> {
   const threadId = ThreadId.make(`${CLAUDE_CLOUD_THREAD_ID_PREFIX}${input.sessionId}`);
   const itemId = (suffix: string) => TurnItemId.make(`${threadId}:${suffix}`);
   const items: Array<Item> = [];
@@ -772,7 +569,6 @@ export function mapClaudeCloudEvents(input: {
 
   const tools = new Map<string, ToolCall>();
   const tasks: TaskList = new Map();
-  const controlRequests = new Map<string, PendingControlRequest>();
   let lastTime = EPOCH;
   let turnKey = "start";
   let turnStartIndex = -1;
@@ -982,43 +778,9 @@ export function mapClaudeCloudEvents(input: {
       continue;
     }
 
-    if (type === "control_request") {
-      const request = get(event, "request");
-      const subtype = get(request, "subtype");
-      const requestId = nonEmptyString(get(event, "request_id"));
-      const autoAnswer = requestId === undefined ? undefined : autoAnswers.get(requestId);
-      if (subtype === "can_use_tool" && autoAnswer !== undefined) {
-        const message = autoAnswerLine(autoAnswer, request);
-        put({
-          ...base(itemId(`auto-${autoAnswer.requestId}`), "completed", message, time, time),
-          type: "system_notice",
-          message,
-        });
-        continue;
-      }
-      if (subtype === "can_use_tool" && requestId !== undefined) {
-        controlRequests.set(requestId, {
-          requestId,
-          toolUseId: nonEmptyString(get(request, "tool_use_id")),
-          eventIndex: index,
-          request: pendingRequestFor(request, requestId),
-        });
-      }
-      continue;
-    }
-
-    if (type === "control_response" || type === "control_cancel_request") {
-      const requestId =
-        nonEmptyString(get(get(event, "response"), "request_id")) ??
-        nonEmptyString(get(event, "request_id"));
-      if (requestId !== undefined) controlRequests.delete(requestId);
-      continue;
-    }
-
     if (type === "result") {
       lastResultIndex = index;
       lastResultOutcome = resultOutcome(event);
-      controlRequests.clear();
       for (const tool of tools.values()) {
         if (tool.output === null && tool.eventIndex < index) putTool(tool);
       }
@@ -1148,9 +910,6 @@ export function mapClaudeCloudEvents(input: {
             : undefined;
           tool.nonExecutionKind = nonEmptyString(get(meta, "non_execution_kind"));
           putTool(tool);
-          for (const [requestId, request] of controlRequests) {
-            if (request.toolUseId === toolUseId) controlRequests.delete(requestId);
-          }
           if (
             TASK_TOOL_NAMES.has(tool.name) &&
             !tool.output.isError &&
@@ -1182,33 +941,12 @@ export function mapClaudeCloudEvents(input: {
     }
   }
 
-  const pending =
-    [...controlRequests.values()].filter((request) => request.eventIndex > lastResultIndex).at(-1)
-      ?.request ?? null;
-  const running = turnStartIndex > lastResultIndex;
-  const activity: ClaudeCloudTranscriptActivity | null =
-    pending !== null
-      ? "needs_input"
-      : running
-        ? "running"
-        : lastResultOutcome === "failed"
-          ? "failed"
-          : lastResultOutcome !== null
-            ? "idle"
-            : null;
-
   // Finished turns get a run id so the timeline folds them like native runs; the open turn stays
   // runless, which the timeline treats as the live response.
-  const turnItems = items.map((item) => {
+  return items.map((item) => {
     const turn = turnOfItem.get(item.id);
     return turn === undefined || turn >= turnNumber
       ? item
       : { ...item, runId: RunId.make(`${threadId}:run:${turn}`) };
   });
-  let permissionMode: ClaudeCloudPermissionMode | null = null;
-  for (const event of input.events) {
-    if (get(event, "type") !== "system") continue;
-    permissionMode = parseClaudeCloudPermissionMode(get(event, "permissionMode")) ?? permissionMode;
-  }
-  return { turnItems, pendingRequest: pending, activity, permissionMode };
 }

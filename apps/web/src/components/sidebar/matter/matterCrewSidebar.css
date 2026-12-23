@@ -2,7 +2,7 @@
    Timeline's thread-row rhythm and language (7px 8px padding, 19px title line, an 11.5px second
    line, its hover, press and selection fills and focus outline). Each leads with a 26px mark in
    one column, so every name starts 44px in: a bot's face drawn bare, or a quiet 26px tile holding
-   a 15px glyph (a room, the inbox, Claude Cloud, Aside). The right edge is the thread rows' status
+   a 15px glyph (a room, the inbox, Aside). The right edge is the thread rows' status
    column: pin, then a spinner while it works, the amber light while it waits on you, else its age
    and the blue unread light; line two ends in the thread rows' state word. Faces carry no ring
    here; only the closed sidebar's rail, which has no status column, rings them. */
@@ -73,7 +73,7 @@
   stroke-width: 1px;
 }
 
-/* A glyph in the face's column (a room, the inbox, Claude Cloud or Aside) on a quiet tile, so it
+/* A glyph in the face's column (a room, the inbox or Aside) on a quiet tile, so it
    reads as one family with the faces without competing with them. */
 .mcb-tile {
   border-radius: 7px;
@@ -457,7 +457,7 @@
   font-size: 12px;
 }
 
-/* Rooms and Claude Cloud follow the bots as their own group, under a hairline on the names'
+/* Rooms follow the bots as their own group, under a hairline on the names'
    column; it shows only with rows on both sides. */
 .mts .mfs-crew .mcb-sep {
   height: 1px;

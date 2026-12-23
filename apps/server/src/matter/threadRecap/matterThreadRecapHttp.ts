@@ -16,7 +16,6 @@ import {
   readJson,
   readQuery,
 } from "../../bots/matterHttp.ts";
-import * as ClaudeCloudSessionsApi from "../../cloud/ClaudeCloudSessionsApi.ts";
 import * as MatterThreadRecaps from "./MatterThreadRecaps.ts";
 
 const decodeRequest = Schema.decodeUnknownEffect(MatterThreadRecapRequest);
@@ -69,8 +68,4 @@ const layerRoutes = Layer.unwrap(
   }),
 );
 
-// The cloud API is the routes' and /mcp's own reference, so memoization shares its transcript cache.
-export const layerMatterThreadRecap = layerRoutes.pipe(
-  Layer.provide(MatterThreadRecaps.layer),
-  Layer.provide(ClaudeCloudSessionsApi.layerWithService),
-);
+export const layerMatterThreadRecap = layerRoutes.pipe(Layer.provide(MatterThreadRecaps.layer));
