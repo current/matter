@@ -46,11 +46,11 @@ import {
   settle,
   updateClaudeCloudSettings,
 } from "./claudeCloudApi";
-import { useMatterApiConfig } from "./matterApi";
+import { formatMatterApiError, useMatterApiConfig } from "./matterApi";
 
 const AUTOMATIC_ACCOUNT = "__automatic__";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => formatMatterApiError(error);
 
 /**
  * Claude Cloud's card in Settings → Add-ons: account readiness, which account runs cloud

@@ -16,7 +16,7 @@ import {
 import { Spinner } from "../components/ui/spinner";
 import { Switch } from "../components/ui/switch";
 import { cn } from "../lib/utils";
-import { useMatterApiConfig } from "./matterApi";
+import { formatMatterApiError, useMatterApiConfig } from "./matterApi";
 import {
   confirmCallerIdVerification,
   getPhoneSettings,
@@ -29,7 +29,7 @@ import {
 const PROVIDER_NAMES = { signalwire: "SignalWire", twilio: "Twilio" } as const;
 const DEEPGRAM = "Deepgram";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => formatMatterApiError(error);
 
 /** Where a failed save or action shows its message: next to the control it came from. */
 type ErrorSlot =

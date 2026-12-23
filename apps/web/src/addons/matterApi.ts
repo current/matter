@@ -2,6 +2,7 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { type M, mSource, msg } from "gt-react";
 
 import { usePreparedConnection } from "../state/session";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -120,7 +121,12 @@ export async function matterApiFetch(
   }
   // A server that never answers is given up on; one that has answered is read at its own pace.
   const deadline = init.answerWithinMs === undefined ? null : new AbortController();
-  const timer = deadline && setTimeout(() => deadline.abort(), init.answerWithinMs);
+  const timer =
+    deadline &&
+    setTimeout(
+      () => deadline.abort(new DOMException("The request timed out.", "TimeoutError")),
+      init.answerWithinMs,
+    );
   const signals = [init.signal, deadline?.signal].filter((signal) => signal !== undefined);
   const fetchFn = init.fetchImpl ?? fetch;
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
@@ -138,6 +144,8 @@ export async function matterApiFetch(
   }
 }
 
+export const DEFAULT_MATTER_API_TIMEOUT_MS = 15_000;
+
 export async function matterApiRequest<A>(
   config: MatterApiConfig,
   path: string,
@@ -145,10 +153,12 @@ export async function matterApiRequest<A>(
     readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     readonly body?: unknown;
     readonly signal?: AbortSignal;
+    readonly answerWithinMs?: number;
   } = {},
 ): Promise<A> {
   const response = await matterApiFetch(config, path, {
     method: init.method ?? "GET",
+    answerWithinMs: init.answerWithinMs ?? DEFAULT_MATTER_API_TIMEOUT_MS,
     ...(init.body === undefined
       ? {}
       : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.body) }),
@@ -170,4 +180,87 @@ export async function matterApiRequest<A>(
     });
   }
   return (await response.json()) as A;
+}
+
+const isMatterApiError = Schema.is(MatterApiError);
+const DISK_FULL_PATTERN = /\b(ENOSPC|SQLITE_FULL)\b|no space left on device|disk is full/i;
+const NETWORK_ERROR_PATTERN = /failed to fetch|networkerror|load failed|fetch failed/i;
+const RAW_HTTP_CODE_PATTERN = /^http_\d+$/i;
+
+const MSG_DISK_FULL = msg(
+  "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+);
+const MSG_TIMEOUT = msg("This computer took too long to answer. It may be asleep or offline.");
+const MSG_NETWORK = msg("Could not reach this computer. It may be asleep or offline.");
+const MSG_FORBIDDEN = msg("You do not have permission for this action on this computer.");
+const MSG_OLDER_SERVER = msg("Update Matter on this computer to use this feature.");
+const MSG_NOT_FOUND = msg("This item is no longer available.");
+const MSG_DISABLED = msg("This feature is turned off on this computer.");
+const MSG_CONFLICT = msg("Something changed before your update finished. Refresh and try again.");
+const MSG_UNAVAILABLE = msg(
+  "This computer is unavailable right now. It may be asleep or restarting.",
+);
+const MSG_SERVER_ERROR = msg("Something went wrong on this computer. Try again.");
+const MSG_GENERIC = msg("Something went wrong. Try again.");
+
+/** True when an error indicates the host ran out of disk space. */
+export function isMatterDiskFullError(error: unknown): boolean {
+  if (isMatterApiError(error)) {
+    return DISK_FULL_PATTERN.test(error.detail ?? "") || DISK_FULL_PATTERN.test(error.message);
+  }
+  return error instanceof Error && DISK_FULL_PATTERN.test(error.message);
+}
+
+/** Formats `/api/mattr/*` failures into plain-language copy without leaking raw HTTP or fetch errors. */
+export function formatMatterApiError(error: unknown, resolve: M = mSource): string {
+  if (isMatterDiskFullError(error)) return resolve(MSG_DISK_FULL);
+  if (
+    error instanceof DOMException &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
+  ) {
+    return resolve(MSG_TIMEOUT);
+  }
+  if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+    return resolve(MSG_TIMEOUT);
+  }
+  if (isMatterApiError(error)) {
+    const detail = error.detail?.trim();
+    if (detail && !RAW_HTTP_CODE_PATTERN.test(detail)) return detail;
+    if (
+      error.status === 401 ||
+      error.status === 403 ||
+      error.code === "forbidden" ||
+      error.code === "unauthorized"
+    ) {
+      return resolve(MSG_FORBIDDEN);
+    }
+    if (error.code === "disabled" || error.code === "provider_disabled") {
+      return resolve(MSG_DISABLED);
+    }
+    if (error.status === 404) {
+      return resolve(RAW_HTTP_CODE_PATTERN.test(error.code) ? MSG_OLDER_SERVER : MSG_NOT_FOUND);
+    }
+    if (error.status === 409 || error.code === "conflict") {
+      return resolve(MSG_CONFLICT);
+    }
+    if (error.status === 502 || error.status === 503 || error.status === 504) {
+      return resolve(MSG_UNAVAILABLE);
+    }
+    if (error.status >= 500 || RAW_HTTP_CODE_PATTERN.test(error.code)) {
+      return resolve(MSG_SERVER_ERROR);
+    }
+    const text = error.message.trim();
+    return text && !RAW_HTTP_CODE_PATTERN.test(text) ? text : resolve(MSG_GENERIC);
+  }
+  if (
+    error instanceof TypeError ||
+    (error instanceof Error && NETWORK_ERROR_PATTERN.test(error.message))
+  ) {
+    return resolve(MSG_NETWORK);
+  }
+  if (error instanceof Error) {
+    const text = error.message.trim();
+    return text ? text : resolve(MSG_GENERIC);
+  }
+  return resolve(MSG_GENERIC);
 }

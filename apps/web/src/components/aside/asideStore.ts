@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
 import { fetchAsideSessions, fetchAsideTranscript } from "../../addons/asideApi";
-import { MatterApiError, type MatterApiConfig } from "../../addons/matterApi";
+import { formatMatterApiError, MatterApiError, type MatterApiConfig } from "../../addons/matterApi";
 import type { CloudEcho, CloudTranscriptRow } from "../cloud/claudeCloudTranscript.logic";
 import { mergeAsideRows } from "./asideChat.logic";
 
@@ -29,8 +29,7 @@ import { mergeAsideRows } from "./asideChat.logic";
 const isMatterApiError = Schema.is(MatterApiError);
 
 export function asideErrorText(cause: unknown): string {
-  if (isMatterApiError(cause)) return cause.detail ?? cause.code;
-  return cause instanceof Error ? cause.message : String(cause);
+  return formatMatterApiError(cause);
 }
 
 const listeners = new Set<() => void>();

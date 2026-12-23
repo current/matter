@@ -6,7 +6,14 @@ vi.mock("./matterProofFetch", () => ({ fetchWithProof }));
 
 import { EnvironmentId } from "@t3tools/contracts";
 import { matterBotsApi } from "../components/bots/matter/matterBotsApi";
-import { matterApiConfigFor, matterApiFetch, matterApiRequest } from "./matterApi";
+import {
+  DEFAULT_MATTER_API_TIMEOUT_MS,
+  formatMatterApiError,
+  MatterApiError,
+  matterApiConfigFor,
+  matterApiFetch,
+  matterApiRequest,
+} from "./matterApi";
 
 const prepared = (
   httpAuthorization: PreparedConnection["httpAuthorization"],
@@ -66,7 +73,12 @@ describe("Matter API requests", () => {
     expect(fetchWithProof).toHaveBeenCalledWith(
       connection,
       "/api/mattr/phone/calls/call-1/hangup",
-      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      {
+        method: "POST",
+        answerWithinMs: DEFAULT_MATTER_API_TIMEOUT_MS,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      },
     );
     // A stream or a file takes the same path, with its own headers.
     fetchWithProof.mockImplementation(async () => new Response("data: {}\n\n"));
@@ -141,6 +153,7 @@ describe("Matter API requests", () => {
         "/api/mattr/native-bots/host/primary",
         {
           method: "PUT",
+          answerWithinMs: DEFAULT_MATTER_API_TIMEOUT_MS,
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ botId: primaryBotId }),
         },
@@ -203,5 +216,52 @@ describe("Matter API requests", () => {
     await matterApiRequest(config, "/api/mattr/addons");
     expect(fetchWithProof).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("times out stalled matterApiRequest calls by default and formats common errors", async () => {
+    vi.useFakeTimers();
+    try {
+      const config = matterApiConfigFor(prepared({ _tag: "Bearer", token: "local-token" }));
+      fetchMock.mockImplementation(
+        (_input, init) =>
+          new Promise((_resolve, reject) =>
+            init?.signal?.addEventListener("abort", () =>
+              reject(init.signal?.reason ?? new DOMException("Timed out", "TimeoutError")),
+            ),
+          ),
+      );
+      const stalled = matterApiRequest(config, "/api/mattr/tasks");
+      const caught = stalled.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(DEFAULT_MATTER_API_TIMEOUT_MS);
+      const error = await caught;
+      expect(formatMatterApiError(error)).toContain("asleep or offline");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(
+      formatMatterApiError(
+        new MatterApiError({
+          status: 404,
+          code: "http_404",
+          detail: undefined,
+          message: "http_404",
+        }),
+      ),
+    ).toContain("Update Matter");
+    expect(
+      formatMatterApiError(
+        new MatterApiError({
+          status: 403,
+          code: "forbidden",
+          detail: undefined,
+          message: "forbidden",
+        }),
+      ),
+    ).toContain("permission");
+    expect(formatMatterApiError(new TypeError("Failed to fetch"))).toContain("asleep or offline");
+    expect(formatMatterApiError(new Error("ENOSPC: no space left on device"))).toContain(
+      "disk space",
+    );
   });
 });
