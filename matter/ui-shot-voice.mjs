@@ -38,7 +38,7 @@ function tone(seconds) {
 function fakeMicrophone() {
   const mic = (window.voiceMic = { answer: "granted", level: 0, tracks: [] });
   navigator.permissions.query = async () => ({
-    state: mic.answer === "granted" ? "granted" : mic.answer === "denied" ? "denied" : "prompt",
+    state: mic.answer === "missing" ? "granted" : mic.answer,
   });
   navigator.mediaDevices.getUserMedia = async () => {
     while (mic.answer === "prompt") await new Promise((resolve) => setTimeout(resolve, 50));
