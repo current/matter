@@ -12,6 +12,7 @@ import { useId, useState } from "react";
 export { providerInstanceNameLabel } from "@t3tools/client-runtime/state/thread-provider-instance";
 import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
+import { SymbolView } from "./ui/AppSymbol";
 import { AppText as Text } from "./ui/AppText";
 import {
   elevenLabsIcon,
@@ -152,6 +153,10 @@ export function ProviderIcon(props: ProviderIconProps) {
         ))}
       </Svg>
     );
+  }
+
+  if (props.provider !== "codex" && props.provider !== "openai") {
+    return <SymbolView name="robot" size={size} tintColor={mono} />;
   }
 
   return (

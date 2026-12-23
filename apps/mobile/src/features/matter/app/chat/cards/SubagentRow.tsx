@@ -12,6 +12,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { ProviderIcon } from "../../../../../components/ProviderIcon";
 import { environmentThreadDetails } from "../../../../../state/threads";
+import { useSubagentProvider } from "../../../../threads/SubagentRow";
 import { MatterProviderMark } from "../../../timeline/MatterProviderMark";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { useChatThread } from "../ChatThreadContext";
@@ -42,6 +43,7 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   const scale = useMatterGlyphScale();
   const large = useAccessibilityTextSize();
   const { item } = props;
+  const { provider, driver } = useSubagentProvider(thread.environmentId, item);
   // A string compares by value, so the row re-renders only when its own batch summary changes.
   const batchSummary = useAtomValue(
     useChatTranscript().externalEntries ??
@@ -99,11 +101,11 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
       >
         <View style={{ width: mark, height: mark }}>
           {running ? (
-            <ProviderIcon provider={item.driver} iconUrl={undefined} size={mark} />
+            <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={mark} />
           ) : (
             <MatterProviderMark
-              provider={item.driver}
-              iconUrl={undefined}
+              provider={driver}
+              iconUrl={provider?.iconUrl}
               size={mark}
               fillClassName="bg-foreground-muted"
             />

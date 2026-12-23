@@ -1,7 +1,6 @@
-import { useMatterWork, useOpenMatterWork } from "./useMatterWork";
+import { useMatterAgentMarks, useMatterWork, useOpenMatterWork } from "./useMatterWork";
 import {
   oldestMatterWhisperStart,
-  uniqueMatterWhisperAgents,
   type MatterWhisperRow,
   type MatterWhisperSegmentKind,
 } from "@t3tools/client-runtime/matter/whisper";
@@ -28,7 +27,6 @@ import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
 const PILL_ENTERING = FadeInDown.duration(180).reduceMotion(ReduceMotion.System);
 const PILL_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 const SEGMENT_HIT_SLOP = { top: 8, bottom: 8 } as const;
-const MAX_AVATARS = 3;
 
 /** Ticks alone, so the pill around it does not re-render every second. */
 function OldestTimer(props: { readonly startedAtMs: number }) {
@@ -104,26 +102,14 @@ function AgentAvatars(props: {
   readonly rows: ReadonlyArray<MatterWhisperRow>;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
 }) {
-  const providerOf = (row: MatterWhisperRow) =>
-    props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
-  const driverOf = (row: MatterWhisperRow) => row.driver ?? providerOf(row)?.driver ?? null;
-  const shown = uniqueMatterWhisperAgents(props.rows, (row) => driverOf(row) ?? "agent").slice(
-    0,
-    MAX_AVATARS,
-  );
+  const shown = useMatterAgentMarks(props.rows, props.providers);
   return (
     <View className="flex-row items-center gap-0.5" accessibilityElementsHidden>
-      {shown.map((row) => {
-        const driver = driverOf(row);
+      {shown.map(({ row, provider, driver }) => {
         return driver === null ? (
           <SegmentGlyph key={row.key} name="person.2" />
         ) : (
-          <ProviderIcon
-            key={row.key}
-            provider={driver}
-            iconUrl={providerOf(row)?.iconUrl}
-            size={14}
-          />
+          <ProviderIcon key={row.key} provider={driver} iconUrl={provider?.iconUrl} size={14} />
         );
       })}
     </View>

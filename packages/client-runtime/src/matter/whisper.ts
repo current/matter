@@ -245,6 +245,28 @@ export function uniqueMatterWhisperAgents(
   });
 }
 
+/**
+ * One mark per provider at work. A task on a linked machine runs a provider instance of that
+ * machine and its own driver is only a "remote" label, so until `providersOf` has that machine's
+ * list its driver stays null and the client draws a neutral glyph.
+ */
+export function matterWhisperAgentMarks<
+  Provider extends { readonly instanceId: string; readonly driver: ProviderDriverKind },
+>(
+  rows: ReadonlyArray<MatterWhisperRow>,
+  providersOf: (row: MatterWhisperRow) => ReadonlyArray<Provider> | undefined,
+  max = MATTER_WHISPER_MAX_AVATARS,
+) {
+  const markOf = (row: MatterWhisperRow) => {
+    const provider = providersOf(row)?.find((entry) => entry.instanceId === row.providerInstanceId);
+    const driver = provider?.driver ?? (row.remoteChild === null ? row.driver : null);
+    return { row, provider, driver };
+  };
+  return uniqueMatterWhisperAgents(rows, (row) => markOf(row).driver ?? "agent")
+    .slice(0, max)
+    .map(markOf);
+}
+
 export function isMatterWhisperActive(input: {
   readonly rowCount: number;
   readonly serverCount: number;

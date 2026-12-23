@@ -1,8 +1,7 @@
-import { useMatterWork, useOpenMatterWork } from "../../ribbon/useMatterWork";
+import { useMatterAgentMarks, useMatterWork, useOpenMatterWork } from "../../ribbon/useMatterWork";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import {
   oldestMatterWhisperStart,
-  uniqueMatterWhisperAgents,
   type MatterWhisperRow,
   type MatterWhisperSegmentKind,
   type MatterWhisperSegments,
@@ -59,7 +58,6 @@ import { useChatGround } from "./chatColors";
 const PILL_HEIGHT = 36;
 const SEGMENT_SLOP = { top: (MatterSpace.hit - PILL_HEIGHT) / 2, bottom: 4 } as const;
 const STOP_DISC = 26;
-const MAX_AVATARS = 3;
 const PILL_EASE = Easing.out(Easing.cubic);
 // A segment arriving or leaving resizes the capsule on the composer's spring.
 const RESIZE = LinearTransition.springify()
@@ -526,17 +524,10 @@ function AgentStack(props: {
   readonly rows: ReadonlyArray<MatterWhisperRow>;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
 }) {
-  const providerOf = (row: MatterWhisperRow) =>
-    props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
-  const driverOf = (row: MatterWhisperRow) => row.driver ?? providerOf(row)?.driver ?? null;
-  const shown = uniqueMatterWhisperAgents(props.rows, (row) => driverOf(row) ?? "agent").slice(
-    0,
-    MAX_AVATARS,
-  );
+  const shown = useMatterAgentMarks(props.rows, props.providers);
   return (
     <View style={styles.stack} accessibilityElementsHidden>
-      {shown.map((row, index) => {
-        const driver = driverOf(row);
+      {shown.map(({ row, provider, driver }, index) => {
         return (
           <View
             key={row.key}
@@ -545,7 +536,7 @@ function AgentStack(props: {
             {driver === null ? (
               <Glyph name="person.2" />
             ) : (
-              <ProviderIcon provider={driver} iconUrl={providerOf(row)?.iconUrl} size={14} />
+              <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={14} />
             )}
           </View>
         );

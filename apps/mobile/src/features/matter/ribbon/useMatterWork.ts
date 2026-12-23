@@ -1,6 +1,8 @@
 import {
   deriveMatterWhisperRows,
   deriveMatterWhisperSegments,
+  matterWhisperAgentMarks,
+  type MatterWhisperRow,
   type MatterWhisperSegmentKind,
 } from "@t3tools/client-runtime/matter/whisper";
 import type {
@@ -8,11 +10,12 @@ import type {
   ThreadId,
   OrchestrationV2Subagent,
   OrchestrationV2PendingBackgroundTask,
+  ServerProvider,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { Keyboard } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useDescendantSubagentShells } from "../../../state/entities";
+import { useDescendantSubagentShells, useServerConfigs } from "../../../state/entities";
 import { useEnvironmentQuery } from "../../../state/query";
 import { previewEnvironment } from "../../../state/preview";
 import { serverEnvironment } from "../../../state/server";
@@ -62,6 +65,17 @@ export function useMatterWork(
   });
   const segments = summary.agents.length > 0 ? (["agents"] as const) : summary.segments;
   return { summary: { ...summary, segments }, servers, runningAutomations };
+}
+
+/** The pill's provider marks; a linked machine's agents resolve against that machine's list. */
+export function useMatterAgentMarks(
+  rows: ReadonlyArray<MatterWhisperRow>,
+  providers: ReadonlyArray<ServerProvider> | undefined,
+) {
+  const configs = useServerConfigs();
+  return matterWhisperAgentMarks(rows, (row) =>
+    row.remoteChild === null ? providers : configs.get(row.remoteChild.environmentId)?.providers,
+  );
 }
 
 export function useOpenMatterWork(props: WorkTarget) {

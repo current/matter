@@ -12,6 +12,7 @@ import {
   deriveMatterWhisperRows,
   deriveMatterWhisperSegments,
   matterCommandTitle,
+  matterWhisperAgentMarks,
   oldestMatterWhisperStart,
   type MatterWhisperSubagent,
 } from "./whisper.ts";
@@ -42,6 +43,36 @@ function subagent(
 function command(taskId: string): OrchestrationV2PendingBackgroundTask {
   return { taskId, kind: "command", description: "vp run dev\n--port 5173" } as never;
 }
+
+describe("matterWhisperAgentMarks", () => {
+  it("resolves a linked machine's agent against that machine, never its label or this machine", () => {
+    const remoteChild = {
+      environmentId: EnvironmentId.make("linked"),
+      threadId: ThreadId.make("there"),
+      label: "Linked",
+    } as never;
+    const remote = {
+      driver: "remote" as never,
+      providerInstanceId: "work" as never,
+      childThreadId: null,
+      remoteChild,
+    };
+    const rows = deriveMatterWhisperRows({
+      subagents: [subagent("local"), subagent("one", remote), subagent("two", remote)],
+      backgroundTasks: [],
+      fallbackTitle: "Subagent",
+    });
+    const here = [{ instanceId: "work", driver: "codex" as never }];
+    const drivers = (there: typeof here | undefined) =>
+      matterWhisperAgentMarks(rows, (row) => (row.remoteChild ? there : here)).map(
+        (mark) => mark.driver,
+      );
+    expect(drivers(undefined)).toEqual(["claudeAgent", null]);
+    expect(drivers([{ instanceId: "work", driver: "claudeAgent" as never }])).toEqual([
+      "claudeAgent",
+    ]);
+  });
+});
 
 describe("deriveMatterWhisperSegments", () => {
   it("distinguishes a child waiting for its account from a running agent and keeps Stop available", () => {

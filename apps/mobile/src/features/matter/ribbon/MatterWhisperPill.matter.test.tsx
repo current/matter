@@ -59,6 +59,7 @@ vi.mock("../../../components/ProviderIcon", () => ({
 }));
 vi.mock("../../../state/entities", () => ({
   useDescendantSubagentShells: () => [],
+  useServerConfigs: () => new Map(),
 }));
 vi.mock("../../../state/query", () => ({
   useEnvironmentQuery: (atom: { kind: "servers" | "tasks" } | null) => ({
