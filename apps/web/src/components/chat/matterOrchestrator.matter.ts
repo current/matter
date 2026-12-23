@@ -236,16 +236,26 @@ export function useMatterOrchestrateControl(ref: ScopedThreadRef) {
 
 const listHolders = new Map<EnvironmentId, number>();
 const listTimers = new Map<EnvironmentId, ReturnType<typeof setInterval>>();
+const listReads = new Map<EnvironmentId, { config: MatterApiConfig; at: number }>();
+
+function readList(config: MatterApiConfig, environmentId: EnvironmentId) {
+  listReads.set(environmentId, { config, at: Date.now() });
+  void loadEnabled(config, environmentId);
+}
 
 /** One shared list read per environment while anything shows it, renewed each minute. */
 function holdList(config: MatterApiConfig, environmentId: EnvironmentId): () => void {
   const held = listHolders.get(environmentId) ?? 0;
   listHolders.set(environmentId, held + 1);
   if (held === 0) {
-    void loadEnabled(config, environmentId);
+    // A redraw lets go and holds again. Reading then would redraw the sidebar, which reads again.
+    const last = listReads.get(environmentId);
+    if (last?.config !== config || Date.now() - last.at >= LIST_POLL_MS) {
+      readList(config, environmentId);
+    }
     listTimers.set(
       environmentId,
-      setInterval(() => void loadEnabled(config, environmentId), LIST_POLL_MS),
+      setInterval(() => readList(config, environmentId), LIST_POLL_MS),
     );
   }
   return () => {
@@ -257,11 +267,27 @@ function holdList(config: MatterApiConfig, environmentId: EnvironmentId): () => 
   };
 }
 
-let summariesSnapshot: {
-  version: number;
-  key: string;
-  value: Map<string, MatterOrchestratorRowSummary>;
-} | null = null;
+const environmentIdsOf = (idsKey: string) =>
+  idsKey === "" ? [] : (idsKey.split("\n") as EnvironmentId[]);
+
+const summariesSnapshots = new Map<
+  string,
+  { version: number; value: ReadonlyMap<string, MatterOrchestratorRowSummary> }
+>();
+
+/** One value per set of environments until a read changes it, as `useSyncExternalStore` needs. */
+function summariesFor(idsKey: string): ReadonlyMap<string, MatterOrchestratorRowSummary> {
+  const known = summariesSnapshots.get(idsKey);
+  if (known?.version === summariesVersion) return known.value;
+  const value = new Map<string, MatterOrchestratorRowSummary>();
+  for (const environmentId of environmentIdsOf(idsKey)) {
+    for (const [threadId, summary] of summariesByEnvironment.get(environmentId) ?? []) {
+      value.set(scopedThreadKey(scopeThreadRef(environmentId, threadId)), summary);
+    }
+  }
+  summariesSnapshots.set(idsKey, { version: summariesVersion, value });
+  return value;
+}
 
 /**
  * Orchestrate threads and their ask counts across the given environments, by scoped thread key,
@@ -273,8 +299,7 @@ export function useMatterOrchestratorSummaries(
   // Keyed by the ids' text, so a caller's new array of the same ids changes nothing.
   const idsKey = environmentIds.join("\n");
   const prepared = useAtomValue(preparedConnectionsAtom(idsKey));
-  const ids = idsKey === "" ? [] : (idsKey.split("\n") as EnvironmentId[]);
-  const targets = ids.flatMap((environmentId, index) => {
+  const targets = environmentIdsOf(idsKey).flatMap((environmentId, index) => {
     const connection = Option.getOrNull(prepared[index] ?? Option.none());
     return connection === null ? [] : [{ environmentId, config: matterApiConfigFor(connection) }];
   });
@@ -285,17 +310,5 @@ export function useMatterOrchestratorSummaries(
       for (const release of releases) release();
     };
   }, [targets]);
-  return useSyncExternalStore(subscribe, () => {
-    if (summariesSnapshot?.version === summariesVersion && summariesSnapshot.key === idsKey) {
-      return summariesSnapshot.value;
-    }
-    const value = new Map<string, MatterOrchestratorRowSummary>();
-    for (const environmentId of ids) {
-      for (const [threadId, summary] of summariesByEnvironment.get(environmentId) ?? []) {
-        value.set(scopedThreadKey(scopeThreadRef(environmentId, threadId)), summary);
-      }
-    }
-    summariesSnapshot = { version: summariesVersion, key: idsKey, value };
-    return value;
-  });
+  return useSyncExternalStore(subscribe, () => summariesFor(idsKey));
 }
