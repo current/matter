@@ -19570,5 +19570,8 @@
   "034099202926ab1d": "30 dias",
   "d46256a7f892515a": "Até eu parar",
   "012f5991cad24934": ["Termina: ", ["when"]],
-  "a8f0d888acf42fb5": "Qualquer pessoa com este link pode colaborar neste thread até ele expirar ou você parar de compartilhar."
+  "a8f0d888acf42fb5": "Qualquer pessoa com este link pode colaborar neste thread até ele expirar ou você parar de compartilhar.",
+  "73e370a9a3694058": ["Uso, ", ["provider"], " ", ["window"], ", ", ["percent"], "% usado"],
+  "dfedebf0c1998e27": [["percent"], "% usado · ", ["window"]],
+  "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% usado"]
 }

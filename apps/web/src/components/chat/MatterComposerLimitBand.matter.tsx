@@ -10,12 +10,13 @@ import {
   type ServerSettings,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
+import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useLocale } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { useClientSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { type ProviderInstanceEntry, shouldShowInstanceBadge } from "../../providerInstances";
 import { useEnvironmentScope } from "../../state/session";
@@ -115,6 +116,7 @@ export function MatterComposerLimitBand(props: {
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const [dismissed, setDismissed] = useState(readDismissed);
   const canWriteSettings = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const updateSettings = useUpdateEnvironmentSettings(props.environmentId);
@@ -145,11 +147,13 @@ export function MatterComposerLimitBand(props: {
   if (visibleBand !== null && dismissKey !== null) {
     const account = accountName(props.entries, find(props.selection?.instanceId));
     const limit = limitName(visibleBand.window.label);
-    const percent = Math.round(Math.min(100, visibleBand.window.usedPercent));
+    const displayed = usageLimitDisplayPercent(remainingPercent(visibleBand.window), showUsed);
     const resets = resetTime(visibleBand.window.resetsAt, nowMs, locale, props.timestampFormat);
     const titleText = visibleBand.blocked
       ? gt`${{ account }} ${{ limit }} limit reached`
-      : gt`${{ account }} ${{ limit }} limit ${{ percent }}% used`;
+      : showUsed
+        ? gt`${{ account }} ${{ limit }} limit ${{ percent: displayed }}% used`
+        : gt`${{ account }} ${{ limit }} limit ${{ percent: displayed }}% left`;
     const resetText = resets
       ? gt({
           context: "a usage limit resets at a time, after a separator dot",

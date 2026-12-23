@@ -19686,5 +19686,8 @@
   "034099202926ab1d": "30 Tage",
   "d46256a7f892515a": "Bis ich ihn beende",
   "012f5991cad24934": ["Endet: ", ["when"]],
-  "a8f0d888acf42fb5": "Alle mit diesem Link können in diesem Thread mitarbeiten, bis er abläuft oder du die Freigabe beendest."
+  "a8f0d888acf42fb5": "Alle mit diesem Link können in diesem Thread mitarbeiten, bis er abläuft oder du die Freigabe beendest.",
+  "73e370a9a3694058": ["Nutzung, ", ["provider"], " ", ["window"], ", ", ["percent"], "% genutzt"],
+  "dfedebf0c1998e27": [["percent"], "% genutzt · ", ["window"]],
+  "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% genutzt"]
 }

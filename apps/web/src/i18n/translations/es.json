@@ -9930,7 +9930,6 @@
   "532f189465c76de7": "Versalitas",
   "5330d83faeb09d76": "Restablecer las skills del menú de barra al valor predeterminado",
   "5333882d6c788a59": "Los archivos de tema necesitan un objeto colors.",
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% usado"],
   "5336769920b17487": "Tableta",
   "5337073bb273b25b": ["¿Permitir que este bot y sus rutinas vuelvan a editar «", ["title"], "»?"],
   "53414cd42ca56ece": "Menos pasos",
@@ -30931,5 +30930,20 @@
   "e2eda3619661f16f": "1 día",
   "ecea5473fad0b6d2": "Duración del enlace",
   "ec4c2fa23944ea1d": "Llegó a su fecha de fin. Pide al propietario un nuevo enlace.",
-  "aede122eac89699e": "Cualquier persona con este enlace puede ver este hilo hasta que caduque o dejes de compartir."
+  "aede122eac89699e": "Cualquier persona con este enlace puede ver este hilo hasta que caduque o dejes de compartir.",
+  "7a14c73617a58e4e": [["percent"], "% restante, al límite"],
+  "538e9d9e7b071154": [["percent"], "% restante, cerca del límite"],
+  "149cfe3c4e215303": [["account"], " ", ["limit"], ": ", ["percent"], "% restante"],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    ": ",
+    ["percent"],
+    "% restante (",
+    ["account"],
+    ")"
+  ],
+  "7a394a97cf7b831e": "usado",
+  "5e206ced69aaa900": "restante"
 }

@@ -9849,7 +9849,6 @@
   "532f189465c76de7": "Versaler till kapitäler",
   "5330d83faeb09d76": "Återställ färdigheter i snedstrecksmenyn till standard",
   "5333882d6c788a59": "Temafiler behöver ett colors-objekt.",
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% använt"],
   "5336769920b17487": "Platta",
   "5337073bb273b25b": ["Ska den här botten och dess rutiner få redigera ”", ["title"], "” igen?"],
   "53414cd42ca56ece": "Färre steg",
@@ -30673,5 +30672,20 @@
   "e2eda3619661f16f": "1 dag",
   "ecea5473fad0b6d2": "Länken gäller",
   "ec4c2fa23944ea1d": "Den har nått sitt slutdatum. Be ägaren om en ny länk.",
-  "aede122eac89699e": "Alla med den här länken kan visa tråden tills den går ut eller du slutar dela."
+  "aede122eac89699e": "Alla med den här länken kan visa tråden tills den går ut eller du slutar dela.",
+  "7a14c73617a58e4e": [["percent"], "% kvar, gränsen nådd"],
+  "538e9d9e7b071154": [["percent"], "% kvar, nära gränsen"],
+  "149cfe3c4e215303": ["Gränsen för ", ["account"], " ", ["limit"], ": ", ["percent"], "% kvar"],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    ": ",
+    ["percent"],
+    "% kvar (",
+    ["account"],
+    ")"
+  ],
+  "7a394a97cf7b831e": "använt",
+  "5e206ced69aaa900": "kvar"
 }

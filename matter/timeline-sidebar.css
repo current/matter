@@ -1207,6 +1207,8 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 }
 
 .mts .mts-m[data-tone="critical"] .mts-tr > i {
+  /* A spent limit has nothing left to draw; a sliver keeps its red in view. */
+  min-width: 3px;
   background: var(--destructive);
 }
 

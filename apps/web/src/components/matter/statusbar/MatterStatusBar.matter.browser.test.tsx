@@ -244,8 +244,8 @@ const card = () =>
 it("sits under the card and shows the chat's branch, context and each account's limit", async () => {
   await using _app = await openApp(true, false);
   await expect.element(inBar().getByText("t3/prototype-desktop-status-bar")).toBeVisible();
-  await expect.element(inBar().getByText("78%")).toBeVisible();
-  await expect.element(inBar().getByText("22%")).toBeVisible();
+  await expect.element(inBar().getByText("78% left")).toBeVisible();
+  await expect.element(inBar().getByText("22% left")).toBeVisible();
   await expect.element(inBar().getByText("41%")).toBeVisible();
   await expect.element(inBar().getByText("Render scenarios")).toBeVisible();
   expect(document.querySelector("[data-matter-thread-host]")).toBeNull();
@@ -267,13 +267,21 @@ it("sits under the card and shows the chat's branch, context and each account's 
   await userEvent.click(page.getByRole("button", { name: /Context window 41% full/ }));
   await expect.element(page.getByText("412k / 1m", { exact: false })).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await userEvent.click(inBar().getByRole("button", { name: /78% used/ }));
+  const claudeMeter = inBar().getByRole("button", { name: /22% left/ });
+  await expect.element(claudeMeter).toBeVisible();
+  expect(
+    (claudeMeter.element().querySelector(".msb-tr > i") as HTMLElement | null)?.style.transform,
+  ).toBe("scaleX(0.22)");
+  expect(claudeMeter.element().querySelector(".msb-tr")?.getAttribute("data-tone")).toBe("warn");
+  await userEvent.click(claudeMeter);
   await expect.element(page.getByText(/Usage limits ·/)).toBeVisible();
+  await expect.element(page.getByRole("meter", { name: "Session: 22% left" })).toBeVisible();
+  expect((document.querySelector(".mup-bar > i") as HTMLElement | null)?.style.width).toBe("22%");
 });
 
 it("draws in dark", async () => {
   await using _app = await openApp(true, true);
-  await expect.element(inBar().getByText("78%")).toBeVisible();
+  await expect.element(inBar().getByText("78% left")).toBeVisible();
 });
 
 it("off draws no bar and leaves the card's gap alone", async () => {
@@ -284,7 +292,7 @@ it("off draws no bar and leaves the card's gap alone", async () => {
 
 it("turned off live, gives the card and the sidebar's footer their room back", async () => {
   await using _app = await openApp(true, false);
-  await expect.element(inBar().getByText("78%")).toBeVisible();
+  await expect.element(inBar().getByText("78% left")).toBeVisible();
   expect(getComputedStyle(card()!).marginBottom).toBe("36px");
 
   writeLocalStorageValue("mattr:statusbar:v1", false, true, Schema.Boolean);

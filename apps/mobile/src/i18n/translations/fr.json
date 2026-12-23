@@ -19678,5 +19678,16 @@
   "034099202926ab1d": "30 jours",
   "d46256a7f892515a": "Jusqu’à ce que je l’arrête",
   "012f5991cad24934": ["Prend fin : ", ["when"]],
-  "a8f0d888acf42fb5": "Toute personne disposant de ce lien peut collaborer dans cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage."
+  "a8f0d888acf42fb5": "Toute personne disposant de ce lien peut collaborer dans cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage.",
+  "73e370a9a3694058": [
+    "Utilisation, ",
+    ["provider"],
+    " ",
+    ["window"],
+    ", ",
+    ["percent"],
+    " % utilisé"
+  ],
+  "dfedebf0c1998e27": [["percent"], " % utilisé · ", ["window"]],
+  "8ea43bc41327ca5a": [["window"], " : ", ["percent"], " % utilisé"]
 }

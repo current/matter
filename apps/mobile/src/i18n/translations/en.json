@@ -19315,5 +19315,8 @@
   "034099202926ab1d": "30 days",
   "d46256a7f892515a": "Until I stop it",
   "012f5991cad24934": ["Ends ", ["when"]],
-  "a8f0d888acf42fb5": "Anyone with this link can collaborate in this thread until it ends or you stop sharing."
+  "a8f0d888acf42fb5": "Anyone with this link can collaborate in this thread until it ends or you stop sharing.",
+  "73e370a9a3694058": ["Usage, ", ["provider"], " ", ["window"], ", ", ["percent"], "% used"],
+  "dfedebf0c1998e27": [["percent"], "% used · ", ["window"]],
+  "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% used"]
 }

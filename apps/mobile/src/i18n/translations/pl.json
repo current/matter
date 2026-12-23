@@ -20725,5 +20725,8 @@
   "034099202926ab1d": "30 dni",
   "d46256a7f892515a": "Dopóki tego nie zatrzymam",
   "012f5991cad24934": ["Koniec: ", ["when"]],
-  "a8f0d888acf42fb5": "Każdy, kto ma ten link, może współpracować w tym wątku, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania."
+  "a8f0d888acf42fb5": "Każdy, kto ma ten link, może współpracować w tym wątku, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "73e370a9a3694058": ["Użycie, ", ["provider"], " ", ["window"], ", zużyto ", ["percent"], "%"],
+  "dfedebf0c1998e27": ["Zużyto ", ["percent"], "% · ", ["window"]],
+  "8ea43bc41327ca5a": [["window"], ": zużyto ", ["percent"], "%"]
 }

@@ -54,6 +54,9 @@ describe("Sidebar settings", () => {
     );
     const codex = page.getByRole("checkbox", { name: /^Codex/ });
     await expect.element(codex).toBeChecked();
+    await expect.element(page.getByText("90% left")).toBeVisible();
+    await expect.element(page.getByText("32% left")).toBeVisible();
+    await expect.element(page.getByText("10% left")).toBeVisible();
 
     await codex.click();
     await expect.element(codex).not.toBeChecked();

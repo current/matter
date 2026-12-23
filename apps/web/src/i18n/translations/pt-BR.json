@@ -9902,7 +9902,6 @@
   "532f189465c76de7": "Caps para pequeno",
   "5330d83faeb09d76": "Redefinir as skills no menu de barra para o padrão",
   "5333882d6c788a59": "Arquivos de tema precisam de um objeto colors.",
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% usado"],
   "5336769920b17487": "Tablet",
   "5337073bb273b25b": ["Permitir que este bot e suas rotinas voltem a editar “", ["title"], "”?"],
   "53414cd42ca56ece": "Menos passos",
@@ -30899,5 +30898,20 @@
   "e2eda3619661f16f": "1 dia",
   "ecea5473fad0b6d2": "Duração do link",
   "ec4c2fa23944ea1d": "Ele chegou à data de término. Peça um novo link ao proprietário.",
-  "aede122eac89699e": "Qualquer pessoa com este link pode ver este thread até ele expirar ou você parar de compartilhar."
+  "aede122eac89699e": "Qualquer pessoa com este link pode ver este thread até ele expirar ou você parar de compartilhar.",
+  "7a14c73617a58e4e": [["percent"], "% restante, no limite"],
+  "538e9d9e7b071154": [["percent"], "% restante, próximo ao limite"],
+  "149cfe3c4e215303": [["account"], " ", ["limit"], ": ", ["percent"], "% do limite restante"],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    ": ",
+    ["percent"],
+    "% restante (",
+    ["account"],
+    ")"
+  ],
+  "7a394a97cf7b831e": "usado",
+  "5e206ced69aaa900": "restante"
 }

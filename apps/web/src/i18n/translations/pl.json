@@ -10427,7 +10427,6 @@
   "532f189465c76de7": "Kapsle do małych",
   "5330d83faeb09d76": "Zresetuj umiejętności w menu slash do domyślnych",
   "5333882d6c788a59": "Pliki motywów potrzebują obiektu kolorów.",
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% zastosowanego"],
   "5336769920b17487": "Tablet",
   "5337073bb273b25b": [
     "Ponownie zezwolić temu botowi i jego procedurom na edycję „",
@@ -32650,5 +32649,20 @@
   "e2eda3619661f16f": "1 dzień",
   "ecea5473fad0b6d2": "Link działa",
   "ec4c2fa23944ea1d": "Link wygasł. Poproś właściciela o nowy link.",
-  "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania."
+  "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "7a14c73617a58e4e": ["zostało ", ["percent"], "%, limit osiągnięty"],
+  "538e9d9e7b071154": ["zostało ", ["percent"], "%, blisko limitu"],
+  "149cfe3c4e215303": [["account"], " ", ["limit"], ": zostało ", ["percent"], "% limitu"],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    ": zostało ",
+    ["percent"],
+    "% (",
+    ["account"],
+    ")"
+  ],
+  "7a394a97cf7b831e": "użyto",
+  "5e206ced69aaa900": "pozostało"
 }

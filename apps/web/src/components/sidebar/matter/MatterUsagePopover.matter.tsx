@@ -1,10 +1,12 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mup*` classes come from the fork stylesheet matter/timeline-sidebar.css, which loads outside Tailwind. */
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
+import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useLocale } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
 import type { ReactElement } from "react";
 
+import { useClientSettings } from "../../../hooks/useSettings";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
 
 const DAY_MS = 86_400_000;
@@ -72,6 +74,16 @@ export function usageAccountsFor(
 }
 
 /** A footer meter that opens every account of its provider; the arrow opens the Usage page. */
+/** What a small meter writes, as in "20% left" or "80% used". The number leads in every language. */
+export function useMatterUsageAmount(): (remaining: number) => string {
+  const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const word = showUsed
+    ? gt({ context: "follows a bold percentage, as in 40% used" })`used`
+    : gt({ context: "follows a bold percentage, as in 40% left" })`left`;
+  return (remaining) => `${usageLimitDisplayPercent(remaining, showUsed)}% ${word}`;
+}
+
 export function MatterUsagePopover({
   providers,
   nowMs,
@@ -86,6 +98,7 @@ export function MatterUsagePopover({
   trigger: ReactElement;
 }) {
   const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const resetLabel = useResetLabel();
   const single = providers.length === 1;
   return (
@@ -125,24 +138,33 @@ export function MatterUsagePopover({
                 </div>
                 <ul className="mup-rows">
                   {orderedWindows(provider.usageLimits?.windows ?? []).map((window) => {
-                    const used = Math.round(Math.max(0, Math.min(100, window.usedPercent)));
+                    const remaining = remainingPercent(window);
+                    const displayed = usageLimitDisplayPercent(remaining, showUsed);
                     const reset = resetLabel(window.resetsAt, nowMs);
                     return (
                       <li key={window.id} className="mup-row">
                         <div className="mup-line">
                           <span className="mup-label">{window.label}</span>
                           {reset === null ? null : <span className="mup-reset">{reset}</span>}
-                          <span className="mup-pct">{`${used}%`}</span>
+                          <span className="mup-pct">
+                            {showUsed
+                              ? gt`${{ used: displayed }}% used`
+                              : gt`${{ remaining }}% left`}
+                          </span>
                         </div>
                         <span
                           className="mup-bar"
                           role="meter"
                           aria-valuemin={0}
                           aria-valuemax={100}
-                          aria-valuenow={used}
-                          aria-label={gt`${{ label: window.label }}: ${{ percent: used }}% used`}
+                          aria-valuenow={displayed}
+                          aria-label={
+                            showUsed
+                              ? gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+                              : gt`${{ label: window.label }}: ${{ remaining }}% left`
+                          }
                         >
-                          <i style={{ width: `${used}%` }} />
+                          <i style={{ width: `${displayed}%` }} />
                         </span>
                       </li>
                     );
