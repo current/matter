@@ -63,6 +63,14 @@ vi.mock("expo-haptics", () => ({
   impactAsync: async () => {},
   ImpactFeedbackStyle: { Light: "light" },
 }));
+vi.mock("../matter/linkedChatsWarning", () => ({
+  withLinkedChatsWarning: (
+    _m: unknown,
+    _threads: unknown,
+    message: string,
+    confirm: (message: string) => void,
+  ) => confirm(message),
+}));
 vi.mock("../../components/ui/Dialog", () => ({
   alert: (title: string, _message: string, buttons?: { text: string; onPress?: () => void }[]) =>
     state.alerts.push({ title, buttons }),

@@ -37,6 +37,7 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { MatterTurnSummaryLine } from "./MatterTurnSummary.matter";
 import { MatterSideAnswerLabel } from "./MatterSideAnswer.matter";
 import { BotMessageAuthor } from "../bots/matter/chat/BotMessageRow";
 import { BotShowStepsButton } from "../bots/matter/chat/BotStepsToggle";
@@ -310,6 +311,9 @@ function AssistantMessageMeta({
       )}
       data-matter-assistant-meta=""
     >
+      {message.sideAnswer ? null : (
+        <MatterTurnSummaryLine threadRef={ctx.threadRef} runId={message.runId} />
+      )}
       {projectedItem && projectedItem.item.status !== "completed" ? (
         <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}

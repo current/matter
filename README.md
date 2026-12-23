@@ -33,10 +33,10 @@ Matter is a fork of [t3 code](https://github.com/pingdotgg/t3code) and merges it
 
 - the sidebar starts with the threads waiting on you, and `cmd+shift+u` jumps to the next one.
 - subagents spread across every account you've signed in to, starting with the ones that have the most usage to spend before their limits reset.
-- plan and goal modes, and an orchestrate switch that has an agent delegate the work and come back to you for decisions.
+- plan and goal modes, for working out a plan first or describing an outcome to reach.
 - a tasks board where starting a task opens an agent thread.
 - the mac notch shows what your agents are doing, and you can approve a request from it.
-- optional add-ons: bots with their own memory and schedules, a local design canvas, voice mode, claude cloud sessions and phone calls. they are off until you turn them on.
+- optional add-ons: bots with their own memory and schedules, a local design canvas, voice mode and claude cloud sessions. they are off until you turn them on.
 - t3 code's analytics, relay tracing and mobile crash reports are switched off.
 
 the [feature guide](./docs/features.md) covers the rest, with screenshots.

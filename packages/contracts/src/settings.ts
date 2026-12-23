@@ -597,6 +597,8 @@ export const ClientSettingsSchema = Schema.Struct({
   onboardingCompletedAt: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  // Matter: set once when first-run setup finishes, so a new default never reaches an older install.
+  matterNewInstallDefaults: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Mirrors ServerSettings.githubStarPromptDismissed; synced directly rather than via UnifiedSettings.
   githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   labsWarningAccepted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -629,6 +631,7 @@ export const ClientSettingsSchema = Schema.Struct({
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  matterHeldBackAddonsShown: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   boringSidebarMultilineRows: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -1726,6 +1729,11 @@ export const ServerSettings = Schema.Struct({
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Matter: run one copy of each shareable stdio MCP server per machine or project, reached over HTTP. */
   matterSharedMcpEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /**
+   * Matter Labs: offer Orchestrate in composers and to agents. Absent until someone chooses; a
+   * server where it was already used stores true for itself (MatterOrchestratorService).
+   */
+  matterOrchestrateEnabled: Schema.optionalKey(Schema.Boolean),
   /** Matter: opt-in Tier 2 AI live status narration for active threads that lack built-in intent headings. */
   matterLiveStatusNarrationEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -2525,6 +2533,7 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpEnabled: Schema.optionalKey(Schema.Boolean),
+  matterOrchestrateEnabled: Schema.optionalKey(Schema.Boolean),
   matterLiveStatusNarrationEnabled: Schema.optionalKey(Schema.Boolean),
   claudeSideAnswersEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpScopes: Schema.optionalKey(Schema.Record(Schema.String, MatterSharedMcpScope)),

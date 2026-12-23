@@ -1,6 +1,7 @@
 import { useAtomSet } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isVoiceKeyMissingError } from "@t3tools/client-runtime/matter/voice-runtime";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -160,6 +161,16 @@ export function useVoiceException(
   }
   switch (view.state) {
     case "error":
+      if (isVoiceKeyMissingError(view.detail)) {
+        return {
+          tone: "warning",
+          text: gt`Voice Mode is missing a key.`,
+          action: {
+            id: "open-voice-settings",
+            label: gt({ context: "verb, opens Voice Mode setup" })`Set up`,
+          },
+        };
+      }
       return {
         tone: "danger",
         text: view.detail ?? gt({ context: "Voice Mode status" })`Voice stopped`,
@@ -238,7 +249,7 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
         toggleVoiceAssistantHandsFree();
         return;
       case "open-voice-settings":
-        void navigate({ to: "/settings/voice" });
+        void navigate({ to: "/settings/voice", hash: "matter-voice-assistant" });
         return;
       case "show-request":
         showPendingRequestCard(orb, (thread, talkEnvironmentId) =>

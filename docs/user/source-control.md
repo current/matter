@@ -36,9 +36,9 @@ Update the server and every connected client before using these choices: an olde
 
 ## Show Git actions
 
-Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
+New installs show a **Commit** button in the chat header, with **Commit and push** and **Create pull request** in its menu. When the header is narrow, the same actions are in the **More** menu. Installs from before this keep **Git actions** hidden until you turn them on. To show or hide them, use **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
 
-Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
+Select **Cancel** during **Push** or **Commit and push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
 
 ## Start, clone, or publish a project
 

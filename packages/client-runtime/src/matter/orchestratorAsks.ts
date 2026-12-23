@@ -5,6 +5,19 @@ import type {
   MatterOrchestratorThreadSummary,
 } from "@t3tools/contracts";
 
+/**
+ * Whether a composer offers Orchestrate. The Labs switch decides; a machine from before the switch
+ * reports none, so there a thread that orchestrates speaks for it. A thread already orchestrating
+ * always keeps its way out.
+ */
+export function matterOrchestrateOffered(input: {
+  readonly setting: boolean | undefined;
+  readonly threadOrchestrates: boolean;
+  readonly machineOrchestrates: boolean;
+}): boolean {
+  return input.threadOrchestrates || (input.setting ?? input.machineOrchestrates);
+}
+
 /** Done and dropped asks fold away; the rest still need the lead or the user. */
 const isMatterAskClosed = (state: MatterOrchestratorAskState): boolean =>
   state === "done" || state === "dropped";

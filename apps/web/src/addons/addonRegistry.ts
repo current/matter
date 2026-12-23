@@ -20,6 +20,8 @@ interface AddonPresentation {
   readonly title: string;
   readonly description: string;
   readonly Icon: ComponentType<{ className?: string }>;
+  /** Shown beside the name, in place of the manifest's Experimental. */
+  readonly tag?: string;
   /** Status wording specific to this add-on, over the generic labels. */
   readonly statusLabels?: Readonly<Partial<Record<AddonRuntimeStatusKind, string>>>;
 }
@@ -91,6 +93,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
     ),
     Icon: CloudMachineIcon,
     statusLabels: {
+      connecting: msg("Checking"),
       enabled_unconfigured: msg("Check accounts"),
       auth_required: msg("Needs a claude.ai login"),
     },
@@ -102,15 +105,15 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
     ),
     Icon: GlobeIcon,
     statusLabels: {
-      enabled_unconfigured: msg("Needs Aside"),
-      app_unavailable: msg("Aside not installed"),
+      connecting: msg("Checking"),
     },
   },
   "matter-design": {
     title: msg("Matter Design"),
     description: msg(
-      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
+      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app.",
     ),
+    tag: msg("Beta"),
     Icon: PaletteIcon,
   },
   "matter-phone": {
@@ -119,6 +122,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       "Agents call businesses for you: menus, hold music and the conversation. Each call asks you first.",
     ),
     Icon: PhoneIcon,
+    statusLabels: { connecting: msg("Checking") },
   },
 };
 

@@ -221,7 +221,7 @@ it("keeps link controls off loopback and hides sharing entirely for readers", as
   expect(button("Share artifact").elements()).toHaveLength(0);
   await screen.rerender(<Fixture key="local" baseUrl="http://127.0.0.1:1234" />);
   await button("Share artifact").click();
-  await expect.element(page.getByText(/only works on this device/)).toBeVisible();
+  await expect.element(page.getByText(/only open on this computer/)).toBeVisible();
   expect(button("Create link").elements()).toHaveLength(0);
   await button("Copy Markdown").click();
   expect(clipboard).toHaveBeenCalledWith(latest.content);

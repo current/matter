@@ -100,6 +100,7 @@ import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSet
 import { useMatterSettingsRestore } from "./useMatterSettingsRestore";
 import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
 import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
+import { MatterTurnSummarySetting } from "./MatterTurnSummarySetting";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
@@ -115,7 +116,6 @@ import {
   isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
   resolveThreadDetailsOrder,
-  resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
 } from "../chat/threadDetailsItems";
 import { isMacPlatform } from "../../lib/utils";
@@ -617,7 +617,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     !isMatterHiddenSetting("sidebar-row-layout")
       ? [gt`Sidebar thread rows`]
       : []),
-    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
+    ...(!isDefaultThreadDetailsVisibility(settings) ||
     !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]
       : []),
@@ -1670,6 +1670,7 @@ export function ChatSettingsPanel() {
 
       <SettingsSection id="activity" title={gt`Activity`}>
         <ToolCallVisibilityRow />
+        <MatterTurnSummarySetting />
       </SettingsSection>
 
       <SettingsSection id="screen-reader" title={gt`Screen reader`}>

@@ -15,10 +15,22 @@ export const MATTER_INTERACTION_MODES = [
   "goal",
 ] as const satisfies ReadonlyArray<ProviderInteractionMode>;
 
-/** Shift+Tab order: Default → Plan → Goal → Default. */
-export function nextInteractionMode(mode: ProviderInteractionMode): ProviderInteractionMode {
-  const index = MATTER_INTERACTION_MODES.indexOf(mode);
-  return MATTER_INTERACTION_MODES[(index + 1) % MATTER_INTERACTION_MODES.length] ?? "default";
+/** Providers that set `showInteractionModeToggle: false` do not offer dedicated Plan mode. */
+export function providerSupportsPlanMode(
+  provider: Pick<ServerProvider, "showInteractionModeToggle"> | null | undefined,
+): boolean {
+  return provider?.showInteractionModeToggle !== false;
+}
+
+/** Shift+Tab order: Default → Plan → Goal → Default (skipping Plan when unsupported). */
+export function nextInteractionMode(
+  mode: ProviderInteractionMode,
+  options?: { readonly planSupported?: boolean },
+): ProviderInteractionMode {
+  const modes: ReadonlyArray<ProviderInteractionMode> =
+    options?.planSupported === false ? ["default", "goal"] : MATTER_INTERACTION_MODES;
+  const index = modes.indexOf(mode);
+  return modes[(index + 1) % modes.length] ?? "default";
 }
 
 /**
@@ -128,10 +140,12 @@ export function resolveInteractionModeSend(input: {
   readonly prompt: string;
   readonly nativeGoals: boolean;
   readonly attachmentCount: number;
+  readonly planSupported?: boolean;
 }): MatterInteractionModeSend | null {
   const match = MODE_COMMAND.exec(input.prompt);
   if (match === null) return null;
   const mode = match[1]!.toLowerCase() as ProviderInteractionMode;
+  if (mode === "plan" && input.planSupported === false) return null;
   const rest = (match[2] ?? "").trim();
   if (mode === "goal" && input.nativeGoals) {
     // The provider runs its own goal; only setting an objective also puts the thread in Goal mode.
@@ -177,6 +191,7 @@ export function resolveMatterModeSend(input: {
   readonly bypass: boolean;
   readonly editingQueuedMessage: boolean;
   readonly interactionMode: ProviderInteractionMode;
+  readonly planSupported?: boolean;
   /** The composer's provider runs `/goal`, so `/goal clear` and friends go to it as typed. */
   readonly nativeGoals: boolean;
   /** The thread already runs a native goal, so Goal prompts steer it instead of starting one. */
@@ -261,6 +276,8 @@ export function latestProposedPlan(
 export function resolveComposerInteractionMode(
   composerMode: ProviderInteractionMode | null | undefined,
   threadMode: ProviderInteractionMode | null | undefined,
+  options?: { readonly planSupported?: boolean },
 ): ProviderInteractionMode {
-  return composerMode ?? threadMode ?? "default";
+  const mode = composerMode ?? threadMode ?? "default";
+  return mode === "plan" && options?.planSupported === false ? "default" : mode;
 }

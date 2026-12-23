@@ -863,3 +863,45 @@ export function voiceRuntimeSessionInput(state: VoiceRuntimeState) {
     mode: state.mode,
   } as const;
 }
+
+/** Which of Voice Mode's keys a machine has. */
+export interface VoiceModeKeys {
+  readonly deepgram: boolean;
+  readonly elevenlabs: boolean;
+  readonly llm: boolean;
+}
+
+/** Reads a machine's `/tts-info`. A server too old to report `llmAvailable` counts as having it. */
+export function voiceModeKeys(info: {
+  readonly deepgramAvailable?: boolean | undefined;
+  readonly elevenlabsAvailable?: boolean | undefined;
+  readonly llmAvailable?: boolean | undefined;
+}): VoiceModeKeys {
+  return {
+    deepgram: info.deepgramAvailable === true,
+    elevenlabs: info.elevenlabsAvailable === true,
+    llm: info.llmAvailable !== false,
+  };
+}
+
+/**
+ * Whether Voice Mode can hold a conversation, so clients offer it only then. The native runtime
+ * (Mac app, iOS) refuses to start without all three keys. The browser and Android sessions answer
+ * through a signed-in provider and speak with whatever voice there is, so they only have to hear.
+ */
+export function voiceModeWorks(input: {
+  readonly keys: VoiceModeKeys | null;
+  readonly nativeRuntime: boolean;
+  /** Speech-to-text set up without Deepgram, where the session can use it. */
+  readonly otherSpeechToText?: boolean;
+}): boolean {
+  const { keys } = input;
+  if (keys === null) return false;
+  if (input.nativeRuntime) return keys.deepgram && keys.elevenlabs && keys.llm;
+  return keys.deepgram || input.otherSpeechToText === true;
+}
+
+/** The voice server's answer when a key is missing: setup fixes it, trying again doesn't. */
+export function isVoiceKeyMissingError(detail: string | null): boolean {
+  return detail !== null && /^Voice Mode needs a .+ key\.$/.test(detail);
+}

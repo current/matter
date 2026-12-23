@@ -211,9 +211,8 @@ html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) 
   border-radius: 13px;
 }
 
-/* Paint the raised card surface on ::before at z-index: -2 inside .mts's stacking context so
-   .msr-morph-pill (z-index: -1) glides above the card surface and below row icons and labels,
-   and expand/collapse can fade the card via composited opacity without animating box-shadow. */
+/* Paint the raised card surface on ::before at z-index: -2 inside .mts's stacking context, below
+   the row icons and labels, so expand/collapse can fade the card via composited opacity without animating box-shadow. */
 .mts .mts-nav::before {
   position: absolute;
   inset: 0;

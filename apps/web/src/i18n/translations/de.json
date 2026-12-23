@@ -2429,7 +2429,6 @@
   "165ebb46ce42ec2e": "Zuerst nachfragen",
   "1665f300c7036112": "Skalierung von Bildanhängen auf Standard zurücksetzen",
   "16686b85fec51704": "Systemstimmen",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Distribution wechseln",
   "166b6715f3b3c17d": [
     [
@@ -3600,7 +3599,6 @@
   "208b09bf47d09af2": "Detached HEAD: Checke vor dem Pushen einen Branch aus.",
   "208c11b4d2ec5097": "Ei",
   "208cd56005579019": "Vorgeschlagene Routinen",
-  "2090bb974ae2d254": "Diese Adresse funktioniert nur auf diesem Gerät. Sende stattdessen eine Kopie.",
   "2095109f28cf40e5": "Videovorschau nicht verfügbar",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "20b614f675f533d3": ["", ["date"], " archiviert"],
@@ -4964,14 +4962,6 @@
   "2d3081454819881e": ["Wartet auf Hintergrundarbeit für ", ["duration"]],
   "2d32b09cd64362e8": "Sättigen",
   "2d388b5fe6a02fcc": "Auto-Merge konnte nicht aktiviert werden",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " wechselt zwischen den Modi"
-  ],
   "2d3bdacf1809c3b9": "Artefaktbereich vergrößern",
   "2d3d7b18b952105e": "Agentensitzung neu starten",
   "2d426f2964867a62": "Seltene Ligaturen",
@@ -7561,7 +7551,6 @@
   "4013359d1e4b68ef": "Weiterleitungs-URL der ChatGPT-Anmeldung",
   "40149cfc72f02040": "Projekt konnte nicht archiviert werden",
   "4014c9f0505a6337": "Informationen zur Netzwerkfreigabe sind nicht verfügbar.",
-  "40276d9984db087f": "Eine Designfläche neben Ihren Chats. Agenten erstellen Layouts, die Sie bearbeiten, kommentieren und exportieren können.",
   "4028a06ca7011326": "Update heruntergeladen. Klicke zum Neustarten und Installieren.",
   "402b33ad4cdd5fbf": "Ressourcenmesswerte der Prozesse werden erfasst...",
   "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
@@ -21858,7 +21847,6 @@
   "b628f596e7e9e45d": "Aktualisiere T3 Code in dieser Umgebung, um sie umzubenennen.",
   "b62fb1454a000d47": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Unter Omarchy verwende deine eigene Bindings-Datei, nicht die Standarddatei.",
   "b63ba0d4a47b501a": "Antwort nicht bestätigt",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Akzentfarbe ändern",
   "b64bad46b0393fcc": "Lauf lesen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
@@ -23455,7 +23443,7 @@
   "c4828c33d09ed09c": "Vorwärts",
   "c484ae70b4ee7e0e": "Sprachanzeige",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
-  "46e0327bbd08bd66": "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
@@ -30866,6 +30854,111 @@
   "d081e3732b61a373": "Schlüssel oder Passwort hinzufügen, außerhalb des Chats gespeichert",
   "ddadb39f4b251309": [["count"], "+ Dateien"],
   "8d152cc8a5489b5d": "Wert",
+  "b3eb410754b49c9c": ["In ", ["provider"], " nicht verfügbar"],
+  "91d32b11bf145cf1": "Für diesen Agenten nicht verfügbar",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " wechselt zwischen den Modi"
+  ],
+  "700c4896c89f202a": "beta orchestrate orchestrieren delegieren subagenten plan entscheidungen",
+  "93556eee9e4bef85": "Fügt Orchestrate zum Modusmenü des Eingabefelds hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Threads, die bereits orchestrieren, laufen weiter, wenn dies aus ist.",
+  "851798a4c85015c2": "Wird geprüft",
+  "adc003d6e642b346": "Lege eine öffentliche URL fest oder starte Tailscale",
+  "7e4bdcca2815159e": "Füge das Auth-Token hinzu",
+  "f2e0e1eaf51a7e36": "Füge das API-Token hinzu",
+  "3b5d25b31fbf05ec": "Zeigt Add-ons, die noch nicht für alle bereit sind, etwa Grok Bot und Aside, unter Bots & Erweiterungen. Jedes bleibt aus, bis du es einschaltest. Add-ons, die du schon nutzt, stehen immer in der Liste.",
+  "618967f3bd35af4b": "Weitere Add-ons",
+  "39986fa96e310bfd": "beta experimentell verborgen add-ons erweiterungen grok bot devin aside anrufe",
+  "dcc1b3eae1dba001": "Eine Designfläche neben Ihren Chats. Agenten erstellen Layouts, die Sie bearbeiten, kommentieren und exportieren können. Funktioniert am besten in der Mac-App.",
+  "d060e58d4df2e285": "Committen und pushen",
+  "317283e7caa24c00": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfrage erstellen",
+        "mr": "Merge Request erstellen",
+        "other": "Pull Request erstellen"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nichts zu committen.",
+  "381d3fc0c1cc7381": "Änderungen dieser Runde ansehen",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Datei",
+        "other": [["count"], " Dateien"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " neue Eingabe, ",
+    ["output"],
+    " Ausgabe. ",
+    ["cached"],
+    " aus dem Cache nicht mitgezählt."
+  ],
+  "e6851caa55ea9304": [["input"], " Eingabe, ", ["output"], " Ausgabe"],
+  "c777dcec7fc957e8": [["tokens"], " Tokens"],
+  "03a0fba4ba071078": "dateien geändert diff tokens verbraucht zeit zusammenfassung",
+  "e2f428241c12f53a": "Zeigt unter der Antwort, welche Dateien eine abgeschlossene Runde geändert und wie viele Tokens sie verbraucht hat. Klicke auf die Dateien, um den Diff dieser Runde zu sehen.",
+  "b844114f33955082": "„Änderungen nach jeder Runde“ auf Standard zurücksetzen",
+  "722da9d9164ed50c": "Änderungen nach jeder Runde",
+  "00305f5d8de99b40": "Ich höre zu…",
+  "b212e45c727e87ec": "Leuchten",
+  "e57b489a50819a61": "Gerastert",
+  "b338e289c884d4af": "Aus",
+  "fe60c53f4648c9c4": "Licht, das beim Diktieren mit deiner Stimme im Eingabefeld aufsteigt. „Aus“ zeigt stattdessen die kleine Wellenform darüber.",
+  "6cdef3b4c73db1ce": "Diktierleuchten auf Standard zurücksetzen",
+  "20195442b4e5b9fe": "Diktierleuchten",
+  "c29443cf02d905d6": "Schlüssel holen",
+  "0805e6fab52a8d1a": "OpenRouter-API-Schlüssel gespeichert.",
+  "859478d8890b142d": "OpenRouter-API-Schlüssel entfernt.",
+  "ce77f51a08b02324": "Der OpenRouter-API-Schlüssel konnte nicht gespeichert werden.",
+  "6948e839a1186f23": "Benötigt drei Schlüssel: ElevenLabs, Deepgram und OpenRouter. Dauert etwa 5 Minuten. Die Schaltfläche erscheint nach der Einrichtung in deinen Chats.",
+  "2235bbaee4fe7e4d": "Einrichten",
+  "4cf91bdd80cd933e": "Dem Sprachmodus fehlt ein Schlüssel.",
+  "d8575865b8df11ea": "Einrichten",
+  "13f12e324c9924b2": "OpenRouter-API-Schlüssel",
+  "306821feca68a826": "Betreibt das Modell, das dir im Sprachmodus antwortet. Diktat und Vorlesen auf diesem Gerät nutzen denselben Schlüssel.",
+  "fd64372b861751da": "OpenRouter-API-Schlüssel einfügen",
+  "f9308caf4cafaded": "Matter Island zeigt sie an der Notch statt als Banner. Das Dock-Badge zählt sie weiterhin.",
+  "10c07c94093a4d82": "Die Kopie konnte nicht erstellt werden. Versuche es erneut.",
+  "f39cda35a7fa61c3": [
+    "Nur wer ",
+    ["host"],
+    " erreichen kann, kann diesen Link öffnen. Diese Personen sehen jede gespeicherte Version, auch Änderungen von Bots und Routinen. Der Zugriff endet nach 7 Tagen oder wenn du die Freigabe beendest."
+  ],
+  "edbcc263f35d904f": "Kopie senden",
+  "18a8a8d731807cb1": "Zum Teilen ist eine öffentliche Adresse nötig",
+  "3c4bb09bab2eae27": "Ein hier erstellter Link würde sich nur auf diesem Computer öffnen. Richte eine Adresse ein, die andere erreichen können, oder sende eine Kopie.",
+  "3c62fd597f8aa03a": [
+    "Nur wer ",
+    ["host"],
+    " erreichen kann, kann diesen Link öffnen. Er enthält auch künftige Änderungen, bis er abläuft oder du ihn widerrufst."
+  ],
+  "06dd806e8fc554a7": "Links, die du aus diesem Thread geteilt hast, funktionieren dann nicht mehr.",
+  "b8c1c46defe7d7d1": "Links, die du aus diesen Threads geteilt hast, funktionieren dann nicht mehr.",
+  "d46256a7f892515a": "Bis ich ihn beende",
+  "012f5991cad24934": ["Endet: ", ["when"]],
+  "a8f0d888acf42fb5": "Alle mit diesem Link können in diesem Thread mitarbeiten, bis er abläuft oder du die Freigabe beendest.",
+  "a41e8695cf193635": "Wie lange der Link gilt",
+  "52b719b657758475": ["Noch ", ["days"], " T."],
+  "e2eda3619661f16f": "1 Tag",
+  "ecea5473fad0b6d2": "Link gilt",
+  "ec4c2fa23944ea1d": "Er ist abgelaufen. Bitte den Besitzer um einen neuen Link.",
+  "aede122eac89699e": "Alle mit diesem Link können diesen Thread ansehen, bis er abläuft oder du die Freigabe beendest.",
   "3a75b5fecfde6291": "Versionen konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
   "3192ef91b1ad79c9": "Um 90° im Uhrzeigersinn drehen (Alt für gegen den Uhrzeigersinn)",
   "53e6fce9e8c71058": "Es gibt noch keine Stable-Version. Bis zur ersten kommen Updates über Nightly.",

@@ -20709,5 +20709,21 @@
   "624eea0e74492d5d": "Ten plik otwiera się w przeglądarce plików.",
   "6d55f7af5d5b5d2c": "Otwórz",
   "8d152cc8a5489b5d": "Wartość",
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]]
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
+  "b3eb410754b49c9c": ["Niedostępne w ", ["provider"]],
+  "91d32b11bf145cf1": "Niedostępne dla tego agenta",
+  "13523a9282cd9ed6": "orkiestracja",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Dodaje Orchestrate do menu + czatu. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Czaty, które już go używają, działają dalej po wyłączeniu.",
+  "95d1fefd952cec4a": "Tryb głosowy wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Dodaj je w Matter na komputerze, w Ustawieniach, w sekcji Głos. Zajmuje to około 5 minut. Po konfiguracji przycisk pojawi się tutaj.",
+  "06dd806e8fc554a7": "Linki udostępnione z tego wątku przestaną działać.",
+  "b8c1c46defe7d7d1": "Linki udostępnione z tych wątków przestaną działać.",
+  "8c0c8474a2a3b478": "Link działa",
+  "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "e2eda3619661f16f": "1 dzień",
+  "31d67745f32ff01e": "7 dni",
+  "034099202926ab1d": "30 dni",
+  "d46256a7f892515a": "Dopóki tego nie zatrzymam",
+  "012f5991cad24934": ["Koniec: ", ["when"]],
+  "a8f0d888acf42fb5": "Każdy, kto ma ten link, może współpracować w tym wątku, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania."
 }

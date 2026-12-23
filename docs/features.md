@@ -50,7 +50,7 @@ Switch modes with `Shift+Tab`, the mode menu in the model picker, or `/plan`, `/
 
 - In plan mode the agent uses its provider's own plan mode. The plan arrives as a card with its to-dos and an Approve button. Approving automatically after 30 seconds is optional.
 - In goal mode you describe an outcome. Codex, Claude, OpenCode and Antigravity run it as their own `/goal`.
-- Orchestrate is a switch per thread, in the mode menu or with `/orchestrate`. The agent plans and delegates to subagents instead of editing files itself. Each message you send is listed under Your asks until the agent has dealt with it.
+- Orchestrate is experimental and off until you turn it on in Settings → Labs. It is then a switch per thread, in the mode menu or with `/orchestrate`. The agent plans and delegates to subagents instead of editing files itself. Each message you send is listed under Your asks until the agent has dealt with it.
 
 ## Accounts and usage
 
@@ -58,6 +58,7 @@ Switch modes with `Shift+Tab`, the mode menu in the model picker, or `/plan`, `/
 - When an account runs out, work can move to another one. Accounts you exclude are skipped.
 - The status bar shows each provider's tightest limit. Click one for every account's limits and reset times.
 - Running subagents, background commands, servers and automations are listed above the composer.
+- Under a finished turn's reply you see the files it changed and the tokens it used. Click the files to open that turn's diff. Settings → Chat turns this on or off.
 
 ## Tasks
 
@@ -69,14 +70,16 @@ Switch modes with `Shift+Tab`, the mode menu in the model picker, or `/plan`, `/
   </picture>
 </p>
 
-Tasks is a list and Kanban board shared by every device connected to the same machine. Open it from the sidebar, the command palette or `/tasks`. Start opens an agent thread with the provider, model, project and workspace you pick, and the card shows what that thread is doing. Tasks whose thread is waiting on you move to Awaiting you. Agents can add follow-ups to the board.
+Tasks is a list and Kanban board shared by every device connected to the same machine. Open it from the sidebar, the command palette or `/tasks`. Start opens an agent thread with the provider, model, project and workspace you pick, and the card shows what that thread is doing. A task opens beside the list or board, which makes room for it. Tasks whose thread is waiting on you move to Awaiting you. Agents can add follow-ups to the board.
 
 ## Chat
 
 - Turn on **Settings → Threads → Suggest next prompt** and the empty composer suggests your likely next message after each turn. Press `Tab` or `→` to use it.
 - Send a follow-up while Claude is working and you get a quick answer from the conversation so far. The work carries on and your message still goes through.
+- While you dictate, light rises in the composer with your voice. **Settings → Appearance → Dictation glow** switches it to a dithered look or off.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
+- The Commit button in the chat header commits, commits and pushes, or opens a pull request. It goes quiet when there is nothing to commit.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.
 - Artifacts are documents and app previews you can open from a chat, edit, compare across versions and share with a link.
@@ -101,7 +104,7 @@ The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-
 
 Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it. Turn it on from the welcome page or Settings → Notifications.
 
-Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhone. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
+Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
 
 ## Bots
 
@@ -117,7 +120,7 @@ Bots are an add-on: agents that keep their own memory and stay around between ta
 
 ## Matter Design
 
-Matter Design is an add-on with a local design canvas beside your chats. Agents draw frames that you can edit, comment on and export. It has design tokens with modes, components with variants, breakpoints, motion you can export as video, shaders and clickable prototypes. You can hand a frame to a coding thread, compare it with the running page, or turn a preview page into editable layers. It runs on your own machine and only downloads fonts, from Google Fonts.
+Matter Design is a beta add-on with a local design canvas beside your chats. It works best in the Mac app; Safari and Firefox still have gaps, and the phone app is for viewing and comments. Agents draw frames that you can edit, comment on and export. It has design tokens with modes, components with variants, breakpoints, motion you can export as video, shaders and clickable prototypes. You can hand a frame to a coding thread, compare it with the running page, or turn a preview page into editable layers. It runs on your own machine and only downloads fonts, from Google Fonts.
 
 ## Other add-ons
 
@@ -126,10 +129,7 @@ Add-ons are off by default in Settings → Add-ons. One that is off shows nothin
 | Add-on                              | What it adds                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------- |
 | Claude Cloud                        | claude.ai cloud sessions as threads. Agents can move heavy builds and tests there |
-| Phone Calls                         | Agents call US businesses for you. You approve each call and can take it over     |
-| Aside                               | The Aside browser's agent chats, on Mac and iPhone                                |
 | Bot Email, Slack, Telegram, Discord | An email inbox for each bot, and your bots in those chat apps                     |
-| Grok Bot, Devin Bot                 | Your existing Grok and Devin bots in the sidebar                                  |
 
 ## Privacy
 

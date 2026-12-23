@@ -3,6 +3,7 @@ import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { useIslandHandlesThreadBanners } from "../../island/islandNotifications";
 import {
   hasDesktopNotifications,
   hasNotificationSound,
@@ -19,6 +20,7 @@ export function NotificationSettings() {
   const gt = useGT();
   const m = useMessages();
   const mode = useScopedSettings((settings) => settings.notificationMode);
+  const islandHandlesBanners = useIslandHandlesThreadBanners();
   const updateSettings = useUpdateScopedSettings();
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -27,7 +29,10 @@ export function NotificationSettings() {
     <SettingsRow
       {...searchableSetting("thread-notifications")}
       description={
-        permissionMessage ?? gt`Get notified when a thread finishes, fails, or needs you.`
+        permissionMessage ??
+        (hasDesktopNotifications(mode) && islandHandlesBanners
+          ? gt`Matter Island shows these at the notch instead of a banner. The Dock badge still counts them.`
+          : gt`Get notified when a thread finishes, fails, or needs you.`)
       }
       resetAction={
         mode !== DEFAULT_UNIFIED_SETTINGS.notificationMode ? (

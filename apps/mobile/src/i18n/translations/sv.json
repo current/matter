@@ -19431,5 +19431,21 @@
   "624eea0e74492d5d": "Den här filen öppnas i filvisaren.",
   "6d55f7af5d5b5d2c": "Öppna",
   "8d152cc8a5489b5d": "Värde",
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "b3eb410754b49c9c": ["Inte tillgängligt i ", ["provider"]],
+  "91d32b11bf145cf1": "Inte tillgängligt för den här agenten",
+  "13523a9282cd9ed6": "orkestrera",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Lägger till Orchestrate i en chatts +-meny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Chattar som redan orkestrerar fortsätter när detta är av.",
+  "95d1fefd952cec4a": "Röstläget kräver tre nycklar: ElevenLabs, Deepgram och OpenRouter. Lägg till dem i Matter på datorn under Inställningar, Röst. Det tar ungefär 5 minuter. Knappen visas här efter konfigurationen.",
+  "06dd806e8fc554a7": "Länkar som du har delat från den här tråden slutar fungera.",
+  "b8c1c46defe7d7d1": "Länkar som du har delat från de här trådarna slutar fungera.",
+  "8c0c8474a2a3b478": "Länken gäller",
+  "aede122eac89699e": "Alla med den här länken kan visa tråden tills den går ut eller du slutar dela.",
+  "e2eda3619661f16f": "1 dag",
+  "31d67745f32ff01e": "7 dagar",
+  "034099202926ab1d": "30 dagar",
+  "d46256a7f892515a": "Tills jag stoppar den",
+  "012f5991cad24934": ["Slutar ", ["when"]],
+  "a8f0d888acf42fb5": "Alla med den här länken kan samarbeta i tråden tills den går ut eller du slutar dela."
 }

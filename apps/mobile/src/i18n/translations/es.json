@@ -19587,5 +19587,21 @@
   "624eea0e74492d5d": "Este archivo se abre en el visor de archivos.",
   "6d55f7af5d5b5d2c": "Abrir",
   "8d152cc8a5489b5d": "Valor",
-  "69b9a667f6add019": ["Referencia en ", ["source"]]
+  "69b9a667f6add019": ["Referencia en ", ["source"]],
+  "b3eb410754b49c9c": ["No disponible en ", ["provider"]],
+  "91d32b11bf145cf1": "No disponible para este agente",
+  "13523a9282cd9ed6": "orquestar",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Añade Orchestrate al menú + de un chat. El agente planifica, reparte el trabajo entre subagentes y vuelve a ti con las decisiones. Los chats que ya orquestan siguen igual cuando esto está desactivado.",
+  "95d1fefd952cec4a": "El modo de voz necesita tres claves: ElevenLabs, Deepgram y OpenRouter. Añádelas en Matter en tu ordenador, en Configuración, Voz. Tarda unos 5 minutos. El botón aparece aquí tras la configuración.",
+  "06dd806e8fc554a7": "Los enlaces que compartiste desde este hilo dejarán de funcionar.",
+  "b8c1c46defe7d7d1": "Los enlaces que compartiste desde estos hilos dejarán de funcionar.",
+  "8c0c8474a2a3b478": "Duración del enlace",
+  "aede122eac89699e": "Cualquier persona con este enlace puede ver este hilo hasta que caduque o dejes de compartir.",
+  "e2eda3619661f16f": "1 día",
+  "31d67745f32ff01e": "7 días",
+  "034099202926ab1d": "30 días",
+  "d46256a7f892515a": "Hasta que yo lo detenga",
+  "012f5991cad24934": ["Termina: ", ["when"]],
+  "a8f0d888acf42fb5": "Cualquier persona con este enlace puede colaborar en este hilo hasta que caduque o dejes de compartir."
 }

@@ -52,7 +52,7 @@ import {
 } from "./ThreadNotificationCoordinator.logic";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
-import { getIslandSettings } from "../island/islandSettingsStore";
+import { islandHandlesThreadBanners } from "../island/islandNotifications";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectSnapshots,
@@ -97,7 +97,7 @@ export function startThreadNotifications(
     {
       environmentId: EnvironmentId;
       threadId: ThreadId;
-      notification: Notification;
+      notification: Notification | null;
       visitedAtMs: number;
     }
   >();
@@ -112,10 +112,10 @@ export function startThreadNotifications(
   const trackNotification = (
     environmentId: EnvironmentId,
     thread: EnvironmentThreadShell,
-    notification: Notification,
+    notification: Notification | null,
   ) => {
     const tag = threadNotificationTag(environmentId, thread.id);
-    pending.get(tag)?.notification.close();
+    pending.get(tag)?.notification?.close();
     pending.set(tag, {
       environmentId,
       threadId: thread.id,
@@ -129,7 +129,7 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     const entry = pending.get(tag);
     if (entry === undefined || !(visitedAtMs(thread) > entry.visitedAtMs)) return;
-    entry.notification.close();
+    entry.notification?.close();
     pending.delete(tag);
     setNotificationBadge(pending.size);
   };
@@ -178,13 +178,13 @@ export function startThreadNotifications(
     const count = pending.size;
     for (const [tag, entry] of pending) {
       if (!shouldClose(threadKey(entry))) continue;
-      entry.notification.close();
+      entry.notification?.close();
       pending.delete(tag);
     }
     if (count !== pending.size) setNotificationBadge(pending.size);
   };
   const clearPending = () => {
-    for (const { notification } of pending.values()) notification.close();
+    for (const { notification } of pending.values()) notification?.close();
     pending.clear();
     setNotificationBadge(0);
   };
@@ -274,14 +274,14 @@ export function startThreadNotifications(
     }
     if (
       !hasDesktopNotifications(mode) ||
-      (window.desktopBridge?.island &&
-        getIslandSettings().enabled &&
-        getIslandSettings().showNotifications) ||
-      (document.visibilityState === "visible" && document.hasFocus()) ||
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted"
+      (document.visibilityState === "visible" && document.hasFocus())
     )
       return;
+    if (islandHandlesThreadBanners()) {
+      trackNotification(environmentId, thread, null);
+      return;
+    }
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     const windows = isWindowsPlatform(navigator.platform);
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
@@ -549,7 +549,7 @@ export function startThreadNotifications(
     const count = pending.size;
     for (const [tag, entry] of pending) {
       if (activeIds.has(entry.environmentId)) continue;
-      entry.notification.close();
+      entry.notification?.close();
       pending.delete(tag);
     }
     if (count !== pending.size) setNotificationBadge(pending.size);

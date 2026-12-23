@@ -475,7 +475,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/addons",
     searchTerms: [
       msg(
-        "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+        "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
       ),
     ],
   },
@@ -832,6 +832,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["model picker multi account indicator badge provider"],
   },
   {
+    id: "matter-dictation-glow",
+    title: msg("Dictation glow"),
+    to: "/settings/appearance",
+    searchTerms: ["voice microphone dictate composer waveform dithered pixels listening"],
+  },
+  {
     id: "matter-gooey-voice",
     title: msg("Gooey voice button"),
     to: "/settings/appearance",
@@ -860,6 +866,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Scroll to new messages"),
     to: "/settings/chat",
     searchTerms: ["send to top scroll anchor composer chat message"],
+  },
+  {
+    id: "matter-turn-summary",
+    title: msg("What changed after each turn"),
+    to: "/settings/chat",
+    searchTerms: [msg("files changed diff tokens used time summary")],
   },
   {
     id: "diff-color-scheme",
@@ -1155,6 +1167,19 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
+  },
+  {
+    id: "matter-held-back-addons",
+    title: msg("More add-ons"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta experimental hidden add-ons addons grok bot devin aside phone calls")],
+  },
+  {
+    id: "matter-orchestrate",
+    title: msg("Orchestrate"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta orchestrate orchestrator delegate subagents lead plan decisions")],
   },
   {
     id: "matter-shared-mcp",

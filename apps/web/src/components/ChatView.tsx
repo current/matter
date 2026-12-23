@@ -4151,6 +4151,7 @@ export default function ChatView(props: ChatViewProps) {
       )
     : null;
   const artifacts = useChatArtifacts({
+    environmentId: activeThreadRef?.environmentId ?? null,
     config: artifactConfig,
     threadKey: activeThreadKey,
     threadId:

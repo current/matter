@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { guestLinkEndsText } from "@t3tools/client-runtime/matter/guest-link-end";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -16,10 +17,11 @@ import {
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { useDeadlinePassed } from "../../lib/useDeadlinePassed.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads.ts";
@@ -69,18 +71,7 @@ export function ThreadGuestShareBar(props: {
   const m = useMessages();
   const share = useThreadGuestShare(threadRef);
   const [busy, setBusy] = useState(false);
-  const [expiredAt, setExpiredAt] = useState<string | null>(null);
-  const expiresAt = share?.expiresAt;
-
-  useEffect(() => {
-    if (!expiresAt) return;
-    const timer = setTimeout(
-      () => setExpiredAt(expiresAt),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
-
+  const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
   if (!share) return null;
   const disabled = busy || !props.canOperateThread;
   const participants = guestShareParticipants(share);
@@ -132,17 +123,13 @@ export function ThreadGuestShareBar(props: {
         iosRenderer="label"
         layout={{ flex: 1, minWidth: 0 }}
       >
-        {`${
-          expiredAt !== null && expiredAt === share.expiresAt
-            ? m(msg("Guest link expired"))
-            : participantSummary
-        }${
+        {`${expired ? m(msg("Guest link expired")) : participantSummary}${
           share.access === "full"
             ? ` · ${m(msg({ context: "guest link access level" })`Full access`)}`
             : share.access === "view"
               ? ` · ${m(msg({ context: "guest link access level" })`Can view`)}`
               : ""
-        }`}
+        }${share.expiresAt === null || expired ? "" : ` · ${guestLinkEndsText(share.expiresAt, m, {})}`}`}
       </Text>
       <Button
         label={m(msg("Stop sharing"))}

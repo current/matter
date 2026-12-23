@@ -2414,7 +2414,6 @@
   "165ebb46ce42ec2e": "Fråga först",
   "1665f300c7036112": "Återställ storleksändring av bifogade bilder till standard",
   "16686b85fec51704": "Systemröster",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Byt distribution",
   "166b6715f3b3c17d": [
     [
@@ -3587,7 +3586,6 @@
   "208b09bf47d09af2": "Frånkopplat HEAD: checka ut en gren innan du pushar.",
   "208c11b4d2ec5097": "Ägg",
   "208cd56005579019": "Föreslagna rutiner",
-  "2090bb974ae2d254": "Den här adressen fungerar bara på den här enheten. Skicka en kopia i stället.",
   "2095109f28cf40e5": "Videoförhandsvisning är inte tillgänglig",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "20b614f675f533d3": ["Arkiverade ", ["date"]],
@@ -4949,14 +4947,6 @@
   "2d3081454819881e": ["Väntar på bakgrundsarbete för ", ["duration"]],
   "2d32b09cd64362e8": "Mätta",
   "2d388b5fe6a02fcc": "Kunde inte aktivera automatisk merge",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " växlar mellan lägen"
-  ],
   "2d3bdacf1809c3b9": "Förstora artefaktpanelen",
   "2d3d7b18b952105e": "Starta om agentsessionen",
   "2d426f2964867a62": "Ovanliga ligaturer",
@@ -7502,7 +7492,6 @@
   "4013359d1e4b68ef": "Omdirigerings-URL för ChatGPT-inloggning",
   "40149cfc72f02040": "Kunde inte arkivera projektet",
   "4014c9f0505a6337": "Information om nätverksexponering är inte tillgänglig.",
-  "40276d9984db087f": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera.",
   "4028a06ca7011326": "Uppdateringen har laddats ned. Klicka för att starta om och installera.",
   "402b33ad4cdd5fbf": "Samlar in resurssampel för processer...",
   "4032a03ee5301037": "Den sparade anslutningen och dess autentiseringsuppgifter tas bort från den här miljön.",
@@ -21674,7 +21663,6 @@
   "b628f596e7e9e45d": "Uppdatera T3 Code i den här miljön för att byta namn på den.",
   "b62fb1454a000d47": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. På Omarchy använder du din egen bindningsfil, inte dess standardfil.",
   "b63ba0d4a47b501a": "Svaret har inte bekräftats",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Ändra accentfärg",
   "b64bad46b0393fcc": "läs körningen",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
@@ -23234,7 +23222,7 @@
   "c4828c33d09ed09c": "Gå framåt",
   "c484ae70b4ee7e0e": "Visuell röstindikator",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
-  "46e0327bbd08bd66": "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
@@ -30556,6 +30544,112 @@
   "d081e3732b61a373": "Lägg till en nyckel eller ett lösenord, hålls utanför chatten",
   "ddadb39f4b251309": [["count"], "+ filer"],
   "8d152cc8a5489b5d": "Värde",
+  "b3eb410754b49c9c": ["Inte tillgängligt i ", ["provider"]],
+  "91d32b11bf145cf1": "Inte tillgängligt för den här agenten",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " växlar mellan lägen"
+  ],
+  "700c4896c89f202a": "beta orchestrate orkestrera delegera underagenter plan beslut",
+  "93556eee9e4bef85": "Lägger till Orchestrate i skrivfältets lägesmeny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Trådar som redan orkestrerar fortsätter när detta är av.",
+  "851798a4c85015c2": "Kontrollerar",
+  "adc003d6e642b346": "Ange en offentlig URL eller starta Tailscale",
+  "7e4bdcca2815159e": "Lägg till autentiseringstoken",
+  "f2e0e1eaf51a7e36": "Lägg till API-token",
+  "3b5d25b31fbf05ec": "Visar tillägg som inte är klara för alla än, till exempel Grok Bot och Aside, under Bottar och tillägg. Vart och ett är av tills du slår på det. De du redan använder visas alltid.",
+  "618967f3bd35af4b": "Fler tillägg",
+  "39986fa96e310bfd": "beta experimentell dolda tillägg grok bot devin aside samtal",
+  "dcc1b3eae1dba001": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera. Fungerar bäst i Mac-appen.",
+  "d060e58d4df2e285": "Committa och pusha",
+  "317283e7caa24c00": [
+    "Skapa ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Inget att committa.",
+  "381d3fc0c1cc7381": "Se vad den här omgången ändrade",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fil",
+        "other": [["count"], " filer"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " ny indata, ",
+    ["output"],
+    " utdata. ",
+    ["cached"],
+    " som lästs från cacheminnet räknas inte."
+  ],
+  "e6851caa55ea9304": [["input"], " indata, ", ["output"], " utdata"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "ändrade filer diff använda tokens tid sammanfattning",
+  "e2f428241c12f53a": "Visar under svaret vilka filer en slutförd omgång ändrade och hur många tokens den använde. Klicka på filerna för att se omgångens diff.",
+  "b844114f33955082": "Återställ ”Ändringar efter varje omgång” till standard",
+  "722da9d9164ed50c": "Ändringar efter varje omgång",
+  "00305f5d8de99b40": "Lyssnar…",
+  "b212e45c727e87ec": "Glöd",
+  "e57b489a50819a61": "Rastrerad",
+  "b338e289c884d4af": "Av",
+  "fe60c53f4648c9c4": "Ljus som stiger i meddelandefältet med din röst när du dikterar. Av visar i stället den lilla vågformen ovanför.",
+  "6cdef3b4c73db1ce": "Återställ dikteringsglöden till standard",
+  "20195442b4e5b9fe": "Dikteringsglöd",
+  "c29443cf02d905d6": "Skaffa en nyckel",
+  "0805e6fab52a8d1a": "API-nyckeln för OpenRouter sparades.",
+  "859478d8890b142d": "API-nyckeln för OpenRouter togs bort.",
+  "ce77f51a08b02324": "Det gick inte att spara API-nyckeln för OpenRouter.",
+  "6948e839a1186f23": "Kräver tre nycklar: ElevenLabs, Deepgram och OpenRouter. Tar ungefär 5 minuter. Knappen visas i dina chattar efter konfigurationen.",
+  "2235bbaee4fe7e4d": "Konfigurera",
+  "4cf91bdd80cd933e": "Röstläget saknar en nyckel.",
+  "d8575865b8df11ea": "Konfigurera",
+  "13f12e324c9924b2": "API-nyckel för OpenRouter",
+  "306821feca68a826": "Kör modellen som svarar dig i röstläget. Diktering och uppläsning på den här datorn använder samma nyckel.",
+  "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter",
+  "f9308caf4cafaded": "Matter Island visar dem vid notchen i stället för som banner. Dock-märket räknar dem fortfarande.",
+  "10c07c94093a4d82": "Det gick inte att skapa en kopia. Försök igen.",
+  "f39cda35a7fa61c3": [
+    "Bara de som kan nå ",
+    ["host"],
+    " kan öppna länken. De ser varje version som sparas, även ändringar från botar och rutiner. Åtkomsten upphör efter 7 dagar eller när du slutar dela."
+  ],
+  "edbcc263f35d904f": "Skicka en kopia",
+  "18a8a8d731807cb1": "Delning kräver en offentlig adress",
+  "3c4bb09bab2eae27": "En länk som skapas här skulle bara öppnas på den här datorn. Konfigurera en adress som andra kan nå eller skicka en kopia.",
+  "3c62fd597f8aa03a": [
+    "Bara de som kan nå ",
+    ["host"],
+    " kan öppna länken. Den omfattar framtida ändringar tills den går ut eller du återkallar den."
+  ],
+  "06dd806e8fc554a7": "Länkar som du har delat från den här tråden slutar fungera.",
+  "b8c1c46defe7d7d1": "Länkar som du har delat från de här trådarna slutar fungera.",
+  "d46256a7f892515a": "Tills jag stoppar den",
+  "012f5991cad24934": ["Slutar ", ["when"]],
+  "a8f0d888acf42fb5": "Alla med den här länken kan samarbeta i tråden tills den går ut eller du slutar dela.",
+  "a41e8695cf193635": "Hur länge länken gäller",
+  "52b719b657758475": [["days"], " d kvar"],
+  "e2eda3619661f16f": "1 dag",
+  "ecea5473fad0b6d2": "Länken gäller",
+  "ec4c2fa23944ea1d": "Den har nått sitt slutdatum. Be ägaren om en ny länk.",
+  "aede122eac89699e": "Alla med den här länken kan visa tråden tills den går ut eller du slutar dela.",
   "3a75b5fecfde6291": "Det gick inte att söka efter versioner. Kontrollera anslutningen och försök igen.",
   "3192ef91b1ad79c9": "Rotera 90° medurs (Alt för moturs)",
   "53e6fce9e8c71058": "Det finns ingen Stable-version än. Fram till den första kommer uppdateringar via Nightly.",

@@ -2426,7 +2426,6 @@
   "165ebb46ce42ec2e": "Perguntar primeiro",
   "1665f300c7036112": "Redefinir o redimensionamento de imagens anexadas para o padrão",
   "16686b85fec51704": "Vozes do sistema",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Trocar de distro",
   "166b6715f3b3c17d": [
     [
@@ -3602,7 +3601,6 @@
   "208b09bf47d09af2": "HEAD desanexado: faça checkout de um branch antes de fazer push.",
   "208c11b4d2ec5097": "Ovo",
   "208cd56005579019": "Rotinas sugeridas",
-  "2090bb974ae2d254": "Este endereço só funciona neste dispositivo. Envie uma cópia em vez de usar o link.",
   "2095109f28cf40e5": "Pré-visualização do vídeo indisponível",
   "209af684ae725118": "Erro desconhecido de cursor do IndexedDB",
   "20b614f675f533d3": ["Arquivado em ", ["date"]],
@@ -4968,14 +4966,6 @@
   "2d3081454819881e": ["Esperando trabalho de fundo para ", ["duration"]],
   "2d32b09cd64362e8": "Saturato",
   "2d388b5fe6a02fcc": "Não foi possível ativar o merge automático",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " modos de ciclos"
-  ],
   "2d3bdacf1809c3b9": "Expandir o painel de artefatos",
   "2d3d7b18b952105e": "Reiniciar a sessão do agente",
   "2d426f2964867a62": "Ligaturas raras",
@@ -7546,7 +7536,6 @@
   "4013359d1e4b68ef": "URL de redirecionamento do login do ChatGPT",
   "40149cfc72f02040": "Falha ao arquivar o projeto",
   "4014c9f0505a6337": "As informações de exposição na rede não estão disponíveis.",
-  "40276d9984db087f": "Uma tela de design ao lado de seus bate-papos: agentes desenham layouts que você pode editar, comentar e exportar.",
   "4028a06ca7011326": "Atualização baixada. Clique para reiniciar e instalar.",
   "402b33ad4cdd5fbf": "Coletando amostras de recursos dos processos...",
   "4032a03ee5301037": "A conexão salva e suas credenciais são removidas deste ambiente.",
@@ -21823,7 +21812,6 @@
   "b628f596e7e9e45d": "Atualize o T3 Code neste ambiente para renomeá-lo.",
   "b62fb1454a000d47": "Use o arquivo de configuração de atalhos do seu desktop. No Omarchy, use seu próprio arquivo de bindings, não os padrões dele.",
   "b63ba0d4a47b501a": "Resposta não confirmada",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Alterar cor de destaque",
   "b64bad46b0393fcc": "ler a execução",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
@@ -23386,7 +23374,7 @@
   "c4828c33d09ed09c": "Avançar",
   "c484ae70b4ee7e0e": "Voz visual",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
-  "46e0327bbd08bd66": "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
@@ -30781,6 +30769,113 @@
   "d081e3732b61a373": "Adicionar uma chave ou senha, mantida fora do chat",
   "ddadb39f4b251309": [["count"], "+ arquivos"],
   "8d152cc8a5489b5d": "Valor",
+  "b3eb410754b49c9c": ["Não disponível em ", ["provider"]],
+  "91d32b11bf145cf1": "Não disponível para este agente",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " modos de ciclos"
+  ],
+  "700c4896c89f202a": "beta orchestrate orquestrar delegar subagentes plano decisões",
+  "93556eee9e4bef85": "Adiciona o Orchestrate ao menu de modos do campo de mensagem. O agente então planeja, passa o trabalho para subagentes e volta a você com as decisões. Conversas que já orquestram continuam assim quando isto está desativado.",
+  "851798a4c85015c2": "Verificando",
+  "adc003d6e642b346": "Defina uma URL pública ou inicie o Tailscale",
+  "7e4bdcca2815159e": "Adicione o token de autenticação",
+  "f2e0e1eaf51a7e36": "Adicione o token da API",
+  "3b5d25b31fbf05ec": "Mostra em Bots e complementos os complementos que ainda não estão prontos para todos, como Grok Bot e Aside. Cada um fica desativado até você ativar. Os que você já usa aparecem sempre.",
+  "618967f3bd35af4b": "Mais complementos",
+  "39986fa96e310bfd": "beta experimental oculto complementos grok bot devin aside chamadas",
+  "dcc1b3eae1dba001": "Uma tela de design ao lado de seus bate-papos: agentes desenham layouts que você pode editar, comentar e exportar. Funciona melhor no app para Mac.",
+  "d060e58d4df2e285": "Commit e push",
+  "317283e7caa24c00": [
+    "Criar ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitação de alteração",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nada para commitar.",
+  "381d3fc0c1cc7381": "Ver o que este turno alterou",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 arquivo",
+        "many": [["count"], " arquivos"],
+        "other": [["count"], " arquivos"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " de entrada nova, ",
+    ["output"],
+    " de saída. ",
+    ["cached"],
+    " lidos do cache não são contados."
+  ],
+  "e6851caa55ea9304": [["input"], " de entrada, ", ["output"], " de saída"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "arquivos alterados diff tokens usados tempo resumo",
+  "e2f428241c12f53a": "Mostra abaixo da resposta os arquivos que um turno concluído alterou e os tokens que ele usou. Clique nos arquivos para ver o diff desse turno.",
+  "b844114f33955082": "Redefinir “Alterações após cada turno” para o padrão",
+  "722da9d9164ed50c": "Alterações após cada turno",
+  "00305f5d8de99b40": "Ouvindo…",
+  "b212e45c727e87ec": "Brilho",
+  "e57b489a50819a61": "Pontilhado",
+  "b338e289c884d4af": "Desativado",
+  "fe60c53f4648c9c4": "Luz que sobe na caixa de mensagem com sua voz enquanto você dita. Desativado mostra a pequena forma de onda acima dela.",
+  "6cdef3b4c73db1ce": "Restaurar o brilho do ditado para o padrão",
+  "20195442b4e5b9fe": "Brilho do ditado",
+  "c29443cf02d905d6": "Obter uma chave",
+  "0805e6fab52a8d1a": "Chave de API da OpenRouter salva.",
+  "859478d8890b142d": "Chave de API da OpenRouter removida.",
+  "ce77f51a08b02324": "Não foi possível salvar a chave de API da OpenRouter.",
+  "6948e839a1186f23": "Precisa de três chaves: ElevenLabs, Deepgram e OpenRouter. Leva cerca de 5 minutos. O botão aparece nos seus chats após a configuração.",
+  "2235bbaee4fe7e4d": "Configurar",
+  "4cf91bdd80cd933e": "Falta uma chave para o modo de voz.",
+  "d8575865b8df11ea": "Configurar",
+  "13f12e324c9924b2": "Chave de API da OpenRouter",
+  "306821feca68a826": "Executa o modelo que responde a você no modo de voz. O ditado e a leitura em voz alta nesta máquina usam a mesma chave.",
+  "fd64372b861751da": "Colar a chave de API da OpenRouter",
+  "f9308caf4cafaded": "O Matter Island mostra essas notificações no notch em vez de um banner. O selo no Dock continua contando.",
+  "10c07c94093a4d82": "Não foi possível preparar uma cópia. Tente novamente.",
+  "f39cda35a7fa61c3": [
+    "Só quem consegue acessar ",
+    ["host"],
+    " pode abrir este link. Essas pessoas veem cada versão salva, incluindo edições de bots e rotinas. O acesso termina em 7 dias ou quando você parar de compartilhar."
+  ],
+  "edbcc263f35d904f": "Enviar uma cópia",
+  "18a8a8d731807cb1": "Para compartilhar, é preciso um endereço público",
+  "3c4bb09bab2eae27": "Um link criado aqui só abriria neste computador. Configure um endereço que outras pessoas possam acessar ou envie uma cópia.",
+  "3c62fd597f8aa03a": [
+    "Só quem consegue acessar ",
+    ["host"],
+    " pode abrir este link. Ele inclui edições futuras até expirar ou você revogá-lo."
+  ],
+  "06dd806e8fc554a7": "Os links que você compartilhou desta thread deixarão de funcionar.",
+  "b8c1c46defe7d7d1": "Os links que você compartilhou destas threads deixarão de funcionar.",
+  "d46256a7f892515a": "Até eu parar",
+  "012f5991cad24934": ["Termina: ", ["when"]],
+  "a8f0d888acf42fb5": "Qualquer pessoa com este link pode colaborar neste thread até ele expirar ou você parar de compartilhar.",
+  "a41e8695cf193635": "Quanto tempo o link dura",
+  "52b719b657758475": ["Faltam ", ["days"], "d"],
+  "e2eda3619661f16f": "1 dia",
+  "ecea5473fad0b6d2": "Duração do link",
+  "ec4c2fa23944ea1d": "Ele chegou à data de término. Peça um novo link ao proprietário.",
+  "aede122eac89699e": "Qualquer pessoa com este link pode ver este thread até ele expirar ou você parar de compartilhar.",
   "3a75b5fecfde6291": "Não foi possível verificar as versões. Confira a conexão e tente de novo.",
   "3192ef91b1ad79c9": "Girar 90° no sentido horário (Alt para anti-horário)",
   "53e6fce9e8c71058": "Ainda não há uma versão Estável. Até a primeira, as atualizações chegam pelo Nightly.",

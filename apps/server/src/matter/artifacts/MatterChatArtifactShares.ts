@@ -4,9 +4,11 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { base64UrlEncode } from "../../auth/utils.ts";
+import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import * as Bots from "../bots/artifacts/MatterBotArtifactShares.ts";
 import * as Artifacts from "./MatterChatArtifacts.ts";
 import { failure, isUniqueConstraint, storage } from "./MatterChatArtifacts.ts";
@@ -19,6 +21,13 @@ const make = Effect.gen(function* () {
   const bots = yield* Bots.MatterBotArtifactShares;
   const served = sql`CASE WHEN s.follow_latest THEN a.version ELSE s.version END`;
   const now = Effect.map(DateTime.now, DateTime.formatIso);
+  // The chat an artifact came from, then the chats that chat works for as a subagent.
+  const parents = sql`SELECT json_extract(t.payload_json,'$.lineage.parentThreadId')
+    FROM chat JOIN orchestration_v2_projection_threads t ON t.thread_id=chat.id
+    WHERE json_extract(t.payload_json,'$.lineage.relationshipToParent')='subagent'`;
+  const chatDeleted = sql`EXISTS (
+    WITH RECURSIVE chat(id) AS (SELECT a.thread_id UNION ${parents})
+    SELECT 1 FROM chat JOIN orchestration_v2_projection_threads t ON t.thread_id=chat.id WHERE t.deleted_at IS NOT NULL)`;
   const status = Effect.fn("MatterChatArtifactShares.status")(function* (
     threadId: string,
     id: string,
@@ -84,6 +93,34 @@ const make = Effect.gen(function* () {
       Effect.mapError(storage),
     );
   }, publisher.serialize);
+  /** The chats whose deletion would end a link: a guest link or a shared artifact. */
+  const linkedChats = Effect.fn("MatterChatArtifactShares.linkedChats")(function* () {
+    const at = yield* now;
+    const rows = yield* sql<{ id: string }>`
+      WITH RECURSIVE chat(id) AS (
+        SELECT a.thread_id
+        FROM matter_chat_artifact_shares s JOIN matter_chat_artifacts a ON a.id=s.artifact_id
+        WHERE a.trashed_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>${at})
+        UNION ${parents})
+      SELECT id FROM chat
+      UNION SELECT thread_id FROM orchestration_v2_projection_threads
+      WHERE deleted_at IS NULL AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.guestShare.id') END IS NOT NULL
+        AND coalesce(json_extract(payload_json,'$.guestShare.expiresAt')>${at},1)`.pipe(
+      Effect.mapError(storage),
+    );
+    return rows.map((row) => row.id);
+  });
+  /** `resolve` refuses these at once; this also removes the copies on a share domain. */
+  const revokeDeletedChats = Effect.fn("MatterChatArtifactShares.revokeDeletedChats")(function* () {
+    const rows = yield* sql<{ id: string; slug: string | null; token: string }>`
+      SELECT s.artifact_id AS id,s.slug,s.token
+      FROM matter_chat_artifact_shares s JOIN matter_chat_artifacts a ON a.id=s.artifact_id
+      WHERE ${chatDeleted}`.pipe(Effect.mapError(storage));
+    if (rows.length === 0) return;
+    yield* publisher.unpublish(rows.map(Publisher.chatKey));
+    yield* sql`DELETE FROM matter_chat_artifact_shares
+      WHERE artifact_id IN ${sql.in(rows.map((row) => row.id))}`.pipe(Effect.mapError(storage));
+  }, publisher.serialize);
   const resolve = Effect.fn("MatterChatArtifactShares.resolve")(function* (
     key: string,
     bySlug: boolean,
@@ -94,13 +131,13 @@ const make = Effect.gen(function* () {
       }
     >`SELECT a.kind,v.title,v.content,v.version,s.follow_latest AS followLatest FROM matter_chat_artifact_shares s JOIN matter_chat_artifacts a ON a.id=s.artifact_id
  JOIN matter_chat_artifact_versions v ON v.artifact_id=a.id AND v.version=${served}
- WHERE ${bySlug ? sql`s.slug=${key}` : sql`s.token=${key}`} AND a.trashed_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>${yield* now})`.pipe(
+ WHERE ${bySlug ? sql`s.slug=${key}` : sql`s.token=${key}`} AND a.trashed_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>${yield* now}) AND NOT ${chatDeleted}`.pipe(
       Effect.mapError(storage),
     );
     if (row) return { ...row, followLatest: row.followLatest === 1 };
     return yield* bots.resolve(key, bySlug);
   });
-  return { status, create, refresh, revoke, resolve };
+  return { status, create, refresh, revoke, linkedChats, revokeDeletedChats, resolve };
 });
 export class MatterChatArtifactShares extends Context.Service<
   MatterChatArtifactShares,
@@ -109,3 +146,25 @@ export class MatterChatArtifactShares extends Context.Service<
 export const layer = Layer.effect(MatterChatArtifactShares, make).pipe(
   Layer.provide([Artifacts.layer, Bots.layer]),
 );
+/** At start, as chats are deleted, and on a slow tick for a share domain that was unreachable. */
+export const layerDeletedChats = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const { streamDomainEvents } = yield* OrchestratorV2;
+    const shares = yield* MatterChatArtifactShares;
+    yield* Stream.merge(
+      Stream.tick("15 minutes"),
+      Stream.filter(streamDomainEvents, (event) => event.type === "thread.deleted"),
+    ).pipe(
+      Stream.runForEach(() =>
+        shares
+          .revokeDeletedChats()
+          .pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Failed to take down a deleted chat's share links", cause),
+            ),
+          ),
+      ),
+      Effect.forkScoped,
+    );
+  }),
+).pipe(Layer.provide(layer));

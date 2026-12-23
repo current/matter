@@ -2557,7 +2557,6 @@
   "165ebb46ce42ec2e": "Najpierw spytaj.",
   "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
   "16686b85fec51704": "Głosy systemowe",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Przełącz dystrybucję",
   "166b6715f3b3c17d": [
     [
@@ -3774,7 +3773,6 @@
   "208b09bf47d09af2": "Detached HEAD: przełącz się na gałąź przed pushem.",
   "208c11b4d2ec5097": "Jajko",
   "208cd56005579019": "Proponowane rutyny",
-  "2090bb974ae2d254": "Ten adres działa tylko na tym urządzeniu. Wyślij kopię.",
   "2095109f28cf40e5": "Podgląd wideo niedostępny",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "20b614f675f533d3": ["Zarchiwizowane ", ["date"]],
@@ -5207,14 +5205,6 @@
   "2d3081454819881e": ["Czekamy na pracę w tle na ", ["duration"]],
   "2d32b09cd64362e8": "Nasycenie",
   "2d388b5fe6a02fcc": "Nie udało się włączyć automatycznego scalania",
-  "2d399b57adb61182": [
-    "Tryby cykli ",
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    }
-  ],
   "2d3bdacf1809c3b9": "Rozwiń panel artefaktów",
   "2d3d7b18b952105e": "Uruchom ponownie sesję agenta",
   "2d426f2964867a62": "Rzadko",
@@ -7919,7 +7909,6 @@
   "4013359d1e4b68ef": "Adres URL przekierowania logowania ChatGPT",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
   "4014c9f0505a6337": "Informacje o ekspozycji sieciowej są niedostępne.",
-  "40276d9984db087f": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować.",
   "4028a06ca7011326": "Aktualizacja pobrana. Kliknij, aby ponownie uruchomić i zainstalować.",
   "402b33ad4cdd5fbf": "Zbieranie próbek zasobów procesów...",
   "4032a03ee5301037": "Zapisane połączenie i jego dane uwierzytelniające zostaną usunięte z tego środowiska.",
@@ -23038,7 +23027,6 @@
   "b628f596e7e9e45d": "Zaktualizuj T3 Code w tym środowisku, aby zmienić jego nazwę.",
   "b62fb1454a000d47": "Użyj pliku ustawień skrótów Twojego pulpitu. W Omarchy użyj własnego pliku powiązań, nie jego domyślnych.",
   "b63ba0d4a47b501a": "Brak potwierdzenia odpowiedzi",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Zmień kolor akcentu",
   "b64bad46b0393fcc": "czytaj uruchomienie",
   "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
@@ -24754,7 +24742,7 @@
   "c4828c33d09ed09c": "Do przodu",
   "c484ae70b4ee7e0e": "Wizualny głos",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
-  "46e0327bbd08bd66": "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
@@ -32530,6 +32518,115 @@
   "d081e3732b61a373": "Dodaj klucz lub hasło, trzymane poza czatem",
   "ddadb39f4b251309": [["count"], "+ plików"],
   "8d152cc8a5489b5d": "Wartość",
+  "b3eb410754b49c9c": ["Niedostępne w ", ["provider"]],
+  "91d32b11bf145cf1": "Niedostępne dla tego agenta",
+  "3b28723b3e582cf5": [
+    "Tryby cykli ",
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "700c4896c89f202a": "beta orchestrate orkiestracja delegowanie podagenci plan decyzje",
+  "93556eee9e4bef85": "Dodaje Orchestrate do menu trybów pola wiadomości. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Wątki, które już go używają, działają dalej po wyłączeniu.",
+  "851798a4c85015c2": "Sprawdzanie",
+  "adc003d6e642b346": "Ustaw publiczny adres URL lub uruchom Tailscale",
+  "7e4bdcca2815159e": "Dodaj token uwierzytelniania",
+  "f2e0e1eaf51a7e36": "Dodaj token API",
+  "3b5d25b31fbf05ec": "Pokazuje w sekcji Boty i dodatki dodatki, które nie są jeszcze gotowe dla wszystkich, na przykład Grok Bot i Aside. Każdy pozostaje wyłączony, dopóki go nie włączysz. Te, których już używasz, są zawsze na liście.",
+  "618967f3bd35af4b": "Więcej dodatków",
+  "39986fa96e310bfd": "beta eksperymentalne ukryte dodatki grok bot devin aside połączenia",
+  "dcc1b3eae1dba001": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować. Najlepiej działa w aplikacji na Maca.",
+  "d060e58d4df2e285": "Commit i push",
+  "317283e7caa24c00": [
+    "Utwórz ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "zgłoszenie zmian",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nie ma nic do commitowania.",
+  "381d3fc0c1cc7381": "Zobacz, co zmieniła ta tura",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 plik",
+        "few": [["count"], " pliki"],
+        "many": [["count"], " plików"],
+        "other": [["count"], " pliku"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    "Nowe wejście: ",
+    ["input"],
+    ", wyjście: ",
+    ["output"],
+    ". Nie wliczono odczytu z pamięci podręcznej: ",
+    ["cached"],
+    "."
+  ],
+  "e6851caa55ea9304": ["Wejście: ", ["input"], ", wyjście: ", ["output"]],
+  "c777dcec7fc957e8": ["Tokeny: ", ["tokens"]],
+  "03a0fba4ba071078": "zmienione pliki diff użyte tokeny czas podsumowanie",
+  "e2f428241c12f53a": "Pokazuje pod odpowiedzią pliki zmienione w zakończonej turze i zużyte tokeny. Kliknij pliki, aby zobaczyć diff tej tury.",
+  "b844114f33955082": "Przywróć domyślne ustawienie „Zmiany po każdej turze”",
+  "722da9d9164ed50c": "Zmiany po każdej turze",
+  "00305f5d8de99b40": "Słucham…",
+  "b212e45c727e87ec": "Poświata",
+  "e57b489a50819a61": "Rastrowana",
+  "b338e289c884d4af": "Wyłączona",
+  "fe60c53f4648c9c4": "Światło, które podczas dyktowania unosi się w polu wiadomości wraz z głosem. Po wyłączeniu nad polem widać mały wykres fali.",
+  "6cdef3b4c73db1ce": "Przywróć domyślną poświatę dyktowania",
+  "20195442b4e5b9fe": "Poświata dyktowania",
+  "c29443cf02d905d6": "Pobierz klucz",
+  "0805e6fab52a8d1a": "Zapisano klucz API OpenRouter.",
+  "859478d8890b142d": "Usunięto klucz API OpenRouter.",
+  "ce77f51a08b02324": "Nie udało się zapisać klucza API OpenRouter.",
+  "6948e839a1186f23": "Wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Zajmuje około 5 minut. Po konfiguracji przycisk pojawi się w Twoich czatach.",
+  "2235bbaee4fe7e4d": "Skonfiguruj",
+  "4cf91bdd80cd933e": "Trybowi głosowemu brakuje klucza.",
+  "d8575865b8df11ea": "Skonfiguruj",
+  "13f12e324c9924b2": "Klucz API OpenRouter",
+  "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
+  "fd64372b861751da": "Wklej klucz API OpenRouter",
+  "f9308caf4cafaded": "Matter Island pokazuje je przy notchu zamiast banera. Plakietka w Docku nadal je zlicza.",
+  "10c07c94093a4d82": "Nie udało się przygotować kopii. Spróbuj ponownie.",
+  "f39cda35a7fa61c3": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Widzą każdą zapisaną wersję, w tym zmiany botów i rutyn. Dostęp wygasa po 7 dniach lub gdy zakończysz udostępnianie."
+  ],
+  "edbcc263f35d904f": "Wyślij kopię",
+  "18a8a8d731807cb1": "Udostępnianie wymaga publicznego adresu",
+  "3c4bb09bab2eae27": "Utworzony tutaj link otworzy się tylko na tym komputerze. Skonfiguruj adres dostępny dla innych lub wyślij kopię.",
+  "3c62fd597f8aa03a": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Obejmuje przyszłe zmiany, dopóki nie wygaśnie lub go nie unieważnisz."
+  ],
+  "06dd806e8fc554a7": "Linki udostępnione z tego wątku przestaną działać.",
+  "b8c1c46defe7d7d1": "Linki udostępnione z tych wątków przestaną działać.",
+  "d46256a7f892515a": "Dopóki tego nie zatrzymam",
+  "012f5991cad24934": ["Koniec: ", ["when"]],
+  "a8f0d888acf42fb5": "Każdy, kto ma ten link, może współpracować w tym wątku, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "a41e8695cf193635": "Jak długo działa link",
+  "52b719b657758475": ["Pozostało ", ["days"], " d"],
+  "e2eda3619661f16f": "1 dzień",
+  "ecea5473fad0b6d2": "Link działa",
+  "ec4c2fa23944ea1d": "Link wygasł. Poproś właściciela o nowy link.",
+  "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
   "3a75b5fecfde6291": "Nie udało się sprawdzić wydań. Sprawdź połączenie i spróbuj ponownie.",
   "3192ef91b1ad79c9": "Obróć o 90° w prawo (Alt, aby obrócić w lewo)",
   "53e6fce9e8c71058": "Nie ma jeszcze wydania Stable. Do pierwszego aktualizacje pojawiają się w Nightly.",

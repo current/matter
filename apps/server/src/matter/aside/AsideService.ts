@@ -16,6 +16,7 @@ import {
   AsideSessionStatus,
   type AsideSettingsPatch,
   type AsideStatusResponse,
+  type AddonRuntimeStatus,
   type AsideTranscriptResponse,
 } from "@t3tools/contracts";
 import * as Config from "effect/Config";
@@ -138,6 +139,7 @@ export class AsideService extends Context.Service<
   AsideService,
   {
     readonly getStatus: () => Effect.Effect<AsideStatusResponse>;
+    readonly addonStatus: Effect.Effect<AddonRuntimeStatus>;
     readonly updateSettings: (
       patch: AsideSettingsPatch,
     ) => Effect.Effect<AsideStatusResponse, AsideError>;
@@ -354,14 +356,23 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  /** Undefined without the CLI, null when it did not answer. */
+  const readVersion = runCli(["--version"]).pipe(
+    Effect.map((result) =>
+      result.exitCode === 0 ? (str(result.stdout.trim().split("\n", 1)[0]) ?? "") : null,
+    ),
+    Effect.catch((error) => Effect.succeed(error.code === "cli_missing" ? undefined : null)),
+  );
+
+  const addonStatus = readVersion.pipe(
+    Effect.map((version): AddonRuntimeStatus => ({
+      kind: typeof version === "string" && store.available() ? "connected" : "enabled_unconfigured",
+    })),
+  );
+
   const getStatus = Effect.fn("AsideService.getStatus")(function* () {
     const enabled = yield* addons.isEnabled(ASIDE_ADDON_ID);
-    const version = yield* runCli(["--version"]).pipe(
-      Effect.map((result) =>
-        result.exitCode === 0 ? (str(result.stdout.trim().split("\n", 1)[0]) ?? "") : null,
-      ),
-      Effect.catch((error) => Effect.succeed(error.code === "cli_missing" ? undefined : null)),
-    );
+    const version = yield* readVersion;
     const cliAvailable = typeof version === "string";
     const saveSessions = cliAvailable
       ? yield* readSaveSessions.pipe(Effect.orElseSucceed(() => null))
@@ -776,6 +787,7 @@ const make = Effect.gen(function* () {
 
   return AsideService.of({
     getStatus,
+    addonStatus,
     updateSettings,
     listSessions,
     getTranscript,

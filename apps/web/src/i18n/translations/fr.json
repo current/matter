@@ -2454,7 +2454,6 @@
   "165ebb46ce42ec2e": "Demander d’abord",
   "1665f300c7036112": "Réinitialiser le redimensionnement des images jointes par défaut",
   "16686b85fec51704": "Voix du système",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Changer de distribution",
   "166b6715f3b3c17d": [
     [
@@ -3638,7 +3637,6 @@
   "208b09bf47d09af2": "HEAD détachée : basculez sur une branche avant de pousser.",
   "208c11b4d2ec5097": "Œuf",
   "208cd56005579019": "Routines suggérées",
-  "2090bb974ae2d254": "Cette adresse fonctionne uniquement sur cet appareil. Envoyez plutôt une copie.",
   "2095109f28cf40e5": "Aperçu vidéo indisponible",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "20b614f675f533d3": ["Archivé le ", ["date"]],
@@ -5000,14 +4998,6 @@
   "2d3081454819881e": ["En attente de tâches en arrière-plan depuis ", ["duration"]],
   "2d32b09cd64362e8": "Saturer",
   "2d388b5fe6a02fcc": "Impossible d’activer la fusion automatique",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " fait défiler les modes"
-  ],
   "2d3bdacf1809c3b9": "Agrandir le panneau des artefacts",
   "2d3d7b18b952105e": "Redémarrer la session de l’agent",
   "2d426f2964867a62": "Ligatures rares",
@@ -7587,7 +7577,6 @@
   "4013359d1e4b68ef": "URL de redirection de la connexion ChatGPT",
   "40149cfc72f02040": "Échec de l’archivage du projet",
   "4014c9f0505a6337": "Les informations sur l’exposition réseau ne sont pas disponibles.",
-  "40276d9984db087f": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter.",
   "4028a06ca7011326": "Mise à jour téléchargée. Cliquez pour redémarrer et l’installer.",
   "402b33ad4cdd5fbf": "Collecte des échantillons de ressources des processus...",
   "4032a03ee5301037": "La connexion enregistrée et ses identifiants sont supprimés de cet environnement.",
@@ -21917,7 +21906,6 @@
   "b628f596e7e9e45d": "Mettez à jour T3 Code dans cet environnement pour le renommer.",
   "b62fb1454a000d47": "Utilisez le fichier de paramètres des raccourcis de votre bureau. Sous Omarchy, utilisez votre propre fichier de raccourcis, pas celui par défaut.",
   "b63ba0d4a47b501a": "Réponse non confirmée",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Changer la couleur d’accent",
   "b64bad46b0393fcc": "lire l'exécution",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
@@ -23497,7 +23485,7 @@
   "c4828c33d09ed09c": "Avancer",
   "c484ae70b4ee7e0e": "Visuel de la voix",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
-  "46e0327bbd08bd66": "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
@@ -30910,6 +30898,113 @@
   "d081e3732b61a373": "Ajouter une clé ou un mot de passe, gardé hors du chat",
   "ddadb39f4b251309": [["count"], "+ fichiers"],
   "8d152cc8a5489b5d": "Valeur",
+  "b3eb410754b49c9c": ["Non disponible dans ", ["provider"]],
+  "91d32b11bf145cf1": "Non disponible pour cet agent",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " fait défiler les modes"
+  ],
+  "700c4896c89f202a": "bêta orchestrate orchestrer déléguer sous-agents plan décisions",
+  "93556eee9e4bef85": "Ajoute Orchestrate au menu des modes du champ de saisie. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les fils qui orchestrent déjà continuent quand cette option est désactivée.",
+  "851798a4c85015c2": "Vérification",
+  "adc003d6e642b346": "Définissez une URL publique ou démarrez Tailscale",
+  "7e4bdcca2815159e": "Ajoutez le jeton d’authentification",
+  "f2e0e1eaf51a7e36": "Ajoutez le jeton d’API",
+  "3b5d25b31fbf05ec": "Affiche dans Bots et extensions les extensions qui ne sont pas encore prêtes pour tout le monde, comme Grok Bot et Aside. Chacune reste désactivée jusqu’à ce que vous l’activiez. Celles que vous utilisez déjà sont toujours affichées.",
+  "618967f3bd35af4b": "Plus d’extensions",
+  "39986fa96e310bfd": "bêta expérimental masqué extensions grok bot devin aside appels",
+  "dcc1b3eae1dba001": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter. Fonctionne mieux dans l’app Mac.",
+  "d060e58d4df2e285": "Commiter et pousser",
+  "317283e7caa24c00": [
+    "Créer une ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Rien à commiter.",
+  "381d3fc0c1cc7381": "Voir ce que ce tour a modifié",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fichier",
+        "many": [["count"], " fichiers"],
+        "other": [["count"], " fichiers"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " en nouvelle entrée, ",
+    ["output"],
+    " en sortie. ",
+    ["cached"],
+    " lus dans le cache ne sont pas comptés."
+  ],
+  "e6851caa55ea9304": [["input"], " en entrée, ", ["output"], " en sortie"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "fichiers modifiés diff tokens utilisés durée résumé",
+  "e2f428241c12f53a": "Affiche sous la réponse les fichiers modifiés par un tour terminé et les tokens utilisés. Cliquez sur les fichiers pour voir le diff de ce tour.",
+  "b844114f33955082": "Réinitialiser « Modifications après chaque tour » par défaut",
+  "722da9d9164ed50c": "Modifications après chaque tour",
+  "00305f5d8de99b40": "J’écoute…",
+  "b212e45c727e87ec": "Lueur",
+  "e57b489a50819a61": "Tramée",
+  "b338e289c884d4af": "Désactivée",
+  "fe60c53f4648c9c4": "Une lumière qui monte dans le champ de saisie avec votre voix pendant la dictée. Désactivée affiche à la place la petite forme d’onde au-dessus.",
+  "6cdef3b4c73db1ce": "Rétablir la lueur de dictée par défaut",
+  "20195442b4e5b9fe": "Lueur de dictée",
+  "c29443cf02d905d6": "Obtenir une clé",
+  "0805e6fab52a8d1a": "Clé API OpenRouter enregistrée.",
+  "859478d8890b142d": "Clé API OpenRouter supprimée.",
+  "ce77f51a08b02324": "Impossible d’enregistrer la clé API OpenRouter.",
+  "6948e839a1186f23": "Nécessite trois clés : ElevenLabs, Deepgram et OpenRouter. Prend environ 5 minutes. Le bouton apparaît dans vos discussions après la configuration.",
+  "2235bbaee4fe7e4d": "Configurer",
+  "4cf91bdd80cd933e": "Il manque une clé au mode vocal.",
+  "d8575865b8df11ea": "Configurer",
+  "13f12e324c9924b2": "Clé API OpenRouter",
+  "306821feca68a826": "Fait fonctionner le modèle qui vous répond en mode vocal. La dictée et la lecture à voix haute sur cette machine utilisent la même clé.",
+  "fd64372b861751da": "Coller la clé API OpenRouter",
+  "f9308caf4cafaded": "Matter Island les affiche au niveau de l’encoche au lieu d’une bannière. La pastille du Dock continue de les compter.",
+  "10c07c94093a4d82": "Impossible de préparer une copie. Réessayez.",
+  "f39cda35a7fa61c3": [
+    "Seules les personnes qui peuvent joindre ",
+    ["host"],
+    " peuvent ouvrir ce lien. Elles voient chaque version enregistrée, y compris les modifications des bots et des routines. L’accès prend fin au bout de 7 jours ou lorsque vous arrêtez le partage."
+  ],
+  "edbcc263f35d904f": "Envoyer une copie",
+  "18a8a8d731807cb1": "Le partage nécessite une adresse publique",
+  "3c4bb09bab2eae27": "Un lien créé ici ne s’ouvrirait que sur cet ordinateur. Configurez une adresse accessible aux autres ou envoyez une copie.",
+  "3c62fd597f8aa03a": [
+    "Seules les personnes qui peuvent joindre ",
+    ["host"],
+    " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."
+  ],
+  "06dd806e8fc554a7": "Les liens que vous avez partagés depuis ce fil cesseront de fonctionner.",
+  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner.",
+  "d46256a7f892515a": "Jusqu’à ce que je l’arrête",
+  "012f5991cad24934": ["Prend fin : ", ["when"]],
+  "a8f0d888acf42fb5": "Toute personne disposant de ce lien peut collaborer dans cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage.",
+  "a41e8695cf193635": "Durée de validité du lien",
+  "52b719b657758475": ["Encore ", ["days"], " j"],
+  "e2eda3619661f16f": "1 jour",
+  "ecea5473fad0b6d2": "Validité du lien",
+  "ec4c2fa23944ea1d": "Il a atteint sa date de fin. Demandez un nouveau lien au propriétaire.",
+  "aede122eac89699e": "Toute personne disposant de ce lien peut consulter cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage.",
   "3a75b5fecfde6291": "Impossible de vérifier les versions. Vérifiez la connexion et réessayez.",
   "3192ef91b1ad79c9": "Pivoter de 90° dans le sens horaire (Alt pour le sens antihoraire)",
   "53e6fce9e8c71058": "Il n’y a pas encore de version Stable. En attendant la première, les mises à jour arrivent sur Nightly.",

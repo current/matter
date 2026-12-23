@@ -284,6 +284,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/turn-summary": {
+      "types": "./src/matter/turnSummary.ts",
+      "default": "./src/matter/turnSummary.ts"
+    },
     "./matter/status-text": {
       "types": "./src/matter/statusText.ts",
       "default": "./src/matter/statusText.ts"
@@ -447,6 +451,14 @@
     "./matter/thread-menu": {
       "types": "./src/matter/threadMenu.ts",
       "default": "./src/matter/threadMenu.ts"
+    },
+    "./matter/guest-link-end": {
+      "types": "./src/matter/guestLinkEnd.ts",
+      "default": "./src/matter/guestLinkEnd.ts"
+    },
+    "./matter/linked-chats": {
+      "types": "./src/matter/linkedChats.ts",
+      "default": "./src/matter/linkedChats.ts"
     },
     "./matter/tasks": {
       "types": "./src/matter/tasks.ts",

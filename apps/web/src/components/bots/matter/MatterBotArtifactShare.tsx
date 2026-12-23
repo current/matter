@@ -5,6 +5,7 @@ import {
   type MatterBotArtifact,
   type MatterBotArtifactDetail,
 } from "@t3tools/contracts";
+import { isPrivateArtifactShareOrigin } from "@t3tools/shared/matterArtifactLinks";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
@@ -33,6 +34,7 @@ import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
 import { CopyArtifactLink, SlugField } from "../../artifacts/ArtifactLinkFields";
 import { artifactSlug, artifactLink } from "../../artifacts/artifactLinks";
+import { ShareNeedsAddress } from "../../artifacts/ShareNeedsAddress.matter";
 import { useEnvironmentScopeDenied } from "../../../state/session";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
@@ -384,9 +386,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         </div>
       ) : null}
       {!origin ? (
-        <p>
-          <T>This address only works on this device. Send a copy instead.</T>
-        </p>
+        <ShareNeedsAddress environmentId={hostId} />
       ) : denied || (bound && lacksAccess) ? (
         <p role="alert">
           <T>You don’t have permission to create links on this host.</T>
@@ -430,10 +430,14 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             ) : null}
             {canFollowLatest ? (
               <p>
-                <T>
-                  Anyone with the link sees every version as it’s saved, including edits by bots and
-                  routines. Access ends in 7 days or when you stop sharing.
-                </T>
+                {isPrivateArtifactShareOrigin(origin) ? (
+                  gt`Only people who can reach ${{ host: new URL(origin).host }} can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing.`
+                ) : (
+                  <T>
+                    Anyone with the link sees every version as it’s saved, including edits by bots
+                    and routines. Access ends in 7 days or when you stop sharing.
+                  </T>
+                )}
               </p>
             ) : share ? (
               <p>{gt`Anyone with the new link can view only version ${{ version: current.version }} for 7 days.`}</p>

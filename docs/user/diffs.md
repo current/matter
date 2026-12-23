@@ -11,6 +11,8 @@ Open the Diff pane in the right panel (web and desktop) and choose a source from
 - **Changes**: Full branch comparison against your base branch.
 - **Commits**: Inspect up to the newest 100 local commits individually.
 
+To jump straight to one turn, click the changed files under its reply. If you don't see them, turn on **Settings → Chat → What changed after each turn**.
+
 In [multi-repo projects](./multi-repo-projects.md), use the repository picker beside the source picker to filter by repository.
 
 - **Find in diff**: Click into a diff and press `mod+f` to search across all loaded files (automatically unfolds matching files; `Enter` / `Shift+Enter` navigates matches).

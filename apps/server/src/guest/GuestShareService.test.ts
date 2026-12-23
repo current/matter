@@ -511,45 +511,45 @@ it.effect("refuses new links and every guest request while the beta is off", () 
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect(
-  "keeps new links active past 24 hours until revoked, while honoring legacy expiresAt",
-  () =>
-    Effect.gen(function* () {
-      const { orchestrator, guestShares, credential } = yield* shareThread;
-      const { token: session, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
-      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
-      assert.isNull(thread.guestShare?.expiresAt);
-      const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
-        Effect.forkChild,
-      );
-      yield* TestClock.adjust("72 hours");
-      assert.isUndefined(collecting.pollUnsafe());
-      assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.check(session))));
-      yield* orchestrator.dispatch({
-        type: "thread.guest-share.close",
-        commandId: CommandId.make("close-evergreen"),
-        threadId,
-      });
-      const received = Array.from(yield* Fiber.join(collecting));
-      assert.equal(received.at(-1)?.type, "ended");
+it.effect("ends new links after 7 days unless they last until revoked", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares } = yield* shareThread;
+    const created = yield* DateTime.now;
+    const { share: byDefault } = yield* guestShares.create({ threadId });
+    assert.equal(byDefault.expiresAt, DateTime.formatIso(DateTime.add(created, { days: 7 })));
+    const { url } = yield* guestShares.create({ threadId, expiresInDays: null });
+    const credential = url.slice(url.indexOf("#") + 1);
+    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    assert.isNull(thread.guestShare?.expiresAt);
+    const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
+      Effect.forkChild,
+    );
+    yield* TestClock.adjust("72 hours");
+    assert.isUndefined(collecting.pollUnsafe());
+    assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.check(session))));
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-evergreen"),
+      threadId,
+    });
+    const received = Array.from(yield* Fiber.join(collecting));
+    assert.equal(received.at(-1)?.type, "ended");
 
-      // Legacy shares with an explicit expiresAt still end when that deadline passes.
-      const now = yield* DateTime.now;
-      yield* orchestrator.dispatch({
-        type: "thread.guest-share.open",
-        commandId: CommandId.make("open-expiring"),
-        threadId,
-        shareId,
-        host: "env.t3.test",
-        expiresAt: DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SHARE_TTL_MS })),
-      });
-      const legacyCollecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
-        Effect.forkChild,
-      );
-      yield* TestClock.adjust("25 hours");
-      const legacyReceived = Array.from(yield* Fiber.join(legacyCollecting));
-      assert.equal(legacyReceived.at(-1)?.type, "ended");
-    }).pipe(Effect.provide(layerTest)),
+    const { url: monthUrl } = yield* guestShares.create({ threadId, expiresInDays: 30 });
+    const invite = monthUrl.slice(monthUrl.indexOf("#") + 1);
+    const { token } = yield* guestShares.redeem({ credential: invite, name: "Sam" });
+    const watching = yield* Stream.runCollect(yield* guestShares.stream(token)).pipe(
+      Effect.forkChild,
+    );
+    yield* TestClock.adjust("29 days");
+    assert.isUndefined(watching.pollUnsafe());
+    yield* TestClock.adjust("1 day");
+    assert.equal(Array.from(yield* Fiber.join(watching)).at(-1)?.type, "ended");
+    assert.equal((yield* Effect.flip(guestShares.check(token))).reason, "inactive");
+    const late = yield* Effect.flip(guestShares.redeem({ credential: invite, name: "Kim" }));
+    assert.equal(late.reason, "inactive");
+  }).pipe(Effect.provide(layerTest)),
 );
 
 const ownerRun = Effect.gen(function* () {
@@ -956,7 +956,7 @@ it.effect("auto-redeems view-only links silently without a name and refuses muta
     );
     if (viewEvent?.type !== "view") return assert.fail("Expected opening view event.");
     assert.isNull(viewEvent.view.guestName);
-    assert.isNull(viewEvent.view.expiresAt);
+    assert.isNotNull(viewEvent.view.expiresAt);
     assert.equal(viewEvent.view.access, "view");
 
     const refused = yield* Effect.flip(guestShares.submit(session, { shareId, text: "Hi" }, []));
