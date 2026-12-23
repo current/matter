@@ -1,4 +1,5 @@
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MATTER_ARTIFACT_SHARES_PATH,
@@ -11,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { HttpRouter } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
+import { failEnvironmentScopeRequired } from "../../auth/http.ts";
 import {
   authenticate,
   catchAuthErrors,
@@ -98,9 +100,10 @@ const make = Effect.gen(function* () {
     return items;
   });
 
-  const list = Effect.fn("ArtifactShares.list")(function* () {
+  const list = Effect.fn("ArtifactShares.list")(function* (seesAccount: boolean) {
     const here = yield* local();
-    const account = yield* (publisher.hosted?.list() ?? Effect.succeed(null)).pipe(
+    const pages = seesAccount ? publisher.hosted?.list() : null;
+    const account = yield* (pages ?? Effect.succeed(null)).pipe(
       Effect.map((pages) => ({ pages: pages ?? [], incomplete: false })),
       Effect.orElseSucceed(() => ({ pages: [], incomplete: true })),
     );
@@ -131,19 +134,25 @@ const make = Effect.gen(function* () {
       : source
         ? botShares.revoke(source.id, source.artifactId)
         : Effect.void;
-  const stop = Effect.fn("ArtifactShares.stop")(function* (key: string) {
+  const pageId = (key: string) => {
     const [kind, id = ""] = key.split(":");
-    if (kind === "page" && isHostedPageId(id) && publisher.hosted)
-      return yield* publisher.hosted.endById(id);
+    return kind === "page" && isHostedPageId(id) ? id : null;
+  };
+  const stop = Effect.fn("ArtifactShares.stop")(function* (key: string) {
+    const id = pageId(key);
+    if (id && publisher.hosted) return yield* publisher.hosted.endById(id);
     const item = (yield* local()).find((item) => item.key === key);
     if (!item) return yield* new MatterBotError({ reason: "not_found" });
     yield* stopLocal(item);
   });
-  const stopAll = Effect.fn("ArtifactShares.stopAll")(function* () {
-    yield* Effect.forEach(yield* local(), stopLocal, { discard: true });
-    if (publisher.hosted && (yield* publisher.hosted.isSignedIn)) yield* publisher.hosted.endAll();
+  const stopAll = Effect.fn("ArtifactShares.stopAll")(function* (seesAccount: boolean) {
+    const { hosted } = publisher;
+    const isWhole = seesAccount && hosted && (yield* hosted.isSignedIn);
+    const steps = [...(yield* local()).map(stopLocal), ...(isWhole ? [hosted.endAll()] : [])];
+    const [, failures] = yield* Effect.partition(steps, (step) => step);
+    if (failures[0]) return yield* failures[0];
   });
-  return { list, stop, stopAll };
+  return { list, stop, stopAll, pageId };
 });
 
 const failed = ({ reason }: MatterBotError) =>
@@ -153,6 +162,11 @@ const statuses: Partial<Record<MatterBotError["reason"], number>> = {
   ...SHARE_FAILURE_STATUS,
 };
 
+const authenticateShares = authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope);
+/** Pages from the account's other computers are not this computer's, so they take more than using it. */
+const managesAccess = ({ scopes }: Effect.Success<typeof authenticateShares>) =>
+  scopes.includes(AuthAccessWriteScope);
+
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const service = yield* make;
@@ -161,19 +175,20 @@ export const layer = Layer.unwrap(
         "GET",
         MATTER_ARTIFACT_SHARES_PATH,
         Effect.gen(function* () {
-          yield* authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope);
-          return json(yield* service.list());
+          return json(yield* service.list(managesAccess(yield* authenticateShares)));
         }).pipe(Effect.catchTags({ MatterBotError: failed }), catchAuthErrors),
       ),
       HttpRouter.add(
         "DELETE",
         MATTER_ARTIFACT_SHARES_PATH,
         Effect.gen(function* () {
-          yield* authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope);
+          const session = yield* authenticateShares;
           const query = yield* readQuery;
           const key = query.get("key");
           if (query.size !== 1 || (!key && query.get("all") !== "true")) return INVALID_REQUEST;
-          yield* key ? service.stop(key) : service.stopAll();
+          if (key && service.pageId(key) && !managesAccess(session))
+            return yield* failEnvironmentScopeRequired(AuthAccessWriteScope);
+          yield* key ? service.stop(key) : service.stopAll(managesAccess(session));
           return json({ ok: true });
         }).pipe(Effect.catchTags({ MatterBotError: failed }), catchAuthErrors),
       ),
