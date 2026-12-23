@@ -1,7 +1,8 @@
 import {
   CLAUDE_CLOUD_ADDON_ID,
+  CLAUDE_CLOUD_DRIVER_KIND,
+  claudeCloudInstanceId,
   ProviderDriverKind,
-  ProviderInstanceId,
   resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
 } from "@t3tools/contracts";
@@ -14,20 +15,7 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../config.ts";
 
-export const CLAUDE_CLOUD_DRIVER = ProviderDriverKind.make("claudeCloud");
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
-const DEFAULT_ACCOUNT = "claudeAgent";
-const PREFIX = "claudeCloud";
-
-/** `claudeCloud` for the default Claude account, `claudeCloud-<account>` for the others. */
-export const claudeCloudInstanceId = (account: string): ProviderInstanceId =>
-  ProviderInstanceId.make(account === DEFAULT_ACCOUNT ? PREFIX : `${PREFIX}-${account}`);
-
-/** The Claude account a cloud instance signs in with. */
-export const claudeCloudAccountInstanceId = (instanceId: ProviderInstanceId): ProviderInstanceId =>
-  ProviderInstanceId.make(
-    instanceId === PREFIX ? DEFAULT_ACCOUNT : instanceId.slice(PREFIX.length + 1),
-  );
 
 const decodeAddons = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
@@ -78,7 +66,7 @@ export const withClaudeCloudInstances = (
     const { displayName } = config;
     next[claudeCloudInstanceId(account)] = {
       ...config,
-      driver: CLAUDE_CLOUD_DRIVER,
+      driver: CLAUDE_CLOUD_DRIVER_KIND,
       displayName:
         accounts.length === 1 ? "Claude Cloud" : `Claude Cloud · ${displayName ?? "Claude"}`,
     };

@@ -1,7 +1,8 @@
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
+  claudeCloudAccountInstanceId,
   type ClaudeSettings,
   type OrchestrationV2ProviderCapabilities,
-  type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import {
@@ -13,10 +14,6 @@ import type * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import {
-  CLAUDE_CLOUD_DRIVER,
-  claudeCloudAccountInstanceId,
-} from "../../cloud/threads/claudeCloudInstances.ts";
 import { makeClaudeCloudQueryRunner } from "../../cloud/threads/claudeCloudQueryRunner.ts";
 import { claudeCloudThreadBackend } from "../../cloud/threads/claudeCloudThreadBackend.ts";
 import { makeDriverRemap, remapIdAllocator } from "../../cloud/threads/driverRemap.ts";
@@ -63,7 +60,7 @@ const remapSnapshot =
     const { setup: _setup, ...rest } = snapshot;
     return {
       ...rest,
-      driver: CLAUDE_CLOUD_DRIVER,
+      driver: CLAUDE_CLOUD_DRIVER_KIND,
       continuation: { groupKey: continuationKey },
     };
   };
@@ -73,7 +70,7 @@ const remapSnapshot =
  * Its instances mirror the signed-in Claude accounts while the add-on is on.
  */
 export const ClaudeCloudDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.Path> = {
-  driverKind: CLAUDE_CLOUD_DRIVER,
+  driverKind: CLAUDE_CLOUD_DRIVER_KIND,
   metadata: {
     displayName: "Claude Cloud",
     supportsMultipleInstances: true,
@@ -82,7 +79,7 @@ export const ClaudeCloudDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, 
   configSchema: ClaudeDriver.configSchema,
   defaultConfig: ClaudeDriver.defaultConfig,
   create: Effect.fn("ClaudeCloudDriver.create")(function* (input) {
-    const accountInstanceId: ProviderInstanceId = claudeCloudAccountInstanceId(input.instanceId);
+    const accountInstanceId = claudeCloudAccountInstanceId(input.instanceId) ?? input.instanceId;
     const runner = yield* makeClaudeCloudQueryRunner({
       accountInstanceId,
       backend: claudeCloudThreadBackend,
@@ -92,18 +89,18 @@ export const ClaudeCloudDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, 
       Effect.provideService(ClaudeAgentSdkQueryRunner, runner),
       Effect.provideService(
         IdAllocator.IdAllocatorV2,
-        remapIdAllocator(idAllocator, CLAUDE_PROVIDER, CLAUDE_CLOUD_DRIVER),
+        remapIdAllocator(idAllocator, CLAUDE_PROVIDER, CLAUDE_CLOUD_DRIVER_KIND),
       ),
     );
     const continuationIdentity = defaultProviderContinuationIdentity({
-      driverKind: CLAUDE_CLOUD_DRIVER,
+      driverKind: CLAUDE_CLOUD_DRIVER_KIND,
       instanceId: input.instanceId,
     });
     const mapSnapshot = remapSnapshot(continuationIdentity.continuationKey);
     const { auth: _auth, consumeResetCredit: _consume, snapshotForCwd, ...base } = instance;
     return {
       ...base,
-      driverKind: CLAUDE_CLOUD_DRIVER,
+      driverKind: CLAUDE_CLOUD_DRIVER_KIND,
       continuationIdentity,
       snapshot: {
         ...instance.snapshot,
@@ -121,7 +118,7 @@ export const ClaudeCloudDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, 
           }),
       orchestrationAdapter: makeDriverRemap({
         inner: CLAUDE_PROVIDER,
-        outer: CLAUDE_CLOUD_DRIVER,
+        outer: CLAUDE_CLOUD_DRIVER_KIND,
         capabilities: ClaudeCloudProviderCapabilities,
       }).adapter(instance.orchestrationAdapter),
     };

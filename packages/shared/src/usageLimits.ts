@@ -1,4 +1,5 @@
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
   type EnvironmentId,
   type ModelSelection,
   type ServerSettings,
@@ -250,6 +251,9 @@ function automaticFallbackSelections(
   return providers
     .flatMap((entry) => {
       if (
+        // Matter: a chat never moves into or out of the cloud by itself.
+        entry.driver === CLAUDE_CLOUD_DRIVER_KIND ||
+        exhausted.driver === CLAUDE_CLOUD_DRIVER_KIND ||
         entry.instanceId === exhausted.instanceId ||
         // Two instances signed in to the same login share one quota.
         (exhaustedLogin !== null && resolveAccountKey(nativeReport(entry)) === exhaustedLogin)

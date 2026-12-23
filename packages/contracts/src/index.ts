@@ -103,6 +103,7 @@ export * from "./matterBotSlack.ts";
 export * from "./matterBotChannels.ts";
 export * from "./matterAside.ts";
 export * from "./matterClaudeCloud.ts";
+export * from "./matterClaudeCloudInstances.ts";
 export * from "./matterTasks.ts";
 export * from "./matterOrchestrator.ts";
 export * from "./matterDesign/index.ts";

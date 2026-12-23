@@ -42,6 +42,7 @@ import type {
   ClaudeCloudThreadBackend,
   ClaudeCloudThreadBinding,
 } from "./claudeCloudThreadBackend.ts";
+import { makeClaudeCloudTurns } from "./claudeCloudTurns.ts";
 
 /** Reads slow down while a turn is quiet, and stop once it is settled. */
 const LIVE_POLL_MS = 1_500;
@@ -51,6 +52,8 @@ const QUIET_AFTER_MS = 60_000;
 const SETTLED_READS = 3;
 const READ_RETRIES = 20;
 const STOP_WAIT_MS = 8_000;
+/** A steer the session never read goes back to the thread, which sends it as the next turn. */
+const UNREAD_PROMPT_MS = 120_000;
 
 /** The CLI and the sessions API name Supervised differently. */
 const cliPermissionMode = (mode: string): string => (mode === "default" ? "manual" : mode);
@@ -133,8 +136,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const reading = yield* Semaphore.make(1);
 
     const seen = new Set(binding.seen);
-    /** Prompts this query posted; the log echoes them back. */
-    const ownPrompts = new Set<string>();
+    const turns = makeClaudeCloudTurns();
     const prompts = new Map<string, Fiber.Fiber<void>>();
     const runningTasks = new Set<string>();
     let marks: ReadonlyArray<EventMark> = [];
@@ -295,12 +297,15 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           launchPrompt = { offered: launchPrompt.offered, remote: id };
         }
         track(event);
-        const message = claudeCloudSdkMessage(event, {
-          nativeThreadId,
-          cwd: input.options.cwd,
-          launchPrompt,
-        });
-        if (message !== null && !ownPrompts.has(id)) deliver.push(message);
+        const message = turns.read(
+          event,
+          claudeCloudSdkMessage(event, {
+            nativeThreadId,
+            cwd: input.options.cwd,
+            launchPrompt,
+          }),
+        );
+        if (message !== null) deliver.push(message);
       }
       marks = [...marks, ...added].toSorted((a, b) => a.at - b.at);
       binding = { ...binding, skipToResult, launchPrompt };
@@ -348,6 +353,20 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (turnActive || runningTasks.size > 0 || outcome.success > 0) {
           yield* Effect.sleep(now - lastEventAt > QUIET_AFTER_MS ? QUIET_POLL_MS : LIVE_POLL_MS);
           continue;
+        }
+        if (turns.waiting().length > 0) {
+          if (now - lastEventAt < UNREAD_PROMPT_MS) {
+            yield* Effect.sleep(QUIET_POLL_MS);
+            continue;
+          }
+          for (const command_uuid of turns.abandon()) {
+            yield* Queue.offer(messages, {
+              type: "command_lifecycle",
+              command_uuid,
+              state: "discarded",
+              session_id: nativeThreadId,
+            } as unknown as SDKMessage);
+          }
         }
         settledReads += 1;
         if (settledReads < SETTLED_READS) {
@@ -422,7 +441,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       yield* save;
       if (prompt.attachments.length > 0) {
         const id = yield* uuid;
-        ownPrompts.add(id);
+        turns.posted(id, offered);
         yield* post("offer", [
           {
             type: "user",
@@ -482,14 +501,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
               yield* launch(message, offered);
             } else {
               yield* configure();
-              ownPrompts.add(offered);
+              turns.posted(offered);
               yield* post("offer", [
                 {
                   ...(message as unknown as Record<string, unknown>),
                   uuid: offered,
                   session_id: "",
                 },
-              ]);
+              ]).pipe(Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))));
             }
             onQueued?.();
             if (binding.sessionId !== null) yield* wake(true);
