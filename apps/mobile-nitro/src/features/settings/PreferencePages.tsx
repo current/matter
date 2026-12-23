@@ -41,6 +41,10 @@ const ENTER_BEHAVIOR_OPTIONS: ReadonlyArray<{
   },
 ];
 
+/** Android keyboards have Ctrl where iPad ones have Command. */
+const shortcut = (keys: string) =>
+  Platform.OS === "android" ? keys.replace("⇧⌘", "Ctrl+Shift+").replace("⌘", "Ctrl+") : keys;
+
 /** apps/mobile's Keyboard page. The composer reads `composerEnterBehavior` from preferences. */
 export function KeyboardScreen() {
   const m = useMessages();
@@ -65,15 +69,15 @@ export function KeyboardScreen() {
           title={m(msg("Open command palette"))}
           onPress={() => openCommandPalette()}
         />
-        <GroupedRow title={m(msg("Command palette"))} detail="⌘K" />
-        <GroupedRow title={m(msg("New thread"))} detail="⌘N" />
-        <GroupedRow title={m(msg("Back"))} detail="⌘[" />
-        <GroupedRow title={m(msg("Jump to thread"))} detail="⌘1–9" />
-        <GroupedRow title={m(msg("Open files"))} detail="⇧⌘F" />
-        <GroupedRow title={m(msg("Open terminal"))} detail="⇧⌘T" />
-        <GroupedRow title={m(msg("Review changes"))} detail="⇧⌘R" />
-        <GroupedRow title={m(msg("Copy PR link or thread"))} detail="⇧⌘C" />
-        <GroupedRow title={m(msg("Next machine"))} detail="⇧⌘H" />
+        <GroupedRow title={m(msg("Command palette"))} detail={shortcut("⌘K")} />
+        <GroupedRow title={m(msg("New thread"))} detail={shortcut("⌘N")} />
+        <GroupedRow title={m(msg("Back"))} detail={shortcut("⌘[")} />
+        <GroupedRow title={m(msg("Jump to thread"))} detail={shortcut("⌘1–9")} />
+        <GroupedRow title={m(msg("Open files"))} detail={shortcut("⇧⌘F")} />
+        <GroupedRow title={m(msg("Open terminal"))} detail={shortcut("⇧⌘T")} />
+        <GroupedRow title={m(msg("Review changes"))} detail={shortcut("⇧⌘R")} />
+        <GroupedRow title={m(msg("Copy PR link or thread"))} detail={shortcut("⇧⌘C")} />
+        <GroupedRow title={m(msg("Next machine"))} detail={shortcut("⇧⌘H")} />
       </GroupedSection>
     </SettingsPage>
   );

@@ -2901,11 +2901,8 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
   return `${trimmed.slice(0, versionSeparator)}/${trimmed.slice(versionSeparator + 1)}`;
 }
 
-export function resolveDesktopProductName(version: string): string {
-  return resolveDesktopUpdateChannel(version) === "nightly"
-    ? "Matter"
-    : (desktopPackageJson.productName ?? "T3 Code");
-}
+/** One name on both tracks: a switch between them replaces Matter.app in place. */
+export const resolveDesktopProductName = (_version: string) => "Matter";
 
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   platform: typeof BuildPlatform.Type,

@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,6 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
+import { MATTER_STANDALONE_SELF_UPDATE_DISABLED_REASON } from "../matter/matterSelfUpdate.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
@@ -35,6 +37,7 @@ interface HarnessOptions {
   readonly requestUpdate?: ServiceLauncherClient.ServiceLauncherClient["Service"]["requestUpdate"];
   readonly desktopAppUpdate?: DesktopAppUpdate.DesktopAppUpdate["Service"];
   readonly policy?: ManagedPolicyDocument;
+  readonly releaseBaseUrl?: string | null;
 }
 
 const archiveBytes = new TextEncoder().encode("not really a tarball");
@@ -167,9 +170,20 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
     Effect.provideService(HostProcess.Platform, "linux"),
     Effect.provideService(HostProcess.Architecture, "x64"),
     Effect.provide(
-      Layer.merge(
+      Layer.mergeAll(
         ServerConfig.layer({ ...config, mode: options.mode ?? "web" }),
         ManagedPolicy.layerTest(options.policy),
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env:
+              options.releaseBaseUrl === null
+                ? {}
+                : {
+                    T3CODE_RELEASE_BASE_URL:
+                      options.releaseBaseUrl ?? "https://updates.test.local/releases",
+                  },
+          }),
+        ),
       ),
     ),
   );
@@ -235,6 +249,29 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           yield* fs.readFileString(path.join(baseDir, "runtime", "desktop-update-in-progress")),
         ),
       ).toEqual({ startedAt: 5_000, expiresAt: 65_000 });
+    }),
+  );
+
+  it.effect("disables standalone boot-service self-update by default with a clear message", () =>
+    Effect.gen(function* () {
+      const { selfUpdate } = yield* makeHarness({
+        releaseBaseUrl: null,
+        httpClient: HttpClient.make(() => Effect.die("unexpected self-update http request")),
+      });
+      expect(
+        ServerSelfUpdate.resolveServerSelfUpdateCapability({
+          desktopManaged: false,
+          launcherManaged: true,
+        }),
+      ).toBeNull();
+      expect(
+        ServerSelfUpdate.resolveServerSelfUpdateCapability({
+          desktopManaged: true,
+          launcherManaged: false,
+        }),
+      ).toBe("desktop-managed");
+      const error = yield* selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip);
+      expect(error.reason).toBe(MATTER_STANDALONE_SELF_UPDATE_DISABLED_REASON);
     }),
   );
 

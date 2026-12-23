@@ -1752,7 +1752,7 @@
   "0f9de8001f153304": "Automatisk (blandad)",
   "0faf99576edf98ea": "Lägg till en textgenerator",
   "0fb3ec7b1900cc02": "Pusha först",
-  "faa3fde0258edf2b": "Ändringar utan commit blir kvar på den här datorn. Molnsessionen startar från den pushade grenen.",
+  "faa3fde0258edf2b": "Ändringar som inte har committats stannar på den här datorn; molnsessionen startar från den pushade grenen.",
   "0fcb991d175718b3": "Ta bort sidan",
   "0fcc836b691057f8": [
     [
@@ -4824,7 +4824,6 @@
   "2bee523455d79530": "Granska instruktioner",
   "2bee8f4618e777e8": "Tillbaka till arkivet",
   "2bf4a47937791d44": "Stöds inte",
-  "2bf4d5fc40e2f0fa": "Kunde inte kopiera omstartskommandot till urklipp.",
   "2bf54d619b02857b": "Kunde inte kopiera bilden",
   "2bf8adcfa47d8d6a": "Öppna en pull request",
   "2bf8fbd744403f7e": "Sidochattar är inte redo än. Försök igen om en stund.",
@@ -10928,7 +10927,6 @@
   "5d32a2f2dc3fa825": "Använd standard",
   "5d33c99fd54012f5": "Det här dokumentet innehåller ogiltigt upprepat innehåll.",
   "5d342cbc0a787874": "Röstförstärkning för ElevenLabs",
-  "5d381e48fec89417": "Kunde inte kontrollera den här miljöns npm-register. Kontrollera anslutningen och registerinställningarna.",
   "5d389cb6fccc8743": "Öka textstorleken för läsning",
   "5d3d77350b09e739": "Teckenstorlek i terminalen",
   "5d3ec9d6b326fe06": "Kunde inte starta felsökningen",
@@ -16449,7 +16447,6 @@
   "8b17add48e05904e": "Agenten ber om godkännande",
   "8b1eae2b2d097c84": "Kunde inte ändra när modellen laddas ur",
   "8b212e79445bd089": "Före det första samtalet",
-  "8b21f11b7c0996f8": "Omstartskommandot kopierades",
   "8b245053a71ae528": "Bottar som tagits ur bruk lämnar rummet när du sparar.",
   "8b2617913e34bcbe": "Granskar Git-ändringar",
   "8b317df13b514c87": [
@@ -17670,13 +17667,6 @@
   "1b6bc73683c05e54": "24 h",
   "1057f5f3ef32dcb3": "7 d",
   "28584a869e6d5810": "30 d",
-  "966bdcf0e0beaf09": [
-    "Stoppa t3 på ",
-    ["serverLabel"],
-    " och starta sedan om med `",
-    ["command"],
-    "` med samma underkommando och alternativ. Det här uppdaterar inte ett installerat t3-kommando."
-  ],
   "9672487a555c8e95": "Rensning",
   "9676c51f3d0ae707": "Spåra en bugg",
   "967be4590b4e8cee": "Grenen ligger efter upstream. Pulla/rebasa innan du pushar.",
@@ -18140,13 +18130,6 @@
   "9aea02b654162049": "Ikoner",
   "9aea542ec6a53fc9": "Tillagd",
   "9aea90dd2673afd1": "Ändra höjd på kommandots utdata",
-  "9aebed060b7e8b35": [
-    "Kör `",
-    ["command"],
-    "` på ",
-    ["serverLabel"],
-    " och starta sedan om t3 med dina vanliga alternativ."
-  ],
   "9aede2e3f482a399": "Kunde inte ta bort länken till T3 Chat-kontot:",
   "9aefa9b0e36ba9f6": "Avsluta samtalet",
   "9af1bc483925f286": ["Fäll ihop ", ["name"]],
@@ -22977,7 +22960,7 @@
   ],
   "c25af012d8b60677": "Öppen",
   "c25b98fd3388c429": "1 till 60",
-  "92b270a61bbcf932": "Åtkomst till den här datorn",
+  "92b270a61bbcf932": "Nå den här datorn",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24263,7 +24246,7 @@
   "ccc54880bde652d9": "Sage (lugn)",
   "ccc7745df83851fb": "Använd förvalet",
   "cccbe641ce64b059": ["Ange ett värde mellan 1 och 60. ", ["minutes"], " behölls."],
-  "0bd56271bf881147": "Åtkomst till den här datorn",
+  "0bd56271bf881147": "Nå den här datorn",
   "f67b6b84e6d02377": "Tailscale körs inte på den här datorn.",
   "cccc94379e723aa9": [
     [
@@ -25060,7 +25043,6 @@
   ],
   "d2f8b0c9d9908aa6": "Startar nedladdning…",
   "d2fab7af1622c30d": "Skugga",
-  "d301890d58e8e79d": "Urklipps-API:t är inte tillgängligt vid kopiering av omstartskommandot.",
   "d30468c73618914d": "Filtrera efter leverantör",
   "d309ce12b509a995": "Anslut en annan dator där Matter Bots är aktiverat.",
   "d30cae1f132f6fe4": "Blå/gul (tritanopi)",
@@ -27173,7 +27155,6 @@
   "e570baebc968676c": ["Sidochattar · ", ["runningSideChats"], " körs"],
   "e5739bec88e46560": "Lägg till en miljö för att läsa in projekt och starta kodsessioner.",
   "e576e5296c0e150a": "Inmatningsfält: starta i bakgrunden",
-  "e57d9acafee56822": "Kopiera omstartskommando",
   "e57f07999371a29c": "Förhandsvisningar av teckensnitt är begränsade till 10 MB.",
   "e581c9ddc41e2ce3": [
     [
@@ -28745,11 +28726,6 @@
   "f17acad47ad65898": "Du bekräftade",
   "f17da93535da7121": "Rader som boten lärt sig",
   "f1822f458a7738b8": ["Ersätt ", ["label"]],
-  "f185179de4cad4e1": [
-    "Kunde inte hitta den senaste versionen av ",
-    ["label"],
-    " i miljöns npm-register."
-  ],
   "f18898795b277134": "Svara på eller stäng frågan först och lägg sedan till det i chatten.",
   "f192df1431dc553d": ["visade i ", ["app"]],
   "f196ae267ebfc28d": "Läsgenomströmning",
@@ -30626,6 +30602,81 @@
   "ecea5473fad0b6d2": "Länken gäller",
   "ec4c2fa23944ea1d": "Den har nått sitt slutdatum. Be ägaren om en ny länk.",
   "aede122eac89699e": "Alla med den här länken kan visa tråden tills den går ut eller du slutar dela.",
+  "3a75b5fecfde6291": "Det gick inte att söka efter versioner. Kontrollera anslutningen och försök igen.",
+  "3192ef91b1ad79c9": "Rotera 90° medurs (Alt för moturs)",
+  "53e6fce9e8c71058": "Det finns ingen Stable-version än. Fram till den första kommer uppdateringar via Nightly.",
+  "40daae5dd6dd6bb1": "Det finns ingen Nightly-version att byta till just nu.",
+  "db5462ecac506685": "Mica",
+  "70857f7f5396018a": "Kopierar. En lång historik kan ta några minuter.",
+  "14300183aa8c5f21": [
+    "Dina projekt, chattar, inställningar och kortkommandon är här. Sparade nycklar, MCP-servrar och scheman stannar i ",
+    ["app"],
+    ", så lägg till dem igen i Inställningar."
+  ],
+  "67000195e51b4d0a": [
+    "Dina projekt och chattar är här. Dina inställningar i ",
+    ["app"],
+    " kunde inte läsas, så ställ in dem igen i Inställningar."
+  ],
+  "77f588215a9706f4": "Inget kopierades. Försök igen.",
+  "c1637c409ee13b27": [
+    "Kopierar dina projekt, chattar, inställningar och kortkommandon till Matter. ",
+    ["app"],
+    " behåller allt som finns där."
+  ],
+  "184c1f80f71590ea": "Det går bara före ditt första projekt eller din första chatt i Matter.",
+  "b35112231f7a9933": [
+    "En chatt körs fortfarande i ",
+    ["app"],
+    ". Låt den bli klar eller stoppa den där och kontrollera sedan igen."
+  ],
+  "fce330f5d0f73634": [
+    "Uppdatera ",
+    ["app"],
+    " och öppna appen en gång så att den kan uppdatera sina chattar. Kontrollera sedan igen."
+  ],
+  "cdc501bc7b65bd08": [
+    "Din ",
+    ["app"],
+    " är nyare än den här versionen av Matter. Uppdatera Matter och kontrollera sedan igen."
+  ],
+  "2d0acc115cd00975": ["Matter kan inte läsa data från ", ["app"], " på den här datorn."],
+  "3e638c53e1efef9a": ["Importerat från ", ["app"]],
+  "f3083752eaf6a312": ["Importera från ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chatt"],
+        "other": [["count"], " chattar"]
+      }
+    ],
+    " i ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projekt"]
+      }
+    ],
+    " i ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Byte",
+  "b16f79142eb479af": "Importera",
+  "6f6d26c0f1164ad1": [
+    "Kör `",
+    ["command"],
+    "` i Matter-utcheckningen på ",
+    ["serverLabel"],
+    " och starta sedan om servern med dina vanliga alternativ."
+  ],
+  "6bbb894bd70b0f55": "Motor för assistentens svar och upplästa trådsammanfattningar, på den här enheten och i Matters iPhone-app. Auto använder ElevenLabs om det är konfigurerat, sedan Deepgram Aura-2 och därefter OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% kvar, gränsen nådd"],
   "538e9d9e7b071154": [["percent"], "% kvar, nära gränsen"],
   "149cfe3c4e215303": ["Gränsen för ", ["account"], " ", ["limit"], ": ", ["percent"], "% kvar"],

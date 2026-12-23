@@ -36,11 +36,7 @@ export function npmReleaseFailureMessage(
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   return isServerNpmReleaseError(error)
     ? new ServerNpmReleaseError({ reason: resolve(error.reason) }).message
-    : resolve(
-        msg(
-          "Could not check this environment's npm registry. Check the connection and registry settings.",
-        ),
-      );
+    : resolve(msg("Could not check for releases. Check the connection and try again."));
 }
 
 export const npmReleaseAtom = Atom.family((spec: string) =>

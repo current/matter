@@ -1789,7 +1789,7 @@
   "0f9de8001f153304": "Automatique (mixte)",
   "0faf99576edf98ea": "Ajouter un générateur de texte",
   "0fb3ec7b1900cc02": "Pousser d’abord",
-  "faa3fde0258edf2b": "Les modifications sans commit restent sur cet ordinateur. La session cloud démarre à partir de la branche poussée.",
+  "faa3fde0258edf2b": "Les modifications non validées restent sur cet ordinateur ; la session cloud démarre depuis la branche poussée.",
   "0fcb991d175718b3": "Supprimer la page",
   "0fcc836b691057f8": [
     [
@@ -4875,7 +4875,6 @@
   "2bee523455d79530": "Vérifier les instructions",
   "2bee8f4618e777e8": "Retour à l’archive",
   "2bf4a47937791d44": "Non pris en charge",
-  "2bf4d5fc40e2f0fa": "Impossible de copier la commande de relance dans le presse-papiers.",
   "2bf54d619b02857b": "Impossible de copier l’image",
   "2bf8adcfa47d8d6a": "Ouvrir une pull request",
   "2bf8fbd744403f7e": "Les discussions annexes ne sont pas encore prêtes. Réessayez dans un instant.",
@@ -11052,7 +11051,6 @@
   "5d32a2f2dc3fa825": "Utiliser la valeur par défaut",
   "5d33c99fd54012f5": "Ce document contient du contenu répété non valide.",
   "5d342cbc0a787874": "Renforcement de la présence vocale ElevenLabs",
-  "5d381e48fec89417": "Impossible de vérifier le registre npm de cet environnement. Vérifiez la connexion et les paramètres du registre.",
   "5d389cb6fccc8743": "Augmenter la taille de lecture",
   "5d3d77350b09e739": "Taille de police du terminal",
   "5d3ec9d6b326fe06": "Impossible de lancer le tri",
@@ -16636,7 +16634,6 @@
   "8b17add48e05904e": "L'agent demande une approbation",
   "8b1eae2b2d097c84": "Impossible de changer le moment où le modèle est déchargé",
   "8b212e79445bd089": "Avant le premier appel",
-  "8b21f11b7c0996f8": "Commande de relance copiée",
   "8b245053a71ae528": "Les bots retirés quittent le salon lorsque vous enregistrez.",
   "8b2617913e34bcbe": "Examen des changements Git",
   "8b317df13b514c87": [
@@ -17869,13 +17866,6 @@
   "1b6bc73683c05e54": "24 h",
   "1057f5f3ef32dcb3": "7 j",
   "28584a869e6d5810": "30 j",
-  "966bdcf0e0beaf09": [
-    "Arrêtez t3 sur ",
-    ["serverLabel"],
-    ", puis relancez-le avec `",
-    ["command"],
-    "` en utilisant la même sous-commande et les mêmes options. Cela ne met pas à jour une commande t3 installée."
-  ],
   "9672487a555c8e95": "Nettoyage",
   "9676c51f3d0ae707": "Trouver l’origine d’un bug",
   "967be4590b4e8cee": "La branche est en retard sur l’upstream. Faites un pull ou un rebase avant de pousser.",
@@ -18352,13 +18342,6 @@
   "9aea02b654162049": "Icônes",
   "9aea542ec6a53fc9": "Ajouté",
   "9aea90dd2673afd1": "Redimensionner la sortie de la commande",
-  "9aebed060b7e8b35": [
-    "Exécutez `",
-    ["command"],
-    "` sur ",
-    ["serverLabel"],
-    ", puis redémarrez t3 avec vos options habituelles."
-  ],
   "9aede2e3f482a399": "Impossible de dissocier le compte T3 Chat :",
   "9aefa9b0e36ba9f6": "Mettre fin à la conversation",
   "9af1bc483925f286": ["Réduire ", ["name"]],
@@ -23237,7 +23220,7 @@
   ],
   "c25af012d8b60677": "Ouverte",
   "c25b98fd3388c429": "1 à 60",
-  "92b270a61bbcf932": "Connexion à cet ordinateur",
+  "92b270a61bbcf932": "Accès à cet ordinateur",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24531,7 +24514,7 @@
   "ccc54880bde652d9": "Sage (voix calme)",
   "ccc7745df83851fb": "Utiliser le préréglage",
   "cccbe641ce64b059": ["Saisissez une valeur de 1 à 60. Valeur conservée : ", ["minutes"], "."],
-  "0bd56271bf881147": "Connexion à cet ordinateur",
+  "0bd56271bf881147": "Accès à cet ordinateur",
   "f67b6b84e6d02377": "Tailscale n’est pas en cours d’exécution sur cet ordinateur.",
   "cccc94379e723aa9": [
     [
@@ -25335,7 +25318,6 @@
   ],
   "d2f8b0c9d9908aa6": "Démarrage du téléchargement…",
   "d2fab7af1622c30d": "Ombre",
-  "d301890d58e8e79d": "L’API Presse-papiers n’est pas disponible pour copier la commande de relance.",
   "d30468c73618914d": "Filtrer par fournisseur",
   "d309ce12b509a995": "Connectez un autre ordinateur sur lequel Matter Bots est activé.",
   "d30cae1f132f6fe4": "Bleu / jaune (tritanopie)",
@@ -27464,7 +27446,6 @@
   "e570baebc968676c": ["Discussions annexes · ", ["runningSideChats"], " en cours"],
   "e5739bec88e46560": "Ajoutez un environnement pour charger des projets et démarrer des sessions de code.",
   "e576e5296c0e150a": "Zone de saisie : démarrer en arrière-plan",
-  "e57d9acafee56822": "Copier la commande de relance",
   "e57f07999371a29c": "Les aperçus de polices sont limités à 10 Mo.",
   "e581c9ddc41e2ce3": [
     [
@@ -29072,11 +29053,6 @@
   "f17acad47ad65898": "Vous avez confirmé",
   "f17da93535da7121": "Lignes apprises par le bot",
   "f1822f458a7738b8": ["Remplacer le ", ["label"]],
-  "f185179de4cad4e1": [
-    "Impossible de trouver la dernière version ",
-    ["label"],
-    " dans le registre npm de cet environnement."
-  ],
   "f18898795b277134": "Répondez à la question ou ignorez-la d’abord, puis ajoutez-la à la discussion.",
   "f192df1431dc553d": ["vus dans ", ["app"]],
   "f196ae267ebfc28d": "Débit de lecture",
@@ -30981,6 +30957,83 @@
   "ecea5473fad0b6d2": "Validité du lien",
   "ec4c2fa23944ea1d": "Il a atteint sa date de fin. Demandez un nouveau lien au propriétaire.",
   "aede122eac89699e": "Toute personne disposant de ce lien peut consulter cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage.",
+  "3a75b5fecfde6291": "Impossible de vérifier les versions. Vérifiez la connexion et réessayez.",
+  "3192ef91b1ad79c9": "Pivoter de 90° dans le sens horaire (Alt pour le sens antihoraire)",
+  "53e6fce9e8c71058": "Il n’y a pas encore de version Stable. En attendant la première, les mises à jour arrivent sur Nightly.",
+  "40daae5dd6dd6bb1": "Il n’y a pas de version Nightly vers laquelle passer pour le moment.",
+  "db5462ecac506685": "Mica",
+  "70857f7f5396018a": "Copie en cours. Un long historique peut prendre quelques minutes.",
+  "14300183aa8c5f21": [
+    "Vos projets, discussions, réglages et raccourcis sont là. Les clés enregistrées, les serveurs MCP et les planifications restent dans ",
+    ["app"],
+    " ; ajoutez-les de nouveau dans les réglages."
+  ],
+  "67000195e51b4d0a": [
+    "Vos projets et discussions sont là. Vos réglages ",
+    ["app"],
+    " n’ont pas pu être lus ; configurez-les de nouveau dans les réglages."
+  ],
+  "77f588215a9706f4": "Rien n’a été copié. Réessayez.",
+  "c1637c409ee13b27": [
+    "Copie vos projets, discussions, réglages et raccourcis dans Matter. ",
+    ["app"],
+    " garde tout ce qu’il contient."
+  ],
+  "184c1f80f71590ea": "Cela n’est possible qu’avant votre premier projet ou votre première discussion dans Matter.",
+  "b35112231f7a9933": [
+    "Une discussion est encore en cours dans ",
+    ["app"],
+    ". Laissez-la se terminer ou arrêtez-la, puis vérifiez de nouveau."
+  ],
+  "fce330f5d0f73634": [
+    "Mettez ",
+    ["app"],
+    " à jour et ouvrez-le une fois pour qu’il termine la mise à jour de ses discussions, puis vérifiez de nouveau."
+  ],
+  "cdc501bc7b65bd08": [
+    "Votre ",
+    ["app"],
+    " est plus récent que cette version de Matter. Mettez Matter à jour, puis vérifiez de nouveau."
+  ],
+  "2d0acc115cd00975": ["Matter ne peut pas lire les données de ", ["app"], " sur cet ordinateur."],
+  "3e638c53e1efef9a": ["Importé depuis ", ["app"]],
+  "f3083752eaf6a312": ["Importer depuis ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " discussion"],
+        "many": [["count"], " de discussions"],
+        "other": [["count"], " discussions"]
+      }
+    ],
+    " dans ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projet"],
+        "many": [["count"], " de projets"],
+        "other": [["count"], " projets"]
+      }
+    ],
+    " dans ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Transition",
+  "b16f79142eb479af": "Importer",
+  "6f6d26c0f1164ad1": [
+    "Sur ",
+    ["serverLabel"],
+    ", exécute `",
+    ["command"],
+    "` dans la copie locale de Matter, puis redémarre le serveur avec tes options habituelles."
+  ],
+  "6bbb894bd70b0f55": "Moteur utilisé pour les réponses de l’assistant et les résumés vocaux des fils, sur cet appareil et dans l’app Matter pour iPhone. Auto utilise ElevenLabs s’il est configuré, puis Deepgram Aura-2, puis OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], " % restant, limite atteinte"],
   "538e9d9e7b071154": [["percent"], " % restant, presque à la limite"],
   "149cfe3c4e215303": [["account"], " ", ["limit"], " : ", ["percent"], " % restant"],

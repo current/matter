@@ -384,6 +384,10 @@
       "types": "./src/matter/mergeSettlePrompt.ts",
       "default": "./src/matter/mergeSettlePrompt.ts"
     },
+    "./matter/t3-import": {
+      "types": "./src/matter/t3Import.ts",
+      "default": "./src/matter/t3Import.ts"
+    },
     "./matter/prompt-prediction": {
       "types": "./src/matter/promptPrediction.ts",
       "default": "./src/matter/promptPrediction.ts"

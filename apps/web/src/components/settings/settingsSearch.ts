@@ -66,6 +66,7 @@ export interface SettingsSearchItem {
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
+  readonly macOrWindowsOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
   /** Nightly and development builds of the desktop app. */
@@ -427,6 +428,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/notifications",
     targetId: "matter-island",
     desktopOnly: true,
+    macOnly: true,
     searchTerms: [
       msg("floating notch pill voice siri wave dictation control tap option tap shortcut"),
     ],
@@ -697,6 +699,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Shell material"),
     to: "/settings/appearance",
     desktopOnly: true,
+    macOrWindowsOnly: true,
     searchTerms: [
       msg("window frame sidebar transparent transparency blur vibrancy liquid glass frosted solid"),
     ],
@@ -707,6 +710,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Shell transparency"),
     to: "/settings/appearance",
     desktopOnly: true,
+    macOrWindowsOnly: true,
     searchTerms: [msg("window frame sidebar transparent see through opacity desktop")],
   },
   {
@@ -715,6 +719,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Blur amount"),
     to: "/settings/appearance",
     desktopOnly: true,
+    macOnly: true,
     searchTerms: [msg("window frame sidebar blur frosted radius strength")],
   },
   {
@@ -722,6 +727,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Glass style"),
     to: "/settings/appearance",
     desktopOnly: true,
+    macOnly: true,
     searchTerms: [msg("liquid glass clear regular frosted window frame")],
   },
   {
@@ -2488,6 +2494,7 @@ export function settingsForThisPlatform(
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.liveUiOnly || APP_STAGE_LABEL === "Nightly" || APP_STAGE_LABEL === "Dev") &&
       (!item.macOnly || isMacPlatform(platform)) &&
+      (!item.macOrWindowsOnly || isMacPlatform(platform) || isWindowsPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );
 }

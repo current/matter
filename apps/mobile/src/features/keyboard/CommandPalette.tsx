@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   Text as NativeText,
   TextInput,
@@ -233,7 +234,7 @@ function PaletteRow(props: {
             mutedForegroundClassName,
           )}
         >
-          ⌘{props.index + 1}
+          {Platform.OS === "ios" ? `⌘${props.index + 1}` : `Ctrl+${props.index + 1}`}
         </NativeText>
       ) : null}
     </RowPressable>

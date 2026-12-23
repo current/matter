@@ -115,6 +115,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
             ? gt`Automation needs attention on the bridge Mac.`
             : gt`Full Disk Access and Automation are available.`;
   const problem = error ?? (load.error ? matterBotErrorMessage(load.error) : current?.error);
+  if (!load.loading && !active && !editing && macs.length === 0) return null;
   return (
     <SettingsSection title={gt`iMessage`}>
       {!editing && (

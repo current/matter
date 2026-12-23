@@ -4799,7 +4799,6 @@
   "2bee523455d79530": "Review instructions",
   "2bee8f4618e777e8": "Back to archive",
   "2bf4a47937791d44": "Not supported",
-  "2bf4d5fc40e2f0fa": "Failed to copy relaunch command to the clipboard.",
   "2bf54d619b02857b": "Could not copy image",
   "2bf8adcfa47d8d6a": "Open a pull request",
   "2bf8fbd744403f7e": "Side chats are not ready yet. Try again in a moment.",
@@ -10854,7 +10853,6 @@
   "5d32a2f2dc3fa825": "Use default",
   "5d33c99fd54012f5": "This document contains invalid repeated content.",
   "5d342cbc0a787874": "ElevenLabs speaker boost",
-  "5d381e48fec89417": "Could not check this environment's npm registry. Check the connection and registry settings.",
   "5d389cb6fccc8743": "Increase reading size",
   "5d3d77350b09e739": "Terminal font size",
   "5d3ec9d6b326fe06": "Could not start triage",
@@ -16323,7 +16321,6 @@
   "8b17add48e05904e": "The agent asks for approval",
   "8b1eae2b2d097c84": "Could not change when the model unloads",
   "8b212e79445bd089": "Before the first call",
-  "8b21f11b7c0996f8": "Relaunch command copied",
   "8b245053a71ae528": "Retired bots leave this room when you save.",
   "8b2617913e34bcbe": "Inspecting git changes",
   "8b317df13b514c87": [
@@ -17533,13 +17530,6 @@
   "1b6bc73683c05e54": "24h",
   "1057f5f3ef32dcb3": "7d",
   "28584a869e6d5810": "30d",
-  "966bdcf0e0beaf09": [
-    "Stop t3 on ",
-    ["serverLabel"],
-    ", then relaunch with `",
-    ["command"],
-    "` using the same subcommand and options. This does not update an installed t3 command."
-  ],
   "9672487a555c8e95": "Cleanup",
   "9676c51f3d0ae707": "Trace a bug",
   "967be4590b4e8cee": "Branch is behind upstream. Pull/rebase before pushing.",
@@ -18010,13 +18000,6 @@
   "9aea02b654162049": "Icons",
   "9aea542ec6a53fc9": "Added",
   "9aea90dd2673afd1": "Resize command output",
-  "9aebed060b7e8b35": [
-    "Run `",
-    ["command"],
-    "` on ",
-    ["serverLabel"],
-    ", then restart t3 with your usual options."
-  ],
   "9aede2e3f482a399": "Could not unlink T3 Chat account:",
   "9aefa9b0e36ba9f6": "End the conversation",
   "9af1bc483925f286": ["Collapse ", ["name"]],
@@ -24875,7 +24858,6 @@
   ],
   "d2f8b0c9d9908aa6": "Starting download…",
   "d2fab7af1622c30d": "Shadow",
-  "d301890d58e8e79d": "Clipboard API is unavailable while copying relaunch command.",
   "d30468c73618914d": "Filter by provider",
   "d309ce12b509a995": "Connect another computer with Matter Bots enabled.",
   "d30cae1f132f6fe4": "Blue / yellow (tritanopia)",
@@ -26960,7 +26942,6 @@
   "e570baebc968676c": ["Side chats · ", ["runningSideChats"], " running"],
   "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
   "e576e5296c0e150a": "Composer: Start in Background",
-  "e57d9acafee56822": "Copy relaunch command",
   "e57f07999371a29c": "Font previews are limited to 10 MB.",
   "e581c9ddc41e2ce3": [
     [
@@ -28538,11 +28519,6 @@
   "f17acad47ad65898": "You confirmed",
   "f17da93535da7121": "Lines the bot learned",
   "f1822f458a7738b8": ["Replace the ", ["label"]],
-  "f185179de4cad4e1": [
-    "Could not find the latest ",
-    ["label"],
-    " release in this environment's npm registry."
-  ],
   "f18898795b277134": "Answer or dismiss the question first, then add it to chat.",
   "f192df1431dc553d": ["viewed in ", ["app"]],
   "f196ae267ebfc28d": "Read throughput",
@@ -30396,6 +30372,81 @@
   "ecea5473fad0b6d2": "Link lasts",
   "ec4c2fa23944ea1d": "It reached its end date. Ask the owner for a new link.",
   "aede122eac89699e": "Anyone with this link can view this thread until it ends or you stop sharing.",
+  "3a75b5fecfde6291": "Could not check for releases. Check the connection and try again.",
+  "3192ef91b1ad79c9": "Rotate 90° clockwise (Alt for counterclockwise)",
+  "53e6fce9e8c71058": "There is no Stable release yet. Until the first one, updates come on Nightly.",
+  "40daae5dd6dd6bb1": "There is no Nightly release to switch to right now.",
+  "db5462ecac506685": "Mica",
+  "70857f7f5396018a": "Copying. A long history can take a few minutes.",
+  "14300183aa8c5f21": [
+    "Your projects, chats, settings and shortcuts are here. Saved keys, MCP servers and schedules stay in ",
+    ["app"],
+    ", so add those again in Settings."
+  ],
+  "67000195e51b4d0a": [
+    "Your projects and chats are here. Your ",
+    ["app"],
+    " settings could not be read, so set those up again in Settings."
+  ],
+  "77f588215a9706f4": "Nothing was copied. Try again.",
+  "c1637c409ee13b27": [
+    "Copies your projects, chats, settings and shortcuts to Matter. ",
+    ["app"],
+    " keeps everything it has."
+  ],
+  "184c1f80f71590ea": "This works only before your first project or chat in Matter.",
+  "b35112231f7a9933": [
+    "A chat is still running in ",
+    ["app"],
+    ". Let it finish or stop it there, then check again."
+  ],
+  "fce330f5d0f73634": [
+    "Update ",
+    ["app"],
+    " and open it once so it can finish updating its chats, then check again."
+  ],
+  "cdc501bc7b65bd08": [
+    "Your ",
+    ["app"],
+    " is newer than this version of Matter. Update Matter, then check again."
+  ],
+  "2d0acc115cd00975": ["Matter can't read the ", ["app"], " data on this computer."],
+  "3e638c53e1efef9a": ["Imported from ", ["app"]],
+  "f3083752eaf6a312": ["Import from ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "other": [["count"], " chats"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project"],
+        "other": [["count"], " projects"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Switching",
+  "b16f79142eb479af": "Import",
+  "6f6d26c0f1164ad1": [
+    "On ",
+    ["serverLabel"],
+    ", run `",
+    ["command"],
+    "` in the Matter checkout, then restart the server with your usual options."
+  ],
+  "6bbb894bd70b0f55": "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% left, at the limit"],
   "538e9d9e7b071154": [["percent"], "% left, close to the limit"],
   "149cfe3c4e215303": [["account"], " ", ["limit"], " limit ", ["percent"], "% left"],

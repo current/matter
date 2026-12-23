@@ -1764,7 +1764,7 @@
   "0f9de8001f153304": "Automático (misto)",
   "0faf99576edf98ea": "Adicionar um gerador de texto",
   "0fb3ec7b1900cc02": "Empur primeiro",
-  "faa3fde0258edf2b": "Mudanças sem commit permanecem neste computador; a sessão na nuvem começa a partir do branch enviado.",
+  "faa3fde0258edf2b": "As alterações sem commit ficam neste computador; a sessão na nuvem começa da branch enviada.",
   "0fcb991d175718b3": "Apagar página",
   "0fcc836b691057f8": [
     [
@@ -4847,7 +4847,6 @@
   "2bee523455d79530": "Revisar instruções",
   "2bee8f4618e777e8": "Voltar ao arquivo compactado",
   "2bf4a47937791d44": "Sem suporte",
-  "2bf4d5fc40e2f0fa": "Falha ao copiar o comando de reinicialização para a área de transferência.",
   "2bf54d619b02857b": "Não foi possível copiar a imagem",
   "2bf8adcfa47d8d6a": "Abrir um pull request",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
@@ -10982,7 +10981,6 @@
   "5d32a2f2dc3fa825": "Usar padrão",
   "5d33c99fd54012f5": "Este documento contém conteúdo repetido inválido.",
   "5d342cbc0a787874": "ElevenLabs aumento de alto-falante",
-  "5d381e48fec89417": "Não foi possível verificar o registro npm deste ambiente. Verifique a conexão e as configurações do registro.",
   "5d389cb6fccc8743": "Aumentar tamanho de leitura",
   "5d3d77350b09e739": "Tamanho da fonte do terminal",
   "5d3ec9d6b326fe06": "Não foi possível iniciar a triagem",
@@ -16570,7 +16568,6 @@
   "8b17add48e05904e": "O agente pede aprovação",
   "8b1eae2b2d097c84": "Não foi possível alterar quando o modelo é descarregado",
   "8b212e79445bd089": "Antes da primeira chamada",
-  "8b21f11b7c0996f8": "Comando de reinício copiado",
   "8b245053a71ae528": "Os bots aposentados saem desta room quando você salva.",
   "8b2617913e34bcbe": "Inspecionando alterações no Git",
   "8b317df13b514c87": [
@@ -17794,13 +17791,6 @@
   "1b6bc73683c05e54": "24 h",
   "1057f5f3ef32dcb3": "7 d",
   "28584a869e6d5810": "30 d",
-  "966bdcf0e0beaf09": [
-    "Pare o t3 em ",
-    ["serverLabel"],
-    " e reinicie com `",
-    ["command"],
-    "` usando o mesmo subcomando e as mesmas opções. Isso não atualiza um comando t3 instalado."
-  ],
   "9672487a555c8e95": "Limpeza",
   "9676c51f3d0ae707": "Rastrear um bug",
   "967be4590b4e8cee": "O branch está atrás do upstream. Faça pull/rebase antes de fazer push.",
@@ -18271,13 +18261,6 @@
   "9aea02b654162049": "Ícones",
   "9aea542ec6a53fc9": "Adicionado",
   "9aea90dd2673afd1": "Ajustar a altura da saída do comando",
-  "9aebed060b7e8b35": [
-    "Execute `",
-    ["command"],
-    "` em ",
-    ["serverLabel"],
-    " e reinicie o t3 com as opções de sempre."
-  ],
   "9aede2e3f482a399": "Não foi possível desvincular a conta do T3 Chat:",
   "9aefa9b0e36ba9f6": "Terminar a conversa",
   "9af1bc483925f286": ["Recolher ", ["name"]],
@@ -25228,7 +25211,6 @@
   ],
   "d2f8b0c9d9908aa6": "Iniciando download…",
   "d2fab7af1622c30d": "Sombra",
-  "d301890d58e8e79d": "A API da área de transferência não está disponível ao copiar o comando de reinicialização.",
   "d30468c73618914d": "Filtrar por provedor",
   "d309ce12b509a995": "Conecte outro computador com o Matter Bots ativado.",
   "d30cae1f132f6fe4": "Azul / amarelo (tritanopia)",
@@ -27353,7 +27335,6 @@
   "e570baebc968676c": ["Chats paralelos · ", ["runningSideChats"], " em execução"],
   "e5739bec88e46560": "Adicione um ambiente para carregar projetos e iniciar sessões de programação.",
   "e576e5296c0e150a": "Editor: iniciar em segundo plano",
-  "e57d9acafee56822": "Copiar comando de reinício",
   "e57f07999371a29c": "As pré-visualizações de fontes são limitadas a 10 MB.",
   "e581c9ddc41e2ce3": [
     [
@@ -28951,11 +28932,6 @@
   "f17acad47ad65898": "Você confirmou",
   "f17da93535da7121": "Linhas que o bot aprendeu",
   "f1822f458a7738b8": ["Substituir o ", ["label"]],
-  "f185179de4cad4e1": [
-    "Não foi possível encontrar a versão mais recente de ",
-    ["label"],
-    " no registro npm deste ambiente."
-  ],
   "f18898795b277134": "Responda ou dispense a pergunta primeiro e depois adicione ao chat.",
   "f192df1431dc553d": ["vistos no ", ["app"]],
   "f196ae267ebfc28d": "Taxa de leitura",
@@ -30852,6 +30828,83 @@
   "ecea5473fad0b6d2": "Duração do link",
   "ec4c2fa23944ea1d": "Ele chegou à data de término. Peça um novo link ao proprietário.",
   "aede122eac89699e": "Qualquer pessoa com este link pode ver este thread até ele expirar ou você parar de compartilhar.",
+  "3a75b5fecfde6291": "Não foi possível verificar as versões. Confira a conexão e tente de novo.",
+  "3192ef91b1ad79c9": "Girar 90° no sentido horário (Alt para anti-horário)",
+  "53e6fce9e8c71058": "Ainda não há uma versão Estável. Até a primeira, as atualizações chegam pelo Nightly.",
+  "40daae5dd6dd6bb1": "No momento não há uma versão Nightly para a qual mudar.",
+  "db5462ecac506685": "Mica",
+  "70857f7f5396018a": "Copiando. Um histórico longo pode levar alguns minutos.",
+  "14300183aa8c5f21": [
+    "Seus projetos, chats, ajustes e atalhos estão aqui. Chaves salvas, servidores MCP e agendamentos ficam no ",
+    ["app"],
+    ", então adicione-os de novo em Ajustes."
+  ],
+  "67000195e51b4d0a": [
+    "Seus projetos e chats estão aqui. Não foi possível ler seus ajustes do ",
+    ["app"],
+    ", então configure-os de novo em Ajustes."
+  ],
+  "77f588215a9706f4": "Nada foi copiado. Tente de novo.",
+  "c1637c409ee13b27": [
+    "Copia seus projetos, chats, ajustes e atalhos para o Matter. O ",
+    ["app"],
+    " mantém tudo o que tem."
+  ],
+  "184c1f80f71590ea": "Só funciona antes do seu primeiro projeto ou chat no Matter.",
+  "b35112231f7a9933": [
+    "Um chat ainda está em execução no ",
+    ["app"],
+    ". Deixe-o terminar ou pare-o por lá e verifique de novo."
+  ],
+  "fce330f5d0f73634": [
+    "Atualize o ",
+    ["app"],
+    " e abra-o uma vez para ele terminar de atualizar os chats; depois verifique de novo."
+  ],
+  "cdc501bc7b65bd08": [
+    "Seu ",
+    ["app"],
+    " é mais novo que esta versão do Matter. Atualize o Matter e verifique de novo."
+  ],
+  "2d0acc115cd00975": ["O Matter não consegue ler os dados do ", ["app"], " neste computador."],
+  "3e638c53e1efef9a": ["Importado do ", ["app"]],
+  "f3083752eaf6a312": ["Importar do ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "many": [["count"], " de chats"],
+        "other": [["count"], " chats"]
+      }
+    ],
+    " no ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projeto"],
+        "many": [["count"], " de projetos"],
+        "other": [["count"], " projetos"]
+      }
+    ],
+    " no ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Migração",
+  "b16f79142eb479af": "Importar",
+  "6f6d26c0f1164ad1": [
+    "Em ",
+    ["serverLabel"],
+    ", execute `",
+    ["command"],
+    "` no checkout do Matter e reinicie o servidor com as opções de costume."
+  ],
+  "6bbb894bd70b0f55": "Mecanismo usado nas respostas do assistente e nos resumos falados de threads, neste dispositivo e no app Matter para iPhone. Automático usa ElevenLabs, se configurado, depois Deepgram Aura-2 e depois OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% restante, no limite"],
   "538e9d9e7b071154": [["percent"], "% restante, próximo ao limite"],
   "149cfe3c4e215303": [["account"], " ", ["limit"], ": ", ["percent"], "% do limite restante"],

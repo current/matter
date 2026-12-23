@@ -1765,7 +1765,7 @@
   "0f9de8001f153304": "Automatisch (gemischt)",
   "0faf99576edf98ea": "Textgenerator hinzufügen",
   "0fb3ec7b1900cc02": "Zuerst pushen",
-  "faa3fde0258edf2b": "Nicht committete Änderungen bleiben auf diesem Computer. Die Cloud-Sitzung startet vom gepushten Branch.",
+  "faa3fde0258edf2b": "Nicht committete Änderungen bleiben auf diesem Computer; die Cloud-Sitzung startet vom gepushten Branch.",
   "0fcb991d175718b3": "Seite löschen",
   "0fcc836b691057f8": [
     [
@@ -4839,7 +4839,6 @@
   "2bee523455d79530": "Anweisungen prüfen",
   "2bee8f4618e777e8": "Zurück zum Archiv",
   "2bf4a47937791d44": "Nicht unterstützt",
-  "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "2bf54d619b02857b": "Bild konnte nicht kopiert werden",
   "2bf8adcfa47d8d6a": "Pull Request öffnen",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
@@ -11015,7 +11014,6 @@
   "5d32a2f2dc3fa825": "Standard verwenden",
   "5d33c99fd54012f5": "Dieses Dokument enthält ungültige wiederholte Inhalte.",
   "5d342cbc0a787874": "Stimmverstärkung bei ElevenLabs",
-  "5d381e48fec89417": "Die npm-Registry dieser Umgebung konnte nicht geprüft werden. Prüfe die Verbindung und die Registry-Einstellungen.",
   "5d389cb6fccc8743": "Lesegröße erhöhen",
   "5d3d77350b09e739": "Schriftgröße im Terminal",
   "5d3ec9d6b326fe06": "Einordnung konnte nicht gestartet werden",
@@ -16575,7 +16573,6 @@
   "8b17add48e05904e": "Der Agent bittet um Genehmigung",
   "8b1eae2b2d097c84": "Zeitpunkt zum Entladen des Modells konnte nicht geändert werden",
   "8b212e79445bd089": "Vor dem ersten Anruf",
-  "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
   "8b245053a71ae528": "Außer Betrieb genommene Bots verlassen diesen Raum beim Speichern.",
   "8b2617913e34bcbe": "Prüfe Git-Änderungen",
   "8b317df13b514c87": [
@@ -17809,13 +17806,6 @@
   "1b6bc73683c05e54": "24 Std.",
   "1057f5f3ef32dcb3": "7 T.",
   "28584a869e6d5810": "30 T.",
-  "966bdcf0e0beaf09": [
-    "Stoppe t3 auf ",
-    ["serverLabel"],
-    " und starte es dann mit `",
-    ["command"],
-    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
-  ],
   "9672487a555c8e95": "Bereinigung",
   "9676c51f3d0ae707": "Fehler aufspüren",
   "967be4590b4e8cee": "Der Branch liegt hinter dem Upstream. Vor dem Pushen pullen/rebasen.",
@@ -18285,13 +18275,6 @@
   "9aea02b654162049": "Symbole",
   "9aea542ec6a53fc9": "Hinzugefügt",
   "9aea90dd2673afd1": "Höhe der Befehlsausgabe ändern",
-  "9aebed060b7e8b35": [
-    "Führe `",
-    ["command"],
-    "` auf ",
-    ["serverLabel"],
-    " aus und starte t3 dann mit deinen üblichen Optionen neu."
-  ],
   "9aede2e3f482a399": "Das T3-Chat-Konto konnte nicht getrennt werden:",
   "9aefa9b0e36ba9f6": "Gespräch beenden",
   "9af1bc483925f286": [["name"], " einklappen"],
@@ -23198,7 +23181,7 @@
   ],
   "c25af012d8b60677": "Offen",
   "c25b98fd3388c429": "1 bis 60",
-  "92b270a61bbcf932": "Zugriff auf diesen Computer",
+  "92b270a61bbcf932": "Erreichbarkeit dieses Computers",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24521,8 +24504,8 @@
     ["minutes"],
     " wurde beibehalten."
   ],
-  "0bd56271bf881147": "Zugriff auf diesen Computer",
-  "f67b6b84e6d02377": "Tailscale läuft nicht auf diesem Computer.",
+  "0bd56271bf881147": "Erreichbarkeit dieses Computers",
+  "f67b6b84e6d02377": "Tailscale läuft auf diesem Computer nicht.",
   "cccc94379e723aa9": [
     [
       "count",
@@ -25318,7 +25301,6 @@
   ],
   "d2f8b0c9d9908aa6": "Download wird gestartet…",
   "d2fab7af1622c30d": "Schatten",
-  "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "d30468c73618914d": "Nach Anbieter filtern",
   "d309ce12b509a995": "Verbinde einen weiteren Computer, auf dem Matter Bots aktiviert ist.",
   "d30cae1f132f6fe4": "Blau / Gelb (Tritanopie)",
@@ -27448,7 +27430,6 @@
   "e570baebc968676c": ["Nebenchats · ", ["runningSideChats"], " laufen"],
   "e5739bec88e46560": "Füge eine Umgebung hinzu, um Projekte zu laden und Coding-Sitzungen zu starten.",
   "e576e5296c0e150a": "Eingabefeld: Im Hintergrund starten",
-  "e57d9acafee56822": "Neustart-Befehl kopieren",
   "e57f07999371a29c": "Schriftvorschauen sind auf 10 MB begrenzt.",
   "e581c9ddc41e2ce3": [
     [
@@ -29033,11 +29014,6 @@
   "f17acad47ad65898": "Du hast bestätigt",
   "f17da93535da7121": "Zeilen, die der Bot gelernt hat",
   "f1822f458a7738b8": [["label"], " ersetzen"],
-  "f185179de4cad4e1": [
-    "Die neueste Version von ",
-    ["label"],
-    " wurde in der npm-Registry dieser Umgebung nicht gefunden."
-  ],
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
   "f192df1431dc553d": ["in ", ["app"], " angesehen"],
   "f196ae267ebfc28d": "Lesedurchsatz",
@@ -30935,6 +30911,81 @@
   "ecea5473fad0b6d2": "Link gilt",
   "ec4c2fa23944ea1d": "Er ist abgelaufen. Bitte den Besitzer um einen neuen Link.",
   "aede122eac89699e": "Alle mit diesem Link können diesen Thread ansehen, bis er abläuft oder du die Freigabe beendest.",
+  "3a75b5fecfde6291": "Versionen konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
+  "3192ef91b1ad79c9": "Um 90° im Uhrzeigersinn drehen (Alt für gegen den Uhrzeigersinn)",
+  "53e6fce9e8c71058": "Es gibt noch keine Stable-Version. Bis zur ersten kommen Updates über Nightly.",
+  "40daae5dd6dd6bb1": "Derzeit gibt es keine Nightly-Version, zu der du wechseln kannst.",
+  "db5462ecac506685": "Mica",
+  "70857f7f5396018a": "Wird kopiert. Bei einem langen Verlauf kann das einige Minuten dauern.",
+  "14300183aa8c5f21": [
+    "Deine Projekte, Chats, Einstellungen und Tastenkürzel sind da. Gespeicherte Schlüssel, MCP-Server und Zeitpläne bleiben in ",
+    ["app"],
+    ". Füge sie in den Einstellungen neu hinzu."
+  ],
+  "67000195e51b4d0a": [
+    "Deine Projekte und Chats sind da. Deine ",
+    ["app"],
+    "-Einstellungen konnten nicht gelesen werden. Richte sie in den Einstellungen neu ein."
+  ],
+  "77f588215a9706f4": "Es wurde nichts kopiert. Versuche es erneut.",
+  "c1637c409ee13b27": [
+    "Kopiert deine Projekte, Chats, Einstellungen und Tastenkürzel nach Matter. ",
+    ["app"],
+    " behält alles, was es hat."
+  ],
+  "184c1f80f71590ea": "Das geht nur vor deinem ersten Projekt oder Chat in Matter.",
+  "b35112231f7a9933": [
+    "In ",
+    ["app"],
+    " läuft noch ein Chat. Lass ihn fertig werden oder stoppe ihn dort und prüfe dann erneut."
+  ],
+  "fce330f5d0f73634": [
+    "Aktualisiere ",
+    ["app"],
+    " und öffne es einmal, damit es seine Chats fertig aktualisieren kann. Prüfe dann erneut."
+  ],
+  "cdc501bc7b65bd08": [
+    "Dein ",
+    ["app"],
+    " ist neuer als diese Version von Matter. Aktualisiere Matter und prüfe dann erneut."
+  ],
+  "2d0acc115cd00975": ["Matter kann die ", ["app"], "-Daten auf diesem Computer nicht lesen."],
+  "3e638c53e1efef9a": ["Aus ", ["app"], " importiert"],
+  "f3083752eaf6a312": ["Aus ", ["app"], " importieren"],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat"],
+        "other": [["count"], " Chats"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Projekt"],
+        "other": [["count"], " Projekte"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Umstieg",
+  "b16f79142eb479af": "Importieren",
+  "6f6d26c0f1164ad1": [
+    "Führe auf ",
+    ["serverLabel"],
+    " im Matter-Checkout `",
+    ["command"],
+    "` aus und starte den Server dann mit deinen üblichen Optionen neu."
+  ],
+  "6bbb894bd70b0f55": "Engine für Antworten des Assistenten und gesprochene Thread-Zusammenfassungen, auf diesem Gerät und in der Matter-iPhone-App. Automatisch verwendet ElevenLabs, falls eingerichtet, dann Deepgram Aura-2, dann OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% übrig, Limit erreicht"],
   "538e9d9e7b071154": [["percent"], "% übrig, fast am Limit"],
   "149cfe3c4e215303": ["Limit für ", ["account"], " ", ["limit"], ": ", ["percent"], "% übrig"],
