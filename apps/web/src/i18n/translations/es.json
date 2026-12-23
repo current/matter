@@ -394,7 +394,6 @@
     ]
   ],
   "0328f5ad1e1a3848": ["se restablece ", ["time"]],
-  "03328da7aee85c9f": "Fundido (predeterminado)",
   "0337e93cb6c39f61": "Se agotó el tiempo del desafío de vinculación de entorno del relay.",
   "033c5775e5fb5b00": "Usar solo WSL",
   "033f62d4fec91ff3": ["Asiento ", ["seat"]],
@@ -3596,7 +3595,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "Forma del compositor, desde la bandeja predeterminada hasta una pastilla redondeada. La bandeja mantiene los controles de rama y worktree debajo de cada chat.",
   "20602c939bcf3b08": "Cómo indica el selector de modelos qué cuenta estás usando cuando un proveedor tiene más de una.",
   "206da96227546a28": "Desde plantilla…",
   "20798502cee35bd9": "Añadir propiedad de variante",
@@ -30247,6 +30245,7 @@
   "fb84181b1ddcc2f1": "Descartado",
   "fb86ececef091faa": ["Actualiza este entorno para gestionar ", ["name"], "."],
   "fb89bb17b5f87713": "Material del compositor",
+  "7c25a097fc9d872a": "Forma del compositor: una tarjeta compacta, una pastilla redondeada o una bandeja que mantiene los controles de rama, worktree y permisos debajo de cada chat.",
   "fb8a1e48976d91c6": "Todos los repositorios",
   "fb8af8e37b486a3b": "Esta máquina no puede clonar desde un enlace. Actualiza T3 Code en ella o clona el repositorio desde la paleta de comandos.",
   "fb8b1585e3724cda": "Se necesita una actualización manual",
@@ -30545,7 +30544,6 @@
   "fe153fb8ceadd2f9": "Resumen matinal",
   "fe18ba9e7509e759": "El backend de WSL se detendrá. Los hilos y proyectos abiertos en WSL siguen a salvo dentro de la distro, pero no estarán disponibles en T3 Code hasta que reactives WSL.",
   "fe1dd442722d35a9": "No se pudo leer el estado del vínculo con T3 Connect.",
-  "fe1f50cf4976cdd3": "Bandeja (predeterminada)",
   "fe1fbe68bd6d5208": "se reinicia después de los servidores",
   "fe215b38cb1b07f6": "Rojo y verde",
   "fe23c9028563a843": "No se pudo copiar el comando al portapapeles.",

@@ -58,6 +58,7 @@ import { ComposerBanner } from "../chat/ComposerBanner";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
+import { useMatterComposerTray } from "../chat/MatterComposerParts.matter";
 import { ClaudeAI } from "../Icons";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -717,6 +718,7 @@ function CloudComposer({
   const replaceSendWithStop = showStop && !hasContent;
   const m = useMessages();
   const source = session ? cloudSessionSource(session) : null;
+  const tray = useMatterComposerTray(source !== null);
   const modelLabel = useCloudSessionLabels(session).shortModel;
   const permissionLabel = session?.permissionMode
     ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[session.permissionMode])
@@ -748,7 +750,7 @@ function CloudComposer({
   const render = (speech: TextFieldSpeech | undefined) => (
     <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
-        <ComposerSurface.Shell data-matter-composer="" contextRow={source !== null}>
+        <ComposerSurface.Shell data-matter-composer="" {...tray.shellProps}>
           {liveRow}
           <ComposerSurface.Host>
             <form

@@ -394,7 +394,6 @@
     ]
   ],
   "0328f5ad1e1a3848": ["Återställs ", ["time"]],
-  "03328da7aee85c9f": "Tona bort (standard)",
   "0337e93cb6c39f61": "Tidsgränsen nåddes för reläets länkutmaning för miljön.",
   "033c5775e5fb5b00": "Använd endast WSL",
   "033f62d4fec91ff3": ["Plats ", ["seat"]],
@@ -3568,7 +3567,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "Skrivfältets form, från standardhyllan till en mjuk kapsel. Hyllan behåller reglagen för gren och worktree under varje chatt.",
   "20602c939bcf3b08": "Hur modellväljaren visar vilket konto du använder när en leverantör har fler än ett.",
   "206da96227546a28": "Från mall…",
   "20798502cee35bd9": "Lägg till en variantegenskap",
@@ -29993,6 +29991,7 @@
   "fb84181b1ddcc2f1": "Kasserat",
   "fb86ececef091faa": ["Uppdatera den här miljön för att hantera ", ["name"], "."],
   "fb89bb17b5f87713": "Skrivfältets material",
+  "7c25a097fc9d872a": "Skrivfältets form: ett kompakt kort, en mjuk kapsel eller en hylla som behåller reglagen för gren, worktree och behörigheter under varje chatt.",
   "fb8a1e48976d91c6": "Alla repon",
   "fb8af8e37b486a3b": "Den här datorn kan inte klona från en länk. Uppdatera T3 Code på den eller klona repot från kommandopaletten.",
   "fb8b1585e3724cda": "Manuell uppdatering krävs",
@@ -30292,7 +30291,6 @@
   "fe153fb8ceadd2f9": "Morgonöversikt",
   "fe18ba9e7509e759": "WSL-backenden stoppas. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen, men de är inte tillgängliga i T3 Code förrän du aktiverar WSL igen.",
   "fe1dd442722d35a9": "Kunde inte läsa T3 Connect-länkens status.",
-  "fe1f50cf4976cdd3": "Hylla (standard)",
   "fe1fbe68bd6d5208": "startar om efter servrarna",
   "fe215b38cb1b07f6": "Rött och grönt",
   "fe23c9028563a843": "Kunde inte kopiera kommandot till urklipp.",

@@ -96,6 +96,22 @@ html[data-theme-id] [data-matter-composer] {
   display: none;
 }
 
+/* The single-card styles (Compact, Pill) hang the under-tray below the shell as bare words, so the
+   card, its live row and its bands keep one outline of their own. Its page colour hides chat
+   scrolling behind it. */
+[data-matter-composer][data-matter-tray-below] {
+  margin-bottom: 32px;
+}
+
+[data-matter-composer][data-matter-tray-below] [data-slot="composer-context-strip"] {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  min-height: 32px;
+  padding: 2px 6px 0;
+  background-color: var(--background);
+}
+
 /* The card. */
 [data-matter-composer] [data-slot="composer-host"] {
   border-radius: var(--mc-radius-card);

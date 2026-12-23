@@ -403,7 +403,6 @@
     ]
   ],
   "0328f5ad1e1a3848": ["resets ", ["time"]],
-  "03328da7aee85c9f": "Fade (default)",
   "0337e93cb6c39f61": "Relay environment link challenge timed out.",
   "033c5775e5fb5b00": "Use only WSL",
   "033f62d4fec91ff3": ["Seat ", ["seat"]],
@@ -3553,7 +3552,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "The composer's shape, from the default shelf to a soft pill. Shelf keeps branch and worktree controls under every chat.",
   "20602c939bcf3b08": "How the model picker shows which account you're on when a provider has more than one.",
   "206da96227546a28": "From template…",
   "20798502cee35bd9": "Add a variant property",
@@ -29767,6 +29765,7 @@
   "fb84181b1ddcc2f1": "Discarded",
   "fb86ececef091faa": ["Update this environment to manage ", ["name"], "."],
   "fb89bb17b5f87713": "Composer material",
+  "7c25a097fc9d872a": "The composer's shape: one compact card, a soft pill, or a shelf that keeps branch, worktree and permission controls under every chat.",
   "fb8a1e48976d91c6": "All repositories",
   "fb8af8e37b486a3b": "This machine cannot clone from a link. Update T3 Code on it, or clone the repository from the command palette.",
   "fb8b1585e3724cda": "Manual update required",
@@ -30061,7 +30060,6 @@
   "fe153fb8ceadd2f9": "Morning brief",
   "fe18ba9e7509e759": "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in T3 Code until you re-enable WSL.",
   "fe1dd442722d35a9": "Could not read T3 Connect link state.",
-  "fe1f50cf4976cdd3": "Shelf (default)",
   "fe1fbe68bd6d5208": "restarts after the servers",
   "fe215b38cb1b07f6": "Red & green",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",

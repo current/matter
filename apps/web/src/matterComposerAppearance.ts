@@ -24,8 +24,8 @@ export const MATTER_COMPOSER_MATERIALS = [
 ] as const;
 export type MatterComposerMaterial = (typeof MATTER_COMPOSER_MATERIALS)[number];
 
-/** No Floating: the C+ composer is drawn as a shelf around the card, live row and tray, and a
- * stored "floating" reads as Shelf. */
+/** Shelf draws a tray around the card and its under-tray; the others are one bare card. A stored
+ * "floating" (retired) reads as Shelf. */
 export const MATTER_COMPOSER_SHAPES = ["shelf", "compact", "pill"] as const;
 export type MatterComposerShape = (typeof MATTER_COMPOSER_SHAPES)[number];
 
@@ -68,7 +68,7 @@ export const DEFAULT_MATTER_COMPOSER_APPEARANCE: MatterComposerAppearance =
     : {
         scrollEdge: "blur",
         material: "glass",
-        shape: "shelf",
+        shape: "compact",
         transparency: 50,
         blur: 16,
         color: null,
@@ -117,7 +117,11 @@ export function normalizeMatterComposerAppearance(value: unknown): MatterCompose
       input.scrollFade === false ? "off" : defaults.scrollEdge,
     ),
     material: oneOf(MATTER_COMPOSER_MATERIALS, input.material, defaults.material),
-    shape: oneOf(MATTER_COMPOSER_SHAPES, input.shape, defaults.shape),
+    shape: oneOf(
+      MATTER_COMPOSER_SHAPES,
+      input.shape,
+      input.shape === "floating" ? "shelf" : defaults.shape,
+    ),
     transparency: clampStep(
       input.transparency,
       MIN_COMPOSER_TRANSPARENCY,

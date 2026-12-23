@@ -17,6 +17,7 @@ import {
   type MatterScrollEdge,
   useMatterComposerAppearance,
 } from "../../matterComposerAppearance";
+import { useMatterComposerTray } from "../chat/MatterComposerParts.matter";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { MatterScrollEdgeBlur } from "../MatterScrollEdgeBlur";
 import {
@@ -109,6 +110,7 @@ function ScrollEdgePreview() {
  */
 function ComposerPreview() {
   const gt = useGT();
+  const { contextRow, ...trayBelow } = useMatterComposerTray(true).shellProps;
   return (
     <div
       aria-hidden
@@ -127,7 +129,12 @@ function ComposerPreview() {
         <p className="text-muted-foreground">{gt`Ran the suite: 214 passed.`}</p>
       </div>
       <div className="absolute inset-x-4 bottom-3 mx-auto max-w-md">
-        <div data-matter-composer="" data-context-row="" className="relative isolate">
+        <div
+          data-matter-composer=""
+          data-context-row={contextRow || undefined}
+          {...trayBelow}
+          className="relative isolate"
+        >
           <div
             data-slot="composer-host"
             className="relative z-10 after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit] after:border"
@@ -164,6 +171,8 @@ export function MatterComposerAppearanceSettings() {
   const shellColor = useScopedSettings().shellColor;
   const [appearance, update] = useMatterComposerAppearance();
   const defaults = DEFAULT_MATTER_COMPOSER_APPEARANCE;
+  const optionLabel = (label: string, isDefault: boolean) =>
+    isDefault ? gt`${{ label }} (default)` : label;
   const { material, color } = appearance;
   const isPresetColor = SHELL_COLOR_PRESETS.some((preset) => preset.color === color);
   const isCustomColor = color !== null && color !== "shell" && !isPresetColor;
@@ -195,11 +204,11 @@ export function MatterComposerAppearanceSettings() {
                 <SelectValue>{m(SCROLL_EDGE_LABELS[appearance.scrollEdge])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="fade">{gt`Fade (default)`}</SelectItem>
-                <SelectItem value="shadow">{m(SCROLL_EDGE_LABELS.shadow)}</SelectItem>
-                <SelectItem value="blur">{m(SCROLL_EDGE_LABELS.blur)}</SelectItem>
-                <SelectItem value="frost">{m(SCROLL_EDGE_LABELS.frost)}</SelectItem>
-                <SelectItem value="off">{m(SCROLL_EDGE_LABELS.off)}</SelectItem>
+                {MATTER_SCROLL_EDGES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {optionLabel(m(SCROLL_EDGE_LABELS[value]), value === defaults.scrollEdge)}
+                  </SelectItem>
+                ))}
               </SelectPopup>
             </Select>
           </div>
@@ -236,11 +245,11 @@ export function MatterComposerAppearanceSettings() {
                 <SelectValue>{m(MATERIAL_LABELS[material])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
-                <SelectItem value="frosted">{m(MATERIAL_LABELS.frosted)}</SelectItem>
-                <SelectItem value="glass">{m(MATERIAL_LABELS.glass)}</SelectItem>
-                <SelectItem value="tinted">{m(MATERIAL_LABELS.tinted)}</SelectItem>
-                <SelectItem value="minimal">{m(MATERIAL_LABELS.minimal)}</SelectItem>
+                {MATTER_COMPOSER_MATERIALS.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {optionLabel(m(MATERIAL_LABELS[value]), value === defaults.material)}
+                  </SelectItem>
+                ))}
               </SelectPopup>
             </Select>
           </div>
@@ -251,7 +260,7 @@ export function MatterComposerAppearanceSettings() {
 
       <SettingsRow
         {...searchableSetting("matter-composer-shape")}
-        description={gt`The composer's shape, from the default shelf to a soft pill. Shelf keeps branch and worktree controls under every chat.`}
+        description={gt`The composer's shape: one compact card, a soft pill, or a shelf that keeps branch, worktree and permission controls under every chat.`}
         devicePreference
         resetAction={
           appearance.shape !== defaults.shape ? (
@@ -273,9 +282,11 @@ export function MatterComposerAppearanceSettings() {
                 <SelectValue>{m(SHAPE_LABELS[appearance.shape])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="shelf">{gt`Shelf (default)`}</SelectItem>
-                <SelectItem value="compact">{m(SHAPE_LABELS.compact)}</SelectItem>
-                <SelectItem value="pill">{m(SHAPE_LABELS.pill)}</SelectItem>
+                {MATTER_COMPOSER_SHAPES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {optionLabel(m(SHAPE_LABELS[value]), value === defaults.shape)}
+                  </SelectItem>
+                ))}
               </SelectPopup>
             </Select>
           </div>

@@ -266,6 +266,22 @@ export function useMatterComposerContextStrip(
   });
 }
 
+/**
+ * How the composer's shell carries the under-tray: Shelf draws its rim around it, the single-card
+ * styles leave it as bare words under the card (composer.css), outside the card's outline.
+ */
+export function useMatterComposerTray(shown: boolean) {
+  const [appearance] = useMatterComposerAppearance();
+  const shelf = appearance.shape === "shelf";
+  return {
+    shelf,
+    shellProps: {
+      contextRow: shown && shelf,
+      "data-matter-tray-below": shown && !shelf ? "" : undefined,
+    },
+  };
+}
+
 /** Solid macOS-grade microphone glyph sized optically for the 28px composer controls. */
 export function MatterDictateIcon({ className }: { readonly className?: string }) {
   return (

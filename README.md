@@ -91,7 +91,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 ### the chat
 
 - **artifacts** — open documents and app previews from a chat, edit them and compare saved versions on desktop, web and mobile. share a version with a link. set a custom domain for chat and bot links under settings → sharing & access, or in the machine’s settings on mobile. hosts with a publish secret can send snapshots to the custom domain so links stay available while the host is offline.
-- **composer** — one shelf: attach, `@` and `/` up front, a plan or goal pill, the model picker, dictation and send. project, branch, workspace and permissions sit underneath.
+- **composer** — one card: attach, `@` and `/` up front, a plan or goal pill, the model picker, dictation and send. a new chat keeps project, branch and workspace underneath, the status bar holds the branch after that, and permissions are in the model picker.
 - **predictions** — after each turn the empty composer offers your likely next message, for every provider. tab or → takes it.
 - **claude side answers** — send or queue a follow-up while claude is working and get a quick reply from the conversation so far. the tool keeps running and your message still goes through.
 - **replies** — reply to any message. the reply shows above your message and jumps back to the original.

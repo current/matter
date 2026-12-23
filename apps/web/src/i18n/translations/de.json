@@ -395,7 +395,6 @@
     ]
   ],
   "0328f5ad1e1a3848": ["wird ", ["time"], " zurückgesetzt"],
-  "03328da7aee85c9f": "Verblassen (Standard)",
   "0337e93cb6c39f61": "Zeitüberschreitung bei der Verknüpfungsanfrage der Relay-Umgebung.",
   "033c5775e5fb5b00": "Nur WSL verwenden",
   "033f62d4fec91ff3": ["Platz ", ["seat"]],
@@ -3581,7 +3580,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "Form des Eingabefelds, von der Standardleiste bis zur weichen Kapsel. Die Leiste zeigt Branch und Worktree unter jedem Chat.",
   "20602c939bcf3b08": "Wie die Modellauswahl anzeigt, welches Konto Sie verwenden, wenn ein Anbieter mehrere hat.",
   "206da96227546a28": "Aus Vorlage…",
   "20798502cee35bd9": "Varianteneigenschaft hinzufügen",
@@ -30298,6 +30296,7 @@
   "fb84181b1ddcc2f1": "Verworfen",
   "fb86ececef091faa": ["Aktualisiere diese Umgebung, um ", ["name"], " zu verwalten."],
   "fb89bb17b5f87713": "Material des Eingabefelds",
+  "7c25a097fc9d872a": "Form des Eingabefelds: eine kompakte Karte, eine weiche Kapsel oder eine Leiste, die Branch, Worktree und Berechtigungen unter jedem Chat zeigt.",
   "fb8a1e48976d91c6": "Alle Repositorys",
   "fb8af8e37b486a3b": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere T3 Code darauf oder klone das Repository über die Befehlspalette.",
   "fb8b1585e3724cda": "Manuelles Update erforderlich",
@@ -30599,7 +30598,6 @@
   "fe153fb8ceadd2f9": "Morgenbriefing",
   "fe18ba9e7509e759": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in T3 Code aber nicht verfügbar, bis du WSL erneut aktivierst.",
   "fe1dd442722d35a9": "Der Verknüpfungsstatus von T3 Connect konnte nicht gelesen werden.",
-  "fe1f50cf4976cdd3": "Leiste (Standard)",
   "fe1fbe68bd6d5208": "Neustart nach den Servern",
   "fe215b38cb1b07f6": "Rot & Grün",
   "fe23c9028563a843": "Der Befehl konnte nicht in die Zwischenablage kopiert werden.",

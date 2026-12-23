@@ -397,7 +397,6 @@
     ]
   ],
   "0328f5ad1e1a3848": [["time"]],
-  "03328da7aee85c9f": "Fade (padrão)",
   "0337e93cb6c39f61": "O desafio de vínculo de ambiente do relay atingiu o tempo limite.",
   "033c5775e5fb5b00": "Usar só o WSL",
   "033f62d4fec91ff3": ["Assento ", ["seat"]],
@@ -3583,7 +3582,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "A forma do compositor, desde a prateleira padrão até uma pílula macia. A prateleira mantém os controles de ramo e worktree sob cada bate-papo.",
   "20602c939bcf3b08": "Como o seletor de modelos mostra qual conta você está usando quando um provedor tem mais de uma.",
   "206da96227546a28": "De um modelo…",
   "20798502cee35bd9": "Adicionar uma propriedade variante",
@@ -30219,6 +30217,7 @@
   "fb84181b1ddcc2f1": "Descartado",
   "fb86ececef091faa": ["Atualize este ambiente para gerenciar o ", ["name"], "."],
   "fb89bb17b5f87713": "Compositor material",
+  "7c25a097fc9d872a": "A forma do compositor: um cartão compacto, uma pílula macia ou uma prateleira que mantém os controles de ramo, worktree e permissões sob cada bate-papo.",
   "fb8a1e48976d91c6": "Todos os repositórios",
   "fb8af8e37b486a3b": "Esta máquina não pode clonar a partir de um link. Atualize o T3 Code nela ou clone o repositório pela paleta de comandos.",
   "fb8b1585e3724cda": "Atualização manual necessária",
@@ -30517,7 +30516,6 @@
   "fe153fb8ceadd2f9": "Resumo da manhã",
   "fe18ba9e7509e759": "O backend do WSL vai parar. As threads e os projetos abertos no WSL ficam seguros dentro da distro, mas ficam indisponíveis no T3 Code até você reativar o WSL.",
   "fe1dd442722d35a9": "Não foi possível ler o estado do vínculo com o T3 Connect.",
-  "fe1f50cf4976cdd3": "Prateleira (padrão)",
   "fe1fbe68bd6d5208": "reinicia depois dos servidores",
   "fe215b38cb1b07f6": "Vermelho e verde",
   "fe23c9028563a843": "Falha ao copiar o comando para a área de transferência.",

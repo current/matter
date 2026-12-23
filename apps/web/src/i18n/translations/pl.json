@@ -438,7 +438,6 @@
     ]
   ],
   "0328f5ad1e1a3848": ["resetuje ", ["time"]],
-  "03328da7aee85c9f": "Fade (domyślnie)",
   "0337e93cb6c39f61": "Wyzwanie powiązania środowiska relay przekroczyło limit czasu.",
   "033c5775e5fb5b00": "Używaj tylko WSL",
   "033f62d4fec91ff3": ["Miejsce ", ["seat"]],
@@ -3755,7 +3754,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "Kształt kompozytora, od domyślnej półki do miękkiej tabletki. Półka utrzymuje gałąź i worktree kontroluje każdy czat.",
   "20602c939bcf3b08": "Jak selektor modeli pokazuje, którego konta używasz, gdy dostawca ma ich kilka.",
   "206da96227546a28": "Z szablonu…",
   "20798502cee35bd9": "Dodaj właściwość wariantu",
@@ -31912,6 +31910,7 @@
   "fb84181b1ddcc2f1": "Odrzucone",
   "fb86ececef091faa": ["Zaktualizuj to środowisko, aby zarządzać ", ["name"], "."],
   "fb89bb17b5f87713": "Materiały kompozytorskie",
+  "7c25a097fc9d872a": "Kształt kompozytora: jedna kompaktowa karta, miękka tabletka lub półka, która pod każdym czatem pokazuje gałąź, worktree i uprawnienia.",
   "fb8a1e48976d91c6": "Wszystkie repozytoria",
   "fb8af8e37b486a3b": "Ten komputer nie może klonować z linku. Zaktualizuj na nim T3 Code lub sklonuj repozytorium z palety poleceń.",
   "fb8b1585e3724cda": "Wymagana ręczna aktualizacja",
@@ -32256,7 +32255,6 @@
   "fe153fb8ceadd2f9": "Poranny przegląd",
   "fe18ba9e7509e759": "Backend WSL zatrzyma się. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji, ale będą niedostępne w T3 Code do czasu ponownego włączenia WSL.",
   "fe1dd442722d35a9": "Nie udało się odczytać stanu linku T3 Connect.",
-  "fe1f50cf4976cdd3": "Półka (domyślnie)",
   "fe1fbe68bd6d5208": "uruchamia się ponownie po serwerach",
   "fe215b38cb1b07f6": "Czerwony i zielony",
   "fe23c9028563a843": "Nie udało się skopiować polecenia do schowka.",

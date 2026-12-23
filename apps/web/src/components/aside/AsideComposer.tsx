@@ -8,6 +8,7 @@ import { isMacPlatform } from "~/lib/utils";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
+import { useMatterComposerTray } from "../chat/MatterComposerParts.matter";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
@@ -56,6 +57,7 @@ export function AsideComposer({
   onStop?: () => void;
 }) {
   const gt = useGT();
+  const trayPlacement = useMatterComposerTray(tray != null);
   const hasContent = draft.trim().length > 0;
   const disabled = disabledReason !== null || sending || stopping;
   const showStop = running && !sending && onStop !== undefined;
@@ -92,7 +94,7 @@ export function AsideComposer({
   return (
     <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
-        <ComposerSurface.Shell data-matter-composer="" contextRow={tray != null}>
+        <ComposerSurface.Shell data-matter-composer="" {...trayPlacement.shellProps}>
           <ComposerSurface.Host>
             <form
               onSubmit={(event) => submit(false, event)}

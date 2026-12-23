@@ -265,7 +265,10 @@ import {
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
-import { MatterComposerContextPermissions as ComposerContextPermissions } from "./chat/matterCloudWorkspace.matter";
+import {
+  MatterComposerContextPermissions as ComposerContextPermissions,
+  useMatterCloudWorkspace,
+} from "./chat/matterCloudWorkspace.matter";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
@@ -434,7 +437,10 @@ import {
   resolveLocalCheckoutBranchMismatch,
   shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
-import { useMatterComposerContextStrip } from "./chat/MatterComposerParts.matter";
+import {
+  useMatterComposerContextStrip,
+  useMatterComposerTray,
+} from "./chat/MatterComposerParts.matter";
 import {
   getProviderStatusDismissalKey,
   shouldShowProviderStatusBanner,
@@ -2319,6 +2325,10 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo,
     showEnvironmentIndicator: showComposerEnvironmentIndicator,
   });
+  const matterTray = useMatterComposerTray(showComposerContextStrip);
+  // A single card leaves permissions to the model picker, which can't offer Cloud's levels.
+  const cloudDraftSelected = useMatterCloudWorkspace(draftId).selected;
+  const permissionsInStrip = showComposerContextStrip && (matterTray.shelf || cloudDraftSelected);
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -4725,11 +4735,8 @@ export default function ChatView(props: ChatViewProps) {
                     {roomHistory || matterWhisperRow ? null : (
                       <ChildThreadApprovals threadRef={activeThreadRef} />
                     )}
-                    <div className="relative">
-                      <ComposerSurface.Shell
-                        data-matter-composer=""
-                        contextRow={showComposerContextStrip}
-                      >
+                    <div className="relative flow-root">
+                      <ComposerSurface.Shell data-matter-composer="" {...matterTray.shellProps}>
                         <MatterSmoothHeight>
                           {hasWorkspacePanels &&
                           multipleModelSelections === null &&
@@ -4937,7 +4944,7 @@ export default function ChatView(props: ChatViewProps) {
                                   (activeThreadShell ?? activeThread)?.pullRequests
                                 }
                                 onComposerOverlayHeightChange={publishComposerOverlayHeightStable}
-                                permissionsShownInStrip={showComposerContextStrip}
+                                permissionsShownInStrip={permissionsInStrip}
                                 promptRef={promptRef}
                                 composerImagesRef={composerImagesRef}
                                 composerFilesRef={composerFilesRef}
@@ -5040,22 +5047,24 @@ export default function ChatView(props: ChatViewProps) {
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
                                   trailing={
-                                    <ComposerContextPermissions
-                                      draftId={draftId}
-                                      environmentId={environmentId}
-                                      runtimeMode={runtimeMode}
-                                      supportedRuntimeModes={draftSupportedRuntimeModes(
-                                        activeProviderStatus?.supportedRuntimeModes,
-                                        multipleModelSelections,
-                                        providerStatuses,
-                                      )}
-                                      instanceId={draftRuntimeModeLimitsInstance(
-                                        activeProviderStatus?.instanceId,
-                                        multipleModelSelections,
-                                      )}
-                                      cwd={gitCwd}
-                                      onRuntimeModeChange={handleRuntimeModeChangeStable}
-                                    />
+                                    permissionsInStrip ? (
+                                      <ComposerContextPermissions
+                                        draftId={draftId}
+                                        environmentId={environmentId}
+                                        runtimeMode={runtimeMode}
+                                        supportedRuntimeModes={draftSupportedRuntimeModes(
+                                          activeProviderStatus?.supportedRuntimeModes,
+                                          multipleModelSelections,
+                                          providerStatuses,
+                                        )}
+                                        instanceId={draftRuntimeModeLimitsInstance(
+                                          activeProviderStatus?.instanceId,
+                                          multipleModelSelections,
+                                        )}
+                                        cwd={gitCwd}
+                                        onRuntimeModeChange={handleRuntimeModeChangeStable}
+                                      />
+                                    ) : null
                                   }
                                 />
                               </div>

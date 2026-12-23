@@ -403,7 +403,6 @@
     ]
   ],
   "0328f5ad1e1a3848": ["réinitialisation ", ["time"]],
-  "03328da7aee85c9f": "Fondu (par défaut)",
   "0337e93cb6c39f61": "Délai dépassé pour le défi d’association d’environnement du relais.",
   "033c5775e5fb5b00": "Utiliser uniquement WSL",
   "033f62d4fec91ff3": ["Siège ", ["seat"]],
@@ -3619,7 +3618,6 @@
       }
     ]
   ],
-  "205f887645edb2fa": "Forme de la zone de saisie, de la tablette par défaut à une pastille arrondie. La tablette conserve les commandes de branche et de worktree sous chaque discussion.",
   "20602c939bcf3b08": "Comment le sélecteur de modèle indique le compte utilisé lorsqu’un fournisseur en compte plusieurs.",
   "206da96227546a28": "À partir d’un modèle…",
   "20798502cee35bd9": "Ajouter une propriété de variante",
@@ -30340,6 +30338,7 @@
   "fb84181b1ddcc2f1": "Abandonné",
   "fb86ececef091faa": ["Mettez à jour cet environnement pour gérer ", ["name"], "."],
   "fb89bb17b5f87713": "Matériau de la zone de saisie",
+  "7c25a097fc9d872a": "Forme de la zone de saisie : une carte compacte, une pastille arrondie ou une tablette qui conserve les commandes de branche, de worktree et d’autorisations sous chaque discussion.",
   "fb8a1e48976d91c6": "Tous les dépôts",
   "fb8af8e37b486a3b": "Cette machine ne peut pas cloner depuis un lien. Mettez-y T3 Code à jour, ou clonez le dépôt depuis la palette de commandes.",
   "fb8b1585e3724cda": "Mise à jour manuelle requise",
@@ -30638,7 +30637,6 @@
   "fe153fb8ceadd2f9": "Point du matin",
   "fe18ba9e7509e759": "Le backend WSL va s’arrêter. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution, mais ils seront indisponibles dans T3 Code jusqu’à ce que vous réactiviez WSL.",
   "fe1dd442722d35a9": "Impossible de lire l’état de l’association T3 Connect.",
-  "fe1f50cf4976cdd3": "Tablette (par défaut)",
   "fe1fbe68bd6d5208": "redémarre après les serveurs",
   "fe215b38cb1b07f6": "Rouge et vert",
   "fe23c9028563a843": "Impossible de copier la commande dans le presse-papiers.",
