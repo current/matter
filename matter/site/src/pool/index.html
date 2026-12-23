@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Matter: your coding agents, side by side on a Mac</title>
+    <meta name="robots" content="noindex" />
+    <meta
+      name="description"
+      content="Matter is a free Mac app that runs Claude Code, Codex, Cursor and your other coding agents side by side, on the subscriptions you already pay for."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="{{font:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{script}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="top">
+      <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+      <nav aria-label="Links">
+        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+        <a href="{{repo}}">GitHub</a>
+      </nav>
+      <a class="push" href="#install">Install</a>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="frame">
+          <picture>
+            <source
+              media="(max-width: 700px)"
+              type="image/avif"
+              srcset="{{set:pool-phone:780,1170}}"
+              sizes="100vw"
+            />
+            <source
+              type="image/avif"
+              srcset="{{set:pool:1392,2088,2784}}"
+              sizes="min(100vw - 48px, 1600px)"
+            />
+            <img
+              src="{{last:pool-1392.webp}}"
+              width="1392"
+              height="740"
+              fetchpriority="high"
+              alt="Swimmers in their lanes, seen from above. One in an amber cap has stopped, with a hand on the rope."
+            />
+          </picture>
+          <div class="say">
+            <h1>Run your coding agents side&nbsp;by&nbsp;side</h1>
+            <p>
+              Matter is a free Mac app for Claude Code, Codex, Cursor and more. It shows you which
+              one needs you.
+            </p>
+            {{install}}
+          </div>
+        </div>
+        <picture class="app">
+          <source
+            media="(max-width: 700px)"
+            type="image/avif"
+            srcset="{{font:app-phone.avif}}"
+            width="762"
+            height="960"
+          />
+          <source type="image/avif" srcset="{{font:app.avif}}" />
+          <img
+            src="{{last:app.webp}}"
+            width="2400"
+            height="1520"
+            alt="The Matter window. In the open chat, four agents review a release. In the sidebar, one other chat needs you: it has a question."
+          />
+        </picture>
+      </section>
+
+      <section class="agents">
+        <h2>It runs the agents you already use</h2>
+        <ul>
+          <li>{{mark:claude}}Claude Code</li>
+          <li>{{mark:codex}}Codex</li>
+          <li>{{mark:cursor}}Cursor</li>
+          <li>{{mark:opencode}}OpenCode</li>
+          <li>{{mark:grok}}Grok Build</li>
+          <li>{{mark:kiro}}Kiro</li>
+          <li>{{mark:pi}}Pi</li>
+          <li>{{mark:muse}}Muse Code</li>
+          <li>{{mark:fx}}fx</li>
+          <li>{{antigravity}}Antigravity</li>
+        </ul>
+      </section>
+
+      <section class="row">
+        <div class="say">
+          <h2>What needs&nbsp;you comes&nbsp;first</h2>
+          <p>
+            Questions, approvals and failed runs from every computer you’ve connected wait on one
+            page. You can answer most of them right there.
+          </p>
+        </div>
+        <div class="panel">
+          <form class="card ask" data-ask>
+            <p class="head"><i class="lamp"></i>Persist sign-in sessions</p>
+            <fieldset>
+              <legend>Where should sign-in sessions live?</legend>
+              <label
+                ><input type="radio" name="store" value="Postgres" /><kbd>A</kbd><b>Postgres</b
+                ><span>Uses the database you already run</span></label
+              >
+              <label
+                ><input type="radio" name="store" value="Redis" /><kbd>B</kbd><b>Redis</b
+                ><span>Fastest, but one more service</span></label
+              >
+            </fieldset>
+            <p class="foot">
+              <span role="status"></span><button class="push" type="submit">Submit</button>
+            </p>
+          </form>
+        </div>
+      </section>
+
+      <section class="row">
+        <div class="say">
+          <h2>One agent hands work to others</h2>
+          <p>
+            Ask for subagents and they run on the accounts you’re signed in to. You keep one chat,
+            and it sums up at the end.
+          </p>
+        </div>
+        <div class="panel">
+          <div
+            class="card crew"
+            role="img"
+            aria-label="One chat, Review the 2.4 release, has three subagents on Codex, Cursor and a second Claude account. Two are done and one is running."
+          >
+            <p>{{mark:claude}}<b>Review the 2.4 release</b><i class="arc" data-arc></i></p>
+            <ul>
+              <li>
+                {{mark:codex}}<b>Check the booking API</b><span>Codex</span><i class="done"></i>
+              </li>
+              <li>
+                {{mark:cursor}}<b>Find the slow tests</b><span>Cursor</span><i class="done"></i>
+              </li>
+              <li>
+                {{mark:claude}}<b>Draft the release notes</b><span>Claude work</span
+                ><i class="arc"></i>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="row">
+        <div class="say">
+          <h2>One account runs out, another takes&nbsp;over</h2>
+          <p>
+            Near a limit, Matter says so where you type and offers an account with room. Turn on
+            switching and it does this by itself.
+          </p>
+        </div>
+        <div class="panel">
+          <div class="card limit" data-limit>
+            <p class="head">
+              <i class="lamp"></i><span role="status">Claude personal, 6% left until 9:07 PM</span
+              ><button class="push" type="button">Send on Claude work</button>
+            </p>
+            <p class="prompt">Now do the same for the calendar</p>
+            <p class="foot">
+              {{mark:claude}}<span data-account>Claude personal</span
+              ><i class="send"
+                ><svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M8 13V3.5M3.8 7.6 8 3.4l4.2 4.2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg
+              ></i>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="pair">
+        <div>
+          <div class="panel">
+            <div
+              class="phone"
+              role="img"
+              aria-label="Matter on a phone. A chat asks to run scripts/deploy.sh staging, with Decline and Approve."
+            >
+              <p class="head">Deploy the new cache</p>
+              <p>The tests pass. Staging is next.</p>
+              <div class="card">
+                <p class="head">Command approval</p>
+                <code>scripts/deploy.sh staging</code>
+                <p class="foot">
+                  <span class="push soft">Decline</span><span class="push">Approve</span>
+                </p>
+              </div>
+            </div>
+          </div>
+          <h2>Answer from your phone</h2>
+          <p>
+            Scan a code and your phone’s browser is paired with your Mac. The agents keep working
+            there.
+          </p>
+        </div>
+        <div>
+          <div class="panel">
+            <div
+              class="card bot"
+              role="img"
+              aria-label="A bot named Rex reports every weekday at 7 AM. Today two of three pull requests are ready."
+            >
+              <p class="head">
+                <svg class="face" viewBox="0 0 30 22" aria-hidden="true">
+                  <rect x="1" y="3" width="28" height="16" rx="8" transform="rotate(-9 15 11)" />
+                  <path
+                    d="m16.5 6.2.8 4M22 5.3l.8 4"
+                    stroke="#fff"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  /></svg
+                >Rex<time>Weekdays, 7:00 AM</time>
+              </p>
+              <p>Morning. Two of the three open pull requests are ready.</p>
+              <ul>
+                <li><b>Booking API</b><span>Ready</span></li>
+                <li><b>Calendar in Safari</b><span>Ready</span></li>
+                <li><b>New cache</b><span>One test fails</span></li>
+              </ul>
+            </div>
+          </div>
+          <h2>Give a bot a standing job</h2>
+          <p>
+            A bot keeps its own memory and a schedule. It’s an add-on, off until you turn it on.
+          </p>
+        </div>
+      </section>
+
+      <section class="install" id="install">
+        <h2>Put your&nbsp;agents to&nbsp;work</h2>
+        <div>
+          {{install}}
+          <p>You need a Mac with Apple silicon, macOS 13 or later, and one agent signed in.</p>
+          <p class="small">
+            Matter isn’t notarized by Apple. Homebrew handles that;
+            <a href="{{repo}}/blob/main/docs/user/matter-getting-started.md">the guide</a> covers
+            the DMG.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="end">
+      <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+      <nav aria-label="More">
+        <a href="{{repo}}">GitHub</a>
+        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+        <a href="{{repo}}/releases">Releases</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+      <p class="by">Made by <a href="https://christopherdahl.com/about">Christopher Dahl</a></p>
+      <p class="small">
+        Matter is an unofficial fork of
+        <a href="https://github.com/pingdotgg/t3code">T3 Code</a> and is not affiliated with or
+        endorsed by its makers.
+      </p>
+    </footer>
+  </body>
+</html>

@@ -36,6 +36,12 @@ node matter/ui-shot.mjs --stop
 
 The desktop pictures use a 780-point window, so the cube shows the app at about its real size. `shoot.mjs agents` takes only that picture. `shoot.mjs --reuse` converts the last ones again.
 
+## The pool page
+
+`src/pool/` is a front page of its own, at `/?v=pool`: one photograph on the first screen, then white. `photo.mjs` prepares the photograph from its original and `app.mjs` takes the picture of the app from the lifted window that the `window` page makes. Neither source is in this folder; the results in `art/` are. The CSS places the photograph by its first lane rope, so a new crop needs the ratios beside `--rope` read again.
+
+`node matter/site/build.mjs --one-file` also writes the page as one file, `.t3/site-pool/matter-pool.html`.
+
 ## Put it online
 
 It runs as static assets on Cloudflare Workers, which is free for a site like this. `matter.pm` has to be a zone in the Cloudflare account you sign in to.
