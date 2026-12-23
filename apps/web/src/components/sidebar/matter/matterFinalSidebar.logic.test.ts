@@ -259,10 +259,15 @@ describe("usage meters", () => {
       provider("grok", "grok", [window("Weekly", "weekly", 5)]),
     ]);
     expect(
-      meters.map((meter) => [meter.accountName, meter.windowLabel, meter.usedPercent]),
+      meters.map((meter) => [
+        meter.accountName,
+        meter.windowLabel,
+        meter.usedPercent,
+        meter.remainingPercent,
+      ]),
     ).toEqual([
-      ["claudeAgent", "week", 62],
-      ["codex", "week", 12],
+      ["claudeAgent", "week", 62, 38],
+      ["codex", "week", 12, 88],
     ]);
   });
 

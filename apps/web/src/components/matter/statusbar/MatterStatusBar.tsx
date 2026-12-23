@@ -12,6 +12,7 @@ import {
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
 import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
+import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GitBranchIcon, PhoneIcon, TriangleAlertIcon } from "lucide-react";
@@ -31,6 +32,7 @@ import { useComposerDraftStore } from "../../../composerDraftStore";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useNowMinute } from "../../../hooks/useNowMinute";
+import { useClientSettings } from "../../../hooks/useSettings";
 import { selectActiveRightPanel, useRightPanelStore } from "../../../rightPanelStore";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import {
@@ -411,9 +413,15 @@ function ContextItem({
   );
 }
 
-function MeterTrack({ percent }: { percent: number }) {
+function MeterTrack({
+  percent,
+  tone = percentTone(percent),
+}: {
+  percent: number;
+  tone?: "warn" | "critical" | undefined;
+}) {
   return (
-    <span className="msb-tr" data-tone={percentTone(percent)} aria-hidden>
+    <span className="msb-tr" data-tone={tone} aria-hidden>
       <i style={{ transform: `scaleX(${percent / 100})` }} />
     </span>
   );
@@ -423,23 +431,20 @@ function Meter({
   label,
   mark,
   percent,
+  tone = percentTone(percent),
   hold = false,
 }: {
   label: string;
   mark?: ReactElement;
   percent: number;
+  tone?: "warn" | "critical" | undefined;
   hold?: boolean;
 }) {
   return (
     <>
       {mark ?? <span className="msb-q">{label}</span>}
-      <MeterTrack percent={percent} />
-      <MatterLiveText
-        className="msb-t"
-        data-tone={percentTone(percent)}
-        text={`${percent}%`}
-        hold={hold}
-      />
+      <MeterTrack percent={percent} tone={tone} />
+      <MatterLiveText className="msb-t" data-tone={tone} text={`${percent}%`} hold={hold} />
     </>
   );
 }
@@ -956,14 +961,19 @@ function UsageMeterSlot({
   onOpenUsage: () => void;
 }) {
   const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const [kept, setKept] = useState(meter);
   if (!leaving && kept !== meter) setKept(meter);
   const shown = leaving ? kept : meter;
-  const label = gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: shown.usedPercent }}% used (${{ account: shown.accountName }})`;
+  const displayed = usageLimitDisplayPercent(shown.remainingPercent, showUsed);
+  const label = showUsed
+    ? gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: displayed }}% used (${{ account: shown.accountName }})`
+    : gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: displayed }}% left (${{ account: shown.accountName }})`;
   const content = (
     <Meter
       label={shown.providerName}
-      percent={shown.usedPercent}
+      percent={displayed}
+      tone={percentTone(shown.usedPercent)}
       hold={leaving}
       mark={
         <span className="msb-mark">

@@ -267,8 +267,16 @@ it("sits under the card and shows the chat's branch, context and each account's 
   await userEvent.click(page.getByRole("button", { name: /Context window 41% full/ }));
   await expect.element(page.getByText("412k / 1m", { exact: false })).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await userEvent.click(inBar().getByRole("button", { name: /78% used/ }));
+  const claudeMeter = inBar().getByRole("button", { name: /22% left/ });
+  await expect.element(claudeMeter).toBeVisible();
+  expect(
+    (claudeMeter.element().querySelector(".msb-tr > i") as HTMLElement | null)?.style.transform,
+  ).toBe("scaleX(0.22)");
+  expect(claudeMeter.element().querySelector(".msb-tr")?.getAttribute("data-tone")).toBe("warn");
+  await userEvent.click(claudeMeter);
   await expect.element(page.getByText(/Usage limits ·/)).toBeVisible();
+  await expect.element(page.getByText("22% left")).toBeVisible();
+  expect((document.querySelector(".mup-bar > i") as HTMLElement | null)?.style.width).toBe("22%");
 });
 
 it("draws in dark", async () => {

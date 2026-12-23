@@ -1,6 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import { MaskedView } from "@expo/ui/community/masked-view";
 import { useIsFocused } from "@react-navigation/native";
-import { paceOf } from "@t3tools/shared/usageLimits";
+import { paceOf, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -8,6 +9,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useNowMinuteMs } from "../../../../lib/clock";
+import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
@@ -248,9 +250,13 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
   const tint = useMatterTint();
   const stack = useAccessibilityTextSize();
   const resetLabel = useUsageResetLabel();
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const { window, remaining, label } = props.window;
+  const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const critical = remaining <= CRITICAL_PERCENT;
-  const value = gt`${{ percent: remaining }}% left`;
+  const value = showUsed
+    ? gt`${{ percent: displayed }}% used`
+    : gt`${{ percent: displayed }}% left`;
   const warning = critical
     ? remaining === 0
       ? gt`Limit reached`
@@ -268,7 +274,7 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={[label, warning, ...details].filter(Boolean).join(", ")}
-      accessibilityValue={{ min: 0, max: 100, now: remaining, text: value }}
+      accessibilityValue={{ min: 0, max: 100, now: displayed, text: value }}
       style={[styles.row, styles.windowRow]}
     >
       <View style={stack ? null : styles.line}>
@@ -281,7 +287,7 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
           {value}
         </MText>
       </View>
-      <UsageGauge value={remaining / 100} color={color} />
+      <UsageGauge value={displayed / 100} color={color} />
       {warning || details.length > 0 ? (
         <MText variant="footnote" color="secondaryLabel" tabular>
           {warning ? (
