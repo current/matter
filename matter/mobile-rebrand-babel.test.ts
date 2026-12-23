@@ -75,4 +75,22 @@ export function Row({ archivedAt }: { archivedAt: string }) {
       compile(source.replace("Archive Room", "Hide Room").replace("Archived", "Hidden"), false),
     );
   });
+
+  it("unifies scheduled tasks and bot routines as Automations on mobile", () => {
+    const source = `${header}export const a = msg("Scheduled tasks");\nexport const b = msg\`Routines\`;\nexport const c = msg("New task");\nexport const d = msg("Supported providers approve routine actions; others still ask.");\n`;
+    const expectedScheduled = `${header}export const a = msg("Automations");\nexport const b = msg\`Automations\`;\nexport const c = msg("New automation");\nexport const d = msg("Supported providers approve routine actions; others still ask.");\n`;
+    const expectedOther = `${header}export const a = msg("Automations");\nexport const b = msg\`Automations\`;\nexport const c = msg("New task");\nexport const d = msg("Supported providers approve routine actions; others still ask.");\n`;
+    expect(
+      compile(source, true, "src/features/settings/SettingsScheduledTasksRouteScreen.tsx"),
+    ).toBe(
+      compile(
+        expectedScheduled,
+        false,
+        "src/features/settings/SettingsScheduledTasksRouteScreen.tsx",
+      ),
+    );
+    expect(compile(source, true, "src/features/matter/tasks/MatterTasksScreen.matter.tsx")).toBe(
+      compile(expectedOther, false, "src/features/matter/tasks/MatterTasksScreen.matter.tsx"),
+    );
+  });
 });

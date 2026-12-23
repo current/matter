@@ -74,6 +74,8 @@ const CLIENT_SOURCE = /\/(apps\/(?:web|mobile|mobile-nitro)\/src|packages\/[^/]+
 const ZIP_OR_PROJECT_FILE =
   /\/(components\/files\/|components\/matterDesign\/|components\/bots\/matter\/MatterBot(?:Archived)?Room|sidebar\/matter\/MatterCrewRooms\.tsx$|components\/aside\/|components\/cloud\/|addons\/[Aa]side[A-Za-z]*\.tsx?$|sidebar\/matter\/MatterAsideCrew\.tsx$|zip\/|ProjectSettingsPanel\.tsx$)/;
 const STREAM_ANIMATION_FILE = /\/(matterStreamAnimation\.ts|MatterStreamAnimationSetting\.tsx)$/;
+const SCHEDULED_TASK_FILE =
+  /\/(ScheduledTasksSettings\.tsx|SettingsScheduledTasksRouteScreen\.tsx|ScheduledTasksScreen\.tsx|ScheduledTaskPickers\.tsx|features\/matter\/app\/settings\/scheduled\/)/;
 const PROJECT_ARCHIVE_PHRASE = /\b(?:un)?archiv(?:e|ed|ing)\s+projects?\b/i;
 
 const ARCHIVE_TO_HIDE: ReadonlyArray<readonly [RegExp, string]> = [
@@ -118,18 +120,50 @@ const SETTLE_TO_ARCHIVE: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bsettlement\b/g, "archiving"],
 ];
 
+const SCHEDULED_TO_AUTOMATION: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bScheduled [Rr]outines\b/g, "Automations"],
+  [/\bscheduled routines\b/g, "automations"],
+  [/\bA scheduled routine\b/g, "An automation"],
+  [/\ba scheduled routine\b/g, "an automation"],
+  [/\bScheduled [Rr]outine\b/g, "Automation"],
+  [/\bscheduled routine\b/g, "automation"],
+  [/\bScheduled [Tt]asks\b/g, "Automations"],
+  [/\bscheduled tasks\b/g, "automations"],
+  [/\bA scheduled task\b/g, "An automation"],
+  [/\ba scheduled task\b/g, "an automation"],
+  [/\bScheduled [Tt]ask\b/g, "Automation"],
+  [/\bscheduled task\b/g, "automation"],
+  [/\bRoutines\b/g, "Automations"],
+  [/\broutines\b/g, "automations"],
+  [/\bA routine\b(?!\s+actions?\b)/g, "An automation"],
+  [/\ba routine\b(?!\s+actions?\b)/g, "an automation"],
+  [/\bRoutine\b(?!\s+actions?\b)/g, "Automation"],
+  [/\broutine\b(?!\s+actions?\b)/g, "automation"],
+];
+
+const SCHEDULED_TASK_LOCAL_TO_AUTOMATION: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bA task\b/g, "An automation"],
+  [/\ba task\b/g, "an automation"],
+  [/\bTasks\b/g, "Automations"],
+  [/\btasks\b/g, "automations"],
+  [/\bTask\b/g, "Automation"],
+  [/\btask\b/g, "automation"],
+];
+
 const ICU_SETTLED_PLACEHOLDER = "\uE000SETTLED_VAR\uE001";
 
 export interface RebrandTerminologyOptions {
   readonly skipArchiveToHide?: boolean;
   readonly skipSettleToArchive?: boolean;
   readonly isSettingsNavTitle?: boolean;
+  readonly isScheduledTaskFile?: boolean;
 }
 
 /**
- * Chain-renames user-facing thread terminology:
+ * Chain-renames user-facing thread and automation terminology:
  * 1. Upstream's thread "Archive" -> "Hide" / "Hidden" (skipping ZIP and project archives).
  * 2. Upstream's thread "Settle" -> "Archive" / "Archived".
+ * 3. Upstream's "Scheduled tasks" and bot "Routines" -> "Automations".
  */
 export function rebrandTerminologyText(
   text: string,
@@ -157,6 +191,16 @@ export function rebrandTerminologyText(
     }
     if (hasSettledPlaceholder) {
       result = result.replaceAll(ICU_SETTLED_PLACEHOLDER, "{settled}");
+    }
+  }
+
+  for (const [pattern, replacement] of SCHEDULED_TO_AUTOMATION) {
+    result = result.replace(pattern, replacement);
+  }
+
+  if (options.isScheduledTaskFile) {
+    for (const [pattern, replacement] of SCHEDULED_TASK_LOCAL_TO_AUTOMATION) {
+      result = result.replace(pattern, replacement);
     }
   }
 
@@ -396,7 +440,7 @@ export function rewriteMessageTemplates(
   return output + code.slice(cursor);
 }
 
-const TERMINOLOGY_WORD = /archiv|settl/i;
+const TERMINOLOGY_WORD = /archiv|settl|scheduled|routine|\btasks?\b/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 function __matterRebrandServerError(text: string): string {
@@ -431,6 +475,7 @@ function __matterRebrandServerError(text: string): string {
 export function rebrandTerminologyInSource(code: string, filePath: string): string {
   const isZipOrProjectFile = ZIP_OR_PROJECT_FILE.test(filePath);
   const isStreamAnimationFile = STREAM_ANIMATION_FILE.test(filePath);
+  const isScheduledTaskFile = SCHEDULED_TASK_FILE.test(filePath);
   const isSettingsSearch = /\/settingsSearch\.ts$/.test(filePath);
 
   const isSettingsNavTitle = (source: string, offset: number) =>
@@ -446,6 +491,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
               PROJECT_ARCHIVE_PHRASE.test(message.text),
             skipSettleToArchive: isStreamAnimationFile,
             isSettingsNavTitle: isSettingsNavTitle(code, message.start),
+            isScheduledTaskFile,
           }),
         )
       : code;
@@ -459,6 +505,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
         skipArchiveToHide: isZipOrProjectFile,
         skipSettleToArchive: isStreamAnimationFile,
         isSettingsNavTitle: isSettingsNavTitle(source, offset),
+        isScheduledTaskFile,
       });
       if (replaced === inner) return full;
       return `${full.slice(0, full.length - literal.length)}${quote}${replaced}${quote}`;
@@ -471,6 +518,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
         rebrandTerminologyText(segment, {
           skipArchiveToHide: isZipOrProjectFile,
           skipSettleToArchive: isStreamAnimationFile,
+          isScheduledTaskFile,
         }),
       );
       return replaced === body ? full : `${open}${replaced}${close}`;
@@ -511,7 +559,7 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 }
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
-const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv/i;
+const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv|scheduled|routine|\btasks?\b/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {
@@ -748,6 +796,7 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [
   const transforms: ReadonlyArray<(text: string) => string> = [
     (text) => rebrandTerminologyText(rebrandCopy(text)),
     (text) => rebrandTerminologyText(rebrandCopy(text), { skipArchiveToHide: true }),
+    (text) => rebrandTerminologyText(rebrandCopy(text), { isScheduledTaskFile: true }),
     (text) => rebrandCopy(text),
   ];
 

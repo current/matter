@@ -653,4 +653,45 @@ describe("matter/rebrand desktop copy", () => {
     });
     expect(desktopDe[desktopStartKey]).toBe("Matter konnte nicht starten");
   });
+
+  it("unifies scheduled tasks and bot routines as Automations without touching permission copy", () => {
+    expect(rebrandTerminologyText("Scheduled tasks")).toBe("Automations");
+    expect(rebrandTerminologyText("New scheduled task")).toBe("New automation");
+    expect(rebrandTerminologyText("Connect an environment to manage scheduled tasks.")).toBe(
+      "Connect an environment to manage automations.",
+    );
+    expect(rebrandTerminologyText("Update a scheduled task")).toBe("Update an automation");
+    expect(rebrandTerminologyText("Routines")).toBe("Automations");
+    expect(rebrandTerminologyText("No scheduled routines")).toBe("No automations");
+    expect(rebrandTerminologyText("A routine sends Rex a prompt on a schedule.")).toBe(
+      "An automation sends Rex a prompt on a schedule.",
+    );
+    expect(
+      rebrandTerminologyText("Supported providers approve routine actions; others still ask."),
+    ).toBe("Supported providers approve routine actions; others still ask.");
+    expect(rebrandTerminologyText("Routine actions run on their own; risky ones ask")).toBe(
+      "Routine actions run on their own; risky ones ask",
+    );
+
+    const scheduledSource = `
+      const a = msg("Scheduled tasks");
+      const b = gt\`New task\`;
+      const c = <T>Disabled tasks stay saved but do not run.</T>;
+      const d = gt\`A task runs a prompt on a schedule.\`;
+    `;
+    const rebrandedScheduled = rebrandSource(
+      scheduledSource,
+      "/repo/apps/web/src/components/settings/ScheduledTasksSettings.tsx",
+    );
+    expect(rebrandedScheduled).toContain('msg("Automations")');
+    expect(rebrandedScheduled).toContain("gt`New automation`");
+    expect(rebrandedScheduled).toContain("<T>Disabled automations stay saved but do not run.</T>");
+    expect(rebrandedScheduled).toContain("gt`An automation runs a prompt on a schedule.`");
+
+    // Tasks board keeps "New task" untouched.
+    const tasksBoardSource = `const b = gt\`New task\`;`;
+    expect(
+      rebrandSource(tasksBoardSource, "/repo/apps/web/src/components/tasks/TasksPage.tsx"),
+    ).toBe(tasksBoardSource);
+  });
 });

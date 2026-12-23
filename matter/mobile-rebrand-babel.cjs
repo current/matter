@@ -15,6 +15,8 @@ const PROJECT_CONTEXT = /project/i;
 // Aside's Archive is Aside's own archive on the machine, so its copy keeps the word too.
 const BOT_ROOM_SOURCE =
   /\/features\/matter\/app\/(bots\/(BotsScreen\.tsx$|routes\.tsx$|rooms\/)|aside\/)/;
+const SCHEDULED_TASK_SOURCE =
+  /\/(SettingsScheduledTasksRouteScreen\.tsx|ScheduledTasksScreen\.tsx|ScheduledTaskPickers\.tsx|features\/matter\/app\/settings\/scheduled\/)/;
 
 const isProjectContext = (options) =>
   options?.type === "ObjectExpression" &&
@@ -121,10 +123,11 @@ const rewrite = (path, text, file) => {
   const terminology = terminologyFor(path);
   const branded = rebrand(path, text, file);
   if (!terminology) return branded;
-  return rebrandTerminologyText(
-    branded,
-    file.keepArchive ? { ...terminology, skipArchiveToHide: true } : terminology,
-  );
+  return rebrandTerminologyText(branded, {
+    ...terminology,
+    ...(file.keepArchive ? { skipArchiveToHide: true } : {}),
+    ...(file.isScheduledTaskFile ? { isScheduledTaskFile: true } : {}),
+  });
 };
 
 function update(path) {
@@ -166,6 +169,7 @@ module.exports = function matterMobileRebrand() {
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
         program.traverse(visitor, {
           keepArchive: BOT_ROOM_SOURCE.test(filename),
+          isScheduledTaskFile: SCHEDULED_TASK_SOURCE.test(filename),
           skipServerName: /\/errors\/transport\.ts$/.test(filename),
           isThemePalettes: /\/themePalettes\.ts$/.test(filename),
           isSubscriptionUsageSnapshot: /\/subscriptionUsageSnapshot\.ts$/.test(filename),
