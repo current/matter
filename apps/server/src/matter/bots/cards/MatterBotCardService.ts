@@ -372,13 +372,18 @@ const make = Effect.gen(function* () {
       input.cardId,
       Effect.gen(function* () {
         const card = yield* get(input.bot.id, input.cardId);
+        const { effect } = yield* read(card.botId, card.id).pipe(Effect.mapError(storage));
         const conflict = (message: string) =>
           Effect.fail(new MatterBotCardError({ reason: "conflict", message }));
         if (card.revision !== input.expectedRevision)
           return yield* conflict(`The card is at revision ${card.revision}; read it again.`);
         if (card.state !== "open")
           return yield* conflict(`The card is ${card.state}; post a new one instead.`);
-        if (card.kind === "confirm" && (card.payload.secretAction || card.payload.alwaysLabel))
+        // Its words must keep saying what Confirm does.
+        if (
+          card.kind === "confirm" &&
+          (effect || card.payload.secretAction || card.payload.alwaysLabel)
+        )
           return yield* conflict("Only the host can change this request.");
         if (card.kind !== input.content.kind)
           return yield* conflict("A card keeps its kind; post a new one instead.");
