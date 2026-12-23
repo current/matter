@@ -19307,5 +19307,13 @@
   "fd3eae570e86a997": "Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off.",
   "95d1fefd952cec4a": "Voice Mode needs three keys: ElevenLabs, Deepgram and OpenRouter. Add them in Matter on your computer, under Settings, Voice. It takes about 5 minutes. The button appears here after setup.",
   "06dd806e8fc554a7": "Links you shared from this thread will stop working.",
-  "b8c1c46defe7d7d1": "Links you shared from these threads will stop working."
+  "b8c1c46defe7d7d1": "Links you shared from these threads will stop working.",
+  "8c0c8474a2a3b478": "Link lasts",
+  "aede122eac89699e": "Anyone with this link can view this thread until it ends or you stop sharing.",
+  "e2eda3619661f16f": "1 day",
+  "31d67745f32ff01e": "7 days",
+  "034099202926ab1d": "30 days",
+  "d46256a7f892515a": "Until I stop it",
+  "012f5991cad24934": ["Ends ", ["when"]],
+  "a8f0d888acf42fb5": "Anyone with this link can collaborate in this thread until it ends or you stop sharing."
 }

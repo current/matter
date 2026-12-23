@@ -19670,5 +19670,13 @@
   "fd3eae570e86a997": "Ajoute Orchestrate au menu + d’un chat. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les chats qui orchestrent déjà continuent quand cette option est désactivée.",
   "95d1fefd952cec4a": "Le mode vocal nécessite trois clés : ElevenLabs, Deepgram et OpenRouter. Ajoutez-les dans Matter sur votre ordinateur, sous Réglages, Voix. Cela prend environ 5 minutes. Le bouton apparaît ici après la configuration.",
   "06dd806e8fc554a7": "Les liens que vous avez partagés depuis ce fil cesseront de fonctionner.",
-  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner."
+  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner.",
+  "8c0c8474a2a3b478": "Validité du lien",
+  "aede122eac89699e": "Toute personne disposant de ce lien peut consulter cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage.",
+  "e2eda3619661f16f": "1 jour",
+  "31d67745f32ff01e": "7 jours",
+  "034099202926ab1d": "30 jours",
+  "d46256a7f892515a": "Jusqu’à ce que je l’arrête",
+  "012f5991cad24934": ["Prend fin : ", ["when"]],
+  "a8f0d888acf42fb5": "Toute personne disposant de ce lien peut collaborer dans cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage."
 }

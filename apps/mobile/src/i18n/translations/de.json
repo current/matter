@@ -19678,5 +19678,13 @@
   "fd3eae570e86a997": "Fügt Orchestrate zum +-Menü eines Chats hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Chats, die bereits orchestrieren, laufen weiter, wenn dies aus ist.",
   "95d1fefd952cec4a": "Der Sprachmodus benötigt drei Schlüssel: ElevenLabs, Deepgram und OpenRouter. Füge sie in Matter auf deinem Computer unter Einstellungen, Sprache hinzu. Das dauert etwa 5 Minuten. Die Schaltfläche erscheint nach der Einrichtung hier.",
   "06dd806e8fc554a7": "Links, die du aus diesem Thread geteilt hast, funktionieren dann nicht mehr.",
-  "b8c1c46defe7d7d1": "Links, die du aus diesen Threads geteilt hast, funktionieren dann nicht mehr."
+  "b8c1c46defe7d7d1": "Links, die du aus diesen Threads geteilt hast, funktionieren dann nicht mehr.",
+  "8c0c8474a2a3b478": "Link gilt",
+  "aede122eac89699e": "Alle mit diesem Link können diesen Thread ansehen, bis er abläuft oder du die Freigabe beendest.",
+  "e2eda3619661f16f": "1 Tag",
+  "31d67745f32ff01e": "7 Tage",
+  "034099202926ab1d": "30 Tage",
+  "d46256a7f892515a": "Bis ich ihn beende",
+  "012f5991cad24934": ["Endet: ", ["when"]],
+  "a8f0d888acf42fb5": "Alle mit diesem Link können in diesem Thread mitarbeiten, bis er abläuft oder du die Freigabe beendest."
 }

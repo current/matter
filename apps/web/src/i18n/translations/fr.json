@@ -31019,5 +31019,14 @@
     " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."
   ],
   "06dd806e8fc554a7": "Les liens que vous avez partagés depuis ce fil cesseront de fonctionner.",
-  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner."
+  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner.",
+  "d46256a7f892515a": "Jusqu’à ce que je l’arrête",
+  "012f5991cad24934": ["Prend fin : ", ["when"]],
+  "a8f0d888acf42fb5": "Toute personne disposant de ce lien peut collaborer dans cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage.",
+  "a41e8695cf193635": "Durée de validité du lien",
+  "52b719b657758475": ["Encore ", ["days"], " j"],
+  "e2eda3619661f16f": "1 jour",
+  "ecea5473fad0b6d2": "Validité du lien",
+  "ec4c2fa23944ea1d": "Il a atteint sa date de fin. Demandez un nouveau lien au propriétaire.",
+  "aede122eac89699e": "Toute personne disposant de ce lien peut consulter cette conversation jusqu’à ce qu’il expire ou que vous arrêtiez le partage."
 }

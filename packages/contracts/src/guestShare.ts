@@ -13,7 +13,7 @@ import {
 
 /**
  * A guest share lets unauthenticated visitors watch or collaborate in a thread over Matter
- * Connect until the owner stops sharing. The thread projection holds this public state; invite
+ * Connect until its end date or the owner stops sharing. The thread projection holds this public state; invite
  * and per-visitor session tokens are derived with a server key and never stored.
  */
 export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -65,7 +65,7 @@ export const ThreadGuestShare = Schema.Struct({
   /** The Matter Connect tunnel hostname the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
-  /** Null when active until revoked; ISO timestamp on legacy links with a fixed expiry. */
+  /** Null when active until revoked. */
   expiresAt: Schema.NullOr(IsoDateTime),
   /** First named guest who joined this share, or null when no named guest has joined yet. */
   guestName: Schema.NullOr(TrimmedNonEmptyString),
@@ -93,6 +93,11 @@ export const guestShareParticipants = (
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
 
+/** How long a new link can last. */
+export const GuestShareDays = Schema.Literals([1, 7, 30]);
+export type GuestShareDays = typeof GuestShareDays.Type;
+export const GUEST_SHARE_DEFAULT_DAYS: GuestShareDays = 7;
+
 export const GuestShareCreateInput = Schema.Struct({
   threadId: ThreadId,
   /**
@@ -100,6 +105,11 @@ export const GuestShareCreateInput = Schema.Struct({
    * server older than access levels ignores it and makes a `propose` link.
    */
   access: Schema.optional(GuestShareAccess),
+  /**
+   * Null lasts until revoked; absent is `GUEST_SHARE_DEFAULT_DAYS`. A server older than end dates
+   * ignores it, so show the end from the created share.
+   */
+  expiresInDays: Schema.optional(Schema.NullOr(GuestShareDays)),
 });
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 

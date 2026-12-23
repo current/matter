@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { guestLinkEndsText } from "@t3tools/client-runtime/matter/guest-link-end";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -15,13 +16,15 @@ import {
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { useDeadlinePassed } from "../../lib/clock";
 import { useEnvironmentScope } from "../../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -65,6 +68,7 @@ export function ThreadGuestShareBar(props: {
   readonly canOperateThread: boolean;
 }) {
   const m = useMessages();
+  const locale = useFormattingLocale();
   const { threadRef } = props;
   const gt = useGT();
   const share = useThreadGuestShare(threadRef);
@@ -72,18 +76,7 @@ export function ThreadGuestShareBar(props: {
   const [busy, setBusy] = useState(false);
   // The server keeps an expired link so waiting messages stay resolvable; the label flips when
   // it expires.
-  // Keyed by the expiry, so a replaced link (even one already expired) gets its own timer.
-  const [expiredAt, setExpiredAt] = useState<string | null>(null);
-  const expiresAt = share?.expiresAt;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms a timer that flips the share label when the guest link expires
-  useEffect(() => {
-    if (!expiresAt) return;
-    const timer = setTimeout(
-      () => setExpiredAt(expiresAt),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
+  const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
   if (threadRef === null || !share) return null;
 
   const disabled = busy || !props.canOperateThread;
@@ -119,14 +112,15 @@ export function ThreadGuestShareBar(props: {
     <View className="flex-row items-center gap-2 px-4 pb-2">
       <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        {expiredAt !== null && expiredAt === share.expiresAt
-          ? gt`Guest link expired`
-          : participantSummary}
+        {expired ? gt`Guest link expired` : participantSummary}
         {share.access === "full"
           ? ` · ${gt({ context: "guest link access level" })`Full access`}`
           : share.access === "view"
             ? ` · ${gt({ context: "guest link access level" })`Can view`}`
             : null}
+        {share.expiresAt === null || expired
+          ? null
+          : ` · ${guestLinkEndsText(share.expiresAt, m, { locale })}`}
       </Text>
       <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stopSharing} />
     </View>

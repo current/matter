@@ -1,6 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  GUEST_LINK_LASTS,
+  guestLinkEndsText,
+  guestLinkLastsLabel,
+  guestLinkNote,
+} from "@t3tools/client-runtime/matter/guest-link-end";
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
   type AtomCommandResult,
@@ -12,7 +18,9 @@ import {
   type ChatAttachment,
   type EnvironmentId,
   type GuestMessageId,
+  GUEST_SHARE_DEFAULT_DAYS,
   type GuestShareAccess,
+  type GuestShareDays,
   guestShareAccess,
   guestShareParticipants,
   type ProjectId,
@@ -21,7 +29,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { isRelayUrlMismatch, relayUrlHost } from "@t3tools/shared/relayUrl";
-import { msg, T, useGT, plural, part, Var } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, Var } from "gt-react";
 import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 import { Atom } from "effect/reactivity";
@@ -31,6 +39,7 @@ import { readLinkState } from "~/cloud/linkEnvironmentAtoms";
 import { resolveCloudPublicConfig } from "~/cloud/publicConfig";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
@@ -98,6 +107,7 @@ type CreateState =
   | {
       readonly status: "created";
       readonly url: string;
+      readonly expiresAt: string | null;
       /** A server older than access levels made a link whose messages wait for the owner. */
       readonly olderServer: boolean;
     }
@@ -118,6 +128,8 @@ function GuestShareDialog({
   readonly onMoved?: (destination: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
   const navigate = useNavigate();
   const activeShare = useThreadGuestShare(threadRef);
   const canCreateHere = useAtomValue(
@@ -143,6 +155,7 @@ function GuestShareDialog({
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
   const [access, setAccess] = useState<GuestShareAccess>("view");
+  const [lasts, setLasts] = useState<GuestShareDays | null>(GUEST_SHARE_DEFAULT_DAYS);
   const [machine, setMachine] = useState<string>(HERE);
   // Where the thread went once a move succeeded, so trying again only makes the link there.
   const [moved, setMoved] = useState<{
@@ -215,11 +228,15 @@ function GuestShareDialog({
 
   const issueLink = async (environmentId: EnvironmentId, threadId: ThreadId) => {
     setState({ status: "creating" });
-    const result = await createGuestShare({ environmentId, input: { threadId, access } });
+    const result = await createGuestShare({
+      environmentId,
+      input: { threadId, access, expiresInDays: lasts },
+    });
     if (result._tag !== "Success") return result;
     setState({
       status: "created",
       url: result.value.url,
+      expiresAt: result.value.share.expiresAt,
       olderServer: result.value.share.access === undefined,
     });
     return null;
@@ -350,9 +367,10 @@ function GuestShareDialog({
                   </Button>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                  {access === "full"
-                    ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
-                    : gt`Anyone with this link can view this thread until you stop sharing.`}
+                  {guestLinkNote(m, access === "full", state.expiresAt !== null)}
+                  {state.expiresAt === null ? null : (
+                    <> {guestLinkEndsText(state.expiresAt, m, { locale, withTime: true })}</>
+                  )}
                 </p>
                 {state.olderServer ? (
                   <p className="text-muted-foreground text-xs">
@@ -405,6 +423,32 @@ function GuestShareDialog({
                     <CheckIcon aria-hidden className="hidden" data-matter-guest-access-check="" />
                   </label>
                 </RadioGroup>
+                <div className="flex flex-col gap-1.5" data-matter-guest-machine="">
+                  <span className="text-sm font-medium">
+                    <T context="how long a guest link works, before a choice like 7 days">
+                      Link lasts
+                    </T>
+                  </span>
+                  <Select
+                    value={String(lasts)}
+                    disabled={busy}
+                    onValueChange={(value) => {
+                      const picked = GUEST_LINK_LASTS.find((days) => String(days) === value);
+                      if (picked !== undefined) setLasts(picked);
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={gt`How long the link lasts`}>
+                      <SelectValue>{guestLinkLastsLabel(lasts, m)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup alignItemWithTrigger={false}>
+                      {GUEST_LINK_LASTS.map((days) => (
+                        <SelectItem key={String(days)} value={String(days)}>
+                          {guestLinkLastsLabel(days, m)}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                </div>
                 {machines.length > 0 || machine !== HERE ? (
                   <div className="flex flex-col gap-1.5" data-matter-guest-machine="">
                     <span className="text-sm font-medium">
@@ -452,9 +496,7 @@ function GuestShareDialog({
                 >
                   {activeShare !== null
                     ? gt`A new link ends the current one.`
-                    : access === "full"
-                      ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
-                      : gt`Anyone with this link can view this thread until you stop sharing.`}
+                    : guestLinkNote(m, access === "full", lasts !== null)}
                 </p>
               </>
             )}
@@ -569,6 +611,8 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
 
 function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
   const expired = useDeadlinePassed(share.expiresAt === null ? null : Date.parse(share.expiresAt));
   // The share stays on the thread after it expires, until the owner clears it.
   if (expired) {
@@ -586,23 +630,23 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
         ? gt({ context: "guest link access level" })`Full access`
         : gt({ context: "guest link access level" })`Can view`;
   const participants = guestShareParticipants(share);
-  if (participants.length === 0) {
-    return (
-      <span data-matter-status="active">
-        {gt({ context: "thread share indicator in header" })`Shared`}
-        {accessLabel === null ? null : ` · ${accessLabel}`}
-      </span>
-    );
-  }
   const summary =
-    participants.length === 1
-      ? participants[0]!
-      : participants.length === 2
-        ? `${participants[0]}, ${participants[1]}`
+    participants.length === 0
+      ? gt({ context: "thread share indicator in header" })`Shared`
+      : participants.length <= 2
+        ? participants.join(", ")
         : `${participants[0]} + ${participants.length - 1}`;
-  const label = accessLabel === null ? summary : `${summary} · ${accessLabel}`;
-  const tooltip =
-    accessLabel === null ? participants.join(", ") : `${participants.join(", ")} · ${accessLabel}`;
+  const line = (who: string, withTime: boolean) =>
+    [
+      who,
+      accessLabel,
+      share.expiresAt === null ? null : guestLinkEndsText(share.expiresAt, m, { locale, withTime }),
+    ]
+      .filter((part) => part !== null)
+      .join(" · ");
+  if (participants.length === 0 && share.expiresAt === null) {
+    return <span data-matter-status="active">{line(summary, false)}</span>;
+  }
   return (
     <SharedTooltipTrigger
       render={
@@ -612,9 +656,9 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
           className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         />
       }
-      label={tooltip}
+      label={line(participants.length === 0 ? summary : participants.join(", "), true)}
     >
-      {label}
+      {line(summary, false)}
     </SharedTooltipTrigger>
   );
 }

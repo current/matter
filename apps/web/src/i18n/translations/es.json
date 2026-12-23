@@ -30922,5 +30922,14 @@
     " pueden abrir este enlace. Incluye los cambios futuros hasta que caduque o lo revoques."
   ],
   "06dd806e8fc554a7": "Los enlaces que compartiste desde este hilo dejarán de funcionar.",
-  "b8c1c46defe7d7d1": "Los enlaces que compartiste desde estos hilos dejarán de funcionar."
+  "b8c1c46defe7d7d1": "Los enlaces que compartiste desde estos hilos dejarán de funcionar.",
+  "d46256a7f892515a": "Hasta que yo lo detenga",
+  "012f5991cad24934": ["Termina: ", ["when"]],
+  "a8f0d888acf42fb5": "Cualquier persona con este enlace puede colaborar en este hilo hasta que caduque o dejes de compartir.",
+  "a41e8695cf193635": "Cuánto dura el enlace",
+  "52b719b657758475": ["Quedan ", ["days"], " d"],
+  "e2eda3619661f16f": "1 día",
+  "ecea5473fad0b6d2": "Duración del enlace",
+  "ec4c2fa23944ea1d": "Llegó a su fecha de fin. Pide al propietario un nuevo enlace.",
+  "aede122eac89699e": "Cualquier persona con este enlace puede ver este hilo hasta que caduque o dejes de compartir."
 }

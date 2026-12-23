@@ -2,15 +2,23 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  GUEST_LINK_LASTS,
+  guestLinkEndsText,
+  guestLinkLastsLabel,
+  guestLinkNote,
+} from "@t3tools/client-runtime/matter/guest-link-end";
+import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
-import type {
-  EnvironmentId,
-  GuestShareAccess,
-  ThreadGuestShare,
-  ThreadId,
+import {
+  type EnvironmentId,
+  GUEST_SHARE_DEFAULT_DAYS,
+  type GuestShareAccess,
+  type GuestShareDays,
+  type ThreadGuestShare,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
@@ -26,6 +34,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
@@ -51,6 +60,7 @@ type GuestShareTarget = { readonly environmentId: EnvironmentId; readonly thread
 export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTarget>) {
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { environmentId, threadId } = route.params;
@@ -84,6 +94,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const [state, setState] = useState<CreateState>({ status: "idle" });
   const [chosenAccess, setAccess] = useState<GuestShareAccess>("view");
   const access: GuestShareAccess = canGrantFull ? chosenAccess : "view";
+  const [lasts, setLasts] = useState<GuestShareDays | null>(GUEST_SHARE_DEFAULT_DAYS);
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(environmentId, { threadId, access }),
   );
@@ -103,7 +114,10 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       return;
     }
     setState({ status: "creating" });
-    const result = await createGuestShare({ environmentId, input: { threadId, access } });
+    const result = await createGuestShare({
+      environmentId,
+      input: { threadId, access, expiresInDays: lasts },
+    });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
       return;
@@ -135,6 +149,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     });
   };
 
+  const lastsTitle = gt({
+    context: "how long a guest link works, before a choice like 7 days",
+  })`Link lasts`;
   const createdShareExpired = useDeadlinePassed(
     state.status === "created" && state.share.expiresAt !== null
       ? Date.parse(state.share.expiresAt)
@@ -168,9 +185,14 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              {createdLink.share.access === "full"
-                ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
-                : gt`Anyone with this link can view this thread until you stop sharing.`}
+              {guestLinkNote(
+                m,
+                createdLink.share.access === "full",
+                createdLink.share.expiresAt !== null,
+              )}
+              {createdLink.share.expiresAt === null
+                ? null
+                : ` ${guestLinkEndsText(createdLink.share.expiresAt, m, { locale, withTime: true })}`}
             </Text>
             {createdLink.share.access === undefined ? (
               <Text className="px-1 text-xs text-foreground-muted">
@@ -245,6 +267,24 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
                 : gt`Watches the thread live without signing in. Cannot send messages.`}
             </Text>
           </View>
+          <View className="flex-row items-center gap-3 px-1">
+            <Text className="min-w-0 flex-1 text-sm text-foreground">{lastsTitle}</Text>
+            <Button
+              label={guestLinkLastsLabel(lasts, m)}
+              tone="secondary"
+              disabled={creating}
+              accessibilityLabel={`${lastsTitle}, ${guestLinkLastsLabel(lasts, m)}`}
+              onPress={() =>
+                void Dialog.choose(
+                  lastsTitle,
+                  GUEST_LINK_LASTS.map((days) => ({
+                    text: guestLinkLastsLabel(days, m),
+                    onPress: () => setLasts(days),
+                  })),
+                )
+              }
+            />
+          </View>
           <View className="gap-1.5">
             {!threadLoaded ? (
               <Text className="text-sm text-foreground-muted">
@@ -260,9 +300,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             ) : (
               <Text className="text-sm text-foreground">
-                {access === "full"
-                  ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
-                  : gt`Anyone with this link can view this thread until you stop sharing.`}
+                {guestLinkNote(m, access === "full", lasts !== null)}
               </Text>
             )}
             {hasPendingMessages ? (

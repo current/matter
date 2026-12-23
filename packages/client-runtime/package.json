@@ -448,6 +448,10 @@
       "types": "./src/matter/threadMenu.ts",
       "default": "./src/matter/threadMenu.ts"
     },
+    "./matter/guest-link-end": {
+      "types": "./src/matter/guestLinkEnd.ts",
+      "default": "./src/matter/guestLinkEnd.ts"
+    },
     "./matter/linked-chats": {
       "types": "./src/matter/linkedChats.ts",
       "default": "./src/matter/linkedChats.ts"

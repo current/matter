@@ -30434,5 +30434,14 @@
     " can open this link. It includes future edits until it expires or you revoke it."
   ],
   "06dd806e8fc554a7": "Links you shared from this thread will stop working.",
-  "b8c1c46defe7d7d1": "Links you shared from these threads will stop working."
+  "b8c1c46defe7d7d1": "Links you shared from these threads will stop working.",
+  "d46256a7f892515a": "Until I stop it",
+  "012f5991cad24934": ["Ends ", ["when"]],
+  "a8f0d888acf42fb5": "Anyone with this link can collaborate in this thread until it ends or you stop sharing.",
+  "a41e8695cf193635": "How long the link lasts",
+  "52b719b657758475": [["days"], "d left"],
+  "e2eda3619661f16f": "1 day",
+  "ecea5473fad0b6d2": "Link lasts",
+  "ec4c2fa23944ea1d": "It reached its end date. Ask the owner for a new link.",
+  "aede122eac89699e": "Anyone with this link can view this thread until it ends or you stop sharing."
 }

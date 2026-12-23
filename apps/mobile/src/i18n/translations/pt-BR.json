@@ -19562,5 +19562,13 @@
   "fd3eae570e86a997": "Adiciona o Orchestrate ao menu + de um chat. O agente então planeja, passa o trabalho para subagentes e volta a você com as decisões. Chats que já orquestram continuam assim quando isto está desativado.",
   "95d1fefd952cec4a": "O modo de voz precisa de três chaves: ElevenLabs, Deepgram e OpenRouter. Adicione-as no Matter no seu computador, em Configurações, Voz. Leva cerca de 5 minutos. O botão aparece aqui após a configuração.",
   "06dd806e8fc554a7": "Os links que você compartilhou desta thread deixarão de funcionar.",
-  "b8c1c46defe7d7d1": "Os links que você compartilhou destas threads deixarão de funcionar."
+  "b8c1c46defe7d7d1": "Os links que você compartilhou destas threads deixarão de funcionar.",
+  "8c0c8474a2a3b478": "Duração do link",
+  "aede122eac89699e": "Qualquer pessoa com este link pode ver este thread até ele expirar ou você parar de compartilhar.",
+  "e2eda3619661f16f": "1 dia",
+  "31d67745f32ff01e": "7 dias",
+  "034099202926ab1d": "30 dias",
+  "d46256a7f892515a": "Até eu parar",
+  "012f5991cad24934": ["Termina: ", ["when"]],
+  "a8f0d888acf42fb5": "Qualquer pessoa com este link pode colaborar neste thread até ele expirar ou você parar de compartilhar."
 }

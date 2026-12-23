@@ -32641,5 +32641,14 @@
     ". Obejmuje przyszłe zmiany, dopóki nie wygaśnie lub go nie unieważnisz."
   ],
   "06dd806e8fc554a7": "Linki udostępnione z tego wątku przestaną działać.",
-  "b8c1c46defe7d7d1": "Linki udostępnione z tych wątków przestaną działać."
+  "b8c1c46defe7d7d1": "Linki udostępnione z tych wątków przestaną działać.",
+  "d46256a7f892515a": "Dopóki tego nie zatrzymam",
+  "012f5991cad24934": ["Koniec: ", ["when"]],
+  "a8f0d888acf42fb5": "Każdy, kto ma ten link, może współpracować w tym wątku, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "a41e8695cf193635": "Jak długo działa link",
+  "52b719b657758475": ["Pozostało ", ["days"], " d"],
+  "e2eda3619661f16f": "1 dzień",
+  "ecea5473fad0b6d2": "Link działa",
+  "ec4c2fa23944ea1d": "Link wygasł. Poproś właściciela o nowy link.",
+  "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania."
 }
