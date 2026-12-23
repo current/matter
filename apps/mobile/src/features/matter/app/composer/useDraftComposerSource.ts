@@ -255,11 +255,19 @@ export function useDraftComposerSource(input: {
     );
     if (
       attachmentBlockReason !== null ||
-      !modelSelection ||
       (modeSend.text.trim().length === 0 && snapshot.attachments.length === 0) ||
       flow.submitting ||
       (workspaceSelection.mode === "worktree" && flow.isGitRepo && !workspaceSelection.branch)
     ) {
+      return NOT_SENT;
+    }
+    if (!modelSelection) {
+      if (environmentConnected && serverConfig !== null) {
+        Dialog.alert(
+          m(msg("Set up an agent to send this.")),
+          m(msg("Install or sign in to an agent in Settings on this computer.")),
+        );
+      }
       return NOT_SENT;
     }
     if (

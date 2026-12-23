@@ -354,6 +354,7 @@ import { closeOpenPopups } from "../ui/open-popups";
 import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { hasProviderSetup } from "./ProviderStatusBanner";
+import { buildNoAgentSetupBannerItem } from "./matterNoAgentNotice.matter";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { isVideoAttachment, type SessionPhase, type Thread } from "../../types";
@@ -2627,10 +2628,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
   });
 
+  const [noAgentPromptKey, setNoAgentPromptKey] = useState<string | null>(null);
   // The pending Submit button follows the answer's own blockers, matching submitComposer.
   const primaryActionSendDisabledReason =
     botSendDisabledReason ??
     (activePendingProgress ? attachmentBlockReason : sendDisabledReason) ??
+    (!activePendingProgress && showProviderUnavailable ? gt`Set up an agent to send` : null) ??
     (speechInput.preparing ? gt`Preparing voice input` : null);
   const primaryActionEnvironmentUnavailable =
     environmentUnavailable !== null ||
@@ -3181,6 +3184,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return false;
     }
     if (
+      showProviderUnavailable &&
+      !activePendingProgress &&
+      environmentUnavailable === null &&
+      sendDisabledReason === null
+    ) {
+      event?.preventDefault();
+      setNoAgentPromptKey(composerDraftTargetKey);
+      return false;
+    }
+    if (
       (activePendingProgress?.isLastQuestion && otherQuestionVoiceActive) ||
       submissionBlocked ||
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
@@ -3668,7 +3681,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     holdsNoAttachedContext &&
     parseCodexFeedbackCommand(composerSendState.trimmedPrompt) !== null;
   const draftRunsLocally = commandRunsLocally || feedbackRunsLocally;
-  const bannerItems: readonly ComposerBannerStackItem[] =
+  const noAgentSetupBanner =
+    showProviderUnavailable &&
+    !activePendingProgress &&
+    environmentUnavailable === null &&
+    noAgentPromptKey === composerDraftTargetKey
+      ? buildNoAgentSetupBannerItem({
+          environmentId,
+          entries: providerInstanceEntries,
+          managedPolicy,
+          canManageProviders,
+          preferredInstanceId: providerSetupInstanceId,
+          onOpenProviderSetup,
+          navigate,
+          gt,
+        })
+      : null;
+  const runtimeModeBannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
       ? props.bannerItems
       : [
@@ -3696,6 +3725,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 }),
           },
         ];
+  const bannerItems: readonly ComposerBannerStackItem[] =
+    noAgentSetupBanner === null
+      ? runtimeModeBannerItems
+      : [...runtimeModeBannerItems, noAgentSetupBanner];
   const shelfItems = hasBlockingComposerTopDrawer
     ? bannerItems.filter(
         (item) =>
