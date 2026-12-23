@@ -5,6 +5,7 @@ import { observeResize } from "~/lib/observeResize";
 const GLIDE_MS = 280;
 const GLIDE_EASING = "cubic-bezier(0.2, 0, 0, 1)";
 const SELF_SELECTOR = "[data-matter-height-self]";
+const SCROLL_SELECTOR = "[data-matter-height-scroll]";
 
 function outerHeightOf(element: Element): number {
   const style = getComputedStyle(element);
@@ -16,12 +17,14 @@ function outerHeightOf(element: Element): number {
 }
 
 function topLevelSelfElements(root: Element): Element[] {
-  const list: Element[] = [];
+  const list = new Set<Element>();
   for (const element of root.querySelectorAll(SELF_SELECTOR)) {
     const ancestor = element.parentElement?.closest(SELF_SELECTOR);
-    if (!ancestor || !root.contains(ancestor)) list.push(element);
+    // Rows moving in a capped scroller change the height only by what the scroller itself changes.
+    if (!ancestor || !root.contains(ancestor))
+      list.add(element.closest(SCROLL_SELECTOR) ?? element);
   }
-  return list;
+  return [...list];
 }
 
 /**
@@ -75,6 +78,11 @@ export function MatterSmoothHeight(props: { readonly children: ReactNode }) {
           deltaSelf += height - previous;
           selfHeights.set(element, height);
         } else {
+          // A scroller that left was folded away, which glides.
+          if (!element.isConnected && element.matches(SCROLL_SELECTOR)) {
+            selfHeights.delete(element);
+            continue;
+          }
           // Still connected means enter finished and dropped the attribute; disconnected means exit unmounted.
           const height = element.isConnected ? outerHeightOf(element) : 0;
           deltaSelf += height - previous;

@@ -97,6 +97,8 @@ import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPa
 import shellCss from "../../../../../matter/shell.css?inline";
 import indexCss from "../../index.css?inline";
 import { render } from "../../../test/render";
+import { MatterSmoothHeight } from "./MatterSmoothHeight.matter";
+import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { MatterWhisperPill, type MatterBackgroundWork } from "./MatterWhisperPill.matter";
 import { closeMatterLineagePopover, readMatterLineagePopover } from "./matterThreadRibbon.logic";
 
@@ -717,6 +719,86 @@ describe("MatterWhisperPill", () => {
     } finally {
       delete document.documentElement.dataset.matterComposerShape;
     }
+  });
+
+  it("caps forty open runs between a fixed head and footer, holding the lines and the hover pill as runs come", async () => {
+    using _styles = withStyles();
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1000, 600);
+    const many = Array.from({ length: 40 }, (_, index) => agent(`n${index}`, index + 2));
+    state.subagents = many;
+    const chat = () => (
+      <div data-chat-canvas="" style={{ position: "relative", height: 560 }}>
+        <div style={{ position: "absolute", bottom: 0, width: 700 }}>
+          <MatterSmoothHeight>{shelf()}</MatterSmoothHeight>
+        </div>
+      </div>
+    );
+    await using screen = await render(chat());
+    await page.getByRole("button", { name: "Lineage: 40 running" }).click();
+    const find = (selector: string) =>
+      screen.container.querySelector<HTMLElement>(`[data-matter-live-active] ${selector}`)!;
+    const scroller = find("[data-matter-live-scroll]");
+    const row = screen.container.querySelector<HTMLElement>("[data-matter-whisper-pill]")!;
+    expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(560 * 0.4 + 1);
+    await expect.element(find("[data-matter-live-head]")).toBeInViewport({ ratio: 1 });
+    await expect.element(find("[data-matter-live-footer]")).toBeInViewport({ ratio: 1 });
+
+    scroller.scrollTop = 320;
+    const line = page.getByRole("button", { name: /^Build n12/ });
+    await line.hover();
+    const pill = screen.container.querySelector<HTMLElement>("[data-matter-whisper-hover-pill]")!;
+    const offLine = () => {
+      const hovered = scroller.querySelector("[data-matter-live-line-main]:hover");
+      return hovered === null
+        ? null
+        : Math.abs(pill.getBoundingClientRect().top - hovered.getBoundingClientRect().top);
+    };
+    await expect.poll(offLine).toBeLessThanOrEqual(0.5);
+    const before = line.element().getBoundingClientRect().top;
+    state.subagents = [agent("new", 0), ...many];
+    await screen.rerender(chat());
+    await expect.element(page.getByRole("button", { name: "Lineage: 41 running" })).toBeVisible();
+    await expect.poll(() => scroller.querySelector("[data-presence]")).toBeNull();
+    expect(Math.abs(line.element().getBoundingClientRect().top - before)).toBeLessThanOrEqual(1);
+    await expect.poll(offLine).toBeLessThanOrEqual(0.5);
+
+    find("[data-matter-live-head]").focus();
+    await userEvent.keyboard("{Escape}");
+    const folded = page.getByRole("button", { name: "Lineage: 41 running" });
+    await expect.element(folded).toHaveAttribute("aria-expanded", "false");
+    await expect.element(folded).toHaveFocus();
+  });
+
+  it("brings a subagent's approval into view in a scrolled row", async () => {
+    using _styles = withStyles();
+    state.subagents = Array.from({ length: 40 }, (_, index) => agent(`n${index}`, index + 2));
+    const approvals = Atom.make<ReadonlyArray<ChildThreadApproval>>([]);
+    state.approvalsAtom = approvals;
+    await using screen = await render(<AppAtomRegistryProvider>{shelf()}</AppAtomRegistryProvider>);
+    await page.getByRole("button", { name: "Lineage: 40 running" }).click();
+    const scroller = screen.container.querySelector("[data-matter-live-scroll]")!;
+    scroller.scrollTop = 600;
+    appAtomRegistry.set(approvals, [
+      {
+        thread: { environmentId: ENVIRONMENT, threadId: ThreadId.make("child-n30") },
+        title: "Child title",
+        approval: {
+          requestId: RuntimeRequestId.make("approval"),
+          requestKind: "command",
+          detail: "pnpm add -D expo-blur",
+          createdAt: "2026-11-01T00:00:00.000Z",
+          responseCapability: "live",
+        },
+      },
+    ]);
+    await expect
+      .element(page.getByRole("button", { name: "Approve", exact: true }))
+      .toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => screen.container.querySelector("[data-matter-live-scroll]")!.scrollTop)
+      .toBe(0);
   });
 
   it("disables hover glide and keeps static CSS hover under prefers-reduced-motion: reduce", async () => {

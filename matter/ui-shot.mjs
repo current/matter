@@ -30,7 +30,7 @@ const IDLE_MS = 15 * 60_000;
 const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
-Scenes: chat, chat-scrolled, subagents, status-rows, status-rows-mixed,
+Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
         status-rows-running, bot, bot-running, bot-landing, bot-room, bot-room-live,
         settings, pins (pinned chats from two projects; start the app with this scene)
         (or --path </route> for any other page)
@@ -607,6 +607,12 @@ async function seed({ request, server, project, pinsProject, database }) {
       "subagents",
       "Review the release branch and split the work up.",
     ),
+    thread(
+      "Review every part of the 2.4 release",
+      "replay-v2",
+      "subagents-many",
+      "Review the release branch with forty agents.",
+    ),
   ]);
   const statusChats = Promise.all(
     [
@@ -652,7 +658,7 @@ async function seed({ request, server, project, pinsProject, database }) {
     ask(room.id, "Where are we on the release?"),
     ask(liveRoom.id, "Morning. Is everyone ready for launch day?"),
   ]);
-  const [chat, subagents] = await chats;
+  const [chat, subagents, subagentsMany] = await chats;
   const [statusRows, statusRowsMixed, statusRowsRunning] = await statusChats;
   if (pinsProject !== undefined) {
     const borealis = await createProject("Borealis", pinsProject);
@@ -682,6 +688,7 @@ async function seed({ request, server, project, pinsProject, database }) {
       chat: [`/${environmentId}/${chat}`, "ready for review"],
       "chat-scrolled": [`/${environmentId}/${chat}`, "ready for review"],
       subagents: [`/${environmentId}/${subagents}`, "3 subagents"],
+      "subagents-many": [`/${environmentId}/${subagentsMany}`, "40 subagents"],
       "status-rows": [`/${environmentId}/${statusRows}`, "Nothing is left open"],
       "status-rows-mixed": [`/${environmentId}/${statusRowsMixed}`, "One agent is done"],
       "status-rows-running": [`/${environmentId}/${statusRowsRunning}`, "Everything checks out"],
@@ -706,7 +713,7 @@ async function capture(app, options) {
   if (path === undefined) throw new Error(`Unknown scene ${options.scene}.\n\n${HELP}`);
   if (
     Date.now() > seeded.liveUntil &&
-    ["subagents", "bot-running", "status-rows-running"].includes(options.scene)
+    ["subagents", "subagents-many", "bot-running", "status-rows-running"].includes(options.scene)
   )
     throw new Error("The seeded live runs have ended. Run --stop, then --serve again.");
   NodeFS.mkdirSync(options.out, { recursive: true });

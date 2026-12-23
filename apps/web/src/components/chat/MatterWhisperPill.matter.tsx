@@ -39,7 +39,7 @@ import {
   MessagesSquareIcon,
   TerminalIcon,
 } from "lucide-react";
-import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import {
   attachPresenceMotion,
@@ -77,6 +77,11 @@ import { useMatterChildQuestions } from "./matterChildQuestions.matter";
 import { useMatterOrchestratorThread } from "./matterOrchestrator.matter";
 import { attachMatterWhisperHoverGlide } from "./matterWhisperHoverGlide";
 import { MatterWhisperAsks } from "./MatterWhisperAsks.matter";
+import {
+  foldMatterWhisperOnEscape,
+  MatterWhisperScroller,
+  toggleMatterWhisper,
+} from "./MatterWhisperScroller.matter";
 import { MatterServerIcon } from "./MatterServerIcon.matter";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -1404,6 +1409,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const providers = providersByEnvironment.get(props.environmentId);
   const providerEntries = deriveProviderInstanceEntries(providers ?? []);
   const popover = useMatterLineagePopover();
+  const scrollPosition = useRef(0);
   const { rows, cloudRuns, previousCount, sideChatCount } = model;
   const stops = useMatterLineageStops({ ...props, rows });
   const latestRun = useQuietThreadShell(model.ref)?.latestRun ?? null;
@@ -1787,7 +1793,11 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         data-matter-live-toggle
         aria-expanded={false}
         aria-label={gt`Lineage: ${{ label: data.label }}`}
-        onClick={() => openMatterLineagePopover(data.threadKey, "pill")}
+        onClick={(event) =>
+          toggleMatterWhisper(event.currentTarget, () =>
+            openMatterLineagePopover(data.threadKey, "pill"),
+          )
+        }
       >
         {content}
       </button>
@@ -1816,35 +1826,45 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             data-matter-live-head
             aria-expanded
             aria-label={gt`Lineage: ${{ label: data.label }}`}
-            onClick={() => closeMatterLineagePopover()}
+            onClick={(event) => toggleMatterWhisper(event.currentTarget, closeMatterLineagePopover)}
           >
             {headContent}
             <ChevronDownIcon aria-hidden data-matter-live-chevron />
           </button>
         )}
-        <WhisperOpenLines
-          key={ghost ? `ghost:${data.threadKey}` : data.threadKey}
-          items={data.openLineItems}
-          requestRows={data.requestRows}
-          environmentId={props.environmentId}
-          threadId={props.threadId}
-          providersByEnvironment={providersByEnvironment}
-          providers={providers}
-          providerEntries={providerEntries}
-          stoppingKeys={stops.stoppingKeys}
-          canInterrupt={stops.canInterrupt}
-          onStop={(target) => void stops.stopRow(target)}
+        <MatterWhisperScroller
+          key={data.threadKey}
           ghost={ghost}
-        />
-        {data.askGroups !== null ? (
-          <MatterWhisperAsks
-            asks={data.askGroups}
-            rows={data.rows}
+          positionRef={scrollPosition}
+          revealKey={data.openLineItems
+            .filter((item) => item.kind === "approval")
+            .map((item) => item.key)
+            .join("|")}
+        >
+          <WhisperOpenLines
+            key={ghost ? `ghost:${data.threadKey}` : data.threadKey}
+            items={data.openLineItems}
+            requestRows={data.requestRows}
             environmentId={props.environmentId}
             threadId={props.threadId}
-            leavingSnapshot={ghost}
+            providersByEnvironment={providersByEnvironment}
+            providers={providers}
+            providerEntries={providerEntries}
+            stoppingKeys={stops.stoppingKeys}
+            canInterrupt={stops.canInterrupt}
+            onStop={(target) => void stops.stopRow(target)}
+            ghost={ghost}
           />
-        ) : null}
+          {data.askGroups !== null ? (
+            <MatterWhisperAsks
+              asks={data.askGroups}
+              rows={data.rows}
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              leavingSnapshot={ghost}
+            />
+          ) : null}
+        </MatterWhisperScroller>
         <div data-matter-live-footer>
           {data.commands.length > 0 ? (
             <LiveFooterDrill
@@ -1958,6 +1978,11 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         data-matter-whisper-row=""
         data-matter-whisper-pill={leaving ? undefined : ""}
         data-expanded={shown.expanded ? "true" : "false"}
+        onKeyDown={
+          open && approvals.length === 0 && popover.view === "main"
+            ? (event) => foldMatterWhisperOnEscape(event, closeMatterLineagePopover)
+            : undefined
+        }
       >
         <div data-matter-whisper-hover-pill="" aria-hidden="true" />
         <div

@@ -1,7 +1,7 @@
 import * as DateTime from "effect/DateTime";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   attachPresenceMotion,
@@ -11,6 +11,11 @@ import {
 } from "../../lib/matterPresence";
 import { MatterSmoothHeight } from "../chat/MatterSmoothHeight.matter";
 import { WhisperRowTimer } from "../chat/MatterWhisperPill.matter";
+import {
+  foldMatterWhisperOnEscape,
+  MatterWhisperScroller,
+  toggleMatterWhisper,
+} from "../chat/MatterWhisperScroller.matter";
 import { ClaudeAI } from "../Icons";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import type { CloudTranscriptRow } from "./claudeCloudTranscript.logic";
@@ -137,6 +142,7 @@ export function CloudWhisperPill({
 }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
+  const scrollPosition = useRef(0);
   const untitled = gt`Subagent`;
   const agents = runningCloudSubagents(rows, untitled);
   const active = agents.length > 0;
@@ -229,7 +235,7 @@ export function CloudWhisperPill({
         data-matter-live-toggle
         aria-expanded={false}
         aria-label={gt`Lineage: ${{ label: data.label }}`}
-        onClick={() => setExpanded(true)}
+        onClick={(event) => toggleMatterWhisper(event.currentTarget, () => setExpanded(true))}
       >
         {content}
       </button>
@@ -257,12 +263,14 @@ export function CloudWhisperPill({
             data-matter-live-head
             aria-expanded
             aria-label={gt`Lineage: ${{ label: data.label }}`}
-            onClick={() => setExpanded(false)}
+            onClick={(event) => toggleMatterWhisper(event.currentTarget, () => setExpanded(false))}
           >
             {headInner}
           </button>
         )}
-        <CloudOpenLines agents={data.agents} ghost={ghost} />
+        <MatterWhisperScroller ghost={ghost} positionRef={scrollPosition}>
+          <CloudOpenLines agents={data.agents} ghost={ghost} />
+        </MatterWhisperScroller>
         <div data-matter-live-footer>
           <button
             type="button"
@@ -312,6 +320,11 @@ export function CloudWhisperPill({
           data-matter-whisper-pill={leaving ? undefined : ""}
           data-matter-cloud-whisper={leaving ? undefined : ""}
           data-expanded={shown.expanded ? "true" : "false"}
+          onKeyDown={
+            expanded
+              ? (event) => foldMatterWhisperOnEscape(event, () => setExpanded(false))
+              : undefined
+          }
         >
           <div
             data-matter-live-active=""

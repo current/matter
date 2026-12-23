@@ -281,6 +281,15 @@ export function attachMatterWhisperHoverGlide(
 
   const syncActiveTarget = () => {
     if (!visible || activeTarget === null) return;
+    // Rows that open, close or scroll move others under a resting pointer.
+    if (lastClientX !== null && lastClientY !== null) {
+      const hit = container.ownerDocument.elementFromPoint(lastClientX, lastClientY);
+      const under = resolveHoverTarget(hit, container);
+      if (under !== null && under !== activeTarget) {
+        activateTarget(under, true);
+        return;
+      }
+    }
     if (
       !activeTarget.isConnected ||
       !activeTarget.matches(HOVER_TARGET_SELECTOR) ||
@@ -295,6 +304,7 @@ export function attachMatterWhisperHoverGlide(
       return;
     }
     if (rafId !== null) {
+      state.y.value += geom.y - state.y.target;
       setStateTarget(state, geom);
     } else {
       snapState(state, geom);
@@ -313,7 +323,11 @@ export function attachMatterWhisperHoverGlide(
       attributeFilter: ["data-expanded", "data-presence", "data-needs"],
     });
     if (stopResizeObserver === null) {
-      stopResizeObserver = observeResize(container, syncActiveTarget);
+      // Inside a full scroller, rows grow the content without resizing the container.
+      const contents = container.querySelectorAll(
+        "[data-matter-live-active] [data-matter-live-scroll-content]",
+      );
+      stopResizeObserver = observeResize([container, ...contents], syncActiveTarget);
     }
   };
 

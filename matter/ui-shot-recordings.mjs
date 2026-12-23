@@ -408,32 +408,46 @@ const subagent = (name, title, state) =>
     state,
   });
 // Subagents exist only on ACP v2, which wants message ids and `tool_call_update` alone.
-const subagents = recording([
-  root("root-1", "I'll split the review across three agents and summarize when they report back."),
-  ...SUBAGENTS.flatMap(([name, title]) => [
-    subagent(name, title, { state: "running" }),
-    frame(
-      {
-        sessionUpdate: "session_message",
-        messageId: `delegate-${name}`,
-        senderSessionId: "<session-id>",
-        recipientSessionId: `<child:${name}>`,
-        content: [{ type: "text", text: `${title} and report anything that blocks the release.` }],
-      },
-      `<child:${name}>`,
-    ),
-  ]),
-  ...Array.from({ length: LIVE_MS / STEP_MS }, (_, index) => {
-    const [name, , steps] = SUBAGENTS[index % SUBAGENTS.length];
-    const title = steps[Math.floor(index / SUBAGENTS.length) % steps.length];
-    const step = { sessionUpdate: "tool_call_update", toolCallId: `${name}-${index}`, title };
-    const input = { kind: "read", rawInput: { file_path: `<workspace>/${title.slice(5)}` } };
-    return [
-      frame({ ...step, ...input, status: "in_progress" }, `<child:${name}>`, 100),
-      frame({ ...step, status: "completed" }, `<child:${name}>`, STEP_MS - 100),
-    ];
-  }).flat(),
-]);
+const review = (agents, opening) =>
+  recording([
+    root("root-1", opening),
+    ...agents.flatMap(([name, title]) => [
+      subagent(name, title, { state: "running" }),
+      frame(
+        {
+          sessionUpdate: "session_message",
+          messageId: `delegate-${name}`,
+          senderSessionId: "<session-id>",
+          recipientSessionId: `<child:${name}>`,
+          content: [
+            { type: "text", text: `${title} and report anything that blocks the release.` },
+          ],
+        },
+        `<child:${name}>`,
+      ),
+    ]),
+    ...Array.from({ length: LIVE_MS / STEP_MS }, (_, index) => {
+      const [name, , steps] = agents[index % agents.length];
+      const title = steps[Math.floor(index / agents.length) % steps.length];
+      const step = { sessionUpdate: "tool_call_update", toolCallId: `${name}-${index}`, title };
+      const input = { kind: "read", rawInput: { file_path: `<workspace>/${title.slice(5)}` } };
+      return [
+        frame({ ...step, ...input, status: "in_progress" }, `<child:${name}>`, 100),
+        frame({ ...step, status: "completed" }, `<child:${name}>`, STEP_MS - 100),
+      ];
+    }).flat(),
+  ]);
+const subagents = review(
+  SUBAGENTS,
+  "I'll split the review across three agents and summarize when they report back.",
+);
+const subagentsMany = review(
+  Array.from({ length: 40 }, (_, index) => {
+    const [name, title, steps] = SUBAGENTS[index % SUBAGENTS.length];
+    return [`${name}-${index}`, `${title}, part ${index + 1}`, steps];
+  }),
+  "I'll split the review across forty agents and summarize when they report back.",
+);
 
 const short = recording([say("Done. Nothing else needed changing.")]);
 const approval = recording([
@@ -477,6 +491,6 @@ export const RECORDINGS = {
     short,
     approval,
   },
-  v2: { subagents },
+  v2: { subagents, "subagents-many": subagentsMany },
 };
 export const LIVE_RUN_MS = LIVE_MS;

@@ -181,8 +181,7 @@ html[data-matter-composer-material="minimal"]
     animation: mlr-crossfade-in 220ms ease-out 40ms backwards;
   }
 
-  [data-matter-live-enter="open"]
-    > :is([data-matter-live-lines], [data-matter-asks], [data-matter-live-footer]) {
+  [data-matter-live-enter="open"] > :is([data-matter-live-scroll], [data-matter-live-footer]) {
     animation: mlr-rise-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
@@ -469,6 +468,42 @@ html[data-matter-composer-material="minimal"]
 [data-matter-live-server] svg {
   width: 11px;
   height: 11px;
+}
+
+/* Between the head and the footer, which stay put. MatterWhisperScroller sets the real cap from the
+   chat column; the edge that hides more lines fades. */
+@property --mlr-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --mlr-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+[data-matter-live-scroll] {
+  min-height: 0;
+  max-height: max(64px, calc(40dvh - 56px));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--mlr-fade-top),
+      #000 calc(100% - var(--mlr-fade-bottom)),
+      transparent
+    ),
+    linear-gradient(#000, #000);
+  mask-position: left, right;
+  mask-repeat: no-repeat;
+  mask-size:
+    calc(100% - var(--app-scrollbar-width)) 100%,
+    var(--app-scrollbar-width) 100%;
 }
 
 /* Open: one 32px line per run. Each item is a single-track grid so presence can open/close any height. */
