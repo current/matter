@@ -22,6 +22,8 @@ The bot's computer has to be on, with Matter running. For overnight work use a m
 
 A new bot can't reach your other apps. In **Bot settings**, turn on only what it needs. **Bot Email**, **Bot Slack**, **Bot Telegram** and **Bot Discord** are separate add-ons.
 
+To connect an app, a Google account, an MCP server or an API, choose **Connections** from the bot's menu. Gmail and Google Calendar use your own Google key, and [this guide](./matter-connect-google.md) shows how to make one.
+
 When a bot wants to send an email or message, you get a draft to edit and send. If you tick the box on a draft to always allow that recipient, later ones go out without asking. **Sends without asking** in the bot's settings lists those permissions and lets you take them back.
 
 ## Start a room

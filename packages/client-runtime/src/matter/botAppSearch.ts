@@ -2,10 +2,12 @@ import * as Schema from "effect/Schema";
 import { parseGoogleCallbackInput } from "@t3tools/shared/matterBotConnections";
 import {
   MATTER_BOT_MCP_PRESETS,
+  matterBotPresetNeedsClient,
   MatterBotPresetResult,
   parseGoogleBotConnection,
   searchMatterBotMcpPresets,
   type MatterBotConnection,
+  type MatterBotConnectionsState,
   type MatterBotMcpPreset,
   type MatterBotPresetInstall,
   type MatterBotConnectionServer,
@@ -76,6 +78,30 @@ export function integrationPresetGoogleService(presetId: string): "gmail" | "cal
   return null;
 }
 
+type PresetHost = Pick<
+  MatterBotConnectionsState,
+  "connections" | "googleConfigured" | "clientPresets"
+>;
+
+/**
+ * Whether an app's sign-in can work on this computer. Gmail and Google Calendar lead to the
+ * setup guide until it has a Google key; other apps without the client they need stay out of the list.
+ */
+export function botPresetSetup(
+  preset: MatterBotMcpPreset,
+  host: PresetHost,
+): "ready" | "google_key" | "unavailable" {
+  if (!matterBotPresetNeedsClient(preset) || host.clientPresets?.includes(preset.id))
+    return "ready";
+  if (integrationPresetGoogleService(preset.id))
+    return host.googleConfigured === true ? "ready" : "google_key";
+  return "unavailable";
+}
+
+const listedOn = (host: PresetHost) => (preset: MatterBotMcpPreset) =>
+  botPresetSetup(preset, host) !== "unavailable" ||
+  host.connections.some(({ server }) => server === "MCP/" + preset.id);
+
 export interface ConnectedGoogleAccount {
   readonly server: string;
   readonly email: string;
@@ -128,14 +154,15 @@ export function botIntegrationStatus(
 export function filterIntegrationPresets(
   query: string,
   category: IntegrationGalleryCategory,
+  host: PresetHost,
 ): readonly MatterBotMcpPreset[] {
-  if (category === "all") return searchMatterBotMcpPresets(query);
-  if (category === "communication") {
-    return searchMatterBotMcpPresets(query).filter((preset) =>
-      COMMUNICATION_PRESET_IDS.has(preset.id),
-    );
-  }
-  return searchMatterBotMcpPresets(query, category);
+  const found =
+    category === "all" || category === "communication"
+      ? searchMatterBotMcpPresets(query)
+      : searchMatterBotMcpPresets(query, category);
+  return found
+    .filter((preset) => category !== "communication" || COMMUNICATION_PRESET_IDS.has(preset.id))
+    .filter(listedOn(host));
 }
 
 export interface IntegrationCategorySection {
@@ -150,17 +177,21 @@ export interface IntegrationGalleryOverview {
   readonly sections: readonly IntegrationCategorySection[];
 }
 
-export function buildIntegrationGalleryOverview(limitPerCategory = 6): IntegrationGalleryOverview {
+export function buildIntegrationGalleryOverview(
+  host: PresetHost,
+  limitPerCategory = 6,
+): IntegrationGalleryOverview {
+  const listed = listedOn(host);
   const core = CORE_INTEGRATION_IDS.map((id) => PRESETS_BY_ID.get(id)).filter(
-    (preset): preset is MatterBotMcpPreset => preset !== undefined,
+    (preset): preset is MatterBotMcpPreset => preset !== undefined && listed(preset),
   );
   const recommended = RECOMMENDED_INTEGRATION_IDS.map((id) => PRESETS_BY_ID.get(id)).filter(
-    (preset): preset is MatterBotMcpPreset => preset !== undefined,
+    (preset): preset is MatterBotMcpPreset => preset !== undefined && listed(preset),
   );
   const highlighted = new Set([...core, ...recommended].map((preset) => preset.id));
   const sections: IntegrationCategorySection[] = [];
   for (const category of INTEGRATION_SECTION_CATEGORIES) {
-    const allInCategory = filterIntegrationPresets("", category);
+    const allInCategory = filterIntegrationPresets("", category, host);
     const remaining = allInCategory.filter((preset) => !highlighted.has(preset.id));
     if (remaining.length === 0) continue;
     sections.push({

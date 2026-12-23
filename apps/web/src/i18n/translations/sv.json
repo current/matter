@@ -717,11 +717,6 @@
   "065d4e8c98bf7fd1": "Installera om hjälpen",
   "066001599b487d19": ["Kopiera meddelandet och öppna ", ["app"]],
   "0662aba6e2a6f1f7": [["name"], " svarar"],
-  "06799825c1c1ff9d": [
-    "Öppna Verktyg på ",
-    ["host"],
-    ". Importera en server från en agent eller ange serverns URL eller kommando. Aktivera servern och logga in om det behövs. Gå sedan tillbaka hit för att ge åtkomst."
-  ],
   "067beea7d8f6e2c9": "Visa alla miljöer",
   "06862a1f626f2db3": "Kunde inte skicka filerna till sidan",
   "06872bb6b9b291a4": "Tillbaka till vanlig interaktiv kodning",
@@ -2665,16 +2660,6 @@
     " använder Matters körmiljö för anslutningar på värddatorn med regler för varje verktyg."
   ],
   "1855d5d0f7f62b9e": "Varje körning startar en ny tråd med arbetsytan och modellen nedan.",
-  "185661458654035f": ["Anslut en app till ", ["name"]],
-  "3b911f17e1337fd8": [
-    "Anslut en MCP-server, logga in med Google eller installera en HTTPS-API-koppling på ",
-    ["host"],
-    "."
-  ],
-  "b4954cddb49bfa0f": "Anslutningstyp",
-  "99ab2c0a5a29d130": "Appar med ett klick",
-  "cdf7da8453321528": "Google",
-  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Webbläsarelement, ", ["label"]],
   "185914dc0e22dbfb": "Avbryt Matter direkt när du börjar tala i röstläget.",
   "66c4714016614907": "Återställ ”Avbryt när du börjar tala” till standard",
@@ -4449,7 +4434,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Appar som saknas eller är avstängda under Inställningar → Verktyg",
   "2871d7ead7da3488": "mobil pushaviseringar liveaktiviteter live activities moln tunnel",
   "460357914957c8d4": "Dela artefakter",
   "287c3a4af473530e": "Dokumentation",
@@ -4996,6 +4980,7 @@
   "61490c93d5478e57": "Använd ett giltigt namn som inte är reserverat för rubrikfältet eller parametern (bokstäver, siffror, bindestreck och understreck).",
   "df668c5fc85d2c72": "Ange autentiseringsuppgifterna.",
   "815dab3dbec323b9": "Autentiseringsuppgifter får inte innehålla radbrytningar.",
+  "fc297d955da884b3": "Öppna MCP-servrar",
   "2d6107cb78382d08": "Arbetsflöden",
   "2d656102f51076b2": [
     "Kontrollerades ",
@@ -5311,7 +5296,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Logga in under Inställningar → Verktyg och kontrollera sedan igen.",
   "2fb402f2177b704f": "Kunde inte kopiera MCP-URL",
   "2fb51cfdb4d12f03": "Välj en färg",
   "2fb782bec62626a2": "Feltext",
@@ -5404,20 +5388,12 @@
   "3056feb7053fb195": [["count"], " av 2–6"],
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "305dbd9eab931373": "Ta bort rubrik",
-  "305f52dec9cc8d93": [
-    "För att lägga till en server eller logga in öppnar du Inställningar → Verktyg på ",
-    ["host"],
-    ". Du behöver behörighet att hantera leverantörer och inställningar."
-  ],
-  "1608c6664437c9cd": "Google-tjänst",
-  "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Åtkomstnivå",
   "9694adba19be7f42": "Läsa och skriva",
   "f173c9a8c35f2c04": "Läsverktyg körs som standard utan att fråga. Skrivverktyg läggs inte till.",
   "455b74ddb1db959e": "Läsverktyg körs som standard utan att fråga. Att skicka e-post eller skapa kalenderhändelser kräver godkännande i förväg.",
   "8be8bc5a273de7c8": "Öppnar Google…",
   "c9344fcc55b11374": "Jag har loggat in",
-  "d66766389f1947ab": "Öppna Google",
   "48562ec3dc94861e": "Slutför manuellt med returadressen (valfritt)",
   "a4f09d9c1db76d93": "Om Google skickade dig till en sida som enheten inte kunde nå klistrar du in hela returadressen nedan för att slutföra konfigurationen.",
   "a9e031c872daac6b": "Slutför…",
@@ -5542,6 +5518,8 @@
   "314f73e9224b0f02": "Valfritt. Löses separat i varje miljö.",
   "3151fa577f0a6433": "Misslyckades",
   "3154808ccf9cb181": "Kontrollerar anslutningar…",
+  "a39bf036b4eb77e6": "Appar som saknas eller är avstängda under Inställningar → MCP-servrar",
+  "f315a76916a3ad2f": "Kontrollera under Inställningar → MCP-servrar",
   "3156457de567e2e3": "Uppläsningshastighet",
   "3156e97be5954f86": "Aktuell worktree",
   "3166aac59e03e6b1": "Committa ändringar",
@@ -6425,12 +6403,10 @@
     ["name"],
     " arbetar just nu. Ändringar här gäller från nästa meddelande efter att det här arbetet är klart."
   ],
-  "da3ab01e77b37eb2": [
-    "Inga MCP-servrar, Google-konton eller HTTP-API-kopplingar på ",
-    ["host"],
-    " är anslutna till ",
+  "a285d084167c933c": [
+    "Lägg till en app, ett Google-konto, en MCP-server eller ett API som ",
     ["name"],
-    "."
+    " får använda."
   ],
   "38ab9296e1a7e849": "Arena",
   "38b344bfa7d50343": "Alias",
@@ -6739,6 +6715,8 @@
   "3aea27773d2ebc38": "En annan adress…",
   "3aea54806f468c65": "Revidera hela artefakten",
   "3aeb9bb1568e25ce": "Gmail",
+  "dcde83d648e46f20": "Konton från dina egna MCP-servrar för Gmail och vilka bottar som får använda dem. Om du hellre vill logga in med Google öppnar du en bots inställningar och väljer Anslut Gmail.",
+  "9ab0b36fca70cc22": "Hitta MCP-konton",
   "3aebd53b885b54da": "Den sparade bearer-uppgiften är inte tillgänglig.",
   "3aebd9ec1ecd4bb3": "Kunde inte kopiera minnet. Kontrollera om filer har ändrats hos någon av bottarna innan du försöker igen.",
   "3aebe557ae208ade": "Föregående bild",
@@ -7433,7 +7411,6 @@
   "3f8d665962f5a2a4": "Inte tillagd",
   "3f9563182b529c14": "Kunde inte signera DPoP-beviset.",
   "3f97b5d4d55f081f": "Den här leverantören kan bara använda hela servrar. Om du väljer Av för ett enda verktyg blockeras servern. Tillåt och Fråga har ingen effekt.",
-  "fd5aa7bcff39938a": "För Gmail med OAuth väljer du fliken Google ovan eller Gmail i botens inställningar.",
   "3f9d11c226deb3e7": "Exportera",
   "3f9d4ab9bd078285": "Ta med text och kontroller när appen gör dem tillgängliga.",
   "3fa51936e068fcb4": "Samma på alla datorer",
@@ -7772,6 +7749,7 @@
   "429183d24e43185d": "Huvudkomponent",
   "42939dde597c8912": "Vik enheten",
   "42a2921a9d17e1c7": "Kontrollerar verktyg…",
+  "d3d1dc47f7d31b51": "Logga in under Inställningar → MCP-servrar och kontrollera sedan igen.",
   "42a29c5954f76a27": [["account"], " kan inte köra molnsessioner: ", ["detail"]],
   "42a37adef06e2621": "Hoppa över",
   "42a45d7d7b15a0df": [
@@ -8349,7 +8327,7 @@
   "46cdfebc92dbf456": "Arbetar",
   "46cff07dcff340b3": "Det här arkivet har inga läsbara poster.",
   "46d31b9560639bff": "Röståtgärder",
-  "bf4bd80314f333a0": "Anslut appar…",
+  "8788e405c0be278c": "Anslutningar…",
   "46d479d1b152442f": [["server"], " sparades"],
   "46d65943e4f39c17": ["Aktivera ", ["provider"]],
   "46db66aa80b96c4f": [
@@ -8785,7 +8763,6 @@
   "4ab1ca1cbcc0fcf8": "Lägg till mörk palett",
   "4ab3f217246fe953": "skratt",
   "4ab74e5b04bcbbdb": "Logga in på T3 Connect innan du läser in reläets data.",
-  "4ab90119157af7cd": "En regel för Executor gäller hela verktyget, inklusive de appar och åtgärder som verktyget har åtkomst till. Gmail-behörigheter gäller bara Matters Gmail-verktyg.",
   "4aba6b8ab9dc0484": "Ljust",
   "4ac409f8bf70ce6e": "Övrigt",
   "4ac4425e9c5460e8": "Kunde inte läsa in det här objektet.",
@@ -9317,7 +9294,6 @@
       }
     ]
   ],
-  "4f4c82313e2e14b8": "Saknar du en app?",
   "4f4ef19ac038646d": "Det går inte att kopiera bilder i den här webbläsaren.",
   "4f55335c614f2f6a": "Föreslaget användarnamn",
   "4f55be1fe16f685e": "Finns på en annan dator, så den här datorns agent kan inte läsa den. Ta bort den eller byt tillbaka för att skicka.",
@@ -11786,7 +11762,6 @@
   "652b166e9c350086": "Väntar på godkännande",
   "652d0e9a3759e387": "Överfört till din telefon. Assistenten har lämnat samtalet. Samtalet avslutas om du inte svarar.",
   "652d49a870f94e28": ["Kontexten komprimerades ", ["before"], " → ", ["after"], " token"],
-  "652e8a7ba78d47f4": "När du kontrollerar verktygen kan servern startas eller kontaktas. Kontrollen ger ingen åtkomst.",
   "652f4d960cad23e0": "Det gick inte att återansluta.",
   "653174c7ad0b469b": [["rate"], "× krediter"],
   "653405e4ed498d9f": "Skicka",
@@ -13115,7 +13090,6 @@
   "6f07262f55e55748": "Ansluten",
   "6f0b47519a5e3916": "Portvidarebefordring kräver skrivbordsappen.",
   "6f0e108a57a89d78": "Pull requests är inte tillgängliga",
-  "6f1526682b19d44e": "Kontrollera under Inställningar → Verktyg",
   "6f176bfd1cc995af": "Leverantör",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
   "6f1c7414253a4eeb": "Markerar som ej klar...",
@@ -14103,48 +14077,45 @@
   "094543437a9fe472": "Slutför inloggningen och kontrollera igen.",
   "e609b94b4bf4bc47": "Dokumentation",
   "148f43842cd08c78": "Efter godkännandet klistrar du in hela adressen från inloggningsfliken, även om sidan inte kunde läsas in.",
-  "9b079a4e1f7488d5": "Alla appar",
-  "e63eb5d17773a245": "Utvalda",
-  "44ea66c9de919e18": "Produktivitet",
-  "491523e0a5acb2f8": "Utveckling",
-  "0eac66517269efa7": "Data",
   "d4fd34a7dc28ad2b": "Sök appar",
-  "e837a42d56432695": "Integrationskategorier",
-  "c63b384514b95fbe": [
-    "Du kan bläddra bland integrationer på ",
+  "3dc655494f75387a": "Appkategorier",
+  "d6f9f373655c13ee": [
+    "Du kan bläddra bland appar på ",
     ["host"],
-    ", men behöver inställningsbehörighet för att ansluta appar."
+    " men behöver behörighet till inställningar för att ansluta dem."
   ],
-  "49f35c48d022da92": ["Återuppta ", ["name"], " för att ansluta nya integrationer."],
+  "a603dbe5e7732cee": ["Återuppta ", ["name"], " för att lägga till anslutningar."],
   "48fd5559566d388a": "Stäng meddelande",
-  "bad8bbecdafdfe0a": "Kategori",
-  "01aa6a0ff72647f1": "Skrivskyddade verktyg körs direkt. Övriga frågar först.",
   "49bb58233e438d56": ["Anslut ", ["name"]],
   "baf731cfc34a0987": "Lägg till anpassad server",
-  "d35254d57d471af6": "Integrationer",
   "689a01ed7b27c687": [["email"], " + ", ["count"], " till"],
+  "28e03ea7ea91370b": "Använder din egen Google-nyckel",
   "657813e2d07ddac2": ["Hantera ", ["name"]],
   "8ac38c4f56b63ccc": ["Ansluten · ", ["count"]],
+  "ee0c7687fdd39843": ["Konfigurera ", ["name"]],
+  "e7e9530b58078198": "Konfigurera",
   "5c713d779d4c34b9": "Lägg till",
   "109dc54962ee3652": ["Visa alla i ", ["category"]],
   "9e1510fcbfdbfdc9": "Visa alla",
-  "0f35d6190d3ba880": "Tillbaka till integrationer",
+  "51503dea5757838f": "Tillbaka till anslutningar",
   "67a01ff21833a31c": [["count"], " anslutna"],
   "2da9f3eb5fee0f6a": "Inga matchande appar",
   "c722cd9edef4dbbb": "Anslut i stället en egen MCP-server, OpenAPI-specifikation eller GraphQL-slutpunkt.",
   "acb21db3de25f184": "Kärnappar",
-  "39bfa95217910c8f": "Anslut Gmail med Google OAuth.",
-  "d08bfde3758f4d46": "Anslut Google Kalender med Google OAuth.",
   "4ce119428022af76": "Hantera i Inställningar",
   "bb9021786111d858": "Anslutna konton",
   "f9234b566b802d30": "Inloggningen har gått ut eller kräver åtgärd",
   "d9d3b8f350f46a7e": "Google · Läsa och skriva",
   "ca98f18ff6603843": "Google · Endast läsning",
-  "97de5be4dfc5999c": [
-    "Lägg till Google OAuth-uppgifter på ",
+  "3e237a1859da61fd": [
+    "Matter har ingen egen Google-nyckel, så ",
+    ["app"],
+    " behöver din. Du skapar en gratis i Google Cloud och sparar den på ",
     ["host"],
-    " för att aktivera inloggning med ett klick."
+    ". Du gör det en gång, och den fungerar för både Gmail och Google Calendar."
   ],
+  "15098a6dea8f4e5e": "Ingen nyckel behövs om botten bara ska se dina händelser: använd Lägg till prenumeration under Kalender i bottens inställningar.",
+  "bda6502d02164e2b": "Steg-för-steg-guide",
   "f71a40c5705d617d": "Lägg till ett konto till",
   "573f70ab340674c5": "Öppna Googles inloggningssida",
   "773b27e0db18f18e": "Lägg till befintligt projekt",
@@ -16152,7 +16123,6 @@
     },
     " command on this Mac, not only Matter's."
   ],
-  "884f1bb552eef7ed": "Ansluter och listar verktygen…",
   "88520f583bd9918c": "Dölj detaljer",
   "8852ce66bea57327": [["count"], " pågående samtal. Visa samtalen"],
   "885b968966ef75ce": "Fönsterramens färg",
@@ -16705,6 +16675,7 @@
   "8d5cae422ef84b98": "Återgå till huvudfönstret för att visa webbläsaren",
   "8d60a0a27c146cab": "Inaktiv",
   "8d6117fec2119be4": ["Så påverkar modellbyten åtkomsten på ", ["host"]],
+  "70a74643e06e2dee": "De här reglerna gäller för alla modeller. Tillåt kör ett verktyg fritt, Fråga kräver godkännande och Av döljer det. Pågående arbete behåller sina nuvarande regler.",
   "8d6121f852cb7856": "Lista köade meddelanden",
   "8d64869059ad6f90": "Gästlänkar",
   "8d71d280ab32e12a": "Redigerare: öppna favorit",
@@ -16783,7 +16754,6 @@
   "8e06c110d8bdbf7b": ["Använd ", ["model"]],
   "8e13d7c081a05ceb": "Redigera grupp",
   "8e204ff0a93b163a": "Hålls utanför chatten, i en privat fil som den här agentens kommandon kan läsa i 24 timmar",
-  "8e2b3c8f937b9332": "Kontrollera anslutningen till Gmail i din agent eller på din MCP-server och försök sedan igen.",
   "8e2e08c18fe515e0": [
     ["title"],
     " gick inte att nå. Kontrollera adressen och ditt nätverk och försök sedan igen."
@@ -17239,6 +17209,7 @@
   "924e0352121dc0b3": "Ta bort länk",
   "924e03e2b25540c1": "Återställ tråddetaljer till standard",
   "9255e32d756b986b": "Den kalendern eller botten finns inte längre.",
+  "6bfbfcfc1b1f5cc0": "Kontrollera kalenderns MCP-server och försök igen.",
   "925784e5630d12ab": "Den här appen är inte ansluten till den",
   "9258c0e31a62c306": "Återställ kortkommando för att skicka till standard",
   "9261863a1fd3bf5e": "Hitta deadlines",
@@ -17720,7 +17691,6 @@
   "96a9ccd6e9470b62": "Termiskt",
   "96abb2b9f5588524": "Skriva filer",
   "96b19540d3b0d48b": "T3 Connect avvisade den här enhetens inloggningsbevis",
-  "96b5820aef7e60bf": "Inga bottar än. Skapa en under Crew i sidofältet och välj sedan vilka behörigheter den ska ha här.",
   "96bc365df6a3a917": "Behåll min",
   "96bf07bbe7c8897d": "Startar",
   "96c3e86b433a1516": "Rita",
@@ -18667,16 +18637,6 @@
   "9ee9e2e34986f8de": "Fördela vågrätt",
   "9eef6c4b1c023fee": ["Aktivera ", ["title"]],
   "9ef2726ac855d0a6": ["Storlek för ", ["name"], ""],
-  "9ef396af4d247e04": [
-    "Använd Gmail från en bots pågående session i Codex eller Claude Code. Om du vill använda flera bottar eller schemalägga kontroller lägger du till eller aktiverar en MCP-server för Gmail under",
-    " ",
-    {
-      "c": "Inställningar → Verktyg",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
   "9efc097d71d26e31": "Teckenstorlekar",
   "9effa1e1443e2ecd": "Den här arbetsboken innehåller en ogiltig bladstruktur.",
@@ -18796,6 +18756,12 @@
   "9fff0b93f46f5dc7": "Öppna filen i förhandsvisningens webbläsare",
   "a00152beb1dfb9b0": "Bildtypen stöds inte",
   "a00263b717132889": "Koppla från ett konto innan du byter anslutning för det.",
+  "06bb5c5a0a5b70b5": [
+    "Konton kommer från Gmail-servrarna under",
+    " ",
+    { "c": "Inställningar → MCP-servrar", "i": 1, "t": "Link" },
+    "."
+  ],
   "a0027242afc82925": "Agenter skickar ingen återkoppling till T3-teamet.",
   "a004925201ea5f96": ["Terminalutdrag, ", ["label"]],
   "a00650204a67f954": "Bara en adress som T3 Connect hittat kan parkopplas direkt.",
@@ -19855,24 +19821,17 @@
   "f10b65d629db60d9": "Design",
   "742caf0369a7f848": "Data",
   "cc4123d28e55c056": "Dokumentation",
-  "1ad79f430e38d8bd": [
-    "Lägg till Google OAuth-uppgifter på ",
-    ["host"],
-    " för att aktivera inloggning med ett klick för ",
-    ["app"],
-    "."
-  ],
   "ffcfa2ffaee032f5": "Kunde inte öppna Googles inloggningslänk.",
   "d2376b6eba8c3619": "Kunde inte installera API-koppling",
-  "e97f7028ea0813e6": [
+  "9b0471e8cb443b7b": [
     "Du behöver behörighet att hantera leverantörer på ",
     ["host"],
-    " för att installera appar med ett klick."
+    " för att lägga till appar."
   ],
-  "4f4c1d43a091c57c": [
-    "Appinstallation med ett klick är inte aktiverad på ",
+  "821a9f975139717b": [
+    "Matter på ",
     ["host"],
-    ". Klicka på + för att ansluta en befintlig MCP-server."
+    " är för gammalt för att lägga till appar här. Klicka på + för att lägga till en MCP-server i stället."
   ],
   "a7e2554c47b04d38": "Ta bort vy",
   "a7e28cc09bb85621": "Ta bort utcheckning",
@@ -20445,7 +20404,7 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "Du väljer vilka kalendrar den kan se. Inget hamnar i din kalender förrän du klickar på Lägg till.",
-  "77b70716cb8bb779": "Logga in med Google under Anslutningar för att ge åtkomst och granska regeln för varje verktyg.",
+  "612a09b10c2e934d": "Detta använder din egen Google-nyckel. Inloggningen och stegen för konfiguration finns under Anslutningar.",
   "94c6104fa24f5093": "Konfigurera den här HTTP-API-kopplingen under Anslutningar och granska regeln för varje verktyg.",
   "aca49af80df5d1da": ["Behörigheter: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
@@ -22854,7 +22813,6 @@
   "c0f0d6c7eb119d49": ["Filer i ", ["root"]],
   "c0f31b9d40b4aa85": "Webbläsarens URL kopierad",
   "c0f95819f7b40c4a": "Reläet avvisade den autentiserade begäran.",
-  "c0fb66083a742c80": "Kontrollera kalenderns anslutning i Claude Code eller dess MCP-server och försök igen.",
   "c0fc97d53012261d": "Klistra in en kod",
   "c10045b02d70533f": "Ta bort alla poster",
   "c1063e828b48acfd": "Kunde inte tvångsstoppa agenten",
@@ -23077,6 +23035,7 @@
   "c35a9e00ff7290ce": "prompt skrivfält frostat glas tonat minimalt solid genomskinlig yta",
   "c35ff689e28afdcf": "Omgång",
   "c3614d77118d3289": "Botten som äger den här anslutningen är inte tillgänglig.",
+  "7ff7044c0337e9c4": "Inga bottar än. Skapa en under Bottar i sidofältet och välj sedan dess åtkomst här.",
   "c3634a39f8c033a6": "Återkalla",
   "c363944848453019": ["Stäng konfigurering av ", ["provider"]],
   "c363f865fafdad87": "Skapandedatum",
@@ -23421,7 +23380,6 @@
   "c62fd1fcf9b907a5": ["Skicka bara till ", ["names"], ""],
   "c631ab6e86f950ef": ["Ta bort teman från ”", ["removeDialogCollectionLabel"], "”?"],
   "c633cf185ad03b0c": ["Det gick inte att ta bort ", ["server"]],
-  "b92b2d8ee0b473e0": "Bläddra bland integrationer…",
   "c63521a640f28537": "Designytans verktyg",
   "c63e9a5eafa16acb": "användning gränser staplar riktning använt återstående kvot procent",
   "c641e18bae73f231": "90 dagar",
@@ -23492,7 +23450,6 @@
   "c68cec0232ee1b47": "Layout",
   "c68e969fff89a16e": "Den här datorbegäran har redan hanterats.",
   "c692c133fd042255": "Koppla från",
-  "6e8a91e56fdb5773": "Lägg till Google OAuth-uppgifter på denna värd för att aktivera inloggning med ett klick.",
   "c697fb7652f28276": "Inga matchande ärenden eller ändringsbegäranden",
   "c6a62a801b7b9054": "Pusha till standardgrenen?",
   "c6ab5df45811c818": "Ta bort",
@@ -24381,7 +24338,6 @@
     ["name"],
     " är pausad. Välj Inställningar → Gränser → Aktiv för att använda Talk."
   ],
-  "cd8efb157ffcfb50": "Välj en Gmail-anslutning och ställ sedan in behörigheterna för varje bot.",
   "cd904b1454c70227": "Den här klienten kan ändra vem som får utfärda parkopplingsuppgifter.",
   "cd9b1c1e88f7f0e7": "Rensningsmodell",
   "cda48b7c4a59a288": "Kontrollerar servern…",
@@ -25221,7 +25177,6 @@
   "d434264a12bbb47c": "Andra modeller",
   "d4345c90894a3220": "Öppna keybindings.json",
   "d4471bc42477dbff": "Sökte på webben",
-  "d449e52052e4677c": "Anslut Gmail…",
   "d45aa3e45e1f98e3": [
     "Kontrollerar ",
     {
@@ -25889,6 +25844,8 @@
   "d963b815412a7698": "Kopiera kortkommando",
   "d967b0104ee266d8": "Har konflikter",
   "d976db0a86d59f12": "Appen Grok Bot är inte installerad",
+  "6201e85e3fa1c7a2": "Matter Bots",
+  "fed47daee9963fff": "Ständiga medarbetare i den här miljön med eget minne och egna automatiseringar.",
   "d97769037cd3f5c1": "Personlig färdighet",
   "d97b3b273277772c": "Anpassa bild",
   "d97bd3895f42af39": "Reläet avvisade ett utgånget bevis för miljölänken.",
@@ -26202,7 +26159,6 @@
   "dc1ba7aedde3017d": ["Mall för ", ["name"]],
   "dc1c9ffeb17eff63": "Inget slutligt svar",
   "dc25ab3f47e00561": "Läsa",
-  "dc263960c2e9b1bc": "Öppna Verktyg",
   "dc2a6d999d0f1c18": "Moln",
   "dc360738243c759c": "Uppdatera en pull request",
   "dc3f63f1c71aec50": [["name"], " är inte ansluten"],
@@ -26403,7 +26359,6 @@
   "dde8a7d665e59257": "Ersätt utkast",
   "ddeef0c04500cfb2": "När",
   "ddfb9bee993531d3": "Återställ den flytande röstknappen till standardinställningen",
-  "de00ec93eaf30ee2": "Varje Executor-verktyg kan nå flera appar. Begränsningarna för Gmail-åtkomst gäller bara Matters Gmail-verktyg.",
   "de02623ec1147541": "Mallar",
   "de02a440be900529": "Trådar du arkiverar finns kvar här och kan återställas när som helst.",
   "de065b26b3fbf0ff": "Tailscale Funnel",
@@ -26432,6 +26387,7 @@
   "de57709b5c104ab0": "Kräver ett projekt och leverantören Replay (dev), som utvecklingsservrar startar.",
   "de5c52c3f47ff209": "Skickat av T3 Code",
   "de6386675de36ccc": "Det Gmail-kontot eller den botten finns inte längre.",
+  "ba486c9774ff0a5f": "Kontrollera Gmails MCP-server och försök igen.",
   "de66cb5e279ce082": ["Behöver dig: ", ["count"]],
   "de6ec54cc23b1488": "Återställ chattminikartan",
   "de704e778acd2c95": "Använda terminaler",
@@ -26878,6 +26834,7 @@
   "e23a337ce7f03a2c": "Öppna i systemets webbläsare",
   "e23dff838f9ec4f8": "typografi gränssnitt typsnitt familj storlek system sans geist inter ibm plex sans berkeley mono",
   "e241efca0b87b61f": ["Modeller med åtkomst till hela servrar utesluter ", ["servers"], "."],
+  "678f545b8f02bd9e": "En regel gäller hela verktyget, inklusive alla appar och åtgärder som verktyget når. Åtkomstnivåer för Gmail gäller bara Matters egna Gmail-verktyg.",
   "e24d919461c4febd": "iOS-simulatorer",
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
   "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
@@ -28328,10 +28285,15 @@
   "eddd3c7b416761b2": "Avbryt automatiskt godkännande",
   "edde0b7e8a04b15b": "Läser in commits...",
   "ede25384c82f045c": "Det finns inga MCP-servrar att lägga till.",
-  "a3969d039e95949a": [
-    "Öppna Verktyg på ",
+  "40512114bdf766b4": [
+    "Lägg till en server med URL eller kommando under MCP-servrar på ",
     ["host"],
-    " för att lägga till en anpassad MCP-serveradress eller ett kommando och återvänd sedan hit för att ge åtkomst."
+    " och kom sedan tillbaka hit för att ge åtkomst."
+  ],
+  "840abe642eab29a1": [
+    "För att lägga till en server eller logga in öppnar du Inställningar → MCP-servrar på ",
+    ["host"],
+    ". Du behöver behörighet att hantera leverantörer och inställningar."
   ],
   "ede60430012b40b4": ["CPU topp ", ["percent"], " %"],
   "ede61c8c0ccd2063": "Tänker",
@@ -30186,7 +30148,7 @@
   "fd16edb8e14be650": "Tidsgränsen nåddes för begäran om T3 Chat-länk hos reläet.",
   "fd17ae88c25015b1": ["Ljudet är inte tillgängligt. Försök igen med ", ["name"]],
   "fd1889c216c28450": "Inställningar",
-  "a91c3284756cd2ea": "Integrationer",
+  "adcb0473ac919a14": "Anslutningar",
   "6190850abc4c215a": "Öppna som fullständig tråd",
   "de6d9599c9700c3a": "Exportera chatt",
   "fd18f75aef440ee9": "Förhandsvisningen är begränsad till 2 000 sidor. Spara PDF:en för att läsa hela.",

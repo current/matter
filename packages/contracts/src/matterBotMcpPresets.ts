@@ -758,6 +758,10 @@ export function matterBotMcpPreset(server: string) {
   return MATTER_BOT_MCP_PRESETS.find((item) => item.id === key || item.name.toLowerCase() === key);
 }
 
+/** Google and Slack don't register clients on request, so signing in takes one the user made. */
+export const matterBotPresetNeedsClient = (preset: MatterBotMcpPreset) =>
+  preset.id === "slack" || new URL(preset.url).hostname.endsWith(".googleapis.com");
+
 export function parseBotPresetServer(server: string) {
   return server.startsWith("MCP/")
     ? MATTER_BOT_MCP_PRESETS.find((item) => server === "MCP/" + item.id)

@@ -13,6 +13,7 @@ export const MATTER_PRIVACY_URL = `${MATTER_DOCS_URL}/features.md#privacy`;
 export const MATTER_BUILD_GUIDE_URL = `${MATTER_DOCS_URL}/build-from-source.md`;
 export const MATTER_MOBILE_GUIDE_URL = `${MATTER_BUILD_GUIDE_URL}#iphone-and-ipad`;
 export const MATTER_LINUX_INSTALL_GUIDE_URL = `${MATTER_REPOSITORY_URL}/blob/main/matter/bot-computer/README.md`;
+export const MATTER_GOOGLE_GUIDE_URL = `${MATTER_DOCS_URL}/user/matter-connect-google.md`;
 /** Pages the phone apps show in a web view without scripts, so none of them may need any. */
 export const MATTER_PRIVACY_PAGE_URL = `${MATTER_DOCS_URL}/user/telemetry.md`;
 export const MATTER_SECURITY_PAGE_URL = `${MATTER_REPOSITORY_URL}/blob/main/SECURITY.md`;

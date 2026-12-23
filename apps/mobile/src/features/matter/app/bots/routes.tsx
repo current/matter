@@ -63,7 +63,6 @@ export type BotSheetsParamList = {
   BotPermissions: BotParams;
   BotConnections: BotParams & {
     readonly server?: string;
-    readonly initialView?: "integrations";
   };
   BotConversationFiles: BotParams & { readonly threadId?: ThreadId };
   BotArtifacts:

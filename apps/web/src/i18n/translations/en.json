@@ -726,11 +726,6 @@
   "065d4e8c98bf7fd1": "Reinstall helper",
   "066001599b487d19": ["Copy message and open ", ["app"]],
   "0662aba6e2a6f1f7": [["name"], " is answering"],
-  "06799825c1c1ff9d": [
-    "Open Tools on ",
-    ["host"],
-    ". Import a server from an agent or add its URL or command. Enable it, sign in if needed, then return here to grant access."
-  ],
   "067beea7d8f6e2c9": "Show all environments",
   "06862a1f626f2db3": "Could not send the files to the page",
   "06872bb6b9b291a4": "Back to normal interactive coding",
@@ -2661,16 +2656,6 @@
   "185101ac74d52708": "Post in Discord from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
   "3f0cc57c7f72f893": [["provider"], " uses Matter’s host connector runtime with per-tool rules."],
   "1855d5d0f7f62b9e": "Each run starts a new thread with the workspace and model below.",
-  "185661458654035f": ["Connect an app to ", ["name"]],
-  "3b911f17e1337fd8": [
-    "Attach an MCP server, sign in with Google, or install an HTTPS API connector on ",
-    ["host"],
-    "."
-  ],
-  "b4954cddb49bfa0f": "Connection type",
-  "99ab2c0a5a29d130": "1-Click Apps",
-  "cdf7da8453321528": "Google",
-  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Browser element, ", ["label"]],
   "185914dc0e22dbfb": "Immediately stop Matter from speaking when you start talking in Voice Mode.",
   "66c4714016614907": "Reset interrupt on speech to default",
@@ -4426,7 +4411,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Missing or off in Settings → Tools",
   "2871d7ead7da3488": "mobile push notifications live activities cloud tunnel",
   "460357914957c8d4": "Artifact sharing",
   "287c3a4af473530e": "Docs",
@@ -4967,6 +4951,7 @@
   "61490c93d5478e57": "Use a valid non-reserved header or parameter name (letters, numbers, hyphens, underscores).",
   "df668c5fc85d2c72": "Enter the authentication credential.",
   "815dab3dbec323b9": "Credentials can’t contain line breaks.",
+  "fc297d955da884b3": "Open MCP servers",
   "2d6107cb78382d08": "Workflows",
   "2d656102f51076b2": [
     "Checked ",
@@ -5280,7 +5265,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Sign in under Settings → Tools, then check again.",
   "2fb402f2177b704f": "Could not copy MCP URL",
   "2fb51cfdb4d12f03": "Choose a color",
   "2fb782bec62626a2": "Error text",
@@ -5373,20 +5357,12 @@
   "3056feb7053fb195": [["count"], " of 2–6"],
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "305dbd9eab931373": "Remove header",
-  "305f52dec9cc8d93": [
-    "To add a server or sign in, open Settings → Tools on ",
-    ["host"],
-    " with permission to manage providers and settings."
-  ],
-  "1608c6664437c9cd": "Google service",
-  "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Access level",
   "9694adba19be7f42": "Read and write",
   "f173c9a8c35f2c04": "Read-only tools run freely by default. Write tools won’t be attached.",
   "455b74ddb1db959e": "Read tools run freely by default. Sending mail or creating calendar events asks for approval first.",
   "8be8bc5a273de7c8": "Opening Google…",
   "c9344fcc55b11374": "I finished signing in",
-  "d66766389f1947ab": "Open Google",
   "48562ec3dc94861e": "Finish manually with callback URL (optional)",
   "a4f09d9c1db76d93": "If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.",
   "a9e031c872daac6b": "Finishing…",
@@ -5507,6 +5483,8 @@
   "314f73e9224b0f02": "Optional. Resolved separately on each environment.",
   "3151fa577f0a6433": "Failed",
   "3154808ccf9cb181": "Checking connections…",
+  "a39bf036b4eb77e6": "Missing or off in Settings → MCP servers",
+  "f315a76916a3ad2f": "Verify in Settings → MCP servers",
   "3156457de567e2e3": "Read-aloud speed",
   "3156e97be5954f86": "Current worktree",
   "3166aac59e03e6b1": "Commit changes",
@@ -6384,12 +6362,10 @@
     ["name"],
     " is working now. Changes here apply from its next message after this work ends."
   ],
-  "da3ab01e77b37eb2": [
-    "No MCP servers, Google accounts, or HTTP API connectors on ",
-    ["host"],
-    " are attached to ",
+  "a285d084167c933c": [
+    "Add an app, a Google account, an MCP server or an API that ",
     ["name"],
-    "."
+    " may use."
   ],
   "38ab9296e1a7e849": "Venue",
   "38b344bfa7d50343": "Alias",
@@ -6707,6 +6683,8 @@
   "3aea27773d2ebc38": "Another address…",
   "3aea54806f468c65": "Revise entire artifact",
   "3aeb9bb1568e25ce": "Gmail",
+  "dcde83d648e46f20": "Accounts from your own Gmail MCP servers, and which bots may use them. To sign in with Google instead, open a bot's settings and choose Connect Gmail.",
+  "9ab0b36fca70cc22": "Find MCP accounts",
   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
   "3aebd9ec1ecd4bb3": "Memory could not be copied. Check both bots for changed files before retrying.",
   "3aebe557ae208ade": "Previous image",
@@ -7394,7 +7372,6 @@
   "3f8d665962f5a2a4": "Not added",
   "3f9563182b529c14": "Could not sign DPoP proof.",
   "3f97b5d4d55f081f": "This provider can use only whole servers. Turning one tool Off blocks the server. Allow and Ask don’t apply.",
-  "fd5aa7bcff39938a": "For Gmail OAuth, switch to the Google tab above, or use Gmail in this bot’s settings.",
   "3f9d11c226deb3e7": "Export",
   "3f9d4ab9bd078285": "Include text and controls when the app makes them available.",
   "3fa51936e068fcb4": "Same on all machines",
@@ -7727,6 +7704,7 @@
   "429183d24e43185d": "Main component",
   "42939dde597c8912": "Fold device",
   "42a2921a9d17e1c7": "Checking tools…",
+  "d3d1dc47f7d31b51": "Sign in under Settings → MCP servers, then check again.",
   "42a29c5954f76a27": [["account"], " can't run cloud sessions: ", ["detail"]],
   "42a37adef06e2621": "Skip",
   "42a45d7d7b15a0df": [
@@ -8299,7 +8277,7 @@
   "46cdfebc92dbf456": "Working",
   "46cff07dcff340b3": "This archive has no readable entries.",
   "46d31b9560639bff": "Voice actions",
-  "bf4bd80314f333a0": "Connect apps…",
+  "8788e405c0be278c": "Connections…",
   "46d479d1b152442f": ["Saved ", ["server"]],
   "46d65943e4f39c17": ["Enable ", ["provider"]],
   "46db66aa80b96c4f": [
@@ -8731,7 +8709,6 @@
   "4ab1ca1cbcc0fcf8": "Add dark palette",
   "4ab3f217246fe953": "laugh",
   "4ab74e5b04bcbbdb": "Sign in to T3 Connect before loading relay data.",
-  "4ab90119157af7cd": "An Executor rule covers the whole tool, including the apps and actions it can reach. Gmail permissions apply only to Matter's Gmail tools.",
   "4aba6b8ab9dc0484": "Light",
   "4ac409f8bf70ce6e": "Other",
   "4ac4425e9c5460e8": "Could not load this item.",
@@ -9259,7 +9236,6 @@
       }
     ]
   ],
-  "4f4c82313e2e14b8": "Missing an app?",
   "4f4ef19ac038646d": "Image copying is unavailable in this browser.",
   "4f55335c614f2f6a": "Suggested handle",
   "4f55be1fe16f685e": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
@@ -11705,7 +11681,6 @@
   "652b166e9c350086": "Pending Approval",
   "652d0e9a3759e387": "Transferred to your phone. The assistant has left; if you don't answer, the call ends.",
   "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
-  "652e8a7ba78d47f4": "Checking tools may start or contact the server. It won’t grant access.",
   "652f4d960cad23e0": "Failed to reconnect.",
   "653174c7ad0b469b": [["rate"], "× credits"],
   "653405e4ed498d9f": "Send",
@@ -13021,7 +12996,6 @@
   "6f07262f55e55748": "Connected",
   "6f0b47519a5e3916": "Port forwarding needs the desktop app.",
   "6f0e108a57a89d78": "Pull requests unavailable",
-  "6f1526682b19d44e": "Verify in Settings → Tools",
   "6f176bfd1cc995af": "Provider",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "6f1c7414253a4eeb": "Un-settling...",
@@ -13999,48 +13973,45 @@
   "094543437a9fe472": "Finish signing in, then check again.",
   "e609b94b4bf4bc47": "Documentation",
   "148f43842cd08c78": "After approving, paste the full address from the sign-in tab, even if the page couldn’t load.",
-  "9b079a4e1f7488d5": "All apps",
-  "e63eb5d17773a245": "Featured",
-  "44ea66c9de919e18": "Productivity",
-  "491523e0a5acb2f8": "Developer",
-  "0eac66517269efa7": "Data",
   "d4fd34a7dc28ad2b": "Search apps",
-  "e837a42d56432695": "Integration categories",
-  "c63b384514b95fbe": [
-    "You can browse integrations on ",
+  "3dc655494f75387a": "App categories",
+  "d6f9f373655c13ee": [
+    "You can browse apps on ",
     ["host"],
-    " but need settings permission to connect apps."
+    " but need settings permission to connect them."
   ],
-  "49f35c48d022da92": ["Resume ", ["name"], " to connect new integrations."],
+  "a603dbe5e7732cee": ["Resume ", ["name"], " to add connections."],
   "48fd5559566d388a": "Dismiss notice",
-  "bad8bbecdafdfe0a": "Category",
-  "01aa6a0ff72647f1": "Tools marked read-only run freely. Other tools ask first.",
   "49bb58233e438d56": ["Connect ", ["name"]],
   "baf731cfc34a0987": "Add custom server",
-  "d35254d57d471af6": "Integrations",
   "689a01ed7b27c687": [["email"], " + ", ["count"], " more"],
+  "28e03ea7ea91370b": "Uses your own Google key",
   "657813e2d07ddac2": ["Manage ", ["name"]],
   "8ac38c4f56b63ccc": ["Connected · ", ["count"]],
+  "ee0c7687fdd39843": ["Set up ", ["name"]],
+  "e7e9530b58078198": "Set up",
   "5c713d779d4c34b9": "Add",
   "109dc54962ee3652": ["View all ", ["category"]],
   "9e1510fcbfdbfdc9": "View all",
-  "0f35d6190d3ba880": "Back to integrations",
+  "51503dea5757838f": "Back to connections",
   "67a01ff21833a31c": [["count"], " connected"],
   "2da9f3eb5fee0f6a": "No matching apps",
   "c722cd9edef4dbbb": "Connect any custom MCP server, OpenAPI spec, or GraphQL endpoint instead.",
   "acb21db3de25f184": "Core apps",
-  "39bfa95217910c8f": "Connect Gmail with Google OAuth.",
-  "d08bfde3758f4d46": "Connect Google Calendar with Google OAuth.",
   "4ce119428022af76": "Manage in Settings",
   "bb9021786111d858": "Connected accounts",
   "f9234b566b802d30": "Sign-in expired or needs attention",
   "d9d3b8f350f46a7e": "Google · Read and write",
   "ca98f18ff6603843": "Google · Read only",
-  "97de5be4dfc5999c": [
-    "Add Google OAuth credentials on ",
+  "3e237a1859da61fd": [
+    "Matter has no Google key of its own, so ",
+    ["app"],
+    " needs yours. You make one for free in Google Cloud and save it on ",
     ["host"],
-    " to enable one-click sign-in."
+    ". You do this once, and it works for both Gmail and Google Calendar."
   ],
+  "15098a6dea8f4e5e": "No key is needed if the bot only has to see your events: use Add subscription under Calendar in the bot’s settings.",
+  "bda6502d02164e2b": "Step-by-step guide",
   "f71a40c5705d617d": "Add another account",
   "573f70ab340674c5": "Open Google sign-in page",
   "773b27e0db18f18e": "Add existing project",
@@ -16026,7 +15997,6 @@
     },
     " command on this Mac, not only Matter's."
   ],
-  "884f1bb552eef7ed": "Connecting and listing its tools…",
   "88520f583bd9918c": "Hide details",
   "8852ce66bea57327": [["count"], " calls live. Show them"],
   "885b968966ef75ce": "Shell color",
@@ -16573,6 +16543,7 @@
   "8d5cae422ef84b98": "Return to main window to view browser",
   "8d60a0a27c146cab": "Idle",
   "8d6117fec2119be4": ["How model changes affect access on ", ["host"]],
+  "70a74643e06e2dee": "These rules hold for every model. Allow runs a tool freely, Ask requires approval and Off hides it. Work in progress keeps its current rules.",
   "8d6121f852cb7856": "List queued messages",
   "8d64869059ad6f90": "Guest links",
   "8d71d280ab32e12a": "Editor: Open Favorite",
@@ -16651,7 +16622,6 @@
   "8e06c110d8bdbf7b": ["Use ", ["model"]],
   "8e13d7c081a05ceb": "Edit group",
   "8e204ff0a93b163a": "Kept out of chat, in a private file this agent's commands can read for 24 hours",
-  "8e2b3c8f937b9332": "Check the Gmail connection in your agent or MCP server, then try again.",
   "8e2e08c18fe515e0": [
     ["title"],
     " couldn't be reached. Check its address and your network, then try again."
@@ -17101,6 +17071,7 @@
   "924e0352121dc0b3": "Unlink",
   "924e03e2b25540c1": "Reset thread details to default",
   "9255e32d756b986b": "That calendar or bot no longer exists.",
+  "6bfbfcfc1b1f5cc0": "Check the calendar's MCP server, then try again.",
   "925784e5630d12ab": "This app is not connected to it",
   "9258c0e31a62c306": "Reset send shortcut to default",
   "9261863a1fd3bf5e": "Find deadlines",
@@ -17583,7 +17554,6 @@
   "96a9ccd6e9470b62": "Thermal",
   "96abb2b9f5588524": "Write files",
   "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
-  "96b5820aef7e60bf": "No bots yet. Create one under Crew in the sidebar, then choose its access here.",
   "96bc365df6a3a917": "Keep mine",
   "96bf07bbe7c8897d": "Starts",
   "96c3e86b433a1516": "Draw",
@@ -18528,16 +18498,6 @@
   "9ee9e2e34986f8de": "Distribute horizontally",
   "9eef6c4b1c023fee": ["Enable ", ["title"]],
   "9ef2726ac855d0a6": [["name"], " sizing"],
-  "9ef396af4d247e04": [
-    "Use Gmail from a bot's running Codex or Claude Code session. For multiple bots or scheduled checks, add or enable a Gmail MCP server in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings → Tools"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Tool calls in chat",
   "9efc097d71d26e31": "Font sizes",
   "9effa1e1443e2ecd": "This workbook contains invalid worksheet structure.",
@@ -18650,6 +18610,16 @@
   "9fff0b93f46f5dc7": "Open file in preview browser",
   "a00152beb1dfb9b0": "Unsupported image type",
   "a00263b717132889": "Disconnect an account before changing its connector.",
+  "06bb5c5a0a5b70b5": [
+    "Accounts come from the Gmail servers in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → MCP servers"
+    },
+    "."
+  ],
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "a004925201ea5f96": ["Terminal excerpt, ", ["label"]],
   "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
@@ -19700,24 +19670,13 @@
   "f10b65d629db60d9": "Design",
   "742caf0369a7f848": "Data",
   "cc4123d28e55c056": "Documentation",
-  "1ad79f430e38d8bd": [
-    "Add Google OAuth credentials on ",
-    ["host"],
-    " to enable one-click ",
-    ["app"],
-    " sign-in."
-  ],
   "ffcfa2ffaee032f5": "Unable to open Google sign-in link.",
   "d2376b6eba8c3619": "Could not install API connector",
-  "e97f7028ea0813e6": [
-    "You need permission to manage providers on ",
+  "9b0471e8cb443b7b": ["You need permission to manage providers on ", ["host"], " to add apps."],
+  "821a9f975139717b": [
+    "Matter on ",
     ["host"],
-    " to install 1-click apps."
-  ],
-  "4f4c1d43a091c57c": [
-    "1-click app installs aren’t enabled on ",
-    ["host"],
-    ". Click + to attach an existing MCP server."
+    " is too old to add apps here. Click + to attach an MCP server instead."
   ],
   "a7e2554c47b04d38": "Delete view",
   "a7e28cc09bb85621": "Remove checkout",
@@ -20309,7 +20268,7 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "You choose which calendars it can see. Nothing goes on your calendar until you click Add.",
-  "77b70716cb8bb779": "Sign in with Google in Connections to grant access and review each tool’s rule.",
+  "612a09b10c2e934d": "This uses your own Google key. Connections has the sign-in and the setup steps.",
   "94c6104fa24f5093": "Configure this HTTP API connector in Connections and review each tool’s rule.",
   "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
@@ -22672,7 +22631,6 @@
   "c0f0d6c7eb119d49": ["Files in ", ["root"]],
   "c0f31b9d40b4aa85": "Browser URL copied",
   "c0f95819f7b40c4a": "Relay rejected the authenticated request.",
-  "c0fb66083a742c80": "Check the calendar's connection in Claude Code or its MCP server, then try again.",
   "c0fc97d53012261d": "Paste a code",
   "c10045b02d70533f": "Remove all entries",
   "c1063e828b48acfd": "Could not force stop the agent",
@@ -22895,6 +22853,7 @@
   "c35a9e00ff7290ce": "prompt input box frosted glass tinted minimal solid translucent surface",
   "c35ff689e28afdcf": "Turn",
   "c3614d77118d3289": "The bot that owns this connector is unavailable.",
+  "7ff7044c0337e9c4": "No bots yet. Create one under Bots in the sidebar, then choose its access here.",
   "c3634a39f8c033a6": "Revoke",
   "c363944848453019": ["Dismiss ", ["provider"], " setup"],
   "c363f865fafdad87": "Date created",
@@ -23239,7 +23198,6 @@
   "c62fd1fcf9b907a5": ["Send to ", ["names"], " only"],
   "c631ab6e86f950ef": ["Remove themes from “", ["removeDialogCollectionLabel"], "”?"],
   "c633cf185ad03b0c": ["Could not remove ", ["server"]],
-  "b92b2d8ee0b473e0": "Browse integrations…",
   "c63521a640f28537": "Canvas tools",
   "c63e9a5eafa16acb": "usage limits bars direction used remaining quota percent",
   "c641e18bae73f231": "90 days",
@@ -23310,7 +23268,6 @@
   "c68cec0232ee1b47": "Layout",
   "c68e969fff89a16e": "This machine request was already handled.",
   "c692c133fd042255": "Disconnect",
-  "6e8a91e56fdb5773": "Add Google OAuth credentials on this host to enable one-click sign-in.",
   "c697fb7652f28276": "No matching issues or change requests",
   "c6a62a801b7b9054": "Push to default branch?",
   "c6ab5df45811c818": "Delete",
@@ -24199,7 +24156,6 @@
     ["name"],
     " is paused. Turn it back on in Settings → Limits → Active to talk."
   ],
-  "cd8efb157ffcfb50": "Choose a Gmail connector, then set each bot's access.",
   "cd904b1454c70227": "This client can change who can issue pairing credentials.",
   "cd9b1c1e88f7f0e7": "Cleanup model",
   "cda48b7c4a59a288": "Checking the server…",
@@ -25029,7 +24985,6 @@
   "d434264a12bbb47c": "Other Models",
   "d4345c90894a3220": "Open keybindings.json",
   "d4471bc42477dbff": "Searched the web",
-  "d449e52052e4677c": "Connect Gmail…",
   "d45aa3e45e1f98e3": [
     "Checking ",
     {
@@ -25699,6 +25654,8 @@
   "d963b815412a7698": "Copy shortcut",
   "d967b0104ee266d8": "Has conflicts",
   "d976db0a86d59f12": "Grok Bot app not installed",
+  "6201e85e3fa1c7a2": "Matter Bots",
+  "fed47daee9963fff": "Run persistent teammates on this environment with their own memory and automations.",
   "d97769037cd3f5c1": "Personal Skill",
   "d97b3b273277772c": "Fit image",
   "d97bd3895f42af39": "Relay rejected an expired environment link proof.",
@@ -26007,7 +25964,6 @@
   "dc1ba7aedde3017d": [["name"], " template"],
   "dc1c9ffeb17eff63": "No final answer",
   "dc25ab3f47e00561": "Read",
-  "dc263960c2e9b1bc": "Open Tools",
   "dc2a6d999d0f1c18": "Cloud",
   "dc360738243c759c": "Update a pull request",
   "dc3f63f1c71aec50": [["name"], " isn't connected"],
@@ -26203,7 +26159,6 @@
   "dde8a7d665e59257": "Replace draft",
   "ddeef0c04500cfb2": "When",
   "ddfb9bee993531d3": "Reset gooey voice button to default",
-  "de00ec93eaf30ee2": "Each Executor tool can reach multiple apps. Gmail access limits apply only to Matter's Gmail tools.",
   "de02623ec1147541": "Templates",
   "de02a440be900529": "Threads you archive stay here and can be restored at any time.",
   "de065b26b3fbf0ff": "Tailscale Funnel",
@@ -26232,6 +26187,7 @@
   "de57709b5c104ab0": "Needs a project and the Replay (dev) provider, which dev servers start.",
   "de5c52c3f47ff209": "Sent by T3 Code",
   "de6386675de36ccc": "That Gmail account or bot no longer exists.",
+  "ba486c9774ff0a5f": "Check the Gmail MCP server, then try again.",
   "de66cb5e279ce082": ["Needs you: ", ["count"]],
   "de6ec54cc23b1488": "Reset chat minimap to default",
   "de704e778acd2c95": "Use terminals",
@@ -26671,6 +26627,7 @@
   "e23a337ce7f03a2c": "Open in system browser",
   "e23dff838f9ec4f8": "typography ui font family size system sans geist inter ibm plex sans berkeley mono",
   "e241efca0b87b61f": ["Whole-server models leave out ", ["servers"], "."],
+  "678f545b8f02bd9e": "A rule covers the whole tool, including every app and action that tool can reach. Gmail access levels apply only to Matter's own Gmail tools.",
   "e24d919461c4febd": "iOS Simulators",
   "e24e37b097fc521a": ["Open in ", ["editor"]],
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
@@ -28121,10 +28078,15 @@
   "eddd3c7b416761b2": "Cancel auto-approve",
   "edde0b7e8a04b15b": "Loading commits...",
   "ede25384c82f045c": "No MCP servers available to add.",
-  "a3969d039e95949a": [
-    "Open Tools on ",
+  "40512114bdf766b4": [
+    "Add a server by URL or command in MCP servers on ",
     ["host"],
-    " to add a custom MCP server URL or command, then return here to grant access."
+    ", then return here to grant access."
+  ],
+  "840abe642eab29a1": [
+    "To add a server or sign in, open Settings → MCP servers on ",
+    ["host"],
+    " with permission to manage providers and settings."
   ],
   "ede60430012b40b4": ["CPU peak ", ["percent"], "%"],
   "ede61c8c0ccd2063": "Thinking",
@@ -29960,7 +29922,7 @@
   "fd16edb8e14be650": "Relay T3 Chat link request timed out.",
   "fd17ae88c25015b1": ["Audio unavailable. Retry ", ["name"]],
   "fd1889c216c28450": "Settings",
-  "a91c3284756cd2ea": "Integrations",
+  "adcb0473ac919a14": "Connections",
   "6190850abc4c215a": "Open as full thread",
   "de6d9599c9700c3a": "Export chat",
   "fd18f75aef440ee9": "Preview limited to 2,000 pages. Save this PDF to read it in full.",

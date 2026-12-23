@@ -383,6 +383,19 @@ describe("MatterBotConnections", () => {
         );
         const custom = yield* (yield* makeGoogle).start("scout", grant, "http://localhost:3773");
         assert.equal(new URL(custom).searchParams.get("redirect_uri"), redirectUri);
+        yield* fs.writeFileString(
+          file,
+          JSON.stringify({
+            web: {
+              client_id: "downloaded",
+              client_secret: "test-secret",
+              redirect_uris: [redirectUri],
+            },
+          }),
+        );
+        const downloaded = new URL(yield* (yield* makeGoogle).start("scout", grant));
+        assert.equal(downloaded.searchParams.get("client_id"), "downloaded");
+        assert.equal(downloaded.searchParams.get("redirect_uri"), redirectUri);
         const connections = yield* Connections.MatterBotConnections;
         const addons = yield* Addons.make;
         yield* addons.setEnabled({ id: "matter-bots", enabled: true });
@@ -581,6 +594,8 @@ describe("MatterBotConnections", () => {
       assert.equal((yield* request({ ...open, url: "https://localhost/" })).status, 400);
       assert.equal((yield* request({ presetId: "https://localhost/" })).status, 400);
       assert.equal((yield* request({ ...open, token: "secret" })).status, 400);
+      const keyless = yield* request({ presetId: "gmail" });
+      assert.include(yield* Effect.promise(() => keyless.text()), "your own Google key");
       assert.equal(fetch.mock.calls.length, 0);
       listTools();
       assert.equal((yield* request(open)).status, 201);

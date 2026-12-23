@@ -720,11 +720,6 @@
   "065d4e8c98bf7fd1": "Reinstalar assistente",
   "066001599b487d19": ["Copiar mensagem e abrir ", ["app"]],
   "0662aba6e2a6f1f7": [["name"], " está respondendo"],
-  "06799825c1c1ff9d": [
-    "Abra Ferramentas em ",
-    ["host"],
-    ". Importe um servidor de um agente ou adicione a URL ou o comando do servidor. Ative o servidor, faça login se necessário e volte aqui para conceder acesso."
-  ],
   "067beea7d8f6e2c9": "Mostrar todos os ambientes",
   "06862a1f626f2db3": "Não foi possível enviar os arquivos para a página",
   "06872bb6b9b291a4": "Voltar à programação interativa normal",
@@ -2680,16 +2675,6 @@
     " usa o ambiente de execução de conectores do Matter no host, com regras por ferramenta."
   ],
   "1855d5d0f7f62b9e": "Cada execução inicia uma nova thread com o workspace e o modelo abaixo.",
-  "185661458654035f": ["Conectar um app a ", ["name"]],
-  "3b911f17e1337fd8": [
-    "No host ",
-    ["host"],
-    ", vincule um servidor MCP, entre com o Google ou instale um conector de API HTTPS."
-  ],
-  "b4954cddb49bfa0f": "Tipo de conexão",
-  "99ab2c0a5a29d130": "Apps em um clique",
-  "cdf7da8453321528": "Google",
-  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Elemento do navegador, ", ["label"]],
   "185914dc0e22dbfb": "Interrompa a fala do Matter imediatamente quando você começar a falar no modo de voz.",
   "66c4714016614907": "Redefinir “Interrupção no discurso”",
@@ -4469,7 +4454,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Apps ausentes ou desativados em Configurações → Ferramentas",
   "2871d7ead7da3488": "celular notificações push live activities nuvem túnel",
   "460357914957c8d4": "Compartilhamento de artefatos",
   "287c3a4af473530e": "Docs",
@@ -5013,6 +4997,7 @@
   "61490c93d5478e57": "Use um nome válido e não reservado para o cabeçalho ou parâmetro (letras, números, hifens ou sublinhados).",
   "df668c5fc85d2c72": "Insira a credencial de autenticação.",
   "815dab3dbec323b9": "As credenciais não podem conter quebras de linha.",
+  "fc297d955da884b3": "Abrir Servidores MCP",
   "2d6107cb78382d08": "Workflows",
   "2d656102f51076b2": [
     "Verificado ",
@@ -5330,7 +5315,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Faça login em Configurações → Ferramentas e verifique novamente.",
   "2fb402f2177b704f": "Não foi possível copiar a URL do MCP",
   "2fb51cfdb4d12f03": "Escolha uma cor",
   "2fb782bec62626a2": "Texto de erro",
@@ -5423,20 +5407,12 @@
   "3056feb7053fb195": [["count"], " de 26"],
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
   "305dbd9eab931373": "Remover cabeçalho",
-  "305f52dec9cc8d93": [
-    "Para adicionar um servidor ou fazer login, abra Configurações → Ferramentas em ",
-    ["host"],
-    " com permissão para gerenciar provedores e configurações."
-  ],
-  "1608c6664437c9cd": "Serviço do Google",
-  "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Nível de acesso",
   "9694adba19be7f42": "Leitura e gravação",
   "f173c9a8c35f2c04": "Por padrão, as ferramentas de leitura são executadas sem pedir permissão. As de gravação não serão adicionadas.",
   "455b74ddb1db959e": "Por padrão, as ferramentas de leitura são executadas sem pedir permissão. Enviar e-mails e criar eventos exige aprovação prévia.",
   "8be8bc5a273de7c8": "Abrindo o Google…",
   "c9344fcc55b11374": "Já entrei",
-  "d66766389f1947ab": "Abrir Google",
   "48562ec3dc94861e": "Concluir manualmente com a URL de retorno (opcional)",
   "a4f09d9c1db76d93": "Se o Google redirecionou você para uma página inacessível neste dispositivo, cole abaixo a URL de retorno completa para concluir a configuração.",
   "a9e031c872daac6b": "Concluindo…",
@@ -5561,6 +5537,8 @@
   "314f73e9224b0f02": "Opcional. Resolvido separadamente em cada ambiente.",
   "3151fa577f0a6433": "Falhou",
   "3154808ccf9cb181": "Verificando conexões…",
+  "a39bf036b4eb77e6": "Apps ausentes ou desativados em Configurações → Servidores MCP",
+  "f315a76916a3ad2f": "Verifique em Configurações → Servidores MCP",
   "3156457de567e2e3": "Velocidade de leitura em voz alta",
   "3156e97be5954f86": "Worktree atual",
   "3166aac59e03e6b1": "Fazer commit das alterações",
@@ -6456,12 +6434,10 @@
     ["name"],
     " está trabalhando agora. As alterações feitas aqui valem a partir da próxima mensagem, depois que este trabalho terminar."
   ],
-  "da3ab01e77b37eb2": [
-    "Em ",
-    ["host"],
-    ", não há servidores MCP, contas do Google ou conectores de API HTTP vinculados a ",
+  "a285d084167c933c": [
+    "Adicione um app, uma conta do Google, um servidor MCP ou uma API que ",
     ["name"],
-    "."
+    " possa usar."
   ],
   "38ab9296e1a7e849": "Local",
   "38b344bfa7d50343": "Alias",
@@ -6779,6 +6755,8 @@
   "3aea27773d2ebc38": "Outro endereço…",
   "3aea54806f468c65": "Revisar o artefato inteiro",
   "3aeb9bb1568e25ce": "Gmail",
+  "dcde83d648e46f20": "Contas dos seus próprios servidores MCP do Gmail e quais bots podem usá-las. Para entrar com o Google, abra as configurações de um bot e escolha Conectar Gmail.",
+  "9ab0b36fca70cc22": "Buscar contas MCP",
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
   "3aebd9ec1ecd4bb3": "Não foi possível copiar a memória. Verifique se houve alterações nos arquivos dos dois bots antes de tentar novamente.",
   "3aebe557ae208ade": "Imagem anterior",
@@ -7477,7 +7455,6 @@
   "3f8d665962f5a2a4": "Não adicionado",
   "3f9563182b529c14": "Não foi possível assinar a prova DPoP.",
   "3f97b5d4d55f081f": "Este provedor só pode usar servidores inteiros. A opção “Desativado” em uma única ferramenta bloqueia o servidor. “Permitir” e “Perguntar” não se aplicam.",
-  "fd5aa7bcff39938a": "Para usar o OAuth do Gmail, acesse a aba Google acima ou use o Gmail nas configurações deste bot.",
   "3f9d11c226deb3e7": "Exportação",
   "3f9d4ab9bd078285": "Inclui texto e controles quando o app os disponibiliza.",
   "3fa51936e068fcb4": "Igual em todas as máquinas",
@@ -7816,6 +7793,7 @@
   "429183d24e43185d": "Componente principal",
   "42939dde597c8912": "Dobrar o dispositivo",
   "42a2921a9d17e1c7": "Verificando ferramentas…",
+  "d3d1dc47f7d31b51": "Faça login em Configurações → Servidores MCP e verifique novamente.",
   "42a29c5954f76a27": [["account"], " não pode executar sessões em nuvem: ", ["detail"]],
   "42a37adef06e2621": "Pular",
   "42a45d7d7b15a0df": [
@@ -8397,7 +8375,7 @@
   "46cdfebc92dbf456": "Trabalhando",
   "46cff07dcff340b3": "Este arquivo compactado não tem entradas legíveis.",
   "46d31b9560639bff": "Acções de voz",
-  "bf4bd80314f333a0": "Conectar apps…",
+  "8788e405c0be278c": "Conexões…",
   "46d479d1b152442f": [["server"], " salvo"],
   "46d65943e4f39c17": ["Ativar ", ["provider"]],
   "46db66aa80b96c4f": [
@@ -8833,7 +8811,6 @@
   "4ab1ca1cbcc0fcf8": "Adicionar paleta escura",
   "4ab3f217246fe953": "risada",
   "4ab74e5b04bcbbdb": "Entre no T3 Connect antes de carregar os dados do relay.",
-  "4ab90119157af7cd": "Uma regra do Executor abrange a ferramenta inteira, inclusive os apps e as ações que ela pode acessar. As permissões do Gmail só valem para as ferramentas do Gmail do Matter.",
   "4aba6b8ab9dc0484": "Claro",
   "4ac409f8bf70ce6e": "Outras",
   "4ac4425e9c5460e8": "Não foi possível carregar este item.",
@@ -9365,7 +9342,6 @@
       }
     ]
   ],
-  "4f4c82313e2e14b8": "Não encontrou um app?",
   "4f4ef19ac038646d": "Não é possível copiar imagens neste navegador.",
   "4f55335c614f2f6a": "Identificador sugerido",
   "4f55be1fe16f685e": "Está em outra máquina, então o agente desta máquina não consegue lê-lo. Remova-o ou volte para enviar.",
@@ -11852,7 +11828,6 @@
   "652b166e9c350086": "Aprovação pendente",
   "652d0e9a3759e387": "O assistente foi transferido para o seu telefone.",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
-  "652e8a7ba78d47f4": "A verificação das ferramentas pode iniciar o servidor ou se conectar a ele. Isso não concede acesso.",
   "652f4d960cad23e0": "Falha ao reconectar.",
   "653174c7ad0b469b": [["rate"], "× créditos"],
   "653405e4ed498d9f": "Enviar",
@@ -13188,7 +13163,6 @@
   "6f07262f55e55748": "Conectado",
   "6f0b47519a5e3916": "O encaminhamento de portas precisa do app para desktop.",
   "6f0e108a57a89d78": "Pull requests indisponíveis",
-  "6f1526682b19d44e": "Verifique em Configurações → Ferramentas",
   "6f176bfd1cc995af": "Provedor",
   "6f1987ad33d55517": ["Saturação e brilho de ", ["label"]],
   "6f1c7414253a4eeb": "Reabrindo...",
@@ -14190,48 +14164,45 @@
   "094543437a9fe472": "Conclua o login e verifique novamente.",
   "e609b94b4bf4bc47": "Documentação",
   "148f43842cd08c78": "Após aprovar, cole o endereço completo da aba de login, mesmo que a página não carregue.",
-  "9b079a4e1f7488d5": "Todos os apps",
-  "e63eb5d17773a245": "Destaques",
-  "44ea66c9de919e18": "Produtividade",
-  "491523e0a5acb2f8": "Desenvolvimento",
-  "0eac66517269efa7": "Dados",
   "d4fd34a7dc28ad2b": "Buscar apps",
-  "e837a42d56432695": "Categorias de integrações",
-  "c63b384514b95fbe": [
-    "Você pode explorar integrações em ",
+  "3dc655494f75387a": "Categorias de apps",
+  "d6f9f373655c13ee": [
+    "Você pode ver os apps em ",
     ["host"],
-    ", mas precisa de permissão de configurações para conectar apps."
+    ", mas precisa de permissão de configurações para conectá-los."
   ],
-  "49f35c48d022da92": ["Retome ", ["name"], " para conectar novas integrações."],
+  "a603dbe5e7732cee": ["Retome ", ["name"], " para adicionar conexões."],
   "48fd5559566d388a": "Dispensar aviso",
-  "bad8bbecdafdfe0a": "Categoria",
-  "01aa6a0ff72647f1": "Ferramentas somente de leitura são executadas sem perguntar. As demais pedem permissão.",
   "49bb58233e438d56": ["Conectar ", ["name"]],
   "baf731cfc34a0987": "Adicionar servidor personalizado",
-  "d35254d57d471af6": "Integrações",
   "689a01ed7b27c687": [["email"], " + ", ["count"], " mais"],
+  "28e03ea7ea91370b": "Usa sua própria chave do Google",
   "657813e2d07ddac2": ["Gerenciar ", ["name"]],
   "8ac38c4f56b63ccc": ["Conectado · ", ["count"]],
+  "ee0c7687fdd39843": ["Configurar ", ["name"]],
+  "e7e9530b58078198": "Configurar",
   "5c713d779d4c34b9": "Adicionar",
   "109dc54962ee3652": ["Ver tudo em ", ["category"]],
   "9e1510fcbfdbfdc9": "Ver tudo",
-  "0f35d6190d3ba880": "Voltar às integrações",
+  "51503dea5757838f": "Voltar às conexões",
   "67a01ff21833a31c": [["count"], " conectadas"],
   "2da9f3eb5fee0f6a": "Nenhum app encontrado",
   "c722cd9edef4dbbb": "Conecte qualquer servidor MCP personalizado, especificação OpenAPI ou endpoint GraphQL.",
   "acb21db3de25f184": "Apps principais",
-  "39bfa95217910c8f": "Conecte o Gmail com Google OAuth.",
-  "d08bfde3758f4d46": "Conecte o Google Agenda com Google OAuth.",
   "4ce119428022af76": "Gerenciar em Configurações",
   "bb9021786111d858": "Contas conectadas",
   "f9234b566b802d30": "Login expirado ou precisa de atenção",
   "d9d3b8f350f46a7e": "Google · Leitura e gravação",
   "ca98f18ff6603843": "Google · Somente leitura",
-  "97de5be4dfc5999c": [
-    "Adicione credenciais do Google OAuth em ",
+  "3e237a1859da61fd": [
+    "O Matter não tem uma chave do Google própria, então ",
+    ["app"],
+    " precisa da sua. Você cria uma de graça no Google Cloud e a salva em ",
     ["host"],
-    " para ativar o login em um clique."
+    ". Isso é feito uma vez e vale para o Gmail e o Google Calendar."
   ],
+  "15098a6dea8f4e5e": "Nenhuma chave é necessária se o bot só precisa ver seus eventos: use Adicionar assinatura em Calendário, nas configurações do bot.",
+  "bda6502d02164e2b": "Guia passo a passo",
   "f71a40c5705d617d": "Adicionar outra conta",
   "573f70ab340674c5": "Abrir página de login do Google",
   "773b27e0db18f18e": "Adicionar projeto existente",
@@ -16270,7 +16241,6 @@
     },
     " command on this Mac, not only Matter's."
   ],
-  "884f1bb552eef7ed": "Conectando e listando as ferramentas…",
   "88520f583bd9918c": "Ocultar detalhes",
   "8852ce66bea57327": [["count"], " chamadas ao vivo. Mostrar-lhes"],
   "885b968966ef75ce": "Cor Shell",
@@ -16825,6 +16795,7 @@
   "8d5cae422ef84b98": "Voltar para a janela principal para ver o navegador",
   "8d60a0a27c146cab": "Ocioso",
   "8d6117fec2119be4": ["Como a mudança de modelo afeta o acesso em ", ["host"]],
+  "70a74643e06e2dee": "Estas regras valem para todos os modelos. Permitir executa a ferramenta livremente, Perguntar exige aprovação e Desativado a oculta. O trabalho em andamento mantém as regras atuais.",
   "8d6121f852cb7856": "Listar mensagens na fila",
   "8d64869059ad6f90": "Links de convidado",
   "8d71d280ab32e12a": "Editor: abrir favorito",
@@ -16903,7 +16874,6 @@
   "8e06c110d8bdbf7b": ["Usar ", ["model"]],
   "8e13d7c081a05ceb": "Editar grupo",
   "8e204ff0a93b163a": "Fora do chat, em um arquivo privado que os comandos deste agente podem ler por 24 horas",
-  "8e2b3c8f937b9332": "Verifique a conexão com o Gmail no seu agente ou servidor MCP e tente novamente.",
   "8e2e08c18fe515e0": [
     "Não foi possível acessar ",
     ["title"],
@@ -17364,6 +17334,7 @@
   "924e0352121dc0b3": "Desvincular",
   "924e03e2b25540c1": "Redefinir os detalhes da thread para o padrão",
   "9255e32d756b986b": "Esse calendário ou bot não existe mais.",
+  "6bfbfcfc1b1f5cc0": "Verifique o servidor MCP do calendário e tente novamente.",
   "925784e5630d12ab": "Este app não está conectado a ela",
   "9258c0e31a62c306": "Redefinir o atalho de envio para o padrão",
   "9261863a1fd3bf5e": "Encontrar prazos",
@@ -17844,7 +17815,6 @@
   "96a9ccd6e9470b62": "Térmico",
   "96abb2b9f5588524": "Gravar arquivos",
   "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
-  "96b5820aef7e60bf": "Ainda não há bots. Crie um em Crew, na barra lateral, e depois escolha aqui as permissões dele.",
   "96bc365df6a3a917": "Manter a minha",
   "96bf07bbe7c8897d": "Inicia",
   "96c3e86b433a1516": "Desenhar",
@@ -18798,16 +18768,6 @@
   "9ee9e2e34986f8de": "Distribuir horizontalmente",
   "9eef6c4b1c023fee": ["Ativar ", ["title"]],
   "9ef2726ac855d0a6": [["name"], " dimensionamento"],
-  "9ef396af4d247e04": [
-    "Use o Gmail em uma sessão do Codex ou do Claude Code em execução no bot. Para usar vários bots ou agendar verificações, adicione ou ative um servidor MCP do Gmail em",
-    " ",
-    {
-      "c": "Configurações → Ferramentas",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
   "9efc097d71d26e31": "Tamanhos da fonte",
   "9effa1e1443e2ecd": "Esta pasta de trabalho contém uma estrutura de planilha inválida.",
@@ -18924,6 +18884,12 @@
   "9fff0b93f46f5dc7": "Abrir o arquivo no navegador de pré-visualização",
   "a00152beb1dfb9b0": "Tipo de imagem não compatível",
   "a00263b717132889": "Antes de mudar o conector de uma conta, desconecte-a.",
+  "06bb5c5a0a5b70b5": [
+    "As contas vêm dos servidores do Gmail em",
+    " ",
+    { "c": "Configurações → Servidores MCP", "i": 1, "t": "Link" },
+    "."
+  ],
   "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
   "a004925201ea5f96": ["Trecho do terminal, ", ["label"]],
   "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
@@ -19986,24 +19952,17 @@
   "f10b65d629db60d9": "Design",
   "742caf0369a7f848": "Dados",
   "cc4123d28e55c056": "Documentação",
-  "1ad79f430e38d8bd": [
-    "Adicione credenciais do Google OAuth em ",
-    ["host"],
-    " para ativar o login em um clique no ",
-    ["app"],
-    "."
-  ],
   "ffcfa2ffaee032f5": "Não foi possível abrir o link de login do Google.",
   "d2376b6eba8c3619": "Não foi possível instalar o conector de API",
-  "e97f7028ea0813e6": [
-    "Você precisa de permissão para gerenciar provedores em ",
+  "9b0471e8cb443b7b": [
+    "Para adicionar apps, você precisa de permissão para gerenciar provedores em ",
     ["host"],
-    " para instalar apps em um clique."
+    "."
   ],
-  "4f4c1d43a091c57c": [
-    "A instalação de apps em um clique não está ativada em ",
+  "821a9f975139717b": [
+    "O Matter em ",
     ["host"],
-    ". Clique em + para anexar um servidor MCP existente."
+    " é antigo demais para adicionar apps aqui. Clique em + para adicionar um servidor MCP."
   ],
   "a7e2554c47b04d38": "Excluir visualização",
   "a7e28cc09bb85621": "Remover checkout",
@@ -20607,7 +20566,7 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "Você escolhe quais calendários ele pode ver. Nada vai para o seu calendário até você clicar em Adicionar.",
-  "77b70716cb8bb779": "Em Conexões, entre com o Google para conceder acesso e revisar a regra de cada ferramenta.",
+  "612a09b10c2e934d": "Isto usa sua própria chave do Google. O login e os passos de configuração ficam em Conexões.",
   "94c6104fa24f5093": "Configure este conector de API HTTP em Conexões e revise a regra de cada ferramenta.",
   "aca49af80df5d1da": ["Permissões: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
@@ -23005,7 +22964,6 @@
   "c0f0d6c7eb119d49": ["Arquivos em ", ["root"]],
   "c0f31b9d40b4aa85": "URL do navegador copiada",
   "c0f95819f7b40c4a": "O relay rejeitou a solicitação autenticada.",
-  "c0fb66083a742c80": "Verifique a conexão do calendário no Claude Code ou no servidor MCP e tente de novo.",
   "c0fc97d53012261d": "Colar um código",
   "c10045b02d70533f": "Remover todas as entradas",
   "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
@@ -23229,6 +23187,7 @@
   "c35a9e00ff7290ce": "caixa de entrada rápida vidro fosco matizado superfície translúcida sólida mínima",
   "c35ff689e28afdcf": "Turno",
   "c3614d77118d3289": "O bot ao qual este conector pertence está indisponível.",
+  "7ff7044c0337e9c4": "Ainda não há bots. Crie um em Bots na barra lateral e escolha o acesso dele aqui.",
   "c3634a39f8c033a6": "Revogar",
   "c363944848453019": ["Dispensar configuração de ", ["provider"]],
   "c363f865fafdad87": "Data de criação",
@@ -23579,7 +23538,6 @@
   "c62fd1fcf9b907a5": ["Enviar apenas para ", ["names"]],
   "c631ab6e86f950ef": ["Remover temas de “", ["removeDialogCollectionLabel"], "”?"],
   "c633cf185ad03b0c": ["Não foi possível remover ", ["server"]],
-  "b92b2d8ee0b473e0": "Explorar integrações…",
   "c63521a640f28537": "Ferramentas de lona",
   "c63e9a5eafa16acb": "uso limites barras direção usado restante cota porcentagem",
   "c641e18bae73f231": "90 dias",
@@ -23650,7 +23608,6 @@
   "c68cec0232ee1b47": "Disposição",
   "c68e969fff89a16e": "Esta solicitação de máquina já foi tratada.",
   "c692c133fd042255": "Desconectar",
-  "6e8a91e56fdb5773": "Adicione credenciais do Google OAuth neste host para ativar o login em um clique.",
   "c697fb7652f28276": "Nenhuma issue ou solicitação de alteração correspondente",
   "c6a62a801b7b9054": "Fazer push no branch padrão?",
   "c6ab5df45811c818": "Excluir",
@@ -24544,7 +24501,6 @@
     ["name"],
     " está pausado. Ligue-o novamente em Configurações  Limites  Ativo para falar."
   ],
-  "cd8efb157ffcfb50": "Escolha um conector do Gmail e defina as permissões de cada bot.",
   "cd904b1454c70227": "Este cliente pode alterar quem pode emitir credenciais de pareamento.",
   "cd9b1c1e88f7f0e7": "Modelo de limpeza",
   "cda48b7c4a59a288": "A verificar o servidor…",
@@ -25395,7 +25351,6 @@
   "d434264a12bbb47c": "Outros modelos",
   "d4345c90894a3220": "Abrir keybindings.json",
   "d4471bc42477dbff": "Pesquisou na web",
-  "d449e52052e4677c": "Conectar Gmail…",
   "d45aa3e45e1f98e3": [
     "Verificando ",
     {
@@ -26064,6 +26019,8 @@
   "d963b815412a7698": "Copiar atalho",
   "d967b0104ee266d8": "Tem conflitos",
   "d976db0a86d59f12": "App Grok Bot não instalado",
+  "6201e85e3fa1c7a2": "Matter Bots",
+  "fed47daee9963fff": "Colegas permanentes neste ambiente, com memória e automações próprias.",
   "d97769037cd3f5c1": "Skill pessoal",
   "d97b3b273277772c": "Ajustar imagem",
   "d97bd3895f42af39": "O relay rejeitou uma prova de vínculo de ambiente expirada.",
@@ -26373,7 +26330,6 @@
   "dc1ba7aedde3017d": ["Modelo ", ["name"]],
   "dc1c9ffeb17eff63": "Sem resposta final",
   "dc25ab3f47e00561": "Ler",
-  "dc263960c2e9b1bc": "Abrir Ferramentas",
   "dc2a6d999d0f1c18": "Nuvem",
   "dc360738243c759c": "Atualizar um pull request",
   "dc3f63f1c71aec50": [["name"], " não está ligado"],
@@ -26575,7 +26531,6 @@
   "dde8a7d665e59257": "Substituir rascunho",
   "ddeef0c04500cfb2": "Quando",
   "ddfb9bee993531d3": "Repor gooey botão de voz para o padrão",
-  "de00ec93eaf30ee2": "Cada ferramenta do Executor pode acessar vários apps. Os limites de acesso ao Gmail só valem para as ferramentas do Gmail do Matter.",
   "de02623ec1147541": "Modelos",
   "de02a440be900529": "As threads que você arquiva continuam aqui e podem ser restauradas a qualquer momento.",
   "de065b26b3fbf0ff": "Funil Tailscale",
@@ -26604,6 +26559,7 @@
   "de57709b5c104ab0": "Precisa de um projeto e do provedor Replay (dev), que os servidores de desenvolvimento iniciam.",
   "de5c52c3f47ff209": "Enviado pelo T3 Code",
   "de6386675de36ccc": "Essa conta do Gmail ou esse bot não existe mais.",
+  "ba486c9774ff0a5f": "Verifique o servidor MCP do Gmail e tente novamente.",
   "de66cb5e279ce082": ["Precisa de você: ", ["count"]],
   "de6ec54cc23b1488": "Redefinir o minimapa do chat",
   "de704e778acd2c95": "Usar terminais",
@@ -27054,6 +27010,7 @@
     ["servers"],
     "."
   ],
+  "678f545b8f02bd9e": "Uma regra vale para a ferramenta inteira, incluindo todos os apps e ações que ela alcança. Os níveis de acesso ao Gmail valem só para as ferramentas de Gmail do próprio Matter.",
   "e24d919461c4febd": "Simuladores iOS",
   "e24e37b097fc521a": ["Abrir no ", ["editor"]],
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
@@ -28522,10 +28479,15 @@
   "eddd3c7b416761b2": "Cancelar aprovação automática",
   "edde0b7e8a04b15b": "Carregando commits...",
   "ede25384c82f045c": "Nenhum servidor MCP disponível para adicionar.",
-  "a3969d039e95949a": [
-    "Abra Ferramentas em ",
+  "40512114bdf766b4": [
+    "Adicione um servidor por URL ou comando em Servidores MCP em ",
     ["host"],
-    " para adicionar uma URL ou comando de servidor MCP personalizado e volte aqui para conceder acesso."
+    " e volte aqui para conceder acesso."
+  ],
+  "840abe642eab29a1": [
+    "Para adicionar um servidor ou fazer login, abra Configurações → Servidores MCP em ",
+    ["host"],
+    " com permissão para gerenciar provedores e configurações."
   ],
   "ede60430012b40b4": ["Pico de CPU ", ["percent"], "%"],
   "ede61c8c0ccd2063": "Pensando",
@@ -30411,7 +30373,7 @@
   "fd16edb8e14be650": "A solicitação de vínculo com o T3 Chat no relay atingiu o tempo limite.",
   "fd17ae88c25015b1": ["Áudio indisponível. Tentar ", ["name"], " novamente"],
   "fd1889c216c28450": "Configurações",
-  "a91c3284756cd2ea": "Integrações",
+  "adcb0473ac919a14": "Conexões",
   "6190850abc4c215a": "Abrir como thread completa",
   "de6d9599c9700c3a": "Exportar chat",
   "fd18f75aef440ee9": "Pré-visualização limitada a 2.000 páginas. Salve este PDF para lê-lo por inteiro.",
