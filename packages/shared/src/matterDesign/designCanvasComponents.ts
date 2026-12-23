@@ -16,7 +16,7 @@ import { designTextBlockKind } from "./designCanvasText.ts";
 /**
  * Instances are ordinary layers: the root names its component in `data-instance-of`, each element
  * the main layer it copies in `data-instance-key`. Overrides are never stored; they are whatever
- * an instance differs from its main in (see matter/CONTEXT.md, Matter Design components).
+ * an instance differs from its main in (see matter/guide/design-engine.md, Matter Design components).
  */
 export const DESIGN_INSTANCE_OF_ATTRIBUTE = "data-instance-of";
 export const DESIGN_INSTANCE_KEY_ATTRIBUTE = "data-instance-key";

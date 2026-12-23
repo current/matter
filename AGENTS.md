@@ -130,6 +130,7 @@ Read the matching doc before changing code in that area; code review enforces th
 
 | Area                                       | Read first                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any Matter feature                         | The guide in `matter/guide/` that the list under Feature notes in [matter/CONTEXT.md](matter/CONTEXT.md) names for it                                                                             |
 | Architecture & orchestration               | [00_glossary.md](docs/internals/00_glossary.md), [01_architecture.md](docs/internals/01_architecture.md)                                                                                          |
 | Server Effect services & errors            | [02_effect-services.md](docs/internals/02_effect-services.md)                                                                                                                                     |
 | Providers & ACP                            | [03_providers.md](docs/internals/03_providers.md)                                                                                                                                                 |

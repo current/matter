@@ -26,7 +26,7 @@ A person starts these. Write what changed as a short list in `matter/release-not
 
 Edit on `main` and push. Keep the changes small and in their own files where possible, so upstream merges stay clean.
 
-Agents read `matter/CONTEXT.md` (linked from the top of `AGENTS.md`) for the fork's rules, branding, testing and parallel-work conventions. Keep it current.
+Agents read `matter/CONTEXT.md` (linked from the top of `AGENTS.md`) for the fork's rules, branding, testing and parallel-work conventions, and the guide in `matter/guide/` for the feature they work on. Keep both current.
 
 Fork-only files:
 
