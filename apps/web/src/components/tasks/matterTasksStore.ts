@@ -8,7 +8,12 @@ import type {
 } from "@t3tools/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { matterApiRequest, type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
+import {
+  formatMatterApiError,
+  matterApiRequest,
+  type MatterApiConfig,
+  useMatterApiConfig,
+} from "../../addons/matterApi";
 import { applyTaskMoves, sortTasks } from "./matterTasks.logic";
 
 export interface MatterTasksState {
@@ -32,7 +37,7 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorMessage = (error: unknown) => formatMatterApiError(error);
 
 async function reloadMatterTasks(config: MatterApiConfig) {
   try {
@@ -40,7 +45,7 @@ async function reloadMatterTasks(config: MatterApiConfig) {
     loadedFor = config.baseUrl;
     setState({ tasks: sortTasks(response.tasks), loaded: true, error: null });
   } catch (error) {
-    setState({ loaded: true, error: errorMessage(error) });
+    setState({ error: errorMessage(error) });
   }
 }
 
@@ -65,6 +70,7 @@ const replaceTask = (task: MatterTask) =>
 
 export function createMatterTasksActions(config: MatterApiConfig) {
   return {
+    reload: () => reloadMatterTasks(config),
     create: async (input: MatterTaskCreateRequest) => {
       const { task } = await matterApiRequest<MatterTaskResponse>(config, "/api/mattr/tasks", {
         method: "POST",
