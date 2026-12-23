@@ -24,6 +24,7 @@ import {
 import { resolveVoiceModeScopeForLastChat } from "./voiceModeScope";
 import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
 import { saveVoiceTranscript, voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
+import { voiceTranscript } from "./voiceTranscriptStore";
 
 export {
   buildVoiceApprovalChatHref,
@@ -93,6 +94,10 @@ const controller = createVoiceModeController({
   pickConnection: pickVoiceConnection,
   fetchSocketUrl: voiceRuntimeSocketUrl,
   saveTranscript: saveVoiceTranscript,
+  saidText: (threadId, id) => {
+    const message = voiceTranscript.message(threadId, id);
+    return message?.cut ? message.text : null;
+  },
   currentOrbStyle: currentVoiceOrbStyle,
   playHaptic: playVoiceHaptic,
   linkToPath: linkToMatterPath,
@@ -105,6 +110,23 @@ const controller = createVoiceModeController({
   devRuntimeUrl: DEV_RUNTIME_URL,
   devInject: DEV_INJECT,
   devSilent: DEV_SILENT,
+});
+
+// What is said in a chat shows in it as it is said. A bot is sent the words themselves instead.
+controller.subscribe(() => {
+  const { runtime, scope } = controller.getSnapshot();
+  const last = runtime.turns.at(-1);
+  voiceTranscript.update({
+    threadId: scope?.expectedBotId ? null : (scope?.threadId ?? null),
+    turns: runtime.turns.map((turn) => ({ ...turn, id: controller.transcriptId(turn) })),
+    replying:
+      last?.role === "assistant" &&
+      (runtime.status === "thinking" || runtime.status === "speaking"),
+    speaking: runtime.status === "speaking",
+    interrupted: runtime.interrupted,
+    liveText: runtime.liveTranscript,
+    failed: runtime.error !== null,
+  });
 });
 
 if (native) {

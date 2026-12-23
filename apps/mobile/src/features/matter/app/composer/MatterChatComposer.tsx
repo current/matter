@@ -1,3 +1,4 @@
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { isMatterBotFamilyThread, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -32,6 +33,8 @@ export interface MatterChatComposerProps {
   readonly hidden: boolean;
   /** The card fills its parent's height, a pad the field sits at the top of (the tabletop deck). */
   readonly grow?: boolean;
+  /** The chat's jump button, which Voice Mode draws on its own stage while it runs here. */
+  readonly jump?: { readonly pill: ChatScrollState["pill"]; readonly onPress: () => void };
   /** Home's card alone, without the line over it: the height a chat's dock opens with. */
   readonly onCardLayout?: (height: number) => void;
   /** The message is on its way: the thread it went to, which on Home is the new one. */
@@ -136,6 +139,9 @@ function ThreadComposerBody(
         <VoiceChatStage
           environmentId={String(props.environmentId)}
           threadId={String(props.threadId)}
+          pad={props.grow === true}
+          pill={props.jump?.pill ?? null}
+          onJumpToLatest={props.jump?.onPress ?? (() => undefined)}
         />
       )}
       <ComposerCard

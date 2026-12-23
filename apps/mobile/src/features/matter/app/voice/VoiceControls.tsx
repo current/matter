@@ -163,7 +163,7 @@ export function useVoiceStateLabel(snapshot: VoiceModeSnapshot): string {
 }
 
 /** Whether the label shows when motion is on: only for what the orb can't say by itself. */
-function labelNeeded(snapshot: VoiceModeSnapshot): boolean {
+export function voiceStateNeedsWords(snapshot: VoiceModeSnapshot): boolean {
   const { view, runtime } = snapshot;
   return (
     runtime.paused ||
@@ -208,13 +208,17 @@ export function voiceOrbStill(snapshot: VoiceModeSnapshot): boolean {
  */
 export function VoiceStateAction(props: {
   readonly snapshot: VoiceModeSnapshot;
-  /** Words alone, for a row as tall as its text. */
-  readonly plain?: boolean;
+  /** Beside the buttons in a chat's bar, whose height and words stay a bar's at any text size. */
+  readonly bar?: boolean;
 }) {
   const gt = useGT();
   const { view, runtime } = props.snapshot;
   const approval = runtime.pendingApproval;
-  const action = runtime.paused
+  const action: {
+    readonly label: string;
+    readonly name?: string;
+    readonly run: () => void;
+  } | null = runtime.paused
     ? { label: gt`Resume`, run: resumeVoiceMode }
     : view.state === "no-permission"
       ? { label: gt`Open Settings`, run: () => void Linking.openSettings() }
@@ -225,41 +229,110 @@ export function VoiceStateAction(props: {
           : view.pendingLaunch
             ? { label: gt`Cancel`, run: cancelVoiceLaunch }
             : voiceSpeechStoppable(props.snapshot)
-              ? { label: gt`Stop speaking`, run: stopVoiceSpeech }
+              ? {
+                  label: props.bar ? gt`Stop` : gt`Stop speaking`,
+                  name: gt`Stop speaking`,
+                  run: stopVoiceSpeech,
+                }
               : null;
   if (!action) return null;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={action.name ?? action.label}
       onPress={() => {
         tapHaptic();
         action.run();
       }}
-      hitSlop={props.plain ? 12 : { top: 8, bottom: 8, left: 6, right: 6 }}
-      style={({ pressed }) => [props.plain ? null : styles.action, { opacity: pressed ? 0.6 : 1 }]}
+      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+      style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
     >
-      <MText variant="subheadline" weight="600" color="label" numberOfLines={1}>
+      <MText
+        variant="subheadline"
+        weight="600"
+        color="label"
+        numberOfLines={1}
+        maxFontSizeMultiplier={props.bar ? VOICE_BAR_TEXT_SCALE : undefined}
+      >
         {action.label}
       </MText>
     </Pressable>
   );
 }
 
+/** How far words in a chat's Voice Mode bar and on its tasks' buttons grow, as a system bar's do. */
+export const VOICE_BAR_TEXT_SCALE = 1.5;
+
+/** How long a task that ended well stays listed, long enough to read that it did. */
+const WORK_DONE_MS = 6_000;
+const endedAt = new Map<string, number>();
+
+/** The session's tasks worth a row: the ones going, waiting or failed, and any that just ended. */
+export function useShownVoiceWork(
+  items: ReadonlyArray<VoiceRuntimeWorkItem>,
+): ReadonlyArray<VoiceRuntimeWorkItem> {
+  const [now, setNow] = useState(() => Date.now());
+  const ended = items.filter((item) => item.status === "completed" || item.status === "cancelled");
+  const next = Math.min(
+    ...ended.flatMap((item) => {
+      const until = (endedAt.get(item.taskId) ?? now) + WORK_DONE_MS;
+      return until > now ? [until] : [];
+    }),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- notes when each task ended, and wakes once the next one has been read
+  useEffect(() => {
+    for (const item of items) {
+      if (item.status !== "completed" && item.status !== "cancelled") endedAt.delete(item.taskId);
+      else if (!endedAt.has(item.taskId)) endedAt.set(item.taskId, Date.now());
+    }
+    if (next === Infinity) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(50, next - Date.now()));
+    return () => clearTimeout(timer);
+  }, [items, next]);
+  return items.filter(
+    (item) => !ended.includes(item) || (endedAt.get(item.taskId) ?? now) + WORK_DONE_MS > now,
+  );
+}
+
+const WORK_GAP = 6;
+const WORK_ROW_PADDING = 8;
+
+/** A task row's height before one has been measured: its name over its state. */
+export function voiceWorkRowHeight(fontScale: number): number {
+  return Math.ceil(2 * WORK_ROW_PADDING + (20 + 16) * Math.max(fontScale, 1));
+}
+
 /**
- * Compact tray of active/recent background jobs with independent per-job cancellation (`taskId`)
- * and chat-open for approval/question cards. Exposes all up to 4 concurrent jobs cleanly and
- * scrolls within `maxHeight` when bounded so it never overlaps the orb or controls.
+ * How tall the tray stands in the room it is offered: every row when they fit, else whole rows and
+ * part of the next, so it reads as a list that scrolls. 0 when not even one fits.
+ */
+export function voiceWorkTrayHeight(count: number, room: number, row: number): number {
+  const step = row + WORK_GAP;
+  const whole = count * step - WORK_GAP;
+  if (count === 0 || room < row) return 0;
+  if (whole <= room) return whole;
+  const rows = Math.max(1, Math.floor((room - row * 0.4) / step));
+  return rows === 1 && room < step + row * 0.4 ? row : Math.round(rows * step + row * 0.4);
+}
+
+/**
+ * The session's background tasks, each with its own Cancel, or Open chat while it waits on you.
+ * `room` is all the height the screen can give it.
  */
 export function VoiceWorkTray(props: {
   readonly items: ReadonlyArray<VoiceRuntimeWorkItem>;
   readonly cancellingTaskIds?: ReadonlyArray<string>;
-  readonly maxHeight?: number;
+  readonly room: number;
 }) {
   const gt = useGT();
-  if (props.items.length === 0) return null;
+  const { fontScale } = useWindowDimensions();
+  const [measured, setMeasured] = useState<{ scale: number; height: number } | null>(null);
   const cancellingTaskIds = props.cancellingTaskIds ?? [];
   const visible = selectVisibleVoiceWorkItems(props.items, 4);
-  const rows = visible.map((item) => {
+  const rowHeight = measured?.scale === fontScale ? measured.height : voiceWorkRowHeight(fontScale);
+  const height = voiceWorkTrayHeight(visible.length, props.room, rowHeight);
+  if (height === 0) return null;
+  const rows = visible.map((item, index) => {
     const status = effectiveVoiceWorkStatus(item, cancellingTaskIds);
     const canCancel = status === "queued" || status === "running";
     const needsInput =
@@ -281,69 +354,103 @@ export function VoiceWorkTray(props: {
                 : status === "completed"
                   ? gt`Done`
                   : gt`Failed`;
+    const name = item.summary.trim();
+    const action = needsInput
+      ? {
+          label: gt`Open chat`,
+          name: name ? gt`Open chat, ${{ task: name }}` : gt`Open chat`,
+          run: () => {
+            openVoiceApprovalChat({
+              environmentId: item.environmentId,
+              threadId: item.threadId,
+              runId: item.runId,
+              requestId: item.requestId,
+            });
+          },
+        }
+      : canCancel
+        ? {
+            label: gt`Cancel`,
+            name: name ? gt`Cancel ${{ task: name }}` : gt`Cancel task`,
+            run: () => cancelVoiceWork(item.taskId),
+          }
+        : null;
     return (
-      <View key={item.taskId} style={styles.workRow}>
-        <View style={styles.workCopy}>
-          <MText variant="footnote" weight="600" color="label" numberOfLines={1}>
-            {statusLabel}
+      <View
+        key={item.taskId}
+        style={styles.workRow}
+        onLayout={
+          index === 0
+            ? (event) => {
+                const { height: tall } = event.nativeEvent.layout;
+                setMeasured((last) =>
+                  last?.scale === fontScale && last.height === tall
+                    ? last
+                    : { scale: fontScale, height: tall },
+                );
+              }
+            : undefined
+        }
+      >
+        <View
+          accessible
+          accessibilityLabel={name ? `${name}, ${statusLabel}` : statusLabel}
+          style={styles.workCopy}
+        >
+          <MText variant="subheadline" weight="600" color="label" numberOfLines={1}>
+            {name || statusLabel}
           </MText>
-          {item.summary ? (
-            <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
-              {item.summary}
+          {name ? (
+            <MText
+              variant="caption1"
+              color={
+                status === "needsInput"
+                  ? "label"
+                  : status === "failed"
+                    ? "errorInk"
+                    : "secondaryInk"
+              }
+              numberOfLines={1}
+            >
+              {statusLabel}
             </MText>
           ) : null}
         </View>
-        {needsInput ? (
+        {action ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt`Open chat`}
+            accessibilityLabel={action.name}
             onPress={() => {
               tapHaptic();
-              openVoiceApprovalChat({
-                environmentId: item.environmentId,
-                threadId: item.threadId,
-                runId: item.runId,
-                requestId: item.requestId,
-              });
+              action.run();
             }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <MText variant="footnote" weight="600" color="label">
-              {gt`Open chat`}
-            </MText>
-          </Pressable>
-        ) : canCancel ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Cancel task`}
-            onPress={() => {
-              tapHaptic();
-              cancelVoiceWork(item.taskId);
-            }}
-            style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <MText variant="footnote" weight="600" color="label">
-              {gt`Cancel`}
+            <MText
+              variant="footnote"
+              weight="600"
+              color="label"
+              maxFontSizeMultiplier={VOICE_BAR_TEXT_SCALE}
+            >
+              {action.label}
             </MText>
           </Pressable>
         ) : null}
       </View>
     );
   });
-  if (props.maxHeight !== undefined) {
-    return (
-      <ScrollView
-        style={[styles.workTrayScroll, { maxHeight: props.maxHeight }]}
-        contentContainerStyle={styles.workTray}
-        showsVerticalScrollIndicator
-        nestedScrollEnabled
-        bounces={false}
-      >
-        {rows}
-      </ScrollView>
-    );
-  }
-  return <View style={styles.workTray}>{rows}</View>;
+  return (
+    <ScrollView
+      style={[styles.workTrayScroll, { height }]}
+      contentContainerStyle={styles.workTray}
+      showsVerticalScrollIndicator
+      nestedScrollEnabled
+      bounces={false}
+    >
+      {rows}
+    </ScrollView>
+  );
 }
 
 /** VoiceOver is on, read live, so Voice Mode can say in words what the orb shows. */
@@ -382,7 +489,7 @@ export function VoiceStateLine(props: {
   const reader = useScreenReader();
   const { fontScale } = useWindowDimensions();
   const label = useVoiceStateLabel(props.snapshot);
-  const needed = labelNeeded(props.snapshot);
+  const needed = voiceStateNeedsWords(props.snapshot);
   const shown = reduced || reader || needed;
   const { view } = props.snapshot;
   const tone = view.state === "error" || view.state === "no-permission" ? "red" : "secondaryLabel";
@@ -566,7 +673,9 @@ function FollowingScroll(props: {
           setOverflows(height > box.current + 1);
           // A new caption starts at the top again.
           if (props.empty || height <= box.current + 1) following.current = true;
-          if (following.current) ref.current?.scrollToEnd({ animated: !reduced });
+          // A page's lines glide up; a chat's two-line caption would be read mid-glide, cut in half.
+          if (following.current)
+            ref.current?.scrollToEnd({ animated: !reduced && props.ground === "page" });
         }}
       >
         {props.children}
@@ -596,28 +705,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: MatterColors.fill,
   },
-  workTrayScroll: {
-    alignSelf: "stretch",
-  },
-  workTray: {
-    alignSelf: "stretch",
-    gap: 5,
-    paddingTop: 4,
-  },
+  workTrayScroll: { alignSelf: "stretch", flexGrow: 0 },
+  workTray: { alignSelf: "stretch", gap: WORK_GAP },
   workRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: WORK_ROW_PADDING,
     borderRadius: 12,
     backgroundColor: MatterColors.fill,
   },
-  workCopy: {
-    flex: 1,
-    gap: 2,
-  },
+  workCopy: { flex: 1 },
   workChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,

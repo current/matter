@@ -835,7 +835,7 @@ export function useComposerController(input: {
         };
       case "voice":
         return {
-          label: botChat ? gt`Start voice` : gt`Voice Mode`,
+          label: gt`Voice Mode`,
           hint: botChat ? gt`Talk hands-free` : gt`Talk with the agent hands-free`,
           disabled: !source.canOperate,
           busy: false,

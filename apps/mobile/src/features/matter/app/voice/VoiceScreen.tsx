@@ -19,9 +19,12 @@ import {
   VoiceStateLine,
   VoiceTranscript,
   VoiceWorkTray,
+  useShownVoiceWork,
   voiceOrbStill,
   voiceSpeechStoppable,
   voiceStateNeedsYou,
+  voiceWorkRowHeight,
+  voiceWorkTrayHeight,
 } from "./VoiceControls";
 import { opticalTop, voiceLayout, voiceOrbSize } from "./voiceLayout";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
@@ -150,14 +153,23 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const captionHeight = CAPTION_LINES * 25 * scale;
   const stateRoom = STATE_ROOM * scale;
   const pairRoom = CONTROL + 12 + ACTION_ROOM * scale;
-  const hasWork = snapshot.runtime.workItems.length > 0;
-  const visibleWorkCount = Math.min(snapshot.runtime.workItems.length, 4);
-  const desiredWorkTrayHeight = hasWork
-    ? Math.ceil(
-        (visibleWorkCount * WORK_TRAY_ROW + Math.max(0, visibleWorkCount - 1) * WORK_TRAY_GAP + 8) *
-          scale,
-      )
-    : 0;
+  const work = useShownVoiceWork(snapshot.runtime.workItems);
+  const workCount = Math.min(work.length, 4);
+  const workRow = voiceWorkRowHeight(window.fontScale);
+  const tray = (room: number) => (
+    <VoiceWorkTray
+      items={work}
+      cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+      room={room}
+    />
+  );
+  // The page's ground also stands under the Duo's side bar, whose strip the page is laid out beside.
+  const backdrop = (
+    <View
+      pointerEvents="none"
+      style={[styles.backdrop, { left: -insets.left, right: -insets.right }]}
+    />
+  );
   // Bot chats show the bot's own expressive face; ordinary sessions keep the native orb.
   const orb = (size: number) =>
     bot && bot.bot.avatar.kind === "mascot" ? (
@@ -189,18 +201,9 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     );
     const group = size + stateRoom + lines * line;
     const lowerHeight = Math.max(0, frame.height - fold.end - inset.bottom);
-    const tabletopTrayMaxHeight = hasWork
-      ? Math.max(
-          WORK_TRAY_MIN,
-          Math.min(
-            Math.max(WORK_TRAY_MIN, Math.round(lowerHeight - pairRoom - 28)),
-            Math.ceil(160 * scale),
-            desiredWorkTrayHeight,
-          ),
-        )
-      : 0;
     return (
       <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
+        {backdrop}
         <View
           style={[
             styles.stack,
@@ -223,14 +226,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
             { top: fold.end, bottom: inset.bottom, left: inset.left, right: inset.right },
           ]}
         >
-          {hasWork ? (
-            <View style={styles.tabletopTray}>
-              <VoiceWorkTray
-                items={snapshot.runtime.workItems}
-                cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
-                maxHeight={tabletopTrayMaxHeight}
-              />
-            </View>
+          {workCount > 0 ? (
+            <View style={styles.tabletopTray}>{tray(lowerHeight - pairRoom - 28)}</View>
           ) : null}
           <PairedControls snapshot={snapshot} />
         </View>
@@ -255,18 +252,9 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     const pairFoot = top + size + stateRoom + CONTROL;
     const pageBottom = Math.max(inset.bottom, frame.height - pairFoot - FOOT_DESCENT);
     const trailingHeight = Math.max(0, frame.height - inset.top - pageBottom);
-    const bookTrayMaxHeight = hasWork
-      ? Math.max(
-          WORK_TRAY_MIN,
-          Math.min(
-            Math.round(trailingHeight * 0.36),
-            Math.ceil(160 * scale),
-            desiredWorkTrayHeight,
-          ),
-        )
-      : 0;
     return (
       <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
+        {backdrop}
         <View
           style={[
             styles.stack,
@@ -295,13 +283,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
           <View style={styles.transcriptFill}>
             <VoiceTranscript snapshot={snapshot} />
           </View>
-          {hasWork ? (
-            <VoiceWorkTray
-              items={snapshot.runtime.workItems}
-              cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
-              maxHeight={bookTrayMaxHeight}
-            />
-          ) : null}
+          {workCount > 0 ? tray(trailingHeight * 0.5) : null}
         </View>
       </View>
     );
@@ -314,14 +296,12 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const column = Math.min(frame.width - inset.left - inset.right, 440);
   const middle = frame.height - inset.top - inset.bottom;
   const baseBelow = stateRoom + captionHeight + PAIR_GAP + pairRoom;
-  const availableForTray = Math.max(WORK_TRAY_MIN, middle - 120 - baseBelow - 24);
-  const phoneTrayMaxHeight = hasWork
-    ? Math.max(
-        WORK_TRAY_MIN,
-        Math.min(availableForTray, Math.round(middle * 0.24), desiredWorkTrayHeight),
-      )
-    : 0;
-  const workRoom = hasWork ? phoneTrayMaxHeight + WORK_TRAY_MARGIN : 0;
+  const trayHeight = voiceWorkTrayHeight(
+    workCount,
+    Math.max(workRow, Math.min(middle - 120 - baseBelow - 24, middle * 0.3)),
+    workRow,
+  );
+  const workRoom = trayHeight > 0 ? trayHeight + WORK_TRAY_MARGIN : 0;
   const below = baseBelow + workRoom;
   // A little under the pages' share of the width, so the sphere leaves the words room to lead.
   const size = voiceOrbSize({ width: column * 0.88, height: middle - below - 48 }, 0.8);
@@ -330,6 +310,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const shown = size + below - ACTION_ROOM * scale;
   return (
     <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
+      {backdrop}
       {/* At the largest text sizes the orb and words scroll; Mute and End stay put under them. */}
       <ScrollView
         bounces={false}
@@ -346,14 +327,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         <View style={styles.caption}>
           <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
         </View>
-        {hasWork ? (
-          <View style={[styles.caption, styles.phoneTray]}>
-            <VoiceWorkTray
-              items={snapshot.runtime.workItems}
-              cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
-              maxHeight={phoneTrayMaxHeight}
-            />
-          </View>
+        {workCount > 0 ? (
+          <View style={[styles.caption, styles.phoneTray]}>{tray(trayHeight)}</View>
         ) : null}
       </ScrollView>
       <View style={{ paddingTop: PAIR_GAP, paddingBottom: inset.bottom }}>
@@ -467,14 +442,16 @@ const FOOT_DESCENT = 8;
 const CAPTION_LINES = 3;
 /** The row under paired controls: an action capsule, or the route. */
 const ACTION_ROOM = 44;
-/** Compact work tray geometry used to reserve height without overlapping the orb or controls. */
-const WORK_TRAY_ROW = 44;
-const WORK_TRAY_GAP = 5;
 const WORK_TRAY_MARGIN = 10;
-const WORK_TRAY_MIN = 52;
 
 const styles = StyleSheet.create({
   ground: { flex: 1, backgroundColor: MatterColors.background },
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    backgroundColor: MatterColors.background,
+  },
   region: {
     position: "absolute",
     alignItems: "center",
