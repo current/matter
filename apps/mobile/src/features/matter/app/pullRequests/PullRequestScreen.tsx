@@ -15,7 +15,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { relativeTime } from "../../relativeTime";
+import { isJustNow, relativeTime } from "../../relativeTime";
 import { composerPullRequests } from "../../../../state/pull-requests";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { usePullToRefresh } from "../../../../state/use-pull-to-refresh";
@@ -289,7 +289,9 @@ function PullRequestHeader(props: {
   const look = PULL_REQUEST_STATE_LOOK[state];
   const stateLabel = pullRequestStateLabel(state, m);
   const author = pr.author?.login ?? gt`Unknown author`;
-  const updated = relativeTime(pr.updatedAt, props.now, m);
+  const updated = isJustNow(pr.updatedAt, props.now)
+    ? gt`updated just now`
+    : gt`updated ${{ time: relativeTime(pr.updatedAt, props.now, m) }} ago`;
   return (
     <View
       style={[styles.header, { paddingLeft: margins.left + 16, paddingRight: margins.right + 16 }]}
@@ -320,9 +322,7 @@ function PullRequestHeader(props: {
         {`${pr.headBranch} → ${pr.baseBranch}`}
       </MText>
       <MText variant="subheadline" color="secondaryLabel">
-        {[author, gt`updated ${{ time: updated }} ago`, props.machine]
-          .filter(Boolean)
-          .join("\u00a0· ")}
+        {[author, updated, props.machine].filter(Boolean).join("\u00a0· ")}
       </MText>
     </View>
   );

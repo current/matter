@@ -1,6 +1,7 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import type { PullRequestChangeBreakdown } from "@t3tools/contracts";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { diffStatText } from "~/lib/diffStatText.matter";
 
 const KIND_LABELS = {
   code: msg({ context: "kind of changed file" })`Code`,
@@ -62,8 +63,7 @@ function BreakdownRow({
   return (
     <>
       <span className="font-sans">
-        {label}{" "}
-        <span className="sr-only">{gt`${{ additions }} additions, ${{ deletions }} deletions`}</span>
+        {label} <span className="sr-only">{diffStatText(gt, additions, deletions)}</span>
       </span>
       <span aria-hidden="true" className="text-right text-diff-addition-foreground">
         +{formatCount(additions)}
