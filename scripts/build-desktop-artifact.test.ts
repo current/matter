@@ -1166,4 +1166,32 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
     ),
   );
+
+  it.effect("brands macOS Info.plist usage descriptions and protocol name as Matter", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.1.18-nightly.20261223.1001",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      const mac = config.mac as {
+        extendInfo: Record<string, unknown>;
+        protocols: Array<{ name: string; schemes: string[] }>;
+      };
+      const usageDescriptions = Object.entries(mac.extendInfo).filter(([key]) =>
+        key.endsWith("UsageDescription"),
+      );
+      assert.isNotEmpty(usageDescriptions);
+      for (const [key, value] of usageDescriptions) {
+        assert.isString(value, key);
+        assert.include(value as string, "Matter", key);
+        assert.notInclude(value as string, "T3 Code", key);
+      }
+      assert.equal(mac.protocols[0]?.name, "Matter");
+    }),
+  );
 });
