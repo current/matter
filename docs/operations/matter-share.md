@@ -64,8 +64,8 @@ Local runs have no limits on memory or processor time, so these are only known o
 
 1. **The largest upload.** Share an HTML page with about 2.9 MB of pictures in it, which uploads about 7 MB, then open it. Send one of just under 12 MB too, the most the service takes. Both must answer 200, and the Worker's **Metrics → Errors by outcome** must show no `Exceeded memory limit` and no `Exceeded CPU limit`. A Worker and an object have 128 MB each.
 2. **Processor time.** Read the CPU time of those requests, and of an ordinary page, under **Metrics**. The numbers to compare with are under [Limits](#which-plan).
-3. **Slow connections.** Upload a page at a few bytes a second (`curl --limit-rate`), and open the largest page and stop reading it. In the metrics of the Durable Objects, the duration must not grow while either one waits. The upload must end with 503 after a minute.
-4. **Many readers at once.** Open the largest page from about 20 slow connections together. Other pages must still open.
+3. **Slow connections.** Upload a page at a few bytes a second (`curl --limit-rate`), and open the largest page and stop reading it. In the metrics of the Durable Objects, the duration must not grow while either one waits. The upload must end with 503 after a minute. One that sends its headers and then nothing must end with 503 after about 5 seconds, unless Cloudflare refuses it earlier.
+4. **Many large pages at once.** Share ten different pages with about 2.9 MB of pictures each, from four accounts, since a new one has room for three. Open all ten from slow connections and hold them open together. Readers of the same page share one copy of it in memory, so ten readers of one page would not show a problem. Other pages must still open, and there must be no `Exceeded memory limit`.
 5. **Space.** `admin space` must show what the pages shared so far were given, and `of` must be what `SPACE_BYTES` says.
 6. **A full service.** Deploy once with `SPACE_BYTES` at 65536. The first account can share a small page, a second account's is refused as full, and stopping the first one works. Then deploy again with the real value.
 
@@ -82,17 +82,32 @@ pnpm --filter @t3tools/share admin disable-account <account>
 
 `reports` lists each reported page once, with how many reports it has and the newest five. A page keeps up to 20 and an account 200, and past that the page with the most gives one up, so junk about some pages never hides another. Reports go when their page ends.
 
-Run `admin` alone for every command. A page that is turned off stops opening at once and can't be published again. Its owner still sees it as shared in Matter until the next edit, which says why it failed.
+Run `admin` alone for every command. A page that is turned off stops opening at once and can't be published again. The pages of an account that is turned off end for good after 30 days, which `admin account <account>` shows as `pagesEndAt`. `enable-account` brings them back until then. Its owner still sees it as shared in Matter until the next edit, which says why it failed.
 
 ## Limits
 
-One account can have 100 pages and 50 MB, publish 120 times an hour and 600 times a day. Space counts the page as stored, which is about three times what its author wrote, because it also holds the source and the download. They are in `LIMITS` in `infra/share/src/env.ts`.
+One account can have 100 pages and 50 MB, but only 20 MB in the week after it first shares a page. It can publish 120 times an hour and 600 times a day. Space counts the page as stored, which is about three times what its author wrote, because it also holds the source and the download. They are in `LIMITS` in `infra/share/src/env.ts`.
 
 On the Workers free plan a visit costs one Worker request and one Durable Object request, and each has 100,000 a day. A visit reads the stored page back and renders nothing. Publishing or ending a page writes about five rows out of 100,000 a day. Visits, lists and refused requests write none. Past a limit Cloudflare refuses requests until midnight UTC: pages don't open, publishing fails and Matter says so. Nothing is billed.
 
-Durable Objects also have 13,000 GB-seconds a day, which is about 29 hours of one object at work. So the Worker does all the waiting: it takes an upload whole, within a minute, before it calls the account's object, and takes a page whole from its object before the visitor gets the first byte.
+Durable Objects also have 13,000 GB-seconds a day, which is about 29 hours of one object at work. So the Worker does all the waiting: it takes an upload whole before the account's object gets it, and takes a page whole from its object before the visitor gets the first byte. An upload has a minute, and ends early when nothing comes for 5 seconds. Uploads still arriving can hold 48 MB of a Worker's memory together and 16 MB for one account, counting only what has arrived. An account that is turned off is refused before its upload is read.
 
-All pages together have 5 GB. New pages and larger edits stop at 4 GB (`SPACE_BYTES` in `wrangler.jsonc`), because ending a page has to write too and can't once the storage is full. Accounts get space in steps that double, from 64 KB, so `admin space` shows up to twice what is stored. An address that ended keeps an 8 KB marker for good, so nobody can publish there again, and it counts. Ending a page deletes the page first and writes the marker after that.
+All pages together have 5 GB. New pages and larger edits stop at 4 GB (`SPACE_BYTES` in `wrangler.jsonc`), because ending a page has to write too and can't once the storage is full. Accounts get space in steps, by the megabyte once they have more than one, so `admin space` shows a little more than is stored. An address that ended keeps an 8 KB marker for good, so nobody can publish there again, and it counts. Ending a page deletes the page first and writes the marker after that.
+
+### When space runs low
+
+About 75 accounts that use all they may, or 190 new ones, fill the 4 GB. Then nobody can share a new page, so have something tell you well before that. `admin space 75` fails when more than 75% is given out. Run it every hour on a machine that is always on and mails what its scheduled jobs print, such as the relay's:
+
+```sh
+# crontab -e, with MAILTO, MATTER_SHARE_ADMIN_TOKEN and the path to a checkout set at the top
+17 * * * * cd "$MATTER" && out=$(pnpm --filter @t3tools/share admin space 75 2>&1) || echo "$out"
+```
+
+It also reports when the service doesn't answer. Test it once with `admin space 0`. When it reports:
+
+1. `admin space` lists the 20 accounts that have the most, and `admin account <account>` lists what one shares.
+2. Turn off the ones that abuse it. `disable-account` keeps their space for 30 days. To have it at once, run `delete-account` after it: that ends every page for good, and the account stays off.
+3. If the accounts are honest, move to Workers Paid and raise `SPACE_BYTES`.
 
 ### Which plan
 
@@ -102,9 +117,9 @@ Cloudflare gives [a request 10 ms of processor time on the free plan](https://de
 
 | Page                       | Upload | Publish, Worker only | Publish, with the objects | Open, with the objects |
 | -------------------------- | ------ | -------------------- | ------------------------- | ---------------------- |
-| a page of text             | 10 KB  | 0.8 ms               | 1.8 ms                    | 0.5 ms                 |
-| a 255 KB table             | 0.8 MB | 1.8 ms               | 6 ms                      | 0.8 ms                 |
-| 2.9 MB of pictures in HTML | 6.9 MB | 10.5 ms              | 58 ms                     | 5 ms                   |
+| a page of text             | 10 KB  | 0.9 ms               | 2.5 ms                    | 0.6 ms                 |
+| a 255 KB table             | 0.8 MB | 1.8 ms               | 8 ms                      | 0.9 ms                 |
+| 2.9 MB of pictures in HTML | 6.9 MB | 9.5 ms               | 70 ms                     | 6 ms                   |
 
 A page near the 12 MB limit takes longer in proportion. Cloudflare's own numbers can differ, which is why the check above reads them there. Workers Paid is 5 dollars a month and also lifts the daily ceilings. It bills what passes the included amounts, so set a [spending limit](https://developers.cloudflare.com/workers/platform/spend-management/) with it. Storage has no fixed end there, so raise `SPACE_BYTES` when `admin space` comes near it. Check Cloudflare's current prices first.
 
