@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { VoiceBeam } from "voice-glow";
 
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { linearGlowLevel } from "~/matterDictationGlow";
 
 const STILL_LEVEL = 0.3;
 const STILL_AFTER_MS = 1_200;
@@ -18,6 +19,7 @@ export default function MatterDictationGlowBeam(props: {
   settled?: boolean;
   /** Holds the last frame. */
   held?: boolean;
+  /** How high the light stands now, 0–1, drawn as given: any easing is the caller's. */
   level: () => number;
   /** The composer's width in px, which the glow is sized to. */
   width: number;
@@ -45,10 +47,12 @@ export default function MatterDictationGlowBeam(props: {
       theme={props.theme}
       active={props.active}
       paused={hidden || props.held === true || still}
-      level={reducedMotion ? STILL_LEVEL : props.level}
-      attack={reducedMotion ? 0.01 : 0.22}
-      release={0.7}
-      idle={props.settled ? 0.3 : 0.2}
+      level={reducedMotion ? STILL_LEVEL : () => linearGlowLevel(props.level())}
+      attack={0}
+      release={0}
+      threshold={0}
+      idle={props.settled ? 0.3 : 0.16}
+      reach={props.theme === "light" ? 2.3 : 1.7}
       flow={props.settled ? 0 : 48}
       lobeSpacing={0.85 * stretch}
       glowWidth={0.65 * stretch}

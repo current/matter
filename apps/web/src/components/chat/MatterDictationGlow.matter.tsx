@@ -4,10 +4,9 @@ import { XIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { observeResize } from "~/lib/observeResize";
-import { dictationGlowLevel } from "~/matterDictationGlow";
+import { createDictationGlowFollower } from "~/matterDictationGlow";
 import { useVoiceTranscriptionDestination } from "~/speech/useEnvironmentSpeechInput";
 import {
-  SILENT_LEVEL_HISTORY,
   useRetainedVoiceInputSession,
   useVoiceInputSessionSnapshot,
 } from "~/speech/voiceInputSession";
@@ -59,11 +58,12 @@ function DictationGlowLayer({
 }: GlowProps & { active: boolean }) {
   const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
   const { target } = useVoiceInputSessionSnapshot(session);
-  const history =
-    phase === "recording" && session !== null && target?.ownerKey === ownerKey
-      ? session.getLevelHistory()
-      : SILENT_LEVEL_HISTORY;
-  const level = () => dictationGlowLevel(history[history.length - 1] ?? 0);
+  const hears = phase === "recording" && session !== null && target?.ownerKey === ownerKey;
+  const [follow] = useState(createDictationGlowFollower);
+  const level = () => {
+    const heard = hears ? session.getActivity() : null;
+    return follow(heard?.level ?? 0, heard?.levels ?? -1, performance.now());
+  };
   const [width, setWidth] = useState(0);
   const measure = (element: HTMLDivElement | null) =>
     element ? observeResize(element, () => setWidth(element.clientWidth)) : undefined;
