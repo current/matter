@@ -33,6 +33,7 @@ import {
   RunAttemptId,
   NodeId,
   ThreadId,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -113,6 +114,7 @@ import {
 } from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import { claudeCloudTurnContext } from "../cloud/claudeCloudTurnContext.ts";
+import { prepareClaudeCloudWorkspace } from "../cloud/threads/claudeCloudThreadBackend.ts";
 import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -2047,7 +2049,7 @@ export const layer: Layer.Layer<
       const slashCommand = isSlashCommandMessage(providerMessage);
       const goalDriver =
         session.driver === "codex" ||
-        session.driver === "claudeAgent" ||
+        isClaudeCodeDriver(session.driver) ||
         session.providerSession.capabilities.turns.supportsNativeGoals === true;
       const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
       const followUp = resumeSource ?? run;
@@ -4129,6 +4131,7 @@ export const layer: Layer.Layer<
         return yield* Effect.gen(function* () {
           // Storage cleanup removes worktrees under the same lease. Only startup
           // holds it; the provider turn runs after it is released.
+          yield* prepareClaudeCloudWorkspace(input.threadId, input.runId);
           let { thread } = yield* projectionStore.getThreadRecords(input.threadId, []);
           let admission;
           if (input.launchSlot && isDelegatedAppThread(thread)) {

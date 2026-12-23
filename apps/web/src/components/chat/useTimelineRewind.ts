@@ -25,7 +25,7 @@ import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-check
 import { type ChatMessage } from "../../types";
 import { newThreadId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { threadEnvironment } from "../../state/threads";
 import { waitForThreadShell } from "../../state/entities";
 import { openRevertConfirm } from "./ChatOverlayHosts";
@@ -36,6 +36,8 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { rewindToMessage } from "./chatViewSend";
 import { makeThreadErrorSetter } from "../ChatView.logic";
+import { createNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { openChatLike } from "./editInNewChat.matter";
 interface TimelineRewindInput {
   readonly environmentId: EnvironmentId;
   readonly routeThreadRef: ScopedThreadRef;
@@ -48,6 +50,8 @@ interface TimelineRewindInput {
   readonly isSendBusy: boolean;
   readonly isRevertingCheckpoint: boolean;
   readonly supportsConversationRollback: boolean;
+  /** The provider can't rewind: editing a message opens it in a fork of what came before. */
+  readonly editsInNewChat: boolean;
   readonly activeEnvironmentUnavailable: boolean;
   readonly activeEnvironmentUnavailableLabel: string | null;
   readonly promptRef: { current: string };
@@ -74,6 +78,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     isSendBusy,
     isRevertingCheckpoint,
     supportsConversationRollback,
+    editsInNewChat,
     activeEnvironmentUnavailable,
     activeEnvironmentUnavailableLabel,
     promptRef,
@@ -95,6 +100,81 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     reportFailure: false,
   });
 
+  const restoreForEditing = (
+    threadId: ThreadId,
+    message: ChatMessage,
+    draftTarget: ScopedThreadRef | DraftId,
+  ) =>
+    rewindToMessage({
+      message,
+      environmentId,
+      routeThreadRef,
+      threadId,
+      turnCount: 0,
+      restoreFiles: false,
+      checkpoint: undefined,
+      draftTarget,
+      composerHasPendingAttachments: false,
+      createAssetUrl: createAttachmentAssetUrl,
+      forked: true,
+      revertThreadCheckpoint,
+    });
+
+  const onForkFromRun = async (
+    input: {
+      readonly sourceThreadId: ThreadId;
+      readonly runId: RunId;
+    },
+    /** A message to put back in the fork's composer, for editing. */
+    edited?: ChatMessage,
+  ) => {
+    if (!activeThread || activeEnvironmentUnavailable) return;
+    const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
+    const targetThreadId = newThreadId();
+    const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
+    const result = await forkThreadFromRun({
+      environmentId,
+      input: {
+        sourceThreadId: input.sourceThreadId,
+        targetThreadId,
+        runId: input.runId,
+        title: m(msg`${{ title: activeThread.title }} fork`),
+      },
+    });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        setThreadError(
+          activeThread.id,
+          thrownErrorMessage(error, m) ?? m(msg("Failed to fork this response.")),
+        );
+      }
+      return;
+    }
+    const targetThreadReady = await waitForThreadShell(targetThreadRef);
+    if (!targetThreadReady) {
+      setThreadError(
+        activeThread.id,
+        m(
+          msg(
+            "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
+          ),
+        ),
+      );
+      return;
+    }
+    if (edited) {
+      const restored = await restoreForEditing(activeThread.id, edited, targetThreadRef);
+      if (restored.error !== null) setThreadError(targetThreadId, restored.error);
+    }
+    // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
+    if (router.latestLocation.pathname !== sourcePathname) return;
+    await navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(targetThreadRef),
+    });
+  };
+
   const onRevertToTurnCount = async (
     turnCount: number,
     messageId: MessageId,
@@ -111,7 +191,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     const message = timelineMessages.find((message) => message.id === messageId);
     if (!message || message.role !== "user") return;
 
-    if (!supportsConversationRollback) {
+    if (!supportsConversationRollback && !editsInNewChat) {
       setThreadError(
         activeThread.id,
         m(
@@ -136,6 +216,18 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         activeThread.id,
         m(msg("Interrupt the current turn before reverting checkpoints.")),
       );
+      return;
+    }
+    if (editsInNewChat && turnCount === 0) {
+      const draftId = await openChatLike(activeThread, createNewThreadHandler(router));
+      if (draftId === null) return;
+      const restored = await restoreForEditing(activeThread.id, message, draftId);
+      if (restored.error !== null) setThreadError(activeThread.id, restored.error);
+      return;
+    }
+    if (editsInNewChat) {
+      const run = serverProjection?.runs.find((candidate) => candidate.ordinal === turnCount);
+      if (run) await onForkFromRun({ sourceThreadId: activeThread.id, runId: run.id }, message);
       return;
     }
     if (restoreFiles === undefined) {
@@ -185,52 +277,6 @@ export function useTimelineRewind(input: TimelineRewindInput) {
   };
   const onConfirmRevertStable = useStableCallback(onConfirmRevert);
 
-  const onForkFromRun = async (input: {
-    readonly sourceThreadId: ThreadId;
-    readonly runId: RunId;
-  }) => {
-    if (!activeThread || activeEnvironmentUnavailable) return;
-    const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
-    const targetThreadId = newThreadId();
-    const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
-    const result = await forkThreadFromRun({
-      environmentId,
-      input: {
-        sourceThreadId: input.sourceThreadId,
-        targetThreadId,
-        runId: input.runId,
-        title: m(msg`${{ title: activeThread.title }} fork`),
-      },
-    });
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        setThreadError(
-          activeThread.id,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to fork this response.")),
-        );
-      }
-      return;
-    }
-    const targetThreadReady = await waitForThreadShell(targetThreadRef);
-    if (!targetThreadReady) {
-      setThreadError(
-        activeThread.id,
-        m(
-          msg(
-            "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
-          ),
-        ),
-      );
-      return;
-    }
-    // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
-    if (router.latestLocation.pathname !== sourcePathname) return;
-    await navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(targetThreadRef),
-    });
-  };
   const onForkFromRunStable = useStableCallback(onForkFromRun);
   const onRevertTimelineTurn = (targetTurnCount: number, messageId: MessageId) => {
     void onRevertToTurnCountStable(targetTurnCount, messageId);

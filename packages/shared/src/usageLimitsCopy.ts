@@ -12,7 +12,7 @@ import {
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   type LimitPool,
   type LimitPresentations,
-  providersWithLimits,
+  accountsWithLimits,
   type ResetCreditChoice,
   resetCountdown,
   unshownFailedHubAccounts,
@@ -87,7 +87,7 @@ export function collectLimitNotices(
   const failedAccounts = unshownFailedHubAccounts(presentations);
   for (const presentation of presentations.values()) {
     const environmentLabel = presentation.entry.target.label;
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       const limits = provider.usageLimits;
       // A bare unsupported means the account has no limits; an external usage link shows its message.
       if (

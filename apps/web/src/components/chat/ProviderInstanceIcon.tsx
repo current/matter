@@ -8,7 +8,7 @@ import {
   providerInstanceTabMetrics,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { CLAUDE_CLOUD_DRIVER_KIND, ProviderDriverKind } from "@t3tools/contracts";
 import {
   AnthropicIcon,
   AntigravityIcon,
@@ -21,6 +21,7 @@ import {
 
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
+import { ClaudeCloudMark } from "./ClaudeCloudMark.matter";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import {
   AcpRegistryAgentIcon,
@@ -31,6 +32,7 @@ import {
 const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("codex")]: OpenAI,
   [ProviderDriverKind.make("claudeAgent")]: ClaudeAI,
+  [ProviderDriverKind.make("claudeCloud")]: ClaudeAI,
   [ProviderDriverKind.make("antigravity")]: AntigravityIcon,
   // Text generators, by the service they reach (see textGeneratorBrand).
   [ProviderDriverKind.make("openai")]: OpenAI,
@@ -42,6 +44,7 @@ const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
 const PROVIDER_TEXT_COLOR_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
   [ProviderDriverKind.make("codex")]: "text-black dark:text-white",
   [ProviderDriverKind.make("claudeAgent")]: "text-[#d97757]",
+  [ProviderDriverKind.make("claudeCloud")]: "text-[#d97757]",
   [ProviderDriverKind.make("antigravity")]: "text-[#5b87bf]",
   [ProviderDriverKind.make("openai")]: "text-black dark:text-white",
   [ProviderDriverKind.make("anthropic")]: "text-black dark:text-white",
@@ -51,6 +54,7 @@ const PROVIDER_TEXT_COLOR_BY_PROVIDER: Partial<Record<ProviderDriverKind, string
 
 const BUNDLED_LOGO_COLOR_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
   [ProviderDriverKind.make("claudeAgent")]: "#d97757",
+  [ProviderDriverKind.make("claudeCloud")]: "#d97757",
   [ProviderDriverKind.make("antigravity")]: "#5b87bf",
 };
 
@@ -177,6 +181,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
 
   return (
     <span
+      data-matter-cloud={props.driverKind === CLAUDE_CLOUD_DRIVER_KIND ? "" : undefined}
       className={cn(
         "relative isolate z-30 inline-flex shrink-0 items-center justify-center overflow-visible",
         props.className,
@@ -229,6 +234,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           {props.badgeText ?? providerInstanceInitials(props.displayName)}
         </span>
       )}
+      {props.driverKind === CLAUDE_CLOUD_DRIVER_KIND ? (
+        <ClaudeCloudMark ring={indicatorBackground} />
+      ) : null}
       {initialsTab}
       {!isCustomEndpoint && props.showBadge && badgeContent === "none" ? (
         <span

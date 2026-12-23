@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
-import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
@@ -35,7 +34,6 @@ import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useBotPins } from "../../bots/matter/useBotPins";
 import { preloadMatterNewBot } from "../../bots/matter/matterNewBotStore";
 import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
-import { ClaudeAI } from "../../Icons";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
   getDesktopUpdateDownloadedVersion,
@@ -296,14 +294,8 @@ export function useCrewBots() {
 
 type CrewHosts = ReturnType<typeof useCrewBots>["native"]["roomHosts"];
 
-/** The Bots header: + starts a bot, a room or a session; … holds the pages Crew no longer lists. */
-function CrewHeaderMenus({
-  crew,
-  cloud,
-}: {
-  crew: ReturnType<typeof useCrewBots>;
-  cloud: boolean;
-}) {
+/** The Bots header: + starts a bot or a room; … holds the pages Crew no longer lists. */
+function CrewHeaderMenus({ crew }: { crew: ReturnType<typeof useCrewBots> }) {
   const gt = useGT();
   const needsCount = useNeedsYouCount();
   const navigate = useNavigate();
@@ -314,7 +306,7 @@ function CrewHeaderMenus({
   const addsBots = openNewBot !== null || roomHost !== undefined;
   return (
     <span className="mfs-crew-acts">
-      {addsBots || cloud ? (
+      {addsBots ? (
         <MenuPrimitive.Root onOpenChange={(open) => open && openNewBot && preloadMatterNewBot()}>
           <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`New bot or room`}>
             <PlusIcon aria-hidden />
@@ -334,45 +326,23 @@ function CrewHeaderMenus({
                 onClick={() => openMatterNewRoom(roomHost.environmentId)}
               />
             ) : null}
-            {addsBots && cloud ? <div className="mk-menu-sep" /> : null}
-            {cloud ? (
-              <MatterMenuItem
-                icon={<ClaudeAI aria-hidden className="fill-current" />}
-                label={gt`New cloud session`}
-                onClick={() => openClaudeCloudDialog({ mode: "launch" })}
-              />
-            ) : null}
           </MatterMenuPopup>
         </MenuPrimitive.Root>
       ) : null}
-      {bots || cloud ? (
+      {bots ? (
         <MenuPrimitive.Root>
           <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`More bot pages`}>
             <EllipsisIcon aria-hidden />
           </MenuPrimitive.Trigger>
           <MatterMenuPopup align="end">
-            {bots ? (
-              <>
-                <MatterMenuItem
-                  icon={<InboxIcon aria-hidden />}
-                  label={gt`Needs you`}
-                  hint={
-                    needsCount > 0 ? <span className="mk-menu-hint">{needsCount}</span> : undefined
-                  }
-                  onClick={() => void navigate({ to: "/needs-you" })}
-                />
-                <div className="mk-menu-sep" />
-                <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
-              </>
-            ) : null}
-            {bots && cloud ? <div className="mk-menu-sep" /> : null}
-            {cloud ? (
-              <MatterMenuItem
-                icon={<ClaudeAI aria-hidden className="fill-current" />}
-                label={gt`Claude Cloud`}
-                onClick={() => void navigate({ to: "/cloud" })}
-              />
-            ) : null}
+            <MatterMenuItem
+              icon={<InboxIcon aria-hidden />}
+              label={gt`Needs you`}
+              hint={needsCount > 0 ? <span className="mk-menu-hint">{needsCount}</span> : undefined}
+              onClick={() => void navigate({ to: "/needs-you" })}
+            />
+            <div className="mk-menu-sep" />
+            <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
           </MatterMenuPopup>
         </MenuPrimitive.Root>
       ) : null}
@@ -598,7 +568,6 @@ export function MatterCrew({
   nowMs: number;
 }) {
   const gt = useGT();
-  const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const { roomHosts, openNewBot } = crew.native;
   const bots = roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
@@ -689,7 +658,7 @@ export function MatterCrew({
             <ChevronGlyph className="mts-cr" />
           </button>
         </h3>
-        {needsOnly ? null : <CrewHeaderMenus crew={crew} cloud={cloudEnabled} />}
+        {needsOnly ? null : <CrewHeaderMenus crew={crew} />}
       </div>
       {ready && bodyOpen ? (
         <div

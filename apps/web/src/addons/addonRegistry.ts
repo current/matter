@@ -96,7 +96,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
   "claude-cloud": {
     title: msg("Claude Cloud"),
     description: msg(
-      "Offload heavy work to Claude Cloud VMs on your Claude subscription, send follow-ups, and pull sessions back into local worktree threads.",
+      "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
     ),
     Icon: CloudMachineIcon,
     statusLabels: {

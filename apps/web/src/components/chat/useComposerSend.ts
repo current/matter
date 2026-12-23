@@ -9,7 +9,6 @@ import {
 } from "@t3tools/shared/composerTrigger";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
-import { useMatterCloudDraftSend } from "./matterCloudWorkspace.matter";
 import {
   mergeDirectPreviewAnnotation,
   resolveBackgroundDraftWorkspaceOptions,
@@ -448,11 +447,6 @@ export function useComposerSend(input: ComposerSendInput) {
     reportFailure: false,
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
-  const matterCloudSend = useMatterCloudDraftSend({
-    draftId,
-    composerDraftTarget,
-    projectId: activeProject?.id ?? null,
-  });
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
   const sendToMultipleModels = useMultipleModelSend({
     environmentId,
@@ -2176,15 +2170,6 @@ export function useComposerSend(input: ComposerSendInput) {
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
-    const cloudCtx = args[3] || args[4] ? null : composerRef.current?.getSendContext();
-    if (
-      cloudCtx &&
-      matterCloudSend(promptRef.current, {
-        driver: cloudCtx.selectedProvider,
-        modelSelection: cloudCtx.selectedModelSelection,
-      })
-    )
-      return;
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);

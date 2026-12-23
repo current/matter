@@ -122,21 +122,8 @@ export function cloudEchoMessage(echo: CloudEcho): ChatMessage {
   };
 }
 
-export const CLOUD_ACTIVE_POLL_MS = 1_500;
-export const CLOUD_IDLE_POLL_MS = 10_000;
-
 export function isCloudSessionActive(state: ClaudeCloudSessionState | null | undefined): boolean {
   return state === "running" || state === "needs_input";
-}
-
-/** How long to wait before the next transcript read. `boosted` covers the gap after a send. */
-export function cloudTranscriptPollDelay(
-  session: Pick<ClaudeCloudRemoteSession, "state"> | null,
-  boosted: boolean,
-): number {
-  return boosted || isCloudSessionActive(session?.state)
-    ? CLOUD_ACTIVE_POLL_MS
-    : CLOUD_IDLE_POLL_MS;
 }
 
 /** `owner/repo · branch`, or whichever half is known. */

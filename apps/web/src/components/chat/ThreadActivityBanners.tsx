@@ -196,6 +196,8 @@ export function runStopNowItem(input: {
   readonly canForceStop: boolean;
   readonly forceStopping: boolean;
   readonly onForceStop: () => void;
+  /** Its processes run in Claude Cloud, where only the session can stop them. */
+  readonly inCloud?: boolean;
 }): ThreadNowItem {
   const unresponsive = input.stop.state === "unresponsive";
   const requestedAtMs = Date.parse(input.stop.requestedAt);
@@ -207,12 +209,20 @@ export function runStopNowItem(input: {
       <CircleStopIcon />
     ),
     title: unresponsive ? (
-      <T>Agent not responding to Stop</T>
+      input.inCloud ? (
+        <T>Claude Cloud hasn't confirmed the Stop</T>
+      ) : (
+        <T>Agent not responding to Stop</T>
+      )
     ) : (
       <T context="run status">Stopping</T>
     ),
     description: unresponsive ? (
-      <T>It may be short on memory. Force stop kills its processes.</T>
+      input.inCloud ? (
+        <T>Matter keeps sending it until Claude answers.</T>
+      ) : (
+        <T>It may be short on memory. Force stop kills its processes.</T>
+      )
     ) : undefined,
     actions: (
       <>

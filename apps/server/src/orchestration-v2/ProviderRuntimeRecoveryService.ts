@@ -1,5 +1,6 @@
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
+  claudeCloudAccountInstanceId,
   CommandId,
   isProviderNativeSubagentThread,
   type OrchestrationV2DomainEvent,
@@ -879,6 +880,13 @@ export const make = Effect.gen(function* () {
         }
         // Queued runs and unsent resumes leave no visible turn behind, so there is nothing to explain.
         if (run.status === "queued" || unsentResumeRunIds.includes(run.id)) continue;
+        // A cloud session works on without this server, and the continuation takes its turn up.
+        if (
+          continueAfterRestart &&
+          status === "cancelled" &&
+          claudeCloudAccountInstanceId(run.providerInstanceId) !== undefined
+        )
+          continue;
         events.push({
           id: yield* allocateEventId(),
           type: "turn-item.updated",

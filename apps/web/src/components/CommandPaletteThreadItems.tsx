@@ -39,6 +39,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
+import { isClaudeCloudThread } from "../lib/claudeCloudThread.matter";
 import { matterBotPaletteChats } from "./bots/matter/matterBotPaletteChats";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
@@ -167,7 +168,9 @@ function useThreadActionItems(input: {
       ...(projectEnvironmentLocationById.size > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
-              projectEnvironmentLocationById.get(thread.environmentId)?.label ?? null,
+              isClaudeCloudThread(thread)
+                ? gt`Claude Cloud`
+                : (projectEnvironmentLocationById.get(thread.environmentId)?.label ?? null),
           }
         : {}),
       ...(activeThread ? { activeThread } : {}),
@@ -194,8 +197,10 @@ function useThreadActionItems(input: {
             projectIconFallbacks={projectIconFallbacksByKey.get(projectKey) ?? []}
             projectTitle={projectTitle ?? null}
             environmentLabel={
-              projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-              gt({ context: "machine location" })`Remote`
+              isClaudeCloudThread(thread)
+                ? gt`Claude Cloud`
+                : (projectEnvironmentLocationById.get(thread.environmentId)?.label ??
+                  gt({ context: "machine location" })`Remote`)
             }
             branch={thread.branch}
             worktreePath={thread.worktreePath}

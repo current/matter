@@ -117,7 +117,6 @@ import shellCss from "../../../../../matter/shell.css?inline";
 import indexCss from "../../index.css?inline";
 import { act, render } from "../../../test/render";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
-import { closeClaudeCloudDialog, useClaudeCloudDialog } from "../../addons/claudeCloudApi";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { createChatCanvasStore } from "./canvasStore";
@@ -184,7 +183,6 @@ function withStyles() {
       style.remove();
       __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
       closeMatterLineagePopover();
-      closeClaudeCloudDialog();
       writeMatterThreadRibbon(false);
       state.pullRequests = [];
       state.subagents = [];
@@ -560,56 +558,20 @@ describe("MatterThreadRibbon", () => {
     await expect.poll(() => ribbon.dataset.density).toBe("full");
   });
 
-  it("shows Send to Claude Cloud… in More only when enabled with a project, and passes projectId and threadId", async () => {
+  it("offers New cloud chat in More only when Claude Cloud is on and the chat has a project", async () => {
     using _styles = withStyles();
-    function DialogObserver() {
-      return (
-        <output data-testid="dialog-observer">{JSON.stringify(useClaudeCloudDialog())}</output>
-      );
-    }
-
-    const screen = await render(
-      <>
-        <DialogObserver />
-        <Ribbon width={1000} />
-      </>,
-    );
+    const item = page.getByRole("menuitem", { name: "New cloud chat" });
+    const screen = await render(<Ribbon width={1000} />);
     try {
       await page.getByRole("button", { name: "More thread actions" }).click();
-      await expect
-        .element(page.getByRole("menuitem", { name: "Send to Claude Cloud…" }))
-        .not.toBeInTheDocument();
+      await expect.element(item).not.toBeInTheDocument();
 
       state.claudeCloudEnabled = true;
-      await screen.rerender(
-        <>
-          <DialogObserver />
-          <Ribbon width={1000} projectId={ProjectId.make("scratch")} />
-        </>,
-      );
-      await expect
-        .element(page.getByRole("menuitem", { name: "Send to Claude Cloud…" }))
-        .not.toBeInTheDocument();
+      await screen.rerender(<Ribbon width={1000} projectId={ProjectId.make("scratch")} />);
+      await expect.element(item).not.toBeInTheDocument();
 
-      await screen.rerender(
-        <>
-          <DialogObserver />
-          <Ribbon width={1000} projectId={ProjectId.make("project")} />
-        </>,
-      );
-      const item = page.getByRole("menuitem", { name: "Send to Claude Cloud…" });
+      await screen.rerender(<Ribbon width={1000} projectId={ProjectId.make("project")} />);
       await expect.element(item).toBeVisible();
-      await item.click();
-
-      expect(
-        JSON.parse(page.getByTestId("dialog-observer").element().textContent ?? "null"),
-      ).toEqual({
-        mode: "launch",
-        projectId: ProjectId.make("project"),
-        sessionId: "",
-        threadId: THREAD,
-        instanceId: null,
-      });
     } finally {
       await screen[Symbol.asyncDispose]();
     }

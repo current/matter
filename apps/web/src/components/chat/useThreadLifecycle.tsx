@@ -61,6 +61,7 @@ import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { getClientSettings } from "../../hooks/useSettings";
+import { isClaudeCloudThread } from "../../lib/claudeCloudThread.matter";
 import { eventDocument, useOwnerWindow } from "../../lib/ownerWindow";
 import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
 import { threadPopoutsSupported } from "../../threadPopoutStore";
@@ -697,6 +698,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           canForceStop: forceStop.canForceStop,
           forceStopping: forceStop.stoppingThreadId === activeThread.id,
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
+          inCloud: isClaudeCloudThread(activeThread),
         })
       : null;
   const quietRunThread = isWorking && activeThread ? activeThreadShell : null;
