@@ -1086,7 +1086,8 @@ struct BotBarRoot: View {
             .font(row.count == nil ? .subheadline : .body)
             .foregroundStyle(row.count == nil ? faint : ink.opacity(dark ? 0.78 : 0.62))
             .lineLimit(1)
-            .layoutPriority(-1)
+            // A chat's time stays whole and its title gives way; a search result's project is the reverse.
+            .layoutPriority(type == "recent" ? 1 : -1)
         }
       }
       .foregroundStyle(bright ? ink : quiet)
