@@ -8711,7 +8711,6 @@
   "1c53528b3c122faa": "Aby wprowadzić zmiany, otwórz tę rutynę w głównym edytorze rutyn w Matter.",
   "66a99cb4be5e2ccf": "Sygnały dźwiękowe",
   "ed604f47ba2bd9a1": "Sygnały dźwiękowe głosu i dyktowania",
-  "404bb2d5b20ef65e": "Odtwarzaj sygnały dźwiękowe w stylu Lilt przy uruchamianiu i zatrzymywaniu dyktowania oraz otwieraniu i zamykaniu trybu głosowego.",
   "5b065f5de575ffd6": "Impuls myślenia w trybie głosowym",
   "72931ba899c52914": "Odtwarza pojedynczy, delikatny, stłumiony impuls, gdy skończysz mówić, a Matter zaczyna myśleć.",
   "4b7633215fa5791a": "Agenci widzą limity użycia",
@@ -12338,5 +12337,6 @@
   "302c3601519ffd6b": "Może być uśpiony lub offline. Wysłane wiadomości wyjdą, gdy wróci.",
   "a3ceffa0fd7a8537": "Oryginalne audio",
   "42c5a8dc5a255fbf": "Czat bez nazwy",
-  "39d259a2340d54f6": "Zatwierdzono plan"
+  "39d259a2340d54f6": "Zatwierdzono plan",
+  "38977b42076ca4ad": "Odtwarzaj krótki dźwięk przy uruchamianiu i zatrzymywaniu dyktowania oraz otwieraniu i zamykaniu trybu głosowego."
 }

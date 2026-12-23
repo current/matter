@@ -1,6 +1,6 @@
 /*
  * SiriGlass.metal (https://github.com/haplollc/SiriGlass), Copyright (c) 2026 Haplo LLC, MIT
- * licence, as Chris's Lilt translated it to GLSL ES 1.00. Unchanged on a dark page but for the
+ * licence, as Lilt translated it to GLSL ES 1.00. Unchanged on a dark page but for the
  * island capsule, which Matter never draws, and an error's red ink (light.w); a light page gets its
  * own glass (sgLightDrop).
  */

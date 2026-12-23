@@ -59,6 +59,22 @@ export const OWN_WORDING: Readonly<Record<string, OwnWording>> = {
       zh: "此电脑上的智能体已关闭。",
     },
   },
+  // The start of a sentence, up to its port; {h1} stands for the port in the translations.
+  "This environment runs on this computer, so localhost:": {
+    en: "That machine is this computer, so localhost:",
+    translations: {
+      de: "Das ist dieser Computer, daher erreicht localhost:{h1} ihn bereits.",
+      es: "Esa máquina es este mismo ordenador, así que localhost:{h1} ya la alcanza.",
+      fr: "Cette machine est cet ordinateur, donc localhost:{h1} l’atteint déjà.",
+      ja: "そのマシンはこのコンピューター自身なので、localhost:{h1} で既にアクセスできます。",
+      ko: "그 머신이 바로 이 컴퓨터이므로 localhost:{h1}로 이미 접속할 수 있습니다.",
+      pl: "To jest ten sam komputer, więc localhost:{h1} już do niego dociera.",
+      "pt-BR": "Essa máquina é este computador, então localhost:{h1} já a alcança.",
+      ru: "Это и есть этот компьютер, поэтому localhost:{h1} уже ведёт к нему.",
+      sv: "Det är den här datorn, så localhost:{h1} når den redan.",
+      zh: "那台机器就是这台电脑，localhost:{h1} 已经可以访问它。",
+    },
+  },
   "Link a machine to this environment": {
     en: "Link another machine to this one",
     translations: {

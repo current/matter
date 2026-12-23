@@ -3,6 +3,7 @@ import type { VoiceInputErrorCode } from "@t3tools/client-runtime/voice-input";
 import { useNavigate } from "@tanstack/react-router";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 
+import { isMacPlatform } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { VoiceInputPill } from "./VoiceInputPill";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -40,16 +41,26 @@ export function VoiceInputErrorPill(props: {
   const navigate = useNavigate();
   const message = props.error ?? gt`Voice input failed`;
   const openSettings = props.errorAction === "settings";
+  // macOS asks for the microphone once; after a no, only System Settings can allow it.
+  const microphoneSettings =
+    props.errorCode === "microphone-blocked" && isMacPlatform(navigator.platform)
+      ? window.desktopBridge?.openSystemSettings
+      : undefined;
   const compact = props.size === "compact";
   const errorLabel = props.errorCode ? VOICE_ERROR_LABELS[props.errorCode] : undefined;
-  const action = openSettings
-    ? { label: gt`Open voice settings`, text: gt`Settings` }
-    : props.errorCode === "transcription-failed"
-      ? {
-          label: gt`Retry transcription`,
-          text: gt({ context: "verb, retries transcription" })`Retry`,
-        }
-      : { label: gt`Record again`, text: gt`Record again` };
+  const microphoneSettingsLabel = gt({
+    context: "Voice Mode button, opens macOS microphone privacy settings",
+  })`Open Settings`;
+  const action = microphoneSettings
+    ? { label: microphoneSettingsLabel, text: microphoneSettingsLabel }
+    : openSettings
+      ? { label: gt`Open voice settings`, text: gt`Settings` }
+      : props.errorCode === "transcription-failed"
+        ? {
+            label: gt`Retry transcription`,
+            text: gt({ context: "verb, retries transcription" })`Retry`,
+          }
+        : { label: gt`Record again`, text: gt`Record again` };
   return (
     <VoiceInputPill tone="error" size={props.size}>
       <SharedTooltipTrigger
@@ -86,7 +97,7 @@ export function VoiceInputErrorPill(props: {
         <CircleAlertIcon aria-hidden className="size-3.5 shrink-0" />
         <span className="truncate">{errorLabel ? m(errorLabel) : gt`Voice input failed`}</span>
       </SharedTooltipTrigger>
-      {props.errorAction ? (
+      {props.errorAction || microphoneSettings ? (
         <Button
           type="button"
           size={compact ? "xs-pill" : "sm-pill"}
@@ -95,7 +106,10 @@ export function VoiceInputErrorPill(props: {
           disabled={props.disabled}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
-            if (openSettings) {
+            if (microphoneSettings) {
+              props.onDismiss();
+              void microphoneSettings("microphone");
+            } else if (openSettings) {
               props.onDismiss();
               void navigate({ to: "/settings/voice" });
             } else {

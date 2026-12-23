@@ -7538,7 +7538,6 @@
   "1c53528b3c122faa": "To make changes, open this routine in Matter’s main Routines editor.",
   "66a99cb4be5e2ccf": "Sound cues",
   "ed604f47ba2bd9a1": "Voice & dictation sound cues",
-  "404bb2d5b20ef65e": "Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.",
   "5b065f5de575ffd6": "Voice Mode thinking pulse",
   "72931ba899c52914": "Play a single subtle muted pulse when your turn finishes and Matter starts thinking.",
   "4b7633215fa5791a": "Agents see usage limits",
@@ -11129,5 +11128,6 @@
   "302c3601519ffd6b": "It may be asleep or offline. Messages you send go out when it’s back.",
   "a3ceffa0fd7a8537": "Raw Audio",
   "42c5a8dc5a255fbf": "Untitled chat",
-  "39d259a2340d54f6": "Approved the plan"
+  "39d259a2340d54f6": "Approved the plan",
+  "38977b42076ca4ad": "Play a short sound when dictation starts or stops and when Voice Mode opens or closes."
 }

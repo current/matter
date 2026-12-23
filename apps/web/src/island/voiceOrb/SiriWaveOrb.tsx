@@ -10,6 +10,9 @@ import { SiriWaveVisual } from "../SiriWave";
 import { VoiceSpeakingHalo } from "./VoiceSpeakingHalo";
 import { useDarkScheme, voiceOrbHoldsStill, voiceOrbToneFilter } from "./voiceShaderLoop";
 
+// The shaders are adapted from glsl-playground (https://github.com/aaaa-zhen/glsl-playground, MIT
+// licence), by way of Lilt; see matter/island/siriWaveShaders.ts.
+
 /** Lilt's wave with three times its swing, so it fills an orb's slot rather than a pill's. */
 const TALL_WAVE_FRAG = SIRI_WAVE_FRAG.replace(
   "const float AMPLITUDE   = 0.32;",

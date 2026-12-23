@@ -8194,7 +8194,6 @@
   "1c53528b3c122faa": "Öffne diese Routine im Haupteditor für Routinen in Matter, um Änderungen vorzunehmen.",
   "66a99cb4be5e2ccf": "Signaltöne",
   "ed604f47ba2bd9a1": "Signaltöne für Sprachmodus und Diktat",
-  "404bb2d5b20ef65e": "Spiele Lilt-ähnliche Signaltöne beim Starten oder Beenden eines Diktats und beim Öffnen oder Schließen des Sprachmodus ab.",
   "5b065f5de575ffd6": "Pulsieren beim Nachdenken im Sprachmodus",
   "72931ba899c52914": "Spielt einen einzelnen leisen Signalton ab, wenn du fertig bist und Matter nachdenkt.",
   "4b7633215fa5791a": "Agents sehen Nutzungslimits",
@@ -11791,5 +11790,6 @@
   "302c3601519ffd6b": "Er schläft vielleicht oder ist offline. Deine Nachrichten werden gesendet, sobald er wieder da ist.",
   "a3ceffa0fd7a8537": "Originalaudio",
   "42c5a8dc5a255fbf": "Unbenannter Chat",
-  "39d259a2340d54f6": "Plan genehmigt"
+  "39d259a2340d54f6": "Plan genehmigt",
+  "38977b42076ca4ad": "Spielt einen kurzen Ton, wenn ein Diktat beginnt oder endet und wenn der Sprachmodus geöffnet oder geschlossen wird."
 }

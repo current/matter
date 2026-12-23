@@ -12,7 +12,7 @@ import {
   voiceOrbToneFilter,
 } from "./voiceShaderLoop";
 
-// Glass marble, ported from Chris's Lilt (@lilt/visuals glass-marble) with its accent fixed at
+// Glass marble, ported from Lilt (@lilt/visuals glass-marble) with its accent fixed at
 // the reference violet. Still when quiet; it swirls and swells a little with the voice and
 // shrinks while thinking; speaking wears a violet halo.
 
