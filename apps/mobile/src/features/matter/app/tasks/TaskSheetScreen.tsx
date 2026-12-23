@@ -624,10 +624,9 @@ function DueDateRow(props: {
       accessibilityState={
         props.due === null ? { checked: false, disabled: props.disabled === true } : undefined
       }
-      accessibilityActions={props.due === null ? [{ name: "activate" }] : undefined}
-      onAccessibilityAction={() => {
-        if (!props.disabled) props.onChange(new Date());
-      }}
+      onAccessibilityTap={
+        props.due === null && !props.disabled ? () => props.onChange(new Date()) : undefined
+      }
     >
       <View style={styles.dueLine}>
         <View style={props.disabled ? styles.dimmed : null}>

@@ -249,6 +249,8 @@ function useHeaderFocused(): boolean {
 export function V5StackHeader(props: {
   readonly options: Options;
   readonly canGoBack: boolean;
+  /** The page under this one shows no title, so UIKit has no words for the back button. */
+  readonly backUntitled?: boolean;
   /** Workspace split columns share the vertical bar with the workspace tab bar. */
   readonly column?: "primary" | "detail";
   /** UIKit morphs search items that share an identifier between bars as columns change. */
@@ -597,7 +599,8 @@ export function V5StackHeader(props: {
           largeTitleEnabled: options.headerLargeTitle,
           backButtonDisplayMode: options.headerBackButtonDisplayMode ?? "minimal",
           backButtonMenuEnabled: options.headerBackButtonMenuEnabled ?? true,
-          backButtonTitle: options.headerBackTitle,
+          // VoiceOver reads it; the minimal button never draws it.
+          backButtonTitle: options.headerBackTitle || (props.backUntitled ? gt`Back` : undefined),
           standardAppearance: appearance,
           scrollEdgeAppearance: appearance,
         }}

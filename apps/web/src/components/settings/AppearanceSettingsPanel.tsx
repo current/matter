@@ -35,6 +35,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { MatterPanelAnimationsSetting } from "./MatterPanelAnimationsSetting";
 import { MatterShellAppearanceSettings } from "./MatterShellAppearanceSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
@@ -386,7 +387,9 @@ export function AppearanceSettingsPanel() {
         <AdvancedSettings
           targetIds={[
             searchableSetting("html-preview-width").id,
+            searchableSetting("thread-details-items").id,
             searchableSetting("panel-animations").id,
+            searchableSetting("matter-panel-animations").id,
             searchableSetting("environment-identification").id,
             searchableSetting("composer-context").id,
           ]}
@@ -433,6 +436,7 @@ export function AppearanceSettingsPanel() {
           />
           <ThreadDetailsItemsRow />
           <SidebarRowLayoutRow />
+          <MatterPanelAnimationsSetting />
           <SettingsRow
             {...searchableSetting("panel-animations")}
             description={gt`Set how fast panels open and close.`}

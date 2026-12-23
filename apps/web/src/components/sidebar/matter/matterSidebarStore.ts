@@ -47,7 +47,7 @@ export function useMatterHiddenUsageMeters() {
 }
 
 /** Tests keep the nested rows their suites assert on. */
-const DEFAULT_MATTER_TIMELINE_SUBAGENTS = import.meta.env.MODE === "test";
+export const DEFAULT_MATTER_TIMELINE_SUBAGENTS = import.meta.env.MODE === "test";
 
 /** Timeline nests a thread's running subagents under it while this is on. */
 export function useMatterTimelineSubagents() {

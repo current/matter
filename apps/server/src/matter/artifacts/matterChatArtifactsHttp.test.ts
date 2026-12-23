@@ -71,7 +71,9 @@ const setup = Effect.gen(function* () {
                   subject: "test",
                   method: "bearer-access-token" as const,
                   scopes: [
-                    "orchestration:operate",
+                    ...(headers.authorization === "reader"
+                      ? []
+                      : ["orchestration:operate" as const]),
                     "orchestration:read",
                     ...(headers.authorization === "manager" ? ["access:write" as const] : []),
                   ],
@@ -152,6 +154,14 @@ it.effect("isolates threads and PDF revisions while updating active links until 
     expect(
       (yield* request(path + "/share", "POST", { expectedVersion: 1 }, "operator")).status,
     ).toBe(403);
+    const asReader = (url: string, method?: string) =>
+      Effect.map(request(url, method, undefined, "reader"), ({ status }) => status);
+    expect(yield* asReader(base)).toBe(200);
+    expect(yield* asReader(path)).toBe(200);
+    expect(yield* asReader(path + "/versions")).toBe(200);
+    expect(yield* asReader(base + "?trash=true")).toBe(403);
+    expect(yield* asReader(path + "/share")).toBe(403);
+    expect(yield* asReader(path, "DELETE")).toBe(403);
     const share = yield* link(yield* request(path + "/share", "POST", { expectedVersion: 1 }));
     expect(share.url).toBe(domain + "/a/t/" + share.token);
     const status = yield* request(path + "/share");

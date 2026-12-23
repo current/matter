@@ -422,6 +422,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
+                {!projectSelected ? (
+                  <SettingsSection title={gt`Quick answers`}>
+                    <SettingsSwitchRow
+                      icon="bubble.left.and.bubble.right"
+                      label={gt`Answer questions while Claude works`}
+                      subtitle={managedSubtitle(
+                        "claudeSideAnswersEnabled",
+                        gt`Get a quick answer when you ask something while Claude is busy. Uses a little extra of your Claude plan.`,
+                      )}
+                      value={uniform("claudeSideAnswersEnabled")}
+                      disabled={disabledFor("claudeSideAnswersEnabled")}
+                      onValueChange={(value) => write({ claudeSideAnswersEnabled: value })}
+                    />
+                  </SettingsSection>
+                ) : null}
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />
                 {rememberedApprovals.length > 0 ? (
                   <SettingsSection>

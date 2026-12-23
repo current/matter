@@ -10,6 +10,7 @@ import * as Stream from "effect/Stream";
 
 import * as NetService from "@t3tools/shared/Net";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import { configureMatterLiveUi } from "../../../../matter/liveUi.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
@@ -212,6 +213,11 @@ const startLocalBackend = Effect.gen(function* () {
   const settings = yield* desktopSettings.get;
   const electronProtocol = yield* ElectronProtocol.ElectronProtocol;
   const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
+  configureMatterLiveUi({
+    isDevelopment: environment.isDevelopment,
+    updateChannel: environment.defaultDesktopSettings.updateChannel,
+    stateDir: environment.stateDir,
+  });
   yield* electronProtocol.registerDesktopProtocol({
     custom: frontend.current,
     scheme: ElectronProtocol.getDesktopScheme(environment.isDevelopment),

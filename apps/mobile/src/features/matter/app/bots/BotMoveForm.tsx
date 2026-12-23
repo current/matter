@@ -17,6 +17,7 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { isAppActive, subscribeAppState } from "../../../../lib/appState";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
+import { projectEnvironment } from "../../../../state/projects";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { serverEnvironment } from "../../../../state/server";
 import { useEnvironmentScope } from "../../../../state/session";
@@ -114,6 +115,7 @@ export function BotMoveForm({
     label: "bot move routine",
     reportFailure: false,
   });
+  const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const filesRequired = !!(resume?.documents?.length || draft.files.length);
   const timeToWait =
     !canMoveBot(bot) ||
@@ -295,6 +297,14 @@ export function BotMoveForm({
         },
         staged: () => {
           staged = true;
+        },
+        async openScratch() {
+          const opened = await openScratch(
+            { environmentId: destination.id, input: {} },
+            { signal: controller.signal },
+          );
+          if (opened._tag === "Failure") throw new Error("Scratch project unavailable");
+          return opened.value.id;
         },
         async upsert(input) {
           const saved = await saveTask(

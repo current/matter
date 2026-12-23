@@ -6,7 +6,8 @@ import { useState } from "react";
 import type { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 const validOrigin = Schema.is(MatterArtifactShareOrigin);
 
@@ -20,6 +21,7 @@ export function ArtifactDomainRow({
   update: ReturnType<typeof useUpdateEnvironmentSettings>;
 }) {
   const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const [draft, setDraft] = useState(value);
   const [pending, setPending] = useState(false);
   const origin = draft.trim().toLowerCase();
@@ -40,8 +42,16 @@ export function ArtifactDomainRow({
   };
   return (
     <SettingsRow
-      title={gt`Artifact custom domain`}
+      {...searchableSetting("matter-artifact-custom-domain")}
       description={gt`Point a reverse proxy or Cloudflare Tunnel at this Matter server to serve shared artifacts at /:slug.`}
+      resetAction={
+        !disabled && value ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset artifact custom domain to default`}
+            onClick={() => save(null)}
+          />
+        ) : null
+      }
     >
       <form
         className="flex flex-col gap-2 pt-2 pb-2.5"

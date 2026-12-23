@@ -264,7 +264,6 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
             : gt`Shows the task’s details. Touch and hold for more actions.`
         }
         accessibilityActions={[
-          { name: "activate" },
           ...(readOnly
             ? []
             : [{ name: "toggle", label: done ? gt`Mark as Not Done` : gt`Mark as Done` }]),
@@ -276,8 +275,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         ]}
         onAccessibilityAction={({ nativeEvent }) => {
           const name = nativeEvent.actionName;
-          if (name === "activate") act(opensThread ? "thread" : "edit");
-          else if (name === "edit" || name === "thread") act(name);
+          if (name === "edit" || name === "thread") act(name);
           else if (readOnly) return;
           else if (name === "toggle") toggle();
           else if (name === "delete") act(name);

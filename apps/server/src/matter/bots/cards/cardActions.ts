@@ -264,6 +264,35 @@ const agentMailFields = Effect.fnUntraced(function* (
   };
 });
 
+const checkActive = (bot: MatterBot) =>
+  !bot.enabled || bot.archivedAt
+    ? Effect.fail(new CardSendFailed({ message: "This bot is paused.", uncertain: false }))
+    : Effect.void;
+
+/** The bot's email service, once the draft's inbox is still its own and it may still use it. */
+const draftInbox = Effect.fnUntraced(function* (
+  address: string,
+  bot: MatterBot,
+  channels: CardChannels,
+) {
+  if (!bot.grants.email)
+    return yield* new CardSendFailed({
+      message: "This bot no longer has the email grant.",
+      uncertain: false,
+    });
+  const email = channels.email;
+  if (!email) return yield* missing("Bot Email");
+  const status = yield* email
+    .status(bot.id)
+    .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
+  if (status.inbox?.address !== address)
+    return yield* new CardSendFailed({
+      message: "The bot's inbox changed since this draft was written.",
+      uncertain: false,
+    });
+  return email;
+});
+
 /**
  * Sends this exact revision through the draft's channel, checking the bot may still use it.
  * `gate` sees the recipients as resolved for this send (a Slack channel's id, an iMessage reply's
@@ -276,26 +305,11 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
   channels: CardChannels,
   gate: SendGate = () => Effect.void,
 ) {
-  if (!bot.enabled || bot.archivedAt)
-    return yield* new CardSendFailed({ message: "This bot is paused.", uncertain: false });
+  yield* checkActive(bot);
   if (card.kind === "email_draft") {
     const p = card.payload;
     if (p.from.kind === "agentmail") {
-      if (!bot.grants.email)
-        return yield* new CardSendFailed({
-          message: "This bot no longer has the email grant.",
-          uncertain: false,
-        });
-      const email = channels.email;
-      if (!email) return yield* missing("Bot Email");
-      const status = yield* email
-        .status(bot.id)
-        .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
-      if (status.inbox?.address !== p.from.address)
-        return yield* new CardSendFailed({
-          message: "The bot's inbox changed since this draft was written.",
-          uncertain: false,
-        });
+      const email = yield* draftInbox(p.from.address, bot, channels);
       const to = {
         channel: "agentmail",
         recipients: [...p.to, ...p.cc, ...(p.bcc ?? [])],
@@ -410,10 +424,10 @@ export const saveEmailDraft = Effect.fn("MatterBotCards.saveDraft")(function* (
   bot: MatterBot,
   channels: CardChannels,
 ) {
+  yield* checkActive(bot);
   const p = card.payload;
   if (p.from.kind === "agentmail") {
-    const email = channels.email;
-    if (!email) return yield* missing("Bot Email");
+    const email = yield* draftInbox(p.from.address, bot, channels);
     const draft = yield* email
       .createPreparedDraft(bot.id, yield* agentMailFields(card, bot, channels))
       .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));

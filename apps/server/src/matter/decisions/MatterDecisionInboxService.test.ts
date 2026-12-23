@@ -447,6 +447,8 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
         yield* Effect.scoped(
           Effect.gen(function* () {
             yield* sql`INSERT INTO matter_decision_state(id,revision,until_ms) VALUES('expired','old',0)`;
+            // Saved in a shape this version can't read: skipped, and every other card still loads.
+            yield* sql`INSERT INTO matter_decision_extractions VALUES('chat','older','older',1,'{"kind":"retired"}')`;
             const [inbox, settings] = yield* start;
             expect(yield* sql`SELECT * FROM matter_decision_state`).toEqual([]);
             const changed = yield* inbox.changes.pipe(

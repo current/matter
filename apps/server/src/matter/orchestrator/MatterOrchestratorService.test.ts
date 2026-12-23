@@ -74,7 +74,9 @@ const runCompleted = (sequence: number, runId: string): OrchestrationV2StoredEve
 const harness = Effect.fn("test.harness")(function* (
   records: ReadonlyArray<OrchestrationV2StoredEvent>,
   shell: { readonly runningSubagentCount?: number } = {},
+  failures = 0,
 ) {
+  let failing = failures;
   const go = yield* Deferred.make<void>();
   const read = yield* Deferred.make<void>();
   const sent: Array<{ messageId: string; text: string }> = [];
@@ -94,9 +96,13 @@ const harness = Effect.fn("test.harness")(function* (
       getThreadShell: (id) =>
         Effect.succeed({ ...liveThreadShell(id, { activeRunId: null }), ...shell }),
       sendToThread: (input) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
+          if (failing > 0) {
+            failing -= 1;
+            return Effect.die("The thread can't be reached.");
+          }
           sent.push({ messageId: input.messageId, text: input.text });
-          return {} as Threads.ThreadManagementSendResult;
+          return Effect.succeed({} as Threads.ThreadManagementSendResult);
         }),
     }),
   );
@@ -158,6 +164,31 @@ it.layer(Sqlite.layerMemory)("MatterOrchestratorService", (it) => {
 
         yield* api.setEnabled(LEAD, false);
         expect(isMatterOrchestratorThread(LEAD)).toBe(false);
+      }),
+    ),
+  );
+
+  it.effect("reminds after the next turn when a reminder could not be sent", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { api, go, read, sent } = yield* harness(
+          [
+            message(21, "Rename the flag", { runId: "run-a" }),
+            runCompleted(22, "run-a"),
+            message(23, "And the docs", { runId: "run-b" }),
+            runCompleted(24, "run-b"),
+          ],
+          {},
+          1,
+        );
+        yield* api.setEnabled(LEAD, true);
+        yield* Deferred.succeed(go, undefined);
+        yield* Deferred.await(read);
+        yield* TestClock.adjust("3 seconds");
+        expect(sent).toEqual([]);
+        yield* TestClock.adjust("3 seconds");
+        expect(sent).toHaveLength(1);
+        expect(sent[0]?.text).toContain("msg-21");
       }),
     ),
   );

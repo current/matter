@@ -67,7 +67,7 @@ export function WelcomeScreen() {
       <Feature
         symbol="desktopcomputer"
         title={gt`Your machines, anywhere`}
-        body={gt`Pair with Matter on your Mac over your network, tailnet or Matter Connect.`}
+        body={gt`Pair with Matter on your computer over your network, tailnet or Matter Connect.`}
       />
       <Feature
         symbol="bubble.left.and.text.bubble.right"

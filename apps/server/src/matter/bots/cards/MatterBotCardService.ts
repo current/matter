@@ -505,6 +505,25 @@ const make = Effect.gen(function* () {
         Effect.tap(() => drain),
       );
 
+  /** What became of an action already recorded as sending; cut off, its outcome is unknown. */
+  const attempt = <A>(run: Effect.Effect<A, CardSendFailed>) =>
+    run.pipe(
+      Effect.catchCause((cause) =>
+        Effect.fail(
+          Option.getOrElse(
+            Cause.findErrorOption(cause),
+            () =>
+              new CardSendFailed({
+                cause,
+                message: "The action was interrupted.",
+                uncertain: true,
+              }),
+          ),
+        ),
+      ),
+      Effect.result,
+    );
+
   /**
    * The user acts on the revision they see. A repeated `actionId` answers with the card as it
    * stands and changes nothing; a stale revision answers `conflict` with the current card.
@@ -633,49 +652,61 @@ const make = Effect.gen(function* () {
                 message: "This draft can't save that rule.",
               });
             // Recorded as sending before anything leaves, so a crash mid-send reads as uncertain.
-            yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
-            const send: Effect.Effect<{ to: SendRecipients; externalId?: string }, CardSendFailed> =
-              connector && card.kind === "email_draft"
-                ? runConnector().pipe(
-                    Effect.as({
-                      to: { channel: "gmail" as const, recipients: card.payload.to },
-                    }),
-                  )
-                : sendDraftCard(card, bot, channels);
-            const sent = yield* Effect.result(send);
-            const done = yield* after(at);
-            const savedRules =
-              sent._tag === "Success"
-                ? yield* saveChosenRules(card, sent.success.to, request, viewer).pipe(
-                    Effect.provideService(SqlClient.SqlClient, sql),
-                    Effect.catchCause((cause) =>
-                      Effect.logWarning("Could not save a send rule", {
-                        cardId: card.id,
-                        cause,
-                      }).pipe(Effect.as([] as const)),
-                    ),
-                  )
-                : [];
-            const next = {
-              ...card,
-              state: sent._tag === "Success" ? "done" : "failed",
-              result:
-                sent._tag === "Success"
-                  ? {
-                      ...base,
-                      at: done,
-                      ...(sent.success.externalId ? { externalId: sent.success.externalId } : {}),
-                      ...(savedRules.length ? { savedRules: savedRules.map(ruleRef) } : {}),
-                    }
-                  : {
-                      ...base,
-                      at: done,
-                      error: { message: sent.failure.message, uncertain: sent.failure.uncertain },
-                    },
-              updatedAt: done,
-            } as MatterBotCard;
-            yield* finish(next, "send");
-            return { outcome: "ok" as const, card: next };
+            return yield* Effect.uninterruptibleMask((restore) =>
+              Effect.gen(function* () {
+                yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
+                const send: Effect.Effect<
+                  { to: SendRecipients; externalId?: string },
+                  CardSendFailed
+                > =
+                  connector && card.kind === "email_draft"
+                    ? runConnector().pipe(
+                        Effect.as({
+                          to: { channel: "gmail" as const, recipients: card.payload.to },
+                        }),
+                      )
+                    : sendDraftCard(card, bot, channels);
+                const sent = yield* attempt(restore(send));
+                const done = yield* after(at);
+                const savedRules =
+                  sent._tag === "Success"
+                    ? yield* saveChosenRules(card, sent.success.to, request, viewer).pipe(
+                        Effect.provideService(SqlClient.SqlClient, sql),
+                        Effect.catchCause((cause) =>
+                          Effect.logWarning("Could not save a send rule", {
+                            cardId: card.id,
+                            cause,
+                          }).pipe(Effect.as([] as const)),
+                        ),
+                      )
+                    : [];
+                const next = {
+                  ...card,
+                  state: sent._tag === "Success" ? "done" : "failed",
+                  result:
+                    sent._tag === "Success"
+                      ? {
+                          ...base,
+                          at: done,
+                          ...(sent.success.externalId
+                            ? { externalId: sent.success.externalId }
+                            : {}),
+                          ...(savedRules.length ? { savedRules: savedRules.map(ruleRef) } : {}),
+                        }
+                      : {
+                          ...base,
+                          at: done,
+                          error: {
+                            message: sent.failure.message,
+                            uncertain: sent.failure.uncertain,
+                          },
+                        },
+                  updatedAt: done,
+                } as MatterBotCard;
+                yield* finish(next, "send");
+                return { outcome: "ok" as const, card: next };
+              }),
+            );
           }
           case "save_draft": {
             if (card.kind !== "email_draft")
@@ -684,22 +715,29 @@ const make = Effect.gen(function* () {
                 message: "Only email saves.",
               });
             if (connector) {
-              yield* commit({ ...card, state: "sending", updatedAt: at });
-              const ran = yield* runConnector().pipe(Effect.result);
-              const next = {
-                ...card,
-                state: ran._tag === "Success" ? "done" : "failed",
-                result:
-                  ran._tag === "Success"
-                    ? base
-                    : {
-                        ...base,
-                        error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
-                      },
-                updatedAt: yield* after(at),
-              } as MatterBotCard;
-              yield* finish(next, "save_draft");
-              return { outcome: "ok" as const, card: next };
+              return yield* Effect.uninterruptibleMask((restore) =>
+                Effect.gen(function* () {
+                  yield* commit({ ...card, state: "sending", updatedAt: at });
+                  const ran = yield* attempt(restore(Effect.suspend(runConnector)));
+                  const next = {
+                    ...card,
+                    state: ran._tag === "Success" ? "done" : "failed",
+                    result:
+                      ran._tag === "Success"
+                        ? base
+                        : {
+                            ...base,
+                            error: {
+                              message: ran.failure.message,
+                              uncertain: ran.failure.uncertain,
+                            },
+                          },
+                    updatedAt: yield* after(at),
+                  } as MatterBotCard;
+                  yield* finish(next, "save_draft");
+                  return { outcome: "ok" as const, card: next };
+                }),
+              );
             }
             const saved = yield* saveEmailDraft(card, bot, channels).pipe(
               Effect.mapError(
@@ -743,23 +781,8 @@ const make = Effect.gen(function* () {
               return yield* Effect.uninterruptibleMask((restore) =>
                 Effect.gen(function* () {
                   yield* commit({ ...card, state: "sending", updatedAt: at });
-                  const ran = yield* restore(
-                    Effect.suspend(() => handler(effect.input, card, bot, request)),
-                  ).pipe(
-                    Effect.catchCause((cause) =>
-                      Effect.fail(
-                        Option.getOrElse(
-                          Cause.findErrorOption(cause),
-                          () =>
-                            new CardSendFailed({
-                              cause,
-                              message: "The action was interrupted.",
-                              uncertain: true,
-                            }),
-                        ),
-                      ),
-                    ),
-                    Effect.result,
+                  const ran = yield* attempt(
+                    restore(Effect.suspend(() => handler(effect.input, card, bot, request))),
                   );
                   const done = yield* after(at);
                   const next: MatterBotCard = {
@@ -886,31 +909,39 @@ const make = Effect.gen(function* () {
                 message: "This host can't add events.",
               });
             // Recorded first, so a restart mid-add reads as uncertain and never adds twice.
-            yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
-            const ran = yield* handler(effect.input, card, bot, request).pipe(Effect.result);
-            const done = yield* after(at);
-            const added =
-              ran._tag === "Success" ? Option.getOrUndefined(decodeAdded(ran.success)) : undefined;
-            const next = {
-              ...card,
-              state: ran._tag === "Success" ? "done" : "failed",
-              result:
-                ran._tag === "Success"
-                  ? {
-                      ...base,
-                      at: done,
-                      ...(added?.id ? { externalId: added.id } : {}),
-                      ...(added?.url ? { url: added.url } : {}),
-                    }
-                  : {
-                      ...base,
-                      at: done,
-                      error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
-                    },
-              updatedAt: done,
-            } as MatterBotCard;
-            yield* finish(next, "add");
-            return { outcome: "ok" as const, card: next };
+            return yield* Effect.uninterruptibleMask((restore) =>
+              Effect.gen(function* () {
+                yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
+                const ran = yield* attempt(
+                  restore(Effect.suspend(() => handler(effect.input, card, bot, request))),
+                );
+                const done = yield* after(at);
+                const added =
+                  ran._tag === "Success"
+                    ? Option.getOrUndefined(decodeAdded(ran.success))
+                    : undefined;
+                const next = {
+                  ...card,
+                  state: ran._tag === "Success" ? "done" : "failed",
+                  result:
+                    ran._tag === "Success"
+                      ? {
+                          ...base,
+                          at: done,
+                          ...(added?.id ? { externalId: added.id } : {}),
+                          ...(added?.url ? { url: added.url } : {}),
+                        }
+                      : {
+                          ...base,
+                          at: done,
+                          error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
+                        },
+                  updatedAt: done,
+                } as MatterBotCard;
+                yield* finish(next, "add");
+                return { outcome: "ok" as const, card: next };
+              }),
+            );
           }
           default: {
             // discard, cancel, dismiss: the card closes with no send.

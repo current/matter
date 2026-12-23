@@ -28,6 +28,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
+import { useSearchableSetting } from "../components/settings/settingsSearch";
 import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
 import { usePreparedConnection } from "../state/session";
@@ -35,6 +36,7 @@ import { SiriWaveVisual } from "./SiriWave";
 import {
   ELEVENLABS_VOICE_ID_PATTERN,
   getIslandSettings,
+  ISLAND_DEFAULTS,
   updateIslandSettings,
   updateVoiceAssistantSettings,
   useIslandSettings,
@@ -60,6 +62,7 @@ import {
 import { VOICE_ORB_VISUALS } from "./voiceOrb/voiceOrbStyles";
 import {
   DEFAULT_ELEVENLABS_VOICE_SETTINGS,
+  DEFAULT_VOICE_ASSISTANT_SETTINGS,
   type ElevenLabsTtsModel,
   type VoiceAssistantSettings,
   type VoiceSpeakRequest,
@@ -259,6 +262,7 @@ async function fetchAndPlayVoicePreview(
 export function IslandSettingsSection() {
   const gt = useGT();
   const messages = useMessages();
+  const searchableSetting = useSearchableSetting();
   const islandBridge = window.desktopBridge?.island;
   const settings = useIslandSettings();
   const globalVoice = useGlobalSettings();
@@ -270,8 +274,17 @@ export function IslandSettingsSection() {
   return (
     <SettingsSection id="matter-island" title={gt`Matter Island`}>
       <SettingsRow
-        title={gt`Notch island`}
+        {...searchableSetting("matter-island-enabled")}
+        devicePreference
         description={gt`Answer agents, capture a prompt or task, and drop files at the notch without leaving the app you are in.`}
+        resetAction={
+          settings.enabled !== ISLAND_DEFAULTS.enabled ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset notch island to default`}
+              onClick={() => updateIslandSettings({ enabled: ISLAND_DEFAULTS.enabled })}
+            />
+          ) : null
+        }
         control={
           <Switch
             checked={settings.enabled}
@@ -284,8 +297,17 @@ export function IslandSettingsSection() {
       {settings.enabled ? (
         <>
           <SettingsRow
-            title={gt`Global shortcut`}
+            {...searchableSetting("matter-island-shortcut")}
+            devicePreference
             description={gt`Opens the island over any app without switching Spaces. Hold the key while it is open to dictate.`}
+            resetAction={
+              settings.shortcut !== ISLAND_DEFAULTS.shortcut ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset island shortcut to default`}
+                  onClick={() => updateIslandSettings({ shortcut: ISLAND_DEFAULTS.shortcut })}
+                />
+              ) : null
+            }
             control={
               <Select
                 value={settings.shortcut}
@@ -321,8 +343,21 @@ export function IslandSettingsSection() {
           />
 
           <SettingsRow
-            title={gt`Agent status at the notch`}
+            {...searchableSetting("matter-island-notifications")}
+            devicePreference
             description={gt`Show who is working beside the notch, and peek for a moment when an agent needs you.`}
+            resetAction={
+              settings.showNotifications !== ISLAND_DEFAULTS.showNotifications ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset island notifications to default`}
+                  onClick={() =>
+                    updateIslandSettings({
+                      showNotifications: ISLAND_DEFAULTS.showNotifications,
+                    })
+                  }
+                />
+              ) : null
+            }
             control={
               <Switch
                 checked={settings.showNotifications}
@@ -333,7 +368,7 @@ export function IslandSettingsSection() {
           />
 
           <SettingsRow
-            title={gt`Voice visual`}
+            {...searchableSetting("matter-island-voice-visual")}
             description={gt`The wave in the notch while you dictate or Voice Mode is listening or speaking.`}
             control={
               <div className="flex items-center gap-2">
@@ -375,6 +410,7 @@ export function IslandSettingsSection() {
 export function VoiceAssistantSettingsSections() {
   const gt = useGT();
   const messages = useMessages();
+  const searchableSetting = useSearchableSetting();
   const settings = useIslandSettings();
   const va = settings.voiceAssistant;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -647,7 +683,7 @@ export function VoiceAssistantSettingsSections() {
     <>
       <SettingsSection id="matter-voice-assistant" title={gt`Voice Assistant & Voice Mode`}>
         <SettingsRow
-          title={gt`Hands-Free Voice Mode`}
+          {...searchableSetting("matter-voice-hands-free")}
           description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
           control={
             <Button
@@ -663,8 +699,19 @@ export function VoiceAssistantSettingsSections() {
         />
 
         <SettingsRow
-          title={gt`Voice Mode visual`}
+          {...searchableSetting("matter-voice-orb-style")}
+          devicePreference
           description={gt`What Voice Mode draws above the composer and on its floating card.`}
+          resetAction={
+            settings.voiceOrbStyle !== ISLAND_DEFAULTS.voiceOrbStyle ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset Voice Mode visual to default`}
+                onClick={() =>
+                  updateIslandSettings({ voiceOrbStyle: ISLAND_DEFAULTS.voiceOrbStyle })
+                }
+              />
+            ) : null
+          }
           control={
             <Select
               value={settings.voiceOrbStyle}
@@ -690,11 +737,22 @@ export function VoiceAssistantSettingsSections() {
 
         {window.desktopBridge?.island && isMacPlatform(navigator.platform) ? (
           <SettingsRow
-            title={gt`Voice Mode over other apps`}
+            {...searchableSetting("matter-voice-overlay")}
+            devicePreference
             description={
               settings.enabled
                 ? gt`While you work in another app, Voice Mode floats as a card, or stays in the notch.`
                 : gt`Matter Island is off, so Voice Mode floats as a card over other apps.`
+            }
+            resetAction={
+              settings.enabled && settings.voiceOverlay !== ISLAND_DEFAULTS.voiceOverlay ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset Voice Mode over other apps to default`}
+                  onClick={() =>
+                    updateIslandSettings({ voiceOverlay: ISLAND_DEFAULTS.voiceOverlay })
+                  }
+                />
+              ) : null
             }
             control={
               <Select
@@ -736,8 +794,21 @@ export function VoiceAssistantSettingsSections() {
         ) : null}
 
         <SettingsRow
-          title={gt`Default voice routing`}
+          {...searchableSetting("matter-voice-default-mode")}
+          devicePreference
           description={gt`Choose whether voice input routes smartly across chats & Matter Assistant, always asks Matter, or dictates directly.`}
+          resetAction={
+            va.defaultMode !== DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset default voice routing to default`}
+                onClick={() =>
+                  updateVoiceAssistantSettings({
+                    defaultMode: DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode,
+                  })
+                }
+              />
+            ) : null
+          }
           control={
             <Select
               value={va.defaultMode}
@@ -766,11 +837,21 @@ export function VoiceAssistantSettingsSections() {
       </SettingsSection>
       <SettingsSection title={gt`Speech`}>
         <SettingsRow
-          title={gt`Spoken voice (TTS)`}
+          {...searchableSetting("matter-voice-tts-provider")}
           description={
             macosAvailable
               ? gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.`
               : gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.`
+          }
+          resetAction={
+            va.ttsProvider !== DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset spoken voice provider to default`}
+                onClick={() =>
+                  updateTtsSettings({ ttsProvider: DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider })
+                }
+              />
+            ) : null
           }
           control={
             <div className="flex items-center gap-2">
@@ -803,8 +884,20 @@ export function VoiceAssistantSettingsSections() {
         {showElevenLabsPickers ? (
           <>
             <SettingsRow
-              title={gt`ElevenLabs model`}
+              {...searchableSetting("matter-voice-elevenlabs-model")}
               description={gt`Eleven v4 Turbo balances latency, cost, and natural prosody.`}
+              resetAction={
+                va.elevenlabsModel !== DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsModel ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset ElevenLabs model to default`}
+                    onClick={() =>
+                      updateTtsSettings({
+                        elevenlabsModel: DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsModel,
+                      })
+                    }
+                  />
+                ) : null
+              }
               control={
                 <Select
                   value={activeElevenLabsModel.value}
@@ -827,8 +920,23 @@ export function VoiceAssistantSettingsSections() {
               }
             />
             <SettingsRow
-              title={gt`ElevenLabs voice`}
+              {...searchableSetting("matter-voice-elevenlabs-voice")}
               description={gt`Pick a preset or one of your ElevenLabs voices, browse the Voice Library, or paste a voice ID.`}
+              resetAction={
+                va.elevenlabsVoice !== DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsVoice ||
+                va.elevenlabsCustomVoiceId !== "" ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset ElevenLabs voice to default`}
+                    onClick={() =>
+                      updateTtsSettings({
+                        elevenlabsVoice: DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsVoice,
+                        elevenlabsCustomVoiceId: "",
+                        elevenlabsCustomVoiceName: "",
+                      })
+                    }
+                  />
+                ) : null
+              }
               control={
                 <Select
                   value={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
@@ -935,7 +1043,7 @@ export function VoiceAssistantSettingsSections() {
             </SettingsRow>
 
             <SettingsRow
-              title={gt`Voice stability`}
+              {...searchableSetting("matter-voice-elevenlabs-stability")}
               description={gt`Lower values sound more expressive; higher values sound steadier.`}
               resetAction={
                 va.elevenlabsStability !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability ? (
@@ -976,7 +1084,7 @@ export function VoiceAssistantSettingsSections() {
             />
 
             <SettingsRow
-              title={gt`Similarity boost`}
+              {...searchableSetting("matter-voice-elevenlabs-similarity")}
               description={gt`Controls how closely the output matches the original voice.`}
               resetAction={
                 va.elevenlabsSimilarityBoost !==
@@ -1021,7 +1129,7 @@ export function VoiceAssistantSettingsSections() {
             />
 
             <SettingsRow
-              title={gt`Style & emotion`}
+              {...searchableSetting("matter-voice-elevenlabs-style")}
               description={gt`Amplifies vocal expressiveness and cadence.`}
               resetAction={
                 va.elevenlabsStyle !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.style ? (
@@ -1062,7 +1170,7 @@ export function VoiceAssistantSettingsSections() {
             />
 
             <SettingsRow
-              title={gt`Voice speed`}
+              {...searchableSetting("matter-voice-elevenlabs-speed")}
               description={gt`Adjust speaking pace for ElevenLabs on Mac and iPhone.`}
               resetAction={
                 va.elevenlabsSpeed !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed ? (
@@ -1103,8 +1211,22 @@ export function VoiceAssistantSettingsSections() {
             />
 
             <SettingsRow
-              title={gt`Speaker boost`}
+              {...searchableSetting("matter-voice-elevenlabs-speaker-boost")}
               description={gt`Enhances vocal clarity and presence over speakers or headphones.`}
+              resetAction={
+                va.elevenlabsUseSpeakerBoost !==
+                DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsUseSpeakerBoost ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset speaker boost to default`}
+                    onClick={() =>
+                      updateTtsSettings({
+                        elevenlabsUseSpeakerBoost:
+                          DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsUseSpeakerBoost,
+                      })
+                    }
+                  />
+                ) : null
+              }
               control={
                 <Switch
                   checked={va.elevenlabsUseSpeakerBoost}
@@ -1125,6 +1247,16 @@ export function VoiceAssistantSettingsSections() {
               va.ttsProvider === "openai"
                 ? gt`Choose the OpenAI voice used for spoken replies.`
                 : gt`Choose the Deepgram Aura-2 voice used for spoken replies.`
+            }
+            resetAction={
+              va.ttsVoice !== DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsVoice ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset spoken voice to default`}
+                  onClick={() =>
+                    updateTtsSettings({ ttsVoice: DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsVoice })
+                  }
+                />
+              ) : null
             }
             control={
               <Select
@@ -1156,6 +1288,7 @@ export function VoiceAssistantSettingsSections() {
         ) : null}
 
         <SettingsRow
+          {...searchableSetting("matter-voice-elevenlabs-key")}
           title={
             <span className="inline-flex items-center gap-2">
               <span>{gt`ElevenLabs API key`}</span>
@@ -1209,6 +1342,7 @@ export function VoiceAssistantSettingsSections() {
         </SettingsRow>
 
         <SettingsRow
+          {...searchableSetting("matter-voice-deepgram-key")}
           title={
             <span className="inline-flex items-center gap-2">
               <span>{gt`Deepgram API key`}</span>
@@ -1257,8 +1391,21 @@ export function VoiceAssistantSettingsSections() {
       </SettingsSection>
       <SettingsSection title={gt`Conversation`}>
         <SettingsRow
-          title={gt`Voice & dictation sound cues`}
+          {...searchableSetting("matter-voice-sound-cues")}
+          devicePreference
           description={gt`Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.`}
+          resetAction={
+            va.soundCuesEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.soundCuesEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset voice sound cues to default`}
+                onClick={() =>
+                  updateVoiceAssistantSettings({
+                    soundCuesEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.soundCuesEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
           control={
             <Switch
               checked={va.soundCuesEnabled}
@@ -1272,8 +1419,21 @@ export function VoiceAssistantSettingsSections() {
 
         {va.soundCuesEnabled ? (
           <SettingsRow
-            title={gt`Voice Mode thinking pulse`}
+            {...searchableSetting("matter-voice-thinking-pulse")}
+            devicePreference
             description={gt`Play a single subtle muted pulse when your turn finishes and Matter starts thinking.`}
+            resetAction={
+              va.thinkingCueEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.thinkingCueEnabled ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset Voice Mode thinking pulse to default`}
+                  onClick={() =>
+                    updateVoiceAssistantSettings({
+                      thinkingCueEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.thinkingCueEnabled,
+                    })
+                  }
+                />
+              ) : null
+            }
             control={
               <Switch
                 checked={va.thinkingCueEnabled}
@@ -1287,8 +1447,21 @@ export function VoiceAssistantSettingsSections() {
         ) : null}
 
         <SettingsRow
-          title={gt`Speak assistant replies`}
+          {...searchableSetting("matter-voice-speak-replies")}
+          devicePreference
           description={gt`Automatically speak Matter Assistant replies aloud.`}
+          resetAction={
+            va.speakReplies !== DEFAULT_VOICE_ASSISTANT_SETTINGS.speakReplies ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset speak assistant replies to default`}
+                onClick={() =>
+                  updateVoiceAssistantSettings({
+                    speakReplies: DEFAULT_VOICE_ASSISTANT_SETTINGS.speakReplies,
+                  })
+                }
+              />
+            ) : null
+          }
           control={
             <Switch
               checked={va.speakReplies}
@@ -1299,7 +1472,20 @@ export function VoiceAssistantSettingsSections() {
         />
 
         <SettingsRow
-          title={gt`Pause before replying`}
+          {...searchableSetting("matter-voice-silence-timeout")}
+          devicePreference
+          resetAction={
+            va.silenceTimeoutMs !== DEFAULT_VOICE_ASSISTANT_SETTINGS.silenceTimeoutMs ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset pause before replying to default`}
+                onClick={() =>
+                  updateVoiceAssistantSettings({
+                    silenceTimeoutMs: DEFAULT_VOICE_ASSISTANT_SETTINGS.silenceTimeoutMs,
+                  })
+                }
+              />
+            ) : null
+          }
           control={
             <Select
               value={
@@ -1331,8 +1517,21 @@ export function VoiceAssistantSettingsSections() {
           }
         />
         <SettingsRow
-          title={gt`Interrupt on speech (barge-in)`}
+          {...searchableSetting("matter-voice-barge-in")}
+          devicePreference
           description={gt`Immediately stop Matter from speaking when you start talking in Voice Mode.`}
+          resetAction={
+            va.bargeInEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.bargeInEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset interrupt on speech to default`}
+                onClick={() =>
+                  updateVoiceAssistantSettings({
+                    bargeInEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.bargeInEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
           control={
             <Switch
               checked={va.bargeInEnabled}
@@ -1346,8 +1545,21 @@ export function VoiceAssistantSettingsSections() {
       </SettingsSection>
       <SettingsSection title={gt`Spoken updates`}>
         <SettingsRow
-          title={gt`Proactive spoken briefings`}
+          {...searchableSetting("matter-voice-proactive-briefings")}
+          devicePreference
           description={gt`In Voice Mode, speak concise updates when threads finish, hit errors, ask questions, or need tool approval.`}
+          resetAction={
+            va.proactiveBriefings !== DEFAULT_VOICE_ASSISTANT_SETTINGS.proactiveBriefings ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset proactive spoken briefings to default`}
+                onClick={() =>
+                  updateVoiceAssistantSettings({
+                    proactiveBriefings: DEFAULT_VOICE_ASSISTANT_SETTINGS.proactiveBriefings,
+                  })
+                }
+              />
+            ) : null
+          }
           control={
             <Switch
               checked={va.proactiveBriefings}
@@ -1362,8 +1574,23 @@ export function VoiceAssistantSettingsSections() {
         {va.proactiveBriefings ? (
           <>
             <SettingsRow
-              title={gt`Announce approvals & questions`}
+              {...searchableSetting("matter-voice-announce-approvals")}
+              devicePreference
               description={gt`Read pending tool approvals and agent questions aloud so you can answer hands-free.`}
+              resetAction={
+                va.announceApprovals !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals ||
+                va.announceQuestions !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset announce approvals and questions to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        announceApprovals: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals,
+                        announceQuestions: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions,
+                      })
+                    }
+                  />
+                ) : null
+              }
               control={
                 <Switch
                   checked={va.announceApprovals && va.announceQuestions}
@@ -1378,8 +1605,23 @@ export function VoiceAssistantSettingsSections() {
               }
             />
             <SettingsRow
-              title={gt`Announce thread completions & errors`}
+              {...searchableSetting("matter-voice-announce-completions")}
+              devicePreference
               description={gt`Summarize completed or failed threads in 1 to 2 spoken sentences without reading raw code.`}
+              resetAction={
+                va.announceCompletions !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceCompletions ||
+                va.announceFailures !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceFailures ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset announce completions and errors to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        announceCompletions: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceCompletions,
+                        announceFailures: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceFailures,
+                      })
+                    }
+                  />
+                ) : null
+              }
               control={
                 <Switch
                   checked={va.announceCompletions && va.announceFailures}

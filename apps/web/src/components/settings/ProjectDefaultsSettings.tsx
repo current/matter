@@ -1,3 +1,4 @@
+import { withMatterAccountSwitchable } from "@t3tools/client-runtime/matter/delegation-settings";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -389,9 +390,17 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       {settings.fallbackToAvailableAccounts && !mixedAvailableAccounts ? (
         <MatterSwitchableAccounts
           entries={entries}
-          excludedInstanceIds={settings.fallbackExcludedInstanceIds}
+          isTicked={(entry) => !settings.fallbackExcludedInstanceIds.includes(entry.instanceId)}
           disabled={unavailable}
-          onChange={(ids) => updateSettings({ fallbackExcludedInstanceIds: ids })}
+          onToggle={(entry, ticked) =>
+            updateSettings({
+              fallbackExcludedInstanceIds: withMatterAccountSwitchable(
+                settings.fallbackExcludedInstanceIds,
+                entry.instanceId,
+                ticked,
+              ),
+            })
+          }
         />
       ) : null}
     </SettingsRow>

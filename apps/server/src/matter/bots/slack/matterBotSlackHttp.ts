@@ -49,10 +49,10 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (!(yield* slack.enabled)) return json({ error: "disabled" }, 404);
           yield* authenticate(
             method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
           );
+          if (!(yield* slack.enabled)) return json({ error: "disabled" }, 404);
           return yield* handler(yield* HttpRouter.params).pipe(
             Effect.catchTags({
               MatterBotSlackError: (e) =>

@@ -399,7 +399,6 @@ function CrewCard(props: {
   // UIKit draws these symbols only when tinted, and only with a plain colour.
   const imageColor = dark ? "#FFFFFF" : "#000000";
   const act = (id: string) => {
-    if (id === "activate") return props.onAction(bot, "open");
     const action = menu.find((item) => item.id === id);
     if (action) props.onAction(bot, action.id);
   };
@@ -411,6 +410,7 @@ function CrewCard(props: {
         .filter(Boolean)
         .join(", ")}
       accessibilityHint={bot.lastLine ?? undefined}
+      onAccessibilityTap={() => props.onAction(bot, "open")}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={menu.map((item) => ({ ...item, imageColor }))}

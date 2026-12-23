@@ -411,6 +411,8 @@ export const incomingShareImports = makeIncomingShareImports({
     );
   },
   leave: (target) => {
+    // The new interface imports into New Chat, which stays.
+    if (!rootNavigationRef.isReady()) return;
     rootNavigationRef.dispatch({
       ...CommonActions.goBack(),
       source: target.routeKey,

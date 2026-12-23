@@ -7,7 +7,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { rankByUsagePace, usagePace } from "./matterUsagePace.ts";
+import { isPayPerUseProvider, rankByUsagePace, usagePace } from "./matterUsagePace.ts";
 
 const now = Date.parse("2026-11-27T12:00:00.000Z");
 const HOUR = 3_600_000;
@@ -118,5 +118,17 @@ describe("usage pace", () => {
     const unknown = account("unknown", []);
     expect(usagePace(unknown, now).leftPercentPerHour).toBeNull();
     expect(ids([unknown, main])).toEqual(["claudeAgent", "unknown"]);
+  });
+
+  it("tells accounts billed per use from subscriptions", () => {
+    const signedIn = (auth: object, provider = account("x", [])) =>
+      isPayPerUseProvider({ ...provider, auth: { status: "authenticated", ...auth } });
+    expect(isPayPerUseProvider(main)).toBe(false);
+    expect(signedIn({ type: "apiKey" })).toBe(true);
+    expect(signedIn({ type: "gemini-api-key" })).toBe(true);
+    expect(signedIn({ type: "bedrock" })).toBe(true);
+    expect(signedIn({ endpoint: "https://gateway.example" })).toBe(true);
+    // A subscription behind a proxy still reports its limits.
+    expect(signedIn({ type: "max", endpoint: "http://127.0.0.1:1" }, main)).toBe(false);
   });
 });

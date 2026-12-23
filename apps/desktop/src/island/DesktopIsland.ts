@@ -371,7 +371,12 @@ export function islandVoiceSnapshot(
   return {
     theme: base?.theme ?? "dark",
     mainWindowFocused: false,
-    settings: { ...DEFAULT_ISLAND_SETTINGS, showNotifications: false, voiceOverlay: "island" },
+    settings: {
+      ...DEFAULT_ISLAND_SETTINGS,
+      enabled: true,
+      showNotifications: false,
+      voiceOverlay: "island",
+    },
     threads: [],
     selectedThread: null,
     canStartThread: false,

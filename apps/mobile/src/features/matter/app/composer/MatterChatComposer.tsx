@@ -1,5 +1,6 @@
 import { isMatterBotFamilyThread, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useLayoutEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { runOnJS, runOnUI } from "react-native-reanimated";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
@@ -10,6 +11,7 @@ import { VoiceChatStage } from "../voice/VoiceChatStage";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { PlainGlassContext } from "../ui/GlassSurface";
 import { ComposerCard } from "./ComposerCard";
+import { DraftContextLine } from "./DraftContextLine";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import type { ComposerThreadRef } from "./composerSource";
 import { useComposerController } from "./useComposerController";
@@ -30,6 +32,8 @@ export interface MatterChatComposerProps {
   readonly hidden: boolean;
   /** The card fills its parent's height, a pad the field sits at the top of (the tabletop deck). */
   readonly grow?: boolean;
+  /** Home's card alone, without the line over it: the height a chat's dock opens with. */
+  readonly onCardLayout?: (height: number) => void;
   /** The message is on its way: the thread it went to, which on Home is the new one. */
   readonly onSent?: (thread: ComposerThreadRef) => void;
 }
@@ -162,16 +166,24 @@ function DraftComposerHost(props: MatterChatComposerProps) {
   });
   return (
     <PlainGlassContext value={false}>
-      <ComposerCard
-        controller={controller}
-        editorRef={editorRef}
-        readOnly={false}
-        hidden={props.hidden}
-        prediction={null}
-        replyKey={null}
-        autoFocus={false}
-        grow={props.grow === true}
-      />
+      <DraftContextLine controller={controller} />
+      <View
+        style={props.grow ? styles.grow : undefined}
+        onLayout={(event) => props.onCardLayout?.(event.nativeEvent.layout.height)}
+      >
+        <ComposerCard
+          controller={controller}
+          editorRef={editorRef}
+          readOnly={false}
+          hidden={props.hidden}
+          prediction={null}
+          replyKey={null}
+          autoFocus={false}
+          grow={props.grow === true}
+        />
+      </View>
     </PlainGlassContext>
   );
 }
+
+const styles = StyleSheet.create({ grow: { flexGrow: 1 } });

@@ -30,6 +30,8 @@ const STARTUP_GRACE_MS = 3 * 60 * 1000;
 const PROMPT_WATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
 // After Matter answers, the session's state can still read "waiting" for about a pass.
 const ANSWER_LAG_MS = 30_000;
+// A subagent whose end the transcript never records must not hold back the finish for good.
+const IDLE_HOLD_MAX_MS = 30 * 60 * 1000;
 
 const SETTLED: ReadonlySet<ClaudeCloudSessionState | null | undefined> = new Set([
   "idle",
@@ -245,6 +247,7 @@ export const layer = Layer.effectDiscard(
     const live = new Set<string>();
     const settledAt = new Map<string, number>();
     const answeredAt = new Map<string, number>();
+    const idleReads = new Map<string, { readonly since: number; readonly rev: number | null }>();
 
     const tell = Effect.fn("ClaudeCloudWatcher.tell")(function* (
       session: TrackedClaudeCloudSession,
@@ -252,6 +255,7 @@ export const layer = Layer.effectDiscard(
       pendingRequest: ClaudeCloudPendingRequest | null | undefined,
     ) {
       if (remote.state === "running") seenRunning.add(session.id);
+      if (remote.state !== "idle") idleReads.delete(session.id);
       const facts = {
         session,
         remote,
@@ -265,6 +269,30 @@ export const layer = Layer.effectDiscard(
         const transcript = yield* sessionsApi
           .getTranscript({ sessionId: session.id, instanceId: session.instanceId })
           .pipe(Effect.orElseSucceed(() => null));
+        if (decision.state === "idle") {
+          // The API also reads idle between two turns of a run, and while background subagents
+          // work before waking it: a finish is one that the next read, seconds later, still shows.
+          const rev = transcript?.rev ?? null;
+          const previous = idleReads.get(session.id);
+          const since = previous?.since ?? facts.now;
+          const working =
+            transcript !== null &&
+            (transcript.session.state === "running" ||
+              transcript.turnItems.some(
+                (item) => item.type === "subagent" && item.status === "running",
+              ));
+          if (
+            previous === undefined ||
+            previous.rev !== rev ||
+            (working && facts.now - since < IDLE_HOLD_MAX_MS)
+          ) {
+            idleReads.set(session.id, { since, rev });
+            live.add(session.id);
+            settledAt.delete(session.id);
+            return;
+          }
+          idleReads.delete(session.id);
+        }
         decision = claudeCloudReport({
           ...facts,
           pendingRequest: pendingRequest ?? transcript?.pendingRequest ?? null,

@@ -6,6 +6,7 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { MatterLiveUiBadge } from "./MatterLiveUiSetting";
 
 export function AboutVersionTitle() {
   const gt = useGT();
@@ -50,6 +51,7 @@ export function AboutVersionTitle() {
           }
         />
       </code>
+      <MatterLiveUiBadge />
     </span>
   );
 }

@@ -20,6 +20,7 @@ import {
   buildMatterDelegationInstructions,
   matterDelegationPool,
   matterDelegationExcludes,
+  matterDelegationNeedsOptIn,
 } from "./matterDelegationPolicy.ts";
 
 const claudeMain = ProviderInstanceId.make("claudeAgent");
@@ -58,7 +59,7 @@ describe("Matter delegation policy", () => {
         provider(ProviderInstanceId.make("grok"), { installed: false }),
         provider(ProviderInstanceId.make("pi"), { status: "error" }),
       ],
-      { mattrDelegationExcludedInstanceIds: [claudeAlt] },
+      { ...DEFAULT_SERVER_SETTINGS, mattrDelegationExcludedInstanceIds: [claudeAlt] },
     );
     assert.deepEqual(pool, { pool: [claudeMain, antigravity], excluded: [claudeAlt] });
   });
@@ -106,6 +107,27 @@ describe("Matter delegation policy", () => {
       "",
     );
     assert.equal(buildMatterDelegationInstructions(on, { pool: [claudeMain], excluded: [] }), "");
+  });
+
+  it("leaves accounts billed per use out until the user allows them", () => {
+    const apiId = ProviderInstanceId.make("codex-api");
+    const api = provider(apiId, { auth: { status: "authenticated", type: "apiKey" } });
+    const providers = [provider(claudeMain), api];
+    const settings = DEFAULT_SERVER_SETTINGS;
+    assert.deepEqual(matterDelegationPool(providers, settings), {
+      pool: [claudeMain],
+      excluded: [apiId],
+    });
+    assert.isTrue(matterDelegationNeedsOptIn(settings, api, claudeMain));
+    // A chat already running on the account can start children on it.
+    assert.isFalse(matterDelegationNeedsOptIn(settings, api, apiId));
+    for (const allowed of [
+      { ...settings, mattrDelegationAllowPayPerUse: true },
+      { ...settings, mattrDelegationAllowedPayPerUseInstanceIds: [apiId] },
+    ]) {
+      assert.isFalse(matterDelegationNeedsOptIn(allowed, api, claudeMain));
+      assert.deepEqual(matterDelegationPool(providers, allowed).pool, [claudeMain, apiId]);
+    }
   });
 
   it("applies exclusions only while delegation is on", () => {

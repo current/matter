@@ -910,6 +910,28 @@ describe("ClaudeCloudSessionsApi", () => {
         assert.strictEqual(concurrentFetches, 1);
         assert.strictEqual(resA.rev, 4);
         assert.strictEqual(resB.rev, 4);
+
+        // The first caller going away leaves the shared fetch running for the others.
+        yield* TestClock.adjust("1 second");
+        const started = yield* Deferred.make<void>();
+        const secondGate = yield* Deferred.make<void>();
+        state.httpResponder = ({ pathname }) =>
+          Effect.gen(function* () {
+            if (pathname === `/v1/sessions/${sessionId}/events`) {
+              yield* Deferred.succeed(started, undefined);
+              yield* Deferred.await(secondGate);
+              return { status: 200, body: { data: [], has_more: false, last_id: "ev-4" } };
+            }
+            return { status: 200, body: makeRemoteSessionApi({ id: sessionId }) };
+          });
+        const read = api.getTranscript({ sessionId, sinceRev: 4, instanceId: DEFAULT_INSTANCE });
+        const leaving = yield* Effect.forkChild(read);
+        yield* Deferred.await(started);
+        const staying = yield* Effect.forkChild(read);
+        yield* Effect.yieldNow;
+        yield* Fiber.interrupt(leaving);
+        yield* Deferred.succeed(secondGate, undefined);
+        assert.strictEqual((yield* Fiber.join(staying)).rev, 4);
       }).pipe(
         Effect.scoped,
         Effect.provide(makeLayerWithServices("/tmp/matter-test-home", { mapEvents: fakeMapper })),

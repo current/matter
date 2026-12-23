@@ -63,6 +63,7 @@ import {
   useDraftOrchestrate,
 } from "../orchestrate/useComposerOrchestrate";
 import type { ComposerSendResult, ComposerSource } from "./composerSource";
+import { useDraftShareImport } from "./useDraftShareImport";
 import {
   buildDraftProjectMenuActions,
   chooseHomeDraftProject,
@@ -178,7 +179,14 @@ export function useDraftComposerSource(input: {
     projectCloneState.phase !== "done";
   const contextImports = useAtomValue(composerContextImportsAtom);
   const isImportingContext = flow.draftKey ? contextImports[flow.draftKey] === true : false;
-  const locked = flow.submitting || isImportingContext;
+  const isImportingShare = useDraftShareImport({
+    flowKey: MATTER_HOME_DRAFT_FLOW_KEY,
+    draftKey: flow.draftKey,
+    project: selectedProject,
+    serverConfig,
+    submitting,
+  });
+  const locked = flow.submitting || isImportingContext || isImportingShare;
 
   const attachmentActions = useComposerAttachmentActions({
     draftKey: flow.draftKey,

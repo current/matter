@@ -65,6 +65,7 @@ function makeFakeAdapter(
     readonly failStart?: BotProviderError["reason"];
   } = {},
 ) {
+  const seen: { config: unknown } = { config: null };
   const counters: FakeCounters = {
     starts: 0,
     stops: 0,
@@ -90,9 +91,10 @@ function makeFakeAdapter(
     experimental: false,
     officialAppUrl: "fakebot://open",
     pollIntervals: { idleMs: 10_000, activeMs: 3_000 },
-    start: () =>
+    start: ({ config }) =>
       Effect.gen(function* () {
         counters.starts += 1;
+        seen.config = config;
         if (options.failStart) {
           return yield* new BotProviderError({
             providerId: "fake-bot",
@@ -149,7 +151,7 @@ function makeFakeAdapter(
         };
       }),
   };
-  return { adapter, counters };
+  return { adapter, counters, seen };
 }
 
 /** Lets forked provider fibers run to their next suspension point. */
@@ -303,7 +305,7 @@ describe("BotsPlatformService", () => {
   it.effect("reports an unreachable provider and retries with bounded backoff", () =>
     Effect.gen(function* () {
       const platform = yield* BotsPlatformService.BotsPlatformService;
-      const { adapter, counters } = makeFakeAdapter({ failStart: "unavailable" });
+      const { adapter, counters, seen } = makeFakeAdapter({ failStart: "unavailable" });
       yield* platform.register(adapter);
       yield* enable("grok-bot", true);
       assert.strictEqual(counters.starts, 1);
@@ -319,9 +321,13 @@ describe("BotsPlatformService", () => {
       yield* TestClock.adjust("59 seconds");
       yield* settle;
       assert.strictEqual(counters.starts, 2);
+      // A setting fixed between tries counts from the next one.
+      const config = yield* AddonConfigService.AddonConfigService;
+      yield* config.updateConfig("grok-bot", { cdpPort: 9333 });
       yield* TestClock.adjust("1 second");
       yield* settle;
       assert.strictEqual(counters.starts, 3);
+      assert.deepStrictEqual(seen.config, { cdpPort: 9333 });
 
       yield* enable("grok-bot", false);
       yield* TestClock.adjust("1 hour");
