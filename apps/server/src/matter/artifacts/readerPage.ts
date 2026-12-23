@@ -9,7 +9,7 @@ import type * as NodeWorkerThreads from "node:worker_threads";
 // Reading a page takes milliseconds, but a few kilobytes of odd Markdown can keep the parser busy
 // for minutes. It runs in a thread, so nothing else waits, and the limit is the processor time the
 // page itself used: a busy computer makes a page slower, not worse.
-const LIMIT_MS = 5_000;
+const LIMIT_MS = 20_000;
 const CHECK_MS = 50;
 const IDLE_MS = 60_000;
 const MAX_HEAP_MB = 1_024;
@@ -52,12 +52,25 @@ const running = () => {
   return thread;
 };
 
-async function prepare(worker: Thread, revision: ArtifactRevision, limit: number) {
+/** How many milliseconds the thread has worked since. Node before 22.19 only has the time that went by. */
+async function stopwatch(worker: Thread) {
+  if (typeof worker.cpuUsage !== "function") {
+    const start = performance.now();
+    return async () => performance.now() - start;
+  }
   const before = await worker.cpuUsage();
+  return async () => {
+    const { user, system } = await worker.cpuUsage(before);
+    return (user + system) / 1_000;
+  };
+}
+
+async function prepare(worker: Thread, revision: ArtifactRevision, limit: number) {
+  const worked = await stopwatch(worker);
   // oxlint-disable-next-line effecttsgo/global-timers -- It watches a thread, whatever clock the caller has.
   const check = setInterval(() => {
-    worker.cpuUsage(before).then(
-      ({ user, system }) => (user + system) / 1_000 > limit && void worker.terminate(),
+    worked().then(
+      (milliseconds) => milliseconds > limit && void worker.terminate(),
       () => undefined,
     );
   }, CHECK_MS);
@@ -83,6 +96,7 @@ export function prepareWithin(
     try {
       return await prepare(worker, revision, limit);
     } catch {
+      void worker.terminate();
       forget();
       if (tooSlow.size >= 1_000) tooSlow.clear();
       tooSlow.add(key);

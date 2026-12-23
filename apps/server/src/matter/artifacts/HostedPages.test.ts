@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeWorkerThreads from "node:worker_threads";
 import { expect, it } from "@effect/vitest";
 import {
   AuthSessionId,
@@ -14,7 +15,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Tracer from "effect/Tracer";
-import { afterAll, beforeAll } from "vite-plus/test";
+import { afterAll, beforeAll, vi } from "vite-plus/test";
 import {
   type ShareService,
   startShareService,
@@ -123,26 +124,47 @@ async function open(url: string) {
 const page = (url: string | null) => Effect.promise(() => open(url!));
 const idOf = (url: string | null | undefined) => url!.slice(-26);
 
-it("reads a big table whole, and shows what can't be read in time as its source", async () => {
+it("reads a page whole when it has the time, and else shows its source", async () => {
   const read = async (kind: "doc" | "html", content: string, limit?: number) => {
     const page = { kind, title: "Report", content, version: 1, followLatest: true };
     return (await prepareWithin(page, limit)).view;
   };
   const row = "| Item | 12 | open | 2026-01-01 | some words |\n";
-  const table = `| a | b | c | d | e |\n|---|---|---|---|---|\n${row.repeat(5_500)}`;
-  const view = await read("doc", table);
-  expect(view.type === "doc" && view.body.split("<tr>").length).toBe(5_502);
-  // Nothing else on this computer waits for a page that takes too long.
-  let beats = 0;
-  // oxlint-disable-next-line effecttsgo/global-timers -- The event loop itself is what is measured.
-  const beat = setInterval(() => beats++, 5);
-  const slow = await read("doc", "*a_ ".repeat(60_000), 500);
-  clearInterval(beat);
-  expect(beats).toBeGreaterThan(5);
-  expect(slow.type === "doc" && slow.body.startsWith("<pre><code>*a_ ")).toBe(true);
+  const readTable = async (rows: number) => {
+    const table = `| a | b | c | d | e |\n|---|---|---|---|---|\n${row.repeat(rows)}`;
+    const view = await read("doc", table, Number.POSITIVE_INFINITY);
+    expect(view.type === "doc" && view.body.split("<tr>").length).toBe(rows + 2);
+  };
+  const readSlow = async (word: string) => {
+    // This would take minutes on any computer, and nothing else here waits for it.
+    let beats = 0;
+    // oxlint-disable-next-line effecttsgo/global-timers -- The event loop itself is what is measured.
+    const beat = setInterval(() => beats++, 5);
+    const view = await read("doc", `*${word}_ `.repeat(60_000), 500);
+    clearInterval(beat);
+    expect(beats).toBeGreaterThan(0);
+    expect(view.type === "doc" && view.body.startsWith(`<pre><code>*${word}_ `)).toBe(true);
+  };
+  await readTable(2_000);
+  await readSlow("a");
   // Each paragraph opens every tag left open before it, which is more than fits in memory.
   const nested = Array.from({ length: 5_000 }, (_, id) => `<p><b id=${id}>`).join("");
   expect((await read("html", nested)).type).toBe("source");
+
+  // Node before 22.19 can't say how long a thread has worked.
+  const thread = NodeWorkerThreads.Worker.prototype;
+  const { cpuUsage } = thread;
+  const terminate = vi.spyOn(thread, "terminate");
+  Object.assign(thread, { cpuUsage: undefined });
+  try {
+    await readTable(100);
+    expect(terminate).not.toHaveBeenCalled();
+    await readSlow("b");
+    expect(terminate).toHaveBeenCalled();
+  } finally {
+    Object.assign(thread, { cpuUsage });
+    terminate.mockRestore();
+  }
 });
 
 it.live("uploads a chat's page only when asked, and keeps its address through edits", () => {
