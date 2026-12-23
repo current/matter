@@ -123,18 +123,26 @@ async function open(url: string) {
 const page = (url: string | null) => Effect.promise(() => open(url!));
 const idOf = (url: string | null | undefined) => url!.slice(-26);
 
-it("reads a big table whole, and shows what can't be read in time as its source", () => {
-  const read = (kind: "doc" | "html", content: string, limit?: number) =>
-    prepareWithin({ kind, title: "Report", content, version: 1, followLatest: true }, limit).view;
+it("reads a big table whole, and shows what can't be read in time as its source", async () => {
+  const read = async (kind: "doc" | "html", content: string, limit?: number) => {
+    const page = { kind, title: "Report", content, version: 1, followLatest: true };
+    return (await prepareWithin(page, limit)).view;
+  };
   const row = "| Item | 12 | open | 2026-01-01 | some words |\n";
   const table = `| a | b | c | d | e |\n|---|---|---|---|---|\n${row.repeat(5_500)}`;
-  const view = read("doc", table);
+  const view = await read("doc", table);
   expect(view.type === "doc" && view.body.split("<tr>").length).toBe(5_502);
-  const slow = read("doc", "*a_ ".repeat(60_000), 50);
+  // Nothing else on this computer waits for a page that takes too long.
+  let beats = 0;
+  // oxlint-disable-next-line effecttsgo/global-timers -- The event loop itself is what is measured.
+  const beat = setInterval(() => beats++, 5);
+  const slow = await read("doc", "*a_ ".repeat(60_000), 500);
+  clearInterval(beat);
+  expect(beats).toBeGreaterThan(5);
   expect(slow.type === "doc" && slow.body.startsWith("<pre><code>*a_ ")).toBe(true);
   // Each paragraph opens every tag left open before it, which is more than fits in memory.
   const nested = Array.from({ length: 5_000 }, (_, id) => `<p><b id=${id}>`).join("");
-  expect(read("html", nested).type).toBe("source");
+  expect((await read("html", nested)).type).toBe("source");
 });
 
 it.live("uploads a chat's page only when asked, and keeps its address through edits", () => {

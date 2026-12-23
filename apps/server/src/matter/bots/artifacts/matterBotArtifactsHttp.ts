@@ -176,7 +176,7 @@ export const layer = Layer.unwrap(
           const token = params.get("token");
           if (params.size !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return unavailable;
           const revision = yield* shares.resolve(token);
-          return readerResponse(revision);
+          return yield* readerResponse(revision);
         }).pipe(Effect.catchTags({ MatterBotError: () => Effect.succeed(unavailable) })),
       ),
       route("GET", share, (botId, id) =>

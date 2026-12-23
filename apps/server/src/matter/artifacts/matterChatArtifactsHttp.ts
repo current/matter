@@ -58,7 +58,7 @@ const publicReader = Effect.gen(function* () {
   const shares = yield* Shares.MatterChatArtifactShares;
   return (key: string, bySlug: boolean) =>
     shares.resolve(key, bySlug).pipe(
-      Effect.map(readerResponse),
+      Effect.flatMap(readerResponse),
       Effect.orElseSucceed(() => unavailable),
     );
 });

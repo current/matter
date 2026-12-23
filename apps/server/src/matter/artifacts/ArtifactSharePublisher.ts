@@ -96,7 +96,7 @@ const make = Effect.gen(function* () {
     const destination = yield* target;
     if (!destination) return false;
     const body = snapshot
-      ? { keys, ...renderReaderPage(snapshot.revision), expiresAt: snapshot.expiresAt }
+      ? { keys, ...(yield* renderReaderPage(snapshot.revision)), expiresAt: snapshot.expiresAt }
       : { keys };
     const request = yield* FetchHttpClient.Fetch;
     const response = yield* Effect.tryPromise({

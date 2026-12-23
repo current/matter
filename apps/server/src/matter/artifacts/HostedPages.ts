@@ -296,7 +296,7 @@ const make = Effect.gen(function* () {
       yield* saveUploads([...saved, { key: encoded, since }]);
     }
     const meta = { name, expiresAt, key: secret };
-    const whole = encodeHostedPage(prepareWithin(revision), meta);
+    const whole = encodeHostedPage(yield* Effect.promise(() => prepareWithin(revision)), meta);
     const body =
       whole.length > HOSTED_PAGE_MAX_BYTES
         ? encodeHostedPage(prepareSourcePage(revision), meta)

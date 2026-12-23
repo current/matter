@@ -117,7 +117,7 @@ it.effect("discovers file secrets at runtime and prefers the environment", () =>
       body: {
         keys: snapshot.keys,
         expiresAt: null,
-        ...renderReaderPage(snapshot.revision),
+        ...(yield* renderReaderPage(snapshot.revision)),
       },
     });
     expect(post?.body.html).toContain(
