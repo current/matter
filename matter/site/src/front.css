@@ -1,0 +1,795 @@
+.agents,
+.row,
+.pair,
+.install {
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+}
+.frame :focus-visible {
+  outline-color: #fff;
+}
+.push:disabled {
+  background: var(--panel);
+  color: var(--grey);
+  cursor: default;
+  transform: none;
+}
+.push.soft {
+  background: var(--panel);
+  color: var(--ink);
+}
+/* The picture hangs from its first rope: `--rope` is where that rope sits in the frame, and
+   everything above it is water that runs out into plain black. */
+.hero {
+  --rope: 324px;
+  --wide: min(100vw - 48px, 1600px);
+  margin-bottom: 112px;
+}
+.frame {
+  position: relative;
+  overflow: clip;
+  width: var(--wide);
+  height: calc(var(--rope) + var(--wide) * 0.338);
+  margin-inline: auto;
+  border-radius: 12px;
+  background: #101010;
+  color: #fff;
+}
+.frame img {
+  position: absolute;
+  top: calc(var(--rope) - var(--wide) * 0.1517);
+  left: 0;
+  width: 100%;
+  height: auto;
+  mask: linear-gradient(transparent, #000 160px);
+}
+.frame .say {
+  position: relative;
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+  padding-top: 60px;
+}
+.frame p {
+  max-width: 480px;
+  margin: 16px 0 26px;
+  font-size: 18px;
+  line-height: 28px;
+}
+.command {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  height: 46px;
+  padding: 0 5px 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+.command code {
+  font:
+    400 14px/1 "Geist Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.command span {
+  display: grid;
+  place-items: center;
+  min-width: 66px;
+  height: 36px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: #fff;
+  font:
+    500 14px/1 Geist,
+    system-ui,
+    sans-serif;
+}
+.app {
+  display: block;
+  position: relative;
+  width: min(1200px, 100vw - 96px);
+  margin: calc(var(--wide) * -0.338 + var(--wide) * 0.1135 + 10px) auto 0;
+}
+.app img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px #0000001a,
+    0 32px 64px -24px #00000047;
+}
+.agents h2 + p {
+  margin-top: 10px;
+  color: var(--grey);
+}
+.agents ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 20px;
+  margin-top: 32px;
+}
+.agents li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+img.mark {
+  filter: grayscale(1);
+}
+.row {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 64px;
+  margin-top: var(--gap);
+}
+.row p,
+.pair h2 + p,
+.install p {
+  color: var(--grey);
+}
+.row .say p {
+  margin-top: 14px;
+}
+.panel {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 432px;
+  overflow: clip;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.panel p {
+  color: var(--ink);
+}
+.card {
+  border-radius: 16px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #0000000d,
+    0 12px 32px -16px #00000024;
+}
+.panel {
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.012em;
+}
+.panel .push,
+.lanes .push {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 17px;
+}
+.ask {
+  width: calc(100% - 128px);
+  padding: 28px;
+}
+.ask .head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lamp {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.done .lamp {
+  background: var(--line);
+}
+fieldset {
+  border: 0;
+}
+legend {
+  padding: 14px 0 20px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  height: 68px;
+  padding: 0 18px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+label + label {
+  margin-top: 10px;
+}
+label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+kbd {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--panel);
+  font:
+    500 15px/1 Geist,
+    system-ui,
+    sans-serif;
+}
+label:hover {
+  background: #00000008;
+}
+label:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+:checked + kbd {
+  background: var(--ink);
+  color: #fff;
+}
+label:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+fieldset:disabled label {
+  background: none;
+  cursor: default;
+}
+.ask .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+.accounts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  position: relative;
+  width: calc(100% - 80px);
+  height: 320px;
+}
+.accounts .card {
+  padding: 24px;
+}
+.accounts .card p {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.accounts .mark {
+  width: 22px;
+  height: 22px;
+}
+.accounts .card p + i + p {
+  color: var(--grey);
+}
+.meter {
+  display: block;
+  height: 14px;
+  margin: 24px 0 14px;
+  overflow: clip;
+  border-radius: 7px;
+  background: var(--line);
+}
+.meter::before {
+  content: "";
+  display: block;
+  width: 6%;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--ink);
+}
+.room::before {
+  width: 88%;
+}
+.chat {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  width: calc(50% - 48px);
+  padding: 25px 20px;
+  border-radius: 12px;
+  background: var(--panel);
+  transform: translateX(calc(100% + 56px));
+}
+.before .chat {
+  transform: none;
+}
+.accounts.go .chat {
+  transition: transform 0.9s cubic-bezier(0.65, 0, 0.15, 1) 0.7s;
+}
+/* Four lanes from one edge of the page to the other. `--at` is how far a lane's agent has come, in hundredths of it. */
+.crew {
+  margin-top: var(--gap);
+  overflow: clip;
+}
+.crew .say,
+.lanes {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 64px;
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+}
+.crew .say p {
+  max-width: 560px;
+  color: var(--grey);
+}
+.lanes {
+  align-items: center;
+  margin-top: 56px;
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.012em;
+}
+.ask-for {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  max-width: 250px;
+  padding: 16px 22px;
+  border-radius: 22px;
+  background: var(--panel);
+}
+.talk {
+  display: grid;
+  gap: 14px;
+}
+.reply {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.before .reply {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.back .reply {
+  transition:
+    opacity 0.3s ease-out,
+    transform 0.3s ease-out;
+}
+.lanes ul {
+  width: calc(50vw + min(600px, 50vw - 24px) - 384px);
+}
+.lanes li {
+  --at: 40;
+  --to: 40;
+  --time: 7s;
+  container-type: inline-size;
+  position: relative;
+  height: 100px;
+  outline: 0;
+}
+.lanes li::after {
+  content: "";
+  position: absolute;
+  inset: 0 -100vw;
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+.lanes li:last-child::after {
+  border-bottom: 1px solid var(--line);
+}
+.lanes li:nth-child(2) {
+  --at: 26;
+  --to: 42;
+  --time: 24s;
+}
+.lanes li:nth-child(3) {
+  --at: 30;
+  --to: 42;
+}
+.lanes li:nth-child(4) {
+  --at: 3;
+  --to: 28;
+  --time: 19s;
+}
+.lanes li > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  height: 100%;
+  padding-left: 14px;
+  white-space: nowrap;
+  transform: translateX(calc(var(--at) * 1cqw));
+}
+.lanes li::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  left: 0;
+  width: 100cqw;
+  height: 2px;
+  background: var(--ink);
+  transform: scaleX(calc(var(--at) / 100));
+  transform-origin: 0 0;
+}
+.lanes b {
+  font-weight: 500;
+}
+.lanes span {
+  color: var(--grey);
+}
+.lanes .mark {
+  width: 24px;
+  height: 24px;
+}
+.lanes .needs .mark {
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.before li:first-child {
+  --at: 8;
+}
+.go li:not(.needs) {
+  --at: var(--to);
+}
+.go li:not(.needs) > div,
+.go li:not(.needs)::before {
+  transition: transform var(--time) linear;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: var(--gap);
+}
+.pair h2 {
+  margin: 28px 0 10px;
+}
+.pair h2 + p {
+  max-width: 500px;
+}
+.phone {
+  align-self: end;
+  width: min(430px, 100% - 32px);
+  height: 392px;
+  padding: 30px 20px 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 56px 56px 0 0;
+  background: #fff;
+  box-shadow: 0 12px 40px -16px #0000002e;
+}
+.phone > p {
+  font-weight: 500;
+  text-align: center;
+}
+.phone > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 60px;
+}
+.phone > div p {
+  grid-column: 1 / -1;
+  font-size: 20px;
+}
+.phone code {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+  padding: 17px 18px;
+  border-radius: 14px;
+  background: var(--panel);
+  font:
+    400 17px/24px "Geist Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: -0.02em;
+}
+.phone .push {
+  justify-content: center;
+  height: 54px;
+  border-radius: 27px;
+  font-size: 18px;
+}
+.note {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: end;
+  gap: 10px 14px;
+  width: calc(100% - 64px);
+}
+.note .asked {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  border-radius: 26px 26px 8px 26px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 20px;
+  line-height: 30px;
+}
+.note .who {
+  grid-column: 2;
+  padding-left: 24px;
+  font-weight: 500;
+}
+time {
+  margin-left: 10px;
+  color: var(--grey);
+  font-weight: 400;
+}
+.note .says {
+  grid-column: 2;
+  justify-self: start;
+  padding: 18px 24px;
+  border-radius: 26px 26px 26px 8px;
+  background: #fff;
+  font-size: 20px;
+  line-height: 30px;
+}
+.face {
+  width: 52px;
+}
+.install {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 64px;
+  margin-top: var(--gap);
+  padding-bottom: var(--gap);
+}
+.install .command {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.install p {
+  margin-top: 18px;
+}
+.install p.small {
+  margin-top: 4px;
+}
+@media (max-width: 1100px) {
+  .row,
+  .install {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .row .say {
+    max-width: 520px;
+  }
+  .crew .say,
+  .lanes {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .lanes {
+    gap: 28px;
+    margin-top: 32px;
+  }
+  .talk {
+    display: contents;
+  }
+  .reply {
+    order: 1;
+  }
+  .lanes ul {
+    width: calc(100% + 24px);
+  }
+  .agents ul {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+  }
+}
+@media (max-width: 860px) {
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 72px;
+  }
+  .pair > div {
+    display: grid;
+  }
+  .pair .panel {
+    order: 1;
+    margin-top: 28px;
+  }
+  .pair h2 {
+    margin-top: 0;
+  }
+  .hero {
+    --rope: 362px;
+  }
+}
+@media (max-width: 700px) {
+  .agents,
+  .row,
+  .pair,
+  .install {
+    width: calc(100% - 40px);
+  }
+  .hero {
+    --rope: 364px;
+    --wide: calc(100vw - 16px);
+    margin-bottom: 72px;
+  }
+  .frame {
+    height: calc(var(--rope) + var(--wide) * 1.05);
+  }
+  .frame img {
+    top: calc(var(--rope) - var(--wide) * 0.531);
+  }
+  .frame .say {
+    width: calc(100% - 24px);
+    padding-top: 40px;
+  }
+  .frame p {
+    margin: 16px 0 24px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+  .command {
+    max-width: 100%;
+    gap: 8px;
+    padding-left: 12px;
+  }
+  .command code {
+    font-size: 12.5px;
+    letter-spacing: -0.04em;
+  }
+  .command span {
+    min-width: 58px;
+  }
+  .app {
+    width: calc(100% - 64px);
+    margin-top: calc(var(--wide) * -1.05 + var(--wide) * 0.397 + 10px);
+  }
+  .agents ul {
+    grid-template-columns: repeat(2, 1fr);
+    margin-top: 24px;
+  }
+  .panel {
+    height: 400px;
+  }
+  .ask {
+    width: calc(100% - 24px);
+    padding: 20px;
+  }
+  .accounts {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+    width: calc(100% - 24px);
+    height: 376px;
+  }
+  .accounts .card {
+    padding: 16px;
+  }
+  .meter {
+    margin: 12px 0 8px;
+    height: 10px;
+  }
+  .accounts .card p + i + p {
+    display: none;
+  }
+  .chat {
+    left: 12px;
+    bottom: 12px;
+    width: calc(100% - 24px);
+    padding-block: 14px;
+    transform: none;
+  }
+  .before .chat {
+    transform: translateY(-193px);
+  }
+  .crew .say,
+  .lanes {
+    width: calc(100% - 40px);
+  }
+  .lanes ul {
+    width: calc(100% + 20px);
+  }
+  .lanes li {
+    --at: 26;
+    --to: 26;
+    height: 84px;
+  }
+  .lanes li:nth-child(2) {
+    --at: 18;
+    --to: 30;
+  }
+  .lanes li:nth-child(3) {
+    --at: 9;
+    --to: 24;
+  }
+  .lanes li:nth-child(4) {
+    --to: 20;
+  }
+  .lanes li > div {
+    display: grid;
+    grid-template: 22px 22px / auto auto auto;
+    align-content: center;
+    gap: 2px 12px;
+    font-size: 17px;
+    line-height: 22px;
+  }
+  .lanes .mark,
+  .lanes .push {
+    grid-row: span 2;
+  }
+  .lanes .push {
+    grid-area: 1 / 3 / span 2;
+    margin-left: 6px;
+    align-self: center;
+  }
+  .lanes span {
+    grid-area: 2 / 2;
+  }
+  .phone {
+    height: 360px;
+    padding-inline: 16px;
+  }
+  .phone > div {
+    margin-top: 40px;
+  }
+  .phone code {
+    padding-inline: 14px;
+    font-size: 15px;
+  }
+  .note {
+    grid-template-columns: 40px 1fr;
+    gap: 8px 10px;
+    width: calc(100% - 28px);
+  }
+  .face {
+    width: 40px;
+  }
+  .note .asked,
+  .note .says {
+    padding: 14px 20px;
+    font-size: 18px;
+    line-height: 27px;
+  }
+}
+@media (max-width: 370px) {
+  .lanes li:nth-child(3) {
+    --at: 0;
+  }
+  .lanes .push {
+    padding: 0 12px;
+  }
+  .command {
+    height: auto;
+    padding-block: 5px;
+  }
+  .command code {
+    line-height: 17px;
+    text-align: left;
+    white-space: normal;
+  }
+}
+/* Nothing here works without the script, so the page doesn't offer it. */
+@media (scripting: none) {
+  .command span,
+  .ask .foot,
+  .lanes .push {
+    display: none;
+  }
+  .command {
+    padding-right: 16px;
+    cursor: text;
+    user-select: text;
+  }
+}

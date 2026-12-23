@@ -1,0 +1,213 @@
+/* What every page has: type, colours, the top bar and the foot. */
+@font-face {
+  font-family: Geist;
+  src: url("{{asset:geist.woff2}}") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("{{asset:geist-mono.woff2}}") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --ink: #161616;
+  --grey: #5f5f5f;
+  --line: #dfdfdf;
+  --panel: #f4f4f4;
+  --amber: #f5a524;
+  --gap: 144px;
+  color: var(--ink);
+  background: #fff;
+  font:
+    400 16px/26px Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  scroll-padding-top: 40px;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  overflow-x: clip;
+}
+a {
+  color: inherit;
+}
+ul {
+  list-style: none;
+}
+b,
+i {
+  font: inherit;
+}
+h1,
+h2 {
+  font-weight: 500;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 32px;
+  line-height: 38px;
+  letter-spacing: -0.03em;
+}
+main p {
+  text-wrap: pretty;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 24px;
+  top: 12px;
+  z-index: 3;
+  background: #fff;
+}
+.small {
+  font-size: 14px;
+  line-height: 22px;
+}
+.push {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font:
+    500 14px/1 Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.006em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+button.push {
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+button:active {
+  transform: scale(0.97);
+}
+.top,
+.end {
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+}
+.top {
+  display: flex;
+  align-items: center;
+  height: 64px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+nav {
+  display: flex;
+  gap: 24px;
+}
+.top nav {
+  margin: 0 24px 0 auto;
+}
+nav a {
+  color: var(--grey);
+  font-size: 14px;
+  text-decoration: none;
+}
+nav a:hover {
+  color: var(--ink);
+}
+h1 {
+  margin-left: -3px;
+  font-size: 56px;
+  line-height: 60px;
+  letter-spacing: -0.04em;
+}
+.end {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 20px 40px;
+  padding: 28px 0 36px;
+  border-top: 1px solid var(--line);
+  color: var(--grey);
+  font-size: 14px;
+}
+.end .brand {
+  color: var(--ink);
+}
+.end .small {
+  grid-column: 1 / -1;
+}
+@media (max-width: 860px) {
+  .end {
+    grid-template-columns: 1fr auto;
+  }
+  .end nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  h1 {
+    font-size: 48px;
+    line-height: 52px;
+  }
+}
+@media (max-width: 700px) {
+  .top,
+  .end {
+    width: calc(100% - 40px);
+  }
+  :root {
+    --gap: 88px;
+  }
+  h2 {
+    font-size: 28px;
+    line-height: 33px;
+  }
+  .top nav {
+    display: none;
+  }
+  .top .push {
+    margin-left: auto;
+  }
+  h1 {
+    font-size: 42px;
+    line-height: 45px;
+  }
+  .end {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .end nav {
+    grid-row: auto;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+}
+@media (max-width: 370px) {
+  h1 {
+    font-size: 35px;
+    line-height: 39px;
+  }
+}

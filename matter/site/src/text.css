@@ -1,0 +1,85 @@
+/* Terms, Privacy and the page for a missing address, on the front page's two columns. */
+main {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 660px);
+  column-gap: 64px;
+  width: min(1200px, 100% - 48px);
+  margin: 72px auto 0;
+  padding-bottom: var(--gap);
+}
+.text {
+  font-size: 17px;
+  line-height: 28px;
+}
+.text > * {
+  grid-column: 2;
+}
+.text h1,
+.lost h1 {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+.text h1 + p {
+  padding-bottom: 20px;
+  color: var(--grey);
+}
+.text p + p,
+.text ul + p,
+.text p + ul {
+  margin-top: 16px;
+}
+.text h2 {
+  margin: 44px 0 10px;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+.text li {
+  position: relative;
+  padding-left: 22px;
+}
+.text li + li {
+  margin-top: 8px;
+}
+.text li::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: 10px;
+  border-top: 1px solid var(--grey);
+}
+.lost {
+  grid-template-columns: 1fr;
+  gap: 18px;
+  min-height: 52vh;
+  align-content: start;
+  font-size: 18px;
+  line-height: 28px;
+}
+.lost h1 {
+  max-width: 600px;
+  grid-row: auto;
+}
+@media (max-width: 1100px) {
+  main {
+    grid-template-columns: minmax(0, 660px);
+  }
+  .text > *,
+  .text h1 {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .text h1 {
+    margin-bottom: 16px;
+  }
+}
+@media (max-width: 700px) {
+  main {
+    width: calc(100% - 40px);
+    margin-top: 40px;
+  }
+  .text h2 {
+    margin-top: 36px;
+  }
+}
