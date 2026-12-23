@@ -16,8 +16,8 @@ Matter runs the coding agents installed on your machine, such as Claude Code, Co
    xattr -dr com.apple.quarantine /Applications/Matter.app
    ```
 
-2. Open Matter. The welcome page lists the agents it found. Click **Set up** or **Sign in** next to one. You need at least one before you can chat. If you skip this, your first message stays in the composer and offers to set one up.
-3. Under **Projects**, pick the earlier sessions you want to bring in and click **Import threads and start**, or start with nothing imported.
+2. Open Matter. Setup starts with the agents it found. Click **Set up** or **Sign in** next to one. You need at least one before you can chat. If you skip this, your first message stays in the composer and offers to set one up.
+3. Under **Projects**, choose a folder, or click **Find my projects** to bring in earlier sessions. Then pick a look and any extras you want, and click **Open Matter**. You can skip any step.
 4. Click **New thread** in the sidebar. Under the composer, pick the project and branch, and choose whether the agent works in your checkout (**Local**) or in a copy of its own (**Worktree**).
 
 Matter doesn't come as an app for Windows, Linux, Intel Macs or Android yet. [Building from source](../build-from-source.md) lists what works where.
