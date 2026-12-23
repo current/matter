@@ -1,7 +1,7 @@
 // The page's one moving thing: the logo, a cube with a speech cutout. The app sits in the cutout,
 // and scrolling turns the cube through its six faces, one picture each. It is drawn by a single
-// fragment shader, only while something changes. Without WebGL 2, or with reduced motion, this
-// file does nothing and the pictures stay ordinary images in the page.
+// fragment shader, only while something changes. Without WebGL 2, or with reduced motion, the
+// first cube is a picture and the rest stay ordinary images in the page.
 
 const VERTEX = `#version 300 es
 in vec2 corner; uniform vec2 view, center; uniform float reach; out vec2 at;
@@ -150,6 +150,11 @@ const rows = ([x, y, z, w]) => [
 ];
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (value) => Math.min(1, Math.max(0, value));
+/** The smaller of two numbers, eased over `soft` where they meet. Never more than either. */
+const lesser = (a, b, soft) => {
+  const meet = Math.max(0, soft - Math.abs(a - b)) / soft;
+  return Math.min(a, b) - (meet * meet * soft) / 4;
+};
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
 
 const X = 0;
@@ -190,7 +195,7 @@ const LAST = STOPS.length - 1;
 export function startCube() {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false });
-  if (!gl) return;
+  if (!gl) return false;
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
@@ -202,7 +207,7 @@ export function startCube() {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
   gl.useProgram(program);
   const uniform = (name) => gl.getUniformLocation(program, name);
   const at = Object.fromEntries(
@@ -221,34 +226,61 @@ export function startCube() {
 
   const slots = [...document.querySelectorAll("[data-cube]")];
   const words = slots.map((slot) => slot.parentElement.querySelector(".say"));
+  const links = document.querySelector(".top nav");
   const narrow = matchMedia("(max-width: 820px)");
-  const images = slots.slice(1, 7).map((slot) => slot.querySelector("img"));
+  const images = slots.slice(1, 7).map((slot) => slot.querySelector("picture"));
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   const textures = images.map((_, index) => {
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + index);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    return { from: "", shown: 0 };
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    return { on: texture, from: "", shown: 0 };
   });
   const load = async (index) => {
-    const image = images[index];
     const texture = textures[index];
-    image.loading = "eager";
-    const from = image.currentSrc || image.src;
-    if (!from || texture.from === from) return;
+    const [...sources] = images[index].querySelectorAll("source");
+    const from =
+      sources.find((source) => matchMedia(source.media).matches)?.srcset ??
+      images[index].querySelector("img").src;
+    if (texture.from === from) return;
     texture.from = from;
-    const copy = new Image();
-    copy.src = from;
+    const bind = () => {
+      gl.activeTexture(gl.TEXTURE0 + index);
+      gl.bindTexture(gl.TEXTURE_2D, texture.on);
+    };
     try {
-      await copy.decode();
+      const whole = await createImageBitmap(await (await fetch(from)).blob());
+      const { width: across, height: down } = whole;
+      bind();
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        across,
+        down,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null, // Filled below, a strip a frame, so a picture that arrives mid-scroll drops none.
+      );
+      const strip = Math.ceil(down / 6);
+      for (let row = 0; row < down; row += strip) {
+        await new Promise(requestAnimationFrame);
+        if (texture.from !== from) return;
+        const rows = Math.min(strip, down - row);
+        bind();
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, row);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, across, rows, gl.RGBA, gl.UNSIGNED_BYTE, whole);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      }
+      whole.close();
     } catch {
       texture.from = "";
       return;
     }
-    if (texture.from !== from) return;
-    gl.activeTexture(gl.TEXTURE0 + index);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, copy);
+    bind();
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -293,6 +325,27 @@ export function startCube() {
     gl.uniform3fv(at.lit, dark ? [0.97, 0.97, 0.965] : [0.2, 0.2, 0.205]);
   };
 
+  /** Where each section's text ends, measured from its own column, which scrolling leaves alone. */
+  let outlines = [];
+  const outline = (say) => {
+    const { top } = say.getBoundingClientRect();
+    const range = document.createRange();
+    const text = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
+    const lines = [...say.querySelectorAll("button, .line")].map((box) =>
+      box.getBoundingClientRect(),
+    );
+    while (text.nextNode()) {
+      if (text.currentNode.parentElement.closest(".unseen, button, .line")) continue;
+      range.selectNodeContents(text.currentNode);
+      lines.push(...[...range.getClientRects()].filter((line) => line.width > 1));
+    }
+    return {
+      right: Math.max(...lines.map((line) => line.right)),
+      top: Math.min(...lines.map((line) => line.top)) - top,
+      bottom: Math.max(...lines.map((line) => line.bottom)) - top,
+    };
+  };
+
   /** The two slots either side of the reading position, and how far it is between them. */
   const place = () => {
     const boxes = slots.map((slot) => {
@@ -314,15 +367,12 @@ export function startCube() {
           ? top + slot.offsetHeight / 2
           : slot === slots[0]
             ? slot.getBoundingClientRect().top + scrollY + slot.offsetHeight / 2
-            : height / 2;
+            : slots.at(-2).dataset.rest;
     }
   };
 
-  const draw = () => {
+  const draw = (seconds) => {
     const { from, to, index, t } = place();
-    // On a phone the words leave behind the cube, so they are gone before they would pass above it.
-    for (const [which, say] of words.entries())
-      say.style.opacity = narrow.matches && which === index && index > 0 ? 1 - clamp(t * 3) : 1;
     const between = clamp((t - 0.1) / 0.8);
     // Until its picture is here the cube stays the logo it starts as.
     stop.to = stop.value < 1 && !textures[0].ready ? 0 : index + 1 + ease(between);
@@ -339,17 +389,64 @@ export function startCube() {
     const pose = multiply(dragged, multiply(lean, slerp(a.pose, b.pose, f)));
     const m = rows(pose);
     const wild = clamp((Math.abs(spin[0].value) + Math.abs(spin[1].value)) / 40);
-    const size = mix(from.size, to.size, ease(t)) * (1 - 0.24 * Math.max(turning, wild * 0.9));
+    const round = mix(a.round, b.round, f) + 0.05 * turning;
+    // How far the outline reaches from its middle on each axis, in cube widths.
+    const [wide, tall] = m.map(
+      (row) => (0.5 - round) * row.reduce((sum, part) => sum + Math.abs(part), 0) + round,
+    );
+    let size = mix(from.size, to.size, ease(t)) * (1 - 0.24 * Math.max(turning, wild * 0.9));
+    let x = mix(from.x, to.x, ease(t));
+    let y = mix(from.y, to.y, t);
+
+    const text = words.map((say, which) => {
+      const { top } = say.getBoundingClientRect();
+      return { top: top + outlines[which].top, bottom: top + outlines[which].bottom };
+    });
+    if (!narrow.matches) {
+      // The words own the left of the page: 1 before any of a section's text shows, 0 once it is
+      // well away. The cube keeps right of them, whatever its pose, size or speed.
+      const near = text.map(({ top, bottom }, which) => {
+        const off = Math.max(top - height, -bottom) / height;
+        const slow = which < 2 || which === text.length - 1;
+        return 1 - ease(clamp((off - 0.05) / (slow ? 0.5 : 0.4)));
+      });
+      const gap = width * 0.02;
+      const free = index === 0 ? (1 - near[0]) * (1 - near[1]) : 0;
+      size = mix(size, Math.min(width * 0.9, height * 1.12), free);
+      x = mix(x, width / 2, free);
+      y = mix(y, height / 2, free);
+      // A high power mean: never less than the widest text on screen, without a corner between two.
+      const left =
+        near.reduce((sum, now, which) => sum + (now * (outlines[which].right + gap)) ** 14, 0) **
+        (1 / 14);
+      const right = width - gap * 0.6;
+      size = lesser(size, (right - left) / (2 * wide), width * 0.08);
+      // The links over the first screen stay clear too.
+      size = lesser(size, (y - links.getBoundingClientRect().bottom) / tall, 30);
+      const least = left + wide * size;
+      x = -lesser(-x, -least, width * 0.04);
+      x = Math.max(least, lesser(x, right - wide * size, width * 0.04));
+    } else if (index === 0) {
+      // On a phone it stays small enough to stand under the first words and over the last.
+      size = lesser(size, Math.max(0, y - text[0].bottom - 26) / tall, 20);
+    } else if (index === words.length - 2) {
+      size = lesser(size, Math.max(0, text[index + 1].top - y - 26) / tall, height * 0.16);
+    }
+    // On a phone the words pass the cube, so they are gone before they would touch it.
+    for (const [which, { top, bottom }] of text.entries()) {
+      const apart = Math.max(top - y - tall * size, y - tall * size - bottom);
+      const passing = which === index && index > 0 ? 1 - clamp(t * 3) : 1;
+      const seen = narrow.matches ? Math.min(passing, clamp((apart - 4) / 18)) : 1;
+      words[which].style.opacity = seen.toFixed(2);
+    }
     const half = size / 2;
-    const x = mix(from.x, to.x, ease(t));
-    const y = mix(from.y, to.y, t);
     const reach = half * 1.75;
 
     for (const [face, texture] of textures.entries()) {
       const away = Math.abs(value - (face + FIRST_FACE));
       const resting = (face === 0 && value < FIRST_FACE) || (face === 5 && value > LAST - 1);
       const wanted = resting ? 1 : clamp((1 - away) * 2.2);
-      if (texture.ready) texture.shown = Math.min(1, texture.shown + 0.12);
+      if (texture.ready) texture.shown = Math.min(1, texture.shown + seconds * 7);
       texture.open = wanted * (value < 0.4 ? 1 : texture.shown);
       if (away < 1.6 || (face === 0 && value < 2)) void load(face);
     }
@@ -358,12 +455,15 @@ export function startCube() {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     canvas.dataset.stop = value.toFixed(3);
+    canvas.dataset.box = [x - wide * size, y - tall * size, x + wide * size, y + tall * size]
+      .map(Math.round)
+      .join(" ");
     if (y + reach < 0 || y - reach > height) return fading;
     gl.uniform2f(at.view, width, height);
     gl.uniform2f(at.center, x, y);
     gl.uniform1f(at.reach, reach);
     gl.uniform1f(at.half_, half);
-    gl.uniform1f(at.round_, mix(a.round, b.round, f) * size + 0.05 * size * turning);
+    gl.uniform1f(at.round_, round * size);
     gl.uniform1f(at.tail, mix(a.tail, b.tail, f));
     gl.uniform1f(
       at.blank,
@@ -388,7 +488,7 @@ export function startCube() {
   const tick = (now) => {
     const seconds = Math.min(0.1, last ? (now - last) / 1000 : 0.016);
     last = now;
-    const fading = draw();
+    const fading = draw(seconds);
     const moving = [stop, ...spin].map((one) => step(one, seconds)).some(Boolean);
     frame = moving || fading || held ? requestAnimationFrame(tick) : 0;
     if (!frame) last = 0;
@@ -427,6 +527,7 @@ export function startCube() {
   const resize = () => {
     measure();
     settle();
+    outlines = words.map(outline);
     wake();
   };
   canvas.className = "cube";
@@ -434,7 +535,15 @@ export function startCube() {
   document.body.append(canvas);
   document.documentElement.classList.add("turning");
   resize();
+  void document.fonts.ready.then(resize);
   addEventListener("scroll", wake, { passive: true });
+  addEventListener(
+    "scroll",
+    async () => {
+      for (const face of images.keys()) await load(face);
+    },
+    { once: true, passive: true },
+  );
   addEventListener("resize", resize);
   scheme.addEventListener("change", () => {
     measure();
@@ -442,8 +551,10 @@ export function startCube() {
     setTimeout(wake, 50);
   });
   canvas.addEventListener("webglcontextlost", () => {
-    document.documentElement.classList.remove("turning");
+    document.documentElement.classList.replace("turning", "still");
     canvas.remove();
+    for (const say of words) say.style.opacity = "";
   });
   requestAnimationFrame(() => document.documentElement.classList.add("ready"));
+  return true;
 }

@@ -15,12 +15,20 @@
 }
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#f4f4f3, #111111);
-  --ink: light-dark(#141414, #efefed);
-  --quiet: light-dark(#5c5c5a, #a2a2a0);
-  --rule: light-dark(#d8d8d6, #323231);
+  --paper: #f4f4f3;
+  --ink: #141414;
+  --quiet: #5c5c5a;
+  --rule: #d8d8d6;
   --edge: clamp(20px, 4.4vw, 72px);
   --hold: 45svh;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #111111;
+    --ink: #efefed;
+    --quiet: #a2a2a0;
+    --rule: #323231;
+  }
 }
 * {
   box-sizing: border-box;
@@ -244,7 +252,7 @@ kbd {
   display: block;
   width: 100%;
   height: 100%;
-  border: calc(var(--side, 100vw) * 0.013) solid light-dark(#141414, #efefed);
+  border: calc(var(--side, 100vw) * 0.013) solid var(--ink);
   border-radius: calc(var(--side, 100vw) * 0.03);
 }
 
@@ -324,8 +332,14 @@ footer .small {
 .turning [data-cube]:active {
   cursor: grabbing;
 }
+/* Room for the cube to fill the page once the first words are gone and before the next. */
+@media (min-width: 821px) {
+  .turning .faces article:first-child {
+    margin-top: 150svh;
+  }
+}
 .turning .faces img,
-.ready .slot svg {
+.turning.ready .slot svg {
   opacity: 0;
 }
 
@@ -393,26 +407,25 @@ footer .small {
     margin-top: 44px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --hold: 0svh;
-  }
-  .command {
-    transition: none;
-  }
-  .first .slot svg {
-    display: none;
-  }
-  .first .slot picture {
-    display: block;
-  }
-  .first .slot img {
-    position: absolute;
-    inset: -37.5%;
-    width: 175%;
-    height: 175%;
-    max-width: none;
-  }
+/* Reduced motion, or no WebGL 2: a picture of the cube, and no room left for turning. */
+.still {
+  --hold: 0svh;
+}
+.still .command {
+  transition: none;
+}
+.still .first .slot svg {
+  display: none;
+}
+.still .first .slot picture {
+  display: block;
+}
+.still .first .slot img {
+  position: absolute;
+  inset: -37.5%;
+  width: 175%;
+  height: 175%;
+  max-width: none;
 }
 .lost {
   display: flex;
