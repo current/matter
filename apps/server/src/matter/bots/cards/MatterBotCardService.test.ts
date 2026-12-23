@@ -25,7 +25,9 @@ import {
   type MatterBot,
   type MatterBotCardActionRequest,
 } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
@@ -1386,4 +1388,69 @@ it("requires visible content on result cards, including a forecast or current co
       payload: detail,
     });
   }
+});
+
+it.effect("a send or an add cut off by its client reads as unsure, never as still sending", () => {
+  const reached: Deferred.Deferred<void>[] = [];
+  const stall = Effect.suspend(() => Deferred.succeed(reached.at(-1)!, undefined)).pipe(
+    Effect.andThen(Effect.never),
+  );
+  const h = harness({ post: () => stall });
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    yield* cards.registerEffect("calendar_add", () => stall);
+    yield* cards.registerEffect("account", () => stall);
+    const cutOff = Effect.fnUntraced(function* (
+      action: "send" | "add" | "save_draft",
+      content: MatterBotCardContent,
+      effect?: { type: string; input: unknown },
+    ) {
+      const card = yield* cards.create({
+        bot,
+        threadId,
+        content,
+        title: null,
+        ...(effect ? { effect } : {}),
+      });
+      reached.push(yield* Deferred.make<void>());
+      const acting = yield* cards
+        .act(botId, card.id, { ...request(action, 1), actionId: `cut-${card.id}` }, "viewer")
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(reached.at(-1)!);
+      yield* Fiber.interrupt(acting);
+      expect(yield* cards.get(botId, card.id)).toMatchObject({
+        state: "failed",
+        result: { action, error: { uncertain: true } },
+      });
+    });
+    yield* cutOff("send", draft);
+    yield* cutOff(
+      "add",
+      {
+        kind: "event",
+        payload: {
+          start: "2026-12-16T15:00:00Z",
+          end: "2026-12-16T15:30:00Z",
+          timeZone: "UTC",
+          attendees: [],
+          calendar: { id: "google:me@example.test", label: "me@example.test" },
+        },
+      },
+      { type: "calendar_add", input: {} },
+    );
+    yield* cutOff(
+      "save_draft",
+      {
+        kind: "email_draft",
+        payload: {
+          from: { kind: "gmail", email: "me@example.test" },
+          to: ["ada@example.org"],
+          cc: [],
+          subject: "Hi",
+          text: "Body",
+        },
+      },
+      { type: "account", input: {} },
+    );
+  }).pipe(Effect.provide(h.layer));
 });
