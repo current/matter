@@ -43,6 +43,7 @@ import { createMatterShellNavigator } from "./createMatterShellNavigator";
 import { isRegularShell } from "./regularShell";
 import { useHomeNavigation } from "./homeNavigation";
 import { useMatterNavigationMode } from "./matterNavigationStore";
+import { useOpenIncomingShares } from "./useOpenIncomingShares";
 import { useShellLayout, useTabletopDeck } from "./useShellLayout";
 import type {
   ChatsStackParamList,
@@ -199,6 +200,7 @@ export function MatterShell() {
   useCallAnnouncements();
   useMatterWidgetFeed();
   useLoadMatterOrchestrator();
+  useOpenIncomingShares();
   const mode = useMatterNavigationMode();
   const home = useHomeNavigation();
   const needsYou = useMatterNeedsYouCount();

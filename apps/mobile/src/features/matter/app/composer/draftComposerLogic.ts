@@ -5,13 +5,15 @@ import {
   selectGroupDefaultProject,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
 import { type MessageResolver } from "../../../../i18n/messages";
 import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import type { HomeProjectScope } from "../../../home/homeThreadList";
+import type { IncomingShareDraft } from "../../../sharing/incoming-share-model";
+import type { ShareImportTarget } from "../../../threads/incomingShareImport";
 
 type WorkspaceMode = "local" | "worktree";
 
@@ -204,3 +206,36 @@ export function buildDraftProjectMenuActions(
     },
   ];
 }
+
+/** The import of `share` into New Chat's draft, or null while the draft can't take it yet. */
+export function draftShareImportTarget(input: {
+  readonly share: IncomingShareDraft | null;
+  readonly flowKey: string;
+  readonly draftKey: string | null;
+  readonly project: Pick<EnvironmentProject, "environmentId" | "id"> | null;
+  readonly serverConfig: ServerConfig | null;
+}): ShareImportTarget | null {
+  const { share, flowKey, draftKey, project, serverConfig } = input;
+  if (share === null || draftKey === null || project === null) return null;
+  // Whether a machine takes files is in its config.
+  if (serverConfig === null && share.attachments.some((attachment) => attachment.type === "file")) {
+    return null;
+  }
+  if (share.destination && !shareIsReservedFor(share, project)) return null;
+  return {
+    flowKey,
+    // New Chat keeps one draft for good and a share's id is its content's hash, so the time tells
+    // the same photo shared again from the one already imported.
+    routeKey: `${flowKey}:${share.createdAt}`,
+    draftKey,
+    destination: { environmentId: project.environmentId, projectId: project.id },
+    shareId: share.id,
+  };
+}
+
+export const shareIsReservedFor = (
+  share: IncomingShareDraft,
+  project: Pick<EnvironmentProject, "environmentId" | "id">,
+) =>
+  share.destination?.environmentId === project.environmentId &&
+  share.destination.projectId === project.id;
