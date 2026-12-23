@@ -8046,6 +8046,9 @@
   "4842a70a611cde2a": "当前",
   "4843d5cc4fb4882e": "调整文本",
   "4844a59da6fcbdae": "AI 实时状态播报",
+  "1f1ce04cd6b821db": "Serve the interface from a local server on this computer after you reload.",
+  "25a0dd6a1144cad8": "Load the interface from a local copy",
+  "798c8a9345d41a3a": "Live UI",
   "4845d80ee1fe19a3": "直到恢复正常",
   "4851fe12e61ec84b": "忽略已唤醒通知",
   "485d8d60c22f0aaa": [
@@ -9348,6 +9351,7 @@
   "53893f6abff70b43": "测试版 快速工作树检出 克隆 apfs 写时复制 缓存 macos 速度",
   "53943fffe1a49f5a": "将项放到此处即可隐藏。",
   "53950e7deed2d40e": "cli 终端 shell 路径 安装 命令行",
+  "330d1bac3ec7f018": "live ui local frontend developer vite",
   "539e84a4afe67123": [
     [
       "count",

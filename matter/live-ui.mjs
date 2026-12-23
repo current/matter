@@ -87,7 +87,8 @@ const removeLiveUiFile = () => {
 };
 
 console.log(`\nMatter live UI ${appVersion} → ${url}`);
-console.log("Reload Matter (Cmd+R) to use it. Ctrl+C stops it; reload again to go back.\n");
+console.log("Reload Matter (Cmd+R) to use it. Ctrl+C stops it; reload again to go back.");
+console.log("First time: turn on Settings → About → Load the interface from a local copy.\n");
 
 child.on("exit", (code, signal) => {
   removeLiveUiFile();

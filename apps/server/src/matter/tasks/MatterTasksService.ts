@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../../config.ts";
+import { isNewerStateFile } from "../stateFile.ts";
 import { setMatterTasksInstructions } from "./matterTasksInstructions.ts";
 
 export const TASKS_FILENAME = "mattr-tasks.json";
@@ -126,7 +127,16 @@ export const make = Effect.gen(function* () {
       raw === null
         ? EMPTY_FILE
         : yield* decodeStoredTasks(raw).pipe(
-            Effect.catch((error) => preserveCorruptFile(error).pipe(Effect.as(EMPTY_FILE))),
+            Effect.catch((error) =>
+              isNewerStateFile(raw)
+                ? Effect.fail(
+                    new MatterTasksError({
+                      reason: "read_failed",
+                      detail: `${TASKS_FILENAME} was saved by a newer version of Matter.`,
+                    }),
+                  )
+                : preserveCorruptFile(error).pipe(Effect.as(EMPTY_FILE)),
+            ),
           );
     yield* Ref.set(cache, decoded);
     return decoded;
@@ -153,7 +163,9 @@ export const make = Effect.gen(function* () {
   });
 
   const list = Effect.gen(function* () {
-    return sortTasks((yield* load()).tasks);
+    // A first read racing a write would cache the older file, and the next write would save it.
+    const file = (yield* Ref.get(cache)) ?? (yield* writeLock.withPermit(load()));
+    return sortTasks(file.tasks);
   }).pipe(Effect.withSpan("MatterTasksService.list"));
 
   const create = Effect.fn("MatterTasksService.create")(function* (

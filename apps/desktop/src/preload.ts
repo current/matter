@@ -297,6 +297,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
           ipcRenderer.invoke(IpcChannels.DOCK_ICON_CHANNEL, icon),
       }
     : {}),
+  matterLiveUi: (enabled?: boolean) =>
+    ipcRenderer.invoke(IpcChannels.MATTER_LIVE_UI_CHANNEL, enabled),
   setTheme: (theme) => ipcRenderer.invoke(IpcChannels.SET_THEME_CHANNEL, theme),
   showContextMenu: (items, position, source) =>
     ipcRenderer.invoke(IpcChannels.CONTEXT_MENU_CHANNEL, {

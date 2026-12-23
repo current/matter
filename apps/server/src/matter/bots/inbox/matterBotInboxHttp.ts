@@ -159,8 +159,8 @@ export const layer = Layer.unwrap(
       scope: typeof AuthOrchestrationReadScope | typeof AuthOrchestrationOperateScope,
       handler: Effect.Effect<ReturnType<typeof json>, never, R>,
     ) {
-      if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
       yield* authenticate(scope);
+      if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
       return yield* handler;
     }, catchAuthErrors);
 

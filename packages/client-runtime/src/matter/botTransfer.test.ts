@@ -1,15 +1,18 @@
 import {
   EnvironmentId,
+  ProjectId,
   ProviderInstanceId,
+  ScheduledTaskId,
   ThreadId,
   type MatterBotWithActivity,
   type MatterBotScratchpadItem,
+  type ScheduledTask,
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { createBotTransfer, type TransferCheckpoint, type TransferStep } from "./botTransfer.ts";
 
-function transfer(titles: string[]) {
+function transfer(titles: string[], routines: readonly ScheduledTask[] = []) {
   const from = { baseUrl: "https://source.test" };
   const to = { baseUrl: "https://copy.test" };
   const bot: MatterBotWithActivity = {
@@ -107,7 +110,7 @@ function transfer(titles: string[]) {
         scratchId: null,
         handle: bot.handle,
         selection: { instanceId: bot.providerInstanceId, model: bot.model },
-        routines: [],
+        routines,
         saveRoutine: unexpected,
         onStaged: () => undefined,
         onCheckpoint: (value) => {
@@ -154,4 +157,38 @@ it("rechecks both lists before and after pause, even for an initially empty scra
     }),
   ).rejects.toThrow("Transfer verification failed");
   expect(late.enabled()).toBe(false);
+});
+
+it("stops before pausing the original when its routines have no project to go to", async () => {
+  const move = transfer(
+    [],
+    [
+      {
+        id: ScheduledTaskId.make("brief"),
+        title: "Morning brief",
+        prompt: "Summarize the builds",
+        enabled: true,
+        schedule: { type: "fixed_time", timeOfDay: "08:30" },
+        projectId: ProjectId.make("scratch"),
+        threadId: ThreadId.make("original"),
+        botId: "original",
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("local"), model: "local" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        sendMode: "queue",
+        createdBy: "user",
+        creationSource: "web",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        nextRunAt: null,
+        lastRunAt: null,
+        lastRunStatus: "never",
+        lastRunError: null,
+        runCount: 0,
+      },
+    ],
+  );
+  await expect(move.run()).rejects.toThrow("Transfer verification failed");
+  expect(move.enabled()).toBe(true);
 });

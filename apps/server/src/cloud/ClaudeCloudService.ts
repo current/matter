@@ -53,6 +53,7 @@ import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AddonConfigService from "../bots/AddonConfigService.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import * as StateFile from "../matter/stateFile.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -125,7 +126,7 @@ const StoredSessionsFile = Schema.Struct({
 });
 type StoredSessionsFile = typeof StoredSessionsFile.Type;
 const StoredSessionsJson = fromJsonStringPretty(StoredSessionsFile);
-const decodeStoredSessions = Schema.decodeUnknownEffect(StoredSessionsJson);
+const decodeStoredSessions = Schema.decodeUnknownSync(StoredSessionsFile);
 const encodeStoredSessions = Schema.encodeEffect(StoredSessionsJson);
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 
@@ -326,7 +327,6 @@ export const make = Effect.gen(function* () {
   const git = yield* GitWorkflowService.GitWorkflowService;
   const importer = yield* AgentSessionImporter.AgentSessionImporter;
   const threads = yield* ThreadManagementService.ThreadManagementService;
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const home = yield* HostProcess.HomeDirectory;
@@ -335,7 +335,13 @@ export const make = Effect.gen(function* () {
   const backgroundPolicy = yield* Effect.serviceOption(BackgroundPolicy.BackgroundPolicy);
   const providerRegistry = yield* Effect.serviceOption(ProviderRegistry);
   const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
-  const sessionsPath = path.join(serverConfig.stateDir, CLAUDE_CLOUD_SESSIONS_FILENAME);
+  const sessionsFile = yield* StateFile.make<StoredSessionsFile>({
+    filePath: path.join(serverConfig.stateDir, CLAUDE_CLOUD_SESSIONS_FILENAME),
+    empty: { version: 1, sessions: [] },
+    decode: decodeStoredSessions,
+  });
+  const storageError = (error: StateFile.StateFileError) =>
+    new ClaudeCloudError({ code: "cli_failed", message: error.message });
 
   const writeLock = yield* Semaphore.make(1);
   const sessionsCache = yield* Ref.make<ReadonlyArray<TrackedClaudeCloudSession> | null>(null);
@@ -388,24 +394,11 @@ export const make = Effect.gen(function* () {
   const loadSessions = Effect.gen(function* () {
     const cached = yield* Ref.get(sessionsCache);
     if (cached) return cached;
-    const raw = yield* fileSystem
-      .readFileString(sessionsPath)
-      .pipe(Effect.orElseSucceed(() => null));
-    const sessions =
-      raw === null
-        ? []
-        : yield* decodeStoredSessions(raw).pipe(
-            Effect.map((file) => file.sessions),
-            Effect.tapError((error) =>
-              Effect.logWarning(
-                `${CLAUDE_CLOUD_SESSIONS_FILENAME} is unreadable; starting empty.`,
-                error,
-              ),
-            ),
-            Effect.orElseSucceed(() => []),
-          );
-    yield* Ref.set(sessionsCache, sessions);
-    return sessions;
+    const { sessions } = yield* sessionsFile.read.pipe(Effect.mapError(storageError));
+    // A save that landed during this read is newer than what it read.
+    return yield* Ref.updateAndGet(sessionsCache, (current) => current ?? sessions).pipe(
+      Effect.map((current) => current ?? sessions),
+    );
   });
 
   const persistSessions = Effect.fn("ClaudeCloudService.persistSessions")(function* (
@@ -420,19 +413,7 @@ export const make = Effect.gen(function* () {
         (error) => new ClaudeCloudError({ code: "cli_failed", message: String(error) }),
       ),
     );
-    yield* fileSystem
-      .makeDirectory(serverConfig.stateDir, { recursive: true })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem.writeFileString(sessionsPath, `${encoded}\n`, { mode: 0o600 }).pipe(
-      Effect.mapError(
-        (error) =>
-          new ClaudeCloudError({
-            code: "cli_failed",
-            message: `Could not save ${CLAUDE_CLOUD_SESSIONS_FILENAME}: ${error.message}`,
-          }),
-      ),
-    );
-    yield* fileSystem.chmod(sessionsPath, 0o600).pipe(Effect.orElseSucceed(() => undefined));
+    yield* sessionsFile.write(`${encoded}\n`).pipe(Effect.mapError(storageError));
     yield* Ref.set(sessionsCache, next.sessions);
   });
 
@@ -1296,7 +1277,8 @@ export const make = Effect.gen(function* () {
 
   const withdrawQueuedReportsOf = Effect.fn("ClaudeCloudService.withdrawQueuedReportsOf")(
     function* (sessionId: string) {
-      const tracked = (yield* loadSessions).find((session) => session.id === sessionId);
+      const sessions = yield* loadSessions.pipe(Effect.orElseSucceed(() => []));
+      const tracked = sessions.find((session) => session.id === sessionId);
       const threadId = tracked?.sourceThreadId ?? null;
       if (threadId !== null) yield* withdrawQueuedReports(threads, threadId, sessionId);
     },

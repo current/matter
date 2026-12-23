@@ -28,6 +28,7 @@ import * as Option from "effect/Option";
 import { makeMemoryStore, createMemoryTables, storage } from "./memory/MatterBotMemoryStore.ts";
 import { botMemoryBudget } from "./memory/memoryBudget.ts";
 import * as ServerConfig from "../../config.ts";
+import { isNewerStateFile } from "../stateFile.ts";
 
 export class MatterBotError extends Schema.TaggedError<MatterBotError>()("MatterBotError", {
   reason: Schema.Literals([
@@ -183,6 +184,8 @@ export const make = Effect.gen(function* () {
         ...bot,
       })));
     } catch {
+      // Left in place, so going back to the newer Matter finds its bots.
+      if (isNewerStateFile(raw)) throw new MatterBotError({ reason: "storage" });
       await NodeFSP.rename(file, `${file}.corrupt-${NodeCrypto.randomUUID()}`);
       return (cache = []);
     }

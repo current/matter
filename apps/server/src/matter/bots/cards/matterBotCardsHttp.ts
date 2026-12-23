@@ -68,10 +68,10 @@ export const layer = Layer.unwrap(
         method,
         `/api/mattr/native-bots/:id/${base}${path}`,
         Effect.gen(function* () {
-          if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* authenticate(
             method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
           );
+          if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           return yield* handler(yield* HttpRouter.params, session.sessionId, session.scopes).pipe(
             Effect.catchTags({
               MatterBotCardError: (e) =>

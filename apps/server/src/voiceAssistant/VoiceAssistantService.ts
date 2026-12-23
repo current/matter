@@ -60,6 +60,7 @@ import type {
   VoiceWorkspaceThreadSummary,
 } from "../../../../matter/voice-assistant/types.ts";
 import * as ServerConfig from "../config.ts";
+import * as StateFile from "../matter/stateFile.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -76,7 +77,8 @@ import { capVoiceLaunchModel } from "./voiceLaunchModel.ts";
 import { VOICE_LLM_ROUTES } from "../matter/voiceRuntime/voiceLlm.ts";
 import {
   encodeVoiceTranscriptFile,
-  parseVoiceTranscriptFile,
+  decodeVoiceTranscriptFile,
+  EMPTY_VOICE_TRANSCRIPTS,
   upsertVoiceTranscriptMessage,
   VOICE_TRANSCRIPTS_FILENAME,
   type VoiceTranscriptFile,
@@ -3449,26 +3451,33 @@ const make = Effect.gen(function* () {
   // One writer at a time, and the file read once: every later read is served from memory.
   const transcriptLock = yield* Semaphore.make(1);
   let transcriptCache: VoiceTranscriptFile | null = null;
-  const transcriptPath = Effect.gen(function* () {
-    const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
-    return Option.isSome(config)
-      ? path.join(config.value.stateDir, VOICE_TRANSCRIPTS_FILENAME)
-      : null;
-  });
+  const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  const transcriptFile = Option.isSome(config)
+    ? yield* StateFile.make({
+        filePath: path.join(config.value.stateDir, VOICE_TRANSCRIPTS_FILENAME),
+        empty: EMPTY_VOICE_TRANSCRIPTS,
+        decode: (json) => {
+          if (typeof json.threads !== "object" || json.threads === null)
+            throw new Error("No voice transcripts.");
+          return decodeVoiceTranscriptFile(json);
+        },
+      })
+    : null;
   const loadTranscripts = Effect.gen(function* () {
-    if (transcriptCache) return transcriptCache;
-    const file = yield* transcriptPath;
-    const text =
-      file === null
-        ? null
-        : yield* fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => null));
-    transcriptCache = parseVoiceTranscriptFile(text);
-    return transcriptCache;
+    const file =
+      transcriptCache ?? (transcriptFile ? yield* transcriptFile.read : EMPTY_VOICE_TRANSCRIPTS);
+    transcriptCache = file;
+    return file;
   });
   const readTranscript = Effect.fn("VoiceAssistantService.readTranscript")(function* (
     threadId: string,
   ) {
-    const file = yield* loadTranscripts.pipe(transcriptLock.withPermits(1));
+    const file = yield* loadTranscripts.pipe(
+      transcriptLock.withPermits(1),
+      Effect.catch((error) =>
+        Effect.logWarning(error.message).pipe(Effect.as(EMPTY_VOICE_TRANSCRIPTS)),
+      ),
+    );
     return file.threads[threadId]?.messages ?? [];
   });
   const upsertTranscript = Effect.fn("VoiceAssistantService.upsertTranscript")(
@@ -3479,12 +3488,8 @@ const make = Effect.gen(function* () {
         message,
         DateTime.formatIso(yield* DateTime.now),
       );
+      if (transcriptFile) yield* transcriptFile.write(encodeVoiceTranscriptFile(next));
       transcriptCache = next;
-      const file = yield* transcriptPath;
-      if (file === null) return;
-      const temp = `${file}.tmp`;
-      yield* fileSystem.writeFileString(temp, encodeVoiceTranscriptFile(next), { mode: 0o600 });
-      yield* fileSystem.rename(temp, file);
     },
     Effect.catch((error) =>
       Effect.logWarning("Voice transcript not saved", { error: String(error) }),

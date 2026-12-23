@@ -2090,3 +2090,20 @@ describe("voiceAssistantFluxWs", () => {
     ),
   );
 });
+
+describe("VoiceTtsService saved keys", () => {
+  it.effect("keeps both of two keys saved at once", () =>
+    Effect.gen(function* () {
+      const tts = yield* VoiceTtsService.VoiceTtsService;
+      yield* Effect.all(
+        [
+          tts.saveCredentials({ deepgramApiKey: "dg" }),
+          tts.saveCredentials({ elevenlabsApiKey: "xi" }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const status = yield* tts.getCredentialsStatus;
+      assert.isTrue(status.deepgramConfigured && status.elevenlabsConfigured);
+    }).pipe(Effect.provide(makeTtsTestLayer("voice-two-keys-"))),
+  );
+});

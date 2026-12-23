@@ -15,7 +15,17 @@ If a bug also happens in unmodified T3 Code, check [its issues](https://github.c
 
 [Building from source](./docs/build-from-source.md) covers the tools you need and how to run Matter on a Mac, in a browser and on an iPhone. If you use a coding agent, it will read [AGENTS.md](./AGENTS.md) and [matter/CONTEXT.md](./matter/CONTEXT.md). They are worth a look for you as well.
 
-<!-- The "Live UI" section goes here. -->
+## Live UI
+
+On a Mac you can work on Matter's interface inside the installed app, with your own chats open. The installed app has to be a Nightly build, because Stable has no such setting.
+
+1. Run `node matter/live-ui.mjs` in your checkout. It starts a local server on port 5799 and stops when you press Ctrl+C.
+2. In Matter, open **Settings → About** and turn on **Load the interface from a local copy**.
+3. Reload the window with Cmd+R. A small "Live UI" label shows next to the version while the local copy is loaded.
+
+After that, most edits show up without a reload. To go back to the built-in interface, turn the switch off or stop the server, then reload.
+
+The local copy gets the same access to your Mac and your chats as the app itself, so only run code you trust. Matter only loads it from your own computer, over `http://127.0.0.1` or `http://localhost`. Changes to the server, the Electron code or the Island need a [build from source](./docs/build-from-source.md) instead.
 
 ## Pull requests
 

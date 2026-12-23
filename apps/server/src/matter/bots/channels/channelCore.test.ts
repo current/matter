@@ -162,6 +162,11 @@ it.live(
         replyToMessageId: "10",
         messageThreadId: null,
       };
+      // A bot that may not post sends no refusal either, and one is still owed once it may.
+      h.state.bot = { ...h.state.bot, grants: { ...h.state.bot.grants, telegram: false } };
+      yield* service.receive(BOT, stranger);
+      expect(yield* Queue.size(fake.posts)).toBe(0);
+      h.state.bot = { ...h.state.bot, grants: { ...h.state.bot.grants, telegram: true } };
       yield* service.receive(BOT, stranger);
       yield* service.receive(BOT, stranger);
       const refusal = yield* Queue.take(fake.posts);

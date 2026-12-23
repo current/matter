@@ -56,6 +56,7 @@ import {
 } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
+import { MatterLiveUiSettingsRow } from "./MatterLiveUiSetting";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import { isMatterHiddenSetting } from "./matterHiddenSettings";
 import {
@@ -475,6 +476,7 @@ function AboutVersionSection() {
         />
       ) : null}
       {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
+      {hasDesktopBridge ? <MatterLiveUiSettingsRow /> : null}
       {switchChannel === null ? null : (
         <UpdateTrackSwitchDialog channel={switchChannel} onClose={() => setSwitchChannel(null)} />
       )}

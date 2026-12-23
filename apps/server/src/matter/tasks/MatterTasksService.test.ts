@@ -226,6 +226,20 @@ describe("MatterTasksService", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("leaves tasks saved by a newer Matter in place", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      yield* fileSystem.makeDirectory(config.stateDir, { recursive: true });
+      const newer = '{"version":2,"tasks":{}}';
+      yield* fileSystem.writeFileString(yield* tasksFilePath, newer);
+      const service = yield* restarted;
+      const refused = yield* Effect.flip(service.create({ title: "Lost" }));
+      assert.strictEqual(refused.reason, "read_failed");
+      assert.strictEqual(yield* fileSystem.readFileString(yield* tasksFilePath), newer);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("reads tasks saved before tasks recorded the thread that filed them", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

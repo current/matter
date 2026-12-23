@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect -- The key file is JSON written owner-only and atomically; AgentMail stamps mail with ISO strings.
 import * as NodeCrypto from "node:crypto";
-import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import type {
@@ -21,6 +20,7 @@ import * as Socket from "effect/socket/Socket";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../../config.ts";
+import * as StateFile from "../../stateFile.ts";
 import * as Service from "../MatterBotService.ts";
 import * as RoutineEvents from "../MatterRoutineEvents.ts";
 import * as Store from "../MatterBotStore.ts";
@@ -145,22 +145,15 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const readKey = Effect.tryPromise({
-    try: async () => {
-      try {
-        const raw = JSON.parse(await NodeFSP.readFile(keyFile, "utf8")) as {
-          agentmailApiKey?: unknown;
-        };
-        return typeof raw.agentmailApiKey === "string" && raw.agentmailApiKey.trim()
-          ? raw.agentmailApiKey.trim()
-          : null;
-      } catch (error) {
-        if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
-        return null;
-      }
-    },
-    catch: storage,
+  const keyStore = yield* StateFile.makeNode<string | null>({
+    filePath: keyFile,
+    empty: null,
+    decode: ({ agentmailApiKey }) =>
+      (typeof agentmailApiKey === "string" && agentmailApiKey.trim()) || null,
   });
+  const keyError = (error: StateFile.StateFileError) =>
+    new MatterBotEmailError({ reason: "storage", detail: error.message });
+  const readKey = keyStore.read.pipe(Effect.mapError(keyError));
   const requireKey = readKey.pipe(
     Effect.filterOrFail(
       (key): key is string => key !== null,
@@ -170,22 +163,9 @@ export const make = Effect.gen(function* () {
   const setKey = Effect.fn("MatterBotEmail.setKey")(function* (apiKey: string) {
     const key = apiKey.trim();
     if (key) yield* api.listInboxes(key); // A wrong key fails here, before it is saved.
-    yield* Effect.tryPromise({
-      try: async () => {
-        if (!key) return void (await NodeFSP.rm(keyFile, { force: true }));
-        const temp = `${keyFile}.${NodeCrypto.randomUUID()}`;
-        try {
-          await NodeFSP.writeFile(temp, JSON.stringify({ agentmailApiKey: key }) + "\n", {
-            flag: "wx",
-            mode: 0o600,
-          });
-          await NodeFSP.rename(temp, keyFile);
-        } finally {
-          await NodeFSP.rm(temp, { force: true });
-        }
-      },
-      catch: storage,
-    });
+    yield* (
+      key ? keyStore.write(JSON.stringify({ agentmailApiKey: key }) + "\n") : keyStore.remove
+    ).pipe(Effect.mapError(keyError));
     return { configured: key !== "" };
   });
 
