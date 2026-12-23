@@ -223,6 +223,7 @@ export function AssistantSelectionToolbar({
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,
       immediateMultiClick: true,
+      documentSelection: true,
       onSelection: update,
       onDismiss: clear,
     });

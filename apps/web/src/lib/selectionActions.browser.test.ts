@@ -82,4 +82,36 @@ describe("observeSelectionActions", () => {
     expect(window.getSelection()?.toString()).toBe("Selected reply text");
     await expect.poll(() => shown).toBe(true);
   });
+
+  it("checks a caret once and leaves the keys typed after it alone", async () => {
+    using stack = new DisposableStack();
+    const element = stack.adopt(document.body.appendChild(document.createElement("p")), (e) =>
+      e.remove(),
+    );
+    element.textContent = "Selected reply text";
+    const seen: string[] = [];
+    const actions = observeSelectionActions({
+      element,
+      documentSelection: true,
+      onSelection: () => seen.push(window.getSelection()?.toString() ?? ""),
+      onDismiss: () => {},
+    });
+    stack.defer(() => actions.dispose());
+    stack.defer(() => window.getSelection()?.removeAllRanges());
+    const text = element.firstChild!;
+
+    window.getSelection()!.collapse(text, 1);
+    actions.selectionChanged();
+    await expect.poll(() => seen).toEqual([""]);
+    window.getSelection()!.collapse(text, 2);
+    actions.selectionChanged();
+    expect(actions.pending).toBe(false);
+
+    window.getSelection()!.selectAllChildren(element);
+    actions.selectionChanged();
+    await expect.poll(() => seen).toEqual(["", "Selected reply text"]);
+    window.getSelection()!.collapse(text, 3);
+    actions.selectionChanged();
+    await expect.poll(() => seen).toEqual(["", "Selected reply text", ""]);
+  });
 });
