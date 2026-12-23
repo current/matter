@@ -509,8 +509,35 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
 }
 
 /* The scope menu shows each project's icon, the key to the icons that lead the rows. */
+.mlf-scope-menu {
+  display: flex;
+  flex-direction: column;
+  max-width: min(280px, calc(100vw - 2rem));
+  max-height: min(var(--available-height, 70vh), 420px);
+  overflow: hidden;
+}
+
+/* With a search field the menu keeps one width while matches come and go. */
+.mlf-scope-menu:has(> [data-slot="menu-search"]) {
+  width: 260px;
+}
+
+.mlf-scope-body {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.mlf-scope-list {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
 .mlf-menu-proj {
   display: inline-flex;
+  max-width: 100%;
   min-width: 0;
   align-items: center;
   gap: 8px;
