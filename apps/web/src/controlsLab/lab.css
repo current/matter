@@ -1,4 +1,4 @@
-/* THROWAWAY: the button options (A Mac push, B Ink, C Block) over the real Button. One definition
+/* THROWAWAY: the button options (B Ink, C Block, B with C's cube spinner) over the real Button. One definition
    reads --cl-* tokens and each option only sets tokens. The !important marks stand in for the
    native-*.css exceptions the migration would delete; they don't ship. */
 
@@ -13,7 +13,7 @@ html[data-controls] {
   --cl-lift: 0px;
   --cl-ring-w: 2px;
   --cl-ring-gap: 2px;
-  --cl-ring: var(--mk-accent);
+  --cl-ring: var(--ring);
   --cl-disabled: 0.45;
   --cl-weight: 500;
   --cl-r-mini: 5px;
@@ -23,14 +23,14 @@ html[data-controls] {
 }
 html.dark[data-controls] {
   --cl-danger-ink: oklch(0.83 0.105 20);
-  --cl-ring: color-mix(in oklab, var(--mk-accent) 62%, white);
   --cl-warn-ink: #fbbf24;
 }
-/* The app-wide primary (progress, links, message actions) follows the option in the default theme. */
-html[data-controls]:is(:not([data-theme-id]), [data-theme-id=""]) {
-  --ring: var(--mk-accent);
+html.dark[data-controls][data-theme-id]:not([data-theme-id=""]) {
+  --cl-ring: color-mix(in oklab, var(--mk-accent) 62%, white);
 }
-
+html:not(.dark)[data-controls][data-theme-id]:not([data-theme-id=""]) {
+  --cl-ring: var(--mk-accent);
+}
 /* Surfaces Chris already likes draw their own controls: composer, sidebar, status bar, ribbon. */
 html[data-controls]
   [data-mk-button]:not(
@@ -258,41 +258,6 @@ html[data-controls] [data-mk-spinner] {
   }
 }
 
-/* ================================================================== A · Mac push */
-
-html[data-controls="a"] {
-  --cl-ring-w: 3px;
-  --cl-ring-gap: 1px;
-  --cl-primary: var(--mla-accent-fill);
-  --cl-primary-hover: var(--mla-accent-fill);
-  --cl-primary-press: color-mix(in srgb, var(--mla-accent-fill) 82%, black);
-  --cl-primary-ink: #fff;
-  --cl-primary-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 26%), 0 0 0 0.5px rgb(0 0 0 / 14%),
-    0 1px 1.5px rgb(0 0 0 / 16%);
-  --cl-second: #fff;
-  --cl-second-hover: #fff;
-  --cl-second-press: color-mix(in srgb, #fff 88%, var(--foreground));
-  --cl-second-shadow: 0 0 0 0.5px rgb(0 0 0 / 17%), 0 1px 1.5px rgb(20 22 30 / 12%);
-  --cl-danger-hover: var(--cl-danger);
-  --cl-danger-shadow: var(--cl-primary-shadow);
-  --cl-quiet-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --cl-quiet-press: color-mix(in srgb, var(--foreground) 12%, transparent);
-  --cl-link: var(--mla-accent-fill);
-  --cl-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M8 1.6v2.8'/%3E%3Cpath d='M12.5 3.5l-2 2' opacity='.2'/%3E%3Cpath d='M14.4 8h-2.8' opacity='.28'/%3E%3Cpath d='M12.5 12.5l-2-2' opacity='.36'/%3E%3Cpath d='M8 14.4v-2.8' opacity='.46'/%3E%3Cpath d='M3.5 12.5l2-2' opacity='.58'/%3E%3Cpath d='M1.6 8h2.8' opacity='.72'/%3E%3Cpath d='M3.5 3.5l2 2' opacity='.86'/%3E%3C/svg%3E");
-}
-html.dark[data-controls="a"] {
-  --cl-second: color-mix(in srgb, var(--foreground) 13%, transparent);
-  --cl-second-hover: var(--cl-second);
-  --cl-second-press: color-mix(in srgb, var(--foreground) 22%, transparent);
-  --cl-second-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 13%), 0 0 0 0.5px rgb(0 0 0 / 55%), 0 1px 1px rgb(0 0 0 / 30%);
-  --cl-link: color-mix(in oklab, var(--mk-accent) 48%, white);
-}
-html[data-controls="a"]:is(:not([data-theme-id]), [data-theme-id=""]) {
-  --primary: var(--mla-accent-fill);
-}
-
 /* ================================================================== B · Ink */
 
 html[data-controls="b"] {
@@ -321,7 +286,7 @@ html[data-controls="b"] {
   --cl-link: var(--foreground);
   --cl-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6' opacity='.24'/%3E%3Cpath d='M8 2a6 6 0 0 1 6 6'/%3E%3C/svg%3E");
 }
-html[data-controls="b"] [data-mk-spinner] {
+html[data-controls="b"]:not([data-cube]) [data-mk-spinner] {
   animation-timing-function: steps(19) !important;
 }
 html.dark[data-controls="b"] {
@@ -343,10 +308,6 @@ html.dark[data-controls="b"][data-theme-id]:not([data-theme-id=""]) {
   --cl-ink-hover: oklch(from var(--mk-accent) 0.97 min(c, 0.02) h);
   --cl-ink-press: oklch(from var(--mk-accent) 0.82 min(c, 0.05) h);
   --cl-ink-on: oklch(from var(--mk-accent) 0.2 min(c, 0.04) h);
-}
-html[data-controls="b"]:is(:not([data-theme-id]), [data-theme-id=""]) {
-  --primary: var(--cl-ink-solid);
-  --primary-foreground: var(--cl-ink-on);
 }
 
 /* ================================================================== C · Block */
@@ -387,7 +348,6 @@ html[data-controls="c"] {
   --cl-quiet-shadow-hover: inset 0 0 0 1px var(--cl-card-line), inset 0 -2px 0 var(--cl-card-front);
   --cl-quiet-shadow-press: inset 0 0 0 1px var(--cl-card-line), inset 0 2px 0 var(--cl-shade);
   --cl-link: var(--foreground);
-  --cl-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-54 -22 756 756'%3E%3Cpath d='M324 0C354 0 378 12 423 38L551 112C637 161 648 173 648 286V426C648 538 637 551 551 600L423 674C378 700 354 712 324 712S270 700 225 674L97 600C11 551 0 538 0 426V286C0 173 11 161 97 112L225 38C270 12 294 0 324 0ZM41 271V434C41 455 51 470 68 480L241 580C248 584 253 588 257 595L296 656C299 661 307 659 307 653V421C307 400 297 383 279 373L68 254C55 247 41 255 41 271Z'/%3E%3C/svg%3E");
 }
 /* These read the button's own lift, so they are set on the button. */
 html[data-controls="c"] [data-mk-button] {
@@ -428,11 +388,9 @@ html.dark[data-controls="c"][data-theme-id]:not([data-theme-id=""]) {
   --cl-card-top: color-mix(in oklab, var(--app-theme-surface-raised, var(--card)) 95%, white);
   --cl-card-front: color-mix(in oklab, var(--cl-card-top) 62%, black);
 }
-html[data-controls="c"]:is(:not([data-theme-id]), [data-theme-id=""]) {
-  --primary: var(--cl-top);
-  --primary-foreground: var(--cl-on);
-}
-/* The words sit on the top face, so they centre on it and drop with it. */
+/* The words sit on the top face, so they centre on it and drop with it. A line box centres a hair
+   above its letters, hence the half pixel. No border: the lip is an inset shadow, which a border
+   would lift off the button's bottom edge. */
 html[data-controls="c"]
   [data-mk-button]:is(
     [data-mk-button="default"],
@@ -442,7 +400,8 @@ html[data-controls="c"]
     [data-mk-button="destructive-outline"],
     [data-mk-button="warning-outline"]
   ):not([data-mk-size*="multiline"], [data-mk-size="multiline"], [data-matter-composer] *) {
-  padding-bottom: var(--b-lift) !important;
+  border-width: 0 !important;
+  padding-bottom: calc(var(--b-lift) - 1px) !important;
 }
 html[data-controls="c"]
   [data-mk-button]:is([data-mk-size="lg"], [data-mk-size="xl"], [data-mk-size="icon-lg"]) {
@@ -457,7 +416,10 @@ html[data-controls="c"]
   --cl-lift: 1.5px;
 }
 /* The mark turns a third at a time, so its open face lands on each side of the cube in turn. */
-html[data-controls="c"] [data-mk-spinner] {
+html:is([data-controls="c"], [data-controls][data-cube]) {
+  --cl-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-54 -22 756 756'%3E%3Cpath d='M324 0C354 0 378 12 423 38L551 112C637 161 648 173 648 286V426C648 538 637 551 551 600L423 674C378 700 354 712 324 712S270 700 225 674L97 600C11 551 0 538 0 426V286C0 173 11 161 97 112L225 38C270 12 294 0 324 0ZM41 271V434C41 455 51 470 68 480L241 580C248 584 253 588 257 595L296 656C299 661 307 659 307 653V421C307 400 297 383 279 373L68 254C55 247 41 255 41 271Z'/%3E%3C/svg%3E");
+}
+html:is([data-controls="c"], [data-cube]) [data-mk-spinner] {
   animation: cl-tumble 1.8s infinite !important;
 }
 @keyframes cl-tumble {

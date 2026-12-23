@@ -3,12 +3,15 @@ import "./lab.css";
 
 const KEY = "matter:controls-lab";
 const apply = (value: string) => {
-  if (value === "current") delete document.documentElement.dataset.controls;
-  else document.documentElement.dataset.controls = value;
+  const { dataset } = document.documentElement;
+  if (value === "current") delete dataset.controls;
+  else dataset.controls = value === "b-cube" ? "b" : value;
+  document.documentElement.toggleAttribute("data-cube", value === "b-cube");
 };
+if (localStorage.getItem(KEY) === "a") localStorage.removeItem(KEY);
 apply(localStorage.getItem(KEY) ?? "current");
 void import("./ControlsLab").then(({ mountControlsLab }) =>
-  mountControlsLab(document.documentElement.dataset.controls ?? "current", (value) => {
+  mountControlsLab(localStorage.getItem(KEY) ?? "current", (value) => {
     localStorage.setItem(KEY, value);
     apply(value);
   }),

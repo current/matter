@@ -1,4 +1,4 @@
-// THROWAWAY: the switcher (Current / A / B / C) and the control sheet.
+// THROWAWAY: the switcher (Current / B / C / B + cube) and the control sheet.
 /* oxlint-disable t3code/no-untranslated-copy, shadcn/no-unknown-classes -- never ships */
 import { ArrowUpIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -8,13 +8,18 @@ import { Button, type ButtonSize, type ButtonVariant } from "../components/ui/bu
 import { Spinner } from "../components/ui/spinner";
 import { I18nProvider } from "../i18n/I18nProvider";
 
-const OPTIONS = { current: "Current", a: "A · Mac push", b: "B · Ink", c: "C · Block" } as const;
+const OPTIONS = {
+  current: "Current",
+  b: "B · Ink",
+  c: "C · Block",
+  "b-cube": "B + cube spinner",
+} as const;
 type Option = keyof typeof OPTIONS;
 const NOTES: Record<Option, string> = {
   current: "T3 Code's button as it falls back today: 16 variants, 20 sizes.",
-  a: "Matter's push button everywhere. White bezel, a hairline and a short shadow; the accent only on the one primary. Hover holds, press darkens.",
   b: "The mark's own ink. Near-black in light, near-white in dark; everything else is a tint of the page's ink. A theme tints the ink. Colour means state.",
   c: "A top and a front, lit from above like the cube. What stands up can be pressed; a quiet button is flush and rises under the pointer; a press drops the top onto its base.",
+  "b-cube": "B's buttons with C's spinner: the Matter cube, turning a third at a time.",
 };
 const STATES = ["Rest", "Hover", "Pressed", "Focus", "Disabled", "Loading"] as const;
 const KINDS: ReadonlyArray<readonly [string, ButtonVariant, string]> = [
