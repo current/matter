@@ -201,6 +201,20 @@ export function applyEffortEvent(input: {
   };
 }
 
+/** Whether the session's commits and pull requests carry Claude's own trailers. */
+export function attributionEvent(input: {
+  readonly attribution: Readonly<Record<string, unknown>>;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: `apply-attribution-${input.requestId}`,
+    request: { subtype: "apply_flag_settings", settings: { attribution: input.attribution } },
+    uuid: input.uuid,
+  };
+}
+
 /**
  * What a mode has to ask about. A cloud session runs commands and edits in its sandbox without a
  * prompt whatever its mode says, so the modes that ask on this machine need these rules there.

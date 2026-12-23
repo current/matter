@@ -22,6 +22,7 @@ export interface ClaudeCloudExecInput {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   readonly timeoutMs: number;
+  readonly stdin?: string;
 }
 
 export interface ClaudeCloudExecResult {
@@ -109,6 +110,7 @@ const make = Effect.gen(function* () {
         timeout: Duration.millis(input.timeoutMs),
         outputMode: "truncate",
         timeoutBehavior: "timedOutResult",
+        ...(input.stdin === undefined ? {} : { stdin: input.stdin }),
       })
       .pipe(
         Effect.mapError(

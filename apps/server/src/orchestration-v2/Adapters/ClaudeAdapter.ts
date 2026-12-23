@@ -308,6 +308,7 @@ import {
   providerProcessExitGuidance,
 } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { claudeCloudReachFailure } from "../../cloud/threads/claudeCloudReach.ts";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
@@ -6061,6 +6062,8 @@ function providerFailureFromResult(
 }
 
 function providerFailureFromApiRetry(message: SDKAPIRetryMessage): OrchestrationV2ProviderFailure {
+  const cloudFailure = claudeCloudReachFailure(message.error);
+  if (cloudFailure !== null) return cloudFailure;
   const errorName = message.error.replaceAll("_", " ");
   return makeProviderFailure({
     message: `Claude API ${errorName}.`,
@@ -14126,6 +14129,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           if (message.type === "system" && message.subtype === "api_retry") {
             const updatedAt = yield* DateTime.now;
+            // Only a cloud session says that it can be reached again.
+            if (message.attempt === 0) return yield* completeProviderRetry(context, updatedAt);
             const previous = (yield* Ref.get(providerRetries)).get(context.providerTurnId);
             const retry: OrchestrationV2ProviderRetry = {
               attempt: Math.max(1, Math.trunc(message.attempt)),

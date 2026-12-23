@@ -71,12 +71,13 @@ const notFound = (message: string) =>
 export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
   backend: Pick<ClaudeCloudThreadBackend, "writeBinding" | "takePrompt"> & {
     readonly bindingOf: (sessionId: string) => Effect.Effect<ClaudeCloudThreadBinding | null>;
-    /** Takes the branch a thread's launch put on GitHub off again, or puts it back. */
-    readonly setLaunchBranch: (
-      threadId: ThreadId,
-      sessionIds: ReadonlyArray<string>,
-      wanted: boolean,
-    ) => Effect.Effect<void>;
+    /** Takes the branch a thread's launch put on GitHub off again. */
+    readonly dropLaunchBranch: (threadId: ThreadId) => Effect.Effect<void>;
+    /** Archives a session once Claude can be reached, stopping what it does; or no longer. */
+    readonly archiveLater: (binding: ClaudeCloudThreadBinding) => Effect.Effect<void>;
+    readonly keepSession: (sessionId: string) => Effect.Effect<void>;
+    /** Lets go of a deleted thread's sessions, which are stopped and archived. */
+    readonly forgetThread: (threadId: ThreadId) => Effect.Effect<void>;
   },
 ) {
   const cloud = yield* ClaudeCloudService.ClaudeCloudService;
@@ -348,9 +349,18 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     const binding = yield* backend.bindingOf(sessionId);
     if (binding === null) return;
     ownChanges.set(sessionId, yield* Clock.currentTimeMillis);
-    yield* sessions
+    if (!archived) yield* backend.keepSession(sessionId);
+    const change = sessions
       .setArchived({ sessionId, instanceId: binding.instanceId, archived })
       .pipe(Effect.retry({ times: 2 }));
+    yield* archived
+      ? change.pipe(
+          Effect.catchIf(
+            (error) => error.code !== "not_found",
+            () => backend.archiveLater(binding),
+          ),
+        )
+      : change;
   });
 
   const started = yield* events.latestSequence();
@@ -368,13 +378,22 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       // A chat Matter filed away by its age stays open on claude.ai.
       if (archived === null || commandId?.startsWith(AUTO_SETTLE_COMMAND)) return Effect.void;
       const { threadId } = event;
+      if (event.type === "thread.deleted") {
+        return backend
+          .dropLaunchBranch(threadId)
+          .pipe(
+            Effect.andThen(backend.forgetThread(threadId)),
+            Effect.forkIn(scope),
+            Effect.asVoid,
+          );
+      }
       const bound = claudeCloudSessionsOf(threadId);
       const toArchive = commandId?.startsWith(ARCHIVED_THERE_COMMAND) ? [] : bound;
       return Effect.forEach(toArchive, (sessionId) => setArchived(sessionId, archived)).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("claude-cloud.archive-not-sent", { threadId, cause }),
         ),
-        Effect.andThen(backend.setLaunchBranch(threadId, bound, !archived)),
+        Effect.andThen(archived ? backend.dropLaunchBranch(threadId) : Effect.void),
         Effect.forkIn(scope),
         Effect.asVoid,
       );

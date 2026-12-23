@@ -97,39 +97,15 @@ export const prepareClaudeCloudBranch = Effect.fn("ClaudeCloud.prepareBranch")(f
   return { commit: base, leftOut: yield* count(["HEAD", ...published]), created: true };
 });
 
-/**
- * Takes a branch Matter created for a launch off GitHub again, or puts it back. It goes only while
- * it still holds the commit it was created at, and while the session has no branch of its own
- * there, since a pull request from that one may name this one as its base.
- */
-export const setClaudeCloudLaunchBranch = Effect.fn("ClaudeCloud.setLaunchBranch")(function* <
-  E,
-  R,
->(input: {
+/** Takes a branch Matter created off GitHub, unless something was pushed to it since. */
+export const removeClaudeCloudLaunchBranch = <E, R>(input: {
   readonly branch: string;
   readonly commit: string;
-  readonly sessionBranches: ReadonlyArray<string>;
-  readonly wanted: boolean;
   readonly git: (args: ReadonlyArray<string>) => Effect.Effect<GitResult, E, R>;
-}): Effect.fn.Return<void, E, R> {
-  const { branch, commit, git, sessionBranches, wanted } = input;
-  const ref = `refs/heads/${branch}`;
-  if (wanted) {
-    // An empty lease means "only if it is missing".
-    yield* git(["push", `--force-with-lease=${ref}:`, "origin", `${commit}:${ref}`]);
-    return;
-  }
-  if (sessionBranches.length > 0) {
-    const listed = yield* git([
-      "ls-remote",
-      "--heads",
-      "origin",
-      ...sessionBranches.map((name) => `refs/heads/${name}`),
-    ]);
-    if (listed.exitCode !== 0 || listed.stdout.trim() !== "") return;
-  }
-  yield* git(["push", `--force-with-lease=${ref}:${commit}`, "origin", `:${ref}`]);
-});
+}): Effect.Effect<GitResult, E, R> => {
+  const ref = `refs/heads/${input.branch}`;
+  return input.git(["push", `--force-with-lease=${ref}:${input.commit}`, "origin", `:${ref}`]);
+};
 
 /** What the cloud session starts without, in one line, or null when it has everything. */
 export const claudeCloudLeftOutNote = (input: {

@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import {
   claudeCloudLeftOutNote,
   prepareClaudeCloudBranch,
-  setClaudeCloudLaunchBranch,
+  removeClaudeCloudLaunchBranch,
 } from "./claudeCloudLaunchBranch.ts";
 
 const repository = Effect.acquireRelease(
@@ -31,17 +31,10 @@ const repository = Effect.acquireRelease(
       run,
       remoteSubject: (branch: string) =>
         run(["--git-dir", "../origin.git", "log", "-1", "--format=%s", branch]).stdout.trim(),
-      setBranch: (
-        branch: string,
-        at: string,
-        wanted: boolean,
-        sessionBranches: ReadonlyArray<string> = [],
-      ) =>
-        setClaudeCloudLaunchBranch({
+      removeBranch: (branch: string, at: string) =>
+        removeClaudeCloudLaunchBranch({
           branch,
           commit: run(["rev-parse", at]).stdout.trim(),
-          wanted,
-          sessionBranches,
           git: (args) =>
             Effect.sync(() => {
               const { status, stdout, stderr } = run(args);
@@ -108,27 +101,20 @@ it.effect("a new worktree branch launches, and its own commits stay here unless 
   }).pipe(Effect.scoped),
 );
 
-it.effect("a branch created for a launch goes with its chat, and nobody's work with it", () =>
+it.effect("a branch created for a launch is removed only while it is as Matter pushed it", () =>
   Effect.gen(function* () {
     const git = yield* repository;
     git.commit("base");
     git.run(["push", "-q", "origin", "main"]);
     git.run(["checkout", "-q", "-b", "feature"]);
     yield* git.prepare("feature", false);
-
-    yield* git.setBranch("feature", "main", false, ["claude/pushed-nothing"]);
+    yield* git.removeBranch("feature", "main");
     assert.strictEqual(git.remoteSubject("feature"), "");
-    yield* git.setBranch("feature", "main", true);
-    assert.strictEqual(git.remoteSubject("feature"), "base");
 
-    git.run(["push", "-q", "origin", "main:refs/heads/claude/work"]);
-    yield* git.setBranch("feature", "main", false, ["claude/work"]);
-    assert.strictEqual(git.remoteSubject("feature"), "base");
-
+    yield* git.prepare("feature", false);
     git.commit("mine");
     git.run(["push", "-q", "origin", "feature"]);
-    yield* git.setBranch("feature", "main", false);
-    yield* git.setBranch("feature", "main", true);
+    yield* git.removeBranch("feature", "main");
     assert.strictEqual(git.remoteSubject("feature"), "mine");
   }).pipe(Effect.scoped),
 );

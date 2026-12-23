@@ -57,11 +57,14 @@ interface UnreadPrompt {
   logged: boolean;
   /** Set for a prompt the CLI sent, whose uuid only the log tells. */
   readonly text?: string;
+  remote?: string;
+  /** Its turn was stopped before the session started it, so the turn still to come isn't shown. */
+  stopped?: boolean;
 }
 
 /**
  * A session names the prompt a turn answers by the uuid the CLI gave it, and not at all when it was
- * posted. This reads from the log's order which prompts a turn took, and names them as the thread
+ * posted. Those a turn doesn't name are read from the log's order, and all are named as the thread
  * knows them. It also hides the cloud CLI's WrapUp step, after which
  * the model says its closing message a second time.
  */
@@ -81,16 +84,24 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     const text = sentText(event);
     if (posted !== undefined || text === null) return posted;
     const sent = [...unread.values()].filter(
-      (prompt) => !prompt.logged && prompt.text !== undefined,
+      (prompt) => prompt.text !== undefined && (!prompt.logged || prompt.remote === uuid),
     );
     return (
+      sent.find((prompt) => prompt.remote === uuid) ??
       sent.find((prompt) => prompt.text === text) ??
       (String(event.client_platform).startsWith("claude_code") ? sent[0] : undefined)
     );
   };
 
-  const takeLogged = () => {
-    const taken = [...unread].filter(([, prompt]) => prompt.logged);
+  const live = () => [...unread].filter(([, prompt]) => prompt.stopped !== true);
+
+  /** A turn that names prompts took just those the CLI sent; posted ones it never names. */
+  const takeLogged = (names: ReadonlyArray<string> = []) => {
+    const taken = live().filter(
+      ([, prompt]) =>
+        prompt.logged &&
+        (names.length === 0 || prompt.remote === undefined || names.includes(prompt.remote)),
+    );
     for (const [uuid] of taken) unread.delete(uuid);
     const offered = taken.map(([, prompt]) => prompt.offered);
     answering = [...answering, ...offered];
@@ -128,20 +139,45 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     posted: (uuid: string, offered = uuid) => {
       unread.set(uuid, { offered, logged: false });
     },
-    sent: (offered: string, text: string) => {
-      unread.set(offered, { offered, logged: false, text: text.trim() });
+    sent: (uuid: string, text: string, offered = uuid) => {
+      unread.set(uuid, { offered, logged: false, text: text.trim() });
     },
+    /** Sent, and not in the session's log so far. */
+    unseen: (uuid: string) => unread.get(uuid)?.logged === false,
     withdrawn: (uuid: string) => {
       unread.delete(uuid);
     },
     /** Whether the thread itself sent this prompt, whichever uuid the session gave it. */
     knows: (event: ClaudeCloudEvent) =>
       typeof event.uuid === "string" && promptOf(event, event.uuid) !== undefined,
-    waiting: () => [...unread.values()].map((prompt) => prompt.offered),
+    waiting: () => live().map(([, prompt]) => prompt.offered),
     abandon: () => {
-      const abandoned = [...unread.values()].map((prompt) => prompt.offered);
+      const abandoned = live().map(([, prompt]) => prompt.offered);
       unread.clear();
       return abandoned;
+    },
+    /** The turn under way was stopped before it ended here, with every prompt sent so far. */
+    stop: () => {
+      for (const prompt of unread.values()) prompt.stopped = true;
+      answering = [];
+    },
+    /**
+     * Whether this event of a stopped session belongs to what the thread sent after the Stop. The
+     * session may have the stopped turn still to start, so a later prompt alone doesn't tell.
+     */
+    resumes: (event: ClaudeCloudEvent): boolean => {
+      const names = echoedUuids(event);
+      if (names.length > 0) {
+        return live().some(([, { remote }]) => remote !== undefined && names.includes(remote));
+      }
+      if (event.type !== "system" || event.subtype !== "init") return false;
+      const unnamed = [...unread].filter(([, prompt]) => prompt.logged && prompt.stopped === true);
+      for (const [uuid] of unnamed) unread.delete(uuid);
+      return unnamed.length === 0 && live().some(([, prompt]) => prompt.logged);
+    },
+    /** The stopped turn is over. */
+    stopped: () => {
+      for (const [uuid, prompt] of unread) if (prompt.stopped === true) unread.delete(uuid);
     },
     /** The prompts a turn that ends without a result was on, read but unanswered ones included. */
     cutOff: () => {
@@ -152,7 +188,7 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     },
     /** Whatever the session is still answering now answers this prompt instead. */
     adopt: (offered: string) => {
-      for (const [uuid, prompt] of unread) unread.set(uuid, { ...prompt, offered });
+      for (const [uuid, prompt] of live()) unread.set(uuid, { ...prompt, offered });
       if (unread.size === 0 || answering.length > 0) answering = [offered];
     },
     state: () => ({
@@ -169,6 +205,7 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
         typeof event.uuid === "string" && !isLaunchPrompt ? promptOf(event, event.uuid) : undefined;
       if (prompt !== undefined) {
         prompt.logged = true;
+        if (prompt.text !== undefined) prompt.remote = event.uuid as string;
         sawToolResult = false;
         return null;
       }
@@ -178,7 +215,7 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
         answering = [];
         lastText = null;
         wrappedUp = false;
-        const taken = takeLogged();
+        const taken = takeLogged(echoedUuids(event));
         return message === null ? null : echoing(message, taken);
       }
       if (event.type === "result") {

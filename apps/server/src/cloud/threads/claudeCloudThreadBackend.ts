@@ -9,6 +9,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import type { ClaudeCloudCommitStyle } from "./claudeCloudCommits.ts";
 import { ClaudeCloudError, type ClaudeCloudThreadLaunch } from "../ClaudeCloudService.ts";
 
 /** Which remote session a Claude Cloud thread runs in, and how much of it the thread has read. */
@@ -35,6 +36,8 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
   skipToResult: Schema.Boolean,
   /** Started outside Matter: its prompts are the user's until they pick a level in Matter. */
   asksUser: Schema.optionalKey(Schema.Boolean),
+  /** Whom the session was last told to commit as; missing when Matter didn't start it. */
+  author: Schema.optionalKey(Schema.String),
   /** The turn the session was in when last read, so a reopened thread can take it up again. */
   turn: Schema.optionalKey(
     Schema.Struct({
@@ -47,6 +50,8 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
           offered: Schema.String,
           logged: Schema.Boolean,
           text: Schema.optionalKey(Schema.String),
+          remote: Schema.optionalKey(Schema.String),
+          stopped: Schema.optionalKey(Schema.Boolean),
         }),
       ),
       /** Tool calls whose results are still to come, which a reopened thread has to be told again. */
@@ -90,6 +95,8 @@ export interface ClaudeCloudThreadBackend {
     readonly model?: string | undefined;
     readonly effort?: string | undefined;
   }) => Effect.Effect<ClaudeCloudThreadLaunch, ClaudeCloudError>;
+  /** The session has its checkout, so the branch Matter made for the launch can go. */
+  readonly noteCheckout: (threadId: ThreadId) => Effect.Effect<void>;
   readonly listEventsAfter: (input: {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
@@ -106,6 +113,20 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
     readonly events: ReadonlyArray<Record<string, unknown>>;
   }) => Effect.Effect<void, ClaudeCloudError>;
+  /** A text file attached in Matter, or null when it isn't one or lies outside its attachments. */
+  readonly readAttachment: (path: string) => Effect.Effect<string | null>;
+  /** How the user commits in the checkout the thread runs from. */
+  readonly commitStyle: (input: {
+    readonly cwd: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => Effect.Effect<ClaudeCloudCommitStyle>;
+  /** Stops the session once Claude can be reached, also after a restart. */
+  readonly stopLater: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => Effect.Effect<void>;
+  /** Sends a stop still owed to the session, which must reach it before a new message does. */
+  readonly settleStop: (sessionId: string) => Effect.Effect<void, ClaudeCloudError>;
   /** An archived session refuses messages and has no turn left to stop. */
   readonly isArchived: (input: {
     readonly sessionId: string;
@@ -145,7 +166,9 @@ export interface ClaudeCloudThreadBackend {
 /** The thread each bound session belongs to, by session id. */
 const threadsBySession = new Map<string, { threadId: string; nativeThreadId: string }>();
 
-export const noteClaudeCloudBinding = (binding: ClaudeCloudThreadBinding): void => {
+export const noteClaudeCloudBinding = (
+  binding: Pick<ClaudeCloudThreadBinding, "sessionId" | "threadId" | "nativeThreadId">,
+): void => {
   if (binding.sessionId === null) return;
   const { threadId, nativeThreadId } = binding;
   threadsBySession.set(binding.sessionId, { threadId, nativeThreadId });

@@ -31,6 +31,14 @@ const makeCloud = () => {
   const posted: Array<Record<string, unknown>> = [];
   const bindings = new Map<string, ClaudeCloudThreadBinding>();
   const taken = new Map<string, string>();
+  const files = new Map<string, string>();
+  const owed: Array<string> = [];
+  let offline = false;
+  const online = Effect.suspend(() =>
+    offline
+      ? Effect.fail(new ClaudeCloudError({ code: "api_unavailable", message: "Offline." }))
+      : Effect.void,
+  );
   let launchFailure: string | null = null;
   let archived = false;
   const add = (...events: ReadonlyArray<Record<string, unknown>>) => {
@@ -65,9 +73,12 @@ const makeCloud = () => {
         return Effect.succeed({ sessionId: "session_1", note: null });
       }),
     listEventsAfter: ({ afterId }) =>
-      Effect.sync(() => log.slice(log.findIndex((event) => event.uuid === afterId) + 1)),
+      online.pipe(
+        Effect.map(() => log.slice(log.findIndex((event) => event.uuid === afterId) + 1)),
+      ),
     postEvents: ({ events }) =>
       Effect.gen(function* () {
+        yield* online;
         if (archived) {
           return yield* new ClaudeCloudError({ code: "api_unavailable", message: "Not active." });
         }
@@ -83,6 +94,7 @@ const makeCloud = () => {
       }),
     sendPrompt: ({ prompt: content }) =>
       Effect.gen(function* () {
+        yield* online;
         if (archived) {
           return yield* new ClaudeCloudError({ code: "send_failed", message: "It is archived." });
         }
@@ -95,6 +107,11 @@ const makeCloud = () => {
         posted.push(event);
         add(event);
       }),
+    readAttachment: (path) => Effect.succeed(files.get(path) ?? null),
+    commitStyle: () => Effect.succeed({ author: null, attribution: null }),
+    stopLater: ({ sessionId }) => Effect.sync(() => void owed.push(sessionId)),
+    settleStop: () => Effect.void,
+    noteCheckout: () => Effect.void,
     delegationRefusal: () => Effect.succeed(null),
     takePrompt: ({ uuid, text }) => Effect.sync(() => void taken.set(uuid, text)),
     rename: () => Effect.void,
@@ -108,6 +125,11 @@ const makeCloud = () => {
     backend,
     posted,
     taken,
+    files,
+    owed,
+    setOffline: (value: boolean) => {
+      offline = value;
+    },
     add,
     archive: () => {
       archived = true;
@@ -519,6 +541,137 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       expect(texts(after.messages)).toEqual(["Here again."]);
       expect(results(after.messages)).toMatchObject([{ user_message_uuids: [NEXT] }]);
       yield* after.query.close;
+    }),
+  );
+
+  it.effect("skips only the stopped turn when the session starts it after the next message", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      const stopping = yield* before.query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("10 seconds");
+      yield* Fiber.join(stopping);
+      yield* before.query.close;
+
+      const after = yield* openQuery(cloud, { resume: true });
+      yield* after.query.offer(prompt(NEXT, "Do this instead"));
+      const next = String(cloud.posted.at(-1)!.uuid);
+      const about = (uuid: string) => ({ user_message_uuids: [uuid] });
+      cloud.add(
+        { ...init, ...about("remote-first") },
+        { ...launchResult, subtype: "error_during_execution", is_error: true },
+        { ...init, ...about(next) },
+        said("Did that instead."),
+        { ...launchResult, ...about(next) },
+      );
+      yield* after.settle;
+      expect(texts(after.messages)).toEqual(["Did that instead."]);
+      const [result, ...others] = results(after.messages);
+      expect(others).toEqual([]);
+      expect(echoes(result)).toEqual([next, NEXT]);
+      yield* after.query.close;
+    }),
+  );
+
+  it.effect("puts attached text in the message, in place of its path on this computer", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      cloud.files.set("/state/attachments/log.txt", "line one");
+      const attached = (name: string) =>
+        `Read it\n\n[Attached file "${name}" is saved at: /state/attachments/${name}]`;
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, launchResult);
+      yield* settle;
+      yield* query.offer(prompt(NEXT, attached("log.txt")));
+      expect(cloud.posted.at(-1)).toMatchObject({
+        message: {
+          content: expect.stringContaining('name="log.txt">\nline one\n</attached_file>'),
+        },
+      });
+      cloud.add(init, peerResult);
+      yield* settle;
+      yield* query.offer(prompt(STEER, attached("app.zip")));
+      yield* settle;
+      expect(JSON.stringify(cloud.posted)).not.toContain("/state/attachments");
+      expect(JSON.stringify(messages)).toContain("didn't get app.zip");
+      yield* query.close;
+    }),
+  );
+
+  it.effect("keeps trying while Claude can't be reached, and sends nothing twice", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const retries = (messages: ReadonlyArray<SDKMessage>) =>
+        messages.flatMap((message) =>
+          message.type === "system" && message.subtype === "api_retry" ? [message.attempt] : [],
+        );
+      const lossy = {
+        ...cloud,
+        backend: {
+          ...cloud.backend,
+          // Claude takes the message, and the answer to that is lost.
+          sendPrompt: (input: Parameters<typeof cloud.backend.sendPrompt>[0]) =>
+            cloud.backend.sendPrompt(input).pipe(
+              Effect.andThen(
+                Effect.suspend(() => {
+                  cloud.setOffline(true);
+                  return Effect.fail(
+                    new ClaudeCloudError({ code: "cli_failed", message: "Lost." }),
+                  );
+                }),
+              ),
+            ),
+        },
+      };
+      const { query, messages, settle } = yield* openQuery(lossy);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("Working."));
+      yield* settle;
+      cloud.setOffline(true);
+      yield* TestClock.adjust("15 seconds");
+      expect(retries(messages)).toEqual([1]);
+      cloud.add(said("Still working."), launchResult);
+      yield* TestClock.adjust("1 hour");
+      expect(results(messages)).toEqual([]);
+      cloud.setOffline(false);
+      yield* TestClock.adjust("40 seconds");
+      expect(texts(messages)).toEqual(["Working.", "Still working."]);
+      expect(retries(messages).at(-1)).toBe(0);
+      expect(results(messages)).toHaveLength(1);
+
+      const offered = yield* query.offer(prompt(NEXT, "And this")).pipe(Effect.forkScoped);
+      yield* TestClock.adjust("5 minutes");
+      cloud.setOffline(false);
+      yield* TestClock.adjust("40 seconds");
+      yield* Fiber.join(offered);
+      expect(cloud.posted.filter((event) => event.type === "user")).toHaveLength(1);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("holds a Stop open until the session takes it, and leaves it owed when closed", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, settle } = yield* openQuery(cloud);
+      const stops = () => cloud.posted.filter((event) => event.type === "control_request").length;
+      const stop = Effect.gen(function* () {
+        const stopping = yield* query.interrupt.pipe(Effect.forkScoped);
+        yield* TestClock.adjust("10 seconds");
+        yield* Fiber.interrupt(stopping);
+        yield* query.close;
+      });
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, called("tool-1", "Bash"));
+      yield* settle;
+      cloud.setOffline(true);
+      yield* stop;
+      yield* TestClock.adjust("20 minutes");
+      expect(stops()).toBe(0);
+      expect(cloud.owed).toEqual([]);
+      yield* query.close;
+      expect(cloud.owed).toEqual(["session_1"]);
     }),
   );
 

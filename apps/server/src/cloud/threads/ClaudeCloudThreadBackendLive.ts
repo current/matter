@@ -1,4 +1,11 @@
-import { CLAUDE_CLOUD_ADDON_ID, CommandId, MessageId, type ThreadId } from "@t3tools/contracts";
+import {
+  CLAUDE_CLOUD_ADDON_ID,
+  CommandId,
+  MessageId,
+  type ProviderInstanceId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,6 +17,11 @@ import * as Stream from "effect/Stream";
 
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../config.ts";
+import * as ClaudeCloudRunner from "../ClaudeCloudRunner.ts";
+import { interruptEvent } from "../claudeCloudControl.ts";
+import { MAX_ATTACHED_TEXT_BYTES } from "./claudeCloudAttachments.ts";
+import { readClaudeCloudCommitStyle } from "./claudeCloudCommits.ts";
+import { makeClaudeCloudOutbox } from "./claudeCloudOutbox.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ClaudeCloudService from "../ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
@@ -18,6 +30,7 @@ import * as ClaudeCloudThreadImport from "./ClaudeCloudThreadImport.ts";
 import * as ClaudeCloudWorkspace from "./ClaudeCloudWorkspace.ts";
 import {
   claudeCloudNativeThreadOf,
+  type ClaudeCloudThreadBackend,
   ClaudeCloudThreadBinding,
   noteClaudeCloudBinding,
   registerClaudeCloudThreadBackend,
@@ -27,12 +40,19 @@ const BindingJson = Schema.fromJsonString(ClaudeCloudThreadBinding);
 const decodeBinding = Schema.decodeUnknownOption(BindingJson);
 const encodeBinding = Schema.encodeSync(BindingJson);
 
+const DeletedJson = Schema.fromJsonString(
+  Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
+);
+const decodeDeleted = Schema.decodeUnknownOption(DeletedJson);
+const encodeDeleted = Schema.encodeSync(DeletedJson);
+
 const make = Effect.gen(function* () {
   const cloud = yield* ClaudeCloudService.ClaudeCloudService;
   const sessions = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
   const workspace = yield* ClaudeCloudWorkspace.make;
   const threads = yield* ThreadManagement.ThreadManagementService;
-  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const runner = yield* ClaudeCloudRunner.ClaudeCloudRunner;
+  const { stateDir, attachmentsDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
@@ -46,18 +66,63 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
 
-  const names = yield* fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
-  yield* Effect.forEach(
-    names.filter((name) => name.endsWith(".json")),
-    (name) =>
-      readBinding(name.slice(0, -".json".length)).pipe(
-        Effect.map((binding) => (binding === null ? undefined : noteClaudeCloudBinding(binding))),
-      ),
-    { concurrency: 16, discard: true },
-  );
+  const allBindings = Effect.gen(function* () {
+    const names = yield* fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
+    const read = yield* Effect.forEach(
+      names.filter((name) => name.endsWith(".json")),
+      (name) => readBinding(name.slice(0, -".json".length)),
+      { concurrency: 16 },
+    );
+    return read.filter((binding) => binding !== null);
+  });
+  for (const binding of yield* allBindings) noteClaudeCloudBinding(binding);
 
+  /** Sessions of deleted chats, which no list offers again. */
+  const deletedFile = path.join(stateDir, "claude-cloud-deleted.json");
+  const deleted = new Map(
+    yield* fileSystem.readFileString(deletedFile).pipe(
+      Effect.map((raw) => Option.getOrElse(decodeDeleted(raw), () => [])),
+      Effect.orElseSucceed(() => []),
+    ),
+  );
+  for (const [sessionId, threadId] of deleted) {
+    noteClaudeCloudBinding({ sessionId, threadId, nativeThreadId: "" });
+  }
+  const deletedThreads = new Set(deleted.values());
+
+  const forgetSession = Effect.fnUntraced(function* (binding: ClaudeCloudThreadBinding) {
+    const { sessionId, instanceId, threadId } = binding;
+    if (sessionId !== null && !deleted.has(sessionId)) {
+      yield* stopLater({ sessionId, instanceId }, true);
+      deleted.set(sessionId, threadId);
+      yield* writeFileStringAtomically({
+        filePath: deletedFile,
+        contents: encodeDeleted([...deleted]),
+      }).pipe(Effect.provide(services), Effect.ignore({ log: "Warn" }));
+    }
+    yield* fileSystem
+      .remove(fileFor(binding.nativeThreadId), { force: true })
+      .pipe(Effect.ignore({ log: "Warn" }));
+  });
+
+  const forgetThread = Effect.fnUntraced(function* (threadId: ThreadId) {
+    deletedThreads.add(threadId);
+    const bindings = yield* allBindings;
+    yield* Effect.forEach(
+      bindings.filter((binding) => binding.threadId === threadId),
+      forgetSession,
+      { discard: true },
+    );
+    yield* workspace.forget(threadId);
+  });
+
+  /** A launch or a reader can still be finishing when its chat is deleted. */
   const writeBinding = (binding: ClaudeCloudThreadBinding) =>
-    Effect.sync(() => noteClaudeCloudBinding(binding)).pipe(Effect.andThen(saveBinding(binding)));
+    Effect.suspend(() => {
+      if (deletedThreads.has(binding.threadId)) return forgetSession(binding);
+      noteClaudeCloudBinding(binding);
+      return saveBinding(binding);
+    });
 
   const saveBinding = (binding: ClaudeCloudThreadBinding) =>
     writeFileStringAtomically({
@@ -73,6 +138,67 @@ const make = Effect.gen(function* () {
       ),
       Effect.asVoid,
     );
+
+  const outbox = yield* makeClaudeCloudOutbox({
+    file: path.join(stateDir, "claude-cloud-owed-stops.json"),
+    send: ({ sessionId, instanceId, id, archive }) => {
+      const session = { sessionId, instanceId };
+      return sessions.getSession(session).pipe(
+        Effect.flatMap(({ state }) =>
+          state === "archived"
+            ? Effect.void
+            : sessions
+                .postSessionEvents({
+                  ...session,
+                  events: [interruptEvent({ requestId: id, uuid: id })],
+                })
+                .pipe(
+                  Effect.andThen(
+                    archive ? sessions.setArchived({ ...session, archived: true }) : Effect.void,
+                  ),
+                ),
+        ),
+      );
+    },
+  });
+  const stopLater = Effect.fnUntraced(function* (
+    session: { readonly sessionId: string; readonly instanceId: ProviderInstanceId },
+    archive: boolean,
+  ) {
+    yield* outbox.add({ ...session, archive, id: yield* randomUuidV4 });
+  });
+
+  const readAttachment = Effect.fnUntraced(
+    function* (file: string) {
+      const [folder, target] = yield* Effect.all([
+        fileSystem.realPath(attachmentsDir),
+        fileSystem.realPath(file),
+      ]);
+      if (!target.startsWith(`${folder}${path.sep}`)) return null;
+      const { size } = yield* fileSystem.stat(target);
+      if (Number(size) > MAX_ATTACHED_TEXT_BYTES) return null;
+      const bytes = yield* fileSystem.readFile(target);
+      return bytes.includes(0) ? null : new TextDecoder().decode(bytes);
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
+  const commitStyle: ClaudeCloudThreadBackend["commitStyle"] = Effect.fnUntraced(function* ({
+    cwd,
+    instanceId,
+  }) {
+    const accounts = yield* cloud.listClaudeAccounts().pipe(Effect.orElseSucceed(() => []));
+    const home = accounts.find((account) => account.instanceId === instanceId)?.resolvedHomePath;
+    return yield* readClaudeCloudCommitStyle({
+      settingsFiles: [
+        ...(home === undefined ? [] : [path.join(home, "settings.json")]),
+        path.join(cwd, ".claude", "settings.json"),
+        path.join(cwd, ".claude", "settings.local.json"),
+      ],
+      git: (args) =>
+        runner.exec({ command: "git", args, cwd, env: process.env, timeoutMs: 10_000 }),
+    }).pipe(Effect.provide(services));
+  });
 
   const takePrompt = Effect.fnUntraced(
     function* (input: {
@@ -105,7 +231,11 @@ const make = Effect.gen(function* () {
   const imports = yield* ClaudeCloudThreadImport.make({
     writeBinding,
     takePrompt,
-    setLaunchBranch: workspace.setLaunchBranch,
+    dropLaunchBranch: workspace.dropLaunchBranch,
+    archiveLater: ({ sessionId, instanceId }) =>
+      sessionId === null ? Effect.void : stopLater({ sessionId, instanceId }, true),
+    keepSession: outbox.drop,
+    forgetThread,
     bindingOf: (sessionId) => {
       const nativeThreadId = claudeCloudNativeThreadOf(sessionId);
       return nativeThreadId === undefined ? Effect.succeed(null) : readBinding(nativeThreadId);
@@ -147,6 +277,11 @@ const make = Effect.gen(function* () {
           sessions.getSession(input).pipe(Effect.map(({ state }) => state === "archived")),
         unarchive: (sessionId) => imports.setArchived(sessionId, false),
         takePrompt,
+        readAttachment,
+        commitStyle,
+        stopLater: (session) => stopLater(session, false),
+        settleStop: outbox.settle,
+        noteCheckout: workspace.dropLaunchBranch,
         rename: sessions.renameSession,
         ownBranch: (input) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch)),
         delegationRefusal: (instanceId) =>

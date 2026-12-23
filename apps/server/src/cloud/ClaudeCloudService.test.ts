@@ -39,6 +39,7 @@ interface Call {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   readonly answers?: ReadonlyArray<{ readonly when: RegExp; readonly send: string }>;
+  readonly stdin?: string;
 }
 
 /** What the fake `claude` and `git` answer; reset before each test. */
@@ -446,15 +447,8 @@ describe("ClaudeCloudService", () => {
       });
       assert.deepStrictEqual(result, { sessionId: CLOUD_ID, reply: "All 412 tests pass." });
       const call = claudeCalls().find((entry) => entry.args.includes("-p"));
-      assert.deepStrictEqual(call?.args, [
-        "-p",
-        "--cloud",
-        CLOUD_ID,
-        "--output-format",
-        "json",
-        "--",
-        "Did they pass?",
-      ]);
+      assert.deepStrictEqual(call?.args, ["-p", "--cloud", CLOUD_ID, "--output-format", "json"]);
+      assert.strictEqual(call?.stdin, "Did they pass?");
       const [session] = yield* cloud.listSessions();
       // Its chat hears of a run an older Matter launched once, however often it is messaged.
       assert.strictEqual(session?.reportedState, "idle");

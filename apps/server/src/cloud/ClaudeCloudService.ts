@@ -62,6 +62,7 @@ import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
+import { withoutMatterNotes } from "./threads/claudeCloudEvents.ts";
 import { claudeCloudOffloadAdvice, usageLimitReasons } from "./claudeCloudOffloadPolicy.ts";
 import {
   type ClaudeCloudTurnTarget,
@@ -977,7 +978,7 @@ export const make = Effect.gen(function* () {
     const sessionId = yield* startRemote({
       ...input,
       instance,
-      title: input.title ?? defaultTitle(input.prompt),
+      title: input.title ?? defaultTitle(withoutMatterNotes(input.prompt)),
     });
     return { sessionId, note: claudeCloudLeftOutNote(prepared) };
   });
@@ -1105,7 +1106,9 @@ export const make = Effect.gen(function* () {
     const result = yield* runner
       .exec({
         command: launch.command,
-        args: ["-p", "--cloud", id, "--output-format", "json", "--", input.prompt],
+        // Through stdin a message can be longer than one argument may be.
+        args: ["-p", "--cloud", id, "--output-format", "json"],
+        stdin: input.prompt,
         cwd: tracked?.cwd ?? home,
         env: launch.env,
         timeoutMs: FOLLOW_UP_TIMEOUT_MS,
