@@ -631,9 +631,7 @@ function ModelChangeDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogClose
-            render={<Button variant="outline" size="sm-multiline" data-mns-cancel="" />}
-          >
+          <AlertDialogClose render={<Button variant="outline" size="sm-multiline" />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button

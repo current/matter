@@ -378,11 +378,12 @@ function PendingSecretRequestForm(props: {
           )}
           {/* One group, so a narrow pane wraps both buttons together. */}
           <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-            <Button type="submit" disabled={submitting || !canSave}>
+            <Button type="submit" size="xs" disabled={submitting || !canSave}>
               <T>Save securely</T>
             </Button>
             <Button
               type="button"
+              size="xs"
               variant="ghost-muted"
               disabled={submitting}
               onClick={() => void send({ type: "decline" })}

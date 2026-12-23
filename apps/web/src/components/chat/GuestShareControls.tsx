@@ -361,7 +361,7 @@ function GuestShareDialog({
                     value={state.url}
                     onFocus={(event) => event.currentTarget.select()}
                   />
-                  <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
+                  <Button size="xs" variant="outline" onClick={() => copyToClipboard(state.url)}>
                     {isCopied ? <CheckIcon /> : <CopyIcon />}
                     {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
                   </Button>
@@ -536,13 +536,7 @@ function GuestShareDialog({
             </Button>
           ) : (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                data-mns-cancel=""
-                onClick={onClose}
-                disabled={busy}
-              >
+              <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
                 <T>Cancel</T>
               </Button>
               <Button

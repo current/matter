@@ -294,10 +294,7 @@ function ReviewTemplate({ name, onApply }: ImportProps) {
         </div>
       </DialogPanel>
       <DialogFooter>
-        <DialogClose
-          data-mns-cancel=""
-          render={<Button type="button" variant="outline" />}
-        >{gt`Cancel`}</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{gt`Cancel`}</DialogClose>
         <Button type="button" disabled={!template} onClick={() => template && onApply(template)}>
           {gt`Use template`}
         </Button>

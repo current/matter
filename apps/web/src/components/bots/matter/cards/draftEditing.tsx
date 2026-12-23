@@ -225,12 +225,11 @@ export function DraftEditorDialog({
               {problem}
             </p>
           ) : null}
-          <Button variant="outline" data-mns-cancel="" disabled={busy !== null} onClick={onCancel}>
+          <Button variant="outline" disabled={busy !== null} onClick={onCancel}>
             {gt({ context: "button that stops editing a draft" })`Cancel`}
           </Button>
           <Button
             variant={onSend ? "outline" : "default"}
-            data-mns-cancel={onSend ? "" : undefined}
             disabled={busy !== null || !canSave}
             aria-busy={busy === "save" || undefined}
             onClick={onSave}

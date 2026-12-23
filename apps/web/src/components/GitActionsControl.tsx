@@ -2240,7 +2240,6 @@ function CheckoutGitActionsControl({
           </DialogHeader>
           <DialogFooter variant="bare" className="sm:items-center">
             <Button
-              data-mns-cancel=""
               className="w-full sm:mr-auto sm:w-auto"
               variant="outline"
               size="sm"

@@ -249,7 +249,6 @@ function ReminderList({
             <Button
               size="xs"
               variant="outline"
-              data-mns-push=""
               disabled={busy || full || !!error}
               onClick={() => open("save", null)}
             >
@@ -292,7 +291,6 @@ function ReminderList({
                         <Button
                           size="xs"
                           variant="outline"
-                          data-mns-push=""
                           disabled={busy}
                           onClick={() => open("save", row)}
                           aria-label={gt`Edit reminder for ${{ time }}`}
@@ -301,7 +299,6 @@ function ReminderList({
                       <Button
                         size="xs"
                         variant="outline"
-                        data-mns-push=""
                         disabled={busy}
                         onClick={() => open("cancel", row)}
                         aria-label={gt`Cancel reminder for ${{ time }}`}

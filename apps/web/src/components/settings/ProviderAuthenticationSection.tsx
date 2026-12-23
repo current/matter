@@ -292,9 +292,8 @@ export function ProviderAuthenticationSection({
               </Button>
             ) : active && auth?.flowId ? (
               <Button
-                data-mns-push=""
                 size="sm"
-                variant="ghost-muted"
+                variant="outline"
                 aria-label={gt`Cancel sign-in`}
                 disabled={disabled}
                 onClick={() =>
@@ -338,9 +337,8 @@ export function ProviderAuthenticationSection({
             ) : null}
             {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
               <Button
-                data-mns-push=""
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={disabled || !auth}
                 onClick={() => {
                   void ensureLocalApi()

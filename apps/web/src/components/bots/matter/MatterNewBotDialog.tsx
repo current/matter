@@ -848,10 +848,7 @@ function NewBotForm({
         <div className="sm:me-auto">
           <MatterBotRestore initialHost={hostId} disabled={saving} onDone={onDone} />
         </div>
-        <DialogClose
-          data-mns-cancel=""
-          render={<Button type="button" variant="outline" disabled={saving} />}
-        >
+        <DialogClose render={<Button type="button" variant="outline" disabled={saving} />}>
           <T>Cancel</T>
         </DialogClose>
         <Button type="submit" disabled={!canSave}>

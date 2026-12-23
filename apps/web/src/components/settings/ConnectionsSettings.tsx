@@ -1620,7 +1620,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingDesktopServerExposure}
                   render={<Button variant="outline" disabled={isUpdatingDesktopServerExposure} />}
                 >
@@ -1687,7 +1686,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingWslBackend}
                   render={<Button variant="outline" disabled={isUpdatingWslBackend} />}
                 >
@@ -1776,7 +1774,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingTailscaleServe}
                   render={<Button variant="outline" disabled={isUpdatingTailscaleServe} />}
                 >
@@ -1860,7 +1857,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </DialogPanel>
               <DialogFooter>
                 <DialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingTailscaleServe}
                   render={<Button variant="outline" disabled={isUpdatingTailscaleServe} />}
                 >

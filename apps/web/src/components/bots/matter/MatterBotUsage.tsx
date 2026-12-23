@@ -30,7 +30,7 @@ export function MatterBotUsage({ thread }: { thread: ThreadStructure }) {
     <SettingsSection
       title={gt`Main chat usage`}
       headerAction={
-        <Button variant="outline" size="xs" data-mns-push="" render={<Link to="/usage" />}>
+        <Button variant="outline" size="xs" render={<Link to="/usage" />}>
           {gt`All usage`}
           <ArrowUpRightIcon />
         </Button>
@@ -53,7 +53,7 @@ export function MatterBotUsage({ thread }: { thread: ThreadStructure }) {
             }
             status={gt`Finished turns in loaded history include routines. Child chats and subagents are excluded.`}
             control={
-              <CollapsibleTrigger render={<Button size="xs" variant="outline" data-mns-push="" />}>
+              <CollapsibleTrigger render={<Button size="xs" variant="outline" />}>
                 {gt`By model`}
                 <ChevronDownIcon aria-hidden className="[[aria-expanded=true]_&]:rotate-180" />
               </CollapsibleTrigger>

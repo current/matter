@@ -479,7 +479,7 @@ function MoveForm({
           </section>
         </DialogPanel>
         <DialogFooter>
-          <DialogClose data-mns-cancel="" render={<Button variant="outline" />}>
+          <DialogClose render={<Button variant="outline" />}>
             <T>Done</T>
           </DialogClose>
           <Button onClick={() => show(result.id)}>
@@ -718,7 +718,7 @@ function MoveForm({
         </div>
       </DialogPanel>
       <DialogFooter>
-        <DialogClose data-mns-cancel="" render={<Button variant="outline" disabled={busy} />}>
+        <DialogClose render={<Button variant="outline" disabled={busy} />}>
           {partial ? gt`Close` : gt`Cancel`}
         </DialogClose>
         {inventory.error || query.error || targetQuery.error ? (

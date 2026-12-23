@@ -152,7 +152,7 @@ export function MatterBotOverview({
           title={gt({ context: "bot page tab" })`Overview`}
           headerAction={
             ref && threadStatus !== "deleted" ? (
-              <Button variant="outline" size="xs" data-mns-push="" onClick={() => openThread(ref)}>
+              <Button variant="outline" size="xs" onClick={() => openThread(ref)}>
                 {gt`Workspace`}
                 <ArrowUpRightIcon />
               </Button>
@@ -221,7 +221,7 @@ export function MatterBotOverview({
           <SettingsSection
             title={gt`Routines`}
             headerAction={
-              <Button variant="outline" size="xs" data-mns-push="" onClick={openRoutines}>
+              <Button variant="outline" size="xs" onClick={openRoutines}>
                 {routines?.length === 0 ? gt`Set up` : gt`Manage`}
               </Button>
             }

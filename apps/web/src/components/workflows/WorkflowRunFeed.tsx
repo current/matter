@@ -553,7 +553,7 @@ export function WorkflowRunFeed({
             {ended ? null : (
               <Button
                 size="xs"
-                variant="ghost-destructive"
+                variant="destructive-outline"
                 disabled={busy || !canCancel}
                 title={gt`Cancel run`}
                 onClick={() => void cancelRun()}
@@ -1957,7 +1957,7 @@ function WorkflowPauseCard({
           </>
         }
         action={
-          <Button size="compact" disabled={disabled} onClick={onResume}>
+          <Button size="xs" disabled={disabled} onClick={onResume}>
             <T>Resume</T>
           </Button>
         }
@@ -2075,7 +2075,7 @@ function WorkflowQuestionCard({
           {view.links.map((link) => (
             <Button
               key={`${link.label}:${link.url}`}
-              size="sm"
+              size="xs"
               variant="outline"
               render={<a href={link.url} target="_blank" rel="noreferrer" />}
             >
@@ -2089,7 +2089,7 @@ function WorkflowQuestionCard({
         {view.choices.map((choice, index) => (
           <div key={choice.value} data-matter-choice="" className="flex flex-col items-start gap-1">
             <Button
-              size="sm"
+              size="xs"
               variant={index === 0 ? "default" : "outline"}
               disabled={busy || !canAnswer}
               onClick={() => void choose(choice)}
