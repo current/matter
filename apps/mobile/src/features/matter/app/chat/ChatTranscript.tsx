@@ -7,6 +7,7 @@ import { ACCESSIBILITY_FONT_SCALE, BOT_BUBBLE, BotGroupTailContext } from "./bot
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import {
   ChatScrollRefContext,
+  NativeAnchorContext,
   CHAT_SCROLL_VIEW,
   MeasuredRow,
   ScrollRowsContext,
@@ -70,7 +71,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
-import { useBarInset } from "../../../../components/ui/useBarInset";
+import { useChatBarInset } from "./useChatBarInset";
 import { isAppActive, useAppActive } from "../../../../lib/appState";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -180,11 +181,8 @@ const GROW_AFTER_MS = 550;
 /** Rows that join the window per step: few, so no step holds UIKit for long. */
 const GROW_ROWS = 4;
 const GROW_RETRY_MS = 150;
-/**
- * UIKit holds the first row in view in the commit that moves it; the scroll controller, on the UI
- * thread a frame or more later, would show the moved rows first. Never the header, at index 0.
- */
-const NATIVE_ANCHOR = { minIndexForVisible: 1 } as const;
+/** The list's children around its rows: the header, then the cards and the status line. */
+const AROUND_ROWS = 3;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_ROWS: ReadonlyArray<never> = [];
@@ -631,7 +629,7 @@ export function ChatTranscript({
   const [railHeight, setRailHeight] = useState(TITLE_HEIGHT);
   const botHeight = use(BotTitleHeightContext);
   const topClearance = chatTopClearance(
-    useBarInset(),
+    useChatBarInset(),
     showsRailTitle
       ? { kind: "rail", height: railHeight }
       : botChat !== null && chrome?.sidebarFold
@@ -989,6 +987,8 @@ export function ChatTranscript({
   // Separate names: one object holding refs beside plain values reads as a ref to React Compiler.
   const {
     jump: jumpScroll,
+    nativeAnchor,
+    holdsEnd,
     visibility: scrollVisibility,
     registry: scrollRowRegistry,
     onLayout: onScrollLayout,
@@ -1232,190 +1232,202 @@ export function ChatTranscript({
           <ChatEndContext value={end}>
             <ScrollRowsContext value={scrollRowRegistry}>
               <ChatScrollRefContext value={scrollRef}>
-                <View style={styles.flex} onLayout={handleLayout}>
-                  <Animated.View
-                    style={[
-                      styles.flex,
-                      styles.clip,
-                      scrollVisibility,
-                      readingWidth === null ? reach.frame : { minWidth: readingWidth },
-                    ]}
-                  >
-                    <KeyboardChatScrollView
-                      ref={listRef}
-                      ScrollViewComponent={CHAT_SCROLL_VIEW}
-                      removeClippedSubviews={false}
-                      style={[styles.list, { height: listHeight }]}
-                      applyWorkaroundForContentInsetHitTestBug
-                      contentInsetAdjustmentBehavior="never"
-                      scrollIndicatorInsets={{
-                        top: above + topClearance,
-                        bottom: 0,
-                        right: paned && pageSlide ? pageSlide.shellWidth - pageSlide.width : 0,
-                      }}
-                      offset={props.keyboardOffset}
-                      keyboardLiftBehavior="never"
-                      maintainVisibleContentPosition={paned ? undefined : NATIVE_ANCHOR}
-                      onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
-                      onLayout={onScrollLayout}
-                      onContentSizeChange={onScrollLayout}
-                      keyboardDismissMode="interactive"
-                      keyboardShouldPersistTaps="always"
-                      contentContainerStyle={[
-                        styles.content,
-                        readingWidth === null
-                          ? reach.content
-                          : { width: readingWidth, alignSelf: "flex-start" },
-                        { paddingTop: above + topClearance },
-                        lead > 0
-                          ? {
-                              paddingLeft: reach.content.paddingLeft - barReach.left,
-                              paddingRight: reach.content.paddingRight - barReach.right,
-                            }
-                          : null,
-                      ]}
-                      onScroll={onListScroll}
-                      scrollEventThrottle={8}
-                    >
-                      <View ref={headRef} collapsable={false}>
-                        <ChatRowPage paned={paned} inset={margin}>
-                          <ChatSlideRow>{historyHeader}</ChatSlideRow>
-                        </ChatRowPage>
-                      </View>
-                      {shown.map(({ row, leaving }) => (
-                        <ChatShell
-                          key={row.key}
-                          appear={arrival.arrived.has(row.key) && !rises(row)}
-                          open={!leaving}
-                          onClosed={
-                            leaving
-                              ? () =>
-                                  setShown((current) =>
-                                    current.filter((item) => !(item.leaving && item.row === row)),
-                                  )
-                              : undefined
-                          }
-                        >
-                          <ChatRowPage
-                            paned={paned}
-                            inset={margin}
-                            ref={(view) => {
-                              if (view === null) {
-                                rowViews.delete(row.key);
-                                return;
-                              }
-                              rowViews.set(row.key, view);
-                            }}
-                          >
-                            <MeasuredRow id={row.key}>
-                              <SentRise rises={arrival.arrived.has(row.key) && rises(row)}>
-                                <ChatRowView row={row} />
-                              </SentRise>
-                            </MeasuredRow>
-                          </ChatRowPage>
-                        </ChatShell>
-                      ))}
-                      <ChatShell>
-                        <MeasuredRow id="footer">
-                          <ChatRowPage paned={paned} inset={margin}>
-                            {source === null ? (
-                              <MatterChatFooterCards
-                                environmentId={thread.environmentId}
-                                threadId={thread.threadId}
-                              />
-                            ) : (
-                              source.cards
-                            )}
-                          </ChatRowPage>
-                        </MeasuredRow>
-                      </ChatShell>
-                      <ChatRowPage paned={paned} inset={margin}>
-                        <ChatSlideRow>
-                          <View collapsable={false} style={{ paddingHorizontal: margin }}>
-                            <ChatColumnBox>
-                              {reactionsFailed ? (
-                                <MText
-                                  variant="footnote"
-                                  color="secondaryInk"
-                                  accessibilityRole="alert"
-                                >
-                                  {gt`Couldn’t load reactions.`}
-                                </MText>
-                              ) : null}
-                              <ChatLiveWorkContext value={liveWork}>
-                                <BotGroupTailContext value={built.botTailMs}>
-                                  {source === null ? (
-                                    <AiStatusRow thread={thread} sendingSince={sendingSince} />
-                                  ) : (
-                                    source.status
-                                  )}
-                                </BotGroupTailContext>
-                              </ChatLiveWorkContext>
-                            </ChatColumnBox>
-                          </View>
-                        </ChatSlideRow>
-                      </ChatRowPage>
-                      <View
-                        ref={markerRef}
-                        collapsable={false}
-                        style={styles.endMarker}
-                        onLayout={onScrollLayout}
-                      />
-                      <Animated.View
-                        ref={spacerRef}
-                        onLayout={onScrollLayout}
-                        collapsable={false}
-                        style={roomStyle}
-                      />
-                      <Animated.View collapsable={false} style={composerStyle} />
-                      <Animated.View collapsable={false} style={relayoutTailStyle} />
-                    </KeyboardChatScrollView>
-                  </Animated.View>
-                  {rows.length === 0 || holdsRows ? (
-                    // Over the list, not inside it: an end-aligned list would sink it under the composer.
-                    <View
-                      pointerEvents="none"
+                <NativeAnchorContext
+                  value={
+                    paned
+                      ? null
+                      : {
+                          place: nativeAnchor,
+                          holdsEnd,
+                          end: shown.length + AROUND_ROWS,
+                          sent: metadata.steered ? null : metadata.user,
+                        }
+                  }
+                >
+                  <View style={styles.flex} onLayout={handleLayout}>
+                    <Animated.View
                       style={[
-                        styles.empty,
-                        {
-                          top: topClearance,
-                          bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset,
-                        },
+                        styles.flex,
+                        styles.clip,
+                        scrollVisibility,
+                        readingWidth === null ? reach.frame : { minWidth: readingWidth },
                       ]}
                     >
-                      {loading || holdsRows ? (
-                        <OpeningSpinner />
-                      ) : failedCreation !== null ? (
-                        <MEmptyState
-                          symbol="exclamationmark.triangle"
-                          title={gt`Could not start task`}
-                          description={failedCreation.reason}
+                      <KeyboardChatScrollView
+                        ref={listRef}
+                        ScrollViewComponent={CHAT_SCROLL_VIEW}
+                        removeClippedSubviews={false}
+                        style={[styles.list, { height: listHeight }]}
+                        applyWorkaroundForContentInsetHitTestBug
+                        contentInsetAdjustmentBehavior="never"
+                        scrollIndicatorInsets={{
+                          top: above + topClearance,
+                          bottom: 0,
+                          right: paned && pageSlide ? pageSlide.shellWidth - pageSlide.width : 0,
+                        }}
+                        offset={props.keyboardOffset}
+                        keyboardLiftBehavior="never"
+                        onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
+                        onLayout={onScrollLayout}
+                        onContentSizeChange={onScrollLayout}
+                        keyboardDismissMode="interactive"
+                        keyboardShouldPersistTaps="always"
+                        contentContainerStyle={[
+                          styles.content,
+                          readingWidth === null
+                            ? reach.content
+                            : { width: readingWidth, alignSelf: "flex-start" },
+                          { paddingTop: above + topClearance },
+                          lead > 0
+                            ? {
+                                paddingLeft: reach.content.paddingLeft - barReach.left,
+                                paddingRight: reach.content.paddingRight - barReach.right,
+                              }
+                            : null,
+                        ]}
+                        onScroll={onListScroll}
+                        scrollEventThrottle={8}
+                      >
+                        <View ref={headRef} collapsable={false}>
+                          <ChatRowPage paned={paned} inset={margin}>
+                            <ChatSlideRow>{historyHeader}</ChatSlideRow>
+                          </ChatRowPage>
+                        </View>
+                        {shown.map(({ row, leaving }) => (
+                          <ChatShell
+                            key={row.key}
+                            appear={arrival.arrived.has(row.key) && !rises(row)}
+                            open={!leaving}
+                            onClosed={
+                              leaving
+                                ? () =>
+                                    setShown((current) =>
+                                      current.filter((item) => !(item.leaving && item.row === row)),
+                                    )
+                                : undefined
+                            }
+                          >
+                            <ChatRowPage
+                              paned={paned}
+                              inset={margin}
+                              ref={(view) => {
+                                if (view === null) {
+                                  rowViews.delete(row.key);
+                                  return;
+                                }
+                                rowViews.set(row.key, view);
+                              }}
+                            >
+                              <MeasuredRow id={row.key}>
+                                <SentRise rises={arrival.arrived.has(row.key) && rises(row)}>
+                                  <ChatRowView row={row} />
+                                </SentRise>
+                              </MeasuredRow>
+                            </ChatRowPage>
+                          </ChatShell>
+                        ))}
+                        <ChatShell>
+                          <MeasuredRow id="footer">
+                            <ChatRowPage paned={paned} inset={margin}>
+                              {source === null ? (
+                                <MatterChatFooterCards
+                                  environmentId={thread.environmentId}
+                                  threadId={thread.threadId}
+                                />
+                              ) : (
+                                source.cards
+                              )}
+                            </ChatRowPage>
+                          </MeasuredRow>
+                        </ChatShell>
+                        <ChatRowPage paned={paned} inset={margin}>
+                          <ChatSlideRow>
+                            <View collapsable={false} style={{ paddingHorizontal: margin }}>
+                              <ChatColumnBox>
+                                {reactionsFailed ? (
+                                  <MText
+                                    variant="footnote"
+                                    color="secondaryInk"
+                                    accessibilityRole="alert"
+                                  >
+                                    {gt`Couldn’t load reactions.`}
+                                  </MText>
+                                ) : null}
+                                <ChatLiveWorkContext value={liveWork}>
+                                  <BotGroupTailContext value={built.botTailMs}>
+                                    {source === null ? (
+                                      <AiStatusRow thread={thread} sendingSince={sendingSince} />
+                                    ) : (
+                                      source.status
+                                    )}
+                                  </BotGroupTailContext>
+                                </ChatLiveWorkContext>
+                              </ChatColumnBox>
+                            </View>
+                          </ChatSlideRow>
+                        </ChatRowPage>
+                        <View
+                          ref={markerRef}
+                          collapsable={false}
+                          style={styles.endMarker}
+                          onLayout={onScrollLayout}
                         />
-                      ) : zen && status !== "deleted" ? null : (
-                        <MEmptyState
-                          symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
-                          title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}
-                          description={
-                            status === "deleted"
-                              ? gt`This chat was deleted on its machine.`
-                              : props.discussionId
-                                ? gt`Send a message in the discussion to start.`
-                                : gt`Send a message to start.`
-                          }
+                        <Animated.View
+                          ref={spacerRef}
+                          onLayout={onScrollLayout}
+                          collapsable={false}
+                          style={roomStyle}
                         />
-                      )}
-                    </View>
-                  ) : null}
-                  {showsRailTitle ? (
-                    <RailChatTitle
-                      onHeight={setRailHeight}
-                      thread={thread}
-                      dragging={end.dragging}
-                      momentum={momentum}
-                    />
-                  ) : null}
-                  <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
-                </View>
+                        <Animated.View collapsable={false} style={composerStyle} />
+                        <Animated.View collapsable={false} style={relayoutTailStyle} />
+                      </KeyboardChatScrollView>
+                    </Animated.View>
+                    {rows.length === 0 || holdsRows ? (
+                      // Over the list, not inside it: an end-aligned list would sink it under the composer.
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.empty,
+                          {
+                            top: topClearance,
+                            bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset,
+                          },
+                        ]}
+                      >
+                        {loading || holdsRows ? (
+                          <OpeningSpinner />
+                        ) : failedCreation !== null ? (
+                          <MEmptyState
+                            symbol="exclamationmark.triangle"
+                            title={gt`Could not start task`}
+                            description={failedCreation.reason}
+                          />
+                        ) : zen && status !== "deleted" ? null : (
+                          <MEmptyState
+                            symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
+                            title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}
+                            description={
+                              status === "deleted"
+                                ? gt`This chat was deleted on its machine.`
+                                : props.discussionId
+                                  ? gt`Send a message in the discussion to start.`
+                                  : gt`Send a message to start.`
+                            }
+                          />
+                        )}
+                      </View>
+                    ) : null}
+                    {showsRailTitle ? (
+                      <RailChatTitle
+                        onHeight={setRailHeight}
+                        thread={thread}
+                        dragging={end.dragging}
+                        momentum={momentum}
+                      />
+                    ) : null}
+                    <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
+                  </View>
+                </NativeAnchorContext>
               </ChatScrollRefContext>
             </ScrollRowsContext>
           </ChatEndContext>

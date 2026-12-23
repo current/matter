@@ -46,10 +46,15 @@ describe("swapFadeFrame", () => {
     const openedAt = 10 * FRAME_MS;
     swap.frame(openedAt);
     expect(swap.state.current).toBe(1);
-    // A slow frame lands where the clock says, not a frame's worth further.
-    swap.frame(openedAt + 70);
+    // Its commit's mount stalls the first frame: the fade starts late, not partway.
+    swap.frame(openedAt + 100);
+    expect(swap.state.current).toBeGreaterThan(0.7);
+    const startedAt = openedAt + 100 - 1000 / 60;
+    swap.frame(startedAt + 34);
+    // After that a slow frame lands where the clock says, not a frame's worth further.
+    swap.frame(startedAt + 70);
     expect(swap.state.current).toBeCloseTo(1 - (1 - 0.5 * 0.5), 5);
-    expect(swap.frame(openedAt + 140)).toBe(true);
+    expect(swap.frame(startedAt + 140)).toBe(true);
     expect(swap.state.current).toBe(0);
   });
 

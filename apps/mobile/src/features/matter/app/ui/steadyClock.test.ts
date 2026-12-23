@@ -45,6 +45,23 @@ describe("withSteadyClock", () => {
     expect(times).toEqual([1000, 1016, 1216, 1500]);
   });
 
+  it("starts late rather than partway when the commit that starts it stalls the first frame", () => {
+    const { inner } = linearMove();
+    const steady = withSteadyClock(
+      inner as unknown as number,
+      undefined,
+      0,
+      true,
+    ) as unknown as Driven;
+    steady.onStart(steady, 0, 1000, null);
+    steady.onFrame(steady, 1200);
+    expect(steady.current).toBeCloseTo(3.33);
+    steady.onFrame(steady, 1217);
+    // Moving, it keeps to the wall's time.
+    steady.onFrame(steady, 1317);
+    expect(steady.current).toBeCloseTo(26.73);
+  });
+
   it("hands a takeover the animation it replaces, on the same clock", () => {
     const first = linearMove();
     const steady = withSteadyClock(first.inner as unknown as number) as unknown as Driven;
