@@ -1,6 +1,7 @@
 import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts";
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
+import { pinExistingLocalStorageDefaults } from "./matterDefaultsPinning";
 
 const CLIENT_SETTINGS_STORAGE_KEY = "t3code:client-settings:v1";
 
@@ -13,6 +14,7 @@ export function readBrowserClientSettings(): ClientSettings | null {
     return null;
   }
 
+  pinExistingLocalStorageDefaults();
   return getLocalStorageItem(CLIENT_SETTINGS_STORAGE_KEY, ClientSettingsSchema);
 }
 

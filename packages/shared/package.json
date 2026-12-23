@@ -941,6 +941,10 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./matterDefaultsPinning": {
+      "types": "./src/matterDefaultsPinning.ts",
+      "import": "./src/matterDefaultsPinning.ts"
     }
   },
   "scripts": {

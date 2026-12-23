@@ -19,6 +19,7 @@ import {
   type VoiceTtsProvider,
 } from "../../../../matter/voice-assistant/types";
 import { isVoiceOrbStyle } from "../../../../matter/voice-assistant/voiceOrbState";
+import { pinExistingLocalStorageDefaults } from "../matterDefaultsPinning";
 
 const STORAGE_KEY = "mattr:island:settings:v1";
 
@@ -184,6 +185,7 @@ export function normalizeIslandSettings(
 
 function readStoredSettings(): IslandSettings {
   if (typeof window === "undefined") return DEFAULT_ISLAND_SETTINGS;
+  pinExistingLocalStorageDefaults();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_ISLAND_SETTINGS;

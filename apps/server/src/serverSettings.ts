@@ -85,6 +85,7 @@ import {
   SECRET_REDACTED,
   type SettingsSecret,
 } from "./settingsSecrets.ts";
+import { pinExistingServerDefaults } from "./matter/defaultsPinning.ts";
 
 export {
   resolveReviewGuideModelSelection,
@@ -686,7 +687,16 @@ function decodeSettingsFile(
           sidebarAutoSettleOnMerge: false,
           promptSuggestionsEnabled: false,
         };
-  return { settings, legacy: Exit.isSuccess(legacy) ? legacy.value : undefined, failure };
+  const parsedRecord =
+    Exit.isSuccess(parsed) && Predicate.isObject(parsed.value) && !Array.isArray(parsed.value)
+      ? (parsed.value as Record<string, unknown>)
+      : undefined;
+  return {
+    settings,
+    legacy: Exit.isSuccess(legacy) ? legacy.value : undefined,
+    failure,
+    parsedRecord,
+  };
 }
 
 const LEGACY_BITBUCKET_SECRET_NAMES: Readonly<Record<string, string>> = {
@@ -1106,12 +1116,17 @@ const make = Effect.gen(function* () {
     let legacyProviders: Readonly<Record<string, unknown>> | undefined;
     let legacySourceControl: Parameters<typeof migrateLegacySourceControlSettings>[1] = {};
     let parseFailure = Option.none<unknown>();
+    let rawSettingsRecord: Record<string, unknown> = {};
 
-    if (yield* readConfigExists) {
+    const configExists = yield* readConfigExists;
+    if (configExists) {
       const file = decodeSettingsFile(yield* readRawConfig, managed);
       if (file.legacy !== undefined) {
         legacyProviders = file.legacy.providers;
         legacySourceControl = { bitbucket: file.legacy.bitbucket, github: file.legacy.github };
+      }
+      if (file.parsedRecord !== undefined) {
+        rawSettingsRecord = file.parsedRecord;
       }
       settings = file.settings;
       if (file.failure !== undefined) {
@@ -1130,6 +1145,34 @@ const make = Effect.gen(function* () {
 
     // A file that failed to decode must stay on disk for the user to repair.
     const settingsFileTrusted = Option.isNone(parseFailure);
+    let pinnedServerDefaults = false;
+    let commitDefaultPinMarker: Effect.Effect<void> = Effect.void;
+    if (settingsFileTrusted) {
+      const pinResult = yield* pinExistingServerDefaults({
+        stateDir: pathService.dirname(settingsPath),
+        settingsExists: configExists,
+        rawSettings: rawSettingsRecord,
+        sql,
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, pathService),
+      );
+      if (pinResult.pinned) {
+        const pinnedDecoded = decodePersistedServerSettingsExit(
+          managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(pinResult.nextRaw))),
+        );
+        if (Exit.isSuccess(pinnedDecoded)) {
+          settings = withIdleCompaction(
+            pinnedDecoded.value,
+            globalIdleCompaction(pinnedDecoded.value),
+          );
+          pinnedServerDefaults = true;
+          commitDefaultPinMarker = pinResult.commitMarker;
+        }
+      } else {
+        commitDefaultPinMarker = pinResult.commitMarker;
+      }
+    }
     const readProviderHistory = sql<{
       readonly providerName: string;
       readonly providerInstanceId: string | null;
@@ -1221,6 +1264,7 @@ const make = Effect.gen(function* () {
       : folded;
     if (
       migrated !== loaded ||
+      pinnedServerDefaults ||
       (settingsFileTrusted && legacyProviders !== undefined) ||
       hasLegacySourceControl
     ) {
@@ -1229,6 +1273,7 @@ const make = Effect.gen(function* () {
         yield* secretStore.remove(move.from).pipe(Effect.ignore);
       }
     }
+    yield* commitDefaultPinMarker;
     return { settings: migrated, parseFailure };
   });
 

@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import * as Ref from "effect/Ref";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { pinExistingDesktopClientDefaults } from "../matter/desktopClientDefaultsPinning.ts";
 
 const ClientSettingsJson = fromLenientJson(ClientSettingsSchema);
 const encodeClientSettingsJson = Schema.encodeEffect(ClientSettingsJson);
@@ -181,6 +182,11 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+
+  yield* pinExistingDesktopClientDefaults({
+    stateDir: environment.stateDir,
+    clientSettingsPath: environment.clientSettingsPath,
+  });
 
   return DesktopClientSettings.of({
     get: readClientSettings(fileSystem, environment.clientSettingsPath).pipe(
