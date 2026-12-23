@@ -127,10 +127,10 @@ it.effect("restores one retirement once, preserving memory and identity across r
     const grants = { delegate: true, createBots: false, browser: true, messageBots: false };
     const projectId = ProjectId.make("scout-project");
     const created = yield* store.create({ ...scout, grants, projectId }, "user");
-    expect(created.dailyCheckIns).toBe(true);
+    expect(created.dailyCheckIns).toBe(false);
     const main = matterBotMainThreadId(created.id);
-    const bot = yield* store.update(created.id, { mainThreadId: main, dailyCheckIns: false });
-    expect(bot.dailyCheckIns).toBe(false);
+    const bot = yield* store.update(created.id, { mainThreadId: main, dailyCheckIns: true });
+    expect(bot.dailyCheckIns).toBe(true);
     const memory = yield* store.readMemory(bot.id, "MEMORY.md");
     yield* store.writeMemory(bot.id, {
       path: memory.file.path,

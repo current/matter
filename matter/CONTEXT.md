@@ -41,7 +41,7 @@ The iMessage channel binds a bot to an explicitly enrolled Mac and allowed handl
 
 External bot messages use a separate provider conversation per turn. Only the host supplies channel origin, and an allowed sender is not proof of ownership. Group and unverified conversations get only their own inbound history and reply route. Memory writes from those conversations, and Auto writes after outside content, need host confirmation.
 
-Bot routines default to a fresh provider conversation beside Main. The host keeps their hidden prompts for execution and retries. Only a report or card raises attention. New bots default to daily check-ins unless explicitly disabled. Check-ins use the bot’s scratchpad for unfinished work.
+Bot routines default to a fresh provider conversation beside Main. The host keeps their hidden prompts for execution and retries. Only a report or card raises attention. New bots leave daily check-ins off unless explicitly enabled when created or in Settings. Check-ins use the bot’s scratchpad for unfinished work.
 
 ## Cloud dev offload
 

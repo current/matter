@@ -270,7 +270,7 @@ export const make = Effect.gen(function* () {
             projectId: input.projectId ?? null,
             enabled: input.enabled ?? true,
             replyMode: input.replyMode ?? "messages",
-            dailyCheckIns: input.dailyCheckIns ?? true,
+            dailyCheckIns: input.dailyCheckIns ?? false,
             options: input.options ?? [],
             grants:
               input.grants?.desktopApps && !input.grants.browser

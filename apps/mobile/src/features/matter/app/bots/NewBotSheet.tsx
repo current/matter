@@ -50,7 +50,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection } from "../ui/MList";
+import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import {
@@ -140,6 +140,7 @@ function NewBotForm({
   const [starters, setStarters] = useState<Partial<Record<BotRole, string>>>({});
   const starter = starters[role] ?? "";
   const [delegate, setDelegate] = useState(false);
+  const [dailyCheckIns, setDailyCheckIns] = useState(false);
   const [draft, setDraft] = useState<BotDraft>(() => ({
     name: "",
     avatar: defaultMatterBotAvatar(identity),
@@ -268,6 +269,7 @@ function NewBotForm({
           name,
           rolePrompt,
           avatar: draft.avatar,
+          dailyCheckIns,
           providerInstanceId: selection.instanceId,
           model: selection.model,
           ...(selection.options ? { options: selection.options } : {}),
@@ -488,6 +490,15 @@ function NewBotForm({
               patch(next);
             }}
           />
+          <MSection footer={gt`Follows up on unfinished work.`}>
+            <MSwitchRow
+              title={gt`Check in once a day`}
+              icon={{ name: "checkmark.circle.fill", tile: MatterColors.blue }}
+              value={dailyCheckIns}
+              disabled={placementDisabled || !canOperate}
+              onValueChange={setDailyCheckIns}
+            />
+          </MSection>
         </>
       )}
       {template && !created ? <BotTemplateRows template={template.value} /> : null}

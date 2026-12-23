@@ -208,6 +208,7 @@ function NewBotForm({
 
   const [retry, setRetry] = useState(0);
   const [browser, setBrowser] = useState(false);
+  const [dailyCheckIns, setDailyCheckIns] = useState(false);
   // A reconnect can reuse both the environment and session IDs. Never reuse the previous review.
   const connectedConfig = host && canOperate ? config : null;
   const [source, setSource] = useState({
@@ -408,6 +409,7 @@ function NewBotForm({
         name: name.trim(),
         rolePrompt,
         avatar,
+        dailyCheckIns,
         providerInstanceId: selection.instanceId,
         model: selection.model,
         ...(selection.options ? { options: selection.options } : {}),
@@ -784,6 +786,21 @@ function NewBotForm({
                 />
               </div>
             ) : null}
+            <div data-mns-form-check="" className="flex items-center justify-between gap-4">
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="matter-bot-daily-check-ins">{gt`Check in once a day`}</Label>
+                <p id="matter-bot-check-ins-note" className="text-sm text-muted-foreground">
+                  {gt`Follows up on unfinished work.`}
+                </p>
+              </div>
+              <Switch
+                id="matter-bot-daily-check-ins"
+                aria-describedby="matter-bot-check-ins-note"
+                disabled={saving}
+                checked={dailyCheckIns}
+                onCheckedChange={setDailyCheckIns}
+              />
+            </div>
             <div className="grid gap-1.5">
               <Label>
                 <T>First message (optional)</T>
