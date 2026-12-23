@@ -64,7 +64,9 @@ import {
   type HostPressureWarning,
   useHostPressureWarning,
 } from "../../sidebar/SidebarHostPressureWarning";
-import { MatterProviderMark } from "../../sidebar/matter/MatterRailParts";
+import { MatterProviderMark, useMatterUpdateApplies } from "../../sidebar/matter/MatterRailParts";
+import { SidebarUpdatePill } from "../../sidebar/SidebarUpdatePill";
+import { useSidebar } from "../../ui/sidebar";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
 import { GearGlyph } from "../../sidebar/matter/MatterTimelineIcons";
 import {
@@ -113,7 +115,7 @@ function markStatusBarHost(footer: HTMLElement | null) {
   };
 }
 
-/** The bar's part under the sidebar: Settings, in place of the sidebar's footer. */
+/** The bar's part under the sidebar, in place of the sidebar's footer: Settings and the update button. */
 export function StatusBarLead() {
   const gt = useGT();
   const navigate = useNavigate();
@@ -122,16 +124,28 @@ export function StatusBarLead() {
       location.pathname.startsWith("/settings") &&
       location.pathname !== "/settings/scheduled-tasks",
   });
+  const { isMobile, state } = useSidebar();
+  const updateApplies = useMatterUpdateApplies() && !isMobile;
   return (
     <div className="msb msb-lead" data-matter-statusbar="">
       <Item
-        label={gt`Settings`}
+        label={
+          updateApplies && state === "collapsed"
+            ? `${gt`Settings`} · ${gt`Update available`}`
+            : gt`Settings`
+        }
         current={onSettings}
         onClick={() => void navigate({ to: "/settings" })}
       >
         <GearGlyph />
         <span className="msb-t">{gt`Settings`}</span>
+        {updateApplies ? <span className="msb-up-mark" aria-hidden /> : null}
       </Item>
+      {updateApplies ? (
+        <ul className="msb-up">
+          <SidebarUpdatePill inStatusBar />
+        </ul>
+      ) : null}
     </div>
   );
 }

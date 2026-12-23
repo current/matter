@@ -64,21 +64,8 @@
     height: calc(100svh - var(--matter-statusbar-height));
   }
 
-  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
-    .mts-foot:not(:has(.mlf-foot-update > *)) {
-    display: none;
-  }
-
-  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts-foot :is(.mts-set, .mts-help) {
-    display: none;
-  }
-
-  /* With Settings in the bar, the footer is a row for the update button alone, under the list so
-     its label never covers a chat. */
   [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts .mts-foot {
-    justify-content: flex-end;
-    min-height: 40px;
-    padding-inline: 10px;
+    display: none;
   }
 
   .msb-lead .msb-i {
@@ -92,6 +79,149 @@
     gap: 2px;
     padding-inline: 10px 4px;
     overflow: hidden;
+    container: msb-lead / inline-size;
+  }
+
+  /* The update button, at the sidebar's trailing edge. Its label truncates before Settings does. */
+  .msb-up {
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    margin: 0 4px 0 auto;
+    padding: 0;
+    list-style: none;
+    -webkit-app-region: no-drag;
+  }
+
+  .msb-up > [data-sidebar-update] {
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    container: none;
+  }
+
+  .msb-up > li > button,
+  .msb-up [data-matter-update-capsule-body] {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    height: 22px;
+    flex: 0 1 auto;
+    gap: 6px;
+    padding: 0 8px 0 6px;
+    border-radius: var(--mk-btn-r-sm);
+    background: var(--mk-btn-second);
+    color: var(--msb-ink);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 16px;
+  }
+
+  .msb-up > li > button:not([aria-disabled="true"]):hover,
+  .msb-up [data-matter-update-capsule-body]:hover {
+    background: var(--mk-btn-second-hover);
+  }
+
+  .msb-up > li > button:not([aria-disabled="true"]):active,
+  .msb-up [data-matter-update-capsule-body]:active {
+    background: var(--mk-btn-second-press);
+  }
+
+  .msb-up > li > button[data-failed],
+  .msb-up [data-matter-update-capsule-body="failed"] [data-matter-update-capsule-name] {
+    color: var(--mk-btn-danger-ink);
+  }
+
+  .msb-up > li > button > :where(:first-child:not(.truncate)),
+  .msb-up [data-matter-update-capsule-icon] > * {
+    flex: none;
+    zoom: 0.8125;
+  }
+
+  /* A download's 32px ring at 14px: too small for the arrow inside it, so the ring says it alone. */
+  .msb-up :is(button, [data-matter-update-capsule-icon]) > .size-8:has(> svg > circle) {
+    zoom: 0.4375;
+  }
+
+  .msb-up .size-8:has(> svg > circle) > svg + svg {
+    display: none;
+  }
+
+  .msb-up .size-8 circle {
+    stroke-width: 4;
+  }
+
+  /* A running update hugs its words, where upstream's capsule fills its container. */
+  .msb-up [data-matter-update-capsule-body] {
+    flex-direction: row-reverse;
+    margin: 0;
+    box-shadow: none;
+  }
+
+  .msb-up [data-matter-update-capsule-body] > button {
+    border-radius: inherit;
+  }
+
+  .msb-up [data-matter-update-capsule-body] > button:hover {
+    background: none;
+  }
+
+  .msb-up [data-matter-update-capsule-label] {
+    display: flex;
+    flex: 0 1 auto;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  /* The collapsed capsule's bare seconds, already in the label beside them. */
+  .msb-up [data-matter-update-capsule-label] > span > [aria-hidden] {
+    display: none;
+  }
+
+  .msb-up [data-matter-update-capsule-elapsed] {
+    color: var(--mk-btn-warn-ink);
+  }
+
+  .msb-up [data-matter-update-capsule-icon] {
+    width: auto;
+    height: auto;
+  }
+
+  /* Later, Retry and Dismiss are in its popover; the glyph steps aside as upstream's does. */
+  .msb-up
+    [data-matter-update-capsule-body]:has([data-matter-update-capsule-action])
+    [data-matter-update-capsule-icon] {
+    display: none;
+  }
+
+  .msb-up [data-matter-update-capsule-body]:has([data-matter-update-capsule-action]) {
+    padding-inline: 8px;
+  }
+
+  .msb-up-mark {
+    display: none;
+  }
+
+  /* Closed to the icon rail there is no room for the button: a dot on the gear stands for it. */
+  @container msb-lead (max-width: 120px) {
+    .msb-up {
+      display: none;
+    }
+
+    .msb-lead .msb-i {
+      position: relative;
+    }
+
+    .msb-up-mark {
+      position: absolute;
+      top: 2px;
+      left: 18px;
+      display: block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--msb-ink);
+    }
   }
 }
 

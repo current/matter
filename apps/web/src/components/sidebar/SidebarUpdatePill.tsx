@@ -276,11 +276,12 @@ function ManualUpdateNotice({
   );
 }
 
-export function SidebarUpdatePill() {
-  return <SidebarUpdateControl />;
+/** `inStatusBar`: its row has room for words, so a download and a failure say so beside the glyph. */
+export function SidebarUpdatePill({ inStatusBar = false }: { readonly inStatusBar?: boolean }) {
+  return <SidebarUpdateControl inStatusBar={inStatusBar} />;
 }
 
-function SidebarUpdateControl() {
+function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }) {
   const state = useDesktopUpdateState();
   const gt = useGT();
   const messages = useMessages();
@@ -361,18 +362,29 @@ function SidebarUpdateControl() {
         ? gt`Checking for updates…`
         : (idleTooltip?.title ?? gt`Check for updates`);
   // The words beside the glyph; the tooltip says the rest. A running check or download draws itself.
-  const updateLabel =
-    !showUpdateIconState || isDownloading
-      ? null
-      : runsEverything && !everything.version && everything.providerCount > 0
-        ? gt`Update ${plural(
-            { count: everything.providerCount },
-            {
-              one: part`${{ count: everything.providerCount }} agent`,
-              other: part`${{ count: everything.providerCount }} agents`,
-            },
-          )}`
-        : gt`Update`;
+  const failedInStatusBar =
+    inStatusBar &&
+    action !== "none" &&
+    (state?.errorContext === "download" || state?.errorContext === "install");
+  const updateLabel = !showUpdateIconState
+    ? null
+    : isDownloading
+      ? !inStatusBar
+        ? null
+        : state.downloadPercent === null
+          ? gt`Downloading`
+          : gt`Downloading ${{ percent: Math.floor(state.downloadPercent) }}%`
+      : failedInStatusBar
+        ? gt`Update failed`
+        : runsEverything && !everything.version && everything.providerCount > 0
+          ? gt`Update ${plural(
+              { count: everything.providerCount },
+              {
+                one: part`${{ count: everything.providerCount }} agent`,
+                other: part`${{ count: everything.providerCount }} agents`,
+              },
+            )}`
+          : gt`Update`;
   const disabled = showCheckIcon
     ? true
     : runsEverything
@@ -539,7 +551,7 @@ function SidebarUpdateControl() {
         downloadPercent={state?.downloadPercent ?? null}
         isCheckAnimating={showCheckIcon && !prefersReducedMotion}
         onCheckAnimationIteration={handleCheckAnimationIteration}
-        status={iconStatus}
+        status={inStatusBar && iconStatus === "available" ? "everything" : iconStatus}
       />
     );
 
@@ -591,6 +603,7 @@ function SidebarUpdateControl() {
             idleTooltip?.detail ? gt`${{ tooltip }}: ${{ detail: idleTooltip.detail }}` : tooltip
           }
           aria-disabled={isInteractionDisabled || undefined}
+          data-failed={failedInStatusBar ? "" : undefined}
           className={cn(
             "inline-flex h-8 min-w-8 items-center justify-center rounded-full outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
             isInteractionDisabled ? "cursor-not-allowed" : "cursor-pointer",
@@ -632,7 +645,11 @@ function SidebarUpdateControl() {
           }}
         >
           {statusIcon}
-          {updateLabel}
+          {inStatusBar && updateLabel !== null ? (
+            <span className="truncate">{updateLabel}</span>
+          ) : (
+            updateLabel
+          )}
         </button>
       );
 
