@@ -458,6 +458,13 @@ export function buildPlusMenuActions(
   return sections;
 }
 
+/** The + menu's rows for where a new chat runs and what it may do, for the line over the card. */
+export function draftContextRows(actions: ReadonlyArray<MenuAction>): MenuAction[] {
+  return actions
+    .flatMap((section) => section.subactions ?? [])
+    .filter((row) => row.id === "project" || row.id === "workspace" || row.id === "permissions");
+}
+
 export type ComposerCircleKind = "stop" | "resume" | "send" | "voice";
 
 /**

@@ -16678,22 +16678,22 @@
   "8241200f5c4b2a64": "Für ZIP-Dateien nicht verfügbar",
   "6dddf11a4e37a71c": "Bot-E-Mail ist deaktiviert",
   "99ceaa130fccaae7": "E-Mails konnten nicht geladen werden",
-  "b902b7c2a3352958": [
-    "Aktivieren Sie Bot-E-Mail unter „Einstellungen → Add-ons“ auf dem Mac, auf dem ",
+  "b36f25fae430ffc8": [
+    "Aktivieren Sie Bot-E-Mail unter „Einstellungen → Add-ons“ auf dem Rechner, auf dem ",
     ["name"],
     " läuft."
   ],
   "d2a72b43384939f9": "Kein Postfach",
-  "26b238bb768ddd99": [
+  "d167c829b9d95d35": [
     "Richten Sie für ",
     ["name"],
-    " auf dem Mac im Tab „E-Mail“ ein Postfach ein."
+    " in Matter auf Ihrem Computer im Tab „E-Mail“ ein Postfach ein."
   ],
   "87b9a691320a0874": "E-Mail",
-  "b2ab03a24384f88d": [
-    "E-Mails an diese Adresse kommen im Chat von ",
+  "2a7f74a3c5e228fc": [
+    "E-Mails an diese Adresse landen im Chat von ",
     ["name"],
-    " an. Antworten werden auf dem Mac freigegeben."
+    ". Antworten warten dort auf Ihre Freigabe."
   ],
   "4826961d56f2f9a1": "Noch keine E-Mails",
   "f85d1855651c0ba7": ["An ", ["name"]],
@@ -17504,7 +17504,7 @@
   "d6b4422eeb3c3d4d": "Zurückgestellter Chat",
   "57f005024ad4d92f": "Nicht angehefteter Chat",
   "b5f07ff1fcdda6b7": "Noch keine Chats",
-  "ee2a919bca69f4c3": "Chats, die Sie in Matter auf Ihrem Mac starten, erscheinen hier.",
+  "b7f3433e190cc1f8": "Chats, die Sie auf Ihren Rechnern starten, erscheinen hier.",
   "a529ef7cfe7736ce": ["Keine Chats in ", ["name"]],
   "c2557a9017ea18c3": "Chats aus anderen Projekten und von anderen Rechnern werden ausgefiltert.",
   "8da19a786fd57dc4": "Zeigt gespeicherte Chats. Prüfen Sie Ihre Rechner.",
@@ -17545,6 +17545,8 @@
   "6aa072225888c8e5": "Keine passenden Dateien oder Chats",
   "fd5cf83856cff053": "Keine Skills",
   "c5deaa061c2043fd": "Keine passenden Befehle",
+  "db5f79e37a6ec6a0": "[\"Neuer Chat in \", [\"context\"]]",
+  "2eb5dd34800cdab2": "Ändert Projekt, Arbeitsbereich und Berechtigungen",
   "033e794fdf106be1": "Vor Änderungen recherchieren und einen Plan vorschlagen",
   "07e14a22177b1e3a": "Selbstständig arbeiten, bis die Aufgabe nachweislich abgeschlossen ist",
   "f04218308bb77951": "Modell",
@@ -17754,7 +17756,6 @@
   "15c2e53ae2cd5f39": "Richten Sie die Kamera auf den QR-Code",
   "638a5d79c1747b1a": "Code gescannt",
   "047fcc45f8fc06ac": "QR-Code scannen",
-  "95d4310a122bd114": "Auf Ihrem Mac: Matter → Einstellungen → Freigabe und Zugriff",
   "1a58a7ca91035e39": "Manuell eingeben",
   "162b68010b1f0e82": "Route hinzufügen",
   "88113a791c427d45": "Verfügbar",
@@ -17779,7 +17780,7 @@
   "9c8c170e1861f95e": "Willkommen bei Matter",
   "11870da3b65ce081": "Starten und steuern Sie Ihre Coding-Agenten vom Telefon aus.",
   "155fb12b023cfdbb": "Ihre Rechner überall erreichen",
-  "3eeef9f03f3ab482": "Koppeln Sie Matter auf Ihrem Mac über Ihr Netzwerk, Tailnet oder Matter Connect.",
+  "de0d500168361e71": "Koppeln Sie sich mit Matter auf Ihrem Computer: über Ihr Netzwerk, Tailnet oder Matter Connect.",
   "9aad7b64a3dd1652": "Alle Chats synchronisiert",
   "9c8e8eba16dd5ed1": "Setzen Sie Threads fort, beantworten Sie Fragen und geben Sie Arbeiten frei, während sie laufen.",
   "6f5520b17094f145": "Ihr Code bleibt zu Hause",
@@ -18078,7 +18079,7 @@
     " ist nicht verbunden. Seine Aufgaben werden mit dem zuletzt gemeldeten Stand angezeigt und können erst nach Wiederherstellung der Verbindung geändert werden."
   ],
   "e24b17db544db34d": [["machine"], ": ", ["message"]],
-  "71158f3b8017c426": "Aufgaben werden auf Ihrem Mac gespeichert. Stellen Sie eine Verbindung zu einem Mac her, um sie anzuzeigen.",
+  "2bc7f99394a23cbf": "Aufgaben liegen auf Ihren Rechnern. Verbinden Sie sich mit einem, um sie zu sehen.",
   "f98fb78a316a9f8c": "Aufgaben sind nicht verfügbar",
   "4c493393b6500e3d": "Ihre verbundenen Rechner speichern noch keine Aufgaben. Aktualisieren Sie Matter auf Ihrem Rechner.",
   "556db7a5f058d24b": "Aufgaben werden geladen…",
@@ -18283,7 +18284,7 @@
   "1850a96d3a2c5bf4": "Zustellung prüfen",
   "37fbcda584dca560": "Original erneut senden",
   "71112c82cdcc5fd4": "Text kopieren",
-  "9895e89b82a0223c": "der Mac",
+  "eb9eb07b4eb02934": "diesem Rechner",
   "a21ffebba8db60b6": "Diskussion konnte nicht geöffnet werden",
   "3f5fe7949ea2caa6": "Warte, bis der aktuelle Anhang oder die aktuelle Nachricht gesendet wurde.",
   "054a5ea3fe822081": "Diese Diskussion ist archiviert",
@@ -19508,6 +19509,7 @@
   "2fdcce3d4c0d5d92": "Verbinde dich mit dem Computer dieses Chats, um den Sprachmodus zu verwenden.",
   "4f1803d4447c125d": "Dieser Build kann Live-Aktivitäten ohne Push-Mitteilungen anzeigen. Aktualisierungen können pausieren, wenn Matter im Hintergrund läuft.",
   "19b4c0a75cb79bac": "Zum erneuten Scannen tippen",
+  "14e024b1f33966ff": "Auf Ihrem Computer: Matter → Einstellungen → Freigabe und Zugriff",
   "af96352737147d90": "Aufgabe konnte nicht gestartet werden",
   "7c8c085be1ced60d": ["", ["created"], " Rahmen erstellt, ", ["updated"], " aktualisiert"],
   "f0d40f28f84fd83d": [
