@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  BOT_LANDING,
-  BOT_LANDING_READABLE_MS,
+  BOT_SPRING_MS,
   botAwaitingReply,
-  botLandingBlockDelayMs,
   botLandingChange,
-  botLandingEnd,
   botLandingKind,
+  botSpringAt,
   type BotLandingRow,
 } from "./botLanding.ts";
 
@@ -103,16 +101,17 @@ describe("botLandingChange", () => {
 });
 
 describe("timing", () => {
-  it("makes a long reply readable as soon as a short one", () => {
-    expect(botLandingBlockDelayMs(0, 1)).toBe(BOT_LANDING.blockLeadMs);
-    expect(botLandingBlockDelayMs(49, 50) + BOT_LANDING.blockFadeMs).toBe(BOT_LANDING_READABLE_MS);
-    expect(BOT_LANDING_READABLE_MS).toBeLessThanOrEqual(450);
-  });
-
-  it("hands over only while the reply is still landing", () => {
-    expect(botLandingEnd(110)).toBe("handover");
-    expect(botLandingEnd(BOT_LANDING.roomMs)).toBe("close");
-    expect(botLandingEnd(null)).toBe("close");
+  it("springs to rest without turning back, also when a move joins one under way", () => {
+    let spring = { x: 107, v: 0 };
+    const seen = [spring.x];
+    for (let ms = 0; ms < 100; ms += 8) seen.push((spring = botSpringAt(spring, 8)).x);
+    spring = { x: spring.x + 40, v: spring.v };
+    const joined = [spring.x];
+    for (let ms = 0; ms < BOT_SPRING_MS; ms += 8) joined.push((spring = botSpringAt(spring, 8)).x);
+    for (const run of [seen, joined]) {
+      expect(run.every((x, index) => index === 0 || x <= run[index - 1]!)).toBe(true);
+    }
+    expect(Math.abs(joined.at(-1)!)).toBeLessThan(0.5);
   });
 
   it("reports the interim lines a settling turn drops, and nothing a reader folds later", () => {

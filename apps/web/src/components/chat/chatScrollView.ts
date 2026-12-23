@@ -8,6 +8,7 @@ import {
   type ChatScrollState,
 } from "@t3tools/client-runtime/matter/chat-scroll";
 
+import { insideFrame, rowMotionOffset } from "./chatRowMotion";
 import { listenForChatScrollInput } from "./chatScrollInput";
 import { animatePageScroll, getPageScrollEnv } from "./pageScrollController";
 
@@ -55,6 +56,13 @@ export interface ChatScrollPill {
   readonly label: ChatScrollState["pill"];
   /** Counts the changes that come with a chat opening, which show at once rather than animate. */
   readonly opens: number;
+}
+
+export interface ChatSettle {
+  /** How far this step scrolled the chat. */
+  readonly scrolledBy: number;
+  /** `layout` keeps the reader's place as content changes; `move` takes them to a message. */
+  readonly cause: "open" | "layout" | "move" | "reader";
 }
 
 interface RowBox {
@@ -107,6 +115,9 @@ const remembered = new Map<string, Remembered>();
 export function forgetChatScrolls() {
   remembered.clear();
 }
+
+const topIn = (element: Element) => element.getBoundingClientRect().top - rowMotionOffset(element);
+const inRow = (range: Range) => range.startContainer.parentElement;
 
 function* wordsOf(row: Element) {
   const walker = row.ownerDocument.createTreeWalker(row, NodeFilter.SHOW_TEXT);
@@ -222,6 +233,7 @@ export function createChatScrollView(pane = "main") {
   let pillTimer = 0;
   let pillLeft = -Infinity;
   const listeners = new Set<() => void>();
+  const settled = new Set<(settle: ChatSettle) => void>();
   const showPill = (label: ChatScrollPill["label"], opening = false) => {
     if (label === null) pillLeft = opening ? -Infinity : now();
     pill = { label, opens: opening ? pill.opens + 1 : pill.opens };
@@ -262,7 +274,7 @@ export function createChatScrollView(pane = "main") {
       const element = rows.get(rowId);
       if (element) {
         const rect = element.getBoundingClientRect();
-        const top = rect.top - readOrigin();
+        const top = rect.top - rowMotionOffset(element) - readOrigin();
         // A list parks rows it hasn't placed far off screen.
         if (rect.height > 0 && top > -1e6) return { top, height: rect.height, exact: true };
       }
@@ -333,11 +345,13 @@ export function createChatScrollView(pane = "main") {
   const topOf = (measured: Measured, anchor: Anchor) => {
     if (anchor.range?.startContainer.isConnected) {
       const rect = anchor.range.getClientRects()[0];
-      if (rect && rect.height > 0) return rect.top - measured.origin;
+      if (rect && rect.height > 0) {
+        return rect.top - rowMotionOffset(inRow(anchor.range)) - measured.origin;
+      }
     }
     if (anchor.element?.isConnected) {
       const rect = anchor.element.getBoundingClientRect();
-      const top = rect.top - measured.origin;
+      const top = rect.top - rowMotionOffset(anchor.element) - measured.origin;
       if (rect.height > 0 && top > -1e6) return top;
     }
     return null;
@@ -348,7 +362,7 @@ export function createChatScrollView(pane = "main") {
     if (header) {
       if (now() > header.until) header = null;
       else if (header.element.isConnected) {
-        const top = header.element.getBoundingClientRect().top - measured.origin;
+        const top = topIn(header.element) - measured.origin;
         return top - header.top;
       } else {
         const box = header.rowId === null ? null : measured.box(header.rowId);
@@ -416,12 +430,13 @@ export function createChatScrollView(pane = "main") {
     const clipped = visible[0]!;
     if (clipped.top < from - 1 && clipped.bottom > from) {
       // The row runs past the top, so what is above the fold may change height. Hold a line.
+      const offset = rowMotionOffset(clipped.element);
       let block: Element | null = clipped.element;
       for (let depth = 0; block && depth < 12; depth += 1) {
         const children: Element[] = [...block.children];
         const start = children.find((child) => {
           const rect = child.getBoundingClientRect();
-          const top = rect.top - measured.origin;
+          const top = rect.top - offset - measured.origin;
           return rect.height > 0 && top >= from - 1 && top < to;
         });
         if (start) {
@@ -429,18 +444,19 @@ export function createChatScrollView(pane = "main") {
             rowId: clipped.id,
             element: start,
             range: null,
-            top: start.getBoundingClientRect().top - measured.origin,
+            top: topIn(start) - measured.origin,
           });
           break;
         }
         block =
           children.find((child) => {
             const rect = child.getBoundingClientRect();
-            return rect.top - measured.origin < from && rect.bottom - measured.origin > from;
+            const top = rect.top - offset - measured.origin;
+            return top < from && top + rect.height > from;
           }) ?? null;
         if (block && block.children.length === 0) break;
       }
-      const line = textAnchor(dom, clipped.id, clipped.element, measured.origin + from);
+      const line = textAnchor(dom, clipped.id, clipped.element, measured.origin + from + offset);
       const lineTop = line && topOf(measured, line);
       if (line && lineTop !== null) {
         const anchor = { ...line, top: lineTop };
@@ -456,7 +472,7 @@ export function createChatScrollView(pane = "main") {
     }
     anchors = next;
     if (header?.element.isConnected) {
-      header.top = header.element.getBoundingClientRect().top - measured.origin;
+      header.top = topIn(header.element) - measured.origin;
       header.rowTop = (header.rowId === null ? null : measured.box(header.rowId)?.top) ?? 0;
     }
   };
@@ -495,7 +511,10 @@ export function createChatScrollView(pane = "main") {
       needsInput: model?.needsInput ?? false,
       reducedMotion: viewOf(dom).matchMedia("(prefers-reduced-motion: reduce)").matches,
       enabled: model?.enabled ?? true,
-      card: cardBox ? { top: cardBox.top - measured.origin, height: cardBox.height } : undefined,
+      card:
+        card && cardBox
+          ? { top: cardBox.top - rowMotionOffset(card) - measured.origin, height: cardBox.height }
+          : undefined,
     };
   };
 
@@ -506,8 +525,10 @@ export function createChatScrollView(pane = "main") {
     if (dom.room.style.height !== height) dom.room.style.height = height;
     const reach = `${Math.max(0, state.top, state.end - state.viewport)}px`;
     if (floor && floor.style.top !== reach) floor.style.top = reach;
+    const from = dom.scroller.scrollTop;
     if (Math.abs(dom.scroller.scrollTop - state.top) >= 0.5) dom.scroller.scrollTop = state.top;
     written = dom.scroller.scrollTop;
+    return written - from;
   };
 
   const schedule = () => {
@@ -519,10 +540,11 @@ export function createChatScrollView(pane = "main") {
     });
   };
 
-  const settle = (dom: ChatScrollElements, measured: Measured, opening = false) => {
-    write(dom);
+  const settle = (dom: ChatScrollElements, measured: Measured, cause: ChatSettle["cause"]) => {
+    const scrolledBy = write(dom);
     capture(dom, measured);
-    publishPill(opening);
+    publishPill(cause === "open");
+    for (const listener of settled) listener({ scrolledBy, cause });
     if (state.mode === "LIFTING") schedule();
     window.clearTimeout(quietTimer);
     const quiet = state.quietUntil - now();
@@ -616,7 +638,9 @@ export function createChatScrollView(pane = "main") {
   const lineTop = (measured: Measured, line: Line | null) => {
     const row = line && measured.box(line.rowId)?.exact ? measured.rows.get(line.rowId) : undefined;
     const rect = line && row && findLine(row, line)?.getClientRects()[0];
-    return rect && rect.height > 0 ? rect.top - measured.origin + line.offset : null;
+    return rect && rect.height > 0
+      ? rect.top - rowMotionOffset(row ?? null) - measured.origin + line.offset
+      : null;
   };
 
   const place = (dom: ChatScrollElements, measured: Measured, current: ChatScrollModel) => {
@@ -634,7 +658,7 @@ export function createChatScrollView(pane = "main") {
       placing = { ...placing, top: state.top };
       schedule();
     }
-    settle(dom, measured, true);
+    settle(dom, measured, "open");
   };
 
   function sync(event?: ChatScrollEvent, painting = false) {
@@ -717,7 +741,11 @@ export function createChatScrollView(pane = "main") {
     } else {
       state = chatScroll(state, { ...base, anchorDelta: delta }, kind);
     }
-    settle(dom, measured);
+    settle(
+      dom,
+      measured,
+      header ? "reader" : kind === "layout" && state.mode !== "LIFTING" ? "layout" : "move",
+    );
   }
 
   /** The reader took over: a gesture, or a jump they asked for. */
@@ -728,7 +756,7 @@ export function createChatScrollView(pane = "main") {
     const measured = measure(dom);
     if (measured.viewport <= 0) return;
     state = chatScroll(state, frameFor(dom, measured, dom.scroller.scrollTop, undefined), "input");
-    settle(dom, measured);
+    settle(dom, measured, "reader");
   };
 
   const moveTo = (top: number, event: "input" | "scroll") => {
@@ -740,7 +768,7 @@ export function createChatScrollView(pane = "main") {
     const bottom = Math.max(0, measured.end - measured.viewport);
     const next = Math.max(0, Math.min(top, Math.max(bottom, state.top)));
     state = chatScroll(state, frameFor(dom, measured, next, undefined), event);
-    settle(dom, measured);
+    settle(dom, measured, "reader");
   };
 
   const placeKey = (current: ChatScrollModel) => `${pane}\0${current.key}`;
@@ -791,6 +819,11 @@ export function createChatScrollView(pane = "main") {
         listeners.delete(listener);
       };
     },
+    /** Called whenever the chat has been laid out and scrolled, before it paints. */
+    onSettle: (listener: (settle: ChatSettle) => void) => {
+      settled.add(listener);
+      return () => void settled.delete(listener);
+    },
     readPill: () => pill.label,
     readShownPill: () => pill,
     readState: () => state,
@@ -805,7 +838,7 @@ export function createChatScrollView(pane = "main") {
       const host = viewOf(next);
       const doc = next.scroller.ownerDocument;
       const layout = () => sync();
-      const sizes = new host.ResizeObserver(layout);
+      const sizes = new host.ResizeObserver(() => insideFrame(layout));
       sizes.observe(next.scroller);
       sizes.observe(next.inset);
       const content = next.scroller.firstElementChild;
@@ -1072,7 +1105,7 @@ export function createChatScrollView(pane = "main") {
       const measured = measure(dom);
       const rect = element.getBoundingClientRect();
       const spare = Math.max(0, measured.viewport - rect.height);
-      return rect.top - measured.origin - spare * share;
+      return rect.top - rowMotionOffset(element) - measured.origin - spare * share;
     },
     offsetOfRow: (rowId: string, share = 0.35) => {
       const dom = elements;

@@ -71,7 +71,10 @@ export function endWithoutPresenceTransition(
 ) {
   if (element === null || done === undefined) return;
   if (phase !== "enter" && phase !== "exit") return;
-  if (!hasPresenceTransition(element)) done();
+  // Asking lays the page out, so wait until this commit is done with its own changes.
+  queueMicrotask(() => {
+    if (!hasPresenceTransition(element)) done();
+  });
 }
 
 /**

@@ -1,157 +1,224 @@
-import {
-  BOT_LANDING,
-  botLandingBlockDelayMs,
-  botLandingEnd,
-} from "@t3tools/client-runtime/matter/bot-landing";
+import { BOT_LANDING } from "@t3tools/client-runtime/matter/bot-landing";
 
-import { observeResize } from "~/lib/observeResize";
+import {
+  moveRow,
+  type PlayedSprings,
+  playSprings,
+  rowMotion,
+  rowMotionOffset,
+  springFrom,
+  stopRow,
+} from "../../../chat/chatRowMotion";
+import { type ChatSettle, chatScrollViewAt } from "../../../chat/chatScrollView";
 
 const ROW = "[data-matter-bot-presentation] [data-timeline-row-id]";
 const TYPING = '[data-timeline-row-kind="working"]';
 const GHOST = "data-mbc-landing-ghost";
+/** The typing row's key among the watched rows, whatever id its run gives it. */
+const TYPING_ID = "typing";
 
-interface Glide {
-  readonly keyframes: Keyframe[];
-  readonly startedAt: number;
+/** A row where the list has put it, in the scroller's content, without its motion. */
+interface Place {
+  readonly cell: HTMLElement;
+  readonly frame: Element;
+  /** The bubble's top, or the cell's for a row without one: it is what the reader sees move. */
+  readonly top: number;
+  readonly cellTop: number;
+  readonly bottom: number;
+  readonly bubble: HTMLElement | null;
+  readonly width: number;
+  readonly height: number;
 }
 
-interface Landing {
-  /** When the reply landed, or last grew. */
-  at: number;
-  glide: Glide | null;
-  /** Stops following the reply's growth as it streams. */
-  stop: (() => void) | null;
+interface Watch {
+  readonly scroller: HTMLElement;
+  readonly stop: () => void;
+  places: ReadonlyMap<string, Place>;
+  /** Rows gone since the run was live, with the motion they had. */
+  readonly gone: Map<string, { readonly place: Place; readonly motion: PlayedSprings | undefined }>;
+  /** Replies whose rows the list has yet to mount. */
+  readonly landing: Set<string>;
+  /** Interim lines the settling turn drops, until the list takes them away. */
+  readonly leaving: Set<string>;
+  readonly fading: Set<HTMLElement>;
+  /** The run ended, and the list has yet to take its typing row away. */
+  exiting: boolean;
+  /** The reply that may still grow as it streams, and how far its bubble is closed: right, bottom. */
+  growing: string | null;
+  opening: PlayedSprings | null;
+  ghost: HTMLElement | null;
+  until: number;
 }
 
-let landing: Landing | null = null;
+let watch: Watch | null = null;
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The list's own box for a row: it clips what the row paints, so motion goes on it. */
-const cellOf = (row: Element) =>
-  row.closest<HTMLElement>(".messages-timeline-row-frame")?.parentElement ?? null;
-
-function rowById(id: string) {
-  for (const row of document.querySelectorAll<HTMLElement>(ROW)) {
-    if (row.dataset.timelineRowId === id) return row;
+function readPlaces(scroller: HTMLElement): Map<string, Place> {
+  const places = new Map<string, Place>();
+  const origin = scroller.getBoundingClientRect().top - scroller.scrollTop;
+  for (const row of scroller.querySelectorAll<HTMLElement>(ROW)) {
+    const frame = row.closest(".messages-timeline-row-frame");
+    const cell = frame?.parentElement;
+    const id = row.matches(TYPING) ? TYPING_ID : row.dataset.timelineRowId;
+    if (!id || !frame || !cell) continue;
+    const box = cell.getBoundingClientRect();
+    // The list parks boxes it isn't using far above.
+    if (box.height === 0 || box.top < -1e5) continue;
+    const bubble = row.querySelector<HTMLElement>("[data-thread-find-text]");
+    const from = origin + rowMotionOffset(cell);
+    places.set(id, {
+      cell,
+      frame,
+      bubble,
+      top: (bubble ?? cell).getBoundingClientRect().top - from,
+      cellTop: box.top - from,
+      bottom: box.bottom - from,
+      width: bubble?.offsetWidth ?? 0,
+      height: bubble?.offsetHeight ?? 0,
+    });
   }
-  return null;
+  return places;
 }
 
-/** The typing row as it is on screen now, kept for the frame it is removed in. */
-export function botTypingRowOnScreen(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-matter-bot-presentation] ${TYPING}`);
+/** Keeps every row's place for as long as a run is live, so whatever moves it can be glided. */
+export function watchBotRows() {
+  const row = document.querySelector(ROW);
+  const scroller = row?.closest<HTMLElement>(".messages-timeline-scroll");
+  if (!scroller) return;
+  if (watch?.scroller === scroller) {
+    watch.until = Infinity;
+    return;
+  }
+  watch?.stop();
+  const view = chatScrollViewAt(scroller);
+  if (!view) return;
+  watch = {
+    scroller,
+    stop: view.onSettle(reseat),
+    places: readPlaces(scroller),
+    gone: new Map(),
+    landing: new Set(),
+    leaving: new Set(),
+    fading: new Set(),
+    exiting: false,
+    growing: null,
+    opening: null,
+    ghost: null,
+    until: Infinity,
+  };
 }
 
-function clearGhosts() {
-  for (const ghost of document.querySelectorAll(`[${GHOST}]`)) ghost.remove();
-}
-
-/** A run started: nothing of the last one may linger over its typing row. */
-export function botTypingEntered() {
-  clearGhosts();
+function stopWatching() {
+  watch?.stop();
+  watch = null;
 }
 
 /**
- * A reply arrived while its run was watched: room opens under the typing row's old place, the
- * bubble rises out of it and its blocks fade in. Transforms, clips and opacity only, so the
- * list's measured heights and the reader's scroll are never touched.
+ * The chat was laid out and scrolled again: every row starts from where it was on screen and
+ * glides to its new place. The reader's own scroll, folds and jumps are theirs, and move nothing.
  */
-export function playBotReplyLanding(rowId: string, scrollTopBefore: number | null) {
-  landing?.stop?.();
-  const arrival: Landing = { at: performance.now(), glide: null, stop: null };
-  landing = arrival;
-  let tries = 0;
-  let held: Animation | null = null;
-  const start = () => {
-    const row = rowById(rowId);
-    const cell = row && cellOf(row);
-    if (!row || !cell) {
-      // LegendList mounts a new row a commit after its data.
-      if (tries++ < 4) requestAnimationFrame(start);
-      return;
+function reseat({ scrolledBy, cause }: ChatSettle) {
+  const now = watch;
+  if (!now) return;
+  if (performance.now() > now.until) {
+    stopWatching();
+    return;
+  }
+  const before = now.places;
+  const after = readPlaces(now.scroller);
+  now.places = after;
+  const motions = new Map([...before].map(([id, place]) => [id, rowMotion(place.cell)] as const));
+  for (const [id, place] of before) {
+    if (after.has(id)) continue;
+    now.gone.set(id, { place, motion: motions.get(id) });
+    stopRow(place.cell);
+  }
+  const scrolled = cause === "layout" ? scrolledBy : 0;
+  const still = cause === "open" || cause === "reader" || reducedMotion() || document.hidden;
+  const most = now.scroller.clientHeight;
+  for (const [id, place] of after) {
+    const was = before.get(id);
+    if (!was) {
+      stopRow(place.cell);
+      continue;
     }
-    if (reducedMotion()) {
-      row.animate({ opacity: [0, 1] }, { duration: BOT_LANDING.reducedFadeMs, easing: "ease-out" });
-      return;
-    }
-    const typing = row.closest(".messages-timeline-scroll")?.querySelector<HTMLElement>(TYPING);
-    const typingCell = typing ? cellOf(typing) : null;
-    const room = typingCell
-      ? typingCell.getBoundingClientRect().top - cell.getBoundingClientRect().top
-      : 0;
-    if (typingCell && room <= 0 && tries++ < 4) {
-      // Not laid out below the reply yet: keep the reply unseen for the frame it takes.
-      held ??= row.animate({ opacity: [0, 0] }, { duration: 200 });
-      requestAnimationFrame(start);
-      return;
-    }
-    held?.cancel();
-    const elapsed = performance.now() - arrival.at;
-    const timing = { duration: BOT_LANDING.roomMs, easing: BOT_LANDING.ease } as const;
-    const seek = (animation: Animation) => {
-      animation.currentTime = Math.min(elapsed, 48);
-      return animation;
-    };
-    seek(
-      row.animate(
-        { opacity: [0, 1] },
-        { duration: BOT_LANDING.bubbleFadeMs, easing: "ease-out", fill: "backwards" },
-      ),
-    );
-    const bubble = row.querySelector<HTMLElement>("[data-thread-find-text]");
-    if (bubble) {
-      seek(
-        bubble.animate(
-          {
-            transform: ["translate(-6px, 5px) scale(0.97)", "none"],
-            transformOrigin: ["0% 0%", "0% 0%"],
-          },
-          timing,
-        ),
-      );
-      const blocks = bubble.querySelectorAll<HTMLElement>(".chat-markdown > *");
-      blocks.forEach((block, index) => {
-        seek(
-          block.animate(
-            { opacity: [0, 1] },
-            {
-              duration: BOT_LANDING.blockFadeMs,
-              delay: botLandingBlockDelayMs(index, blocks.length),
-              easing: "ease-out",
-              fill: "backwards",
-            },
-          ),
-        );
-      });
-    }
-    arrival.stop = followGrowth(bubble ?? cell, arrival);
-    if (!typingCell || room <= 0) return;
-    // At the end the list scrolled to keep it: then the rows above made the room, not the
-    // typing row, so they glide up and it holds still.
-    const scroller = row.closest<HTMLElement>(".messages-timeline-scroll");
-    const lifted =
-      scroller && scrollTopBefore !== null
-        ? Math.max(0, Math.min(room, scroller.scrollTop - scrollTopBefore))
-        : 0;
-    const content = cell.parentElement;
-    if (lifted > 0.5 && content) {
-      seek(content.animate({ translate: [`0 ${lifted}px`, "0 0"] }, timing));
-    }
-    const box = bubble ?? cell;
-    const round = radiiOf(box);
-    const closed = Math.min(room, box.offsetHeight);
-    seek(box.animate({ clipPath: [inset(0, closed, round), inset(0, 0, round)] }, timing));
-    const keyframes: Keyframe[] = [{ translate: `0 ${-room}px` }, { translate: "0 0" }];
-    seek(typingCell.animate(keyframes, timing));
-    arrival.glide = { keyframes, startedAt: performance.now() - Math.min(elapsed, 48) };
-  };
-  start();
+    const by = was.top - place.top + scrolled;
+    const moved = !still && Math.abs(by) >= 0.5 && Math.abs(by) < most;
+    if (!moved && was.cell === place.cell) continue;
+    const motion = motions.get(id);
+    if (moved || motion) moveRow(place.cell, moved ? by : 0, motion);
+    else stopRow(place.cell);
+  }
+  if (!still) grow(now, before, after);
+  if (now.exiting) fadeTyping(now, scrolled);
+  followGhost(now, before, after, scrolled);
+  for (const id of now.leaving) fadeLeft(now, id);
+  for (const line of now.fading) {
+    line.style.top = `${Number.parseFloat(line.style.top) + scrolled}px`;
+  }
+  for (const id of now.landing) land(now, id);
 }
 
-/** A clip that keeps the box's own corners, so a bubble is whole and rounded while it opens. */
-const inset = (right: number, bottom: number, round: string) =>
-  `inset(0px ${Math.max(0, right)}px ${Math.max(0, bottom)}px 0px round ${round})`;
+/** Before the paint, once the scroll controller has read this commit's layout: reads are free then. */
+function reseatSoon() {
+  queueMicrotask(() => reseat({ scrolledBy: 0, cause: "layout" }));
+}
+
+/** Replies arrived while their run was watched: each fades in with a small rise. */
+export function playBotReplyLanding(rowIds: readonly string[]) {
+  watchBotRows();
+  if (!watch) return;
+  for (const id of rowIds) watch.landing.add(id);
+  reseatSoon();
+}
+
+function land(now: Watch, id: string) {
+  const place = now.places.get(id);
+  if (!place) return;
+  now.landing.delete(id);
+  now.growing = id;
+  now.opening = null;
+  const reduced = reducedMotion();
+  place.frame.animate(
+    { opacity: [0, 1] },
+    {
+      duration: reduced ? BOT_LANDING.reducedFadeMs : BOT_LANDING.fadeMs,
+      delay: reduced ? 0 : BOT_LANDING.fadeDelayMs,
+      easing: "ease-out",
+      fill: "backwards",
+    },
+  );
+  if (!reduced) moveRow(place.cell, BOT_LANDING.risePx);
+}
+
+/** A reply that streams opens each new line on the spring that moves the typing row off it. */
+function grow(now: Watch, before: Watch["places"], after: Watch["places"]) {
+  const was = now.growing === null ? undefined : before.get(now.growing);
+  const place = now.growing === null ? undefined : after.get(now.growing);
+  const bubble = place?.bubble;
+  if (!was?.bubble || !place || !bubble) return;
+  const wider = Math.max(0, place.width - was.width);
+  const taller = Math.max(0, place.height - was.height);
+  if (wider < 2 && taller < 2) return;
+  const last = now.opening;
+  last?.animation.cancel();
+  const round = radiiOf(bubble);
+  const opening = playSprings(
+    bubble,
+    (at) => {
+      const [right, bottom] = last?.at(at) ?? [];
+      return [springFrom(right, wider), springFrom(bottom, taller)];
+    },
+    ([right = 0, bottom = 0]) => ({
+      clipPath: `inset(0px ${right.toFixed(2)}px ${bottom.toFixed(2)}px 0px round ${round})`,
+    }),
+  );
+  now.opening = opening;
+  opening.animation.addEventListener("finish", () => {
+    if (now.opening === opening) now.opening = null;
+  });
+}
 
 function radiiOf(box: Element) {
   const style = getComputedStyle(box);
@@ -165,314 +232,115 @@ function radiiOf(box: Element) {
     .join(" ");
 }
 
-/** How much of a box its computed `inset()` clip still closes, from the right and the bottom. */
-function closedOf(box: Element) {
-  const clip = getComputedStyle(box).clipPath;
-  if (!clip.startsWith("inset(")) return { right: 0, bottom: 0 };
-  const sides = (
-    clip
-      .slice(6)
-      .split("round")[0]
-      ?.match(/-?[\d.]+(?=px)/g) ?? []
-  ).map(Number);
-  return { right: sides[1] ?? sides[0] ?? 0, bottom: sides[2] ?? sides[0] ?? 0 };
+/** A run started: nothing of the last one may linger over its typing row. */
+export function botTypingEntered() {
+  for (const ghost of document.querySelectorAll(`[${GHOST}="${TYPING_ID}"]`)) ghost.remove();
 }
 
-/** The y of a computed `translate`. */
-const translateY = (value: string) => Number.parseFloat(value.split(" ")[1] ?? "") || 0;
-
-/** Ends whatever moves `property` on `element`, so the next step starts from where it had got to. */
-function takeOver(element: Element, property: string) {
-  for (const animation of element.getAnimations()) {
-    const effect = animation.effect;
-    if (effect instanceof KeyframeEffect && effect.getKeyframes().some((key) => property in key)) {
-      animation.cancel();
-    }
-  }
-}
-
-/**
- * A reply that streams grows a line or a block at a time: each step opens like the landing did,
- * from wherever the last step had got to, so the bubble and the typing row never snap.
- */
-function followGrowth(box: HTMLElement, arrival: Landing): () => void {
-  let width = box.offsetWidth;
-  let height = box.offsetHeight;
-  const stop = observeResize(box, () => {
-    const wider = box.offsetWidth - width;
-    const grown = box.offsetHeight - height;
-    width = box.offsetWidth;
-    height = box.offsetHeight;
-    if ((grown < 2 && wider < 2) || !box.isConnected) return;
-    const typing = box.closest(".messages-timeline-scroll")?.querySelector<HTMLElement>(TYPING);
-    const typingCell = typing ? cellOf(typing) : null;
-    // Whatever is still closed from the last step stays closed, and this step adds to it.
-    const closed = closedOf(box);
-    takeOver(box, "clipPath");
-    const timing = { duration: BOT_LANDING.roomMs, easing: BOT_LANDING.ease } as const;
-    const round = radiiOf(box);
-    box.animate(
-      {
-        clipPath: [
-          inset(closed.right + Math.max(0, wider), closed.bottom + Math.max(0, grown), round),
-          inset(0, 0, round),
-        ],
-      },
-      timing,
-    );
-    if (!typingCell || grown < 2) return;
-    const behind = -translateY(getComputedStyle(typingCell).translate);
-    takeOver(typingCell, "translate");
-    const keyframes: Keyframe[] = [{ translate: `0 ${-(behind + grown)}px` }, { translate: "0 0" }];
-    typingCell.animate(keyframes, timing);
-    arrival.at = performance.now();
-    arrival.glide = { keyframes, startedAt: arrival.at };
-  });
-  // A reply is done streaming long before this; a row the list recycles must not be followed.
-  const timer = setTimeout(stop, 120_000);
-  return () => {
-    clearTimeout(timer);
-    stop();
-  };
-}
-
-/** Where the rows stood, taken while a run is live: what its end moves is measured against it. */
-export interface BotRowsSnapshot {
-  readonly rows: ReadonlyMap<
-    string,
-    {
-      readonly frame: Element;
-      /** Its box in the list, then its bubble's top, in the list's own coordinates. */
-      readonly cellTop: number;
-      readonly top: number;
-      readonly bottom: number;
-    }
-  >;
-  /** Where the list's content starts inside its scroller, whatever the scroll. */
-  readonly contentOffset: number;
-}
-
-/** The scroller's last scroll the reader or the list made, so only this commit's shift is new. */
-let watched: { scroller: HTMLElement; scrollTop: number; stop: () => void } | null = null;
-
-function watchScroll(scroller: HTMLElement) {
-  if (watched?.scroller === scroller) {
-    watched.scrollTop = scroller.scrollTop;
-    return;
-  }
-  watched?.stop();
-  const onScroll = () => {
-    if (watched?.scroller === scroller) watched.scrollTop = scroller.scrollTop;
-  };
-  scroller.addEventListener("scroll", onScroll, { passive: true });
-  watched = {
-    scroller,
-    scrollTop: scroller.scrollTop,
-    stop: () => scroller.removeEventListener("scroll", onScroll),
-  };
-}
-
-const contentOffsetOf = (content: Element, scroller: HTMLElement) =>
-  content.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-
-/** A row's mark in its list's own coordinates, which no running transform changes. */
-function placeOf(row: HTMLElement, cell: HTMLElement) {
-  let top = cell.offsetTop;
-  let mark: HTMLElement | null = row.querySelector<HTMLElement>("[data-thread-find-text]");
-  while (mark && mark !== cell) {
-    top += mark.offsetTop;
-    const parent: Element | null = mark.offsetParent;
-    mark = parent instanceof HTMLElement && cell.contains(parent) ? parent : null;
-  }
-  return { cellTop: cell.offsetTop, top, bottom: cell.offsetTop + cell.offsetHeight };
-}
-
-export function botRowsOnScreen(): BotRowsSnapshot | null {
-  const rows = new Map<string, { frame: Element; cellTop: number; top: number; bottom: number }>();
-  let scroller: HTMLElement | null = null;
-  let content: HTMLElement | null = null;
-  for (const row of document.querySelectorAll<HTMLElement>(ROW)) {
-    const id = row.dataset.timelineRowId;
-    const frame = row.closest(".messages-timeline-row-frame");
-    const cell = frame?.parentElement;
-    if (!id || !frame || !cell) continue;
-    rows.set(id, { frame, ...placeOf(row, cell) });
-    scroller ??= row.closest<HTMLElement>(".messages-timeline-scroll");
-    content ??= cell.parentElement;
-  }
-  if (!scroller || !content) return null;
-  watchScroll(scroller);
-  return { rows, contentOffset: contentOffsetOf(content, scroller) };
-}
-
-function glide(element: HTMLElement, by: number) {
-  if (Math.abs(by) < 0.5) return;
-  const behind = translateY(getComputedStyle(element).translate);
-  takeOver(element, "translate");
-  element.animate(
-    { translate: [`0 ${behind + by}px`, "0 0"] },
-    { duration: BOT_LANDING.roomMs, easing: BOT_LANDING.ease },
-  );
-}
-
-/**
- * The run ended: the typing row's room closes and the turn drops its interim lines. Each dropped
- * line fades where it stood, and every row glides from where it was on screen to where the list
- * and the browser's scroll clamp put it, so the reader at the end and the one above it both see
- * one move, measured once.
- */
-export function playBotTurnSettle(before: BotRowsSnapshot | null, left: readonly string[]) {
-  if (!before || reducedMotion()) return;
-  let content: HTMLElement | null = null;
-  let tries = 0;
-  // Shared with the late watcher, so a shift is glided once whoever sees it first.
-  const seat = { at: before.contentOffset };
-  const settle = () => {
-    const moves: { cell: HTMLElement; by: number }[] = [];
-    let last: { was: number; now: number } | null = null;
-    for (const row of document.querySelectorAll<HTMLElement>(`${ROW}:not(${TYPING})`)) {
-      const cell = cellOf(row);
-      const was = row.dataset.timelineRowId ? before.rows.get(row.dataset.timelineRowId) : null;
-      if (!cell || !was) continue;
-      content ??= cell.parentElement;
-      const now = placeOf(row, cell);
-      moves.push({ cell, by: was.top - now.top });
-      if (!last || now.bottom > last.now) last = { was: was.bottom, now: now.bottom };
-    }
-    if (!content) return;
-    const scroller = content.closest<HTMLElement>(".messages-timeline-scroll");
-    const most = Math.max(0, ...moves.map((move) => Math.abs(move.by))) + 120;
-    // The list re-seats its content and the browser clamps the scroll of a chat that got
-    // shorter: both move every row on screen, down when positive.
-    const shift =
-      scroller && watched?.scroller === scroller
-        ? contentOffsetOf(content, scroller) - seat.at - (scroller.scrollTop - watched.scrollTop)
-        : 0;
-    const pulled = Math.abs(shift) > 0.5 && Math.abs(shift) <= most ? shift : 0;
-    if (tries === 0 && scroller) followLateShift(content, scroller, seat);
-    if (scroller && watched?.scroller === scroller && pulled !== 0) {
-      seat.at = contentOffsetOf(content, scroller);
-      watched.scrollTop = scroller.scrollTop;
-    }
-    if (pulled === 0 && !moves.some((move) => Math.abs(move.by) > 1)) {
-      // The list lays its rows out again a step after their data.
-      if (tries++ < 6) {
-        if (tries === 1) queueMicrotask(settle);
-        else requestAnimationFrame(settle);
-      }
-      return;
-    }
-    for (const move of moves) glide(move.cell, move.by - pulled);
-    // The list takes a dropped line away in the same step it re-seats the rest: its copy fades
-    // where the line stood on screen.
-    for (const id of left) {
-      const was = before.rows.get(id);
-      if (!was || was.frame.isConnected) continue;
-      const ghost = ghostOf(was.frame, content, was.cellTop);
-      ghost.style.translate = `0 ${-pulled}px`;
-      ghost
-        .animate(
-          { opacity: [1, 0] },
-          { duration: BOT_LANDING.leaveFadeMs, easing: "ease-out", fill: "forwards" },
-        )
-        .addEventListener("finish", () => ghost.remove());
-    }
-    const typing = document.querySelector<HTMLElement>(`[${GHOST}="typing"]`);
-    if (typing && last) {
-      holdOnScreen(typing, content.getBoundingClientRect().top + last.now);
-      glide(typing, last.was - last.now - pulled);
-    }
-  };
-  settle();
-}
-
-/**
- * The list gives up the ended run's room a moment after its rows: every row on screen then moves
- * at once, and glides there instead. A reader's own scroll is not a shift.
- */
-function followLateShift(content: HTMLElement, scroller: HTMLElement, seat: { at: number }) {
-  const stop = observeResize(content, () => {
-    if (watched?.scroller !== scroller) return;
-    const now = contentOffsetOf(content, scroller);
-    const shift = now - seat.at - (scroller.scrollTop - watched.scrollTop);
-    seat.at = now;
-    watched.scrollTop = scroller.scrollTop;
-    if (Math.abs(shift) < 1 || Math.abs(shift) > 200) return;
-    for (const row of content.querySelectorAll<HTMLElement>("[data-timeline-row-id]")) {
-      const cell = cellOf(row);
-      if (cell) glide(cell, -shift);
-    }
-  });
-  setTimeout(stop, 1_500);
-}
-
-/** Puts a fixed copy at a viewport y, whatever box an ancestor makes it hang from. */
-function holdOnScreen(ghost: HTMLElement, top: number) {
-  ghost.style.top = `${top}px`;
-  const drawn = ghost.getBoundingClientRect().top - translateY(getComputedStyle(ghost).translate);
-  if (Math.abs(drawn - top) > 0.5) ghost.style.top = `${top - (drawn - top)}px`;
-}
-
-function ghostOf(frame: Element, content: HTMLElement, top: number, kind = "") {
+function ghostOf(frame: Element, kind: string) {
   const ghost = document.createElement("div");
   ghost.setAttribute(GHOST, kind);
   ghost.setAttribute("aria-hidden", "true");
   ghost.inert = true;
-  ghost.style.cssText = `position:absolute;left:0;right:0;top:${top}px;pointer-events:none;`;
-  ghost.append(frame.cloneNode(true));
-  content.append(ghost);
+  ghost.style.cssText = "position:absolute;left:0;right:0;pointer-events:none;";
+  const copy = frame.cloneNode(true) as Element;
+  // The scroll controller must not take the copy for the row.
+  for (const row of copy.querySelectorAll("[data-timeline-row-id]")) {
+    row.removeAttribute("data-timeline-row-id");
+  }
+  ghost.append(copy);
   return ghost;
 }
 
-/** The run ended: its reply has stopped growing. */
-function stopFollowing() {
-  // The last chunk and the run's end can share a frame: let that step start first.
-  const stop = landing?.stop;
-  if (stop) setTimeout(stop, 500);
+/** The turn settled without these interim lines: each fades where it stood on screen. */
+function fadeLeft(now: Watch, id: string) {
+  const line = now.gone.get(id);
+  const content = [...now.places.values()][0]?.cell.parentElement;
+  if (!line || !content) return;
+  now.leaving.delete(id);
+  const ghost = ghostOf(line.place.frame, "line");
+  const inset =
+    content.getBoundingClientRect().top -
+    now.scroller.getBoundingClientRect().top +
+    now.scroller.scrollTop;
+  ghost.style.top = `${line.place.cellTop + (line.motion?.at(performance.now())[0]?.x ?? 0) - inset}px`;
+  content.append(ghost);
+  now.fading.add(ghost);
+  ghost
+    .animate(
+      { opacity: [1, 0] },
+      { duration: BOT_LANDING.leaveFadeMs, easing: "ease-out", fill: "forwards" },
+    )
+    .addEventListener("finish", () => {
+      now.fading.delete(ghost);
+      ghost.remove();
+    });
 }
 
-/**
- * The run ended and React took the typing row away: a copy of it fades where it was (words,
- * then the face after a beat), still on the reply's glide when the reply is landing.
- */
-export function playBotTypingExit(typing: HTMLElement | null, alsoArrived: boolean) {
-  stopFollowing();
-  const frame = typing?.closest(".messages-timeline-row-frame");
-  if (!frame || reducedMotion()) return;
-  clearGhosts();
-  // The list reuses a removed row's box, so the copy goes beside the rows, under the last one.
-  let content: HTMLElement | null = null;
-  let bottom = 0;
-  for (const row of document.querySelectorAll<HTMLElement>(`${ROW}:not(${TYPING})`)) {
-    const cell = cellOf(row);
-    const end = cell?.getBoundingClientRect().bottom ?? 0;
-    if (cell?.parentElement && end > bottom) {
-      bottom = end;
-      content = cell.parentElement;
-    }
-  }
-  if (!content) return;
-  // Past the list's end it would make the chat taller and scroll it, so it hangs outside the
-  // scroller and rides the viewport.
-  const scroller = content.closest<HTMLElement>(".messages-timeline-scroll");
-  const ghost = ghostOf(frame, scroller?.parentElement ?? content, 0, "typing");
+/** The run ended: its interim lines leave, and the rows glide wherever that puts them. */
+export function playBotTurnSettle(left: readonly string[]) {
+  if (!watch) return;
+  watch.until = performance.now() + BOT_LANDING.settleWindowMs;
+  if (!reducedMotion()) for (const id of left) watch.leaving.add(id);
+  reseatSoon();
+}
+
+/** The typing row's copy keeps its place under the last row, on the same glide. */
+function followGhost(
+  now: Watch,
+  before: Watch["places"],
+  after: Watch["places"],
+  scrolled: number,
+) {
+  const { ghost } = now;
+  if (!ghost?.isConnected) return;
+  const by = endOf(before) - endOf(after) + scrolled;
+  // A finished reply's spacing settles by a few px: following that would turn the copy back.
+  if (Math.abs(by) < BOT_LANDING.settleSlackPx) return;
+  const motion = rowMotion(ghost);
+  // Still on its way down as the turn settles upward: it fades before it could come back.
+  if (by > 0 && (motion?.at(performance.now())[0]?.x ?? 0) < -1) return;
+  ghost.style.top = `${Number.parseFloat(ghost.style.top) - by}px`;
+  moveRow(ghost, by, motion);
+}
+
+const endOf = (places: Watch["places"]) =>
+  Math.max(0, ...[...places].map(([id, place]) => (id === TYPING_ID ? 0 : place.bottom)));
+
+/** The run ended and React took the typing row away: a copy of it fades where it was. */
+export function playBotTypingExit() {
+  if (!watch || reducedMotion()) return;
+  botTypingEntered();
+  watch.gone.delete(TYPING_ID);
+  watch.exiting = true;
+}
+
+/** Words first, then the face after a beat. */
+function fadeTyping(now: Watch, scrolled: number) {
+  const left = now.gone.get(TYPING_ID);
+  const parent = now.scroller.parentElement;
+  const content = [...now.places.values()][0]?.cell.parentElement;
+  if (!left || !parent || !content) return;
+  now.exiting = false;
+  // In the list it would make the chat taller and scroll it, so it hangs outside the scroller.
+  const ghost = ghostOf(left.place.frame, TYPING_ID);
   const box = content.getBoundingClientRect();
-  ghost.style.position = "fixed";
-  ghost.style.right = "auto";
-  ghost.style.width = `${box.width}px`;
-  ghost.style.left = `${box.left}px`;
-  const drawn = ghost.getBoundingClientRect().left;
-  if (Math.abs(drawn - box.left) > 0.5) ghost.style.left = `${box.left * 2 - drawn}px`;
-  holdOnScreen(ghost, bottom);
-  const sinceReply = landing ? performance.now() - landing.at : null;
-  const glide = landing?.glide;
-  if (!alsoArrived && glide && botLandingEnd(sinceReply) === "handover") {
-    const follow = ghost.animate(glide.keyframes, {
-      duration: BOT_LANDING.roomMs,
-      easing: BOT_LANDING.ease,
-    });
-    follow.currentTime = performance.now() - glide.startedAt;
-  }
+  const top = now.scroller.getBoundingClientRect().top - now.scroller.scrollTop;
+  const wanted = { left: box.left, top: top + left.place.cellTop + scrolled };
+  Object.assign(ghost.style, {
+    position: "fixed",
+    right: "auto",
+    width: `${box.width}px`,
+    left: `${wanted.left}px`,
+    top: `${wanted.top}px`,
+  });
+  parent.append(ghost);
+  // An ancestor can be the box a fixed element hangs from.
+  const drawn = ghost.getBoundingClientRect();
+  ghost.style.left = `${wanted.left * 2 - drawn.left}px`;
+  ghost.style.top = `${wanted.top * 2 - drawn.top}px`;
+  if (left.motion) moveRow(ghost, 0, left.motion);
+  now.ghost = ghost;
   const words = ghost.querySelector<HTMLElement>(".mbc-typing-body");
   words?.animate(
     { opacity: [1, 0] },
@@ -488,7 +356,10 @@ export function playBotTypingExit(typing: HTMLElement | null, alsoArrived: boole
       fill: "forwards",
     },
   );
-  const done = () => ghost.remove();
+  const done = () => {
+    stopRow(ghost);
+    ghost.remove();
+  };
   out.addEventListener("finish", done);
   out.addEventListener("cancel", done);
 }

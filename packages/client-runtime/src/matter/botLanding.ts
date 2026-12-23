@@ -1,25 +1,22 @@
 /**
- * How a bot's reply lands and its typing row leaves, for every client that draws a bot chat.
- * One handover: room opens, the bubble rises out of the typing row's place, and a run that ends
- * while that plays fades its row along the same glide instead of cutting it.
+ * How a bot's reply lands and its typing row leaves, for every client that draws a bot chat. Rows
+ * the reply or the run's end displaces glide on one spring from where they were on screen, and the
+ * reply fades in with a small rise.
  */
 export const BOT_LANDING = {
-  /** Room opening for the reply, and the typing row's glide down with it. */
-  roomMs: 380,
-  /** The bubble's own fade; its rise takes `roomMs`. */
-  bubbleFadeMs: 200,
-  /** One block of the reply (paragraph, list, code) fading in. */
-  blockFadeMs: 220,
-  /** The first block waits this long, so the bubble is there before its words. */
-  blockLeadMs: 40,
-  /** Every block has started by here, however long the reply. */
-  blockSpanMs: 140,
+  /** The reply starts this far under its place and rises with the spring. */
+  risePx: 8,
+  /** The reply's fade, once the typing row has begun to clear its place. */
+  fadeDelayMs: 90,
+  fadeMs: 180,
   /** A run ended: the status words go first. */
   wordsOutMs: 110,
   /** Then the face holds this beat. */
   faceBeatMs: 150,
   /** And fades, which closes the row. */
   faceOutMs: 220,
+  /** Moves of the last row smaller than this leave the fading copy where it is heading. */
+  settleSlackPx: 10,
   /** A row the settled turn drops (an interim line) fades where it stood. */
   leaveFadeMs: 160,
   /** Rows dropped this soon after the run's end belong to it; later ones are the reader's doing. */
@@ -30,18 +27,25 @@ export const BOT_LANDING = {
   reducedFadeMs: 150,
   /** More new rows than this at once is a sync, not a reply being watched. */
   maxLiveRows: 3,
-  ease: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
 
-/** When the last word of a reply is readable: the same for a one-line and a fifty-line reply. */
-export const BOT_LANDING_READABLE_MS =
-  BOT_LANDING.blockLeadMs + BOT_LANDING.blockSpanMs + BOT_LANDING.blockFadeMs;
+/** A distance still to go (px) and its speed (px/s). */
+export interface BotSpring {
+  readonly x: number;
+  readonly v: number;
+}
 
-/** When a block of a reply starts fading in. */
-export function botLandingBlockDelayMs(index: number, count: number): number {
-  if (count <= 1 || index <= 0) return BOT_LANDING.blockLeadMs;
-  const step = Math.min(40, BOT_LANDING.blockSpanMs / (count - 1));
-  return BOT_LANDING.blockLeadMs + Math.min(index, count - 1) * step;
+const SPRING_RATE = 18;
+/** By here a spring is within a third of a pixel of rest, however far it came. */
+export const BOT_SPRING_MS = 480;
+
+/** Critically damped, and slowed when it comes in too fast to stop, so it never turns back. */
+export function botSpringAt({ x, v }: BotSpring, ms: number): BotSpring {
+  const t = Math.max(0, ms) / 1000;
+  const push = x * v < 0 && Math.abs(v) > SPRING_RATE * Math.abs(x) ? 0 : v + SPRING_RATE * x;
+  const left = Math.exp(-SPRING_RATE * t);
+  const at = (x + push * t) * left;
+  return { x: at, v: push * left - SPRING_RATE * at };
 }
 
 export interface BotLandingRow {
@@ -134,14 +138,4 @@ export function botAwaitingReply(
   if (before.some((row) => row.id === newest.id)) return awaiting;
   const anchor = before.findLast((row) => row.kind !== "typing");
   return anchor !== undefined && after.some((row) => row.id === anchor.id);
-}
-
-/**
- * A run that ended this long after its reply landed. Inside the reply's own motion the typing
- * row keeps gliding and fades on the way ("handover"); after it, the row fades where it rests.
- */
-export function botLandingEnd(sinceReplyMs: number | null): "handover" | "close" {
-  return sinceReplyMs !== null && sinceReplyMs >= 0 && sinceReplyMs < BOT_LANDING.roomMs
-    ? "handover"
-    : "close";
 }
