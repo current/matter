@@ -1189,7 +1189,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   if (unsettled.size > 0) void reconcileLoop();
 
   let listenerScope: Scope.Closeable | null = null;
-  let listenerStarting: Promise<void> | null = null;
+  const listenerLock = yield* Semaphore.make(1);
   let funnelOpenedByUs = false;
 
   const stopListenerIfIdle = () => {
@@ -1982,45 +1982,47 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     ),
   );
 
-  const ensureListener = Effect.fn("PhoneCallService.ensureListener")(function* () {
-    if (listenerScope) return;
-    if (listenerStarting) return yield* Effect.promise(() => listenerStarting!);
-    const scope = yield* Scope.make();
-    const start = HttpRouter.serve(listenerRoutes, {
-      disableListenLog: true,
-      disableLogger: true,
-    }).pipe(
-      Layer.provide(
-        NodeHttpServer.layer(NodeHttp.createServer, {
-          host: "127.0.0.1",
-          port: listenerPort,
-          disablePreemptiveShutdown: true,
-        }),
-      ),
-      Layer.buildWithScope(scope),
-    );
-    // Routes pick up HttpRouter middleware from the building fiber's context. A call placed from
-    // an MCP tool carries the MCP auth middleware, which would wrap the provider's webhooks.
-    const exit = yield* Effect.exit(start).pipe(
-      Effect.updateContext((context: Context.Context<never>) =>
-        Context.makeUnsafe<never>(
-          new Map(
-            [...context.mapUnsafe].filter(
-              ([key]) => !key.startsWith("effect/http/HttpRouter/Middleware"),
+  const ensureListener = Effect.fn("PhoneCallService.ensureListener")(
+    function* () {
+      if (listenerScope) return;
+      const scope = yield* Scope.make();
+      const start = HttpRouter.serve(listenerRoutes, {
+        disableListenLog: true,
+        disableLogger: true,
+      }).pipe(
+        Layer.provide(
+          NodeHttpServer.layer(NodeHttp.createServer, {
+            host: "127.0.0.1",
+            port: listenerPort,
+            disablePreemptiveShutdown: true,
+          }),
+        ),
+        Layer.buildWithScope(scope),
+      );
+      // Routes pick up HttpRouter middleware from the building fiber's context. A call placed from
+      // an MCP tool carries the MCP auth middleware, which would wrap the provider's webhooks.
+      const exit = yield* Effect.exit(start).pipe(
+        Effect.updateContext((context: Context.Context<never>) =>
+          Context.makeUnsafe<never>(
+            new Map(
+              [...context.mapUnsafe].filter(
+                ([key]) => !key.startsWith("effect/http/HttpRouter/Middleware"),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    if (Exit.isFailure(exit)) {
-      yield* Scope.close(scope, Exit.void);
-      return yield* fail(
-        "provider",
-        `Couldn't open the phone listener on 127.0.0.1:${listenerPort}. Is something else using that port?`,
       );
-    }
-    listenerScope = scope;
-  });
+      if (Exit.isFailure(exit)) {
+        yield* Scope.close(scope, Exit.void);
+        return yield* fail(
+          "provider",
+          `Couldn't open the phone listener on 127.0.0.1:${listenerPort}. Is something else using that port?`,
+        );
+      }
+      listenerScope = scope;
+    },
+    listenerLock.withPermit,
+  );
 
   const resolvePublicBase = Effect.fn("PhoneCallService.resolvePublicBase")(function* (
     settings: PhoneSettings,
@@ -2202,7 +2204,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
             });
         },
         (settings.maxMinutes * 60 + 15) * 1000,
-      );
+      ).unref();
     log("call placed", { callId: entry.call.id });
     persist();
     return publicCall(entry.call);
@@ -2407,19 +2409,23 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   deliverLater();
 
   yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
+    Effect.gen(function* () {
       closed = true;
       if (saveSoon) clearTimeout(saveSoon);
       if (unreachableRetry) clearTimeout(unreachableRetry);
       for (const entry of live.values()) {
+        if (entry.timeLimit) clearTimeout(entry.timeLimit);
+        entry.timeLimit = null;
         entry.agent?.close();
         if (entry.callSid) void entry.client.hangupCall(entry.callSid).catch(() => undefined);
       }
+      const scope = listenerScope;
+      listenerScope = null;
+      if (scope) yield* Scope.close(scope, Exit.void).pipe(Effect.ignore);
       if (funnelOpenedByUs) void runTailscale(funnelArgs(false, PHONE_LISTENER_DEFAULT_PORT));
-    }).pipe(
       // Saves still queued land before the service goes: a transfer's state is saved mid-call.
-      Effect.andThen(writeLock.withPermit(Effect.void)),
-    ),
+      yield* writeLock.withPermit(Effect.void);
+    }),
   );
 
   return PhoneCallService.of({
