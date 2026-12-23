@@ -65,12 +65,7 @@ html.dark[data-matter-native] {
    fill to rise above it. */
 html.dark[data-matter-native]
   :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-popup"])
-  :is(
-    [data-matter-device-list],
-    [data-matter-permission-checklist],
-    [data-matter-bg-task],
-    [data-mns-host-check]
-  ) {
+  :is([data-matter-device-list], [data-matter-permission-checklist], [data-mns-host-check]) {
   --mla-push: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
@@ -286,7 +281,12 @@ html[data-matter-native][data-theme-id]:not([data-theme-id=""])
 }
 [data-matter-settings-host]
   .mla-nav
-  :is([data-destination$="/chat"], [data-destination$="/access"], [data-destination$="/diffs"]) {
+  :is(
+    [data-destination$="/chat"],
+    [data-destination$="/access"],
+    [data-destination$="/diffs"],
+    [data-destination$="/usage-limits"]
+  ) {
   --tile: #22b95d;
 }
 [data-matter-settings-host]
@@ -577,7 +577,7 @@ html[data-matter-native]
 [data-matter-settings-host] .mla-nav [data-destination$="/voice"] {
   --tile: #00afaf;
 }
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   html[data-matter-native]
     [data-mla-settings]
     [data-slot="settings-row"]
@@ -585,8 +585,11 @@ html[data-matter-native]
     width: fit-content;
     min-width: 0;
     max-width: min(340px, 38vw);
+    display: flex;
     justify-self: end;
     margin-inline-start: auto;
+    /* No box is drawn at rest, so the chevron itself ends where the switches do. */
+    margin-inline-end: -6px;
   }
 }
 html[data-matter-native]
@@ -813,6 +816,19 @@ html[data-matter-native] [data-matter-settings-host] [data-settings-destination]
   font-size: 13px;
   line-height: 18px;
 }
+/* A row that opens in place: the same text edge and weight as the rows around it. */
+html[data-matter-native] [data-matter-settings-host] [data-matter-settings-fold] {
+  min-height: 40px;
+  gap: 10px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+html[data-matter-native] [data-matter-settings-host] [data-matter-settings-fold] > svg:last-child {
+  width: 15px;
+  height: 15px;
+}
 html[data-matter-native] [data-matter-settings-host] [data-settings-destination]:first-child {
   border-top-left-radius: 11px;
   border-top-right-radius: 11px;
@@ -838,6 +854,10 @@ html[data-matter-native] [data-matter-settings-host] [data-settings-mode-picker]
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
+}
+/* The chosen mode's ring ends on the text edge, not past it. */
+html[data-matter-native] [data-matter-settings-host] [data-settings-mode-picker] > [role="group"] {
+  padding-inline-end: 5.5px;
 }
 html[data-matter-native]
   [data-matter-settings-host]

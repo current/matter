@@ -110,7 +110,7 @@ function BotRoutineList({
     config && !gmail.loading && !gmail.error ? gmailWatchAccounts(gmail.data, bot.id) : [];
   const morningFocus =
     bot.projectId === null
-      ? "Focus on commitments I've shared with you, including assignments, exams and study plans when relevant."
+      ? "Focus on commitments and deadlines I've shared with you."
       : "Focus on this project's changes and unfinished work. If permitted, check relevant news using only public search terms.";
   const starters: Starter[] = [
     {
@@ -131,7 +131,7 @@ function BotRoutineList({
     },
     {
       trigger: "crew",
-      title: gt`Crew check-in`,
+      title: gt`Bots check-in`,
       description: gt`Weekdays at 4 PM · Flag stalled work and decisions before the day ends`,
       prompt:
         "Check the activity of my Matter bots on this computer and your own delegated tasks. Compare with the last check-in. Report only new results, work that has stalled, and decisions I need to make. Rank by urgency, include a link where available and suggest who should take the next step. If you cannot verify progress, say so. Do not open unrelated conversations, contact anyone, launch workers or make changes.",

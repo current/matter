@@ -8,6 +8,7 @@ import {
   type MatterBotConnectionsState,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
+import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -107,17 +108,17 @@ it("opens the unified Integrations modal from Bot Options and from Connections",
   const menuItems = [...document.querySelectorAll('[role="menuitem"]')].map((el) =>
     el.textContent?.trim(),
   );
-  expect(menuItems.indexOf("Integrations")).toBe(menuItems.indexOf("Settings") + 1);
-  await page.getByRole("menuitem", { name: "Integrations" }).click();
-  await expect.element(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
+  expect(menuItems.indexOf("Connections")).toBe(menuItems.indexOf("Settings") + 1);
+  await page.getByRole("menuitem", { name: "Connections" }).click();
+  await expect.element(page.getByRole("heading", { name: "Connections" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect.element(page.getByRole("heading", { name: "Integrations" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("heading", { name: "Connections" })).not.toBeInTheDocument();
 
   await using connScreen = await render(
     <HostConnections host={host} operate settings bot={bot} config={config} />,
   );
-  await connScreen.getByRole("button", { name: "Browse integrations…" }).click();
-  await expect.element(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
+  await connScreen.getByRole("button", { name: "Add connection" }).click();
+  await expect.element(page.getByRole("heading", { name: "Connections" })).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Core apps" })).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Recommended" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Manage Gmail" })).toBeVisible();
@@ -191,17 +192,19 @@ it("filters by category pills and search, toggles custom server view, and 1-clic
   await page.getByRole("button", { name: "Add custom server" }).click();
   await expect.element(page.getByRole("heading", { name: "Add custom server" })).toBeVisible();
   await expect.element(page.getByText("custom-mcp")).toBeVisible();
-  await page.getByRole("button", { name: "Back to integrations" }).click();
-  await expect.element(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to connections" }).click();
+  await expect.element(page.getByRole("heading", { name: "Connections" })).toBeVisible();
 });
 
-it("shows an inline hint when Google OAuth is not configured on the host", async () => {
+it("leads to the guide instead of a sign-in when the computer has no Google key", async () => {
   await page.viewport(1120, 860);
   using _state = vi.spyOn(api, "state").mockResolvedValue({
     ...baseState,
     connections: [],
     googleConfigured: false,
   });
+  using start = vi.spyOn(api, "googleStart");
+  using install = vi.spyOn(api, "installPreset");
 
   await using _screen = await render(
     <MatterBotIntegrationsDialog
@@ -215,10 +218,15 @@ it("shows an inline hint when Google OAuth is not configured on the host", async
     />,
   );
 
-  await page.getByRole("button", { name: "Add Gmail" }).click();
+  await expect.element(page.getByRole("button", { name: "Add Linear" })).toBeVisible();
+  // Nobody registered a client for Slack here, so its sign-in could only fail.
+  await expect.element(page.getByRole("button", { name: "Add Slack" })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Set up Gmail" }).click();
   await expect
-    .element(page.getByText(/Add Google OAuth credentials on Laptop to enable one-click Gmail/))
-    .toBeVisible();
+    .element(page.getByRole("link", { name: "Step-by-step guide" }))
+    .toHaveAttribute("href", MATTER_GOOGLE_GUIDE_URL);
+  expect(start).not.toHaveBeenCalled();
+  expect(install).not.toHaveBeenCalled();
 });
 
 it("handles worst-case long emails and multi-account badges without overflow", async () => {

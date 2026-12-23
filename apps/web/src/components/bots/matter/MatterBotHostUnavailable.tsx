@@ -1,14 +1,35 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
+
+import { useEnvironment } from "../../../state/environments";
+import { MatterInsetPage } from "../../MatterInsetPage";
+import { ComputerUnavailable } from "../../matter/ComputerUnavailable";
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { SidebarInset } from "../../ui/sidebar";
 
-import type { useMatterBotHost } from "./matterBotHosts";
+export interface UnavailableBotHost {
+  readonly status: "checking" | "enabled" | "disabled" | "disconnected" | "unavailable";
+  readonly environmentId?: EnvironmentId | null | undefined;
+  readonly label: string | null;
+}
 
-export function MatterBotHostUnavailable({ host }: { host: ReturnType<typeof useMatterBotHost> }) {
+export function MatterBotHostUnavailable({ host }: { host: UnavailableBotHost }) {
   const gt = useGT();
+  const environment = useEnvironment(host.environmentId ?? null);
   if (host.status === "disabled" && host.label === null) return <MatterBotsDisabled />;
+  if (host.status === "disconnected") {
+    return (
+      <MatterInsetPage label={gt`Bots`} breadcrumb={gt`Bots`}>
+        <ComputerUnavailable
+          environment={environment}
+          offline={gt`It may be asleep. Your bots and their chats are safe there.`}
+          none={gt`Connect the computer your bots run on.`}
+        />
+      </MatterInsetPage>
+    );
+  }
   return (
     <SidebarInset className="h-dvh min-h-0">
       <Empty className="flex-1">
@@ -18,15 +39,17 @@ export function MatterBotHostUnavailable({ host }: { host: ReturnType<typeof use
               ? gt`Connecting…`
               : host.status === "disabled"
                 ? gt`Matter Bots is turned off`
-                : host.status === "disconnected"
-                  ? gt`Disconnected`
-                  : gt`This computer is unavailable.`}
+                : gt`This computer is unavailable.`}
           </EmptyTitle>
           {host.label ? <EmptyDescription>{host.label}</EmptyDescription> : null}
         </EmptyHeader>
-        {host.status !== "checking" ? (
+        {host.status === "disabled" ? (
+          <Button size="sm" variant="outline" render={<Link to="/settings/addons" />}>
+            <T>Add-on settings</T>
+          </Button>
+        ) : host.status !== "checking" ? (
           <Button size="sm" variant="outline" render={<Link to="/settings/connections" />}>
-            <T>Open Environments</T>
+            <T>Open Machines</T>
           </Button>
         ) : null}
       </Empty>
@@ -34,7 +57,7 @@ export function MatterBotHostUnavailable({ host }: { host: ReturnType<typeof use
   );
 }
 
-export function MatterBotsDisabled() {
+function MatterBotsDisabled() {
   const gt = useGT();
   return (
     <SidebarInset className="h-dvh min-h-0">

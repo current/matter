@@ -392,10 +392,30 @@ export function parseCardDate(
   return Number.isNaN(date.getTime()) ? null : { date, dateOnly: day !== null };
 }
 
-/** Apple Maps directions to a place: by coordinates when known, else by name and address. */
+function defaultUseAppleMaps(): boolean {
+  const nav = (globalThis as { navigator?: { platform?: string; userAgent?: string } }).navigator;
+  const platform = nav?.platform ?? "";
+  const ua = nav?.userAgent ?? "";
+  if (!platform && !ua) return true;
+  return /mac|iphone|ipad|ipod/i.test(platform) || /macintosh|iphone|ipad|ipod/i.test(ua);
+}
+
+/** Map directions to a place: Apple Maps on Apple clients, Google Maps elsewhere. */
 export function placeDirectionsUrl(
   place: Pick<MatterBotPlacePayload, "name" | "address" | "coordinates">,
+  options?: { readonly appleMaps?: boolean },
 ): string {
+  const useAppleMaps = options?.appleMaps ?? defaultUseAppleMaps();
+  if (!useAppleMaps) {
+    const params = new URLSearchParams({ api: "1" });
+    params.set(
+      "destination",
+      place.coordinates
+        ? `${place.coordinates.lat},${place.coordinates.lon}`
+        : [place.name, place.address].filter(Boolean).join(", "),
+    );
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+  }
   const params = new URLSearchParams();
   if (place.coordinates) {
     params.set("daddr", `${place.coordinates.lat},${place.coordinates.lon}`);

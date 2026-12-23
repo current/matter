@@ -111,6 +111,7 @@ import {
   deriveMatterMobileInteractionMode,
   resolveMatterMobileModeSend,
 } from "../features/matter/composer/matterComposerLogic";
+import { refusedForAgentSetup } from "../features/matter/agentSetup";
 import { takeMatterReplyForSend } from "../features/matter/replies/matterReplies";
 import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -759,8 +760,7 @@ export function useThreadComposerState(input: {
         const fileHolds = attachments
           .filter(isFileBackedComposerAttachment)
           .map(retainComposerAttachmentFileForPreview);
-        clearComposerDraftContent(threadKey, { deferAttachmentCleanup: true });
-        const started = await settlePromise(async () => {
+        const starting = settlePromise(async () => {
           const prepared = await Effect.runPromise(
             prepareTurnAttachments({
               environmentId: thread.environmentId,
@@ -794,6 +794,9 @@ export function useThreadComposerState(input: {
             },
           );
         });
+        // Only now: the side chat has joined the draft's uploads, so none of them starts over.
+        clearComposerDraftContent(threadKey, { deferAttachmentCleanup: true });
+        const started = await starting;
         if (AsyncResult.isSuccess(started) && started.value) {
           scheduleUnusedComposerAttachmentCleanup(attachments);
         } else {
@@ -830,6 +833,20 @@ export function useThreadComposerState(input: {
     ) {
       setFreshSessionPending(threadKey, true);
       clearComposerDraftContent(threadKey);
+      return null;
+    }
+    if (
+      beforeDispatch === undefined &&
+      !activeThreadBusy &&
+      selectedEnvironmentRuntime?.connectionState === "connected" &&
+      refusedForAgentSetup({
+        config: serverConfig,
+        selection: modelSelection,
+        projectId: thread.projectId,
+        environmentId: thread.environmentId,
+        resolve,
+      })
+    ) {
       return null;
     }
 
@@ -961,11 +978,12 @@ export function useThreadComposerState(input: {
     const metadata = makeQueuedMessageMetadata();
     // A fresh session drops the context a compaction would summarize. Only a send the notice
     // announced compacts, since the notice's minute clock can trail the exact deadline.
+    const keptFullHistory = appAtomRegistry.get(fullHistoryThreadKeysAtom)[threadKey] === true;
     const compactBeforeSend =
       compactTokens !== null &&
       !freshContext &&
       followUpDispatchMode === null &&
-      appAtomRegistry.get(fullHistoryThreadKeysAtom)[threadKey] !== true &&
+      !keptFullHistory &&
       resumeCompactionTokens(modelSelection, text, metadata.createdAt) !== null;
     const messageId = MessageId.make(metadata.messageId);
     if (modeSend.switchTo !== null) {
@@ -998,7 +1016,8 @@ export function useThreadComposerState(input: {
     if (freshContext) setFreshSessionPending(threadKey, false);
     enqueuePromise.then(
       () => {
-        setKeepFullHistory(threadKey, false);
+        // A toggle made while this send was in flight belongs to the next message.
+        if (keptFullHistory) setKeepFullHistory(threadKey, false);
         scheduleUnusedComposerAttachmentCleanup(attachments);
       },
       (error: unknown) => {

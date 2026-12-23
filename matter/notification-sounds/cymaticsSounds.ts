@@ -36,7 +36,6 @@ export const DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS: MatterMobileNotification
 };
 
 export const MATTER_COMPLETION_SOUND_IDS = ["arp", "ding", "classic", "off"] as const;
-export const MATTER_MOBILE_COMPLETION_SOUND_IDS = ["arp", "ding", "off"] as const;
 
 export const CYMATICS_SAMPLE_RATE = 48_000;
 

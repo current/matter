@@ -2,7 +2,7 @@ import type { CanvasCommentAuthor, CanvasCommentThread } from "@t3tools/contract
 import { useState, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 import { AgentBotIcon, PersonIcon, Tick02Icon } from "../icons";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { cn } from "~/lib/utils";
 import { ProviderInstanceIcon } from "../../chat/ProviderInstanceIcon";
 import { useCanvasAgentProvider } from "./useCanvasAgentProvider";
@@ -103,7 +103,7 @@ export function CommentMeta({
       <span className="font-medium text-foreground">
         {author.kind === "user" ? gt`You` : gt`Agent`}
       </span>
-      {` · ${formatRelativeTimeLabel(createdAt, undefined, messages)}`}
+      {` · ${formatRelativeTimeLabel(createdAt, messages)}`}
     </span>
   );
 }

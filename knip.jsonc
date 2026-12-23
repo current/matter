@@ -59,9 +59,10 @@
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
+        // The server reads these scripts as text and embeds them in the CLI bundle.
+        "src/**/*.raw.{js,mjs,cjs}!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
-        "scripts/probe-claude-fork-local-rollback-replay.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
@@ -116,8 +117,6 @@
       "entry": [
         "src/epubPreviewMain.tsx!",
         "src/voiceOverlay/main.tsx!",
-        // Matter: the run thumbnail and control receipts wait for their place in the bot chat.
-        "src/components/bots/matter/stage/{MatterBotComputerThumbnail,MatterBotComputerReceipt}.tsx",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
       ],
@@ -145,8 +144,6 @@
     "apps/mobile-nitro": {
       // Nitro UI loads these bundler plugins by path from app.json.
       "entry": ["src/index.tsx!", "bundler/matterRebrand.ts", "bundler/stripImportMetaEnv.ts"],
-      // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.

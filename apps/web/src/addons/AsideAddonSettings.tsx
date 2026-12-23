@@ -7,6 +7,7 @@ import { asideErrorText } from "../components/aside/asideStore";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
+import { AddonCardStatus } from "./AddonCardStatus";
 import { fetchAsideStatus, updateAsideSettings } from "./asideApi";
 import { useMatterApiConfig } from "./matterApi";
 
@@ -14,7 +15,7 @@ const asideReady = (status: AsideStatusResponse) =>
   status.cliAvailable && status.transcriptsAvailable;
 
 /**
- * Aside's card in Settings → Add-ons: whether the `aside` CLI and Aside's chat log can be reached
+ * Aside's card in Settings → Bots and add-ons: whether the `aside` CLI and Aside's chat log can be reached
  * on this Mac, and whether chats Matter starts show in Aside's own chat list.
  */
 export function AsideAddonSettings({
@@ -81,14 +82,13 @@ export function AsideAddonSettings({
   };
 
   if (status === null) {
-    return error ? (
-      <p className="text-xs text-destructive-foreground" role="alert">
-        {error}
-      </p>
-    ) : (
-      <p className="text-xs text-muted-foreground" role="status">
-        <T>Checking Aside…</T>
-      </p>
+    return (
+      <AddonCardStatus
+        loading={gt`Checking Aside…`}
+        error={error}
+        onRetry={() => void load()}
+        retrying={checking}
+      />
     );
   }
 

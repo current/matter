@@ -458,7 +458,9 @@ export function ThemeSearchSection({
                   <div className="flex min-w-0 gap-3" data-theme-result-head="">
                     <ThemeExtensionIcon key={extension.iconUrl} extension={extension} />
                     <div className="min-w-0 flex-1" data-theme-result-title="">
-                      <h4 className="truncate text-sm font-medium">{extension.name}</h4>
+                      <h4 dir="auto" className="truncate text-sm font-medium">
+                        {extension.name}
+                      </h4>
                       <p className="truncate text-muted-foreground text-xs">
                         {extension.publisher} ·{" "}
                         {gt`${plural(
@@ -472,6 +474,7 @@ export function ThemeSearchSection({
                     </div>
                   </div>
                   <p
+                    dir="auto"
                     className="line-clamp-2 min-h-8 text-muted-foreground text-xs leading-4"
                     data-theme-result-desc=""
                   >

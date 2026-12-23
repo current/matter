@@ -241,6 +241,17 @@ export const botDocuments = {
     return deliverDocument(name, reply.data, bytes, () => !signal.aborted, attach);
   },
 
+  /** Deletes the file as listed; one saved over it since is refused with a 409. */
+  async remove(host: EnvironmentId, botId: string, file: MatterDesktopFile) {
+    if (!file.revision) return "changed" as const;
+    await matterBotsRequest<unknown>(host, {
+      method: "POST",
+      path: path(botId) + "/delete",
+      body: { name: file.name, revision: file.revision },
+    });
+    return "deleted" as const;
+  },
+
   async shareArchive(
     host: EnvironmentId,
     botId: string,

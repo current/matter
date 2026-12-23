@@ -4,8 +4,10 @@ import { T, useGT } from "gt-react";
 import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "lucide-react";
 
 import { openCommandPalette } from "../../commandPaletteBus";
+import { MatterT3ImportSettings } from "../onboarding/MatterT3Import";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
+import { MatterNewProjectsSettings } from "./MatterNewProjectsSettings";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -80,6 +82,7 @@ export function ProjectsSettings() {
                 <SettingsScopeNotice inline target="project" />
               </SettingsSection>
             ) : null}
+            <MatterNewProjectsSettings />
             <ProjectActionsSettings />
           </div>
         </SettingsPageContainer>
@@ -95,20 +98,26 @@ function ImportProjectsSection() {
   if (!environment) return null;
   const title = gt`Import projects and their threads`;
   return (
-    <SettingsSection title={title} hideTitle>
-      <SettingsRow
-        title={title}
-        description={<span dir={textDirection(environment.label)}>{environment.label}</span>}
-        control={
-          <Button
-            size="sm"
-            variant="outline"
-            render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
-          >
-            <T context="verb, opens a page">Open</T>
-          </Button>
-        }
+    <>
+      <MatterT3ImportSettings
+        key={environment.environmentId}
+        environmentId={environment.environmentId}
       />
-    </SettingsSection>
+      <SettingsSection title={title} hideTitle>
+        <SettingsRow
+          title={title}
+          description={<span dir={textDirection(environment.label)}>{environment.label}</span>}
+          control={
+            <Button
+              size="sm"
+              variant="outline"
+              render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
+            >
+              <T context="verb, opens a page">Open</T>
+            </Button>
+          }
+        />
+      </SettingsSection>
+    </>
   );
 }

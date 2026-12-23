@@ -7,7 +7,7 @@ import {
   supportsCymaticsWebAudio,
   type MatterCompletionSoundId,
 } from "../../../matter/notification-sounds/cymaticsSounds";
-import { withMatterBotBadge } from "./components/bots/matter/inbox/matterBotBadge";
+import { withNeedsYouBadge } from "./components/needsYou/needsYouBadge";
 import { readMatterNotificationSounds } from "./matterNotificationSounds";
 import completionUrl from "./assets/notification-completion.mp3";
 import inputUrl from "./assets/notification-input.mp3";
@@ -47,7 +47,7 @@ let originalFavicon: HTMLLinkElement | undefined;
 let badgeFavicon: HTMLLinkElement | undefined;
 
 export function setNotificationBadge(threadCount: number) {
-  const count = withMatterBotBadge(threadCount);
+  const count = withNeedsYouBadge(threadCount);
   const bridge = window.desktopBridge;
   let image: string | null = null;
   if (count > 0 && (!bridge || bridge.getClientPlatform() === "win32")) {

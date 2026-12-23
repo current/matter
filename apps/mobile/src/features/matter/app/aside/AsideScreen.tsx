@@ -15,7 +15,7 @@ import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { BotStatusMark } from "../bots/BotRow";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
@@ -142,7 +142,7 @@ export function AsideScreen() {
           page
           symbol="globe"
           title={gt`No Mac with Aside`}
-          description={gt`Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.`}
+          description={gt`Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.`}
         />
       );
     }

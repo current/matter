@@ -2,15 +2,13 @@ import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { MatterBotConnectionSaved } from "./matterBotConnections.ts";
 
-export const MATTER_BOT_MCP_CATEGORIES = [
-  "featured",
-  "productivity",
-  "developer",
-  "design",
-  "data",
-  "docs",
-] as const;
-export type MatterBotMcpCategory = (typeof MATTER_BOT_MCP_CATEGORIES)[number];
+export type MatterBotMcpCategory =
+  | "featured"
+  | "productivity"
+  | "developer"
+  | "design"
+  | "data"
+  | "docs";
 export interface MatterBotMcpPreset {
   readonly id: string;
   readonly name: string;
@@ -757,6 +755,10 @@ export function matterBotMcpPreset(server: string) {
   const key = server.trim().toLowerCase();
   return MATTER_BOT_MCP_PRESETS.find((item) => item.id === key || item.name.toLowerCase() === key);
 }
+
+/** Google and Slack don't register clients on request, so signing in takes one the user made. */
+export const matterBotPresetNeedsClient = (preset: MatterBotMcpPreset) =>
+  preset.id === "slack" || new URL(preset.url).hostname.endsWith(".googleapis.com");
 
 export function parseBotPresetServer(server: string) {
   return server.startsWith("MCP/")

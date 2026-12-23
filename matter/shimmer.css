@@ -10,15 +10,13 @@
   --matter-shimmer-glint: #fff;
 }
 
-[data-matter-shimmer],
-[data-matter-pulse] {
+[data-matter-shimmer] {
   width: fit-content;
   max-width: 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-matter-shimmer],
-  [data-matter-pulse] {
+  [data-matter-shimmer] {
     --matter-shimmer-ink: var(--matter-shimmer-glint, var(--foreground));
     background-image:
       linear-gradient(
@@ -139,8 +137,7 @@
 }
 
 @media (forced-colors: active) {
-  [data-matter-shimmer],
-  [data-matter-pulse] {
+  [data-matter-shimmer] {
     background-image: none;
     -webkit-text-fill-color: currentColor;
     animation: none;

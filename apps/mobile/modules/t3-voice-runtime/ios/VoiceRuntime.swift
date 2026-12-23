@@ -1583,9 +1583,11 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   }
 
   /// One line per pipeline step, epoch ms on this phone's clock (server `at` values are the Mac's),
-  /// so a console capture shows where a turn's time goes.
+  /// so a console capture of a development build shows where a turn's time goes.
   private func trace(_ step: String, _ detail: String = "") {
-    NSLog("matter-voice-trace: %.0f %@ %@", Clock.epochMs(), step, detail)
+    #if DEBUG
+      NSLog("matter-voice-trace: %.0f %@ %@", Clock.epochMs(), step, detail)
+    #endif
   }
 
   func captureError(_ message: String, epoch: Int) {

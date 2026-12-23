@@ -1655,21 +1655,6 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
   background: var(--mq-card);
 }
 
-[data-mbc-row-link] {
-  color: inherit;
-  text-decoration: none;
-}
-
-[data-mbc-row-link]:hover {
-  text-decoration: underline;
-}
-
-[data-mbc-row-link]:focus-visible {
-  border-radius: 3px;
-  outline: 2px solid var(--mla-focus, var(--ring));
-  outline-offset: 1px;
-}
-
 [data-mbc-row][data-selected] {
   background: color-mix(in srgb, var(--mk-accent, var(--primary)) 9%, transparent);
 }

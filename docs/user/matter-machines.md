@@ -4,7 +4,7 @@ One Matter window can show threads from several computers, such as your Mac and 
 
 ## Let other devices reach this machine
 
-Open **Settings → Sharing & access** on the machine that runs your agents, and pick one:
+Open **Settings → Machines → Sharing & access** on the machine that runs your agents, and pick one:
 
 - **Matter Connect** works from anywhere. Sign in with the same account on your other devices and they find this machine by themselves.
 - **Tailscale HTTPS** works if both devices are on your Tailscale network.

@@ -1176,7 +1176,10 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.live("adopts a running server bound to IPv6 loopback", () =>
+  const hasIpv6Loopback = Object.values(NodeOS.networkInterfaces())
+    .flatMap((entries) => entries ?? [])
+    .some((entry) => entry.address === "::1");
+  it.live.runIf(hasIpv6Loopback)("adopts a running server bound to IPv6 loopback", () =>
     Effect.gen(function* () {
       const { home, fakeServer, sshAsLocalShell } = yield* prepare("an unrelated process");
       const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;

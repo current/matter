@@ -25,6 +25,8 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { matterBotsActions } from "../api/matterBots";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { botColorHex } from "../bots/avatar/spec";
+import { BotDayBrief } from "../bots/BotDayBrief";
+import { BotHealth } from "../bots/BotHealth";
 import { useChatGround } from "../chat/chatColors";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { ShellChromeContext } from "../navigation/shellChrome";
@@ -35,7 +37,7 @@ import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterTint, usePageMargins } from "../ui/tokens";
+import { MatterColors, MatterSpace, useMatterTint, usePageMargins } from "../ui/tokens";
 import { BAR_CARD } from "../barnav/BarNowCards";
 import { BOT_BAR, BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeBot } from "./botModeTypes";
@@ -170,7 +172,7 @@ function estimate(bot: BotModeBot | null, width: number) {
   return base + Math.min(3, Math.ceil(bot.lastLine.length / perLine)) * 18;
 }
 
-/** Bot Mode's home: the crew as a gallery of big faces, each opening its bot's main chat. */
+/** The crew as a gallery of big faces, each opening its bot's main chat, over its day and health. */
 export function BotModeCrew(props: {
   readonly context: BotModeContext;
   /** Under a native large title (the Glass Bar's Bots page): this leads the page instead. */
@@ -337,7 +339,7 @@ export function BotModeCrew(props: {
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       {props.header ?? (
-        <BotModeTitle title={gt`Crew`} subtitle={empty ? null : subtitle} inset={MARGIN} />
+        <BotModeTitle title={gt`Bots`} subtitle={empty ? null : subtitle} inset={MARGIN} />
       )}
       {empty ??
         (cardWidth > 0 ? (
@@ -366,6 +368,26 @@ export function BotModeCrew(props: {
             ))}
           </View>
         ) : null)}
+      {empty === null ? (
+        <View style={styles.sections}>
+          <BotDayBrief
+            machines={context.hosts.flatMap((id) =>
+              online.has(id) && context.readable.has(id)
+                ? [{ value: id, label: context.labels.get(id)! }]
+                : [],
+            )}
+            bots={context.bots}
+            generation={context.generation}
+          />
+        </View>
+      ) : null}
+      <BotHealth
+        machines={machines
+          .filter((machine) => online.has(machine.environmentId))
+          .map(({ environmentId: id }) => ({ value: id, label: context.labels.get(id)! }))}
+        hasBots={(id) => context.hosts.includes(id)}
+        generation={context.generation}
+      />
     </NativeScrollView>
   );
 }
@@ -495,6 +517,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: GAP },
   card: { borderRadius: RADIUS, borderCurve: "continuous", overflow: "hidden" },
   pressed: { opacity: 0.85 },
+  sections: { marginTop: MatterSpace.sectionGap },
   face: { alignItems: "center" },
   words: {
     flexGrow: 1,

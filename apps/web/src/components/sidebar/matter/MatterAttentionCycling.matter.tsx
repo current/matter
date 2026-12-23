@@ -1,4 +1,5 @@
 import { DecisionHosts } from "../../decisions/decisionHosts";
+import { NeedsYouPublisher } from "../../needsYou/NeedsYouPublisher";
 import {
   matterAttentionChats,
   nextAttentionKey,
@@ -7,7 +8,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useCrewBots } from "./MatterRailParts";
 import { BellIcon } from "lucide-react";
 import { msg } from "gt-react";
-import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { mSource as m } from "gt-react";
@@ -18,35 +19,21 @@ import { matterBotLink, type NativeCrewBot } from "../../bots/matter/matterBotHo
 import { toastManager } from "../../ui/toast";
 import { indexChildrenByParent, parentsWithNeedsChild } from "./matterFinalSidebar.logic";
 import { useMatterInboxProjectFilter, useMatterTimelineSort } from "./matterSidebarStore";
-import { needsYouRows } from "./matterTimelineSidebar.logic";
 import { type MatterSidebarModel, useMatterSidebarModel } from "./useMatterSidebarModel";
 
 // Module state: the palette entry and the closed sidebar's rail use the mounted cycler's model
 // rather than mounting their own.
 let cycleAttention: (() => void) | null = null;
 let startNewThread: (() => void) | null = null;
-let needsYouCount = 0;
-const needsYouListeners = new Set<() => void>();
 
 /** Runs Thread: Next That Needs You, as the shortcut does. */
-export function runNextAttention(): void {
+function runNextAttention(): void {
   cycleAttention?.();
 }
 
 /** Starts a thread where the Timeline's New thread row would. */
 export function startMatterNewThread(): void {
   startNewThread?.();
-}
-
-/** The Timeline's Needs you count: threads that raise a hand plus bots that wait. */
-export function useMatterNeedsYouCount(): number {
-  return useSyncExternalStore(
-    (listener) => {
-      needsYouListeners.add(listener);
-      return () => needsYouListeners.delete(listener);
-    },
-    () => needsYouCount,
-  );
 }
 
 type WaitingComputer = Pick<NativeCrewBot, "environmentId" | "remoteBotId">;
@@ -102,7 +89,8 @@ export function openNextAttentionThread(
 export function MatterAttentionCycling() {
   const model = useMatterSidebarModel();
   const [sort] = useMatterTimelineSort();
-  const { native, rows, needsCount: crewNeedsCount } = useCrewBots();
+  const crew = useCrewBots();
+  const { native, rows } = crew;
   const [projectFilter] = useMatterInboxProjectFilter();
   const primaryId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
@@ -126,15 +114,6 @@ export function MatterAttentionCycling() {
       open: (bot) => void navigate(matterBotLink(bot, "computer")),
     }),
   );
-  const needsCount =
-    needsYouRows(model.items, parentsWithNeedsChild(indexChildrenByParent(model.children))).length +
-    crewNeedsCount;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the count to the module store the closed sidebar's rail reads
-  useEffect(() => {
-    if (needsYouCount === needsCount) return;
-    needsYouCount = needsCount;
-    for (const listener of needsYouListeners) listener();
-  }, [needsCount]);
   const newThread = useEffectEvent(() => {
     const scoped =
       projectFilter !== null && model.projects.some((project) => project.key === projectFilter)
@@ -171,7 +150,12 @@ export function MatterAttentionCycling() {
       if (startNewThread === create) startNewThread = null;
     };
   }, []);
-  return <DecisionHosts />;
+  return (
+    <>
+      <DecisionHosts />
+      <NeedsYouPublisher model={model} crew={crew} />
+    </>
+  );
 }
 
 /** The palette's entry for the same jump; it shows the shortcut and says when nothing waits. */

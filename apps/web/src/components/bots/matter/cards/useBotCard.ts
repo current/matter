@@ -266,8 +266,11 @@ export async function actOnBotCard(
       upsert(store, json.card);
       return { kind: "conflict", card: json.card };
     }
-    if (response.status === 422)
+    // The host answered and changed nothing. Only its silence or a fault of its own is unknown.
+    if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+      if (response.status === 404) await readCards(store, [card.id]);
       return { kind: "refused", detail: typeof json?.detail === "string" ? json.detail : null };
+    }
   } catch {
     // Read below: the action may have landed.
   }

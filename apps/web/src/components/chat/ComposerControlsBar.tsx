@@ -69,6 +69,7 @@ export function ComposerControlsBar(props: {
   showProviderUnavailable: boolean;
   providerSetupInstanceId: ProviderInstanceId | undefined;
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
+  onSetUpAgent: (() => void) | undefined;
   onAddProvider: (() => void) | undefined;
   providerCatalogPending: boolean;
   isSendBusy: boolean;
@@ -116,6 +117,7 @@ export function ComposerControlsBar(props: {
     showProviderUnavailable,
     providerSetupInstanceId,
     onOpenProviderSetup,
+    onSetUpAgent,
     onAddProvider,
     providerCatalogPending,
     isSendBusy,
@@ -261,9 +263,10 @@ export function ComposerControlsBar(props: {
   return showProviderUnavailable ? (
     <ComposerControl
       type="button"
-      disabled={!providerSetupInstanceId}
+      disabled={!onSetUpAgent && !providerSetupInstanceId}
       onClick={() => {
-        if (providerSetupInstanceId) {
+        if (onSetUpAgent) onSetUpAgent();
+        else if (providerSetupInstanceId) {
           onOpenProviderSetup(providerSetupInstanceId);
         }
       }}
@@ -271,7 +274,11 @@ export function ComposerControlsBar(props: {
       className="shrink-0"
     >
       <CircleAlertIcon className="size-4" />
-      {providerSetupInstanceId ? gt`Open provider settings` : gt`No provider available`}
+      {onSetUpAgent
+        ? gt`Set up an agent`
+        : providerSetupInstanceId
+          ? gt`Open provider settings`
+          : gt`No provider available`}
     </ComposerControl>
   ) : (
     <>

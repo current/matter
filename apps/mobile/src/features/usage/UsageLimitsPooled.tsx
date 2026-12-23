@@ -156,6 +156,7 @@ function AccountSegment({
     >
       {size.width > 0 && size.height > 0 ? (
         // Numeric canvas dimensions clear Android SVG geometry cached before a segment resized.
+        // The shapes are numeric too: iOS resolves percentages against the canvas size it first drew.
         <Svg width={size.width} height={size.height} accessible={false}>
           <Defs>
             <Pattern id={patternId} width={6} height={6} patternUnits="userSpaceOnUse">
@@ -163,16 +164,22 @@ function AccountSegment({
             </Pattern>
           </Defs>
           <Rect
-            width={`${usageLimitDisplayPercent(remaining, showUsed)}%`}
-            height="100%"
+            width={(size.width * usageLimitDisplayPercent(remaining, showUsed)) / 100}
+            height={size.height}
             fill={color}
             opacity={solid ? 0.85 : 0.35}
           />
           {refillPercent > 0 ? (
             <Rect
-              x={`${showUsed ? Math.max(0, 100 - remaining - refillPercent) : 100 - Math.min(100 - remaining, refillPercent)}%`}
-              width={`${Math.min(100 - remaining, refillPercent)}%`}
-              height="100%"
+              x={
+                (size.width *
+                  (showUsed
+                    ? Math.max(0, 100 - remaining - refillPercent)
+                    : 100 - Math.min(100 - remaining, refillPercent))) /
+                100
+              }
+              width={(size.width * Math.min(100 - remaining, refillPercent)) / 100}
+              height={size.height}
               fill={`url(#${patternId})`}
             />
           ) : null}
@@ -556,6 +563,7 @@ export function UsageLimitsSection({
     selectedEnvironmentIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
+  const reached = [...selected.values()].some(({ connection }) => connection.phase === "connected");
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
@@ -573,7 +581,9 @@ export function UsageLimitsSection({
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
-            : gt`No provider on the selected environments reports subscription limits.`}
+            : reached
+              ? gt`No provider on the selected environments reports subscription limits.`
+              : gt`The selected environments can’t be reached, so there are no limits to show.`}
         </Text>
       ) : null}
       {quotaSources.map((source) => (

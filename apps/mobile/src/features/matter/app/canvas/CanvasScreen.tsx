@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useDesignLibrary } from "../api/matterDesign";
 import { useMatterNavigation } from "../navigation/matterRoutes";
@@ -135,7 +135,7 @@ export function CanvasScreen() {
       page
       symbol="square.on.square.dashed"
       title={gt`Matter Design Is Off`}
-      description={gt`Turn on Matter Design in Settings → Add-ons on your machine, then come back to browse and comment on its designs here.`}
+      description={gt`Turn on Matter Design in Settings → Bots and add-ons on your machine, then come back to browse and comment on its designs here.`}
     />
   ) : (
     <MEmptyState

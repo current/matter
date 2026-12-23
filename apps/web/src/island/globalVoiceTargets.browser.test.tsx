@@ -50,6 +50,7 @@ it.each(["light", "dark"])(
         </SettingsScopeProvider>
       </div>,
     );
+    await screen.getByRole("button", { name: "More Voice Mode settings" }).click();
     await expect.element(screen.getByText("Global Voice Mode (Mac)")).toBeVisible();
     const section = document.querySelector("#global-voice-mode")!;
     const rows = Array.from(section.querySelectorAll('[data-slot="settings-row"]'));
@@ -58,7 +59,7 @@ it.each(["light", "dark"])(
     expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth + 1);
     expect(section.textContent).toContain("General Assistant");
     expect(section.textContent).toContain("⌘⇧D");
-    const trigger = screen.getByRole("combobox", { name: "Global shortcut" });
+    const trigger = screen.getByRole("combobox", { name: "Voice Mode shortcut" });
     await expect.element(trigger).toHaveTextContent("Off");
     const record = async (code: string) => {
       await trigger.click();

@@ -118,6 +118,8 @@ export function parseApiBotConnection(
 export const MatterBotConnectionsState = Schema.Struct({
   presetInstall: Schema.optionalKey(Schema.Boolean),
   googleConfigured: Schema.optionalKey(Schema.Boolean),
+  /** Apps that need the user's own client (`matterBotPresetNeedsClient`) and have one here. */
+  clientPresets: Schema.optionalKey(Schema.Array(Schema.String)),
   hostManagedConnectors: Schema.optionalKey(Schema.Boolean),
   connections: Schema.Array(MatterBotConnection),
   servers: Schema.Array(MatterBotConnectionServer),

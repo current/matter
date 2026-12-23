@@ -186,15 +186,23 @@ html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) 
   color: var(--mts-ink);
 }
 
-.mts .mts-ib[data-has-needs]::after {
+/* The count the closed sidebar's rail, the page and the Dock badge show. */
+.mts .mts-badge {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mts-needs);
-  content: "";
+  top: 1px;
+  right: -1px;
+  display: inline-grid;
+  min-width: 15px;
+  height: 15px;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--mk-warning-fill);
+  color: var(--mk-warning-fill-ink);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
 }
 
 /* New thread and the four pages share one raised card (Chris's pick over Synara's flat list):
@@ -242,6 +250,24 @@ html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) 
   position: relative;
   height: 30px;
   margin-bottom: 9px;
+}
+
+/* The first project swaps Add project for Tasks in place and opens the other pages under it. */
+@media (prefers-reduced-motion: no-preference) {
+  .mts .mts-nav[data-arriving] > .mts-ni ~ .mts-ni ~ .mts-ni {
+    animation: mts-page-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @keyframes mts-page-in {
+    from {
+      height: 0;
+      opacity: 0;
+    }
+  }
+}
+
+.mts .mts-act[hidden] {
+  display: none;
 }
 
 .mts .mts-ni[data-primary]::after {

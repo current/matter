@@ -47,12 +47,31 @@ it("leaves settings Matter hides out of Restore defaults' list of what it resets
 });
 
 it("restores Matter's own device preferences and never writes a machine's settings", async () => {
-  localStorage.setItem("mattr:account-mark:v1", JSON.stringify("color"));
-  using _env = { [Symbol.dispose]: () => localStorage.removeItem("mattr:account-mark:v1") };
+  const saved = {
+    "mattr:account-mark:v1": "color",
+    "mattr:turn-summary:v1": true,
+    "mattr:bots:default-host:v1": "machine",
+  };
+  for (const [key, value] of Object.entries(saved))
+    localStorage.setItem(key, JSON.stringify(value));
+  using _env = {
+    [Symbol.dispose]: () => Object.keys(saved).forEach((key) => localStorage.removeItem(key)),
+  };
+  await updateDeviceSettings({ matterHeldBackAddonsShown: true });
   await using screen = await render(<RestoreCopy />);
-  await vi.waitFor(() => expect(restoreList(screen)).toContain("Account mark"));
+  for (const label of [
+    "Account mark",
+    "What changed after each turn",
+    "Run bots on",
+    "More add-ons",
+  ])
+    await vi.waitFor(() => expect(restoreList(screen)).toContain(label));
 
-  await updateDeviceSettings({ wordWrap: true, claudeSideAnswersEnabled: false });
+  await updateDeviceSettings({
+    wordWrap: true,
+    matterHeldBackAddonsShown: false,
+    claudeSideAnswersEnabled: false,
+  });
   expect(getClientSettings().wordWrap).toBe(true);
   expect(getClientSettings()).not.toHaveProperty("claudeSideAnswersEnabled");
 });

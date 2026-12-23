@@ -51,8 +51,8 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 - **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
 - **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
 - **Out of usage**: New threads start on the **Fallback model** set in **Settings → Threads** when the default model's account is out of usage.
-- **Switch accounts**: With several accounts of one provider, turn on **Settings → Threads → Switch to an account with usage left**. A message for an account that is out of usage, or a thread that hits a 5-hour or weekly limit while working, moves to the same model on another account with usage left (or another provider's default model when none has any). Only accounts that report limits are picked, and an account that just hit a limit is skipped until it resets. Untick an account under **Can be switched to** to keep work off it; you can still pick it yourself.
-- **Agents see limits**: Turn on **Settings → Threads → Agents see usage limits** to let agents read how much usage each provider has left before they delegate. A task delegated to an account that has run out then comes with a warning.
+- **Switch accounts**: With several accounts of one provider, turn on **Settings → Usage limits → Switch to an account with usage left**. A message for an account that is out of usage, or a thread that hits a 5-hour or weekly limit while working, moves to the same model on another account with usage left (or another provider's default model when none has any). Only accounts that report limits are picked, and an account that just hit a limit is skipped until it resets. Untick an account under **Can be switched to** to keep work off it; you can still pick it yourself.
+- **Agents see limits**: Turn on **Settings → Usage limits → Agents see usage limits** to let agents read how much usage each provider has left before they delegate. A task delegated to an account that has run out then comes with a warning.
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
   - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
@@ -63,11 +63,11 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Connect a CLIProxyAPI hub
 
-Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
+Open **Settings → Usage limits → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
 
 ## Connect an HTTP quota source
 
-Open **Settings → Providers → Usage providers → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
+Open **Settings → Usage limits → Usage providers → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
 
 ```json
 {

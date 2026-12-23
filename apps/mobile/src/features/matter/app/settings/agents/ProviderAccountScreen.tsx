@@ -100,7 +100,7 @@ function ProviderAccount(props: {
         footer={
           provider.enabled
             ? environment.label
-            : gt`Turned off on ${{ machine: environment.label }}. Turn it on there in Matter: Settings → Providers. Then sign in here.`
+            : gt`Turned off on ${{ machine: environment.label }}. Turn it on there in Matter: Settings → Agents and accounts. Then sign in here.`
         }
       >
         <MRow

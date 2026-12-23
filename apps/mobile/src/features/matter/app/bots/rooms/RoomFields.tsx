@@ -87,7 +87,9 @@ export function RoomFields(props: {
         <FieldRow
           title={props.discussion ? gt`Discussion Name` : gt({ context: "a room's name" })`Name`}
           value={draft.title}
-          placeholder={chosen.length > 0 ? chosen.map((bot) => bot.name).join(", ") : gt`Crew`}
+          placeholder={
+            chosen.length > 0 ? chosen.map((bot) => bot.name).join(", ") : gt`Launch team`
+          }
           autoCapitalize="sentences"
           disabled={disabled}
           onChangeText={(title) => onChange({ title })}

@@ -88,6 +88,8 @@ export function isThreadErrorBannerDismissedForSession(bannerKey: string | null)
 export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   error,
   onDismiss,
+  onRetry,
+  retrying = false,
   errorClass,
   errorCode,
 }: {
@@ -95,6 +97,9 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   errorClass?: OrchestrationV2ProviderFailureClass | null;
   errorCode?: string | null;
   onDismiss?: () => void;
+  /** Set when sending again could get past the error. */
+  onRetry?: (() => void) | undefined;
+  retrying?: boolean;
 }) {
   const gt = useGT();
   const { dismissing, triggerDismiss } = useMatterDismissFade(onDismiss, 160, error);
@@ -130,7 +135,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
           )}
         </AlertDescription>
-        {(chatGptLimit || onDismiss) && (
+        {(chatGptLimit || onRetry || onDismiss) && (
           <AlertAction>
             {workspaceLimit ? (
               <Button variant="default" size="xs" onClick={copyAdminRequest}>
@@ -138,6 +143,10 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               </Button>
             ) : chatGptLimit ? (
               <ChatGptUsageButton variant="default" size="xs" />
+            ) : onRetry ? (
+              <Button variant="outline" size="xs" disabled={retrying} onClick={onRetry}>
+                <T>Try again</T>
+              </Button>
             ) : null}
             {onDismiss ? (
               <Button

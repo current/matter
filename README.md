@@ -27,9 +27,9 @@ brew install --cask current/tap/matter
 
 <!-- short video goes here -->
 
-Matter is a fork of [t3 code](https://github.com/pingdotgg/t3code) and merges its nightly builds. it drives the agents installed on your machine through their own sign-ins: claude code, codex, cursor, opencode, grok build, antigravity, kiro, pi, muse code, fx and any [acp](./docs/user/providers-acp.md) agent.
+Matter drives the agents installed on your machine through their own sign-ins: claude code, codex, cursor, opencode, grok build, antigravity, kiro, pi, muse code, fx and any [acp](./docs/user/providers-acp.md) agent.
 
-## how it differs from t3 code
+## what it does
 
 - the sidebar starts with the threads waiting on you, and `cmd+shift+u` jumps to the next one.
 - subagents spread across every account you've signed in to, starting with the ones that have the most usage to spend before their limits reset.
@@ -37,7 +37,7 @@ Matter is a fork of [t3 code](https://github.com/pingdotgg/t3code) and merges it
 - a tasks board where starting a task opens an agent thread.
 - the mac notch shows what your agents are doing, and you can approve a request from it.
 - optional add-ons: bots with their own memory and schedules, a local design canvas, voice mode and claude cloud sessions. they are off until you turn them on.
-- t3 code's analytics, relay tracing and mobile crash reports are switched off.
+- Matter sends no analytics or crash reports.
 
 the [feature guide](./docs/features.md) covers the rest, with screenshots.
 
@@ -64,12 +64,12 @@ you also need at least one coding agent installed and signed in. to run Matter f
 
 ## more
 
-- [guides](./docs/README.md): getting started, accounts, bots, artifacts and using Matter from your phone. below them are the docs inherited from t3 code, which still use its name.
+- [guides](./docs/README.md): getting started, accounts, bots, artifacts and using Matter from your phone.
 - [contributing](./CONTRIBUTING.md) and [issues](https://github.com/current/matter/issues)
 - [reporting a security problem](./.github/SECURITY.md)
 
 ## license and credits
 
-[mit](./LICENSE). most of this code is t3 code, by T3 Tools, Inc. and its contributors. the design canvas is ported from [synara](https://github.com/Emanuele-web04/synara), and the ai status row and one streaming text style are adapted from [rareui](https://rareui.com). third-party notices are in [matter/NOTICE](./matter/NOTICE), [third-party-licenses.config.json](./third-party-licenses.config.json) and settings → about → legal in the app.
+Matter is made by [Christopher Dahl](https://christopherdahl.com/about) and released under the [mit license](./LICENSE). the design canvas is ported from [synara](https://github.com/Emanuele-web04/synara). the ai status row and one streaming text style are adapted from [rareui](https://rareui.com) and keep its own license. every third-party notice is in [matter/NOTICE](./matter/NOTICE), [third-party-licenses.config.json](./third-party-licenses.config.json) and settings → about → legal in the app.
 
-Matter is maintained by [Christopher Dahl](https://christopherdahl.com/about). it is not affiliated with or endorsed by T3 Tools, Inc., and the mit license does not cover their trademarks or branding ([TRADEMARK.md](./TRADEMARK.md)).
+<sub>Matter is an unofficial fork of <a href="https://github.com/pingdotgg/t3code">t3 code</a> and is not affiliated with or endorsed by its makers. see the <a href="./TRADEMARK.md">trademark policy</a>.</sub>

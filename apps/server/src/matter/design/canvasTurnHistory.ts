@@ -104,17 +104,27 @@ const toActivity = (entry: HistoryEntry): CanvasTurnActivity => ({
   restoredAt: entry.restoredAt,
 });
 
+const historyDirectory = (stateDir: string) => NodePath.join(stateDir, "matter-design", "history");
+const historyFileName = (threadId: string) =>
+  `${NodeCrypto.createHash("sha256").update(threadId).digest("hex")}.json`;
+
+/** Restore points are offered only on the chat's own cards, so a deleted chat's are of no use. */
+export async function removeCanvasTurnHistories(stateDir: string, threadIds: ReadonlySet<string>) {
+  const directory = historyDirectory(stateDir);
+  const names = await NodeFSP.readdir(directory).catch(() => []);
+  if (names.length === 0) return;
+  const deleted = new Set([...threadIds].map(historyFileName));
+  for (const name of names)
+    if (deleted.has(name)) await NodeFSP.rm(NodePath.join(directory, name), { force: true });
+}
+
 /**
  * Per-chat restore points for agent turns. Writes happen inside the library's serialized
  * mutation queue, so a file has one writer at a time. Oldest snapshots are evicted first.
  */
 export function makeCanvasTurnHistory(stateDir: string) {
-  const directory = NodePath.join(stateDir, "matter-design", "history");
-  const fileFor = (threadId: string) =>
-    NodePath.join(
-      directory,
-      `${NodeCrypto.createHash("sha256").update(threadId).digest("hex")}.json`,
-    );
+  const directory = historyDirectory(stateDir);
+  const fileFor = (threadId: string) => NodePath.join(directory, historyFileName(threadId));
   const read = async (threadId: ThreadId): Promise<HistoryFile> => {
     try {
       const file = decodeHistoryFile(JSON.parse(await NodeFSP.readFile(fileFor(threadId), "utf8")));

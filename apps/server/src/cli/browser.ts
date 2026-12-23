@@ -24,7 +24,7 @@ import * as ServerConfig from "../config.ts";
 import * as ExternalLauncher from "../process/externalLauncher.ts";
 import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
 import * as PreviewBrowserHost from "../preview/PreviewBrowserHost.ts";
-import { resolveBaseDir } from "../os-jank.ts";
+import { defaultBaseDir, resolveBaseDir } from "../os-jank.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import {
   authLocationFlags,
@@ -73,15 +73,15 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
     )
     .pipe(Effect.orElseSucceed(() => ""));
   const home = entry.trim().split(":")[5];
-  const path = yield* Path.Path;
-  return home ? path.join(home, ".t3") : yield* resolveBaseDir(undefined);
+  return home ? yield* defaultBaseDir(home) : yield* resolveBaseDir(undefined);
 });
 
-const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {
+// One `apt-cache policy` call for every name: each call loads the whole package cache, which takes about a second.
+const aptOffered = Effect.fn("browserSetup.aptOffered")(function* (names: ReadonlyArray<string>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const policy = yield* spawner
     .string(
-      ChildProcess.make("apt-cache", ["policy", name], {
+      ChildProcess.make("apt-cache", ["policy", ...names], {
         stdin: "ignore",
         stderr: "ignore",
         env: { LC_ALL: "C" },
@@ -89,8 +89,20 @@ const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {
       }),
     )
     .pipe(Effect.orElseSucceed(() => ""));
-  const candidate = /Candidate:\s*(\S+)/.exec(policy)?.[1];
-  return candidate !== undefined && candidate !== "(none)";
+  const offered = new Set<string>();
+  let current: string | undefined;
+  for (const line of policy.split("\n")) {
+    const header = /^(\S+?)(?::\S+)?:$/.exec(line);
+    if (header) {
+      current = header[1];
+      continue;
+    }
+    const candidate = /^\s+Candidate:\s*(\S+)/.exec(line)?.[1];
+    if (current !== undefined && candidate !== undefined && candidate !== "(none)") {
+      offered.add(current);
+    }
+  }
+  return offered;
 });
 
 const installedBrowser = Effect.fn("browserSetup.installedBrowser")(function* (baseDir: string) {
@@ -252,8 +264,11 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
       }
 
       if (missing.length > 0) {
-        const packages = yield* Effect.forEach(PreviewBrowserHost.DEBIAN_PACKAGES, (names) =>
-          Effect.findFirst(names, aptOffers).pipe(Effect.map(Option.getOrElse(() => names[0]!))),
+        const offered = yield* aptOffered(
+          PreviewBrowserHost.DEBIAN_PACKAGES.filter((names) => names.length > 1).flat(),
+        );
+        const packages = PreviewBrowserHost.DEBIAN_PACKAGES.map(
+          (names) => names.find((name) => offered.has(name)) ?? names[0]!,
         );
         yield* runStep("install the browser's libraries", "apt-get", [
           "install",

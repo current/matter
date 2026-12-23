@@ -1,3 +1,4 @@
+import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { plural, part, T, useGT, useLocale, Var } from "gt-react";
 import * as Option from "effect/Option";
@@ -13,11 +14,13 @@ import {
   speechModelDownloadErrorDetail,
 } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { startingReadAloudVoice } from "@t3tools/client-runtime/matter/read-aloud-voice";
 import {
   CloudSpeechSynthesisProvider,
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   CLOUD_SPEECH_PROVIDER_NAMES,
+  MATTER_READ_ALOUD_VOICE,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
   type EnvironmentId,
@@ -28,6 +31,7 @@ import {
   type SpeechSynthesisProvider,
   WORD_TIMING_MODEL_ID,
 } from "@t3tools/contracts";
+import { foldSearchText } from "@t3tools/shared/path";
 import {
   getClientSettings,
   useClientSettings,
@@ -73,7 +77,6 @@ import { useCloudRead } from "./CloudVoiceConfiguration";
 import { CatalogCombobox } from "./CatalogCombobox";
 import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import { orderSpeechLanguages, useSpeechModelSizeFormatter } from "./SpeechModelComparison";
-import { languageLabel } from "./SpeechLanguageSelect";
 import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages";
 import { ReadAloudKeyDialog } from "./ReadAloudKeyDialog";
 import { SpeechProviderIcon } from "./SpeechProviderIcon";
@@ -176,7 +179,7 @@ function LocalSpeechModel({
                 {gt`${plural({ count: languages.length }, { one: part`${{ count: languages.length }} language`, other: part`${{ count: languages.length }} languages` })}`}
               </span>
             ) : languages[0] ? (
-              <span>{languageLabel(languages[0], locale)}</span>
+              <span>{speechLanguageLabel(languages[0], locale)}</span>
             ) : null}
             <span>{formatSize(install.size)}</span>
           </div>
@@ -431,6 +434,7 @@ function LocalSpeechModelLink({
           size="compact"
           aria-label={gt`Path to a model file or folder already on this environment`}
           placeholder={gt`Already downloaded elsewhere? Paste the model file or folder path`}
+          dir="ltr"
           value={path}
           onChange={(event) => setPath(event.target.value)}
         />
@@ -477,7 +481,7 @@ function LocalSpeechModelBrowser({
   const spoken = [...new Set(models.flatMap((entry) => entry.languages ?? []))];
   const defaultLanguage = preferred.find((code) => spoken.includes(code));
   const selectedLanguages = selection ?? (defaultLanguage ? [defaultLanguage] : []);
-  const query = search.trim().toLocaleLowerCase();
+  const query = foldSearchText(search.trim());
   const order = (entry: LocalModelEntry) =>
     entry.id === selectedModel
       ? 0
@@ -491,7 +495,7 @@ function LocalSpeechModelBrowser({
       (entry) =>
         selectedLanguages.every((code) => entry.languages?.includes(code) ?? true) &&
         (!downloadedOnly || entry.install?.state === "installed") &&
-        (!query || `${entry.name} ${entry.description ?? ""}`.toLocaleLowerCase().includes(query)),
+        (!query || foldSearchText(`${entry.name} ${entry.description ?? ""}`).includes(query)),
     )
     .toSorted((left, right) =>
       sort === "size"
@@ -665,7 +669,10 @@ export function ReadAloudSettingsSection() {
       ? systemVoices.map((voice) => ({ id: voice.voiceURI, name: voice.name }))
       : (modelEntry?.voices ?? []).map((voice) => ({
           id: voice,
-          name: modelEntry?.voiceNames?.[voice] ?? voice,
+          name:
+            voice === MATTER_READ_ALOUD_VOICE
+              ? gt`Matter’s voice`
+              : (modelEntry?.voiceNames?.[voice] ?? voice),
         }));
   const source = remote ? `${settings.provider}:${settings.environmentId}` : settings.provider;
   const cloudProvider =
@@ -873,7 +880,7 @@ export function ReadAloudSettingsSection() {
               provider: pendingCloud.provider,
               environmentId: pendingCloud.environmentId,
               model: "",
-              voice: "",
+              voice: startingReadAloudVoice(pendingCloud.provider, pendingEnvironment.serverConfig),
             })
           }
           close={() => {
@@ -906,7 +913,14 @@ export function ReadAloudSettingsSection() {
                     items={catalog.models}
                     value={model}
                     onChange={(next) => {
-                      if (next && next !== model) change({ model: next, voice: "" });
+                      if (next && next !== model)
+                        change({
+                          model: next,
+                          voice: startingReadAloudVoice(
+                            cloudProvider,
+                            selectedEnvironment?.serverConfig,
+                          ),
+                        });
                     }}
                     label={gt`Read-aloud model`}
                     placeholder={gt`Search speech models`}

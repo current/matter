@@ -68,7 +68,9 @@ export function UpdateTrackSwitchDialog({
             {AsyncResult.isFailure(release)
               ? npmReleaseFailureMessage(release.cause, m)
               : AsyncResult.isSuccess(release)
-                ? gt`Could not find the latest ${{ label }} release in this environment's npm registry.`
+                ? channel === "latest"
+                  ? gt`There is no Stable release yet. Until the first one, updates come on Nightly.`
+                  : gt`There is no Nightly release to switch to right now.`
                 : gt`Checking releases…`}
           </AlertDialogDescription>
         </AlertDialogHeader>

@@ -9,13 +9,10 @@ import {
   PROVIDER_DISPLAY_NAMES,
   isHostManagedBotConnection,
   parseBotPresetServer,
-  type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionSaved,
   type MatterBotConnectionServer,
   type MatterBotConnectionTool,
-  type MatterBotGoogleCallback,
-  type MatterBotGoogleGrant,
   type MatterBotToolMode,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
@@ -24,16 +21,15 @@ import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import {
-  BlocksIcon,
   CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
   ClockIcon,
   GlobeIcon,
   InfoIcon,
-  LoaderCircleIcon,
   MailIcon,
   PlugIcon,
+  PlusIcon,
   RotateCwIcon,
   SearchIcon,
   ShieldCheckIcon,
@@ -76,7 +72,7 @@ import {
   type ConnectionSetup,
   type ConnectionIntent,
 } from "./matterBotConnectionNavigation";
-import { ConnectionPicker, GoogleConnections, HostToolsLink } from "./MatterBotConnectionSetup";
+import { GoogleConnections, HostToolsLink } from "./MatterBotConnectionSetup";
 import { MatterBotIntegrationsDialog } from "./MatterBotIntegrationsDialog";
 import {
   connectionAccess,
@@ -218,7 +214,6 @@ export function HostConnections({
   const [picker, setPicker] = useState<ConnectionIntent | null>(() =>
     canEdit && bot.enabled ? (intent ?? (review && !review.server ? { kind: "mcp" } : null)) : null,
   );
-  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [healthStatus, setHealthStatus] = useState<
     ReadonlyMap<string, { connection: MatterBotConnection; ready: boolean }>
   >(new Map());
@@ -357,11 +352,6 @@ export function HostConnections({
     change(server, (current) => mergeStored(current, answer.connection));
     heard(answer);
   };
-  const add = (server: string) =>
-    run(server, "add", gt`Could not connect ${{ server }}`, async () => {
-      stored(server, await matterBotConnectionsApi.add(config, bot.id, server));
-      setOpen((current) => new Set(current).add(server));
-    });
   const refresh = (server: string) =>
     run(server, "refresh", gt`Could not refresh ${{ server }}`, async () => {
       stored(server, await matterBotConnectionsApi.refresh(config, bot.id, server));
@@ -386,24 +376,6 @@ export function HostConnections({
       setPicker({ kind: "google", googleService: info.googleService ?? "gmail" });
     else if (info.kind === "api") setPicker({ kind: "api" });
     else if (presets) setPicker({ kind: "apps", server });
-  };
-  const googleStart = async (grant: MatterBotGoogleGrant) => {
-    const { url } = await matterBotConnectionsApi.googleStart(config, bot.id, grant);
-    return url;
-  };
-  const googleFinish = async (callback: MatterBotGoogleCallback) => {
-    const answer = await matterBotConnectionsApi.googleFinish(config, bot.id, callback);
-    stored(answer.connection.server, answer);
-    setOpen((current) => new Set(current).add(answer.connection.server));
-    setReloads((count) => count + 1);
-    return true;
-  };
-  const installApi = async (input: MatterBotApiInstall) => {
-    const answer = await matterBotConnectionsApi.installApi(config, bot.id, input);
-    stored(answer.connection.server, answer);
-    setOpen((current) => new Set(current).add(answer.connection.server));
-    setReloads((count) => count + 1);
-    return true;
   };
   const remove = async (server: string) => {
     const message = `${gt`Remove ${{ server: describeBotConnection(server).label }} from ${{ name }}?`}\n${gt`This removes the saved grant and tool rules. A running session may keep access until it finishes.`}`;
@@ -513,68 +485,26 @@ export function HostConnections({
     setOffRules((current) => new Map(current).set(server, (current.get(server) ?? 0) + 1));
   };
 
-  const adding = [...pending]
-    .filter(
-      ([server, action]) =>
-        action === "add" && !connections.some((connection) => connection.server === server),
-    )
-    .map(([server]) => server);
-  const empty = state !== null && connections.length === 0 && adding.length === 0;
-  const addButtonFor = (label: string, variant: "outline" | "default") => (
-    <ConnectionPicker
-      presetConfig={presets ? config : null}
-      label={label}
-      variant={variant}
-      buttonRef={addButton}
-      disabled={!writable}
-      writing={writing}
-      paused={!bot.enabled}
-      intent={state && canEdit ? picker : null}
-      onPreview={
-        state?.canPreviewTools && bot.enabled
-          ? (server, signal) => matterBotConnectionsApi.preview(config, bot.id, server, signal)
-          : undefined
-      }
-      onReload={() => setReloads((count) => count + 1)}
-      host={host}
-      setup={setup}
-      onOpenChange={(next) => setPicker(next ? { kind: presets ? "apps" : "mcp" } : null)}
-      servers={servers}
-      connections={connections}
-      provider={provider}
-      perTool={perTool}
-      unlistedAsk={unlistedAsk}
-      onAdd={(server) => void add(server)}
-      onInstallApi={installApi}
-    />
-  );
-
-  const browseButton = (
-    <Button
-      type="button"
-      size="xs"
-      variant="default"
-      data-mbc-browse=""
-      disabled={!writable}
-      onClick={() => setIntegrationsOpen(true)}
-    >
-      <BlocksIcon />
-      {gt`Browse integrations…`}
-    </Button>
-  );
+  const empty = state !== null && connections.length === 0;
 
   const section = (
     <SettingsSection
       title={gt`Connections`}
       headerAction={
-        !canEdit ? undefined : empty ? (
-          browseButton
-        ) : (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {browseButton}
-            {addButtonFor(gt`Add`, "outline")}
-          </div>
-        )
+        canEdit ? (
+          <Button
+            ref={addButton}
+            type="button"
+            size="xs"
+            variant={empty ? "default" : "outline"}
+            data-mbc-add=""
+            disabled={!writable}
+            onClick={() => setPicker({ kind: "apps" })}
+          >
+            <PlusIcon />
+            {gt`Add connection`}
+          </Button>
+        ) : undefined
       }
       description={
         !canEdit
@@ -636,14 +566,8 @@ export function HostConnections({
               <T>No connections yet</T>
             </h3>
             <p className="mbc-copy mt-0.5">
-              {gt`No MCP servers, Google accounts, or HTTP API connectors on ${{ host: host.label }} are attached to ${{ name }}.`}
+              {gt`Add an app, a Google account, an MCP server or an API that ${{ name }} may use.`}
             </p>
-            {canEdit ? (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                {browseButton}
-                {addButtonFor(gt`Add connection`, "outline")}
-              </div>
-            ) : null}
           </div>
         </div>
       ) : null}
@@ -685,36 +609,25 @@ export function HostConnections({
           onMode={(tool, mode) => setMode(connection.server, tool, mode)}
         />
       ))}
-      {adding.map((server) => (
-        <div
-          key={server}
-          data-slot="settings-row"
-          className="flex items-center gap-3 px-3 py-3 sm:px-4"
-        >
-          <span className="mbc-tile" aria-hidden>
-            <LoaderCircleIcon className="animate-spin" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-medium">{server}</span>
-            <span className="mbc-counts block">
-              <T>Connecting and listing its tools…</T>
-            </span>
-          </span>
-        </div>
-      ))}
       {state && !empty ? (
         <details className="mbc-note px-3 py-2.5 sm:px-4">
           <summary className="cursor-pointer text-foreground">
             {gt`How model changes affect access on ${{ host: host.label }}`}
           </summary>
           <div className="mt-2 space-y-1.5">
-            <p>{gt`${{ providers: providers.all }} use per-tool rules. Allow runs a tool freely, Ask requires approval and Off hides it.`}</p>
-            <p>{gt`Codex asks before running unlisted tools. Other providers follow the bot’s approval mode for any unlisted tools they receive.`}</p>
-            <p>{gt`For providers that accept only whole servers, Matter skips a server if any tool is Off or sign-in is required. Work in progress keeps its current rules.`}</p>
+            {state.hostManagedConnectors ? (
+              <p>{gt`These rules hold for every model. Allow runs a tool freely, Ask requires approval and Off hides it. Work in progress keeps its current rules.`}</p>
+            ) : (
+              <>
+                <p>{gt`${{ providers: providers.all }} use per-tool rules. Allow runs a tool freely, Ask requires approval and Off hides it.`}</p>
+                <p>{gt`Codex asks before running unlisted tools. Other providers follow the bot’s approval mode for any unlisted tools they receive.`}</p>
+                <p>{gt`For providers that accept only whole servers, Matter skips a server if any tool is Off or sign-in is required. Work in progress keeps its current rules.`}</p>
+              </>
+            )}
             {excluded.length > 0 ? (
               <p className="wrap-anywhere">{gt`Whole-server models leave out ${{ servers: excluded.join(", ") }}.`}</p>
             ) : null}
-            <p>{gt`An Executor rule covers the whole tool, including the apps and actions it can reach. Gmail permissions apply only to Matter's Gmail tools.`}</p>
+            <p>{gt`A rule covers the whole tool, including every app and action that tool can reach. Gmail access levels apply only to Matter's own Gmail tools.`}</p>
             {canEdit ? <HostToolsLink environmentId={host.environmentId} setup={setup} /> : null}
           </div>
         </details>
@@ -724,27 +637,29 @@ export function HostConnections({
   return (
     <GoogleConnections
       value={{
-        configured: state?.googleConfigured,
         connections,
-        disabled: !writable,
-        paused: !bot.enabled,
+        disabled: !writable || !bot.enabled,
         writing,
-        onGoogleStart: googleStart,
-        onGoogleFinish: googleFinish,
-        onReload: () => setReloads((count) => count + 1),
+        onConnect: (googleService) => setPicker({ kind: "google", googleService }),
         onRemove: (server) => void remove(server),
       }}
     >
       {section}
       <MatterBotIntegrationsDialog
-        open={integrationsOpen}
-        onOpenChange={setIntegrationsOpen}
+        open={state !== null && picker !== null}
+        onOpenChange={(open) => {
+          if (!open) setPicker(null);
+        }}
+        intent={picker}
         config={config}
         bot={bot}
         host={host}
         topic={topic}
         canEdit={canEdit}
-        onChanged={() => setReloads((count) => count + 1)}
+        onChanged={(added) => {
+          if (added) setOpen((current) => new Set(current).add(added));
+          setReloads((count) => count + 1);
+        }}
       />
       {children}
     </GoogleConnections>

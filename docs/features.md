@@ -15,6 +15,10 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
 - [Other add-ons](#other-add-ons)
 - [Privacy](#privacy)
 
+## Coming from T3 Code
+
+A new Matter on a computer with T3 Code offers to import from it on the welcome page and in Settings → Projects. It copies your projects, chats, accounts, preferences and shortcuts, and T3 Code keeps everything it has. Saved keys, MCP servers and schedules are not copied. Import before you start your first chat in Matter, because it only fills an empty one.
+
 ## Threads that need you
 
 <p align="center">
@@ -25,12 +29,15 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
   </picture>
 </p>
 
-The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge with a count of what needs you.
+The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge.
+
+The Needs you page gathers everything waiting on you, from every connected computer: chats with a question, an approval or a failed run, your bots' cards and sign-ins, decisions, and workflows that ask or are paused. You can answer most of it right there. The count is the same in the sidebar, on the page and on the Dock or tab badge.
 
 - `Cmd+Shift+U` jumps to the next chat waiting on you, then to finished chats you haven't opened.
 - Agent questions arrive as lettered options. Press a letter or number to pick one, or type your own answer.
+- When worktrees no chat has used for a week hold more than 5 GB, the sidebar says so. The list shows each one's size, branch, last use, and uncommitted or unpushed work. Nothing is picked for you.
 - The status bar under the page shows the open chat's machine, branch and context, plus each provider's usage.
-- The decision inbox is optional (Settings → Threads, on desktop and web). It collects screenshots, diffs, plans and drafts for review. It can also look for choices in new replies, and gives you five seconds to undo an answer to one of those.
+- The decision inbox is optional (Settings → Threads, on desktop and web). It adds decisions to the Needs you page, with their screenshots, diffs, plans and drafts. It can also look for choices in new replies, and gives you five seconds to undo an answer to one of those.
 
 ## Plans, goals and orchestration
 
@@ -75,6 +82,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - While you dictate, light rises in the composer with your voice. **Settings → Appearance → Dictation glow** switches it to a dithered look or off.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
+- Finished steps fold into one line. A step that failed stays under it in red, one click from its output.
 - The Commit button in the chat header commits, commits and pushes, or opens a pull request. It goes quiet when there is nothing to commit.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.
@@ -86,7 +94,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../matter/readme/appearance-dark.webp" />
     <source media="(prefers-color-scheme: light)" srcset="../matter/readme/appearance-light.webp" />
-    <img src="../matter/readme/appearance-dark.webp" width="100%" alt="Settings → Appearance with app icon, shell material, transparency, glass style, shell color and grain" />
+    <img src="../matter/readme/appearance-dark.webp" width="100%" alt="Settings → Appearance with app icon, window material, transparency, glass style, window color and grain" />
   </picture>
 </p>
 
@@ -100,19 +108,20 @@ The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-
 
 Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it. Turn it on from the welcome page or Settings → Notifications.
 
-Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
+Voice mode lets you talk about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. The voice and ElevenLabs key you set there also read replies aloud. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
 
 ## Bots
 
-Bots are an add-on: agents that keep their own memory and stay around between tasks. Create one from a role, a template or your own instructions, then choose its machine, model, project and permissions.
+Bots are an add-on: agents that keep their own memory and stay around between tasks. Give one a name, a job and a machine to run on, such as a release watcher, a pull request reviewer or an inbox helper. Its model, project and template are under More options, and you set its permissions.
 
 - Automations run on a schedule, or when a page, an inbox, a project or a webhook changes. They keep running with the app closed, as long as the machine is on. A [Linux server](../matter/bot-computer/README.md) works for overnight jobs.
 - Bots show results and ask questions through cards such as forms, time slots, tables and places.
 - An email or message from a bot is a draft that you edit and send, unless you have told Matter to send to that recipient without asking.
-- Bots can work through email, Slack, Telegram, Discord and iMessage, and connect to Gmail, Google Calendar, APIs and MCP servers. You set the permissions for each tool.
-- Each bot can have its own browser, which you can watch and take over, and a documents folder.
+- Bots can work through email, Slack, Telegram, Discord and iMessage, and connect to Gmail, Google Calendar, APIs and MCP servers. You set the permissions for each tool. Gmail and Google Calendar need [your own Google key](./user/matter-connect-google.md).
+- Each bot can have its own browser, which you can watch and take over, and a documents folder where its downloads land.
 - Rooms are group chats with two to six bots.
-- The bot inbox lists the cards, approvals and questions waiting on you across machines.
+- Bot cards, approvals and questions waiting on you, across machines, are on the Needs you page.
+- The Bots page lists every bot with its state, what is due today and any health problem.
 
 ## Matter Design
 
@@ -120,7 +129,7 @@ Matter Design is a beta add-on with a local design canvas beside your chats. It 
 
 ## Other add-ons
 
-Add-ons are off by default in Settings → Add-ons. One that is off shows nothing in the interface and runs nothing in the background.
+Add-ons are off by default in Settings → Bots and add-ons. One that is off shows nothing in the interface and runs nothing in the background.
 
 | Add-on                              | What it adds                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------- |

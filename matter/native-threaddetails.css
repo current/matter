@@ -396,60 +396,7 @@ html[data-matter-native] [data-thread-details-drop-line]::before {
 }
 
 /* ======================================================================================
-   Background work: one grouped inset list
-   ====================================================================================== */
-
-html[data-matter-native] [data-matter-bg-work] [data-matter-bg-task] {
-  position: relative;
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--mla-card-line);
-  border-block: 0;
-  background: var(--mnpa-group);
-}
-html[data-matter-native]
-  [data-matter-bg-work]
-  [data-matter-bg-task]:nth-child(1 of [data-matter-bg-task]) {
-  border-top-width: 1px;
-  border-start-start-radius: 12px;
-  border-start-end-radius: 12px;
-}
-html[data-matter-native]
-  [data-matter-bg-work]
-  [data-matter-bg-task]:nth-last-child(1 of [data-matter-bg-task]) {
-  border-bottom-width: 1px;
-  border-end-start-radius: 12px;
-  border-end-end-radius: 12px;
-  box-shadow: var(--mla-card-shadow);
-}
-html[data-matter-native]
-  [data-matter-bg-work]
-  [data-matter-bg-task]
-  + [data-matter-bg-task]::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 14px;
-  height: 1px;
-  background: var(--mla-line);
-  content: "";
-}
-html[data-matter-native] [data-matter-bg-work] [data-matter-bg-task] h3 {
-  font-size: 13px;
-}
-
-/* The command sits in the work log's recessed well (native-worklog.css). */
-html[data-matter-native] [data-matter-bg-command] {
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--mla-well);
-  box-shadow: var(--mla-well-shadow);
-  font-size: var(--font-size-code, var(--text-2xs));
-  line-height: 1.5;
-}
-
-/* ======================================================================================
+=======
    Usage access: a macOS permission alert
    ====================================================================================== */
 

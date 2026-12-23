@@ -182,7 +182,7 @@ export function MatterBotSettings({
     setSaving(false);
   };
   const archive = async () => {
-    const message = `${gt`Retire ${{ name: bot.name }}?`}\n${gt`Its routines stop and it leaves Crew. Its chat and memory are kept.`}`;
+    const message = `${gt`Retire ${{ name: bot.name }}?`}\n${gt`Its routines stop and it leaves Bots. Its chat and memory are kept.`}`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -483,7 +483,7 @@ export function MatterBotSettings({
           <SettingsSection title={gt`Retire`} hideTitle>
             <SettingsRow
               title={gt`Retire bot`}
-              description={gt`Its routines stop and it leaves Crew. Its chat and memory are kept.`}
+              description={gt`Its routines stop and it leaves Bots. Its chat and memory are kept.`}
               control={
                 <Button size="xs" variant="destructive-outline" onClick={() => void archive()}>
                   <T>Retire…</T>
@@ -837,7 +837,7 @@ function TurnCapRows({
         description={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines and runs that later fail.`}
         status={[
           reason,
-          waiting && gt`Waiting routines keep their retry times. See Health for details.`,
+          waiting && gt`Waiting routines keep their retry times. See Bots for details.`,
         ]
           .filter(Boolean)
           .join(" ")}

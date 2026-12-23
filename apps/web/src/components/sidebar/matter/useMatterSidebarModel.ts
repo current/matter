@@ -21,6 +21,7 @@ import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
   matterBotMainThreadId,
+  type EnvironmentId,
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   type ThreadId,
@@ -34,6 +35,7 @@ import { openCommandPalette } from "../../../commandPaletteBus";
 import { useHandleNewThread } from "../../../hooks/useHandleNewThread";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
+import { useScratchProject } from "../../../hooks/useScratchProject";
 import { useSidebarProjectGroups } from "../../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../../hooks/useThreadActions";
 import { mSource as m } from "gt-react";
@@ -56,6 +58,7 @@ import { useOrchestrationCommand } from "../../../state/use-orchestration-comman
 import { useUiStateStore } from "../../../uiStateStore";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterApiConfig } from "../../../addons/matterApi";
+import { readNewThreadProjectRef } from "../../../lib/newThreadProject";
 import { renameCloudSession } from "../../cloud/cloudSessionCommands";
 import { useMatterCloudChatItems } from "../../cloud/useMatterCloudChats.matter";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
@@ -63,6 +66,7 @@ import { useMatterOrchestratorSummaries } from "../../chat/matterOrchestrator.ma
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { useSidebarMobile } from "../../ui/sidebar";
+import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { attachListedAncestors, type MatterChildItem } from "./matterFinalSidebar.logic";
 import {
   toMatterThreadItem,
@@ -120,12 +124,21 @@ export interface MatterSidebarModel {
   readonly actions: MatterSidebarActions;
 }
 
+const NO_EXCLUDED: ReadonlyArray<EnvironmentId> = [];
+
 /** Everything the custom sidebars read, derived from the same stores upstream's sidebar uses. */
-export function useMatterSidebarModel(): MatterSidebarModel {
+export function useMatterSidebarModel({
+  everyComputer = false,
+}: {
+  /** Reads past the sidebar's environment filter. */
+  readonly everyComputer?: boolean;
+} = {}): MatterSidebarModel {
   const gt = useGT();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const excludedIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const excludedIds = useUiStateStore((state) =>
+    everyComputer ? NO_EXCLUDED : state.sidebarExcludedEnvironmentIds,
+  );
   const excludedEnvironmentIds = new Set(excludedIds);
   const quietThreads = useQuietThreadShells();
   const allLaunches = useMatterLaunchingThreads();
@@ -166,7 +179,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   // Crew's own pages select their Crew row, not the thread they opened over.
   const crewPage = useLocation({
-    select: ({ pathname }) => /^\/(cloud|aside)\/?$|^\/bots\/inbox$/.test(pathname),
+    select: ({ pathname }) => /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname),
   });
   // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
   const botPage = useMatch({
@@ -193,6 +206,8 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     select: ({ params }) => params.sessionId,
   });
   const { handleNewThread } = useHandleNewThread();
+  const quiet = useMatterQuietSidebar();
+  const scratch = useScratchProject();
   const { reorderPinnedThread } = useThreadActions();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
@@ -358,10 +373,13 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     const project = projects.find((candidate) => candidate.key === projectKey);
     const projectRef = project?.group.memberProjectRefs[0];
     if (projectRef === undefined) {
-      openCommandPalette({ open: "new-thread-in" });
+      // With no project to pick, the picker would offer only "No project".
+      const scratchId = quiet ? scratch.scratchEnvironmentId(null) : null;
+      if (scratchId !== null) void scratch.startScratchThread(scratchId);
+      else openCommandPalette({ open: "new-thread-in" });
       return;
     }
-    void handleNewThread(projectRef);
+    void handleNewThread(readNewThreadProjectRef(projectRef));
   };
 
   const cloudConfig = useMatterApiConfig();
@@ -422,7 +440,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     if (!readEnvironmentScope(moved.ref.environmentId, AuthOrchestrationOperateScope)) return;
     // Pins hidden by a project scope keep their keys reserved, so the drop never collides.
     const writes = planPinnedReorder({
-      orderedIds: orderedKeys,
+      orderedIds: orderedKeys.filter((key) => pinned.has(key)),
       keysById: new Map([...pinned].map(([key, item]) => [key, item.pinOrderKey ?? null])),
       movedId: movedKey,
     });

@@ -8,6 +8,7 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { matterErrorText } from "./matterErrorText";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -30,7 +31,7 @@ const STATUS_DOT: Readonly<Partial<Record<AddonRuntimeStatus["kind"], string>>> 
 };
 
 /**
- * Grok Bot's connection card in Settings → Add-ons: the live connection, the loopback debug port,
+ * Grok Bot's connection card in Settings → Bots and add-ons: the live connection, the loopback debug port,
  * the command that reopens Grok Bot with it, and a connection test. Matter never launches or
  * restarts Grok Bot.
  */
@@ -82,7 +83,7 @@ export function GrokBotAddonSettings({
         setSavedPort(grokBotCdpPortFromConfig(saved));
         setDraft(null);
       } catch (error) {
-        setSaveError(error instanceof Error ? error.message : String(error));
+        setSaveError(matterErrorText(error));
         return;
       }
     }

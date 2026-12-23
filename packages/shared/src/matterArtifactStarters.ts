@@ -4,98 +4,131 @@ import { mSource, msg, type M } from "gt-i18n";
 // Only the gallery copy is translated. Each body is editable example content.
 const starters = [
   {
-    id: "assignments",
-    kind: "doc",
-    title: msg("Assignment tracker"),
-    description: msg("Track due dates, progress and the next step for each class."),
-    content: `# Assignments this week
-
-**This week’s priority** is to finish the lab graph before drafting the history essay.
-
-| Assignment | Due | Status | Next step |
-| --- | --- | --- | --- |
-| Physics · Lab report | Tue 4 pm | In progress | Label the axes and add units |
-| History · Source analysis | Thu 9 am | Outlined | Pair each claim with a quotation |
-| Algebra · Problem set 4 | Fri noon | To do | Try problems 1–5 without notes |
-| Studio · Sketchbook | Fri 3 pm | Submitted | Bring the original to critique |
-
-## Before submitting
-
-- [ ] Check the rubric and file format.
-- [ ] Open the exported file and read the last page.
-- [ ] Confirm the upload and mark it submitted.`,
-  },
-  {
-    id: "rubric",
-    kind: "doc",
-    title: msg("Essay rubric"),
-    description: msg("Score a draft out of 100 and plan the next revision."),
-    content: `# Essay review
-
-**Which change had the greatest effect, and why?**
-
-My working claim is that [change] led to [effect] because [reason].
-
-| Criterion | What earns full credit | Possible | Earned |
-| --- | --- | ---: | ---: |
-| Claim | Take a clear position that answers the question | 20 | |
-| Evidence | Cite two specific examples from different sources | 25 | |
-| Analysis | Explain how each example supports the claim | 30 | |
-| Counterargument | Address the strongest competing explanation | 15 | |
-| Clarity | Check paragraph order, citations and grammar | 10 | |
-| Total | Add the scores above | 100 | |
-
-## Revision notes
-
-- Which passage works best, and why?
-- Where might a reader disagree?
-- Which paragraph will I revise first, and what evidence does it need?`,
-  },
-  {
     id: "brief",
     kind: "doc",
     title: msg("Project brief"),
     description: msg("Define the goal, agree on scope and assign milestones."),
-    content: `# Project brief · Campus repair café
+    content: `# Project brief · CSV import
 
-Help **20 students** mend a piece of clothing in one afternoon. Plan for first-time visitors who may have no sewing supplies.
+Let new customers bring their contacts over in **under five minutes**, without writing to support.
 
 ## What we’ll deliver
 
-A drop-in event with two guided stations, one for buttons and one for small tears. Bring supplies for 25 repairs. Leave alterations and machine sewing for a later event.
+An upload page that reads a CSV, shows the first rows and lets people match columns before anything is saved. Leave Excel files and scheduled imports for a later version.
 
 | Milestone | Owner | When | Ready when |
 | --- | --- | --- | --- |
-| Reserve the room | Coordinator | 3 weeks before | Tables and step-free access confirmed |
-| Test both stations | Workshop lead | 1 week before | A beginner can finish in 15 minutes |
-| Run the event | Volunteers | Event day | Each visitor gets a turn |
-| Review results | Coordinator | Next day | Repairs and wait times counted |
+| Parse real files | Engineer | Week 1 | Ten customer files load without edits |
+| Column matching | Designer | Week 2 | A first-time user finishes alone |
+| Beta | Product lead | Week 3 | Five customers imported their data |
+| Release | Engineer | Week 4 | Errors and import times are measured |
 
 ## Decision to make
 
-If more than five people are waiting, should we add a self-guided station or offer return times? Decide at the rehearsal.`,
+If a file has bad rows, should we import the good ones or stop? Decide before the beta.`,
   },
   {
-    id: "cards",
+    id: "bugs",
+    kind: "doc",
+    title: msg("Bug tracker"),
+    description: msg("List open bugs by impact, with their status and the next step."),
+    content: `# Open bugs
+
+**This week’s priority** is the sign-in loop, because nobody can work around it.
+
+| Bug | Impact | Status | Next step |
+| --- | --- | --- | --- |
+| Sign-in loops after a password change | High | In progress | Clear the old session on save |
+| Export skips the last row | High | Reproduced | Add a failing test with one row |
+| Search ignores accents | Medium | To do | Agree on the matching rule |
+| Tooltip covers the button | Low | To do | Check it at 200% zoom |
+
+## Before closing a bug
+
+- [ ] A test fails without the fix and passes with it.
+- [ ] The person who reported it has the version number.
+- [ ] The release notes mention it.`,
+  },
+  {
+    id: "review",
+    kind: "doc",
+    title: msg("Pull request review"),
+    description: msg("Sum up a change, list what must be fixed and what was tested."),
+    content: `# Review · [pull request title]
+
+**What it changes, in one sentence:** [change] so that [person] can [result].
+
+| Finding | Where | Severity | Fix |
+| --- | --- | --- | --- |
+| Error is swallowed when the request times out | client.ts:42 | Must fix | Return it to the caller |
+| Empty list isn’t tested | list.test.ts | Should fix | Add one case |
+
+## Checked
+
+- [ ] I ran it and tried the main path.
+- [ ] I tried an empty, a very long and a wrong input.
+- [ ] Old data still loads.
+- [ ] It can be undone if it goes wrong.
+
+## Open questions
+
+- What happens to people who are using the old behavior?
+- Which part would you look at first if this broke?`,
+  },
+  {
+    id: "release",
+    kind: "html",
+    title: msg("Release checklist"),
+    description: msg("Adjust the steps for your release and check them off in preview."),
+    content: `<style>
+  body { margin: 0; color: #233b35; background: #f8f7f0; font: 1rem/1.5 system-ui }
+  main { padding: 1.5rem; max-width: 32rem; margin: auto }
+  h1 { font: bold 2.2rem Georgia, serif; margin: 0 }
+  h2 { font-size: 1.125rem; margin: 1.6rem 0 .25rem }
+  label { display: flex; align-items: center; gap: .75rem; min-height: 2.8rem;
+          border-bottom: 1px solid #d6dcd3; cursor: pointer }
+  input { width: 1.2rem; height: 1.2rem; accent-color: #14634d }
+  input:checked + span { text-decoration: line-through; color: #56665e }
+</style>
+<main>
+  <h1>Release day</h1>
+  <p>Work from top to bottom. Checks reset when you reopen the preview.</p>
+  <h2>Before</h2>
+  <label><input type="checkbox"><span>All checks pass on the release commit</span></label>
+  <label><input type="checkbox"><span>Version number and changelog updated</span></label>
+  <label><input type="checkbox"><span>Data changes tried on a copy</span></label>
+  <label><input type="checkbox"><span>Way back written down and tested</span></label>
+  <h2>After</h2>
+  <label><input type="checkbox"><span>Install it fresh and open it</span></label>
+  <label><input type="checkbox"><span>Update from the previous version</span></label>
+  <label><input type="checkbox"><span>Error rate compared with yesterday</span></label>
+  <label><input type="checkbox"><span>Release notes sent to the people who asked</span></label>
+</main>`,
+  },
+  {
+    id: "lookup",
     kind: "react",
-    title: msg("Study cards"),
-    description: msg("Search a statistics deck and reveal answers as you study."),
+    title: msg("Status code lookup"),
+    description: msg("Search common HTTP status codes and what to do about each."),
     content: `import React from "react";
 
-const cards = [
-  { topic: "Center", question: "What is the median of 2, 3, 4, 7 and 24?", answer: "4. It is the middle value in the ordered list." },
-  { topic: "Center", question: "What is the mean of 2, 3, 4, 7 and 24?", answer: "8. Divide the sum, 40, by the count, 5." },
-  { topic: "Spread", question: "How do you find the range?", answer: "Subtract the smallest value from the largest. For 2 to 24, the range is 22." },
-  { topic: "Spread", question: "What does the interquartile range measure?", answer: "The spread of the middle half of the data. Subtract the first quartile from the third." },
-  { topic: "Sampling", question: "Why might a survey at a bike rack overestimate cycling?", answer: "Cyclists are more likely to be sampled there. This is selection bias." },
-  { topic: "Sampling", question: "Does a larger sample fix selection bias?", answer: "No. A bigger sample from the same biased source can still miss the same groups." }
+const codes = [
+  { group: "Success", code: "200", meaning: "OK. The request worked and the body holds the result." },
+  { group: "Success", code: "201", meaning: "Created. The Location header says where the new item is." },
+  { group: "Redirect", code: "304", meaning: "Not modified. The cached copy is still good." },
+  { group: "Client error", code: "401", meaning: "Not signed in. Send credentials or get a new token." },
+  { group: "Client error", code: "403", meaning: "Signed in, but not allowed. A new token won't help." },
+  { group: "Client error", code: "409", meaning: "Conflict. Someone else changed the item first." },
+  { group: "Client error", code: "429", meaning: "Too many requests. Wait as long as Retry-After says." },
+  { group: "Server error", code: "500", meaning: "The server failed. Look in its logs, not in the request." },
+  { group: "Server error", code: "503", meaning: "Overloaded or down for work. Try again later." }
 ];
 
-export default function StudyCards() {
+export default function StatusCodes() {
   const [query, setQuery] = React.useState("");
-  const shown = cards.filter(card =>
-    card.topic.toLowerCase().includes(query.toLowerCase()) ||
-    card.question.toLowerCase().includes(query.toLowerCase())
+  const shown = codes.filter(item =>
+    item.code.toLowerCase().includes(query.toLowerCase()) ||
+    item.meaning.toLowerCase().includes(query.toLowerCase())
   );
   return (
     <main>
@@ -109,57 +142,28 @@ export default function StudyCards() {
         input { flex: 1; min-width: 0 }
         button { background: #244791; color: white; cursor: pointer }
         article { margin: .75rem 0; padding: 1rem; background: white; border-radius: .75rem }
-        small, summary { color: #244791; font-weight: 600 }
-        summary { cursor: pointer; padding: .4rem 0 }
+        article p { margin: 0 }
+        h2 { margin: .2rem 0; font-size: 1.25rem }
+        small { color: #244791; font-weight: 600 }
       \`}</style>
-      <h1>Statistics review</h1>
-      <p>Try each question before you reveal the answer.</p>
+      <h1>HTTP status codes</h1>
+      <p>Add the ones your own API returns.</p>
       <div>
-        <input aria-label="Search cards" placeholder="Search by topic or question"
+        <input aria-label="Search codes" placeholder="Search by code or meaning"
           value={query} onChange={e => setQuery(e.target.value)} />
         <button onClick={() => setQuery("")}>Clear</button>
       </div>
-      <p role="status">{shown.length} of {cards.length} cards</p>
-      {shown.map(card => (
-        <article key={card.question}>
-          <small>{card.topic}</small>
-          <p>{card.question}</p>
-          <details><summary>Answer</summary>{card.answer}</details>
+      <p role="status">{shown.length} of {codes.length} codes</p>
+      {shown.map(item => (
+        <article key={item.code}>
+          <small>{item.group}</small>
+          <h2>{item.code}</h2>
+          <p>{item.meaning}</p>
         </article>
       ))}
     </main>
   );
 }`,
-  },
-  {
-    id: "packing",
-    kind: "html",
-    title: msg("Packing checklist"),
-    description: msg("Customize a weekend packing list and check items in preview."),
-    content: `<style>
-  body { margin: 0; color: #233b35; background: #f8f7f0; font: 1rem/1.5 system-ui }
-  main { padding: 1.5rem; max-width: 32rem; margin: auto }
-  h1 { font: bold 2.2rem Georgia, serif; margin: 0 }
-  h2 { font-size: 1.125rem; margin: 1.6rem 0 .25rem }
-  label { display: flex; align-items: center; gap: .75rem; min-height: 2.8rem;
-          border-bottom: 1px solid #d6dcd3; cursor: pointer }
-  input { width: 1.2rem; height: 1.2rem; accent-color: #14634d }
-  input:checked + span { text-decoration: line-through; color: #56665e }
-</style>
-<main>
-  <h1>Weekend away</h1>
-  <p>Two nights, one bag. Checks reset when you reopen the preview.</p>
-  <h2>Pack tonight</h2>
-  <label><input type="checkbox"><span>Two changes of clothes</span></label>
-  <label><input type="checkbox"><span>Warm layer and rain shell</span></label>
-  <label><input type="checkbox"><span>Sleepwear and toiletries</span></label>
-  <label><input type="checkbox"><span>Book and headphones</span></label>
-  <h2>At the door</h2>
-  <label><input type="checkbox"><span>Phone and charging cable</span></label>
-  <label><input type="checkbox"><span>Wallet, ID and tickets</span></label>
-  <label><input type="checkbox"><span>Water bottle and snacks</span></label>
-  <label><input type="checkbox"><span>Keys and a final window check</span></label>
-</main>`,
   },
 ] as const satisfies readonly (MatterBotArtifactCreateRequest & {
   id: string;

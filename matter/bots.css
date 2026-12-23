@@ -238,21 +238,6 @@
   font-size: 13.5px;
 }
 
-/* ---------- Crew: New bot ---------- */
-
-.mfs-row[data-matter-new-bot-row] {
-  color: var(--mfs-muted);
-}
-
-.mfs-row[data-matter-new-bot-row]:hover {
-  color: var(--mfs-fg);
-}
-
-.mfs-row[data-matter-new-bot-row]:focus-visible {
-  outline: 1.5px solid var(--ring);
-  outline-offset: -1.5px;
-}
-
 /* ---------- Settings tab ---------- */
 
 /* The flush model pop-up bleeds by its padding, so its words end on the row's value edge. */
@@ -277,19 +262,6 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 
 .mbr-face + .mbr-face {
   margin-inline-start: calc(var(--mbr-face) * -0.32);
-}
-
-.mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]) {
-  color: var(--mfs-muted);
-}
-
-.mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]):hover {
-  color: var(--mfs-fg);
-}
-
-.mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]):focus-visible {
-  outline: 1.5px solid var(--ring);
-  outline-offset: -1.5px;
 }
 
 /* The header's Members button opens the roster: a face, name and handle per member, and whether

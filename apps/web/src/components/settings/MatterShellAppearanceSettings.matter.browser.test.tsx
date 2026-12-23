@@ -38,38 +38,34 @@ vi.mock("../../env", async (importOriginal) => ({
 }));
 // Blur amount and glass style are macOS-only; CI browsers may run elsewhere.
 Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
-vi.mock("../sidebar/matter/MatterSidebarSettings", () => ({
-  MatterSidebarSettings: () => null,
-}));
-vi.mock("./MatterComposerAppearanceSettings", () => ({
-  MatterComposerAppearanceSettings: () => null,
-}));
 
-import { MatterShellAppearanceSettings } from "./MatterShellAppearanceSettings";
+import {
+  MatterGooeyVoiceSetting,
+  MatterWindowDetailSettings,
+  MatterWindowSettings,
+} from "./MatterShellAppearanceSettings";
 
 async function renderSettings(settings: Partial<ClientSettings> = {}) {
   state.settings = settings;
   state.updateSettings.mockReset();
-  return render(<MatterShellAppearanceSettings />, { router: false });
+  return render(<MatterWindowDetailSettings />, { router: false });
 }
 
-describe("MatterShellAppearanceSettings", () => {
+describe("Window and voice button settings", () => {
   it("hides the intensity rows for Solid and shows the color swatches", async () => {
     await using _screen = await renderSettings({ shellMaterial: "solid" });
-    await expect.element(page.getByRole("group", { name: "Shell color" })).toBeVisible();
+    await expect.element(page.getByRole("group", { name: "Window color" })).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Default" }))
       .toHaveAttribute("aria-pressed", "true");
     expect(document.querySelector('[data-testid="setting-shell-transparency"]')).toBeNull();
     expect(document.querySelector('[data-testid="setting-shell-blur"]')).toBeNull();
     expect(document.querySelector('[data-testid="shell-glass-style"]')).toBeNull();
-    expect(document.querySelector('[data-testid="matter-ui-font"]')).toBeNull();
-    expect(document.querySelector("[data-matter-ui-font-option]")).toBeNull();
   });
 
   it("shows transparency and blur amount for Blur and saves each slider", async () => {
     await using _screen = await renderSettings({ shellMaterial: "blur" });
-    const transparency = page.getByRole("slider", { name: "Shell transparency" });
+    const transparency = page.getByRole("slider", { name: "Window transparency" });
     const blur = page.getByRole("slider", { name: "Blur amount" });
     await expect.element(transparency).toHaveValue("15");
     await expect.element(blur).toHaveValue("100");
@@ -81,6 +77,32 @@ describe("MatterShellAppearanceSettings", () => {
     expect(document.querySelector('[data-testid="shell-glass-style"]')).toBeNull();
   });
 
+  it("offers Mica on Windows and no material on Linux", async () => {
+    state.settings = { shellMaterial: "liquid-glass" };
+    const platform = vi.spyOn(navigator, "platform", "get");
+    using _platform = { [Symbol.dispose]: () => platform.mockRestore() };
+    const windowSettings = (
+      <>
+        <MatterWindowSettings />
+        <MatterWindowDetailSettings />
+      </>
+    );
+    {
+      platform.mockReturnValue("Win32");
+      await using _screen = await render(windowSettings, { router: false });
+      await expect
+        .element(page.getByRole("combobox", { name: "Window material" }))
+        .toHaveTextContent("Mica");
+      await expect.element(page.getByRole("slider", { name: "Window transparency" })).toBeVisible();
+      expect(document.querySelector('[data-testid="shell-glass-style"]')).toBeNull();
+    }
+    platform.mockReturnValue("Linux x86_64");
+    await using _screen = await render(windowSettings, { router: false });
+    await expect.element(page.getByRole("group", { name: "Window color" })).toBeVisible();
+    expect(document.querySelector('[data-testid="shell-material"]')).toBeNull();
+    expect(document.querySelector('[data-testid="setting-shell-transparency"]')).toBeNull();
+  });
+
   it("shows the glass style for Liquid Glass, without a blur amount", async () => {
     await using _screen = await renderSettings({
       shellMaterial: "liquid-glass",
@@ -89,7 +111,7 @@ describe("MatterShellAppearanceSettings", () => {
     await expect
       .element(page.getByRole("combobox", { name: "Glass style" }))
       .toHaveTextContent("Clear");
-    await expect.element(page.getByRole("slider", { name: "Shell transparency" })).toBeVisible();
+    await expect.element(page.getByRole("slider", { name: "Window transparency" })).toBeVisible();
     expect(document.querySelector('[data-testid="setting-shell-blur"]')).toBeNull();
     await userEvent.click(page.getByRole("button", { name: "Reset glass style to default" }));
     expect(state.updateSettings).toHaveBeenLastCalledWith({ shellGlassStyle: "regular" });
@@ -106,12 +128,12 @@ describe("MatterShellAppearanceSettings", () => {
     expect(state.updateSettings).toHaveBeenLastCalledWith({ shellColor: "#aa3355" });
 
     state.settings = { shellColor: "#aa3355" };
-    await screen.rerender(<MatterShellAppearanceSettings />);
+    await screen.rerender(<MatterWindowDetailSettings />);
     await expect.element(page.getByLabelText("Custom color (selected)")).toBeInTheDocument();
     await expect
       .element(page.getByRole("button", { name: "Default" }))
       .toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(page.getByRole("button", { name: "Reset shell color to default" }));
+    await userEvent.click(page.getByRole("button", { name: "Reset window color to default" }));
     expect(state.updateSettings).toHaveBeenLastCalledWith({ shellColor: null });
   });
 
@@ -130,7 +152,7 @@ describe("MatterShellAppearanceSettings", () => {
     using _cleanup = {
       [Symbol.dispose]: () => localStorage.removeItem(MATTER_GOOEY_VOICE_STORAGE_KEY),
     };
-    await using _screen = await renderSettings();
+    await using _screen = await render(<MatterGooeyVoiceSetting />, { router: false });
     const toggle = page.getByRole("switch", { name: "Gooey voice button" });
     await expect.element(toggle).toBeChecked();
 

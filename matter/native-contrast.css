@@ -44,22 +44,13 @@ html[data-matter-native]:not(.dark) {
 }
 /* Status words in the sidebar's Crew rows; --mfs-success and --mfs-warning stay bright for its dots. */
 :where(html[data-matter-native]:not(.dark):not([data-theme-id]:not([data-theme-id=""])))
-  :is(.mfs-a, .mfs-st)[data-tone="running"] {
+  .mfs-st[data-tone="running"] {
   color: var(--success-foreground);
 }
 /* Waiting words take the kit's warning ink in every light theme, custom ones included (amber-700
    was 4.1:1 on a selected row), as kit.css's do; it assumes a light sidebar surface. */
-:where(html[data-matter-native]:not(.dark))
-  :is(.mfs-a[data-tone="needs"], .mfs-st[data-tone="needs"], .mfs-need) {
+:where(html[data-matter-native]:not(.dark)) .mfs-st[data-tone="needs"] {
   color: var(--mk-warning-ink);
-}
-/* A quiet run's age too (native-sidebar-rows.css sets it amber, at 4.1:1 selected); its glyph
-   keeps the bright amber. Not under :where(): it has to outrank that file's rule. */
-html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] {
-  color: var(--mk-warning-ink);
-}
-html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] > svg {
-  color: var(--mfs-warning);
 }
 /* Timeline's amber words (Approval, No activity, the Needs you header and pill) take the same
    ink as the Default rail's, which holds 4.9:1 on a selected row; dark keeps the bright amber the

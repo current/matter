@@ -5,7 +5,7 @@ import type { RoomParams } from "../bots/routes";
 import type { ChatParams } from "../navigation/matterRoutes";
 
 /** Bot Mode's own pages, shown in Home's place. Settings is the shell's section. */
-export type BotModePage = "crew" | "rooms" | "today";
+export type BotModePage = "crew" | "rooms";
 
 /** A mascot's still picture, drawn natively by the bar: its body path in the 259-unit box. */
 export interface BotModeFace {

@@ -79,6 +79,44 @@ describe("ics feeds", () => {
     });
   });
 
+  it.each([
+    // The third Thursday, and the last Friday.
+    ["20261015", "FREQ=MONTHLY;BYDAY=3TH", ["2026-10-15", "2026-11-19", "2026-12-17"]],
+    ["20261030", "FREQ=MONTHLY;BYDAY=-1FR", ["2026-10-30", "2026-11-27", "2026-12-25"]],
+    // Every workday, as Outlook writes it: Friday the 30th, then Monday.
+    [
+      "20261029",
+      "FREQ=DAILY;COUNT=4;BYDAY=MO,TU,WE,TH,FR",
+      ["2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03"],
+    ],
+    // The last weekday, as Google and Outlook write it; every other month.
+    [
+      "20261030",
+      "FREQ=MONTHLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+      ["2026-10-30", "2026-12-31"],
+    ],
+    // The month has no 31st, and the count only takes real dates.
+    ["20261031", "FREQ=MONTHLY;COUNT=2", ["2026-10-31", "2026-12-31"]],
+    ["20251127", "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", ["2026-11-26"]],
+    ["20251229", "FREQ=YEARLY;BYDAY=-1MO", ["2026-12-28"]],
+    ["20251125", "FREQ=YEARLY", ["2026-11-25"]],
+  ])("expands %s %s", (start, rule, dates) => {
+    const repeat = parseIcs(
+      [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "UID:rule",
+        "SUMMARY:Rule",
+        `DTSTART;VALUE=DATE:${start}`,
+        `RRULE:${rule}`,
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n"),
+    );
+    const found = repeat.events(ms("2026-10-01T00:00:00Z"), ms("2027-01-01T00:00:00Z"));
+    expect(found.map((event) => event.start)).toEqual(dates);
+  });
+
   it("refuses something that isn't a calendar", () => {
     expect(() => parseIcs("<html></html>")).toThrow();
   });

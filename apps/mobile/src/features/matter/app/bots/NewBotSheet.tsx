@@ -55,8 +55,11 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import {
   BotAvatarSection,
-  BotNameRoleSection,
+  BotInstructionsField,
+  BotMachineRow,
+  BotNameField,
   BotPlacementSection,
+  BotRoleMenu,
   type BotDraft,
   type MascotAvatar,
 } from "./BotFields";
@@ -90,8 +93,8 @@ function prepareFirstDraft(
 }
 
 /**
- * A new bot, as Contacts adds a contact: name and role first, then its face, then where it runs.
- * Add creates it on its machine and opens its chat.
+ * A new bot asks for a name, a job and where it runs. Everything else has a default and waits under
+ * More Options. Add creates the bot on its machine and opens its chat.
  */
 export function NewBotSheet() {
   const gt = useGT();
@@ -114,7 +117,7 @@ export function NewBotSheet() {
         <MEmptyState
           symbol="person.2"
           title={gt`Matter Bots Is Off`}
-          description={gt`Turn on Matter Bots in Settings → Add-ons on a connected machine to add a bot there.`}
+          description={gt`Turn on Matter Bots in Settings → Bots and add-ons on a connected machine to add a bot there.`}
         />
       </MGroupedScreen>
     );
@@ -158,6 +161,7 @@ function NewBotForm({
   } | null>(null);
   const [created, setCreated] = useState<MatterBot | null>(null);
   const [picking, setPicking] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const saved = useRef(false);
   const adding = useRef(false);
   const patch = (next: Partial<BotDraft>) => setDraft((current) => ({ ...current, ...next }));
@@ -408,6 +412,71 @@ function NewBotForm({
   );
 
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
+  const requiresProject = role === "lead" || !config?.scratchWorkspaceRoot;
+  // What keeps Add off while the rows that fix it are hidden.
+  const missing = !model.online
+    ? gt`Connect with permission to read and operate bots.`
+    : model.failed
+      ? gt`Couldn’t check the default on ${{ host: computer?.label ?? machine }}.`
+      : model.review !== undefined && !model.available
+        ? gt`Choose a model for this bot.`
+        : role !== "custom" && rolePrompt === ""
+          ? gt`Write instructions for this bot.`
+          : null;
+  const changeMachine = (next: EnvironmentId) => {
+    if (
+      next === machine ||
+      adding.current ||
+      placementDisabled ||
+      !machines.some((host) => host.environmentId === next) ||
+      !model.changePlacement(null, null, true)
+    )
+      return;
+    clearComposerDraft(identity);
+    setEnvironmentId(next);
+    setDelegate(false);
+    // Models and projects belong to the machine.
+    patch({ providerInstanceId: null, model: null, projectId: null });
+  };
+  const placement = {
+    environmentId: machine,
+    draft,
+    newBotModelRows: modelRows,
+    placementDisabled,
+    newBotProjects: projects,
+    lead:
+      role === "lead"
+        ? {
+            delegate: scope?.grants.delegate ?? false,
+            disabled: !scope || !connected || saving,
+            onDelegateChange: setDelegate,
+          }
+        : null,
+    onChange: (next: Partial<BotDraft>) => {
+      if (
+        adding.current ||
+        placementDisabled ||
+        next.projectId === undefined ||
+        next.projectId === draft.projectId
+      )
+        return;
+      const root =
+        next.projectId === null
+          ? config?.scratchWorkspaceRoot
+          : projects.find((project) => project.id === next.projectId)?.workspaceRoot;
+      if (!model.changePlacement(next.projectId, root ?? null)) return;
+      setDelegate(false);
+      patch(next);
+    },
+  };
+  const instructionsField = (
+    <BotInstructionsField
+      label={gt`Instructions`}
+      placeholder={gt`Instructions`}
+      value={instructions[role]}
+      onChange={(value) => setInstructions((current) => ({ ...current, [role]: value }))}
+    />
+  );
   return (
     <MGroupedScreen>
       {created ? (
@@ -419,80 +488,57 @@ function NewBotForm({
         </MSection>
       ) : (
         <>
+          <MSection>
+            <BotNameField
+              autoFocus
+              name={draft.name}
+              onNameChange={(value) => patch({ name: value })}
+            />
+            <BotRoleMenu
+              value={role}
+              onSelect={(next) => {
+                if (next === role || saving) return;
+                setRole(next);
+                setDelegate(false);
+              }}
+            />
+            {role === "custom" ? instructionsField : null}
+            <BotMachineRow
+              environmentId={machine}
+              machines={machines}
+              disabled={placementDisabled}
+              onMachine={changeMachine}
+            />
+          </MSection>
+          {requiresProject ? <BotPlacementSection {...placement} part="project" /> : null}
+          <MSection>
+            <MRow
+              title={showOptions ? gt`Hide Options` : gt`More Options`}
+              subtitle={showOptions ? null : (missing ?? gt`Face, model, project, files`)}
+              action
+              accessory="none"
+              onPress={() => setShowOptions(!showOptions)}
+            />
+          </MSection>
+        </>
+      )}
+      {showOptions && !created ? (
+        <>
           <NewBotTemplateSection
             template={template?.value ?? null}
             disabled={placementDisabled}
             onPick={chooseTemplate}
             onRemove={removeTemplate}
           />
-          <BotNameRoleSection
-            autoFocus
-            name={draft.name}
-            preset={{
-              value: role,
-              onSelect: (next) => {
-                if (next === role || saving) return;
-                setRole(next);
-                setDelegate(false);
-              },
-            }}
-            rolePrompt={instructions[role]}
-            onNameChange={(value) => patch({ name: value })}
-            onRoleChange={(value) => setInstructions((current) => ({ ...current, [role]: value }))}
-          />
+          {role === "custom" ? null : (
+            <MSection header={gt`Instructions`}>{instructionsField}</MSection>
+          )}
           <BotAvatarSection
             identity={identity}
             avatar={draft.avatar as MascotAvatar}
             onChange={(avatar) => patch({ avatar })}
           />
-          <BotPlacementSection
-            environmentId={machine}
-            draft={draft}
-            newBotModelRows={modelRows}
-            placementDisabled={placementDisabled}
-            machines={machines}
-            newBotProjects={projects}
-            lead={
-              role === "lead"
-                ? {
-                    delegate: scope?.grants.delegate ?? false,
-                    disabled: !scope || !connected || saving,
-                    onDelegateChange: setDelegate,
-                  }
-                : null
-            }
-            onMachine={(next) => {
-              if (
-                next === machine ||
-                adding.current ||
-                placementDisabled ||
-                !machines.some((host) => host.environmentId === next) ||
-                !model.changePlacement(null, null, true)
-              )
-                return;
-              clearComposerDraft(identity);
-              setEnvironmentId(next);
-              setDelegate(false);
-              // Models and projects belong to the machine.
-              patch({ providerInstanceId: null, model: null, projectId: null });
-            }}
-            onChange={(next) => {
-              if (
-                adding.current ||
-                placementDisabled ||
-                next.projectId === undefined ||
-                next.projectId === draft.projectId
-              )
-                return;
-              const root =
-                next.projectId === null
-                  ? config?.scratchWorkspaceRoot
-                  : projects.find((project) => project.id === next.projectId)?.workspaceRoot;
-              if (!model.changePlacement(next.projectId, root ?? null)) return;
-              setDelegate(false);
-              patch(next);
-            }}
-          />
+          <BotPlacementSection {...placement} {...(requiresProject ? { part: "model" } : {})} />
           {hostStatus.value ? (
             <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
               <MSwitchRow
@@ -504,51 +550,56 @@ function NewBotForm({
               />
             </MSection>
           ) : null}
+          {template ? <BotTemplateRows template={template.value} /> : null}
         </>
-      )}
-      {template && !created ? <BotTemplateRows template={template.value} /> : null}
-      <MSection
-        header={gt`First Message`}
-        footer={gt`You can edit your first message and review attachments in chat before sending.`}
-      >
-        <TaskMenuRow
-          title={gt({ context: "optional first message for a new bot" })`Draft`}
-          icon={{ name: "text.bubble.fill", tile: MatterColors.blue }}
-          choices={[
-            { value: "", label: gt({ context: "no first message for a bot" })`None` },
-            ...(role === "custom" && template?.value.starters.length
-              ? template.value.starters.map(({ label, prompt }) => ({ value: prompt, label }))
-              : botStarters[role].map(({ label, prompt }) => ({ value: prompt, label: m(label) }))),
-          ]}
-          selected={starter}
-          disabled={placementDisabled || !canOperate}
-          onSelect={(prompt) => setStarters((current) => ({ ...current, [role]: prompt }))}
-        />
-        <MRow
-          title={gt`Photo Library`}
-          action
-          disabled={placementDisabled || !canOperate}
-          accessory="none"
-          onPress={() => pick("photos")}
-        />
-        {config?.environment.capabilities.fileAttachments ? (
+      ) : null}
+      {showOptions || created ? (
+        <MSection
+          header={gt`First Message`}
+          footer={gt`You can edit your first message and review attachments in chat before sending.`}
+        >
+          <TaskMenuRow
+            title={gt({ context: "optional first message for a new bot" })`Draft`}
+            icon={{ name: "text.bubble.fill", tile: MatterColors.blue }}
+            choices={[
+              { value: "", label: gt({ context: "no first message for a bot" })`None` },
+              ...(role === "custom" && template?.value.starters.length
+                ? template.value.starters.map(({ label, prompt }) => ({ value: prompt, label }))
+                : botStarters[role].map(({ label, prompt }) => ({
+                    value: prompt,
+                    label: m(label),
+                  }))),
+            ]}
+            selected={starter}
+            disabled={placementDisabled || !canOperate}
+            onSelect={(prompt) => setStarters((current) => ({ ...current, [role]: prompt }))}
+          />
           <MRow
-            title={gt`Choose Files`}
+            title={gt`Photo Library`}
             action
             disabled={placementDisabled || !canOperate}
             accessory="none"
-            onPress={() => pick("files")}
+            onPress={() => pick("photos")}
           />
-        ) : null}
-        {attachments.length ? (
-          <View style={{ padding: 12 }} pointerEvents={saving || picking ? "none" : "auto"}>
-            <ComposerAttachmentStrip
-              attachments={attachments}
-              onRemove={(id) => removeComposerDraftAttachment(identity, id)}
+          {config?.environment.capabilities.fileAttachments ? (
+            <MRow
+              title={gt`Choose Files`}
+              action
+              disabled={placementDisabled || !canOperate}
+              accessory="none"
+              onPress={() => pick("files")}
             />
-          </View>
-        ) : null}
-      </MSection>
+          ) : null}
+          {attachments.length ? (
+            <View style={{ padding: 12 }} pointerEvents={saving || picking ? "none" : "auto"}>
+              <ComposerAttachmentStrip
+                attachments={attachments}
+                onRemove={(id) => removeComposerDraftAttachment(identity, id)}
+              />
+            </View>
+          ) : null}
+        </MSection>
+      ) : null}
       <View style={{ height: keyboardHeight }} />
     </MGroupedScreen>
   );

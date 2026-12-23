@@ -9,6 +9,7 @@ import type {
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -56,25 +57,57 @@ export const tables = Layer.effectDiscard(
   }),
 );
 
+/**
+ * `token` holds a hash: a random link's address is shown once, when it is made. Its key on a share
+ * domain stays readable in `publish_key`, or the copy there could not be updated or taken down.
+ */
+const hashStoredTokens = Effect.fn("MatterChatArtifacts.hashStoredTokens")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const digest = yield* Digest.Digest;
+  const publisher = yield* Publisher.optional;
+  const columns = yield* sql<{ name: string }>`PRAGMA table_info(matter_chat_artifact_shares)`;
+  if (!columns.some((column) => column.name === "publish_key"))
+    yield* sql`ALTER TABLE matter_chat_artifact_shares ADD COLUMN publish_key TEXT`;
+  // Links made before hashing, or by an older Matter since: a hash is longer than a token.
+  const plain = yield* sql<{
+    id: string;
+    token: string;
+  }>`SELECT artifact_id AS id,token FROM matter_chat_artifact_shares WHERE length(token)<64`;
+  if (plain.length === 0) return;
+  const published = yield* publisher.configured.pipe(Effect.orElseSucceed(() => true));
+  for (const { id, token } of plain) {
+    const hash = yield* digest.digestHex(Digest.sha256, Buffer.from(token));
+    const key = published ? Publisher.chatKey({ slug: null, token }) : null;
+    yield* sql`UPDATE matter_chat_artifact_shares
+      SET token=${hash},publish_key=CASE WHEN slug IS NULL THEN ${key} END WHERE artifact_id=${id}`;
+  }
+});
+
+/** What names a link on the share domain; null when it was never copied there. */
+export const publishedKey = (sql: SqlClient.SqlClient) =>
+  sql`CASE WHEN s.slug IS NULL THEN s.publish_key ELSE 'slug/' || s.slug END`;
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const publisher = yield* Publisher.optional;
+  yield* hashStoredTokens();
   const activeShare = Effect.fn("MatterChatArtifacts.activeShare")(function* (id: string) {
     const [row] = yield* sql<{
       slug: string | null;
-      token: string;
+      key: string | null;
       version: number;
       expiresAt: string | null;
     }>`
-      SELECT slug,token,version,expires_at AS expiresAt FROM matter_chat_artifact_shares
-      WHERE artifact_id=${id} AND (expires_at IS NULL OR expires_at>${yield* now})`.pipe(
+      SELECT s.slug,${publishedKey(sql)} AS key,s.version,s.expires_at AS expiresAt
+      FROM matter_chat_artifact_shares s
+      WHERE s.artifact_id=${id} AND (s.expires_at IS NULL OR s.expires_at>${yield* now})`.pipe(
       Effect.mapError(storage),
     );
     return row;
   });
   const unpublish = Effect.fn("MatterChatArtifacts.unpublish")(function* (id: string) {
     const share = yield* activeShare(id);
-    if (share) yield* publisher.unpublish([Publisher.chatKey(share)]);
+    if (share?.key) yield* publisher.unpublish([share.key]);
   });
   const fields = sql`a.id,a.thread_id AS threadId,a.kind,a.created_at AS createdAt,a.trashed_at AS trashedAt,v.title,v.version,v.updated_at AS updatedAt`;
   const read = Effect.fn("MatterChatArtifacts.read")(function* (
@@ -172,14 +205,15 @@ const make = Effect.gen(function* () {
   ) {
     const share = yield* activeShare(revision.id);
     if (!share) return false;
-    yield* publisher.publish({
-      keys: [Publisher.chatKey(share)],
-      revision: { ...revision, followLatest: true },
-      expiresAt: share.expiresAt,
-    });
+    if (share.key)
+      yield* publisher.publish({
+        keys: [share.key],
+        revision: { ...revision, followLatest: true },
+        expiresAt: share.expiresAt,
+      });
     // Only advance the live version once the remote accepted it, or the host serves it locally.
     yield* sql`UPDATE matter_chat_artifact_shares SET version=${revision.version},follow_latest=1
-      WHERE artifact_id=${revision.id} AND token=${share.token}`.pipe(Effect.mapError(storage));
+      WHERE artifact_id=${revision.id}`.pipe(Effect.mapError(storage));
     return true;
   });
   const update = Effect.fn("MatterChatArtifacts.update")(function* (

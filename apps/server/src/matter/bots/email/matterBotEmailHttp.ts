@@ -32,7 +32,7 @@ const STATUS: Record<Email.MatterBotEmailError["reason"], number> = {
   storage: 500,
 };
 const DETAIL: Partial<Record<Email.MatterBotEmailError["reason"], string>> = {
-  unconfigured: "Add an AgentMail API key in Settings → Add-ons → Bot Email.",
+  unconfigured: "Add an AgentMail API key in Settings → Bots and add-ons → Bot Email.",
   unauthorized: "AgentMail rejected the API key.",
   no_inbox: "This bot has no inbox yet.",
 };
@@ -112,7 +112,7 @@ export const layer = Layer.unwrap(
       ),
       route("GET", `${bot}/messages/:messageId`, ({ id, messageId }) =>
         email
-          .readMessage(id ?? "", decodeURIComponent(messageId ?? ""))
+          .readMessage(id ?? "", messageId ?? "")
           .pipe(Effect.map((message) => json({ message }))),
       ),
       route("GET", `${bot}/drafts`, ({ id }) =>

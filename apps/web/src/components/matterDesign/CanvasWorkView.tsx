@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT, plural, part } from "gt-react";
 import { MessageSquareIcon, MoreHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { randomUUID } from "~/lib/utils";
 
@@ -161,7 +162,7 @@ export default function CanvasWorkView({
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
   const exportJson = async () => {
     try {
@@ -199,7 +200,7 @@ export default function CanvasWorkView({
           )}`,
         failure: (cause) => ({
           title: gt`Export failed`,
-          description: cause instanceof Error ? cause.message : undefined,
+          description: matterErrorText(cause),
         }),
       },
     );

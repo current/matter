@@ -627,7 +627,9 @@ export function useUsageLimitBlocks(props: {
       const emptyText =
         selected.size === 0
           ? m(msg("Select an environment to see limits."))
-          : m(msg("No provider on the selected environments reports subscription limits."));
+          : [...selected.values()].some(({ connection }) => connection.phase === "connected")
+            ? m(msg("No provider on the selected environments reports subscription limits."))
+            : m(msg("The selected environments can’t be reached, so there are no limits to show."));
       blocks.push({
         key: "limits:empty",
         signature: `empty:${emptyText}`,

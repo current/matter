@@ -23,7 +23,7 @@ See [Install Matter](./install.md) for installation (Homebrew cask, GitHub relea
 | `t3 service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
 | `t3 update [version]` | Update `t3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                    |
 | `t3 install`          | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
-| `t3 uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
+| `t3 uninstall`        | Remove the launcher, background service, and downloaded versions (keeps your data and `service.env`).                                               |
 
 ## Threads, projects, and workflows
 
@@ -40,15 +40,16 @@ See [Install Matter](./install.md) for installation (Homebrew cask, GitHub relea
 | `t3 environment` | Name this environment on every device (`t3 environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
 | `t3 auth`        | Manage pairing codes, sessions, and Matter Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`).                            |
 | `t3 theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                   |
-| `t3 policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                             |
+| `t3 policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                               |
 
 ## Diagnostics and maintenance
 
-| Command            | Description                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `t3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
-| `t3 browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
-| `t3 browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
-| `t3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
-| `t3 triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the triage playbook.                       |
-| `t3 feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |
+| Command              | Description                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `t3 doctor`          | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
+| `t3 backup <folder>` | Copy chats, settings, bots and files into a new folder, taken while no server runs                         |
+| `t3 browser setup`   | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
+| `t3 browser open`    | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
+| `t3 trace summary`   | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
+| `t3 triage`          | Launch Claude Code, Codex, or Antigravity in your terminal with the triage playbook.                       |
+| `t3 feedback`        | `t3 feedback list [--json]` shows the reports saved on this computer. Matter sends none.                   |

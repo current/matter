@@ -31,7 +31,7 @@ import type {
 } from "@t3tools/contracts";
 import * as Clipboard from "expo-clipboard";
 import type { SFSymbol } from "expo-symbols";
-import { useGT } from "gt-react-native";
+import { useGT, part, plural } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
@@ -84,7 +84,7 @@ export function RatingLine(props: { readonly value: number; readonly count?: num
   const shown = Math.round(props.value * 10) / 10;
   const label =
     props.count !== undefined
-      ? gt`Rated ${{ rating: shown }} out of 5 from ${{ count: props.count.toLocaleString() }} reviews`
+      ? gt`${plural({ count: props.count }, { one: part`Rated ${{ rating: shown }} out of 5 from ${{ reviews: props.count.toLocaleString() }} review`, other: part`Rated ${{ rating: shown }} out of 5 from ${{ reviews: props.count.toLocaleString() }} reviews` })}`
       : gt`Rated ${{ rating: shown }} out of 5`;
   return (
     <View accessible accessibilityLabel={label} style={styles.rating}>

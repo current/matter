@@ -333,6 +333,8 @@ export interface VoiceSpeakRequest {
 
 export interface VoiceAvailableTtsInfo {
   readonly elevenlabsAvailable: boolean;
+  /** Voice Mode has its own saved key beside the shared one; absent from older servers. */
+  readonly elevenlabsKeysDiffer?: boolean;
   readonly deepgramAvailable: boolean;
   readonly openaiAvailable: boolean;
   readonly macosAvailable: boolean;

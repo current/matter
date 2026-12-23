@@ -1,110 +1,11 @@
-import {
-  ProviderDriverKind,
-  type EnvironmentId,
-  type MatterDecision,
-  type MatterBotCard,
-} from "@t3tools/contracts";
+import type { EnvironmentId, MatterDecision } from "@t3tools/contracts";
 import { useGT, plural, part as gtPart } from "gt-react";
-import {
-  BracesIcon,
-  ChevronDownIcon,
-  CircleHelpIcon,
-  GitBranchIcon,
-  ImageIcon,
-  ListChecksIcon,
-  MailIcon,
-  ShieldCheckIcon,
-} from "lucide-react";
-import { SHORT_PROVIDER_NAME } from "../matterProviderNames";
-import { useState, type ReactNode } from "react";
+import { ChevronDownIcon, ImageIcon } from "lucide-react";
+import { useState } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { ExpandedImageDialog } from "../chat/ExpandedImageDialog";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { PullRequestDiffStat } from "../pullRequest/pullRequestPresentation";
-import { RelativeTime } from "../RelativeTime";
 import { Button } from "../ui/button";
-
-export function DecisionTag({
-  category = "question",
-}: {
-  category: MatterDecision["visualCategory"];
-}) {
-  const gt = useGT();
-  const [Icon, label] = (
-    {
-      ui: [ImageIcon, gt`Design`],
-      code: [BracesIcon, gt`Code`],
-      pr: [PullRequestGlyph.merged, gt`Pull request`],
-      approval: [ShieldCheckIcon, gt`Approval`],
-      plan: [ListChecksIcon, gt`Plan`],
-      draft: [MailIcon, gt`Draft`],
-      question: [CircleHelpIcon, gt`Question`],
-    } as const
-  )[category];
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-foreground/80">
-      <Icon className="size-3" />
-      {label}
-    </span>
-  );
-}
-
-export function DecisionMeta({
-  item,
-  thread,
-  open,
-}: {
-  item: MatterDecision;
-  thread: string;
-  open: ReactNode;
-}) {
-  const meta = item.meta;
-  const provider =
-    meta?.providerDriver && (SHORT_PROVIDER_NAME[meta.providerDriver] ?? meta.providerDriver);
-  const project = meta?.projectName ?? thread;
-  return (
-    <>
-      <DecisionTag category={item.visualCategory} />
-      <span className="min-w-0 max-w-full grow basis-32 truncate">
-        <span className="font-medium text-foreground">{project}</span>
-        {thread.startsWith(project + " · ") ? thread.slice(project.length) : null}
-      </span>
-      {meta?.branch ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={<span />}
-            className="inline-flex min-w-0 max-w-40 items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 font-mono text-2xs"
-          >
-            <GitBranchIcon className="size-3 shrink-0" />
-            <span className="truncate">{meta.branch}</span>
-          </TooltipTrigger>
-          <TooltipPopup>{meta.branch}</TooltipPopup>
-        </Tooltip>
-      ) : null}
-      <span className="ms-auto inline-flex shrink-0 items-center gap-2">
-        {meta?.providerDriver ? (
-          <Tooltip>
-            <TooltipTrigger render={<span />} aria-label={provider}>
-              <ProviderInstanceIcon
-                driverKind={ProviderDriverKind.make(meta.providerDriver)}
-                displayName={provider ?? meta.providerDriver}
-                size="compact"
-                showBadge={false}
-              />
-            </TooltipTrigger>
-            <TooltipPopup>{provider}</TooltipPopup>
-          </Tooltip>
-        ) : null}
-        <span className="tabular-nums">
-          <RelativeTime timestamp={item.createdAt} />
-        </span>
-        {open}
-      </span>
-    </>
-  );
-}
 
 function DecisionMedia({
   item,
@@ -247,23 +148,7 @@ function DecisionDiff({ diff }: { diff: NonNullable<MatterDecision["diffSummary"
   );
 }
 
-export function draftPreview(card: MatterBotCard): MatterDecision["draftPreview"] {
-  if (card.kind === "email_draft")
-    return {
-      kind: card.kind,
-      recipient: card.payload.to.join(", "),
-      subject: card.payload.subject,
-      snippet: card.payload.text.slice(0, 160),
-    };
-  if (card.kind === "message_draft")
-    return {
-      kind: card.kind,
-      recipient: card.payload.where,
-      snippet: card.payload.text.slice(0, 160),
-    };
-  return undefined;
-}
-export function DecisionDraft({ draft }: { draft: NonNullable<MatterDecision["draftPreview"]> }) {
+function DecisionDraft({ draft }: { draft: NonNullable<MatterDecision["draftPreview"]> }) {
   return (
     <span className="mt-2 block rounded-md bg-muted/60 px-3 py-2 text-xs">
       <span className="block truncate font-medium">{draft.recipient}</span>

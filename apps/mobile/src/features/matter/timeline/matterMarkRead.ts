@@ -8,7 +8,7 @@ import { msg } from "gt-react-native";
 
 import type { MenuAction } from "@react-native-menu/menu";
 import type { MessageResolver } from "../../../i18n/messages";
-import { threadHasUnseenCompletion } from "../../threads/threadList";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 
 const MARK_AS_READ = msg("Mark as read");
 
@@ -19,7 +19,7 @@ export function withMatterMarkReadMenuAction(
   resolve: MessageResolver,
 ): MenuAction[] {
   return [
-    ...withMatterMarkRead(actions, threadHasUnseenCompletion(thread), {
+    ...withMatterMarkRead(actions, hasUnseenCompletion(thread), {
       id: MATTER_MARK_READ_MENU_ID,
       title: resolve(MARK_AS_READ),
       image: "envelope.open",

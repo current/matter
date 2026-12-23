@@ -12,6 +12,7 @@ import {
   resolveDesignToken,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT } from "gt-react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 
 import { toastManager } from "../../ui/toast";
 import { runCanvasWrite, useCanvasCache } from "../canvasWorkCache";
@@ -111,7 +112,7 @@ export function useTokenActions(work: CanvasWork) {
     toastManager.add({
       type: "error",
       title: gt`Could not save the tokens`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
   };
   const apply = async (
@@ -148,7 +149,7 @@ export function useTokenActions(work: CanvasWork) {
         toastManager.add({
           type: "error",
           title: gt`Could not import the project's tokens`,
-          description: cause instanceof Error ? cause.message : undefined,
+          description: matterErrorText(cause),
         });
       }
     },

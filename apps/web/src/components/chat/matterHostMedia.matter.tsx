@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { toastManager } from "../ui/toast";
 import { ChatMarkdownImage } from "./ChatMarkdownMedia";
@@ -109,7 +110,7 @@ export function MatterHostMediaLink(props: {
           toastManager.add({
             type: "error",
             title: gt`Couldn't download ${{ name }}`,
-            description: cause instanceof Error ? cause.message : String(cause),
+            description: matterErrorText(cause),
           });
         });
       }}

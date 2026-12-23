@@ -198,7 +198,7 @@ export function AddEnvironmentDialog({
     handleOpenChange(false);
     toastManager.add({
       type: "success",
-      title: routeTarget ? gt`Route added` : gt`Environment connected`,
+      title: routeTarget ? gt`Route added` : gt`Machine connected`,
       description: routeTarget
         ? gt`${{ environment: routeTarget.label }} can now be reached over SSH ${{ host: target.alias }}.`
         : gt`${{ host: target.alias }} is ready over an SSH-managed tunnel.`,
@@ -296,7 +296,7 @@ export function AddEnvironmentDialog({
         : {
             type: "success",
             title: gt`Backend added`,
-            description: gt`The environment is saved and will reconnect on app startup.`,
+            description: gt`The machine is saved and will reconnect on app startup.`,
           },
     );
     setIsAddingSavedBackend(false);
@@ -444,6 +444,7 @@ export function AddEnvironmentDialog({
             <T>Host</T>
           </span>
           <Input
+            dir="ltr"
             value={savedBackendHost}
             onChange={(event) => changePairingField(event.target.value, setSavedBackendHost)}
             placeholder="backend.example.com"
@@ -539,7 +540,7 @@ export function AddEnvironmentDialog({
         onClick={() => void handleAddSavedBackend()}
       >
         <PlusIcon className="size-3.5" />
-        {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
+        {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add machine`}
       </Button>
     </div>
   );
@@ -671,7 +672,7 @@ export function AddEnvironmentDialog({
           onClick={() => void handleAddSavedBackend()}
         >
           <PlusIcon className="size-3.5" />
-          {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
+          {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add machine`}
         </Button>
       </div>
     </div>
@@ -683,10 +684,10 @@ export function AddEnvironmentDialog({
         render={
           <DialogTrigger
             render={
-              <Button size="xs" variant="outline" aria-label={gt`Add environment`}>
+              <Button size="xs" variant="outline" aria-label={gt`Add machine`}>
                 <PlusIcon className="size-3" />
                 <span>
-                  <T>Add environment</T>
+                  <T>Add machine</T>
                 </span>
               </Button>
             }
@@ -694,7 +695,7 @@ export function AddEnvironmentDialog({
         }
         label={
           <>
-            <T>Add environment</T>
+            <T>Add machine</T>
           </>
         }
       />
@@ -705,14 +706,14 @@ export function AddEnvironmentDialog({
               ? gt`Add a route to ${{ environment: routeTarget.label }}`
               : prefill
                 ? gt`Connect to ${{ environment: prefill.label }}`
-                : gt`Add Environment`}
+                : gt`Add machine`}
           </DialogTitle>
           <DialogDescription>
             {routeTarget
               ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
               : prefill
                 ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
-                : gt`Pair another environment to this client.`}
+                : gt`Pair another machine with this app.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

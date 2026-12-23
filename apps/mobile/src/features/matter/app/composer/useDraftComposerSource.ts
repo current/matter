@@ -62,6 +62,7 @@ import {
   useApplyDraftOrchestrate,
   useDraftOrchestrate,
 } from "../orchestrate/useComposerOrchestrate";
+import { refusedForAgentSetup } from "../../agentSetup";
 import type { ComposerSendResult, ComposerSource } from "./composerSource";
 import { useDraftShareImport } from "./useDraftShareImport";
 import {
@@ -266,13 +267,25 @@ export function useDraftComposerSource(input: {
     );
     if (
       attachmentBlockReason !== null ||
-      !modelSelection ||
       (modeSend.text.trim().length === 0 && snapshot.attachments.length === 0) ||
       flow.submitting ||
       (workspaceSelection.mode === "worktree" && flow.isGitRepo && !workspaceSelection.branch)
     ) {
       return NOT_SENT;
     }
+    if (
+      environmentConnected &&
+      refusedForAgentSetup({
+        config: serverConfig,
+        selection: modelSelection,
+        projectId: project.id,
+        environmentId: project.environmentId,
+        resolve: m,
+      })
+    ) {
+      return NOT_SENT;
+    }
+    if (!modelSelection) return NOT_SENT;
     if (
       environmentConnected &&
       isModelSelectionUnavailable(serverConfig, modelSelection, project.id)

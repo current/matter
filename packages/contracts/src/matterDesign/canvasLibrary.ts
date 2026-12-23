@@ -29,7 +29,7 @@ export const CanvasId = DesignFrameId;
  */
 export const DESIGN_CANVAS_DISABLED_CODE = "ADDON_DISABLED";
 export const DESIGN_CANVAS_DISABLED_MESSAGE =
-  "Matter Design is off. Turn it on in Settings → Add-ons.";
+  "Matter Design is off. Turn it on in Settings → Bots and add-ons.";
 /** The camera a new page starts with; a page still at it has never been placed. */
 export const CANVAS_DEFAULT_VIEWPORT: DesignViewport = { x: 64, y: 80, zoom: 0.5 };
 export const CANVAS_MAX_PAGES = 32;

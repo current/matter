@@ -159,12 +159,7 @@ final class VoiceAudioHost {
       throw VoiceRuntimeError("the microphone reports no audio format")
     }
     let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
-    let firstChunk = FirstChunk()
     let node = AVAudioSinkNode { timestamp, frameCount, list in
-      if firstChunk.pending {
-        firstChunk.pending = false
-        NSLog("matter-voice: sink buffers of %d frames (%.0f ms)", frameCount, Double(frameCount) * 1000 / format.sampleRate)
-      }
       let ts = timestamp.pointee
       micCapture.receive(
         list, frames: Int(frameCount),
@@ -174,9 +169,6 @@ final class VoiceAudioHost {
     engine.attach(node)
     engine.connect(input, to: node, format: format)
     sinkNode = node
-    NSLog(
-      "matter-voice: mic %.0f Hz, %d ch, voice processing %@, sink node", format.sampleRate, format.channelCount,
-      voiceProcessing ? "on" : "off")
     return micCapture
   }
 
@@ -188,20 +180,12 @@ final class VoiceAudioHost {
       throw VoiceRuntimeError("the microphone reports no audio format")
     }
     let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)
-    let firstChunk = FirstChunk()
     input.installTap(onBus: 0, bufferSize: 480, format: format) { buffer, when in
-      if firstChunk.pending {
-        firstChunk.pending = false
-        NSLog("matter-voice: tap chunks of %d frames (%.0f ms)", buffer.frameLength, Double(buffer.frameLength) * 1000 / format.sampleRate)
-      }
       micCapture.receive(
         buffer.audioBufferList, frames: Int(buffer.frameLength),
         hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
     }
     tapped = true
-    NSLog(
-      "matter-voice: mic %.0f Hz, %d ch, voice processing %@, tap", format.sampleRate, format.channelCount,
-      voiceProcessing ? "on" : "off")
     return micCapture
   }
 
@@ -227,9 +211,4 @@ struct VoiceRuntimeError: Error, CustomStringConvertible, LocalizedError {
   let description: String
   init(_ description: String) { self.description = description }
   var errorDescription: String? { description }
-}
-
-/// Logs the first buffer's size once; only the audio thread touches it.
-private final class FirstChunk: @unchecked Sendable {
-  var pending = true
 }

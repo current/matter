@@ -104,7 +104,7 @@ describe("Standalone Matter Connect", () => {
       expect(Redacted.value(restored.apnsDeliveryJobSigningSecret)).toBe(
         Redacted.value(keys.apnsDeliveryJobSigningSecret),
       );
-      for (const file of ["cloud-mint.pem", "apns-job-secret"]) {
+      for (const file of ["cloud-mint.pem", "apns-job-secret", "connector-token-key"]) {
         expect((yield* fs.stat(`${directory}/${file}`)).mode & 0o777).toBe(0o600);
       }
       const db = yield* PGliteRelayDb.makePgliteRelayDb;

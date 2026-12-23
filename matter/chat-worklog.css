@@ -838,7 +838,6 @@ html:not(.dark) [data-matter-subagent-state][data-tone="attention"] {
   [data-matter-disclosure] > *,
   [data-matter-thought-line],
   [data-matter-thought-line] > div,
-  [data-matter-pulse],
   [data-timeline-row-kind="turn-fold"] svg {
     animation: none !important;
   }

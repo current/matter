@@ -73,7 +73,7 @@ export function MatterBotTransferReconnect({
           {missing.length > 0 && (
             <p>
               <span className="font-medium text-foreground">
-                <T>Missing or off in Settings → Tools</T>
+                <T>Missing or off in Settings → MCP servers</T>
               </span>
               <br />
               {missing.join(", ")}
@@ -82,7 +82,7 @@ export function MatterBotTransferReconnect({
           {check.length > 0 && (
             <p>
               <span className="font-medium text-foreground">
-                <T>Verify in Settings → Tools</T>
+                <T>Verify in Settings → MCP servers</T>
               </span>
               <br />
               {check.join(", ")}

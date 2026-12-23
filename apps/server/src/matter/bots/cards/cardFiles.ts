@@ -4,6 +4,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { writeFileDurably } from "../../writeFileDurably.ts";
+
 const SAFE_BOT = /^[A-Za-z0-9-]{1,80}$/;
 const SHA = /^[a-f0-9]{64}$/;
 
@@ -33,10 +35,7 @@ export const makeCardFiles = (
       const file = yield* fileOf(botId, id);
       if (yield* fs.exists(file).pipe(Effect.mapError(fail))) return id;
       yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.mapError(fail));
-      // Same id, same bytes: two writers of one file can share the temp name.
-      const temp = `${file}.tmp`;
-      yield* fs.writeFile(temp, bytes, { mode: 0o600 }).pipe(Effect.mapError(fail));
-      yield* fs.rename(temp, file).pipe(Effect.mapError(fail));
+      yield* Effect.tryPromise({ try: () => writeFileDurably(file, bytes), catch: fail });
       return id;
     }),
     /** The file's bytes, or null when this bot has no such file. */

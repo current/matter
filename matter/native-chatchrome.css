@@ -458,6 +458,23 @@ html[data-matter-native]
   flex-wrap: nowrap;
   min-width: 0;
 }
+/* Its sentence is the answer to pressing Send, so on phones its buttons go under it instead. */
+@media (max-width: 639px) {
+  html[data-matter-native]
+    [data-matter-composer]
+    [data-composer-banner-stack]:has([data-matter-agent-setup])
+    [data-composer-banner-layout="wrap-actions"] {
+    flex-wrap: wrap;
+  }
+  html[data-matter-native]
+    [data-matter-composer]
+    [data-composer-banner-stack]:has([data-matter-agent-setup])
+    [data-composer-banner-layout="wrap-actions"]
+    > [data-slot="composer-banner-content"] {
+    flex: 1 1 auto;
+    max-width: calc(100% - var(--composer-banner-icon-column) - 4px);
+  }
+}
 html[data-matter-native]
   [data-matter-composer]
   [data-composer-banner-stack]

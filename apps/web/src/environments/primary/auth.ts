@@ -25,7 +25,8 @@ import {
 
 import { PrimaryEnvironmentHttpClient } from "./httpClient";
 import { runPrimaryHttp } from "../../lib/runtime";
-import { getMessages, msg } from "gt-react";
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
+import { getMessages, type M, msg } from "gt-react";
 
 const PrimaryEnvironmentRequestOperation = Schema.Literals([
   "fetch-session-state",
@@ -78,6 +79,14 @@ export class PrimaryEnvironmentRequestError extends Schema.TaggedError<PrimaryEn
 }
 
 const isPrimaryEnvironmentRequestError = Schema.is(PrimaryEnvironmentRequestError);
+
+/** The start page's words for a failed first request, or null for any other error. */
+export function primaryEnvironmentErrorText(error: unknown, m: M): string | null {
+  if (!isPrimaryEnvironmentRequestError(error)) return null;
+  const status = readHttpApiStatus(error.cause);
+  // `error.status` reads 500 when nothing answered at all.
+  return plainErrorText(status === null ? { name: "Unreachable" } : { status }, m);
+}
 
 export class PrimaryEnvironmentPairingCredentialRejectedError extends Schema.TaggedError<PrimaryEnvironmentPairingCredentialRejectedError>()(
   "PrimaryEnvironmentPairingCredentialRejectedError",

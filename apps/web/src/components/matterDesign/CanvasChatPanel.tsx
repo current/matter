@@ -3,7 +3,9 @@ import type { CanvasWork, EnvironmentId, ProjectId, ThreadId } from "@t3tools/co
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
+import { openCommandPalette } from "../../commandPaletteBus";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -52,8 +54,14 @@ export function CanvasChatPanel({
     .filter((chat) => titles.has(chat.threadId))
     .toSorted((a, b) => b.usedAt.localeCompare(a.usedAt));
   const [picked, setPicked] = useState<ThreadId | null>(null);
+  // A chat opened beside this design from elsewhere, such as a new one, replaces the pick.
+  const [seenPreferred, setSeenPreferred] = useState(preferredThreadId);
+  if (preferredThreadId !== seenPreferred) {
+    setSeenPreferred(preferredThreadId);
+    setPicked(null);
+  }
   const active =
-    picked ??
+    (picked && titles.has(picked) ? picked : null) ??
     (preferredThreadId && titles.has(preferredThreadId) ? preferredThreadId : null) ??
     linked[0]?.threadId ??
     null;
@@ -73,7 +81,7 @@ export function CanvasChatPanel({
     if (!active || readOnly) return;
     let stale = false;
     api.bindChat({ workId: work.id, pageId, threadId: active }).catch((cause: unknown) => {
-      if (!stale) setFailure({ attempt, message: cause instanceof Error ? cause.message : null });
+      if (!stale) setFailure({ attempt, message: matterErrorText(cause) });
     });
     return () => {
       stale = true;
@@ -163,9 +171,24 @@ export function CanvasChatPanel({
           </BackgroundThreadContext>
         </div>
       ) : (
-        <p className="m-auto p-6 text-center text-xs text-muted-foreground">
-          <T>Start a chat to work on this design with an agent.</T>
-        </p>
+        <div className="m-auto flex flex-col items-center gap-2 p-6 text-center text-xs text-muted-foreground">
+          <p>
+            {project ? (
+              <T>Start a chat to work on this design with an agent.</T>
+            ) : (
+              gt`Add a project to chat about this design with an agent.`
+            )}
+          </p>
+          {project ? null : (
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => openCommandPalette({ open: "add-project" })}
+            >
+              {gt`Add project`}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

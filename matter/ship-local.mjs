@@ -11,7 +11,8 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-import { BUILD_ENV } from "./build-env.mjs";
+import { BUILD_ENV, nodeSpec } from "./build-env.mjs";
+import { nextNightlyVersion } from "./release-helpers.mjs";
 import { lastUpstreamCommit, mergeUpstream, UPSTREAM_URL } from "./upstream-merge.mjs";
 
 const { values } = NodeUtil.parseArgs({
@@ -38,7 +39,6 @@ const buildRoot = NodePath.resolve(
 );
 const signingDir = NodePath.join(NodeOS.homedir(), ".antimatter-signing");
 const FORK_URL = "https://github.com/current/matter.git";
-const NODE = "node@26.13.1";
 const BUNDLE_ID = "com.current.antimatter";
 const LAUNCHD_LABEL = "com.current.antimatter.ship-install";
 const VERIFY_URL = "http://127.0.0.1:3773/.well-known/t3/environment";
@@ -103,7 +103,8 @@ const run = (cmd, args, options = {}) =>
 const read = (cmd, args, options = {}) =>
   NodeChildProcess.execFileSync(cmd, args, { encoding: "utf8", ...options }).trim();
 const git = (args, options = {}) => run("git", args, { cwd: buildRoot, ...options });
-const mise = (args, options = {}) => run("mise", ["exec", NODE, "--", ...args], options);
+const mise = (args, options = {}) =>
+  run("mise", ["exec", nodeSpec(buildRoot), "--", ...args], options);
 
 function nightlyTags(remote) {
   const commits = new Map();
@@ -121,19 +122,19 @@ function nightlyTags(remote) {
     .filter((entry) => entry.match !== null);
 }
 
-// Same scheme as the workflow, which appends a two-digit build count to upstream's run.
-// Reusing the newest published number for this upstream run (or 00 before the first) keeps
-// the next CI release newer, so the update button still moves forward.
+// One below the version the workflow would publish next, so that release is still an update.
 function resolveVersion(upstreamTag) {
-  const [, prefix, , run] = /^v(.+-nightly\.(\d{8}))\.(\d+)$/.exec(upstreamTag);
-  const builds = nightlyTags(FORK_URL)
-    .filter(
-      ({ match }) =>
-        match[1] === prefix && match[3].startsWith(run) && match[3].length === run.length + 2,
-    )
-    .map(({ match }) => Number(match[3].slice(run.length)));
-  const count = builds.length > 0 ? Math.max(...builds) : 0;
-  return `${prefix}.${run}${String(count).padStart(2, "0")}`;
+  const stable = read("git", ["ls-remote", "--tags", FORK_URL, "v*"], { cwd: repoRoot })
+    .split("\n")
+    .map((line) => /refs\/tags\/(v\d+\.\d+\.\d+)$/.exec(line)?.[1])
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+    .at(-1);
+  const latest = nightlyTags(FORK_URL)
+    .map(({ tag }) => tag)
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+    .at(-1);
+  return nextNightlyVersion(upstreamTag, { latest, stable }).replace(/\d+$/, (next) => next - 1);
 }
 
 const mainSha = read("git", ["rev-parse", values.ref], { cwd: repoRoot });
@@ -262,7 +263,7 @@ const installInputs = read(
   { cwd: buildRoot },
 );
 const installKey = NodeCrypto.createHash("sha256")
-  .update(`${NODE}\0${installInputs}`)
+  .update(`${nodeSpec(buildRoot)}\0${installInputs}`)
   .digest("hex");
 const installStamp = NodePath.join(buildRoot, "node_modules/.matter-ship-install");
 const installed =

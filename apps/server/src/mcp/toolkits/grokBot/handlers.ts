@@ -31,7 +31,7 @@ const toFailure = (error: BotsPlatformService.BotsPlatformError) => {
       return failure(
         "provider_unavailable",
         error.detail ??
-          "Grok Bot isn't connected. The user can reconnect it in Settings → Add-ons.",
+          "Grok Bot isn't connected. The user can reconnect it in Settings → Bots and add-ons.",
       );
     case "not_found":
       return failure("invalid_request", "Grok Bot has no such Bot. Call grok_bot_list for ids.");

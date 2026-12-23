@@ -1,3 +1,4 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import {
   awaitingTaskIds,
   completedTasks,
@@ -18,7 +19,7 @@ import type {
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
-import { resolveThreadListRowStatus } from "../../threads/threadList";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import { isMatterTasksApiError, isMatterTasksUnreachable } from "./matterTasksWire";
 
 /** A task with the environment whose server keeps it: each server holds its own list. */
@@ -239,5 +240,9 @@ export function describeMatterTaskError(error: unknown, resolve: MessageResolver
     }
     return resolve(msg`The server couldn't save the change (${{ status: error.status }}).`);
   }
-  return resolve(msg("The server's reply didn't make sense. Update Matter on your computer."));
+  return plainErrorText(
+    error,
+    resolve,
+    resolve(msg("The server's reply didn't make sense. Update Matter on your computer.")),
+  );
 }

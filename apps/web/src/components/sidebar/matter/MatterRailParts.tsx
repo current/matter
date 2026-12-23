@@ -2,12 +2,10 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
-  ActivityIcon,
   BotIcon,
-  CalendarDaysIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -18,7 +16,7 @@ import {
   SettingsIcon,
   UsersIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -33,7 +31,7 @@ import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/e
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
 import { type NativeCrewBot, useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
-import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
+import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useBotPins } from "../../bots/matter/useBotPins";
 import { preloadMatterNewBot } from "../../bots/matter/matterNewBotStore";
 import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
@@ -46,25 +44,18 @@ import {
 import { T3Wordmark } from "../../T3Wordmark";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
-import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
 import { crewRows, hostDotTone, shortHostLabel } from "./matterBots.logic";
-import {
-  CrewBotRow,
-  CrewInboxRow,
-  crewSpansComputers,
-  useBotDigests,
-  type CrewRow,
-} from "./MatterCrewBots";
+import { CrewBotRow, crewSpansComputers, useBotDigests, type CrewRow } from "./MatterCrewBots";
 import { MatterCrewArchivedRooms, MatterCrewRooms, MatterCrewRoomsMenu } from "./MatterCrewRooms";
 import {
   attachSidebarRowMotion,
   endWithoutPresenceTransition,
   onPresenceTransitionEnd,
 } from "./matterSidebarMotion";
-import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
+import { useMatterTimelineSubagents } from "./matterSidebarStore";
 import { ChevronDownGlyph, ChevronGlyph } from "./MatterTimelineIcons";
 import { useTimelineFolds } from "./matterTimelineFolds";
 
@@ -297,74 +288,28 @@ export function useCrewBots() {
     loaded: state.loaded,
     native,
     setPinned,
-    inboxCount: inbox.count,
-    inboxKinds: inbox.kinds,
+    inbox,
   };
 }
 
-const MatterBotDayBrief = lazy(() => import("../../bots/matter/MatterBotDayBrief"));
-
 type CrewHosts = ReturnType<typeof useCrewBots>["native"]["roomHosts"];
-
-function CrewTodayDialog({
-  hosts,
-  roster,
-  nowMs,
-  open,
-  setOpen,
-}: {
-  hosts: ReturnType<typeof useBotDayHosts>;
-  roster: CrewHosts;
-  nowMs: number;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Dialog open={open && hosts.length > 0} onOpenChange={setOpen}>
-      {open && hosts.length > 0 ? (
-        <DialogPopup>
-          <Suspense
-            fallback={
-              <DialogHeader>
-                <DialogTitle>{gt`Loading…`}</DialogTitle>
-              </DialogHeader>
-            }
-          >
-            <MatterBotDayBrief
-              hosts={hosts}
-              roster={roster}
-              nowMs={nowMs}
-              close={() => setOpen(false)}
-            />
-          </Suspense>
-        </DialogPopup>
-      ) : null}
-    </Dialog>
-  );
-}
 
 /** The Bots header: + starts a bot, a room or a session; … holds the pages Crew no longer lists. */
 function CrewHeaderMenus({
   crew,
   cloud,
-  today,
-  nowMs,
 }: {
   crew: ReturnType<typeof useCrewBots>;
   cloud: boolean;
-  today: boolean;
-  nowMs: number;
 }) {
   const gt = useGT();
+  const needsCount = useNeedsYouCount();
   const navigate = useNavigate();
   const { roomHosts, openNewBot } = crew.native;
   const roomHost = roomHosts.find((host) => host.writable && host.bots.length >= 2);
-  const dayHosts = useBotDayHosts(roomHosts, nowMs);
-  const [todayOpen, setTodayOpen] = useState(false);
   const [archivedHost, setArchivedHost] = useState<CrewHosts[number] | null>(null);
   const bots = roomHosts.length > 0;
-  const addsBots = openNewBot !== undefined || roomHost !== undefined;
+  const addsBots = openNewBot !== null || roomHost !== undefined;
   return (
     <span className="mfs-crew-acts">
       {addsBots || cloud ? (
@@ -406,27 +351,13 @@ function CrewHeaderMenus({
           <MatterMenuPopup align="end">
             {bots ? (
               <>
-                {today && dayHosts.length > 0 ? (
-                  <MatterMenuItem
-                    icon={<CalendarDaysIcon aria-hidden />}
-                    label={gt`Today`}
-                    onClick={() => setTodayOpen(true)}
-                  />
-                ) : null}
                 <MatterMenuItem
                   icon={<InboxIcon aria-hidden />}
-                  label={gt`Bot inbox`}
+                  label={gt`Needs you`}
                   hint={
-                    crew.inboxCount > 0 ? (
-                      <span className="mk-menu-hint">{crew.inboxCount}</span>
-                    ) : undefined
+                    needsCount > 0 ? <span className="mk-menu-hint">{needsCount}</span> : undefined
                   }
-                  onClick={() => void navigate({ to: "/bots/inbox" })}
-                />
-                <MatterMenuItem
-                  icon={<ActivityIcon aria-hidden />}
-                  label={gt`Fleet health`}
-                  onClick={() => void navigate({ to: "/bots/matter/health" })}
+                  onClick={() => void navigate({ to: "/needs-you" })}
                 />
                 <div className="mk-menu-sep" />
                 <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
@@ -443,13 +374,6 @@ function CrewHeaderMenus({
           </MatterMenuPopup>
         </MenuPrimitive.Root>
       ) : null}
-      <CrewTodayDialog
-        hosts={dayHosts}
-        roster={roomHosts}
-        nowMs={nowMs}
-        open={todayOpen}
-        setOpen={setTodayOpen}
-      />
       {archivedHost ? (
         <MatterCrewArchivedRooms host={archivedHost} close={() => setArchivedHost(null)} />
       ) : null}
@@ -482,16 +406,11 @@ function MatterCrewList({
 }) {
   const gt = useGT();
   const digestOf = useBotDigests();
-  const inboxPresence = useMatterPresence(
-    crew.inboxCount > 0 ? [{ count: crew.inboxCount, kinds: crew.inboxKinds }] : [],
-    () => "inbox",
-  );
   const listedPresence = useMatterPresence(listed, (row) => row.key);
   const morePresence = useMatterPresence(rest.length > 0 ? [rest.length] : [], () => "more");
   const restPresence = useMatterPresence(showAll ? rest : [], (row) => row.key);
   const showRooms = !needsOnly && bots;
   if (
-    inboxPresence.entries.length === 0 &&
     listedPresence.entries.length === 0 &&
     morePresence.entries.length === 0 &&
     restPresence.entries.length === 0 &&
@@ -501,17 +420,6 @@ function MatterCrewList({
   }
   return (
     <ul id={id}>
-      {inboxPresence.entries.map((entry) => (
-        <CrewInboxRow
-          key={entry.key}
-          count={entry.item.count}
-          kinds={entry.item.kinds}
-          presence={entry.phase}
-          onPresenceEnd={(phase) =>
-            phase === "exit" ? inboxPresence.exited(entry.key) : inboxPresence.entered(entry.key)
-          }
-        />
-      ))}
       {listedPresence.entries.map((entry) => (
         <CrewBotRow
           key={entry.key}
@@ -677,7 +585,7 @@ function CrewSectionPresence({
   );
 }
 
-/** Crew: the Bots section (the inbox, bots, rooms). Absent while no such add-on is on. */
+/** Crew: the Bots section (bots, rooms). Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
   needsOnly,
@@ -690,9 +598,9 @@ export function MatterCrew({
   const gt = useGT();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const { roomHosts, openNewBot } = crew.native;
-  const [projectFilter] = useMatterInboxProjectFilter();
   const bots = roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
+  const onBotsPage = useLocation({ select: ({ pathname }) => /^\/bots\/?$/.test(pathname) });
   const [folds, setFolds] = useTimelineFolds();
   const open = folds["crew:bots"] ?? true;
   const [showAll, setShowAll] = useState(false);
@@ -703,10 +611,10 @@ export function MatterCrew({
   const listed = visible.filter(kept);
   const rest = visible.filter((row, index) => !kept(row, index));
   const multiHost = crewSpansComputers(visible);
-  const waiting = crew.inboxCount > 0 || visible.some((row) => row.needsYou);
+  const waiting = visible.some((row) => row.needsYou);
   const needDotPresence = useMatterPresence(!open && waiting ? ["need"] : [], (key) => key);
   const ready = crew.loaded || visible.length > 0;
-  const hasListRows = crew.inboxCount > 0 || visible.length > 0 || (!needsOnly && bots);
+  const hasListRows = visible.length > 0 || (!needsOnly && bots);
   const [fold, setFold] = useState<{
     readonly open: boolean;
     readonly needsOnly: boolean;
@@ -738,6 +646,17 @@ export function MatterCrew({
     <CrewSectionGate shown={sectionShown} ready={ready} label={gt`Bots`}>
       <div className="mfs-crew-head">
         <h3 className="mfs-lab">
+          <Link
+            to="/bots"
+            className="mcb-head-link"
+            aria-label={gt`Open Bots`}
+            aria-current={onBotsPage ? "page" : undefined}
+          >
+            <span>{gt`Bots`}</span>
+            {visible.length > 0 ? (
+              <MatterLiveText className="mlf-count" text={String(visible.length)} />
+            ) : null}
+          </Link>
           <button
             type="button"
             className="mcb-head-fold"
@@ -748,10 +667,6 @@ export function MatterCrew({
             aria-controls={hasListRows ? listId : undefined}
             onClick={() => setFolds((current) => ({ ...current, "crew:bots": !open }))}
           >
-            <span>{gt`Bots`}</span>
-            {visible.length > 0 ? (
-              <MatterLiveText className="mlf-count" text={String(visible.length)} />
-            ) : null}
             {needDotPresence.entries.map((entry) => {
               const done = () =>
                 entry.phase === "exit"
@@ -772,14 +687,7 @@ export function MatterCrew({
             <ChevronGlyph className="mts-cr" />
           </button>
         </h3>
-        {needsOnly ? null : (
-          <CrewHeaderMenus
-            crew={crew}
-            cloud={cloudEnabled}
-            today={projectFilter === null}
-            nowMs={nowMs}
-          />
-        )}
+        {needsOnly ? null : <CrewHeaderMenus crew={crew} cloud={cloudEnabled} />}
       </div>
       {ready && bodyOpen ? (
         <div

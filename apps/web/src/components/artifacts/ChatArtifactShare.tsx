@@ -122,6 +122,7 @@ function SendCopy({
 
 /** The server builds a link from the address it was asked at, which a proxy can hide from it. */
 function shareUrl(share: MatterChatArtifactShare, origin: string | null) {
+  if (!share.slug && !share.token) return null;
   if (artifactShareOrigin(share.url)) return share.url;
   const { pathname, search } = new URL(share.fallbackUrl, "http://localhost");
   return origin ? origin + pathname + search : null;
@@ -139,7 +140,9 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [issued, setIssued] = useState<MatterChatArtifactShare | null>(null);
   const share = status.data?.share;
+  const created = share && !share.slug && share === issued;
   const hostOrigin = artifactShareOrigin(api.config.baseUrl);
   const origin = (domain && artifactShareOrigin(domain)) || hostOrigin;
   const url = share ? shareUrl(share, hostOrigin) : null;
@@ -156,13 +159,14 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
         await api.revoke(item.id);
         status.setData({ share: null });
       } else {
-        const created = await api.share(item.id, {
+        const next = await api.share(item.id, {
           expectedVersion: item.version,
           followLatest: true,
           expiresInDays: expiry === "never" ? null : Number(expiry),
           ...(slug ? { slug } : {}),
         });
-        status.setData({ share: created });
+        status.setData({ share: next });
+        setIssued(next);
       }
       setDraft(null);
       setConflict(false);
@@ -200,7 +204,12 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
               : gt`Never expires`}
           </div>
           {url ? (
-            <CopyArtifactLink key={url} url={url} />
+            <>
+              <CopyArtifactLink key={url} url={url} />
+              {created ? <p>{gt`This is the only time you can copy this link.`}</p> : null}
+            </>
+          ) : origin && !share.slug && !share.token ? (
+            <p>{gt`Matter doesn’t keep a copy of this link. To share it again, replace it.`}</p>
           ) : (
             <ShareNeedsAddress environmentId={environmentId} />
           )}

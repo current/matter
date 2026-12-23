@@ -19,7 +19,7 @@ The thread shows each full-access guest’s name beside their messages. The agen
 
 The thread shows when the link ends. After that, guests see that it has ended and can ask you for a new one. Links you made before end dates existed keep working until you stop them.
 
-Choose **Stop sharing** anytime to revoke immediately. Archiving or deleting the thread, moving it to another machine, generating a new link, or unlinking T3 Connect also ends the link.
+Choose **Stop sharing** anytime to revoke immediately. Hiding or deleting the thread, moving it to another machine, generating a new link, or unlinking T3 Connect also ends the link.
 
 ### Links from before access levels
 
