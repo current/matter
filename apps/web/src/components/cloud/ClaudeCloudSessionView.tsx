@@ -44,6 +44,7 @@ import {
 } from "../../addons/claudeCloudApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
+import { useTextareaAutosize } from "../../hooks/useTextareaAutosize.matter";
 import { measureShimmer } from "../../lib/matterShimmer";
 import { cn, randomUUID } from "../../lib/utils";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
@@ -741,6 +742,8 @@ function CloudComposer({
     session?.state === "needs_input" &&
     drawer === null &&
     !notices.some((notice) => notice.id === "pending-request");
+
+  useTextareaAutosize(textareaRef);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();

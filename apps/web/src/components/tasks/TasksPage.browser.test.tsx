@@ -139,7 +139,12 @@ function useTasksServer(initial: ReadonlyArray<Partial<MatterTask> & { title: st
       ...input,
     };
   };
-  const server = { tasks: initial.map(make), patches: [] as unknown[], moves: [] as unknown[] };
+  const server = {
+    tasks: initial.map(make),
+    patches: [] as unknown[],
+    moves: [] as unknown[],
+    refusing: false,
+  };
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
     if (!url.pathname.startsWith("/api/mattr/tasks")) return realFetch(input, init);
@@ -163,6 +168,7 @@ function useTasksServer(initial: ReadonlyArray<Partial<MatterTask> & { title: st
     }
     if (method === "PATCH") {
       server.patches.push(body);
+      if (server.refusing) return new Response(null, { status: 503 });
       server.tasks = server.tasks.map((entry) => (entry.id === id ? { ...entry, ...body } : entry));
       return json({ task: server.tasks.find((entry) => entry.id === id) });
     }
@@ -244,6 +250,33 @@ describe("TasksPage", () => {
         status: "in_progress",
         linkedThreadRef: { environmentId: "env-1", threadId: "thread-1" },
       });
+  });
+
+  it("keeps a note whose save failed and never writes an older one back", async () => {
+    using server = useTasksServer([{ title: "Ship tasks", note: "First" }]);
+    await using _screen = await render(<TasksPage />);
+    await userEvent.click(page.getByText("Ship tasks"));
+    const title = page.getByRole("textbox", { name: "Task title" });
+    const note = page.getByRole("textbox", { name: "Note" });
+
+    // The note changed on another device; the answer to this edit brings it.
+    server.tasks = server.tasks.map((entry) => ({ ...entry, note: "Changed elsewhere" }));
+    await userEvent.fill(title, "Ship the tasks");
+    await userEvent.click(note);
+    await expect.element(note).toHaveValue("Changed elsewhere");
+    await userEvent.click(title);
+    expect(server.patches).toEqual([{ title: "Ship the tasks" }]);
+
+    server.refusing = true;
+    await userEvent.fill(note, "Mine");
+    await userEvent.click(title);
+    await expect.poll(() => server.patches).toContainEqual({ note: "Mine" });
+    await expect.element(note).toHaveValue("Mine");
+
+    server.refusing = false;
+    await userEvent.click(note);
+    await userEvent.click(title);
+    await expect.poll(() => server.tasks[0]?.note).toBe("Mine");
   });
 
   it("shows the board and moves a card to the next column from the keyboard", async () => {

@@ -22,7 +22,7 @@ type Reach = "connecting" | "none" | "this-device" | "off" | "refused" | "offlin
  * Why nothing can be read from a computer. Only a lost connection reads as offline: one that is
  * still opening, turned off here, or refused says so instead.
  */
-function useComputerReach(environment: EnvironmentPresentation | null): Reach {
+export function useComputerReach(environment: EnvironmentPresentation | null): Reach {
   const { isReady, networkStatus } = useEnvironments();
   const phase = environment?.connection.phase;
   // A server that restarts is back within a moment.

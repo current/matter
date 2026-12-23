@@ -57,6 +57,7 @@ import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useTextareaAutosize } from "../../hooks/useTextareaAutosize.matter";
 import { useScrollToNewMessagesSetting } from "../../scrollToNewMessages";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import {
@@ -1310,6 +1311,8 @@ function BotComposer({
   const disabled = disabledReason !== null;
   const showStop = canCancel && isWorking;
   const replaceSendWithStop = showStop && !hasContent;
+
+  useTextareaAutosize(textareaRef);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();

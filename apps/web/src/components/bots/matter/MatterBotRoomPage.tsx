@@ -82,6 +82,7 @@ import {
 import { composerRequiresModifier } from "../../../composer-logic";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { useMatterLiveActivity } from "../../../hooks/useMatterLiveActivity";
+import { useTextareaAutosize } from "../../../hooks/useTextareaAutosize.matter";
 import { useClientSettings, useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
 import { useScrollToNewMessagesSetting } from "../../../scrollToNewMessages";
@@ -2081,6 +2082,7 @@ function RoomComposer({
     onMentioning(true);
     return () => onMentioning(false);
   }, [mentioning, onMentioning]);
+  useTextareaAutosize(input);
   const body = text.trim();
   const needsModifier = composerRequiresModifier(
     useEnvironmentSettings(environmentId, (settings) => settings.sendShortcut),

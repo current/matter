@@ -976,12 +976,9 @@ function MatterIslandActiveHost({
     }
   }
 
-  const activeHostEnvironmentId =
-    (routeTarget?.kind === "server" ? routeTarget.threadRef.environmentId : null) ??
-    primaryEnvironmentId ??
-    environmentIds[0] ??
-    null;
-  const primaryPrepared = Option.getOrNull(usePreparedConnection(activeHostEnvironmentId));
+  // Voice runs on the machine Settings > Voice configures, whichever machine's chat is open.
+  const voiceHostEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
+  const primaryPrepared = Option.getOrNull(usePreparedConnection(voiceHostEnvironmentId));
 
   const routeThreadKeyRef = useRef(routeThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes the routed thread to focus listeners
@@ -1476,7 +1473,7 @@ function MatterIslandActiveHost({
           return;
         }
         case "respond-question": {
-          await respondToUserInput({
+          const result = await respondToUserInput({
             environmentId: EnvironmentId.make(action.environmentId),
             input: {
               threadId: ThreadId.make(action.threadId),
@@ -1484,16 +1481,18 @@ function MatterIslandActiveHost({
               answers: action.answers,
             },
           });
+          if (AsyncResult.isFailure(result)) throw new Error(gt`Could not send the answer.`);
           return;
         }
         case "dismiss-question": {
-          await dismissUserInput({
+          const result = await dismissUserInput({
             environmentId: EnvironmentId.make(action.environmentId),
             input: {
               threadId: ThreadId.make(action.threadId),
               requestId: RuntimeRequestId.make(action.requestId),
             },
           });
+          if (AsyncResult.isFailure(result)) throw new Error(gt`Could not send the answer.`);
           return;
         }
       }

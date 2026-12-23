@@ -1,4 +1,5 @@
 import { matterErrorText } from "../../../addons/matterErrorText";
+import { ClipboardApiUnavailableError } from "../../../hooks/useCopyToClipboard";
 import type { CanvasExportEntry, CanvasWork, DesignFrame } from "@t3tools/contracts";
 import type { CanvasCodeFlavor } from "@t3tools/shared/matterDesign/designCanvasCode";
 import {
@@ -204,11 +205,19 @@ async function exportCombinedPdf(
 async function copySelectionAsPng(editor: CanvasEditorApi, items: readonly CanvasSelectionItem[]) {
   const nodes = exportNodes(editor, items);
   if (nodes.length === 0) return false;
-  const { exportCanvasComposite } = await import("~/components/matterDesign/lib/canvasExport");
-  // The promise form keeps the user gesture while the assets load and the image renders.
-  await navigator.clipboard.write([
+  // Browsers offer no clipboard on a plain http address.
+  const clipboard: Clipboard | undefined = navigator.clipboard;
+  if (!clipboard || typeof ClipboardItem === "undefined")
+    throw new Error(
+      m(msg("Image copying is unavailable. Use a secure browser connection or save the image.")),
+    );
+  // Safari allows a copy only within the click, so nothing is awaited before the write.
+  await clipboard.write([
     new ClipboardItem({
-      "image/png": loadCanvasAssets(editor.work.id, editor.work.assets).then((assets) =>
+      "image/png": Promise.all([
+        import("~/components/matterDesign/lib/canvasExport"),
+        loadCanvasAssets(editor.work.id, editor.work.assets),
+      ]).then(([{ exportCanvasComposite }, assets]) =>
         exportCanvasComposite(
           nodes.map(({ target, origin }) => ({ target, origin })),
           assets,
@@ -235,20 +244,31 @@ async function copySelectionAsCode(
 ) {
   const frame = editor.frame(item.frameId);
   if (!frame) return false;
-  const { canvasNodeToReact } = await import("@t3tools/shared/matterDesign/designCanvasCode");
-  await navigator.clipboard.writeText(
-    canvasNodeToReact({
-      frame,
-      layerId: item.kind === "layer" ? item.layerId : null,
-      flavor,
-      title: `${editor.work.title} / ${exportNodeLabel(editor, item)}`,
-      date: new Date(),
-      tokens: designWorkTokens(editor.work),
-      tokenModes: designTokenModes(editor.work),
-      tokenMode: exportTokenMode(editor.work, frame),
-      work: editor.work,
-    }),
+  const clipboard: Clipboard | undefined = navigator.clipboard;
+  if (!clipboard) throw new ClipboardApiUnavailableError({ target: "text" });
+  const work = editor.work;
+  const title = `${work.title} / ${exportNodeLabel(editor, item)}`;
+  const code = import("@t3tools/shared/matterDesign/designCanvasCode").then(
+    ({ canvasNodeToReact }) =>
+      canvasNodeToReact({
+        frame,
+        layerId: item.kind === "layer" ? item.layerId : null,
+        flavor,
+        title,
+        date: new Date(),
+        tokens: designWorkTokens(work),
+        tokenModes: designTokenModes(work),
+        tokenMode: exportTokenMode(work, frame),
+        work,
+      }),
   );
+  if (typeof ClipboardItem === "undefined") await clipboard.writeText(await code);
+  else
+    await clipboard.write([
+      new ClipboardItem({
+        "text/plain": code.then((text) => new Blob([text], { type: "text/plain" })),
+      }),
+    ]);
   return true;
 }
 
