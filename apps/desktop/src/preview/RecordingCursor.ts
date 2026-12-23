@@ -66,7 +66,7 @@ export function installRecordingCursor(
       height: "20",
       viewBox: "0 0 24 24",
       fill: "var(--recording-cursor-background,white)",
-      stroke: "var(--recording-cursor-primary,#2563eb)",
+      stroke: "var(--recording-cursor-primary,oklch(0.56 0.23 355))",
       "stroke-width": "2",
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
@@ -122,7 +122,10 @@ export function installRecordingCursor(
   const setTheme = (
     theme: Pick<DesktopPreviewAnnotationTheme, "primary" | "background"> | null,
   ) => {
-    agentCursor.style.setProperty("--recording-cursor-primary", theme?.primary ?? "#2563eb");
+    agentCursor.style.setProperty(
+      "--recording-cursor-primary",
+      theme?.primary ?? "oklch(0.56 0.23 355)",
+    );
     agentCursor.style.setProperty("--recording-cursor-background", theme?.background ?? "white");
   };
   let lastKeyLabel: string | null = null;
