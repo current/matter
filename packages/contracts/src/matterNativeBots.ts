@@ -488,6 +488,8 @@ export const MatterBotMessageRequest = Schema.Struct({
    * one. Absent: typed, and sent as before.
    */
   source: Schema.optionalKey(Schema.Literal("voice")),
+  /** A typed message for one of the bot's topics. Absent, or on an older host: Main. */
+  topicId: Schema.optionalKey(ThreadId),
 });
 export type MatterBotMessageRequest = typeof MatterBotMessageRequest.Type;
 /** The request a spoken message was refused for, and the chat that asks. */

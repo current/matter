@@ -163,6 +163,12 @@ export const matterBotsApi = {
       },
       ...(signal ? { signal } : {}),
     }),
+  /** A user's note for the bot, in the topic it is about or in Main. */
+  note: (config: MatterApiConfig, id: string, text: string, topicId?: ThreadId) =>
+    matterApiRequest<MatterBotMessageResult>(config, path(id, "/message"), {
+      method: "POST",
+      body: { text, clientNonce: randomUUID(), ...(topicId ? { topicId } : {}) },
+    }),
   /**
    * What the bot's host would refuse spoken words for now: it alone sees linked machines. With
    * `after` (an answer's `version`) the host answers once that changes, or after 25 s.

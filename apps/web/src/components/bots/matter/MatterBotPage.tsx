@@ -4,6 +4,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   matterBotMainThreadId,
+  ThreadId,
   type AddonListResponse,
   type EnvironmentId,
   type MatterBotMemoryOwnerScope,
@@ -364,7 +365,7 @@ export function MatterBotPage({
   );
   // "Give back with a note…": control is back first, then the note goes to the bot's chat.
   const sendNote = (noteConfig: MatterApiConfig, id: string, note: string) =>
-    matterBotsApi.message(noteConfig, id, note).then(
+    matterBotsApi.note(noteConfig, id, note, topic ? ThreadId.make(topic) : undefined).then(
       () => undefined,
       (error: unknown) =>
         toastManager.add({
