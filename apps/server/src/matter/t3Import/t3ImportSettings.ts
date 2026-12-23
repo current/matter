@@ -101,7 +101,7 @@ function someString(value: unknown, matches: (text: string) => boolean): boolean
  * Accounts Matter doesn't have yet, without their saved keys. One that keeps its files in
  * T3 Code's folder stays behind, or running it here would write there.
  */
-export function carriedProviderInstances(
+function carriedProviderInstances(
   source: unknown,
   current: ServerSettings["providerInstances"],
   isInT3Home: (text: string) => boolean,
@@ -131,7 +131,7 @@ export function carriedProviderInstances(
 }
 
 /** T3 Code's choices for every setting the user hasn't changed in Matter. */
-export function carriedSettingsPatch(
+function carriedSettingsPatch(
   source: Readonly<Record<string, unknown>>,
   current: ServerSettings,
   isInT3Home: (text: string) => boolean,
