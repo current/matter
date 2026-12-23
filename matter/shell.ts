@@ -3,6 +3,9 @@ import type { Plugin } from "vite-plus";
 import { isMatterHighlightsSource, scopeMatterHighlights } from "./highlights";
 import { bucketSelectorLists } from "./selectorBuckets";
 
+const CLASSIC_SIDEBAR_PARTS =
+  /\/apps\/web\/src\/components\/(?:sidebar\/SidebarProjectScopeMenu|VirtualizedComboboxList)\.tsx$/;
+
 // Loads the Matter shell stylesheet after the app's own CSS, from the web entry, so no upstream
 // file imports it. The UI font and composer appearance calls go first in the entry's body (imports
 // are hoisted), so saved picks apply before the first render. Tests skip it, like the rebrand.
@@ -33,6 +36,16 @@ export function matterShellPlugin(): Plugin[] {
       transform(code, id) {
         if (process.env.VITEST || !isMatterHighlightsSource(id)) return null;
         return { code: scopeMatterHighlights(code).css, map: null };
+      },
+    },
+    {
+      name: "matter:classic-sidebar",
+      // Only upstream's sidebar body uses these at start, and builds drop that body. Without this
+      // the bundler keeps their list library in the first download for the import's sake.
+      apply: "build",
+      transform(code, id) {
+        if (process.env.VITEST || !CLASSIC_SIDEBAR_PARTS.test(id)) return null;
+        return { code, map: null, moduleSideEffects: false };
       },
     },
     {

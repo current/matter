@@ -59,7 +59,7 @@ import {
 import { BotLibrarySwitch, BotStage, BotStageNote, type BotLibraryView } from "./chat/BotStage";
 import { useBotStageState, type BotStageSegment } from "./chat/botStageState";
 import { MatterBotArtifacts } from "./MatterBotArtifacts";
-import { ArtifactOwnerContext } from "./MatterArtifactRoutine";
+import { ArtifactOwnerContext } from "./artifactOwnerContext";
 import { MatterBotAssignments } from "./MatterBotAssignments";
 import { MatterBotChatView } from "./chat/MatterBotChatView";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";

@@ -12,7 +12,7 @@ import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-rou
 import { T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
-import ChatView from "./ChatView";
+import { ChatView } from "./chatViewSlot";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";

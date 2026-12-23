@@ -2,7 +2,7 @@ import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-stat
 import {
   matterBotLiveFace,
   type MatterBotAvatarState,
-} from "@t3tools/client-runtime/matter/bot-avatar";
+} from "@t3tools/client-runtime/matter/bot-avatar/motion";
 import type { MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import type { useGT } from "gt-react";

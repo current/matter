@@ -13,7 +13,8 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { lazy, Suspense, use, useRef, useState, type ReactNode } from "react";
-import { ArtifactOwnerContext, MatterArtifactRoutine } from "./MatterArtifactRoutine";
+import { ArtifactOwnerContext } from "./artifactOwnerContext";
+import { MatterArtifactRoutine } from "./MatterArtifactRoutine";
 import { MatterArtifactComparison } from "./MatterArtifactComparison";
 import { useArtifactRecovery } from "./MatterArtifactConflict";
 import { MatterArtifactFeedback } from "./MatterArtifactFeedback";

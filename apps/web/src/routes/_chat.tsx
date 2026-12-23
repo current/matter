@@ -1,13 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
-import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
-import { MatterIslandHost } from "../island/MatterIslandHost";
-import { ClaudeCloudModalHost } from "../components/cloud/ClaudeCloudModal";
-import { MatterDesignEventBridge } from "../components/matterDesign/useCanvasLibrary";
-import { MatterThreadRecapHost } from "../components/chat/MatterThreadRecap.matter";
-import { MatterNewBotHost } from "../components/bots/matter/MatterNewBotDialog";
-import { MatterNewRoomHost } from "../components/bots/matter/MatterBotRoomSettings";
+import { MatterChatHosts } from "../components/MatterChatHosts";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
@@ -30,13 +24,7 @@ function ChatRouteLayout() {
         <Outlet />
       )}
       {modalOpen ? <Outlet /> : null}
-      <GlobalVoiceInputIndicator hidden={modalOpen} />
-      <MatterIslandHost />
-      <ClaudeCloudModalHost />
-      <MatterDesignEventBridge />
-      <MatterThreadRecapHost />
-      <MatterNewBotHost />
-      <MatterNewRoomHost />
+      <MatterChatHosts modalOpen={modalOpen} />
     </>
   );
 }

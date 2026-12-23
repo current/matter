@@ -8,10 +8,10 @@ import { crewRows } from "../../sidebar/matter/matterBots.logic";
 import { useBotsState } from "../botsStore";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
-import { openMatterNewRoom } from "./MatterBotRoomSettings";
+import { openMatterNewRoom } from "./matterNewRoomStore";
 import { matterBotLink, useMatterBotRoster } from "./matterBotHosts";
 import { useBotInbox } from "./inbox/botInbox";
-import { openMatterBotQuickChat } from "./inbox/MatterBotQuickChat";
+import { openMatterBotQuickChat } from "./inbox/matterBotQuickChatStore";
 import { useBotPins } from "./useBotPins";
 
 /** "New bot", the bots' inbox, Fleet health and "Message <bot>" for each Matter Bot, while the add-on is on. */

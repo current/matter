@@ -8,7 +8,7 @@ import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
-import { MatterBotCardRow } from "../bots/matter/cards/MatterBotCard";
+import { MatterBotCardRow } from "../bots/matter/cards/MatterBotCardRow";
 import { isMatterBotCardToolItem } from "../bots/matter/cards/matterBotCardEntry";
 import { MATTER_SUBAGENT_ROWS } from "./MatterSubagentRows.matter";
 import { MatterSubagentBatch } from "./MatterSubagentBatch.matter";

@@ -25,7 +25,7 @@ import type { MatterApiConfig } from "../../addons/matterApi";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { openMatterThreadRecap } from "../chat/MatterThreadRecap.matter";
+import { openMatterThreadRecap } from "../chat/matterThreadRecapStore";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";

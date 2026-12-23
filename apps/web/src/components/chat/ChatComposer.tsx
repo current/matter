@@ -241,10 +241,10 @@ import { useMatterDictationGlowSetting } from "../../matterDictationGlow";
 import { MatterDictationCancel, MatterDictationGlow } from "./MatterDictationGlow.matter";
 import { ComposerVoiceModeButton } from "./ComposerVoiceModeButton";
 import {
-  MatterVoiceChatOrb,
-  useVoiceChatOrbPresence,
   MatterVoiceComposerControls,
-} from "../../island/voiceOrb/MatterVoiceChatOrb";
+  useVoiceChatOrbPresence,
+  VoiceChatOrb,
+} from "../../island/voiceOrb/voiceComposer";
 import { openThreadVoiceMode } from "../../island/voiceAssistantStore";
 import { useVoiceModeReady } from "../../island/useVoiceModeReady";
 import { useIsVoiceModeHost, voiceModeThreadKey } from "../../island/voiceModeHost";
@@ -5295,7 +5295,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ) : null}
       <div className="relative">
         {voiceOrbPresence !== "gone" ? (
-          <MatterVoiceChatOrb
+          <VoiceChatOrb
             leaving={voiceOrbPresence === "leaving"}
             onDockedChange={props.onVoiceDockedChange}
             thread={

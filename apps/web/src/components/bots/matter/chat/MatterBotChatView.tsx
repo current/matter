@@ -12,6 +12,10 @@ import {
   MatterBotLiveComputerCtx,
   type MatterBotChatIdentity,
 } from "./botChatPresentation";
+import { BotTypingRow } from "./BotTypingRow";
+import { BotTypingRowSlot } from "./botTypingRowSlot";
+
+BotTypingRowSlot.provide(BotTypingRow);
 
 /**
  * A native bot's chat: upstream's ChatView, drawn as a messenger. The presentation context turns

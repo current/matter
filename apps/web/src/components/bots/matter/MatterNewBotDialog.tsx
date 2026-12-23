@@ -22,6 +22,8 @@ import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
+import { useOpenAfterMount } from "../../../lib/matterOnDemand";
+
 import {
   MatterApiError,
   matterApiConfigFor,
@@ -121,17 +123,18 @@ function hasModelAccess(id: EnvironmentId, sessionId: string | null, config: Mat
   );
 }
 
-/** Mounted once in the chat layout; renders nothing while the add-on is off or the sheet is shut. */
+/** Mounted once in the chat layout, the first time the sheet opens; nothing while the add-on is off. */
 export function MatterNewBotHost() {
   const enabled = useIsAddonEnabled("matter-bots");
   const isOpen = useMatterNewBotOpen();
+  const open = useOpenAfterMount(isOpen !== null);
   const connected = useConnectedEnvironmentIds();
   const primary = usePrimaryEnvironmentId();
   const others = connected.filter((id) => id !== primary);
   const fallbackHost = useDefaultBotHost(enabled && primary ? [primary, ...others] : others);
   if (!enabled && others.length === 0) return null;
   return (
-    <Dialog open={!!isOpen} onOpenChange={(next) => setMatterNewBotOpen(next)}>
+    <Dialog open={open} onOpenChange={(next) => setMatterNewBotOpen(next)}>
       <DialogPopup className="max-w-2xl" data-matter-new-bot="">
         {isOpen ? (
           <NewBotForm

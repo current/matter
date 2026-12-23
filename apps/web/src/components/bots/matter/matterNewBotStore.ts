@@ -1,6 +1,13 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
+import { preloadChunk } from "../../../lib/chunkReloadGuard";
+
+/** Fetches the dialog's code while the pointer is still on its way to it. */
+export function preloadMatterNewBot() {
+  preloadChunk(() => import("./MatterNewBotDialog"));
+}
+
 let open: { hostId?: EnvironmentId } | null = null;
 const listeners = new Set<() => void>();
 

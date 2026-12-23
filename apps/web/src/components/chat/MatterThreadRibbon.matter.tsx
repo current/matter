@@ -57,7 +57,7 @@ import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
 import { MatterCommitMoreItems } from "./MatterCommitMoreItems.matter";
 import type { MatterCommitMenuHandle } from "./matterCommitMenu.matter";
-import { openMatterThreadRecap } from "./MatterThreadRecap.matter";
+import { openMatterThreadRecap } from "./matterThreadRecapStore";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import { MatterDesignRibbonItem } from "../matterDesign/matterDesignEntry";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";

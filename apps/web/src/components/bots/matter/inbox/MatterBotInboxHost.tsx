@@ -8,6 +8,7 @@ import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { getClientSettings } from "../../../../hooks/useSettings";
 import { islandHandlesThreadBanners } from "../../../../island/islandNotifications";
+import { onDemand, useOnceWanted } from "../../../../lib/matterOnDemand";
 import { usePrimaryEnvironmentId } from "../../../../state/environments";
 import {
   hasDesktopNotifications,
@@ -19,21 +20,25 @@ import { toastManager } from "../../../ui/toast";
 import { useMatterBotHostIds, type NativeCrewBot } from "../matterBotHosts";
 import { botNotifyLevel, type BotInboxItem, useBotInbox } from "./botInbox";
 import { retainBotInbox } from "./botInboxStore";
-import { botInboxChatLink, botInboxItemTitle } from "./MatterBotInbox";
+import { botInboxChatLink, botInboxItemTitle } from "./botInboxMeta";
 import { matterBotBadgeBase, setMatterBotBadge } from "./matterBotBadge";
-import { isMatterBotQuickChatOpen, MatterBotQuickChat } from "./MatterBotQuickChat";
+import { isMatterBotQuickChatOpen, useMatterBotQuickChatKey } from "./matterBotQuickChatStore";
+
+const QuickChat = onDemand(() =>
+  import("./MatterBotQuickChat").then((module) => module.MatterBotQuickChat),
+);
 
 /** Holds each bot computer's inbox live, notifies by each bot's setting, and hosts quick chat. */
 export function MatterBotInboxHost() {
   const ids = useMatterBotHostIds();
-  if (ids.length === 0) return null;
+  const quickChat = useOnceWanted(useMatterBotQuickChatKey() !== null);
   return (
     <>
       {ids.map((environmentId) => (
         <RetainInbox key={environmentId} environmentId={environmentId} />
       ))}
-      <BotNotifier />
-      <MatterBotQuickChat />
+      {ids.length > 0 ? <BotNotifier /> : null}
+      {quickChat ? <QuickChat /> : null}
     </>
   );
 }

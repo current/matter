@@ -55,9 +55,9 @@ import {
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../../lib/matterPresence";
+import { onDemand, useLoadedAfterFirstScreen } from "../../../lib/matterOnDemand";
 import { AgentElapsed } from "../../chat/AgentElapsed";
 import { usePhoneCallStatusText } from "../../chat/MatterPhoneCallRow.matter";
-import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
 import { MatterLiveText } from "../MatterLiveText";
 import {
   HostPressureDetails,
@@ -383,6 +383,10 @@ function percentTone(percent: number): "warn" | "critical" | undefined {
   return percent >= 90 ? "critical" : percent >= 75 ? "warn" : undefined;
 }
 
+const ContextDetails = onDemand(() =>
+  import("../../chat/ThreadDetailsUsage").then((module) => module.ThreadDetailsContext),
+);
+
 /** How full the chat's context window is, opening the details card's own Context row. */
 function ContextItem({
   threadKey,
@@ -394,6 +398,7 @@ function ContextItem({
   leaving: boolean;
 }) {
   const gt = useGT();
+  useLoadedAfterFirstScreen(ContextDetails);
   const [kept, setKept] = useState(usage);
   if (!leaving && kept !== usage) setKept(usage);
   const activeUsage = leaving ? kept : usage;
@@ -410,7 +415,7 @@ function ContextItem({
       }
     >
       <div className="msb-pop-pad">
-        <ThreadDetailsContext usage={activeUsage} />
+        <ContextDetails usage={activeUsage} />
       </div>
     </PopoverItem>
   );
