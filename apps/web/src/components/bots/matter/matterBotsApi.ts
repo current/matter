@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import {
   MatterBotVoiceRefusal,
   MatterBotAssignments,
@@ -319,7 +320,7 @@ export function isSharedMemoryUnsupported(error: unknown) {
 }
 
 export function matterBotErrorMessage(error: unknown): string {
-  return isMatterApiError(error) ? (error.detail ?? error.message) : String(error);
+  return formatMatterError(error);
 }
 
 /** Bumped after every write, so open views refetch what they show. */

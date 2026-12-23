@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import {
   CANVAS_MAX_PAGE_DIVIDERS,
   CANVAS_MAX_PAGES,
@@ -38,7 +39,7 @@ export function useCanvasPageActions(
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
   const attempt = async (operation: CanvasPageChangeInput["operation"]) => {
     try {

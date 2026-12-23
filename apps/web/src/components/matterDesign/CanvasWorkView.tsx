@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { ThreadId } from "@t3tools/contracts";
 import { designWorkWithTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useNavigate } from "@tanstack/react-router";
@@ -161,7 +162,7 @@ export default function CanvasWorkView({
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
   const exportJson = async () => {
     try {
@@ -199,7 +200,7 @@ export default function CanvasWorkView({
           )}`,
         failure: (cause) => ({
           title: gt`Export failed`,
-          description: cause instanceof Error ? cause.message : undefined,
+          description: formatMatterError(cause),
         }),
       },
     );

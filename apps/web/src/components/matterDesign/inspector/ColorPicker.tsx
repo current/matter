@@ -1,4 +1,5 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronDownIcon, CopyIcon } from "lucide-react";
@@ -335,7 +336,7 @@ function CopyColorButton({ format, text }: { format: string; text: string }) {
       toastManager.add({
         type: "error",
         title: gt`Copy failed`,
-        description: cause.message,
+        description: formatMatterError(cause),
       }),
   });
   const label = isCopied ? gt`Copied ${{ value0: format }}` : gt`Copy as ${{ format }}`;

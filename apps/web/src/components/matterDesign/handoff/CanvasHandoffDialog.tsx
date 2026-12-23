@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
@@ -234,7 +235,7 @@ function CanvasHandoffForm({
       toastManager.add({
         type: "error",
         title: gt`Could not hand off the design`,
-        description: outcome.error instanceof Error ? outcome.error.message : undefined,
+        description: formatMatterError(outcome.error),
       });
       return;
     }

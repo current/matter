@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type {
   CanvasPage,
   CanvasWork,
@@ -406,7 +407,7 @@ export function CanvasEditorProvider({
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
 
   /**
@@ -635,7 +636,7 @@ export function CanvasEditorProvider({
       runCanvasJob(gt`Adding image…`, job, {
         failure: (cause) => ({
           title: gt`Could not save the change. Retry before leaving.`,
-          description: cause instanceof Error ? cause.message : undefined,
+          description: formatMatterError(cause),
         }),
       }),
     changeComponents: (operation) => {

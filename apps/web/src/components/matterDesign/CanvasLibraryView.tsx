@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type {
   CanvasFolder,
   CanvasListInput,
@@ -314,7 +315,7 @@ export default function CanvasLibraryView() {
     toastManager.add({
       type: "error",
       title: failedTitle,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
   const action = async (failedTitle: string, run: () => Promise<unknown>) => {
     if (busy) return;

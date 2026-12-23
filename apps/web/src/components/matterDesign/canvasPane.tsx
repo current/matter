@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { CanvasWork } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -39,7 +40,7 @@ export function showCanvasArchiveUndo(
       toastManager.add({
         type: "error",
         title: input.failedTitle,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: formatMatterError(cause),
       });
       return false;
     }
@@ -184,7 +185,7 @@ export function useCanvasWorkArchiving(workId: string, reload: () => Promise<unk
       toastManager.add({
         type: "error",
         title: gt`Could not save the change. Retry before leaving.`,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: formatMatterError(cause),
       });
     }
   };
@@ -254,7 +255,7 @@ function CanvasWorkTitle({
             toastManager.add({
               type: "error",
               title: gt`Could not save the change. Retry before leaving.`,
-              description: cause instanceof Error ? cause.message : undefined,
+              description: formatMatterError(cause),
             });
             throw cause;
           }

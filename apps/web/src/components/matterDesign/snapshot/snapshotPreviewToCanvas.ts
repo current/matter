@@ -1,4 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { CanvasWork, PreviewSnapshot, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { previewSnapshotCaptureExpression } from "@t3tools/shared/matterDesign/previewSnapshotCapture";
 import { msg } from "gt-react";
@@ -87,7 +88,7 @@ export async function snapshotPreviewToCanvas(input: {
     toastManager.add({
       type: "error",
       title: m(msg("Could not snapshot the page")),
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
   };
   const webview = previewWebview(input.runtimeTabId);

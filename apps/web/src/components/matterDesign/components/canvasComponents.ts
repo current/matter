@@ -1,4 +1,5 @@
 // What the editor needs to know about components: which one a selected layer is the main of or an
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 // instance of, its overrides, the work's components grouped into sets, and a fresh instance to
 // insert. Writes go through `changeComponents`; the server refreshes every instance after them.
 
@@ -226,7 +227,7 @@ export function useComponentChange(workId: string) {
       toastManager.add({
         type: "error",
         title: gt`Could not save the component`,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: formatMatterError(cause),
       });
       return false;
     }

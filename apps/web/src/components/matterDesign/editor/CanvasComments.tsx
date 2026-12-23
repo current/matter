@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { CanvasCommentChangeInput, CanvasCommentThread, ThreadId } from "@t3tools/contracts";
 import {
   useEffect,
@@ -158,7 +159,7 @@ export function useCanvasCommentActions() {
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
   /** Saves one change and publishes the new work; throws on failure. */
   const change = async (operation: CommentOperation) => {

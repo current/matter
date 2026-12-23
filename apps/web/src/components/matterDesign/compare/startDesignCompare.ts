@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -143,7 +144,7 @@ export async function startDesignCompare(input: {
   try {
     image = await renderFrame(input.work, frame, input.api);
   } catch (cause) {
-    fail(m(msg("Couldn't render the frame")), cause instanceof Error ? cause.message : undefined);
+    fail(m(msg("Couldn't render the frame")), formatMatterError(cause));
     return false;
   }
   const tabId = await openLivePage(threadRef, url, {

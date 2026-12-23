@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { RunId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, useLocale, plural, part } from "gt-react";
@@ -134,7 +135,7 @@ export function CanvasTurnCard({
         toastManager.add({
           type: "error",
           title: gt`Could not save the change. Retry before leaving.`,
-          ...(cause instanceof Error ? { description: cause.message } : {}),
+          description: formatMatterError(cause),
         });
       });
     setRestoring(false);

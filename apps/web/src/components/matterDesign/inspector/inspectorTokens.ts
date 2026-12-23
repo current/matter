@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import {
   CANVAS_TOKEN_KINDS,
   type CanvasToken,
@@ -111,7 +112,7 @@ export function useTokenActions(work: CanvasWork) {
     toastManager.add({
       type: "error",
       title: gt`Could not save the tokens`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: formatMatterError(cause),
     });
   };
   const apply = async (
@@ -148,7 +149,7 @@ export function useTokenActions(work: CanvasWork) {
         toastManager.add({
           type: "error",
           title: gt`Could not import the project's tokens`,
-          description: cause instanceof Error ? cause.message : undefined,
+          description: formatMatterError(cause),
         });
       }
     },

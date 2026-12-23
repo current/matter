@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { CanvasFolder, ProjectId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { FolderIcon, PaletteIcon } from "lucide-react";
@@ -77,9 +78,10 @@ export function CanvasResourceDialog({
               .then(onClose)
               .catch((cause: unknown) =>
                 setError(
-                  cause instanceof Error
-                    ? cause.message
-                    : gt`Could not save the change. Retry before leaving.`,
+                  formatMatterError(
+                    cause,
+                    gt`Could not save the change. Retry before leaving.`,
+                  ),
                 ),
               )
               .finally(() => setBusy(false));

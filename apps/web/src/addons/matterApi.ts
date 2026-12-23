@@ -1,4 +1,5 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -165,7 +166,7 @@ export async function matterApiRequest<A>(
       status: response.status,
       code,
       detail,
-      message: detail ? `${code}: ${detail}` : code,
+      message: formatMatterError({ status: response.status, code, detail }),
       body,
     });
   }
