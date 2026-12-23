@@ -23,7 +23,7 @@ interface TranscriptMessage {
   readonly text: string;
   readonly at: string;
   readonly cut?: true;
-  /** Words still being heard when Voice stopped; kept on this device only, marked unsent. */
+  /** Words that reached nobody; kept on this device only, marked unsent. */
   readonly lost?: true;
 }
 
@@ -142,6 +142,7 @@ function scheduleSave(threadId: string, message: TranscriptMessage) {
     setTimeout(() => {
       saveTimers.delete(key);
       const latest = byThread.get(threadId)?.find((item) => item.id === message.id) ?? message;
+      if (latest.lost) return;
       void request(threadId, "/api/mattr/voice-assistant/thread-transcript", {
         method: "POST",
         body: JSON.stringify({ threadId, message: latest }),
@@ -274,7 +275,9 @@ async function load(environmentId: string, threadId: string) {
 
 /** A cut reply or lost words end where they stopped, with a note saying so. */
 function cutText(text: string, note: string): string {
-  return `${text.trim().replace(/[\s.,;:!?…]+$/u, "")}…\n\n*${note}*`;
+  const words = text.trim();
+  const shown = /[.!?]$/u.test(words) ? words : `${words.replace(/[\s,;:…]+$/u, "")}…`;
+  return `${shown}\n\n*${note}*`;
 }
 
 interface Notes {

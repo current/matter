@@ -25,6 +25,7 @@ import type {
 import { isVoiceAssent } from "../../../../matter/voice-assistant/voiceAssent";
 import { MATTER_VOICE_ENDPOINTS } from "../../../../packages/contracts/src/matterVoiceSession";
 import { matterApiFetch } from "../addons/matterApi";
+import { matterErrorText } from "../addons/matterErrorText";
 import { readPrimaryEnvironmentId } from "../state/environments";
 import { getIslandSettings } from "./islandSettingsStore";
 import { asMatterApiConfig } from "./voiceApiConfig";
@@ -609,7 +610,7 @@ async function sayOwedTalkLine(): Promise<void> {
   }
 }
 
-/** Words Talk kept from the bot: they stay in the chat, marked Not sent, on this device only. */
+/** Words that reached nobody: they stay in the chat, marked Not sent, on this device only. */
 function keepUnsentWords(text: string): void {
   appendTurn({ role: "user", text, unsent: true });
   emit({ liveTranscript: "" });
@@ -726,7 +727,7 @@ function isMicPermissionError(error: unknown): boolean {
   );
 }
 
-function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): void {
+function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): string {
   const entry: IslandVoiceAssistantTurn = {
     id: nextTurnId(),
     timestamp: Date.now(),
@@ -734,6 +735,7 @@ function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): v
   };
   const nextTurns = [...state.recentTurns, entry].slice(-MAX_RECENT_TURNS);
   emit({ recentTurns: nextTurns });
+  return entry.id;
 }
 
 /**
@@ -800,13 +802,15 @@ function idlePhaseForMode(): IslandVoiceAssistantState["phase"] {
 }
 
 function buildHistoryForRequest(): ReadonlyArray<VoiceAssistantHistoryMessage> {
-  return state.recentTurns.slice(-MAX_RECENT_TURNS).map((turn) => ({
-    role: turn.role === "user" ? "user" : "assistant",
-    text: turn.text,
-    ...(turn.toolResults && turn.toolResults.length > 0
-      ? { toolSummary: turn.toolResults.map((r) => `${r.tool}: ${r.summary}`).join("; ") }
-      : {}),
-  }));
+  return state.recentTurns
+    .filter((turn) => !turn.unsent)
+    .map((turn) => ({
+      role: turn.role === "user" ? "user" : "assistant",
+      text: turn.text,
+      ...(turn.toolResults && turn.toolResults.length > 0
+        ? { toolSummary: turn.toolResults.map((r) => `${r.tool}: ${r.summary}`).join("; ") }
+        : {}),
+    }));
 }
 
 function shouldSpeakReply(
@@ -2245,6 +2249,7 @@ async function startVadCapture(): Promise<void> {
 /** Listening is over until Retry; the session stays open and says what went wrong. */
 function captureFailed(message: string, cause: unknown): void {
   finishUserSpeech();
+  if (state.liveTranscript) keepUnsentWords(state.liveTranscript);
   vadCapture = null;
   emit({
     handsFreeActive: false,
@@ -2798,7 +2803,7 @@ export async function submitVoiceAssistantUtterance(
   }
 
   const history = buildHistoryForRequest();
-  appendTurn({ role: "user", text: utterance });
+  const said = appendTurn({ role: "user", text: utterance });
   const enteredThinking = state.phase !== "thinking";
   emit({
     phase: "thinking",
@@ -2891,10 +2896,16 @@ export async function submitVoiceAssistantUtterance(
     });
     return turnResult;
   } catch (error) {
+    // `postTurn` never got an answer, so the words count as not sent.
+    const unreachable = error instanceof Error && error.cause instanceof TypeError;
+    if (unreachable)
+      emit({
+        recentTurns: state.recentTurns.map((turn) =>
+          turn.id === said ? { ...turn, unsent: true as const } : turn,
+        ),
+      });
     if (controller.signal.aborted || turnId !== activeTurnCounter) return null;
-    const message =
-      error instanceof Error && error.message ? error.message : "Voice assistant request failed.";
-    turnFailed(message);
+    turnFailed(unreachable ? error.message : matterErrorText(error));
     return null;
   } finally {
     if (activeAbortController === controller) activeAbortController = null;
@@ -3040,10 +3051,11 @@ async function submitRelayedUtterance(
     });
   } catch (error) {
     relayJobs.delete(controller);
+    if (controller.signal.aborted || talkSession !== session) return null;
+    keepUnsentWords(utterance);
     if (!isCurrent()) return null;
-    const message =
-      error instanceof Error && error.message ? error.message : m(msg("The message wasn't sent."));
-    emit({ phase: "error", statusLabel: null, error: message, relayStatus: null });
+    emit({ relayStatus: null });
+    turnFailed(matterErrorText(error, m(msg("The message wasn't sent."))));
     return null;
   } finally {
     if (turnId === activeTurnCounter) activeTurnRunning = false;

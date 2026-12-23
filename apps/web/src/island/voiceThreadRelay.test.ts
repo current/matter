@@ -714,6 +714,19 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(unsent.map((turn) => turn.text).toSorted()).toEqual(["deploy it", "now"]);
   });
 
+  it("keeps words the bot's host never got, and the session with them", async () => {
+    connect({ spoken: [] });
+    const send = vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")));
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    expect(getVoiceAssistantState()).toMatchObject({
+      relayStatus: null,
+      recentTurns: [{ text: "deploy it", unsent: true }],
+    });
+    expect(getVoiceAssistantState().error).not.toContain("fetch");
+  });
+
   it("keeps the words and says where to answer when the bot's host refuses them", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     connect({ spoken });
