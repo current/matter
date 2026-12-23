@@ -106,7 +106,7 @@ export function VoiceOrbOverlay(props: {
       {snapshot.exception ? (
         <VoiceExceptionLine
           exception={snapshot.exception}
-          singleLine
+          compact
           className="ps-1"
           onAction={() =>
             snapshot.exception?.action && props.onAction(snapshot.exception.action.id)

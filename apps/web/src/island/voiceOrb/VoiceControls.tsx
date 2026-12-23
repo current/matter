@@ -83,8 +83,8 @@ export function VoiceEndButton(props: { readonly onEnd: () => void; readonly cla
 export function VoiceExceptionLine(props: {
   readonly exception: VoiceException;
   readonly onAction: () => void;
-  /** One line, where the line's room is fixed. */
-  readonly singleLine?: boolean;
+  /** Two lines at most, sized for the fixed room under the orb. */
+  readonly compact?: boolean;
   readonly className?: string;
 }) {
   const { exception } = props;
@@ -105,8 +105,8 @@ export function VoiceExceptionLine(props: {
       />
       <p
         className={cn(
-          "min-w-0 flex-1 text-foreground",
-          props.singleLine ? "truncate" : "line-clamp-2",
+          "line-clamp-2 min-w-0 flex-1 text-foreground",
+          props.compact && "text-sm/4.5",
         )}
       >
         {exception.text}
@@ -117,7 +117,7 @@ export function VoiceExceptionLine(props: {
           onClick={props.onAction}
           className={cn(
             "shrink-0 cursor-pointer rounded-full px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-            props.singleLine ? "h-6" : "h-7",
+            props.compact ? "h-6" : "h-7",
             exception.tone === "neutral"
               ? "bg-muted text-foreground hover:bg-accent"
               : "bg-foreground text-background hover:bg-foreground/85",

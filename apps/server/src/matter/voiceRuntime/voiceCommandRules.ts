@@ -182,6 +182,9 @@ export function routeVoiceCommand(
     if (/\.(com|org|dev|io|net)\b|^https?:/.test(target)) return null;
     const match = matchVoiceAppName(target, apps);
     if (match === null || match.score < APP_MATCH_WEAK) return null;
+    // "Show me what broke" only sounds like an app; asking back is for words that open one.
+    if (match.score < APP_MATCH_STRONG && !/^(?:open|launch|switch to|focus)$/.test(verb))
+      return null;
     if (match.score < APP_MATCH_STRONG)
       return { kind: "ask", spoken: `Did you mean ${match.name}?`, suggestion: match.name };
     const focus = verb === "switch to" || verb === "focus";

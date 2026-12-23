@@ -29,7 +29,7 @@ export function timelineContentBottom(timeline: DockTimeline): number {
   let bottom = Number.NEGATIVE_INFINITY;
   for (const row of timeline.rows) bottom = Math.max(bottom, row.getBoundingClientRect().bottom);
   for (const part of timeline.footer) {
-    if (part.hasAttribute("aria-hidden")) continue;
+    if (part.hasAttribute("aria-hidden") || part.hasAttribute("data-chat-scroll-inset")) continue;
     const rect = part.getBoundingClientRect();
     if (rect.height > 0) bottom = Math.max(bottom, rect.bottom);
   }

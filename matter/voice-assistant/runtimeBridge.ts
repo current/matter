@@ -715,7 +715,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       }
       case "error":
         log("voice runtime error", { message: message.message, fatal: message.fatal === true });
-        emit({ type: "error", message: message.message });
+        if (message.code === "idle") emit({ type: "ended" });
+        else emit({ type: "error", message: message.message, fatal: message.fatal || !!global });
         if (message.fatal || global) stop();
         return;
     }
