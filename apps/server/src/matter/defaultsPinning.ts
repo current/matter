@@ -54,6 +54,11 @@ export const SERVER_DEFAULT_PINS: readonly ObjectDefaultPin[] = [
     path: ["mattrDelegationAllowPayPerUse"],
     legacyDefault: true,
   },
+  {
+    id: "prompt-suggestions-enabled-v1",
+    path: ["promptSuggestionsEnabled"],
+    legacyDefault: true,
+  },
 ];
 
 // Files created only by prior user activity or Matter state (never during clean server startup

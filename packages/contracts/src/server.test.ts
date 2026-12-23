@@ -691,7 +691,7 @@ describe("sparse ServerSettings wire encoding", () => {
       compactIdleThreads: true,
       storageCleanup: {
         ...DEFAULT_SERVER_SETTINGS.storageCleanup,
-        worktreeOnMerge: false,
+        worktreeOnMerge: true,
         logsAfterDays: 14,
       },
       observability: {
@@ -756,7 +756,7 @@ describe("sparse ServerSettings wire encoding", () => {
     expect(sparseCustom).not.toHaveProperty("projectAutoPullOverrides");
     expect(sparseCustom).not.toHaveProperty("projectAgentBrowserAccessOverrides");
     expect(sparseCustom).not.toHaveProperty("projectScriptOverrides");
-    expect(sparseCustom.storageCleanup).toEqual({ worktreeOnMerge: false, logsAfterDays: 14 });
+    expect(sparseCustom.storageCleanup).toEqual({ worktreeOnMerge: true, logsAfterDays: 14 });
     expect(sparseCustom.observability).toEqual({
       otlpTracesUrl: "https://collector.example.test/v1/traces",
     });
@@ -832,7 +832,7 @@ describe("sparse ServerSettings wire encoding", () => {
     expect(sparseBytes).toBeLessThan(legacyBytes * 0.1);
   });
 
-  it("keeps prompt suggestions off for full settings from servers that predate them", () => {
+  it("defaults prompt suggestions to off and keeps explicit opt-in values", () => {
     const { promptSuggestionsEnabled: _, ...oldServerWire } = encodeServerSettingsJson(
       DEFAULT_SERVER_SETTINGS,
     ) as Record<string, unknown>;
@@ -840,9 +840,15 @@ describe("sparse ServerSettings wire encoding", () => {
     expect(
       decodeServerSettingsUpdateResult({ _tag: "SparseServerSettings", settings: {} })
         .promptSuggestionsEnabled,
+    ).toBe(false);
+    expect(
+      decodeServerSettingsUpdateResult({
+        _tag: "SparseServerSettings",
+        settings: { promptSuggestionsEnabled: true },
+      }).promptSuggestionsEnabled,
     ).toBe(true);
-    expect(decodeSparseServerSettings({}).promptSuggestionsEnabled).toBe(true);
-    expect(DEFAULT_SERVER_SETTINGS.promptSuggestionsEnabled).toBe(true);
+    expect(decodeSparseServerSettings({}).promptSuggestionsEnabled).toBe(false);
+    expect(DEFAULT_SERVER_SETTINGS.promptSuggestionsEnabled).toBe(false);
   });
 
   it("expands CompactServerConfig with sparseSettings and modelCapabilityProfiles", () => {
