@@ -1615,7 +1615,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   fallbackToAvailableAccounts: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
+    Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   /** Matter: instances automatic account switching never moves work onto. */
   fallbackExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(

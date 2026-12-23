@@ -39,6 +39,11 @@ export const SERVER_DEFAULT_PINS: readonly ObjectDefaultPin[] = [
     path: ["storageCleanup", "worktreeOnDelete"],
     legacyDefault: true,
   },
+  {
+    id: "fallback-to-available-accounts-v1",
+    path: ["fallbackToAvailableAccounts"],
+    legacyDefault: true,
+  },
 ];
 
 // Files created only by prior user activity or Matter state (never during clean server startup

@@ -1,5 +1,7 @@
 import { deriveMatterLimitBand } from "@t3tools/client-runtime/matter/limit-band";
 import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
   type ModelSelection,
   PROVIDER_DISPLAY_NAMES,
   type ProjectId,
@@ -13,8 +15,10 @@ import { XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { type ProviderInstanceEntry, shouldShowInstanceBadge } from "../../providerInstances";
+import { useEnvironmentScope } from "../../state/session";
 import { resolveHour12 } from "../../timestampFormat";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -99,6 +103,7 @@ interface LimitBandSnapshot {
  * usage limit; `matter/composer-limit-band.css` turns the whole shelf amber while it shows.
  */
 export function MatterComposerLimitBand(props: {
+  readonly environmentId?: EnvironmentId | null;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly entries: ReadonlyArray<ProviderInstanceEntry>;
   readonly selection: ModelSelection | null;
@@ -111,6 +116,8 @@ export function MatterComposerLimitBand(props: {
   const gt = useGT();
   const locale = useLocale();
   const [dismissed, setDismissed] = useState(readDismissed);
+  const canWriteSettings = useEnvironmentScope(props.environmentId ?? null, AuthSettingsWriteScope);
+  const updateSettings = useUpdateEnvironmentSettings(props.environmentId ?? null);
   const nowMinute = useNowMinute();
   const nowMs = Date.parse(`${nowMinute}:00Z`);
   const band = deriveMatterLimitBand({
@@ -236,21 +243,38 @@ export function MatterComposerLimitBand(props: {
         ) : null}
       </span>
       {shown.target ? (
-        <button
-          type="button"
-          data-matter-limit-band-switch=""
-          onClick={() => props.onSwitch(shown.target!.instanceId, shown.target!.model)}
-        >
-          <ProviderInstanceIcon
-            driverKind={shown.target.driver}
-            displayName={shown.target.displayName}
-            accentColor={shown.target.accentColor}
-            acpRegistryAgentId={shown.target.acpRegistryAgentId}
-            acpRegistryIconUrl={shown.target.acpRegistryIconUrl}
-            iconClassName="size-3.5"
-          />
-          <MatterLiveText text={shown.target.switchLabel} hold={leaving} />
-        </button>
+        <>
+          <button
+            type="button"
+            data-matter-limit-band-switch=""
+            onClick={() => props.onSwitch(shown.target!.instanceId, shown.target!.model)}
+          >
+            <ProviderInstanceIcon
+              driverKind={shown.target.driver}
+              displayName={shown.target.displayName}
+              accentColor={shown.target.accentColor}
+              acpRegistryAgentId={shown.target.acpRegistryAgentId}
+              acpRegistryIconUrl={shown.target.acpRegistryIconUrl}
+              iconClassName="size-3.5"
+            />
+            <MatterLiveText text={shown.target.switchLabel} hold={leaving} />
+          </button>
+          {shown.blocked &&
+          !props.settings.fallbackToAvailableAccounts &&
+          props.environmentId &&
+          canWriteSettings ? (
+            <button
+              type="button"
+              data-matter-limit-band-always=""
+              onClick={() => {
+                updateSettings({ fallbackToAvailableAccounts: true });
+                props.onSwitch(shown.target!.instanceId, shown.target!.model);
+              }}
+            >
+              {gt`Always switch`}
+            </button>
+          ) : null}
+        </>
       ) : null}
       <button
         type="button"
