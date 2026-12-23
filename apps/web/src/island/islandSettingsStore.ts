@@ -18,9 +18,16 @@ import {
   type VoiceAssistantSettings,
   type VoiceTtsProvider,
 } from "../../../../matter/voice-assistant/types";
+import { hasMatterDeviceDefault } from "../../../../matter/deviceDefaults";
 import { isVoiceOrbStyle } from "../../../../matter/voice-assistant/voiceOrbState";
 
 const STORAGE_KEY = "mattr:island:settings:v1";
+
+/** This device's defaults: the Island is off only where Matter first started after that changed. */
+export const ISLAND_DEFAULTS: IslandSettings = {
+  ...DEFAULT_ISLAND_SETTINGS,
+  enabled: !hasMatterDeviceDefault("islandOff"),
+};
 
 const VALID_SHORTCUTS = new Set<IslandShortcutMode>([
   "control",
@@ -157,7 +164,7 @@ function normalizeVoiceAssistantSettings(
 /** Fields of older island designs (e.g. `showMessages`) are read past and dropped on the next write. */
 export function normalizeIslandSettings(
   raw: unknown,
-  base: IslandSettings = DEFAULT_ISLAND_SETTINGS,
+  base: IslandSettings = ISLAND_DEFAULTS,
 ): IslandSettings {
   const parsed = typeof raw === "object" && raw !== null ? (raw as Partial<IslandSettings>) : {};
   return {
@@ -183,13 +190,13 @@ export function normalizeIslandSettings(
 }
 
 function readStoredSettings(): IslandSettings {
-  if (typeof window === "undefined") return DEFAULT_ISLAND_SETTINGS;
+  if (typeof window === "undefined") return ISLAND_DEFAULTS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_ISLAND_SETTINGS;
-    return normalizeIslandSettings(JSON.parse(raw), DEFAULT_ISLAND_SETTINGS);
+    if (!raw) return ISLAND_DEFAULTS;
+    return normalizeIslandSettings(JSON.parse(raw), ISLAND_DEFAULTS);
   } catch {
-    return DEFAULT_ISLAND_SETTINGS;
+    return ISLAND_DEFAULTS;
   }
 }
 
@@ -227,11 +234,7 @@ export function updateVoiceAssistantSettings(
 }
 
 export function useIslandSettings(): IslandSettings {
-  return useSyncExternalStore(
-    subscribeIslandSettings,
-    getIslandSettings,
-    () => DEFAULT_ISLAND_SETTINGS,
-  );
+  return useSyncExternalStore(subscribeIslandSettings, getIslandSettings, () => ISLAND_DEFAULTS);
 }
 
 const GLOBAL_KEY = "matter:global-voice:v1";

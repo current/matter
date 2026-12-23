@@ -95,7 +95,7 @@ The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-
 
 ## Matter Island and voice
 
-Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it.
+Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it. Turn it on from the welcome page or Settings → General.
 
 Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhone. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
 
