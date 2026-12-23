@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Store from "../MatterBotStore.ts";
 import {
+  exceedsMatterArtifactLimit,
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   type MatterBotArtifact,
@@ -25,7 +26,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Database from "../MatterBotDatabase.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
 
-const maxContentBytes = 256 * 1024;
 const maxHistoryBytes = 64 * 1024 * 1024;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 
@@ -248,7 +248,7 @@ const make = Effect.gen(function* () {
       const contentBytes = Buffer.byteLength(content);
       // Reject text the SQLite driver would truncate or replace during UTF-8 conversion.
       if (
-        contentBytes > maxContentBytes ||
+        exceedsMatterArtifactLimit(content) ||
         [title, content].some((s) => !s.isWellFormed() || s.includes("\0"))
       ) {
         return yield* new MatterBotError({ reason: "invalid_request" });

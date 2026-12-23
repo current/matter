@@ -1,11 +1,12 @@
 import * as Publisher from "./ArtifactSharePublisher.ts";
-import type {
-  MatterChatArtifact,
-  MatterChatArtifactCreateRequest,
-  MatterChatArtifactUpdateRequest,
-  MatterChatArtifactDetail,
-  MatterChatArtifactTurn,
-  MatterChatArtifactVersion,
+import {
+  exceedsMatterArtifactLimit,
+  type MatterChatArtifact,
+  type MatterChatArtifactCreateRequest,
+  type MatterChatArtifactUpdateRequest,
+  type MatterChatArtifactDetail,
+  type MatterChatArtifactTurn,
+  type MatterChatArtifactVersion,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
@@ -176,8 +177,8 @@ const make = Effect.gen(function* () {
       input: MatterChatArtifactCreateRequest | MatterChatArtifactUpdateRequest,
       runId?: string | null,
     ) {
+      if (exceedsMatterArtifactLimit(input.content)) return yield* failure("limit");
       const bytes = Buffer.byteLength(input.content);
-      if (bytes > 262144) return yield* failure("limit");
       const timestamp = yield* now;
       const version = "expectedVersion" in input ? input.expectedVersion + 1 : 1;
       if ("kind" in input) {

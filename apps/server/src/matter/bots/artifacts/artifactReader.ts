@@ -4,6 +4,7 @@ import {
   ARTIFACT_MEDIA_POLICY,
   buildReaderArtifactDocument,
 } from "@t3tools/shared/matterArtifactDocument";
+import { foldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMark";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -25,7 +26,9 @@ const escape = (text: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const code = (source: string) => `<pre><code>${escape(source)}</code></pre>`;
+/** Source to read. Inline files are named, not spelled out: Copy and Download have them whole. */
+const code = (source: string) =>
+  `<pre><code>${escape(foldArtifactMedia(source).text)}</code></pre>`;
 
 // Emit only formatting. Even ordinary Markdown links and images must not contact another host.
 function renderNode(node: MarkdownNode): string {
@@ -87,7 +90,7 @@ function renderNode(node: MarkdownNode): string {
 
 function documentBody({ content, title }: Revision) {
   try {
-    const { children } = parseMarkdownWithMath(content);
+    const { children } = parseMarkdownWithMath(foldArtifactMedia(content).text);
     const first = children[0];
     if (
       first?.type === "heading" &&

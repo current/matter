@@ -1,4 +1,5 @@
 import {
+  exceedsMatterArtifactLimit,
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MEMORY_PATH_PATTERN,
   MatterBot,
@@ -198,7 +199,7 @@ export function validateBotArchive(input: unknown): BotArchive {
   }
   check(paths.has("identity.md") && paths.has("memory.md"));
   for (const { title, content } of artifacts) {
-    check(validField(title) && validText(content) && encoder.encode(content).length <= 256 * 1024);
+    check(validField(title) && validText(content) && !exceedsMatterArtifactLimit(content));
   }
   const scratchpad = archive.version === 2 ? (archive.scratchpad ?? []) : [];
   for (const item of scratchpad) {

@@ -39,6 +39,7 @@ import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import { ProjectService } from "../../../project/ProjectService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
@@ -403,6 +404,10 @@ it.effect("binds each artifact call to the live owner, including edits after a b
       Layer.provideMerge(
         Layer.mergeAll(
           Artifacts.layer.pipe(Layer.provide(Sqlite.layerMemory)),
+          Layer.mock(ProjectService)({ getById: () => Effect.succeedNone }),
+          Config.layerTest(process.cwd(), { prefix: "matter-bot-artifacts-" }).pipe(
+            Layer.provideMerge(NodeServices.layer),
+          ),
           liveThreadsLayer,
           Layer.mock(Store.MatterBotStore)({}),
           Layer.mock(Service.MatterBotService)({
@@ -1006,6 +1011,7 @@ it.effect("stages a new discussion artifact for its own room and keeps legacy Ma
         Artifacts.layer.pipe(Layer.provide(Sqlite.layerMemory)),
         IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
         Layer.mock(PreviewBrowser)({}),
+        Layer.mock(ProjectService)({}),
         Config.layerTest(process.cwd(), { prefix: "matter-room-mcp-" }).pipe(
           Layer.provideMerge(NodeServices.layer),
         ),

@@ -16,6 +16,7 @@ import {
 } from "../api/artifactClient";
 import { chatArtifacts } from "../api/chatArtifacts";
 import * as Option from "effect/Option";
+import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";
 import { useGT } from "gt-react-native";
 import {
   type ComponentRef,
@@ -476,6 +477,7 @@ function Editor(
       ? current
       : null;
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [sourceView] = useState(artifactSourceView);
   const kind = current?.kind ?? props.kind;
   const dirty =
     draft !== null &&
@@ -1037,7 +1039,7 @@ function Editor(
     )
       replace({ ...active, draft: { ...active.draft, ...patch } }, inputKey);
   };
-  const updateContent = (content: string) => patchDraft({ content });
+  const updateContent = (text: string) => patchDraft({ content: sourceView.edited(text) });
   const source = draft ?? shown;
   const tables =
     kind === "doc" && source && (editing || source.content.includes("|")) ? (
@@ -1170,7 +1172,7 @@ function Editor(
           header={[
             protection,
             tooLong
-              ? gt`Keep the content under 256 KB.`
+              ? gt`Keep the text under 256 KB, and under 3 MB with pictures and sound.`
               : version !== null
                 ? gt`Saving version ${{ version }} creates a new version.`
                 : null,
@@ -1207,7 +1209,7 @@ function Editor(
               spellCheck={kind === "doc"}
               selectionColor={tint}
               scrollEnabled={false}
-              value={draft.content}
+              value={sourceView.show(draft.content)}
               onChangeText={updateContent}
               style={[styles.input, code]}
             />
@@ -1243,7 +1245,7 @@ function Editor(
         />
       ) : (
         <MText selectable style={code}>
-          {shown.content}
+          {sourceView.show(shown.content)}
         </MText>
       )}
     </SavedRevision>

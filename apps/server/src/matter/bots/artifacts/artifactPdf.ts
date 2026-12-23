@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Own the Playwright launch and cancellation deadline at the Promise boundary.
 import { MAX_PDF_BYTES } from "@t3tools/shared/matterArtifactFile";
+import { exceedsMatterArtifactLimit } from "@t3tools/contracts";
 import { artifactPrintPage } from "@t3tools/shared/matterArtifactDocumentExport";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
@@ -145,7 +146,7 @@ export async function renderArtifactPdf(
       title.length > 160 ||
       !title.trim() ||
       typeof content !== "string" ||
-      Buffer.byteLength(content) > 256 * 1024 ||
+      exceedsMatterArtifactLimit(content) ||
       !content.trim() ||
       [title, content].some((text) => !text.isWellFormed() || text.includes("\0"))
     ) {

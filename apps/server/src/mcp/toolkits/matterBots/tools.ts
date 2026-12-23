@@ -11,9 +11,9 @@ import {
   MatterBotDesktopAction,
   MatterBotDesktopProgram,
   MatterBotArtifact,
-  MatterBotArtifactCreateRequest,
+  MatterBotArtifactToolCreate,
   MatterBotArtifactDetail,
-  MatterBotArtifactUpdateRequest,
+  MatterBotArtifactToolUpdate,
   MatterBotWithActivity,
   MatterBotCreateRequest,
   MatterBotMemoryFile,
@@ -31,10 +31,12 @@ import {
   ScheduledTaskUpsertSchedule,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
 import { IdAllocatorV2 } from "@t3tools/provider-core/server/IdAllocator";
 import { EventSinkV2 } from "../../../orchestration-v2/EventSink.ts";
+import { ProjectService } from "../../../project/ProjectService.ts";
 import { ServerConfig } from "../../../config.ts";
 import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import { DocumentText } from "../../../provider/DocumentText.ts";
@@ -107,6 +109,16 @@ const ProposalCardFields = {
 const artifactTool = {
   ...shared,
   dependencies: [...shared.dependencies, Artifacts.MatterBotArtifacts],
+};
+const artifactWriteTool = {
+  ...artifactTool,
+  dependencies: [
+    ...artifactTool.dependencies,
+    ServerConfig,
+    FileSystem.FileSystem,
+    Path.Path,
+    ProjectService,
+  ],
 };
 export const BotReplyFileInput = Schema.Struct({
   artifactId: Schema.optionalKey(MatterBotArtifact.fields.id),
@@ -352,10 +364,10 @@ export const MatterBotsToolkit = Toolkit.make(
     success: Schema.Union([MatterBotRememberResult, Schema.Struct(ProposalCardFields)]),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_create", {
-    ...artifactTool,
+    ...artifactWriteTool,
     description:
       "Save a bot chat artifact: ui (json-render JSON spec, instant preview), doc (Markdown), html, or react. Returns ID and version 1; use update for revisions.",
-    parameters: MatterBotArtifactCreateRequest,
+    parameters: MatterBotArtifactToolCreate,
     success: Schema.Struct({ artifact: MatterBotArtifact }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_list", {
@@ -378,13 +390,10 @@ export const MatterBotsToolkit = Toolkit.make(
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_update", {
-    ...artifactTool,
+    ...artifactWriteTool,
     description:
       "Save a new version of this bot's artifact with its full title and content. Pass the version you read as expectedVersion. If botReadOnly is true, suggest edits in chat instead. On conflict, read again and reconcile the edits.",
-    parameters: Schema.Struct({
-      artifactId: MatterBotArtifact.fields.id,
-      ...MatterBotArtifactUpdateRequest.fields,
-    }),
+    parameters: MatterBotArtifactToolUpdate,
     success: Schema.Struct({ artifact: MatterBotArtifact }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_attach_file", {

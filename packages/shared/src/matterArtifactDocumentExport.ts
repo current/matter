@@ -1,10 +1,11 @@
+import { foldArtifactMedia } from "./matterArtifactMedia.ts";
 import { MAX_TABLE_CELLS } from "./matterArtifactTable.ts";
 import { parseMarkdownWithMath } from "./markdownMath.ts";
 
 export type DocumentNode = ReturnType<typeof parseMarkdownWithMath>["children"][number];
 
 export function documentNodes(content: string) {
-  return parseMarkdownWithMath(content).children;
+  return parseMarkdownWithMath(foldArtifactMedia(content).text).children;
 }
 
 const invalidText = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
@@ -81,9 +82,10 @@ function needsStackedRows(rows: string[][], width: number) {
 
 export function artifactPrintPage(
   title: string,
-  content: string,
+  source: string,
   options?: { readonly pdf?: boolean },
 ): string {
+  const content = foldArtifactMedia(source).text;
   const pdf = options?.pdf === true;
   if (pdf) checkPdfSource(title, content);
   let cells = 0;
