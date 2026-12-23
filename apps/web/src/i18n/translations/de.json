@@ -3599,7 +3599,6 @@
   "208b09bf47d09af2": "Detached HEAD: Checke vor dem Pushen einen Branch aus.",
   "208c11b4d2ec5097": "Ei",
   "208cd56005579019": "Vorgeschlagene Routinen",
-  "2090bb974ae2d254": "Diese Adresse funktioniert nur auf diesem Gerät. Sende stattdessen eine Kopie.",
   "2095109f28cf40e5": "Videovorschau nicht verfügbar",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "20b614f675f533d3": ["", ["date"], " archiviert"],
@@ -30958,5 +30957,19 @@
   "13f12e324c9924b2": "OpenRouter-API-Schlüssel",
   "306821feca68a826": "Betreibt das Modell, das dir im Sprachmodus antwortet. Diktat und Vorlesen auf diesem Gerät nutzen denselben Schlüssel.",
   "fd64372b861751da": "OpenRouter-API-Schlüssel einfügen",
-  "f9308caf4cafaded": "Matter Island zeigt sie an der Notch statt als Banner. Das Dock-Badge zählt sie weiterhin."
+  "f9308caf4cafaded": "Matter Island zeigt sie an der Notch statt als Banner. Das Dock-Badge zählt sie weiterhin.",
+  "10c07c94093a4d82": "Die Kopie konnte nicht erstellt werden. Versuche es erneut.",
+  "f39cda35a7fa61c3": [
+    "Nur wer ",
+    ["host"],
+    " erreichen kann, kann diesen Link öffnen. Diese Personen sehen jede gespeicherte Version, auch Änderungen von Bots und Routinen. Der Zugriff endet nach 7 Tagen oder wenn du die Freigabe beendest."
+  ],
+  "edbcc263f35d904f": "Kopie senden",
+  "18a8a8d731807cb1": "Zum Teilen ist eine öffentliche Adresse nötig",
+  "3c4bb09bab2eae27": "Ein hier erstellter Link würde sich nur auf diesem Computer öffnen. Richte eine Adresse ein, die andere erreichen können, oder sende eine Kopie.",
+  "3c62fd597f8aa03a": [
+    "Nur wer ",
+    ["host"],
+    " erreichen kann, kann diesen Link öffnen. Er enthält auch künftige Änderungen, bis er abläuft oder du ihn widerrufst."
+  ]
 }

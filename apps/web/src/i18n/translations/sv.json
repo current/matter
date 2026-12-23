@@ -3586,7 +3586,6 @@
   "208b09bf47d09af2": "Frånkopplat HEAD: checka ut en gren innan du pushar.",
   "208c11b4d2ec5097": "Ägg",
   "208cd56005579019": "Föreslagna rutiner",
-  "2090bb974ae2d254": "Den här adressen fungerar bara på den här enheten. Skicka en kopia i stället.",
   "2095109f28cf40e5": "Videoförhandsvisning är inte tillgänglig",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "20b614f675f533d3": ["Arkiverade ", ["date"]],
@@ -30649,5 +30648,19 @@
   "13f12e324c9924b2": "API-nyckel för OpenRouter",
   "306821feca68a826": "Kör modellen som svarar dig i röstläget. Diktering och uppläsning på den här datorn använder samma nyckel.",
   "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter",
-  "f9308caf4cafaded": "Matter Island visar dem vid notchen i stället för som banner. Dock-märket räknar dem fortfarande."
+  "f9308caf4cafaded": "Matter Island visar dem vid notchen i stället för som banner. Dock-märket räknar dem fortfarande.",
+  "10c07c94093a4d82": "Det gick inte att skapa en kopia. Försök igen.",
+  "f39cda35a7fa61c3": [
+    "Bara de som kan nå ",
+    ["host"],
+    " kan öppna länken. De ser varje version som sparas, även ändringar från botar och rutiner. Åtkomsten upphör efter 7 dagar eller när du slutar dela."
+  ],
+  "edbcc263f35d904f": "Skicka en kopia",
+  "18a8a8d731807cb1": "Delning kräver en offentlig adress",
+  "3c4bb09bab2eae27": "En länk som skapas här skulle bara öppnas på den här datorn. Konfigurera en adress som andra kan nå eller skicka en kopia.",
+  "3c62fd597f8aa03a": [
+    "Bara de som kan nå ",
+    ["host"],
+    " kan öppna länken. Den omfattar framtida ändringar tills den går ut eller du återkallar den."
+  ]
 }

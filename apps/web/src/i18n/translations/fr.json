@@ -3637,7 +3637,6 @@
   "208b09bf47d09af2": "HEAD détachée : basculez sur une branche avant de pousser.",
   "208c11b4d2ec5097": "Œuf",
   "208cd56005579019": "Routines suggérées",
-  "2090bb974ae2d254": "Cette adresse fonctionne uniquement sur cet appareil. Envoyez plutôt une copie.",
   "2095109f28cf40e5": "Aperçu vidéo indisponible",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "20b614f675f533d3": ["Archivé le ", ["date"]],
@@ -31004,5 +31003,19 @@
   "13f12e324c9924b2": "Clé API OpenRouter",
   "306821feca68a826": "Fait fonctionner le modèle qui vous répond en mode vocal. La dictée et la lecture à voix haute sur cette machine utilisent la même clé.",
   "fd64372b861751da": "Coller la clé API OpenRouter",
-  "f9308caf4cafaded": "Matter Island les affiche au niveau de l’encoche au lieu d’une bannière. La pastille du Dock continue de les compter."
+  "f9308caf4cafaded": "Matter Island les affiche au niveau de l’encoche au lieu d’une bannière. La pastille du Dock continue de les compter.",
+  "10c07c94093a4d82": "Impossible de préparer une copie. Réessayez.",
+  "f39cda35a7fa61c3": [
+    "Seules les personnes qui peuvent joindre ",
+    ["host"],
+    " peuvent ouvrir ce lien. Elles voient chaque version enregistrée, y compris les modifications des bots et des routines. L’accès prend fin au bout de 7 jours ou lorsque vous arrêtez le partage."
+  ],
+  "edbcc263f35d904f": "Envoyer une copie",
+  "18a8a8d731807cb1": "Le partage nécessite une adresse publique",
+  "3c4bb09bab2eae27": "Un lien créé ici ne s’ouvrirait que sur cet ordinateur. Configurez une adresse accessible aux autres ou envoyez une copie.",
+  "3c62fd597f8aa03a": [
+    "Seules les personnes qui peuvent joindre ",
+    ["host"],
+    " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."
+  ]
 }

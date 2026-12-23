@@ -3571,7 +3571,6 @@
   "208b09bf47d09af2": "Detached HEAD: checkout a branch before pushing.",
   "208c11b4d2ec5097": "Egg",
   "208cd56005579019": "Suggested routines",
-  "2090bb974ae2d254": "This address only works on this device. Send a copy instead.",
   "2095109f28cf40e5": "Video preview unavailable",
   "209af684ae725118": "Unknown IndexedDB cursor error",
   "20b614f675f533d3": ["Archived ", ["date"]],
@@ -30419,5 +30418,19 @@
   "13f12e324c9924b2": "OpenRouter API key",
   "306821feca68a826": "Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.",
   "fd64372b861751da": "Paste OpenRouter API key",
-  "f9308caf4cafaded": "Matter Island shows these at the notch instead of a banner. The Dock badge still counts them."
+  "f9308caf4cafaded": "Matter Island shows these at the notch instead of a banner. The Dock badge still counts them.",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
+  "edbcc263f35d904f": "Send a copy",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "3c4bb09bab2eae27": "A link made here would only open on this computer. Set up an address others can reach, or send a copy.",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ]
 }

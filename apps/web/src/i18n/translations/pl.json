@@ -3773,7 +3773,6 @@
   "208b09bf47d09af2": "Detached HEAD: przełącz się na gałąź przed pushem.",
   "208c11b4d2ec5097": "Jajko",
   "208cd56005579019": "Proponowane rutyny",
-  "2090bb974ae2d254": "Ten adres działa tylko na tym urządzeniu. Wyślij kopię.",
   "2095109f28cf40e5": "Podgląd wideo niedostępny",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "20b614f675f533d3": ["Zarchiwizowane ", ["date"]],
@@ -32626,5 +32625,19 @@
   "13f12e324c9924b2": "Klucz API OpenRouter",
   "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
   "fd64372b861751da": "Wklej klucz API OpenRouter",
-  "f9308caf4cafaded": "Matter Island pokazuje je przy notchu zamiast banera. Plakietka w Docku nadal je zlicza."
+  "f9308caf4cafaded": "Matter Island pokazuje je przy notchu zamiast banera. Plakietka w Docku nadal je zlicza.",
+  "10c07c94093a4d82": "Nie udało się przygotować kopii. Spróbuj ponownie.",
+  "f39cda35a7fa61c3": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Widzą każdą zapisaną wersję, w tym zmiany botów i rutyn. Dostęp wygasa po 7 dniach lub gdy zakończysz udostępnianie."
+  ],
+  "edbcc263f35d904f": "Wyślij kopię",
+  "18a8a8d731807cb1": "Udostępnianie wymaga publicznego adresu",
+  "3c4bb09bab2eae27": "Utworzony tutaj link otworzy się tylko na tym komputerze. Skonfiguruj adres dostępny dla innych lub wyślij kopię.",
+  "3c62fd597f8aa03a": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Obejmuje przyszłe zmiany, dopóki nie wygaśnie lub go nie unieważnisz."
+  ]
 }

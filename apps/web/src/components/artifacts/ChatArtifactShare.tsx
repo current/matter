@@ -1,27 +1,42 @@
-import type { MatterChatArtifact } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  MatterChatArtifact,
+  MatterChatArtifactShare,
+} from "@t3tools/contracts";
+import {
+  artifactShareOrigin,
+  isPrivateArtifactShareOrigin,
+} from "@t3tools/shared/matterArtifactLinks";
 import { useGT } from "gt-react";
-import { Link2Icon, ShareIcon, UnlinkIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, DownloadIcon, Link2Icon, ShareIcon, UnlinkIcon } from "lucide-react";
 import { useState } from "react";
+import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { artifactFile } from "../bots/matter/MatterBotArtifactShare";
 import { isArtifactApiError } from "../bots/matter/matterBotArtifactsApi";
 import { useClientSettings } from "../../hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
+import { downloadBlob } from "../matterDesign/lib/downloadBlob";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { CopyArtifactLink, SlugField } from "./ArtifactLinkFields";
 import { artifactSlug } from "./artifactLinks";
 import type { ChatArtifactsApi } from "./chatArtifactsApi";
+import { ShareNeedsAddress } from "./ShareNeedsAddress.matter";
 
 interface Props {
   api: ChatArtifactsApi;
+  environmentId: EnvironmentId | null;
   item: MatterChatArtifact;
   domain: string | null;
   canShare: boolean;
 }
 
-export function ChatArtifactShare(props: Props & { compact?: boolean }) {
+export function ChatArtifactShare(
+  props: Props & { compact?: boolean; content?: string | undefined },
+) {
   const gt = useGT();
   return (
     <Popover>
@@ -47,13 +62,72 @@ export function ChatArtifactShare(props: Props & { compact?: boolean }) {
             key={JSON.stringify([props.item.id, props.item.version, props.domain, props.canShare])}
             {...props}
           />
+          <SendCopy api={props.api} item={props.item} content={props.content} />
         </div>
       </PopoverPopup>
     </Popover>
   );
 }
 
-function LinkForm({ api, item, domain, canShare }: Props) {
+function SendCopy({
+  api,
+  item,
+  content,
+}: Pick<Props, "api" | "item"> & { content: string | undefined }) {
+  const gt = useGT();
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const send = async (deliver: (text: string) => Promise<void> | void) => {
+    setFailed(false);
+    try {
+      await deliver(
+        content ?? (await api.read(item.id, AbortSignal.timeout(30_000), item.version)).content,
+      );
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+      <p className="w-full font-medium text-foreground">{gt`Send a copy`}</p>
+      <Button
+        size="compact"
+        variant="outline"
+        onClick={() =>
+          void send((text) => {
+            const file = artifactFile({ ...item, content: text });
+            downloadBlob(file, file.name);
+          })
+        }
+      >
+        <DownloadIcon />
+        {gt`Download`}
+      </Button>
+      <Button
+        size="compact"
+        variant="ghost"
+        onClick={() => void send(async (text) => setCopied(await writeTextToClipboard(text)))}
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+        {copied ? gt`Copied` : item.kind === "doc" ? gt`Copy Markdown` : gt`Copy source`}
+      </Button>
+      {failed ? (
+        <p role="alert" className="w-full text-destructive-foreground">
+          {gt`Couldn’t prepare a copy. Try again.`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The server builds a link from the address it was asked at, which a proxy can hide from it. */
+function shareUrl(share: MatterChatArtifactShare, origin: string | null) {
+  if (artifactShareOrigin(share.url)) return share.url;
+  const { pathname, search } = new URL(share.fallbackUrl, "http://localhost");
+  return origin ? origin + pathname + search : null;
+}
+
+function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
   const gt = useGT();
   const format = useClientSettings((settings) => settings.timestampFormat);
   const [reload, setReload] = useState(0);
@@ -66,6 +140,9 @@ function LinkForm({ api, item, domain, canShare }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const share = status.data?.share;
+  const hostOrigin = artifactShareOrigin(api.config.baseUrl);
+  const origin = (domain && artifactShareOrigin(domain)) || hostOrigin;
+  const url = share ? shareUrl(share, hostOrigin) : null;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
   const change = async (action: "create" | "refresh" | "revoke") => {
@@ -122,16 +199,26 @@ function LinkForm({ api, item, domain, canShare }: Props) {
               ? gt`Expires ${{ date: formatDateTimeTimestamp(share.expiresAt, format) }}`
               : gt`Never expires`}
           </div>
-          <CopyArtifactLink key={share.url} url={share.url} />
+          {url ? (
+            <CopyArtifactLink key={url} url={url} />
+          ) : (
+            <ShareNeedsAddress environmentId={environmentId} />
+          )}
         </>
+      ) : !origin ? (
+        <ShareNeedsAddress environmentId={environmentId} />
       ) : (
         <>
-          <p>{gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}</p>
+          <p>
+            {isPrivateArtifactShareOrigin(origin)
+              ? gt`Only people who can reach ${{ host: new URL(origin).host }} can open this link. It includes future edits until it expires or you revoke it.`
+              : gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}
+          </p>
           {item.kind !== "doc" && item.kind !== "ui" ? (
             <p>{gt`Readers see the source code. The app won’t run.`}</p>
           ) : null}
           <SlugField
-            origin={api.config.baseUrl}
+            origin={origin}
             domain={domain}
             value={value}
             onChange={(next) => {
@@ -167,21 +254,23 @@ function LinkForm({ api, item, domain, canShare }: Props) {
           {error}
         </p>
       ) : null}
-      {canShare ? (
+      {canShare && (share || origin) ? (
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {share && draft === null ? (
             <>
-              {share.version < item.version ? (
+              {origin && share.version < item.version ? (
                 <Button size="compact" disabled={pending} onClick={() => void change("refresh")}>
                   {gt`Update link`}
                 </Button>
               ) : null}
-              <Button
-                size="compact"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setDraft(value)}
-              >{gt`Replace link`}</Button>
+              {origin ? (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setDraft(value)}
+                >{gt`Replace link`}</Button>
+              ) : null}
               <Button
                 size="compact"
                 variant="ghost-destructive"

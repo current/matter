@@ -164,7 +164,11 @@ export default function ChatArtifactStudio({
             >
               <Trash2Icon />
             </Button>
-            <ChatArtifactShare {...workspace} item={latest ?? current} />
+            <ChatArtifactShare
+              {...workspace}
+              item={latest ?? current}
+              content={(latest ?? current).content}
+            />
           </>
         ) : null}
         <Button

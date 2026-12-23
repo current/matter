@@ -3614,7 +3614,6 @@
   "208b09bf47d09af2": "HEAD desacoplado: haz checkout de una rama antes de hacer push.",
   "208c11b4d2ec5097": "Huevo",
   "208cd56005579019": "Rutinas sugeridas",
-  "2090bb974ae2d254": "Esta dirección solo funciona en este dispositivo. Envía una copia en su lugar.",
   "2095109f28cf40e5": "Vista previa del vídeo no disponible",
   "209af684ae725118": "Error de cursor desconocido de IndexedDB",
   "20b614f675f533d3": ["Archivado el ", ["date"]],
@@ -30907,5 +30906,19 @@
   "13f12e324c9924b2": "Clave de API de OpenRouter",
   "306821feca68a826": "Ejecuta el modelo que te responde en el modo de voz. El dictado y la lectura en voz alta de esta máquina comparten la clave.",
   "fd64372b861751da": "Pegar clave de API de OpenRouter",
-  "f9308caf4cafaded": "Matter Island las muestra en la muesca en lugar de un aviso. El globo del Dock sigue contándolas."
+  "f9308caf4cafaded": "Matter Island las muestra en la muesca en lugar de un aviso. El globo del Dock sigue contándolas.",
+  "10c07c94093a4d82": "No se pudo preparar una copia. Inténtalo de nuevo.",
+  "f39cda35a7fa61c3": [
+    "Solo quienes puedan acceder a ",
+    ["host"],
+    " pueden abrir este enlace. Ven cada versión que se guarda, incluidos los cambios de bots y rutinas. El acceso termina en 7 días o cuando dejes de compartir."
+  ],
+  "edbcc263f35d904f": "Enviar una copia",
+  "18a8a8d731807cb1": "Para compartir se necesita una dirección pública",
+  "3c4bb09bab2eae27": "Un enlace creado aquí solo se abriría en este ordenador. Configura una dirección a la que otros puedan acceder o envía una copia.",
+  "3c62fd597f8aa03a": [
+    "Solo quienes puedan acceder a ",
+    ["host"],
+    " pueden abrir este enlace. Incluye los cambios futuros hasta que caduque o lo revoques."
+  ]
 }

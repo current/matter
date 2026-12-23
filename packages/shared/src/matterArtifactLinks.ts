@@ -1,7 +1,11 @@
 import { MatterArtifactSlug } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { listensOnLoopback, normalizeHostname } from "./hostClassification.ts";
+import {
+  isPrivateNetworkHost,
+  listensOnLoopback,
+  normalizeHostname,
+} from "./hostClassification.ts";
 
 const decodeSlug = Schema.decodeUnknownOption(MatterArtifactSlug);
 const TOKEN_SHARE_PATH = /^\/api\/mattr\/shared-artifact\?token=[A-Za-z0-9_-]{43}$/;
@@ -33,6 +37,12 @@ export function artifactShareOrigin(base: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Whether only some people can reach a share origin, such as those on the same network or tailnet. */
+export function isPrivateArtifactShareOrigin(origin: string): boolean {
+  const url = new URL(origin);
+  return url.protocol !== "https:" || isPrivateNetworkHost(url.hostname);
 }
 
 export function artifactShareUrlForSlug(
