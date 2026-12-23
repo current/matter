@@ -10,7 +10,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-import { BUILD_ENV, nodeSpec } from "./build-env.mjs";
+import { BUILD_ENV, localConnectEnv, nodeSpec } from "./build-env.mjs";
 
 const { values } = NodeUtil.parseArgs({
   options: { port: { type: "string", default: "5799" } },
@@ -55,7 +55,13 @@ try {
   process.exit(1);
 }
 
-const env = { ...process.env, ...BUILD_ENV, PORT: values.port, HOST: "127.0.0.1" };
+const env = {
+  ...process.env,
+  ...BUILD_ENV,
+  ...localConnectEnv(),
+  PORT: values.port,
+  HOST: "127.0.0.1",
+};
 env.APP_VERSION = appVersion;
 // The installed app finds its backend through the desktop bridge; baked URLs would override it.
 for (const key of [

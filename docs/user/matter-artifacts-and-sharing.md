@@ -18,7 +18,3 @@ If the agent saved a newer version while you were editing, Matter asks you to re
 4. Click **Create link**.
 
 Anyone with the link can read the artifact and your later edits to it, as long as your machine is on. Documents and interactive previews show as you see them. For an HTML page or React app, readers see the source code instead, and the share window says so. Revoking the link or moving the artifact to Trash ends access.
-
-## Share a whole thread
-
-To let someone watch or join a live thread in their browser, use a [guest link](./guest-links.md) instead.

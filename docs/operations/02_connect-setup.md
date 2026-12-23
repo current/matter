@@ -4,7 +4,7 @@ Deployment and client configuration for T3 Connect. See [T3 Connect](../internal
 
 ## Public application configuration
 
-T3 Connect is disabled in a fresh clone. Copy `.env.example` to `.env` for production, or set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
+T3 Connect is off in Matter builds unless all four of these public identifiers are set, in `.env` / `.env.local` or the process env (process env > `.env.local` > `.env`). A `t3.codes` relay counts as unset, so a build never uses T3 Code's own service:
 
 ```dotenv
 T3CODE_CLERK_PUBLISHABLE_KEY=<publishable key>

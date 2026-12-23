@@ -33,6 +33,7 @@ import {
   usePreparedConnection,
 } from "../../../../../state/session";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
+import { hasCloudPublicConfig } from "../../../../cloud/publicConfig";
 import { useScheduledTaskEditor } from "../../../../settings/scheduled-task-editor";
 import { editDraft } from "../../../../settings/scheduledTaskDraft";
 import { formatNextScheduledTaskRun } from "../../../../settings/scheduledTaskPresentation";
@@ -360,7 +361,7 @@ function EnvironmentTasks(props: {
     if (action === "copy") {
       const resolved =
         task.schedule.type === "webhook" && task.webhook
-          ? webhookAddress(task.webhook, httpBaseUrl, m)
+          ? webhookAddress(task.webhook, httpBaseUrl, hasCloudPublicConfig(), m)
           : null;
       if (resolved?.copyable) void tryCopyTextWithHaptic(resolved.address);
       return;
@@ -512,7 +513,7 @@ function EnvironmentTasks(props: {
           canCopy={
             task.schedule.type === "webhook" &&
             task.webhook !== undefined &&
-            webhookAddress(task.webhook, httpBaseUrl, m).copyable
+            webhookAddress(task.webhook, httpBaseUrl, hasCloudPublicConfig(), m).copyable
           }
           onAction={(action) => act(task, action)}
         />

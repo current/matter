@@ -72,6 +72,21 @@ vp i --frozen-lockfile
 vp run --filter t3 build
 ```
 
+## Matter Connect
+
+T3 Code's guides describe T3 Connect, a hosted tunnel with its own sign-in. Matter has no service like that yet, so its builds leave it out, along with the guest links and push notifications that depend on it. Pair devices with a link over your network or Tailscale.
+
+If you run your own relay and Clerk app, put all four values in `.env` before you build. With one missing, the build has no Connect.
+
+```sh
+T3CODE_RELAY_URL=
+T3CODE_CLERK_PUBLISHABLE_KEY=
+T3CODE_CLERK_JWT_TEMPLATE=
+T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=
+```
+
+[Connect setup](./operations/02_connect-setup.md) explains where each one comes from.
+
 ## Package the Mac app
 
 You need the Xcode Command Line Tools and Rust:

@@ -207,7 +207,7 @@ export function useRemoteConnections() {
         void controller.removeEnvironment(environmentId);
       },
     } as const;
-    if (environment.isRelayManaged) {
+    if (environment.isRelayManaged && hasCloudPublicConfig()) {
       const registration = Discovery.relayEnvironmentRegistration(
         appAtomRegistry.get(relayEnvironmentDiscovery.stateValueAtom),
         environmentId,
@@ -222,9 +222,7 @@ export function useRemoteConnections() {
         `${m(
           msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device.`,
         )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
-        registration === "unregistered" || !hasCloudPublicConfig()
-          ? [cancel, remove]
-          : [cancel, openAccount, remove],
+        registration === "unregistered" ? [cancel, remove] : [cancel, openAccount, remove],
       );
       return;
     }

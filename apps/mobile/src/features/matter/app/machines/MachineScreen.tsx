@@ -9,6 +9,7 @@ import { environmentPresentations } from "../../../../state/presentation";
 import { serverEnvironment } from "../../../../state/server";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
+import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { useConnectionDiagnosis } from "../../../connection/ConnectionDiagnosisDetails";
 import { useConnectionController } from "../../../connection/useConnectionController";
 import { useRetryEnvironment } from "../../../connection/useRetryEnvironment";
@@ -122,7 +123,9 @@ export function MachineScreen() {
                 ? `${machine.connectionError}\n${gt`Trace ${{ id: machine.connectionErrorTraceId }}`}`
                 : machine.connectionError
               : machine.isRelayManaged
-                ? gt`Managed by ${{ product: "Matter Connect" }}. Its routes update automatically.`
+                ? hasCloudPublicConfig()
+                  ? gt`Managed by ${{ product: "Matter Connect" }}. Its routes update automatically.`
+                  : gt`Added through ${{ product: "Matter Connect" }}.`
                 : undefined
         }
         iconInset

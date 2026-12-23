@@ -11,7 +11,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-import { BUILD_ENV, nodeSpec } from "./build-env.mjs";
+import { BUILD_ENV, localConnectEnv, nodeSpec } from "./build-env.mjs";
 import { nextNightlyVersion } from "./release-helpers.mjs";
 import { lastUpstreamCommit, mergeUpstream, UPSTREAM_URL } from "./upstream-merge.mjs";
 
@@ -280,6 +280,7 @@ if (installed) {
 }
 
 const releaseDir = NodePath.join(buildRoot, "release-local");
+const buildEnv = { ...BUILD_ENV, ...localConnectEnv() };
 // The merged tree, dependencies, version, build config and certificate fully determine the
 // signed app, so a build of unchanged inputs (`ship-local`, then `ship-local --install`)
 // reuses the last one instead of making it again.
@@ -290,7 +291,7 @@ const buildKey = NodeCrypto.createHash("sha256")
       values.dmg,
       installKey,
       read("git", ["rev-parse", "HEAD^{tree}"], { cwd: buildRoot }),
-      BUILD_ENV,
+      buildEnv,
       signingTarget.kind === "apple" ? ["apple", signingTarget.sha1] : ["self-signed"],
       Object.entries(process.env)
         .filter(([key]) => /^(T3CODE_|VITE_|CSC_|APPLE_)/.test(key))
@@ -353,7 +354,7 @@ function buildAndSign() {
       "--output-dir",
       releaseDir,
     ],
-    { cwd: buildRoot, env: { ...process.env, ...BUILD_ENV } },
+    { cwd: buildRoot, env: { ...process.env, ...buildEnv } },
   );
 
   let builtApp;

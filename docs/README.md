@@ -12,7 +12,7 @@ More guides: [connect Gmail and Google Calendar](./user/matter-connect-google.md
 
 See also [everything Matter adds](./features.md) and [building from source](./build-from-source.md).
 
-The rest of these docs come from T3 Code. They apply to Matter too, but many still say T3 Code. Where a page names the data folder, that is `~/.matter` on a new install, or `~/.antimatter` on a Mac. An install that already ran Matter from `~/.t3` stays there.
+The rest of these docs come from T3 Code. They apply to Matter too, but many still say T3 Code. Where a page names the data folder, that is `~/.matter` on a new install, or `~/.antimatter` on a Mac. An install that already ran Matter from `~/.t3` stays there. Matter leaves out [T3 Connect](./build-from-source.md#matter-connect), so skip the parts about signing in to it, guest links and mobile push notifications.
 
 ## Using T3 Code
 
