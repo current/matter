@@ -73,6 +73,13 @@ export const b = msg\`Automations\`;`;
     expect(compile(upstream, true)).toBe(compile(shown("task"), false));
   });
 
+  it("names the settings page of hidden threads Hidden, not the verb", () => {
+    const source = `${header}export const a = msg\`Archive\`;\n`;
+    expect(compile(source, true, "src/features/settings/SettingsRouteScreen.tsx")).toBe(
+      compile(source.replace("Archive", "Hidden"), false),
+    );
+  });
+
   it("keeps Archive for bot rooms, which restore, unlike a hidden thread", () => {
     const source = `${header}export const a = msg\`Archive Room\`;\nexport const b = msg\`Archived Rooms\`;\n`;
     for (const file of [

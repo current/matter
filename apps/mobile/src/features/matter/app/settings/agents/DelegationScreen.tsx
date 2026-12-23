@@ -1,5 +1,8 @@
 import {
   MATTER_DELEGATION_CAP_CHOICES,
+  isInMatterDelegationPool,
+  isPayPerUseProvider,
+  matterDelegationPoolPatch,
   matterSwitchableAccounts,
   withMatterAccountSwitchable,
 } from "@t3tools/client-runtime/matter/delegation-settings";
@@ -169,6 +172,7 @@ function AccountsSection(props: {
   if (accounts.length === 0) return null;
   const excluded = target.settings[settingKey];
   const disabled = settings.disabledFor(settingKey);
+  const pool = settingKey === "mattrDelegationExcludedInstanceIds";
   return (
     <MSection
       header={props.header}
@@ -181,12 +185,24 @@ function AccountsSection(props: {
           title={resolveProviderInstanceDisplayName(provider)}
           subtitle={accountDetail(gt, provider)}
           leading={<ProviderLeading driver={provider.driver} iconUrl={provider.iconUrl} />}
-          checked={!excluded.includes(provider.instanceId)}
+          checked={
+            pool
+              ? isInMatterDelegationPool(target.settings, provider)
+              : !excluded.includes(provider.instanceId)
+          }
           disabled={disabled}
           onToggle={(checked) =>
-            settings.write({
-              [settingKey]: withMatterAccountSwitchable(excluded, provider.instanceId, checked),
-            })
+            settings.write(
+              pool
+                ? matterDelegationPoolPatch(target.settings, provider, checked)
+                : {
+                    [settingKey]: withMatterAccountSwitchable(
+                      excluded,
+                      provider.instanceId,
+                      checked,
+                    ),
+                  },
+            )
           }
         />
       ))}
@@ -198,5 +214,6 @@ function AccountsSection(props: {
 function accountDetail(gt: ReturnType<typeof useGT>, provider: ServerProvider) {
   if (!provider.installed) return gt`Not installed`;
   if (provider.auth.status === "unauthenticated") return gt`Not signed in`;
-  return provider.auth.email ?? provider.auth.label ?? provider.instanceId;
+  const account = provider.auth.email ?? provider.auth.label ?? provider.instanceId;
+  return isPayPerUseProvider(provider) ? gt`${{ account }} · Pay-per-use` : account;
 }

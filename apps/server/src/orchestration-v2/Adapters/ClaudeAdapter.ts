@@ -6954,6 +6954,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         const promptSuggestionsEnabled = input.promptSuggestions ?? Effect.succeed(false);
         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
+        const claudeSideAnswersEnabled = input.claudeSideAnswers ?? Effect.succeed(true);
         const sessionScope = yield* Effect.scope;
         const now = yield* DateTime.now;
         const session = providerSession({
@@ -16931,6 +16932,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           delivery: "steer" | "queued",
           guard?: ProviderAdapter.QueuedAnswerGuard,
         ) {
+          if (!(yield* claudeSideAnswersEnabled)) return;
           if (
             message.createdBy !== "user" ||
             (message.creationSource !== "web" && message.creationSource !== "mobile") ||

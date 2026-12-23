@@ -10,10 +10,12 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentSession, readEnvironmentScope } from "../../../../state/session";
+import { useIncomingShare } from "../../../sharing/IncomingShareProvider";
 import { matterBotsActions, useMatterBots, type MachineBot } from "../api/matterBots";
 import { describeBotError } from "../bots/botErrors";
 import { setZenMode } from "../navigation/matterNavigationStore";
 import { useShellChrome } from "../navigation/shellChrome";
+import { incomingShareArrival } from "../navigation/useOpenIncomingShares";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
@@ -34,6 +36,13 @@ export function ZenLanding({ children }: { readonly children: ReactNode }) {
   const roster = useMatterBots();
   const open = useOpenChat();
   const [compose, setCompose] = useState(false);
+  // What is shared to Matter opens the composer, once: Back still leads to Recents.
+  const arrival = incomingShareArrival(useIncomingShare().pendingShare);
+  const [opened, setOpened] = useState<string | null>(null);
+  if (arrival !== null && arrival !== opened) {
+    setOpened(arrival);
+    setCompose(true);
+  }
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = useRef(false);

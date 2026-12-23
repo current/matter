@@ -61,7 +61,7 @@ export function makeIslandSnapshot(overrides: Partial<IslandSnapshot> = {}): Isl
   return {
     theme: "dark",
     mainWindowFocused: false,
-    settings: DEFAULT_ISLAND_SETTINGS,
+    settings: { ...DEFAULT_ISLAND_SETTINGS, enabled: true },
     threads: [],
     selectedThread: null,
     canStartThread: true,

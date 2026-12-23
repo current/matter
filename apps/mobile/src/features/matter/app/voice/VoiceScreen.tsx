@@ -2,7 +2,7 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
@@ -323,11 +323,16 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const shown = size + below - ACTION_ROOM * scale;
   return (
     <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
-      <View
-        style={[
-          styles.stack,
-          { top: inset.top + opticalTop(middle, shown), alignSelf: "center", width: column },
-        ]}
+      {/* At the largest text sizes the group is taller than the screen; Mute and End stay in reach. */}
+      <ScrollView
+        bounces={false}
+        contentContainerStyle={{
+          alignItems: "center",
+          alignSelf: "center",
+          width: column,
+          paddingTop: inset.top + opticalTop(middle, shown),
+          paddingBottom: inset.bottom,
+        }}
       >
         {orb(size)}
         <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
@@ -345,7 +350,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         ) : null}
         <View style={{ height: PAIR_GAP }} />
         <PairedControls snapshot={snapshot} />
-      </View>
+      </ScrollView>
     </View>
   );
 }

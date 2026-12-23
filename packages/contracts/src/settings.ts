@@ -160,7 +160,7 @@ export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
 export const MAX_MATTER_DELEGATION_PER_ACCOUNT = 8;
-const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 0;
+const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 3;
 export const MatterDelegationMaxPerAccount = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: MAX_MATTER_DELEGATION_PER_ACCOUNT }),
 );
@@ -230,7 +230,7 @@ export const PanelAnimationDurationMs = Schema.Int.check(
   }),
 );
 export type PanelAnimationDurationMs = typeof PanelAnimationDurationMs.Type;
-const DEFAULT_PANEL_ANIMATION_DURATION_MS: PanelAnimationDurationMs = 0;
+export const DEFAULT_PANEL_ANIMATION_DURATION_MS: PanelAnimationDurationMs = 0;
 
 export const MIN_INTERFACE_FONT_SIZE = 12;
 export const MAX_INTERFACE_FONT_SIZE = 20;
@@ -1489,9 +1489,10 @@ export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
   ),
-  worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(14))),
+  // Matter: off for new installs; matterInstallDefaults keeps 14 and 2 on older ones.
+  worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   worktreeSettledAfterDays: SettledWorktreeRetentionDays.pipe(
-    Schema.withDecodingDefault(Effect.succeed(2)),
+    Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   worktreeOnDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -1614,8 +1615,9 @@ export const ServerSettings = Schema.Struct({
   fallbackModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Matter: off for new installs; matterInstallDefaults keeps it on for older ones. */
   fallbackToAvailableAccounts: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
+    Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   /** Matter: instances automatic account switching never moves work onto. */
   fallbackExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
@@ -1632,6 +1634,14 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Matter: instances agents never delegate to; picking one by hand still works. */
   mattrDelegationExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  /** Matter: whether accounts billed per use join delegation without being ticked one by one. */
+  mattrDelegationAllowPayPerUse: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  /** Matter: the accounts billed per use that the user ticked in the delegation pool. */
+  mattrDelegationAllowedPayPerUseInstanceIds: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   /** Matter: delegation prefers instances with the most usage left per hour until reset. */
@@ -1706,8 +1716,8 @@ export const ServerSettings = Schema.Struct({
   workflowSkippedRunsKept: WorkflowSkippedRunsKept.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT)),
   ),
-  /** Claude and Codex predict the next prompt after completed turns. On unless stored false; see `ServerSettingsFullWire`. Codex follows a change at once; open Claude threads after they restart. */
-  promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Claude and Codex predict the next prompt after completed turns. Off for new installs; see `ServerSettingsFullWire`. Codex follows a change at once; open Claude threads after they restart. */
+  promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: harnesses compact a thread's context beside the turn. Codex threads follow a change at their next turn. */
   backgroundCompactionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -1720,6 +1730,8 @@ export const ServerSettings = Schema.Struct({
   matterLiveStatusNarrationEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
+  /** Matter: answer a person's follow-up beside a running Claude turn via askSideQuestion. */
+  claudeSideAnswersEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Matter: per-server sharing, by server name; a name left out takes the suggested scope. */
   matterSharedMcpScopes: Schema.Record(Schema.String, MatterSharedMcpScope).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -1880,6 +1892,10 @@ export const DEFAULT_SERVER_SETTINGS: ServerSettings = Schema.decodeSync(ServerS
 export const ServerSettingsFullWire = ServerSettings.mapFields((fields) => ({
   ...fields,
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // Servers without this key delegate to accounts billed per use.
+  mattrDelegationAllowPayPerUse: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
 }));
 
 export const SparseServerSettings = Schema.Record(Schema.String, Schema.Unknown);
@@ -2029,6 +2045,7 @@ function hydrateSparseEncodedServerSettings(sparse: SparseServerSettings): Recor
   // Sparse replies decode through `ServerSettingsFullWire`, whose missing key means an old server.
   const hydrated: Record<string, unknown> = {
     promptSuggestionsEnabled: DEFAULT_SERVER_SETTINGS.promptSuggestionsEnabled,
+    mattrDelegationAllowPayPerUse: DEFAULT_SERVER_SETTINGS.mattrDelegationAllowPayPerUse,
     ...sparse,
   };
   for (const key of LEGACY_PROJECT_OVERRIDE_KEYS) {
@@ -2463,6 +2480,8 @@ export const ServerSettingsPatch = Schema.Struct({
   customShareDomain: Schema.optionalKey(Schema.NullOr(MatterArtifactShareOrigin)),
   mattrMultiProviderDelegation: Schema.optionalKey(Schema.Boolean),
   mattrDelegationExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
+  mattrDelegationAllowPayPerUse: Schema.optionalKey(Schema.Boolean),
+  mattrDelegationAllowedPayPerUseInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   mattrDelegationBalanceByPace: Schema.optionalKey(Schema.Boolean),
   mattrDelegationMaxPerAccount: Schema.optionalKey(MatterDelegationMaxPerAccount),
   /** Replaces each project's override set; null removes it. Omitted providerInstances retains its stored value. */
@@ -2507,6 +2526,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpEnabled: Schema.optionalKey(Schema.Boolean),
   matterLiveStatusNarrationEnabled: Schema.optionalKey(Schema.Boolean),
+  claudeSideAnswersEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpScopes: Schema.optionalKey(Schema.Record(Schema.String, MatterSharedMcpScope)),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),

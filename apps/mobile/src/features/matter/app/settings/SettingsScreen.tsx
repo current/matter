@@ -2,14 +2,14 @@ import { useAuth, useUser } from "@clerk/expo";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import type { SFSymbol } from "expo-symbols";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import type { ColorValue } from "react-native";
 
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { useSettingsEnvironmentFilter } from "../../../settings/settings-environment-filter";
-import { filterSettingsSections } from "../../../settings/settings-search";
+import { filterSettingsSections, type SettingsSearchRow } from "../../../settings/settings-search";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
 import { useLargeTitle } from "../navigation/matterScreenOptions";
@@ -21,6 +21,11 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { supportsLocalRunActivity } from "../widgets/widgetNative";
+import {
+  MATTER_APPEARANCE_TERMS,
+  MATTER_CHAT_TERMS,
+  MATTER_LABS_TERMS,
+} from "./matterSettingsTerms";
 
 type PageRoute = {
   [Name in keyof SettingsStackParamList]: SettingsStackParamList[Name] extends undefined
@@ -34,6 +39,8 @@ const MATTER_CONNECT = "Matter Connect";
 interface SettingsEntry {
   /** The classic page's id, so search also finds a page by the settings it holds. */
   readonly id: string;
+  /** Words for what the page holds here and the classic one doesn't. */
+  readonly terms?: SettingsSearchRow["terms"];
   readonly label: string;
   readonly route: PageRoute;
   readonly icon: SFSymbol;
@@ -48,6 +55,7 @@ const BAR_HERO_ROWS = new Set(["SettingsEnvironments", "SettingsUsage"]);
 
 export function SettingsScreen() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useMatterNavigation<SettingsStackParamList>();
   const large = useLargeTitle();
   const { connectedEnvironments } = useRemoteConnectionStatus();
@@ -131,7 +139,8 @@ export function SettingsScreen() {
           tile: MatterColors.gray,
         },
         {
-          id: "SettingsAppearance",
+          id: "MatterAppearance",
+          terms: MATTER_APPEARANCE_TERMS,
           label: gt`Appearance`,
           route: "Appearance",
           icon: "paintbrush.fill",
@@ -139,6 +148,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsFollowUp",
+          terms: MATTER_CHAT_TERMS,
           label: gt`Chat`,
           route: "ChatBehavior",
           icon: "bubble.left.and.bubble.right.fill",
@@ -243,19 +253,12 @@ export function SettingsScreen() {
           needsMachine: true,
         },
         {
-          id: "SettingsLabs",
+          id: "MatterLabs",
+          terms: MATTER_LABS_TERMS,
           label: gt`Labs`,
           route: "Labs",
           icon: "flask.fill",
           tile: MatterColors.indigo,
-          needsMachine: true,
-        },
-        {
-          id: "SettingsDeveloper",
-          label: gt`Developer`,
-          route: "Developer",
-          icon: "hammer.fill",
-          tile: MatterColors.gray,
         },
         {
           id: "SettingsAbout",
@@ -272,7 +275,7 @@ export function SettingsScreen() {
   // Every page here takes no params, which the route-by-route overloads can't see through a union.
   const open = navigation.navigate as (route: PageRoute) => void;
   const trimmed = query.trim();
-  const shown = trimmed ? filterSettingsSections(sections, trimmed) : sections;
+  const shown = trimmed ? filterSettingsSections(sections, trimmed, m) : sections;
   const row = (entry: SettingsEntry) => (
     <MRow
       key={entry.id}

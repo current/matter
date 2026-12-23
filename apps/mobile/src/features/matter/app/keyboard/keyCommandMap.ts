@@ -7,6 +7,7 @@ export type MatterKeyCommand = Extract<
   HardwareKeyboardCommand,
   | "newTask"
   | "focusSearch"
+  | "commandPalette"
   | "toggleSidebar"
   | "nextAttention"
   | "back"
@@ -46,7 +47,13 @@ export function matterBackTarget(state: MatterKeyState): "drawer" | "section" | 
  * caret keys.
  */
 export function enabledMatterKeyCommands(state: MatterKeyState): ReadonlyArray<MatterKeyCommand> {
-  const commands: MatterKeyCommand[] = ["newTask", "focusSearch", "nextAttention"];
+  // The native view gives ⌘K to the palette on iPad and to search elsewhere; here both open Search.
+  const commands: MatterKeyCommand[] = [
+    "newTask",
+    "focusSearch",
+    "commandPalette",
+    "nextAttention",
+  ];
   if (state.canToggleSidebar) commands.push("toggleSidebar");
   if (matterBackTarget(state) !== null) commands.push("back");
   if (state.drawerRevealed) commands.push("paletteDismiss");

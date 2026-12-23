@@ -116,7 +116,7 @@ export function ZenHome(props: ZenHomeProps) {
             <Disc icon="list" label={gt`Chats and Bots`} onPress={picker} />
             <Disc icon="settings" label={gt`Settings`} onPress={props.onSettings} />
             <Disc
-              icon="archive"
+              icon="archivebox"
               label={gt({ context: "page title, settled chats" })`Settled`}
               onPress={props.onArchived}
             />
@@ -304,7 +304,7 @@ function Disc({
   onPress,
   disabled,
 }: {
-  readonly icon: keyof typeof ZenSymbols;
+  readonly icon: keyof typeof ZenSymbols | "archivebox";
   readonly label: string;
   readonly onPress: () => void;
   readonly disabled?: boolean;
@@ -325,12 +325,16 @@ function Disc({
       style={[styles.disc, { opacity: disabled ? 0.4 : 1 }]}
     >
       <Animated.View style={[styles.face, plus ? null : styles.neutral, press.style]}>
-        <Image
-          accessible={false}
-          source={ZenSymbols[icon]}
-          resizeMode="contain"
-          style={plus ? styles.plus : styles.icon}
-        />
+        {icon === "archivebox" ? (
+          <MSymbol name={icon} size={22} color="label" />
+        ) : (
+          <Image
+            accessible={false}
+            source={ZenSymbols[icon]}
+            resizeMode="contain"
+            style={plus ? styles.plus : styles.icon}
+          />
+        )}
       </Animated.View>
     </Pressable>
   );

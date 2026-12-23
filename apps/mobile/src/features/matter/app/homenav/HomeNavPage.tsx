@@ -270,7 +270,7 @@ export function HomeNavPage() {
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
                 title={gt`No Chats Yet`}
-                description={gt`Chats you start in Matter on your Mac show up here.`}
+                description={gt`Chats you start on your machines show up here.`}
               />
             </View>
           ) : undefined

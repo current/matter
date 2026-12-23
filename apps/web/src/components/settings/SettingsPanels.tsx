@@ -6,6 +6,7 @@ import { MatterNotificationSoundsSetting } from "./MatterNotificationSoundsSetti
 import { IslandSettingsSection } from "../../island/IslandSettingsSection";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { updateDeviceSettings, useClientSettings } from "../../hooks/useSettings";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
   useResizeImageAttachments,
@@ -29,6 +30,7 @@ import {
   type SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
 import {
+  DEFAULT_SERVER_SETTINGS,
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
@@ -58,6 +60,10 @@ import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MatterLiveUiSettingsRow } from "./MatterLiveUiSetting";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
+import {
+  DEFAULT_MATTER_PANEL_ANIMATIONS,
+  useMatterPanelAnimationsSetting,
+} from "../../matterPanelAnimations";
 import { isMatterHiddenSetting } from "./matterHiddenSettings";
 import {
   canCheckForUpdate,
@@ -89,7 +95,9 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { MatterDecisionInboxSetting } from "./MatterDelegationSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
+import { MatterClaudeSideAnswersSetting } from "./MatterClaudeSideAnswersSetting";
 import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSetting";
+import { useMatterSettingsRestore } from "./useMatterSettingsRestore";
 import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
 import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -498,8 +506,12 @@ export function useSettingsRestore(onRestored?: () => void) {
     clearThemeHalves,
     themeHalves,
   } = useTheme();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
+  const [panelAnimations, setPanelAnimations] = useMatterPanelAnimationsSetting();
+  // Matter: a device action. Machine settings read as unchanged and are dropped from the write.
+  const clientSettings = useClientSettings();
+  const settings = { ...clientSettings, ...DEFAULT_SERVER_SETTINGS };
+  const updateSettings = updateDeviceSettings;
+  const { changedMatterLabels, restoreMatterDefaults } = useMatterSettingsRestore();
 
   const isTextGenerationModelDirty = !Equal.equals(
     settings.textGenerationModelSelection ?? null,
@@ -541,8 +553,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
       ? [gt`Render math`]
       : []),
-    ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs
-      ? [gt`Panel animations`]
+    ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs ||
+    !panelAnimations
+      ? [gt`Animate panels`]
       : []),
     ...(settings.environmentIdentificationMode !==
     DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
@@ -600,7 +613,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Shared panel width`]
       : []),
     ...getChangedTypographySettingLabels(settings, messages),
-    ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
+    ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout)) &&
+    !isMatterHiddenSetting("sidebar-row-layout")
       ? [gt`Sidebar thread rows`]
       : []),
     ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
@@ -694,6 +708,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.enableAgentBrowserAccess !== DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess
       ? [gt`Agent browser access`]
       : []),
+    ...changedMatterLabels,
   ];
 
   const restoreDefaults = async () => {
@@ -748,7 +763,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       notifyThemeRestoreFailure();
       return;
     }
-    updateSettings({
+    void updateSettings({
       appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
       diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme,
       chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth,
@@ -839,8 +854,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       pullRequestLinksOpenInApp: DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp,
       enableAgentBrowserAccess: DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess,
     });
+    setPanelAnimations(DEFAULT_MATTER_PANEL_ANIMATIONS);
     setHiddenNavigationEntries([]);
     setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS);
+    restoreMatterDefaults();
     onRestored?.();
   };
 
@@ -2029,7 +2046,7 @@ function PromptSuggestionsRow() {
       serverScoped
       {...setting("prompt-suggestions")}
       settingKeys={["promptSuggestionsEnabled"]}
-      description={gt`Predict your next message after each turn, in any provider's thread, and show it in the empty composer. Tab or → fills it in, Esc hides it. Each prediction is one small Claude (or Codex) request on an account that isn't excluded from account switching.`}
+      description={gt`Predict your next message after each answer and show it in the empty composer. Tab or → fills it in, Esc hides it. Each prediction uses a little of a Claude or Codex plan.`}
       resetAction={
         mixed ||
         settings.promptSuggestionsEnabled !== DEFAULT_UNIFIED_SETTINGS.promptSuggestionsEnabled ? (
@@ -2534,6 +2551,7 @@ export function ThreadsSettingsPanel() {
         />
         <PromptSuggestionsRow />
         <MatterLiveStatusNarrationSetting />
+        <MatterClaudeSideAnswersSetting />
         <AdvancedSettings
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >

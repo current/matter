@@ -7,8 +7,10 @@ import darkQuartz from "../../../../../assets/matter/dark-quartz-192.png";
 import lightInk from "../../../../../assets/matter/light-ink-192.png";
 import light from "../../../../../assets/matter/light-192.png";
 import { cn } from "../../lib/utils";
-import { SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+
+export const DEFAULT_MATTER_APP_ICON: DesktopDockIcon = "dark";
 
 const previews = { dark, "dark-quartz": darkQuartz, light, "light-ink": lightInk };
 
@@ -71,6 +73,14 @@ export function MatterAppIconSetting({
       {...setting}
       devicePreference
       description={gt`Choose the icon shown in the Dock while Matter is running.`}
+      resetAction={
+        selected !== null && selected !== DEFAULT_MATTER_APP_ICON ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset app icon to default`}
+            onClick={() => choose(DEFAULT_MATTER_APP_ICON)}
+          />
+        ) : null
+      }
       status={
         failed ? (
           <span role="alert" className="text-destructive">{gt`Couldn’t change the app icon.`}</span>

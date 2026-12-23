@@ -21,6 +21,7 @@ const REPLACEMENTS: ReadonlyArray<
   readonly [RegExp, (match: string, whitespace: string, noun?: string) => string]
 > = [
   [/\bT3(\s+)Connect\b/g, (_match, whitespace) => `Matter${whitespace}Connect`],
+  [/\bT3 CONNECT\b/g, () => "MATTER CONNECT"],
   // No trailing \b so suffixed forms ("T3 Codes") match. The GitHub App keeps its real name.
   [/\bT3(\s+)Code(?! for GitHub)/g, (_match, whitespace) => `Matter${keepNewlines(whitespace)}`],
   [/\bT3%20Code\b/g, () => "Matter"],
@@ -85,6 +86,9 @@ const STREAM_ANIMATION_FILE = /\/(matterStreamAnimation\.ts|MatterStreamAnimatio
 const PROJECT_ARCHIVE_PHRASE = /\b(?:un)?archiv(?:e|ed|ing)\s+projects?\b/i;
 
 const ARCHIVE_TO_HIDE: ReadonlyArray<readonly [RegExp, string]> = [
+  // The noun: "Hide" would read as the verb.
+  [/\bLoading archive\b/g, "Loading hidden threads"],
+  [/\bCould not load every archive\b/g, "Could not load all hidden threads"],
   [/\bUnarchive\b/g, "Unhide"],
   [/\bunarchive\b/g, "unhide"],
   [/\bUnarchiving\b/g, "Unhiding"],
@@ -249,6 +253,7 @@ function rewriteJsxTextSegments(body: string, transform: (segment: string) => st
 
 const I18N_STRING_CALL = /\b(msg|gt)\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g;
 const JSX_T_ELEMENT = /(<T(?:\s[^>]*)?>)([\s\S]*?)(<\/T>)/g;
+const NITRO_SETTINGS_INDEX = /\/mobile-nitro\/src\/features\/settings\/SettingsScreen\.tsx$/;
 const SETTINGS_ARCHIVED_KEY = /"\/settings\/archived"\s*:\s*$/;
 
 interface AstNode {
@@ -445,7 +450,9 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
   const isSettingsSearch = /\/settingsSearch\.ts$/.test(filePath);
 
   const isSettingsNavTitle = (source: string, offset: number) =>
-    isSettingsSearch && SETTINGS_ARCHIVED_KEY.test(source.slice(Math.max(0, offset - 40), offset));
+    NITRO_SETTINGS_INDEX.test(filePath) ||
+    (isSettingsSearch &&
+      SETTINGS_ARCHIVED_KEY.test(source.slice(Math.max(0, offset - 40), offset)));
 
   let next =
     code.includes("`") && TERMINOLOGY_WORD.test(code)

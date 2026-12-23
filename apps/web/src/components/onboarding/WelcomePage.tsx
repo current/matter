@@ -110,6 +110,7 @@ import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { MatterClaudeCloudWelcome } from "./MatterClaudeCloudWelcome";
 import { MatterDelegationWelcome } from "./MatterDelegationWelcome";
+import { MatterIslandWelcome } from "./MatterIslandWelcome";
 import {
   AgentRowLayout,
   ReadyMark,
@@ -334,6 +335,7 @@ export function WelcomePage({
             />
             <MatterDelegationWelcome environmentId={environmentId} />
             <MatterClaudeCloudWelcome environmentId={environmentId} />
+            <MatterIslandWelcome />
             {projectsOpen ? (
               <div id={`projects:${environmentId}`}>
                 {scanRequested ? (

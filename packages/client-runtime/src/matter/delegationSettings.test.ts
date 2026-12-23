@@ -8,13 +8,44 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isInMatterDelegationPool,
   MATTER_DELEGATION_CAP_CHOICES,
+  matterDelegationPoolPatch,
   matterSwitchableAccounts,
   withMatterAccountSwitchable,
 } from "./delegationSettings.ts";
 
 const id = (value: string) => ProviderInstanceId.make(value);
 const driver = (value: string) => ProviderDriverKind.make(value);
+
+describe("delegation pool", () => {
+  const paid = {
+    instanceId: id("api"),
+    auth: { status: "authenticated", type: "apiKey" },
+  } as const;
+  const plan = { instanceId: id("plan"), auth: { status: "authenticated", type: "max" } } as const;
+
+  it("leaves an account billed per use out until it is ticked", () => {
+    const settings = DEFAULT_SERVER_SETTINGS;
+    expect(isInMatterDelegationPool(settings, plan)).toBe(true);
+    expect(isInMatterDelegationPool(settings, paid)).toBe(false);
+    const ticked = { ...settings, ...matterDelegationPoolPatch(settings, paid, true) };
+    expect(isInMatterDelegationPool(ticked, paid)).toBe(true);
+    const unticked = { ...ticked, ...matterDelegationPoolPatch(ticked, paid, false) };
+    expect(isInMatterDelegationPool(unticked, paid)).toBe(false);
+    const again = { ...unticked, ...matterDelegationPoolPatch(unticked, paid, true) };
+    expect(isInMatterDelegationPool(again, paid)).toBe(true);
+  });
+
+  it("keeps it in where the install already allowed it", () => {
+    const settings = { ...DEFAULT_SERVER_SETTINGS, mattrDelegationAllowPayPerUse: true };
+    expect(isInMatterDelegationPool(settings, paid)).toBe(true);
+    // Servers without the opt-in list never get it.
+    expect(matterDelegationPoolPatch(settings, paid, true)).toEqual({
+      mattrDelegationExcludedInstanceIds: [],
+    });
+  });
+});
 
 describe("matterSwitchableAccounts", () => {
   it("lists the instances the machine's own settings enable", () => {

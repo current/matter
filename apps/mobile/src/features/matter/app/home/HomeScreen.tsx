@@ -687,7 +687,6 @@ function HomePage() {
             onLayout={(event) => {
               // The pad's height says nothing about the composer's in any other pose.
               if (pad > 0) return;
-              primeComposerHeight(event.nativeEvent.layout.height);
               lastComposerHeight = Math.round(event.nativeEvent.layout.height);
               setComposerHeight(lastComposerHeight);
             }}
@@ -697,6 +696,9 @@ function HomePage() {
               readOnly={false}
               hidden={false}
               grow={pad > 0}
+              onCardLayout={(height) => {
+                if (pad === 0) primeComposerHeight(height);
+              }}
               onSent={openQueuedChat}
             />
           </Animated.View>

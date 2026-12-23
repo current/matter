@@ -152,7 +152,6 @@ export function BotRow(props: {
   }
   const open = () => props.onAction(props.entry, computer && bot.signInSite ? "computer" : "open");
   const act = (id: string) => {
-    if (id === "activate") return open();
     const action = menu.find((item) => item.id === id);
     if (action) props.onAction(props.entry, action.id);
   };
@@ -162,6 +161,7 @@ export function BotRow(props: {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={role ?? undefined}
+      onAccessibilityTap={open}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={menu.map((item) => ({ ...item, imageColor }))}

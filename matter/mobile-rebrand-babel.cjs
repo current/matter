@@ -127,6 +127,7 @@ const rewrite = (path, text, file) => {
     ...terminology,
     ...(file.keepArchive ? { skipArchiveToHide: true } : {}),
     isScheduledTaskFile: file.isScheduledTaskFile,
+    isSettingsNavTitle: file.isSettingsIndex,
   });
 };
 
@@ -175,6 +176,7 @@ module.exports = function matterMobileRebrand() {
           isSubscriptionUsageSnapshot: /\/subscriptionUsageSnapshot\.ts$/.test(filename),
           isThreadRowsPreview:
             /\/(SettingsThreadRowsRouteScreen\.tsx|threadRowPreviewThreads\.ts)$/.test(filename),
+          isSettingsIndex: /\/SettingsRouteScreen\.tsx$/.test(filename),
           isAppearancePreviews: /\/AppearancePreviews\.tsx$/.test(filename),
         });
       },

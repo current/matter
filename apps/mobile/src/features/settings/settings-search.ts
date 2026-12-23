@@ -148,6 +148,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`response streaming`,
     msg({ context: "settings search keyword" })`preview browser`,
     msg({ context: "settings search keyword" })`browser access`,
+    msg({ context: "settings search keyword" })`side answers`,
+    msg({ context: "settings search keyword" })`quick answers`,
     msg({ context: "settings search keyword" })`auto-settle`,
     msg({ context: "settings search keyword" })`settle`,
     msg({ context: "settings search keyword" })`snooze`,

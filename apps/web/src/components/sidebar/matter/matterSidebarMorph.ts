@@ -92,9 +92,11 @@ function animationProgress(animation: Animation): number {
 
 function prefersReducedMotion(): boolean {
   return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    (typeof document !== "undefined" &&
+      document.documentElement.dataset.matterPanelAnimations === "off") ||
+    (typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
 }
 

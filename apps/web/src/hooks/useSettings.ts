@@ -677,6 +677,11 @@ export function useUpdatePrimarySettings() {
   return useUpdateSettingsTarget(usePrimaryEnvironment()?.environmentId ?? null);
 }
 
+/** Writes only what this device keeps, leaving every machine's settings alone. */
+export function updateDeviceSettings(patch: UnifiedSettingsPatch): Promise<void> {
+  return persistClientSettingsPatch(splitPatch(patch).clientPatch);
+}
+
 export function updateClientSettings(patch: ClientSettingsPatch): Promise<void> {
   return persistClientSettingsPatch(patch);
 }

@@ -4743,6 +4743,7 @@ export default function ChatView(props: ChatViewProps) {
                           activePendingApproval === null &&
                           activePendingUserInput === null ? (
                             <MatterComposerLimitBand
+                              environmentId={activeThread.environmentId}
                               providers={providerStatuses}
                               entries={providerInstanceEntries}
                               selection={

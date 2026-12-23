@@ -119,14 +119,16 @@ export function MatterShellAppearanceSettings() {
                     <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="solid">{m(SHELL_MATERIAL_LABELS.solid)}</SelectItem>
-                    <SelectItem value="transparent">
-                      {m(SHELL_MATERIAL_LABELS.transparent)}
-                    </SelectItem>
-                    <SelectItem value="blur">{m(SHELL_MATERIAL_LABELS.blur)}</SelectItem>
-                    <SelectItem value="liquid-glass">
-                      {m(SHELL_MATERIAL_LABELS["liquid-glass"])}
-                    </SelectItem>
+                    {(["solid", "transparent", "blur", "liquid-glass"] as const).map((value) => {
+                      const label = m(SHELL_MATERIAL_LABELS[value]);
+                      return (
+                        <SelectItem key={value} value={value}>
+                          {value === DEFAULT_UNIFIED_SETTINGS.shellMaterial
+                            ? gt`${{ label }} (default)`
+                            : label}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectPopup>
                 </Select>
               </div>

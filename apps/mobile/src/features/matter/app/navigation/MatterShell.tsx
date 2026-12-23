@@ -43,6 +43,7 @@ import { createMatterShellNavigator } from "./createMatterShellNavigator";
 import { isRegularShell } from "./regularShell";
 import { useHomeNavigation } from "./homeNavigation";
 import { useMatterNavigationMode } from "./matterNavigationStore";
+import { useOpenIncomingShares } from "./useOpenIncomingShares";
 import { useShellLayout, useTabletopDeck } from "./useShellLayout";
 import type {
   ChatsStackParamList,
@@ -181,7 +182,7 @@ function ShellSafeArea(props: { readonly children: ReactNode }) {
 }
 
 /**
- * The shell, in the navigation this device chose (Settings → Appearance). Sidebar: Home over the
+ * The shell, in the navigation this device chose (Settings → Appearance and Labs). Sidebar: Home over the
  * drawer, which shows Tasks, Canvas (while Matter Design is on somewhere), Pull Requests, Usage,
  * Archived and Settings as the page beneath it. Tab bar: Dockside's nav over Home · Chats · Tasks ·
  * Canvas · Settings, with Pull Requests, Usage and Archived in Chats and Settings. The iPad always has the sidebar.
@@ -199,6 +200,7 @@ export function MatterShell() {
   useCallAnnouncements();
   useMatterWidgetFeed();
   useLoadMatterOrchestrator();
+  useOpenIncomingShares();
   const mode = useMatterNavigationMode();
   const home = useHomeNavigation();
   const needsYou = useMatterNeedsYouCount();

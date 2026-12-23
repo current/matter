@@ -12,7 +12,6 @@ import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
 import { UsageScreen } from "../usage/UsageScreen";
 import { agentPages, type AgentPagesParamList } from "./agents/routes";
 import { appearancePages, type AppearancePagesParamList } from "./appearance/routes";
-import { DeveloperScreen } from "./DeveloperScreen";
 import { scheduledPages, type ScheduledPagesParamList } from "./scheduled/routes";
 import { SettingsScreen } from "./SettingsScreen";
 import { systemPages, type SystemPagesParamList } from "./system/routes";
@@ -27,7 +26,6 @@ export type MatterSettingsStackParamList = {
   Maintenance: undefined;
   /** The Matter Connect account: who's signed in, its registered servers. */
   MatterConnect: undefined;
-  Developer: undefined;
   PullRequests: undefined;
   Usage: undefined;
 } & AppearancePagesParamList &
@@ -73,11 +71,6 @@ export function MatterSettingsTab() {
           name="MatterConnect"
           component={MatterConnectScreen}
           options={pageOptions("Matter Connect")}
-        />
-        <SettingsStack.Screen
-          name="Developer"
-          component={DeveloperScreen}
-          options={pageOptions(gt`Developer`)}
         />
         <SettingsStack.Screen
           name="PullRequests"
