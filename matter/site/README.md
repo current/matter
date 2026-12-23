@@ -9,10 +9,12 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 | `src/cube.js`    | The cube: one shader, drawn only while something moves                           |
 | `src/text.html`  | `/privacy` and `/terms`, from the Markdown in `legal/`                           |
 | `images/`        | Real pictures of the app, light and dark                                         |
+| `src/print/`     | Another front page, at `/?v=print`, with its art in `images/print/`              |
 | `drafts/`        | Front pages B and C; `FRONT` in `build.mjs` picks which is at `/`                |
 | `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture       |
 | `build.mjs`      | Writes `dist/`                                                                   |
 | `shoot.mjs`      | Takes the app's pictures again with `matter/ui-shot.mjs` and its `site-*` scenes |
+| `stills.mjs`     | Prints that page's halftones as pictures, for readers without scripts            |
 | `portrait.mjs`   | Takes the share picture and the still cube from the built page                   |
 
 ## Look at it

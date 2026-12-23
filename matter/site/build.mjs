@@ -38,10 +38,12 @@ function asset(name) {
   if (name === "geist.woff2") bytes = NodeFS.readFileSync(NodePath.join(root, geist));
   else if (/\.(js|css)$/.test(name)) {
     bytes = fill(read("src", name).toString()).replaceAll(
-      /(from|import) "\.\/([\w-]+\.js)"/g,
-      (_, word, file) => `${word} "${asset(file)}"`,
+      /(from|import) "(\.{1,2})\/([\w-]+\.js)"/g,
+      (_, word, up, file) =>
+        `${word} "${asset(up === "." ? NodePath.join(NodePath.dirname(name), file) : file)}"`,
     );
-  } else bytes = read("images", name);
+  } else if (name.startsWith("print/fonts/")) bytes = read("src", name);
+  else bytes = read("images", name);
   const { name: stem, ext } = NodePath.parse(name);
   const url = `/assets/${stem}.${hash(bytes).digest("hex").slice(0, 10)}${ext}`;
   NodeFS.writeFileSync(NodePath.join(dist, url), bytes);
@@ -74,8 +76,15 @@ function poster(first) {
 const piece = (name) =>
   `<picture><source srcset="${asset(`../drafts/images/${name}-dark.webp`)}" media="(prefers-color-scheme: dark)" /><img class="piece" src="${asset(`../drafts/images/${name}-light.webp`)}" alt="" /></picture>`;
 
+/** The printed copy of a halftone on the "print" page, for readers without scripts or WebGL. */
+const still = (name) =>
+  NodeFS.existsSync(NodePath.join(here, `images/print/${name}-still.webp`))
+    ? `<noscript><img class="print ${name}" src="${asset(`print/${name}-still.webp`)}" alt="" /></noscript>`
+    : "";
+
 function fill(source) {
   return source
+    .replaceAll(/\{\{still:([\w-]+)\}\}/g, (_, name) => still(name))
     .replaceAll(/\{\{include:([^}]+)\}\}/g, (_, name) => fill(read("src", name).toString()))
     .replaceAll(/\{\{asset:([^}]+)\}\}/g, (_, name) => asset(name))
     .replaceAll(/\{\{picture:([^|}]+)\|([^}]+)\}\}/g, (_, name, alt) => picture(name, alt))
@@ -109,6 +118,7 @@ const FRONTS = {
   a: ["index.html", "site.css"],
   b: ["../drafts/b.html", "../drafts/b.css"],
   c: ["../drafts/c.html", "../drafts/c.css"],
+  print: ["print/index.html", "print/print.css"],
 };
 for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   const html = page(read("src", file).toString(), stylesheet);
@@ -116,7 +126,7 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
     `drafts/${name}`,
     html.replace(
       "{{head}}",
-      `<title>Matter, front page ${name.toUpperCase()}</title><meta name="robots" content="noindex" />`,
+      `<title>Matter, front page ${name}</title><meta name="robots" content="noindex" />`,
     ),
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
@@ -141,6 +151,29 @@ for (const [name, title] of [
       .replaceAll("{{title}}", title)
       .replace("{{text}}", () => parse(read(`legal/${name}.md`).toString())),
   );
+
+// `--single=print` also writes that front page as one file that opens by itself.
+for (const name of process.argv.flatMap((arg) => arg.match(/^--single=(\w+)$/)?.[1] ?? [])) {
+  const types = { ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml" };
+  const inline = (text) =>
+    text
+      .replaceAll(/<script type="module" src="([^"]+)"><\/script>/g, (_, url) => {
+        // Every module here is imported once, so they can simply follow one another.
+        const script = (file) =>
+          NodeFS.readFileSync(NodePath.join(dist, file), "utf8")
+            .replaceAll(/import (?:[^"]+ from )?"([^"]+)";/g, (_match, next) => script(next))
+            .replaceAll(/^export /gm, "");
+        return `<script type="module">${script(url)}</script>`;
+      })
+      .replaceAll(/\/assets\/[\w.-]+\.(?:woff2|webp|svg)|\/favicon\.svg/g, (url) => {
+        const bytes = NodeFS.readFileSync(NodePath.join(dist, url));
+        return `data:${types[NodePath.extname(url)]};base64,${bytes.toString("base64")}`;
+      });
+  NodeFS.writeFileSync(
+    NodePath.join(dist, `${name}.single.html`),
+    inline(NodeFS.readFileSync(NodePath.join(dist, `drafts/${name}.html`), "utf8")),
+  );
+}
 
 const headers = NodePath.join(dist, "_headers");
 NodeFS.writeFileSync(
