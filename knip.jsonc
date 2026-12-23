@@ -116,6 +116,8 @@
       "entry": [
         "src/epubPreviewMain.tsx!",
         "src/voiceOverlay/main.tsx!",
+        // Matter: matter/shell.ts imports this at the top of the app's entry.
+        "src/lib/matterAnimationLaps.ts!",
         // Matter: first run opens without a sign-in screen; upstream's stays unedited (merge-friendly).
         "src/components/onboarding/DesktopSignInStep.tsx",
         "scripts/warm-dep-cache.ts",
