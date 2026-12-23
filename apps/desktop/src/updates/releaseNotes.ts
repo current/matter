@@ -2,6 +2,8 @@ import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@t3tools/co
 
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 
+import { withMatterWhatsNew } from "../matter/whatsNew.ts";
+
 interface ElectronReleaseNoteInfo {
   readonly version: string;
   readonly note: string | null | undefined;
@@ -219,7 +221,7 @@ export function normalizeDesktopUpdateReleaseNotes(
   });
 
   return {
-    releaseNotes: normalizedNotes.slice(0, MAX_RELEASE_NOTE_GROUPS),
+    releaseNotes: withMatterWhatsNew(normalizedNotes.slice(0, MAX_RELEASE_NOTE_GROUPS), rawNotes),
     omittedReleaseCount: Math.max(0, normalizedNotes.length - MAX_RELEASE_NOTE_GROUPS),
   };
 }

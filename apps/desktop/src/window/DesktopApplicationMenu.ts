@@ -20,6 +20,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { applyLanguage, m, onLocaleChange } from "../i18n/messages.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+import { MATTER_UPDATE_ACTION, opensInMatterDialog } from "../matter/updateDialog.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { pickCustomFrontend } from "./DesktopFrontendPicker.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
@@ -87,6 +88,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
   let updateState = (yield* updates.check("menu")).state;
+  if (opensInMatterDialog(updateState)) return yield* dispatchMenuAction(MATTER_UPDATE_ACTION);
   while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
     const { response } = yield* electronDialog.showMessageBox({

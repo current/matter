@@ -5,7 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { runLand } from "./land.mjs";
+import { runLand, whatsNewReminder } from "./land.mjs";
 
 function git(cwd: string, args: ReadonlyArray<string>): string {
   return NodeChildProcess.execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -245,4 +245,12 @@ describe("matter/land", () => {
       expect(remote("refs/heads/feat/x")).toBe("");
       expect(remote("refs/heads/main")).toBe(git(wt, ["rev-parse", "HEAD"]));
     }));
+
+  it("asks for a note about a feature or fix in the apps that has none", () => {
+    const app = "apps/web/src/a.ts";
+    expect(whatsNewReminder(["fix(web): a"], [app])).toContain("matter/whats-new/");
+    expect(whatsNewReminder(["fix(web): a"], [app, "matter/whats-new/a.md"])).toBeNull();
+    expect(whatsNewReminder(["fix: a"], ["matter/a.mjs"])).toBeNull();
+    expect(whatsNewReminder(["refactor(web): a"], [app])).toBeNull();
+  });
 });

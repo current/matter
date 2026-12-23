@@ -13,6 +13,7 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
 - [Bots](#bots)
 - [Matter Design](#matter-design)
 - [Other add-ons](#other-add-ons)
+- [Updates](#updates)
 - [Privacy](#privacy)
 
 ## Coming from T3 Code
@@ -136,6 +137,10 @@ Add-ons are off by default in Settings → Bots and add-ons. One that is off sho
 | ----------------------------------- | --------------------------------------------------------------------------------- |
 | Claude Cloud                        | claude.ai cloud sessions as threads. Agents can move heavy builds and tests there |
 | Bot Email, Slack, Telegram, Discord | An email inbox for each bot, and your bots in those chat apps                     |
+
+## Updates
+
+The Update button opens one dialog with what is new since your version, in plain words and with a picture of the biggest change. On the Mac you can choose Update when they finish, and Matter restarts once no chat is running or waiting on you. After the restart, a small card says what changed.
 
 ## Privacy
 

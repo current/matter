@@ -23,6 +23,7 @@ export function matterShellPlugin(): Plugin[] {
             `import { startMatterUiFont } from "./matterUiFont";\nstartMatterUiFont();\n` +
             `import { startMatterComposerAppearance } from "./matterComposerAppearance";\nstartMatterComposerAppearance();\n` +
             `import { startMatterPanelAnimations } from "./matterPanelAnimations";\nstartMatterPanelAnimations();\n` +
+            `import { startMatterAppIcon } from "./lib/matterAppIcon";\nstartMatterAppIcon();\n` +
             `document.documentElement.dataset.matterNative = "";\n` +
             `if (/mac/i.test(navigator.platform)) document.documentElement.dataset.matterMac = "";\n` +
             `${code}\nimport "../../../matter/shell.css";\nimport "../../../matter/kit-buttons.css";\nimport "../../../matter/ink.css";\n`,

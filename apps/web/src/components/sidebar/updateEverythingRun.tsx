@@ -20,6 +20,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { desktopUpdateStateAtom } from "~/state/desktopUpdate";
 import { serverEnvironment } from "~/state/server";
 import { resolveVersionMismatch } from "~/versionSkew";
+import { isMatterUpdateOpen, matterUpdateNews } from "../update/matterUpdate";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -291,7 +292,9 @@ function takeSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
 
 export function showUpdateEverythingResult(result: UpdateEverythingResult, m: M): void {
   const view = getUpdateEverythingToastView(result, APP_VERSION, m);
-  if (!view) return;
+  if (!view || (view.type === "success" ? matterUpdateNews() !== null : isMatterUpdateOpen())) {
+    return;
+  }
   toastManager.add(
     stackedThreadToast({
       type: view.type,

@@ -1,0 +1,14 @@
+/* The icon alerts, the quit hint and the update dialog show: the one this Mac has in the Dock,
+   which lib/matterAppIcon.ts names here, and Dark everywhere else. */
+:root {
+  --matter-app-icon: url("../assets/matter/dark-192.png");
+}
+:root[data-matter-app-icon="dark-quartz"] {
+  --matter-app-icon: url("../assets/matter/dark-quartz-192.png");
+}
+:root[data-matter-app-icon="light"] {
+  --matter-app-icon: url("../assets/matter/light-192.png");
+}
+:root[data-matter-app-icon="light-ink"] {
+  --matter-app-icon: url("../assets/matter/light-ink-192.png");
+}

@@ -262,6 +262,10 @@
       "types": "./src/matterLinks.ts",
       "import": "./src/matterLinks.ts"
     },
+    "./matterWhatsNew": {
+      "types": "./src/matterWhatsNew.ts",
+      "import": "./src/matterWhatsNew.ts"
+    },
     "./matterUsagePace": {
       "types": "./src/matterUsagePace.ts",
       "import": "./src/matterUsagePace.ts"

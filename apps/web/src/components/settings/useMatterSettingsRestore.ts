@@ -64,6 +64,7 @@ import {
   useMatterTimelineSort,
   useMatterTimelineSubagents,
 } from "../sidebar/matter/matterSidebarStore";
+import { showMatterAppIcon } from "../../lib/matterAppIcon";
 import { DEFAULT_MATTER_APP_ICON } from "./MatterAppIconSetting";
 
 /** The spoken voice is left out: it is saved on the machine and shared with the phone. */
@@ -101,7 +102,14 @@ function useDockIcon() {
       active = false;
     };
   }, [dockIcon]);
-  const reset = () => void dockIcon?.(DEFAULT_MATTER_APP_ICON).then(setIcon, () => undefined);
+  const reset = () =>
+    void dockIcon?.(DEFAULT_MATTER_APP_ICON).then(
+      (chosen) => {
+        setIcon(chosen);
+        showMatterAppIcon(chosen);
+      },
+      () => undefined,
+    );
   return [icon, reset] as const;
 }
 

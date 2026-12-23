@@ -20,14 +20,20 @@ const Recap = onDemand(() =>
   import("./chat/MatterThreadRecap.matter").then((module) => module.MatterThreadRecap),
 );
 
+const Update = onDemand(() =>
+  import("./update/MatterUpdateHost").then((module) => module.MatterUpdateHost),
+);
+
 /**
  * Matter's app-wide hosts, mounted once in the chat layout. Dialogs load when they first open.
- * The Island and Voice Mode host answers shortcuts and probes the speech services, and dictation
- * must outlive the page it began on, so those two load by themselves right after the first screen.
+ * The Island and Voice Mode host answers shortcuts and probes the speech services, dictation must
+ * outlive the page it began on, and an update can wait for chats or have news to show, so those
+ * three load by themselves right after the first screen.
  */
 export function MatterChatHosts({ modalOpen }: { readonly modalOpen: boolean }) {
   const island = useLoadedAfterFirstScreen(Island);
   const voiceInput = useLoadedAfterFirstScreen(VoiceInputIndicator);
+  const update = useLoadedAfterFirstScreen(Update);
   const newBot = useOnceWanted(useMatterNewBotOpen() !== null);
   const newRoom = useOnceWanted(useMatterNewRoomHost() !== null);
   const recap = useMatterThreadRecapRequest();
@@ -35,6 +41,7 @@ export function MatterChatHosts({ modalOpen }: { readonly modalOpen: boolean }) 
     <>
       {voiceInput ? <VoiceInputIndicator hidden={modalOpen} /> : null}
       {island ? <Island /> : null}
+      {update ? <Update /> : null}
       <MatterDesignEventBridge />
       {newBot ? <NewBot /> : null}
       {newRoom ? <NewRoom /> : null}
