@@ -17,8 +17,11 @@ export function claudeSideQuestionPrompt(text: string, delivery: "steer" | "queu
   ].join("\n");
 }
 
+/** Claude Code's own words where the side model tried to work or failed; its reply is no answer. */
+const NO_ANSWER = /\((?:Side questions can(?:.?t|not)|API error:) /;
+
 /** What the user is shown of the side model's reply; null posts nothing. */
 export function claudeSideReply(response: string): string | null {
   const text = response.trim();
-  return text === "" || text.includes(NOTHING_TO_SAY) ? null : text;
+  return text === "" || text.includes(NOTHING_TO_SAY) || NO_ANSWER.test(text) ? null : text;
 }

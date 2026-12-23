@@ -22,6 +22,7 @@ import {
 } from "@t3tools/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
+import { useIsClaudeCloudThread } from "../../lib/claudeCloudThread.matter";
 import { useThreadTitle } from "../../state/threadTitles";
 import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -1617,6 +1618,9 @@ function RevertUserMessageButton({
   const ctx = use(TimelineRowCtx);
   const activity = use(TimelineRowActivityCtx);
   const gt = useGT();
+  const label = useIsClaudeCloudThread(ctx.threadRef)
+    ? gt`Edit from here in a new chat`
+    : gt`Edit from here`;
 
   return (
     <SharedTooltipTrigger
@@ -1627,14 +1631,10 @@ function RevertUserMessageButton({
           variant="ghost"
           disabled={activity.isRevertingCheckpoint || activity.isWorking}
           onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
-          aria-label={gt`Edit from here`}
+          aria-label={label}
         />
       }
-      label={
-        <>
-          <T>Edit from here</T>
-        </>
-      }
+      label={label}
     >
       <PencilIcon className="size-3" />
     </SharedTooltipTrigger>

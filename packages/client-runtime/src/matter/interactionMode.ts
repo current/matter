@@ -4,6 +4,7 @@ import {
   type ProviderDriverKind,
   type ProviderInteractionMode,
   type ServerProvider,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 
@@ -45,7 +46,7 @@ export function providerHasNativeGoals(
 ): boolean {
   return (
     driver === "codex" ||
-    driver === "claudeAgent" ||
+    isClaudeCodeDriver(driver) ||
     (driver === "opencode" && (version == null || compareSemverVersions(version, "2.2.5") >= 0)) ||
     slashCommands?.some((command) => command.name === "goal") === true
   );

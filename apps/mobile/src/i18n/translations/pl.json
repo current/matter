@@ -12280,5 +12280,9 @@
   "0309905444899d4f": "Serwery Matter nie odpowiedziały, więc strona nadal pokazuje starszą wersję.",
   "75dce4d8be3c28ea": ["Z: ", ["name"]],
   "20f0a0028bca6329": "Z innego komputera",
-  "a0b3080d9cc527bd": "Otwiera się z tego komputera"
+  "a0b3080d9cc527bd": "Otwiera się z tego komputera",
+  "16e40e92071df9f5": "Ponownie połączono z Claude Cloud",
+  "5ab8e1a443c97479": "Nie udało się połączyć z Claude Cloud",
+  "386e9674fc2cdcce": "Nie można połączyć się z Claude Cloud. Próby trwają.",
+  "540042b55452a424": "Nie można połączyć się z Claude Cloud, aby go zatrzymać. Próby trwają."
 }

@@ -1,4 +1,4 @@
-/* Native Mac: secondary pages B (Bots, Claude Cloud, onboarding, standalone pages, account,
+/* Native Mac: secondary pages B (Bots, onboarding, standalone pages, account,
    device panel, desktop dialogs), scoped under html[data-matter-native]. Builds on
    native-pages.css (toolbar chips, content-unavailable) and native-panel.css (segmented track). */
 
@@ -325,50 +325,6 @@ html.dark[data-matter-native] [data-matter-app-other][aria-pressed="true"] {
 html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
   background: var(--mk-accent);
   color: var(--mk-accent-ink);
-}
-
-/* ======================================================================================
-   Claude Cloud launch sheet: what blocks or shapes the launch is one inset group
-   ====================================================================================== */
-
-html[data-matter-native] [data-claude-cloud-eligibility] {
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid var(--mla-card-line);
-  border-radius: 12px;
-  background: var(--mnpa-group);
-  box-shadow: var(--mla-card-shadow);
-  font-size: 12.5px;
-  line-height: 17px;
-}
-html[data-matter-native] [data-claude-cloud-eligibility]:empty {
-  display: none;
-}
-html[data-matter-native] [data-matter-eligibility] {
-  --mnpa-eligibility-x: 12px;
-  /* A blocker's glyph is size-3.5 (ClaudeCloudModal.tsx); its text starts past it and the gap. */
-  --mnpa-eligibility-rail: calc(var(--mnpa-eligibility-x) + var(--spacing) * 3.5 + 8px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px var(--mnpa-eligibility-x);
-}
-/* Rows divide on their leading edge, inset by the row padding at both ends. */
-html[data-matter-native] [data-matter-eligibility] + [data-matter-eligibility] {
-  background-image: linear-gradient(var(--mla-line), var(--mla-line));
-  background-position: var(--mnpa-eligibility-x) 0;
-  background-repeat: no-repeat;
-  background-size: calc(100% - 2 * var(--mnpa-eligibility-x)) 1px;
-}
-/* Under a glyph-led row the divider starts on its text, as a list's does past its icons. */
-html[data-matter-native] [data-matter-eligibility] + [data-matter-eligibility="blocker"] {
-  background-position: var(--mnpa-eligibility-rail) 0;
-  background-size: calc(100% - var(--mnpa-eligibility-rail) - var(--mnpa-eligibility-x)) 1px;
-}
-/* A blocker keeps its red, on a tinted row; its glyph tops a wrapped line. */
-html[data-matter-native] [data-matter-eligibility="blocker"] {
-  align-items: flex-start;
-  background-color: color-mix(in srgb, var(--destructive) 7%, transparent);
 }
 
 /* ======================================================================================

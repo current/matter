@@ -111,10 +111,6 @@ describe("AddonsSettingsPanel", () => {
       cloudStatus = { ...cloudStatus, settings: { ...cloudStatus.settings, ...patch } };
       return json({ settings: cloudStatus.settings });
     }
-    if (url.pathname.startsWith("/api/mattr/claude-cloud/sessions/") && init?.method === "DELETE") {
-      cloudStatus = { ...cloudStatus, sessions: [] };
-      return json({ ok: true });
-    }
     return json({ error: "not_found" }, 404);
   };
   const cloudCalls = () =>
@@ -139,26 +135,7 @@ describe("AddonsSettingsPanel", () => {
         { instanceId: ProviderInstanceId.make("claude-alt"), displayName: "Claude Alt" },
       ],
       accounts: [],
-      sessions: [
-        {
-          id: "cse_01ABCDEFGH1234",
-          url: "https://claude.ai/code/cse_01ABCDEFGH1234",
-          title: "Run the e2e suite",
-          promptPreview: "Run the e2e suite",
-          instanceId: ProviderInstanceId.make("claudeAgent"),
-          projectId: null,
-          cwd: null,
-          branch: "main",
-          createdBy: "agent",
-          sourceThreadId: null,
-          reason: "Takes 20 minutes locally",
-          createdAt: "2026-11-25T00:00:00.000Z",
-          lastMessageAt: null,
-          lastReplyPreview: "All 412 tests pass.",
-          teleportedThreadId: null,
-          teleportedWorktreePath: null,
-        },
-      ],
+      sessions: [],
     };
     fetchMock.mockClear();
     vi.stubGlobal("fetch", fetchMock);
@@ -265,20 +242,14 @@ describe("AddonsSettingsPanel", () => {
     expect(cloudCalls()).toEqual([]);
   });
 
-  it("configures Claude Cloud: accounts, delegation, rules, auto-push and sessions", async () => {
+  it("configures Claude Cloud: accounts, delegation, rules and auto-push", async () => {
     using _server = useAddonServer();
     enabled = { "claude-cloud": true };
     await using _screen = await render(<AddonsSettingsPanel />);
 
-    await expect.element(page.getByText("Run the e2e suite")).toBeVisible();
-    await expect.element(page.getByText("All 412 tests pass.")).toBeVisible();
-    await expect.element(page.getByText("By an agent")).toBeVisible();
-    await expect
-      .element(page.getByRole("link", { name: "Open in claude.ai" }))
-      .toHaveAttribute("href", "https://claude.ai/code/cse_01ABCDEFGH1234");
+    await expect.element(page.getByText("Not checked").first()).toBeVisible();
     // Loading the card never asks the server to run the CLI.
     expect(cloudCalls().map(({ url }) => url.search)).toEqual([""]);
-    await expect.element(page.getByText("Not checked").first()).toBeVisible();
 
     await userEvent.click(page.getByRole("button", { name: "Refresh" }));
     await expect.element(page.getByText("Ready · max_20x")).toBeVisible();
@@ -296,16 +267,6 @@ describe("AddonsSettingsPanel", () => {
 
     await userEvent.click(page.getByRole("switch", { name: "Push before launching" }));
     await expect.poll(() => cloudStatus.settings.autoPushBeforeLaunch).toBe(true);
-
-    await userEvent.click(page.getByRole("button", { name: "Remove" }));
-    await expect.element(page.getByText("No cloud sessions yet.")).toBeVisible();
-    expect(
-      cloudCalls().some(
-        ({ url, init }) =>
-          init?.method === "DELETE" &&
-          url.pathname === "/api/mattr/claude-cloud/sessions/cse_01ABCDEFGH1234",
-      ),
-    ).toBe(true);
   });
 
   it("puts the switch back and explains when the server refuses", async () => {

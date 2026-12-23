@@ -11733,5 +11733,9 @@
   "0309905444899d4f": "Die Server von Matter haben nicht geantwortet, die Seite zeigt also noch die ältere Version.",
   "75dce4d8be3c28ea": ["Aus ", ["name"]],
   "20f0a0028bca6329": "Von einem anderen Computer",
-  "a0b3080d9cc527bd": "Öffnet sich über diesen Computer"
+  "a0b3080d9cc527bd": "Öffnet sich über diesen Computer",
+  "16e40e92071df9f5": "Wieder mit Claude Cloud verbunden",
+  "5ab8e1a443c97479": "Claude Cloud war nicht erreichbar",
+  "386e9674fc2cdcce": "Claude Cloud ist nicht erreichbar. Weitere Versuche laufen.",
+  "540042b55452a424": "Claude Cloud ist zum Stoppen nicht erreichbar. Weitere Versuche laufen."
 }

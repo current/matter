@@ -1,24 +1,19 @@
 import {
   type AddonRuntimeStatus,
   CLAUDE_CLOUD_ADDON_ID,
-  CLAUDE_CLOUD_CLI_PERMISSION_MODE,
+  CLAUDE_CLOUD_DRIVER_KIND,
   type ClaudeCloudAccountStatus,
   type ClaudeCloudAddonSettings,
   type ClaudeCloudBlocker,
-  type ClaudeCloudEligibility,
   type ClaudeCloudErrorCode,
   type ClaudeCloudFollowUpResult,
-  type ClaudeCloudLaunchRequest,
-  type ClaudeCloudLaunchResult,
   type ClaudeCloudRepositoryState,
   type ClaudeCloudSessionState,
   type ClaudeCloudSettingsPatch,
   type ClaudeCloudStatus,
-  type ClaudeCloudTeleportResult,
   type ClaudeCloudOffloadAdvice,
   ClaudeSettings,
   CommandId,
-  GitRefName,
   type ProjectId,
   type ProviderInstanceConfig,
   ProviderInstanceId,
@@ -27,16 +22,15 @@ import {
   claudeCloudAgentInstructions,
   claudeCloudDelegationModeForPolicy,
   claudeCloudPolicyForDelegationMode,
-  claudeCloudSessionUrl,
   claudeCloudSettingsFromConfig,
   parseClaudeCloudSessionRef,
+  type RuntimeMode,
 } from "@t3tools/contracts";
 import { setAddonRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -52,11 +46,13 @@ import * as Stream from "effect/Stream";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AddonConfigService from "../bots/AddonConfigService.ts";
 import * as ServerConfig from "../config.ts";
-import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as StateFile from "../matter/stateFile.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import {
+  claudeCloudLeftOutNote,
+  prepareClaudeCloudBranch,
+} from "./threads/claudeCloudLaunchBranch.ts";
 import {
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
@@ -65,8 +61,10 @@ import {
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import { disallowedDriverReason } from "../policy/managedProviders.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
+import { withoutMatterAdditions } from "./claudeCloudTranscript.ts";
 import { claudeCloudOffloadAdvice, usageLimitReasons } from "./claudeCloudOffloadPolicy.ts";
 import {
   type ClaudeCloudTurnTarget,
@@ -82,14 +80,13 @@ const GIT_TIMEOUT_MS = 30_000;
 const PUSH_TIMEOUT_MS = 120_000;
 const LAUNCH_TIMEOUT_MS = 120_000;
 const FOLLOW_UP_TIMEOUT_MS = 10 * 60_000;
-const TELEPORT_TIMEOUT_MS = 10 * 60_000;
 const ACCOUNT_STATUS_TTL_MS = 5 * 60_000;
 // Every sessions API read resolves each account's launch env, which reads Claude's settings files.
 // Reads only: a launch or follow-up resolves its own. Kept as long as the account status it pairs with.
 const LAUNCH_ENV_TTL_MS = ACCOUNT_STATUS_TTL_MS;
 const PREVIEW_LENGTH = 500;
-const DEFAULT_TELEPORT_PROMPT =
-  "Summarize in a few lines where this session left off and what remains to do.";
+// The CLI takes the first message as one argument, which Linux caps at 128 KB.
+const MAX_LAUNCH_PROMPT_BYTES = 128 * 1024 - 16;
 
 // Cloud sessions authenticate with the claude.ai login only; API-key auth fails them outright.
 const STRIPPED_ENV_KEYS = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"] as const;
@@ -101,7 +98,7 @@ const SESSION_ID_IN_OUTPUT = /\b((?:cse|session)_[A-Za-z0-9]{8,200})\b/;
 const TRUST_PROMPT_ON_NO = /❯\s*(?:\d\.\s*)?No,\s*exit\s*(?:\d\.\s*)?Yes\b/i;
 const TRUST_PROMPT_ON_YES = /❯\s*(?:\d\.\s*)?Yes,\s*(?:I\s+trust|proceed)/i;
 
-const CLAUDE_CLOUD_TRUST_ANSWERS: ReadonlyArray<{
+export const CLAUDE_CLOUD_TRUST_ANSWERS: ReadonlyArray<{
   readonly when: RegExp;
   readonly send: string;
 }> = [
@@ -112,6 +109,8 @@ const CLAUDE_CLOUD_TRUST_ANSWERS: ReadonlyArray<{
 export class ClaudeCloudError extends Schema.TaggedError<ClaudeCloudError>()("ClaudeCloudError", {
   code: Schema.String,
   message: Schema.String,
+  /** Claude's API turned the request down for good, so the same one is never tried again. */
+  refused: Schema.optionalKey(Schema.Boolean),
 }) {}
 
 const fail = (code: ClaudeCloudErrorCode, message: string) =>
@@ -119,6 +118,31 @@ const fail = (code: ClaudeCloudErrorCode, message: string) =>
 
 const DISABLED_MESSAGE =
   "The claude-cloud add-on is disabled. The user can turn it on in Settings → Bots and add-ons.";
+
+export interface ClaudeCloudThreadLaunchInput {
+  readonly instanceId: ProviderInstanceId;
+  readonly cwd: string;
+  readonly title?: string | undefined;
+  readonly prompt: string;
+  readonly permissionMode: string;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+}
+
+export interface ClaudeCloudThreadLaunch {
+  readonly sessionId: string;
+  /** What the session started without, for the thread to say. */
+  readonly note: string | null;
+}
+
+export interface ClaudeCloudAgentLaunch {
+  readonly projectId?: ProjectId | undefined;
+  readonly cwd?: string | undefined;
+  readonly instanceId?: ProviderInstanceId | undefined;
+  readonly pushFirst?: boolean | undefined;
+  readonly userApproved?: boolean | undefined;
+  readonly reason?: string | undefined;
+}
 
 const StoredSessionsFile = Schema.Struct({
   version: Schema.Literal(1),
@@ -183,29 +207,23 @@ const defaultTitle = (prompt: string) => {
   return firstLine.length > 60 ? `${firstLine.slice(0, 59)}…` : firstLine || "Matter task";
 };
 
-/** Ids of the messages that report a session to its chat start with this. */
-export const claudeCloudReportIdPrefix = (sessionId: string) => `claude-cloud-report:${sessionId}:`;
+/** An older Matter gave the messages that report a session to its chat ids that start with this. */
+const claudeCloudReportIdPrefix = (sessionId: string) => `claude-cloud-report:${sessionId}:`;
 
 /**
- * Cancels this session's reports still queued in the chat. A busy chat reads queued messages only
- * once its turn ends, so a newer report, a follow-up or an archive would otherwise leave it
- * reading stale ones, one turn each.
+ * Cancels such reports still queued in the chat, which would otherwise read each of them in a turn
+ * of its own.
  */
-export const withdrawQueuedReports = Effect.fn("ClaudeCloudService.withdrawQueuedReports")(
+const withdrawQueuedReports = Effect.fn("ClaudeCloudService.withdrawQueuedReports")(
   function* (
     threads: ThreadManagementService.ThreadManagementServiceShape,
     threadId: ThreadId,
     sessionId: string,
-    /** The report about to be sent: a retry of it must find it still queued. */
-    keepMessageId?: string,
   ) {
     const prefix = claudeCloudReportIdPrefix(sessionId);
     const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
     const stale = runs.filter(
-      (run) =>
-        run.status === "queued" &&
-        run.userMessageId.startsWith(prefix) &&
-        run.userMessageId !== keepMessageId,
+      (run) => run.status === "queued" && run.userMessageId.startsWith(prefix),
     );
     yield* Effect.forEach(
       stale,
@@ -233,17 +251,6 @@ const isGithubRemote = (url: string) =>
   /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)/i.test(
     url.trim(),
   );
-
-export interface ClaudeCloudLaunchInput extends ClaudeCloudLaunchRequest {
-  readonly createdBy: "user" | "agent";
-  /** Where to launch from; defaults to the project's root. An agent's thread passes its worktree. */
-  readonly cwd?: string;
-  readonly sourceThreadId?: ThreadId;
-  /** An agent in Ask-first mode passes this only after the user agreed. */
-  readonly userApproved?: boolean;
-  /** An agent's reason, required while the user has delegation rules. */
-  readonly reason?: string;
-}
 
 interface ClaudeInstance {
   readonly instanceId: ProviderInstanceId;
@@ -276,29 +283,39 @@ export class ClaudeCloudService extends Context.Service<
     readonly updateSettings: (
       patch: ClaudeCloudSettingsPatch,
     ) => Effect.Effect<ClaudeCloudAddonSettings, ClaudeCloudError>;
-    readonly checkEligibility: (input: {
-      readonly instanceId?: ProviderInstanceId;
-      readonly projectId?: ProjectId;
-      readonly cwd?: string;
-    }) => Effect.Effect<ClaudeCloudEligibility, ClaudeCloudError>;
-    readonly launchSession: (
-      input: ClaudeCloudLaunchInput,
-    ) => Effect.Effect<ClaudeCloudLaunchResult, ClaudeCloudError>;
+    /** Starts the session a Claude Cloud thread runs in; the thread, not the tracked list, owns it. */
+    readonly launchForThread: (
+      input: ClaudeCloudThreadLaunchInput,
+    ) => Effect.Effect<ClaudeCloudThreadLaunch, ClaudeCloudError>;
+    /** Puts a checkout's branch on GitHub as a launch would, and says where the session starts. */
+    readonly prepareThreadBranch: (cwd: string) => Effect.Effect<
+      {
+        readonly branch: string;
+        readonly commit: string;
+        readonly dirty: boolean;
+        readonly leftOut: number;
+        readonly created: boolean;
+      },
+      ClaudeCloudError
+    >;
+    /**
+     * Checks the user's rules for work agents send here and pushes when asked. Returns the account
+     * and runtime mode for the subagent that then runs in the cloud.
+     */
+    readonly prepareAgentLaunch: (
+      input: ClaudeCloudAgentLaunch,
+    ) => Effect.Effect<
+      { readonly instanceId: ProviderInstanceId; readonly runtimeMode: RuntimeMode },
+      ClaudeCloudError
+    >;
     readonly sendFollowUp: (input: {
       readonly sessionId: string;
       readonly prompt: string;
       readonly instanceId?: ProviderInstanceId;
     }) => Effect.Effect<ClaudeCloudFollowUpResult, ClaudeCloudError>;
-    readonly teleportToWorktree: (input: {
-      readonly sessionId: string;
-      readonly projectId: ProjectId;
-      readonly instanceId?: ProviderInstanceId;
-      readonly prompt?: string;
-    }) => Effect.Effect<ClaudeCloudTeleportResult, ClaudeCloudError>;
     readonly listSessions: (
       projectId?: ProjectId,
     ) => Effect.Effect<ReadonlyArray<TrackedClaudeCloudSession>, ClaudeCloudError>;
-    readonly forgetSession: (sessionId: string) => Effect.Effect<boolean, ClaudeCloudError>;
     /** Cancels the session's reports still queued in its chat; the caller acted on it. */
     readonly withdrawQueuedReports: (sessionId: string) => Effect.Effect<void>;
     /** Records what the source thread was last told about a session. */
@@ -328,11 +345,8 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runner = yield* ClaudeCloudRunner.ClaudeCloudRunner;
   const projects = yield* ProjectService.ProjectService;
-  const git = yield* GitWorkflowService.GitWorkflowService;
-  const importer = yield* AgentSessionImporter.AgentSessionImporter;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const path = yield* Path.Path;
-  const random = yield* SecureRandom.SecureRandom;
   const home = yield* HostProcess.HomeDirectory;
   const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   // Optional so test and HTTP-only layers build without them; advice then sees no pressure or usage.
@@ -354,6 +368,11 @@ export const make = Effect.gen(function* () {
     ReadonlyMap<string, { readonly status: ClaudeCloudAccountStatus; readonly at: number }>
   >(new Map());
 
+  /** An administrator's policy outranks the add-on's switch, and is read once at startup. */
+  const blocked = disallowedDriverReason(serverSettings.managedPolicy, CLAUDE_CLOUD_DRIVER_KIND);
+  const isOn =
+    blocked === undefined ? addons.isEnabled(CLAUDE_CLOUD_ADDON_ID) : Effect.succeed(false);
+
   // Read synchronously when a provider session starts, so it is kept current here.
   let snapshot: { enabled: boolean; settings: ClaudeCloudAddonSettings } = {
     enabled: false,
@@ -365,7 +384,7 @@ export const make = Effect.gen(function* () {
   );
   const refreshSnapshot = Effect.gen(function* () {
     snapshot = {
-      enabled: yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID),
+      enabled: yield* isOn,
       settings: yield* readSettings,
     };
   });
@@ -388,8 +407,8 @@ export const make = Effect.gen(function* () {
   );
 
   const requireEnabled = Effect.gen(function* () {
-    if (!(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID))) {
-      return yield* fail("addon_disabled", DISABLED_MESSAGE);
+    if (!(yield* isOn)) {
+      return yield* fail("addon_disabled", blocked ?? DISABLED_MESSAGE);
     }
     return yield* readSettings;
   });
@@ -682,13 +701,6 @@ export const make = Effect.gen(function* () {
     return blockers;
   };
 
-  const warningsFor = (repository: ClaudeCloudRepositoryState | null) =>
-    repository?.dirty === true
-      ? [
-          "Uncommitted changes stay on this computer; the cloud session starts from the pushed branch.",
-        ]
-      : [];
-
   const projectRoot = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
       Effect.mapError(
@@ -774,7 +786,7 @@ export const make = Effect.gen(function* () {
     readonly projectId?: ProjectId;
     readonly cwd?: string;
   }) {
-    const enabled = yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID);
+    const enabled = yield* isOn;
     const settings = yield* readSettings;
     if (!enabled) {
       return {
@@ -906,139 +918,22 @@ export const make = Effect.gen(function* () {
     return claudeCloudSettingsFromConfig(config);
   });
 
-  const checkEligibility = Effect.fn("ClaudeCloudService.checkEligibility")(function* (input: {
-    readonly instanceId?: ProviderInstanceId;
-    readonly projectId?: ProjectId;
-    readonly cwd?: string;
-  }) {
-    const settings = yield* requireEnabled;
-    const { account } = yield* resolveInstance(input.instanceId, settings);
-    const cwd = yield* resolveCwd(input);
-    const repository = cwd === null ? null : yield* repositoryState(cwd);
-    const blockers = blockersFor(repository);
-    if (!account.ready) blockers.unshift("account_not_ready");
-    return {
-      account,
-      repository,
-      blockers,
-      warnings: warningsFor(repository),
-    } satisfies ClaudeCloudEligibility;
-  });
+  interface RemoteLaunchInput {
+    readonly instance: ClaudeInstance;
+    readonly cwd: string;
+    readonly title: string;
+    readonly prompt: string;
+    /** The CLI's own `--permission-mode` value. */
+    readonly permissionMode: string;
+    readonly model?: string | undefined;
+    readonly effort?: string | undefined;
+  }
 
-  /** A user launching from a chat starts from that chat's checkout and reports back to it. */
-  const launchSource = Effect.fn("ClaudeCloudService.launchSource")(function* (
-    input: ClaudeCloudLaunchInput,
+  /** Starts a remote session on the checkout's branch with the CLI and returns its id. */
+  const startRemote = Effect.fn("ClaudeCloudService.startRemote")(function* (
+    input: RemoteLaunchInput,
   ) {
-    const plain = {
-      projectId: input.projectId,
-      cwd: input.cwd,
-      sourceThreadId: input.sourceThreadId,
-    };
-    if (input.threadId === undefined || input.sourceThreadId !== undefined) return plain;
-    const shell = yield* threads
-      .getThreadShell(input.threadId)
-      .pipe(Effect.orElseSucceed(() => null));
-    if (shell === null) {
-      return yield* fail("invalid_request", `Thread "${input.threadId}" was not found.`);
-    }
-    const projectId = input.projectId ?? shell.projectId;
-    const ownCheckout = projectId === shell.projectId && shell.worktreePath !== null;
-    return {
-      projectId,
-      cwd: input.cwd ?? (ownCheckout ? shell.worktreePath : null) ?? undefined,
-      sourceThreadId: shell.id,
-    };
-  });
-
-  const launchSession = Effect.fn("ClaudeCloudService.launchSession")(function* (
-    input: ClaudeCloudLaunchInput,
-  ) {
-    const settings = yield* requireEnabled;
-    if (input.createdBy === "agent") {
-      if (settings.agentDelegationMode === "off") {
-        return yield* fail(
-          "delegation_off",
-          "The user turned off agent delegation to Claude Cloud. Run the work locally, or ask the user to launch it.",
-        );
-      }
-      if (settings.agentDelegationMode === "ask" && input.userApproved !== true) {
-        return yield* fail(
-          "approval_required",
-          "The user wants to be asked before work goes to Claude Cloud. Ask them, then call again with userApproved: true.",
-        );
-      }
-      if (settings.delegationRules.trim() !== "" && (input.reason?.trim() ?? "") === "") {
-        return yield* fail(
-          "reason_required",
-          `Give a reason that fits the user's delegation rules: ${settings.delegationRules.trim()}`,
-        );
-      }
-    }
-    const source = yield* launchSource(input);
-    const { instance, account } = yield* resolveInstance(input.instanceId, settings);
-    yield* requireReadyAccount(account);
-    if (input.createdBy === "agent" && input.userApproved !== true) {
-      const limits = usageLimitReasons(yield* usageWindowsFor(instance.instanceId));
-      if (limits.length > 0) {
-        return yield* fail(
-          "usage_limit",
-          `${limits.join("; ")}. Run the work locally, or ask the user and call again with userApproved: true.`,
-        );
-      }
-    }
-    const cwd = yield* resolveCwd(source);
-    if (cwd === null) {
-      return yield* fail(
-        "invalid_request",
-        "Pass a projectId: cloud sessions start from a GitHub repository.",
-      );
-    }
-    const repository = yield* repositoryState(cwd);
-    const blockers = blockersFor(repository);
-    if (blockers.includes("no_github_remote")) {
-      return yield* fail(
-        "not_eligible",
-        "This repository has no GitHub `origin` remote, which Claude Cloud clones from.",
-      );
-    }
-    if (blockers.includes("detached_head")) {
-      return yield* fail(
-        "not_eligible",
-        "Check out a branch first; Claude Cloud starts from a pushed branch.",
-      );
-    }
-    let pushed = false;
-    if (blockers.includes("unpushed_commits")) {
-      if (input.pushFirst !== true && !settings.autoPushBeforeLaunch) {
-        return yield* fail(
-          "not_eligible",
-          `Branch ${repository.branch} has ${repository.hasUpstream ? `${repository.aheadCount} unpushed commit(s)` : "never been pushed"}. Push it, or launch with pushFirst.`,
-        );
-      }
-      const push = yield* runner
-        .exec({
-          command: "git",
-          args: ["push", "-u", "origin", "HEAD"],
-          cwd,
-          env: process.env,
-          timeoutMs: PUSH_TIMEOUT_MS,
-        })
-        .pipe(
-          Effect.mapError(
-            (error) => new ClaudeCloudError({ code: "cli_failed", message: error.message }),
-          ),
-        );
-      if (push.exitCode !== 0) {
-        return yield* fail("cli_failed", `git push failed: ${tail(push.stderr || push.stdout)}`);
-      }
-      pushed = true;
-    }
-    const title = input.title ?? defaultTitle(input.prompt);
-    const permissionLevel = input.permissionLevel ?? settings.permissionLevel;
-    const fullAccess =
-      permissionLevel === "auto" &&
-      (input.fullAccess ?? (input.permissionLevel === undefined && settings.fullAccess === true));
-    const launch = yield* instanceLaunch(instance);
+    const launch = yield* instanceLaunch(input.instance);
     const run = yield* runner
       .runPty({
         command: launch.command,
@@ -1046,15 +941,15 @@ export const make = Effect.gen(function* () {
         // reaches the session here: follow-ups through `-p --cloud <id>` ignore it.
         args: [
           "-n",
-          title,
+          input.title,
           "--permission-mode",
-          CLAUDE_CLOUD_CLI_PERMISSION_MODE[permissionLevel],
+          input.permissionMode,
           ...(input.model === undefined ? [] : ["--model", input.model]),
           ...(input.effort === undefined ? [] : ["--effort", input.effort]),
-          "--cloud",
-          input.prompt,
+          // One argument, so a prompt that opens with a dash isn't read as an option.
+          `--cloud=${input.prompt}`,
         ],
-        cwd,
+        cwd: input.cwd,
         env: launch.env,
         timeoutMs: LAUNCH_TIMEOUT_MS,
         match: findLaunchedSessionId,
@@ -1072,30 +967,128 @@ export const make = Effect.gen(function* () {
         `claude --cloud did not report a session${run.timedOut ? " in time" : ""}. Last output: ${tail(run.output) || "(none)"}`,
       );
     }
-    const session: TrackedClaudeCloudSession = {
-      id: run.match,
-      url: claudeCloudSessionUrl(run.match),
-      title,
-      promptPreview: preview(input.prompt),
+    return run.match;
+  });
+
+  const launchForThread = Effect.fn("ClaudeCloudService.launchForThread")(function* (
+    input: ClaudeCloudThreadLaunchInput,
+  ) {
+    const settings = yield* requireEnabled;
+    const bytes = Buffer.byteLength(input.prompt, "utf8");
+    if (bytes > MAX_LAUNCH_PROMPT_BYTES) {
+      return yield* fail(
+        "invalid_request",
+        `The first message to a Claude Cloud session can be up to 127 KB, and this one is ${Math.ceil(bytes / 1024)} KB with what Matter adds to it. Your message is still in this chat. Send a shorter one and attach the long part as a file.`,
+      );
+    }
+    const { instance, account } = yield* resolveInstance(input.instanceId, settings);
+    yield* requireReadyAccount(account);
+    const prepared = yield* prepareBranch(input.cwd, settings.autoPushBeforeLaunch);
+    const sessionId = yield* startRemote({
+      ...input,
+      instance,
+      title: input.title ?? defaultTitle(withoutMatterAdditions(input.prompt)),
+    });
+    return { sessionId, note: claudeCloudLeftOutNote(prepared) };
+  });
+
+  const prepareBranch = Effect.fn("ClaudeCloudService.prepareBranch")(function* (
+    cwd: string,
+    mayPush: boolean,
+  ) {
+    const { githubRemote, branch, dirty } = yield* repositoryState(cwd);
+    if (githubRemote === null) {
+      return yield* fail(
+        "not_eligible",
+        "This repository has no GitHub `origin` remote, which Claude Cloud clones from.",
+      );
+    }
+    if (branch === null) {
+      return yield* fail(
+        "not_eligible",
+        "Check out a branch first; Claude Cloud starts from a pushed branch.",
+      );
+    }
+    const { commit, leftOut, created } = yield* prepareClaudeCloudBranch({
+      branch,
+      mayPush,
+      git: (args) =>
+        runner.exec({ command: "git", args, cwd, env: process.env, timeoutMs: PUSH_TIMEOUT_MS }),
+    }).pipe(
+      Effect.mapError(
+        (error) =>
+          new ClaudeCloudError({
+            code: "code" in error ? error.code : "cli_failed",
+            message: error.message,
+          }),
+      ),
+    );
+    return { branch, commit, dirty, leftOut, created };
+  });
+
+  const prepareThreadBranch = Effect.fn("ClaudeCloudService.prepareThreadBranch")(function* (
+    cwd: string,
+  ) {
+    const settings = yield* requireEnabled;
+    return yield* prepareBranch(cwd, settings.autoPushBeforeLaunch);
+  });
+
+  const prepareAgentLaunch = Effect.fn("ClaudeCloudService.prepareAgentLaunch")(function* (
+    input: ClaudeCloudAgentLaunch,
+  ) {
+    const settings = yield* requireEnabled;
+    yield* requireAgentConsent(input, settings);
+    const { instance, account } = yield* resolveInstance(input.instanceId, settings);
+    yield* requireReadyAccount(account);
+    yield* requireAgentUsage(input, instance.instanceId);
+    const cwd = yield* resolveCwd(input);
+    if (cwd !== null && input.pushFirst === true) yield* prepareBranch(cwd, true);
+    return {
       instanceId: instance.instanceId,
-      projectId: source.projectId ?? null,
-      cwd,
-      branch: repository.branch,
-      createdBy: input.createdBy,
-      sourceThreadId: source.sourceThreadId ?? null,
-      reason: input.reason?.trim() || null,
-      createdAt: yield* nowIso,
-      lastMessageAt: null,
-      lastReplyPreview: null,
-      teleportedThreadId: null,
-      teleportedWorktreePath: null,
-      ...(fullAccess ? { fullAccess: true } : {}),
+      runtimeMode:
+        settings.permissionLevel === "auto" && settings.fullAccess === true
+          ? ("full-access" as const)
+          : settings.permissionLevel,
     };
-    yield* updateSessions((sessions) => [
-      session,
-      ...sessions.filter((entry) => entry.id !== session.id),
-    ]);
-    return { session, pushed, warnings: warningsFor(repository) } satisfies ClaudeCloudLaunchResult;
+  });
+
+  /** The user's own rules for agents: delegation off, ask first, or give a reason. */
+  const requireAgentConsent = Effect.fn("ClaudeCloudService.requireAgentConsent")(function* (
+    input: { readonly userApproved?: boolean | undefined; readonly reason?: string | undefined },
+    settings: ClaudeCloudAddonSettings,
+  ) {
+    if (settings.agentDelegationMode === "off") {
+      return yield* fail(
+        "delegation_off",
+        "The user turned off agent delegation to Claude Cloud. Run the work locally, or ask the user to launch it.",
+      );
+    }
+    if (settings.agentDelegationMode === "ask" && input.userApproved !== true) {
+      return yield* fail(
+        "approval_required",
+        "The user wants to be asked before work goes to Claude Cloud. Ask them, then call again with userApproved: true.",
+      );
+    }
+    if (settings.delegationRules.trim() !== "" && (input.reason?.trim() ?? "") === "") {
+      return yield* fail(
+        "reason_required",
+        `Give a reason that fits the user's delegation rules: ${settings.delegationRules.trim()}`,
+      );
+    }
+  });
+
+  const requireAgentUsage = Effect.fn("ClaudeCloudService.requireAgentUsage")(function* (
+    input: { readonly userApproved?: boolean | undefined },
+    instanceId: ProviderInstanceId,
+  ) {
+    if (input.userApproved === true) return;
+    const limits = usageLimitReasons(yield* usageWindowsFor(instanceId));
+    if (limits.length > 0) {
+      return yield* fail(
+        "usage_limit",
+        `${limits.join("; ")}. Run the work locally, or ask the user and call again with userApproved: true.`,
+      );
+    }
   });
 
   const requireSessionRef = (ref: string) => {
@@ -1122,7 +1115,9 @@ export const make = Effect.gen(function* () {
     const result = yield* runner
       .exec({
         command: launch.command,
-        args: ["-p", input.prompt, "--cloud", id, "--output-format", "json"],
+        // Through stdin a message can be longer than one argument may be.
+        args: ["-p", "--cloud", id, "--output-format", "json"],
+        stdin: input.prompt,
         cwd: tracked?.cwd ?? home,
         env: launch.env,
         timeoutMs: FOLLOW_UP_TIMEOUT_MS,
@@ -1144,125 +1139,7 @@ export const make = Effect.gen(function* () {
       return yield* fail(/not found/i.test(error) ? "not_found" : "cli_failed", error);
     }
     const reply = body?.result ?? body?.reply ?? body?.message ?? null;
-    if (tracked !== undefined) {
-      yield* patchSession(id, {
-        lastMessageAt: yield* nowIso,
-        lastReplyPreview: reply === null ? tracked.lastReplyPreview : preview(reply),
-        // A follow-up starts a new run, so its end is reported again.
-        reportedState: null,
-      });
-      yield* withdrawQueuedReportsOf(id);
-    }
     return { sessionId: id, reply } satisfies ClaudeCloudFollowUpResult;
-  });
-
-  const teleportToWorktree = Effect.fn("ClaudeCloudService.teleportToWorktree")(function* (input: {
-    readonly sessionId: string;
-    readonly projectId: ProjectId;
-    readonly instanceId?: ProviderInstanceId;
-    readonly prompt?: string;
-  }) {
-    const settings = yield* requireEnabled;
-    const id = yield* requireSessionRef(input.sessionId);
-    const tracked = (yield* loadSessions).find((session) => session.id === id);
-    const { instance, account } = yield* resolveInstance(
-      input.instanceId ?? tracked?.instanceId,
-      settings,
-    );
-    yield* requireReadyAccount(account);
-    const root = yield* projectRoot(input.projectId);
-    const base = yield* gitOut(root, ["rev-parse", "--abbrev-ref", "HEAD"]);
-    if (base === null || base === "HEAD") {
-      return yield* fail(
-        "not_eligible",
-        "The project's checkout has no branch to start a worktree from.",
-      );
-    }
-    const suffix = (yield* random.uuidV4()).slice(0, 8);
-    // --teleport refuses a dirty tree, so it always runs in a fresh worktree.
-    const created = yield* git
-      .createWorktree({
-        cwd: root,
-        refName: GitRefName.make(base),
-        newRefName: GitRefName.make(`claude-cloud/${id.slice(0, 24)}-${suffix}`),
-        path: null,
-      })
-      .pipe(
-        Effect.mapError(
-          (error) => new ClaudeCloudError({ code: "teleport_failed", message: error.message }),
-        ),
-      );
-    const worktreePath = created.worktree.path;
-    const launch = yield* instanceLaunch(instance);
-    const result = yield* runner
-      .exec({
-        command: launch.command,
-        args: [
-          "--teleport",
-          id,
-          "-p",
-          input.prompt ?? DEFAULT_TELEPORT_PROMPT,
-          "--output-format",
-          "json",
-        ],
-        cwd: worktreePath,
-        env: launch.env,
-        timeoutMs: TELEPORT_TIMEOUT_MS,
-      })
-      .pipe(
-        Effect.mapError(
-          (error) => new ClaudeCloudError({ code: "teleport_failed", message: error.message }),
-        ),
-      );
-    const body = Option.getOrUndefined(parseCliJson(result.stdout));
-    if (result.exitCode !== 0 || body?.is_error === true || body?.ok === false) {
-      const detail =
-        body?.error ??
-        body?.errors?.join("; ") ??
-        (tail(result.stderr || result.stdout) || "unknown error");
-      return yield* fail(
-        /not found/i.test(detail) ? "not_found" : "teleport_failed",
-        `Teleport failed in ${worktreePath}: ${detail}`,
-      );
-    }
-    const branch = yield* gitOut(worktreePath, ["rev-parse", "--abbrev-ref", "HEAD"]);
-    yield* importer.importRecentAgentThreads({ projectId: input.projectId }).pipe(
-      Effect.tapError((error) => Effect.logWarning("Claude Cloud teleport import failed.", error)),
-      Effect.ignore,
-    );
-    const localSessionId = body?.session_id;
-    const candidate =
-      localSessionId === undefined
-        ? null
-        : ThreadId.make(`import:${instance.instanceId}:${localSessionId}`);
-    const shell =
-      candidate === null
-        ? null
-        : yield* threads.getThreadShell(candidate).pipe(Effect.orElseSucceed(() => null));
-    const threadId = shell === null || shell === undefined ? null : candidate;
-    if (threadId !== null) {
-      // Imports arrive archived; a teleported session is live work.
-      yield* threads
-        .dispatch({
-          type: "thread.unsettle",
-          commandId: CommandId.make(`claude-cloud:${yield* random.uuidV4()}`),
-          threadId,
-          reason: "user",
-        })
-        .pipe(Effect.ignore);
-    }
-    if (tracked !== undefined) {
-      yield* patchSession(id, {
-        teleportedThreadId: threadId,
-        teleportedWorktreePath: worktreePath,
-      });
-    }
-    return {
-      sessionId: id,
-      worktreePath,
-      branch: branch === null || branch === "HEAD" ? null : branch,
-      threadId,
-    } satisfies ClaudeCloudTeleportResult;
   });
 
   const listSessions = Effect.fn("ClaudeCloudService.listSessions")(function* (
@@ -1272,14 +1149,6 @@ export const make = Effect.gen(function* () {
     return projectId === undefined
       ? sessions
       : sessions.filter((session) => session.projectId === projectId);
-  });
-
-  const forgetSession = Effect.fn("ClaudeCloudService.forgetSession")(function* (ref: string) {
-    const id = parseClaudeCloudSessionRef(ref) ?? ref;
-    const before = yield* loadSessions;
-    if (!before.some((session) => session.id === id)) return false;
-    yield* updateSessions((sessions) => sessions.filter((session) => session.id !== id));
-    return true;
   });
 
   const withdrawQueuedReportsOf = Effect.fn("ClaudeCloudService.withdrawQueuedReportsOf")(
@@ -1323,7 +1192,7 @@ export const make = Effect.gen(function* () {
 
   const currentSettings = Effect.gen(function* () {
     return {
-      enabled: yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID),
+      enabled: yield* isOn,
       settings: yield* readSettings,
     };
   });
@@ -1337,12 +1206,14 @@ export const make = Effect.gen(function* () {
     ).pipe(Effect.map((sessions) => sessions.some((session) => session.id === sessionId)));
 
   const agentToolsListed = Effect.gen(function* () {
-    if (!(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID))) return false;
+    if (!(yield* isOn)) return false;
     return (yield* readSettings).agentDelegationMode !== "off";
   });
 
   // Never probes the CLI here: this runs whenever a client loads the add-on list.
   const addonStatus = Effect.gen(function* () {
+    if (blocked !== undefined)
+      return { kind: "error", detail: blocked } satisfies AddonRuntimeStatus;
     const accounts = [...(yield* Ref.get(accountCache)).values()].map((entry) => entry.status);
     if (accounts.length === 0) {
       return {
@@ -1364,12 +1235,11 @@ export const make = Effect.gen(function* () {
     addonStatus,
     getStatus,
     updateSettings,
-    checkEligibility,
-    launchSession,
+    launchForThread,
+    prepareThreadBranch,
+    prepareAgentLaunch,
     sendFollowUp,
-    teleportToWorktree,
     listSessions,
-    forgetSession,
     withdrawQueuedReports: withdrawQueuedReportsOf,
     recordReportedState,
     listClaudeAccounts,

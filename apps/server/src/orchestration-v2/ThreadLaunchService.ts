@@ -4,6 +4,7 @@ import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
+  claudeCloudAccountInstanceId,
   CommandId,
   isMatterBotDirectChat,
   matterRoomThreadBinding,
@@ -164,6 +165,7 @@ type PreparationInput = Pick<
   | "linkOrigin"
   | "projectCheckStartedAt"
 > & {
+  readonly modelSelection?: ModelSelection;
   readonly reusedWorktree?: { readonly baseRef: string };
   /** Set when an agent asked for this run, with the thread it asked from if it has one. */
   readonly askedByAgent?: { readonly threadId: ThreadId | undefined };
@@ -796,6 +798,10 @@ const make = Effect.gen(function* () {
         },
       );
 
+      // A cloud session names and works on a branch of its own.
+      const inCloud =
+        input.modelSelection !== undefined &&
+        claudeCloudAccountInstanceId(input.modelSelection.instanceId) !== undefined;
       const requestedBranch = input.workspaceStrategy.branch;
       const generatedTemporaryBranch =
         input.workspaceStrategy.type === "worktree" && requestedBranch === undefined;
@@ -824,6 +830,7 @@ const make = Effect.gen(function* () {
       // The agent waits for this LLM call; start it now so it overlaps fetch, checkout and setup.
       const branchName =
         reused === undefined &&
+        !inCloud &&
         initialMessage !== undefined &&
         (input.workspaceStrategy.type === "worktree" || worktreePath !== null) &&
         branch !== null &&
@@ -1103,6 +1110,7 @@ const make = Effect.gen(function* () {
 
       if (
         reused === undefined &&
+        !inCloud &&
         worktreePath !== null &&
         branch !== null &&
         initialMessage !== undefined &&
@@ -1232,7 +1240,10 @@ const make = Effect.gen(function* () {
       }
       yield* setupTracker.stageStatus(threadId, "setup-script", "running");
       const setup =
-        worktreePath === null || (yield* projectCommandsNow) !== "permitted"
+        worktreePath === null ||
+        // Claude Cloud sets up its own machine; the worktree here only follows its branch.
+        inCloud ||
+        (yield* projectCommandsNow) !== "permitted"
           ? ({ status: "no-script" } as const)
           : yield* setupScripts
               .runForThread({
@@ -2077,6 +2088,7 @@ const make = Effect.gen(function* () {
       {
         commandId: input.commandId,
         projectId: thread.projectId,
+        modelSelection: thread.modelSelection,
         workspaceStrategy: reuse?.strategy ?? workspacePreparation,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
         ...askedByAgent(thread, message),

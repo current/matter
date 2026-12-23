@@ -11325,5 +11325,9 @@
   "0309905444899d4f": "Matters servrar svarade inte, så sidan visar fortfarande den äldre versionen.",
   "75dce4d8be3c28ea": ["Från ", ["name"]],
   "20f0a0028bca6329": "Från en annan dator",
-  "a0b3080d9cc527bd": "Öppnas från den här datorn"
+  "a0b3080d9cc527bd": "Öppnas från den här datorn",
+  "16e40e92071df9f5": "Ansluten till Claude Cloud igen",
+  "5ab8e1a443c97479": "Det gick inte att nå Claude Cloud",
+  "386e9674fc2cdcce": "Det går inte att nå Claude Cloud. Försöker fortfarande.",
+  "540042b55452a424": "Det går inte att nå Claude Cloud för att stoppa. Försöker fortfarande."
 }

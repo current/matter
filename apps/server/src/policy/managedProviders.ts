@@ -1,5 +1,7 @@
 import {
+  allowsDriver,
   AntigravitySettings,
+  CLAUDE_CLOUD_DRIVER_KIND,
   ClaudeSettings,
   CodexSettings,
   defaultInstanceIdForDriver,
@@ -7,6 +9,7 @@ import {
   type ManagedProviderInstance,
   type ManagedProviderLimits,
   type ManagedPolicySummary,
+  isManagedDriverAllowed,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
@@ -69,6 +72,8 @@ const PIN_BYPASS_FIELDS: ReadonlyMap<
 const KNOWN_DRIVERS: ReadonlyMap<ProviderDriverKind, KnownDriver> = new Map([
   known("codex", "Codex", CodexSettings),
   known("claudeAgent", "Claude", ClaudeSettings),
+  // Its instances copy a Claude account's settings as they stand, pins included.
+  known(CLAUDE_CLOUD_DRIVER_KIND, "Claude Cloud", { fields: {} }, false),
   known("antigravity", "Antigravity", AntigravitySettings),
   ...PACKAGED_CLIENTS.map((client) =>
     known(client.driverKind, client.label, client.settingsSchema, client.hasDefaultInstance),
@@ -140,12 +145,10 @@ const labelFor = (driver: ProviderDriverKind) => KNOWN_DRIVERS.get(driver)?.labe
 export const disallowedDriverReason = (
   summary: ManagedPolicySummary | undefined,
   driver: ProviderDriverKind,
-): string | undefined => {
-  const allowed = summary?.limits?.providers?.allowedDrivers;
-  return allowed === undefined || allowed.includes(driver)
+): string | undefined =>
+  isManagedDriverAllowed(summary, driver)
     ? undefined
     : disallowedProviderMessage(summary?.organization, labelFor(driver));
-};
 
 /**
  * Variables that replace a provider's launch configuration. From the environment that starts the
@@ -323,6 +326,12 @@ export function makeManagedProviders(
     if (known === undefined) {
       return { _tag: "Invalid", reason: `"${driver}" in instances is not a known provider` };
     }
+    if (driver === CLAUDE_CLOUD_DRIVER_KIND) {
+      return {
+        _tag: "Invalid",
+        reason: `"${driver}" in instances takes its pins from claudeAgent`,
+      };
+    }
     const unsupported = pinnedFields(pin).find((field) => !known.configFields.has(field));
     if (unsupported !== undefined) {
       return {
@@ -371,9 +380,9 @@ export function makeManagedProviders(
     }
   }
 
-  const allowed =
-    limits.allowedDrivers === undefined ? undefined : new Set<string>(limits.allowedDrivers);
-  const isDriverAllowed = (driver: ProviderDriverKind) => allowed?.has(driver) ?? true;
+  const allowed = limits.allowedDrivers;
+  const isDriverAllowed = (driver: ProviderDriverKind) =>
+    allowed === undefined || allowsDriver(allowed, driver);
   const allowedSelection = (
     settings: ServerSettings,
     selection: { readonly instanceId: ProviderInstanceId } | null | undefined,

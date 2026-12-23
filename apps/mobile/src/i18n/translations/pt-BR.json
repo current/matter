@@ -11533,5 +11533,9 @@
   "0309905444899d4f": "Os servidores do Matter não responderam, então a página ainda mostra a versão anterior.",
   "75dce4d8be3c28ea": ["De ", ["name"]],
   "20f0a0028bca6329": "De outro computador",
-  "a0b3080d9cc527bd": "Abre deste computador"
+  "a0b3080d9cc527bd": "Abre deste computador",
+  "16e40e92071df9f5": "Conectado novamente ao Claude Cloud",
+  "5ab8e1a443c97479": "Não foi possível acessar o Claude Cloud",
+  "386e9674fc2cdcce": "Não é possível acessar o Claude Cloud. Ainda tentando.",
+  "540042b55452a424": "Não é possível acessar o Claude Cloud para interrompê-lo. Ainda tentando."
 }

@@ -225,10 +225,6 @@
       "types": "./src/matter/sessionPrewarm.ts",
       "default": "./src/matter/sessionPrewarm.ts"
     },
-    "./matter/cloud-runs": {
-      "types": "./src/matter/cloudRuns.ts",
-      "default": "./src/matter/cloudRuns.ts"
-    },
     "./matter/cloud-chats": {
       "types": "./src/matter/cloudChats.ts",
       "default": "./src/matter/cloudChats.ts"

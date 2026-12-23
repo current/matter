@@ -11592,5 +11592,9 @@
   "0309905444899d4f": "Les serveurs de Matter n’ont pas répondu, la page affiche donc toujours l’ancienne version.",
   "75dce4d8be3c28ea": ["De ", ["name"]],
   "20f0a0028bca6329": "Depuis un autre ordinateur",
-  "a0b3080d9cc527bd": "S’ouvre depuis cet ordinateur"
+  "a0b3080d9cc527bd": "S’ouvre depuis cet ordinateur",
+  "16e40e92071df9f5": "Reconnecté à Claude Cloud",
+  "5ab8e1a443c97479": "Impossible de joindre Claude Cloud",
+  "386e9674fc2cdcce": "Impossible de joindre Claude Cloud. Nouvelles tentatives en cours.",
+  "540042b55452a424": "Impossible de joindre Claude Cloud pour l’arrêter. Nouvelles tentatives en cours."
 }

@@ -2269,6 +2269,7 @@ const withProductFields = (name: string, value: unknown, child: boolean): unknow
       const note = typeof value.status === "string" ? unsavedSecretNote?.[value.status] : undefined;
       return note === undefined || value.note !== undefined ? value : { ...value, note };
     }
+    case "claude_cloud_launch":
     case "delegate_task":
     case "task_status": {
       const task = linked(value, "childThreadId") as Record<string, unknown>;

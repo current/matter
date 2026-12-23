@@ -11071,5 +11071,9 @@
   "0309905444899d4f": "Matter’s servers didn’t answer, so the page still shows the older version.",
   "75dce4d8be3c28ea": ["From ", ["name"]],
   "20f0a0028bca6329": "From another computer",
-  "a0b3080d9cc527bd": "Opens from this computer"
+  "a0b3080d9cc527bd": "Opens from this computer",
+  "16e40e92071df9f5": "Connected to Claude Cloud again",
+  "5ab8e1a443c97479": "Couldn't reach Claude Cloud",
+  "386e9674fc2cdcce": "Can't reach Claude Cloud. Still trying.",
+  "540042b55452a424": "Can't reach Claude Cloud to stop it. Still trying."
 }
