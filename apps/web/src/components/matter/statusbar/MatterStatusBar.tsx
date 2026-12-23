@@ -432,7 +432,7 @@ function Meter({
   mark,
   percent,
   tone,
-  text = `${percent}%`,
+  text,
   hold = false,
 }: {
   label: string;
@@ -446,7 +446,7 @@ function Meter({
     <>
       {mark ?? <span className="msb-q">{label}</span>}
       <MeterTrack percent={percent} tone={tone} />
-      <MatterLiveText className="msb-t" data-tone={tone} text={text} hold={hold} />
+      <MatterLiveText className="msb-t" data-tone={tone} text={text ?? `${percent}%`} hold={hold} />
     </>
   );
 }
