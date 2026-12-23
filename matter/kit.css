@@ -216,6 +216,8 @@ label > .border-b.focus-within\:border-ring:focus-within {
 
 .mk-menu {
   min-width: 212px;
+  max-height: var(--available-height, 70vh);
+  overflow-y: auto;
   padding: 4px;
 }
 

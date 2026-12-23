@@ -90,12 +90,14 @@ export function MatterProviderMark({ driver }: { driver: ProviderDriverKind | nu
 /** The frosted popup both rail menus use, styled by matter/sidebar.css. */
 export function MatterMenuPopup({
   children,
+  className,
   align = "start",
   side = "bottom",
   anchor,
   sideOffset = 4,
 }: {
   children: ReactNode;
+  className?: string;
   align?: "start" | "center" | "end";
   side?: "top" | "bottom";
   anchor?: MenuPrimitive.Positioner.Props["anchor"];
@@ -108,10 +110,17 @@ export function MatterMenuPopup({
         side={side}
         anchor={anchor}
         sideOffset={sideOffset}
+        collisionPadding={8}
         className="z-[130]"
         render={renderClosingPositioner}
       >
-        <MenuPrimitive.Popup className="mk-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]">
+        <MenuPrimitive.Popup
+          className={
+            className
+              ? `mk-menu ${className} origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]`
+              : "mk-menu origin-(--transform-origin) outline-none [-webkit-app-region:no-drag]"
+          }
+        >
           {children}
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>

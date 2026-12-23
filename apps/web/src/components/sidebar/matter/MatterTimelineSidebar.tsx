@@ -6,6 +6,7 @@ import {
   type EnvironmentId,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { foldSearchText } from "@t3tools/shared/path";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -28,6 +29,7 @@ import { useClientSettings } from "../../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { observeResize } from "../../../lib/observeResize";
 import { readLocalApi } from "../../../localApi";
+import { textDirection } from "../../../textDirection";
 import {
   useEnvironment,
   useEnvironmentIdentities,
@@ -43,6 +45,7 @@ import { providerLogoColor } from "../../chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
+import { MenuSearchInput } from "../../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { SidebarEnvironmentFilter } from "../SidebarEnvironmentFilter";
@@ -1372,6 +1375,148 @@ function TimelineMeters({
   );
 }
 
+const PROJECT_SEARCH_THRESHOLD = 8;
+
+function ProjectScopeMenu({
+  scopeName,
+  projectFilter,
+  projects,
+  needsByProject,
+  onSelectProject,
+  onAddProject,
+  onOpenSettings,
+}: {
+  scopeName: string;
+  projectFilter: string | null;
+  projects: MatterSidebarModel["projects"];
+  needsByProject: ReadonlyMap<string, number>;
+  onSelectProject: (next: string | null) => void;
+  onAddProject: () => void;
+  onOpenSettings: () => void;
+}) {
+  const gt = useGT();
+  const [query, setQuery] = useState("");
+  const searchable = projects.length > PROJECT_SEARCH_THRESHOLD;
+  const needle = foldSearchText(query.trim());
+  const allActivityLabel = gt`All activity`;
+  const showAllActivity = needle === "" || foldSearchText(allActivityLabel).includes(needle);
+  const visibleProjects =
+    needle === ""
+      ? projects
+      : projects.filter((project) => foldSearchText(project.name).includes(needle));
+  const items = (
+    <>
+      <div className="mlf-scope-list">
+        <MenuPrimitive.RadioGroup
+          value={projectFilter ?? ALL_ACTIVITY}
+          onValueChange={(value: string) => onSelectProject(value === ALL_ACTIVITY ? null : value)}
+        >
+          {showAllActivity ? (
+            <MatterMenuRadioItem
+              value={ALL_ACTIVITY}
+              label={
+                <span className="mlf-menu-proj">
+                  <LayersIcon aria-hidden className="size-3.5 text-muted-foreground" />
+                  <span>{allActivityLabel}</span>
+                </span>
+              }
+            />
+          ) : null}
+          {visibleProjects.map((project) => {
+            const waiting = needsByProject.get(project.key) ?? 0;
+            return (
+              <MatterMenuRadioItem
+                key={project.key}
+                value={project.key}
+                label={
+                  <span className="mlf-menu-proj">
+                    <ProjectFavicon project={project.group} className="size-3.5" />
+                    <span>{project.name}</span>
+                  </span>
+                }
+                hint={
+                  waiting > 0 ? (
+                    <span
+                      className="mlf-menu-needs"
+                      aria-label={gt`Needs you: ${{ count: waiting }}`}
+                    >
+                      {waiting}
+                    </span>
+                  ) : null
+                }
+              />
+            );
+          })}
+          {!showAllActivity && visibleProjects.length === 0 ? (
+            <MenuPrimitive.Item className="mk-menu-item" disabled>
+              <span className="mk-menu-text">{gt`No matching projects`}</span>
+            </MenuPrimitive.Item>
+          ) : null}
+        </MenuPrimitive.RadioGroup>
+      </div>
+      <MenuPrimitive.Separator className="mk-menu-sep" />
+      <MatterMenuItem
+        icon={
+          <>
+            <span className="mlf-menu-gap" aria-hidden />
+            <FolderPlusIcon aria-hidden />
+          </>
+        }
+        label={gt`Add project`}
+        onClick={onAddProject}
+      />
+      <MatterMenuItem
+        icon={
+          <>
+            <span className="mlf-menu-gap" aria-hidden />
+            <SettingsIcon aria-hidden />
+          </>
+        }
+        label={gt`Project settings`}
+        onClick={onOpenSettings}
+      />
+    </>
+  );
+  const menu = (
+    <MenuPrimitive.Root
+      onOpenChange={(open) => {
+        if (!open) setQuery("");
+      }}
+    >
+      <MenuPrimitive.Trigger
+        className="mts-scope"
+        aria-label={gt`Activity scope: ${{ scope: scopeName }}`}
+      >
+        <span>{scopeName}</span>
+        <ChevronDownGlyph className="mts-cr" />
+      </MenuPrimitive.Trigger>
+      <MatterMenuPopup className="mlf-scope-menu">
+        {searchable ? (
+          <MenuSearchInput
+            autoFocus
+            render={<MenuPrimitive.Input />}
+            dir={textDirection(query) ?? "auto"}
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            placeholder={gt`Find a project`}
+            aria-label={gt`Find a project`}
+          />
+        ) : null}
+        {searchable ? (
+          <MenuPrimitive.List className="mlf-scope-body">{items}</MenuPrimitive.List>
+        ) : (
+          <div className="mlf-scope-body">{items}</div>
+        )}
+      </MatterMenuPopup>
+    </MenuPrimitive.Root>
+  );
+  return searchable ? (
+    <MenuPrimitive.FilterProvider filter={null}>{menu}</MenuPrimitive.FilterProvider>
+  ) : (
+    menu
+  );
+}
+
 /**
  * The feed leads with what waits on you and what is working, rows lead with their project's icon
  * and say what they wait on or how long they have run, older threads drop to one line under dated
@@ -1664,88 +1809,24 @@ export function MatterTimelineSidebar({
       </nav>
 
       <div className="mts-act">
-        <MenuPrimitive.Root>
-          <MenuPrimitive.Trigger
-            className="mts-scope"
-            aria-label={gt`Activity scope: ${{ scope: scopeName }}`}
-          >
-            <span>{scopeName}</span>
-            <ChevronDownGlyph className="mts-cr" />
-          </MenuPrimitive.Trigger>
-          <MatterMenuPopup>
-            <MenuPrimitive.RadioGroup
-              value={projectFilter ?? ALL_ACTIVITY}
-              onValueChange={(value: string) =>
-                setProjectFilter(value === ALL_ACTIVITY ? null : value)
-              }
-            >
-              <MatterMenuRadioItem
-                value={ALL_ACTIVITY}
-                label={
-                  <span className="mlf-menu-proj">
-                    <LayersIcon aria-hidden className="size-3.5 text-muted-foreground" />
-                    <span>{gt`All activity`}</span>
-                  </span>
-                }
-              />
-              {projects.map((project) => {
-                const waiting = needsByProject.get(project.key) ?? 0;
-                return (
-                  <MatterMenuRadioItem
-                    key={project.key}
-                    value={project.key}
-                    label={
-                      <span className="mlf-menu-proj">
-                        <ProjectFavicon project={project.group} className="size-3.5" />
-                        <span>{project.name}</span>
-                      </span>
-                    }
-                    hint={
-                      waiting > 0 ? (
-                        <span
-                          className="mlf-menu-needs"
-                          aria-label={gt`Needs you: ${{ count: waiting }}`}
-                        >
-                          {waiting}
-                        </span>
-                      ) : null
-                    }
-                  />
-                );
-              })}
-            </MenuPrimitive.RadioGroup>
-            <MenuPrimitive.Separator className="mk-menu-sep" />
-            <MatterMenuItem
-              icon={
-                <>
-                  <span className="mlf-menu-gap" aria-hidden />
-                  <FolderPlusIcon aria-hidden />
-                </>
-              }
-              label={gt`Add project`}
-              onClick={() => go(() => openCommandPalette({ open: "add-project" }))}
-            />
-            <MatterMenuItem
-              icon={
-                <>
-                  <span className="mlf-menu-gap" aria-hidden />
-                  <SettingsIcon aria-hidden />
-                </>
-              }
-              label={gt`Project settings`}
-              onClick={() =>
-                go(() =>
-                  projectFilter === null
-                    ? void navigate({ to: "/settings/projects" })
-                    : void navigate({
-                        to: "/projects/$projectKey",
-                        params: { projectKey: projectFilter },
-                      }),
-                )
-              }
-            />
-          </MatterMenuPopup>
-        </MenuPrimitive.Root>
+        <ProjectScopeMenu
+          scopeName={scopeName}
+          projectFilter={projectFilter}
+          projects={projects}
+          needsByProject={needsByProject}
+          onSelectProject={setProjectFilter}
+          onAddProject={() => go(() => openCommandPalette({ open: "add-project" }))}
+          onOpenSettings={() =>
+            go(() =>
+              projectFilter === null
+                ? void navigate({ to: "/settings/projects" })
+                : void navigate({
+                    to: "/projects/$projectKey",
+                    params: { projectKey: projectFilter },
+                  }),
+            )
+          }
+        />
         {filter === "needs" ? (
           <button
             type="button"
