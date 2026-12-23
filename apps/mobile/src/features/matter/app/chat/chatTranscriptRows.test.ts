@@ -207,6 +207,23 @@ describe("buildChatRows", () => {
     ]);
   });
 
+  it("keeps failed steps visible under a folded coding work group", () => {
+    const failedCmd: OrchestrationV2TurnItem = {
+      ...command("c-fail", 2),
+      status: "failed",
+    };
+    const rows = buildChatRows(
+      entries([user("u", 0), command("c-ok", 1), failedCmd, assistant("a", 3)]),
+      [],
+      idle,
+    );
+    expect(rows.map((row) => row.kind)).toEqual(["user", "work-group", "work", "assistant"]);
+    const groupRow = rows[1];
+    expect(groupRow?.kind === "work-group" && groupRow.group.failed).toBe(1);
+    const workRow = rows[2];
+    expect(workRow?.kind === "work" && workRow.entry.item.id).toBe(failedCmd.id);
+  });
+
   it("folds a run of work into one group that spans its steps", () => {
     const rows = buildChatRows(
       entries([user("u", 0), reasoning("r", 1), command("c", 9), assistant("a", 10)]),

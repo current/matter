@@ -2724,8 +2724,21 @@ it("keeps contiguous mid-turn tool calls in one group across a non-zero command 
     new Set([runId]),
   );
   expect(expandedCompleted.filter((entry) => entry.type === "work-toggle")).toMatchObject([
-    { hiddenCount: 3, expanded: false, hasFailure: false },
+    { hiddenCount: 3, expanded: false, hasFailure: false, failedCount: 1 },
   ]);
+  expect(expandedCompleted.filter((entry) => entry.id.startsWith("work-failed:"))).toHaveLength(1);
+
+  const collapsedCompleted = deriveThreadFeedPresentation(
+    completedFeed,
+    {
+      runId,
+      status: "completed",
+      startedAt: "2026-06-20T00:00:01.000Z",
+      completedAt: "2026-06-20T00:00:05.000Z",
+    },
+    new Set(),
+  );
+  expect(collapsedCompleted.filter((entry) => entry.id.startsWith("fold-failed:"))).toHaveLength(1);
 });
 
 it("settles superseded reasoning before splitting a settled trailing activity group", () => {

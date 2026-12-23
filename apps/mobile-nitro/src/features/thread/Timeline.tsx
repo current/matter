@@ -1118,8 +1118,10 @@ function ShimmerWorkContent(props: {
   readonly icon: string;
   /** Sits in the work log's fixed-width icon column. */
   readonly iconSlot?: boolean;
+  readonly failed?: boolean;
 }) {
   const theme = useTheme();
+  const idleIconColor = props.failed ? theme.danger : theme.iconSubtle;
   const copy = (highlighted: boolean) => (
     <View layout={SHIMMER_CONTENT}>
       {props.iconSlot ? (
@@ -1127,15 +1129,11 @@ function ShimmerWorkContent(props: {
           <Icon
             name={props.icon}
             size={14}
-            color={highlighted ? theme.foreground : theme.iconSubtle}
+            color={highlighted ? theme.foreground : idleIconColor}
           />
         </View>
       ) : (
-        <Icon
-          name={props.icon}
-          size={14}
-          color={highlighted ? theme.foreground : theme.iconSubtle}
-        />
+        <Icon name={props.icon} size={14} color={highlighted ? theme.foreground : idleIconColor} />
       )}
       <Text
         fontSize={14}
@@ -1228,6 +1226,7 @@ const WorkToggle = memo(function WorkToggle(props: {
           label={entry.summary}
           icon={entry.summaryToolIcon ? SUMMARY_TOOL_SYMBOL[entry.summaryToolIcon] : icon}
           iconSlot
+          failed={entry.hasFailure || (entry.failedCount ?? 0) > 0}
         />
         <Chevron expanded={entry.expanded} collapsed="down" size={11} />
       </Pressable>

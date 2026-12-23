@@ -1,3 +1,4 @@
+import { workEntryDisplayIndicatesToolFailure } from "@t3tools/client-runtime/work-log/presentation";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { use, useState } from "react";
 
@@ -32,8 +33,31 @@ const isSettledTool = ({ itemType, toolLifecycleStatus }: WorkLogEntry) =>
   TOOL_ITEMS.has(itemType) &&
   (toolLifecycleStatus === "completed" || toolLifecycleStatus === "failed");
 
-/** A settled row that only reports a step. Live rows and rows waiting on the user are not. */
+/** A row with a failed step stays visible outside folded status lines. */
+function hasRowFailure(row: Row): boolean {
+  switch (row.kind) {
+    case "work-toggle":
+      return row.hasFailure || (row.failedCount ?? 0) > 0;
+    case "context-compaction":
+      return row.failed === true;
+    case "work":
+      return row.groupedEntries.some((entry) => {
+        const item = entry.projectedItem?.item;
+        if (item?.type === "notification") return item.outcome === "failed";
+        return workEntryDisplayIndicatesToolFailure(entry);
+      });
+    case "event":
+      return (row.subagents ?? [row.projectedItem]).some(
+        ({ item }) => item.type === "subagent" && item.status === "failed",
+      );
+    default:
+      return false;
+  }
+}
+
+/** A settled row that only reports a step. Live, failed, and waiting rows stay visible. */
 function isStatusRow(row: Row, requests: Requests): boolean {
+  if (hasRowFailure(row)) return false;
   const waits = (threadId: string | null | undefined) =>
     threadId != null && requests?.has(threadId) === true;
   switch (row.kind) {
@@ -206,9 +230,12 @@ export function statusLineTally(members: ReadonlyArray<Row>) {
       case "attempt-fold":
         attempts += 1;
         break;
-      case "work-toggle":
-        steps[row.hasFailure ? "failed" : "finished"] += row.hiddenCount;
+      case "work-toggle": {
+        const failedSteps = row.failedCount ?? (row.hasFailure ? 1 : 0);
+        steps.failed += failedSteps;
+        steps.finished += Math.max(0, row.hiddenCount - failedSteps);
         break;
+      }
       case "context-compaction":
         if (row.failed) compactionFailed = true;
         else compactions += 1;
@@ -278,7 +305,11 @@ export function statusLineFolds(line: StatusLine) {
     return {
       runIds: turns.length === 1 ? turns.map((row) => row.runId) : [],
       attemptIds: [],
-      groupIds: [],
+      groupIds: line.members.flatMap((row) =>
+        row.kind === "work-toggle" && (row.hasFailure || (row.failedCount ?? 0) > 0)
+          ? [row.groupId]
+          : [],
+      ),
     };
   return {
     runIds: turns.map((row) => row.runId),

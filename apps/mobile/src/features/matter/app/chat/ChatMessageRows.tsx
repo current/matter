@@ -1544,6 +1544,11 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
     { count: group.count },
     { one: part`${n} step`, other: part`${n} steps` },
   )}`;
+  const failed = group.failed ?? 0;
+  const failedText =
+    failed > 0
+      ? gt`${plural({ count: failed }, { one: part`${n} step failed`, other: part`${n} steps failed` })}`
+      : null;
   const lines = useAccessibilityLines();
   const deferred = useDeferredWorkGroup(group, () =>
     transcript.onToggleGroup(group.key, !group.open),
@@ -1558,14 +1563,13 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
       if (ref.current !== null) transcript.onReveal(ref.current, true);
     }, REVEAL_AFTER_GROW_MS);
   }, [transcript, group.key]);
+  const accessibilityLabel = [label, steps, failedText, deferred.error].filter(Boolean).join(", ");
   return (
     <View>
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        accessibilityLabel={
-          deferred.error === null ? `${label}, ${steps}` : `${label}, ${steps}, ${deferred.error}`
-        }
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ expanded: group.open, busy: deferred.loading }}
         onPress={deferred.onPress}
         style={({ pressed }) => [styles.groupHeader, { opacity: pressed ? 0.55 : 1 }]}
@@ -1577,6 +1581,11 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
           style={styles.flexText}
         >
           {label}
+          {failedText === null ? null : (
+            <MText variant="subheadline" weight="600" color="errorInk">
+              {` · ${failedText}`}
+            </MText>
+          )}
           {deferred.error === null ? null : ` · ${deferred.error}`}
         </MText>
         <DisclosureChevron open={group.open} />

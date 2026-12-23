@@ -6,6 +6,7 @@ import {
   foldedHistoryRunIds,
   layOutStatusRows,
   statusLineFolds,
+  statusLineTally,
 } from "./matterStatusRows.matter";
 
 const row = (value: { kind: MessagesTimelineRow["kind"]; id: string } & Record<string, unknown>) =>
@@ -112,5 +113,54 @@ describe("layOutStatusRows", () => {
     expect(after[1]).toBe(before[1]);
     expect(after[1]?.kind).toBe("status-line");
     expect(after[2]).not.toBe(before[2]);
+  });
+
+  it("keeps failed steps visible outside folded status rows and counts exact failures", () => {
+    const failedToggle = row({
+      kind: "work-toggle",
+      id: "work-toggle:batch",
+      groupId: "work-group:batch",
+      hiddenCount: 5,
+      expanded: false,
+      summary: "Ran 5 commands",
+      summaryKind: "command",
+      hasFailure: true,
+      failedCount: 1,
+    });
+    const failedCmd = row({
+      kind: "work",
+      id: "cmd-failed",
+      groupedEntries: [
+        {
+          id: "cmd-failed",
+          itemType: "command_execution",
+          toolLifecycleStatus: "failed",
+          tone: "error",
+        },
+      ],
+    });
+    const laidOut = layOutStatusRows(
+      [
+        reply("a"),
+        turn("t1"),
+        compaction("c1"),
+        failedCmd,
+        failedToggle,
+        row({ kind: "working", id: "live" }),
+      ],
+      { style: "one-line", expandedIds: closed },
+    );
+    expect(idsOf(laidOut)).toEqual([
+      "a",
+      "status-line:t1",
+      "cmd-failed",
+      "work-toggle:batch",
+      "live",
+    ]);
+    expect(statusLineTally([failedToggle])).toMatchObject({
+      failed: 1,
+      total: 5,
+      steps: { failed: 1, finished: 4 },
+    });
   });
 });

@@ -36,6 +36,13 @@ const WORK_LOG_TYPES: ReadonlySet<string> = new Set([
   "dynamic_tool",
 ]);
 
+function isFailedWorkItem(item: TurnItem): boolean {
+  return (
+    item.status === "failed" ||
+    (item.type === "command_execution" && typeof item.exitCode === "number" && item.exitCode !== 0)
+  );
+}
+
 export function isWorkLogItem(item: TurnItem): boolean {
   return WORK_LOG_TYPES.has(item.type);
 }
@@ -353,6 +360,9 @@ export function buildChatTranscriptRows(
         nextItem.runId === first.runId
           ? itemStartMs(nextItem)
           : null;
+      const failedEntries = hasDeferred
+        ? []
+        : chunk.filter((entry) => isFailedWorkItem(entry.item));
       const group: ChatWorkGroup = {
         key,
         count: chunk.reduce((total, entry) => total + (entry.item.deferredWork?.itemCount ?? 1), 0),
@@ -363,6 +373,7 @@ export function buildChatTranscriptRows(
         open,
         ...(earlier ? { earlier: true } : {}),
         ...(hasDeferred ? { deferredWorkItemIds } : {}),
+        ...(failedEntries.length > 0 ? { failed: failedEntries.length } : {}),
         ...(bot === null
           ? {}
           : {
@@ -374,7 +385,7 @@ export function buildChatTranscriptRows(
                       return phase === null ? [] : [phase];
                     }),
                   ),
-              failed: chunk.filter((entry) => entry.item.status === "failed").length,
+              failed: failedEntries.length,
             }),
       };
       if (trailing && isLastChunk && live) liveGroup = group;
@@ -388,6 +399,16 @@ export function buildChatTranscriptRows(
             entry,
             groupKey: key,
             last: index === chunk.length - 1,
+          }),
+        );
+      } else if (bot === null && !hasDeferred && failedEntries.length > 0) {
+        failedEntries.forEach((entry, index) =>
+          rows.push({
+            kind: "work",
+            key: `item:${entry.item.id}`,
+            entry,
+            groupKey: key,
+            last: index === failedEntries.length - 1,
           }),
         );
       }
@@ -450,9 +471,8 @@ export function buildChatTranscriptRows(
         if (row.kind === "work-group") {
           if (
             !row.group.open &&
-            (ownedKeys.has(row.key) ||
-              row.group === liveGroup ||
-              (bot !== null && !row.group.failed))
+            !row.group.failed &&
+            (ownedKeys.has(row.key) || row.group === liveGroup || bot !== null)
           ) {
             hidden.add(row.key);
             return [];

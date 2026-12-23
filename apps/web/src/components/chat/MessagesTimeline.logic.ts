@@ -681,6 +681,7 @@ type MessagesTimelineRowContent =
       /** The group's tool source, so a client can show an icon the provider didn't send. */
       toolSourceKey?: string;
       hasFailure: boolean;
+      failedCount?: number;
     }
   | {
       /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
@@ -1524,6 +1525,7 @@ function deriveTurnFolds(input: {
         continue;
       }
       if (timelineEntryFailedItem(entry) !== null) continue;
+      if (entry.kind === "work" && workEntryDisplayIndicatesToolFailure(entry.entry)) continue;
       if (
         entry.kind === "work" &&
         entry.entry.itemType === "notification" &&
@@ -2739,6 +2741,9 @@ export function deriveMessagesTimelineRows(
             primarySourceIcon ??
             visibleGroupedEntries.findLast((entry) => entry.toolIcon !== undefined)?.toolIcon;
           const latestToolEntry = visibleGroupedEntries.findLast(workLogEntryIsToolLike);
+          const failedCount = visibleGroupedEntries.filter(
+            (entry) => workLogEntryIsToolLike(entry) && workEntryDisplayIndicatesToolFailure(entry),
+          ).length;
           const singleEntry =
             visibleGroupedEntries.length === 1 ? (visibleGroupedEntries[0] ?? null) : null;
           nextRows.push({
@@ -2762,6 +2767,7 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
+            ...(failedCount > 0 ? { failedCount } : {}),
           });
           if (expanded) {
             nextRows.push(
@@ -3618,7 +3624,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.summaryKind === bw.summaryKind &&
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
-        a.hasFailure === bw.hasFailure
+        a.hasFailure === bw.hasFailure &&
+        a.failedCount === bw.failedCount
       );
     }
 

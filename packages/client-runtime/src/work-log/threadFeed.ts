@@ -298,6 +298,7 @@ type ThreadFeedEntryContent =
       readonly toolSourceKey?: string;
       readonly summaryToolIcon?: "browser" | "device" | "t3-code" | "pull-request";
       readonly hasFailure: boolean;
+      readonly failedCount?: number;
       readonly live: boolean;
       readonly shimmer: boolean;
       readonly thought?: string;
@@ -2831,6 +2832,27 @@ function presentThreadFeed(
         resolve,
         locale,
       );
+    } else if (
+      entry.type === "activity-group" &&
+      toolCallVisibility !== "hideAll" &&
+      toolCallVisibility !== "zen"
+    ) {
+      const failedActivities = entry.activities.filter(
+        (activity) => activity.toolLike && workEntryDisplayIndicatesToolFailure(activity.workEntry),
+      );
+      if (failedActivities.length > 0) {
+        result.push({
+          type: "activity-group",
+          id: `fold-failed:${entry.id}`,
+          createdAt: failedActivities[0]!.createdAt,
+          runId: failedActivities[0]!.runId,
+          activities: failedActivities.map((activity) => ({
+            ...activity,
+            groupedToolDetail: false,
+            live: false,
+          })),
+        });
+      }
     }
   }
   const lastContentRow = result.at(-1);
@@ -3297,6 +3319,9 @@ function appendToolGroupRows(
     activities.findLast((activity) => activity.workEntry.toolIcon !== undefined)?.workEntry
       .toolIcon;
   const summaryToolIcon = live ? resolveWorkEntryToolIcon(latestActivity.workEntry) : undefined;
+  const failedActivities = activities.filter(
+    (activity) => activity.toolLike && workEntryDisplayIndicatesToolFailure(activity.workEntry),
+  );
   result.push({
     type: "work-toggle",
     id,
@@ -3322,10 +3347,26 @@ function appendToolGroupRows(
         lastToolLike !== undefined && workEntryDisplayIndicatesToolFailure(lastToolLike.workEntry)
       );
     })(),
+    ...(failedActivities.length > 0 ? { failedCount: failedActivities.length } : {}),
     live,
     shimmer,
   });
-  if (!expanded) return;
+  if (!expanded) {
+    if (failedActivities.length > 0) {
+      result.push({
+        type: "activity-group",
+        id: `work-failed:${groupId}`,
+        createdAt: failedActivities[0]!.createdAt,
+        runId: failedActivities[0]!.runId,
+        activities: failedActivities.map((activity) => ({
+          ...activity,
+          groupedToolDetail: true,
+          live: false,
+        })),
+      });
+    }
+    return;
+  }
   result.push({
     type: "activity-group",
     id: `work-details:${groupId}`,
