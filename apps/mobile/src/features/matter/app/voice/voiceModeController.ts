@@ -220,9 +220,12 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     for (const listener of listeners) listener();
   }
 
+  const isActivityDismissed = (runtime: VoiceRuntimeState) =>
+    isVoiceRuntimeTerminated(runtime) || runtime.pausedBy === "idle";
+
   function sendActivity() {
     activityTimer = null;
-    if (!native || isVoiceRuntimeTerminated(snapshot.runtime)) return;
+    if (!native || isActivityDismissed(snapshot.runtime)) return;
     if (activityDismissedEpoch === snapshot.runtime.epoch) return;
     const content = voiceActivityContent(snapshot.runtime, snapshot.view);
     if (activitySent && JSON.stringify(activitySent) === JSON.stringify(content)) return;
@@ -250,7 +253,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
 
   function syncActivity() {
     if (!native?.supportsLiveActivities) return;
-    if (isVoiceRuntimeTerminated(snapshot.runtime)) {
+    if (isActivityDismissed(snapshot.runtime)) {
       if (activityTimer) clearTimeout(activityTimer);
       activityTimer = null;
       if (activitySent !== null || activityDismissedEpoch !== snapshot.runtime.epoch) {

@@ -53,9 +53,11 @@ struct VoiceLiveActivity: Widget {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-              VoiceElapsed(startedAt: context.attributes.startedAt)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+              if state.phase != "paused" && state.phase != "error" {
+                VoiceElapsed(startedAt: context.attributes.startedAt)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           }
@@ -105,8 +107,10 @@ private struct VoiceLockScreenView: View {
           // A system timer takes all the width it is offered, so the name keeps its own first.
           HStack(spacing: 4) {
             Text("Voice Mode").fixedSize()
-            Text(verbatim: "·").fixedSize()
-            VoiceElapsed(startedAt: context.attributes.startedAt)
+            if state.phase != "paused" && state.phase != "error" {
+              Text(verbatim: "·").fixedSize()
+              VoiceElapsed(startedAt: context.attributes.startedAt)
+            }
           }
           .font(.subheadline)
           .foregroundStyle(.secondary)
@@ -157,11 +161,17 @@ private struct VoiceCompactTrailing: View {
   let startedAt: Date
 
   var body: some View {
-    VoiceElapsed(startedAt: startedAt)
-      .font(.caption.weight(.semibold))
-      .foregroundStyle(VoicePalette.quiet(state) ? Color.secondary : VoicePalette.accent)
-      .minimumScaleFactor(0.7)
-      .frame(maxWidth: 44)
+    if state.phase == "paused" || state.phase == "error" {
+      Text(verbatim: "—")
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+    } else {
+      VoiceElapsed(startedAt: startedAt)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(VoicePalette.quiet(state) ? Color.secondary : VoicePalette.accent)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: 44)
+    }
   }
 }
 
