@@ -4,6 +4,7 @@ import type {
   MatterChatArtifactCreateRequest,
   MatterChatArtifactUpdateRequest,
   MatterChatArtifactDetail,
+  MatterChatArtifactTurn,
   MatterChatArtifactVersion,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
@@ -16,6 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as SqlClient from "effect/sql/SqlClient";
 import { MatterBotError } from "../bots/MatterBotStore.ts";
+import { artifactCardText } from "./artifactCardText.ts";
 
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
@@ -50,6 +52,12 @@ export const tables = Layer.effectDiscard(
  artifact_id TEXT NOT NULL REFERENCES matter_chat_artifacts(id) ON DELETE CASCADE,
  version INTEGER NOT NULL,title TEXT NOT NULL,content TEXT NOT NULL, updated_at TEXT NOT NULL,
  PRIMARY KEY(artifact_id,version))`;
+    // The turn whose agent saved a version. The chat's card comes from here, so it never depends on
+    // how a provider reports the tool call.
+    yield* sql`CREATE TABLE IF NOT EXISTS matter_chat_artifact_turns(
+ artifact_id TEXT NOT NULL REFERENCES matter_chat_artifacts(id) ON DELETE CASCADE,
+ run_id TEXT NOT NULL,version INTEGER NOT NULL,excerpt TEXT NOT NULL,
+ PRIMARY KEY(artifact_id,run_id))`;
     yield* sql`CREATE TABLE IF NOT EXISTS matter_chat_artifact_shares(
  artifact_id TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL, token TEXT UNIQUE NOT NULL,
  slug TEXT UNIQUE,expires_at TEXT,follow_latest INTEGER NOT NULL,
@@ -131,6 +139,25 @@ const make = Effect.gen(function* () {
       Effect.mapError(storage),
     );
   });
+  const listWithTurns = Effect.fn("MatterChatArtifacts.listWithTurns")(function* (
+    threadId: string,
+  ) {
+    const items = yield* list(threadId);
+    if (!items.length) return items;
+    const rows = yield* sql<
+      MatterChatArtifactTurn & { id: string }
+    >`SELECT a.id,t.run_id AS runId,t.version,v.title,t.excerpt
+ FROM matter_chat_artifacts a JOIN matter_chat_artifact_turns t ON t.artifact_id=a.id
+ JOIN matter_chat_artifact_versions v ON v.artifact_id=a.id AND v.version=t.version
+ WHERE a.thread_id=${threadId} AND a.trashed_at IS NULL ORDER BY t.rowid DESC LIMIT 256`.pipe(
+      Effect.mapError(storage),
+    );
+    const byId = Map.groupBy(rows, (row) => row.id);
+    return items.map((item) => {
+      const turns = byId.get(item.id)?.map(({ id: _, ...turn }) => turn);
+      return turns ? { ...item, turns } : item;
+    });
+  });
   const listVersions = Effect.fn("MatterChatArtifacts.listVersions")(function* (
     threadId: string,
     id: string,
@@ -147,6 +174,7 @@ const make = Effect.gen(function* () {
       threadId: string,
       id: string,
       input: MatterChatArtifactCreateRequest | MatterChatArtifactUpdateRequest,
+      runId?: string | null,
     ) {
       const bytes = Buffer.byteLength(input.content);
       if (bytes > 262144) return yield* failure("limit");
@@ -189,7 +217,13 @@ const make = Effect.gen(function* () {
         if (!updated) return yield* failure("conflict");
       }
       yield* sql`INSERT INTO matter_chat_artifact_versions(artifact_id,version,title,content,updated_at) VALUES(${id},${version},${input.title},${input.content},${timestamp})`;
-      return yield* read(threadId, id);
+      const saved = yield* read(threadId, id);
+      if (runId) {
+        yield* sql`INSERT INTO matter_chat_artifact_turns(artifact_id,run_id,version,excerpt)
+          VALUES(${id},${runId},${version},${artifactCardText(saved)})
+          ON CONFLICT(artifact_id,run_id) DO UPDATE SET version=excluded.version,excerpt=excluded.excerpt`;
+      }
+      return saved;
     },
     sql.withTransaction,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
@@ -197,8 +231,9 @@ const make = Effect.gen(function* () {
   const create = Effect.fn("MatterChatArtifacts.create")(function* (
     threadId: string,
     input: MatterChatArtifactCreateRequest,
+    runId?: string | null,
   ) {
-    return yield* write(threadId, yield* randomUuidV4, input);
+    return yield* write(threadId, yield* randomUuidV4, input, runId);
   });
   const refreshShare = Effect.fn("MatterChatArtifacts.refreshShare")(function* (
     revision: MatterChatArtifactDetail,
@@ -220,8 +255,9 @@ const make = Effect.gen(function* () {
     threadId: string,
     id: string,
     input: MatterChatArtifactUpdateRequest,
+    runId?: string | null,
   ) {
-    const revision = yield* write(threadId, id, input);
+    const revision = yield* write(threadId, id, input, runId);
     yield* refreshShare(revision).pipe(
       Effect.catch(() => Effect.logWarning("Failed to refresh a shared chat artifact")),
     );
@@ -273,6 +309,7 @@ const make = Effect.gen(function* () {
     create,
     update,
     list,
+    listWithTurns,
     listVersions,
     read,
     trash,

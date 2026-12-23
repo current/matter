@@ -176,8 +176,12 @@ import {
 import { useMatterMessageReveal } from "./matterMessageReply.matter";
 import { MatterTurnSummaryProvider } from "./MatterTurnSummary.matter";
 import { MatterDesignTurnCards } from "../matterDesign/MatterDesignTurnCards";
-import { ChatArtifactTurnCards } from "../artifacts/ChatArtifacts";
-import { MatterArtifactTurnCards } from "../bots/matter/MatterArtifactTurnCards";
+import { replyArtifactRunId, strayArtifactRows } from "../artifacts/artifactCardRows";
+import { ChatArtifactTurnCards, ChatArtifactTurnContext } from "../artifacts/ChatArtifacts";
+import {
+  ArtifactChatContext,
+  MatterArtifactTurnCards,
+} from "../bots/matter/MatterArtifactTurnCards";
 import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "../../state/server";
 
@@ -1498,6 +1502,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
           ))
       : null;
+  const chatArtifacts = use(ChatArtifactTurnContext);
+  const botArtifacts = use(ArtifactChatContext);
+  const strayArtifacts = strayArtifactRows(
+    rows,
+    new Set([...(chatArtifacts?.cardsByRun.keys() ?? []), ...(botArtifacts?.cards.keys() ?? [])]),
+    isWorking ? (latestRun?.runId ?? null) : null,
+  );
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}
@@ -1515,6 +1526,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         >
           <AudioPreviewUnmountContext value={onAudioUnmount}>
             <TimelineRowContent row={item} />
+            <ArtifactTurnCards runId={strayArtifacts.get(item.id)} />
           </AudioPreviewUnmountContext>
         </div>
       </div>
@@ -1542,6 +1554,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     identity: listIdentityKey,
     rowCount: rows.length,
     sharedState,
+    strayArtifactsKey: [...strayArtifacts.keys()].join(),
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
   };
@@ -2005,16 +2018,19 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
       <MatterDesignTurnCards row={row} placement="after" />
-      {row.kind === "assistant-meta" ||
-      (row.kind === "message" && row.message.role === "assistant" && row.showAssistantMeta) ? (
-        <>
-          <MatterArtifactTurnCards runId={row.message.runId} />
-          <ChatArtifactTurnCards runId={row.message.runId} />
-        </>
-      ) : null}
+      <ArtifactTurnCards runId={replyArtifactRunId(row)} />
     </div>
   );
 });
+
+function ArtifactTurnCards({ runId }: { runId: RunId | null | undefined }) {
+  return runId ? (
+    <>
+      <MatterArtifactTurnCards runId={runId} />
+      <ChatArtifactTurnCards runId={runId} />
+    </>
+  ) : null;
+}
 
 function WorktreeSetupTimelineRow({
   row,

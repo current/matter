@@ -208,8 +208,9 @@ export const layer = Layer.unwrap(
       ),
       route("GET", base, (t) =>
         Effect.gen(function* () {
+          const trash = (yield* readQuery).get("trash") === "true";
           return json({
-            artifacts: yield* artifacts.list(t, (yield* readQuery).get("trash") === "true"),
+            artifacts: yield* trash ? artifacts.list(t, true) : artifacts.listWithTurns(t),
           });
         }),
       ),

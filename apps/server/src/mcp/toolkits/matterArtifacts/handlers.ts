@@ -8,6 +8,7 @@ import { MatterChatArtifacts } from "../../../matter/artifacts/MatterChatArtifac
 import type { MatterBotError } from "../../../matter/bots/MatterBotStore.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
+import { loadCaller } from "../../threadAccess.ts";
 import { MatterArtifactsToolkit } from "./tools.ts";
 
 const caller = Effect.gen(function* () {
@@ -30,19 +31,23 @@ const failure = (e: MatterBotError) =>
         ? e.cause
         : `Artifact operation failed (${e.reason}).`,
   });
+/** The turn a save belongs to, so the chat shows its card there. */
+const activeRun = Effect.map(loadCaller(), ({ caller }) => caller?.activeRunId);
 const summary = ({ content: _, ...artifact }: MatterChatArtifactDetail) => ({ artifact });
 export const layer = Access.toLayer(MatterArtifactsToolkit, {
   matter_artifact_create: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
       const { service, threadId } = yield* caller;
-      return summary(yield* service.create(threadId, input).pipe(Effect.mapError(failure)));
+      const runId = yield* activeRun;
+      return summary(yield* service.create(threadId, input, runId).pipe(Effect.mapError(failure)));
     }),
   ),
   matter_artifact_update: Access.actsAsCaller(({ artifactId, ...input }) =>
     Effect.gen(function* () {
       const { service, threadId } = yield* caller;
+      const runId = yield* activeRun;
       return summary(
-        yield* service.update(threadId, artifactId, input).pipe(Effect.mapError(failure)),
+        yield* service.update(threadId, artifactId, input, runId).pipe(Effect.mapError(failure)),
       );
     }),
   ),

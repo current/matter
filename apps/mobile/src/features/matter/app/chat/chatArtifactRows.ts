@@ -1,6 +1,6 @@
 import type { OrchestrationV2ProjectedTurnItem, RunId } from "@t3tools/contracts";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
-import { compactDynamicToolOutput, isChatArtifactWrite } from "@t3tools/shared/toolOutput";
+import { chatArtifactFromToolItem } from "@t3tools/shared/toolOutput";
 
 // Older projections can identify a write but lack its revision. Open the library in that case.
 export function chatArtifactRevision(entry: OrchestrationV2ProjectedTurnItem, threadId: string) {
@@ -8,16 +8,12 @@ export function chatArtifactRevision(entry: OrchestrationV2ProjectedTurnItem, th
   if (
     item.type !== "dynamic_tool" ||
     item.status !== "completed" ||
-    !isChatArtifactWrite(item.toolName) ||
     entry.visibility !== "local" ||
     entry.sourceThreadId !== threadId ||
     item.threadId !== threadId
   )
     return undefined;
-  const output = compactDynamicToolOutput(item.output, item.toolName);
-  if (output?.isError || (output?.artifact && output.artifact.threadId !== threadId))
-    return undefined;
-  return output?.artifact ?? null;
+  return chatArtifactFromToolItem(item, threadId);
 }
 
 export type ChatRevision = Exclude<ReturnType<typeof chatArtifactRevision>, undefined>;

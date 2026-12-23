@@ -71,6 +71,11 @@ export type BotSheetsParamList = {
         readonly screen: "Artifact";
         readonly initial: false;
         readonly params: ArtifactStackParams["Artifact"];
+      })
+    | (ArtifactOwner & {
+        readonly screen: "ArtifactLink";
+        readonly initial: false;
+        readonly params: ArtifactStackParams["ArtifactLink"];
       });
   BotEmail: BotParams;
   /** A bot's email draft card in the full editor. */

@@ -287,6 +287,7 @@ function ArtifactWorkspace({
           onOpenChange(true, origin);
         },
         editing,
+        sharing: editable ? { config, botId, onChanged: refresh } : undefined,
       }}
     >
       {children}

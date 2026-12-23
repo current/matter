@@ -91,6 +91,11 @@ it.effect("writes, lists and reads the caller's revisions", () =>
     expect(yield* call("matter_artifact_list", {})).toMatchObject({
       artifacts: [{ id: artifact.id, version: 2 }],
     });
+    // The chat's card comes from the save itself, whatever the provider made of the tool call.
+    const service = yield* Artifacts.MatterChatArtifacts;
+    expect(yield* service.listWithTurns("alpha")).toMatchObject([
+      { turns: [{ runId: "run:mcp-test", version: 2, title: "Plan", excerpt: "two" }] },
+    ]);
     expect(
       yield* call("matter_artifact_read", { artifactId: artifact.id, version: 1 }),
     ).toMatchObject({ artifact: { content: "one" } });
