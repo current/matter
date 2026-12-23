@@ -1697,7 +1697,7 @@ function RoomPage(props: {
               discussion={room.discussion?.linked === true}
               sending={sending}
               hostChecks={hostChecks}
-              machine={props.machine || gt`the Mac`}
+              machine={props.machine || gt`that machine`}
               waiting={waiting}
               maxStack={maxStack}
               onSend={send}

@@ -1450,7 +1450,6 @@
   "0cdb1b187c008928": ["Till: ", ["names"]],
   "0cded91bcc813e54": "Kontrollerar...",
   "0cdfdb48de0802ea": "Flytande kort",
-  "0ce18047d5e43578": "Ändringar utan commit blir kvar på den här Macen. Molnsessionen startar från den pushade grenen.",
   "0cea10482d460bc6": "Återställ automatisk pull till av",
   "0cee0cefb270b3f9": "Bekräfta att länken ska ersättas",
   "0cf0be5f9640aeb9": "Visar sidofältet för mobil.",
@@ -1750,6 +1749,7 @@
   "0f9de8001f153304": "Automatisk (blandad)",
   "0faf99576edf98ea": "Lägg till en textgenerator",
   "0fb3ec7b1900cc02": "Pusha först",
+  "faa3fde0258edf2b": "Ändringar utan commit blir kvar på den här datorn. Molnsessionen startar från den pushade grenen.",
   "0fcb991d175718b3": "Ta bort sidan",
   "0fcc836b691057f8": [
     [
@@ -4875,7 +4875,6 @@
   "2c9f15303f6643dd": "Leverantör",
   "2ca15ba9ec14d00b": "Kopiera spårnings-ID",
   "2ca22ce96f00d9a1": [["count"], " h sedan"],
-  "2ca3bc53a9b85601": "Tailscale körs inte på den här Macen.",
   "2ca3de6595dfc9f1": [
     ["provider"],
     " är inte tillgänglig i den här tråden. Starta en ny tråd för att byta leverantör."
@@ -17018,7 +17017,6 @@
     ["name"],
     " sparades inte med det här utkastet. Bifoga den igen för att skicka den."
   ],
-  "90376f4649c7c229": "Åtkomst till den här Macen",
   "903d91cbbe864b52": "Inga sparade fjärrmiljöer",
   "90487122b9954f87": "Platsförval",
   "904ba7dd648e09c0": "Alla",
@@ -22993,6 +22991,7 @@
   ],
   "c25af012d8b60677": "Öppen",
   "c25b98fd3388c429": "1 till 60",
+  "92b270a61bbcf932": "Åtkomst till den här datorn",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24272,6 +24271,8 @@
   "ccc54880bde652d9": "Sage (lugn)",
   "ccc7745df83851fb": "Använd förvalet",
   "cccbe641ce64b059": ["Ange ett värde mellan 1 och 60. ", ["minutes"], " behölls."],
+  "0bd56271bf881147": "Åtkomst till den här datorn",
+  "f67b6b84e6d02377": "Tailscale körs inte på den här datorn.",
   "cccc94379e723aa9": [
     [
       "count",
@@ -24952,7 +24953,6 @@
   "d1b5a967cc832eee": "Arkivera rummet medan bottarna arbetar?",
   "d1b5c41e3c9938a1": "Inre marginal upptill",
   "d1be1ccc03646cd9": "SnapShots",
-  "d1c0243af5b818e2": "Åtkomst till den här Macen",
   "d1cf7dd9755f8f83": "Sparat · Hela servern utelämnas i nya sessioner",
   "d1d1a52cef61e4ec": "Standard",
   "d1d5cdab2a13c3de": "Bevilja",
