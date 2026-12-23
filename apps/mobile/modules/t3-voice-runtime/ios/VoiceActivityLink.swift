@@ -4,6 +4,7 @@ import Foundation
 /// implements it (`MatterVoiceActivityBridge`), next to the ActivityKit types the widget shares.
 @objc public protocol VoiceActivityPresenting: AnyObject {
   func present(_ content: [String: Any])
+  func present(_ content: [String: Any], completion: @escaping () -> Void)
   func dismiss()
 }
 
@@ -18,6 +19,18 @@ public enum VoiceActivityLink {
 
   public static func present(_ content: [String: Any]) {
     DispatchQueue.main.async { presenter?.present(content) }
+  }
+
+  public static func presentAndWait(_ content: [String: Any]) async {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.main.async {
+        guard let presenter else {
+          continuation.resume()
+          return
+        }
+        presenter.present(content) { continuation.resume() }
+      }
+    }
   }
 
   public static func dismiss() {
