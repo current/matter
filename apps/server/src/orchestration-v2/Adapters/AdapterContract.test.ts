@@ -1,4 +1,5 @@
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
   ClaudeSettings,
   CodexSettings,
   ProviderDriverKind,
@@ -21,9 +22,11 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { makeDriverRemap, remapIdAllocator } from "../../cloud/threads/driverRemap.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
+import { ClaudeCloudProviderCapabilities } from "../../provider/Drivers/ClaudeCloudDriver.ts";
 import { makeAntigravityAdapter } from "./AntigravityAdapter.ts";
 import * as ClaudeAdapter from "./ClaudeAdapter.ts";
 import {
@@ -90,7 +93,7 @@ AdapterContract.suite(
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 const DEFAULT_CLAUDE_SETTINGS = Schema.decodeSync(ClaudeSettings)({});
 
-const makeTestClaudeAdapter = (queryOptions: FakeClaudeQueryOptions = {}) =>
+const makeLocalClaudeAdapter = (queryOptions: FakeClaudeQueryOptions = {}) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -114,8 +117,11 @@ const makeTestClaudeAdapter = (queryOptions: FakeClaudeQueryOptions = {}) =>
     return { adapter, controller: fake.controller };
   });
 
-AdapterContract.suite("ClaudeAdapter", {
-  driver: CLAUDE_DRIVER,
+const claudeContractDriver = (
+  driver: ProviderDriverKind,
+  makeTestClaudeAdapter: typeof makeLocalClaudeAdapter,
+): Parameters<typeof AdapterContract.suite>[1] => ({
+  driver,
   defaultModel: "claude-sonnet-4-6",
   idle: () => makeTestClaudeAdapter(),
   basicTurn: () => makeTestClaudeAdapter(),
@@ -197,6 +203,30 @@ AdapterContract.suite("ClaudeAdapter", {
     unsupported: "Claude opens its SDK query lazily on startTurn rather than during openSession",
   },
 });
+
+AdapterContract.suite("ClaudeAdapter", claudeContractDriver(CLAUDE_DRIVER, makeLocalClaudeAdapter));
+
+// Claude Cloud is the same adapter under its own driver name and capabilities.
+AdapterContract.suite(
+  "ClaudeAdapter as Claude Cloud",
+  claudeContractDriver(CLAUDE_CLOUD_DRIVER_KIND, (queryOptions) =>
+    Effect.gen(function* () {
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const { adapter, controller } = yield* makeLocalClaudeAdapter(queryOptions).pipe(
+        Effect.provideService(
+          IdAllocator.IdAllocatorV2,
+          remapIdAllocator(idAllocator, CLAUDE_DRIVER, CLAUDE_CLOUD_DRIVER_KIND),
+        ),
+      );
+      const remap = makeDriverRemap({
+        inner: CLAUDE_DRIVER,
+        outer: CLAUDE_CLOUD_DRIVER_KIND,
+        capabilities: ClaudeCloudProviderCapabilities,
+      });
+      return { adapter: remap.adapter(adapter), controller };
+    }),
+  ),
+);
 
 const DEFAULT_CODEX_SETTINGS = Schema.decodeSync(CodexSettings)({});
 

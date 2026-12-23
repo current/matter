@@ -13,6 +13,7 @@ import {
   type RunId,
   type OrchestrationV2Run,
   type ScheduledTaskId,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -309,7 +310,7 @@ export function withBotContext(
     startTurn: (input) => {
       if (
         session.driver === "codex" ||
-        session.driver === "claudeAgent" ||
+        isClaudeCodeDriver(session.driver) ||
         input.message.text.trimStart().startsWith("/")
       )
         return session.startTurn(add(input));

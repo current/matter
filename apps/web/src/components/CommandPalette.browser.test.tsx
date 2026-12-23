@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
-import { closeClaudeCloudDialog, useClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { openCommandPalette } from "../commandPaletteBus";
 import { useCommandPaletteStore } from "../commandPaletteStore";
 import { LAST_USED_PROJECT_STORAGE_KEY } from "../hooks/useHandleNewThread";
@@ -80,7 +79,6 @@ function setup(state: Partial<typeof entities> = {}) {
   entities.activeThread = state.activeThread;
   entities.claudeCloudEnabled = state.claudeCloudEnabled ?? false;
   entities.primaryEnvironmentId = state.primaryEnvironmentId ?? null;
-  closeClaudeCloudDialog();
   entities.handleNewThread.mockClear();
   entities.preloadThreadPullRequestsPanel.mockClear();
 }
@@ -262,46 +260,6 @@ describe("CommandPalette open intents", () => {
     const option = page.getByRole("option", { name: /Scratchpad investigation/ });
     await expect.element(option).toBeVisible();
     await expect.element(option.getByText("Remote")).toBeVisible();
-  });
-
-  it("opens Send to Claude Cloud… from the palette with projectId and threadId for an active project thread", async () => {
-    const project = makeProject("Acme");
-    const activeThread = makeThreadFixture({
-      environmentId: project.environmentId,
-      id: ThreadId.make("active-thread"),
-      projectId: project.id,
-    });
-    setup({
-      projects: [project],
-      activeThread,
-      claudeCloudEnabled: true,
-      primaryEnvironmentId: project.environmentId,
-    });
-    function DialogObserver() {
-      return (
-        <output data-testid="dialog-observer">{JSON.stringify(useClaudeCloudDialog())}</output>
-      );
-    }
-    await using _screen = await render(
-      <CommandPalette>
-        <DialogObserver />
-      </CommandPalette>,
-    );
-
-    openCommandPalette({ query: "send to cloud" });
-    const row = page.getByRole("option", { name: /Send to Claude Cloud/ });
-    await expect.element(row).toBeVisible();
-    await row.click();
-
-    expect(JSON.parse(page.getByTestId("dialog-observer").element().textContent ?? "null")).toEqual(
-      {
-        mode: "launch",
-        projectId: project.id,
-        sessionId: "",
-        threadId: activeThread.id,
-        instanceId: null,
-      },
-    );
   });
 
   it("preloads the linked items panel when hover after typing highlights its row", async () => {

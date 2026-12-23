@@ -216,6 +216,8 @@ export interface ClaudeAgentSdkQuerySession {
   readonly askSideQuestion: (
     question: string,
   ) => Effect.Effect<string | null, ClaudeAgentSdkQueryRunnerError>;
+  /** How long an answer may take when it isn't a local process that gives it. */
+  readonly sideAnswerTimeout?: Duration.Input;
   readonly lostStdioRoute?: () => boolean;
   readonly retriedMcpServers?: ReadonlyArray<string>;
   readonly failedStdio?: () => ReadonlyArray<string>;
@@ -327,6 +329,10 @@ export interface ClaudeAgentSdkQueryRunnerShape {
     input: ClaudeAgentSdkSubagentLookupInput,
   ) => Effect.Effect<string | null, ClaudeAgentSdkQueryRunnerError>;
   readonly assertComplete: Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
+  /** Set when conversations don't live in this machine's transcripts. */
+  readonly hasConversation?: (
+    nativeThreadId: string,
+  ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
 }
 
 export class ClaudeAgentSdkQueryRunner extends Context.Service<

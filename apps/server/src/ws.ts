@@ -304,6 +304,7 @@ import { mutateProjectWithClone } from "./project/ProjectMutation.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
+import { preparingStoppedWorktree } from "./orchestration-v2/matterStoppedSetup.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
@@ -3276,6 +3277,7 @@ export const layerOrchestrationDispatchWsRpc = (options: {
         | DocumentText.DocumentText
       >();
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const analytics = yield* AnalyticsService.AnalyticsService;
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
@@ -3330,6 +3332,16 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                           managesProviders:
                             currentSession.scopes.includes(AuthProvidersManageScope),
                         },
+                      ).pipe((dispatch) =>
+                        command.type === "message.dispatch" ||
+                        command.type === "queued-run.start" ||
+                        command.type === "queue.resume"
+                          ? preparingStoppedWorktree(
+                              { launches: threadLaunch, tracker: worktreeSetupTracker },
+                              command,
+                              dispatch,
+                            )
+                          : dispatch,
                       )
                   ).pipe(
                     Effect.provide(intakeContext),

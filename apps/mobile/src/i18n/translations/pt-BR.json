@@ -11498,5 +11498,9 @@
   "2809aeaf6482b9b8": "Sua resposta",
   "92b5f80fea8d401a": "Não foi possível compartilhar o artefato",
   "b32264bd4b1b47e4": ["Compartilhar ", ["title"]],
-  "7d89b43d01065193": "Termine de editar a mensagem na fila antes de adicionar texto ao rascunho."
+  "7d89b43d01065193": "Termine de editar a mensagem na fila antes de adicionar texto ao rascunho.",
+  "16e40e92071df9f5": "Conectado novamente ao Claude Cloud",
+  "5ab8e1a443c97479": "Não foi possível acessar o Claude Cloud",
+  "386e9674fc2cdcce": "Não é possível acessar o Claude Cloud. Ainda tentando.",
+  "540042b55452a424": "Não é possível acessar o Claude Cloud para interrompê-lo. Ainda tentando."
 }

@@ -11537,5 +11537,9 @@
   "2809aeaf6482b9b8": "Tu respuesta",
   "92b5f80fea8d401a": "No se pudo compartir el artefacto",
   "b32264bd4b1b47e4": ["Compartir ", ["title"]],
-  "7d89b43d01065193": "Termina de editar el mensaje en cola antes de añadir texto al borrador."
+  "7d89b43d01065193": "Termina de editar el mensaje en cola antes de añadir texto al borrador.",
+  "16e40e92071df9f5": "Conectado de nuevo a Claude Cloud",
+  "5ab8e1a443c97479": "No se pudo conectar con Claude Cloud",
+  "386e9674fc2cdcce": "No se puede conectar con Claude Cloud. Se sigue intentando.",
+  "540042b55452a424": "No se puede conectar con Claude Cloud para detenerlo. Se sigue intentando."
 }

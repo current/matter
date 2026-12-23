@@ -47,6 +47,7 @@ import { MatterBotTopicLaunch, MatterRoomDelivery } from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
+import { preparingStoppedWorktree } from "./matterStoppedSetup.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -678,6 +679,96 @@ it.live(
             yield* outbox.listByCommandId(CommandId.make(`${input.commandId}:release`)),
           );
           assert.notInclude(yield* git.listLocalBranchNames(repo), "matter/generated-branch");
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+);
+
+it.live.each(["message", "send-now"] as const)(
+  "a %s after Stop during the worktree checkout prepares the worktree again and starts",
+  (resumeWith) =>
+    withGitRepo(`launch-after-stop-${resumeWith}-`, ({ repo }) =>
+      Effect.gen(function* () {
+        const checkoutEntered = yield* Deferred.make<void>();
+        let blocks = true;
+        const fixture = makeLaunchFixture({
+          workspaceRoot: repo,
+          generateBranchName: () =>
+            blocks
+              ? Deferred.succeed(checkoutEntered, undefined).pipe(Effect.andThen(Effect.never))
+              : Effect.succeed({ branch: "matter/after-stop" }),
+        });
+        yield* Effect.gen(function* () {
+          const launches = yield* ThreadLaunch.ThreadLaunchService;
+          const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+          const threads = yield* ThreadManagement.ThreadManagementService;
+          const { threadId } = yield* launches.launch(
+            launchInput({
+              command: "command:launch:after-stop",
+              thread: "thread:after-stop",
+              message: "Start",
+              workspace: { type: "worktree", baseRef: "main" },
+            }),
+          );
+          yield* Deferred.await(checkoutEntered);
+          const send = (id: string) =>
+            ({
+              type: "message.dispatch",
+              commandId: CommandId.make(id),
+              threadId,
+              messageId: MessageId.make(id),
+              text: id,
+              attachments: [],
+              createdBy: "user",
+              creationSource: "web",
+              dispatchMode: { type: "queue_after_active" },
+            }) as const;
+          yield* threads.dispatch(send("waiting"));
+          const [stopped, waiting] = (yield* threads.getThreadProjection(threadId)).runs;
+          yield* threads.dispatch({
+            type: "run.interrupt",
+            commandId: CommandId.make("stop"),
+            threadId,
+            runId: stopped!.id,
+          });
+          blocks = false;
+          assert.isNull((yield* threads.getThreadProjection(threadId)).thread.worktreePath);
+          const command =
+            resumeWith === "message"
+              ? send("next")
+              : ({
+                  type: "queued-run.start",
+                  commandId: CommandId.make("send-now"),
+                  threadId,
+                  runId: waiting!.id,
+                } as const);
+          yield* preparingStoppedWorktree(
+            { launches, tracker },
+            command,
+            threads.dispatch(command),
+          );
+          yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+            Stream.filter(
+              ({ event }) => event.type === "run.updated" && event.payload.status === "starting",
+            ),
+            Stream.take(1),
+            Stream.runDrain,
+          );
+          const { thread, runs } = yield* threads.getThreadProjection(threadId);
+          assert.isNotNull(thread.worktreePath);
+          assert.deepEqual(
+            runs.map((run) => [run.userMessageId, run.status, run.queueHeld ?? false]),
+            resumeWith === "message"
+              ? [
+                  [stopped!.userMessageId, "interrupted", false],
+                  ["waiting", "queued", false],
+                  ["next", "starting", false],
+                ]
+              : [
+                  [stopped!.userMessageId, "interrupted", false],
+                  ["waiting", "starting", false],
+                ],
+          );
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),

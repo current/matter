@@ -11036,5 +11036,9 @@
   "2809aeaf6482b9b8": "Your answer",
   "92b5f80fea8d401a": "Couldn’t Share the Artifact",
   "b32264bd4b1b47e4": ["Share ", ["title"]],
-  "7d89b43d01065193": "Finish editing the queued message before adding text to your draft."
+  "7d89b43d01065193": "Finish editing the queued message before adding text to your draft.",
+  "16e40e92071df9f5": "Connected to Claude Cloud again",
+  "5ab8e1a443c97479": "Couldn't reach Claude Cloud",
+  "386e9674fc2cdcce": "Can't reach Claude Cloud. Still trying.",
+  "540042b55452a424": "Can't reach Claude Cloud to stop it. Still trying."
 }

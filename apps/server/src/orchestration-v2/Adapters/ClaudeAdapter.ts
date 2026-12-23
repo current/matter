@@ -308,6 +308,9 @@ import {
   providerProcessExitGuidance,
 } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { claudeCloudReachFailure } from "../../cloud/threads/claudeCloudReach.ts";
+import { claudeCloudNoticeLevel } from "../../cloud/threads/claudeCloudStopHook.ts";
+import { noteTypedPrompt } from "../../cloud/threads/claudeCloudThreadBackend.ts";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
@@ -6061,6 +6064,8 @@ function providerFailureFromResult(
 }
 
 function providerFailureFromApiRetry(message: SDKAPIRetryMessage): OrchestrationV2ProviderFailure {
+  const cloudFailure = claudeCloudReachFailure(message.error);
+  if (cloudFailure !== null) return cloudFailure;
   const errorName = message.error.replaceAll("_", " ");
   return makeProviderFailure({
     message: `Claude API ${errorName}.`,
@@ -14114,6 +14119,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 ordinal: yield* resolveItemOrdinal(context, nativeItemId),
                 type: "system_notice",
                 status: "completed",
+                ...claudeCloudNoticeLevel(message),
                 title: message.content,
                 message: message.content,
                 startedAt: now,
@@ -14126,6 +14132,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           if (message.type === "system" && message.subtype === "api_retry") {
             const updatedAt = yield* DateTime.now;
+            // Only a cloud session says that it can be reached again.
+            if (message.attempt === 0) return yield* completeProviderRetry(context, updatedAt);
             const previous = (yield* Ref.get(providerRetries)).get(context.providerTurnId);
             const retry: OrchestrationV2ProviderRetry = {
               attempt: Math.max(1, Math.trunc(message.attempt)),
@@ -14666,6 +14674,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               findToolCall(context, toolResult.tool_use_id) === undefined
             ) {
               if (!claudeToolResultSettlesSubagent(toolResult, output)) continue;
+              // Its notification said it was stopped; the interrupted call that follows is no failure.
+              if (subagent.task.status === "cancelled" && isClaudeToolResultError(toolResult))
+                continue;
               const result = claudeSubagentResultText(output);
               yield* updateClaudeSubagentNode({
                 context,
@@ -17016,6 +17027,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       }),
                   ),
                 );
+            if (promptUuid !== null) noteTypedPrompt(promptUuid, turnInput.message.messageId);
             const providerTurnId = idAllocator.derive.providerTurn({
               driver: CLAUDE_PROVIDER,
               nativeTurnId,
@@ -17749,7 +17761,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const startedAt = yield* DateTime.now;
             const reply = yield* live.query
               .askSideQuestion(claudeSideQuestionPrompt(message.text, delivery))
-              .pipe(Effect.timeoutOption(CLAUDE_SIDE_ANSWER_TIMEOUT));
+              .pipe(
+                Effect.timeoutOption(live.query.sideAnswerTimeout ?? CLAUDE_SIDE_ANSWER_TIMEOUT),
+              );
             if (Option.isNone(reply) || reply.value === null) return;
             const text = reply.value;
             yield* sdkMessageLock.withPermits(1)(
@@ -17847,6 +17861,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   }),
               ),
             );
+            noteTypedPrompt(steerUuid, turnInput.message.messageId);
             const pdfReservation = yield* reserveClaudePdfBudget(
               pdfBudgets.get(existing.nativeThreadId) ??
                 makeClaudeAttachmentBudget({
@@ -18059,6 +18074,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         const claudeTranscriptState = Effect.fn("ClaudeAdapter.claudeTranscriptState")(function* (
           nativeThreadId: string,
         ) {
+          if (queryRunner.hasConversation !== undefined) {
+            return (yield* queryRunner.hasConversation(nativeThreadId))
+              ? ("conversation" as const)
+              : ("missing" as const);
+          }
           const projectsDir = yield* claudeProjectsDir;
           // Any message in any transcript copy means Claude may still resume it.
           let found = false;

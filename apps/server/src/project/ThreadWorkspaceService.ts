@@ -1,4 +1,5 @@
 import {
+  claudeCloudAccountInstanceId,
   CommandId,
   type OrchestrationV2ThreadShell,
   ProjectId,
@@ -212,6 +213,15 @@ const make = Effect.gen(function* () {
       }
       if (thread.lineage.sideChat && (target.type === "project" || target.type === "scratch")) {
         return yield* new ThreadWorkspaceError({ reason: "Side chats cannot change projects." });
+      }
+      if (
+        (target.type === "project" || target.type === "scratch") &&
+        claudeCloudAccountInstanceId(thread.modelSelection.instanceId) !== undefined
+      ) {
+        return yield* new ThreadWorkspaceError({
+          reason:
+            "A Claude Cloud session keeps the repository it was launched with. Switch the thread to another provider to move it.",
+        });
       }
       const blocker = yield* threads
         .getThreadRecords(threadId, ["runs", "runtimeRequests"], {
