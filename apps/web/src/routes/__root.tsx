@@ -58,7 +58,10 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useUiStateStore } from "../uiStateStore";
 import { configureClientTracing } from "../observability/clientTracing";
-import { resolveInitialServerAuthGateState } from "../environments/primary";
+import {
+  primaryEnvironmentErrorText,
+  resolveInitialServerAuthGateState,
+} from "../environments/primary";
 import { GUEST_PAGE_PATH } from "../guestPage";
 import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
 import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
@@ -336,7 +339,7 @@ function CopyErrorButton({ report }: { report: string }) {
 }
 
 function errorMessage(error: unknown, m: M): string | null {
-  const detail = errorDisplayMessage(error, m);
+  const detail = primaryEnvironmentErrorText(error, m) ?? errorDisplayMessage(error, m);
   if (detail !== null) return detail;
 
   if (typeof error === "string" && error.trim().length > 0) {
