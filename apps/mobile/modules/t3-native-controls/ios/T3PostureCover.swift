@@ -83,6 +83,15 @@ final class T3PostureCover {
 
   var isUp: Bool { view?.superview != nil }
 
+  /// UIKit's own snapshot, read as the app starts, before the Markdown views replace it with one
+  /// that flushes Core Animation first. A cover rises inside a layout pass, and a commit there frees
+  /// layers the pass still holds.
+  private static let snapshot = #selector(
+    UIView.resizableSnapshotView(from:afterScreenUpdates:withCapInsets:))
+  private let takeSnapshot = unsafeBitCast(
+    class_getMethodImplementation(UIView.self, snapshot),
+    to: (@convention(c) (UIView, Selector, CGRect, Bool, UIEdgeInsets) -> UIView?).self)
+
   private init() {
     NotificationCenter.default.addObserver(
       forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
@@ -164,7 +173,7 @@ final class T3PostureCover {
       return
     }
     // A cover fading out over a layout of the same size holds what the screen shows by now.
-    let blend = view?.superview === host ? host.snapshotView(afterScreenUpdates: false) : nil
+    let blend = view?.superview === host ? lastFrame(of: host, size: host.bounds.size) : nil
     // Half-open and back fades from what the screen shows to the new posture's own frame, as the
     // cover fades in the new layout on the way in.
     let fades = own != nil && crease
@@ -223,8 +232,7 @@ final class T3PostureCover {
   /// What the screen shows, as the window's last size laid it out. A turn gives the host its new
   /// bounds before the screen shows them, and a plain snapshot crops the last frame to those.
   private func lastFrame(of host: UIView, size: CGSize) -> UIView? {
-    host.resizableSnapshotView(
-      from: CGRect(origin: .zero, size: size), afterScreenUpdates: false, withCapInsets: .zero)
+    takeSnapshot(host, Self.snapshot, CGRect(origin: .zero, size: size), false, .zero)
   }
 
   private func remember(_ frame: UIView, style: UIUserInterfaceStyle, for posture: String) {
