@@ -198,7 +198,7 @@ export function MatterDecisionInboxSetting({ disabled }: { disabled: boolean }) 
           serverScoped
           settingKeys={["decisionInboxProseExtractionEnabled"]}
           mixed={proseMixed}
-          title={gt`Find questions in completed replies`}
+          {...searchableSetting("matter-decision-inbox-prose")}
           description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
           control={
             <Switch

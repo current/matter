@@ -1,4 +1,7 @@
-import type { MatterGlobalVoiceTarget } from "@t3tools/contracts";
+import {
+  DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS,
+  type MatterGlobalVoiceTarget,
+} from "@t3tools/contracts";
 import {
   configureGlobalVoice,
   globalSettingsError,
@@ -151,6 +154,7 @@ import { AdvancedSettings, useAdvancedSettingsOpen } from "./AdvancedSettings";
 import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingResetButton,
   SettingsInertControl,
   SettingsPageContainer,
   SettingsRow,
@@ -2129,6 +2133,7 @@ export function VoiceSettingsPanel() {
 type PrimaryTarget = Extract<MatterGlobalVoiceTarget, { kind: "primary_bot" }>;
 function GlobalVoiceSettings() {
   const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const island = useIslandSettings();
   const {
     settings: { shortcut, target },
@@ -2182,9 +2187,21 @@ function GlobalVoiceSettings() {
   return (
     <SettingsSection id="global-voice-mode" title={gt`Global Voice Mode (Mac)`}>
       <SettingsRow
+        {...searchableSetting("matter-global-voice-shortcut")}
         devicePreference
-        title={gt`Global shortcut`}
         description={gt`Double-tap Right Option for hands-free voice anywhere. Hold for 220 ms to talk. A custom shortcut toggles hands-free voice. Dictation stays separate (⌘⇧D).`}
+        resetAction={
+          !conflict && shortcut !== DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS.shortcut ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset global Voice Mode shortcut to default`}
+              onClick={() =>
+                void configureGlobalVoice({
+                  shortcut: DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS.shortcut,
+                })
+              }
+            />
+          ) : null
+        }
         status={
           error ? (
             <span role="alert" className="text-destructive">
@@ -2263,12 +2280,22 @@ function GlobalVoiceSettings() {
         />
       ) : null}
       <SettingsRow
+        {...searchableSetting("matter-global-voice-target")}
         devicePreference
-        title={gt`Talk to`}
         description={
           target.kind === "primary_bot" && !active
             ? gt`Select the current primary bot or switch to General Assistant.`
             : null
+        }
+        resetAction={
+          target.kind !== DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS.target.kind ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset global Voice Mode target to default`}
+              onClick={() =>
+                void configureGlobalVoice({ target: DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS.target })
+              }
+            />
+          ) : null
         }
         control={
           <Select
