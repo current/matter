@@ -7553,7 +7553,6 @@
   "4013359d1e4b68ef": "Weiterleitungs-URL der ChatGPT-Anmeldung",
   "40149cfc72f02040": "Projekt konnte nicht archiviert werden",
   "4014c9f0505a6337": "Informationen zur Netzwerkfreigabe sind nicht verfügbar.",
-  "40276d9984db087f": "Eine Designfläche neben Ihren Chats. Agenten erstellen Layouts, die Sie bearbeiten, kommentieren und exportieren können.",
   "4028a06ca7011326": "Update heruntergeladen. Klicke zum Neustarten und Installieren.",
   "402b33ad4cdd5fbf": "Ressourcenmesswerte der Prozesse werden erfasst...",
   "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
@@ -30902,5 +30901,6 @@
   "3b5d25b31fbf05ec": "Zeigt Add-ons, die noch nicht für alle bereit sind, etwa Grok Bot und Aside, unter Bots & Erweiterungen. Jedes bleibt aus, bis du es einschaltest. Add-ons, die du schon nutzt, stehen immer in der Liste.",
   "618967f3bd35af4b": "Weitere Add-ons",
   "39986fa96e310bfd": "beta experimentell verborgen add-ons erweiterungen grok bot devin aside anrufe",
-  "4814865c8f43196f": "Add-ons Erweiterungen Integrationen optionale Funktionen aktivieren deaktivieren Sprachassistent Bots"
+  "4814865c8f43196f": "Add-ons Erweiterungen Integrationen optionale Funktionen aktivieren deaktivieren Sprachassistent Bots",
+  "dcc1b3eae1dba001": "Eine Designfläche neben Ihren Chats. Agenten erstellen Layouts, die Sie bearbeiten, kommentieren und exportieren können. Funktioniert am besten in der Mac-App."
 }

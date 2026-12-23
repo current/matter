@@ -7566,7 +7566,6 @@
   "4013359d1e4b68ef": "URL de redirección del inicio de sesión de ChatGPT",
   "40149cfc72f02040": "No se pudo archivar el proyecto",
   "4014c9f0505a6337": "La información de exposición de red no está disponible.",
-  "40276d9984db087f": "Un lienzo junto a tus chats. Los agentes dibujan diseños que puedes editar, comentar y exportar.",
   "4028a06ca7011326": "Actualización descargada. Haz clic para reiniciar e instalar.",
   "402b33ad4cdd5fbf": "Recopilando muestras de recursos de procesos...",
   "4032a03ee5301037": "La conexión guardada y sus credenciales se eliminan de este entorno.",
@@ -30849,5 +30848,6 @@
   "3b5d25b31fbf05ec": "Muestra en Bots y complementos los complementos que aún no están listos para todos, como Grok Bot y Aside. Cada uno sigue desactivado hasta que lo actives. Los que ya usas aparecen siempre.",
   "618967f3bd35af4b": "Más complementos",
   "39986fa96e310bfd": "beta experimental oculto complementos grok bot devin aside llamadas",
-  "4814865c8f43196f": "complementos extensiones integraciones funciones opcionales activar desactivar asistente de voz bots"
+  "4814865c8f43196f": "complementos extensiones integraciones funciones opcionales activar desactivar asistente de voz bots",
+  "dcc1b3eae1dba001": "Un lienzo junto a tus chats. Los agentes dibujan diseños que puedes editar, comentar y exportar. Funciona mejor en la app para Mac."
 }

@@ -7911,7 +7911,6 @@
   "4013359d1e4b68ef": "Adres URL przekierowania logowania ChatGPT",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
   "4014c9f0505a6337": "Informacje o ekspozycji sieciowej są niedostępne.",
-  "40276d9984db087f": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować.",
   "4028a06ca7011326": "Aktualizacja pobrana. Kliknij, aby ponownie uruchomić i zainstalować.",
   "402b33ad4cdd5fbf": "Zbieranie próbek zasobów procesów...",
   "4032a03ee5301037": "Zapisane połączenie i jego dane uwierzytelniające zostaną usunięte z tego środowiska.",
@@ -32566,5 +32565,6 @@
   "3b5d25b31fbf05ec": "Pokazuje w sekcji Boty i dodatki dodatki, które nie są jeszcze gotowe dla wszystkich, na przykład Grok Bot i Aside. Każdy pozostaje wyłączony, dopóki go nie włączysz. Te, których już używasz, są zawsze na liście.",
   "618967f3bd35af4b": "Więcej dodatków",
   "39986fa96e310bfd": "beta eksperymentalne ukryte dodatki grok bot devin aside połączenia",
-  "4814865c8f43196f": "dodawanie integracji dodatków opcjonalne funkcje umożliwiają wyłączenie głos asystent boty"
+  "4814865c8f43196f": "dodawanie integracji dodatków opcjonalne funkcje umożliwiają wyłączenie głos asystent boty",
+  "dcc1b3eae1dba001": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować. Najlepiej działa w aplikacji na Maca."
 }

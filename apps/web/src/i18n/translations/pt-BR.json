@@ -7538,7 +7538,6 @@
   "4013359d1e4b68ef": "URL de redirecionamento do login do ChatGPT",
   "40149cfc72f02040": "Falha ao arquivar o projeto",
   "4014c9f0505a6337": "As informações de exposição na rede não estão disponíveis.",
-  "40276d9984db087f": "Uma tela de design ao lado de seus bate-papos: agentes desenham layouts que você pode editar, comentar e exportar.",
   "4028a06ca7011326": "Atualização baixada. Clique para reiniciar e instalar.",
   "402b33ad4cdd5fbf": "Coletando amostras de recursos dos processos...",
   "4032a03ee5301037": "A conexão salva e suas credenciais são removidas deste ambiente.",
@@ -30817,5 +30816,6 @@
   "3b5d25b31fbf05ec": "Mostra em Bots e complementos os complementos que ainda não estão prontos para todos, como Grok Bot e Aside. Cada um fica desativado até você ativar. Os que você já usa aparecem sempre.",
   "618967f3bd35af4b": "Mais complementos",
   "39986fa96e310bfd": "beta experimental oculto complementos grok bot devin aside chamadas",
-  "4814865c8f43196f": "integrações de add-ons de complementos recursos opcionais permitem desativar gok bot assistente de voz bot bots"
+  "4814865c8f43196f": "integrações de add-ons de complementos recursos opcionais permitem desativar gok bot assistente de voz bot bots",
+  "dcc1b3eae1dba001": "Uma tela de design ao lado de seus bate-papos: agentes desenham layouts que você pode editar, comentar e exportar. Funciona melhor no app para Mac."
 }

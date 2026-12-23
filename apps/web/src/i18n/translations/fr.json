@@ -7579,7 +7579,6 @@
   "4013359d1e4b68ef": "URL de redirection de la connexion ChatGPT",
   "40149cfc72f02040": "Échec de l’archivage du projet",
   "4014c9f0505a6337": "Les informations sur l’exposition réseau ne sont pas disponibles.",
-  "40276d9984db087f": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter.",
   "4028a06ca7011326": "Mise à jour téléchargée. Cliquez pour redémarrer et l’installer.",
   "402b33ad4cdd5fbf": "Collecte des échantillons de ressources des processus...",
   "4032a03ee5301037": "La connexion enregistrée et ses identifiants sont supprimés de cet environnement.",
@@ -30946,5 +30945,6 @@
   "3b5d25b31fbf05ec": "Affiche dans Bots et extensions les extensions qui ne sont pas encore prêtes pour tout le monde, comme Grok Bot et Aside. Chacune reste désactivée jusqu’à ce que vous l’activiez. Celles que vous utilisez déjà sont toujours affichées.",
   "618967f3bd35af4b": "Plus d’extensions",
   "39986fa96e310bfd": "bêta expérimental masqué extensions grok bot devin aside appels",
-  "4814865c8f43196f": "modules complémentaires extensions intégrations fonctionnalités facultatives activer désactiver assistant vocal bots"
+  "4814865c8f43196f": "modules complémentaires extensions intégrations fonctionnalités facultatives activer désactiver assistant vocal bots",
+  "dcc1b3eae1dba001": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter. Fonctionne mieux dans l’app Mac."
 }

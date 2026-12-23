@@ -165,9 +165,9 @@ function AddonRow({
             <presentation.Icon className="size-4 text-muted-foreground" />
           </span>
           {title}
-          {manifest.experimental ? (
+          {presentation.tag || manifest.experimental ? (
             <span data-addon-tag="" className="text-xs text-muted-foreground">
-              <T>Experimental</T>
+              {presentation.tag ? m(presentation.tag) : <T>Experimental</T>}
             </span>
           ) : null}
         </span>

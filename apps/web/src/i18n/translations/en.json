@@ -7449,7 +7449,6 @@
   "4013359d1e4b68ef": "ChatGPT sign-in redirect URL",
   "40149cfc72f02040": "Failed to archive project",
   "4014c9f0505a6337": "Network exposure information is unavailable.",
-  "40276d9984db087f": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
   "4028a06ca7011326": "Update ready downloaded. Click to restart and install.",
   "402b33ad4cdd5fbf": "Collecting process resource samples...",
   "4032a03ee5301037": "The saved connection and its credentials are removed from this environment.",
@@ -30362,5 +30361,6 @@
   "3b5d25b31fbf05ec": "Lists add-ons that aren't ready for everyone, such as Grok Bot and Aside, in Bots & add-ons. Each stays off until you turn it on. Ones you already use are always listed.",
   "618967f3bd35af4b": "More add-ons",
   "39986fa96e310bfd": "beta experimental hidden add-ons addons grok bot devin aside phone calls",
-  "4814865c8f43196f": "add-ons addons integrations optional features enable disable voice assistant bots"
+  "4814865c8f43196f": "add-ons addons integrations optional features enable disable voice assistant bots",
+  "dcc1b3eae1dba001": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app."
 }

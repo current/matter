@@ -7494,7 +7494,6 @@
   "4013359d1e4b68ef": "Omdirigerings-URL för ChatGPT-inloggning",
   "40149cfc72f02040": "Kunde inte arkivera projektet",
   "4014c9f0505a6337": "Information om nätverksexponering är inte tillgänglig.",
-  "40276d9984db087f": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera.",
   "4028a06ca7011326": "Uppdateringen har laddats ned. Klicka för att starta om och installera.",
   "402b33ad4cdd5fbf": "Samlar in resurssampel för processer...",
   "4032a03ee5301037": "Den sparade anslutningen och dess autentiseringsuppgifter tas bort från den här miljön.",
@@ -30592,5 +30591,6 @@
   "3b5d25b31fbf05ec": "Visar tillägg som inte är klara för alla än, till exempel Grok Bot och Aside, under Bottar och tillägg. Vart och ett är av tills du slår på det. De du redan använder visas alltid.",
   "618967f3bd35af4b": "Fler tillägg",
   "39986fa96e310bfd": "beta experimentell dolda tillägg grok bot devin aside samtal",
-  "4814865c8f43196f": "tillägg integrationer extrafunktioner aktivera inaktivera röstassistent bottar"
+  "4814865c8f43196f": "tillägg integrationer extrafunktioner aktivera inaktivera röstassistent bottar",
+  "dcc1b3eae1dba001": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera. Fungerar bäst i Mac-appen."
 }

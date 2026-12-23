@@ -385,7 +385,7 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     id: "matter-design",
     displayName: "Matter Design",
     description:
-      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
+      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app.",
     icon: "design",
     category: "design",
     platformRequirements: { surfaces: ["desktop", "web"] },
