@@ -30809,5 +30809,7 @@
       }
     },
     " modos de ciclos"
-  ]
+  ],
+  "700c4896c89f202a": "beta orchestrate orquestrar delegar subagentes plano decisões",
+  "93556eee9e4bef85": "Adiciona o Orchestrate ao menu de modos do campo de mensagem. O agente então planeja, passa o trabalho para subagentes e volta a você com as decisões. Conversas que já orquestram continuam assim quando isto está desativado."
 }

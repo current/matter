@@ -30354,5 +30354,7 @@
     },
     " ",
     "cycles modes"
-  ]
+  ],
+  "700c4896c89f202a": "beta orchestrate orchestrator delegate subagents lead plan decisions",
+  "93556eee9e4bef85": "Adds Orchestrate to the composer's mode menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Threads that already orchestrate keep going when this is off."
 }

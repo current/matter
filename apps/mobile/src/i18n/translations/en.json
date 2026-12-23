@@ -19301,5 +19301,8 @@
   "8d152cc8a5489b5d": "Value",
   "69b9a667f6add019": ["Reference in ", ["source"]],
   "b3eb410754b49c9c": ["Not available in ", ["provider"]],
-  "91d32b11bf145cf1": "Not available for this agent"
+  "91d32b11bf145cf1": "Not available for this agent",
+  "13523a9282cd9ed6": "orchestrate",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off."
 }

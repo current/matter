@@ -20711,5 +20711,8 @@
   "8d152cc8a5489b5d": "Wartość",
   "69b9a667f6add019": ["Odwołanie w ", ["source"]],
   "b3eb410754b49c9c": ["Niedostępne w ", ["provider"]],
-  "91d32b11bf145cf1": "Niedostępne dla tego agenta"
+  "91d32b11bf145cf1": "Niedostępne dla tego agenta",
+  "13523a9282cd9ed6": "orkiestracja",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Dodaje Orchestrate do menu + czatu. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Czaty, które już go używają, działają dalej po wyłączeniu."
 }

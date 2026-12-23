@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   matterAskCounts,
+  matterOrchestrateOffered,
   matterOrchestratorSummaries,
 } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
@@ -22,6 +23,7 @@ import {
   matterApiRequest,
   useMatterApiConfig,
 } from "../../addons/matterApi";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { preparedConnectionsAtom } from "../../state/session";
 import { toastManager } from "../ui/toast";
 import type { MatterOrchestrateControl } from "./MatterComposerModeControl.matter";
@@ -193,12 +195,26 @@ export function useMatterOrchestratorThread(
 
 /**
  * Orchestrate for the composer, on a server thread or a draft (its thread id is the one the
- * server thread will take). `control` is undefined until the thread's server can be reached.
+ * server thread will take). `control` is undefined until the thread's server can be reached, and
+ * where Settings → Labs has Orchestrate off.
  */
 export function useMatterOrchestrateControl(ref: ScopedThreadRef) {
   const gt = useGT();
   const config = useMatterApiConfig(ref.environmentId);
   const enabled = useMatterOrchestratorThread(ref)?.enabled === true;
+  const setting = useEnvironmentSettings(
+    ref.environmentId,
+    (settings) => settings.matterOrchestrateEnabled,
+  );
+  const machineOrchestrates = useSyncExternalStore(
+    subscribe,
+    () => (summariesByEnvironment.get(ref.environmentId)?.size ?? 0) > 0,
+  );
+  const offered = matterOrchestrateOffered({
+    setting,
+    threadOrchestrates: enabled,
+    machineOrchestrates,
+  });
   const save = async (next: boolean): Promise<boolean> => {
     if (config === null) return false;
     try {
@@ -214,8 +230,8 @@ export function useMatterOrchestrateControl(ref: ScopedThreadRef) {
     }
   };
   const control: MatterOrchestrateControl | undefined =
-    config === null ? undefined : { enabled, onChange: (value) => void save(value) };
-  return { enabled, control, save };
+    config === null || !offered ? undefined : { enabled, onChange: (value) => void save(value) };
+  return { enabled, control, offered, save };
 }
 
 const listHolders = new Map<EnvironmentId, number>();

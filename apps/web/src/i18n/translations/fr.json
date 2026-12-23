@@ -30938,5 +30938,7 @@
       }
     },
     " fait défiler les modes"
-  ]
+  ],
+  "700c4896c89f202a": "bêta orchestrate orchestrer déléguer sous-agents plan décisions",
+  "93556eee9e4bef85": "Ajoute Orchestrate au menu des modes du champ de saisie. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les fils qui orchestrent déjà continuent quand cette option est désactivée."
 }

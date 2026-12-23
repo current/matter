@@ -32558,5 +32558,7 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "700c4896c89f202a": "beta orchestrate orkiestracja delegowanie podagenci plan decyzje",
+  "93556eee9e4bef85": "Dodaje Orchestrate do menu trybów pola wiadomości. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Wątki, które już go używają, działają dalej po wyłączeniu."
 }

@@ -14,7 +14,7 @@ import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MCheckRow } from "../kit/MSettingsRows";
 
-type MachineBetaSetting = "fastWorktreeCheckout";
+type MachineBetaSetting = "fastWorktreeCheckout" | "matterOrchestrateEnabled";
 type MachineBetaCapability = "fastWorktreeCheckout" | "agentFeedback";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
@@ -52,9 +52,19 @@ export function LabsScreen() {
   const gt = useGT();
   const fastCheckout = useSupportingMachines("fastWorktreeCheckout");
   const feedback = useSupportingMachines("agentFeedback");
+  const orchestrate = useEnvironments().environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" && environment.serverConfig !== null,
+  );
   return (
     <MGroupedScreen>
       <LabsNavigationSection />
+      <MachineBetaSection
+        title={gt`Orchestrate`}
+        machines={orchestrate}
+        setting="matterOrchestrateEnabled"
+        description={gt`Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off.`}
+      />
       <MachineBetaSection
         title={gt`Fast Worktree Checkout`}
         machines={fastCheckout}

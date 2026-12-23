@@ -19664,5 +19664,8 @@
   "8d152cc8a5489b5d": "Valeur",
   "69b9a667f6add019": ["Référence dans ", ["source"]],
   "b3eb410754b49c9c": ["Non disponible dans ", ["provider"]],
-  "91d32b11bf145cf1": "Non disponible pour cet agent"
+  "91d32b11bf145cf1": "Non disponible pour cet agent",
+  "13523a9282cd9ed6": "orchestrer",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Ajoute Orchestrate au menu + d’un chat. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les chats qui orchestrent déjà continuent quand cette option est désactivée."
 }

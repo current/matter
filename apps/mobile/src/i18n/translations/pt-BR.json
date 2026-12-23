@@ -19556,5 +19556,8 @@
   "8d152cc8a5489b5d": "Valor",
   "69b9a667f6add019": ["Referência em ", ["source"]],
   "b3eb410754b49c9c": ["Não disponível em ", ["provider"]],
-  "91d32b11bf145cf1": "Não disponível para este agente"
+  "91d32b11bf145cf1": "Não disponível para este agente",
+  "13523a9282cd9ed6": "orquestrar",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Adiciona o Orchestrate ao menu + de um chat. O agente então planeja, passa o trabalho para subagentes e volta a você com as decisões. Chats que já orquestram continuam assim quando isto está desativado."
 }

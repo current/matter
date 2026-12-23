@@ -19672,5 +19672,8 @@
   "8d152cc8a5489b5d": "Wert",
   "69b9a667f6add019": ["Referenz in ", ["source"]],
   "b3eb410754b49c9c": ["In ", ["provider"], " nicht verfügbar"],
-  "91d32b11bf145cf1": "Für diesen Agenten nicht verfügbar"
+  "91d32b11bf145cf1": "Für diesen Agenten nicht verfügbar",
+  "13523a9282cd9ed6": "orchestrieren",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Fügt Orchestrate zum +-Menü eines Chats hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Chats, die bereits orchestrieren, laufen weiter, wenn dies aus ist."
 }

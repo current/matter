@@ -1151,6 +1151,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
+    id: "matter-orchestrate",
+    title: msg("Orchestrate"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta orchestrate orchestrator delegate subagents lead plan decisions")],
+  },
+  {
     id: "matter-shared-mcp",
     title: msg("Shared MCP servers"),
     to: "/settings/labs",

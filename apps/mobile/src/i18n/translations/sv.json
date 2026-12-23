@@ -19433,5 +19433,8 @@
   "8d152cc8a5489b5d": "Värde",
   "69b9a667f6add019": ["Referens i ", ["source"]],
   "b3eb410754b49c9c": ["Inte tillgängligt i ", ["provider"]],
-  "91d32b11bf145cf1": "Inte tillgängligt för den här agenten"
+  "91d32b11bf145cf1": "Inte tillgängligt för den här agenten",
+  "13523a9282cd9ed6": "orkestrera",
+  "20ffac5fe7e8c896": "Orchestrate",
+  "fd3eae570e86a997": "Lägger till Orchestrate i en chatts +-meny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Chattar som redan orkestrerar fortsätter när detta är av."
 }

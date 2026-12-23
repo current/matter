@@ -30584,5 +30584,7 @@
       }
     },
     " växlar mellan lägen"
-  ]
+  ],
+  "700c4896c89f202a": "beta orchestrate orkestrera delegera underagenter plan beslut",
+  "93556eee9e4bef85": "Lägger till Orchestrate i skrivfältets lägesmeny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Trådar som redan orkestrerar fortsätter när detta är av."
 }

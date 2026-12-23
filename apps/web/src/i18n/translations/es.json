@@ -30841,5 +30841,7 @@
       }
     },
     " alterna entre modos"
-  ]
+  ],
+  "700c4896c89f202a": "beta orchestrate orquestar delegar subagentes plan decisiones",
+  "93556eee9e4bef85": "Añade Orchestrate al menú de modos del editor. El agente planifica, reparte el trabajo entre subagentes y vuelve a ti con las decisiones. Los hilos que ya orquestan siguen igual cuando esto está desactivado."
 }

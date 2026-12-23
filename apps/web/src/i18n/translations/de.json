@@ -30894,5 +30894,7 @@
       }
     },
     " wechselt zwischen den Modi"
-  ]
+  ],
+  "700c4896c89f202a": "beta orchestrate orchestrieren delegieren subagenten plan entscheidungen",
+  "93556eee9e4bef85": "Fügt Orchestrate zum Modusmenü des Eingabefelds hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Threads, die bereits orchestrieren, laufen weiter, wenn dies aus ist."
 }
