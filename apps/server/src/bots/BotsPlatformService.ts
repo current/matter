@@ -242,16 +242,15 @@ const make = Effect.gen(function* () {
     adapter: BotProviderAdapter,
     entry: RunningProvider,
   ) {
-    const config = yield* addonConfig
-      .getConfig(adapter.addonId)
-      .pipe(Effect.orElseSucceed(() => ({})));
-    const context: BotProviderContext = {
-      config,
-      emit: (event) => trackEvent(adapter.providerId, event).pipe(Effect.andThen(publish(event))),
-    };
+    const emit: BotProviderContext["emit"] = (event) =>
+      trackEvent(adapter.providerId, event).pipe(Effect.andThen(publish(event)));
     let failures = 0;
     while (true) {
       yield* setStatus(adapter.providerId, { kind: "connecting" });
+      const config = yield* addonConfig
+        .getConfig(adapter.addonId)
+        .pipe(Effect.orElseSucceed(() => ({})));
+      const context: BotProviderContext = { config, emit };
       const sessionScope = yield* Scope.fork(entry.scope);
       const started = yield* adapter.start(context).pipe(Scope.provide(sessionScope), Effect.exit);
       if (Exit.isSuccess(started)) {
@@ -351,6 +350,19 @@ const make = Effect.gen(function* () {
   yield* addonConfig.changes.pipe(
     Stream.filter((change) => [...adapters.values()].some((a) => a.addonId === change.id)),
     Stream.runForEach(() => reconcile),
+    Effect.forkScoped,
+  );
+  yield* addonConfig.configChanges.pipe(
+    Stream.filter((id) => [...adapters.values()].some((a) => a.addonId === id)),
+    Stream.runForEach((id) =>
+      lifecycleLock.withPermit(
+        Effect.gen(function* () {
+          const adapter = [...adapters.values()].find((a) => a.addonId === id);
+          if (!adapter || !(yield* closeProvider(adapter.providerId))) return;
+          yield* startProvider(adapter);
+        }),
+      ),
+    ),
     Effect.forkScoped,
   );
   yield* Effect.addFinalizer(() =>
