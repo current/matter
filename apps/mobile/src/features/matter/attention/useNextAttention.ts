@@ -8,7 +8,8 @@ import { StackActions } from "@react-navigation/native";
 import { nextAttentionKey } from "@t3tools/client-runtime/matter/timeline-feed";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { matterNavigationRef } from "../app/navigation/matterLinking";
-import { waitingBotComputers, useBotSignInCount } from "../app/api/matterBots";
+import { matterBotInboxAtom } from "../app/api/matterBotInbox";
+import { waitingBotComputers } from "../app/api/matterBots";
 import { matterOrchestratorSummariesAtom } from "../app/orchestrate/orchestratorStore";
 import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../../state/atom-registry";
@@ -41,6 +42,7 @@ const matterAttentionKeysAtom = Atom.make((get) => {
     get(steadyNavigationThreadShellsAtom),
     new Date().toISOString(),
     get(matterOrchestratorSummariesAtom),
+    get(matterBotInboxAtom),
   );
   if (!sameKeys(keys, lastKeys)) lastKeys = keys;
   return lastKeys;
@@ -60,16 +62,25 @@ const matterNeedsYouChatsAtom = Atom.make((get) => {
     get(steadyNavigationThreadShellsAtom),
     new Date().toISOString(),
     get(matterOrchestratorSummariesAtom),
+    get(matterBotInboxAtom),
   );
   if (!sameChats(chats, lastChats)) lastChats = chats;
   return lastChats;
 });
+const botSignInCountAtom = Atom.make(
+  (get) =>
+    get(matterBotInboxAtom).items.filter(
+      (item) => item.kind === "signin" && item.snoozedUntil === null,
+    ).length,
+);
 /** A number, so the badges re-render only when the count changes, not on every streamed token. */
-const matterNeedsYouCountAtom = Atom.make((get) => get(matterNeedsYouChatsAtom).length);
+const matterNeedsYouCountAtom = Atom.make(
+  (get) => get(matterNeedsYouChatsAtom).length + get(botSignInCountAtom),
+);
 
-/** How many chats wait on the user, for the menu button's, the Chats item's and the sidebar's badge. */
+/** How many things wait on the user, for the menu button's, the Chats item's and the sidebar's badge. */
 export function useMatterNeedsYouCount(): number {
-  return useAtomValue(matterNeedsYouCountAtom) + useBotSignInCount();
+  return useAtomValue(matterNeedsYouCountAtom);
 }
 
 /** The chats that wait on the user, in the order Needs You opens them. */
@@ -96,7 +107,7 @@ export function useMatterAttentionRow(
   const chats = useMatterNeedsYouChats();
   const needsYou = useMatterNeedsYouCount();
   const activeKey = matterActiveThreadKey(activeRef);
-  const computers = useBotSignInCount();
+  const computers = useAtomValue(botSignInCountAtom);
   return useMemo(() => {
     if (activeKey === null) return null;
     if (computers > 0 || chats.some((chat) => chat.key !== activeKey)) return { needsYou };

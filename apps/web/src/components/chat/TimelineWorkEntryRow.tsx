@@ -527,7 +527,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     const measures = labelOnly ? !expanded : opensFileName && !labelCutOff;
     if (!label || !measures || !previewText) return;
     const measure = () => setLabelCutOff(label.scrollWidth > label.clientWidth);
-    measure();
+    // The observer reports the first size before the paint too. Asking sooner lays out the whole
+    // chat for one label, so only a name whose wrapping sizes the row does.
+    if (opensFileName) measure();
     return observeResize(label, measure);
   }, [labelOnly, expanded, opensFileName, labelCutOff, previewText]);
   const labelUncut = expanded && (labelOnly || (opensFileName && labelCutOff));

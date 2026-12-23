@@ -18418,5 +18418,11 @@
   "386e9674fc2cdcce": "Claude Cloud ist nicht erreichbar. Weitere Versuche laufen.",
   "540042b55452a424": "Claude Cloud ist zum Stoppen nicht erreichbar. Weitere Versuche laufen.",
   "442d49c70fe7a2c8": "Claude Cloud hat den Stopp noch nicht bestätigt",
-  "c13986e328595172": "Matter sendet ihn weiter, bis Claude antwortet."
+  "c13986e328595172": "Matter sendet ihn weiter, bis Claude antwortet.",
+  "deb12a99de1bbdc9": "Diese Adresse ist nicht erreichbar. Prüfe, ob Matter dort läuft und ob dieses Gerät im selben Netzwerk ist.",
+  "ae70f4fce91acbe9": "Unter dieser Adresse antwortet etwas, aber nicht Matter. Prüfe den Port.",
+  "73b61c6992586277": "Der Code hat nicht funktioniert. Ein Code gilt nur einmal und läuft nach ein paar Minuten ab. Erstelle auf dem Computer einen neuen.",
+  "3d588c6ac4848a8b": "Diese Adresse sieht nicht richtig aus. Kopiere sie aus Matter auf dem Computer.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Plan genehmigt"
 }

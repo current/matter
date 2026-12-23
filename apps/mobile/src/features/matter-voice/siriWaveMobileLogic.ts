@@ -79,7 +79,7 @@ export const SIRI_WAVE_MESSAGE_FAILED = "siri-wave-webgl-failed";
 
 /**
  * The page renders Lilt's shaders unchanged from `matter/island/siriWaveShaders.ts`, the
- * same source the Mac, web and Island use. `window.__siri.set(state)` drives it.
+ * same source the Mac, web and Island use (adapted from glsl-playground, MIT licence). `window.__siri.set(state)` drives it.
  */
 export function buildSiriWaveHtml(): string {
   const shaders = JSON.stringify({ vert: SIRI_WAVE_VERT, frags: SIRI_WAVE_SHADERS });

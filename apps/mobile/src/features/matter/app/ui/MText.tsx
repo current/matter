@@ -1,7 +1,10 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, type TextProps, type TextStyle } from "react-native";
 
 import { interfaceFontFamily } from "@t3tools/client-runtime/matter/interface-font";
 import { useInterfaceFont } from "./interfaceFontStore";
+import { useLargeText } from "./largeText";
+import { withSoftHyphens } from "./softHyphens";
 import { MatterColors, type MatterColorName } from "./tokens";
 
 /** Apple's text styles at the default content size; each scales with the user's text size. */
@@ -43,6 +46,15 @@ export interface MTextProps extends TextProps {
   readonly tabular?: boolean;
 }
 
+const hyphenated = (children: ReactNode): ReactNode =>
+  typeof children === "string"
+    ? withSoftHyphens(children)
+    : Array.isArray(children)
+      ? children.map((child: ReactNode) =>
+          typeof child === "string" ? withSoftHyphens(child) : child,
+        )
+      : children;
+
 /**
  * Text in one of Apple's Dynamic Type styles, in a semantic color, set in this device's interface
  * font unless the style names its own family (code keeps its monospace face).
@@ -54,9 +66,11 @@ export function MText({
   align,
   tabular,
   style,
+  children,
   ...props
 }: MTextProps) {
   const font = useInterfaceFont();
+  const large = useLargeText();
   const flat = font === "system" ? undefined : StyleSheet.flatten(style);
   const family =
     font === "system" || flat?.fontFamily !== undefined
@@ -78,6 +92,8 @@ export function MText({
           ? null
           : { fontFamily: family, letterSpacing: flat?.letterSpacing ?? 0 },
       ]}
-    />
+    >
+      {large && props.selectable !== true ? hyphenated(children) : children}
+    </Text>
   );
 }

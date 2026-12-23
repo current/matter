@@ -45,7 +45,9 @@ export function NavigationSettingSection() {
           ? null
           : mode.value === "tabs"
             ? gt`A bar along the bottom switches between Home, Chats and the other sections.`
-            : gt`The menu button opens your chats and the other sections.`
+            : HOME_NAVIGATION_SUPPORTED
+              ? gt`The menu button opens your chats and the other sections.`
+              : gt`The sidebar holds your chats and the other sections.`
       }
     >
       <MCheckRow

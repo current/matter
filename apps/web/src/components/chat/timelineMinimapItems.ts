@@ -10,6 +10,7 @@ import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
+import { approvedPlanMarkdown } from "@t3tools/client-runtime/matter/plan-approval";
 import type { Nodes } from "hast";
 
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
@@ -37,7 +38,9 @@ export function deriveTimelineMinimapItems(
     items.push({
       id: row.id,
       rowIndex: index,
-      userText: isAttachmentOnlyBootstrapPrompt(row.message.text) ? "" : row.message.text,
+      userText: isAttachmentOnlyBootstrapPrompt(row.message.text)
+        ? ""
+        : (approvedPlanMarkdown(row.message.text) ?? row.message.text),
       assistantText: resolveFinalAssistantTextForTurn(rows, index),
     });
   }

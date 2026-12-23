@@ -20,7 +20,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { createEnvironmentSessionAtoms, sessionDeniesScope } from "./session.ts";
+import { createEnvironmentSessionAtoms, sessionDeniesScope, sessionHasScope } from "./session.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -156,10 +156,13 @@ describe("environment session state", () => {
       const networkFailure = yield* harness.nextSettled();
       expect(networkFailure._tag).toBe("Failure");
       expect(sessionDeniesScope(networkFailure, "orchestration:operate")).toBe(false);
+      expect(sessionHasScope(networkFailure, "orchestration:read")).toBe(true);
       expect(yield* Ref.get(harness.originChecks)).toBe(1);
 
       yield* SubscriptionRef.set(harness.transport, Option.some(rpcSession()));
-      expect(sessionDeniesScope(yield* harness.nextSettled(), "orchestration:read")).toBe(true);
+      const refused = yield* harness.nextSettled();
+      expect(sessionDeniesScope(refused, "orchestration:read")).toBe(true);
+      expect(sessionHasScope(refused, "orchestration:read")).toBe(false);
       expect(yield* Ref.get(harness.originChecks)).toBe(1);
     }),
   );

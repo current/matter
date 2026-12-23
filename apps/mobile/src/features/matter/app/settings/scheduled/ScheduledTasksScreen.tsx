@@ -546,7 +546,7 @@ function TaskRow(props: {
       subactions: [
         { id: "edit", title: gt`Edit`, image: "pencil" },
         ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-          ? [{ id: "thread", title: gt`Open Thread`, image: "bubble.left.and.text.bubble.right" }]
+          ? [{ id: "thread", title: gt`Open Chat`, image: "bubble.left.and.text.bubble.right" }]
           : []),
         ...(webhook || (gmail && !task.enabled)
           ? []

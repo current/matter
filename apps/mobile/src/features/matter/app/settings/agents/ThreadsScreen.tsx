@@ -206,7 +206,7 @@ export function ThreadsScreen() {
       ) : null}
       {!settings.projectSelected ? (
         <MSection
-          header={gt`Background compaction`}
+          header={gt`Background Compaction`}
           footer={settings.managedSubtitle(
             "backgroundCompactionEnabled",
             m(backgroundCompactionDescription),
@@ -215,7 +215,7 @@ export function ThreadsScreen() {
           <MServerSwitchRow
             settings={settings}
             settingKey="backgroundCompactionEnabled"
-            title={gt`Background compaction`}
+            title={gt`Background Compaction`}
           />
         </MSection>
       ) : null}
@@ -292,12 +292,12 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         <>
           <MSection
             header={gt`Usage Limits`}
-            footer={gt`Resume threads automatically when their usage limits reset. You can cancel it in each thread.`}
+            footer={gt`Resume chats automatically when their usage limits reset. You can cancel it in each chat.`}
           >
             {usageSwitch("autoResumeLimitedThreads", gt`Resume After Usage Limits`)}
           </MSection>
           <MSection
-            footer={gt`Snooze threads until their usage limits reset. Turn on Resume After Usage Limits to continue the agent after the reset.`}
+            footer={gt`Snooze chats until their usage limits reset. Turn on Resume After Usage Limits to continue the agent after the reset.`}
           >
             {usageSwitch("snoozeLimitedThreads", gt`Snooze Until Limits Reset`)}
           </MSection>
@@ -310,16 +310,16 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
       ) : null}
       <MSection
         header={gt`Auto-Settle`}
-        footer={gt`Settle a thread when its pull request merges, or after it has been inactive for a while. Find them later in Settled.`}
+        footer={gt`Settle a chat when its pull request merges, or after it has been inactive for a while. Find them later in Settled.`}
       >
         <MSwitchRow
-          title={gt`Settle Merged Threads`}
+          title={gt`Settle Merged Chats`}
           value={reference.settings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => settings.write({ sidebarAutoSettleOnMerge: value })}
         />
         <MSwitchRow
-          title={gt`Settle Inactive Threads`}
+          title={gt`Settle Inactive Chats`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -364,7 +364,7 @@ function SwipeSettings() {
   const labels = {
     settle: gt({ context: "verb, thread action" })`Settle`,
     pin: gt({ context: "verb, thread action" })`Pin`,
-    "copy-thread": gt`Copy thread`,
+    "copy-thread": gt`Copy Chat`,
     "mark-unread": gt`Mark unread`,
     snooze: gt({ context: "verb, thread action" })`Snooze`,
   };
@@ -376,7 +376,7 @@ function SwipeSettings() {
       {(["full", "secondary"] as const).map((slot) => (
         <MMenuRow
           key={slot}
-          title={slot === "full" ? gt`Full swipe` : gt`Second button`}
+          title={slot === "full" ? gt`Full Swipe` : gt`Second Button`}
           disabled={!ready}
           choices={THREAD_SWIPE_ACTIONS.filter((id) => slot === "full" || id !== swipes.full).map(
             (value) => ({ value, label: labels[value] }),

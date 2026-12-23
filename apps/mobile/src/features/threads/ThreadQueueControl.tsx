@@ -1,3 +1,4 @@
+import { planApprovalDisplayText } from "@t3tools/client-runtime/matter/plan-approval";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
@@ -348,7 +349,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         });
         const title =
           composerModelMentionsToPlainText(
-            controls.displayText,
+            planApprovalDisplayText(controls.displayText, m),
             (source) => mentionedModels.find((model) => model.source === source)?.label,
           ) || (attachments.length > 0 ? gt`Attachments` : gt`Queued message`);
         return (

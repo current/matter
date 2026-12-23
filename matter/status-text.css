@@ -133,7 +133,7 @@
   .mst[data-mst-band][data-mst-live] {
     --mst-glint: var(--matter-shimmer-glint, var(--foreground));
     --mst-band-time: 2.5s;
-    animation: mst-band var(--mst-band-time) linear
+    animation: var(--mst-band-name, mst-band) var(--mst-band-time) linear
       calc(var(--mst-band-time) * var(--matter-shimmer-phase, 0) * -1) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
@@ -163,6 +163,70 @@
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+  }
+}
+
+/* While a phrase rests, shimmer.css's moving copy shows the glint (lib/matterGlint.ts); the painted
+   one takes over for a change of phrase, from the same place. A phrase that starts elsewhere than
+   its glint (--mst-ox) has it that much earlier, which comes to the same. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .mst[data-mst-lifted][data-mst-live]:not([data-mst-run], [data-animation-idle]) {
+    --mst-band-name: none;
+  }
+
+  .mst[data-mst-lifted][data-mst-live]:not([data-mst-run], [data-animation-idle]) > .mst-text {
+    position: relative;
+    background: none;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .mst[data-mst-lifted][data-mst-live]:not([data-mst-run], [data-animation-idle]) .matter-glint {
+    --matter-shimmer-ink: var(--mst-glint);
+    --matter-shimmer-time: var(--mst-band-time);
+    --matter-shimmer-delay: calc(
+      var(--mst-band-time) * (var(--mst-lead, 0) - 1 - var(--matter-shimmer-phase, 0))
+    );
+    display: block;
+  }
+
+  .mst[data-mst-band] .matter-glint-band {
+    animation-name: mst-glint-band;
+  }
+
+  .mst[data-mst-band] .matter-glint-band > .matter-glint-words {
+    animation-name: mst-glint-words;
+  }
+
+  /* Long enough to hold two bands at once. */
+  @container (min-width: 27.4em) {
+    .mst[data-mst-band] .matter-glint-band {
+      left: -32em;
+      width: calc(100cqi + 32em);
+      mask-repeat: repeat-x;
+      mask-size: 32em 100%;
+    }
+
+    .mst[data-mst-band] .matter-glint-band > .matter-glint-words {
+      left: 32em;
+    }
+  }
+}
+
+@keyframes mst-glint-band {
+  from {
+    transform: translateX(-4.6em);
+  }
+  to {
+    transform: translateX(27.4em);
+  }
+}
+
+@keyframes mst-glint-words {
+  from {
+    transform: translateX(4.6em);
+  }
+  to {
+    transform: translateX(-27.4em);
   }
 }
 

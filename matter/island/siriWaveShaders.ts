@@ -1,4 +1,5 @@
-// 1:1 port of Lilt's Siri Wave (GLSL) shaders (siri-wave-glsl/siri-wave.tsx & index.tsx).
+// Adapted from siri-wave.html in glsl-playground (https://github.com/aaaa-zhen/glsl-playground,
+// MIT licence), by way of Lilt.
 // Shaders, constants, and premultiplied transparent alpha output match Lilt byte-for-byte.
 
 export type SiriWaveVariant = "wave" | "fluid-dots";

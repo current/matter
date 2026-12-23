@@ -58,6 +58,17 @@ export function buildPairingUrl(host: string, code: string): string {
   }
 }
 
+/** Whether an address and a code are enough to try: a code, and an address a request can go to. */
+export function canPair(host: string, code: string): boolean {
+  if (!code.trim()) return false;
+  try {
+    const { protocol, hostname } = new URL(buildPairingUrl(host, code));
+    return (protocol === "http:" || protocol === "https:") && hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
 export function parsePairingUrl(url: string): { host: string; code: string } {
   const trimmed = url.trim();
   if (!trimmed) return { host: "", code: "" };

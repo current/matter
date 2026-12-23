@@ -214,7 +214,7 @@ export function VoiceScreen() {
           footer={gt`Attach a recording instead of transcribing it when the model supports audio.`}
         >
           <MSwitchRow
-            title={gt`Raw audio`}
+            title={gt`Raw Audio`}
             value={preferences?.rawAudioEnabled === true}
             disabled={!ready}
             onValueChange={(rawAudioEnabled) => void savePreferences({ rawAudioEnabled })}

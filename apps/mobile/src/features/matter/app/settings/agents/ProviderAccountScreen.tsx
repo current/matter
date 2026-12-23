@@ -72,7 +72,7 @@ function ProviderAccount(props: {
   const signOut = () =>
     Dialog.confirm({
       title: gt`Sign Out of ${{ provider: account.name }}?`,
-      message: gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
+      message: gt`Running chats sharing this sign-in on ${{ environment: environment.label }} will stop. Chat history is kept.`,
       confirmText: gt`Sign Out`,
       destructive: true,
       onConfirm: account.signOut,

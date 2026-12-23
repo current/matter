@@ -10,6 +10,7 @@ import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { machineStatus } from "../machines/machineStatus";
 import { GlassControl } from "../ui/GlassMaterial";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
+import { MSymbol } from "../ui/MSymbol";
 import { MStatusDot, type MatterStatusTone } from "../ui/MStatusDot";
 import { MatterColors, MatterSpace, useMatterFillInk, useMatterTintFill } from "../ui/tokens";
 
@@ -120,11 +121,16 @@ export function SidebarIconButton({
       <Animated.View
         style={[press.style, props.active ? [styles.activeDisc, { backgroundColor: fill }] : null]}
       >
-        <DuoRailGlyph
-          name={props.icon}
-          size={props.size ?? 19}
-          tintColor={props.active ? ink : (props.tint ?? MatterColors.label)}
-        />
+        {/* The rail draws compose as a plus, which beside a list's title would say "add one". */}
+        {props.icon === "square.and.pencil" ? (
+          <MSymbol name={props.icon} size={19} weight="medium" color="label" />
+        ) : (
+          <DuoRailGlyph
+            name={props.icon}
+            size={props.size ?? 19}
+            tintColor={props.active ? ink : (props.tint ?? MatterColors.label)}
+          />
+        )}
       </Animated.View>
     </Pressable>
   );

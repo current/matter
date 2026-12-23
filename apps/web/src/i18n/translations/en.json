@@ -17614,5 +17614,11 @@
   "386e9674fc2cdcce": "Can't reach Claude Cloud. Still trying.",
   "540042b55452a424": "Can't reach Claude Cloud to stop it. Still trying.",
   "442d49c70fe7a2c8": "Claude Cloud hasn't confirmed the Stop",
-  "c13986e328595172": "Matter keeps sending it until Claude answers."
+  "c13986e328595172": "Matter keeps sending it until Claude answers.",
+  "deb12a99de1bbdc9": "Couldn't reach that address. Check that Matter is running there and that this device is on the same network.",
+  "ae70f4fce91acbe9": "Something answered at that address, but it isn't Matter. Check the port.",
+  "73b61c6992586277": "That code didn't work. A code works once and runs out after a few minutes, so make a new one on the computer.",
+  "3d588c6ac4848a8b": "That address doesn't look right. Copy it from Matter on the computer.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Approved the plan"
 }

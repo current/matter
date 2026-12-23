@@ -1,5 +1,8 @@
 import Foundation
 
+// Adapted from siri-wave.html in glsl-playground (https://github.com/aaaa-zhen/glsl-playground,
+// MIT licence), by way of Lilt.
+
 extension VoiceOrbShaders {
   static let siriWave = #"""
 // Siri wave: Lilt's wave (three times its swing, to fill an orb's slot) and, while thinking, its

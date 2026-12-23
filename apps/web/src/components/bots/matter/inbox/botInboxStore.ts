@@ -1,13 +1,5 @@
-import {
-  MatterBotCard,
-  MatterBotInboxReply,
-  MatterBotInboxSnooze,
-  MatterBotNotifyLevel,
-  type EnvironmentId,
-  type MatterBotInbox,
-} from "@t3tools/contracts";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { BOT_INBOX_PATH as BASE, decodeBotInbox } from "@t3tools/client-runtime/matter/bot-inbox";
+import type { EnvironmentId, MatterBotInbox, MatterBotNotifyLevel } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
 import { matterApiFetch, type MatterApiConfig } from "../../../../addons/matterApi";
@@ -37,7 +29,6 @@ interface Entry {
 
 const ANSWER_MS = 20_000;
 const SILENCE_MS = 60_000;
-const BASE = "/api/mattr/native-bots/inbox";
 
 const entries = new Map<EnvironmentId, Entry>();
 const listeners = new Set<() => void>();
@@ -46,24 +37,6 @@ let snapshot: ReadonlyMap<EnvironmentId, HostInbox> = new Map();
 function publish() {
   snapshot = new Map([...entries].map(([id, entry]) => [id, entry.host]));
   for (const listener of listeners) listener();
-}
-
-const Envelope = Schema.Struct({
-  cards: Schema.Array(Schema.Unknown),
-  snoozes: Schema.Array(MatterBotInboxSnooze),
-  notifications: Schema.Record(Schema.String, MatterBotNotifyLevel),
-  replies: Schema.Array(MatterBotInboxReply),
-});
-const decodeEnvelope = Schema.decodeUnknownSync(Envelope);
-const decodeCard = Schema.decodeUnknownOption(MatterBotCard);
-
-/** A card kind this client can't draw (a newer host's) is left out, not the whole inbox. */
-function decodeInbox(raw: unknown): MatterBotInbox {
-  const envelope = decodeEnvelope(raw);
-  return {
-    ...envelope,
-    cards: envelope.cards.flatMap((card) => Option.toArray(decodeCard(card))),
-  };
 }
 
 function update(entry: Entry, patch: Partial<HostInbox>) {
@@ -103,7 +76,7 @@ function read(entry: Entry): Promise<void> {
           continue;
         }
         if (!response.ok) throw new Error(`inbox_${response.status}`);
-        const inbox = decodeInbox(await response.json());
+        const inbox = decodeBotInbox(await response.json());
         if (signal?.aborted) return;
         update(entry, { status: "ready", failure: null, inbox });
       } catch {

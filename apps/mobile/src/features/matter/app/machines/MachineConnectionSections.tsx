@@ -37,7 +37,7 @@ export function MachineDiagnosisSection(props: {
   const { diagnosis } = props;
   return (
     <>
-      <MSection header={gt`Diagnosis`} iconInset>
+      <MSection header={gt`Diagnosis`} footer={diagnosis.headline} iconInset>
         {diagnosis.hops.map((hop) => (
           <MRow
             key={hop.hop}
@@ -74,11 +74,7 @@ export function MachineDiagnosisSection(props: {
           />
         ))}
       </MSection>
-      <MSection
-        header={gt`What to Try`}
-        footer={diagnosis.facts.map(([label, value]) => `${label}: ${value}`).join("\n")}
-        iconInset
-      >
+      <MSection header={gt`What to Try`} iconInset>
         {diagnosis.steps.map((step, index) => (
           <MRow
             key={step}
@@ -95,7 +91,7 @@ export function MachineDiagnosisSection(props: {
           />
         ))}
       </MSection>
-      <MSection>
+      <MSection footer={gt`Copies the technical details for a bug report.`}>
         <MRow
           action
           title={gt`Copy Diagnostics`}

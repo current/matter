@@ -70,7 +70,7 @@ export function DelegationScreen() {
         header={gt`Account Switching`}
         footer={settings.managedSubtitle(
           "fallbackToAvailableAccounts",
-          gt`When usage runs out, continue on another account with the same model, then another provider. New threads try the fallback model first.`,
+          gt`When usage runs out, continue on another account with the same model, then another provider. New chats try the fallback model first.`,
         )}
       >
         <MServerSwitchRow
@@ -214,6 +214,7 @@ function AccountsSection(props: {
 function accountDetail(gt: ReturnType<typeof useGT>, provider: ServerProvider) {
   if (!provider.installed) return gt`Not installed`;
   if (provider.auth.status === "unauthenticated") return gt`Not signed in`;
-  const account = provider.auth.email ?? provider.auth.label ?? provider.instanceId;
-  return isPayPerUseProvider(provider) ? gt`${{ account }} · Pay-per-use` : account;
+  const account = provider.auth.email ?? provider.auth.label;
+  if (!isPayPerUseProvider(provider)) return account;
+  return account === undefined ? gt`Pay-per-use` : gt`${{ account }} · Pay-per-use`;
 }

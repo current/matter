@@ -32,6 +32,8 @@ export function SidebarCrew({
   items,
   nowMs,
   landscape,
+  limit,
+  allBots,
   onAll,
 }: {
   edge: number;
@@ -40,6 +42,10 @@ export function SidebarCrew({
   nowMs: number;
   /** The flat Duo held sideways, where the primary bot heads the list as a tile. */
   landscape: boolean;
+  /** How many bots show; one that waits on the user always does. */
+  limit: number;
+  /** Whether a row under them opens every bot: off where the sidebar lists Bots itself. */
+  allBots: boolean;
   onAll: () => void;
 }) {
   const gt = useGT();
@@ -72,8 +78,10 @@ export function SidebarCrew({
     const count = counts.get(room.params.environmentId + ":" + room.params.roomId);
     return count === undefined ? undefined : gt`${{ count }} bots`;
   };
-  const bots = data.crew.slice(0, 4);
-  const hasMoreBots = data.crew.length > bots.length;
+  const bots = data.crew.filter(
+    (bot, index) => index < limit || (bot.online && bot.activity === "needs-you"),
+  );
+  const hasMoreBots = allBots && data.crew.length > bots.length;
   const timeline = new Map(items.map((item) => [item.key, item]));
   return (
     <View>
@@ -193,7 +201,7 @@ export function SidebarCrew({
           ]}
         >
           <MText variant="subheadline" color="secondaryLabel" style={styles.allBotsLabel}>
-            {gt`All bots`}
+            {gt`All Bots`}
           </MText>
           <MSymbol name="chevron.right" size={11} weight="semibold" color="tertiaryLabel" />
         </Pressable>
@@ -210,8 +218,8 @@ export function SidebarCrew({
           }))}
           onPressAction={({ nativeEvent }) => openRoom(nativeEvent.event)}
         >
-          <View style={[styles.line, styles.rooms]}>
-            <MSymbol name="person.2" size={19} color="label" />
+          <View style={[styles.line, styles.rooms, { paddingHorizontal: edge }]}>
+            <MSymbol name="bubble.left.and.bubble.right" size={19} color="label" />
             <Text style={styles.room}>{gt`Rooms`}</Text>
             <Text style={styles.detail}>{availableRooms.length}</Text>
             <MSymbol name="chevron.up.chevron.down" size={12} color="secondaryLabel" />
@@ -220,10 +228,10 @@ export function SidebarCrew({
       ) : firstRoom ? (
         <Pressable
           accessibilityRole="button"
-          style={[styles.line, styles.rooms]}
+          style={[styles.line, styles.rooms, { paddingHorizontal: edge }]}
           onPress={() => openRoom(firstRoom.key)}
         >
-          <MSymbol name="person.2" size={19} color="label" />
+          <MSymbol name="bubble.left.and.bubble.right" size={19} color="label" />
           <Text numberOfLines={1} style={styles.room}>
             {firstRoom.title}
           </Text>
@@ -344,7 +352,7 @@ const styles = StyleSheet.create({
   },
   detail: { fontSize: 12, color: MatterColors.secondaryLabel },
   room: { flex: 1, fontSize: 15, color: MatterColors.label },
-  rooms: { marginTop: 8, gap: 10, paddingHorizontal: 20 },
+  rooms: { marginTop: 8, gap: 10 },
   bar: { flexDirection: "row", paddingHorizontal: 5, paddingVertical: 3, minHeight: 50 },
   action: {
     flex: 1,

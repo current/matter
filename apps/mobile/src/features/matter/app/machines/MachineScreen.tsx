@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect } from "react";
@@ -88,8 +89,8 @@ export function MachineScreen() {
     Dialog.confirm({
       title: gt`Remove from this device?`,
       message: machine.isRelayManaged
-        ? gt`Forget ${{ name: machine.environmentLabel }} and its cached threads on this device.`
-        : gt`Forget ${{ name: machine.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
+        ? gt`Forget ${{ name: machine.environmentLabel }} and its cached chats on this device.`
+        : gt`Forget ${{ name: machine.environmentLabel }} and its cached chats on this device. Switch it off instead to keep it saved.`,
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {
@@ -120,9 +121,7 @@ export function MachineScreen() {
           awaitingApproval
             ? gt`Approve this device on ${{ name: machine.environmentLabel }}: Matter → Settings → Sharing & access. It connects as soon as you do.`
             : failing && machine.connectionError
-              ? machine.connectionErrorTraceId
-                ? `${machine.connectionError}\n${gt`Trace ${{ id: machine.connectionErrorTraceId }}`}`
-                : machine.connectionError
+              ? plainErrorText(machine.connectionError, m)
               : machine.isRelayManaged
                 ? hasCloudPublicConfig()
                   ? gt`Managed by ${{ product: "Matter Connect" }}. Its routes update automatically.`

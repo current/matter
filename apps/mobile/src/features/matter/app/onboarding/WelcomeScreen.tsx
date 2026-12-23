@@ -4,7 +4,7 @@ import { useIsFocused } from "@react-navigation/native";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, Image, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -58,7 +58,9 @@ export function WelcomeScreen() {
         {gt`Welcome to Matter`}
       </MText>
       <MText color="secondaryLabel" align="center">
-        {gt`Run and steer your coding agents from your phone.`}
+        {Platform.OS === "ios" && Platform.isPad
+          ? gt`Run and steer your coding agents from your iPad.`
+          : gt`Run and steer your coding agents from your phone.`}
       </MText>
     </Animated.View>
   );

@@ -337,7 +337,7 @@ export function useThreadComposerSource(input: {
     draftKey,
     environmentId: input.environmentId,
     threadId: input.threadId,
-    title: shell.title || gt`Untitled thread`,
+    title: shell.title || gt`Untitled chat`,
     projectId: shell.projectId,
     projectCwd: selectedThreadCwd,
     serverConfig,

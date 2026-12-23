@@ -278,7 +278,7 @@ function ProjectContent(props: {
       ? gt`Remove Project Everywhere`
       : gt`Remove Project`;
   const removeFooter = props.hasOtherMembers
-    ? gt`Deletes the connected machines' checkout entries and their threads. Machines that aren't connected and files on disk are not touched.`
+    ? gt`Deletes the connected machines' checkout entries and their chats. Machines that aren't connected and files on disk are not touched.`
     : members.length > 1
       ? gt`${plural(
           { count: members.length },
@@ -286,7 +286,7 @@ function ProjectContent(props: {
             other: part`Deletes all ${{ count: members.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
           },
         )}`
-      : gt`Deletes the project entry and its threads. Files on disk are not touched.`;
+      : gt`Deletes the project entry and its chats. Files on disk are not touched.`;
   const canRemoveCheckout = members.length > 1 || props.hasOtherMembers;
 
   return (
@@ -318,7 +318,7 @@ function ProjectContent(props: {
               ? gt`Connect every machine with this project to change this.`
               : gt({
                   context: "archived projects",
-                })`Pinned projects come first in project pickers. Archived ones are left out of them; threads and files are kept.`
+                })`Pinned projects come first in project pickers. Archived ones are left out of them; chats and files are kept.`
           }
         >
           <MSwitchRow

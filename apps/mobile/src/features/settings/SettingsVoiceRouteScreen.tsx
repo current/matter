@@ -464,7 +464,7 @@ export function SettingsVoiceAdvancedRouteScreen() {
         <SettingsSection title={gt`Sound cues`}>
           <SettingsSwitchRow
             label={gt`Voice & dictation sound cues`}
-            subtitle={gt`Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.`}
+            subtitle={gt`Play a short sound when dictation starts or stops and when Voice Mode opens or closes.`}
             value={soundCuesEnabled}
             disabled={!ready}
             onValueChange={(value) => {

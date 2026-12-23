@@ -321,40 +321,30 @@ function undoMessage(
 const UNDO_HEIGHT = 50;
 const NOOP_HEIGHT = () => {};
 
+/** The machine overload notice, in a list's own flow so it never lies over a row. */
+export function ChatsPressureNotice(props: {
+  readonly margin: number;
+  readonly onOpenThread: OpenThread;
+}) {
+  return (
+    <View style={{ marginHorizontal: props.margin }}>
+      <HostPressurePill onOpenThread={props.onOpenThread} onCollapsedHeightChange={NOOP_HEIGHT} />
+    </View>
+  );
+}
+
 /**
  * The undo for an archive, snooze or unpin: a glass capsule over the list's foot for five
- * seconds, as Mail offers Undo after a swipe. While no undo is active and `onOpenThread` is
- * given, shows the machine overload pill when any connected machine is strained.
+ * seconds, as Mail offers Undo after a swipe.
  */
-export function ChatsUndoNotice(props: {
-  readonly bottom: number;
-  readonly margin: number;
-  readonly onOpenThread?: OpenThread;
-  readonly onHostPressureHeightChange?: (height: number) => void;
-}) {
+export function ChatsUndoNotice(props: { readonly bottom: number; readonly margin: number }) {
   const gt = useGT();
   const notice = useThreadUndoNotice();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- iOS doesn't read an alert role aloud, so VoiceOver is told when the notice appears
   useEffect(() => {
     if (notice !== null) AccessibilityInfo.announceForAccessibility(undoMessage(gt, notice.action));
   }, [notice, gt]);
-  if (notice === null) {
-    if (props.onOpenThread === undefined) return null;
-    return (
-      <View
-        pointerEvents="box-none"
-        style={[styles.noticeSlot, { bottom: props.bottom, paddingHorizontal: props.margin }]}
-        onLayout={(event) => {
-          if (event.nativeEvent.layout.height === 0) props.onHostPressureHeightChange?.(0);
-        }}
-      >
-        <HostPressurePill
-          onOpenThread={props.onOpenThread}
-          onCollapsedHeightChange={props.onHostPressureHeightChange ?? NOOP_HEIGHT}
-        />
-      </View>
-    );
-  }
+  if (notice === null) return null;
   return (
     <UndoNoticeCapsule
       notice={notice}

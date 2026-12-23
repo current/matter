@@ -1,5 +1,5 @@
 /**
- * Pure TypeScript synthesis of Chris's Lilt audio cues + complementary Voice Mode cues.
+ * Pure TypeScript synthesis of Lilt's audio cues + complementary Voice Mode cues.
  *
  * Mirrors Lilt's `lilt_lib::synth` (`pop` recipe, major pentatonic pitch table, Mulberry32
  * variation hash, RBJ biquad high-pass noise transient, and warm damped room tail) so Web,
@@ -16,8 +16,7 @@ export type MatterAudioCueId =
 export const MATTER_AUDIO_CUE_SAMPLE_RATE = 48_000;
 
 /**
- * Chris's active Lilt configuration from `~/Library/Application Support/dev.lilt.app/settings.json`:
- * theme "pop", cueVolume 0.65, start = pop(note: 3, variation: 1), stop = pop(note: 0, variation: 7).
+ * The two Lilt sounds dictation plays, and their volume.
  */
 export const LILT_SELECTED_CUES = {
   theme: "pop",
@@ -293,7 +292,7 @@ export function renderMatterAudioCuePcm(
     }
 
     case "voice-mode-open": {
-      // Rising A4 -> E5 Lilt-family conversational bloom (same pentatonic fifth as Chris's pops)
+      // Rising A4 -> E5 Lilt-family conversational bloom (same pentatonic fifth as the dictation pops)
       const a4 = liltNoteFrequency(0);
       const e5 = liltNoteFrequency(3);
       const mix = new MixBuffer(sampleRate);

@@ -85,8 +85,10 @@ describe("Matter Island document", () => {
     const infiniteRules = html.match(/animation:[^;]*infinite/g) ?? [];
     expect(infiniteRules.length).toBeGreaterThan(0);
     for (const rule of infiniteRules) {
+      // Painted, or lifted onto the compositor.
+      expect(rule).toMatch(/matter-shimmer\)?|matter-glint-band/);
       expect(rule).toContain(
-        `matter-shimmer var(--matter-shimmer-time, ${ISLAND_SHIMMER.defaultTimeSec}s) linear`,
+        `var(--matter-shimmer-time, ${ISLAND_SHIMMER.defaultTimeSec}s) linear`,
       );
     }
     expect(html).not.toMatch(/animation-iteration-count:\s*infinite/);

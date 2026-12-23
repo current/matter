@@ -1,4 +1,5 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -40,7 +41,7 @@ import { AppState } from "react-native";
 import { FetchHttpClient } from "effect/http";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
@@ -306,6 +307,12 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
   };
 }
+
+/** The roster for the atoms that read it beside the chats. */
+export const matterBotsAtom = Atom.make((get): BotsState => {
+  get.addFinalizer(subscribe(() => get.setSelf(state)));
+  return state;
+}).pipe(Atom.withLabel("matter:bots"));
 
 /** Each bot's newest line, which only the Bots provider's roster carries. */
 async function readLastLines(environmentId: EnvironmentId): Promise<ReadonlyMap<string, string>> {
@@ -800,13 +807,6 @@ export function useLoadMatterBots(
   }, [key]);
 }
 
-export function useBotSignInCount(): number {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.bots.filter(({ bot }) => bot.signInSite).length,
-  );
-}
-
 export function waitingBotComputers() {
   return state.bots.filter(({ bot }) => bot.signInSite);
 }
@@ -952,10 +952,15 @@ export function botNeedsYouReason(
 export function liveBotActivity(
   entry: MachineBot,
   shells: ReadonlyArray<EnvironmentThreadShell>,
+  /** What its inbox says: an item that waits marks the bot, one the user snoozed quiets it. */
+  inbox: { readonly needsBots: ReadonlySet<string>; readonly snoozedBots: ReadonlySet<string> },
 ): MatterBotActivity {
   const { bot } = entry;
   if (!bot.enabled) return "offline";
-  if (bot.signInSite) return "needs-you";
+  const key = botPinKey(entry.environmentId, bot.id);
+  if (inbox.needsBots.has(key)) return "needs-you";
+  const quiet = inbox.snoozedBots.has(key);
+  if (bot.signInSite && !quiet) return "needs-you";
   const main = bot.mainThreadId;
   if (main === null) return bot.activity;
   const family = shells.filter(
@@ -965,6 +970,7 @@ export function liveBotActivity(
   );
   if (family.length === 0) return bot.activity;
   if (
+    !quiet &&
     family.some(
       (shell) =>
         shell.hasPendingApprovals || shell.hasPendingUserInput || shell.hasActionableProposedPlan,

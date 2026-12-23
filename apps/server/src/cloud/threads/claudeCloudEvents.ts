@@ -178,6 +178,17 @@ export interface CloudPrompt {
   readonly attachments: ReadonlyArray<Record<string, unknown>>;
 }
 
+/** How `withInlineContext` sets a message apart from the history ahead of it. */
+const USER_WORDS = "\n\nUser message:\n";
+
+/** A message that brings the chat's history along, with the user's own words ahead of it. */
+export const wordsFirst = (prompt: string): string => {
+  const at = prompt.lastIndexOf(USER_WORDS);
+  return at === -1 || !prompt.startsWith("Context handoff (")
+    ? prompt
+    : `${prompt.slice(at + USER_WORDS.length)}\n\n<matter_note>\nThis chat before the message above:\n${prompt.slice(0, at)}\n</matter_note>`;
+};
+
 export const splitPrompt = (message: SDKUserMessage): CloudPrompt => {
   const content: unknown = message.message.content;
   if (typeof content === "string") return { text: content, attachments: [] };

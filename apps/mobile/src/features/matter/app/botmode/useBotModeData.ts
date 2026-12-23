@@ -4,7 +4,7 @@ import {
   AuthOrchestrationReadScope,
   type MatterBotActivity,
 } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { useColorScheme } from "react-native";
 
@@ -12,8 +12,10 @@ import { useThreadShells } from "../../../../state/entities";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { liveBotActivity, matterBotsActions, useMatterBots } from "../api/matterBots";
+import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms } from "../api/matterBotRooms";
 import { useBotPins } from "../bots/botPins";
+import { useBotRestingWords } from "../bots/useBotRestingText";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useLatestReplies } from "../drawer/latestReplies";
 import { buildBotModeData } from "./botModeData";
@@ -25,10 +27,11 @@ import type { BotModeData } from "./botModeTypes";
  */
 export function useBotModeContext() {
   const gt = useGT();
-  const m = useMessages();
   const dark = useColorScheme() === "dark";
   const roster = useMatterBots();
   const shells = useThreadShells();
+  const resting = useBotRestingWords();
+  const inbox = useMatterBotInbox();
   const pins = useBotPins();
   const replies = useLatestReplies();
   const environments = useWorkspaceEnvironments();
@@ -91,7 +94,7 @@ export function useBotModeContext() {
     online,
     connecting,
     writable,
-    activity: (entry) => liveBotActivity(entry, shells),
+    activity: (entry) => liveBotActivity(entry, shells, inbox),
     items,
     shellByKey,
     labels: new Map(
@@ -110,12 +113,7 @@ export function useBotModeContext() {
       main: gt({ context: "a bot’s primary conversation" })`Main`,
       chats: gt`Chats`,
       untitled: gt`New Chat`,
-      resting: (line) =>
-        line.kind === "line"
-          ? line.text
-          : line.kind === "preset"
-            ? m(line.label)
-            : gt`No messages yet`,
+      resting,
       signIn: (site) => gt`Sign in needed on ${{ site }}`,
     },
   });

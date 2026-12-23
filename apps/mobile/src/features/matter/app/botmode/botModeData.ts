@@ -17,10 +17,10 @@ import {
   type MatterBotAvatar,
 } from "@t3tools/contracts";
 
-import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import type { MachineBot } from "../api/matterBots";
 import type { MachineRoom } from "../api/matterBotRooms";
 import { botColorHex, botEyeInk, shippedBotAvatarShapePath } from "../bots/avatar/spec";
+import { botLastLine } from "../bots/botLastLine";
 import type { LatestReply } from "../drawer/chatPreview";
 import { CHATS, groupZenChats } from "../zen/zenChats";
 import type {
@@ -59,11 +59,6 @@ export function botModeFace(avatar: MatterBotAvatar, ground: "light" | "dark"): 
     color,
     eyes: botEyeInk(color, GROUNDS[ground]),
   };
-}
-
-function oneLine(text: string): string | null {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > 0 ? line : null;
 }
 
 export interface BotModeInput {
@@ -106,9 +101,7 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
       const connecting = !online && bot.enabled && input.connecting?.has(environmentId) === true;
       const activity = online ? input.activity(entry) : connecting ? "idle" : "offline";
       const main = bot.mainThreadId;
-      const reply =
-        main === null ? undefined : input.replies.get(scopedThreadKey(environmentId, main));
-      const lastLine = entry.lastLine ?? (reply ? oneLine(reply.text) : null);
+      const lastLine = botLastLine(entry, input.replies);
       const status = input.status(activity, online || connecting);
       return {
         key: botPinKey(environmentId, bot.id),

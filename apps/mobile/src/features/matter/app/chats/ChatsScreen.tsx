@@ -41,6 +41,7 @@ import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
 import {
   ChatsFilterLine,
   chatsFilterName,
+  ChatsPressureNotice,
   ChatsSectionHeader,
   ChatsUndoNotice,
   ShowMoreRow,
@@ -153,7 +154,6 @@ export function ChatsScreen(props: {
   const margin = useLayoutMargin();
   // Over the drawer's foot, or above the Chats page's foot, which already ends above the nav.
   const noticeBottom = inDrawer ? insets.bottom + 8 : 32;
-  const [hostPressureHeight, setHostPressureHeight] = useState(0);
 
   return (
     <View style={styles.fill}>
@@ -163,17 +163,10 @@ export function ChatsScreen(props: {
         header={props.header}
         sidebar={props.onOpen != null && isRegularShell(window)}
         ground={ground}
-        footer={
-          (inDrawer ? insets.bottom : 0) + (hostPressureHeight > 0 ? hostPressureHeight + 16 : 0)
-        }
+        footer={inDrawer ? insets.bottom : 0}
         cards={props.cards === true}
       />
-      <ChatsUndoNotice
-        bottom={noticeBottom}
-        margin={margin}
-        onOpenThread={open}
-        onHostPressureHeightChange={setHostPressureHeight}
-      />
+      <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
     </View>
   );
 }
@@ -237,6 +230,7 @@ function ChatsList(props: {
           <>
             {props.header}
             {offline ? <OfflineNotice /> : null}
+            <ChatsPressureNotice margin={margins.left} onOpenThread={props.onOpen} />
             {split ? (
               <BarNowCards
                 entries={split.now}

@@ -1156,7 +1156,7 @@ function GoogleSetupScreen({
       {authUrl ? (
         <MSection
           header={gt`Manual Callback (Optional)`}
-          footer={gt`If Google redirected to a URL your phone couldn’t open, paste the full redirect URL below to finish setup.`}
+          footer={gt`If Google redirected to a URL this device couldn’t open, paste the full redirect URL below to finish setup.`}
         >
           <MTextFieldRow
             title={gt`Callback`}
