@@ -15,6 +15,7 @@ import { runtimeConnectionErrorText } from "../connection/environmentStatusText"
 import { AppBar } from "../../components/ui/AppBar";
 import { ThreadId } from "@t3tools/contracts";
 
+import { refusedForAgentSetup } from "../matter/agentSetup";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
@@ -668,13 +669,25 @@ export function NewTaskDraftScreen(props: {
 
     if (
       attachmentBlockReason !== null ||
-      !modelSelection ||
       (modeSend.text.trim().length === 0 && draft.attachments.length === 0) ||
       flow.submitting ||
       (workspaceMode === "worktree" && flow.isGitRepo && !selectedBranchName)
     ) {
       return null;
     }
+    if (
+      environmentConnected &&
+      refusedForAgentSetup({
+        config: selectedEnvironmentServerConfig,
+        selection: modelSelection,
+        projectId: selectedProject.id,
+        environmentId: selectedProject.environmentId,
+        resolve: m,
+      })
+    ) {
+      return null;
+    }
+    if (!modelSelection) return null;
     if (
       environmentConnected &&
       isModelSelectionUnavailable(

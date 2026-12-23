@@ -4094,6 +4094,7 @@
   "25a3381da355603a": "Search files…",
   "25a4a012dd886310": "This name is already used above.",
   "25a62c0f3cb82bf9": "Choose an agent",
+  "94eb37fbbd99e3b0": "Other",
   "25aabb11cf5057a7": "Tests",
   "25acf871e04fd9e1": ["Moving to ", ["machine"], " when this turn ends"],
   "25b528c09feadf1d": "Pick a project for the agent to work in",
@@ -13066,6 +13067,18 @@
   "6fdf56bbb86a61ce": ["Automations ", ["count"]],
   "6fe02f72ebeedc56": "Configure",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
+  "36f33320e8e4028e": "your computer",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " is on ",
+    ["computer"],
+    " but not signed in. Your message stays here."
+  ],
+  "13016cf4d5d7584a": [
+    "Open Matter on ",
+    ["computer"],
+    " to install an agent. Your message stays here."
+  ],
   "6fe3385a8943d5ae": [["host"], " disconnected."],
   "6fe6f36c8f891637": "Days of inactivity before auto-settle",
   "6fec51ceec4ac4c9": "Searching themes...",
@@ -14998,6 +15011,9 @@
   "7e735a3b67b2254b": "No model matches your language. Choose a model or change the language in Voice settings.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(guest)",
+  "4aa9ab54dbc6ca94": "Set up an agent to send this.",
+  "4549ca5cd46c491c": ["Sign in to ", ["agent"], " to send this."],
+  "765a0d65ba933504": ["Set up ", ["agent"], " to send this."],
   "7e8476e7306acabe": "Let this project run its worktree commands?",
   "7e8a1d4610743a59": "Reset default workspace to default",
   "7e8c1e45f024375d": ["Undo forgetting “", ["line"], "”"],
@@ -16407,7 +16423,6 @@
       }
     ]
   ],
-  "8c0b1d41a7ce30df": "Enable a provider in Settings",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -17268,7 +17283,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "94745d08c731bde8": "The font took too long to load.",
   "948d18ec5c7940d6": "Show",
   "94906bc2c1703d86": "Codex setup failed. Try again.",
@@ -24847,6 +24861,8 @@
   "d2bbafbd1f0b3c3f": "Customize",
   "d2c450be66287f70": "Pinned projects come first in project pickers.",
   "d2c60c72dce56502": "Sign in",
+  "c8cab29cc209fa12": "Ask whoever runs this computer to set one up.",
+  "51c671e20bebcad2": "Dismiss agent setup",
   "d2c79b84220983ed": "Filter comments",
   "d2c9a067a5175e4c": "T3 Code could not add the project.",
   "d2d8a528eb05da39": "Right",

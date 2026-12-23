@@ -3983,6 +3983,7 @@
   "46f608cd8fa95054": "Worktree ready, setup script failed",
   "817181fac980f349": "Cancel setup",
   "4566e8a4ab1dd088": "Work locally",
+  "1fa9f39a035a2ead": "Open Providers",
   "730db67b8fa5c1ac": [["label"], " · unavailable"],
   "04c97ae61f290b83": "Side chats start after the first message.",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
@@ -7355,6 +7356,21 @@
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "d3136d981487784d": "Your DNS or firewall may be blocking T3 Connect. Try another network, such as a different Wi-Fi or mobile data.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
+  "36f33320e8e4028e": "your computer",
+  "4aa9ab54dbc6ca94": "Set up an agent to send this.",
+  "4549ca5cd46c491c": ["Sign in to ", ["agent"], " to send this."],
+  "765a0d65ba933504": ["Set up ", ["agent"], " to send this."],
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " is on ",
+    ["computer"],
+    " but not signed in. Your message stays here."
+  ],
+  "13016cf4d5d7584a": [
+    "Open Matter on ",
+    ["computer"],
+    " to install an agent. Your message stays here."
+  ],
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",

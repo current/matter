@@ -4170,6 +4170,7 @@
   "46f608cd8fa95054": "Worktree gotowy, skrypt konfiguracji nie powiódł się",
   "817181fac980f349": "Anuluj konfigurację",
   "4566e8a4ab1dd088": "Pracuj lokalnie",
+  "1fa9f39a035a2ead": "Otwórz Dostawcy",
   "730db67b8fa5c1ac": [["label"], " · niedostępne"],
   "04c97ae61f290b83": "Czaty boczne rozpoczynają się po pierwszej wiadomości.",
   "a3bf0c85c10be78d": "Czaty boczne nie mogą rozpoczynać czatów bocznych.",
@@ -8214,6 +8215,21 @@
   "65dacd78e64ee408": "Ta przeglądarka nie potrafi dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
   "d3136d981487784d": "Twój DNS lub firewall może blokować T3 Connect. Spróbuj innej sieci, np. innego Wi-Fi lub danych komórkowych.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "36f33320e8e4028e": "Twój komputer",
+  "4aa9ab54dbc6ca94": "Skonfiguruj agenta, aby to wysłać.",
+  "4549ca5cd46c491c": ["Zaloguj się do ", ["agent"], ", aby to wysłać."],
+  "765a0d65ba933504": ["Skonfiguruj ", ["agent"], ", aby to wysłać."],
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    ": znaleziono (",
+    ["computer"],
+    "), ale bez zalogowania. Wiadomość zostaje tutaj."
+  ],
+  "13016cf4d5d7584a": [
+    "Otwórz Matter na komputerze (",
+    ["computer"],
+    "), aby zainstalować agenta. Wiadomość zostaje tutaj."
+  ],
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",

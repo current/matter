@@ -4160,6 +4160,7 @@
   "25a3381da355603a": "Rechercher des fichiers…",
   "25a4a012dd886310": "Ce nom est déjà utilisé plus haut.",
   "25a62c0f3cb82bf9": "Choisir un agent",
+  "94eb37fbbd99e3b0": "Autre",
   "25aabb11cf5057a7": "Tests",
   "25acf871e04fd9e1": ["Déplacement vers ", ["machine"], " à la fin de ce tour"],
   "25b528c09feadf1d": "Choisissez un projet dans lequel l’agent travaillera",
@@ -13298,6 +13299,18 @@
   "6fdf56bbb86a61ce": ["Automatisations ", ["count"]],
   "6fe02f72ebeedc56": "Configurer",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "36f33320e8e4028e": "votre ordinateur",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " est sur ",
+    ["computer"],
+    ", mais n’est pas connecté. Votre message reste ici."
+  ],
+  "13016cf4d5d7584a": [
+    "Ouvrez Matter sur ",
+    ["computer"],
+    " pour installer un agent. Votre message reste ici."
+  ],
   "6fe3385a8943d5ae": [["host"], " est déconnecté."],
   "6fe6f36c8f891637": "Jours d’inactivité avant la clôture automatique",
   "6fec51ceec4ac4c9": "Recherche de thèmes...",
@@ -15286,6 +15299,9 @@
   "7e735a3b67b2254b": "Aucun modèle ne correspond à votre langue. Choisissez un modèle ou changez de langue dans les paramètres Voix.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(invité)",
+  "4aa9ab54dbc6ca94": "Configurez un agent pour envoyer ce message.",
+  "4549ca5cd46c491c": ["Connectez-vous à ", ["agent"], " pour envoyer ce message."],
+  "765a0d65ba933504": ["Configurez ", ["agent"], " pour envoyer ce message."],
   "7e8476e7306acabe": "Autoriser ce projet à exécuter ses commandes de worktree ?",
   "7e8a1d4610743a59": "Réinitialiser l’espace de travail par défaut à la valeur par défaut",
   "7e8c1e45f024375d": ["Annuler l’oubli de « ", ["line"], " »"],
@@ -16725,7 +16741,6 @@
       }
     ]
   ],
-  "8c0b1d41a7ce30df": "Activez un fournisseur dans les Paramètres",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -17605,7 +17620,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "94745d08c731bde8": "Le chargement de la police a pris trop de temps.",
   "948d18ec5c7940d6": "Afficher",
   "94906bc2c1703d86": "Échec de la configuration de Codex. Réessayez.",
@@ -25307,6 +25321,8 @@
   "d2bbafbd1f0b3c3f": "Personnaliser",
   "d2c450be66287f70": "Les projets épinglés apparaissent en premier dans les sélecteurs de projet.",
   "d2c60c72dce56502": "Se connecter",
+  "c8cab29cc209fa12": "Demandez à la personne qui gère cet ordinateur d’en configurer un.",
+  "51c671e20bebcad2": "Ignorer la configuration de l’agent",
   "d2c79b84220983ed": "Filtrer les commentaires",
   "d2c9a067a5175e4c": "T3 Code n’a pas pu ajouter le projet.",
   "d2d8a528eb05da39": "À droite",

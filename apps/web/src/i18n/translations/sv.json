@@ -4109,6 +4109,7 @@
   "25a3381da355603a": "Sök filer…",
   "25a4a012dd886310": "Det här namnet används redan ovan.",
   "25a62c0f3cb82bf9": "Välj en agent",
+  "94eb37fbbd99e3b0": "Annan",
   "25aabb11cf5057a7": "Tester",
   "25acf871e04fd9e1": ["Flyttas till ", ["machine"], " när den här omgången är klar"],
   "25b528c09feadf1d": "Välj ett projekt som agenten ska arbeta i",
@@ -13160,6 +13161,18 @@
   "6fdf56bbb86a61ce": ["Automatiseringar ", ["count"]],
   "6fe02f72ebeedc56": "Konfigurera",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
+  "36f33320e8e4028e": "din dator",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " finns på ",
+    ["computer"],
+    " men är inte inloggad. Ditt meddelande finns kvar här."
+  ],
+  "13016cf4d5d7584a": [
+    "Öppna Matter på ",
+    ["computer"],
+    " för att installera en agent. Ditt meddelande finns kvar här."
+  ],
   "6fe3385a8943d5ae": [["host"], " kopplades från."],
   "6fe6f36c8f891637": "Dagar av inaktivitet innan automatisk markering som klar",
   "6fec51ceec4ac4c9": "Söker teman...",
@@ -15120,6 +15133,9 @@
   "7e735a3b67b2254b": "Ingen modell matchar ditt språk. Välj en modell eller ändra språket i röstinställningarna.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(gäst)",
+  "4aa9ab54dbc6ca94": "Konfigurera en agent för att skicka det här.",
+  "4549ca5cd46c491c": ["Logga in på ", ["agent"], " för att skicka det här."],
+  "765a0d65ba933504": ["Konfigurera ", ["agent"], " för att skicka det här."],
   "7e8476e7306acabe": "Låta det här projektet köra sina worktree-kommandon?",
   "7e8a1d4610743a59": "Återställ standardarbetsyta till standard",
   "7e8c1e45f024375d": ["Ångra glömska av ”", ["line"], "”"],
@@ -16539,7 +16555,6 @@
       }
     ]
   ],
-  "8c0b1d41a7ce30df": "Aktivera en leverantör i Inställningar",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -17406,7 +17421,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "94745d08c731bde8": "Det tog för lång tid att läsa in teckensnittet.",
   "948d18ec5c7940d6": "Visa",
   "94906bc2c1703d86": "Konfigurationen av Codex misslyckades. Försök igen.",
@@ -25032,6 +25046,8 @@
   "d2bbafbd1f0b3c3f": "Anpassa",
   "d2c450be66287f70": "Fästa projekt visas först i projektväljare.",
   "d2c60c72dce56502": "Logga in",
+  "c8cab29cc209fa12": "Be den som sköter den här datorn att konfigurera en.",
+  "51c671e20bebcad2": "Avfärda agentkonfigurationen",
   "d2c79b84220983ed": "Filtrera kommentarer",
   "d2c9a067a5175e4c": "T3 Code kunde inte lägga till projektet.",
   "d2d8a528eb05da39": "Till höger",

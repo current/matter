@@ -4133,6 +4133,7 @@
   "25a3381da355603a": "Pesquisar arquivos…",
   "25a4a012dd886310": "Este nome já está em uso acima.",
   "25a62c0f3cb82bf9": "Escolha um agente",
+  "94eb37fbbd99e3b0": "Outro",
   "25aabb11cf5057a7": "Testes",
   "25acf871e04fd9e1": ["Será movida para ", ["machine"], " quando este turno terminar"],
   "25b528c09feadf1d": "Escolha um projeto para o agente trabalhar em",
@@ -13233,6 +13234,18 @@
   "6fdf56bbb86a61ce": ["Automações ", ["count"]],
   "6fe02f72ebeedc56": "Configurar",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
+  "36f33320e8e4028e": "seu computador",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " está em ",
+    ["computer"],
+    ", mas sem login. Sua mensagem continua aqui."
+  ],
+  "13016cf4d5d7584a": [
+    "Abra o Matter em ",
+    ["computer"],
+    " para instalar um agente. Sua mensagem continua aqui."
+  ],
   "6fe3385a8943d5ae": [["host"], " desconectou."],
   "6fe6f36c8f891637": "Dias de inatividade antes de concluir automaticamente",
   "6fec51ceec4ac4c9": "Pesquisando temas...",
@@ -15204,6 +15217,9 @@
   "7e735a3b67b2254b": "Nenhum modelo corresponde ao seu idioma. Escolha um modelo ou mude o idioma nas configurações de Voz.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(convidado)",
+  "4aa9ab54dbc6ca94": "Configure um agente para enviar isto.",
+  "4549ca5cd46c491c": ["Entre no ", ["agent"], " para enviar isto."],
+  "765a0d65ba933504": ["Configure o ", ["agent"], " para enviar isto."],
   "7e8476e7306acabe": "Permitir que este projeto execute seus comandos de worktree?",
   "7e8a1d4610743a59": "Redefinir o workspace padrão para o padrão",
   "7e8c1e45f024375d": ["Desfazer esquecer “", ["line"], "”"],
@@ -16659,7 +16675,6 @@
       }
     ]
   ],
-  "8c0b1d41a7ce30df": "Ative um provedor nas Configurações",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -17530,7 +17545,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Ative um provedor nas Configurações para enviar uma mensagem",
   "94745d08c731bde8": "A fonte demorou demais para carregar.",
   "948d18ec5c7940d6": "Mostrar",
   "94906bc2c1703d86": "Falha na configuração do Codex. Tente novamente.",
@@ -25200,6 +25214,8 @@
   "d2bbafbd1f0b3c3f": "Personalizar",
   "d2c450be66287f70": "Os projetos fixados aparecem primeiro nos seletores de projeto.",
   "d2c60c72dce56502": "Entrar",
+  "c8cab29cc209fa12": "Peça a quem administra este computador para configurar um.",
+  "51c671e20bebcad2": "Dispensar configuração do agente",
   "d2c79b84220983ed": "Filtrar comentários",
   "d2c9a067a5175e4c": "O T3 Code não conseguiu adicionar o projeto.",
   "d2d8a528eb05da39": "À direita",

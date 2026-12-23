@@ -4023,6 +4023,7 @@
   "46f608cd8fa95054": "Worktree bereit, Setup-Skript fehlgeschlagen",
   "817181fac980f349": "Einrichtung abbrechen",
   "4566e8a4ab1dd088": "Lokal arbeiten",
+  "1fa9f39a035a2ead": "Anbieter öffnen",
   "730db67b8fa5c1ac": [["label"], " · nicht verfügbar"],
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
@@ -7482,6 +7483,21 @@
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "d3136d981487784d": "Dein DNS oder deine Firewall blockiert möglicherweise T3 Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
+  "36f33320e8e4028e": "deinem Computer",
+  "4aa9ab54dbc6ca94": "Richte einen Agenten ein, um das zu senden.",
+  "4549ca5cd46c491c": ["Melde dich bei ", ["agent"], " an, um das zu senden."],
+  "765a0d65ba933504": ["Richte ", ["agent"], " ein, um das zu senden."],
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    ": auf ",
+    ["computer"],
+    " gefunden, aber nicht angemeldet. Deine Nachricht bleibt hier."
+  ],
+  "13016cf4d5d7584a": [
+    "Öffne Matter auf ",
+    ["computer"],
+    ", um einen Agenten zu installieren. Deine Nachricht bleibt hier."
+  ],
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",

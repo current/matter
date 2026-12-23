@@ -4340,6 +4340,7 @@
   "25a3381da355603a": "Szukaj plików…",
   "25a4a012dd886310": "Ta nazwa jest już używana powyżej.",
   "25a62c0f3cb82bf9": "Wybierz agenta",
+  "94eb37fbbd99e3b0": "Inny",
   "25aabb11cf5057a7": "Testy",
   "25acf871e04fd9e1": ["Przeniesienie na ", ["machine"], " po zakończeniu tej tury"],
   "25b528c09feadf1d": "Wybierz projekt dla agenta do pracy w",
@@ -13963,6 +13964,18 @@
   "6fdf56bbb86a61ce": ["Automatyka ", ["count"]],
   "6fe02f72ebeedc56": "Konfiguruj",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "36f33320e8e4028e": "Twój komputer",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    ": znaleziono (",
+    ["computer"],
+    "), ale bez zalogowania. Wiadomość zostaje tutaj."
+  ],
+  "13016cf4d5d7584a": [
+    "Otwórz Matter na komputerze (",
+    ["computer"],
+    "), aby zainstalować agenta. Wiadomość zostaje tutaj."
+  ],
   "6fe3385a8943d5ae": [["host"], " rozłączył się."],
   "6fe6f36c8f891637": "Dni bezczynności przed automatycznym dokończeniem",
   "6fec51ceec4ac4c9": "Wyszukiwanie motywów...",
@@ -16038,6 +16051,9 @@
   "7e735a3b67b2254b": "Żaden model nie odpowiada Twojemu językowi. Wybierz model albo zmień język w ustawieniach Głosu.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(gość)",
+  "4aa9ab54dbc6ca94": "Skonfiguruj agenta, aby to wysłać.",
+  "4549ca5cd46c491c": ["Zaloguj się do ", ["agent"], ", aby to wysłać."],
+  "765a0d65ba933504": ["Skonfiguruj ", ["agent"], ", aby to wysłać."],
   "7e8476e7306acabe": "Pozwolić temu projektowi uruchamiać jego własne polecenia worktree?",
   "7e8a1d4610743a59": "Resetuj domyślny workspace do wartości domyślnej",
   "7e8c1e45f024375d": ["Cofnij zapomnienie „", ["line"], "”"],
@@ -17551,7 +17567,6 @@
       }
     ]
   ],
-  "8c0b1d41a7ce30df": "Włącz dostawcę w Ustawieniach",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -18438,7 +18453,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "94745d08c731bde8": "Wczytywanie czcionki trwało zbyt długo.",
   "948d18ec5c7940d6": "Pokaż",
   "94906bc2c1703d86": "Konfiguracja Codex nie powiodła się. Spróbuj ponownie.",
@@ -26702,6 +26716,8 @@
   "d2bbafbd1f0b3c3f": "Dostosuj",
   "d2c450be66287f70": "Przypięte projekty są pierwsze w selektorach projektów.",
   "d2c60c72dce56502": "Zaloguj się",
+  "c8cab29cc209fa12": "Poproś osobę zarządzającą tym komputerem o konfigurację.",
+  "51c671e20bebcad2": "Odrzuć konfigurację agenta",
   "d2c79b84220983ed": "Filtruj komentarze",
   "d2c9a067a5175e4c": "T3 Code nie mógł dodać projektu.",
   "d2d8a528eb05da39": "Do prawej",

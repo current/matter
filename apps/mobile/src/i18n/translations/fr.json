@@ -4064,6 +4064,7 @@
   "46f608cd8fa95054": "Worktree prêt, échec du script de configuration",
   "817181fac980f349": "Annuler la configuration",
   "4566e8a4ab1dd088": "Travailler en local",
+  "1fa9f39a035a2ead": "Ouvrir Fournisseurs",
   "730db67b8fa5c1ac": [["label"], " · indisponible"],
   "04c97ae61f290b83": "Les discussions annexes sont disponibles après le premier message.",
   "a3bf0c85c10be78d": "Les discussions annexes ne peuvent pas lancer de discussions annexes.",
@@ -7518,6 +7519,21 @@
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "d3136d981487784d": "Votre DNS ou votre pare-feu bloque peut-être T3 Connect. Essayez un autre réseau, comme un autre Wi-Fi ou les données mobiles.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
+  "36f33320e8e4028e": "votre ordinateur",
+  "4aa9ab54dbc6ca94": "Configurez un agent pour envoyer ce message.",
+  "4549ca5cd46c491c": ["Connectez-vous à ", ["agent"], " pour envoyer ce message."],
+  "765a0d65ba933504": ["Configurez ", ["agent"], " pour envoyer ce message."],
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " est sur ",
+    ["computer"],
+    ", mais n’est pas connecté. Votre message reste ici."
+  ],
+  "13016cf4d5d7584a": [
+    "Ouvrez Matter sur ",
+    ["computer"],
+    " pour installer un agent. Votre message reste ici."
+  ],
   "94bf1f38fc8b649e": [["host"], " n’a pas confirmé le message dans les 60 secondes."],
   "43f8b64a91308514": "URL Git",
   "6e7f53f8debf9323": "URL",

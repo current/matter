@@ -4020,6 +4020,7 @@
   "46f608cd8fa95054": "Worktree:n är redo, konfigurationsskriptet misslyckades",
   "817181fac980f349": "Avbryt konfigurationen",
   "4566e8a4ab1dd088": "Arbeta lokalt",
+  "1fa9f39a035a2ead": "Öppna Leverantörer",
   "730db67b8fa5c1ac": [["label"], " · inte tillgänglig"],
   "04c97ae61f290b83": "Sidochattar startar efter det första meddelandet.",
   "a3bf0c85c10be78d": "Sidochattar kan inte starta sidochattar.",
@@ -7438,6 +7439,21 @@
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "d3136d981487784d": "Din DNS eller brandvägg kanske blockerar T3 Connect. Prova ett annat nätverk, till exempel ett annat wifi eller mobildata.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
+  "36f33320e8e4028e": "din dator",
+  "4aa9ab54dbc6ca94": "Konfigurera en agent för att skicka det här.",
+  "4549ca5cd46c491c": ["Logga in på ", ["agent"], " för att skicka det här."],
+  "765a0d65ba933504": ["Konfigurera ", ["agent"], " för att skicka det här."],
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " finns på ",
+    ["computer"],
+    " men är inte inloggad. Ditt meddelande finns kvar här."
+  ],
+  "13016cf4d5d7584a": [
+    "Öppna Matter på ",
+    ["computer"],
+    " för att installera en agent. Ditt meddelande finns kvar här."
+  ],
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",

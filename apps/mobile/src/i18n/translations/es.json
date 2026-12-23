@@ -4051,6 +4051,7 @@
   "46f608cd8fa95054": "Worktree listo, falló el script de configuración",
   "817181fac980f349": "Cancelar configuración",
   "4566e8a4ab1dd088": "Trabajar en local",
+  "1fa9f39a035a2ead": "Abrir Proveedores",
   "730db67b8fa5c1ac": [["label"], " · no disponible"],
   "04c97ae61f290b83": "Los chats laterales empiezan después del primer mensaje.",
   "a3bf0c85c10be78d": "Los chats laterales no pueden iniciar chats laterales.",
@@ -7487,6 +7488,21 @@
   "65dacd78e64ee408": "Este navegador no puede decodificar la transmisión de este dispositivo (WebCodecs no disponible).",
   "d3136d981487784d": "Puede que tu DNS o tu firewall estén bloqueando T3 Connect. Prueba con otra red, como otra Wi-Fi o datos móviles.",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
+  "36f33320e8e4028e": "tu ordenador",
+  "4aa9ab54dbc6ca94": "Configura un agente para enviar esto.",
+  "4549ca5cd46c491c": ["Inicia sesión en ", ["agent"], " para enviar esto."],
+  "765a0d65ba933504": ["Configura ", ["agent"], " para enviar esto."],
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    " está en ",
+    ["computer"],
+    ", pero sin sesión iniciada. Tu mensaje se queda aquí."
+  ],
+  "13016cf4d5d7584a": [
+    "Abre Matter en ",
+    ["computer"],
+    " para instalar un agente. Tu mensaje se queda aquí."
+  ],
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
   "43f8b64a91308514": "URL de Git",
   "6e7f53f8debf9323": "URL",

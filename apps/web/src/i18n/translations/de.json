@@ -4124,6 +4124,7 @@
   "25a3381da355603a": "Dateien durchsuchen…",
   "25a4a012dd886310": "Dieser Name wird oben bereits verwendet.",
   "25a62c0f3cb82bf9": "Agenten wählen",
+  "94eb37fbbd99e3b0": "Anderer",
   "25aabb11cf5057a7": "Tests",
   "25acf871e04fd9e1": ["Wird nach ", ["machine"], " verschoben, sobald diese Runde endet"],
   "25b528c09feadf1d": "Wählen Sie ein Projekt für den Agenten aus",
@@ -13261,6 +13262,18 @@
   "6fdf56bbb86a61ce": ["Automatisierungen ", ["count"]],
   "6fe02f72ebeedc56": "Konfigurieren",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
+  "36f33320e8e4028e": "deinem Computer",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    ": auf ",
+    ["computer"],
+    " gefunden, aber nicht angemeldet. Deine Nachricht bleibt hier."
+  ],
+  "13016cf4d5d7584a": [
+    "Öffne Matter auf ",
+    ["computer"],
+    ", um einen Agenten zu installieren. Deine Nachricht bleibt hier."
+  ],
   "6fe3385a8943d5ae": [["host"], " wurde getrennt."],
   "6fe6f36c8f891637": "Tage der Inaktivität bis zum automatischen Erledigen",
   "6fec51ceec4ac4c9": "Designs werden gesucht...",
@@ -15241,6 +15254,9 @@
   "7e735a3b67b2254b": "Kein Modell passt zu deiner Sprache. Wähle ein Modell oder ändere die Sprache in den Spracheingabe-Einstellungen.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(Gast)",
+  "4aa9ab54dbc6ca94": "Richte einen Agenten ein, um das zu senden.",
+  "4549ca5cd46c491c": ["Melde dich bei ", ["agent"], " an, um das zu senden."],
+  "765a0d65ba933504": ["Richte ", ["agent"], " ein, um das zu senden."],
   "7e8476e7306acabe": "Darf dieses Projekt seine Worktree-Befehle ausführen?",
   "7e8a1d4610743a59": "Standard-Arbeitsbereich auf Standard zurücksetzen",
   "7e8c1e45f024375d": ["„", ["line"], "“ wiederherstellen"],
@@ -16668,7 +16684,6 @@
     ],
     " aktualisiert"
   ],
-  "8c0b1d41a7ce30df": "Aktiviere einen Anbieter in den Einstellungen",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -17542,7 +17557,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "94745d08c731bde8": "Das Laden der Schriftart hat zu lange gedauert.",
   "948d18ec5c7940d6": "Anzeigen",
   "94906bc2c1703d86": "Codex-Einrichtung fehlgeschlagen. Versuche es erneut.",
@@ -25290,6 +25304,8 @@
   "d2bbafbd1f0b3c3f": "Anpassen",
   "d2c450be66287f70": "Angeheftete Projekte stehen in der Projektauswahl oben.",
   "d2c60c72dce56502": "Anmelden",
+  "c8cab29cc209fa12": "Bitte die Person, die diesen Computer verwaltet, einen einzurichten.",
+  "51c671e20bebcad2": "Agenteneinrichtung ausblenden",
   "d2c79b84220983ed": "Kommentare filtern",
   "d2c9a067a5175e4c": "T3 Code konnte das Projekt nicht hinzufügen.",
   "d2d8a528eb05da39": "Rechts",
