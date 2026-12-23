@@ -819,6 +819,7 @@ describe("voiceModeController regression suite", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(h.controller.getSnapshot().runtime.paused).toBe(true);
     expect(h.controller.getSnapshot().runtime.pausedBy).toBe("idle");
+    expect(h.dismissCount).toBe(1);
     h.controller.endVoiceMode();
   });
 });
