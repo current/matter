@@ -68,6 +68,7 @@ export function CanvasResourceDialog({
     >
       <DialogPopup className="max-w-md">
         <form
+          className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             if (busy || !fields.title.trim()) return;
@@ -89,7 +90,7 @@ export function CanvasResourceDialog({
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
           <DialogPanel>
-            <Label className="flex-col items-stretch">
+            <Label className="w-full flex-col items-stretch">
               {gt`Name`}
               <Input
                 autoFocus
