@@ -12442,7 +12442,7 @@
   "9650fc19e36794c4": [["count", "plural", { "one": [["count"], " projekt"], "other": [["count"], " projekt"] }], " i ", ["app"]],
   "fc95d623b5365f5e": "Byte",
   "b16f79142eb479af": "Importera",
-  "bbe589fdc2a33918": "Kör långa jobb på Anthropics datorer, med det Claude-abonnemang du redan har.",
+  "2274d3cc850573a4": "Kör långa jobb på Anthropics datorer, med ditt abonnemang.",
   "41c655f456a4ddaa": "Kräver inloggning på claude.ai och kopierar ditt GitHub-repo dit. Agenter kan starta jobb, och Matter godkänner de flesta ändringar och kommandon.",
   "6f6d26c0f1164ad1": ["Kör `", ["command"], "` i Matter-utcheckningen på ", ["serverLabel"], " och starta sedan om servern med dina vanliga alternativ."],
   "7a14c73617a58e4e": [["percent"], "% kvar, gränsen nådd"],

@@ -12168,7 +12168,7 @@
   "9650fc19e36794c4": [["count", "plural", { "one": [["count"], " project"], "other": [["count"], " projects"] }], " in ", ["app"]],
   "fc95d623b5365f5e": "Switching",
   "b16f79142eb479af": "Import",
-  "bbe589fdc2a33918": "Runs long jobs on Anthropic's machines, on the Claude plan you already have.",
+  "2274d3cc850573a4": "Runs long jobs on Anthropic's machines, on your plan.",
   "41c655f456a4ddaa": "Needs a claude.ai sign-in and copies your GitHub repository there. Agents can start jobs, and Matter approves most edits and commands.",
   "6f6d26c0f1164ad1": ["On ", ["serverLabel"], ", run `", ["command"], "` in the Matter checkout, then restart the server with your usual options."],
   "7a14c73617a58e4e": [["percent"], "% left, at the limit"],

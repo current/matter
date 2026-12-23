@@ -149,7 +149,7 @@ export function OnboardingExtras({
       <div className="mob-group">
         <ExtraRow
           title={gt`Claude Cloud`}
-          description={gt`Runs long jobs on Anthropic's machines, on the Claude plan you already have.`}
+          description={gt`Runs long jobs on Anthropic's machines, on your plan.`}
           cost={gt`Needs a claude.ai sign-in and copies your GitHub repository there. Agents can start jobs, and Matter approves most edits and commands.`}
           extra={extras.cloud}
         />
