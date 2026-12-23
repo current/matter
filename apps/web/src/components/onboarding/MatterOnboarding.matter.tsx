@@ -29,6 +29,7 @@ import {
   AgentsSection,
   FindProjectsSection,
   ProjectsSection,
+  TelemetryNotice,
   useWelcomeAgents,
   useWelcomeImport,
 } from "./WelcomePage";
@@ -207,9 +208,7 @@ export function MatterOnboarding({
                   </>
                 )}
               />
-              <p className="mob-note">
-                <T>Matter collects no usage data.</T>
-              </p>
+              <TelemetryNotice className="mob-note" />
             </StepPanel>
             <StepPanel
               id="projects"
@@ -253,7 +252,7 @@ export function MatterOnboarding({
               id="extras"
               current={step}
               title={gt`Off until you want them`}
-              lead={gt`Matter works without any of these. You can switch them later in Settings, too.`}
+              lead={gt`You can turn these on or off later in Settings.`}
             >
               <OnboardingExtras
                 extras={extras}

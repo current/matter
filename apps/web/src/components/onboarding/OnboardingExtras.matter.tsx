@@ -151,43 +151,37 @@ export function OnboardingExtras({
       <div className="mob-group">
         <ExtraRow
           title={gt`Claude Cloud`}
-          place={gt`Settings → Add-ons`}
-          description={gt`Runs long jobs on Anthropic's servers, so your computer stays free.`}
-          cost={gt`Clones your GitHub repository there and uses the same Claude limits. Agents can start jobs themselves, and Matter approves routine edits and commands for you. Needs a claude.ai sign-in.`}
+          description={gt`Runs long jobs on Anthropic's servers, on your plan.`}
+          cost={gt`Agents can start jobs, and Matter approves most edits and commands. Copies your GitHub repository there.`}
           extra={extras.cloud}
         />
         <ExtraRow
           title={gt`Background compaction`}
-          place={gt`Settings → Labs`}
-          description={gt`Summarizes long chats early, so they don't have to pause.`}
-          cost={gt`Still in testing. A summary that goes unused still counts against your plan.`}
+          description={gt`Summarizes long chats early, so they don't pause.`}
+          cost={gt`In testing. Unused summaries still use your plan.`}
           extra={extras.compaction}
         />
         <ExtraRow
           title={gt`Switch to an account with usage left`}
-          place={gt`Settings → Threads`}
           description={gt`When one account hits its limit, another takes over.`}
-          cost={gt`Uses that account's plan. The agent and model may change.`}
+          cost={gt`The agent and model may change.`}
           extra={extras.accounts}
         />
         <ExtraRow
           title={gt`Suggested replies`}
-          place={gt`Settings → Threads`}
           description={gt`Suggests what to say when an agent finishes.`}
           cost={gt`Uses a little of your plan after each answer.`}
           extra={extras.suggestions}
         />
         <ExtraRow
           title={gt`Matter Bots`}
-          place={gt`Settings → Add-ons`}
           description={gt`Assistants with their own name, memory and chat.`}
           cost={gt`Messages and routines use your plan.`}
           extra={extras.bots}
         />
         <ExtraRow
           title={gt`Matter Island`}
-          place={gt`Settings → Notifications`}
-          description={gt`See your agents at the top of your screen, and answer them without leaving the app you're in.`}
+          description={gt`See and answer agents from the top of your screen.`}
           cost={gt`Listens for the Control key in every app.`}
           extra={island === null ? null : { ...island, set: (on) => change(() => island.set(on)) }}
         />
@@ -199,13 +193,11 @@ export function OnboardingExtras({
           reason={gt`Lets you hold Control in the Island and speak instead of typing.`}
         />
       ) : null}
-      <p className="mob-more">
-        {hasAgent ? (
-          <T>You'll find more in Settings, under Add-ons and Labs.</T>
-        ) : (
-          <T>Set up an agent to see the rest. They are also in Settings.</T>
-        )}
-      </p>
+      {hasAgent ? null : (
+        <p className="mob-more">
+          <T>Set up an agent to see the rest.</T>
+        </p>
+      )}
     </>
   );
 }
@@ -265,14 +257,11 @@ function PermissionCard({
 
 function ExtraRow({
   title,
-  place,
   description,
   cost,
   extra,
 }: {
   readonly title: string;
-  /** Where to find it after setup. */
-  readonly place: string;
   readonly description: string;
   readonly cost: string;
   readonly extra: {
@@ -287,8 +276,8 @@ function ExtraRow({
   return (
     <label className="mob-extra">
       <span>
-        <span className="mob-extra-title">
-          <span id={id}>{title}</span> <small id={`${id}-place`}>{place}</small>
+        <span id={id} className="mob-extra-title">
+          {title}
         </span>
         <span id={`${id}-more`} className="mob-extra-text">
           {description} <span>{cost}</span>
@@ -303,7 +292,7 @@ function ExtraRow({
       </span>
       <Switch
         aria-labelledby={id}
-        aria-describedby={`${id}-more ${id}-place`}
+        aria-describedby={`${id}-more`}
         checked={extra.on}
         disabled={extra.disabled}
         onCheckedChange={(on) => void extra.set(on)}

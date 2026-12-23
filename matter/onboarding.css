@@ -519,8 +519,8 @@ html[data-mob-blend]::view-transition-new(root) {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
-  padding: 11px 0;
+  gap: 12px;
+  padding: 9px 0;
 }
 
 .mob-extra + .mob-extra {
@@ -532,27 +532,14 @@ html[data-mob-blend]::view-transition-new(root) {
   flex: 1;
 }
 
-.mob-extra-text {
-  display: block;
-}
-
 .mob-extra-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
+  display: block;
   font-size: 14px;
   font-weight: 500;
 }
 
-.mob-extra-title small {
-  color: var(--mob-ink-2);
-  font-size: 12px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
 .mob-extra-text {
+  display: block;
   margin-top: 2px;
   font-size: 12.5px;
   line-height: 18px;

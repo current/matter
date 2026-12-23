@@ -435,7 +435,7 @@ export function WelcomePage({
                 </Button>
               </div>
             </div>
-            <TelemetryNotice />
+            <TelemetryNotice className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70" />
           </div>
         </div>
       </div>
@@ -484,9 +484,9 @@ function WelcomeHeadline({
   );
 }
 
-function TelemetryNotice() {
+export function TelemetryNotice({ className }: { readonly className: string }) {
   return (
-    <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
+    <p className={className}>
       <T>
         Matter collects no usage data.{" "}
         <a
