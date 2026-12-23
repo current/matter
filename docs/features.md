@@ -65,7 +65,7 @@ Switch modes with `Shift+Tab`, the mode menu in the model picker, or `/plan`, `/
   </picture>
 </p>
 
-Tasks is a list and Kanban board shared by every device connected to the same machine. Open it from the sidebar, the command palette or `/tasks`. Start opens an agent thread with the provider, model, project and workspace you pick, and the card shows what that thread is doing. Tasks whose thread is waiting on you move to Awaiting you. Agents can add follow-ups to the board.
+Tasks is a list and Kanban board shared by every device connected to the same machine. Open it from the sidebar, the command palette or `/tasks`. Start opens an agent thread with the provider, model, project and workspace you pick, and the card shows what that thread is doing. A task opens beside the list or board, which makes room for it. Tasks whose thread is waiting on you move to Awaiting you. Agents can add follow-ups to the board.
 
 ## Chat
 
