@@ -27,6 +27,10 @@ import {
   whenMatterInterfaceKnown,
 } from "./matterInterfaceStore";
 import {
+  MatterIncomingShareHost,
+  syncMatterIncomingSharePresentation,
+} from "./navigation/matterIncomingShare";
+import {
   flushMatterLinks,
   linkToMatterPath,
   matterLinking,
@@ -54,11 +58,13 @@ function handleReady() {
   settleLaunchSplashHomeRows();
   handleStateChange(matterNavigationRef.getRootState());
   flushMatterLinks();
+  syncMatterIncomingSharePresentation();
 }
 
 function handleStateChange(state: NavigationState | undefined) {
   setAgentNotificationPathname(matterPathnameFromState(state));
   notePostureCoverPage(matterPageFromState(state));
+  syncMatterIncomingSharePresentation();
 }
 
 function handleUnhandledAction(action: NavigationAction) {
@@ -83,89 +89,92 @@ export function MatterApp() {
   if (!catalog.isReady) return null;
   const hasMachines = catalog.entries.size > 0;
   return (
-    <NavigationContainer
-      ref={matterNavigationRef}
-      linking={matterLinking}
-      theme={theme}
-      onReady={handleReady}
-      onStateChange={handleStateChange}
-      onUnhandledAction={handleUnhandledAction}
-    >
-      <Root.Navigator>
-        {hasMachines ? (
-          <>
-            <Root.Screen
-              name="Main"
-              component={MatterShell}
-              // Its column also paints the iPhone Duo's rail beside the page. The shell keeps its
-              // sides clear itself (`ShellSafeArea`).
-              options={
-                {
-                  headerShown: false,
-                  contentStyle: { backgroundColor: ground },
-                  nativeContentInsetHorizontally: false,
-                } as AppScreenOptions
-              }
-            />
-            <Root.Screen
-              name="Chat"
-              component={ChatScreen}
-              options={{
-                ...pageOptions("", false),
-                contentStyle: { backgroundColor: ground },
-              }}
-            />
-            {CHAT_ROUTES.map((route) => (
+    <>
+      <NavigationContainer
+        ref={matterNavigationRef}
+        linking={matterLinking}
+        theme={theme}
+        onReady={handleReady}
+        onStateChange={handleStateChange}
+        onUnhandledAction={handleUnhandledAction}
+      >
+        <Root.Navigator>
+          {hasMachines ? (
+            <>
               <Root.Screen
-                key={route.name}
-                name={route.name as never}
-                component={route.component as never}
-                options={route.options}
+                name="Main"
+                component={MatterShell}
+                // Its column also paints the iPhone Duo's rail beside the page. The shell keeps its
+                // sides clear itself (`ShellSafeArea`).
+                options={
+                  {
+                    headerShown: false,
+                    contentStyle: { backgroundColor: ground },
+                    nativeContentInsetHorizontally: false,
+                  } as AppScreenOptions
+                }
               />
-            ))}
-            <Root.Screen
-              name="Search"
-              component={SearchScreen}
-              options={pageOptions(gt`Search`, false)}
-            />
-            {pullRequestPages(Root, gt, large)}
-            <Root.Screen
-              name="Usage"
-              component={UsageScreen}
-              options={{ ...pageOptions(gt`Usage`), headerLargeTitle: large }}
-            />
-            <Root.Screen
-              name="PairMachine"
-              component={PairMachineScreen}
-              options={sheetOptions(gt`Add Machine`)}
-            />
-            {botSheets(Root, gt)}
-            {asideSheets(Root, gt)}
-            {phoneSheets(Root, gt)}
-            {orchestrateSheets(Root, gt)}
-            {canvasPages(Root, gt, large)}
-          </>
-        ) : (
-          <>
-            <Root.Screen
-              name="Welcome"
-              component={WelcomeScreen}
-              options={{ headerShown: false }}
-            />
-            <Root.Screen
-              name="Pair"
-              component={OnboardingPairScreen}
-              options={pageOptions(gt`Connect a Machine`)}
-            />
-          </>
-        )}
-        <Root.Screen
-          name="Account"
-          component={AccountRouteScreen}
-          options={{ headerShown: false, presentation: "modal" }}
-        />
-      </Root.Navigator>
-    </NavigationContainer>
+              <Root.Screen
+                name="Chat"
+                component={ChatScreen}
+                options={{
+                  ...pageOptions("", false),
+                  contentStyle: { backgroundColor: ground },
+                }}
+              />
+              {CHAT_ROUTES.map((route) => (
+                <Root.Screen
+                  key={route.name}
+                  name={route.name as never}
+                  component={route.component as never}
+                  options={route.options}
+                />
+              ))}
+              <Root.Screen
+                name="Search"
+                component={SearchScreen}
+                options={pageOptions(gt`Search`, false)}
+              />
+              {pullRequestPages(Root, gt, large)}
+              <Root.Screen
+                name="Usage"
+                component={UsageScreen}
+                options={{ ...pageOptions(gt`Usage`), headerLargeTitle: large }}
+              />
+              <Root.Screen
+                name="PairMachine"
+                component={PairMachineScreen}
+                options={sheetOptions(gt`Add Machine`)}
+              />
+              {botSheets(Root, gt)}
+              {asideSheets(Root, gt)}
+              {phoneSheets(Root, gt)}
+              {orchestrateSheets(Root, gt)}
+              {canvasPages(Root, gt, large)}
+            </>
+          ) : (
+            <>
+              <Root.Screen
+                name="Welcome"
+                component={WelcomeScreen}
+                options={{ headerShown: false }}
+              />
+              <Root.Screen
+                name="Pair"
+                component={OnboardingPairScreen}
+                options={pageOptions(gt`Connect a Machine`)}
+              />
+            </>
+          )}
+          <Root.Screen
+            name="Account"
+            component={AccountRouteScreen}
+            options={{ headerShown: false, presentation: "modal" }}
+          />
+        </Root.Navigator>
+      </NavigationContainer>
+      {hasMachines ? <MatterIncomingShareHost /> : null}
+    </>
   );
 }
 

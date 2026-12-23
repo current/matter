@@ -10,6 +10,7 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentSession, readEnvironmentScope } from "../../../../state/session";
+import { useIncomingShare } from "../../../sharing/IncomingShareProvider";
 import { matterBotsActions, useMatterBots, type MachineBot } from "../api/matterBots";
 import { describeBotError } from "../bots/botErrors";
 import { setZenMode } from "../navigation/matterNavigationStore";
@@ -33,7 +34,9 @@ export function ZenLanding({ children }: { readonly children: ReactNode }) {
   const margin = useLayoutMargin();
   const roster = useMatterBots();
   const open = useOpenChat();
+  const { pendingShare } = useIncomingShare();
   const [compose, setCompose] = useState(false);
+  if (pendingShare !== null && !compose) setCompose(true);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const active = useRef(false);

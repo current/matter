@@ -411,6 +411,7 @@ export const incomingShareImports = makeIncomingShareImports({
     );
   },
   leave: (target) => {
+    if (!rootNavigationRef.isReady()) return;
     rootNavigationRef.dispatch({
       ...CommonActions.goBack(),
       source: target.routeKey,

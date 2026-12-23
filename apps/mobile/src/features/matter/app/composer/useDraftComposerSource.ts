@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -15,7 +16,7 @@ import {
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
-import { useEffect, useRef } from "react";
+import { use, useEffect, useRef } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../../../../lib/commandMetadata";
@@ -52,11 +53,18 @@ import {
 } from "../../../../state/use-composer-drafts";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { incomingShareImports, useIncomingShare } from "../../../sharing/IncomingShareProvider";
+import { idleShareImportPhaseAtom } from "../../../threads/incomingShareImport";
 import { useNewTaskFlow } from "../../../threads/new-task-flow-provider";
 import {
   deriveMatterMobileInteractionMode,
   resolveMatterMobileModeSend,
 } from "../../composer/matterComposerLogic";
+import {
+  findReservedShareProject,
+  resolveMatterShareImportTarget,
+} from "../navigation/matterIncomingShare";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import {
   clearDraftOrchestrate,
   useApplyDraftOrchestrate,
@@ -84,6 +92,9 @@ export function useDraftComposerSource(input: {
   readonly environmentId: EnvironmentId | null;
 }): ComposerSource {
   const m = useMessages();
+  const chrome = use(ShellChromeContext);
+  const isFocused = useIsFocused();
+  const { pendingShare } = useIncomingShare();
   const flow = useNewTaskFlow();
   const projects = useProjects();
   const serverConfigs = useServerConfigs();
@@ -120,14 +131,26 @@ export function useDraftComposerSource(input: {
         isScratch,
       });
 
+  const reservedShareProject = findReservedShareProject(pendingShare, projects);
   // Until a project is applied the flow has no draft to type into; a new machine filter on Home
   // moves a draft that sits on another machine.
   const appliedEnvironmentRef = useRef<EnvironmentId | null | undefined>(undefined);
   const { setProject, submitting } = flow;
   const hasDraft = flow.draftKey !== null;
   const selectedEnvironmentId = selectedProject?.environmentId ?? null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and follows Home's machine filter
+  const selectedProjectId = selectedProject?.id ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, follows Home's machine filter, and aligns with a reserved incoming share
   useEffect(() => {
+    if (
+      !submitting &&
+      reservedShareProject !== null &&
+      (selectedEnvironmentId !== reservedShareProject.environmentId ||
+        selectedProjectId !== reservedShareProject.id)
+    ) {
+      appliedEnvironmentRef.current = input.environmentId;
+      setProject(reservedShareProject);
+      return;
+    }
     const filterChanged =
       appliedEnvironmentRef.current !== undefined &&
       appliedEnvironmentRef.current !== input.environmentId;
@@ -151,7 +174,9 @@ export function useDraftComposerSource(input: {
     defaultProject,
     hasDraft,
     input.environmentId,
+    reservedShareProject,
     selectedEnvironmentId,
+    selectedProjectId,
     setProject,
     submitting,
   ]);
@@ -178,7 +203,33 @@ export function useDraftComposerSource(input: {
     projectCloneState.phase !== "done";
   const contextImports = useAtomValue(composerContextImportsAtom);
   const isImportingContext = flow.draftKey ? contextImports[flow.draftKey] === true : false;
-  const locked = flow.submitting || isImportingContext;
+  const canImportShare =
+    isFocused && (chrome === null || (chrome.section === "HomeTab" && chrome.chat === null));
+  const shareImportTarget = resolveMatterShareImportTarget({
+    flowKey: MATTER_HOME_DRAFT_FLOW_KEY,
+    active: canImportShare,
+    pendingShare,
+    draftKey: flow.draftKey,
+    selectedProject,
+    serverConfig,
+    submitting: flow.submitting,
+    projects,
+  });
+  const shareImportPhase = useAtomValue(
+    shareImportTarget === null
+      ? idleShareImportPhaseAtom
+      : incomingShareImports.phaseAtom(shareImportTarget),
+  );
+  const isImportingShare = useAtomValue(
+    incomingShareImports.inFlightAtom(MATTER_HOME_DRAFT_FLOW_KEY),
+  );
+  const shareImportPending =
+    isImportingShare ||
+    (shareImportTarget !== null &&
+      shareImportPhase !== "cancelled" &&
+      shareImportPhase !== "failed" &&
+      shareImportPhase !== "done");
+  const locked = flow.submitting || isImportingContext || shareImportPending;
 
   const attachmentActions = useComposerAttachmentActions({
     draftKey: flow.draftKey,
