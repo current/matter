@@ -302,8 +302,16 @@ export function HostConnections({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the bot's host until its working session ends, which no event reports to this page
   useEffect(() => {
     if (!sessionOnOlderRules) return;
-    const timer = window.setInterval(() => void recheckOlder(), OLDER_RULES_POLL_MS);
-    return () => window.clearInterval(timer);
+    const poll = () => {
+      if (document.visibilityState === "hidden") return;
+      void recheckOlder();
+    };
+    const timer = window.setInterval(poll, OLDER_RULES_POLL_MS);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [sessionOnOlderRules]);
 
   // Applied to the newest list, so answers that arrive together all land.

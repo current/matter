@@ -159,6 +159,7 @@ vi.mock("electron", async () => {
         workArea: { x: 0, y: 37, width: 1512, height: 878 },
       }),
     },
+    powerMonitor: new NodeEvents.EventEmitter(),
     globalShortcut: {
       register: vi.fn(() => true),
       unregister: vi.fn(),

@@ -11,10 +11,12 @@ import {
 
 import {
   advancePhrasePacer,
+  lastWholeWordEnd,
   MATTER_STREAM_ANIMATION_IDS,
   MATTER_STREAM_ANIMATION_STORAGE_KEY,
   PHRASE_HOLD_MS,
   phraseBreaks,
+  type PhraseBreak,
   type PhrasePace,
   STREAM_CLAUSE_END,
   STREAM_MAX_DEBT_MS,
@@ -287,39 +289,69 @@ export function advanceBurstPacer(
 export function useBurstPacedText(text: string, pacing: boolean): string {
   // Start at the whole words already present on mount/activation (no replay, and immediate
   // subsequent chunks still pace even if they arrive before the first animation frame).
-  const [shown, setShown] = useState<number>(() =>
-    pacing ? (wholeWordEnds(text).at(-1) ?? 0) : text.length,
-  );
+  const [shown, setShown] = useState<number>(() => (pacing ? lastWholeWordEnd(text) : text.length));
   const [wasPacing, setWasPacing] = useState(pacing);
   if (pacing !== wasPacing) {
     setWasPacing(pacing);
-    setShown(pacing ? (wholeWordEnds(text).at(-1) ?? 0) : text.length);
+    setShown(pacing ? lastWholeWordEnd(text) : text.length);
   }
   const pacer = useRef<{ pace: BurstPace; at: number } | null>(null);
+  const scan = useRef<{ text: string; ends: number[]; from: number }>({
+    text: "",
+    ends: [],
+    from: 0,
+  });
+  const loop = useRef<{ frame: number; wake: () => void }>({ frame: 0, wake: () => undefined });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces against animation frames, an external clock; it stops once caught up.
   useEffect(() => {
     if (!pacing) {
       pacer.current = null;
+      scan.current = { text: "", ends: [], from: 0 };
+      loop.current.wake = () => undefined;
       return;
     }
-    const ends = wholeWordEnds(text);
-    let state = pacer.current ?? { pace: { words: ends.length, wait: 0 }, at: performance.now() };
-    pacer.current = state;
-    let frame = 0;
     const tick = (now: number) => {
-      // Time since the last frame counts, idle time included, so a pause already waited out
-      // doesn't hold back text that arrives after it.
-      state = {
-        pace: advanceBurstPacer(state.pace, text, ends, now - state.at, Math.random),
+      loop.current.frame = 0;
+      const { text: latest, ends } = scan.current;
+      const state = pacer.current ?? { pace: { words: ends.length, wait: 0 }, at: now };
+      const next = {
+        pace: advanceBurstPacer(state.pace, latest, ends, now - state.at, Math.random),
         at: now,
       };
-      pacer.current = state;
-      setShown(ends[state.pace.words - 1] ?? 0);
-      if (state.pace.words < ends.length) frame = requestAnimationFrame(tick);
+      pacer.current = next;
+      setShown(ends[next.pace.words - 1] ?? 0);
+      if (next.pace.words < ends.length) loop.current.frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    loop.current.wake = () => {
+      if (loop.current.frame === 0) loop.current.frame = requestAnimationFrame(tick);
+    };
+    return () => {
+      cancelAnimationFrame(loop.current.frame);
+      loop.current.frame = 0;
+      loop.current.wake = () => undefined;
+    };
+  }, [pacing]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scans only newly appended text and wakes the frame loop without restarting it.
+  useEffect(() => {
+    if (!pacing) return;
+    const prev = scan.current;
+    if (prev.text !== "" && text.startsWith(prev.text)) {
+      const added = wholeWordEnds(text, prev.from);
+      if (added.length > 0) {
+        prev.ends.push(...added);
+        prev.from = added.at(-1)!;
+      }
+      prev.text = text;
+    } else {
+      const ends = wholeWordEnds(text);
+      scan.current = { text, ends, from: ends.at(-1) ?? 0 };
+      if (pacer.current === null) {
+        pacer.current = { pace: { words: ends.length, wait: 0 }, at: performance.now() };
+      }
+    }
+    loop.current.wake();
   }, [pacing, text]);
 
   if (!pacing) return text;
@@ -333,50 +365,84 @@ export function useBurstPacedText(text: string, pacing: boolean): string {
  */
 export function usePhrasePacedText(text: string, pacing: boolean): string {
   // Starts at whatever already arrived, so opening a running thread doesn't replay it.
-  const [shown, setShown] = useState<number>(() =>
-    pacing ? (wholeWordEnds(text).at(-1) ?? 0) : text.length,
-  );
+  const [shown, setShown] = useState<number>(() => (pacing ? lastWholeWordEnd(text) : text.length));
   const [wasPacing, setWasPacing] = useState(pacing);
   if (pacing !== wasPacing) {
     setWasPacing(pacing);
-    setShown(pacing ? (wholeWordEnds(text).at(-1) ?? 0) : text.length);
+    setShown(pacing ? lastWholeWordEnd(text) : text.length);
   }
   const pacer = useRef<{ pace: PhrasePace; at: number } | null>(null);
+  const scan = useRef<{ text: string; breaks: PhraseBreak[]; from: number }>({
+    text: "",
+    breaks: [],
+    from: 0,
+  });
+  const loop = useRef<{
+    frame: number;
+    hold: ReturnType<typeof setTimeout> | undefined;
+    wake: () => void;
+  }>({ frame: 0, hold: undefined, wake: () => undefined });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces against animation frames and a hold timer, external clocks; both stop once caught up.
   useEffect(() => {
     if (!pacing) {
       pacer.current = null;
+      scan.current = { text: "", breaks: [], from: 0 };
+      loop.current.wake = () => undefined;
       return;
     }
-    const breaks = phraseBreaks(text);
-    let state = pacer.current ?? {
-      pace: { phrases: breaks.length, wait: 0 },
-      at: performance.now(),
-    };
-    pacer.current = state;
-    let frame = 0;
-    let hold: ReturnType<typeof setTimeout> | undefined;
     // Shown text never shrinks: a held clause that was flushed stays up while its phrase completes.
     const showUpTo = (end: number) => setShown((current) => Math.max(current, end));
     const tick = (now: number) => {
-      state = { pace: advancePhrasePacer(state.pace, breaks, now - state.at), at: now };
-      pacer.current = state;
-      showUpTo(breaks[state.pace.phrases - 1]?.end ?? 0);
-      if (state.pace.phrases < breaks.length) {
-        frame = requestAnimationFrame(tick);
+      loop.current.frame = 0;
+      const { text: latest, breaks } = scan.current;
+      const state = pacer.current ?? { pace: { phrases: breaks.length, wait: 0 }, at: now };
+      const next = { pace: advancePhrasePacer(state.pace, breaks, now - state.at), at: now };
+      pacer.current = next;
+      showUpTo(breaks[next.pace.phrases - 1]?.end ?? 0);
+      if (next.pace.phrases < breaks.length) {
+        loop.current.frame = requestAnimationFrame(tick);
         return;
       }
-      const lastWord = wholeWordEnds(text).at(-1) ?? 0;
+      const lastWord = lastWholeWordEnd(latest);
       if (lastWord > (breaks.at(-1)?.end ?? 0)) {
-        hold = setTimeout(() => showUpTo(lastWord), PHRASE_HOLD_MS);
+        clearTimeout(loop.current.hold);
+        loop.current.hold = setTimeout(() => showUpTo(lastWord), PHRASE_HOLD_MS);
       }
     };
-    frame = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(hold);
+    loop.current.wake = () => {
+      clearTimeout(loop.current.hold);
+      loop.current.hold = undefined;
+      if (loop.current.frame === 0) loop.current.frame = requestAnimationFrame(tick);
     };
+    return () => {
+      cancelAnimationFrame(loop.current.frame);
+      loop.current.frame = 0;
+      clearTimeout(loop.current.hold);
+      loop.current.hold = undefined;
+      loop.current.wake = () => undefined;
+    };
+  }, [pacing]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scans only newly appended text for phrase breaks and wakes the frame loop without restarting it.
+  useEffect(() => {
+    if (!pacing) return;
+    const prev = scan.current;
+    if (prev.text !== "" && text.startsWith(prev.text)) {
+      const added = phraseBreaks(text, prev.from);
+      if (added.length > 0) {
+        prev.breaks.push(...added);
+        prev.from = added.at(-1)!.end;
+      }
+      prev.text = text;
+    } else {
+      const breaks = phraseBreaks(text);
+      scan.current = { text, breaks, from: breaks.at(-1)?.end ?? 0 };
+      if (pacer.current === null) {
+        pacer.current = { pace: { phrases: breaks.length, wait: 0 }, at: performance.now() };
+      }
+    }
+    loop.current.wake();
   }, [pacing, text]);
 
   if (!pacing) return text;

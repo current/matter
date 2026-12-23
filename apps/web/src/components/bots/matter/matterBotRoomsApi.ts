@@ -269,10 +269,7 @@ export function usePolled<A>(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: A | null = null;
     const tick = () => {
-      if (!visible()) {
-        timer = setTimeout(tick, 1000);
-        return;
-      }
+      if (!visible()) return;
       const currentRequest = Symbol();
       request = currentRequest;
       read().then(

@@ -106,23 +106,67 @@ const SiriWaveCanvas = memo(function SiriWaveCanvas({
         window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
     const start = typeof performance !== "undefined" ? performance.now() : Date.now();
     let raf = 0;
-    let lastDrawn = -Infinity;
+    let timer = 0;
+    let visible = true;
+    let disposed = false;
 
-    // Shader frames repaint on the main thread: about 30 fps is smooth enough for a wave.
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+    };
+
+    const shouldRun = () =>
+      !disposed && !reducedMotion && visible && document.visibilityState !== "hidden";
+
+    // Shader frames repaint on the main thread. The timer ends just before the 33 ms refresh, so a
+    // 60 or 120 Hz display draws 30 frames a second without waking for the ones between.
     const draw = (now: number) => {
-      if (!reducedMotion) raf = requestAnimationFrame(draw);
-      if (now - lastDrawn < 32) return;
-      lastDrawn = now;
+      raf = 0;
+      if (disposed) return;
       // A still frame shows the wave mid-swing and the dots resting evenly on their ring.
       const t = reducedMotion ? (variant === "fluid-dots" ? 0 : 1.2) : (now - start) / 1000;
       gl.uniform2f(uRes, pxW, pxH);
       gl.uniform1f(uTime, t);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (shouldRun()) {
+        timer = window.setTimeout(() => {
+          timer = 0;
+          if (shouldRun()) raf = requestAnimationFrame(draw);
+        }, 26);
+      }
     };
+
+    const sync = () => {
+      if (shouldRun()) {
+        if (!raf && !timer) raf = requestAnimationFrame(draw);
+      } else {
+        stopLoop();
+      }
+    };
+
+    const observer =
+      !reducedMotion && typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            visible = entry?.isIntersecting ?? true;
+            sync();
+          })
+        : null;
+    observer?.observe(canvas);
+    if (!reducedMotion) document.addEventListener("visibilitychange", sync);
+
     draw(start);
 
     return () => {
-      cancelAnimationFrame(raf);
+      disposed = true;
+      stopLoop();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
       gl.deleteProgram(prog);
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
