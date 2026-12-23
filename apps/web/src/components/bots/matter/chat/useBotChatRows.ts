@@ -1,4 +1,5 @@
 import {
+  botAwaitingReply,
   botLandingChange,
   botLandingKind,
   type BotLandingRow,
@@ -33,7 +34,15 @@ function useBotLanding(rows: ReadonlyArray<MessagesTimelineRow>, on: boolean) {
     /** Where the rows stood while the run was live, and when its typing row left. */
     places: BotRowsSnapshot | null;
     endedAt: number | null;
-  }>({ rows: [], typing: null, scrollTop: null, places: null, endedAt: null });
+    awaitingReply: boolean;
+  }>({
+    rows: [],
+    typing: null,
+    scrollTop: null,
+    places: null,
+    endedAt: null,
+    awaitingReply: false,
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Starts Web Animations on the rows this commit added or removed, before they paint.
   useLayoutEffect(() => {
     if (!on) return;
@@ -44,6 +53,7 @@ function useBotLanding(rows: ReadonlyArray<MessagesTimelineRow>, on: boolean) {
       before.rows,
       after,
       before.endedAt === null ? null : now - before.endedAt,
+      before.awaitingReply,
     );
     if (change.typingEntered) botTypingEntered();
     const arrived = change.arrived.at(-1);
@@ -58,6 +68,7 @@ function useBotLanding(rows: ReadonlyArray<MessagesTimelineRow>, on: boolean) {
       // Kept past the run's end: its interim lines can drop a commit after its typing row.
       places: typing ? botRowsOnScreen() : change.left.length > 0 ? null : before.places,
       endedAt: typing ? null : change.typingLeft ? now : before.endedAt,
+      awaitingReply: botAwaitingReply(before.rows, after, before.awaitingReply),
     };
   }, [rows, on]);
 }

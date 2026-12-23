@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   BOT_LANDING,
   BOT_LANDING_READABLE_MS,
+  botAwaitingReply,
   botLandingBlockDelayMs,
   botLandingChange,
   botLandingEnd,
@@ -47,6 +48,32 @@ describe("botLandingChange", () => {
     ).toEqual([["tell-1"], ["tell-2"], ["a1"]]);
     // Opening the chat on those same rows still moves nothing.
     expect(botLandingChange([], commits[3]!).arrived).toEqual([]);
+  });
+
+  it("lands a first line in whatever order it and its typing row arrive", () => {
+    const [old, asked, line]: BotLandingRow[] = [
+      reply("a0"),
+      { id: "u1", kind: "user" },
+      reply("tell-1"),
+    ];
+    const landed = (commits: readonly (readonly BotLandingRow[])[]) => {
+      let awaiting = false;
+      return commits.flatMap((after, index) => {
+        const before = commits[index - 1] ?? [];
+        const change = botLandingChange(before, after, null, awaiting);
+        awaiting = botAwaitingReply(before, after, awaiting);
+        return change.arrived;
+      });
+    };
+    const idle = [old!];
+    const sent = [old!, asked!];
+    const done = [old!, asked!, line!];
+    expect(landed([idle, sent, [...sent, typing], [...done, typing]])).toEqual(["tell-1"]);
+    expect(landed([idle, sent, [...done, typing]])).toEqual(["tell-1"]);
+    expect(landed([idle, sent, done, [...done, typing]])).toEqual(["tell-1"]);
+    // Opened on an unanswered message: what a sync then brings is history.
+    expect(landed([sent, [...done, typing]])).toEqual([]);
+    expect(landed([[], sent, done])).toEqual([]);
   });
 
   it("reports the reply and the run's end when they arrive together", () => {

@@ -46,7 +46,7 @@ export function botLandingBlockDelayMs(index: number, count: number): number {
 
 export interface BotLandingRow {
   readonly id: string;
-  readonly kind: "reply" | "typing" | "other";
+  readonly kind: "reply" | "typing" | "user" | "other";
 }
 
 /** A timeline row's part in a landing: a line sent through the bot's message tool is a reply too. */
@@ -55,6 +55,7 @@ export function botLandingKind(row: {
   readonly message?: { readonly role: string };
 }): BotLandingRow["kind"] {
   if (row.kind === "working") return "typing";
+  if (row.kind === "message" && row.message?.role === "user") return "user";
   return row.kind === "sent-message" ||
     (row.kind === "message" && row.message?.role === "assistant")
     ? "reply"
@@ -80,15 +81,15 @@ const NOTHING: BotLandingChange = {
 };
 
 /**
- * What changed between two renders of one chat's rows that should move. Opening or switching a
- * chat, paging history and a sync bringing several rows report nothing: only rows added at the
- * end, after a row both lists hold, while a run was live, and rows dropped as that run ends
- * (`runEndedMsAgo`: how long ago its typing row left, null while none has).
+ * What should move between two renders of one chat. Opening, switching, paging and a sync report
+ * nothing: only rows added at the end while a run was live or a message sent here awaits its answer
+ * (`awaitingReply`), and rows dropped as that run ends (`runEndedMsAgo`: since its typing row left).
  */
 export function botLandingChange(
   before: readonly BotLandingRow[],
   after: readonly BotLandingRow[],
   runEndedMsAgo: number | null = null,
+  awaitingReply = false,
 ): BotLandingChange {
   if (before.length === 0 || before === after) return NOTHING;
   const hadTyping = before.some((row) => row.kind === "typing");
@@ -101,7 +102,8 @@ export function botLandingChange(
   // Another chat, or history replaced under the reader.
   if (anchorIndex === -1) return NOTHING;
   const added = after.slice(anchorIndex + 1).filter((row) => row.kind !== "typing");
-  const live = hadTyping && added.length > 0 && added.length <= BOT_LANDING.maxLiveRows;
+  const live =
+    (hadTyping || awaitingReply) && added.length > 0 && added.length <= BOT_LANDING.maxLiveRows;
   const held = new Set(after.map((row) => row.id));
   const dropped = before.filter((row) => row.kind !== "typing" && !held.has(row.id));
   const settling =
@@ -116,6 +118,22 @@ export function botLandingChange(
     typingLeft: hadTyping && !hasTyping,
     typingEntered: !hadTyping && hasTyping,
   };
+}
+
+/**
+ * Whether the chat's newest row is a message the reader watched being sent. A bot's first line can
+ * arrive with its typing row, or before it, so the typing row alone can't say the run was watched.
+ */
+export function botAwaitingReply(
+  before: readonly BotLandingRow[],
+  after: readonly BotLandingRow[],
+  awaiting: boolean,
+): boolean {
+  const newest = after.findLast((row) => row.kind !== "typing");
+  if (newest?.kind !== "user" || before.length === 0) return false;
+  if (before.some((row) => row.id === newest.id)) return awaiting;
+  const anchor = before.findLast((row) => row.kind !== "typing");
+  return anchor !== undefined && after.some((row) => row.id === anchor.id);
 }
 
 /**
