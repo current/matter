@@ -20,7 +20,6 @@ import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { environmentThreadDetails, environmentThreadShells } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
-import { createSseReader } from "../phone/phoneCalls";
 import {
   isMatterBotsRequestError,
   matterBotsAtom,
@@ -34,9 +33,6 @@ import {
  * What the bots on each connected machine wait on the user for: the inbox the Mac's Needs you page
  * reads (`/api/mattr/native-bots/inbox`), kept live over its event stream.
  */
-
-// The stream carries a ping every 20 s: this long with nothing at all and it is dead.
-const SILENCE_MS = 60_000;
 
 interface HostInbox {
   /** The last read failed, so its cards may be old; its snoozes still hold. */
@@ -123,36 +119,25 @@ function followInbox(environmentId: EnvironmentId): () => void {
       setHost(environmentId, { stale: true, inbox });
     }
   };
-  const follow = async () => {
-    const response = await matterBotsStream(environmentId, `${BOT_INBOX_PATH}/events`, signal);
-    const reader = response.body?.getReader();
-    if (!reader) throw new Error("no_stream");
-    // No replay: what changed before the stream opened is read once it is open.
-    void read();
-    const cancel = () => void reader.cancel().catch(() => {});
-    signal.addEventListener("abort", cancel, { once: true });
-    const decoder = new TextDecoder();
-    const push = createSseReader(() => {
-      // Pings come in bursts (a run's end, its card, its reply): read once they settle.
-      clearTimeout(ping);
-      ping = setTimeout(() => void read(), 150);
+  const follow = (opened: () => void) =>
+    matterBotsStream(environmentId, `${BOT_INBOX_PATH}/events`, signal, {
+      opened: () => {
+        opened();
+        // No replay: what changed before the stream opened is read once it is open.
+        void read();
+      },
+      data: () => {
+        // Pings come in bursts (a run's end, its card, its reply): read once they settle.
+        clearTimeout(ping);
+        ping = setTimeout(() => void read(), 150);
+      },
     });
-    try {
-      for (;;) {
-        const silent = setTimeout(cancel, SILENCE_MS);
-        const { done, value } = await reader.read().finally(() => clearTimeout(silent));
-        if (done) return;
-        push(decoder.decode(value, { stream: true }));
-      }
-    } finally {
-      signal.removeEventListener("abort", cancel);
-    }
-  };
   void (async () => {
     for (let failures = 0; !signal.aborted;) {
       try {
-        await follow();
-        failures = 0;
+        await follow(() => {
+          failures = 0;
+        });
       } catch (error) {
         // An older Matter has no inbox: its bots' chats still say what they wait on.
         if (isMatterBotsRequestError(error) && error.status === 404) return;

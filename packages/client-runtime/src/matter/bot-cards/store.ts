@@ -126,10 +126,12 @@ export function createBotCardStore(transport: BotCardTransport): BotCardStore {
       try {
         await transport.events(signal, {
           // The stream has no replay: what changed before it opened is read once it is open.
-          opened: () => void readCards([...wanted], signal),
+          opened: () => {
+            failures = 0;
+            void readCards([...wanted], signal);
+          },
           data: onData,
         });
-        failures = 0;
       } catch {
         // Opened again below, like a stream that ended.
       }
