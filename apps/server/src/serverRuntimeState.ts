@@ -19,6 +19,8 @@ export const PersistedServerRuntimeState = Schema.Struct({
   version: Schema.Literal(1),
   pid: Schema.Int,
   ownerId: Schema.optional(Schema.String),
+  // Which server-owner.sqlite the owner holds, so a start beside a deleted one still sees it.
+  ownerLock: Schema.optional(Schema.String),
   host: Schema.optional(Schema.String),
   privateNetworkOnly: Schema.optional(Schema.Boolean),
   port: Schema.Int,
