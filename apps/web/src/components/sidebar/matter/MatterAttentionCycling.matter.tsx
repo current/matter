@@ -27,7 +27,7 @@ let cycleAttention: (() => void) | null = null;
 let startNewThread: (() => void) | null = null;
 
 /** Runs Thread: Next That Needs You, as the shortcut does. */
-export function runNextAttention(): void {
+function runNextAttention(): void {
   cycleAttention?.();
 }
 
