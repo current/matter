@@ -55,7 +55,7 @@ Our host for these pages, Cloudflare, can keep recovery copies for up to 30 days
 
 ## When you open a shared page
 
-We set no cookies there, use no analytics and keep no list of visitors. What you type or pick in a page stays in your browser and is gone when you close it. Cloudflare handles your request and sees your IP address, which is also used for a moment to stop floods of requests.
+We set no cookies there, use no analytics and keep no list of visitors. What you type or pick in a page stays in your browser and is gone when you close it. Cloudflare handles your request and sees your IP address, which is also used for a moment to stop floods of requests. Its traffic statistics count the web addresses that were opened, shared pages included.
 
 Anyone who has a link can open its page. Search engines are asked to leave these pages out.
 
@@ -65,11 +65,11 @@ We store what you write, the page's title and your email address if you give one
 
 ## Who else handles this
 
-Clerk for accounts, Google Cloud for the server and database behind Matter Connect, Cloudflare for tunnels and shared pages, and Apple and Google for notifications. We don't sell what we store or use it for advertising.
+Clerk for accounts, Google Cloud for the server and database behind Matter Connect, Cloudflare for tunnels, shared pages and the email that says your account is deleted, and Apple and Google for notifications. We don't sell what we store or use it for advertising.
 
 ## Deleting it
 
-Deleting your Matter account deletes your linked computers, tunnels, phones, notification settings and shared pages from our services. We keep the account's ID with the date it was deleted, so that the deletion can be repeated if an older copy of the data is ever restored. We keep your email address until the deletion is done, and remove it at most about a day later. Our logs and backups can hold parts of what was deleted for up to 30 days more. If an account was turned off for breaking the terms, we keep its ID so that it stays off.
+Deleting your Matter account deletes your linked computers, tunnels, phones, notification settings and shared pages from our services. We keep the account's ID with the date it was deleted, so that the deletion can be repeated if an older copy of the data is ever restored. We keep your email address until the deletion is done, so that we can write to you that it is, and remove it at most about a day later. Cloudflare sends that email and keeps a record of it, with your address, for about 31 days. If the email can't be delivered, your address can stay on Cloudflare's list of failed addresses for up to 7 days. Our logs and backups can hold parts of what was deleted for up to 30 days more. If an account was turned off for breaking the terms, we keep its ID so that it stays off.
 
 Unlinking a computer closes its tunnel. An entry that it was once linked goes after about 30 days.
 
