@@ -41,6 +41,12 @@ env:
   UPSTREAM: pingdotgg/t3code
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
+  # Matter Connect and shared pages. Builds carry them once these repo variables are set.
+  T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL }}
+  T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
+  T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE }}
+  T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+  MATTER_SHARE_URL: ${{ vars.MATTER_SHARE_URL }}
 
 jobs:
   plan:
