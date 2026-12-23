@@ -1575,6 +1575,10 @@ it.effect.each([
               historyUnavailable
                 ? Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId }))
                 : store.getTurnStartHistory(threadId, runIds),
+            getProviderSwitchHistory: (threadId, runIds) =>
+              historyUnavailable
+                ? Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId }))
+                : store.getProviderSwitchHistory(threadId, runIds),
           }),
         },
       );

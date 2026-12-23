@@ -7336,15 +7336,7 @@
   "d46256a7f892515a": "Tills jag stoppar den",
   "012f5991cad24934": ["Slutar ", ["when"]],
   "a8f0d888acf42fb5": "Alla med den här länken kan samarbeta i tråden tills den går ut eller du slutar dela.",
-  "73e370a9a3694058": [
-    "Användning, ",
-    ["provider"],
-    " ",
-    ["window"],
-    ", ",
-    ["percent"],
-    " % använt"
-  ],
+  "73e370a9a3694058": ["Användning, ", ["provider"], " ", ["window"], ", ", ["percent"], " % använt"],
   "dfedebf0c1998e27": [["percent"], " % använt · ", ["window"]],
   "8ea43bc41327ca5a": [["window"], ": ", ["percent"], " % använt"],
   "9343e0e150a50e17": "Klar, kvar i listan",
@@ -10492,11 +10484,7 @@
   "61c396b26e6ebaec": "Inaktiv i",
   "8823e5b177b9231c": "På flera datorer",
   "52e8500f9b37553d": "Tillämpar värdena ovan på alla berörda datorer.",
-  "f6cb96b2c26f1fe4": [
-    "Inställningarna för automatisk arkivering skiljer sig på ",
-    ["machines"],
-    "."
-  ],
+  "f6cb96b2c26f1fe4": ["Inställningarna för automatisk arkivering skiljer sig på ", ["machines"], "."],
   "310456ae2877362e": "Tillämpa inställningar för automatisk arkivering",
   "989bddf20b6d1e9d": "Blandat: Projektets utcheckningar använder olika värden.",
   "12cab378f8028c61": "Blandat: Datorerna använder olika värden.",

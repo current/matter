@@ -5,6 +5,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
@@ -247,6 +248,8 @@ it("resolves an unloaded thread with its icon and the correct destination", asyn
 it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm" }])(
   "opens a thread on $name as a read through the link",
   async ({ linkedId }) => {
+    // Matter opens threads beside the chat only on wide windows.
+    await page.viewport(1280, 800);
     const { registry } = setup();
     using _registry = { [Symbol.dispose]: () => registry.dispose() };
     registry.set(

@@ -80,7 +80,7 @@ function harness(bots: readonly MatterBot[] = roster) {
           run: { id, threadId: input.threadId },
         } as unknown as Threads.ThreadManagementSendResult;
       }),
-    hasReceipt: (id) => Effect.succeed(runs.has(`run:${id}`)),
+    hasAcceptedReceipt: (id) => Effect.succeed(runs.has(`run:${id}`)),
     getThreadRecords: (id) =>
       Effect.succeed({ runs: [...projections.values()].filter((r) => r.threadId === id) } as never),
     getProjectThreadRecords: (_target, _fields, filter) =>

@@ -9036,11 +9036,7 @@
   "8241200f5c4b2a64": "Não é possível incluir no ZIP",
   "6dddf11a4e37a71c": "E-mail Bot está desligado",
   "99ceaa130fccaae7": "Não foi possível carregar e-mail",
-  "b36f25fae430ffc8": [
-    "Ative o Bot Email em Configurações → Complementos na máquina que roda ",
-    ["name"],
-    "."
-  ],
+  "b36f25fae430ffc8": ["Ative o Bot Email em Configurações → Complementos na máquina que roda ", ["name"], "."],
   "d2a72b43384939f9": "Sem Caixa de Entrada",
   "d167c829b9d95d35": "[\"Dê uma caixa de entrada a \", [\"name\"], \" na aba E-mail do Matter no seu computador.\"]",
   "87b9a691320a0874": "E-mail",

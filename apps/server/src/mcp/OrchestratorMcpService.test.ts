@@ -1853,7 +1853,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             wrapThreads: (real) =>
               ThreadManagementService.ThreadManagementService.of({
                 ...real,
-                hasReceipt: () => Effect.succeed(false),
+                hasAcceptedReceipt: () => Effect.succeed(false),
                 assertProviderInstanceEnabled: () => Effect.void,
                 isProviderInstanceEnabledForProject: () => Effect.succeed(true),
                 getThreadRecords: (threadId) =>
@@ -1968,7 +1968,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             wrapThreads: (real) =>
               ThreadManagementService.ThreadManagementService.of({
                 ...real,
-                hasReceipt: () => Effect.succeed(false),
+                hasAcceptedReceipt: () => Effect.succeed(false),
                 assertProviderInstanceEnabled: () => Effect.void,
                 isProviderInstanceEnabledForProject: () => Effect.succeed(true),
                 getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
@@ -2601,7 +2601,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               wrapThreads: (real) =>
                 ThreadManagementService.ThreadManagementService.of({
                   ...real,
-                  hasReceipt: () => Effect.succeed(false),
+                  hasAcceptedReceipt: () => Effect.succeed(false),
                   getThreadRecords: (threadId) =>
                     Effect.succeed(
                       threadId === parentThreadId
@@ -2742,7 +2742,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               wrapThreads: (real) =>
                 ThreadManagementService.ThreadManagementService.of({
                   ...real,
-                  hasReceipt: () => Effect.succeed(false),
+                  hasAcceptedReceipt: () => Effect.succeed(false),
                   getThreadRecords: (threadId) =>
                     Effect.succeed(
                       threadId === parentThreadId
@@ -2853,7 +2853,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({
                     ...real,
-                    hasReceipt: () => Effect.succeed(false),
+                    hasAcceptedReceipt: () => Effect.succeed(false),
                     getThreadRecords: (threadId) =>
                       Effect.succeed(
                         threadId === parentThreadId
@@ -2961,7 +2961,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({
                     ...real,
-                    hasReceipt: () => Effect.succeed(false),
+                    hasAcceptedReceipt: () => Effect.succeed(false),
                     getThreadRecords: (threadId) =>
                       Effect.succeed(
                         threadId === parentThreadId
@@ -3094,7 +3094,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           NodeServices.layer,
           NodeCrypto.layer,
           Layer.mock(ThreadManagementService.ThreadManagementService)({
-            hasReceipt: () => Effect.succeed(false),
+            hasAcceptedReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
               Effect.succeed(
                 threadId === parentThreadId
@@ -3318,7 +3318,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             wrapThreads: (real) =>
               ThreadManagementService.ThreadManagementService.of({
                 ...real,
-                hasReceipt: () => Effect.succeed(false),
+                hasAcceptedReceipt: () => Effect.succeed(false),
                 getThreadRecords: (threadId) =>
                   Effect.succeed(
                     threadId === parentThreadId
@@ -3411,7 +3411,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               wrapThreads: (real) =>
                 ThreadManagementService.ThreadManagementService.of({
                   ...real,
-                  hasReceipt: () => Effect.succeed(false),
+                  hasAcceptedReceipt: () => Effect.succeed(false),
                   getThreadRecords: (threadId) =>
                     Effect.succeed(
                       threadId === parentThreadId ? parentProjection([]) : childProjection,
@@ -3547,7 +3547,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                 providerInstanceId: selection.instanceId,
                 modelSelection: selection,
               }),
-            hasReceipt: () => Ref.get(accepted),
+            hasAcceptedReceipt: () => Ref.get(accepted),
             isProviderInstanceEnabledForProject: ({ projectId: checkedProject, instanceId }) => {
               assert.equal(checkedProject, destinationId);
               return Ref.get(everyCandidateDisabled).pipe(
@@ -4185,7 +4185,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({
                     ...real,
-                    hasReceipt: () => Effect.succeed(false),
+                    hasAcceptedReceipt: () => Effect.succeed(false),
                     assertProviderInstanceEnabled: () => Effect.void,
                     isProviderInstanceEnabledForProject: () => Effect.succeed(true),
                     getThreadRecords: (threadId) =>
@@ -4903,7 +4903,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({
                     ...real,
-                    hasReceipt: () => Effect.succeed("retry" in testCase),
+                    hasAcceptedReceipt: () => Effect.succeed("retry" in testCase),
                     // A retry replays the child the first attempt committed (Matter delegation).
                     getThreadShell: (threadId) =>
                       Effect.succeed({
@@ -5008,7 +5008,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               wrapThreads: (real) =>
                 ThreadManagementService.ThreadManagementService.of({
                   ...real,
-                  hasReceipt: () => Effect.succeed(false),
+                  hasAcceptedReceipt: () => Effect.succeed(false),
                   assertProviderInstanceEnabled: () => Effect.void,
                   getThreadRecords: (threadId) =>
                     Effect.succeed(

@@ -231,6 +231,8 @@ it("waits for the title lookup before showing a transfer whose thread has no she
 });
 
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
+  // Matter opens threads beside the chat only on wide windows.
+  await page.viewport(1280, 800);
   setup();
   const projection = makeThreadProjectionFixture();
   const childId = ThreadId.make("omitted-child");
