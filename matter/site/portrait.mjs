@@ -51,6 +51,8 @@ try {
     const page = await first(scheme, 1600, 1100, 1.5);
     const clip = await page.evaluate(() => {
       for (const part of document.querySelectorAll(".top, .first .say")) part.style.opacity = 0;
+      // See-through, so the picture has no edge of its own on the page.
+      document.documentElement.style.background = "transparent";
       const box = document.querySelector(".first .slot").getBoundingClientRect();
       const side = box.width * 1.75;
       return {
@@ -60,7 +62,7 @@ try {
         height: side,
       };
     });
-    await sharp(await page.screenshot({ clip }))
+    await sharp(await page.screenshot({ clip, omitBackground: true }))
       .resize({ width: 1200 })
       .webp({ quality: 84 })
       .toFile(NodePath.join(here, `images/cube-${scheme}.webp`));
