@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Matter: your coding agents, side by side on a Mac</title>
+    <meta
+      name="description"
+      content="Matter is a Mac app for running Claude Code, Codex, Cursor and your other coding agents side by side, on the subscriptions you already pay for."
+    />
+    <link rel="canonical" href="https://matter.pm/" />
+    <meta name="theme-color" content="#f4f4f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://matter.pm/" />
+    <meta property="og:title" content="Matter: your coding agents, side by side on a Mac" />
+    <meta
+      property="og:description"
+      content="A Mac app for running Claude Code, Codex, Cursor and your other coding agents side by side, on the subscriptions you already pay for."
+    />
+    <meta property="og:image" content="https://matter.pm/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Matter cube with the app inside its cutout" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="preload"
+      href="{{asset:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{asset:site.js}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="top">
+      <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+      <nav aria-label="Links">
+        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+        <a href="{{repo}}/releases">Releases</a>
+        <a href="{{repo}}">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="first">
+        <div class="say">
+          <h1>Run your coding agents side by side.</h1>
+          <p>
+            Matter is a Mac app for Claude Code, Codex, Cursor and the other agents on your machine.
+            It uses the subscriptions you already pay for.
+          </p>
+          {{install}}
+          <p class="note">
+            For Apple silicon and macOS 13 or later. The code is on
+            <a href="{{repo}}">GitHub</a>.
+          </p>
+        </div>
+        <div class="slot" data-cube>{{poster}}</div>
+      </section>
+
+      <section class="faces" aria-label="What it does">
+        <article>
+          <div class="say">
+            <h2>Threads that need you come first</h2>
+            <p>
+              Questions, approvals and failed runs wait at the top of the sidebar.
+              <kbd>⌘⇧U</kbd> jumps to the next one.
+            </p>
+          </div>
+          <figure data-cube>
+            {{picture:needs-you|Matter with a chat open. Its agent asks where sign-in sessions
+            should live, with three lettered answers, and the sidebar lists that chat under Needs
+            you.}}
+          </figure>
+        </article>
+        <article>
+          <div class="say">
+            <h2>Work spreads over every account you have</h2>
+            <p>
+              Ask for subagents and they go to all the accounts you’re signed in to, starting with
+              the ones that have the most usage to spend before their limits reset. You can leave an
+              account out.
+            </p>
+          </div>
+          <figure data-cube>
+            {{picture:agents|Four subagents at work on one review, on Claude, Codex and Cursor. The
+            status bar shows how much of each account’s limit is left.}}
+          </figure>
+        </article>
+        <article>
+          <div class="say">
+            <h2>You can approve from the notch</h2>
+            <p>
+              The Mac’s notch shows what your agents are doing. Hover over it to allow or deny a
+              request without leaving the app you’re in. Matter offers it during setup.
+            </p>
+          </div>
+          <figure data-cube>
+            {{picture:notch|The Mac’s notch, open, with Deny and Allow for a command an agent wants
+            to run and two more agents working below.}}
+          </figure>
+        </article>
+        <article>
+          <div class="say">
+            <h2>Bots remember what they’re working on</h2>
+            <p>
+              Give one a name, a job and a computer to run on. It keeps its own memory and can work
+              on a schedule, or when a page, an inbox or a webhook changes. Bots are an add-on, off
+              until you turn them on.
+            </p>
+          </div>
+          <figure data-cube>
+            {{picture:bot|A chat with a bot called Rex, which reports on the pull requests left
+            before a release.}}
+          </figure>
+        </article>
+        <article>
+          <div class="say">
+            <h2>Agents can draw the screens first</h2>
+            <p>
+              Matter Design is a canvas beside your chats. Agents draw frames that you can edit and
+              comment on, and you can hand one to a coding thread. It’s an add-on too, in beta.
+            </p>
+          </div>
+          <figure data-cube>
+            {{picture:design|Three phone screens for a marina booking app on the design canvas,
+            beside the chat that drew them.}}
+          </figure>
+        </article>
+        <article>
+          <div class="say">
+            <h2>Answer from your phone</h2>
+            <p>
+              Pair any browser with the machine that runs Matter and carry on from there. There’s an
+              iPhone and iPad app in preview, which you
+              <a href="{{repo}}/blob/main/docs/build-from-source.md#iphone-and-ipad"
+                >build yourself</a
+              >
+              with a Mac and Xcode.
+            </p>
+          </div>
+          <figure data-cube>
+            {{picture:phone|Matter in a phone’s browser, once with a question to answer and once
+            with a command to approve.}}
+          </figure>
+        </article>
+      </section>
+
+      <section class="install" id="install">
+        <div class="say">
+          <h2>Install Matter</h2>
+          {{install}}
+          <dl>
+            <div>
+              <dt>What you need</dt>
+              <dd>
+                A Mac with Apple silicon on macOS 13 or later, and at least one coding agent
+                installed and signed in.
+              </dd>
+            </div>
+            <div>
+              <dt>What it runs</dt>
+              <dd>
+                Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code,
+                fx and any <a href="{{repo}}/blob/main/docs/user/providers-acp.md">ACP agent</a>,
+                through their own sign-ins.
+              </dd>
+            </div>
+            <div>
+              <dt>What it sends</dt>
+              <dd>
+                Matter sends no analytics or crash reports. This page has no trackers or cookies.
+              </dd>
+            </div>
+            <div>
+              <dt>If you download it by hand</dt>
+              <dd>
+                Matter is signed with its own certificate and isn’t notarized by Apple. Homebrew
+                clears the quarantine flag for you. With the DMG from
+                <a href="{{repo}}/releases">releases</a>, clear it yourself before the first launch:
+                <code class="line">xattr -dr com.apple.quarantine /Applications/Matter.app</code>
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <div class="slot" data-cube>{{poster:end}}</div>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More">
+        <a href="{{repo}}">GitHub</a>
+        <a href="{{repo}}/releases">Releases</a>
+        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+        <a href="{{repo}}/issues">Issues</a>
+        <a href="{{repo}}/blob/main/.github/SECURITY.md">Security</a>
+        <a href="{{repo}}/blob/main/LICENSE">MIT license</a>
+      </nav>
+      <p>Made by <a href="https://christopherdahl.com/about">Christopher Dahl</a>.</p>
+      <p class="small">
+        Matter is an unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>
+        and is not affiliated with or endorsed by its makers.
+      </p>
+    </footer>
+  </body>
+</html>
