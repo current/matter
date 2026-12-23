@@ -10996,6 +10996,8 @@
   "baae238d32303934": "Sin definir",
   "b92a84939d1cf2c3": "Sí",
   "09915a7d6b8b23f4": "No",
+  "8206d9936e4091b1": "Puede que el calendario ya lo tenga. Compruébalo antes de volver a añadirlo.",
+  "0458d54a85e07585": ["No se pudo añadir: ", ["reason"]],
   "88874189a2026920": "No se pudo cargar esta tarjeta.",
   "f9ce424a178350ff": "Puede que ya se haya enviado. Compruébalo antes de volver a enviarlo.",
   "8919a0ddccb3ec90": ["No se pudo enviar: ", ["reason"]],

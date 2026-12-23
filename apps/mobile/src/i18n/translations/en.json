@@ -10504,6 +10504,8 @@
   "baae238d32303934": "Not set",
   "b92a84939d1cf2c3": "Yes",
   "09915a7d6b8b23f4": "No",
+  "8206d9936e4091b1": "The calendar may already have it. Check before you add it again.",
+  "0458d54a85e07585": ["Couldn’t add: ", ["reason"]],
   "88874189a2026920": "Couldn’t load this card.",
   "f9ce424a178350ff": "This may have gone out. Check before you send it again.",
   "8919a0ddccb3ec90": ["Couldn’t send: ", ["reason"]],

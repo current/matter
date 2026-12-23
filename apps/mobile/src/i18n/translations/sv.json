@@ -10756,6 +10756,8 @@
   "baae238d32303934": "Inte angivet",
   "b92a84939d1cf2c3": "Ja",
   "09915a7d6b8b23f4": "Nej",
+  "8206d9936e4091b1": "Kalendern kan redan ha den. Kontrollera innan du lägger till den igen.",
+  "0458d54a85e07585": ["Kunde inte lägga till: ", ["reason"]],
   "88874189a2026920": "Det gick inte att läsa in kortet.",
   "f9ce424a178350ff": "Det här kan ha skickats. Kontrollera innan du skickar det igen.",
   "8919a0ddccb3ec90": ["Det gick inte att skicka: ", ["reason"]],
