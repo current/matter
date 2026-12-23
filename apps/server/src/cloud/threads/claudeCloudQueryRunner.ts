@@ -792,6 +792,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         }
         if (turnActive) binding = { ...binding, skipToResult: true };
       }),
+      // Its servers run in the container, which closing this reader leaves alone.
+      hasListeningServer: Effect.succeed(false),
       close: Effect.suspend(() => {
         if (closed) return Effect.void;
         closed = true;

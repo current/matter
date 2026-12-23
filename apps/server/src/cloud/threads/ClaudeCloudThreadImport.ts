@@ -269,20 +269,17 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
         },
       ],
     });
-    yield* runtimes.upsert(
-      {
-        threadId,
-        providerName: driver,
-        providerInstanceId,
-        adapterKey: driver,
-        runtimeMode,
-        status: "stopped",
-        lastSeenAt: DateTime.formatIso(updatedAt),
-        resumeCursor: { threadId, resume: nativeThreadId },
-        runtimePayload: {},
-      },
-      { onConflict: "ignore" },
-    );
+    yield* runtimes.upsert({
+      threadId,
+      providerName: driver,
+      providerInstanceId,
+      adapterKey: driver,
+      runtimeMode,
+      status: "stopped",
+      lastSeenAt: DateTime.formatIso(updatedAt),
+      resumeCursor: { threadId, resume: nativeThreadId },
+      runtimePayload: {},
+    });
     if (prompt !== null) yield* backend.takePrompt({ threadId, ...prompt });
     return threadId;
   });
