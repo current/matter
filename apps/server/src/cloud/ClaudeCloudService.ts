@@ -1,6 +1,7 @@
 import {
   type AddonRuntimeStatus,
   CLAUDE_CLOUD_ADDON_ID,
+  CLAUDE_CLOUD_DRIVER_KIND,
   type ClaudeCloudAccountStatus,
   type ClaudeCloudAddonSettings,
   type ClaudeCloudBlocker,
@@ -60,6 +61,7 @@ import {
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import { disallowedDriverReason } from "../policy/managedProviders.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import { withoutMatterAdditions } from "./claudeCloudTranscript.ts";
@@ -366,6 +368,11 @@ export const make = Effect.gen(function* () {
     ReadonlyMap<string, { readonly status: ClaudeCloudAccountStatus; readonly at: number }>
   >(new Map());
 
+  /** An administrator's policy outranks the add-on's switch, and is read once at startup. */
+  const blocked = disallowedDriverReason(serverSettings.managedPolicy, CLAUDE_CLOUD_DRIVER_KIND);
+  const isOn =
+    blocked === undefined ? addons.isEnabled(CLAUDE_CLOUD_ADDON_ID) : Effect.succeed(false);
+
   // Read synchronously when a provider session starts, so it is kept current here.
   let snapshot: { enabled: boolean; settings: ClaudeCloudAddonSettings } = {
     enabled: false,
@@ -377,7 +384,7 @@ export const make = Effect.gen(function* () {
   );
   const refreshSnapshot = Effect.gen(function* () {
     snapshot = {
-      enabled: yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID),
+      enabled: yield* isOn,
       settings: yield* readSettings,
     };
   });
@@ -400,8 +407,8 @@ export const make = Effect.gen(function* () {
   );
 
   const requireEnabled = Effect.gen(function* () {
-    if (!(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID))) {
-      return yield* fail("addon_disabled", DISABLED_MESSAGE);
+    if (!(yield* isOn)) {
+      return yield* fail("addon_disabled", blocked ?? DISABLED_MESSAGE);
     }
     return yield* readSettings;
   });
@@ -779,7 +786,7 @@ export const make = Effect.gen(function* () {
     readonly projectId?: ProjectId;
     readonly cwd?: string;
   }) {
-    const enabled = yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID);
+    const enabled = yield* isOn;
     const settings = yield* readSettings;
     if (!enabled) {
       return {
@@ -1185,7 +1192,7 @@ export const make = Effect.gen(function* () {
 
   const currentSettings = Effect.gen(function* () {
     return {
-      enabled: yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID),
+      enabled: yield* isOn,
       settings: yield* readSettings,
     };
   });
@@ -1199,12 +1206,14 @@ export const make = Effect.gen(function* () {
     ).pipe(Effect.map((sessions) => sessions.some((session) => session.id === sessionId)));
 
   const agentToolsListed = Effect.gen(function* () {
-    if (!(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID))) return false;
+    if (!(yield* isOn)) return false;
     return (yield* readSettings).agentDelegationMode !== "off";
   });
 
   // Never probes the CLI here: this runs whenever a client loads the add-on list.
   const addonStatus = Effect.gen(function* () {
+    if (blocked !== undefined)
+      return { kind: "error", detail: blocked } satisfies AddonRuntimeStatus;
     const accounts = [...(yield* Ref.get(accountCache)).values()].map((entry) => entry.status);
     if (accounts.length === 0) {
       return {

@@ -136,7 +136,10 @@ function AddonRow({
       onReconnect={onReconnect}
     />
   ) : manifest.id === "claude-cloud" ? (
-    <ClaudeCloudAddonSettings canWrite={canWrite} />
+    // Its status says why when an administrator's policy keeps it off.
+    state.status.kind === "error" ? null : (
+      <ClaudeCloudAddonSettings canWrite={canWrite} />
+    )
   ) : manifest.id === "aside" ? (
     <AsideAddonSettings
       canWrite={canWrite}
