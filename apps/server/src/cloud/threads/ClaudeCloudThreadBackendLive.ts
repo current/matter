@@ -269,7 +269,7 @@ const make = Effect.gen(function* () {
             ),
           ),
     owesUnarchive: outbox.owesUnarchive,
-    keepSession: outbox.drop,
+    dropOwed: outbox.drop,
     forgetThread,
     bindingOf: (sessionId) => {
       const nativeThreadId = claudeCloudNativeThreadOf(sessionId);

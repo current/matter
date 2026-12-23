@@ -67,6 +67,8 @@ const fail = (code: ClaudeCloudErrorCode, message: string) =>
 
 /** Statuses that may read differently a moment later; any other 4xx is Claude's final word. */
 const PASSING_STATUSES: ReadonlySet<number> = new Set([401, 408, 409, 425, 429]);
+/** Final for a message, but about the account or a lock: what is owed is still tried again. */
+const LIFTING_STATUSES: ReadonlySet<number> = new Set([402, 403, 423]);
 
 const refusal = (status: number, message: string) =>
   status >= 400 && status < 500 && !PASSING_STATUSES.has(status)
@@ -74,7 +76,7 @@ const refusal = (status: number, message: string) =>
         new ClaudeCloudService.ClaudeCloudError({
           code: "invalid_request",
           message,
-          refused: true,
+          ...(LIFTING_STATUSES.has(status) ? {} : { refused: true }),
         }),
       )
     : fail("api_unavailable", message);
@@ -591,7 +593,8 @@ export const make = Effect.gen(function* () {
   ) {
     const creds = yield* resolveCredentials(account, false);
     let response = yield* executeGet(creds, urlPath, urlParams);
-    if (response.status === 401) {
+    // Another sign-in may have been stored since; a 403 can be the old one's.
+    if (response.status === 401 || response.status === 403) {
       const reloaded = yield* resolveCredentials(account, true);
       response = yield* executeGet(reloaded, urlPath, urlParams);
       if (response.status === 401) {
@@ -685,7 +688,8 @@ export const make = Effect.gen(function* () {
   ) {
     const creds = yield* resolveCredentials(account, false);
     let response = yield* executePost(creds, urlPath, body, options?.method);
-    if (response.status === 401) {
+    // Another sign-in may have been stored since; a 403 can be the old one's.
+    if (response.status === 401 || response.status === 403) {
       const reloaded = yield* resolveCredentials(account, true);
       response = yield* executePost(reloaded, urlPath, body, options?.method);
       if (response.status === 401) {

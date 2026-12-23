@@ -707,8 +707,9 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (outcome._tag === "Failure") {
           failures += 1;
           const { code } = outcome.failure;
-          const mayPass = code === "not_found" || code === "invalid_request";
-          if (FINAL_ERRORS.has(code) && (!mayPass || failures > 3)) {
+          // The session works on whatever a read is told, so only one that is gone ends the turn.
+          const mayPass = code === "invalid_request" || (code === "not_found" && failures <= 3);
+          if (FINAL_ERRORS.has(code) && !mayPass) {
             yield* save;
             yield* Queue.fail(messages, toRunnerError("read")(outcome.failure));
             return;
@@ -1298,7 +1299,11 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     forkSession: () =>
       unsupported("forkSession", "Claude Cloud can't fork a session; Matter hands the chat over."),
     hasConversation: (nativeThreadId) =>
-      options.backend.pipe(
+      Effect.suspend(() => {
+        const starting = launches.get(nativeThreadId);
+        return starting === undefined ? Effect.void : Deferred.await(starting);
+      }).pipe(
+        Effect.andThen(options.backend),
         Effect.mapError(toRunnerError("hasConversation")),
         Effect.flatMap((backend) => backend.readBinding(nativeThreadId)),
         // A launch that was cut off holds nothing yet, so its message has to be sent again.

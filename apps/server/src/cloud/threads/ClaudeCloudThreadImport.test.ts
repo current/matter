@@ -70,10 +70,12 @@ const chat = Effect.fnUntraced(function* (input: {
   };
   const dispatched: Array<string> = [];
   const taken: Array<string> = [];
+  const dropped: Array<string> = [];
   // oxlint-disable t3code/no-mock-soup-in-tests -- what claude.ai shows and what the thread is told are under test; a real thread needs a cloud session
   const layers = Layer.mergeAll(
     Layer.mock(ClaudeCloudService.ClaudeCloudService)({}),
     Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
+      setArchived: () => Effect.void,
       listEventsAfter: () =>
         Effect.succeed({
           events: [
@@ -124,7 +126,7 @@ const chat = Effect.fnUntraced(function* (input: {
     archiveLater: () => Effect.void,
     unarchiveLater: () => Effect.void,
     owesUnarchive: () => input.owesUnarchive === true,
-    keepSession: () => Effect.void,
+    dropOwed: (id) => Effect.sync(() => void dropped.push(id)),
     forgetThread: () => Effect.void,
   }).pipe(Effect.provide(layers));
   const seen = (session: Partial<ClaudeCloudRemoteSession>) =>
@@ -138,7 +140,7 @@ const chat = Effect.fnUntraced(function* (input: {
         ...session,
       } as ClaudeCloudRemoteSession)
       .pipe(Effect.andThen(TestClock.adjust("1 second")));
-  return { seen, dispatched, taken };
+  return { imports, sessionId, seen, dispatched, taken, dropped };
 });
 
 /** What claude.ai can do to a session: rename it, write to it, archive it. */
@@ -174,5 +176,14 @@ it.effect("keeps an unarchived chat open while claude.ai still has to be told", 
   Effect.gen(function* () {
     const { dispatched } = yield* change({ name: "owed", instanceId: CLOUD, owesUnarchive: true });
     expect(dispatched).toEqual(["thread.metadata.update"]);
+  }),
+);
+
+it.effect("archiving a chat lets go of an unarchive claude.ai was still to be told about", () =>
+  Effect.gen(function* () {
+    const input = { name: "again", instanceId: CLOUD, owesUnarchive: true };
+    const { imports, sessionId, dropped } = yield* chat(input);
+    yield* imports.setArchived(sessionId, true);
+    expect(dropped).toEqual([sessionId]);
   }),
 );
