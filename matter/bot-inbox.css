@@ -304,8 +304,7 @@ html[data-matter-native]
   > [data-mbc-button="quiet"] {
   margin-inline-start: 0;
   padding-inline: 12px;
-  background: var(--mbc-push);
-  box-shadow: var(--mbc-push-ring);
+  background: var(--mbc-second);
   color: var(--mq-ink);
 }
 /* A runtime question's choices are the Questions card's lettered rows, so they take its inks. */

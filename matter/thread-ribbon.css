@@ -6,11 +6,9 @@
 [data-matter-ribbon],
 [data-matter-whisper-row],
 [data-matter-frosted] {
-  --mr-chip: color-mix(in srgb, var(--foreground) 3.5%, transparent);
-  --mr-chip-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
-  --mr-chip-strong: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mr-chip: var(--mk-btn-second);
+  --mr-chip-hover: var(--mk-btn-second-hover);
   --mr-line: color-mix(in srgb, var(--foreground) 9%, transparent);
-  --mr-line-hover: color-mix(in srgb, var(--foreground) 14%, transparent);
   --mr-text: color-mix(in srgb, var(--foreground) 86%, transparent);
   --mr-muted: var(--muted-foreground);
   --mr-row-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -159,7 +157,8 @@
   }
 }
 
-/* Every chip: the reused control's group (split button) or lone button becomes one 26px chip. */
+/* Every chip: the reused control's group (split button) or lone button becomes one 26px secondary
+   button (kit-buttons.css). */
 [data-matter-ribbon-kind] > :is([role="group"], button),
 [data-matter-ribbon-chip] {
   display: inline-flex;
@@ -167,8 +166,8 @@
   height: 26px;
   min-height: 26px;
   overflow: hidden;
-  border: 1px solid var(--mr-line);
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: var(--mk-btn-r-md);
   background-color: var(--mr-chip);
   box-shadow: none;
   color: var(--mr-text);
@@ -177,24 +176,13 @@
   white-space: nowrap;
   transition:
     background-color 120ms ease,
-    border-color 120ms ease,
     translate 120ms ease;
-}
-
-[data-matter-ribbon-kind] > :is([role="group"], button):hover,
-[data-matter-ribbon-chip]:hover,
-[data-matter-ribbon-chip][data-popup-open] {
-  border-color: var(--mr-line-hover);
 }
 
 [data-matter-ribbon-kind] > button:hover,
 [data-matter-ribbon-chip]:hover,
 [data-matter-ribbon-chip][data-popup-open] {
   background-color: var(--mr-chip-hover);
-}
-
-[data-matter-ribbon-kind="git"] > :is([role="group"], button) {
-  background-color: var(--mr-chip-strong);
 }
 
 [data-matter-ribbon-kind] :is(button, [role="group"])::before {

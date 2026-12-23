@@ -1183,7 +1183,7 @@ html[data-matter-native]
    Toolbar chips: one Mac toolbar button for page headers, list toolbars and Settings' back
    ====================================================================================== */
 
-/* The kit's fill and hairline at the toolbar's height (--mla-chip-h, set per toolbar). Surfaces
+/* The secondary button (kit-buttons.css) at the toolbar's height (--mla-chip-h, set per toolbar). Surfaces
    join these lists by their own hooks; their area files keep only size and type: page headers and
    list toolbars in native-pages.css, the drill-in pages' back chip in native-settings-4.css. */
 html[data-matter-native]
@@ -1206,9 +1206,9 @@ html[data-matter-native]
   header
   > [data-slot="button"][data-variant="ghost"],
 html[data-matter-native] .mla-pane-back {
-  border: 1px solid var(--mk-line);
-  border-radius: var(--mk-radius-control);
-  background: var(--mk-fill);
+  border: 1px solid transparent;
+  border-radius: var(--mk-btn-r-md);
+  background: var(--mk-btn-second);
   box-shadow: none;
   color: color-mix(in srgb, var(--foreground) 86%, transparent);
 }
@@ -1232,7 +1232,7 @@ html[data-matter-native]
   header
   > [data-slot="button"][data-variant="ghost"]:hover,
 html[data-matter-native] .mla-pane-back:hover {
-  background: var(--mk-fill-hover);
+  background: var(--mk-btn-second-hover);
   color: var(--foreground);
 }
 html[data-matter-native]
@@ -1255,9 +1255,9 @@ html[data-matter-native]
   header
   > [data-slot="button"][data-variant="ghost"]:focus-visible,
 html[data-matter-native] .mla-pane-back:focus-visible {
-  border-color: var(--mk-field-focus);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--mk-field-ring);
+  outline: 2px solid var(--mk-btn-ring);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 /* ======================================================================================

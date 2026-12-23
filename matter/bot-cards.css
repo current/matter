@@ -1,6 +1,6 @@
 /* Cards a native Matter Bot posts in its chat (apps/web/src/components/bots/matter/cards/).
    One card surface at the bubble's width: kind glyph and title, a status pill, the body, and push
-   buttons with the accent default. Choice rows reuse the Questions card's lettered rows and the
+   buttons with an ink default. Choice rows reuse the Questions card's lettered rows and the
    checklist the Plan card's to-do rows (questions-plan.css), so the card declares their --mq-*
    inks too. Product and place details open in a dialog outside the card, so `data-mbc-detail`
    shares its tokens. Nothing animates at rest. */
@@ -29,16 +29,10 @@
   --mq-green: #0f9f6e;
   /* Words in a status colour take the theme's darker inks in light mode, for 4.5:1 on the wells. */
   --mq-green-ink: var(--success-foreground, #047857);
-  --mq-link-ink: var(--info-foreground, #1d4ed8);
+  --mq-link-ink: var(--info-foreground);
   --mq-warning-ink: var(--mk-warning-ink, #9a5200);
   --mq-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --mbc-push: var(--mla-push, #ffffff);
-  --mbc-push-ring: var(
-    --mla-button-ring,
-    0 0 0 0.5px rgb(0 0 0 / 14%),
-    0 1px 1.5px rgb(20 22 30 / 9%)
-  );
-  --mbc-accent: var(--mla-accent-fill, var(--mk-accent, var(--primary)));
+  --mbc-second: var(--mk-btn-second, var(--secondary));
   --mbc-danger: var(--mk-btn-danger, var(--destructive));
 }
 
@@ -123,12 +117,6 @@
   --mq-ink-3: color-mix(in srgb, var(--foreground) 56%, transparent);
   --mq-idle: color-mix(in srgb, var(--foreground) 34%, transparent);
   --mq-idle-ink: color-mix(in srgb, var(--background) 72%, transparent);
-  --mbc-push: var(--mla-push, #2a2a2a);
-  --mbc-push-ring: var(
-    --mla-button-ring,
-    inset 0 0.5px 0 rgb(255 255 255 / 8%),
-    0 0 0 0.5px rgb(0 0 0 / 50%)
-  );
 }
 
 /* Custom themes keep their own surfaces. */
@@ -846,16 +834,16 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   gap: 6px;
 }
 
+/* The same button as everywhere (kit-buttons.css), read through its tokens. */
 [data-mbc-button] {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 28px;
   align-items: center;
   justify-content: center;
   gap: 4px;
   padding-inline: 12px;
-  border-radius: 6px;
-  background: var(--mbc-push);
-  box-shadow: var(--mbc-push-ring);
+  border-radius: var(--mk-btn-r-md, 7px);
+  background: var(--mbc-second);
   color: var(--mq-ink);
   font-size: 13px;
   font-weight: 500;
@@ -865,62 +853,57 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   cursor: pointer;
 }
 
+[data-mbc-button]:hover:not(:disabled) {
+  background: var(--mk-btn-second-hover);
+}
+
 [data-mbc-button]:active:not(:disabled) {
-  background: color-mix(in srgb, var(--mbc-push) 86%, var(--foreground));
+  background: var(--mk-btn-second-press);
 }
 
 [data-mbc-button]:focus-visible {
-  outline: 2px solid var(--mla-focus, var(--ring));
-  outline-offset: 1px;
+  outline: 2px solid var(--mk-btn-ring, var(--ring));
+  outline-offset: 2px;
 }
 
 [data-mbc-button]:disabled {
   cursor: default;
-  opacity: 0.5;
-}
-
-[data-mbc-button]:is([data-mbc-button="primary"], [data-mbc-button="danger"]):disabled {
-  background: var(--mq-idle);
-  box-shadow: none;
-  color: var(--mq-idle-ink);
-  opacity: 1;
+  opacity: var(--mk-btn-disabled, 0.45);
 }
 
 [data-mbc-button][aria-busy="true"] {
   cursor: progress;
 }
 
-[data-mbc-button="primary"],
-[data-mbc-button="danger"] {
-  box-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 18%),
-    0 0 0 0.5px rgb(0 0 0 / 12%),
-    0 1px 1px rgb(0 0 0 / 10%);
-  color: #fff;
+[data-mbc-button="primary"] {
+  background: var(--mk-btn-primary, var(--primary));
+  color: var(--mk-btn-primary-ink, var(--primary-foreground));
 }
 
-[data-mbc-button="primary"] {
-  background: var(--mbc-accent);
-  color: var(--mk-accent-ink, #fff);
+[data-mbc-button="primary"]:hover:not(:disabled) {
+  background: var(--mk-btn-primary-hover);
+}
+
+[data-mbc-button="primary"]:active:not(:disabled) {
+  background: var(--mk-btn-primary-press);
 }
 
 [data-mbc-button="danger"] {
   background: var(--mbc-danger);
+  color: #fff;
 }
 
-/* Darker only, so white words gain contrast while held. */
-[data-mbc-button="primary"]:active:not(:disabled) {
-  background: color-mix(in srgb, var(--mbc-accent) 84%, black);
+[data-mbc-button="danger"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--mbc-danger) 90%, black);
 }
 
 [data-mbc-button="danger"]:active:not(:disabled) {
-  background: color-mix(in srgb, var(--mbc-danger) 84%, black);
+  background: color-mix(in oklab, var(--mbc-danger) 80%, black);
 }
 
 [data-mbc-button="quiet"] {
   padding-inline: 8px;
   background: transparent;
-  box-shadow: none;
   color: var(--mq-ink-2);
 }
 
@@ -940,8 +923,12 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 }
 
 [data-mbc-button="quiet"]:hover:not(:disabled) {
-  background: var(--mq-quiet);
+  background: var(--mk-btn-quiet-hover, var(--mq-quiet));
   color: var(--mq-ink);
+}
+
+[data-mbc-button="quiet"]:active:not(:disabled) {
+  background: var(--mk-btn-quiet-press, var(--mq-quiet));
 }
 
 [data-mbc-button] svg {
@@ -2489,7 +2476,8 @@ button[data-mbc-row-title] {
 }
 
 [data-mbc-row-end][data-inline] [data-mbc-button] {
-  height: 24px;
+  min-height: 24px;
+  border-radius: var(--mk-btn-r-sm, 6px);
 }
 
 [data-mbc-stock="in"] {
@@ -2817,10 +2805,8 @@ button[data-mbc-row-title] {
   justify-content: center;
   border: 0;
   border-radius: 50%;
-  background: var(--mbc-push);
-  box-shadow:
-    var(--mbc-push-ring),
-    0 2px 8px rgb(0 0 0 / 16%);
+  background: var(--popover);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
   color: var(--mq-ink);
   cursor: pointer;
   translate: 0 -50%;
@@ -3054,7 +3040,7 @@ button[data-mbc-row-title] {
 
 /* A destructive row action is a push button with red words, never a bare word. */
 [data-mbc-button][data-mbc-ink="danger"] {
-  color: var(--destructive-foreground, #b42318);
+  color: var(--mk-btn-danger-ink, var(--destructive-foreground));
 }
 
 /* Narrow: the line takes the full width and the actions share the source line, at its end. */
