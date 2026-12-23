@@ -1,9 +1,12 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
+import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useNowMinuteMs } from "../../../../lib/clock";
+import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
@@ -73,7 +76,9 @@ export function BarSettingsHero(props: {
             remaining: window.remaining,
             label: window.label,
           };
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const percent = tightest ? Math.round(tightest.remaining) : null;
+  const displayed = percent !== null ? usageLimitDisplayPercent(percent, showUsed) : null;
   // As Settings → Battery: a limit nearly spent turns the meter and its words red.
   const alarm = percent !== null && percent <= 5;
   const usageTone = alarm
@@ -106,28 +111,29 @@ export function BarSettingsHero(props: {
       </HeroCard>
       <HeroCard
         label={
-          tightest && percent !== null
-            ? gt`Usage, ${{ provider: tightest.title }} ${{ window: tightest.label }}, ${{ percent }}% left`
+          tightest && displayed !== null
+            ? showUsed
+              ? gt`Usage, ${{ provider: tightest.title }} ${{ window: tightest.label }}, ${{ percent: displayed }}% used`
+              : gt`Usage, ${{ provider: tightest.title }} ${{ window: tightest.label }}, ${{ percent: displayed }}% left`
             : gt`Usage`
         }
         onPress={props.onUsage}
         glyph={<MRowTile icon={{ name: "gauge.with.dots.needle.33percent", tile: usageTone }} />}
         title={gt`Usage`}
       >
-        {tightest && percent !== null ? (
+        {tightest && displayed !== null ? (
           <View style={styles.meter}>
             <MText
               variant="subheadline"
               color={alarm ? "errorInk" : "secondaryInk"}
               numberOfLines={1}
             >
-              {gt`${{ percent }}% left · ${{ window: tightest.label }}`}
+              {showUsed
+                ? gt`${{ percent: displayed }}% used · ${{ window: tightest.label }}`
+                : gt`${{ percent: displayed }}% left · ${{ window: tightest.label }}`}
             </MText>
             {/* An empty capacity gauge draws no fill at all; a red sliver keeps the alarm visible. */}
-            <UsageGauge
-              value={Math.max(tightest.remaining / 100, alarm ? 0.03 : 0)}
-              color={usageTone}
-            />
+            <UsageGauge value={Math.max(displayed / 100, alarm ? 0.03 : 0)} color={usageTone} />
           </View>
         ) : (
           <MText variant="subheadline" color="secondaryInk" numberOfLines={1}>

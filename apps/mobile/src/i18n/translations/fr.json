@@ -15952,6 +15952,15 @@
   "da447eb5a8e36976": [["count"], " machines"],
   "2582f60c0e16c6eb": "Associez-en un pour commencer",
   "50fda1e6903217ad": [["connected"], " connectés"],
+  "73e370a9a3694058": [
+    "Utilisation, ",
+    ["provider"],
+    " ",
+    ["window"],
+    ", ",
+    ["percent"],
+    " % utilisé"
+  ],
   "b58dbd26ede7619f": [
     "Utilisation, ",
     ["provider"],
@@ -15961,6 +15970,7 @@
     ["percent"],
     " % restant"
   ],
+  "dfedebf0c1998e27": [["percent"], " % utilisé · ", ["window"]],
   "0207e48fc129b0fe": [["percent"], " % restant · ", ["window"]],
   "709d054cbd1ad272": "Aucune limite signalée",
   "c4955b010c0c6a0a": "Déconnecté",
@@ -17535,6 +17545,7 @@
   "c3e9aa9e318e8d3c": "Demander",
   "bd622984417f7728": "Vous pouvez lire cette discussion sans y répondre.",
   "d6d74bc9626fd748": "Arrêter et insérer la transcription",
+  "8ea43bc41327ca5a": [["window"], " : ", ["percent"], " % utilisé"],
   "6544c8e57f38fae1": [["window"], ": ", ["percent"], "% restants"],
   "dc2dba10a4ff852d": [["percent"], "% restants"],
   "00080621ce71e9ba": "Ce modèle ne peut pas s’exécuter pour le moment. Choisissez-en un autre dans le menu +.",

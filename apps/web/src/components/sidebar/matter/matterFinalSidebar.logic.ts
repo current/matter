@@ -3,6 +3,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-band";
 import { compactAge, type MatterListFilter } from "@t3tools/client-runtime/matter/timeline-feed";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+import { remainingPercent } from "@t3tools/shared/usageLimits";
 import type {
   ProviderDriverKind,
   ServerProvider,
@@ -118,6 +119,7 @@ export interface MatterUsageMeter {
   readonly accountName: string;
   readonly windowLabel: string;
   readonly usedPercent: number;
+  readonly remainingPercent: number;
   readonly resetsAt: string | null;
 }
 
@@ -156,6 +158,7 @@ export function pickUsageMeters(
       accountName: provider.displayName ?? provider.instanceId,
       windowLabel: shortWindowLabel(window),
       usedPercent: Math.round(Math.max(0, Math.min(100, window.usedPercent))),
+      remainingPercent: remainingPercent(window),
       resetsAt: window.resetsAt ?? null,
     };
     const current = byDriver.get(provider.driver);

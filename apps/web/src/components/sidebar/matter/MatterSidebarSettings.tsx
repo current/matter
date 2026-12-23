@@ -1,5 +1,7 @@
+import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
 
+import { useClientSettings } from "../../../hooks/useSettings";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingResetButton, SettingsRow } from "../../settings/settingsLayout";
@@ -75,6 +77,7 @@ export function MatterSidebarSettings() {
 /** Which providers' limits the Timeline footer and the status bar show; saved on this device. */
 function MatterUsageMetersSetting() {
   const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const searchableSetting = useSearchableSetting();
   const [hidden, setHidden] = useMatterHiddenUsageMeters();
   const primaryId = usePrimaryEnvironmentId();
@@ -131,7 +134,9 @@ function MatterUsageMetersSetting() {
                     {meter.providerName}
                   </span>
                   <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
-                    {gt`${{ percent: meter.usedPercent }}% used`}
+                    {showUsed
+                      ? gt`${{ used: usageLimitDisplayPercent(meter.remainingPercent, true) }}% used`
+                      : gt`${{ remaining: meter.remainingPercent }}% left`}
                   </span>
                 </label>
               </li>

@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { codexFeedbackNotice } from "@t3tools/client-runtime/state/threads";
 import type { UsageLimitsReport } from "@t3tools/contracts";
 import { formatDateTimeShort } from "@t3tools/shared/usageFormat";
-import { remainingPercent } from "@t3tools/shared/usageLimits";
+import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ import {
 } from "react-native";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
+import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { voiceInputAtom } from "../../../voice-input/VoiceInputProvider";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -143,6 +144,7 @@ function UsageLimitsPanel(props: {
 }) {
   const gt = useGT();
   const tint = useMatterTint();
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   return (
     <ComposerSurface radius={NOTICE_RADIUS} clip>
       <View style={styles.usageHeader}>
@@ -167,11 +169,16 @@ function UsageLimitsPanel(props: {
             </MText>
             {account.limits.windows.map((window) => {
               const left = remainingPercent(window);
+              const displayed = usageLimitDisplayPercent(left, showUsed);
               return (
                 <View
                   key={window.id}
                   accessible
-                  accessibilityLabel={gt`${{ window: window.label }}: ${{ percent: left }}% left`}
+                  accessibilityLabel={
+                    showUsed
+                      ? gt`${{ window: window.label }}: ${{ percent: displayed }}% used`
+                      : gt`${{ window: window.label }}: ${{ percent: displayed }}% left`
+                  }
                   style={styles.window}
                 >
                   <View style={styles.windowLine}>
@@ -179,7 +186,9 @@ function UsageLimitsPanel(props: {
                       {window.label}
                     </MText>
                     <MText variant="subheadline" color="secondaryLabel" tabular>
-                      {gt`${{ percent: left }}% left`}
+                      {showUsed
+                        ? gt`${{ used: displayed }}% used`
+                        : gt`${{ percent: displayed }}% left`}
                     </MText>
                   </View>
                   <View style={styles.track}>
@@ -187,7 +196,7 @@ function UsageLimitsPanel(props: {
                       style={[
                         styles.bar,
                         {
-                          width: `${left}%`,
+                          width: `${displayed}%`,
                           backgroundColor: left <= 10 ? MatterColors.red : tint,
                         },
                       ]}

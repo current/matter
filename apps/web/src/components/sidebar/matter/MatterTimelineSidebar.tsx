@@ -6,6 +6,7 @@ import {
   type EnvironmentId,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
@@ -23,6 +24,7 @@ import {
 import { openCommandPalette } from "../../../commandPaletteBus";
 import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
+import { useClientSettings } from "../../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { observeResize } from "../../../lib/observeResize";
 import { readLocalApi } from "../../../localApi";
@@ -140,7 +142,11 @@ import {
   useMatterPinnedDrag,
 } from "./MatterSidebarActions.matter";
 import { warmThreadOnPress } from "./matterThreadPressPrefetch";
-import { MatterUsagePopover, usageAccountsFor } from "./MatterUsagePopover.matter";
+import {
+  MatterUsagePopover,
+  usageAccountsFor,
+  useMatterUsageAmount,
+} from "./MatterUsagePopover.matter";
 import { useMatterSettledShelf } from "./useMatterSettledShelf";
 import { JumpHintBadge } from "../SidebarThreadRow";
 import {
@@ -1292,17 +1298,29 @@ function TimelineSection({
   );
 }
 
-function meterTip(meter: MatterUsageMeter, nowMs: number, gt: GT, spoken = false): string {
+function meterTip(
+  meter: MatterUsageMeter,
+  nowMs: number,
+  gt: GT,
+  showUsed: boolean,
+  spoken = false,
+): string {
   const tone = usageMeterTone(meter.usedPercent);
-  const used =
-    tone === "critical"
-      ? gt`${{ percent: meter.usedPercent }}% used, at the limit`
+  const displayed = usageLimitDisplayPercent(meter.remainingPercent, showUsed);
+  const amount = showUsed
+    ? tone === "critical"
+      ? gt`${{ percent: displayed }}% used, at the limit`
       : tone === "warn"
-        ? gt`${{ percent: meter.usedPercent }}% used, close to the limit`
-        : gt`${{ percent: meter.usedPercent }}% used`;
+        ? gt`${{ percent: displayed }}% used, close to the limit`
+        : gt`${{ used: displayed }}% used`
+    : tone === "critical"
+      ? gt`${{ percent: displayed }}% left, at the limit`
+      : tone === "warn"
+        ? gt`${{ percent: displayed }}% left, close to the limit`
+        : gt`${{ remaining: displayed }}% left`;
   const soon = formatResetLabel(meter.resetsAt, nowMs);
   const window = spoken ? meter.windowLabel : compactWindowLabel(meter.windowLabel);
-  const head = `${meter.accountName} · ${window} · ${used}`;
+  const head = `${meter.accountName} · ${window} · ${amount}`;
   return soon === null ? head : `${head} · ${gt`Resets in ${{ duration: soon }}`}`;
 }
 
@@ -1319,6 +1337,8 @@ function TimelineMeters({
   onOpen: () => void;
 }) {
   const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const amount = useMatterUsageAmount();
   if (meters.length === 0) return null;
   return (
     <div
@@ -1329,13 +1349,14 @@ function TimelineMeters({
     >
       {meters.map((meter) => {
         const accounts = usageAccountsFor(providers, meter);
+        const displayed = usageLimitDisplayPercent(meter.remainingPercent, showUsed);
         const button = (
           <button
             type="button"
             className="mts-m"
             onClick={accounts.length === 0 ? onOpen : undefined}
             data-tone={usageMeterTone(meter.usedPercent)}
-            aria-label={meterTip(meter, nowMs, gt, true)}
+            aria-label={meterTip(meter, nowMs, gt, showUsed, true)}
           >
             <span className="mts-mh">
               <span
@@ -1344,10 +1365,10 @@ function TimelineMeters({
               >
                 <MatterProviderMark driver={meter.driver} />
               </span>
-              <span className="mts-v">{`${meter.usedPercent}%`}</span>
+              <span className="mts-v">{amount(meter.remainingPercent)}</span>
             </span>
             <span className="mts-tr" aria-hidden>
-              <i style={{ width: `${meter.usedPercent}%` }} />
+              <i style={{ width: `${displayed}%` }} />
             </span>
           </button>
         );

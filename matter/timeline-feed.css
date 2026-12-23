@@ -469,8 +469,14 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
 
 .mts.mlf .mlf-use-row .mts-v {
   margin-left: 0;
+  min-width: 0;
+  overflow: hidden;
+  /* Where "20% left" does not fit, "left" wraps out of sight whole rather than cut. */
+  height: 16px;
   color: var(--mts-secondary);
   font-weight: 500;
+  line-height: 16px;
+  white-space: normal;
 }
 
 .mts.mlf .mlf-use-row .mts-m[data-tone="warn"] .mts-v {

@@ -1979,6 +1979,8 @@
   "10836f7feddfb797": "Wyczyść token dostępu",
   "108bb034afad3a27": "Rozpoczęto pobieranie",
   "109296f30d34cfe4": [["percent"], "% zastosowanego, blisko granicy"],
+  "7a14c73617a58e4e": ["zostało ", ["percent"], "%, limit osiągnięty"],
+  "538e9d9e7b071154": ["zostało ", ["percent"], "%, blisko limitu"],
   "1092c889f2a46b79": "Serwer Matter używany przez Voice Mode jest zbyt stary, by przeszukiwać Voice Library.",
   "1095158b49511ce9": "Serce",
   "109d9b2e249f0b3b": "Nie udało się zaktualizować części wątków",
@@ -7367,6 +7369,7 @@
   "3cb1a4d010cef23f": "Odrzucone",
   "3cb31c997484d8aa": "Wiadomość",
   "3cb49a7ca4675258": [["account"], " ", ["limit"], " granica ", ["percent"], "% zastosowanego"],
+  "149cfe3c4e215303": [["account"], " ", ["limit"], ": zostało ", ["percent"], "% limitu"],
   "3cbac41eddac50a5": "Monitor",
   "3cbbd60df20d4944": "Wybierz ikonę projektu",
   "3cc17a9a8be985ae": ["Zainstaluj ", ["version"]],
@@ -10280,6 +10283,16 @@
     ["account"],
     ")"
   ],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    ": zostało ",
+    ["percent"],
+    "% (",
+    ["account"],
+    ")"
+  ],
   "5244241e89e12045": ["Proponuj ", ["label"], " przy dodawaniu lub publikowaniu projektu"],
   "52447dffbd086522": "Klienty ACP bez obsługi HTTP mogą korzystać z serwerów uruchamianych poleceniem oraz z serwerów z aktywnym logowaniem dostępnych przez bramę MCP w Matter. Pomijają pozostałe serwery z adresem URL.",
   "5247616dc4bf5c38": "Wyłączone",
@@ -10419,7 +10432,6 @@
   "532f189465c76de7": "Kapsle do małych",
   "5330d83faeb09d76": "Zresetuj umiejętności w menu slash do domyślnych",
   "5333882d6c788a59": "Pliki motywów potrzebują obiektu kolorów.",
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% zastosowanego"],
   "5336769920b17487": "Tablet",
   "5337073bb273b25b": [
     "Ponownie zezwolić temu botowi i jego procedurom na edycję „",
@@ -16128,6 +16140,8 @@
   "7f312331e19e4fea": "Transkrypcja na żywo przestała odpowiadać.",
   "7f34034643453512": "Odpowiedzi się zmieniły. Przed ponowną próbą sprawdź ostatnią aktywność.",
   "7f3c96fb0cbe0533": ["Reset o ", ["time"]],
+  "7a394a97cf7b831e": "użyto",
+  "5e206ced69aaa900": "pozostało",
   "7f3e5dff6c93e8de": "Pokaż czat",
   "7f41fb98a9af99b6": [
     "Nie można odczytać zapisanych zasobów ",

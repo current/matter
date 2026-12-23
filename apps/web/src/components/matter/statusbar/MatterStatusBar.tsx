@@ -12,6 +12,7 @@ import {
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
 import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
+import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GitBranchIcon, PhoneIcon, TriangleAlertIcon } from "lucide-react";
@@ -31,6 +32,7 @@ import { useComposerDraftStore } from "../../../composerDraftStore";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useNowMinute } from "../../../hooks/useNowMinute";
+import { useClientSettings } from "../../../hooks/useSettings";
 import { selectActiveRightPanel, useRightPanelStore } from "../../../rightPanelStore";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import {
@@ -67,6 +69,7 @@ import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
 import { GearGlyph } from "../../sidebar/matter/MatterTimelineIcons";
 import {
   MatterUsagePopover,
+  useMatterUsageAmount,
   usageAccountsFor,
 } from "../../sidebar/matter/MatterUsagePopover.matter";
 import { pickUsageMeters } from "../../sidebar/matter/matterFinalSidebar.logic";
@@ -402,7 +405,9 @@ function ContextItem({
       label={gt`Context window ${{ percent }}% full`}
       open={!leaving && openKey === threadKey}
       onOpenChange={(next) => setOpenKey(next ? threadKey : null)}
-      trigger={<Meter label={gt`Context`} percent={percent} hold={leaving} />}
+      trigger={
+        <Meter label={gt`Context`} percent={percent} tone={percentTone(percent)} hold={leaving} />
+      }
     >
       <div className="msb-pop-pad">
         <ThreadDetailsContext usage={activeUsage} />
@@ -411,10 +416,13 @@ function ContextItem({
   );
 }
 
-function MeterTrack({ percent }: { percent: number }) {
+function MeterTrack({ percent, tone }: { percent: number; tone: "warn" | "critical" | undefined }) {
   return (
-    <span className="msb-tr" data-tone={percentTone(percent)} aria-hidden>
-      <i style={{ transform: `scaleX(${percent / 100})` }} />
+    <span className="msb-tr" data-tone={tone} aria-hidden>
+      {/* A spent limit has nothing left to draw; a sliver keeps its red in view. */}
+      <i
+        style={{ transform: `scaleX(${Math.max(percent / 100, tone === "critical" ? 0.1 : 0)})` }}
+      />
     </span>
   );
 }
@@ -423,23 +431,22 @@ function Meter({
   label,
   mark,
   percent,
+  tone,
+  text = `${percent}%`,
   hold = false,
 }: {
   label: string;
   mark?: ReactElement;
   percent: number;
+  text?: string;
+  tone: "warn" | "critical" | undefined;
   hold?: boolean;
 }) {
   return (
     <>
       {mark ?? <span className="msb-q">{label}</span>}
-      <MeterTrack percent={percent} />
-      <MatterLiveText
-        className="msb-t"
-        data-tone={percentTone(percent)}
-        text={`${percent}%`}
-        hold={hold}
-      />
+      <MeterTrack percent={percent} tone={tone} />
+      <MatterLiveText className="msb-t" data-tone={tone} text={text} hold={hold} />
     </>
   );
 }
@@ -956,14 +963,21 @@ function UsageMeterSlot({
   onOpenUsage: () => void;
 }) {
   const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const amount = useMatterUsageAmount();
   const [kept, setKept] = useState(meter);
   if (!leaving && kept !== meter) setKept(meter);
   const shown = leaving ? kept : meter;
-  const label = gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: shown.usedPercent }}% used (${{ account: shown.accountName }})`;
+  const displayed = usageLimitDisplayPercent(shown.remainingPercent, showUsed);
+  const label = showUsed
+    ? gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: displayed }}% used (${{ account: shown.accountName }})`
+    : gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: displayed }}% left (${{ account: shown.accountName }})`;
   const content = (
     <Meter
       label={shown.providerName}
-      percent={shown.usedPercent}
+      percent={displayed}
+      tone={percentTone(shown.usedPercent)}
+      text={amount(shown.remainingPercent)}
       hold={leaving}
       mark={
         <span className="msb-mark">

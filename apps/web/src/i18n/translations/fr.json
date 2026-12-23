@@ -1893,6 +1893,8 @@
   "10836f7feddfb797": "Effacer le jeton d’accès",
   "108bb034afad3a27": "Téléchargement lancé",
   "109296f30d34cfe4": [["percent"], "% utilisés, presque à la limite"],
+  "7a14c73617a58e4e": [["percent"], " % restant, limite atteinte"],
+  "538e9d9e7b071154": [["percent"], " % restant, presque à la limite"],
   "1092c889f2a46b79": "Le serveur Matter utilisé par Voice Mode est trop ancien pour rechercher dans la Voice Library.",
   "1095158b49511ce9": "Cœur",
   "109d9b2e249f0b3b": "Certains fils n’ont pas pu être mis à jour",
@@ -7083,6 +7085,7 @@
   "3cb1a4d010cef23f": "Ignoré",
   "3cb31c997484d8aa": "Message",
   "3cb49a7ca4675258": [["account"], " ", ["limit"], " utilisé à ", ["percent"], "%"],
+  "149cfe3c4e215303": [["account"], " ", ["limit"], " : ", ["percent"], " % restant"],
   "3cbac41eddac50a5": "Moniteur",
   "3cbbd60df20d4944": "Choisir l’icône du projet",
   "3cc17a9a8be985ae": ["Installer ", ["version"]],
@@ -9816,6 +9819,16 @@
     ["account"],
     ")"
   ],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    " : ",
+    ["percent"],
+    " % restant (",
+    ["account"],
+    ")"
+  ],
   "5244241e89e12045": ["Proposer ", ["label"], " lors de l’ajout ou de la publication d’un projet"],
   "52447dffbd086522": "Les clients ACP sans prise en charge de HTTP peuvent utiliser les serveurs lancés par commande et les serveurs authentifiés accessibles via la passerelle MCP de Matter. Ils ignorent les autres serveurs définis par URL.",
   "5247616dc4bf5c38": "Désactivé",
@@ -9948,7 +9961,6 @@
   "532f189465c76de7": "Petites capitales",
   "5330d83faeb09d76": "Réinitialiser les skills dans le menu slash à la valeur par défaut",
   "5333882d6c788a59": "Les fichiers de thème doivent avoir un objet colors.",
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% utilisés"],
   "5336769920b17487": "Tablette",
   "5337073bb273b25b": [
     "Autoriser à nouveau ce bot et ses routines à modifier « ",
@@ -15360,6 +15372,8 @@
   "7f312331e19e4fea": "La transcription en direct ne répond plus.",
   "7f34034643453512": "Les réponses ont changé. Consultez l’activité récente avant de réessayer.",
   "7f3c96fb0cbe0533": ["Réinitialisation ", ["time"]],
+  "7a394a97cf7b831e": "utilisé",
+  "5e206ced69aaa900": "restant",
   "7f3e5dff6c93e8de": "Afficher la discussion",
   "7f41fb98a9af99b6": [
     "Impossible de lire ",
