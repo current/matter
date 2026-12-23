@@ -36,6 +36,14 @@ node matter/ui-shot.mjs --stop
 
 The desktop pictures use a 780-point window, so the cube shows the app at about its real size. `shoot.mjs agents` takes only that picture. `shoot.mjs --reuse` converts the last ones again.
 
+## The side by side page
+
+`src/sidebyside/` is a front page of its own, at `/?v=sidebyside`: black-and-white photographs with one amber thing in each. `photos.json` holds every crop, its levels and the one patch that keeps its colour. The originals aren't in the repository; with a folder of them, `node matter/site/src/sidebyside/art.mjs <folder> [name]` writes `art/` again.
+
+Where a photograph and the page line up (the lane ropes, the oars, the bird's line, the parcel), the CSS measures in `cqw` or percentages of the picture, so a new crop needs those numbers read again.
+
+`node matter/site/build.mjs --one-file` also writes the page as one file, `.t3/site-sidebyside/matter-sidebyside.html`.
+
 ## Put it online
 
 It runs as static assets on Cloudflare Workers, which is free for a site like this. `matter.pm` has to be a zone in the Cloudflare account you sign in to.

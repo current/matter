@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "../../packages/shared/src/matterMark.ts";
+import { buildSideBySide } from "./src/sidebyside/page.mjs";
 
 // The page at matter.pm: "a" the cube, "b" the conversation, "c" one sentence.
 const FRONT = "a";
@@ -121,6 +122,21 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
 }
+buildSideBySide({
+  file: (name, bytes) => {
+    const { name: stem, ext } = NodePath.parse(name);
+    const url = `/assets/${stem}.${hash(bytes).digest("hex").slice(0, 10)}${ext}`;
+    NodeFS.writeFileSync(NodePath.join(dist, url), bytes);
+    return url;
+  },
+  fill,
+  write,
+  allow: (css) => styles.add(`'sha256-${hash(css).digest("base64")}'`),
+  geist: NodeFS.readFileSync(NodePath.join(root, geist)),
+  copy: read("src/copy.js").toString(),
+  favicon: read("public/favicon.svg"),
+  oneFile: process.argv.includes("--one-file"),
+});
 write("404", page(read("src/404.html").toString(), "site.css"));
 
 const [marked] = NodeFS.globSync(
@@ -159,6 +175,7 @@ if (process.argv.includes("--serve")) {
     ".svg": "image/svg+xml",
     ".png": "image/png",
     ".webp": "image/webp",
+    ".avif": "image/avif",
     ".woff2": "font/woff2",
     ".txt": "text/plain; charset=utf-8",
     ".xml": "application/xml",
