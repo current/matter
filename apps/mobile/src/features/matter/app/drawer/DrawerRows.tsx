@@ -1042,9 +1042,12 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
   const { actionSet, act } = props;
   // VoiceOver reaches what a long press offers through the rotor.
   const accessibilityActions = actionSet
-    ? [...actionSet.leading, ...actionSet.trailing].flatMap((action) =>
-        action.menu ? [] : [{ name: action.id, label: action.label }],
-      )
+    ? [
+        { name: "activate" },
+        ...[...actionSet.leading, ...actionSet.trailing].flatMap((action) =>
+          action.menu ? [] : [{ name: action.id, label: action.label }],
+        ),
+      ]
     : undefined;
   const margin = chatPillMargin(props.edge);
   // Without a second line the title centres in the row, which keeps its height.
@@ -1078,7 +1081,11 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
             : undefined
       }
       accessibilityActions={accessibilityActions}
-      onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+      onAccessibilityAction={(event) =>
+        event.nativeEvent.actionName === "activate"
+          ? props.onOpen(props.entry)
+          : act(event.nativeEvent.actionName)
+      }
       onPressIn={() => {
         if (!props.selecting) preloadChat(item.ref);
       }}
@@ -1258,7 +1265,11 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
       accessibilityLabel={accessibilityLabel}
       accessibilityState={props.selected ? { selected: true } : undefined}
       accessibilityActions={accessibilityActions}
-      onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+      onAccessibilityAction={(event) =>
+        event.nativeEvent.actionName === "activate"
+          ? props.onOpen(props.entry)
+          : act(event.nativeEvent.actionName)
+      }
       actions={[
         {
           id: "select-thread",

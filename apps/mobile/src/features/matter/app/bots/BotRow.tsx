@@ -162,7 +162,10 @@ export function BotRow(props: {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={role ?? undefined}
-      accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
+      accessibilityActions={[
+        { name: "activate" },
+        ...menu.map((item) => ({ name: item.id, label: item.title })),
+      ]}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={menu.map((item) => ({ ...item, imageColor }))}
       title={handle ? `${bot.name} ${handle}` : bot.name}

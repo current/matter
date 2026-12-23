@@ -411,7 +411,10 @@ function CrewCard(props: {
         .filter(Boolean)
         .join(", ")}
       accessibilityHint={bot.lastLine ?? undefined}
-      accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
+      accessibilityActions={[
+        { name: "activate" },
+        ...menu.map((item) => ({ name: item.id, label: item.title })),
+      ]}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={menu.map((item) => ({ ...item, imageColor }))}
       title={bot.name}
