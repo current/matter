@@ -39,7 +39,7 @@ export function useMatterAccountMarkSetting() {
 }
 
 /** Colors for extra accounts without an accent of their own, in the order they are listed. */
-const EXTRA_ACCOUNT_COLORS = ["#4f8ff7", "#a35cf0", "#2fb47c", "#e0a030", "#e0507a"] as const;
+const EXTRA_ACCOUNT_COLORS = ["#a35cf0", "#2fb47c", "#e0a030", "#e0507a", "#4f8ff7"] as const;
 
 interface AccountEntry {
   readonly instanceId: string;
