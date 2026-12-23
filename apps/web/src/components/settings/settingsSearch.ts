@@ -826,6 +826,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["model picker multi account indicator badge provider"],
   },
   {
+    id: "matter-dictation-glow",
+    title: msg("Dictation glow"),
+    to: "/settings/appearance",
+    searchTerms: ["voice microphone dictate composer waveform dithered pixels listening"],
+  },
+  {
     id: "matter-gooey-voice",
     title: msg("Gooey voice button"),
     to: "/settings/appearance",

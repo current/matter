@@ -1,0 +1,67 @@
+/* Dictation glow (MatterDictationGlow.matter.tsx): light inside the composer card, under its words
+   and buttons. The light is dimmer behind the two button clusters, and quiet inks step up to the
+   text colour while it shows, so both stay readable over full-level colour. */
+
+[data-matter-dictation-glow] {
+  mask-image: linear-gradient(
+    to right,
+    rgb(0 0 0 / 38%) min(110px, 24%),
+    #000 min(280px, 44%),
+    #000 calc(100% - min(380px, 52%)),
+    rgb(0 0 0 / 38%) calc(100% - min(200px, 34%))
+  );
+  transition: opacity 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Between Stop and the transcript the light sinks to a dim ember along the edge. */
+[data-matter-dictation-glow="settled"] {
+  opacity: 0.75;
+}
+
+[data-matter-dictating] {
+  --mc-icon: var(--foreground);
+  --mc-text: var(--foreground);
+  --mc-placeholder: var(--foreground);
+  --mc-tray: var(--foreground);
+  --muted-foreground: var(--foreground);
+}
+
+[data-matter-dictating] [data-matter-dictation-cancel] {
+  color: var(--foreground);
+}
+
+/* A bot chat's buttons are circles in a well, so its cancel is one too. */
+html
+  [data-matter-bot-presentation]
+  [data-matter-composer]
+  [data-chat-composer-footer]
+  button[data-matter-dictation-cancel] {
+  width: var(--mbp-circle);
+  height: var(--mbp-circle);
+  border-radius: 999px;
+  background-color: var(--mbp-well);
+
+  &:hover {
+    background-color: var(--mbp-well-hover);
+  }
+}
+
+[data-matter-dictation-cancel] {
+  transition:
+    opacity 160ms ease-out,
+    scale 160ms ease-out;
+}
+
+@starting-style {
+  [data-matter-dictation-cancel] {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-dictation-glow],
+  [data-matter-dictation-cancel] {
+    transition: none;
+  }
+}

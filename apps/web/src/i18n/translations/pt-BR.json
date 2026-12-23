@@ -30856,5 +30856,12 @@
   "03a0fba4ba071078": "arquivos alterados diff tokens usados tempo resumo",
   "e2f428241c12f53a": "Mostra abaixo da resposta os arquivos que um turno concluído alterou e os tokens que ele usou. Clique nos arquivos para ver o diff desse turno.",
   "b844114f33955082": "Redefinir “Alterações após cada turno” para o padrão",
-  "722da9d9164ed50c": "Alterações após cada turno"
+  "722da9d9164ed50c": "Alterações após cada turno",
+  "00305f5d8de99b40": "Ouvindo…",
+  "b212e45c727e87ec": "Brilho",
+  "e57b489a50819a61": "Pontilhado",
+  "b338e289c884d4af": "Desativado",
+  "fe60c53f4648c9c4": "Luz que sobe na caixa de mensagem com sua voz enquanto você dita. Desativado mostra a pequena forma de onda acima dela.",
+  "6cdef3b4c73db1ce": "Restaurar o brilho do ditado para o padrão",
+  "20195442b4e5b9fe": "Brilho do ditado"
 }

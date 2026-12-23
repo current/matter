@@ -30630,5 +30630,12 @@
   "03a0fba4ba071078": "ändrade filer diff använda tokens tid sammanfattning",
   "e2f428241c12f53a": "Visar under svaret vilka filer en slutförd omgång ändrade och hur många tokens den använde. Klicka på filerna för att se omgångens diff.",
   "b844114f33955082": "Återställ ”Ändringar efter varje omgång” till standard",
-  "722da9d9164ed50c": "Ändringar efter varje omgång"
+  "722da9d9164ed50c": "Ändringar efter varje omgång",
+  "00305f5d8de99b40": "Lyssnar…",
+  "b212e45c727e87ec": "Glöd",
+  "e57b489a50819a61": "Rastrerad",
+  "b338e289c884d4af": "Av",
+  "fe60c53f4648c9c4": "Ljus som stiger i meddelandefältet med din röst när du dikterar. Av visar i stället den lilla vågformen ovanför.",
+  "6cdef3b4c73db1ce": "Återställ dikteringsglöden till standard",
+  "20195442b4e5b9fe": "Dikteringsglöd"
 }

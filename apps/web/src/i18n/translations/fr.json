@@ -30985,5 +30985,12 @@
   "03a0fba4ba071078": "fichiers modifiés diff tokens utilisés durée résumé",
   "e2f428241c12f53a": "Affiche sous la réponse les fichiers modifiés par un tour terminé et les tokens utilisés. Cliquez sur les fichiers pour voir le diff de ce tour.",
   "b844114f33955082": "Réinitialiser « Modifications après chaque tour » par défaut",
-  "722da9d9164ed50c": "Modifications après chaque tour"
+  "722da9d9164ed50c": "Modifications après chaque tour",
+  "00305f5d8de99b40": "J’écoute…",
+  "b212e45c727e87ec": "Lueur",
+  "e57b489a50819a61": "Tramée",
+  "b338e289c884d4af": "Désactivée",
+  "fe60c53f4648c9c4": "Une lumière qui monte dans le champ de saisie avec votre voix pendant la dictée. Désactivée affiche à la place la petite forme d’onde au-dessus.",
+  "6cdef3b4c73db1ce": "Rétablir la lueur de dictée par défaut",
+  "20195442b4e5b9fe": "Lueur de dictée"
 }

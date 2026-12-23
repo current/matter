@@ -30400,5 +30400,12 @@
   "03a0fba4ba071078": "files changed diff tokens used time summary",
   "e2f428241c12f53a": "Show the files a finished turn changed and the tokens it used under its reply. Click the files to see that turn's diff.",
   "b844114f33955082": "Reset what changed after each turn to default",
-  "722da9d9164ed50c": "What changed after each turn"
+  "722da9d9164ed50c": "What changed after each turn",
+  "00305f5d8de99b40": "Listening…",
+  "b212e45c727e87ec": "Glow",
+  "e57b489a50819a61": "Dithered",
+  "b338e289c884d4af": "Off",
+  "fe60c53f4648c9c4": "Light that rises in the composer with your voice while you dictate. Off shows the small waveform above it instead.",
+  "6cdef3b4c73db1ce": "Reset dictation glow to default",
+  "20195442b4e5b9fe": "Dictation glow"
 }
