@@ -17527,6 +17527,8 @@
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "9665db9756ab802e": ["Expires ", ["date"]],
   "ab95754868c76804": "Never expires",
+  "ba418854e536fc1d": "This is the only time you can copy this link.",
+  "f4b556cb3b7f1d48": "Matter doesn’t keep a copy of this link. To share it again, replace it.",
   "e4c171adeb140d77": "Anyone with the link can view this artifact and future edits until the link expires or you revoke it.",
   "24fe24ec261e98ca": "Readers see the source code. The app won’t run.",
   "e3d2dd045b3c88f2": "Expires",

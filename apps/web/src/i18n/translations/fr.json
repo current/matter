@@ -17863,6 +17863,8 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "9665db9756ab802e": ["Expire le ", ["date"]],
   "ab95754868c76804": "N’expire jamais",
+  "ba418854e536fc1d": "Vous ne pouvez copier ce lien que maintenant.",
+  "f4b556cb3b7f1d48": "Matter ne conserve pas de copie de ce lien. Pour le partager à nouveau, remplacez-le.",
   "e4c171adeb140d77": "Toute personne disposant du lien peut voir cet artefact et ses modifications futures jusqu’à ce que le lien expire ou que vous le révoquiez.",
   "24fe24ec261e98ca": "Les lecteurs voient le code source. L’application ne s’exécute pas.",
   "e3d2dd045b3c88f2": "Expiration",

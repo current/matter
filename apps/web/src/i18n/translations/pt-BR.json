@@ -17788,6 +17788,8 @@
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Expira em ", ["date"]],
   "ab95754868c76804": "Nunca expira",
+  "ba418854e536fc1d": "Você só poderá copiar este link agora.",
+  "f4b556cb3b7f1d48": "O Matter não guarda uma cópia deste link. Para compartilhar de novo, substitua-o.",
   "e4c171adeb140d77": "Qualquer pessoa com o link pode ver este artefato e as edições futuras até que o link expire ou você o revogue.",
   "24fe24ec261e98ca": "Os leitores veem o código-fonte. O aplicativo não será executado.",
   "e3d2dd045b3c88f2": "Expira",

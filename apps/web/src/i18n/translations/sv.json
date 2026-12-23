@@ -17664,6 +17664,8 @@
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "9665db9756ab802e": ["Går ut ", ["date"]],
   "ab95754868c76804": "Upphör aldrig",
+  "ba418854e536fc1d": "Det är bara nu du kan kopiera den här länken.",
+  "f4b556cb3b7f1d48": "Matter sparar ingen kopia av den här länken. Ersätt den för att dela den igen.",
   "e4c171adeb140d77": "Alla med länken kan se den här artefakten och framtida ändringar tills länken löper ut eller du återkallar den.",
   "24fe24ec261e98ca": "Läsarna ser källkoden. Appen körs inte.",
   "e3d2dd045b3c88f2": "Upphör",
