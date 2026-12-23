@@ -5,7 +5,7 @@ const SPEED_EM_PER_S = 12.8;
 const EXTRA_TRAVEL_EM = 12.3;
 
 /** The glint's period for a label this wide. */
-export function matterShimmerSeconds(widthPx: number, fontSizePx: number) {
+function matterShimmerSeconds(widthPx: number, fontSizePx: number) {
   return (widthPx / fontSizePx + EXTRA_TRAVEL_EM) / SPEED_EM_PER_S;
 }
 
