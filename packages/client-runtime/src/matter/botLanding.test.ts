@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   BOT_LANDING,
@@ -17,6 +17,7 @@ describe("botLandingChange", () => {
   it("moves a reply that lands while its run is watched", () => {
     expect(botLandingChange([other("u1"), typing], [other("u1"), reply("a1"), typing])).toEqual({
       arrived: ["a1"],
+      left: [],
       typingLeft: false,
       typingEntered: false,
     });
@@ -25,6 +26,7 @@ describe("botLandingChange", () => {
   it("reports the reply and the run's end when they arrive together", () => {
     expect(botLandingChange([other("u1"), typing], [other("u1"), reply("a1")])).toEqual({
       arrived: ["a1"],
+      left: [],
       typingLeft: true,
       typingEntered: false,
     });
@@ -36,6 +38,7 @@ describe("botLandingChange", () => {
     expect(botLandingChange([other("x1"), typing], open).arrived).toEqual([]);
     expect(botLandingChange([other("u1"), typing], [reply("a0"), other("u1"), typing])).toEqual({
       arrived: [],
+      left: [],
       typingLeft: false,
       typingEntered: false,
     });
@@ -57,5 +60,15 @@ describe("timing", () => {
     expect(botLandingEnd(110)).toBe("handover");
     expect(botLandingEnd(BOT_LANDING.roomMs)).toBe("close");
     expect(botLandingEnd(null)).toBe("close");
+  });
+
+  it("reports the interim lines a settling turn drops, and nothing a reader folds later", () => {
+    const live = [other("u1"), reply("a1"), reply("a2"), reply("a3"), typing];
+    const settled = [other("u1"), reply("a3")];
+    expect(botLandingChange(live, settled).left).toEqual(["a1", "a2"]);
+    const rested = [other("u1"), reply("a1"), reply("a3")];
+    expect(botLandingChange(rested, settled, 200).left).toEqual(["a1"]);
+    expect(botLandingChange(rested, settled, 5_000).left).toEqual([]);
+    expect(botLandingChange(rested, settled).left).toEqual([]);
   });
 });

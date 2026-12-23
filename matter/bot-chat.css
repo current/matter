@@ -1040,3 +1040,10 @@ html[data-matter-native]
   background: var(--muted);
   font-weight: 500;
 }
+
+/* A turn settling regroups its reply: the corner that changes eases with the glide. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-bot-presentation] [data-message-role="assistant"] [data-thread-find-text] {
+    transition: border-radius 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

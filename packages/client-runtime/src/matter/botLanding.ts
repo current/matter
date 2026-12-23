@@ -20,6 +20,12 @@ export const BOT_LANDING = {
   faceBeatMs: 150,
   /** And fades, which closes the row. */
   faceOutMs: 220,
+  /** A row the settled turn drops (an interim line) fades where it stood. */
+  leaveFadeMs: 160,
+  /** Rows dropped this soon after the run's end belong to it; later ones are the reader's doing. */
+  settleWindowMs: 1500,
+  /** More dropped rows than this at once is history changing, not a turn settling. */
+  maxLeftRows: 8,
   /** Reduced motion: the reply only fades. */
   reducedFadeMs: 150,
   /** More new rows than this at once is a sync, not a reply being watched. */
@@ -46,36 +52,54 @@ export interface BotLandingRow {
 export interface BotLandingChange {
   /** Replies that arrived while their run was being watched, in order. */
   readonly arrived: readonly string[];
+  /** Rows the turn dropped as it settled: they fade, and what follows glides into their place. */
+  readonly left: readonly string[];
   /** The typing row was there and is gone: the run ended. */
   readonly typingLeft: boolean;
   /** A typing row is there now and was not. */
   readonly typingEntered: boolean;
 }
 
-const NOTHING: BotLandingChange = { arrived: [], typingLeft: false, typingEntered: false };
+const NOTHING: BotLandingChange = {
+  arrived: [],
+  left: [],
+  typingLeft: false,
+  typingEntered: false,
+};
 
 /**
  * What changed between two renders of one chat's rows that should move. Opening or switching a
  * chat, paging history and a sync bringing several rows report nothing: only rows added at the
- * end, after a row both lists hold, while a run was live.
+ * end, after a row both lists hold, while a run was live, and rows dropped as that run ends
+ * (`runEndedMsAgo`: how long ago its typing row left, null while none has).
  */
 export function botLandingChange(
   before: readonly BotLandingRow[],
   after: readonly BotLandingRow[],
+  runEndedMsAgo: number | null = null,
 ): BotLandingChange {
   if (before.length === 0 || before === after) return NOTHING;
   const hadTyping = before.some((row) => row.kind === "typing");
   const hasTyping = after.some((row) => row.kind === "typing");
   const anchor = before.findLast((row) => row.kind !== "typing");
   if (anchor === undefined) {
-    return { arrived: [], typingLeft: false, typingEntered: !hadTyping && hasTyping };
+    return { ...NOTHING, typingEntered: !hadTyping && hasTyping };
   }
   const anchorIndex = after.findIndex((row) => row.id === anchor.id);
   // Another chat, or history replaced under the reader.
   if (anchorIndex === -1) return NOTHING;
   const added = after.slice(anchorIndex + 1).filter((row) => row.kind !== "typing");
   const live = hadTyping && added.length > 0 && added.length <= BOT_LANDING.maxLiveRows;
+  const held = new Set(after.map((row) => row.id));
+  const dropped = before.filter((row) => row.kind !== "typing" && !held.has(row.id));
+  const settling =
+    hadTyping ||
+    (runEndedMsAgo !== null && runEndedMsAgo >= 0 && runEndedMsAgo < BOT_LANDING.settleWindowMs);
   return {
+    left:
+      settling && dropped.length > 0 && dropped.length <= BOT_LANDING.maxLeftRows
+        ? dropped.map((row) => row.id)
+        : [],
     arrived: live ? added.filter((row) => row.kind === "reply").map((row) => row.id) : [],
     typingLeft: hadTyping && !hasTyping,
     typingEntered: !hadTyping && hasTyping,
