@@ -8,5 +8,7 @@ import type { AccessibilityProps, ViewProps } from "react-native";
  * out of its type.
  */
 export const AccessibleMenuView = MenuView as ComponentType<
-  ComponentProps<typeof MenuView> & AccessibilityProps & Pick<ViewProps, "onAccessibilityAction">
+  ComponentProps<typeof MenuView> &
+    AccessibilityProps &
+    Pick<ViewProps, "onAccessibilityAction" | "onAccessibilityTap">
 >;

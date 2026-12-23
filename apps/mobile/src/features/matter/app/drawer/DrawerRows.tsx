@@ -1257,6 +1257,7 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={props.selected ? { selected: true } : undefined}
+      onAccessibilityTap={() => props.onOpen(props.entry)}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={[
