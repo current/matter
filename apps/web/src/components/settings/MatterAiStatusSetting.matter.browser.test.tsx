@@ -31,11 +31,11 @@ function aiStatusStyle(style: MatterAiStatusStyle): Disposable {
 const PREVIEW_MS = AI_STATUS_PREVIEW_STEPS.reduce((total, step) => total + step.ms, 0);
 
 describe("MatterAiStatusSetting", () => {
-  it("switches between Default and RareUI and resets", async () => {
+  it("switches between Timer and Animated and resets", async () => {
     using _style = aiStatusStyle("default");
     await using _screen = await render(<MatterAiStatusSetting />, { router: false });
-    const fallback = page.getByRole("radio", { name: /^Default/ });
-    const rareui = page.getByRole("radio", { name: /^RareUI/ });
+    const fallback = page.getByRole("radio", { name: /^Timer/ });
+    const rareui = page.getByRole("radio", { name: /^Animated/ });
     await expect.element(fallback).toBeChecked();
 
     await userEvent.click(rareui);

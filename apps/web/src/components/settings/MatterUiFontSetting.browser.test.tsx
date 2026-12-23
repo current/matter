@@ -9,6 +9,7 @@ import {
   DEFAULT_MATTER_UI_FONT,
   MATTER_UI_FONT_STORAGE_KEY,
   MATTER_UI_FONTS,
+  type MatterUiFont,
   matterUiFontDefinition,
   readMatterUiFont,
   startMatterUiFont,
@@ -17,10 +18,10 @@ import {
 
 vi.mock(import("./settingsLayout"), async (original) => ({
   ...(await original()),
-  SettingsRow: ({ children, resetAction }) => (
+  SettingsRow: ({ control, resetAction }) => (
     <div>
       {resetAction}
-      {children}
+      {control}
     </div>
   ),
 }));
@@ -38,6 +39,18 @@ const BUNDLED_UI_FONT_CASES = [
   ["berkeley-mono", "Commit Mono"],
 ] as const;
 
+const setting = <MatterUiFontSetting id="interface-font" title="Interface font" />;
+const picker = () => page.getByRole("combobox", { name: "Interface font" });
+const nameOf = (id: MatterUiFont) => (id === "system" ? "System" : matterUiFontDefinition(id).name);
+const optionFor = (id: MatterUiFont) =>
+  page.getByRole("option", { name: new RegExp(`^${nameOf(id)}`) });
+
+async function pickFont(id: MatterUiFont) {
+  await userEvent.click(picker());
+  await userEvent.click(optionFor(id));
+  await expect.element(picker()).toHaveTextContent(nameOf(id));
+}
+
 describe("MatterUiFontSetting", () => {
   it("previews each face in itself and applies a pick across the app at once", async () => {
     const stop = startMatterUiFont();
@@ -48,25 +61,26 @@ describe("MatterUiFontSetting", () => {
         applyMatterUiFont(document.documentElement, DEFAULT_MATTER_UI_FONT);
       },
     };
-    await using _screen = await render(<MatterUiFontSetting />, { router: false });
-    const options = page.getByRole("radio");
-    await expect.poll(() => options.elements().length).toBe(MATTER_UI_FONTS.length);
-    await expect.element(page.getByRole("radio", { name: /^SF Pro \/ system-ui/ })).toBeChecked();
+    await using _screen = await render(setting, { router: false });
+    await expect.element(picker()).toHaveTextContent("System");
+    await userEvent.click(picker());
+    await expect
+      .poll(() => page.getByRole("option").elements().length)
+      .toBe(MATTER_UI_FONTS.length);
 
-    const geist = page.getByRole("radio", { name: /^Geist/ });
-    const preview = geist.element().querySelector<HTMLElement>("[aria-hidden]:last-child");
-    expect(preview?.style.fontFamily).toContain("Geist");
-    expect(geist.element().textContent).not.toContain("stand-in");
-    expect(page.getByRole("radio", { name: /^Anthropic Sans/ }).element().textContent).toMatch(
-      /Source Sans 3 stand-in|Installed/,
-    );
+    const geist = optionFor("geist").element();
+    expect(geist.querySelector<HTMLElement>("[style]")?.style.fontFamily).toContain("Geist");
+    expect(geist.textContent).not.toContain("stand-in");
+    if (!isFontFamilyAvailable("Anthropic Sans")) {
+      expect(optionFor("anthropic-sans").element().textContent).toContain("Source Sans 3 stand-in");
+    }
 
-    await userEvent.click(geist);
-    await expect.element(geist).toBeChecked();
+    await userEvent.click(optionFor("geist"));
+    await expect.element(picker()).toHaveTextContent("Geist");
     expect(readMatterUiFont()).toBe("geist");
     expect(document.documentElement.dataset.matterUiFont).toBe("geist");
 
-    await userEvent.click(page.getByRole("button", { name: "Reset UI font to default" }));
+    await userEvent.click(page.getByRole("button", { name: "Reset interface font to default" }));
     expect(readMatterUiFont()).toBe(DEFAULT_MATTER_UI_FONT);
     expect(document.documentElement.dataset.matterUiFont).toBeUndefined();
   });
@@ -96,14 +110,10 @@ describe("MatterUiFontSetting", () => {
     const composerProbe = surfaceHost.querySelector<HTMLElement>('[data-testid="composer-probe"]')!;
     const messageProbe = surfaceHost.querySelector<HTMLElement>('[data-testid="message-probe"]')!;
 
-    await using _screen = await render(<MatterUiFontSetting />, { router: false });
+    await using _screen = await render(setting, { router: false });
 
     for (const [id, family] of BUNDLED_UI_FONT_CASES) {
-      const option = page.getByRole("radio", {
-        name: new RegExp(`^${matterUiFontDefinition(id).name}`),
-      });
-      await userEvent.click(option);
-      await expect.element(option).toBeChecked();
+      await pickFont(id);
 
       expect(readMatterUiFont()).toBe(id);
       expect(document.documentElement.dataset.matterUiFont).toBe(id);
@@ -136,10 +146,8 @@ describe("MatterUiFontSetting", () => {
       }
     }
 
-    // Switching back to SF Pro / system-ui clears the override and must NOT fall back to Geneva.
-    const systemOption = page.getByRole("radio", { name: /^SF Pro \/ system-ui/ });
-    await userEvent.click(systemOption);
-    await expect.element(systemOption).toBeChecked();
+    // Switching back to System clears the override and must NOT fall back to Geneva.
+    await pickFont("system");
     expect(readMatterUiFont()).toBe("system");
     expect(document.documentElement.dataset.matterUiFont).toBeUndefined();
     for (const el of [document.body, sidebarProbe, timelineProbe, composerProbe, messageProbe]) {
@@ -169,12 +177,8 @@ describe("MatterUiFontSetting", () => {
       await document.fonts.ready;
       const defaultWidth = sample.getBoundingClientRect().width;
 
-      await using _screen = await render(<MatterUiFontSetting />, { router: false });
-      const option = page.getByRole("radio", {
-        name: new RegExp(`^${matterUiFontDefinition(id).name}`),
-      });
-      await userEvent.click(option);
-      await expect.element(option).toBeChecked();
+      await using _screen = await render(setting, { router: false });
+      await pickFont(id);
 
       expect(readMatterUiFont()).toBe(id);
       expect(getComputedStyle(document.body).fontFamily).toContain(
@@ -200,13 +204,14 @@ describe("MatterUiFontSetting", () => {
   );
 
   it("can't pick SF Pro Text while it isn't installed, since it would render as the default", async () => {
-    await using _screen = await render(<MatterUiFontSetting />, { router: false });
-    const sfPro = page.getByRole("radio", { name: /^SF Pro Text/ });
+    await using _screen = await render(setting, { router: false });
+    await userEvent.click(picker());
+    const sfPro = optionFor("sf-pro-text");
     await expect.element(sfPro).toBeVisible();
     if (isFontFamilyAvailable("SF Pro Text")) {
-      await expect.element(sfPro).toBeEnabled();
+      await expect.element(sfPro).not.toHaveAttribute("aria-disabled", "true");
     } else {
-      await expect.element(sfPro).toBeDisabled();
+      await expect.element(sfPro).toHaveAttribute("aria-disabled", "true");
       expect(sfPro.element().textContent).toContain("Not installed");
     }
   });

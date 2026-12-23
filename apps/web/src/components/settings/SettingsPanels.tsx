@@ -528,17 +528,17 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? [gt`Glass opacity`] : []),
     ...(settings.shellMaterial !== DEFAULT_UNIFIED_SETTINGS.shellMaterial
-      ? [gt`Shell material`]
+      ? [gt`Window material`]
       : []),
     ...(settings.shellTransparency !== DEFAULT_UNIFIED_SETTINGS.shellTransparency
-      ? [gt`Shell transparency`]
+      ? [gt`Window transparency`]
       : []),
     ...(settings.shellBlur !== DEFAULT_UNIFIED_SETTINGS.shellBlur ? [gt`Blur amount`] : []),
     ...(settings.shellGlassStyle !== DEFAULT_UNIFIED_SETTINGS.shellGlassStyle
       ? [gt`Glass style`]
       : []),
-    ...(settings.shellColor !== DEFAULT_UNIFIED_SETTINGS.shellColor ? [gt`Shell color`] : []),
-    ...(settings.shellGrain !== DEFAULT_UNIFIED_SETTINGS.shellGrain ? [gt`Shell grain`] : []),
+    ...(settings.shellColor !== DEFAULT_UNIFIED_SETTINGS.shellColor ? [gt`Window color`] : []),
+    ...(settings.shellGrain !== DEFAULT_UNIFIED_SETTINGS.shellGrain ? [gt`Window grain`] : []),
     ...(settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme
       ? [gt`Diff colors`]
       : []),

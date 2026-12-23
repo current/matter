@@ -86,7 +86,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../matter/readme/appearance-dark.webp" />
     <source media="(prefers-color-scheme: light)" srcset="../matter/readme/appearance-light.webp" />
-    <img src="../matter/readme/appearance-dark.webp" width="100%" alt="Settings → Appearance with app icon, shell material, transparency, glass style, shell color and grain" />
+    <img src="../matter/readme/appearance-dark.webp" width="100%" alt="Settings → Appearance with app icon, window material, transparency, glass style, window color and grain" />
   </picture>
 </p>
 

@@ -104,7 +104,6 @@
     },
     ")"
   ],
-  "00b7e5d1ccf0d612": "RareUI",
   "00bca85ab38e38e2": "Grund der Pause",
   "00c6864b8b2efc98": "„Projekt hinzufügen“ startet in",
   "00d0a05dd114bac0": "Weitere Aufgabenaktionen",
@@ -370,7 +369,6 @@
   "0308bab3285da649": "Zurückgestellt",
   "030c223510aac9d2": "Transkription fehlgeschlagen",
   "0311ad49db915a1c": "Repositorys",
-  "03158770683dc82f": "Transparenz des Fensterrahmens auf Standard zurücksetzen",
   "03183bdbc98d63e5": [
     [
       "count",
@@ -977,7 +975,6 @@
       "t": "span"
     }
   ],
-  "08b028810a47dcf4": "Typografie",
   "08b20371857b92c6": "Zeile",
   "08b6c2cfe79acd94": "Wird verschoben…",
   "08c7ad8e62cb1049": [["names"], " hat mit „Daumen runter“ reagiert"],
@@ -3056,7 +3053,6 @@
     }
   ],
   "1bcd827539786ab4": "Bewegung abspielen",
-  "1bce036128d6e6eb": "Wie Fensterrahmen",
   "1bced8645b636cf9": [
     "Diese App, ",
     [
@@ -3482,6 +3478,8 @@
     " sendet nichts, bis du in seinem Entwurf auf „Senden“ drückst. Hake in einem Entwurf „Ab jetzt“ an, damit er dorthin ohne Nachfrage sendet."
   ],
   "1fba820c6dca0b36": "Legt fest, wie viel vom Schreibtisch durch den Fensterrahmen und die Seitenleiste sichtbar ist.",
+  "55d86d5e0651755d": "Fenstertransparenz auf Standard zurücksetzen",
+  "1e4dfa0c94e3c55e": "Fenstertransparenz",
   "1fc10612259e5bb7": [
     [
       "status",
@@ -4419,7 +4417,6 @@
   "2817cd8f9d90912d": "Textgenerierung",
   "281d3070965b1ad3": "Lesen Sie fertige Antworten mit der Wiedergabe-Schaltfläche neben „Kopieren“ vor. Gehostete Anbieter erhalten den Antworttext über die ausgewählte Umgebung; ein lokales Modell läuft darauf.",
   "281e7a169c6ed2e3": "Vorlage…",
-  "28223007f3d7da95": "Fensterrahmen Seitenleiste transparent Transparenz Unschärfe Schwingung Liquid Glass matt deckend",
   "28245cf117e2dba3": "Standard-Merge-Methode",
   "2824b01c94cdc642": "Design-Varianten müssen ein Objekt sein.",
   "2825025fd378b479": "Bot duplizieren",
@@ -5030,6 +5027,7 @@
   "2d83ef9a9653d5cc": "Bei Codex anmelden",
   "2d84f2abd5fe5225": "Plan bereit",
   "2d88cd7fbd517a40": "Panel-Animationen auf Standard zurücksetzen",
+  "ceafa756ff30dda3": "Chat-Details",
   "2d89d75f3f978535": "Works in any folder without asking",
   "2d8ddf92810b7fc5": "Thread anheften",
   "2d911c334e9f2a0d": "Codex wird geprüft.",
@@ -8220,7 +8218,6 @@
   "45befe34caa3e9a9": ["Couldn't download ", ["name"]],
   "45c215da3febd92d": "Nebenchat löschen",
   "45c58c290029a7fc": "Standard",
-  "45c7d8d7190c4929": "Oberflächenschrift",
   "45d2bd7dfbb9f73a": "Basisverzeichnis für neue Projekte auf Standard zurücksetzen",
   "45d907abe3f0b2b6": "Simlock-Host nicht überall entfernt",
   "45d9102ed1f563e1": "Ersetze oder entferne nicht verfügbare Eingabedateien vor dem Speichern.",
@@ -8901,7 +8898,6 @@
   "4b4347a583a51a97": "Braucht dich",
   "4b45e056cfaefaf6": "Aus dem Thread entfernen",
   "4b472e937725e413": "Automatische gesprochene Meldungen",
-  "4b498421b416f7fe": "Fügt dem Fensterrahmen und der Seitenleiste eine Filmkornstruktur hinzu.",
   "4b4c48806ae15ad2": "Komponente",
   "4b4cc60fd331faa9": "Geben Sie den Code ein, den der Anbieter an diese Nummer gesendet hat.",
   "4b4e3f89847aaaef": [
@@ -10205,7 +10201,6 @@
   "557a3ede45db441c": ["Terminal-Auszug, ", ["label"], ", abgelaufen"],
   "557a6e22489fb58d": "Bereich „In Arbeit“",
   "557c56510769a334": "Berechtigungen für neue Threads in diesem Projekt.",
-  "557d07616b142d3c": "Transparenz des Fensterrahmens",
   "5582011065039481": "Agent",
   "558601d482b1febd": "Das erfasste Fenster ist zu groß zum Anhängen.",
   "5598d02c668b8a2b": "Automatische Plangenehmigung auf Standard zurücksetzen",
@@ -10729,6 +10724,7 @@
     " aktualisieren"
   ],
   "5a279b3de2405d23": "Das Logo jedes Kontos erhält eine eigene Farbe.",
+  "688e0d1b97d8fe35": "Timer",
   "5a29500eccf26ef8": "Für Sitzungen, die Matter gestartet oder angeschrieben hat. Fragen und Pläne gehen weiterhin an den Agenten des Chats oder an dich.",
   "5a33c5e987d76f57": "Verknüpfung mit diesem Thread lösen",
   "5a37f11098c290c8": "System",
@@ -10850,7 +10846,6 @@
   "5b477f9fe68cfe61": ["Gespeichert für ", ["hosts"], "."],
   "5b56b7c5d024d2f2": "Ausgabe wird geladen…",
   "5b5e1f0f58bc6344": "läuft",
-  "5b5e3e8f824540d0": "Agenten ausliefern",
   "0065ef4217ea1e45": "Wenn ein Limit erreicht ist",
   "5b5ed7a7a3fd3c62": "Ziel festgelegt",
   "5b60debdda719afc": "Antwortet gerade nicht.",
@@ -11897,7 +11892,6 @@
   ],
   "657347e47cac502f": "Der Videodecoder ist in Verzug geraten. Verbinde neu…",
   "657a770e2786ada1": "Alle",
-  "657b5fd9be81b5c3": "Material des Fensterrahmens",
   "657c5f528413deee": "Agenten-Credits behalten",
   "658e08b27c9e0eeb": "Letzte Ausführung",
   "658f0fb266dfb29d": "Der übergeordnete Thread konnte nicht geöffnet werden",
@@ -12046,7 +12040,6 @@
   "667044a2352e70fb": "Farbe der Textkontur",
   "6671fe358aba4efd": "Konto für Cloud-Sitzungen",
   "6672f7f3c26d799a": "Standard",
-  "6673eac8286ef5df": "Farbe des Fensterrahmens auf Standard zurücksetzen",
   "66767f7dc1521327": "PRs lesen",
   "667be825b872299d": "Bühne",
   "667cfc8bcb7590ba": "Anmeldeseite öffnen",
@@ -12229,7 +12222,6 @@
     ]
   ],
   "6824eba4ad58e35a": "Download des Wort-Timings abbrechen",
-  "6825eb9d5645016b": "Körnung des Fensterrahmens auf Standard zurücksetzen",
   "6826ad7049c1da32": "Wartet",
   "682f6811d45b994c": "Ein Agent arbeitet an diesem Rahmen",
   "6836bff6bce71512": "browser vorschau klicks schaltflächen ziehen overlay aufnahme",
@@ -12320,7 +12312,6 @@
   "693b52d94887fcc3": "Für die Spracheingabe ist Mikrofonzugriff erforderlich. Erlaube den Zugriff in den Browser- oder Systemeinstellungen und versuche es erneut.",
   "693e114c9f789723": "Das Design konnte nicht erstellt werden.",
   "693e7e95fa5c8b8a": "Installierte Designs konnten nicht gelesen werden.",
-  "693ea2b78c273b2a": "Installiert",
   "69477dd7cbc6c8ee": "Dauer erhöhen",
   "6953d289ea04ff15": [
     ["name"],
@@ -12460,6 +12451,11 @@
     ]
   ],
   "69f787d2dea33bbb": "Färbt Fensterrahmen und Seitenleiste. Die Farben passen sich an den hellen und dunklen Modus an, damit Text lesbar bleibt.",
+  "ebe0e31468f94241": "Fensterfarbe auf Standard zurücksetzen",
+  "c120fed731e48fb0": "Fensterfarbe",
+  "55f6673cbe1d9b49": "Leichte Filmkörnung für Fensterrahmen und Seitenleiste.",
+  "e1f37853b5e679b6": "Fensterkörnung auf Standard zurücksetzen",
+  "2fc5b7fb6552e2cc": "Fensterkörnung",
   "69f7891b457c0e93": [
     [
       "term",
@@ -14125,7 +14121,6 @@
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "76d6a34a480f041b": "Du hast das als Entwurf gespeichert",
   "76d8d9d96e5597ac": "Öffnen",
-  "76d9210bfb5b9a35": "Standard",
   "76db937530aeb1a3": ["Videodecoder: ", ["message"]],
   "76dc133052545af2": "Der Stack konnte nicht gemergt werden",
   "76e4e28f35598d96": "Kommentare ein- oder ausblenden",
@@ -15211,6 +15206,7 @@
     ]
   ],
   "7e010087d25d4e18": "Standard (wie Fensterrahmen)",
+  "a0e2e6d457afe805": "Wie Fenster",
   "7e061a21f32d4640": "Agent",
   "7e09fc7d5ec8c2b1": "Durchschnitt",
   "7e0a7c804df9d394": "Noch keine Threads.",
@@ -15523,7 +15519,6 @@
     ]
   ],
   "814f90c6276141ed": "Einrichten",
-  "814fc53dfb629524": "darstellung hell dunkel system modus",
   "8154662560a5eb7f": "Steg",
   "815797a8ec35954c": [
     "Wenn ",
@@ -16259,8 +16254,8 @@
   "884f1bb552eef7ed": "Verbindet und listet die Werkzeuge auf…",
   "88520f583bd9918c": "Details ausblenden",
   "8852ce66bea57327": [["count"], " laufende Anrufe. Anrufe anzeigen"],
-  "885b968966ef75ce": "Farbe des Fensterrahmens",
   "885c3f0f158e54e3": "System-Monospace",
+  "b0cdbf85fcd405d5": "Textgröße auf Standard zurücksetzen",
   "885e0aee8c35a656": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die ausgewählte Umgebung und die Anbieterkonfiguration.",
   "8863b8ff85b21afd": "Die Sprachtranskription ist nicht verfügbar.",
   "8865068d6b188880": "Datei teilen…",
@@ -16295,7 +16290,6 @@
       }
     ]
   ],
-  "8892e553d5365d77": "Designs",
   "88951cb0bd0bdaf6": "Vorhandene Bots bleiben, wo sie sind. Verschiebe einen in seinen Einstellungen.",
   "889c35cc22f62748": "MCP-Gateway",
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
@@ -16699,6 +16693,7 @@
   ],
   "8c1ea46356f640a8": "Intervall der Anbieter-Zustandsprüfung verringern",
   "8c20bada05b085a5": "Verteilt Textschübe gleichmäßig und zeigt eine Einfügemarke",
+  "4919c9087a6083b4": "Schübe",
   "8c3108dcb67ac4ec": ["Ankunft ", ["date"]],
   "8c390d604223f58f": [["via"], " ist nicht mehr mit ", ["label"], " verknüpft"],
   "c6d2448e0e73d9d9": [
@@ -17407,6 +17402,7 @@
   "92e0c20d16914811": "Labels",
   "92e49aaf78e105ee": ["Workflow gestartet: ", ["title"]],
   "92e7ba839f4303ed": "Design konnte nicht entfernt werden",
+  "b0f207f2a5776a8f": [["light"], " im hellen, ", ["dark"], " im dunklen Modus"],
   "92e9afbfdc86045e": "Der Host dieses Servers blockiert die Sandbox, in der sein Browser läuft. Führe dies einmal auf dem Host aus und versuche es dann erneut:",
   "92ec6fee3f2afee1": "Melde dich bei T3 Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
   "92f0c7452b934a85": [
@@ -18077,7 +18073,6 @@
     ]
   ],
   "98e143544061a83e": "Zeigt Thread-Aktionen oben und aktive Agenten über dem Eingabefeld. Deaktivieren Sie dies für die klassische Detailkarte.",
-  "98e16c0f3a606e91": "Körnung des Fensterrahmens",
   "98e3b84906c2997c": "Klee",
   "98ed8f506364a87f": "Transkriptionsmodelle werden geladen…",
   "98ede89861cb974b": "E-Mail-Entwurf",
@@ -20386,6 +20381,7 @@
   "aa2bccb8210fafaa": "Zeitüberschreitung der Verbindung",
   "aa2f2488fa2af339": "Host-Status",
   "aa30e856573729b0": "Codeblöcke, Diffs, Dateivorschauen und das Terminal.",
+  "40d8332c60b01d19": "Schriften",
   "aa32886149a65e0e": "Standard",
   "aa33f1bf18961089": "Review angefordert",
   "aa39617918698ec0": [
@@ -20481,7 +20477,6 @@
   "ab9986fd0bdecd0c": [["path"], " konnte nicht gesichert werden"],
   "ab9e1df2e5b6ad0b": "T3 Connect ist aktiv, aber andere Geräte erreichen diese Umgebung nicht.",
   "aba29e77e52bca46": "Löschen",
-  "aba2a272447af3df": "Schriftgröße der Oberfläche",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20525,6 +20520,7 @@
   "abc8f888a85445b0": "Als React kopiert",
   "abca20137a26e847": "Abgeschlossene Threads und Fehler ankündigen",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
+  "91fa19ca3500c238": "Darstellung Design Thema hell dunkel Nacht System Modus",
   "abd263217b93c3fc": "In Dateien anzeigen",
   "abd5341ff2ba557e": "Als Text senden",
   "abd89e9eefedf11b": "Fertig",
@@ -20820,7 +20816,6 @@
   "ae659281075cedc6": "Kein Computer verbunden",
   "ae6be3b731a97a6c": "CPU-Zeit",
   "ae6f351d081f2eb1": "Zahnrad",
-  "ae718f151c87307e": "Oberfläche",
   "ae723392915714b5": "Hintergrundaufgabe fehlgeschlagen",
   "ae7447aa55b1f564": "Ein literales Argument pro Zeile, in Startreihenfolge.",
   "ae7501d6e36b6604": "Nicht unterstützte Version",
@@ -22419,7 +22414,6 @@
   "bb7d022fc2bbcb08": "Verbindungen öffnen",
   "bb7f9afc193947ad": [["ref"], " ist bereits synchronisiert."],
   "bb808016540e60d4": ["An ", ["frame"]],
-  "bb87673c31ac841f": "Fensterrahmen Seitenleiste transparent durchsichtig Deckkraft Schreibtisch",
   "bb8efb117b692fd9": "Update heruntergeladen",
   "bb8f728be563f991": [
     "Zustellungen · ",
@@ -22682,6 +22676,8 @@
   "bdd13272e8285146": "Preis festlegen",
   "bdd4f321d5e8a584": "Die Aktualisierung der Einstellungen ist fehlgeschlagen.",
   "bde19865ea8018ce": "Legt fest, wie der äußere Fensterrahmen und die Seitenleiste mit Ihrem Schreibtisch verschmelzen.",
+  "8d4f19ad37887701": "Fenstermaterial auf Standard zurücksetzen",
+  "9f9730097e6e96e4": "Fenstermaterial",
   "bde5b19a84d2c099": [
     "Diese App und ",
     [
@@ -23210,7 +23206,6 @@
   "c275e5918cdc607e": "Wird aktualisiert...",
   "c275e8272e382a4b": "Projekt löschen",
   "c277f3ed47d88909": "Wird neu gestartet",
-  "c27e0dafb0da398d": "Arc Tönung Farbe Fensterrahmen Seitenleiste Design Farbton",
   "c28218a21b0c1bc4": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du T3 Code gegeben hast.",
   "c286a326db29d337": "Stil der Außenkontur",
   "c2879fcb4586a015": [["label"], " mit einem anderen Rechner verknüpfen"],
@@ -23946,6 +23941,8 @@
   "c8d546b7a4352f76": "Committen & pushen",
   "c8d5543577ecec87": "Anweisungen für Thread-Titel auf Standard zurücksetzen",
   "c8dc4dc1b0222895": "Dock",
+  "57dd4186317d646d": "Shell Rahmen Seitenleiste transparent Transparenz Unschärfe Liquid Glass Milchglas deckend",
+  "2f4ef66523ac299c": "Shell Rahmen Seitenleiste transparent durchsichtig Deckkraft Desktop",
   "c8dd07c646952679": ["Aktivierung von ", ["provider"], " auf Standard zurücksetzen"],
   "c8e177b9b0598ec7": [
     [
@@ -24284,6 +24281,7 @@
   "caaf2ca5395728f5": "Nicht mehr anzeigen",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
   "caba0d2991f8a230": "Erweitert",
+  "25eabd87db2a39ee": "Fenster, Schriften, Eingabefeld, Bewegung und Chat-Details",
   "caba68c1f5d23013": "Du hast keine Berechtigung, auf diesem Host Links zu erstellen.",
   "cabd8a3de13ec801": "Beliebige lokale Dateien",
   "cac008f92b9da6f7": "New Aside chat",
@@ -25130,7 +25128,6 @@
   "d0fc32ed0bc10add": "Verwaltete Laufzeit installieren",
   "d0ff3301635f91ab": "Fehler anzeigen",
   "d0ffdce542456c62": "Relay-Status wird geprüft…",
-  "d103a4e1d7361993": "Struktur Rauschen Arc Film Papier Seitenleiste Fensterrahmen",
   "d10b9053652c352a": "App",
   "d10c9348f818220f": "Der Diagramm-Renderer konnte nicht geladen werden.",
   "d10e22bfb2c9dd57": "Die Diskussion hat sich geändert. Prüfe, wer antworten soll.",
@@ -25190,7 +25187,6 @@
   "d1904a749c9a71c2": "Die Zwischenablage-API ist beim Kopieren des Textes nicht verfügbar.",
   "d19570d0b256a5fb": "Abstammung",
   "d195950285932ca0": "Es gibt mehr Labels, als hier aufgeführt sind.",
-  "d1a09d480c2a7eee": "Schrift für die gesamte Oberfläche. Code behält seine eigene Schrift. Installierte lizenzierte Schriften werden direkt verwendet. Andernfalls kommt eine mitgelieferte freie Ersatzschrift zum Einsatz.",
   "d1b05dce314d9c1e": "Thread „dieser Thread“ loslösen?",
   "d1b107ee81a58916": "Aktualisiere den Anbieter und starte die Authentifizierung erneut.",
   "d1b3f4aa69283c36": [
@@ -25559,7 +25555,6 @@
   "d5110e041bd41b25": "Optionen zum Zurückstellen",
   "d511dd0f3952c9f2": [["name"], " hat Ihnen eine Frage gestellt. Antworten Sie auf der Karte."],
   "d5158222f7b726d6": ["Startet: ", ["task"]],
-  "d51ef8dbfe7ac959": "RareUI",
   "d5369c73812d6bce": "Muss ein Coding-Agent sein: Er liest den Pull Request in vielen Schritten. „Aus“ verwendet das Schreibmodell oder Codex bzw. Claude, falls dieses Modell ein Textgenerator ist.",
   "d537a4c6265290fc": [
     [
@@ -27140,6 +27135,7 @@
   ],
   "e23a337ce7f03a2c": "Im Systembrowser öffnen",
   "e23dff838f9ec4f8": "typografie ui schriftart größe system sans geist inter ibm plex sans berkeley mono",
+  "6bc497514f696efe": "Oberfläche Schriftgröße größer kleiner Text Zoom",
   "e241efca0b87b61f": ["Modelle mit Zugriff auf ganze Server lassen ", ["servers"], " aus."],
   "e24d919461c4febd": "iOS-Simulatoren",
   "e24e37b097fc521a": ["In ", ["editor"], " öffnen"],
@@ -27341,7 +27337,6 @@
   "e3fdf96d0915cc82": "Mobilgeräte, die Benachrichtigungen von deinen Umgebungen erhalten.",
   "e400401d5051a2ee": "Besprechungsnotizen",
   "e40a92cba662a890": "serve magicdns endpunkt remote sicher netzwerk",
-  "e40e65fa9f086d06": "Oberflächenschrift auf Standard zurücksetzen",
   "e40f6b807f4e1304": ["Video wird exportiert… ", ["percent"], " %"],
   "e411115284092acb": "Plan",
   "e416bd50e982c826": [
@@ -28343,7 +28338,6 @@
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "ec06bd68825fefed": "Dieses Dokument enthält nicht unterstützte XML-Deklarationen.",
   "ec0aeccc920e4032": "Wenn sich eine Seite ändert",
-  "ec0d502b018ddb07": "Material des Fensterrahmens auf Standard zurücksetzen",
   "ec0ed0dd5ad1d53d": "Limit erreicht. Um neue Runden zu starten, setze das Limit höher als die heutige Rundenzahl, entferne es oder warte, bis der Zähler zurückgesetzt wird.",
   "ec1861cb511607a6": "ChatGPT-Konto hinzufügen",
   "ec1c6c30889b93d7": ["Terminal ", ["terminal"]],
@@ -28875,6 +28869,8 @@
   "f00c91406a2f4561": "Die Gmail-Berechtigungen auf dem Host bleiben unverändert.",
   "f00cf6a0eae351cf": "Maximal „Entwurf“",
   "f010ff5b2df46d32": "Liquid Glass klar normal matt Fensterrahmen",
+  "523600686386f511": "Shell Tönung Farbe Rahmen Seitenleiste Design Farbton",
+  "2160b98307c85223": "Shell Textur Rauschen Film Papier Seitenleiste Rahmen",
   "f013457581cc40f2": "Es wird noch darauf gewartet, dass du dich ab- und wieder anmeldest.",
   "f01602eaa3509e7f": "Argumente",
   "f017662739db2d57": "Stellen Sie dieses Design aus dem Archiv wieder her, um darüber zu chatten.",
@@ -30668,6 +30664,7 @@
   "feb51d2aa0bc4416": "Neues Projekt",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "feb9638ba741aede": "Stoppuhr über der Antwort",
+  "6162b2dfaefdbedd": "Animiert",
   "febd60fc49e52e52": ["Tunnel von ", ["host"]],
   "fec209115d4b4c5c": "Älteste zuerst",
   "fec8c63cc840eddc": "Chat als Markdown kopiert",

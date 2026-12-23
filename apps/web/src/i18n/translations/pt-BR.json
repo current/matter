@@ -104,7 +104,6 @@
     },
     ")"
   ],
-  "00b7e5d1ccf0d612": "RareUI",
   "00bca85ab38e38e2": "Por que pausou",
   "00c6864b8b2efc98": "Adicionar projeto começa em",
   "00d0a05dd114bac0": "Mais ações de tarefa",
@@ -371,7 +370,6 @@
   "0308bab3285da649": "Adiados",
   "030c223510aac9d2": "Falha na transcrição",
   "0311ad49db915a1c": "Repositórios",
-  "03158770683dc82f": "Repor a transparência do shell para o padrão",
   "03183bdbc98d63e5": [
     [
       "count",
@@ -970,7 +968,6 @@
       "t": "span"
     }
   ],
-  "08b028810a47dcf4": "Tipografia",
   "08b20371857b92c6": "Linha",
   "08b6c2cfe79acd94": "Movendo…",
   "08c7ad8e62cb1049": [["names"], " reagiu com o emoji de polegar para baixo"],
@@ -3057,7 +3054,6 @@
     }
   ],
   "1bcd827539786ab4": "Reproduzir movimento",
-  "1bce036128d6e6eb": "shell Match",
   "1bced8645b636cf9": [
     "Este app, ",
     [
@@ -3482,6 +3478,8 @@
     " não envia nada até você tocar em Enviar no rascunho. Marque “A partir de agora” em um rascunho para que ele envie para lá sem perguntar."
   ],
   "1fba820c6dca0b36": "Quanto do seu desktop mostra através do quadro e da barra lateral.",
+  "55d86d5e0651755d": "Redefinir a transparência da janela para o padrão",
+  "1e4dfa0c94e3c55e": "Transparência da janela",
   "1fc10612259e5bb7": [
     [
       "status",
@@ -4423,7 +4421,6 @@
   "2817cd8f9d90912d": "Geração de texto",
   "281d3070965b1ad3": "Leia respostas concluídas com o botão de reproduzir ao lado de Copiar. Provedores hospedados recebem o texto pelo ambiente selecionado; um modelo local é executado nele.",
   "281e7a169c6ed2e3": "Predefinição…",
-  "28223007f3d7da95": "moldura de janela frame sidebar transparência transparente borrão vibração líquido vidro fosco sólido",
   "28245cf117e2dba3": "Método de merge padrão",
   "2824b01c94cdc642": "As variantes do tema precisam ser um objeto.",
   "2825025fd378b479": "Duplicar bot",
@@ -5035,6 +5032,7 @@
   "2d83ef9a9653d5cc": "Entrar no Codex",
   "2d84f2abd5fe5225": "Plano pronto",
   "2d88cd7fbd517a40": "Redefinir as animações do painel para o padrão",
+  "ceafa756ff30dda3": "Detalhes do chat",
   "2d89d75f3f978535": "Works in any folder without asking",
   "2d8ddf92810b7fc5": "Fixar thread",
   "2d911c334e9f2a0d": "Verificando o Codex.",
@@ -8194,7 +8192,6 @@
   "45befe34caa3e9a9": ["Couldn't download ", ["name"]],
   "45c215da3febd92d": "Excluir chat paralelo",
   "45c58c290029a7fc": "Padrão",
-  "45c7d8d7190c4929": "Fonte da interface",
   "45d2bd7dfbb9f73a": "Redefinir o diretório base para adicionar projetos para o padrão",
   "45d907abe3f0b2b6": "Host Simlock não removido de todos os ambientes",
   "45d9102ed1f563e1": "Substitua ou remova os arquivos de entrada indisponíveis antes de salvar.",
@@ -8875,7 +8872,6 @@
   "4b4347a583a51a97": "Precisa de você",
   "4b45e056cfaefaf6": "Dispensar da thread",
   "4b472e937725e413": "briefings proativos",
-  "4b498421b416f7fe": "Adicione uma textura de grão de filme tátil à concha da janela externa e barra lateral.",
   "4b4c48806ae15ad2": "Componente",
   "4b4cc60fd331faa9": "Digite o código que o provedor enviou para esse número.",
   "4b4e3f89847aaaef": [
@@ -10178,7 +10174,6 @@
   "557a3ede45db441c": ["Trecho do terminal, ", ["label"], ", expirado"],
   "557a6e22489fb58d": "Seção Trabalhando",
   "557c56510769a334": "Permissões para novas threads neste projeto.",
-  "557d07616b142d3c": "Transparência Shell",
   "5582011065039481": "Agente",
   "558601d482b1febd": "A janela capturada é grande demais para anexar.",
   "5598d02c668b8a2b": "Redefinição automática dos planos para o padrão",
@@ -10700,6 +10695,7 @@
     ]
   ],
   "5a279b3de2405d23": "O logotipo de cada conta ganha a própria cor.",
+  "688e0d1b97d8fe35": "Temporizador",
   "5a29500eccf26ef8": "Para sessões que o Matter iniciou ou para as quais enviou mensagens. Perguntas e planos continuam indo para o agente do chat ou para você.",
   "5a33c5e987d76f57": "Desvincular desta thread",
   "5a37f11098c290c8": "Sistema",
@@ -10821,7 +10817,6 @@
   "5b477f9fe68cfe61": ["Salvo para ", ["hosts"], "."],
   "5b56b7c5d024d2f2": "Carregando a saída…",
   "5b5e1f0f58bc6344": "em execução",
-  "5b5e3e8f824540d0": "Nave o agente.",
   "0065ef4217ea1e45": "Quando um limite é atingido",
   "5b5ed7a7a3fd3c62": "Objetivo definido",
   "5b60debdda719afc": "Sem resposta no momento.",
@@ -11877,7 +11872,6 @@
   ],
   "657347e47cac502f": "O decodificador de vídeo ficou para trás. Reconectando…",
   "657a770e2786ada1": "Todos",
-  "657b5fd9be81b5c3": "Material da concha",
   "657c5f528413deee": "Manter créditos de agentes",
   "658e08b27c9e0eeb": "Última execução",
   "658f0fb266dfb29d": "Não foi possível abrir a thread principal",
@@ -12030,7 +12024,6 @@
   "667044a2352e70fb": "Cor do curso do texto",
   "6671fe358aba4efd": "Conta para sessões em nuvem",
   "6672f7f3c26d799a": "Padrão",
-  "6673eac8286ef5df": "Repor cor da casca para o padrão",
   "66767f7dc1521327": "Ler PRs",
   "667be825b872299d": "Palco",
   "667cfc8bcb7590ba": "Abrir a página de login",
@@ -12225,7 +12218,6 @@
     ]
   ],
   "6824eba4ad58e35a": "Cancelar o download da sincronização de palavras",
-  "6825eb9d5645016b": "Repor grão de casca para o padrão",
   "6826ad7049c1da32": "Aguardando",
   "682f6811d45b994c": "Um agente está trabalhando neste quadro",
   "6836bff6bce71512": "navegador pré-visualização cliques botões arrastar sobreposição captura",
@@ -12316,7 +12308,6 @@
   "693b52d94887fcc3": "É necessário acesso ao microfone para a entrada de voz. Permita o acesso nas configurações do navegador ou do sistema e tente novamente.",
   "693e114c9f789723": "Não foi possível criar o tema.",
   "693e7e95fa5c8b8a": "Não foi possível ler os temas instalados.",
-  "693ea2b78c273b2a": "Instaladas",
   "69477dd7cbc6c8ee": "Aumentar duração",
   "6953d289ea04ff15": [
     ["name"],
@@ -12443,6 +12434,11 @@
     ]
   ],
   "69f787d2dea33bbb": "Tint a moldura da janela e barra lateral. As cores se adaptam à luz e escuro para que o texto permaneça legível.",
+  "ebe0e31468f94241": "Redefinir a cor da janela para o padrão",
+  "c120fed731e48fb0": "Cor da janela",
+  "55f6673cbe1d9b49": "Adiciona um leve granulado de filme à moldura da janela e à barra lateral.",
+  "e1f37853b5e679b6": "Redefinir o granulado da janela para o padrão",
+  "2fc5b7fb6552e2cc": "Granulado da janela",
   "69f7891b457c0e93": [
     "Ações rápidas ",
     [
@@ -14099,7 +14095,6 @@
   "76d55f86413808ad": "Fundo com a cor do grupo",
   "76d6a34a480f041b": "Você salvou isto como rascunho",
   "76d8d9d96e5597ac": "Abrir",
-  "76d9210bfb5b9a35": "Padrão",
   "76db937530aeb1a3": ["Decodificador de vídeo: ", ["message"]],
   "76dc133052545af2": "Não foi possível mesclar a pilha",
   "76e4e28f35598d96": "Mostrar ou ocultar comentários",
@@ -15174,6 +15169,7 @@
     ]
   ],
   "7e010087d25d4e18": "Default (casca de correspondência)",
+  "a0e2e6d457afe805": "Igual à janela",
   "7e061a21f32d4640": "Agente",
   "7e09fc7d5ec8c2b1": "Média",
   "7e0a7c804df9d394": "Ainda não.",
@@ -15493,7 +15489,6 @@
     ]
   ],
   "814f90c6276141ed": "Configurar",
-  "814fc53dfb629524": "aparência clara escura sistema modo",
   "8154662560a5eb7f": "Sarjeta",
   "815797a8ec35954c": [
     "Quando ",
@@ -16259,8 +16254,8 @@
   "884f1bb552eef7ed": "Conectando e listando as ferramentas…",
   "88520f583bd9918c": "Ocultar detalhes",
   "8852ce66bea57327": [["count"], " chamadas ao vivo. Mostrar-lhes"],
-  "885b968966ef75ce": "Cor Shell",
   "885c3f0f158e54e3": "Monoespaçada do sistema",
+  "b0cdbf85fcd405d5": "Redefinir o tamanho do texto para o padrão",
   "885e0aee8c35a656": "Não foi possível carregar os modelos de voz. Verifique o ambiente selecionado e a configuração do provedor.",
   "8863b8ff85b21afd": "A transcrição de voz não está disponível.",
   "8865068d6b188880": "Compartilhar arquivo…",
@@ -16295,7 +16290,6 @@
       }
     ]
   ],
-  "8892e553d5365d77": "Temas",
   "88951cb0bd0bdaf6": "Os bots que você já tem ficam onde estão. Mova um nos ajustes dele.",
   "889c35cc22f62748": "Gateway MCP",
   "889dc706634b035f": "Não foi possível carregar a pasta.",
@@ -16690,6 +16684,7 @@
   ],
   "8c1ea46356f640a8": "Diminuir o intervalo de verificação dos provedores",
   "8c20bada05b085a5": "Evens evens rajadas em um fluxo constante, com um",
+  "4919c9087a6083b4": "Rajadas",
   "8c3108dcb67ac4ec": ["Chega em ", ["date"]],
   "8c390d604223f58f": [["via"], " não está mais vinculado a ", ["label"]],
   "c6d2448e0e73d9d9": [
@@ -17396,6 +17391,7 @@
   "92e0c20d16914811": "Rótulos",
   "92e49aaf78e105ee": ["Workflow iniciado: ", ["title"]],
   "92e7ba839f4303ed": "Não foi possível remover o tema",
+  "b0f207f2a5776a8f": [["light"], " no claro, ", ["dark"], " no escuro"],
   "92e9afbfdc86045e": "O host deste servidor bloqueia o sandbox em que o navegador roda. Execute isto uma vez no host e tente novamente:",
   "92ec6fee3f2afee1": "Entre no T3 Connect antes de adicionar ou rejeitar uma máquina.",
   "92f0c7452b934a85": [
@@ -18063,7 +18059,6 @@
     ]
   ],
   "98e143544061a83e": "Ações Showp0 na barra superior e agentes correndo acima do compositor. Desligue para o cartão de detalhes clássicos.",
-  "98e16c0f3a606e91": "Grão Shell",
   "98e3b84906c2997c": "Trevo",
   "98ed8f506364a87f": "Carregando modelos de transcrição…",
   "98ede89861cb974b": "Rascunho de e-mail",
@@ -20378,6 +20373,7 @@
   "aa2bccb8210fafaa": "A conexão atingiu o tempo limite",
   "aa2f2488fa2af339": "Status do host",
   "aa30e856573729b0": "Blocos de código, diffs, pré-visualizações de arquivos e o terminal.",
+  "40d8332c60b01d19": "Fontes",
   "aa32886149a65e0e": "padrão",
   "aa33f1bf18961089": "Revisão solicitada",
   "aa39617918698ec0": [
@@ -20473,7 +20469,6 @@
   "ab9986fd0bdecd0c": ["Não foi possível salvar ", ["path"]],
   "ab9e1df2e5b6ad0b": "O T3 Connect está ativado, mas outros dispositivos não conseguem acessar este ambiente.",
   "aba29e77e52bca46": "Excluir",
-  "aba2a272447af3df": "Tamanho da fonte da interface",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20517,6 +20512,7 @@
   "abc8f888a85445b0": "Copiado como React",
   "abca20137a26e847": "thread finalizações e erros",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
+  "91fa19ca3500c238": "aparência tema claro escuro noite sistema modo",
   "abd263217b93c3fc": "Mostrar em Arquivos",
   "abd5341ff2ba557e": "Enviar como texto",
   "abd89e9eefedf11b": "Concluído",
@@ -20801,7 +20797,6 @@
   "ae659281075cedc6": "Nenhum computador conectado",
   "ae6be3b731a97a6c": "Tempo de CPU",
   "ae6f351d081f2eb1": "Engrenagem",
-  "ae718f151c87307e": "Interface",
   "ae723392915714b5": "Falha na tarefa em segundo plano",
   "ae7447aa55b1f564": "Um argumento literal por linha, na ordem de execução.",
   "ae7501d6e36b6604": "Versão sem suporte",
@@ -22371,7 +22366,6 @@
   "bb7d022fc2bbcb08": "Abrir conexões",
   "bb7f9afc193947ad": [["ref"], " já está sincronizada."],
   "bb808016540e60d4": [["frame"]],
-  "bb87673c31ac841f": "frame janela sidebar transparente ver através opacity desktop",
   "bb8efb117b692fd9": "Atualização baixada",
   "bb8f728be563f991": [
     "Entregas · ",
@@ -22627,6 +22621,8 @@
   "bdd13272e8285146": "Definir preço",
   "bdd4f321d5e8a584": "Falha ao atualizar as configurações.",
   "bde19865ea8018ce": "Escolha como a moldura da janela externa e a barra lateral se misturam com o seu desktop.",
+  "8d4f19ad37887701": "Redefinir o material da janela para o padrão",
+  "9f9730097e6e96e4": "Material da janela",
   "bde5b19a84d2c099": [
     "Este app e ",
     [
@@ -23141,7 +23137,6 @@
   "c275e5918cdc607e": "Atualizando...",
   "c275e8272e382a4b": "Excluir um projeto",
   "c277f3ed47d88909": "reiniciando",
-  "c27e0dafb0da398d": "cor cor cor cor cor moldura janela moldura sidebar tema matiz",
   "c28218a21b0c1bc4": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao T3 Code.",
   "c286a326db29d337": "Estilo de esboço",
   "c2879fcb4586a015": ["Vincular ", ["label"], " a outra máquina"],
@@ -23879,6 +23874,8 @@
   "c8d546b7a4352f76": "Commit e push",
   "c8d5543577ecec87": "Redefinir as instruções de título da thread para o padrão",
   "c8dc4dc1b0222895": "Dock",
+  "57dd4186317d646d": "shell moldura barra lateral transparente transparência desfoque liquid glass fosco sólido",
+  "2f4ef66523ac299c": "shell moldura barra lateral transparente opacidade desktop",
   "c8dd07c646952679": ["Redefinir a ativação do ", ["provider"], " para o padrão"],
   "c8e177b9b0598ec7": [
     [
@@ -24192,6 +24189,7 @@
   "caaf2ca5395728f5": "Não mostrar novamente",
   "cab08d42617e77cc": "Informe o caminho do checkout em que executar.",
   "caba0d2991f8a230": "Avançado",
+  "25eabd87db2a39ee": "Janela, fontes, campo de mensagem, movimento e detalhes do chat",
   "caba68c1f5d23013": "Você não tem permissão para criar links neste host.",
   "cabd8a3de13ec801": "Quaisquer arquivos locais",
   "cac008f92b9da6f7": "New Aside chat",
@@ -25040,7 +25038,6 @@
   "d0fc32ed0bc10add": "Instalar runtime gerenciado",
   "d0ff3301635f91ab": "Mostrar erro",
   "d0ffdce542456c62": "Verificando o status do relay…",
-  "d103a4e1d7361993": "textura ruído arco arco filme papel sidebar frame shell",
   "d10b9053652c352a": "App",
   "d10c9348f818220f": "Falha ao carregar o renderizador de diagramas.",
   "d10e22bfb2c9dd57": "A conversa mudou. Confira quem vai responder.",
@@ -25100,7 +25097,6 @@
   "d1904a749c9a71c2": "A API da área de transferência não está disponível ao copiar o texto.",
   "d19570d0b256a5fb": "Linhagem",
   "d195950285932ca0": "Há mais rótulos do que os listados aqui.",
-  "d1a09d480c2a7eee": "O tipo de letra para toda a interface. Código mantém a fonte de código. Caras licenciadas são usadas quando instaladas, caso contrário, um pacote aberto stand-in.",
   "d1b05dce314d9c1e": "Desafixar a thread \"esta thread\"?",
   "d1b107ee81a58916": "Atualize o provedor e inicie o fluxo de autenticação novamente.",
   "d1b3f4aa69283c36": [
@@ -25467,7 +25463,6 @@
   "d5110e041bd41b25": "Opções de adiamento",
   "d511dd0f3952c9f2": [["name"], " perguntou-lhe uma coisa. Responda no cartão."],
   "d5158222f7b726d6": ["Início: ", ["task"]],
-  "d51ef8dbfe7ac959": "RareUI",
   "d5369c73812d6bce": "Precisa ser um agente de código: ele lê o pull request em várias etapas. Desativado usa o modelo de escrita, ou o Codex ou o Claude se esse modelo for um gerador de texto.",
   "d537a4c6265290fc": [
     [
@@ -27035,6 +27030,7 @@
   ],
   "e23a337ce7f03a2c": "Abrir no navegador do sistema",
   "e23dff838f9ec4f8": "tipografia interface fonte família tamanho sistema sans geist inter ibm plex sans berkeley mono",
+  "6bc497514f696efe": "interface tamanho da fonte maior menor texto zoom",
   "e241efca0b87b61f": [
     "Os modelos que recebem acesso ao servidor inteiro ficam sem acesso a ",
     ["servers"],
@@ -27242,7 +27238,6 @@
   "e3fdf96d0915cc82": "Dispositivos móveis que recebem notificações dos seus ambientes.",
   "e400401d5051a2ee": "Notas de reunião",
   "e40a92cba662a890": "serve magicdns endpoint remoto seguro rede",
-  "e40e65fa9f086d06": "Redefinir fonte UI para padrão",
   "e40f6b807f4e1304": ["Exportando vídeo… ", ["percent"], "%"],
   "e411115284092acb": "Plano",
   "e416bd50e982c826": [
@@ -28245,7 +28240,6 @@
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "ec06bd68825fefed": "Este documento contém declarações XML não suportadas.",
   "ec0aeccc920e4032": "Quando uma página muda",
-  "ec0d502b018ddb07": "Repor material shell para padrão",
   "ec0ed0dd5ad1d53d": "Limite atingido. Para iniciar novos turnos, defina um limite acima da contagem de hoje, remova o limite ou aguarde a contagem zerar.",
   "ec1861cb511607a6": "Adicionar conta do ChatGPT",
   "ec1c6c30889b93d7": ["Terminal ", ["terminal"]],
@@ -28793,6 +28787,8 @@
   "f00c91406a2f4561": "As permissões do Gmail no host continuam as mesmas.",
   "f00cf6a0eae351cf": "Até a criação de rascunhos",
   "f010ff5b2df46d32": "vidro líquido transparente vidro regular fosco janela moldura",
+  "523600686386f511": "shell tom cor moldura barra lateral tema matiz",
+  "2160b98307c85223": "shell textura ruído filme papel barra lateral moldura",
   "f013457581cc40f2": "Ainda aguardando você sair e entrar novamente na sessão.",
   "f01602eaa3509e7f": "Argumentos",
   "f017662739db2d57": "Recupere este design do Archive para conversar sobre isso.",
@@ -30586,6 +30582,7 @@
   "feb51d2aa0bc4416": "Novo projeto",
   "feb74aaaa671c005": "Esse horário já passou. Escolha outro horário.",
   "feb9638ba741aede": "Um temporizador acima da resposta",
+  "6162b2dfaefdbedd": "Animado",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
   "fec209115d4b4c5c": "Mais antigos primeiro",
   "fec8c63cc840eddc": "Chat copiado em Markdown",

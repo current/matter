@@ -28,7 +28,7 @@ import { startMainAppLocationTracking } from "~/components/sidebar/mainAppLocati
 import { SidebarProvider } from "~/components/ui/sidebar";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { startWorkspaceFocus, workspaceAreaProps } from "~/lib/workspaceFocus";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 function createWebSettingsRouter() {
   const rootRoute = createRootRoute({
@@ -144,7 +144,7 @@ it("swaps heading and right content pane when clicking General -> Appearance -> 
   await expect
     .element(screen.getByRole("button", { name: "Appearance" }))
     .toHaveAttribute("aria-current", "page");
-  await expect.element(content.getByText("Typography")).toBeVisible();
+  await expect.element(content.getByText("Interface font")).toBeVisible();
 
   await screen.getByRole("button", { name: "General" }).click();
   await content.getByRole("link", { name: "Notifications" }).click();
@@ -176,7 +176,19 @@ it("normalizes trailing slashes on web Settings routes and swaps panes on click"
   await screen.getByRole("button", { name: "Appearance" }).click();
   await vi.waitFor(() => expect(window.location.pathname).toBe("/settings/appearance"));
   await expect.element(screen.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
-  await expect.element(content.getByText("Typography")).toBeVisible();
+  await expect.element(content.getByText("Interface font")).toBeVisible();
+});
+
+it("opens Advanced on Appearance for a search result inside it, and leaves it closed otherwise", async () => {
+  await using mounted = await mountWebSettings("/settings/appearance");
+  const { screen, router } = mounted;
+  await expect.element(screen.getByText("Interface font")).toBeVisible();
+  expect(document.getElementById("chat-width")).toBeNull();
+
+  await act(() => router.navigate({ to: "/settings/appearance" as never, hash: "chat-width" }));
+  await vi.waitFor(() =>
+    expect(document.getElementById("chat-width")).toBe(document.activeElement),
+  );
 });
 
 it("re-triggers navigation when navPathname is ahead of renderedPathname", async () => {

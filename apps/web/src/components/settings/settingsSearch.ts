@@ -234,7 +234,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
   .join(" ");
 
-const SETTINGS_SEARCH_ITEMS = [
+export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -606,11 +606,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "color-scheme",
     title: msg("Color scheme"),
     to: "/settings/appearance",
-    searchTerms: [msg("appearance light dark system mode")],
+    searchTerms: [msg("appearance theme light dark night system mode")],
   },
   {
     id: "theme",
-    title: msg("Themes"),
+    title: msg("Theme"),
     to: "/settings/appearance",
     searchTerms: [msg("appearance colors palette custom import")],
     targetId: "appearance",
@@ -639,20 +639,20 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "shell-material",
-    title: msg("Shell material"),
+    title: msg("Window material"),
     to: "/settings/appearance",
     desktopOnly: true,
     searchTerms: [
-      msg("window frame sidebar transparent transparency blur vibrancy liquid glass frosted solid"),
+      msg("shell frame sidebar transparent transparency blur vibrancy liquid glass frosted solid"),
     ],
   },
   {
     // Prefixed because the slider control already owns the `shell-transparency` id.
     id: "setting-shell-transparency",
-    title: msg("Shell transparency"),
+    title: msg("Window transparency"),
     to: "/settings/appearance",
     desktopOnly: true,
-    searchTerms: [msg("window frame sidebar transparent see through opacity desktop")],
+    searchTerms: [msg("shell frame sidebar transparent see through opacity desktop")],
   },
   {
     // Prefixed because the slider control already owns the `shell-blur` id.
@@ -671,16 +671,16 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "shell-color",
-    title: msg("Shell color"),
+    title: msg("Window color"),
     to: "/settings/appearance",
-    searchTerms: [msg("arc tint color colour window frame sidebar theme hue")],
+    searchTerms: [msg("shell tint colour frame sidebar theme hue")],
   },
   {
     // Prefixed because the slider control already owns the `shell-grain` id.
     id: "setting-shell-grain",
-    title: msg("Shell grain"),
+    title: msg("Window grain"),
     to: "/settings/appearance",
-    searchTerms: [msg("texture noise arc film paper sidebar frame shell")],
+    searchTerms: [msg("shell texture noise film paper sidebar frame")],
   },
   {
     id: "matter-scroll-fade",
@@ -888,6 +888,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("typography ui font family size system sans geist inter ibm plex sans berkeley mono"),
     ],
+  },
+  {
+    id: "text-size",
+    title: msg("Text size"),
+    to: "/settings/appearance",
+    searchTerms: [msg("interface font size bigger smaller larger text zoom")],
   },
   {
     id: "prompt-font",

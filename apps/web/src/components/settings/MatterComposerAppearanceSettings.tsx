@@ -164,6 +164,56 @@ function ComposerPreview() {
   );
 }
 
+const optionLabelOf = (gt: ReturnType<typeof useGT>) => (label: string, isDefault: boolean) =>
+  isDefault ? gt`${{ label }} (default)` : label;
+
+export function MatterScrollEdgeSetting() {
+  const gt = useGT();
+  const m = useMessages();
+  const searchableSetting = useSearchableSetting();
+  const [appearance, update] = useMatterComposerAppearance();
+  const defaults = DEFAULT_MATTER_COMPOSER_APPEARANCE;
+  const optionLabel = optionLabelOf(gt);
+  return (
+    <SettingsRow
+      {...searchableSetting("matter-scroll-fade")}
+      description={gt`How chat and pages meet the top edge as they scroll under it.`}
+      devicePreference
+      resetAction={
+        appearance.scrollEdge !== defaults.scrollEdge ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset scroll edge to default`}
+            onClick={() => update({ scrollEdge: defaults.scrollEdge })}
+          />
+        ) : null
+      }
+      control={
+        <div className="w-full sm:w-40">
+          <Select
+            value={appearance.scrollEdge}
+            onValueChange={(value) => {
+              if (isScrollEdge(value)) update({ scrollEdge: value });
+            }}
+          >
+            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Scroll edge`}>
+              <SelectValue>{m(SCROLL_EDGE_LABELS[appearance.scrollEdge])}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {MATTER_SCROLL_EDGES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {optionLabel(m(SCROLL_EDGE_LABELS[value]), value === defaults.scrollEdge)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+      }
+    >
+      <ScrollEdgePreview />
+    </SettingsRow>
+  );
+}
+
 export function MatterComposerAppearanceSettings() {
   const gt = useGT();
   const m = useMessages();
@@ -171,8 +221,7 @@ export function MatterComposerAppearanceSettings() {
   const shellColor = useScopedSettings().shellColor;
   const [appearance, update] = useMatterComposerAppearance();
   const defaults = DEFAULT_MATTER_COMPOSER_APPEARANCE;
-  const optionLabel = (label: string, isDefault: boolean) =>
-    isDefault ? gt`${{ label }} (default)` : label;
+  const optionLabel = optionLabelOf(gt);
   const { material, color } = appearance;
   const isPresetColor = SHELL_COLOR_PRESETS.some((preset) => preset.color === color);
   const isCustomColor = color !== null && color !== "shell" && !isPresetColor;
@@ -180,43 +229,6 @@ export function MatterComposerAppearanceSettings() {
 
   return (
     <>
-      <SettingsRow
-        {...searchableSetting("matter-scroll-fade")}
-        description={gt`How chat and pages meet the top edge as they scroll under it.`}
-        devicePreference
-        resetAction={
-          appearance.scrollEdge !== defaults.scrollEdge ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset scroll edge to default`}
-              onClick={() => update({ scrollEdge: defaults.scrollEdge })}
-            />
-          ) : null
-        }
-        control={
-          <div className="w-full sm:w-40">
-            <Select
-              value={appearance.scrollEdge}
-              onValueChange={(value) => {
-                if (isScrollEdge(value)) update({ scrollEdge: value });
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Scroll edge`}>
-                <SelectValue>{m(SCROLL_EDGE_LABELS[appearance.scrollEdge])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {MATTER_SCROLL_EDGES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {optionLabel(m(SCROLL_EDGE_LABELS[value]), value === defaults.scrollEdge)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </div>
-        }
-      >
-        <ScrollEdgePreview />
-      </SettingsRow>
-
       <SettingsRow
         {...searchableSetting("matter-composer-material")}
         description={gt`How the chat composer is painted over the conversation behind it.`}
@@ -386,7 +398,7 @@ export function MatterComposerAppearanceSettings() {
                     onSelect={() => update({ color: null })}
                   />
                   <ColorSwatch
-                    label={gt`Match shell`}
+                    label={gt`Match window`}
                     color={shellColor}
                     selected={color === "shell"}
                     className="bg-sidebar"

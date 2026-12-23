@@ -104,7 +104,6 @@
     },
     ")"
   ],
-  "00b7e5d1ccf0d612": "RareUI",
   "00bca85ab38e38e2": "Why it paused",
   "00c6864b8b2efc98": "Add project starts in",
   "00d0a05dd114bac0": "More task actions",
@@ -366,7 +365,6 @@
   "0308bab3285da649": "Snoozed",
   "030c223510aac9d2": "Transcription failed",
   "0311ad49db915a1c": "Repositories",
-  "03158770683dc82f": "Reset shell transparency to default",
   "03183bdbc98d63e5": [
     [
       "count",
@@ -978,7 +976,6 @@
       ]
     }
   ],
-  "08b028810a47dcf4": "Typography",
   "08b20371857b92c6": "Row",
   "08b6c2cfe79acd94": "Moving…",
   "08c7ad8e62cb1049": [["names"], " reacted with thumbs down emoji"],
@@ -3038,7 +3035,6 @@
     }
   ],
   "1bcd827539786ab4": "Play motion",
-  "1bce036128d6e6eb": "Match shell",
   "1bced8645b636cf9": [
     "Updated this app, ",
     [
@@ -3452,6 +3448,8 @@
     " sends nothing until you press Send on its draft. Tick “From now on” on a draft to let it send there without asking."
   ],
   "1fba820c6dca0b36": "How much of your desktop shows through the frame and sidebar.",
+  "55d86d5e0651755d": "Reset window transparency to default",
+  "1e4dfa0c94e3c55e": "Window transparency",
   "1fc10612259e5bb7": [
     [
       "status",
@@ -4380,7 +4378,6 @@
   "2817cd8f9d90912d": "Text generation",
   "281d3070965b1ad3": "Read completed replies with the play button beside Copy. Hosted providers receive the response text through the selected environment; a local model runs on it.",
   "281e7a169c6ed2e3": "Preset…",
-  "28223007f3d7da95": "window frame sidebar transparent transparency blur vibrancy liquid glass frosted solid",
   "28245cf117e2dba3": "Default merge method",
   "2824b01c94cdc642": "Theme variants must be an object.",
   "2825025fd378b479": "Duplicate bot",
@@ -4989,6 +4986,7 @@
   "2d83ef9a9653d5cc": "Sign in to Codex",
   "2d84f2abd5fe5225": "Plan ready",
   "2d88cd7fbd517a40": "Reset panel animations to default",
+  "ceafa756ff30dda3": "Chat details",
   "2d89d75f3f978535": "Works in any folder without asking",
   "2d8ddf92810b7fc5": "Pin thread",
   "2d911c334e9f2a0d": "Checking Codex.",
@@ -8104,7 +8102,6 @@
   "45befe34caa3e9a9": ["Couldn't download ", ["name"]],
   "45c215da3febd92d": "Delete side chat",
   "45c58c290029a7fc": "Default",
-  "45c7d8d7190c4929": "UI font",
   "45d2bd7dfbb9f73a": "Reset add project base directory to default",
   "45d907abe3f0b2b6": "Simlock host not removed everywhere",
   "45d9102ed1f563e1": "Replace or remove unavailable inputs before saving.",
@@ -8773,7 +8770,6 @@
   "4b4347a583a51a97": "Needs you",
   "4b45e056cfaefaf6": "Dismiss from thread",
   "4b472e937725e413": "Proactive spoken briefings",
-  "4b498421b416f7fe": "Add a tactile film grain texture to the outer window shell and sidebar.",
   "4b4c48806ae15ad2": "Component",
   "4b4cc60fd331faa9": "Enter the code the provider sent to that number.",
   "4b4e3f89847aaaef": [
@@ -10069,7 +10065,6 @@
   "557a3ede45db441c": ["Terminal excerpt, ", ["label"], ", expired"],
   "557a6e22489fb58d": "Working section",
   "557c56510769a334": "Permissions for new threads in this project.",
-  "557d07616b142d3c": "Shell transparency",
   "5582011065039481": "Agent",
   "558601d482b1febd": "The captured window is too large to attach.",
   "5598d02c668b8a2b": "Reset auto-approve plans to default",
@@ -10575,6 +10570,7 @@
     ]
   ],
   "5a279b3de2405d23": "Each account's logo takes its own color.",
+  "688e0d1b97d8fe35": "Timer",
   "5a29500eccf26ef8": "For sessions Matter launched or messaged. Questions and plans still go to the chat's agent or to you.",
   "5a33c5e987d76f57": "Unlink from this thread",
   "5a37f11098c290c8": "System",
@@ -10696,7 +10692,6 @@
   "5b477f9fe68cfe61": ["Saved for ", ["hosts"], "."],
   "5b56b7c5d024d2f2": "Loading output…",
   "5b5e1f0f58bc6344": "running",
-  "5b5e3e8f824540d0": "Ship the agent.",
   "0065ef4217ea1e45": "When a limit is reached",
   "5b5ed7a7a3fd3c62": "Goal set",
   "5b60debdda719afc": "Not answering right now.",
@@ -11731,7 +11726,6 @@
   ],
   "657347e47cac502f": "Video decoder fell behind. Reconnecting…",
   "657a770e2786ada1": "All",
-  "657b5fd9be81b5c3": "Shell material",
   "657c5f528413deee": "Keep agent credits",
   "658e08b27c9e0eeb": "Last run",
   "658f0fb266dfb29d": "Could not open the parent thread",
@@ -11884,7 +11878,6 @@
   "667044a2352e70fb": "Text stroke color",
   "6671fe358aba4efd": "Account for cloud sessions",
   "6672f7f3c26d799a": "Default",
-  "6673eac8286ef5df": "Reset shell color to default",
   "66767f7dc1521327": "Read PRs",
   "667be825b872299d": "Stage",
   "667cfc8bcb7590ba": "Open sign-in page",
@@ -12070,7 +12063,6 @@
     ]
   ],
   "6824eba4ad58e35a": "Cancel word timing download",
-  "6825eb9d5645016b": "Reset shell grain to default",
   "6826ad7049c1da32": "Waiting",
   "682f6811d45b994c": "An agent is working on this frame",
   "6836bff6bce71512": "browser preview clicks buttons drag overlay capture",
@@ -12161,7 +12153,6 @@
   "693b52d94887fcc3": "Microphone access is required for voice input. Allow access in your browser or system settings and try again.",
   "693e114c9f789723": "Could not create the theme.",
   "693e7e95fa5c8b8a": "Installed themes could not be read.",
-  "693ea2b78c273b2a": "Installed",
   "69477dd7cbc6c8ee": "Increase duration",
   "6953d289ea04ff15": [
     ["name"],
@@ -12288,6 +12279,11 @@
     ]
   ],
   "69f787d2dea33bbb": "Tint the window frame and sidebar. Colors adapt to light and dark so text stays readable.",
+  "ebe0e31468f94241": "Reset window color to default",
+  "c120fed731e48fb0": "Window color",
+  "55f6673cbe1d9b49": "Add a light film grain to the window frame and sidebar.",
+  "e1f37853b5e679b6": "Reset window grain to default",
+  "2fc5b7fb6552e2cc": "Window grain",
   "69f7891b457c0e93": [
     "Quick actions for ",
     [
@@ -13914,7 +13910,6 @@
   "76d55f86413808ad": "Group color background",
   "76d6a34a480f041b": "You saved this as a draft",
   "76d8d9d96e5597ac": "Open",
-  "76d9210bfb5b9a35": "Default",
   "76db937530aeb1a3": ["Video decoder: ", ["message"]],
   "76dc133052545af2": "Could not merge the stack",
   "76e4e28f35598d96": "Show or hide comments",
@@ -14968,6 +14963,7 @@
     ]
   ],
   "7e010087d25d4e18": "Default (match shell)",
+  "a0e2e6d457afe805": "Match window",
   "7e061a21f32d4640": "Agent",
   "7e09fc7d5ec8c2b1": "Average",
   "7e0a7c804df9d394": "No threads yet.",
@@ -15279,7 +15275,6 @@
     ]
   ],
   "814f90c6276141ed": "Setup",
-  "814fc53dfb629524": "appearance light dark system mode",
   "8154662560a5eb7f": "Gutter",
   "815797a8ec35954c": [
     "When ",
@@ -16015,8 +16010,8 @@
   "884f1bb552eef7ed": "Connecting and listing its tools…",
   "88520f583bd9918c": "Hide details",
   "8852ce66bea57327": [["count"], " calls live. Show them"],
-  "885b968966ef75ce": "Shell color",
   "885c3f0f158e54e3": "System monospace",
+  "b0cdbf85fcd405d5": "Reset text size to default",
   "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
   "8863b8ff85b21afd": "Voice transcription is not available.",
   "8865068d6b188880": "Share file…",
@@ -16051,7 +16046,6 @@
       }
     ]
   ],
-  "8892e553d5365d77": "Themes",
   "88951cb0bd0bdaf6": "Bots you already have stay where they are. Move one from its settings.",
   "889c35cc22f62748": "MCP gateway",
   "889dc706634b035f": "Unable to load folder.",
@@ -16438,6 +16432,7 @@
   ],
   "8c1ea46356f640a8": "Decrease provider health check interval",
   "8c20bada05b085a5": "Evens out bursts into a steady flow, with a caret",
+  "4919c9087a6083b4": "Bursts",
   "8c3108dcb67ac4ec": ["Arrives ", ["date"]],
   "8c390d604223f58f": [["via"], " is no longer linked to ", ["label"]],
   "c6d2448e0e73d9d9": [
@@ -17133,6 +17128,7 @@
   "92e0c20d16914811": "Labels",
   "92e49aaf78e105ee": ["Workflow started: ", ["title"]],
   "92e7ba839f4303ed": "Couldn’t remove theme",
+  "b0f207f2a5776a8f": [["light"], " in light, ", ["dark"], " in dark"],
   "92e9afbfdc86045e": "This server's host blocks the sandbox its browser runs in. Run this once on the host, then try again:",
   "92ec6fee3f2afee1": "Sign in to T3 Connect before adding or rejecting a machine.",
   "92f0c7452b934a85": [
@@ -17802,7 +17798,6 @@
     ]
   ],
   "98e143544061a83e": "Show thread actions in the top bar and running agents above the composer. Turn off for the classic details card.",
-  "98e16c0f3a606e91": "Shell grain",
   "98e3b84906c2997c": "Clover",
   "98ed8f506364a87f": "Loading transcription models…",
   "98ede89861cb974b": "Email draft",
@@ -20080,6 +20075,7 @@
   "aa2bccb8210fafaa": "Connection timed out",
   "aa2f2488fa2af339": "Host status",
   "aa30e856573729b0": "Code blocks, diffs, file previews, and the terminal.",
+  "40d8332c60b01d19": "Fonts",
   "aa32886149a65e0e": "default",
   "aa33f1bf18961089": "Review requested",
   "aa39617918698ec0": [
@@ -20175,7 +20171,6 @@
   "ab9986fd0bdecd0c": ["Could not save ", ["path"]],
   "ab9e1df2e5b6ad0b": "T3 Connect is on, but other devices cannot reach this environment.",
   "aba29e77e52bca46": "Delete",
-  "aba2a272447af3df": "Interface font size",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20219,6 +20214,7 @@
   "abc8f888a85445b0": "Copied as React",
   "abca20137a26e847": "Announce thread completions & errors",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
+  "91fa19ca3500c238": "appearance theme light dark night system mode",
   "abd263217b93c3fc": "Reveal in Files",
   "abd5341ff2ba557e": "Send as text",
   "abd89e9eefedf11b": "Done",
@@ -20497,7 +20493,6 @@
   "ae659281075cedc6": "No computer connected",
   "ae6be3b731a97a6c": "CPU Time",
   "ae6f351d081f2eb1": "Gear",
-  "ae718f151c87307e": "Interface",
   "ae723392915714b5": "Background task failed",
   "ae7447aa55b1f564": "One literal argument per row, in launch order.",
   "ae7501d6e36b6604": "Unsupported version",
@@ -22052,7 +22047,6 @@
   "bb7d022fc2bbcb08": "Open connections",
   "bb7f9afc193947ad": [["ref"], " is already synchronized."],
   "bb808016540e60d4": ["To ", ["frame"]],
-  "bb87673c31ac841f": "window frame sidebar transparent see through opacity desktop",
   "bb8efb117b692fd9": "Update downloaded",
   "bb8f728be563f991": [
     "Deliveries · ",
@@ -22303,6 +22297,8 @@
   "bdd13272e8285146": "Set price",
   "bdd4f321d5e8a584": "The settings update failed.",
   "bde19865ea8018ce": "Choose how the outer window frame and sidebar blend with your desktop.",
+  "8d4f19ad37887701": "Reset window material to default",
+  "9f9730097e6e96e4": "Window material",
   "bde5b19a84d2c099": [
     "Updated this app and ",
     [
@@ -22807,7 +22803,6 @@
   "c275e5918cdc607e": "Refreshing...",
   "c275e8272e382a4b": "Delete a project",
   "c277f3ed47d88909": "restarting",
-  "c27e0dafb0da398d": "arc tint color colour window frame sidebar theme hue",
   "c28218a21b0c1bc4": "Asks Grok Build for your account's usage, using the API key you gave T3 Code.",
   "c286a326db29d337": "Outline style",
   "c2879fcb4586a015": ["Link ", ["label"], " to another machine"],
@@ -23539,6 +23534,8 @@
   "c8d546b7a4352f76": "Commit & push",
   "c8d5543577ecec87": "Reset thread title instructions to default",
   "c8dc4dc1b0222895": "Dock",
+  "57dd4186317d646d": "shell frame sidebar transparent transparency blur vibrancy liquid glass frosted solid",
+  "2f4ef66523ac299c": "shell frame sidebar transparent see through opacity desktop",
   "c8dd07c646952679": ["Reset ", ["provider"], " enablement to default"],
   "c8e177b9b0598ec7": [
     [
@@ -23847,6 +23844,7 @@
   "caaf2ca5395728f5": "Don't show this again",
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
   "caba0d2991f8a230": "Advanced",
+  "25eabd87db2a39ee": "Window, fonts, composer, motion and chat details",
   "caba68c1f5d23013": "You don’t have permission to create links on this host.",
   "cabd8a3de13ec801": "Any local files",
   "cac008f92b9da6f7": "New Aside chat",
@@ -24687,7 +24685,6 @@
   "d0fc32ed0bc10add": "Install managed runtime",
   "d0ff3301635f91ab": "Show error",
   "d0ffdce542456c62": "Checking relay status…",
-  "d103a4e1d7361993": "texture noise arc film paper sidebar frame shell",
   "d10b9053652c352a": "App",
   "d10c9348f818220f": "The diagram renderer failed to load.",
   "d10e22bfb2c9dd57": "The discussion changed. Review who will reply.",
@@ -24747,7 +24744,6 @@
   "d1904a749c9a71c2": "Clipboard API is unavailable while copying text.",
   "d19570d0b256a5fb": "Lineage",
   "d195950285932ca0": "More labels exist than are listed here.",
-  "d1a09d480c2a7eee": "The typeface for the whole interface. Code keeps the code font. Licensed faces are used when installed, otherwise a bundled open stand-in.",
   "d1b05dce314d9c1e": "Unpin thread \"this thread\"?",
   "d1b107ee81a58916": "Refresh the provider and start the authentication flow again.",
   "d1b3f4aa69283c36": [
@@ -25101,7 +25097,6 @@
   "d5110e041bd41b25": "Snooze options",
   "d511dd0f3952c9f2": [["name"], " asked you something. Answer on its card."],
   "d5158222f7b726d6": ["Starting: ", ["task"]],
-  "d51ef8dbfe7ac959": "RareUI",
   "d5369c73812d6bce": "Must be a coding agent: it reads the pull request over many steps. Off uses the writer model, or Codex or Claude if that model is a text generator.",
   "d537a4c6265290fc": [
     [
@@ -26656,6 +26651,7 @@
   ],
   "e23a337ce7f03a2c": "Open in system browser",
   "e23dff838f9ec4f8": "typography ui font family size system sans geist inter ibm plex sans berkeley mono",
+  "6bc497514f696efe": "interface font size bigger smaller larger text zoom",
   "e241efca0b87b61f": ["Whole-server models leave out ", ["servers"], "."],
   "e24d919461c4febd": "iOS Simulators",
   "e24e37b097fc521a": ["Open in ", ["editor"]],
@@ -26853,7 +26849,6 @@
   "e3fdf96d0915cc82": "Mobile devices that get notifications from your environments.",
   "e400401d5051a2ee": "Meeting notes",
   "e40a92cba662a890": "serve magicdns endpoint remote secure network",
-  "e40e65fa9f086d06": "Reset UI font to default",
   "e40f6b807f4e1304": ["Exporting video… ", ["percent"], "%"],
   "e411115284092acb": "Plan",
   "e416bd50e982c826": [
@@ -27845,7 +27840,6 @@
   "ec045fc4902f8611": "Provider health interval",
   "ec06bd68825fefed": "This document contains unsupported XML declarations.",
   "ec0aeccc920e4032": "When a page changes",
-  "ec0d502b018ddb07": "Reset shell material to default",
   "ec0ed0dd5ad1d53d": "Cap reached. To start new turns, set the cap above today’s count, clear it or wait for the reset.",
   "ec1861cb511607a6": "Add ChatGPT account",
   "ec1c6c30889b93d7": ["Terminal ", ["terminal"]],
@@ -28384,6 +28378,8 @@
   "f00c91406a2f4561": "Gmail permissions on the host stay the same.",
   "f00cf6a0eae351cf": "Up to Draft",
   "f010ff5b2df46d32": "liquid glass clear regular frosted window frame",
+  "523600686386f511": "shell tint colour frame sidebar theme hue",
+  "2160b98307c85223": "shell texture noise film paper sidebar frame",
   "f013457581cc40f2": "Still waiting for you to sign out and back in.",
   "f01602eaa3509e7f": "Arguments",
   "f017662739db2d57": "Restore this design from Archive to chat about it.",
@@ -30130,6 +30126,7 @@
   "feb51d2aa0bc4416": "New project",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "feb9638ba741aede": "A working timer above the reply",
+  "6162b2dfaefdbedd": "Animated",
   "febd60fc49e52e52": [["host"], " tunnel"],
   "fec209115d4b4c5c": "Oldest first",
   "fec8c63cc840eddc": "Chat copied as Markdown",

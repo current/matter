@@ -104,7 +104,6 @@
     },
     ")"
   ],
-  "00b7e5d1ccf0d612": "RareUI",
   "00bca85ab38e38e2": "Varför den pausades",
   "00c6864b8b2efc98": "Lägg till projekt startar i",
   "00d0a05dd114bac0": "Fler uppgiftsåtgärder",
@@ -369,7 +368,6 @@
   "0308bab3285da649": "Snoozade",
   "030c223510aac9d2": "Transkriberingen misslyckades",
   "0311ad49db915a1c": "Repon",
-  "03158770683dc82f": "Återställ fönsterramens transparens till standard",
   "03183bdbc98d63e5": [
     [
       "count",
@@ -967,7 +965,6 @@
       "t": "span"
     }
   ],
-  "08b028810a47dcf4": "Typografi",
   "08b20371857b92c6": "Rad",
   "08b6c2cfe79acd94": "Flyttar…",
   "08c7ad8e62cb1049": [["names"], " reagerade med tummen ner-emoji"],
@@ -3046,7 +3043,6 @@
     }
   ],
   "1bcd827539786ab4": "Spela upp rörelse",
-  "1bce036128d6e6eb": "Matcha fönsterramen",
   "1bced8645b636cf9": [
     "Uppdaterade den här appen, ",
     [
@@ -3469,6 +3465,8 @@
     " skickar inget förrän du trycker på Skicka i utkastet. Bocka i ”Från och med nu” i ett utkast för att låta den skicka dit utan att fråga."
   ],
   "1fba820c6dca0b36": "Styr hur mycket av skrivbordet som syns genom ramen och sidofältet.",
+  "55d86d5e0651755d": "Återställ fönstrets genomskinlighet till standard",
+  "1e4dfa0c94e3c55e": "Fönstrets genomskinlighet",
   "1fc10612259e5bb7": [
     [
       "status",
@@ -4403,7 +4401,6 @@
   "2817cd8f9d90912d": "Textgenerering",
   "281d3070965b1ad3": "Läs upp färdiga svar med uppspelningsknappen bredvid Kopiera. Värdbaserade leverantörer tar emot svarstexten via den valda miljön; en lokal modell körs på den.",
   "281e7a169c6ed2e3": "Förval…",
-  "28223007f3d7da95": "fönsterram sidofält transparent genomskinlighet oskärpa vibrans Liquid Glass frostat solid",
   "28245cf117e2dba3": "Standardmetod för merge",
   "2824b01c94cdc642": "Temavarianter måste vara ett objekt.",
   "2825025fd378b479": "Duplicera bott",
@@ -5018,6 +5015,7 @@
   "2d83ef9a9653d5cc": "Logga in på Codex",
   "2d84f2abd5fe5225": "Plan klar",
   "2d88cd7fbd517a40": "Återställ panelanimationer till standard",
+  "ceafa756ff30dda3": "Chattdetaljer",
   "2d89d75f3f978535": "Works in any folder without asking",
   "2d8ddf92810b7fc5": "Fäst tråd",
   "2d911c334e9f2a0d": "Kontrollerar Codex.",
@@ -8151,7 +8149,6 @@
   "45befe34caa3e9a9": ["Couldn't download ", ["name"]],
   "45c215da3febd92d": "Ta bort sidochatt",
   "45c58c290029a7fc": "Standard",
-  "45c7d8d7190c4929": "Typsnitt för gränssnittet",
   "45d2bd7dfbb9f73a": "Återställ baskatalog för nya projekt till standard",
   "45d907abe3f0b2b6": "Simlock-värden togs inte bort överallt",
   "45d9102ed1f563e1": "Ersätt eller ta bort indatafiler som inte är tillgängliga innan du sparar.",
@@ -8827,7 +8824,6 @@
   "4b4347a583a51a97": "Behöver dig",
   "4b45e056cfaefaf6": "Avfärda från tråden",
   "4b472e937725e413": "Automatiska upplästa uppdateringar",
-  "4b498421b416f7fe": "Lägger till en filmkornstruktur på den yttre fönsterramen och sidofältet.",
   "4b4c48806ae15ad2": "Komponent",
   "4b4cc60fd331faa9": "Ange koden som leverantören skickade till det numret.",
   "4b4e3f89847aaaef": [
@@ -10126,7 +10122,6 @@
   "557a3ede45db441c": ["Terminalutdrag, ", ["label"], ", utgånget"],
   "557a6e22489fb58d": "Avsnittet Arbetar",
   "557c56510769a334": "Behörigheter för nya trådar i det här projektet.",
-  "557d07616b142d3c": "Fönsterramens transparens",
   "5582011065039481": "Agent",
   "558601d482b1febd": "Det inspelade fönstret är för stort för att bifogas.",
   "5598d02c668b8a2b": "Återställ automatiskt plangodkännande till standard",
@@ -10645,6 +10640,7 @@
     ]
   ],
   "5a279b3de2405d23": "Varje kontos logotyp får sin egen färg.",
+  "688e0d1b97d8fe35": "Timer",
   "5a29500eccf26ef8": "För sessioner som Matter startat eller skickat meddelanden till. Frågor och planer går fortfarande till chattens agent eller till dig.",
   "5a33c5e987d76f57": "Ta bort länken från den här tråden",
   "5a37f11098c290c8": "System",
@@ -10766,7 +10762,6 @@
   "5b477f9fe68cfe61": ["Sparad för ", ["hosts"], "."],
   "5b56b7c5d024d2f2": "Läser in utdata…",
   "5b5e1f0f58bc6344": "körs",
-  "5b5e3e8f824540d0": "Leverera agenten",
   "0065ef4217ea1e45": "När en gräns nås",
   "5b5ed7a7a3fd3c62": "Mål satt",
   "5b60debdda719afc": "Svarar inte just nu.",
@@ -11812,7 +11807,6 @@
   ],
   "657347e47cac502f": "Videoavkodaren hängde inte med. Återansluter…",
   "657a770e2786ada1": "Alla",
-  "657b5fd9be81b5c3": "Fönsterramens material",
   "657c5f528413deee": "Behåll agentmedförfattare",
   "658e08b27c9e0eeb": "Senaste körning",
   "658f0fb266dfb29d": "Kunde inte öppna den överordnade tråden",
@@ -11965,7 +11959,6 @@
   "667044a2352e70fb": "Textkonturens färg",
   "6671fe358aba4efd": "Konto för molnsessioner",
   "6672f7f3c26d799a": "Standard",
-  "6673eac8286ef5df": "Återställ fönsterramens färg till standard",
   "66767f7dc1521327": "Läs PR",
   "667be825b872299d": "Scen",
   "667cfc8bcb7590ba": "Öppna inloggningssidan",
@@ -12151,7 +12144,6 @@
     ]
   ],
   "6824eba4ad58e35a": "Avbryt nedladdningen av ordsynkronisering",
-  "6825eb9d5645016b": "Återställ fönsterramens kornighet till standard",
   "6826ad7049c1da32": "Väntar",
   "682f6811d45b994c": "En agent arbetar med den här ramen",
   "6836bff6bce71512": "webbläsare förhandsvisning klick knappar dra överlägg inspelning",
@@ -12242,7 +12234,6 @@
   "693b52d94887fcc3": "Mikrofonåtkomst krävs för röstinmatning. Tillåt åtkomst i webbläsarens eller systemets inställningar och försök igen.",
   "693e114c9f789723": "Kunde inte skapa temat.",
   "693e7e95fa5c8b8a": "Installerade teman kunde inte läsas.",
-  "693ea2b78c273b2a": "Installerade",
   "69477dd7cbc6c8ee": "Öka varaktigheten",
   "6953d289ea04ff15": [
     ["name"],
@@ -12365,6 +12356,11 @@
     ]
   ],
   "69f787d2dea33bbb": "Färgar fönsterramen och sidofältet. Färgerna anpassas till ljust och mörkt läge så att texten förblir läsbar.",
+  "ebe0e31468f94241": "Återställ fönsterfärgen till standard",
+  "c120fed731e48fb0": "Fönsterfärg",
+  "55f6673cbe1d9b49": "Lägger till ett lätt filmkorn på fönsterramen och sidofältet.",
+  "e1f37853b5e679b6": "Återställ fönsterkornet till standard",
+  "2fc5b7fb6552e2cc": "Fönsterkorn",
   "69f7891b457c0e93": [
     "Snabbåtgärder för ",
     [
@@ -14012,7 +14008,6 @@
   "76d55f86413808ad": "Gruppfärg som bakgrund",
   "76d6a34a480f041b": "Du sparade detta som utkast",
   "76d8d9d96e5597ac": "Öppna",
-  "76d9210bfb5b9a35": "Standard",
   "76db937530aeb1a3": ["Videoavkodare: ", ["message"]],
   "76dc133052545af2": "Kunde inte merga stacken",
   "76e4e28f35598d96": "Visa eller dölj kommentarer",
@@ -15090,6 +15085,7 @@
     ]
   ],
   "7e010087d25d4e18": "Standard (matcha fönsterramen)",
+  "a0e2e6d457afe805": "Matcha fönstret",
   "7e061a21f32d4640": "Agent",
   "7e09fc7d5ec8c2b1": "Genomsnitt",
   "7e0a7c804df9d394": "Inga trådar än.",
@@ -15398,7 +15394,6 @@
     ]
   ],
   "814f90c6276141ed": "Konfigurera",
-  "814fc53dfb629524": "utseende ljust mörkt system läge",
   "8154662560a5eb7f": "Mellanrum",
   "815797a8ec35954c": [
     "När ",
@@ -16141,8 +16136,8 @@
   "884f1bb552eef7ed": "Ansluter och listar verktygen…",
   "88520f583bd9918c": "Dölj detaljer",
   "8852ce66bea57327": [["count"], " pågående samtal. Visa samtalen"],
-  "885b968966ef75ce": "Fönsterramens färg",
   "885c3f0f158e54e3": "Systemets teckensnitt med fast bredd",
+  "b0cdbf85fcd405d5": "Återställ textstorleken till standard",
   "885e0aee8c35a656": "Det gick inte att läsa in talmodeller. Kontrollera den valda miljön och leverantörens konfiguration.",
   "8863b8ff85b21afd": "Rösttranskribering är inte tillgänglig.",
   "8865068d6b188880": "Dela fil…",
@@ -16177,7 +16172,6 @@
       }
     ]
   ],
-  "8892e553d5365d77": "Teman",
   "88951cb0bd0bdaf6": "Bottar du redan har stannar där de är. Flytta en från dess inställningar.",
   "889c35cc22f62748": "MCP-gateway",
   "889dc706634b035f": "Det gick inte att läsa in mappen.",
@@ -16570,6 +16564,7 @@
   ],
   "8c1ea46356f640a8": "Minska intervall för leverantörens hälsokontroll",
   "8c20bada05b085a5": "Jämnar ut textskurar till ett stadigt flöde med en markör",
+  "4919c9087a6083b4": "I omgångar",
   "8c3108dcb67ac4ec": ["Levereras ", ["date"]],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
   "c6d2448e0e73d9d9": [
@@ -17271,6 +17266,7 @@
   "92e0c20d16914811": "Etiketter",
   "92e49aaf78e105ee": ["Arbetsflödet startades: ", ["title"]],
   "92e7ba839f4303ed": "Kunde inte ta bort temat",
+  "b0f207f2a5776a8f": [["light"], " i ljust, ", ["dark"], " i mörkt"],
   "92e9afbfdc86045e": "Värden för den här servern blockerar sandlådan som dess webbläsare körs i. Kör det här en gång på värden och försök sedan igen:",
   "92ec6fee3f2afee1": "Logga in på T3 Connect innan du lägger till eller avvisar en dator.",
   "92f0c7452b934a85": [
@@ -17932,7 +17928,6 @@
     ]
   ],
   "98e143544061a83e": "Visar trådåtgärder i topplisten och aktiva agenter ovanför skrivfältet. Stäng av för att använda det klassiska detaljkortet.",
-  "98e16c0f3a606e91": "Fönsterramens kornighet",
   "98e3b84906c2997c": "Klöver",
   "98ed8f506364a87f": "Läser in transkriberingsmodeller…",
   "98ede89861cb974b": "E-postutkast",
@@ -20225,6 +20220,7 @@
   "aa2bccb8210fafaa": "Anslutningen fick timeout",
   "aa2f2488fa2af339": "Värdstatus",
   "aa30e856573729b0": "Kodblock, diffar, förhandsvisningar av filer och terminalen.",
+  "40d8332c60b01d19": "Typsnitt",
   "aa32886149a65e0e": "standard",
   "aa33f1bf18961089": "Granskning begärd",
   "aa39617918698ec0": [
@@ -20320,7 +20316,6 @@
   "ab9986fd0bdecd0c": ["Det gick inte att spara ", ["path"]],
   "ab9e1df2e5b6ad0b": "T3 Connect är på, men andra enheter kan inte nå den här miljön.",
   "aba29e77e52bca46": "Ta bort",
-  "aba2a272447af3df": "Teckenstorlek i gränssnittet",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20355,6 +20350,7 @@
   "abc8f888a85445b0": "Kopierade som React",
   "abca20137a26e847": "Meddela när trådar blir klara eller misslyckas",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
+  "91fa19ca3500c238": "utseende tema ljust mörkt natt system läge",
   "abd263217b93c3fc": "Visa i Filer",
   "abd5341ff2ba557e": "Skicka som text",
   "abd89e9eefedf11b": "Klar",
@@ -20644,7 +20640,6 @@
   "ae659281075cedc6": "Ingen dator ansluten",
   "ae6be3b731a97a6c": "CPU-tid",
   "ae6f351d081f2eb1": "Kugghjul",
-  "ae718f151c87307e": "Gränssnitt",
   "ae723392915714b5": "Bakgrundsuppgiften misslyckades",
   "ae7447aa55b1f564": "Ett literalt argument per rad, i startordning.",
   "ae7501d6e36b6604": "Version som inte stöds",
@@ -22224,7 +22219,6 @@
   "bb7d022fc2bbcb08": "Öppna anslutningar",
   "bb7f9afc193947ad": [["ref"], " är redan synkroniserad."],
   "bb808016540e60d4": ["Till ", ["frame"]],
-  "bb87673c31ac841f": "fönsterram sidofält transparent genomskinlig opacitet skrivbord",
   "bb8efb117b692fd9": "Uppdateringen har laddats ned",
   "bb8f728be563f991": [
     "Leveranser · ",
@@ -22481,6 +22475,8 @@
   "bdd13272e8285146": "Ange pris",
   "bdd4f321d5e8a584": "Uppdateringen av inställningarna misslyckades.",
   "bde19865ea8018ce": "Styr hur den yttre fönsterramen och sidofältet smälter samman med skrivbordet.",
+  "8d4f19ad37887701": "Återställ fönstermaterialet till standard",
+  "9f9730097e6e96e4": "Fönstermaterial",
   "bde5b19a84d2c099": [
     "Uppdaterade den här appen och ",
     [
@@ -22989,7 +22985,6 @@
   "c275e5918cdc607e": "Uppdaterar...",
   "c275e8272e382a4b": "Ta bort ett projekt",
   "c277f3ed47d88909": "startar om",
-  "c27e0dafb0da398d": "Arc toning färg fönsterram sidofält tema nyans",
   "c28218a21b0c1bc4": "Frågar Grok Build om kontots användning med API-nyckeln du gav T3 Code.",
   "c286a326db29d337": "Ytterkonturens stil",
   "c2879fcb4586a015": ["Länka ", ["label"], " till en annan maskin"],
@@ -23721,6 +23716,8 @@
   "c8d546b7a4352f76": "Committa och pusha",
   "c8d5543577ecec87": "Återställ instruktioner för trådtitlar till standard",
   "c8dc4dc1b0222895": "Dock",
+  "57dd4186317d646d": "shell ram sidofält genomskinlig genomskinlighet oskärpa liquid glass frostad solid",
+  "2f4ef66523ac299c": "shell ram sidofält genomskinlig opacitet skrivbord",
   "c8dd07c646952679": ["Återställ aktivering av ", ["provider"], " till standard"],
   "c8e177b9b0598ec7": [
     [
@@ -24029,6 +24026,7 @@
   "caaf2ca5395728f5": "Visa inte det här igen",
   "cab08d42617e77cc": "Ange sökvägen till utcheckningen som ska köras i.",
   "caba0d2991f8a230": "Avancerat",
+  "25eabd87db2a39ee": "Fönster, typsnitt, skrivfält, rörelse och chattdetaljer",
   "caba68c1f5d23013": "Du har inte behörighet att skapa länkar på den här värden.",
   "cabd8a3de13ec801": "Alla lokala filer",
   "cac008f92b9da6f7": "New Aside chat",
@@ -24872,7 +24870,6 @@
   "d0fc32ed0bc10add": "Installera hanterad körmiljö",
   "d0ff3301635f91ab": "Visa fel",
   "d0ffdce542456c62": "Kontrollerar reläets status…",
-  "d103a4e1d7361993": "textur brus Arc film papper sidofält fönsterram",
   "d10b9053652c352a": "App",
   "d10c9348f818220f": "Diagramrenderaren kunde inte läsas in.",
   "d10e22bfb2c9dd57": "Diskussionen har ändrats. Kontrollera vilka som ska svara.",
@@ -24932,7 +24929,6 @@
   "d1904a749c9a71c2": "Urklipps-API:t är inte tillgängligt vid kopiering av text.",
   "d19570d0b256a5fb": "Härkomst",
   "d195950285932ca0": "Det finns fler etiketter än som listas här.",
-  "d1a09d480c2a7eee": "Typsnitt för hela gränssnittet. Kod behåller kodtypsnittet. Licensierade typsnitt används när de är installerade. Annars används ett medföljande öppet alternativ.",
   "d1b05dce314d9c1e": "Lossa tråden ”den här tråden”?",
   "d1b107ee81a58916": "Uppdatera leverantören och starta autentiseringen igen.",
   "d1b3f4aa69283c36": [
@@ -25293,7 +25289,6 @@
   "d5110e041bd41b25": "Snooze-alternativ",
   "d511dd0f3952c9f2": [["name"], " har ställt en fråga. Svara på kortet."],
   "d5158222f7b726d6": ["Startar: ", ["task"]],
-  "d51ef8dbfe7ac959": "RareUI",
   "d5369c73812d6bce": "Måste vara en kodagent: den läser pull requesten i många steg. Av använder skrivmodellen, eller Codex eller Claude om den modellen är en textgenerator.",
   "d537a4c6265290fc": [
     [
@@ -26863,6 +26858,7 @@
   ],
   "e23a337ce7f03a2c": "Öppna i systemets webbläsare",
   "e23dff838f9ec4f8": "typografi gränssnitt typsnitt familj storlek system sans geist inter ibm plex sans berkeley mono",
+  "6bc497514f696efe": "gränssnitt teckenstorlek större mindre text zoom",
   "e241efca0b87b61f": ["Modeller med åtkomst till hela servrar utesluter ", ["servers"], "."],
   "e24d919461c4febd": "iOS-simulatorer",
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
@@ -27066,7 +27062,6 @@
   "e3fdf96d0915cc82": "Mobila enheter som får aviseringar från dina miljöer.",
   "e400401d5051a2ee": "Mötesanteckningar",
   "e40a92cba662a890": "serve magicdns slutpunkt fjärr säkert nätverk",
-  "e40e65fa9f086d06": "Återställ gränssnittets typsnitt till standard",
   "e40f6b807f4e1304": ["Exporterar video … ", ["percent"], " %"],
   "e411115284092acb": "Plan",
   "e416bd50e982c826": [
@@ -28058,7 +28053,6 @@
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "ec06bd68825fefed": "Det här dokumentet innehåller XML-deklarationer som inte stöds.",
   "ec0aeccc920e4032": "När en sida ändras",
-  "ec0d502b018ddb07": "Återställ fönsterramens material till standard",
   "ec0ed0dd5ad1d53d": "Gränsen är nådd. För att starta nya turer kan du höja gränsen över dagens antal turer, ta bort gränsen eller vänta tills räknaren nollställs.",
   "ec1861cb511607a6": "Lägg till ChatGPT-konto",
   "ec1c6c30889b93d7": ["Terminal ", ["terminal"]],
@@ -28591,6 +28585,8 @@
   "f00c91406a2f4561": "Gmail-behörigheterna på värden ändras inte.",
   "f00cf6a0eae351cf": "Upp till nivån Utkast",
   "f010ff5b2df46d32": "Liquid Glass klart vanligt frostat fönsterram",
+  "523600686386f511": "shell ton färg ram sidofält tema nyans",
+  "2160b98307c85223": "shell textur brus film papper sidofält ram",
   "f013457581cc40f2": "Väntar fortfarande på att du loggar ut och in igen.",
   "f01602eaa3509e7f": "Argument",
   "f017662739db2d57": "Återställ designen från arkivet för att kunna chatta om den.",
@@ -30361,6 +30357,7 @@
   "feb51d2aa0bc4416": "Nytt projekt",
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
   "feb9638ba741aede": "En timer ovanför svaret",
+  "6162b2dfaefdbedd": "Animerad",
   "febd60fc49e52e52": ["Tunnel för ", ["host"]],
   "fec209115d4b4c5c": "Äldsta först",
   "fec8c63cc840eddc": "Chatten har kopierats som Markdown",

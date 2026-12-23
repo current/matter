@@ -104,7 +104,6 @@
     },
     ")"
   ],
-  "00b7e5d1ccf0d612": "RareUI",
   "00bca85ab38e38e2": "Raison de la pause",
   "00c6864b8b2efc98": "Dossier de départ d’Ajouter un projet",
   "00d0a05dd114bac0": "Autres actions de tâche",
@@ -377,7 +376,6 @@
   "0308bab3285da649": "Reportés",
   "030c223510aac9d2": "Échec de la transcription",
   "0311ad49db915a1c": "Dépôts",
-  "03158770683dc82f": "Rétablir la transparence du cadre par défaut",
   "03183bdbc98d63e5": [
     [
       "count",
@@ -991,7 +989,6 @@
       "t": "span"
     }
   ],
-  "08b028810a47dcf4": "Typographie",
   "08b20371857b92c6": "Ligne",
   "08b6c2cfe79acd94": "Déplacement en cours…",
   "08c7ad8e62cb1049": [["names"], " a réagi avec l’emoji pouce baissé"],
@@ -3090,7 +3087,6 @@
     }
   ],
   "1bcd827539786ab4": "Lire l’animation",
-  "1bce036128d6e6eb": "Comme le cadre",
   "1bced8645b636cf9": [
     "Cette app, ",
     [
@@ -3514,6 +3510,8 @@
     " n’envoie rien tant que vous n’appuyez pas sur Envoyer dans son brouillon. Cochez « Désormais » dans un brouillon pour qu’il y envoie sans confirmation."
   ],
   "1fba820c6dca0b36": "Part du bureau visible à travers le cadre et la barre latérale.",
+  "55d86d5e0651755d": "Rétablir la transparence de la fenêtre par défaut",
+  "1e4dfa0c94e3c55e": "Transparence de la fenêtre",
   "1fc10612259e5bb7": [
     [
       "status",
@@ -4450,7 +4448,6 @@
   "2817cd8f9d90912d": "Génération de texte",
   "281d3070965b1ad3": "Lisez les réponses terminées avec le bouton de lecture à côté de Copier. Les fournisseurs hébergés reçoivent le texte via l’environnement sélectionné ; un modèle local s’y exécute.",
   "281e7a169c6ed2e3": "Préréglage…",
-  "28223007f3d7da95": "fenêtre cadre barre latérale transparent transparence flou vibrance liquid glass dépoli opaque",
   "28245cf117e2dba3": "Méthode de fusion par défaut",
   "2824b01c94cdc642": "Les variantes du thème doivent être un objet.",
   "2825025fd378b479": "Dupliquer le bot",
@@ -5067,6 +5064,7 @@
   "2d83ef9a9653d5cc": "Se connecter à Codex",
   "2d84f2abd5fe5225": "Plan prêt",
   "2d88cd7fbd517a40": "Réinitialiser les animations des panneaux à la valeur par défaut",
+  "ceafa756ff30dda3": "Détails du chat",
   "2d89d75f3f978535": "Works in any folder without asking",
   "2d8ddf92810b7fc5": "Épingler le fil",
   "2d911c334e9f2a0d": "Vérification de Codex.",
@@ -8236,7 +8234,6 @@
   "45befe34caa3e9a9": ["Couldn't download ", ["name"]],
   "45c215da3febd92d": "Supprimer la discussion annexe",
   "45c58c290029a7fc": "Par défaut",
-  "45c7d8d7190c4929": "Police de l’interface",
   "45d2bd7dfbb9f73a": "Réinitialiser le répertoire de base pour l’ajout de projets à la valeur par défaut",
   "45d907abe3f0b2b6": "Hôte Simlock non supprimé partout",
   "45d9102ed1f563e1": "Remplacez ou retirez les fichiers d’entrée indisponibles avant d’enregistrer.",
@@ -8921,7 +8918,6 @@
   "4b4347a583a51a97": "Attend ton action",
   "4b45e056cfaefaf6": "Écarter du fil",
   "4b472e937725e413": "Points d’avancement vocaux automatiques",
-  "4b498421b416f7fe": "Ajoute un grain argentique au cadre de la fenêtre et à la barre latérale.",
   "4b4c48806ae15ad2": "Composant",
   "4b4cc60fd331faa9": "Saisissez le code envoyé à ce numéro par le fournisseur.",
   "4b4e3f89847aaaef": [
@@ -10239,7 +10235,6 @@
   "557a3ede45db441c": ["Extrait du terminal, ", ["label"], ", expiré"],
   "557a6e22489fb58d": "Section En cours",
   "557c56510769a334": "Autorisations des nouveaux fils de ce projet.",
-  "557d07616b142d3c": "Transparence du cadre",
   "5582011065039481": "Agent",
   "558601d482b1febd": "La fenêtre capturée est trop volumineuse pour être jointe.",
   "5598d02c668b8a2b": "Rétablir l’approbation automatique des plans par défaut",
@@ -10769,6 +10764,7 @@
     ]
   ],
   "5a279b3de2405d23": "Le logo de chaque compte prend sa propre couleur.",
+  "688e0d1b97d8fe35": "Minuteur",
   "5a29500eccf26ef8": "Pour les sessions que Matter a lancées ou auxquelles il a écrit. Les questions et les plans vont toujours à l’agent du chat ou à vous.",
   "5a33c5e987d76f57": "Dissocier de ce fil",
   "5a37f11098c290c8": "Système",
@@ -10894,7 +10890,6 @@
   "5b477f9fe68cfe61": ["Enregistré pour ", ["hosts"], "."],
   "5b56b7c5d024d2f2": "Chargement de la sortie…",
   "5b5e1f0f58bc6344": "en cours",
-  "5b5e3e8f824540d0": "Publiez l’agent.",
   "0065ef4217ea1e45": "Quand une limite est atteinte",
   "5b5ed7a7a3fd3c62": "Objectif défini",
   "5b60debdda719afc": "Ne répond pas pour le moment.",
@@ -11943,7 +11938,6 @@
   ],
   "657347e47cac502f": "Le décodeur vidéo a pris du retard. Reconnexion…",
   "657a770e2786ada1": "Tous",
-  "657b5fd9be81b5c3": "Matériau du cadre",
   "657c5f528413deee": "Garder les crédits d’agent",
   "658e08b27c9e0eeb": "Dernière exécution",
   "658f0fb266dfb29d": "Impossible d’ouvrir le fil parent",
@@ -12096,7 +12090,6 @@
   "667044a2352e70fb": "Couleur du contour du texte",
   "6671fe358aba4efd": "Compte pour les sessions cloud",
   "6672f7f3c26d799a": "Par défaut",
-  "6673eac8286ef5df": "Rétablir la couleur du cadre par défaut",
   "66767f7dc1521327": "Lire les PR",
   "667be825b872299d": "Scène",
   "667cfc8bcb7590ba": "Ouvrir la page de connexion",
@@ -12282,7 +12275,6 @@
     ]
   ],
   "6824eba4ad58e35a": "Annuler le téléchargement de la synchronisation des mots",
-  "6825eb9d5645016b": "Rétablir le grain du cadre par défaut",
   "6826ad7049c1da32": "En attente",
   "682f6811d45b994c": "Un agent travaille sur ce cadre",
   "6836bff6bce71512": "navigateur aperçu clics boutons glisser superposition capture",
@@ -12373,7 +12365,6 @@
   "693b52d94887fcc3": "L’accès au micro est nécessaire pour la saisie vocale. Autorisez-le dans les paramètres de votre navigateur ou de votre système, puis réessayez.",
   "693e114c9f789723": "Impossible de créer le thème.",
   "693e7e95fa5c8b8a": "Impossible de lire les thèmes installés.",
-  "693ea2b78c273b2a": "Installées",
   "69477dd7cbc6c8ee": "Augmenter la durée",
   "6953d289ea04ff15": [
     ["name"],
@@ -12500,6 +12491,11 @@
     ]
   ],
   "69f787d2dea33bbb": "Teintez le cadre de la fenêtre et la barre latérale. Les couleurs s’adaptent aux modes clair et sombre pour que le texte reste lisible.",
+  "ebe0e31468f94241": "Rétablir la couleur de la fenêtre par défaut",
+  "c120fed731e48fb0": "Couleur de la fenêtre",
+  "55f6673cbe1d9b49": "Ajoute un léger grain de film au cadre de la fenêtre et à la barre latérale.",
+  "e1f37853b5e679b6": "Rétablir le grain de la fenêtre par défaut",
+  "2fc5b7fb6552e2cc": "Grain de la fenêtre",
   "69f7891b457c0e93": [
     "Actions rapides pour la ",
     [
@@ -14167,7 +14163,6 @@
   "76d55f86413808ad": "Fond à la couleur du groupe",
   "76d6a34a480f041b": "Vous l’avez enregistré comme brouillon",
   "76d8d9d96e5597ac": "Ouvrir",
-  "76d9210bfb5b9a35": "Par défaut",
   "76db937530aeb1a3": ["Décodeur vidéo : ", ["message"]],
   "76dc133052545af2": "Impossible de fusionner la pile",
   "76e4e28f35598d96": "Afficher ou masquer les commentaires",
@@ -15252,6 +15247,7 @@
     ]
   ],
   "7e010087d25d4e18": "Par défaut (comme le cadre)",
+  "a0e2e6d457afe805": "Comme la fenêtre",
   "7e061a21f32d4640": "Agent",
   "7e09fc7d5ec8c2b1": "Moyenne",
   "7e0a7c804df9d394": "Aucun fil pour le moment.",
@@ -15570,7 +15566,6 @@
     ]
   ],
   "814f90c6276141ed": "Configurer",
-  "814fc53dfb629524": "apparence clair sombre système mode",
   "8154662560a5eb7f": "Gouttière",
   "815797a8ec35954c": [
     "Quand ",
@@ -16325,8 +16320,8 @@
   "884f1bb552eef7ed": "Connexion et récupération de ses outils…",
   "88520f583bd9918c": "Masquer les détails",
   "8852ce66bea57327": [["count"], " appels en cours. Afficher"],
-  "885b968966ef75ce": "Couleur du cadre",
   "885c3f0f158e54e3": "Monospace du système",
+  "b0cdbf85fcd405d5": "Rétablir la taille du texte par défaut",
   "885e0aee8c35a656": "Impossible de charger les modèles vocaux. Vérifiez l’environnement sélectionné et la configuration du fournisseur.",
   "8863b8ff85b21afd": "La transcription vocale n’est pas disponible.",
   "8865068d6b188880": "Partager le fichier…",
@@ -16361,7 +16356,6 @@
       }
     ]
   ],
-  "8892e553d5365d77": "Thèmes",
   "88951cb0bd0bdaf6": "Vos bots existants restent où ils sont. Déplacez-en un depuis ses réglages.",
   "889c35cc22f62748": "Passerelle MCP",
   "889dc706634b035f": "Impossible de charger le dossier.",
@@ -16756,6 +16750,7 @@
   ],
   "8c1ea46356f640a8": "Diminuer l’intervalle de vérification de l’état des fournisseurs",
   "8c20bada05b085a5": "Lisse les arrivées de texte par à-coups en un défilement régulier avec un curseur",
+  "4919c9087a6083b4": "Par rafales",
   "8c3108dcb67ac4ec": ["Arrive le ", ["date"]],
   "8c390d604223f58f": [["via"], " n’est plus associé à ", ["label"]],
   "c6d2448e0e73d9d9": [
@@ -17466,6 +17461,7 @@
   "92e0c20d16914811": "Libellés",
   "92e49aaf78e105ee": ["Workflow démarré : ", ["title"]],
   "92e7ba839f4303ed": "Impossible de supprimer le thème",
+  "b0f207f2a5776a8f": [["light"], " en clair, ", ["dark"], " en sombre"],
   "92e9afbfdc86045e": "L’hôte de ce serveur bloque le bac à sable dans lequel tourne son navigateur. Exécutez ceci une fois sur l’hôte, puis réessayez :",
   "92ec6fee3f2afee1": "Connectez-vous à T3 Connect avant d'ajouter ou de refuser une machine.",
   "92f0c7452b934a85": [
@@ -18144,7 +18140,6 @@
     ]
   ],
   "98e143544061a83e": "Affichez les actions du fil dans la barre supérieure et les agents actifs au-dessus de la zone de saisie. Désactivez cette option pour retrouver la carte de détails classique.",
-  "98e16c0f3a606e91": "Grain du cadre",
   "98e3b84906c2997c": "Trèfle",
   "98ed8f506364a87f": "Chargement des modèles de transcription…",
   "98ede89861cb974b": "Brouillon d’e-mail",
@@ -20452,6 +20447,7 @@
   "aa2bccb8210fafaa": "Délai de connexion dépassé",
   "aa2f2488fa2af339": "État de l’hôte",
   "aa30e856573729b0": "Blocs de code, diffs, aperçus de fichiers et terminal.",
+  "40d8332c60b01d19": "Polices",
   "aa32886149a65e0e": "par défaut",
   "aa33f1bf18961089": "Revue demandée",
   "aa39617918698ec0": [
@@ -20547,7 +20543,6 @@
   "ab9986fd0bdecd0c": ["Impossible d'enregistrer ", ["path"]],
   "ab9e1df2e5b6ad0b": "T3 Connect est activé, mais les autres appareils ne peuvent pas joindre cet environnement.",
   "aba29e77e52bca46": "Supprimer",
-  "aba2a272447af3df": "Taille de police de l’interface",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20591,6 +20586,7 @@
   "abc8f888a85445b0": "Copié en React",
   "abca20137a26e847": "Annoncer les fins de fils et les erreurs",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
+  "91fa19ca3500c238": "apparence thème clair sombre nuit système mode",
   "abd263217b93c3fc": "Afficher dans Fichiers",
   "abd5341ff2ba557e": "Envoyer comme texte",
   "abd89e9eefedf11b": "Terminé",
@@ -20879,7 +20875,6 @@
   "ae659281075cedc6": "Aucun ordinateur connecté",
   "ae6be3b731a97a6c": "Temps CPU",
   "ae6f351d081f2eb1": "Engrenage",
-  "ae718f151c87307e": "Interface",
   "ae723392915714b5": "Échec de la tâche en arrière-plan",
   "ae7447aa55b1f564": "Un argument littéral par ligne, dans l’ordre de lancement.",
   "ae7501d6e36b6604": "Version non prise en charge",
@@ -22473,7 +22468,6 @@
   "bb7d022fc2bbcb08": "Ouvrir les connexions",
   "bb7f9afc193947ad": [["ref"], " est déjà synchronisé."],
   "bb808016540e60d4": ["Vers ", ["frame"]],
-  "bb87673c31ac841f": "fenêtre cadre barre latérale transparent translucide opacité bureau",
   "bb8efb117b692fd9": "Mise à jour téléchargée",
   "bb8f728be563f991": [
     "Livraisons · ",
@@ -22730,6 +22724,8 @@
   "bdd13272e8285146": "Définir le prix",
   "bdd4f321d5e8a584": "La mise à jour des paramètres a échoué.",
   "bde19865ea8018ce": "Choisissez comment le cadre de la fenêtre et la barre latérale se fondent dans votre bureau.",
+  "8d4f19ad37887701": "Rétablir le matériau de la fenêtre par défaut",
+  "9f9730097e6e96e4": "Matériau de la fenêtre",
   "bde5b19a84d2c099": [
     "Cette app et ",
     [
@@ -23249,7 +23245,6 @@
   "c275e5918cdc607e": "Actualisation...",
   "c275e8272e382a4b": "Supprimer un projet",
   "c277f3ed47d88909": "redémarrage",
-  "c27e0dafb0da398d": "arc teinte couleur fenêtre cadre barre latérale thème",
   "c28218a21b0c1bc4": "Demande à Grok Build l’utilisation de votre compte, avec la clé d’API fournie à T3 Code.",
   "c286a326db29d337": "Style du contour",
   "c2879fcb4586a015": ["Associer ", ["label"], " à une autre machine"],
@@ -23988,6 +23983,8 @@
   "c8d546b7a4352f76": "Commiter et pousser",
   "c8d5543577ecec87": "Réinitialiser les instructions de titre des fils à la valeur par défaut",
   "c8dc4dc1b0222895": "Dock",
+  "57dd4186317d646d": "shell cadre barre latérale transparent transparence flou liquid glass givré opaque",
+  "2f4ef66523ac299c": "shell cadre barre latérale transparent opacité bureau",
   "c8dd07c646952679": ["Réinitialiser l’activation de ", ["provider"], " à la valeur par défaut"],
   "c8e177b9b0598ec7": [
     [
@@ -24297,6 +24294,7 @@
   "caaf2ca5395728f5": "Ne plus afficher",
   "cab08d42617e77cc": "Saisissez le chemin du checkout où exécuter la tâche.",
   "caba0d2991f8a230": "Avancé",
+  "25eabd87db2a39ee": "Fenêtre, polices, zone de saisie, animations et détails du chat",
   "caba68c1f5d23013": "Vous n’avez pas l’autorisation de créer des liens sur cet hôte.",
   "cabd8a3de13ec801": "Tous les fichiers locaux",
   "cac008f92b9da6f7": "New Aside chat",
@@ -25147,7 +25145,6 @@
   "d0fc32ed0bc10add": "Installer l’environnement d’exécution géré",
   "d0ff3301635f91ab": "Afficher l’erreur",
   "d0ffdce542456c62": "Vérification de l’état du relais…",
-  "d103a4e1d7361993": "texture bruit arc film papier barre latérale cadre",
   "d10b9053652c352a": "App",
   "d10c9348f818220f": "Le moteur de rendu des diagrammes n’a pas pu se charger.",
   "d10e22bfb2c9dd57": "La discussion a changé. Vérifiez qui répondra.",
@@ -25207,7 +25204,6 @@
   "d1904a749c9a71c2": "L’API Presse-papiers n’est pas disponible pour copier le texte.",
   "d19570d0b256a5fb": "Lignée",
   "d195950285932ca0": "Il existe plus de libellés que ceux listés ici.",
-  "d1a09d480c2a7eee": "Police de toute l’interface. Le code garde sa propre police. Les polices sous licence sont utilisées si elles sont installées. Sinon, une police libre fournie les remplace.",
   "d1b05dce314d9c1e": "Désépingler le fil « ce fil » ?",
   "d1b107ee81a58916": "Actualisez le fournisseur et relancez l’authentification.",
   "d1b3f4aa69283c36": [
@@ -25578,7 +25574,6 @@
   "d5110e041bd41b25": "Options de report",
   "d511dd0f3952c9f2": [["name"], " vous a posé une question. Répondez sur sa carte."],
   "d5158222f7b726d6": ["Démarrage : ", ["task"]],
-  "d51ef8dbfe7ac959": "RareUI",
   "d5369c73812d6bce": "Doit être un agent de code : il lit la pull request en de nombreuses étapes. Désactivé, le modèle de rédaction est utilisé, ou Codex ou Claude si ce modèle est un générateur de texte.",
   "d537a4c6265290fc": [
     [
@@ -27146,6 +27141,7 @@
   ],
   "e23a337ce7f03a2c": "Ouvrir dans le navigateur du système",
   "e23dff838f9ec4f8": "typographie interface police famille taille système sans geist inter ibm plex sans berkeley mono",
+  "6bc497514f696efe": "interface taille de police plus grand petit texte zoom",
   "e241efca0b87b61f": [
     "Les modèles qui exigent un accès complet aux serveurs n’ont pas accès à ",
     ["servers"],
@@ -27353,7 +27349,6 @@
   "e3fdf96d0915cc82": "Appareils mobiles qui reçoivent les notifications de vos environnements.",
   "e400401d5051a2ee": "Notes de réunion",
   "e40a92cba662a890": "serve magicdns point de terminaison distant sécurisé réseau",
-  "e40e65fa9f086d06": "Rétablir la police de l’interface par défaut",
   "e40f6b807f4e1304": ["Export de la vidéo… ", ["percent"], " %"],
   "e411115284092acb": "Forfait",
   "e416bd50e982c826": [
@@ -28358,7 +28353,6 @@
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "ec06bd68825fefed": "Ce document contient des déclarations XML non prises en charge.",
   "ec0aeccc920e4032": "Lorsqu’une page change",
-  "ec0d502b018ddb07": "Rétablir le matériau du cadre par défaut",
   "ec0ed0dd5ad1d53d": "Limite atteinte. Pour lancer de nouveaux tours, fixez une limite supérieure au nombre de tours du jour, supprimez-la ou attendez la remise à zéro.",
   "ec1861cb511607a6": "Ajouter un compte ChatGPT",
   "ec1c6c30889b93d7": ["Terminal ", ["terminal"]],
@@ -28914,6 +28908,8 @@
   "f00c91406a2f4561": "Les autorisations Gmail sur l’hôte restent inchangées.",
   "f00cf6a0eae351cf": "Jusqu’à la rédaction de brouillons",
   "f010ff5b2df46d32": "liquid glass transparent normal dépoli fenêtre cadre",
+  "523600686386f511": "shell teinte couleur cadre barre latérale thème",
+  "2160b98307c85223": "shell texture bruit film papier barre latérale cadre",
   "f013457581cc40f2": "Toujours en attente de votre déconnexion et reconnexion.",
   "f01602eaa3509e7f": "Arguments",
   "f017662739db2d57": "Restaurez le design depuis les archives pour en discuter.",
@@ -30707,6 +30703,7 @@
   "feb51d2aa0bc4416": "Nouveau projet",
   "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
   "feb9638ba741aede": "Un chronomètre au-dessus de la réponse",
+  "6162b2dfaefdbedd": "Animé",
   "febd60fc49e52e52": ["Tunnel de ", ["host"]],
   "fec209115d4b4c5c": "Plus anciennes d’abord",
   "fec8c63cc840eddc": "Discussion copiée au format Markdown",

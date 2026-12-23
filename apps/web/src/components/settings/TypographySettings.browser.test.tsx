@@ -11,11 +11,9 @@ import {
   applyMatterUiFont,
   DEFAULT_MATTER_UI_FONT,
   MATTER_UI_FONT_STORAGE_KEY,
-  MATTER_UI_FONTS,
   readMatterUiFont,
 } from "../../matterUiFont";
-import { MatterShellAppearanceSettings } from "./MatterShellAppearanceSettings";
-import { TypographySection } from "./TypographySettings";
+import { FontDetailsSection, InterfaceTextSection } from "./TypographySettings";
 
 const state = vi.hoisted(() => ({
   searchTargetId: null as string | null,
@@ -49,12 +47,6 @@ vi.mock(import("./settingsLayout"), async (original) => ({
   ...(await original()),
   useSettingsSearchTargetId: () => state.searchTargetId,
 }));
-vi.mock("../sidebar/matter/MatterSidebarSettings", () => ({
-  MatterSidebarSettings: () => null,
-}));
-vi.mock("./MatterComposerAppearanceSettings", () => ({
-  MatterComposerAppearanceSettings: () => null,
-}));
 
 function setup(searchTargetId: string | null) {
   state.searchTargetId = searchTargetId;
@@ -73,6 +65,13 @@ function setup(searchTargetId: string | null) {
     },
   };
 }
+
+const both = (
+  <>
+    <InterfaceTextSection />
+    <FontDetailsSection />
+  </>
+);
 
 async function dispatchEscape(input: { element(): Element }) {
   const event = new KeyboardEvent("keydown", {
@@ -93,48 +92,30 @@ async function dispatchEscape(input: { element(): Element }) {
   return { defaultPrevented: event.defaultPrevented, propagated };
 }
 
-describe("TypographySection", () => {
-  it("renders exactly one UI font picker across Settings -> Appearance with no duplicate upstream picker", async () => {
+describe("Interface text and fonts", () => {
+  it("shows one interface font picker, with the text size on its own row", async () => {
     using _storage = setup(null);
-    await using screen = await render(
-      <>
-        <MatterShellAppearanceSettings />
-        <TypographySection />
-      </>,
-    );
+    await using screen = await render(both);
 
-    // Only one curated UI font radiogroup exists, and it lives inside Typography.
-    const fontGroups = screen.getByRole("radiogroup", { name: "Interface font" }).elements();
-    expect(fontGroups).toHaveLength(1);
-    expect(document.querySelectorAll("[data-matter-ui-font-option]")).toHaveLength(
-      MATTER_UI_FONTS.length,
-    );
-    expect(document.querySelector("#matter-ui-font")).toBeNull();
-    expect(document.querySelector("#typography #interface-font")).not.toBeNull();
-
-    // Upstream's duplicate "Interface font family" textbox/combobox picker is gone.
+    expect(screen.getByRole("combobox", { name: "Interface font" }).elements()).toHaveLength(1);
+    // Upstream's duplicate "Interface font family" picker is gone.
     expect(document.querySelector('[aria-label="Interface font family"]')).toBeNull();
-
-    // Interface font size stays cleanly unified on the same row alongside the prompt preview.
-    await expect
-      .element(screen.getByRole("combobox", { name: "Interface font size" }))
-      .toBeVisible();
-    await expect.element(screen.getByTestId("prompt-font-preview")).toBeVisible();
+    await expect.element(screen.getByRole("combobox", { name: "Text size" })).toBeVisible();
   });
 
-  it("switches Matter UI fonts from Typography, updates computed font-family, and resets cleanly", async () => {
+  it("switches the interface font, updates computed font-family, and resets cleanly", async () => {
     using _storage = setup(null);
     state.settings = { ...DEFAULT_UNIFIED_SETTINGS, fontSizeInterface: 16 };
-    await using screen = await render(<TypographySection />);
+    await using screen = await render(both);
 
-    const ibmPlex = screen.getByRole("radio", { name: /^IBM Plex Sans/ });
-    await userEvent.click(ibmPlex);
-    await expect.element(ibmPlex).toBeChecked();
+    const picker = screen.getByRole("combobox", { name: "Interface font" });
+    await userEvent.click(picker);
+    await userEvent.click(screen.getByRole("option", { name: /^IBM Plex Sans/ }));
+    await expect.element(picker).toHaveTextContent("IBM Plex Sans");
     expect(readMatterUiFont()).toBe("ibm-plex-sans");
     expect(getComputedStyle(document.body).fontFamily).toContain("IBM Plex Sans");
 
     // In Separate fonts mode, Prompt font's default placeholder reflects the active Matter UI font.
-    await userEvent.click(screen.getByRole("button", { name: "Advanced" }));
     await userEvent.click(screen.getByRole("switch", { name: "Separate fonts" }));
     await expect
       .element(screen.getByRole("textbox", { name: "Prompt font family" }))
@@ -150,7 +131,7 @@ describe("TypographySection", () => {
   it("trims whitespace from font family input before saving", async () => {
     using _storage = setup(null);
     state.settings = { ...DEFAULT_UNIFIED_SETTINGS, fontFamilyCode: "" };
-    await using screen = await render(<TypographySection />);
+    await using screen = await render(both);
     using _timers = fakeTimers();
     const input = screen.getByRole("textbox", { name: "Monospace font family" });
 
