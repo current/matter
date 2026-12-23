@@ -203,15 +203,22 @@ async function exportCombinedPdf(
 async function copySelectionAsPng(editor: CanvasEditorApi, items: readonly CanvasSelectionItem[]) {
   const nodes = exportNodes(editor, items);
   if (nodes.length === 0) return false;
-  const { exportCanvasComposite } = await import("~/components/matterDesign/lib/canvasExport");
-  // The promise form keeps the user gesture while the assets load and the image renders.
-  await navigator.clipboard.write([
+  const clipboard = navigator.clipboard;
+  if (!clipboard?.write || typeof ClipboardItem === "undefined") {
+    throw new Error("Clipboard image copy is unavailable in this browser.");
+  }
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  // The promise form keeps the user gesture while the module, assets, and image load.
+  await clipboard.write([
     new ClipboardItem({
-      "image/png": loadCanvasAssets(editor.work.id, editor.work.assets).then((assets) =>
+      "image/png": Promise.all([
+        import("~/components/matterDesign/lib/canvasExport"),
+        loadCanvasAssets(editor.work.id, editor.work.assets),
+      ]).then(([{ exportCanvasComposite }, assets]) =>
         exportCanvasComposite(
           nodes.map(({ target, origin }) => ({ target, origin })),
           assets,
-          Math.max(1, window.devicePixelRatio || 1),
+          dpr,
         ),
       ),
     }),
@@ -234,20 +241,33 @@ async function copySelectionAsCode(
 ) {
   const frame = editor.frame(item.frameId);
   if (!frame) return false;
-  const { canvasNodeToReact } = await import("@t3tools/shared/matterDesign/designCanvasCode");
-  await navigator.clipboard.writeText(
-    canvasNodeToReact({
-      frame,
-      layerId: item.kind === "layer" ? item.layerId : null,
-      flavor,
-      title: `${editor.work.title} / ${exportNodeLabel(editor, item)}`,
-      date: new Date(),
-      tokens: designWorkTokens(editor.work),
-      tokenModes: designTokenModes(editor.work),
-      tokenMode: exportTokenMode(editor.work, frame),
-      work: editor.work,
-    }),
-  );
+  const clipboard = navigator.clipboard;
+  if (!clipboard) throw new Error("Clipboard is unavailable in this browser.");
+  const title = `${editor.work.title} / ${exportNodeLabel(editor, item)}`;
+  const work = editor.work;
+  const renderCode = () =>
+    import("@t3tools/shared/matterDesign/designCanvasCode").then(({ canvasNodeToReact }) =>
+      canvasNodeToReact({
+        frame,
+        layerId: item.kind === "layer" ? item.layerId : null,
+        flavor,
+        title,
+        date: new Date(),
+        tokens: designWorkTokens(work),
+        tokenModes: designTokenModes(work),
+        tokenMode: exportTokenMode(work, frame),
+        work,
+      }),
+    );
+  if (typeof clipboard.write === "function" && typeof ClipboardItem !== "undefined") {
+    await clipboard.write([
+      new ClipboardItem({
+        "text/plain": renderCode().then((code) => new Blob([code], { type: "text/plain" })),
+      }),
+    ]);
+  } else {
+    await clipboard.writeText(await renderCode());
+  }
   return true;
 }
 
