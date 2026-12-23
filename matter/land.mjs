@@ -1,14 +1,25 @@
 #!/usr/bin/env node
 // One-step landing script for Matter worktree branches (matter/CONTEXT.md):
 //   rebase onto main -> vp run check:changed -> ff-only merge into main checkout -> push origin main (-> optional ship-local --install)
-// Usage: node matter/land.mjs [--no-push] [--install] [--skip-checks] [--dry-run]
+// The branch's pull request opens beside the checks and never blocks or fails a landing.
+// Usage: land.mjs [--open (only push the branch and its draft)] [--title <text>] [--body-file <path>] [--no-pr] [--skip-checks] [--no-push] [--install] [--dry-run]
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 
+import {
+  deleteBranchOnceMerged,
+  describeCommits,
+  parseGitHubRepo,
+  syncPullRequest,
+} from "./landPullRequest.mjs";
+
+// How long a landing that is otherwise ready to push main waits for its pull request.
+const PULL_REQUEST_WAIT_MS = 8_000;
 const NODE_SPEC = "node@26.13.1";
 // Trajector writes a local proxy env into this tracked file in every checkout, and Claude
 // sessions started there fail without it: landing carries the edit along, never stashes it.
@@ -33,13 +44,32 @@ export function parseMainWorktree(porcelain) {
   throw new Error("Could not locate main worktree from `git worktree list --porcelain`.");
 }
 
-export function runLand(options = {}) {
+const runShell = (command, cwd) =>
+  new Promise((resolve, reject) => {
+    NodeChildProcess.spawn(command, { shell: true, stdio: "inherit", cwd })
+      .on("error", reject)
+      .on("close", (code) =>
+        code === 0 ? resolve() : reject(new Error(`Command failed: ${command}`)),
+      );
+  });
+
+const errorText = (error) => (error instanceof Error ? error.message : String(error));
+
+export async function runLand(options = {}) {
   const cwd = options.cwd ?? process.cwd();
   const push = options.push ?? true;
   const install = options.install ?? false;
   const skipChecks = options.skipChecks ?? false;
   const dryRun = options.dryRun ?? false;
   const checkCmdOverride = options.checkCmd;
+  const open = options.open ?? false;
+  const pullRequestWaitMs = options.pullRequestWaitMs ?? PULL_REQUEST_WAIT_MS;
+  const newText = {
+    ...(options.title && { title: options.title }),
+    ...(options.bodyFile && {
+      body: NodeFS.readFileSync(NodePath.resolve(cwd, options.bodyFile), "utf8").trim(),
+    }),
+  };
 
   const started = Date.now();
   const step = (label) =>
@@ -71,6 +101,10 @@ export function runLand(options = {}) {
     }
   };
 
+  const hasRef = (ref) =>
+    NodeChildProcess.spawnSync("git", ["show-ref", "--verify", "--quiet", ref], { cwd }).status ===
+    0;
+
   const topLevel = NodePath.resolve(read("git", ["rev-parse", "--show-toplevel"]));
   const mainCheckout = parseMainWorktree(read("git", ["worktree", "list", "--porcelain"]));
   const branch = read("git", ["branch", "--show-current"]);
@@ -81,6 +115,60 @@ export function runLand(options = {}) {
   const inMain = topLevel === mainCheckout;
   if (!inMain && branch === "main") {
     throw new Error("Unexpected branch 'main' outside the main checkout.");
+  }
+
+  const ownerEmail = read("git", ["config", "user.email"], { cwd: mainCheckout });
+  const ensureOwnCommits = (dir, tip) => {
+    const range = hasRef("refs/remotes/origin/main") ? `origin/main..${tip}` : tip;
+    const foreign = read(
+      "git",
+      ["log", "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)", range],
+      { cwd: dir },
+    )
+      .split("\n")
+      .filter((line) => {
+        const [, email, coAuthors] = line.split(" ");
+        return line && (email !== ownerEmail || Boolean(coAuthors));
+      });
+    if (foreign.length > 0) {
+      throw new Error(
+        `${tip} has commits not authored by ${ownerEmail} alone (author, co-authors):\n${foreign.join("\n")}\n` +
+          "Rewrite them as your own commits without Co-authored-by trailers before pushing.",
+      );
+    }
+  };
+  // Read from origin, never left to gh: in a checkout with an `upstream` remote, gh picks that one.
+  const pullRequestFor = (draft) => {
+    const repo = parseGitHubRepo(read("git", ["config", "--get", "remote.origin.url"]));
+    if (!repo) return null;
+    const base = hasRef("refs/remotes/origin/main") ? "origin/main" : "main";
+    const commits = readRaw("git", ["log", "--reverse", "--format=%s%x1f%b%x1e", `${base}..HEAD`])
+      .split("\x1e")
+      .filter((entry) => entry.trim())
+      .map((entry) => {
+        const [subject, body] = entry.split("\x1f");
+        return { subject: subject.trim(), body };
+      });
+    if (commits.length === 0) return null;
+    ensureOwnCommits(topLevel, "HEAD");
+    const verification = skipChecks
+      ? "landed with `--skip-checks`; the commits say what was tested."
+      : `${checkCmdOverride ? "a custom check" : "`vp run check:changed`"} has to pass before this reaches \`main\`.`;
+    const text = { ...describeCommits(commits, verification), ...newText };
+    return { cwd: topLevel, repo, branch, draft, text, newText };
+  };
+
+  if (open) {
+    if (branch === "main") throw new Error("--open needs a branch other than main.");
+    const request = pullRequestFor(true);
+    if (!request) throw new Error("--open needs a GitHub origin and a commit that is not on main.");
+    if (dryRun) {
+      console.log(`[dry-run] push ${branch} and open a draft: ${request.text.title}`);
+      return;
+    }
+    const { url } = await syncPullRequest({ ...request, sha: read("git", ["rev-parse", "HEAD"]) });
+    console.log(url);
+    return;
   }
 
   step(`Pre-flight (${branch}${inMain ? " [main]" : ` -> ${mainCheckout}`})`);
@@ -168,35 +256,49 @@ export function runLand(options = {}) {
     const args = legacy ? ["rebase", "--onto", "main", base] : ["rebase", "main"];
     carryLocalEdits(topLevel, base, "main", () => run("git", args, { cwd: topLevel }));
   };
-  const ensureOwnCommits = () => {
-    const owner = read("git", ["config", "user.email"], { cwd: mainCheckout });
-    let range = "origin/main..main";
-    try {
-      read("git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: mainCheckout });
-    } catch {
-      range = "main";
-    }
-    const foreign = read(
-      "git",
-      ["log", "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)", range],
-      { cwd: mainCheckout },
-    )
-      .split("\n")
-      .filter((line) => {
-        const [, email, coAuthors] = line.split(" ");
-        return line && (email !== owner || Boolean(coAuthors));
-      });
-    if (foreign.length > 0) {
-      throw new Error(
-        `main has commits not authored by ${owner} alone (author, co-authors):\n${foreign.join("\n")}\n` +
-          "Rewrite them as your own commits without Co-authored-by trailers before pushing.",
-      );
-    }
-  };
   const fastForwardMain = () =>
     carryLocalEdits(mainCheckout, "HEAD", branch, () =>
       run("git", ["-C", mainCheckout, "merge", "--ff-only", branch]),
     );
+
+  const wantsPullRequest = () => {
+    if (inMain || !push || options.pr === false) return false;
+    if (options.pr || hasRef(`refs/remotes/origin/${branch}`)) return true;
+    const files = read("git", ["diff", "--name-only", "main...HEAD"], { cwd: topLevel });
+    return files.split("\n").some((file) => file && !file.endsWith(".md"));
+  };
+  const pullRequestStop = new AbortController();
+  let pullRequest = null;
+  const syncToHead = () => {
+    const sha = read("git", ["rev-parse", "HEAD"], { cwd: topLevel });
+    const work = syncPullRequest({ ...pullRequest.request, sha, signal: pullRequestStop.signal });
+    pullRequest.sha = sha;
+    pullRequest.result = work.catch((error) => ({ error }));
+  };
+  // main never lands before its pull request has the same head, nor waits long for one.
+  const settlePullRequest = async () => {
+    const landing = read("git", ["rev-parse", "HEAD"], { cwd: topLevel });
+    const timer = new AbortController();
+    const late = NodeTimersPromises.setTimeout(
+      pullRequestWaitMs,
+      { error: new Error(`GitHub took over ${pullRequestWaitMs / 1000}s`) },
+      { signal: timer.signal },
+    ).catch(() => null);
+    const settled = (async () => {
+      const result = await pullRequest.result;
+      if (result.error || pullRequest.sha === landing) return result;
+      syncToHead();
+      return pullRequest.result;
+    })();
+    const result = await Promise.race([settled, late]);
+    timer.abort();
+    if (result.error) {
+      pullRequestStop.abort();
+      console.warn(`\n! Landing without a pull request: ${errorText(result.error)}`);
+      return null;
+    }
+    return result;
+  };
 
   try {
     if (!dryRun) {
@@ -219,13 +321,26 @@ export function runLand(options = {}) {
       rebaseOntoMain();
     }
 
+    if (wantsPullRequest()) {
+      const request = pullRequestFor(false);
+      if (request) {
+        step("Push the branch and open its pull request, beside the rest");
+        if (dryRun) {
+          console.log(`[dry-run] pull request: ${request.text.title}`);
+        } else {
+          pullRequest = { request };
+          syncToHead();
+        }
+      }
+    }
+
     if (!skipChecks) {
       const checkCmd = checkCmdOverride ?? defaultCheckCommand(topLevel);
       step(`Verify (${checkCmd})`);
       if (dryRun) {
         console.log(`[dry-run] (${topLevel}) ${checkCmd}`);
       } else {
-        NodeChildProcess.execSync(checkCmd, { stdio: "inherit", cwd: topLevel });
+        await runShell(checkCmd, topLevel);
       }
     }
 
@@ -239,14 +354,24 @@ export function runLand(options = {}) {
         fastForwardMain();
       }
     }
+  } catch (error) {
+    pullRequestStop.abort();
+    throw error;
   } finally {
     for (const { dir, path } of hidden) setHidden(dir, path, false);
   }
 
   if (push) {
-    ensureOwnCommits();
+    ensureOwnCommits(mainCheckout, "main");
+    const landed = pullRequest && (await settlePullRequest());
     step("Push origin main");
     run("git", ["-C", mainCheckout, "push", "origin", "main"]);
+    if (landed) {
+      const { repo } = pullRequest.request;
+      const { sha } = pullRequest;
+      deleteBranchOnceMerged({ repo, branch, sha, number: landed.number, cwd: mainCheckout });
+      console.log(`${landed.url} (its branch is deleted once GitHub shows it merged)`);
+    }
   }
 
   if (install) {
@@ -268,18 +393,26 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       "skip-checks": { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       "check-cmd": { type: "string" },
+      open: { type: "boolean", default: false },
+      pr: { type: "boolean" },
+      title: { type: "string" },
+      "body-file": { type: "string" },
     },
   });
   try {
-    runLand({
+    await runLand({
       push: values.push,
       install: values.install,
       skipChecks: values["skip-checks"],
       dryRun: values["dry-run"],
       checkCmd: values["check-cmd"],
+      open: values.open,
+      pr: values.pr,
+      title: values.title,
+      bodyFile: values["body-file"],
     });
   } catch (err) {
-    console.error(`\nland failed: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`\nland failed: ${errorText(err)}`);
     process.exit(1);
   }
 }
