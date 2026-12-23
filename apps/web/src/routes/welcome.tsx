@@ -64,8 +64,8 @@ function WelcomeRouteView() {
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
   return (
-    // Plain first-run setup only: a shortcut into one part of setup goes straight there.
-    <DesktopSignInStep enabled={!reviewProjects && !resumeAgents && setupInstanceId === undefined}>
+    // Matter: first launch opens agent setup directly; Matter Connect and phone access live in Settings.
+    <DesktopSignInStep enabled={false}>
       <WelcomePage
         key={environmentId}
         environmentId={environmentId}
