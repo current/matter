@@ -2,7 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import type {
   MatterBot,
   MatterBotSlackChannel,
@@ -168,17 +170,29 @@ export const make = Effect.gen(function* () {
 
   const readTokens = Effect.tryPromise({
     try: async (): Promise<Tokens> => {
+      let text: string;
       try {
-        const raw = JSON.parse(await NodeFSP.readFile(tokenFile, "utf8")) as Record<
-          string,
-          unknown
-        >;
-        const pick = (value: unknown) =>
-          typeof value === "string" && value.trim() ? value.trim() : null;
-        return { botToken: pick(raw.botToken), appToken: pick(raw.appToken) };
+        text = await NodeFSP.readFile(tokenFile, "utf8");
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+          return { botToken: null, appToken: null };
+        }
+        throw error;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          throw new Error("Expected JSON object");
+        }
       } catch {
+        await NodeFSP.rename(tokenFile, `${tokenFile}.corrupt-${NodeCrypto.randomUUID()}`);
         return { botToken: null, appToken: null };
       }
+      const raw = parsed as Record<string, unknown>;
+      const pick = (value: unknown) =>
+        typeof value === "string" && value.trim() ? value.trim() : null;
+      return { botToken: pick(raw.botToken), appToken: pick(raw.appToken) };
     },
     catch: storage,
   });
@@ -201,22 +215,17 @@ export const make = Effect.gen(function* () {
       // A wrong token fails here, before it is saved.
       if (input.botToken?.trim()) yield* api.authTest(botToken!);
       if (input.appToken?.trim()) yield* api.openConnection(appToken!);
-      yield* Effect.tryPromise({
-        try: async () => {
-          if (!botToken && !appToken) return void (await NodeFSP.rm(tokenFile, { force: true }));
-          const temp = `${tokenFile}.${NodeCrypto.randomUUID()}`;
-          try {
-            await NodeFSP.writeFile(temp, JSON.stringify({ botToken, appToken }) + "\n", {
-              flag: "wx",
-              mode: 0o600,
-            });
-            await NodeFSP.rename(temp, tokenFile);
-          } finally {
-            await NodeFSP.rm(temp, { force: true });
-          }
-        },
-        catch: storage,
-      });
+      if (!botToken && !appToken) {
+        yield* Effect.tryPromise({
+          try: () => NodeFSP.rm(tokenFile, { force: true }),
+          catch: storage,
+        });
+      } else {
+        yield* writeFileStringAtomically({
+          filePath: tokenFile,
+          contents: JSON.stringify({ botToken, appToken }) + "\n",
+        }).pipe(Effect.provide(NodeServices.layer), Effect.mapError(storage));
+      }
       yield* Queue.offer(wake, undefined);
       return yield* status();
     },
