@@ -1,5 +1,11 @@
+# TODO(owner): Set blank_issues_enabled to true if you want to allow blank issues.
 blank_issues_enabled: false
 contact_links:
-  - name: Feature request
-    url: https://github.com/pingdotgg/t3code/discussions/categories/ideas
-    about: Suggest an improvement or new capability in Discussions.
+  # TODO(owner): Enable GitHub Discussions on current/matter or replace/remove this link.
+  - name: Feature request or question
+    url: https://github.com/current/matter/discussions
+    about: Suggest an improvement or ask a question in Discussions.
+  # TODO(owner): Point directly to GitHub Private Vulnerability Reporting once enabled.
+  - name: Security vulnerability
+    url: https://github.com/current/matter/blob/main/.github/SECURITY.md
+    about: Report a security issue privately instead of opening a public issue.

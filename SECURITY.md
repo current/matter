@@ -1,12 +1,14 @@
 # Security
 
-Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
-[security policy](.github/SECURITY.md) covers disclosure and safe harbor.
+Report vulnerabilities in Matter privately. See [.github/SECURITY.md](.github/SECURITY.md)
+for reporting instructions (`[TODO: owner: set reporting channel in .github/SECURITY.md]`).
+If a vulnerability also affects upstream T3 Code, check upstream's security policy
+at [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
-The rest of this file is for agents and maintainers auditing T3 Code or triaging
-reports. It defines who is trusted with what, which boundaries a real finding
-crosses, and what is intended. The reasoning behind each boundary lives in
-[environment auth](docs/internals/04_environment-auth.md),
+The rest of this file is inherited from upstream T3 Code and is for agents and maintainers
+auditing the codebase or triaging reports. It defines who is trusted with what, which
+boundaries a real finding crosses, and what is intended. The reasoning behind each boundary
+lives in [environment auth](docs/internals/04_environment-auth.md),
 [T3 Connect](docs/internals/06_t3-connect.md), and
 [remote environments](docs/internals/05_remote.md); read those before reporting
 in their area.
