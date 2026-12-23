@@ -27,6 +27,11 @@ const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [
     path: ["storageCleanup", "worktreeSettledAfterDays"],
     legacy: 2,
   },
+  {
+    id: "fallbackToAvailableAccounts",
+    path: ["fallbackToAvailableAccounts"],
+    legacy: true,
+  },
 ];
 
 const NEW_INSTALL_IDS: ReadonlyArray<string> = KEPT_SETTINGS.map(({ id }) => id);
