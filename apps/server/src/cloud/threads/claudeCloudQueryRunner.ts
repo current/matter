@@ -222,6 +222,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let ownBranch: string | null = null;
     let firstRead = true;
     let delivering = false;
+    /** Whether the session may have the message being delivered, and so a turn to stop. */
+    let handedOver = false;
     let checkedOut = false;
     let stopRequested = false;
     let stops = 0;
@@ -570,9 +572,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         const id = eventUuid(event)!;
         const isLaunch = launchPrompt?.remote === null && isLaunchPrompt(event);
         const typed =
-          skipToResult || isLaunch || passed.has(id) || turns.knows(event)
-            ? null
-            : typedPromptText(event);
+          isLaunch || passed.has(id) || turns.knows(event) ? null : typedPromptText(event);
         if (typed !== null) {
           if (typedElsewhere?.uuid !== id) typedElsewhere = { uuid: id, text: typed, since: now };
           if (now - typedElsewhere.since < TAKE_PROMPT_MS) break;
@@ -885,7 +885,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     /** Stops a prompt whose Stop came while it was still on its way to the session. */
     const haltDelivered = Effect.fnUntraced(function* () {
       const { sessionId } = binding;
-      if (!stopRequested || sessionId === null) return;
+      if (!stopRequested || !handedOver || sessionId === null) return;
       turns.stop();
       binding = { ...binding, skipToResult: true };
       yield* save;
@@ -941,6 +941,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             Effect.tap(({ sessionId }) =>
               Effect.suspend(() => {
                 binding = { ...binding, sessionId };
+                handedOver = true;
                 return save;
               }),
             ),
@@ -990,6 +991,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     ) {
       if (ahead !== null) yield* backend.postEvents({ sessionId, instanceId, events: [ahead] });
       turns.sent(offered, text);
+      handedOver = true;
       yield* backend.sendPrompt({ sessionId, instanceId, prompt: text });
     });
 
@@ -1055,6 +1057,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         left,
         ahead,
       } = yield* carry(message).pipe(Effect.mapError(toRunnerError("offer")));
+      if (stopRequested) return;
       // A slash command goes alone, and a turn under way keeps the files it is working on.
       const alone = turnActive || words.startsWith("/");
       const shared = alone
@@ -1181,6 +1184,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             if (starting !== undefined) yield* Deferred.await(starting);
             if (stops !== stopsBefore) return onQueued?.();
             stopRequested = false;
+            handedOver = false;
             if (binding.sessionId === null) {
               // The turn is on once the launch is: a Stop doesn't wait for the CLI.
               launches.set(nativeThreadId, yield* Deferred.make<void>());
@@ -1217,7 +1221,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
               // Nothing reads the session yet, and the thread should say when it can't be reached.
               yield* awake.open;
               yield* send(message, offered).pipe(
-                Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))),
+                // One that was stopped may still arrive, and is known by its words then.
+                Effect.onError(() =>
+                  Effect.sync(() => {
+                    if (!stopRequested) turns.withdrawn(offered);
+                  }),
+                ),
                 Effect.ensuring(
                   Effect.sync(() => {
                     delivering = false;

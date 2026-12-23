@@ -862,6 +862,84 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect("reads on after a Stop that left nothing to come", () =>
+    Effect.gen(function* () {
+      const typed = (uuid: string, content: string) => ({
+        type: "user",
+        uuid,
+        client_platform: "web_claude_ai",
+        message: { role: "user", content },
+      });
+      const about = (...uuids: ReadonlyArray<string>) => ({ user_message_uuids: uuids });
+      /** What the thread shows of a prompt typed on claude.ai, once it is opened again. */
+      const answersTyped = Effect.fnUntraced(function* (cloud: ReturnType<typeof makeCloud>) {
+        const { query, messages, settle } = yield* openQuery(cloud, { resume: true });
+        cloud.add(
+          typed("typed", "From my phone"),
+          { ...init, ...about("typed") },
+          said("Answered."),
+          { ...launchResult, ...about("typed") },
+        );
+        yield* settle;
+        expect([...cloud.taken]).toEqual([["typed", "From my phone"]]);
+        noteTypedPrompt(LAST, typedPromptMessageId("typed"));
+        yield* query.offer(prompt(LAST, "From my phone"));
+        yield* settle;
+        expect(texts(messages)).toEqual(["Answered."]);
+        expect(echoes(results(messages)[0])).toContain(LAST);
+        yield* query.close;
+      });
+
+      // The Stop comes while a file uploads, so the session never hears of the message.
+      const uploading = makeCloud();
+      const first = yield* openQuery(uploading);
+      yield* first.query.offer(prompt(FIRST, "Start"));
+      uploading.add(init, launchResult);
+      yield* first.settle;
+      uploading.setOffline(true);
+      const file = '[Attached file "big.log" is saved at: /state/attachments/big.log]';
+      const upload = yield* first.query
+        .offer(prompt(NEXT, `Read it\n\n${file}`))
+        .pipe(Effect.exit, Effect.forkScoped);
+      yield* TestClock.adjust("1 second");
+      const unsent = yield* first.query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("20 seconds");
+      uploading.setOffline(false);
+      yield* TestClock.adjust("40 seconds");
+      yield* Fiber.join(unsent);
+      yield* Fiber.join(upload);
+      expect(uploading.posted.some(({ type }) => type === "user")).toBe(false);
+      yield* first.query.close;
+      yield* answersTyped(uploading);
+
+      // One interrupt ends the turn and its steer, and is read before the CLI has returned.
+      const steering = makeCloud();
+      const second = yield* openQuery(steering);
+      yield* second.query.offer(prompt(FIRST, "Start"));
+      steering.add(init, called("tool-1", "Bash"));
+      yield* second.settle;
+      const { sendPrompt } = steering.backend;
+      Object.assign(steering.backend, {
+        sendPrompt: (input: Parameters<typeof sendPrompt>[0]) =>
+          sendPrompt(input).pipe(Effect.andThen(Effect.sleep("3 seconds"))),
+      });
+      const steer = yield* second.query.offer(prompt(STEER, "Also this")).pipe(Effect.forkScoped);
+      yield* TestClock.adjust("500 millis");
+      const stopping = yield* second.query.interrupt.pipe(Effect.forkScoped);
+      const sent = String(steering.posted.find(({ type }) => type === "user")!.uuid);
+      steering.add({
+        ...launchResult,
+        ...about("remote-first", sent),
+        subtype: "error_during_execution",
+      });
+      yield* TestClock.adjust("40 seconds");
+      yield* Fiber.join(stopping);
+      yield* Fiber.join(steer);
+      yield* second.query.close;
+      yield* answersTyped(steering);
+    }),
+  );
+
   it.effect("skips only the stopped turn when the session starts it after the next message", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();

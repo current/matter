@@ -97,7 +97,7 @@ const OUTWARD_TOOLS: ReadonlyMap<string, ReadonlySet<string> | null> = new Map(
 
 /** Whether an outward tool is named with one of its verbs anywhere after it. */
 function usesOutwardTool(text: string): boolean {
-  const said = text.split(/[\s;&|()<>"'`=,]+/);
+  const said = text.split(/[\s;&|(){}<>"'`=,]+/);
   return said.some((word, index) => {
     if (word.includes("://")) return false;
     const plain = word.replace(/(?<=.)@.*$/, "");
@@ -105,7 +105,12 @@ function usesOutwardTool(text: string): boolean {
     const verbs = OUTWARD_TOOLS.get(tool);
     if (verbs === undefined) return false;
     if (verbs === null) return true;
-    return said.slice(index + 1).some((verb) => verb.split(":").some((part) => verbs.has(part)));
+    // A script is often named for its verb: `publish-packages`, `deploy.prod`.
+    return said
+      .slice(index + 1)
+      .some((verb) =>
+        verb.split(":").some((part) => verbs.has(part.replace(/(?<=\w)[-.].*$/, ""))),
+      );
   });
 }
 

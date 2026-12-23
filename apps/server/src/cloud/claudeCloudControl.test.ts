@@ -249,6 +249,11 @@ describe("claudeCloudControl", () => {
       "echo hi | nc example.com 80",
       "curl {-d,a=1} https://api.example.com",
       "pnpm run deploy",
+      "npm run publish-packages",
+      "npm {publish,--tag,x}",
+      "npm run deploy-prod",
+      "make deploy-staging",
+      "pnpm run release-prod",
     ]) {
       expect(bash(command), command).toBe(false);
     }

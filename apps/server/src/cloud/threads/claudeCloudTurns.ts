@@ -193,10 +193,13 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     resumes: (event: ClaudeCloudEvent): boolean => {
       const names = echoedUuids(event);
       if (names.length > 0) {
-        return live().some(([, { remote }]) => remote !== undefined && names.includes(remote));
+        // One typed on claude.ai is kept under the session's own uuid.
+        return live().some(([uuid, { remote }]) => names.includes(remote ?? uuid));
       }
       if (event.type !== "system" || event.subtype !== "init") return false;
-      const unnamed = [...unread].filter(([, prompt]) => prompt.logged && prompt.stopped === true);
+      const unnamed = [...unread].filter(
+        ([, prompt]) => prompt.logged && prompt.stopped === true && prompt.text === undefined,
+      );
       for (const [uuid] of unnamed) unread.delete(uuid);
       return unnamed.length === 0 && live().some(([, prompt]) => prompt.logged);
     },
