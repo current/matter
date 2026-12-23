@@ -44,6 +44,7 @@ const STATUS: Record<Phone.PhoneError["reason"], number> = {
   not_live: 409,
   provider: 502,
   invalid_request: 400,
+  storage: 500,
 };
 
 const base = "/api/mattr/phone";
