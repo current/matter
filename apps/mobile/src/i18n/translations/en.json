@@ -4641,6 +4641,7 @@
   "547f96861c267f10": "Read file",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " more"],
   "571efb12978c1c17": ["Context compacted after ", ["age"], " idle"],
+  "14a63d397963bbc1": "Reminded to commit",
   "812f4df4864ba0f4": "Command",
   "2f7cc468e7ae06d8": ["Changed ", ["fileName"]],
   "d4471bc42477dbff": "Searched the web",

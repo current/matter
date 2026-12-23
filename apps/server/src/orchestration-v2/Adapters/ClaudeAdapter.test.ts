@@ -12476,7 +12476,9 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
             F.assistantText("The linter has run."),
             stopHookFeedback(undefined, "./check.sh", "Run the tests."),
             F.assistantText("The tests pass."),
-            F.result({ result: "The tests pass." }),
+            stopHookFeedback(undefined, "command hook", "There are uncommitted changes."),
+            F.assistantText("Committed."),
+            F.result({ result: "Committed." }),
           ]);
           assert.equal((yield* h.awaitTerminal(1)).status, "completed");
           assert.deepEqual(stopHookEffects(h.harness.events()), [
@@ -12486,6 +12488,8 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
             "Stop hook asked Claude to continue: [./check.sh]: Run the linter.",
             "final answer: The linter has run.",
             "Stop hook asked Claude to continue: [./check.sh]: Run the tests.",
+            "final answer: The tests pass.",
+            "Reminded to commit: [command hook]: There are uncommitted changes.",
           ]);
         }).pipe(Effect.provide(layerAdapterTest)),
     );

@@ -38,6 +38,7 @@ import {
   workEntryCommandDescription,
   contextCompactionLabel,
   isCommandCompletion,
+  notificationLabel,
   providerErrorPresentation,
   liveThoughtLine,
   toolItemForDisplay,
@@ -773,7 +774,7 @@ function itemSummary(
   resolve: M,
   locale?: string,
 ): string {
-  if (item.type === "notification") return item.summary;
+  if (item.type === "notification") return notificationLabel(item, resolve);
   if (item.type === "system_notice") return item.message;
   if (item.type === "compaction") return contextCompactionLabel(item, resolve, locale);
   if (item.type === "error") return providerErrorPresentation(item, resolve, locale).label;

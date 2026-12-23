@@ -559,6 +559,10 @@ export function workEntryDisplayIndicatesToolFailure(entry: WorkLogPresentationE
   ));
 }
 
+/** What the server wrote, but for the one title of Matter's own that needs a translation. */
+export const notificationLabel = ({ summary }: { readonly summary: string }, resolve: M): string =>
+  summary === "Reminded to commit" ? resolve(msg("Reminded to commit")) : summary;
+
 export function isCommandCompletion(item: OrchestrationV2TurnItem | undefined): boolean {
   return (
     item?.type === "notification" && item.source.kind === "command" && item.outcome === "completed"

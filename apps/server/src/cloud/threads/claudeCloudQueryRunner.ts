@@ -882,15 +882,24 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const together = (...parts: ReadonlyArray<string | null>) =>
       parts.filter((part) => part !== null && part !== "").join("\n\n");
 
+    /** A stopped message may never be read, so what it said of the author is said again. */
+    const forgetAuthor = () => {
+      if (binding.author !== undefined) binding = { ...binding, author: "" };
+    };
+
     /** Stops a prompt whose Stop came while it was still on its way to the session. */
-    const haltDelivered = Effect.fnUntraced(function* () {
+    const haltDelivered = Effect.fnUntraced(function* (
+      settings: ReadonlyArray<Record<string, unknown>> = [],
+    ) {
       const { sessionId } = binding;
       if (!stopRequested || !handedOver || sessionId === null) return;
+      handedOver = false;
       turns.stop();
+      forgetAuthor();
       binding = { ...binding, skipToResult: true };
       yield* save;
       const stop = interruptEvent({ requestId: yield* uuid, uuid: yield* uuid });
-      yield* backend.postEvents({ sessionId, instanceId, events: [stop] }).pipe(
+      yield* backend.postEvents({ sessionId, instanceId, events: [...settings, stop] }).pipe(
         Effect.retry({ times: 2 }),
         Effect.catch(() => backend.stopLater({ sessionId, instanceId })),
       );
@@ -951,7 +960,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       if (launched._tag === "Failure") {
         return yield* failLaunch(launched.failure, offered);
       }
-      if (stopRequested) return;
+      // Settings that come after the session has started don't reach what it already told Claude.
+      if (stopRequested) return yield* haltDelivered(yield* standingSettings());
       const { sessionId, note } = launched.success;
       // The session's computer takes seconds to start, so the rules are there before the first tool.
       const standing = yield* standingSettings();
@@ -1059,7 +1069,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       } = yield* carry(message).pipe(Effect.mapError(toRunnerError("offer")));
       if (stopRequested) return;
       // A slash command goes alone, and a turn under way keeps the files it is working on.
-      const alone = turnActive || words.startsWith("/");
+      const alone = (turnActive && !binding.skipToResult) || words.startsWith("/");
       const shared = alone
         ? { forSession: null, forUser: null }
         : yield* backend.shareWorkspace({ threadId: input.threadId, sessionId, instanceId });
@@ -1130,6 +1140,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let stopping: Fiber.Fiber<void> | null = null;
     /** Keeps at a Stop until the session takes it, however long Claude can't be reached. */
     const halt = Effect.fnUntraced(function* (event: Record<string, unknown>) {
+      forgetAuthor();
       yield* trying;
       troubleShownAt = Number.NEGATIVE_INFINITY;
       const failure = yield* postUntilTaken([event]);

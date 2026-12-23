@@ -838,6 +838,56 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect("tells a session whose launch was stopped how to commit", () =>
+    Effect.gen(function* () {
+      const style = {
+        author: { name: "Ada", email: "ada@example.com" },
+        attribution: { commit: "" },
+      };
+      const kinds = (cloud: ReturnType<typeof makeCloud>) =>
+        cloud.posted.map(({ type, request }) => Reflect.get(Object(request), "subtype") ?? type);
+
+      // Stopped before the CLI has made the session, whose settings then go with the Stop.
+      const early = makeCloud();
+      const started = yield* Deferred.make<void>();
+      const { launch } = early.backend;
+      Object.assign(early.backend, {
+        commitStyle: () => Effect.succeed(style),
+        launch: (input: Parameters<typeof launch>[0]) =>
+          Deferred.await(started).pipe(Effect.andThen(launch(input))),
+      });
+      const first = yield* openQuery(early);
+      yield* first.query.offer(prompt(FIRST, "Start"));
+      yield* first.query.interrupt;
+      yield* Deferred.succeed(started, undefined);
+      yield* first.settle;
+      expect(kinds(early)).toEqual(["apply_flag_settings", "interrupt"]);
+      yield* first.query.close;
+
+      // Stopped while its computer starts: nothing says the prompt was read, or that it ended.
+      const starting = makeCloud();
+      Object.assign(starting.backend, { commitStyle: () => Effect.succeed(style) });
+      const second = yield* openQuery(starting);
+      yield* second.query.offer(prompt(FIRST, "Start"));
+      yield* second.settle;
+      const stopping = yield* second.query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("20 seconds");
+      yield* Fiber.join(stopping);
+      yield* second.query.close;
+
+      for (const cloud of [early, starting]) {
+        const { query } = yield* openQuery(cloud, { resume: true });
+        yield* query.offer(prompt(NEXT, "Commit it"));
+        expect(cloud.posted.at(-1)).toMatchObject({
+          message: { content: expect.stringMatching(/^Commit it[^]*Ada <ada@example\.com>/) },
+        });
+        yield* query.offer(prompt(STEER, "And this"));
+        expect(cloud.posted.at(-1)).toMatchObject({ message: { content: "And this" } });
+        yield* query.close;
+      }
+    }),
+  );
+
   it.effect("stops a message whose Stop came while it was being sent", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();

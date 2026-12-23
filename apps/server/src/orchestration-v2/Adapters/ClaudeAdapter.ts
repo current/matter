@@ -308,6 +308,7 @@ import {
   providerProcessExitGuidance,
 } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { commitReminderTitle } from "../../cloud/threads/claudeCloudEvents.ts";
 import { claudeCloudReachFailure } from "../../cloud/threads/claudeCloudReach.ts";
 import { noteTypedPrompt } from "../../cloud/threads/claudeCloudThreadBackend.ts";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
@@ -13537,6 +13538,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 finalAnswer: true,
               });
             }
+            const title =
+              commitReminderTitle(stopHookFeedback) ?? "Stop hook asked Claude to continue";
             const nativeItemId =
               message.uuid ?? `stop-hook:${context.providerTurnId}:${context.itemOrdinals.size}`;
             yield* emitProviderEvent({
@@ -13561,10 +13564,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 ordinal: yield* resolveItemOrdinal(context, nativeItemId),
                 type: "notification",
                 status: "completed",
-                title: "Stop hook asked Claude to continue",
+                title,
                 source: { kind: "system" },
                 outcome: "updated",
-                summary: "Stop hook asked Claude to continue",
+                summary: title,
                 detail: stopHookFeedback.trim(),
                 startedAt: now,
                 completedAt: now,

@@ -2197,6 +2197,7 @@
   "547f96861c267f10": "Archivo leído",
   "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
   "571efb12978c1c17": ["Contexto compactado tras ", ["age"], " de inactividad"],
+  "14a63d397963bbc1": "Se recordó hacer commit",
   "c2c58c0234355f79": "Subagente",
   "812f4df4864ba0f4": "Comando",
   "2f7cc468e7ae06d8": ["Se cambió ", ["fileName"]],

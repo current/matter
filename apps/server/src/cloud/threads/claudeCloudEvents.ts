@@ -78,6 +78,14 @@ export const isStopHookFeedback = (event: ClaudeCloudEvent): boolean =>
   event.hook_feedback.event === "Stop" &&
   JSON.stringify(event.message ?? "").includes("[command hook");
 
+/** The title of a cloud machine's own Stop hook, or null for a hook of the project's. */
+export const commitReminderTitle = (feedback: string): string | null =>
+  /^\[command hook\]: There are (?:untracked files|uncommitted changes|\d+ unpushed commit)/.test(
+    feedback,
+  )
+    ? "Reminded to commit"
+    : null;
+
 const mapUuid = (value: unknown, launch: ClaudeCloudThreadBinding["launchPrompt"]) =>
   launch !== null && launch.remote !== null && value === launch.remote ? launch.offered : value;
 

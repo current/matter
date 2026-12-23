@@ -36,6 +36,7 @@ import {
   contextCompactionLabel,
   providerErrorPresentation,
   workEntryIndicatesToolFailure,
+  notificationLabel,
 } from "@t3tools/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
@@ -632,7 +633,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: notificationLabel(item, input.resolve ?? mSource),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

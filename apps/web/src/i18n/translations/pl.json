@@ -2613,6 +2613,7 @@
   "547f96861c267f10": "Odczytano plik",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " więcej"],
   "571efb12978c1c17": ["Kontekst skompaktowany po ", ["age"], " bezczynności"],
+  "14a63d397963bbc1": "Przypomniano o commicie",
   "c2c58c0234355f79": "Subagent",
   "812f4df4864ba0f4": "Polecenie",
   "2f7cc468e7ae06d8": ["Zmieniono ", ["fileName"]],
