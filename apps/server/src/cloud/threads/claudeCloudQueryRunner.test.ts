@@ -1,0 +1,370 @@
+import type { SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { expect, layer } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
+import { TestClock } from "effect/testing";
+
+import type {
+  ClaudeAgentSdkQueryOpenInput,
+  ClaudeAgentSdkQueryOptions,
+} from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
+import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
+import { ClaudeCloudError } from "../ClaudeCloudService.ts";
+import { makeClaudeCloudQueryRunner } from "./claudeCloudQueryRunner.ts";
+import type {
+  ClaudeCloudEvent,
+  ClaudeCloudThreadBackend,
+  ClaudeCloudThreadBinding,
+} from "./claudeCloudThreadBackend.ts";
+
+const NATIVE = "11111111-1111-4111-8111-111111111111";
+const FIRST = "aaaaaaaa-0000-4000-8000-000000000001";
+const NEXT = "aaaaaaaa-0000-4000-8000-000000000002";
+const STEER = "aaaaaaaa-0000-4000-8000-000000000003";
+
+/** A session's log as the API returns it: every event stored under its uuid, in order. */
+const makeCloud = () => {
+  const log: Array<ClaudeCloudEvent> = [];
+  const posted: Array<Record<string, unknown>> = [];
+  const bindings = new Map<string, ClaudeCloudThreadBinding>();
+  let launchFailure: string | null = null;
+  const add = (...events: ReadonlyArray<Record<string, unknown>>) => {
+    for (const event of events) {
+      log.push({
+        uuid: `event-${log.length}`,
+        created_at: `2026-12-23T05:00:${String(log.length).padStart(2, "0")}.000Z`,
+        parent_tool_use_id: null,
+        ...event,
+      });
+    }
+  };
+  const backend: ClaudeCloudThreadBackend = {
+    launch: ({ prompt }) =>
+      Effect.suspend(() => {
+        if (launchFailure !== null) {
+          return Effect.fail(
+            new ClaudeCloudError({ code: "launch_failed", message: launchFailure }),
+          );
+        }
+        add({
+          type: "user",
+          uuid: "remote-first",
+          client_platform: "claude_code_cli",
+          message: { role: "user", content: prompt },
+        });
+        return Effect.succeed("session_1");
+      }),
+    listEventsAfter: ({ afterId }) =>
+      Effect.sync(() => log.slice(log.findIndex((event) => event.uuid === afterId) + 1)),
+    postEvents: ({ events }) =>
+      Effect.sync(() => {
+        posted.push(...events);
+        add(...events.filter((event) => event.type === "user"));
+      }),
+    rename: () => Effect.void,
+    ownBranch: () => Effect.succeed("claude/work"),
+    answersPrompts: Effect.succeed(true),
+    readBinding: (id) => Effect.sync(() => bindings.get(id) ?? null),
+    writeBinding: (binding) =>
+      Effect.sync(() => void bindings.set(binding.nativeThreadId, binding)),
+  };
+  return {
+    backend,
+    posted,
+    add,
+    failLaunch: (message: string | null) => {
+      launchFailure = message;
+    },
+  };
+};
+
+const prompt = (uuid: string, content: string) =>
+  ({
+    type: "user",
+    uuid,
+    parent_tool_use_id: null,
+    message: { role: "user", content },
+  }) as unknown as SDKUserMessage;
+
+const said = (text: string) => ({
+  type: "assistant",
+  message: { role: "assistant", content: [{ type: "text", text }] },
+});
+const called = (id: string, name: string, input: Record<string, unknown> = {}) => ({
+  type: "assistant",
+  message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] },
+});
+const returned = (id: string) => ({
+  type: "user",
+  message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] },
+});
+const init = { type: "system", subtype: "init" };
+/** How a session ends a turn that answered a posted prompt. */
+const peerResult = {
+  type: "result",
+  subtype: "success",
+  num_turns: 1,
+  origin: { kind: "peer", from: "unknown" },
+};
+const launchResult = {
+  type: "result",
+  subtype: "success",
+  num_turns: 1,
+  origin: { kind: "human" },
+  user_message_uuids: ["remote-first"],
+};
+
+const openQuery = Effect.fnUntraced(function* (
+  cloud: ReturnType<typeof makeCloud>,
+  input: { readonly resume?: true; readonly options?: Partial<ClaudeAgentSdkQueryOptions> } = {},
+) {
+  const runner = yield* makeClaudeCloudQueryRunner({
+    accountInstanceId: ProviderInstanceId.make("claudeAgent"),
+    backend: Effect.succeed(cloud.backend),
+  });
+  const query = yield* runner.open({
+    threadId: ThreadId.make("thread-1"),
+    providerSessionId: ProviderSessionId.make("session-1"),
+    options: {
+      cwd: "/repo",
+      model: "claude-opus-5-6",
+      permissionMode: "bypassPermissions",
+      ...(input.resume ? { resume: NATIVE } : { sessionId: NATIVE }),
+      ...input.options,
+    } as ClaudeAgentSdkQueryOptions,
+  } as ClaudeAgentSdkQueryOpenInput);
+  const messages: Array<SDKMessage> = [];
+  yield* query.messages.pipe(
+    Stream.runForEach((message) => Effect.sync(() => void messages.push(message))),
+    Effect.ignore,
+    Effect.forkScoped,
+  );
+  return { query, messages, settle: TestClock.adjust("6 seconds") };
+});
+
+const echoes = (message: SDKMessage | undefined) =>
+  message === undefined ? undefined : Reflect.get(message, "user_message_uuids");
+const texts = (messages: ReadonlyArray<SDKMessage>) =>
+  messages.flatMap((message) =>
+    message.type === "assistant"
+      ? message.message.content.flatMap((block) => (block.type === "text" ? [block.text] : []))
+      : [],
+  );
+const results = (messages: ReadonlyArray<SDKMessage>) =>
+  messages.filter((message) => message.type === "result");
+
+layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
+  it.effect("names the prompt each turn answers, though a session only names the first", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("Started."), launchResult);
+      yield* settle;
+      yield* query.offer(prompt(NEXT, "And then?"));
+      cloud.add(init, said("Done."), peerResult);
+      yield* settle;
+
+      const [first, second] = results(messages);
+      expect(echoes(first)).toEqual([FIRST]);
+      expect(second).toMatchObject({ user_message_uuids: [NEXT], origin: { kind: "human" } });
+      expect(texts(messages)).toEqual(["Started.", "Done."]);
+      expect(messages.some((message) => message.type === "user")).toBe(false);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("tells a steer the turn read from one it left for the next turn", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, called("tool-1", "Bash"));
+      yield* query.offer(prompt(STEER, "Also this"));
+      cloud.add(returned("tool-1"), said("Both done."));
+      yield* query.offer(prompt(NEXT, "One more"));
+      cloud.add(launchResult);
+      yield* settle;
+      expect(echoes(results(messages)[0])).toEqual([FIRST, STEER]);
+
+      cloud.add(init, said("That too."), peerResult);
+      yield* settle;
+      expect(echoes(results(messages)[1])).toEqual([NEXT]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("gives back a steer the session never read", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("Done."));
+      yield* query.offer(prompt(STEER, "Also this"));
+      cloud.add(launchResult);
+      yield* settle;
+      yield* TestClock.adjust("3 minutes");
+      expect(messages.at(-1)).toMatchObject({
+        type: "command_lifecycle",
+        command_uuid: STEER,
+        state: "discarded",
+      });
+      yield* query.close;
+    }),
+  );
+
+  it.effect("hides the WrapUp step and the closing message it makes the model repeat", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(
+        init,
+        said("All done."),
+        called("wrap-1", "WrapUp", { recap: "Did it." }),
+        returned("wrap-1"),
+        said("All done."),
+        launchResult,
+      );
+      yield* settle;
+      expect(messages.map((message) => message.type)).toEqual(["system", "assistant", "result"]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("ends the turn with the reason a launch failed, and launches again next time", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      cloud.failLaunch("The branch isn't on GitHub.");
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      yield* settle;
+      expect(messages).toMatchObject([
+        { type: "result", errors: ["The branch isn't on GitHub."], user_message_uuids: [FIRST] },
+      ]);
+      cloud.failLaunch(null);
+      yield* query.offer(prompt(NEXT, "Again"));
+      cloud.add(init, launchResult);
+      yield* settle;
+      expect(echoes(results(messages)[1])).toEqual([NEXT]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("answers sandbox prompts itself and asks about the rest", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const asked: Array<{ readonly tool: string; readonly signal: AbortSignal }> = [];
+      const { query, settle } = yield* openQuery(cloud, {
+        options: {
+          canUseTool: (tool, _input, { signal }) => {
+            asked.push({ tool, signal });
+            return new Promise(() => {});
+          },
+        },
+      });
+      const asks = (request_id: string, tool_name: string, input: Record<string, unknown>) => ({
+        type: "control_request",
+        request_id,
+        request: { subtype: "can_use_tool", tool_name, tool_use_id: request_id, input },
+      });
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(
+        init,
+        asks("safe", "Bash", { command: "ls" }),
+        asks("deploy", "Bash", { command: "npm publish" }),
+      );
+      yield* settle;
+      expect(cloud.posted.filter((event) => event.type === "control_response")).toMatchObject([
+        { response: { request_id: "safe", response: { behavior: "allow" } } },
+      ]);
+      expect(asked).toMatchObject([{ tool: "Bash" }]);
+      expect(asked[0]!.signal.aborted).toBe(false);
+
+      cloud.add({ type: "control_response", response: { request_id: "deploy" } });
+      yield* settle;
+      expect(asked[0]!.signal.aborted).toBe(true);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("picks up where it stopped reading when the thread opens again", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("Started."));
+      yield* before.settle;
+      yield* before.query.close;
+
+      cloud.add(said("Finished alone."), launchResult);
+      const after = yield* openQuery(cloud, { resume: true });
+      yield* TestClock.adjust("15 seconds");
+      expect(texts(after.messages)).toEqual(["Finished alone."]);
+      expect(echoes(results(after.messages)[0])).toEqual([FIRST]);
+      yield* after.query.close;
+    }),
+  );
+
+  it.effect("takes up the running turn after a restart instead of prompting again", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, launchResult);
+      yield* before.settle;
+      yield* before.query.offer(prompt(STEER, "And then?"));
+      cloud.add(init, said("Working."), called("tool-1", "Bash"));
+      yield* before.settle;
+      yield* before.query.close;
+
+      const posted = cloud.posted.length;
+      const after = yield* openQuery(cloud, { resume: true });
+      yield* after.query.offer(prompt(NEXT, CONTINUE_PROMPT));
+      // A command that runs for minutes says nothing meanwhile.
+      yield* TestClock.adjust("5 minutes");
+      cloud.add(returned("tool-1"), said("Done."), peerResult);
+      yield* after.settle;
+      expect(cloud.posted.length).toBe(posted);
+      expect(texts(after.messages)).toEqual(["Done."]);
+      expect(results(after.messages)).toMatchObject([
+        { user_message_uuids: [NEXT], origin: { kind: "human" } },
+      ]);
+
+      yield* after.query.close;
+      const later = yield* openQuery(cloud, { resume: true });
+      yield* later.query.offer(prompt(FIRST, CONTINUE_PROMPT));
+      expect(cloud.posted.length).toBe(posted + 1);
+      yield* later.query.close;
+    }),
+  );
+
+  it.effect("stops reading once a turn is settled", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      let reads = 0;
+      const { query, settle } = yield* openQuery({
+        ...cloud,
+        backend: {
+          ...cloud.backend,
+          listEventsAfter: (input) => {
+            reads += 1;
+            return cloud.backend.listEventsAfter(input);
+          },
+        },
+      });
+      const offered = yield* query.offer(prompt(FIRST, "Start")).pipe(Effect.forkScoped);
+      yield* Fiber.join(offered);
+      cloud.add(init, launchResult);
+      yield* settle;
+      yield* TestClock.adjust("1 minute");
+      const settled = reads;
+      yield* TestClock.adjust("1 hour");
+      expect(reads).toBe(settled);
+      yield* query.close;
+    }),
+  );
+});

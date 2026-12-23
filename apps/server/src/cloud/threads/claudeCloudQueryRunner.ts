@@ -19,6 +19,7 @@ import {
   type ClaudeAgentSdkQueryRunnerShape,
   type ClaudeAgentSdkQuerySession,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
+import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
 import type { ClaudeCloudError } from "../ClaudeCloudService.ts";
 import {
   applyEffortEvent,
@@ -54,6 +55,8 @@ const READ_RETRIES = 20;
 const STOP_WAIT_MS = 8_000;
 /** A steer the session never read goes back to the thread, which sends it as the next turn. */
 const UNREAD_PROMPT_MS = 120_000;
+/** How long a turn left open waits for the thread to take it up again before it is read anyway. */
+const ADOPT_WAIT_MS = 10_000;
 
 /** The CLI and the sessions API name Supervised differently. */
 const cliPermissionMode = (mode: string): string => (mode === "default" ? "manual" : mode);
@@ -136,18 +139,24 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const reading = yield* Semaphore.make(1);
 
     const seen = new Set(binding.seen);
-    const turns = makeClaudeCloudTurns();
+    const turns = makeClaudeCloudTurns(binding.turn);
     const prompts = new Map<string, Fiber.Fiber<void>>();
-    const runningTasks = new Set<string>();
+    const runningTasks = new Set<string>(binding.turn?.tasks);
     let marks: ReadonlyArray<EventMark> = [];
-    let turnActive = false;
+    let turnActive = binding.turn?.active ?? false;
     let settledReads = 0;
     let lastEventAt = 0;
     let closed = false;
     let ownBranch: string | null = null;
     let firstRead = true;
 
-    const save = Effect.suspend(() => backend.writeBinding({ ...binding, seen: [...seen] }));
+    const save = Effect.suspend(() =>
+      backend.writeBinding({
+        ...binding,
+        seen: [...seen],
+        turn: { active: turnActive, tasks: [...runningTasks], ...turns.state() },
+      }),
+    );
 
     const sessionOf = (method: string) =>
       Effect.suspend((): Effect.Effect<string, ClaudeAgentSdkQueryRunnerError> =>
@@ -319,6 +328,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }
       yield* Queue.offerAll(messages, deliver);
       yield* followRequests(fresh);
+      yield* save;
       return fresh.length;
     });
 
@@ -489,7 +499,18 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
 
     yield* poll.pipe(Effect.forkIn(scope));
     // Work the session did while nobody was reading, such as across a restart, arrives first.
-    if (binding.sessionId !== null) yield* wake(false);
+    let adoptable =
+      binding.sessionId !== null &&
+      !binding.skipToResult &&
+      (turnActive || turns.waiting().length > 0);
+    if (binding.sessionId !== null) {
+      yield* adoptable
+        ? Effect.sleep(ADOPT_WAIT_MS).pipe(
+            Effect.andThen(Effect.suspend(() => (adoptable ? wake(turnActive) : Effect.void))),
+            Effect.forkIn(scope),
+          )
+        : wake(turnActive);
+    }
 
     return {
       messages: Stream.fromQueue(messages),
@@ -499,6 +520,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             const offered = str(message.uuid) ?? (yield* uuid);
             if (binding.sessionId === null) {
               yield* launch(message, offered);
+            } else if (adoptable && splitPrompt(message).text.includes(CONTINUE_PROMPT)) {
+              // The session never stopped, so the thread goes back to reading the same turn.
+              turns.adopt(offered);
+              if (binding.launchPrompt !== null) {
+                binding = { ...binding, launchPrompt: { ...binding.launchPrompt, offered } };
+              }
             } else {
               yield* configure();
               turns.posted(offered);
@@ -510,8 +537,11 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
                 },
               ]).pipe(Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))));
             }
+            adoptable = false;
             onQueued?.();
-            if (binding.sessionId !== null) yield* wake(true);
+            if (binding.sessionId === null) return;
+            yield* wake(true);
+            yield* save;
           }),
         ),
       setModel: Effect.fnUntraced(function* (model) {
@@ -614,6 +644,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     open,
     forkSession: () =>
       unsupported("forkSession", "Claude Cloud can't fork a session; Matter hands the chat over."),
+    hasConversation: (nativeThreadId) =>
+      options.backend.pipe(
+        Effect.mapError(toRunnerError("hasConversation")),
+        Effect.flatMap((backend) => backend.readBinding(nativeThreadId)),
+        Effect.map((binding) => binding !== null),
+      ),
     subagentLaunchToolUseId: () => Effect.succeed(null),
     subagentModel: () => Effect.succeed(null),
     assertComplete: Effect.void,

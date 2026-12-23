@@ -15,6 +15,7 @@ import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
 import { setClaudeCloudInstancesEnabled } from "./claudeCloudInstances.ts";
 import {
   ClaudeCloudThreadBinding,
+  noteClaudeCloudBinding,
   registerClaudeCloudThreadBackend,
 } from "./claudeCloudThreadBackend.ts";
 
@@ -39,7 +40,20 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
 
+  const names = yield* fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
+  yield* Effect.forEach(
+    names.filter((name) => name.endsWith(".json")),
+    (name) =>
+      readBinding(name.slice(0, -".json".length)).pipe(
+        Effect.map((binding) => (binding === null ? undefined : noteClaudeCloudBinding(binding))),
+      ),
+    { concurrency: 16, discard: true },
+  );
+
   const writeBinding = (binding: ClaudeCloudThreadBinding) =>
+    Effect.sync(() => noteClaudeCloudBinding(binding)).pipe(Effect.andThen(saveBinding(binding)));
+
+  const saveBinding = (binding: ClaudeCloudThreadBinding) =>
     writeFileStringAtomically({
       filePath: fileFor(binding.nativeThreadId),
       contents: encodeBinding(binding),

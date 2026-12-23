@@ -26,6 +26,17 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
   ),
   /** A Stop whose turn had not ended when the thread let go; its leftovers are skipped. */
   skipToResult: Schema.Boolean,
+  /** The turn the session was in when last read, so a reopened thread can take it up again. */
+  turn: Schema.optionalKey(
+    Schema.Struct({
+      active: Schema.Boolean,
+      tasks: Schema.Array(Schema.String),
+      answering: Schema.Array(Schema.String),
+      unread: Schema.Array(
+        Schema.Struct({ uuid: Schema.String, offered: Schema.String, logged: Schema.Boolean }),
+      ),
+    }),
+  ),
 });
 export type ClaudeCloudThreadBinding = typeof ClaudeCloudThreadBinding.Type;
 
@@ -66,6 +77,16 @@ export interface ClaudeCloudThreadBackend {
   readonly readBinding: (nativeThreadId: string) => Effect.Effect<ClaudeCloudThreadBinding | null>;
   readonly writeBinding: (binding: ClaudeCloudThreadBinding) => Effect.Effect<void>;
 }
+
+/** The thread each bound session belongs to, by session id. */
+const threadsBySession = new Map<string, string>();
+
+export const noteClaudeCloudBinding = (binding: ClaudeCloudThreadBinding): void => {
+  if (binding.sessionId !== null) threadsBySession.set(binding.sessionId, binding.threadId);
+};
+
+export const claudeCloudThreadOf = (sessionId: string): string | undefined =>
+  threadsBySession.get(sessionId);
 
 let registered: ClaudeCloudThreadBackend | null = null;
 

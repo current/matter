@@ -4,6 +4,7 @@ import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-b
 import { compactAge, type MatterListFilter } from "@t3tools/client-runtime/matter/timeline-feed";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
+import { claudeCloudAccountInstanceId } from "@t3tools/contracts";
 import type {
   ProviderDriverKind,
   ServerProvider,
@@ -147,6 +148,8 @@ export function pickUsageMeters(
   for (const provider of providers) {
     const limits = provider.usageLimits;
     if (!provider.enabled || limits === undefined || limits.unavailable !== undefined) continue;
+    // A cloud instance spends its account's limits, which that account already shows.
+    if (claudeCloudAccountInstanceId(provider.instanceId) !== undefined) continue;
     if (hiddenDrivers.includes(provider.driver)) continue;
     const window = mostConstrainingWindow(provider.driver, limits.windows);
     if (window === null) continue;

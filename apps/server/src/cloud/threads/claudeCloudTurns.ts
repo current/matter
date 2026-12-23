@@ -1,6 +1,6 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import type { ClaudeCloudEvent } from "./claudeCloudThreadBackend.ts";
+import type { ClaudeCloudEvent, ClaudeCloudThreadBinding } from "./claudeCloudThreadBackend.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,10 +32,12 @@ const echoing = (message: SDKMessage, uuids: ReadonlyArray<string>): SDKMessage 
  * took, and names them as a local CLI would. It also hides the cloud CLI's WrapUp step, after which
  * the model says its closing message a second time.
  */
-export const makeClaudeCloudTurns = () => {
+export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) => {
   /** Posted prompts the log hasn't shown being read, oldest first, by the uuid the thread knows. */
-  const unread = new Map<string, { readonly offered: string; logged: boolean }>();
-  let answering: ReadonlyArray<string> = [];
+  const unread = new Map<string, { readonly offered: string; logged: boolean }>(
+    left?.unread.map(({ uuid, offered, logged }) => [uuid, { offered, logged }]),
+  );
+  let answering: ReadonlyArray<string> = left?.answering ?? [];
   let sawToolResult = false;
   const wrapUps = new Set<string>();
   let lastText: string | null = null;
@@ -89,6 +91,15 @@ export const makeClaudeCloudTurns = () => {
       unread.clear();
       return abandoned;
     },
+    /** Whatever the session is still answering now answers this prompt instead. */
+    adopt: (offered: string) => {
+      for (const [uuid, prompt] of unread) unread.set(uuid, { ...prompt, offered });
+      if (unread.size === 0 || answering.length > 0) answering = [offered];
+    },
+    state: () => ({
+      answering,
+      unread: [...unread].map(([uuid, prompt]) => ({ uuid, ...prompt })),
+    }),
     /** The message as the thread's adapter should see it, or null when it shouldn't. */
     read: (event: ClaudeCloudEvent, message: SDKMessage | null): SDKMessage | null => {
       const prompt = typeof event.uuid === "string" ? unread.get(event.uuid) : undefined;

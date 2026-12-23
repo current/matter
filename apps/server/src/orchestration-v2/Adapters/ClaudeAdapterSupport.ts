@@ -327,6 +327,10 @@ export interface ClaudeAgentSdkQueryRunnerShape {
     input: ClaudeAgentSdkSubagentLookupInput,
   ) => Effect.Effect<string | null, ClaudeAgentSdkQueryRunnerError>;
   readonly assertComplete: Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
+  /** Set when conversations don't live in this machine's transcripts. */
+  readonly hasConversation?: (
+    nativeThreadId: string,
+  ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
 }
 
 export class ClaudeAgentSdkQueryRunner extends Context.Service<

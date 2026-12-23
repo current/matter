@@ -18059,6 +18059,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         const claudeTranscriptState = Effect.fn("ClaudeAdapter.claudeTranscriptState")(function* (
           nativeThreadId: string,
         ) {
+          if (queryRunner.hasConversation !== undefined) {
+            return (yield* queryRunner.hasConversation(nativeThreadId))
+              ? ("conversation" as const)
+              : ("missing" as const);
+          }
           const projectsDir = yield* claudeProjectsDir;
           // Any message in any transcript copy means Claude may still resume it.
           let found = false;
