@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
@@ -18,7 +19,8 @@ import {
   VoiceWorkTray,
   useLinesHeight,
   voiceOrbStill,
-  voiceStateHasAction,
+  voiceSpeechStoppable,
+  voiceStateNeedsYou,
 } from "./VoiceControls";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
@@ -99,6 +101,9 @@ function StageBody(props: {
   const { fontScale } = useWindowDimensions();
   const captionHeight = useLinesHeight(2, "callout");
   const still = voiceOrbStill(snapshot);
+  const needsYou = voiceStateNeedsYou(snapshot);
+  // Large words, the keyboard and the composer together would push Mute and End off the top.
+  const typing = useKeyboardState((state) => state.isVisible) && fontScale > 1.3;
   return (
     <Animated.View
       entering={reduced ? STAGE_REDUCED_IN : STAGE_IN}
@@ -128,22 +133,32 @@ function StageBody(props: {
       </View>
       {/* Fixed rows, so a state's words or its action never move Mute and End under a finger. */}
       <View style={[styles.state, { height: Math.ceil(STATE_ROW * Math.max(fontScale, 1)) }]}>
-        <VoiceStateLine snapshot={snapshot} room={0} withAction={false} />
-      </View>
-      <View style={[styles.words, { height: captionHeight }]}>
-        {voiceStateHasAction(snapshot) ? (
+        {voiceSpeechStoppable(snapshot) ? (
           <View style={styles.action}>
-            <VoiceStateAction snapshot={snapshot} />
+            <VoiceStateAction snapshot={snapshot} plain />
           </View>
         ) : (
-          <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
+          <VoiceStateLine snapshot={snapshot} room={0} withAction={false} />
         )}
       </View>
-      <VoiceWorkTray
-        items={snapshot.runtime.workItems}
-        cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
-        maxHeight={132}
-      />
+      {typing && !needsYou ? null : (
+        <View style={[styles.words, { height: captionHeight }]}>
+          {needsYou ? (
+            <View style={styles.action}>
+              <VoiceStateAction snapshot={snapshot} />
+            </View>
+          ) : (
+            <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
+          )}
+        </View>
+      )}
+      {typing ? null : (
+        <VoiceWorkTray
+          items={snapshot.runtime.workItems}
+          cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+          maxHeight={132}
+        />
+      )}
     </Animated.View>
   );
 }
