@@ -4,6 +4,7 @@ import { T, useGT } from "gt-react";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { openCommandPalette } from "../../commandPaletteBus";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -52,8 +53,13 @@ export function CanvasChatPanel({
     .filter((chat) => titles.has(chat.threadId))
     .toSorted((a, b) => b.usedAt.localeCompare(a.usedAt));
   const [picked, setPicked] = useState<ThreadId | null>(null);
+  const [seenPreferred, setSeenPreferred] = useState(preferredThreadId);
+  if (preferredThreadId !== seenPreferred) {
+    setSeenPreferred(preferredThreadId);
+    setPicked(null);
+  }
   const active =
-    picked ??
+    (picked && titles.has(picked) ? picked : null) ??
     (preferredThreadId && titles.has(preferredThreadId) ? preferredThreadId : null) ??
     linked[0]?.threadId ??
     null;
@@ -161,6 +167,19 @@ export function CanvasChatPanel({
               />
             </ComposerHandleContext>
           </BackgroundThreadContext>
+        </div>
+      ) : !project ? (
+        <div className="m-auto flex flex-col items-center gap-2 p-6 text-center text-xs text-muted-foreground">
+          <p>
+            <T>Start a chat to work on this design with an agent.</T>
+          </p>
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => openCommandPalette({ open: "add-project" })}
+          >
+            {gt`Add project`}
+          </Button>
         </div>
       ) : (
         <p className="m-auto p-6 text-center text-xs text-muted-foreground">
