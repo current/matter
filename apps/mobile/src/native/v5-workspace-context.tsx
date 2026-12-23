@@ -54,3 +54,6 @@ export const NativeWorkspaceInspectorContext = createContext<{
   readonly content: InspectorContent | undefined;
   readonly visible: boolean;
 }>({ routeKey: undefined, content: undefined, visible: false });
+
+/** A new number gives every stack under it a new native host; see Matter's `RootPageNet`. */
+export const StackHostMountContext = createContext(0);

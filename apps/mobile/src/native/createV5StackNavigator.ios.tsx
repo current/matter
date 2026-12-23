@@ -23,6 +23,7 @@ import {
 import { use, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   NativeWorkspaceTabActivityContext,
+  StackHostMountContext,
   WorkspaceSlotOptionsContext,
   slotScreenOptions,
 } from "./v5-workspace-context";
@@ -69,6 +70,8 @@ export function V5CardStackView(
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const isActiveTabSlot = () =>
     tabActivity === null || (tabActivity.isActive() && !tabActivity.headerOnly);
+  // A new number mounts a fresh native stack, which shows no outgoing screens.
+  const hostMount = use(StackHostMountContext);
   const nativePopSource = useRef<string | null>(null);
   // Back reveals the card beneath; a full-screen presentation covers the card without revealing one.
   const cardRevealed = useRef(false);
@@ -94,13 +97,15 @@ export function V5CardStackView(
     descriptors: props.descriptors,
     observedRoutes: props.state.routes,
     observedDescriptors: props.descriptors,
+    hostMount,
   });
   if (
+    screens.hostMount !== hostMount ||
     screens.observedRoutes !== props.state.routes ||
     screens.observedDescriptors !== props.descriptors
   ) {
     const routes = reconcileStackScreens(
-      screens.routes,
+      screens.hostMount === hostMount ? screens.routes : [],
       props.state.routes,
       screens.completedNativeDismissals,
     );
@@ -121,6 +126,7 @@ export function V5CardStackView(
       ),
       observedRoutes: props.state.routes,
       observedDescriptors: props.descriptors,
+      hostMount,
     });
   }
   // Retain the real descriptor through dismissal; placeholders reject setOptions and dispatch.
@@ -171,7 +177,7 @@ export function V5CardStackView(
   };
   return (
     <View className="flex-1 bg-screen">
-      <Stack.Host>
+      <Stack.Host key={hostMount}>
         {screens.routes.map((route, index) => {
           const descriptor = props.descriptors[route.key] ?? screens.descriptors[route.key];
           if (!descriptor) return null;
