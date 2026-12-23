@@ -187,8 +187,8 @@ const GROW_AFTER_MS = 550;
 /** Rows that join the window per step: few, so no step holds UIKit for long. */
 const GROW_ROWS = 4;
 const GROW_RETRY_MS = 150;
-/** The list's children around its rows: the header, then the cards and the status line. */
-const AROUND_ROWS = 3;
+/** The list's children around its rows: the header, then the cards, the status line and kept room. */
+const AROUND_ROWS = 4;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_ROWS: ReadonlyArray<never> = [];
@@ -315,6 +315,7 @@ export function ChatTranscript({
   readonly pane: string;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onPill: (pill: ChatScrollState["pill"]) => void;
+  readonly onCramped?: (cramped: boolean) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1034,6 +1035,7 @@ export function ChatTranscript({
       return row?.kind === "assistant" ? reflowShare(row.item.text, share, from, to, scale) : share;
     },
     onPill: props.onPill,
+    onCramped: props.onCramped,
     onHistory: (event, begin) => {
       "worklet";
       if (!canPrefetch || end.relayoutTail.get() > 0) return;
@@ -1152,6 +1154,7 @@ export function ChatTranscript({
       landRequestFocus(activeRequestFocus, focusRequestIndex, focusIsPendingFooter);
     }
   }, [activeRequestFocus, focusRequestIndex, focusIsPendingFooter, opened]);
+  const keptStyle = useAnimatedStyle(() => ({ height: end.kept.get() }));
   const composerStyle = useAnimatedStyle(() => ({ height: contentInsetEndAdjustment.get() }));
 
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
@@ -1315,6 +1318,7 @@ export function ChatTranscript({
                         {shown.map(({ row, leaving }) => (
                           <ChatShell
                             key={row.key}
+                            id={row.key}
                             appear={arrival.arrived.has(row.key) && !rises(row)}
                             open={!leaving}
                             onClosed={
@@ -1385,6 +1389,9 @@ export function ChatTranscript({
                             </View>
                           </ChatSlideRow>
                         </ChatRowPage>
+                        <MeasuredRow id="kept">
+                          <Animated.View style={keptStyle} />
+                        </MeasuredRow>
                         <EndAnchor />
                         <View
                           ref={markerRef}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  chatAnswerLimit,
+  chatAnswerRest,
   chatScroll,
   initialChatScroll,
   parseStoredSendToTop,
@@ -191,9 +193,29 @@ describe("reading and streaming", () => {
     // A card too tall for the page keeps its first line instead.
     const short = step(opened, { ...request, viewport: 220 });
     expect(short.top).toBe(6100);
+    // One a little too tall slips its heading away, so its buttons stay free.
+    expect(step(opened, { ...request, viewport: 270 }).top).toBe(6130);
     // Turned or unfolded, or opened again on the taller page, it leaves no blank under the card.
     for (const event of ["layout", "restore"] as const)
       expect(step(short, request, event)).toMatchObject({ top: 5840, room: 0 });
+  });
+  it("shows no pill over a waiting card, whose buttons it would cover", () => {
+    const request = { card: { top: 6100, height: 300 }, end: 6440, needsInput: true };
+    expect(step(work, { ...request, viewport: 300 }).pill).toBeNull();
+    expect(step(work, { ...request, viewport: 200 }).pill).toBeNull();
+    expect(step(work, { ...request, top: 5480 }, "input").pill).toBe("input");
+  });
+  it("bounds an answer so the end it is held by never passes its stop", () => {
+    const answer = { kind: "answer", working: true, answerTop: 6200 } as const;
+    const following = step(work, { ...answer, end: 6400 });
+    const limit = chatAnswerLimit(
+      following,
+      { ...answer, now: 0, viewport: 600, end: 6400, top: 0 },
+      40,
+    )!;
+    const grown = { ...answer, now: 0, viewport: 600, top: 0, end: 6200 + limit + 40 };
+    expect(grown.end - grown.viewport).toBe(chatAnswerRest(grown));
+    expect(chatAnswerLimit(step(work, {}, "latest"), grown, 40)).toBeNull();
   });
   it("does not steal a queued turn back from the reader", () => {
     const queued = step(start, { end: 6000 }, "queue");

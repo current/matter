@@ -60,6 +60,7 @@ import { useChatGround } from "./chatColors";
 import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
+import { CrampedChatContext } from "../composer/ComposerNotices";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
 import { ChatDeckBar } from "./ChatDeckBar";
@@ -227,6 +228,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       ? deck - COMPOSER_COLLAPSED_CHROME
       : composerKeyboardOffset(restPadding, stage !== null);
   const [pill, setPill] = useState<ChatScrollState["pill"]>(null);
+  const [cramped, setCramped] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const openLinked = useOpenLinkedChat();
   const focusRequest = normalizeThreadRequestFocus(props.chat);
@@ -283,6 +285,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     pane={props.placement}
                     onPreview={setPreview}
                     onPill={setPill}
+                    onCramped={setCramped}
                   />
                 </BotChatAssignments>
               </BotChatArtifacts>
@@ -317,14 +320,16 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                   />
                 )
               ) : (
-                <ChatComposerDock
-                  pane={props.placement}
-                  thread={thread}
-                  contentInsetEndAdjustment={dockHeight}
-                  fromEnd={end.fromEnd}
-                  pill={pill}
-                  onJumpToLatest={latest}
-                />
+                <CrampedChatContext value={cramped}>
+                  <ChatComposerDock
+                    pane={props.placement}
+                    thread={thread}
+                    contentInsetEndAdjustment={dockHeight}
+                    fromEnd={end.fromEnd}
+                    pill={pill}
+                    onJumpToLatest={latest}
+                  />
+                </CrampedChatContext>
               )}
               {conversations && owner.bot.mainThreadId === thread.threadId ? (
                 <BotTopicUndo bottom={openingRoom + 8} />
