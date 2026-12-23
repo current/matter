@@ -3,6 +3,7 @@ import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarke
 import {
   chatAnswerRest,
   chatScroll,
+  chatScrollTuning,
   initialChatScroll,
   type ChatScrollState,
   type ChatScrollEvent,
@@ -173,11 +174,68 @@ const SEEN_EMPTY_MS = 150;
 const LATE_INK = 0.4;
 const LATE_INK_MS = 120;
 
+/** This close to the last line the reader is at the end, as `chatScroll` has it. */
+const AT_END = chatScrollTuning.bottom;
+
+/** How long a new width keeps the place read at the old one, for the fold that brings it to move the chat. */
+const RESIZE_HOLD_MS = 600;
+
 type Anchor = { key: string; top: number };
-type Memory = { state: ChatScrollState; rows: ScrollRows; anchor: Anchor | null };
+/**
+ * The line at the top of the page in terms a new width keeps: a row, and how far down it. `width` is
+ * the list's as it was read, `relayout` the rewraps begun by then.
+ */
+type Place = {
+  key: string;
+  share: number;
+  lead: number;
+  atEnd: boolean;
+  width: number;
+  relayout: number;
+  /** The rows' own width, which a reply's lines wrap to. */
+  column: number;
+};
+type Folds = ReadonlyMap<string, boolean>;
+type Memory = {
+  state: ChatScrollState;
+  rows: ScrollRows;
+  anchor: Anchor | null;
+  place: Place | null;
+  folds: Folds;
+  /** Moved here from the chat's other pane, so it opens on `place` whatever its width. */
+  handed?: boolean;
+};
 const history = new Map<string, Memory>();
+const showing = new Map<string, () => Memory | null>();
+export const chatScrollKey = (pane: string, environmentId: string, threadId: string) =>
+  `${pane}:${environmentId}:${threadId}`;
+
+/**
+ * Folding or unfolding the Duo mounts the chat again in its other pane (in Home's place, or pushed
+ * over the shell). That copy opens where this one was read before the fold: at the end, or on the
+ * same line, with the same steps open.
+ */
+export function handOverChatPlace(
+  chat: { readonly environmentId: string; readonly threadId: string },
+  from: "page" | "pushed",
+  to: "page" | "pushed",
+) {
+  const source = chatScrollKey(from, chat.environmentId, chat.threadId);
+  const target = chatScrollKey(to, chat.environmentId, chat.threadId);
+  const memory = showing.get(source)?.() ?? history.get(source);
+  // Where that pane was left some other time is not where the reader is now.
+  history.delete(target);
+  if (memory?.place) history.set(target, { ...memory, handed: true });
+}
+
+export function handedFolds(key: string): Folds | undefined {
+  const memory = history.get(key);
+  return memory?.handed ? memory.folds : undefined;
+}
 export function savedAnchor(key: string) {
-  return history.get(key)?.anchor?.key;
+  const memory = history.get(key);
+  if (memory?.handed) return memory.place?.atEnd ? undefined : memory.place?.key;
+  return memory?.anchor?.key;
 }
 type Registry = SharedValue<Record<string, AnimatedRef<View>>>;
 export const ScrollRowsContext = createContext<Registry | null>(null);
@@ -225,6 +283,10 @@ export function useChatScroll(options: {
   anchored: boolean;
   /** The flat Duo's sidebar rewraps the rows while they show. */
   rewraps?: boolean;
+  folds: Folds;
+  /** The rows' width, and a line's share of its row once it wraps to another. */
+  column: number;
+  reflow: (key: string, share: number, from: number, to: number) => number;
   onPill: (pill: ChatScrollState["pill"]) => void;
   onDrag?: () => void;
   onHistory?: (event: NativeScrollEvent, begin: boolean) => void;
@@ -247,15 +309,32 @@ export function useChatScroll(options: {
     momentum,
     anchored,
     rewraps = false,
+    folds,
+    column,
+    reflow,
     onPill,
     onHistory,
     onDrag,
   } = options;
   const { reduced } = useMatterMotion();
   const { value: enabled, loaded } = useSendToTopSetting();
-  const [saved] = useState(() => history.get(key));
+  const [saved] = useState(() => {
+    const memory = history.get(key);
+    // At the end it opens as any chat does.
+    return memory?.handed && memory.place?.atEnd ? undefined : memory;
+  });
   const state = useSharedValue(saved?.state ?? initialChatScroll());
   const anchor = useSharedValue<Anchor | null>(saved?.anchor ?? null);
+  const place = useSharedValue<Place | null>(
+    saved?.handed && saved.place ? { ...saved.place, relayout: -1 } : null,
+  );
+  /** The line a chat handed over opens on, held until its rows have settled or the reader scrolls. */
+  const openingLine = useSharedValue<Place | null>(saved?.handed ? saved.place : null);
+  const openingFrames = useSharedValue(0);
+  const resizedAt = useSharedValue(0);
+  // Until the reader moves, a chat handed over keeps the place it came with, so folding back and
+  // forth never adds one rounding to the next.
+  const readerMoved = useSharedValue(!saved?.handed);
   const registry = useSharedValue<Record<string, AnimatedRef<View>>>({});
   const head = useAnimatedRef<View>();
   const marker = useAnimatedRef<View>();
@@ -275,6 +354,22 @@ export function useChatScroll(options: {
   const mounted = useSharedValue(true);
   const previous = useRef<ScrollRows | null>(saved?.rows ?? null);
   const restoring = useRef(!!saved);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the line to open on, on the UI thread, wrapped to this pane's column before its rows are measured
+  useLayoutEffect(() => {
+    const from = saved?.handed ? saved.place : null;
+    if (!from) return;
+    const share = reflow(from.key, from.share, from.column, column);
+    runOnUI(() => {
+      "worklet";
+      const line = openingLine.get();
+      if (line) openingLine.set({ ...line, share });
+    })();
+  }, [saved, column, reflow, openingLine]);
+  const latestFolds = useRef(folds);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the open steps go with the chat's place when it moves to its other pane
+  useLayoutEffect(() => {
+    latestFolds.current = folds;
+  }, [folds]);
   const positioned = useSharedValue(false);
   const landing = useSharedValue(0);
   const committedAt = useSharedValue(0);
@@ -369,8 +464,21 @@ export function useChatScroll(options: {
       return;
     }
     rewrapWait.set(0);
-    const readingTarget = end.slide.readingTarget.get();
-    if (readingTarget !== null) end.slide.readingTarget.set(null);
+    const slideTarget = end.slide.readingTarget.get();
+    if (slideTarget !== null) end.slide.readingTarget.set(null);
+    if (input) openingLine.set(null);
+    if (event !== "layout" && event !== "restore") readerMoved.set(true);
+    const line = openingLine.get();
+    const lineRow = line && box(line.key);
+    const readingTarget =
+      line && lineRow ? lineRow.top + line.share * lineRow.height + line.lead : slideTarget;
+    // UIKit moves the offset with the row it holds some frames after a scroll sent here, so the line
+    // stays held until it must have.
+    if (line && end.settled.get()) {
+      openingFrames.set(openingFrames.get() + 1);
+      if (openingFrames.get() > 2 * REWRAP_FRAMES) openingLine.set(null);
+      else wake();
+    }
     const frame = {
       now: Date.now(),
       mountedRoom: room.height,
@@ -449,6 +557,37 @@ export function useChatScroll(options: {
       anchor.set(first);
     } else if (old.top !== held.top) anchor.set({ key: held.key, top: old.top });
     heldRow.set(anchor.get()?.key ?? null);
+    // A fold gives the list its new width before anything else hears of it, and the rows rewrap a
+    // moment later. The place read last at the old one stays until they have.
+    const known = place.get();
+    const relayout = end.relayout.get();
+    const resized = known !== null && known.width !== list.width;
+    if (!resized) resizedAt.set(0);
+    else if (resizedAt.get() === 0) resizedAt.set(frame.now);
+    if (
+      end.relayoutTail.get() === 0 &&
+      openingLine.get() === null &&
+      readerMoved.get() &&
+      (!resized ||
+        !!input ||
+        known.relayout !== relayout ||
+        frame.now - resizedAt.get() > RESIZE_HOLD_MS)
+    ) {
+      const top = anchor.get();
+      const row = top && box(top.key);
+      if (top && row)
+        place.set({
+          key: top.key,
+          share: row.height > 0 ? Math.max(0, next.top - row.top) / row.height : 0,
+          lead: Math.min(0, next.top - row.top),
+          atEnd:
+            next.room < 0.5 &&
+            (next.mode === "FOLLOW" || frame.end - next.top - viewport <= AT_END),
+          width: list.width,
+          relayout,
+          column,
+        });
+    }
     // Rows that rewrap have room below the end already, and a move back up needs none.
     const waiting = next.room > room.height + 0.5 && end.relayoutTail.get() === 0 && next.top > top;
     const correcting =
@@ -483,15 +622,26 @@ export function useChatScroll(options: {
   useLayoutEffect(() => {
     mounted.set(true);
     committedAt.set(Date.now());
+    const read = () =>
+      previous.current && {
+        rows: previous.current,
+        state: state.get(),
+        anchor: anchor.get(),
+        place: place.get(),
+        folds: latestFolds.current,
+      };
+    showing.set(key, read);
     return () => {
       mounted.set(false);
-      if (previous.current) {
+      if (showing.get(key) === read) showing.delete(key);
+      const memory = read();
+      if (memory) {
         history.delete(key);
-        history.set(key, { rows: previous.current, state: state.get(), anchor: anchor.get() });
+        history.set(key, memory);
         if (history.size > 100) history.delete(history.keys().next().value!);
       }
     };
-  }, [key, mounted, state, anchor, committedAt]);
+  }, [key, mounted, state, anchor, place, committedAt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- send committed row identities and native layout events to the UI thread
   useLayoutEffect(() => {
     if (!ready || !loaded) return;

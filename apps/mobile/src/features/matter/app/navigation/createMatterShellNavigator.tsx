@@ -46,17 +46,16 @@ import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-i
 import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/chatOpening";
+import { handOverChatPlace } from "../chat/useChatScroll";
 import { DuoActionRail } from "../drawer/SidebarRail";
 import { PushRevealDrawer, prepareSidebarTransition } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
-import { HeaderDisc } from "../home/HeaderDisc";
 import { shouldWaitForDrawerClose } from "../home/homeOpening";
 import { MenuDisc } from "../home/MenuDisc";
 import { PlainGlassContext } from "../ui/GlassSurface";
 import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
-import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
-import { MatterColors, MatterSpace, PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
+import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
 import { createDuoKeyboardRailStore, DuoKeyboardRail } from "./DuoKeyboardRail";
 import { useSidebarButtonStyle } from "./sidebarButtonStyleStore";
@@ -66,7 +65,7 @@ import { tapHaptic } from "../ui/haptics";
 import { duoComposeIcon } from "./duoRailIcons";
 import { HiddenPageHold } from "./HiddenPageHold";
 import { MatterBottomNav } from "./MatterBottomNav";
-import { chatOpensInPage } from "./chatPlacement";
+import { chatOpensInPage, pushedChatShowing } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
 import {
   PageHomeContext,
@@ -76,7 +75,6 @@ import {
 } from "./shellChrome";
 import { DUO_LANDSCAPE_DISCS } from "./shellLayout";
 import { createSidebarFolds } from "./sidebarFold";
-import { TabletopDeck } from "./TabletopDeck";
 import { useShellPalette } from "./shellPalette";
 import { BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { useRestoreLastChat } from "./useRestoreLastChat";
@@ -494,12 +492,18 @@ function MatterShellNavigator({
   }, [sectionParams]);
   const hasHomePage = state.routes.some((route) => route.name === HOME_PAGE);
   const movePageChat = useEffectEvent((chat: ChatParams) => {
-    setHomeChat(undefined);
     const now = navigation.getState();
-    if (homeNav && now.routes.some((route) => route.name === HOME_PAGE)) {
+    const showsHome = now.routes[now.index]?.name === "HomeTab";
+    const homePage = homeNav && now.routes.some((route) => route.name === HOME_PAGE);
+    if (homePage && showsHome)
       navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
-    }
-    if (focused.name === "HomeTab") navigation.navigate("Chat", chat);
+    // Another section shows, or a page over the shell (a room, a sheet): it stays, and Home keeps its
+    // chat for when the sidebar is back. The native stack takes no page under the one that shows.
+    const waits = homePage && (!showsHome || root.getState().routes.length > 1);
+    handOverChatPlace(chat, "page", waits ? "page" : "pushed");
+    if (waits) return;
+    setHomeChat(undefined);
+    if (showsHome) navigation.navigate("Chat", chat);
   });
   // Under the Home navigation a chat started from New Chat (or moved over the shell from Home's
   // place) closes back to the home page: once the chat covers the shell, the shell shows Chats.
@@ -544,21 +548,26 @@ function MatterShellNavigator({
     }
   }, [homeNav, hasHomePage]);
   const adoptPushedChat = useEffectEvent(() => {
-    if (!inPage || selected !== undefined) return;
-    const rootState = root.getState();
-    if (!rootState || rootState.routes.length !== 2) return;
-    const top = rootState.routes[1];
-    if (top?.name !== "Chat") return;
-    const params = top.params as ChatParams | undefined;
-    if (!params?.environmentId || !params.threadId) return;
+    if (!inPage) return;
+    const showing = pushedChatShowing(root.getState().routes);
+    if (showing === null) return;
+    handOverChatPlace(showing, "pushed", "page");
     navigation.dispatch({
-      ...TabActions.jumpTo("HomeTab", {
-        selected: { environmentId: params.environmentId, threadId: params.threadId },
-      }),
+      ...TabActions.jumpTo("HomeTab", { selected: showing }),
       target: state.key,
     });
-    root.dispatch(StackActions.pop());
+    root.dispatch(StackActions.popToTop());
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the root stack reports when a page left open over a chat through the unfold has closed: that chat then takes its place beside the sidebar
+  useEffect(() => {
+    if (!wide) return;
+    let depth = root.getState().routes.length;
+    return root.addListener("state", (event) => {
+      const next = event.data.state.routes.length;
+      if (next < depth) adoptPushedChat();
+      depth = next;
+    });
+  }, [wide, root]);
   const wasInPage = useRef(inPage);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- unfolding from the Duo cover screen brings its pushed chat back beside the sidebar
   useEffect(() => {
@@ -606,7 +615,7 @@ function MatterShellNavigator({
       if (index >= 0) select(index);
       // A new Home closes the drawer once it has drawn (above). On the flat Duo the sidebar folds in the
       // same commit, so the new page first shows at its new width in the slide's first frame.
-      if (inPage && section === "HomeTab") setHomeChat(undefined);
+      if ((inPage || homeNav) && section === "HomeTab") setHomeChat(undefined);
       if (pushes) {
         if (!sidebarStays) fold(true);
       } else if (!(inPage && section === "HomeTab")) drawer.close();
@@ -653,16 +662,16 @@ function MatterShellNavigator({
         onPress: () => chrome.openSection(HOME_PAGE),
       })
     : null;
-  const homeBar = (route: (typeof state.routes)[number]) =>
-    deck > 0
-      ? { leading: [], toolbar: [], backOnDeck: true }
-      : {
-          leading: homeBack !== null && route.name !== HOME_PAGE ? [homeBack] : [],
-          toolbar: [],
-          backOnDeck: false,
-          ...(pushes ? { titleLeadingReserve: MatterSpace.hit + 12 } : {}),
-          ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
-        };
+  const homeBar = (route: (typeof state.routes)[number]) => ({
+    // In tabletop New Chat's own Back is on its deck, over the composer.
+    leading:
+      homeBack !== null && route.name !== HOME_PAGE && !(deck > 0 && route.name === "HomeTab")
+        ? [homeBack]
+        : [],
+    toolbar: [],
+    ...(pushes ? { titleLeadingReserve: MatterSpace.hit + 12 } : {}),
+    ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
+  });
   const shellBar = homeNav
     ? homeBar(focused)
     : verticalBar
@@ -719,7 +728,6 @@ function MatterShellNavigator({
                   },
                 }),
               ],
-          backOnDeck: false,
           ...(pushes ? { titleLeadingReserve: MatterSpace.hit + 12 } : {}),
           ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
         }
@@ -727,12 +735,9 @@ function MatterShellNavigator({
         ? {
             leading: [],
             toolbar: [],
-            backOnDeck: false,
             titleLeadingReserve: MatterSpace.hit + 12,
           }
-        : deck > 0
-          ? { leading: [], toolbar: [], backOnDeck: true }
-          : null;
+        : null;
   // Each page takes its own items, so a section on its way out never shows another's Back.
   const withPageBar = (route: (typeof state.routes)[number], content: ReactNode) => (
     <HiddenPageHold hidden={route.key !== focused.key}>
@@ -744,7 +749,7 @@ function MatterShellNavigator({
     </HiddenPageHold>
   );
 
-  // A section's page: its scene, with the menu disc on its first page and the tabletop deck.
+  // A section's page: its scene, with the menu disc on its first page.
   const page = (route: (typeof state.routes)[number], index: number) => {
     const { options, render } = descriptors[route.key]!;
     if (!visited.has(route.key)) return null;
@@ -758,12 +763,11 @@ function MatterShellNavigator({
       );
     }
     const active = index === state.index;
-    // In the Duo's tabletop pose a section ends at the crease, over the deck's bar.
-    const reserved = navShows ? nav.reserved : barFloats ? BOT_BAR_RESERVED : deck;
+    // In the Duo's tabletop pose a section stays as it is flat, both halves one list, as Apple's do.
+    const reserved = navShows ? nav.reserved : barFloats ? BOT_BAR_RESERVED : 0;
     // A section's own first page has the menu button; a page pushed on it has Back there.
     const firstPage = (route.state?.index ?? 0) === 0;
-    const menu =
-      menuDisc !== null && active && firstPage && searchingIn !== route.key && deck === 0;
+    const menu = menuDisc !== null && active && firstPage && searchingIn !== route.key;
     return (
       <View
         key={mounts.get(route.key) ?? 0}
@@ -794,29 +798,6 @@ function MatterShellNavigator({
             left={insets.left + margin}
           />
         ) : null}
-        <TabletopDeck
-          ground={MatterColors.groupedBackground}
-          fade={palette.sceneFade}
-          column={PAGE_COLUMN + 2 * margin}
-          leading={
-            !firstPage && route.state?.key ? (
-              <HeaderDisc
-                label={gt`Back`}
-                onPress={() =>
-                  navigation.dispatch({ ...StackActions.pop(), target: route.state?.key })
-                }
-              >
-                <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />
-              </HeaderDisc>
-            ) : menuDisc !== null ? (
-              <MenuDisc drawer={menuDisc} shown={active} sidebar />
-            ) : homeNav && route.name !== HOME_PAGE ? (
-              <HeaderDisc label={gt`Back`} onPress={() => chrome.openSection(HOME_PAGE)}>
-                <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />
-              </HeaderDisc>
-            ) : null
-          }
-        />
       </View>
     );
   };
@@ -946,6 +927,7 @@ function MatterShellNavigator({
                         : { left: insets.left + margin, top: layout.barTop },
                       hasBack: !focusedFirstPage,
                       hideToggle: !focusedFirstPage || focusedSearching,
+                      chatBack: onHome && !sidebarStays,
                     }
                   : null
               }

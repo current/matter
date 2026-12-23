@@ -40,6 +40,7 @@ import {
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { MenuDisc } from "../home/MenuDisc";
 import { useChatGround } from "../chat/chatColors";
+import { usePageBack } from "../navigation/pageBackStore";
 import { PageSlideContext, PageContentWidthContext } from "../navigation/shellChrome";
 import {
   useSidebarFolded,
@@ -147,6 +148,8 @@ export interface DrawerSplit {
   readonly hasBack?: boolean;
   /** Hides the fixed toggle while closed so native `< Back` or search chrome stays unobstructed. */
   readonly hideToggle?: boolean;
+  /** A chat's own Back (a subagent's) stands where the toggle rests, so it counts as the page's. */
+  readonly chatBack?: boolean;
 }
 
 /**
@@ -201,6 +204,8 @@ export function PushRevealDrawer(props: {
   const shellWidth = shellFrame.width;
   const split = props.split;
   const splitting = split !== null;
+  const pageBack = usePageBack();
+  const chatBack = split?.chatBack === true && pageBack;
   // Without a drawer (Tab Bar), beside the sidebar or under one sliding over it the page never
   // moves, so it needs no corners or shadow of its own.
   const overlaying = props.overlay !== null;
@@ -1076,7 +1081,7 @@ export function PushRevealDrawer(props: {
             style={[
               styles.splitStrip,
               {
-                top: split?.hasBack ? split.toggle.top + MatterSpace.hit + 8 : 0,
+                top: split?.hasBack || chatBack ? split.toggle.top + MatterSpace.hit + 8 : 0,
               },
               stripStyle,
             ]}
@@ -1089,7 +1094,7 @@ export function PushRevealDrawer(props: {
           />
         </GestureDetector>
       ) : null}
-      {splitMotion && split && !(folded && split.hideToggle) ? (
+      {splitMotion && split && !(folded && (split.hideToggle || chatBack)) ? (
         dragsOn ? (
           <GestureDetector gesture={slider.toggleTap}>
             <View

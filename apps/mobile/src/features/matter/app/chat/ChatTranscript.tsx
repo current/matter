@@ -1,3 +1,4 @@
+import { reflowShare } from "./replyReflow";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { chatLiftEase, isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
@@ -13,6 +14,8 @@ import {
   MeasuredRow,
   ScrollRowsContext,
   SENT_RISE_MS,
+  chatScrollKey,
+  handedFolds,
   savedAnchor,
   useChatScroll,
 } from "./useChatScroll";
@@ -360,7 +363,10 @@ export function ChatTranscript({
       Math.abs(current.width - measured) > 1 ? { ...current, width: measured } : current,
     );
   }, [measures]);
-  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const scrollKey = chatScrollKey(props.pane, thread.environmentId, thread.threadId);
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(
+    () => handedFolds(scrollKey) ?? new Map(),
+  );
   const [selecting, setSelecting] = useState<ChatTextSelection | null>(null);
   const [opened, setOpened] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
@@ -530,7 +536,6 @@ export function ChatTranscript({
   // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
   // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
   const [chosenFirstKey, setFirstKey] = useState<string | null | undefined>(undefined);
-  const scrollKey = props.pane + ":" + threadKey;
   const [restoreKey] = useState(() => savedAnchor(scrollKey));
   const restoreIndex = restoreKey ? rows.findIndex((row) => row.key === restoreKey) : -1;
   const openingIndex =
@@ -1017,6 +1022,12 @@ export function ChatTranscript({
     momentum,
     anchored: true,
     rewraps: paned,
+    folds,
+    column: laidWidth,
+    reflow: (key, share, from, to) => {
+      const row = rows.find((shown) => shown.key === key);
+      return row?.kind === "assistant" ? reflowShare(row.item.text, share, from, to, scale) : share;
+    },
     onPill: props.onPill,
     onHistory: (event, begin) => {
       "worklet";
