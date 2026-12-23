@@ -11,7 +11,7 @@ const WAVE_STATES: Record<VoiceOrbState, VoiceWaveState> = {
   error: "error",
 };
 
-/** The wave in the orb slot: as tall as the slot and wider, so it spills a little past its sides. */
+/** The wave in the orb slot: as tall as the slot and wide enough to read as a wave, never a ball. */
 export function VoiceWaveOrb(props: {
   readonly state: VoiceOrbState;
   readonly level: number;
@@ -20,6 +20,7 @@ export function VoiceWaveOrb(props: {
   readonly connecting?: boolean;
   readonly className?: string;
 }) {
+  const width = Math.round(props.size * (props.size < 40 ? 2.1 : props.size < 64 ? 1.75 : 2.6));
   return (
     <span
       aria-hidden
@@ -28,7 +29,7 @@ export function VoiceWaveOrb(props: {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        width: props.size,
+        width,
         height: props.size,
       }}
     >
@@ -37,7 +38,7 @@ export function VoiceWaveOrb(props: {
           props.connecting && props.state === "listening" ? "connecting" : WAVE_STATES[props.state]
         }
         level={props.level}
-        width={Math.round(props.size * 1.65)}
+        width={width}
         height={props.size}
         still={props.still ?? false}
       />

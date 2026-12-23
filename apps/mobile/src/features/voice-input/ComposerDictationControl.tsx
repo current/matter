@@ -25,7 +25,7 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { voiceInputAtom } from "./VoiceInputProvider";
 
 const WAVEFORM_HEIGHT = 32;
-const COMPACT_WAVEFORM_WIDTH = 44;
+const COMPACT_WAVEFORM_WIDTH = 52;
 const COMPACT_WAVEFORM_HEIGHT = 18;
 
 /** The newest metering sample drives the wave. */

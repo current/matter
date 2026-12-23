@@ -1,5 +1,5 @@
-// Matter's voice wave: one quiet line that parts into finer lines around the voice. Every surface
-// draws it from this source, and VoiceOrbWaveShader.swift is its Metal port: change them together.
+// Matter's voice wave. Every surface draws it from this source, and VoiceOrbWaveShader.swift is its
+// Metal port: change them together.
 
 export type VoiceWaveState =
   | "idle"
@@ -12,15 +12,15 @@ export type VoiceWaveState =
 export const VOICE_WAVE_VERT =
   "attribute vec2 aPos; void main(){ gl_Position=vec4(aPos,0.0,1.0); }";
 
-/** Draws listening and speaking in light instead of ink. */
-const VOICE_WAVE_COLOUR = false;
+/** The look being built. "ink" and "colour" are the line versions, kept until one look is chosen. */
+const VOICE_WAVE_LOOK = "light" as "light" | "ink" | "colour";
 
 /**
  * Lengths are in points. The middle of the line is now, and what was heard runs out along it.
  * The two halves of a voice never mirror each other: a symmetric lens reads as an eye or lips.
  */
-export const VOICE_WAVE_FRAG = `precision highp float;
-${VOICE_WAVE_COLOUR ? "#define COLOUR\n" : ""}uniform vec4 uFrame;    // width, height, pixels per point, seconds
+const LINES_FRAG = `precision highp float;
+${VOICE_WAVE_LOOK === "colour" ? "#define COLOUR\n" : ""}uniform vec4 uFrame;    // width, height, pixels per point, seconds
 uniform vec4 uStates;   // how much of: idle, connecting, listening, thinking
 uniform vec4 uVoice;    // how much of: speaking, error; loudness: now, held
 uniform vec3 uLook;     // on a dark ground, seconds in this state, how far the voice has carried
@@ -136,6 +136,117 @@ void main(){
   vec3 red = mix(vec3(0.769, 0.137, 0.106), vec3(1.0, 0.373, 0.341), uLook.x);
   gl_FragColor = vec4(mix(ink, red, uVoice.y)*a, a);
 }`;
+
+/**
+ * Four lobes of coloured light swing above and below one line and add up to white where they cross.
+ * Each vec4 holds one value per lobe: blue, violet, green, orange. Lengths are in points.
+ */
+const LIGHT_FRAG = `precision highp float;
+uniform vec4 uFrame;    // width, height, pixels per point, seconds
+uniform vec4 uStates;   // how much of: idle, connecting, listening, thinking
+uniform vec4 uVoice;    // how much of: speaking, error; loudness: now, held
+uniform vec3 uLook;     // on a dark ground, seconds in this state, how far the voice has carried
+
+const float PI = 3.14159265;
+
+// Each lobe's height at t, from -1 to 1 along the line. Every lobe leans its own way and drifts, so
+// they part, cross and gather without ever repeating the same picture.
+vec4 lobes(float t, float phase){
+  vec4 lean = vec4(0.0, 0.55, 2.75, 3.75) + 0.5*sin(uFrame.w*vec4(0.61, 0.47, 0.53, 0.71) + vec4(0.0, 1.7, 3.1, 4.4));
+  vec4 size = vec4(1.0, 0.9, 0.94, 0.98);
+  return size*cos(t*vec4(3.1, 2.7, 3.3, 2.9) - phase - lean);
+}
+
+// Tall in the middle, long and thin at the ends.
+float shape(float t){
+  float q = max(1.0 - t*t, 0.0);
+  return q*q*(0.12 + 0.88*q*q);
+}
+
+vec3 dots(vec2 p, float unit){
+  float sum = 0.0;
+  float halo = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float n = float(i);
+    float turn = uLook.y*(1.05 + 0.13*n) + n*2.51;
+    vec2 at = unit*vec2(0.62*cos(turn), 0.27*sin(turn*1.31 + n));
+    float r = unit*(0.105 + 0.035*sin(uLook.y*1.9 + n*1.9));
+    float d = length(p - at);
+    sum += r*r*r*r/max(d*d*d*d, 0.01);
+    halo += exp(-d/(unit*0.12));
+  }
+  return vec3(smoothstep(0.6, 1.5, sum*uStates.w), halo, 0.0);
+}
+
+void main(){
+  vec2 p = gl_FragCoord.xy/uFrame.z - 0.5*uFrame.xy;
+  float reach = 0.5*uFrame.x - 1.0;
+  float t = p.x/reach;
+  float soft = clamp(min(0.07*uFrame.y, 0.022*uFrame.x), 1.4, 6.0);
+  // Its width bounds its height, so the loudest voice still draws a wave and not a ball.
+  float tall = min(0.5*uFrame.y - 1.1*soft, 0.16*uFrame.x - 0.9*soft);
+  float voice = 0.7*uVoice.z + 0.3*uVoice.w;
+  float amp = 1.12*tall*(0.10*uStates.x + 0.50*uStates.y + (0.62 + 0.38*voice)*uStates.z
+                  + (0.82 + 0.18*voice)*uVoice.x + 0.75*uVoice.y);
+  float phase = mix(PI*uLook.z, 1.1, uVoice.y);
+
+  float env = amp*shape(t);
+  vec4 crest = env*lobes(t, phase);
+  vec4 slope = (amp*shape(t + 0.5/reach)*lobes(t + 0.5/reach, phase) - crest)*2.0;
+  vec4 tilt = sqrt(1.0 + slope*slope);
+  // Every lobe rises from one gently swinging thread, so colours meet along a curve, not a flat seam.
+  float thread = 0.36*env*sin(t*3.4 - phase + 0.9*sin(uFrame.w*0.43));
+  vec4 up = sign(crest - thread);
+  vec4 deep = abs(crest - thread);
+  // Distance past the crest and below the foot.
+  vec4 past = (p.y - crest)*up/tilt;
+  vec4 under = (thread - p.y)*up;
+  vec4 inside = clamp(0.5 - past*uFrame.z, 0.0, 1.0)*clamp(0.5 - under*uFrame.z, 0.0, 1.0);
+  vec4 rise = clamp(1.0 + (p.y - crest)*up/max(deep, 0.5), 0.0, 1.0);
+  vec4 there = smoothstep(0.0, 2.5, deep);
+  vec4 rim = exp(-past*past/(0.10*soft*soft))*step(under, vec4(0.0));
+  vec4 body = there*(inside*(0.46 + 0.34*rise*rise) + 0.6*rim);
+  // The glow hugs the crest it leaves, so it takes the wave's outline and never a circle.
+  // It is gone before the canvas ends.
+  float room = smoothstep(0.0, 1.8*soft, 0.5*uFrame.y - abs(p.y));
+  vec4 glow = room*mix(0.6, 1.0, uLook.x)*there*exp(-max(max(past*tilt, under), 0.0)/soft)*(0.24 + 0.14*uVoice.x)*smoothstep(0.0, 0.9*tall, deep)*1.25;
+  vec4 lit = body + glow;
+
+  vec3 blue = vec3(0.02, 0.20, 1.0);
+  vec3 violet = vec3(0.46, 0.05, 0.95);
+  vec3 green = vec3(0.08, 0.74, 0.22);
+  vec3 orange = mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.10, 0.12), smoothstep(-0.15, 0.4, t));
+  blue = mix(blue, vec3(1.0, 0.16, 0.10), uVoice.y);
+  violet = mix(violet, vec3(0.95, 0.10, 0.14), uVoice.y);
+  green = mix(green, vec3(0.95, 0.72, 0.10), uVoice.y);
+  orange = mix(orange, vec3(1.0, 0.55, 0.08), uVoice.y);
+  vec3 light = lit.x*blue + lit.y*violet + lit.z*green + lit.w*orange
+             + min(body.z, body.w)*mix(vec3(0.7, 0.05, 1.6), vec3(-0.6, 0.5, 1.6), 0.5 + 0.5*sin(t*4.2 + phase))*(1.0 - uVoice.y);
+
+  // The line they swing about, thinning out to nothing.
+  float ends = max(1.0 - t*t, 0.0);
+  light += vec3(0.75, 0.78, 0.95)*exp(-(p.y - thread)*(p.y - thread)/(0.10*soft*soft))*0.75*ends*ends*(1.0 - uStates.w);
+  light = mix(light, vec3(dot(light, vec3(0.33))), 0.6*uStates.x);
+  if (uStates.w > 0.002) {
+    vec3 d = dots(p, 0.5*uFrame.y);
+    light = light*(1.0 - uStates.w) + vec3(2.2)*d.x*smoothstep(0.05, 0.5, uStates.w) + uStates.w*vec3(0.10, 0.10, 0.14)*d.y;
+  }
+
+  light = 1.0 - exp(-2.0*max(light, 0.0));
+  float a = max(max(light.r, light.g), light.b);
+  vec3 hue = light/max(a, 0.001);
+  // White light can't show on a white page, so there it turns to a pale violet grey.
+  float pale = min(min(hue.r, hue.g), hue.b);
+  vec3 page = mix(hue*mix(0.90, 1.0, uVoice.y), 0.62 + 0.30*hue, smoothstep(0.55, 0.95, pale));
+  page = mix(page, vec3(0.50, 0.47, 1.0), uStates.w);
+  vec3 colour = mix(page, hue, uLook.x);
+  a *= smoothstep(0.0, 0.10, 1.0 - abs(t));
+  // Soft light over a wide area would band without a little grain.
+  a = clamp(a + step(0.004, a)*(fract(52.98*fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5)/255.0, 0.0, 1.0);
+  gl_FragColor = vec4(colour*a, a);
+}`;
+
+export const VOICE_WAVE_FRAG = VOICE_WAVE_LOOK === "light" ? LIGHT_FRAG : LINES_FRAG;
 
 export interface VoiceWaveInput {
   readonly state: VoiceWaveState;

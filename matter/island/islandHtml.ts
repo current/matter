@@ -269,7 +269,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   #island:not(.mode-open):not(.mode-hud) .wing .phase svg { width: 16px; height: 16px; }
   #island:not(.mode-open):not(.mode-hud) .wing .phase svg.stack { width: 18px; height: 18px; stroke-width: 1.8; }
   .phase.input i { width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--amber); }
-  #wave { width: 56px; height: 24px; display: block; }
+  #wave { width: 64px; height: 24px; display: block; }
 
   /* Open panel */
   #panel { position: absolute; left: 0; right: 0; top: var(--bar-h, 32px); padding: 4px 12px 12px; }
@@ -486,7 +486,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .v-label .red { color: var(--red-ink); }
   .v-muted { width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--red-ink); }
   .v-muted svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .v-wave-slot { grid-column: 2; width: 56px; height: 24px; }
+  .v-wave-slot { grid-column: 2; width: 64px; height: 24px; }
   .mode-voice-open .v-wave-slot { grid-column: 1 / -1; width: auto; height: 40px; margin-top: 6px; }
   .v-wave { display: block; width: 100%; height: 100%; }
   .v-body, .v-controls { grid-column: 1 / -1; min-width: 0; }
