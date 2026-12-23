@@ -136,6 +136,8 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
     busy: boolean;
   }>({ number: "", verificationId: null, code: "", shownCode: null, busy: false });
 
+  const [reloads, setReloads] = useState(0);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's settings, secret presence and Funnel state from the server
   useEffect(() => {
     if (config === null) return;
@@ -143,19 +145,37 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
     void getPhoneSettings(config, controller.signal)
       .then((next) => {
         latest.current = next;
+        setLoadError(null);
         setState(next);
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setLoadError(errorText(cause));
       });
     return () => controller.abort();
-  }, [config]);
+  }, [config, reloads]);
 
   if (state === null) {
+    if (config === null) {
+      return (
+        <p className="pb-3 text-xs text-muted-foreground" role="status">
+          {gt`Connect to this computer to manage Phone Calls.`}
+        </p>
+      );
+    }
     return loadError ? (
-      <p className="pb-3 text-xs text-destructive-foreground" role="alert">
-        {loadError}
-      </p>
+      <div className="flex flex-wrap items-center gap-2 pb-3 text-xs text-destructive-foreground" role="alert">
+        <span>{loadError}</span>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            setLoadError(null);
+            setReloads((count) => count + 1);
+          }}
+        >
+          {gt`Retry`}
+        </Button>
+      </div>
     ) : (
       <p className="pb-3 text-xs text-muted-foreground" role="status">
         <T>Loading Phone Calls…</T>

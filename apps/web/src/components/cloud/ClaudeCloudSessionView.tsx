@@ -7,6 +7,7 @@ import {
   type ClaudeCloudRemoteSession,
   type ClaudeCloudRespondDecision,
 } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -43,11 +44,17 @@ import {
   setClaudeCloudPermissionMode,
 } from "../../addons/claudeCloudApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
+import { environmentCatalog } from "../../connection/catalog";
 import { isElectron } from "../../env";
 import { measureShimmer } from "../../lib/matterShimmer";
 import { cn, randomUUID } from "../../lib/utils";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
-import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
+import {
+  useEnvironmentProviders,
+  usePrimaryEnvironment,
+  usePrimaryEnvironmentId,
+} from "../../state/environments";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   SpeechTextField,
   TextFieldDictationCover,
@@ -151,6 +158,8 @@ export function ClaudeCloudSessionView({
 }) {
   const gt = useGT();
   const config = useMatterApiConfig();
+  const primaryEnvironment = usePrimaryEnvironment();
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const listed = useClaudeCloudSessionsState().sessions?.find((entry) => entry.id === sessionId);
   const transcript = useClaudeCloudTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
@@ -235,7 +244,37 @@ export function ClaudeCloudSessionView({
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the body in its card. */}
       <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-        {config === null || (!transcript.loaded && session === null) ? (
+        {config === null && session === null ? (
+          primaryEnvironment?.connection.phase === "connecting" ? (
+            <CloudLoading />
+          ) : (
+            <Empty className="flex-1">
+              <EmptyHeader>
+                <EmptyTitle>
+                  {primaryEnvironment
+                    ? gt`${{ label: primaryEnvironment.label }} is offline`
+                    : gt`No computer connected`}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {gt`It may be asleep or off the network. Reconnect to load this session.`}
+                </EmptyDescription>
+              </EmptyHeader>
+              {primaryEnvironment ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void retryNow(primaryEnvironment.environmentId)}
+                >
+                  {gt`Try again`}
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" render={<Link to="/settings/connections" />}>
+                  {gt`Open Machines`}
+                </Button>
+              )}
+            </Empty>
+          )
+        ) : config === null || (!transcript.loaded && session === null) ? (
           <CloudLoading />
         ) : transcript.missing ? (
           <Empty className="flex-1">

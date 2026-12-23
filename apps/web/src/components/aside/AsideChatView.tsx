@@ -27,9 +27,11 @@ import { useEffect, useRef, useState } from "react";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { answerAsideQuestion, runAsideAction, sendAsideMessage } from "../../addons/asideApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
+import { environmentCatalog } from "../../connection/catalog";
 import { isElectron } from "../../env";
 import { randomUUID } from "../../lib/utils";
 import { usePrimaryEnvironment } from "../../state/environments";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { MatterQuestionsCard } from "../chat/MatterQuestionsCard.matter";
 import {
@@ -42,6 +44,7 @@ import {
 } from "../cloud/claudeCloudTranscript.logic";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import {
   Menu,
   MenuTrigger,
@@ -99,6 +102,8 @@ async function settle<A>(
 export function AsideChatView({ sessionId }: { sessionId: string }) {
   const gt = useGT();
   const config = useMatterApiConfig();
+  const primaryEnvironment = usePrimaryEnvironment();
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const listed = useAsideSessionsState().sessions?.find((entry) => entry.id === sessionId);
   const transcript = useAsideTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
@@ -137,7 +142,37 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the body in its card. */}
       <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-        {!transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
+        {config === null && !transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
+          primaryEnvironment?.connection.phase === "connecting" ? (
+            <AsideLoading />
+          ) : (
+            <Empty className="flex-1">
+              <EmptyHeader>
+                <EmptyTitle>
+                  {primaryEnvironment
+                    ? gt`${{ label: primaryEnvironment.label }} is offline`
+                    : gt`No computer connected`}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {gt`It may be asleep or off the network. Reconnect to load this chat.`}
+                </EmptyDescription>
+              </EmptyHeader>
+              {primaryEnvironment ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void retryNow(primaryEnvironment.environmentId)}
+                >
+                  {gt`Try again`}
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" render={<Link to="/settings/connections" />}>
+                  {gt`Open Machines`}
+                </Button>
+              )}
+            </Empty>
+          )
+        ) : !transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
           <AsideLoading />
         ) : (
           <AsideChatBody

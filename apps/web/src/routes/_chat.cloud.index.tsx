@@ -54,13 +54,20 @@ function CloudSessionsPage() {
               }),
           };
         });
+  const problemDetail =
+    state?.problems && state.problems.length > 0
+      ? state.problems
+          .map((problem) => problem.detail.trim())
+          .filter(Boolean)
+          .join(" · ") || gt`Sign in to Claude in Settings to load cloud sessions.`
+      : null;
   return (
     <MatterSessionListPage
       label={gt`Claude Cloud`}
       newLabel={gt`New session`}
       onNew={() => openClaudeCloudDialog({ mode: "launch" })}
       items={items}
-      error={state?.error ?? null}
+      error={state?.error ?? problemDetail}
       onRetry={refreshClaudeCloudSessions}
       searchLabel={gt`Search cloud sessions`}
       emptyTitle={gt`No cloud sessions`}

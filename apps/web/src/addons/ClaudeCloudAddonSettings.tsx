@@ -66,23 +66,45 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
   const [saving, setSaving] = useState(false);
   const [rulesDraft, setRulesDraft] = useState<string | null>(null);
 
+  const [reloads, setReloads] = useState(0);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's settings and tracked sessions from the server; it never probes the CLI
   useEffect(() => {
     if (config === null) return;
     const controller = new AbortController();
     void fetchClaudeCloudStatus(config, { signal: controller.signal })
-      .then(setStatus)
+      .then((next) => {
+        setError(null);
+        setStatus(next);
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(errorText(cause));
       });
     return () => controller.abort();
-  }, [config]);
+  }, [config, reloads]);
 
   if (status === null) {
+    if (config === null) {
+      return (
+        <p className="text-xs text-muted-foreground" role="status">
+          {gt`Connect to this computer to manage Claude Cloud.`}
+        </p>
+      );
+    }
     return error ? (
-      <p className="text-xs text-destructive-foreground" role="alert">
-        {error}
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+        <span>{error}</span>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            setError(null);
+            setReloads((count) => count + 1);
+          }}
+        >
+          {gt`Retry`}
+        </Button>
+      </div>
     ) : (
       <p className="text-xs text-muted-foreground" role="status">
         <T>Loading Claude Cloud…</T>

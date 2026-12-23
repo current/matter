@@ -64,10 +64,20 @@ export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
   };
 
   if (status === null) {
+    if (config === null) {
+      return (
+        <p className="text-xs text-muted-foreground" role="status">
+          {gt`Connect to this computer to manage Aside.`}
+        </p>
+      );
+    }
     return error ? (
-      <p className="text-xs text-destructive-foreground" role="alert">
-        {error}
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+        <span>{error}</span>
+        <Button size="xs" variant="outline" disabled={checking} onClick={() => void load()}>
+          {gt`Retry`}
+        </Button>
+      </div>
     ) : (
       <p className="text-xs text-muted-foreground" role="status">
         <T>Checking Aside…</T>

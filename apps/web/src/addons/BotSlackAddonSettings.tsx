@@ -115,9 +115,21 @@ export function BotSlackAddonSettings({ canWrite }: { canWrite: boolean }) {
     }
   };
 
+  if (!config) {
+    return (
+      <p className="text-xs text-muted-foreground" role="status">
+        {gt`Connect to this computer to manage Bot Slack.`}
+      </p>
+    );
+  }
   if (!data)
     return status.error ? (
-      <p className="text-xs text-muted-foreground">{matterBotErrorMessage(status.error)}</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+        <span>{matterBotErrorMessage(status.error)}</span>
+        <Button size="xs" variant="outline" onClick={reload}>
+          {gt`Retry`}
+        </Button>
+      </div>
     ) : (
       <Spinner className="size-4" />
     );
