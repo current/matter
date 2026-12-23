@@ -59,6 +59,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
   useQuietThreadProjection: ((ref: unknown) =>
     ref === null ? null : { projection: { subagents: state.subagents } }) as never,
   useThreadRelationshipShells: (() => []) as never,
+  useServerConfigEnvironmentIds: () => new Set([EnvironmentId.make("environment")]),
   useServerConfigs: (() =>
     new Map([
       [
