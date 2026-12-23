@@ -193,7 +193,7 @@ function extractBoundedExcerpt(content: string, offset: number, maxChars: number
 
 function pathPriorityBonus(relativePath: string): number {
   const lower = relativePath.toLowerCase().replaceAll("\\", "/");
-  if (lower.startsWith("matter/research/") || lower.startsWith("docs/")) return 18;
+  if (lower.startsWith("docs/")) return 18;
   if (lower.startsWith("matter/")) return 12;
   if (lower.endsWith("readme.md") || lower.endsWith("context.md")) return 15;
   if (lower.endsWith(".md") || lower.endsWith(".mdx")) return 8;
@@ -340,7 +340,7 @@ const collectSearchableFiles = Effect.fn("voiceWorkspaceSearch.collectSearchable
     ];
 
     // Prefer documentation and fork-specific folders first so quick searches hit them early.
-    const preferredDirs = ["matter/research", "matter", "docs"];
+    const preferredDirs = ["matter", "docs"];
     for (const rel of preferredDirs) {
       const candidate = path.join(realRoot, rel);
       const exists = yield* input.fileSystem
