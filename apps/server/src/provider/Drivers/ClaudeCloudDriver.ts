@@ -14,6 +14,7 @@ import type * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
+import { claudeCloudCatalog } from "../../cloud/threads/claudeCloudCatalog.ts";
 import { makeClaudeCloudQueryRunner } from "../../cloud/threads/claudeCloudQueryRunner.ts";
 import { claudeCloudThreadBackend } from "../../cloud/threads/claudeCloudThreadBackend.ts";
 import { makeDriverRemap, remapIdAllocator } from "../../cloud/threads/driverRemap.ts";
@@ -62,6 +63,7 @@ const remapSnapshot =
       ...rest,
       driver: CLAUDE_CLOUD_DRIVER_KIND,
       continuation: { groupKey: continuationKey },
+      supportsConversationRollback: false,
     };
   };
 
@@ -113,7 +115,11 @@ export const ClaudeCloudDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, 
         : {
             snapshotForCwd: (cwd: string) =>
               snapshotForCwd(cwd).pipe(
-                Effect.map((snapshot) => ({ ...snapshot, ...mapSnapshot(snapshot) })),
+                Effect.map((snapshot) => ({
+                  ...snapshot,
+                  ...mapSnapshot(snapshot),
+                  ...claudeCloudCatalog(snapshot),
+                })),
               ),
           }),
       orchestrationAdapter: makeDriverRemap({

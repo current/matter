@@ -1,4 +1,5 @@
 import {
+  claudeCloudAccountInstanceId,
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
@@ -297,9 +298,11 @@ export function subscribeMovedThreadDrafts(input: {
 export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
   handoff == null || handoff.state === "failed";
 
+/** A Claude Cloud session keeps the repository it was launched with. */
 export const threadCanChangeProject = (
-  thread: Pick<EnvironmentThreadShell, "lineage" | "handoff">,
+  thread: Pick<EnvironmentThreadShell, "lineage" | "handoff" | "modelSelection">,
 ): boolean =>
+  claudeCloudAccountInstanceId(thread.modelSelection.instanceId) === undefined &&
   thread.lineage.sideChat !== true &&
   thread.lineage.relationshipToParent !== "subagent" &&
   threadCanStartHandoff(thread.handoff);
