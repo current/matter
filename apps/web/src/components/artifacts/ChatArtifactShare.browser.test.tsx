@@ -95,6 +95,57 @@ describe("ChatArtifactShare", () => {
     await expect.element(page.getByRole("button", { name: "Revoke link" })).toBeVisible();
   });
 
+  it("stores a page on the page host only when it is picked and the person is signed in", async () => {
+    let signedIn = false;
+    const share = {
+      slug: null,
+      token: "",
+      version: SAMPLE_ITEM.version,
+      followLatest: true,
+      expiresAt: null,
+      hosted: true as const,
+      url: "https://share.example/abc",
+      fallbackUrl: "https://share.example/abc",
+    };
+    const api = makeApi({
+      status: vi.fn(async () => ({
+        share: null,
+        hosting: { origin: "https://share.example", signedIn, preferred: "matter" as const },
+      })),
+      share: vi.fn(async () => share),
+    });
+    const dialog = (
+      <ChatArtifactShare
+        api={api}
+        environmentId={null}
+        item={SAMPLE_ITEM}
+        domain={null}
+        canShare={true}
+      />
+    );
+    {
+      await using _signedOut = await render(dialog);
+      await page.getByRole("button", { name: "Share artifact" }).click();
+      await expect.element(page.getByText("Sign in to share")).toBeVisible();
+      await expect
+        .element(page.getByRole("button", { name: "Create link" }))
+        .not.toBeInTheDocument();
+      await page.getByRole("radio", { name: "Your computer" }).click();
+      await page.getByRole("button", { name: "Create link" }).click();
+      await vi.waitFor(() => expect(api.share).toHaveBeenCalledOnce());
+      expect(vi.mocked(api.share).mock.lastCall?.[1]).not.toHaveProperty("host");
+    }
+    signedIn = true;
+    await using _signedInScreen = await render(dialog);
+    await page.getByRole("button", { name: "Share artifact" }).click();
+    await expect.element(page.getByText(/Matter stores a copy/)).toBeVisible();
+    await page.getByRole("button", { name: "Create link" }).click();
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.share).mock.lastCall?.[1]).toMatchObject({ host: "matter" }),
+    );
+    await expect.element(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  });
+
   it("offers setup or a copy where a link would only open on this computer", async () => {
     const api = makeApi({ config: { baseUrl: "http://127.0.0.1:3773", headers: {} } });
     await using _screen = await render(

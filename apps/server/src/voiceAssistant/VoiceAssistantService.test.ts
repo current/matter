@@ -1134,6 +1134,57 @@ describe("VoiceAssistantService.streamTurn", () => {
     }),
   );
 
+  it.effect("says a launch line first, and starts the thread only when the client comes back", () =>
+    Effect.gen(function* () {
+      const harness = makeTestHarness({
+        llmReplies: [
+          JSON.stringify({
+            route: "assistant",
+            actions: [
+              {
+                type: "launch_thread",
+                prompt: "Fix the login in src/auth/login.ts. Then run the tests.",
+              },
+            ],
+            spokenReply: "Started it.",
+            displayReply: "Started it.",
+            expectFollowUp: false,
+          }),
+        ],
+      });
+      const request: VoiceAssistantTurnRequest = {
+        utterance: "start a thread to fix the login",
+        mode: "voice-mode",
+        history: [],
+        context: emptyContext(),
+        confirmLaunches: true,
+      };
+      const handle = (turn: VoiceAssistantTurnRequest) =>
+        VoiceAssistantService.VoiceAssistantService.pipe(
+          Effect.flatMap((service) => service.handleTurn(turn)),
+          Effect.provide(harness.layer),
+        );
+
+      const proposed = yield* handle(request);
+      assert.lengthOf(harness.launchedInputs, 0);
+      assert.match(
+        proposed.spokenReply,
+        /^Starting an? .+ thread to fix the login.*Say stop to cancel\.$/,
+      );
+      const action = proposed.clientActions[0];
+      if (action?.type !== "launch-thread") return assert.fail("no launch to confirm");
+      assert.strictEqual(action.line, proposed.spokenReply);
+
+      const started = yield* handle({ ...request, launches: action.launches });
+      assert.lengthOf(harness.launchedInputs, 1);
+      assert.lengthOf(harness.llmPrompts, 1);
+      assert.isTrue(started.toolResults[0]?.ok);
+
+      yield* handle({ ...request, utterance: "what's up", launches: action.launches });
+      assert.lengthOf(harness.launchedInputs, 1);
+    }),
+  );
+
   it.effect("holds a plan with actions until its tools ran, then reports them", () =>
     Effect.gen(function* () {
       const harness = makeTestHarness({

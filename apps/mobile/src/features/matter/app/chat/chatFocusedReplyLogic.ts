@@ -1,9 +1,3 @@
-import {
-  extractReplyExcerpt,
-  stripReplyMarkdownToPlainText,
-} from "@t3tools/client-runtime/matter/message-reply";
-import type { ResponseContextRecord } from "@t3tools/contracts";
-
 /** Horizontal drag distance (pt) past which releasing starts a focused reply. */
 export const SWIPE_REPLY_ARM = 52;
 /** Horizontal drag distance (pt) below which an armed swipe disarms (hysteresis against jitter). */
@@ -44,11 +38,4 @@ export function swipeReplyArmed(translationX: number): boolean {
 export function swipeReplyNextArmed(translationX: number, wasArmed: boolean): boolean {
   "worklet";
   return wasArmed ? translationX >= SWIPE_REPLY_DISARM : translationX >= SWIPE_REPLY_ARM;
-}
-
-/** Plain readable body for the isolated quoted message in focused reply mode. */
-export function focusedReplyText(record: ResponseContextRecord): string {
-  const plain = stripReplyMarkdownToPlainText(record.citation.text).trim();
-  if (plain.length > 0) return plain;
-  return extractReplyExcerpt(record.citation.text) || record.label;
 }

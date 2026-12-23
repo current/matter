@@ -20,13 +20,22 @@ const CONNECT_KEYS = [
 const isT3Relay = (url) => /^https?:\/\/([^/]*\.)?t3\.codes\.?([:/]|$)/i.test(url);
 
 /**
+ * Matter's page host (infra/share), where shared artifacts open. Publishing needs a Matter account,
+ * so a build without Connect carries none.
+ */
+const SHARE_KEY = "MATTER_SHARE_URL";
+
+/**
  * The Matter Connect config a build carries: all four values, or none. Matter ships without Connect
  * until it has a deployment of its own, and never signs anyone in to T3 Code's.
  */
 export function connectBuildEnv(env) {
   const values = CONNECT_KEYS.map((key) => [key, env[key]?.trim() ?? ""]);
   return values.every(([, value]) => value) && !isT3Relay(env.T3CODE_RELAY_URL.trim())
-    ? Object.fromEntries(values)
+    ? {
+        ...Object.fromEntries(values),
+        ...(env[SHARE_KEY]?.trim() ? { [SHARE_KEY]: env[SHARE_KEY].trim() } : {}),
+      }
     : {};
 }
 

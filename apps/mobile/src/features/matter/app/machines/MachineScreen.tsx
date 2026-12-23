@@ -31,6 +31,7 @@ import {
 } from "./MachineConnectionSections";
 import { MachinePermissionsSection, MachineRoutesSection } from "./MachineRoutesSection";
 import { ArtifactDomainSection } from "../settings/ArtifactDomainSection";
+import { SharedLinksSection } from "../settings/SharedLinksSection";
 import { MLeading } from "../settings/kit/MSettingsRows";
 import { machineStatus } from "./machineStatus";
 import { MachineUpdatesSections } from "./MachineUpdatesSection";
@@ -177,6 +178,7 @@ export function MachineScreen() {
         onOpen={() => navigation.navigate("MachinePermissions", { environmentId })}
       />
       <ArtifactDomainSection environmentId={environmentId} connected={connected} />
+      <SharedLinksSection environmentId={environmentId} connected={connected} />
       <MachinePullRequestRoutingSection environmentId={environmentId} />
       <MachineLinkedSection
         environmentId={environmentId}

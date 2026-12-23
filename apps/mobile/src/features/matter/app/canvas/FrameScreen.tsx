@@ -11,7 +11,7 @@ import { useDesignWork } from "../api/matterDesign";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import { selectionHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { MatterColors, useMatterFillInk, useMatterMarkup, useMatterTintFill } from "../ui/tokens";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { designCommentCounts, designFramePins } from "./canvasPresentation";
 import { DesignFrameViewer } from "./DesignFrameWebView";
@@ -34,7 +34,9 @@ export function FrameScreen() {
   const insets = useSafeAreaInsets();
   // The native stack doesn't report its bar's height; an inline bar is about this tall.
   const headerHeight = use(HeaderHeightContext) ?? insets.top + INLINE_BAR_HEIGHT;
-  const tint = useMatterTintFill();
+  const markup = useMatterMarkup();
+  const badgeFill = useMatterTintFill();
+  const badgeInk = useMatterFillInk();
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Null follows the frame's own mode; picking one in the menu previews the frame in it.
   const [pickedMode, setPickedMode] = useState<string | null>(null);
@@ -114,7 +116,7 @@ export function FrameScreen() {
             : gt({ context: "button that opens a design's comments" })`Comments`,
         badge:
           counts.unread > 0
-            ? { value: counts.unread, style: { backgroundColor: tint } }
+            ? { value: counts.unread, style: { backgroundColor: badgeFill, color: badgeInk } }
             : undefined,
         onPress: () => openComments(),
       });
@@ -132,7 +134,8 @@ export function FrameScreen() {
     frame,
     counts.open,
     counts.unread,
-    tint,
+    badgeFill,
+    badgeInk,
     openComments,
     params.frameTitle,
     screenReader,
@@ -177,7 +180,7 @@ export function FrameScreen() {
           dark={isDarkDesignMode(work, mode)}
           box={box}
           background={background}
-          tint={tint}
+          markup={markup}
           pins={designFramePins(page, frame.id).map((pin) => ({
             ...pin,
             a11y: pin.unread

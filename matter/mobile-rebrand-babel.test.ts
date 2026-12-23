@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Tests of plain Node scripts, with no Effect runtime.
+import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -78,6 +79,33 @@ export const b = msg\`Automations\`;`;
     const screen = "src/features/matter/app/settings/scheduled/ScheduledTaskScreen.tsx";
     expect(compile(upstream, true, screen)).toBe(compile(shown("automation"), false, screen));
     expect(compile(upstream, true)).toBe(compile(shown("task"), false));
+  });
+
+  it("says machine for an environment, in messages and in the server errors people see", () => {
+    const code = compile(
+      `${header}export const a = msg\`Remove \${{ environment }} from this environment\`;
+export const b = msg("Add an environment");`,
+      true,
+    );
+    expect(code).toBe(
+      compile(
+        `${header}export const a = msg\`Remove \${{ environment }} from this machine\`;
+export const b = msg("Add a machine");`,
+        false,
+      ),
+    );
+    const errors = NodePath.join(
+      MOBILE_ROOT,
+      "../../packages/client-runtime/src/errors/translatable.ts",
+    );
+    const shown = compile(
+      NodeFS.readFileSync(errors, "utf8"),
+      true,
+      "../../packages/client-runtime/src/errors/translatable.ts",
+    );
+    expect(shown).toContain("? __matterMachineText(error.message) : null");
+    expect(shown).toContain("text === undefined ? __matterMachineText(error.message)");
+    expect(shown.match(/__matterMachineText\(/g)).toHaveLength(2);
   });
 
   it("keeps Archive for rooms, projects and ZIP files, unlike a hidden thread", () => {

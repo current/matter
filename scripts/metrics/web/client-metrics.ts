@@ -778,6 +778,11 @@ const stopRenders = Effect.fn("clientMetrics.stopRenders")(function* (
 const isThreadPath = (path: string, threadId: string) =>
   decodeURIComponent(path).endsWith(`/${threadId}`);
 
+/** Sidebar rows: Matter's Timeline marks them itself, T3 Code's sidebar as `data-sidebar-row`. */
+const ROW_ATTRIBUTES = ["data-matter-timeline-row", "data-sidebar-row"];
+const rowSelector = (key?: string) =>
+  ROW_ATTRIBUTES.map((name) => (key === undefined ? `[${name}]` : `[${name}="${key}"]`)).join(", ");
+
 const rowKeyOf = (seeded: Seeded, name: ThreadName) =>
   `${seeded.environmentId}:${seeded.threads[name]}`;
 
@@ -789,7 +794,7 @@ const clickRow = Effect.fn("clientMetrics.clickRow")(function* (
 ) {
   const { page } = h;
   const rowKey = rowKeyOf(h.seeded, name);
-  const row = page.locator(`[data-sidebar-row="${rowKey}"]`).first();
+  const row = page.locator(rowSelector(rowKey)).first();
   yield* browserPromise(`sidebar row ${name}`, () =>
     row.scrollIntoViewIfNeeded({ timeout: 10_000 }),
   );
@@ -1402,7 +1407,7 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
   };
   yield* browserPromise("pair", async () => {
     await page.goto(seeded.pairingUrl);
-    await page.waitForSelector("[data-sidebar-row]", { timeout: 90_000 });
+    await page.waitForSelector(rowSelector(), { timeout: 90_000 });
   });
   // The soak's second pass repeats cases only.
   const loads = yield* measureLoads(
@@ -1449,7 +1454,7 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
   });
   const listRows = evaluate(
     page,
-    `[...document.querySelectorAll("[data-sidebar-row]")].map((row) => row.getAttribute("data-sidebar-row"))`,
+    `[...document.querySelectorAll("${rowSelector()}")].map((row) => ${ROW_ATTRIBUTES.map((name) => `row.getAttribute("${name}")`).join(" ?? ")})`,
     Schema.Array(Schema.String),
   );
   const needed = [...new Set<ThreadName>(["hub", ...cases.map(threadOf)])];
@@ -1461,6 +1466,14 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
     if (missingFrom(rows).length === 0 || !rows.includes(shelf)) continue;
     yield* browserPromise(`open ${shelf}`, async () => {
       await page.locator(`[data-sidebar-row="${shelf}"]`).first().click();
+      await page.waitForTimeout(1_000);
+    });
+  }
+  // Matter's Timeline folds sections by date instead, and keeps no folded row in the page.
+  if (missingFrom(yield* listRows).length > 0) {
+    yield* browserPromise("open folded sections", async () => {
+      const folded = page.locator('[data-matter-timeline-section] h3 [aria-expanded="false"]');
+      while ((await folded.count()) > 0) await folded.first().click();
       await page.waitForTimeout(1_000);
     });
   }

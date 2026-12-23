@@ -1,4 +1,5 @@
-import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import { chatLiftEase, isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
@@ -9,10 +10,11 @@ import {
   CHAT_SCROLL_VIEW,
   MeasuredRow,
   ScrollRowsContext,
+  SENT_RISE_MS,
   savedAnchor,
   useChatScroll,
 } from "./useChatScroll";
-import { transcriptScrollRows } from "./chatScrollRows";
+import { sentHere, transcriptScrollRows } from "./chatScrollRows";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { EMPTY_THREAD_HISTORY_META } from "@t3tools/client-runtime/state/thread-history-merge";
 import {
@@ -24,6 +26,7 @@ import {
   type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
 import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import {
@@ -127,7 +130,7 @@ import {
   type ChatHistoryEvent,
 } from "./chatHistoryPrefetch";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
-import { MATTER_SPINNER_DELAY_MS } from "./chatMotion";
+import { MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
@@ -177,6 +180,11 @@ const GROW_AFTER_MS = 550;
 /** Rows that join the window per step: few, so no step holds UIKit for long. */
 const GROW_ROWS = 4;
 const GROW_RETRY_MS = 150;
+/**
+ * UIKit holds the first row in view in the commit that moves it; the scroll controller, on the UI
+ * thread a frame or more later, would show the moved rows first. Never the header, at index 0.
+ */
+const NATIVE_ANCHOR = { minIndexForVisible: 1 } as const;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_ROWS: ReadonlyArray<never> = [];
@@ -213,7 +221,7 @@ export interface ChatTranscriptSource {
 function pendingMessage(
   message: QueuedThreadMessage,
   acknowledged: boolean,
-  working: boolean,
+  queued: boolean,
 ): ChatPendingMessage {
   return {
     messageId: message.messageId,
@@ -222,7 +230,7 @@ function pendingMessage(
     attachmentCount: message.attachments.length,
     createdAtMs: Date.parse(message.createdAt),
     acknowledged,
-    queued: !acknowledged && isQueuedChatSend(working, message.dispatchMode),
+    queued,
   };
 }
 const hasCard = (type: string) => MATTER_CHAT_CARDS[type] !== undefined;
@@ -236,7 +244,8 @@ interface ShownRow {
 /**
  * `next` as rows to draw, keeping each row that left since `previous` after the row it followed,
  * marked leaving, until its shell has shut. Rows arriving there go before it, so a reply its fold
- * makes way for lands where it will rest. A row that comes back while leaving opens again.
+ * makes way for lands where it will rest; a message the user sent goes after them, at the end they
+ * sent it to. A row that comes back while leaving opens again.
  */
 function withLeavingRows(
   previous: ReadonlyArray<ShownRow>,
@@ -259,7 +268,10 @@ function withLeavingRows(
   let leaving = after.get(null) ?? [];
   for (const row of next) {
     const stayed = before.has(row.key);
-    if (stayed) result.push(...leaving);
+    if (stayed || row.kind === "user" || row.kind === "pending") {
+      result.push(...leaving);
+      leaving = [];
+    }
     result.push({ row, leaving: false });
     if (stayed) leaving = after.get(row.key) ?? [];
   }
@@ -403,9 +415,16 @@ export function ChatTranscript({
     sequence,
     projectedMessages: undefined,
   });
+  // A message for the running turn stays over the composer until the server's own row takes over:
+  // drawn as sent meanwhile, it would lift the chat to a place the next update moves.
+  const waits = (message: QueuedThreadMessage) =>
+    isQueuedChatSend(working, message.dispatchMode) &&
+    !entries.some(
+      ({ item }) => item.type === "user_message" && item.messageId === message.messageId,
+    );
   const pending: ReadonlyArray<ChatPendingMessage> = source?.pending ?? [
-    ...acknowledged.map((message) => pendingMessage(message, true, working)),
-    ...outbox.map((message) => pendingMessage(message, false, working)),
+    ...acknowledged.map((message) => pendingMessage(message, true, waits(message))),
+    ...outbox.map((message) => pendingMessage(message, false, waits(message))),
   ];
   const { zen } = useMatterNavigationMode();
   const botChat = useBotChat();
@@ -686,7 +705,9 @@ export function ChatTranscript({
           ),
         }
       : chatMarkdownStyle;
-  const providers = useRemoteEnvironmentRuntime(thread.environmentId)?.serverConfig?.providers;
+  const runtime = useRemoteEnvironmentRuntime(thread.environmentId);
+  const connected = runtime?.connectionState === "connected";
+  const providers = runtime?.serverConfig?.providers;
   const agentDriver = providers?.find(
     (provider) => provider.instanceId === shell?.modelSelection.instanceId,
   )?.driver;
@@ -972,7 +993,6 @@ export function ChatTranscript({
     registry: scrollRowRegistry,
     onLayout: onScrollLayout,
     onScroll: onListScroll,
-    onScrollToTop: onListScrollToTop,
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
@@ -993,6 +1013,7 @@ export function ChatTranscript({
     contentTop,
     scrollRef,
     momentum,
+    anchored: !paned,
     onPill: props.onPill,
     onHistory: (event, begin) => {
       "worklet";
@@ -1159,6 +1180,28 @@ export function ChatTranscript({
     );
   };
 
+  // A message on its way counts as work from the tap: the run it starts takes the agent a second or
+  // more to report. Offline it waits, and says so itself.
+  const last = rows.at(-1);
+  const sendingMs =
+    source !== null || !connected || last === undefined
+      ? null
+      : last.kind === "pending"
+        ? last.message.createdAtMs
+        : last.kind === "user" &&
+            sentHere(last.item.messageId) &&
+            last.item.runId !== shell?.latestRun?.runId
+          ? DateTime.toEpochMillis(last.item.startedAt ?? last.item.updatedAt)
+          : null;
+  const sendingSince =
+    sendingMs === null
+      ? null
+      : new Date(
+          last?.kind === "pending" ? toServerClock(thread.environmentId, sendingMs) : sendingMs,
+        ).toISOString();
+  const { reduced } = useMatterMotion();
+  const rises = (row: ChatRow) => !reduced && (row.kind === "pending" || row.kind === "user");
+
   const historyHeader =
     hasEarlier || history.error !== null ? (
       <View style={styles.history}>
@@ -1212,6 +1255,7 @@ export function ChatTranscript({
                       }}
                       offset={props.keyboardOffset}
                       keyboardLiftBehavior="never"
+                      maintainVisibleContentPosition={paned ? undefined : NATIVE_ANCHOR}
                       onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
                       onLayout={onScrollLayout}
                       onContentSizeChange={onScrollLayout}
@@ -1231,7 +1275,6 @@ export function ChatTranscript({
                           : null,
                       ]}
                       onScroll={onListScroll}
-                      onScrollToTop={onListScrollToTop}
                       scrollEventThrottle={8}
                     >
                       <View ref={headRef} collapsable={false}>
@@ -1242,7 +1285,7 @@ export function ChatTranscript({
                       {shown.map(({ row, leaving }) => (
                         <ChatShell
                           key={row.key}
-                          appear={arrival.arrived.has(row.key)}
+                          appear={arrival.arrived.has(row.key) && !rises(row)}
                           open={!leaving}
                           onClosed={
                             leaving
@@ -1265,7 +1308,9 @@ export function ChatTranscript({
                             }}
                           >
                             <MeasuredRow id={row.key}>
-                              <ChatRowView row={row} />
+                              <SentRise rises={arrival.arrived.has(row.key) && rises(row)}>
+                                <ChatRowView row={row} />
+                              </SentRise>
                             </MeasuredRow>
                           </ChatRowPage>
                         </ChatShell>
@@ -1300,7 +1345,7 @@ export function ChatTranscript({
                               <ChatLiveWorkContext value={liveWork}>
                                 <BotGroupTailContext value={built.botTailMs}>
                                   {source === null ? (
-                                    <AiStatusRow thread={thread} />
+                                    <AiStatusRow thread={thread} sendingSince={sendingSince} />
                                   ) : (
                                     source.status
                                   )}
@@ -1382,6 +1427,38 @@ export function ChatTranscript({
 
 /** Taller than any page: the list's height, whatever the window does. */
 const LIST_HEIGHT = 1400;
+
+/**
+ * A sent message rises from the composer, as in Messages. Below a full page the list's scroll does
+ * it: the row joins behind the composer and the lift carries it. On a page with room to spare it
+ * lands higher, so it starts that far down.
+ */
+function SentRise(props: { readonly rises: boolean; readonly children: ReactNode }) {
+  const end = use(ChatEndContext);
+  const entering = () => {
+    "worklet";
+    const room = end === null ? 0 : Math.max(0, -end.fromEnd.get());
+    return {
+      initialValues: { transform: [{ translateY: room }] },
+      animations: {
+        transform: [
+          {
+            translateY: withTiming(0, {
+              duration: SENT_RISE_MS,
+              easing: chatLiftEase,
+              reduceMotion: ReduceMotion.Never,
+            }),
+          },
+        ],
+      },
+    };
+  };
+  return (
+    <Animated.View collapsable={false} {...(props.rises ? { entering } : {})}>
+      {props.children}
+    </Animated.View>
+  );
+}
 
 /** A quick load shows no spinner; a slower one fades it in. */
 function OpeningSpinner() {

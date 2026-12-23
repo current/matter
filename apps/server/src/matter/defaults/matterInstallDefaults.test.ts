@@ -25,6 +25,7 @@ const OLD_DEFAULTS = {
   mattrDelegationMaxPerAccount: 0,
   mattrDelegationAllowPayPerUse: true,
   promptSuggestionsEnabled: true,
+  matterArtifactLinkHost: "computer",
 };
 
 function install(folder: string, files: Record<string, string>, table?: string) {

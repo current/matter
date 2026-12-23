@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { eq } from "drizzle-orm";
+import { SHARE_TOKEN_TYP } from "@t3tools/shared/matterShareHost";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -11,6 +12,9 @@ import * as HostRequests from "../src/environments/HostRequests.ts";
 import * as RelaySchema from "../src/persistence/schema.ts";
 import * as Crypto from "../testkit/story/Crypto.ts";
 import * as Story from "../testkit/story/Story.ts";
+
+const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
+const decodePart = (part = "") => decodeJson(Buffer.from(part, "base64url").toString());
 
 describe("Spec: Auth, Linking, DPoP, and Headless Host Enrollment", () => {
   const story = Story.make({ name: "auth-and-linking" });
@@ -61,6 +65,23 @@ describe("Spec: Auth, Linking, DPoP, and Headless Host Enrollment", () => {
         Story.expect("tunnel + DNS allocated", ({ ctx }) => {
           expect(ctx.cloudflare.tunnels.size).toBe(1);
           expect(ctx.cloudflare.dnsRecords.size).toBe(1);
+        }),
+
+        // A linked host is vouched for as its own account only, under the key it proved.
+        Story.Host.requestShareToken(box, coworker),
+        Story.status(401),
+        Story.Host.requestShareToken(box, owner),
+        Story.response("names the account, the host and its key", (res) => {
+          const { token } = res.body as { token: string };
+          const [header, claims] = token.split(".");
+          expect(decodePart(header)).toMatchObject({ typ: SHARE_TOKEN_TYP });
+          expect(decodePart(claims)).toMatchObject({
+            iss: Crypto.TEST_RELAY_ISSUER,
+            aud: Crypto.TEST_SHARE_ORIGIN,
+            sub: owner.userId,
+            env: box.id,
+            key: expect.stringContaining("BEGIN PUBLIC KEY"),
+          });
         }),
 
         // Re-linking the same proven host key under coworker revokes owner's link.

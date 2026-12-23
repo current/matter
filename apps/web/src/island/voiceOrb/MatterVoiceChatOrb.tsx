@@ -37,6 +37,7 @@ import { VoiceOrb } from "./VoiceOrb";
 import { PAUSED_ORB } from "./VoiceOrbOverlay";
 import { ORB_FADE_MS, usePrefersReducedMotion } from "./voiceComposer";
 import { chatRunsUnderOrb, dockTimeline } from "./voiceOrbDock";
+import { glideOnComposer } from "./voiceOrbGlide";
 
 function VoiceWorkRows() {
   const gt = useGT();
@@ -241,7 +242,8 @@ function VoiceChatOrb(props: {
   const presenceLabel = useVoicePresenceLabel(presence, stateLabel);
   const label = useVoiceRelayLabel(view, presenceLabel);
   useVoiceTabTitle(props.leaving ? null : label);
-  // The orb says most states by itself; these need words, and under Reduce Motion every one does.
+  // The orb says most states by itself; these need words. Under Reduce Motion, or docked small,
+  // every one does.
   // A bot's Talk always says whose turn it is (Listening, Speaking): its answers take a while.
   const showLabel =
     state.speaking ||
@@ -249,6 +251,7 @@ function VoiceChatOrb(props: {
     voiceThreadRelay(state.sessionOpen ? scoped : null) !== null ||
     label !== presenceLabel ||
     presence === "starting" ||
+    view.state === "approval" ||
     view.muted ||
     (view.mode === "ptt" && view.state === "listening");
   const orbAction =
@@ -288,6 +291,12 @@ function VoiceChatOrb(props: {
         : orbButton;
     target?.focus({ preventScroll: true });
   }, [refocus, root]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the orb's DOM box when the composer under it resizes
+  useLayoutEffect(() => {
+    const composer = root?.closest("[data-matter-voice-orb-slot]")?.nextElementSibling;
+    const orb = root?.firstElementChild;
+    return composer && orb ? glideOnComposer(orb, composer) : undefined;
+  }, [root]);
   const { onDockedChange } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- docking follows the timeline's scroll position in the DOM, and the chat's pill must step aside before the docked line paints
   useLayoutEffect(() => {
@@ -322,13 +331,13 @@ function VoiceChatOrb(props: {
       {exception && !leaving ? (
         <VoiceExceptionLine
           exception={exception}
-          singleLine
+          compact
           onAction={() => exception.action && runAction(exception.action.id, root)}
           className={cn(
             "pointer-events-auto min-h-7 py-0.5",
             docked
               ? "min-w-0"
-              : "max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover ps-3 shadow-sm",
+              : "max-w-[min(30rem,calc(100%-2rem))] rounded-2xl border border-border bg-popover ps-3 shadow-sm",
             !docked && (exception.action ? "pe-0.5" : "pe-3"),
           )}
         />
@@ -340,7 +349,7 @@ function VoiceChatOrb(props: {
         className={cn(
           "text-center text-xs text-muted-foreground",
           docked && "pe-2",
-          (!showLabel || exception) && "sr-only",
+          ((!showLabel && !docked) || exception) && "sr-only",
         )}
       >
         {leaving ? null : state.speaking ? gt({ context: "Voice Mode status" })`Speaking` : label}

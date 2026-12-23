@@ -25,6 +25,7 @@ const memoryStorage = () => {
 const setup = Effect.fnUntraced(function* (
   respond: (attempt: number) => Effect.Effect<number>,
   storage = memoryStorage(),
+  gatherMs = 0,
 ) {
   const requests: Array<HttpClientRequest.HttpClientRequest> = [];
   const sent = yield* Deferred.make<void>();
@@ -42,6 +43,7 @@ const setup = Effect.fnUntraced(function* (
     url: "http://localhost/api/observability/v1/traces",
     resource: { serviceName: "test" },
     exportIntervalMs: 1000,
+    gatherMs,
     subscribe: (listener) => {
       update = listener;
       return () => {};
@@ -219,5 +221,29 @@ it.effect("stores queued and in-flight uploads on pagehide and sends them on the
     const names = next.spans().map((span) => span.name);
     expect(names.filter((name) => name === "in-flight")).toHaveLength(1);
     expect(names.filter((name) => name === "queued")).toHaveLength(70);
+  }).pipe(Effect.provide(OtlpExporter.layerFlusher)),
+);
+
+it.effect("gathers a trickle of spans into one upload but sends a failure after a second", () =>
+  Effect.gen(function* () {
+    const { requests, routine, spans, update } = yield* setup(
+      () => Effect.succeed(204),
+      memoryStorage(),
+      4000,
+    );
+    update(legacy);
+    yield* TestClock.adjust(750);
+    for (let i = 0; i < 5; i++) {
+      routine("slow").end(10_000_000n, Exit.void);
+      yield* TestClock.adjust(900);
+    }
+    expect(requests).toHaveLength(0);
+    yield* TestClock.adjust(500);
+    expect(requests).toHaveLength(1);
+    expect(spans()).toHaveLength(5);
+
+    routine("failed").end(1n, Exit.fail("failed"));
+    yield* TestClock.adjust(1000);
+    expect(requests).toHaveLength(2);
   }).pipe(Effect.provide(OtlpExporter.layerFlusher)),
 );

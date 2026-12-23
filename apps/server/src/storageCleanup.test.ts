@@ -398,6 +398,7 @@ const cleanupFixture = (
     let scheduledThreadIds: string[] = [];
     let branchPullRequests: Record<string, GitManager.GitBranchPullRequest> = {};
     let duringPullRequestLookup: (cwd: string) => Effect.Effect<unknown> = () => Effect.void;
+    let chatIsStarting = () => false;
     let statusCommands = 0;
     let gitInspections = 0;
     const worktreeListCalls: Array<{
@@ -544,7 +545,10 @@ const cleanupFixture = (
                         ].map((worktreePath) => ({ worktreePath }))
                       : strings.join("").includes("scheduled_tasks")
                         ? scheduledThreadIds.map((threadId) => ({ threadId }))
-                        : [],
+                        : strings.join("").includes("projection_runs_recovery_idx") &&
+                            chatIsStarting()
+                          ? [{ found: 1 }]
+                          : [],
             )) as unknown as SqlClient.SqlClient),
       ),
       Effect.provideService(GitManager.GitManager, {
@@ -634,6 +638,9 @@ const cleanupFixture = (
       },
       setThreads: (next: typeof threads) => {
         threads = next;
+      },
+      setChatIsStarting: (next: typeof chatIsStarting) => {
+        chatIsStarting = next;
       },
       setDuringPullRequestLookup: (next: typeof duringPullRequestLookup) => {
         duringPullRequestLookup = next;
@@ -1296,6 +1303,8 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
       expect(yield* fs.readFileString(`${checkout}/notes.txt`)).toBe("untracked\n");
       yield* command(api.path, ["worktree", "unlock", checkout]);
 
+      // Root deletes read-only metadata too, so the rest needs an ordinary user.
+      if (process.getuid?.() === 0) return;
       // Git deletes the checkout, then fails on metadata it cannot delete.
       const adminDir = (yield* command(checkout, [
         "rev-parse",
@@ -2941,6 +2950,36 @@ describe("storage cleanup reports and local file policies", () => {
           ],
         });
         expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
+      }),
+    ),
+  );
+  it.live("an automatic sweep waits for a chat that is starting and stays in the background", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture({ ...CLEANUP_OFF, worktreeOnMerge: true });
+        const remote = yield* fixture.fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
+        yield* fixture.command(remote, ["init", "--bare", "-b", "main"]);
+        yield* fixture.command(fixture.repo, ["remote", "add", "origin", remote]);
+        yield* fixture.command(fixture.repo, ["push", "origin", "main"]);
+        const seen: unknown[] = [];
+        fixture.setChatIsStarting(() => {
+          const starting = seen.length === 0;
+          seen.push(starting ? "chat starting" : "clear");
+          return starting;
+        });
+        fixture.setDuringPullRequestLookup(() =>
+          Effect.map(GitVcsDriver.BackgroundGitWork, (background) => seen.push({ background })),
+        );
+        yield* fixture.activate(Stream.empty);
+        yield* fixture.service.reports.pipe(
+          Stream.filter((report) => report !== null),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+        expect(seen).toEqual(["chat starting", "clear", { background: true }]);
+        seen.length = 0;
+        yield* fixture.service.runNow;
+        expect(seen).toEqual([{ background: false }]);
       }),
     ),
   );

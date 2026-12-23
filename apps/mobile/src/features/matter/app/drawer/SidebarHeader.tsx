@@ -11,7 +11,7 @@ import { machineStatus } from "../machines/machineStatus";
 import { GlassControl } from "../ui/GlassMaterial";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { MStatusDot, type MatterStatusTone } from "../ui/MStatusDot";
-import { MatterColors, MatterSpace } from "../ui/tokens";
+import { MatterColors, MatterSpace, useMatterFillInk, useMatterTintFill } from "../ui/tokens";
 
 /**
  * Where the page's bar sets its title and subtitle under iOS 26, below the bar's top (measured at
@@ -95,11 +95,15 @@ export function SidebarIconButton({
   readonly label: string;
   readonly onPress: () => void;
   readonly tint?: ColorValue;
+  /** In use (a filter, the page it opens): a filled disc, as Mail fills its filter button. */
+  readonly active?: boolean;
   readonly expanded?: boolean;
   readonly size?: number;
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }) {
   const press = usePressScale({ scale: 0.94 });
+  const fill = useMatterTintFill();
+  const ink = useMatterFillInk();
   return (
     <Pressable
       ref={ref}
@@ -113,11 +117,13 @@ export function SidebarIconButton({
       onPressOut={press.onPressOut}
       style={styles.button}
     >
-      <Animated.View style={press.style}>
+      <Animated.View
+        style={[press.style, props.active ? [styles.activeDisc, { backgroundColor: fill }] : null]}
+      >
         <DuoRailGlyph
           name={props.icon}
           size={props.size ?? 19}
-          tintColor={props.tint ?? MatterColors.label}
+          tintColor={props.active ? ink : (props.tint ?? MatterColors.label)}
         />
       </Animated.View>
     </Pressable>
@@ -184,6 +190,13 @@ const styles = StyleSheet.create({
   button: {
     width: MatterSpace.hit,
     height: MatterSpace.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeDisc: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
   },

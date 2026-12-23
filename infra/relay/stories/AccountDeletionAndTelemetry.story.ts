@@ -130,6 +130,13 @@ describe("Spec: Account Deletion and Mobile Telemetry", () => {
         }),
         Story.ok(),
 
+        // The page host being down holds up nothing but its own pages, which the next sweep retries.
+        Story.do("page host goes down", ({ ctx }) =>
+          Effect.sync(() => {
+            ctx.http.shareHost.isDown = true;
+          }),
+        ),
+
         // Immediate cron deletes all user rows, tunnels, inbox, and T3 Chat, leaving survivor intact,
         // while keeping completedAt null until DPoP tokens expire.
         Story.cron(),
@@ -141,6 +148,9 @@ describe("Spec: Account Deletion and Mobile Telemetry", () => {
               expect(state.ctx.cloudflare.tunnels.get(tunnelId)?.deletedAt).not.toBeNull();
               expect(state.ctx.hookInbox.clearedEndpoints.length).toBeGreaterThanOrEqual(1);
               expect(state.ctx.http.t3ChatUnlinks).toContain(doomed.userId);
+              expect(state.ctx.http.shareErasures).toMatchObject([
+                { method: "DELETE", url: `${Crypto.TEST_SHARE_ORIGIN}/v1/account` },
+              ]);
 
               const emptyChecks = yield* Effect.promise(() =>
                 Promise.all([
@@ -213,6 +223,11 @@ describe("Spec: Account Deletion and Mobile Telemetry", () => {
         ),
 
         // After tokens expire (+65m), transient email error records notifyFailedAt and retries once.
+        Story.do("page host comes back", ({ ctx }) =>
+          Effect.sync(() => {
+            ctx.http.shareHost.isDown = false;
+          }),
+        ),
         Story.advance("65 minutes"),
         Story.External.failNextEmail("smtp transient"),
         Story.cron(),

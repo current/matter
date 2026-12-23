@@ -292,6 +292,8 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
 export function AiStatusRow(props: {
   readonly thread: ScopedThreadRef;
   readonly external?: ExternalAiStatus;
+  /** When the message now on its way was sent: the row shows before its run reports. */
+  readonly sendingSince?: string | null;
 }) {
   const direct = useBotChat()?.direct;
   const external = props.external ?? null;
@@ -308,7 +310,9 @@ export function AiStatusRow(props: {
     (requests === null
       ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
       : requests.approvals.length > 0 || requests.userInputs.length > 0);
-  const working = external?.working ?? threadRuntimeIsActive(shell?.runtime ?? null);
+  const sendingSince = props.sendingSince ?? null;
+  const working =
+    external?.working ?? (sendingSince !== null || threadRuntimeIsActive(shell?.runtime ?? null));
   // The turn's end waits for its reply to finish growing in, so the row folds after it lands.
   const live = useHoldWhileRevealing(
     (external !== null || shell !== null) && (working || awaitingUser),
@@ -317,7 +321,7 @@ export function AiStatusRow(props: {
   // then start again from 0 once it began.
   const startedAt =
     external === null
-      ? (shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null)
+      ? (sendingSince ?? shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null)
       : external.startedAt;
   // Kept while the row folds away, so it never redraws empty on its way out.
   const [shown, setShown] = useState<{

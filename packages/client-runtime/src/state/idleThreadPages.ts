@@ -65,6 +65,34 @@ export function threadsThatWentIdle(
 }
 
 /**
+ * The newest idle threads of each environment `seen` has no rows of yet, so a device that just met
+ * a machine has the chats it is likeliest to open.
+ */
+export function firstListedThreads(
+  seen: ReadonlyMap<string, SeenThread>,
+  threads: ReadonlyArray<ListedThread & Pick<EnvironmentThreadShell, "updatedAt">>,
+  now: string,
+): ReadonlyArray<ScopedThreadRef> {
+  const listed = new Set(Array.from(seen.values(), (thread) => thread.environmentId));
+  const counts = new Map<EnvironmentId, number>();
+  return threads
+    .filter(
+      (thread) =>
+        !listed.has(thread.environmentId) &&
+        !isThreadRunWorking(thread) &&
+        thread.settledOverride !== "settled" &&
+        !effectiveSnoozed(thread, { now }),
+    )
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    .filter(({ environmentId }) => {
+      const count = (counts.get(environmentId) ?? 0) + 1;
+      counts.set(environmentId, count);
+      return count <= MAX_IDLE_PAGES_PER_UPDATE;
+    })
+    .map((thread) => ({ environmentId: thread.environmentId, threadId: thread.id }));
+}
+
+/**
  * Calls `save` for each listed thread as it stops working, whatever screen shows, so its latest
  * page is on the device before the user opens it. Returns the stop.
  */
@@ -73,11 +101,15 @@ export function startIdleThreadPageSaver(input: {
   /** The rows a thread list can show: no archived rows and no subagents shown under a parent. */
   readonly threadsAtom: Atom.Atom<ReadonlyArray<EnvironmentThreadShell>>;
   readonly save: (ref: ScopedThreadRef) => void;
+  /** Called for an environment's newest idle threads when its rows are first listed. */
+  readonly saveMissing?: (ref: ScopedThreadRef) => void;
 }): () => void {
   let seen: ReadonlyMap<string, SeenThread> = new Map();
   const update = (threads: ReadonlyArray<EnvironmentThreadShell>) => {
     // oxlint-disable-next-line effecttsgo/global-date -- Atom subscriptions run outside an Effect runtime
-    const result = threadsThatWentIdle(seen, threads, new Date().toISOString());
+    const now = new Date().toISOString();
+    if (input.saveMissing) firstListedThreads(seen, threads, now).forEach(input.saveMissing);
+    const result = threadsThatWentIdle(seen, threads, now);
     seen = result.seen;
     for (const ref of result.idle) input.save(ref);
   };

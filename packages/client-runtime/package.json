@@ -297,6 +297,10 @@
       "types": "./src/matter/guestLinkEnd.ts",
       "default": "./src/matter/guestLinkEnd.ts"
     },
+    "./matter/share-hosting": {
+      "types": "./src/matter/shareHosting.ts",
+      "default": "./src/matter/shareHosting.ts"
+    },
     "./matter/linked-chats": {
       "types": "./src/matter/linkedChats.ts",
       "default": "./src/matter/linkedChats.ts"

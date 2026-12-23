@@ -19,6 +19,7 @@ const MAX_PENDING = 512;
 const BATCH_SIZE = 64;
 const RECOVERY_GRACE_MS = 750;
 const MAX_STORED_UPLOADS = 16;
+const MAX_STORED_LENGTH = 256 * 1024;
 const UNSENT_KEY = "t3code:browser-traces:unsent";
 const decodeUnsent = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
 
@@ -33,6 +34,8 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
   readonly url: string;
   readonly resource: Parameters<typeof OtlpTracer.make>[0]["resource"];
   readonly exportIntervalMs: number;
+  /** How much longer a few uneventful spans wait for company before they are uploaded. */
+  readonly gatherMs: number;
   readonly subscribe: (update: (policy: UploadPolicy | null) => void) => () => void;
   readonly subscribePageHidden: (update: (hidden: boolean) => void) => () => void;
   /** Holds OTLP bodies a hidden page could not upload until the next page load sends them. */
@@ -71,11 +74,11 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
   };
   const store = (bodies: ReadonlyArray<string>) => {
     if (bodies.length === 0) return;
+    const kept = [...takeStored(), ...bodies].slice(-MAX_STORED_UPLOADS);
+    let length = kept.reduce((total, body) => total + body.length, 0);
+    while (length > MAX_STORED_LENGTH) length -= kept.shift()!.length;
     try {
-      options.storage.setItem(
-        UNSENT_KEY,
-        JSON.stringify([...takeStored(), ...bodies].slice(-MAX_STORED_UPLOADS)),
-      );
+      options.storage.setItem(UNSENT_KEY, JSON.stringify(kept));
     } catch {
       // Storage full or unavailable: these spans are lost, as before.
     }
@@ -161,6 +164,8 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
   }).pipe(Effect.provideService(HttpClient.HttpClient, client));
   const flusher = yield* OtlpExporter.Flusher;
   const pending = yield* Latch.make();
+  // Open from a failed span or a full batch until the queue is empty.
+  const urgent = yield* Latch.make();
   const important: Array<PendingSpan> = [];
   const routine: Array<PendingSpan> = [];
   let closed = false;
@@ -172,7 +177,10 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
       if (!next) break;
       next.span.end(next.endTime, next.exit);
     }
-    if (important.length + routine.length === 0) pending.closeUnsafe();
+    if (important.length + routine.length === 0) {
+      pending.closeUnsafe();
+      urgent.closeUnsafe();
+    }
   };
   const drainBatch = Effect.gen(function* () {
     endPending((yield* whenReady).sampleRoutineSpans, BATCH_SIZE);
@@ -213,6 +221,7 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
     Effect.forever(
       Effect.gen(function* () {
         yield* pending.await;
+        yield* urgent.await.pipe(Effect.timeoutOption(options.gatherMs));
         yield* Effect.sleep(options.exportIntervalMs);
         yield* drainBatch;
       }),
@@ -273,6 +282,12 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
           }
           (expendable ? routine : important).push({ span, endTime, exit: traceExit });
           pending.openUnsafe();
+          if (
+            important.length + routine.length >= BATCH_SIZE ||
+            (Exit.isFailure(exit) && !Exit.hasInterrupts(exit))
+          ) {
+            urgent.openUnsafe();
+          }
         },
       };
     },

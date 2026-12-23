@@ -1,3 +1,4 @@
+import { VOICE_LIVE_ID } from "../../island/voiceThreadTranscript";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type { ChatScrollRow } from "./chatScrollView";
 
@@ -6,7 +7,13 @@ export function chatScrollRow(row: MessagesTimelineRow): ChatScrollRow {
   switch (row.kind) {
     case "message": {
       if (row.message.role === "user")
-        return { id, kind: "user", messageId: row.message.id, guest: row.message.context?.guest };
+        return {
+          id,
+          kind: "user",
+          messageId: row.message.id,
+          guest: row.message.context?.guest,
+          speaking: row.message.id === VOICE_LIVE_ID,
+        };
       if (row.message.role !== "assistant") return { id, kind: "work" };
       const item = row.projectedItem?.item;
       const phase = item?.type === "assistant_message" ? item.phase : undefined;

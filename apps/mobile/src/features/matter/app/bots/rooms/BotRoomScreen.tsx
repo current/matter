@@ -1096,7 +1096,6 @@ function RoomPage(props: {
     registry: scrollRowRegistry,
     onLayout: onScrollLayout,
     onScroll: onListScroll,
-    onScrollToTop: onListScrollToTop,
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
@@ -1128,6 +1127,7 @@ function RoomPage(props: {
     contentTop: top,
     scrollRef,
     momentum,
+    anchored: false,
     onPill: setPill,
     onDrag: () => setPostJump(null),
   });
@@ -1562,7 +1562,6 @@ function RoomPage(props: {
               onContentSizeChange={onScrollLayout}
               onLayout={onScrollLayout}
               onScroll={onListScroll}
-              onScrollToTop={onListScrollToTop}
               scrollEventThrottle={8}
             >
               <View ref={headRef} collapsable={false} />
@@ -2608,7 +2607,7 @@ const styles = StyleSheet.create({
     paddingVertical: 48,
   },
   center: { textAlign: "center" },
-  match: { outlineWidth: 2, outlineColor: MatterColors.blue, outlineOffset: 3 },
+  match: { outlineWidth: 2, outlineColor: MatterColors.ink, outlineOffset: 3 },
   userRow: { alignItems: "flex-end", gap: 4 },
   userMenu: { maxWidth: "82%" },
   afterFiles: { marginTop: 4 },

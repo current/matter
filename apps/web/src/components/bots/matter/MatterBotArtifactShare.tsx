@@ -1,14 +1,16 @@
 import { celebrateBot } from "./matterBotAvatarDriver";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { hostedFailureText, shareLinkHost } from "@t3tools/client-runtime/matter/share-hosting";
 import {
   AuthAccessWriteScope,
+  type MatterArtifactLinkHost,
   type MatterBotArtifact,
   type MatterBotArtifactDetail,
 } from "@t3tools/contracts";
 import { isPrivateArtifactShareOrigin } from "@t3tools/shared/matterArtifactLinks";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
   CopyIcon,
@@ -43,6 +45,13 @@ import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
 import { CopyArtifactLink, SlugField } from "../../artifacts/ArtifactLinkFields";
 import { artifactSlug, artifactLink } from "../../artifacts/artifactLinks";
+import {
+  HostedStorageNote,
+  hostedPreview,
+  ShareHostField,
+  ShareSignIn,
+  SignInButton,
+} from "../../artifacts/ShareHost.matter";
 import { ShareNeedsAddress } from "../../artifacts/ShareNeedsAddress.matter";
 import { useEnvironmentScopeDenied } from "../../../state/session";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
@@ -281,6 +290,7 @@ interface ShareProps {
 
 function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps) {
   const gt = useGT();
+  const m = useMessages();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [reload, setReload] = useState(0);
   const status = useMatterBotsQuery(
@@ -305,17 +315,32 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const detailsId = useId();
   const share = status.data?.share;
   const canFollowLatest = status.data?.canFollowLatest === true;
-  const origin = domain ?? artifactShareOrigin(config.baseUrl);
+  const [picked, setPicked] = useState<MatterArtifactLinkHost | null>(null);
+  const hosting = status.data?.hosting;
+  const linkHost = shareLinkHost(hosting, picked, share);
+  const hosted = linkHost === "matter" ? hosting : undefined;
+  const needsSignIn = hosted?.signedIn === false;
+  const ownOrigin = domain ?? artifactShareOrigin(config.baseUrl);
+  const origin = hosted?.origin ?? ownOrigin;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
-  const activeUrl = share?.slug && origin ? artifactLink(origin, domain, share.slug) : url;
-  const canCreate = origin && !blocked && !denied && !(bound && lacksAccess);
+  const activeUrl = share?.hosted
+    ? (share.url ?? null)
+    : share?.slug && ownOrigin
+      ? artifactLink(ownOrigin, domain, share.slug)
+      : url;
+  const mayShare = !blocked && !denied && !(bound && lacksAccess);
+  const canCreate = origin && !needsSignIn && mayShare;
+  // Edits to a link already on the page host need the account too.
+  const canUpdate = mayShare && (share?.hosted ? hosting?.signedIn !== false : ownOrigin !== null);
+  const signedIn = () => setReload((n) => n + 1);
   const change = async (action: "create" | "refresh" | "stop") => {
-    if (pending || (action !== "stop" && !canCreate)) return;
+    if (pending) return;
     if (action === "create" && (share || canFollowLatest) && !confirming) {
       setConfirming(true);
       return;
     }
+    if ((action === "create" && !canCreate) || (action === "refresh" && !canUpdate)) return;
     setPending(true);
     setMessage(null);
     setConflict(false);
@@ -327,7 +352,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
       } else if (action === "stop") {
         await matterBotArtifactsApi.stopSharing(config, botId, current.id);
         setDraft(null);
-        status.setData({ share: null, canFollowLatest });
+        status.setData({ share: null, canFollowLatest, hosting });
       } else {
         const created = await matterBotArtifactsApi.createShare(
           config,
@@ -336,8 +361,9 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
           canFollowLatest,
           slug ?? undefined,
           domain,
+          hosted?.origin ?? null,
         );
-        status.setData({ share: created.share, canFollowLatest });
+        status.setData({ share: created.share, canFollowLatest, hosting });
         setDraft(null);
         setUrl(created.url);
         celebrateBot(botId);
@@ -355,7 +381,8 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         setMessage(
           artifactErrorCode(cause) === "disabled"
             ? gt`Link sharing is disabled.`
-            : gt`Couldn’t update sharing. Check the link status and try again.`,
+            : (hostedFailureText(artifactErrorCode(cause), action === "stop" ? "end" : action, m) ??
+                gt`Couldn’t update sharing. Check the link status and try again.`),
         );
       }
       setReload((n) => n + 1);
@@ -395,7 +422,18 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
           >{gt`Expires ${{ date: formatDateTimeTimestamp(share.expiresAt, timestampFormat) }}`}</time>
         </div>
       ) : null}
-      {!origin ? (
+      {hosting && mayShare && (!share || confirming) ? (
+        <ShareHostField
+          hosting={hosting}
+          value={linkHost}
+          disabled={pending}
+          onChange={(next) => {
+            setPicked(next);
+            setConflict(false);
+          }}
+        />
+      ) : null}
+      {!hosting && !origin ? (
         <ShareNeedsAddress environmentId={hostId} />
       ) : denied || (bound && lacksAccess) ? (
         <p role="alert">
@@ -406,12 +444,16 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
       ) : activeUrl && !confirming ? (
         <>
           <CopyArtifactLink key={activeUrl} url={activeUrl} />
-          {!share?.slug ? (
+          {!share?.slug && !share?.hosted ? (
             <p>
               <T>This is the only time you can copy this link.</T>
             </p>
           ) : null}
         </>
+      ) : hosted && needsSignIn && (!share || confirming) ? (
+        <ShareSignIn origin={hosted.origin} environmentId={hostId} onSignedIn={signedIn} />
+      ) : !origin ? (
+        <ShareNeedsAddress environmentId={hostId} />
       ) : !share || confirming ? (
         <div className="flex flex-col gap-2">
           <p className="font-medium text-foreground">
@@ -431,9 +473,10 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             }}
             disabled={pending}
             conflict={conflict}
+            preview={hosted ? hostedPreview(hosted.origin) : undefined}
           />
           <div id={detailsId} role="status" className="flex flex-col gap-1 wrap-anywhere">
-            {share && (!slug || slug !== share.slug) ? (
+            {share && (!slug || slug !== share.slug || !hosted !== !share.hosted) ? (
               <p>
                 <T>The old link will stop working.</T>
               </p>
@@ -454,6 +497,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             ) : (
               <p>{gt`Anyone with the link can view this version if they can reach ${{ host: new URL(origin).host }}. Later edits stay private.`}</p>
             )}
+            {hosted ? <HostedStorageNote origin={hosted.origin} /> : null}
           </div>
         </div>
       ) : null}
@@ -478,12 +522,15 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
               <T>Cancel</T>
             </Button>
           ) : null}
-          {canCreate && !confirming && share && share.version < current.version ? (
+          {!canUpdate && mayShare && share?.hosted && share.version < current.version && hostId ? (
+            <SignInButton environmentId={hostId} onSignedIn={signedIn} />
+          ) : null}
+          {canUpdate && !confirming && share && share.version < current.version ? (
             <Button size="compact" disabled={pending} onClick={() => void change("refresh")}>
               {gt`Update link`}
             </Button>
           ) : null}
-          {canCreate ? (
+          {canCreate || (hosting && mayShare && share && !confirming) ? (
             <Button
               size="compact"
               disabled={pending || slug === null || conflict}

@@ -110,7 +110,9 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number) {
         runOnUISync(() => {
           "worklet";
           requestAnimationFrame(() => {
-            if (taps.get() !== myTap) return;
+            // This tap's own count can still be on its way here, as when the thread mounts a
+            // launch's chat, so only a later one stops it.
+            if (taps.get() > myTap) return;
             offset.set(tapSettle(target, reducedMotion, done));
           });
         }),

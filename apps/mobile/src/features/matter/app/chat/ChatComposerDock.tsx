@@ -3,6 +3,7 @@ import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
+import { acknowledgedThreadMessagesAtom } from "../../../../state/acknowledged-thread-messages";
 import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
 import { useChatCreationDetail } from "./chatCreation";
 import { QueuedPreview } from "./QueuedPreview";
@@ -12,7 +13,11 @@ import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerL
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  isProviderNativeSubagentThread,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
@@ -52,6 +57,7 @@ import { useMissingWorkspace } from "../../../threads/useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
+import { ComposerFold } from "../composer/ComposerFold";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
@@ -66,6 +72,7 @@ import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { BotWorkingRow } from "./cards/AiStatusRow";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
+import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
 
@@ -75,15 +82,28 @@ function QueuedMessage({ thread, busy }: { thread: ScopedThreadRef; busy: boolea
   const queue = useAtomValue(
     detailRef ? environmentThreadDetails.queueWorkflowAtom(detailRef) : NO_QUEUE,
   );
-  const pending = useThreadOutboxMessages()[
-    scopedThreadKey(thread.environmentId, thread.threadId)
-  ]?.find((message) => isQueuedChatSend(busy, message.dispatchMode));
+  const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
+  const outbox = useThreadOutboxMessages()[threadKey] ?? [];
+  // Acknowledged messages stay listed until the thread catches up with them.
+  const acknowledged = useAtomValue(acknowledgedThreadMessagesAtom).filter(
+    (message) => scopedThreadKey(message.environmentId, message.threadId) === threadKey,
+  );
+  const pending = [...acknowledged, ...outbox].find((message) =>
+    isQueuedChatSend(busy, message.dispatchMode),
+  );
   const first = queue?.queuedRuns[0];
-  if (first)
-    return (
-      <QueuedPreview text={first.text} onPress={() => navigation.navigate("ThreadQueue", thread)} />
-    );
-  return pending ? <QueuedPreview text={pending.text} /> : null;
+  const text = first?.text ?? pending?.text ?? null;
+  // Kept while the line folds away, so it never folds empty.
+  const [shown, setShown] = useState(text);
+  if (text !== null && text !== shown) setShown(text);
+  return (
+    <ComposerFold open={text !== null} anchor="bottom">
+      <QueuedPreview
+        text={text ?? shown ?? ""}
+        onPress={first ? () => navigation.navigate("ThreadQueue", thread) : undefined}
+      />
+    </ComposerFold>
+  );
 }
 
 /** Each chat's dock height when it last laid out, and the bare composer's, kept for its next open. */
@@ -212,6 +232,7 @@ export function ChatComposerDock(props: {
   const questionHasExit =
     pendingRequests === null ? shellAwaitsQuestion(shell) : questionHidesComposer(activeUserInput);
   const composerHidden = questionHasExit || handedOff;
+  const subagent = isProviderNativeSubagentThread(shell.source);
 
   const stopThread = () => {
     const runId = threadRuntimeHasInterruptibleRun(shell.runtime)
@@ -374,20 +395,24 @@ export function ChatComposerDock(props: {
           <View
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
-              if (!composerHidden && pad === 0 && !bot?.direct)
+              if (!composerHidden && !subagent && pad === 0 && !bot?.direct)
                 composerHeight = event.nativeEvent.layout.height;
             }}
           >
-            {workRoom ? <StageComposerFade /> : null}
+            {workRoom ? <StageComposerFade /> : <KeyboardGapFade progress={keyboard.progress} />}
             <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
-              <MatterChatComposer
-                paneKey={props.pane + ":" + threadKey}
-                environmentId={thread.environmentId}
-                threadId={thread.threadId}
-                readOnly={!canOperateThread}
-                hidden={composerHidden}
-                grow={pad > 0}
-              />
+              {subagent ? (
+                <SubagentBar thread={thread} shell={shell} providers={serverConfig?.providers} />
+              ) : (
+                <MatterChatComposer
+                  paneKey={props.pane + ":" + threadKey}
+                  environmentId={thread.environmentId}
+                  threadId={thread.threadId}
+                  readOnly={!canOperateThread}
+                  hidden={composerHidden}
+                  grow={pad > 0}
+                />
+              )}
             </View>
           </View>
           {questionHasExit && !handedOff ? (
@@ -401,6 +426,8 @@ export function ChatComposerDock(props: {
   );
 }
 
+/** How softly words end behind the card. */
+const GAP_FADE = 24;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 
@@ -426,7 +453,31 @@ function StageComposerFade() {
   );
 }
 
+/**
+ * Over the keyboard, words scrolling under the card end behind it rather than showing again in the
+ * gap below it and through the keys.
+ */
+function KeyboardGapFade(props: { readonly progress: SharedValue<number> }) {
+  const { rgb } = useChatGround();
+  const style = useAnimatedStyle(() => ({ opacity: props.progress.get() }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, styles.keyboardGap, style]}
+    >
+      <View
+        style={{
+          height: GAP_FADE,
+          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${rgb}, 0), rgb(${rgb}))`,
+        }}
+      />
+      <View style={[styles.grow, { backgroundColor: `rgb(${rgb})` }]} />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  keyboardGap: { top: "40%", bottom: -UNDER_KEYBOARD },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   grow: { flexGrow: 1 },

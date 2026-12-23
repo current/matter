@@ -1,5 +1,5 @@
 import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
-import type { ResponseContextRecord } from "@t3tools/contracts";
+import { PROVIDER_DISPLAY_NAMES, type ResponseContextRecord } from "@t3tools/contracts";
 import { BlurView } from "expo-blur";
 import { useGT } from "gt-react-native";
 import { use, useState } from "react";
@@ -28,9 +28,13 @@ import { scheduleOnRN } from "react-native-worklets";
 import {
   clearMatterReply,
   jumpToMatterReplyTarget,
+  matterReplySource,
   useMatterReply,
 } from "../../replies/matterReplies";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
+import { MOBILE_MONO_FONT_FAMILIES } from "../../../../lib/fontFamilies";
+import { useQuietThreadShell } from "../../../../state/entities";
+import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { selectionHaptic } from "../ui/haptics";
@@ -38,7 +42,13 @@ import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace, useLayoutMargin, useMatterTintBubble } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useLayoutMargin,
+  useMatterFillInk,
+  useMatterTintFill,
+} from "../ui/tokens";
 import {
   BOT_BUBBLE_INSET_X,
   BOT_BUBBLE_INSET_Y,
@@ -49,7 +59,7 @@ import {
   BOT_BUBBLE,
 } from "./bot/BotChatContext";
 import { BUBBLE_COLOR } from "./chatColors";
-import { focusedReplyText } from "./chatFocusedReplyLogic";
+import { replyQuoteBlocks } from "./chatReplyQuote";
 
 const REPLY_EASE = Easing.out(Easing.cubic);
 const BACKDROP_IN = FadeIn.duration(200).easing(REPLY_EASE).reduceMotion(ReduceMotion.Never);
@@ -65,7 +75,6 @@ const CLOSE_CIRCLE = 32;
  * mode, matching iOS Messages. Tapping anywhere on the blurred backdrop cancels the reply.
  */
 export function ChatFocusedReplyBackdrop(props: { readonly threadKey: string }) {
-  const gt = useGT();
   const reply = useMatterReply(props.threadKey);
   const dark = useColorScheme() === "dark";
   const reduced = useReducedMotion();
@@ -82,8 +91,10 @@ export function ChatFocusedReplyBackdrop(props: { readonly threadKey: string }) 
         style={StyleSheet.absoluteFill}
       />
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`Cancel reply`}
+        // VoiceOver cancels with the quote's own button.
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         onPress={() => {
           selectionHaptic();
           clearMatterReply(props.threadKey);
@@ -121,7 +132,8 @@ function FocusedReplyBody(props: {
   const bot = useBotChat();
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const botAccent = useBotChatAccent();
-  const tintBubble = useMatterTintBubble();
+  const tintBubble = useMatterTintFill();
+  const tintBubbleInk = useMatterFillInk();
   const sentPreference = useSentBubbleColor();
   const reduced = useReducedMotion();
   const parentOpaque = use(GlassOpaqueContext);
@@ -141,12 +153,25 @@ function FocusedReplyBody(props: {
   const subagentTitles = record.subagents?.length
     ? record.subagents.map((subagent) => subagent.title).join(", ")
     : null;
-  const heading = subagentTitles
-    ? gt`Replying to ${{ titles: subagentTitles }}`
+  const { environmentId, threadId } = record.citation;
+  const instanceId = useQuietThreadShell({ environmentId, threadId })?.source.modelSelection
+    .instanceId;
+  const provider = useRemoteEnvironmentRuntime(environmentId)?.serverConfig?.providers.find(
+    (candidate) => candidate.instanceId === instanceId,
+  );
+  const author =
+    subagentTitles ??
+    (isUser
+      ? null
+      : (bot?.name ??
+        (provider && (PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.displayName))));
+  const heading = author
+    ? gt`Replying to ${{ titles: author }}`
     : isUser
       ? gt`Replying to yourself`
-      : gt`Replying to Assistant`;
-  const bodyText = focusedReplyText(record);
+      : gt`Replying to assistant`;
+  const quote = replyQuoteBlocks(matterReplySource(record));
+  const blocks = quote.length > 0 ? quote : [{ kind: "text" as const, text: record.label }];
 
   const userFill = isUser
     ? (sentPreference ?? botAccent?.bubble ?? (bot !== null ? tintBubble : null))
@@ -154,7 +179,7 @@ function FocusedReplyBody(props: {
   const userInk = isUser
     ? sentPreference !== null
       ? MatterColors.white
-      : (botAccent?.ink ?? (bot !== null ? MatterColors.white : null))
+      : (botAccent?.ink ?? (bot !== null ? tintBubbleInk : null))
     : null;
   const maxBubbleHeight = Math.max(88, Math.min(220, Math.round(windowHeight * 0.28)));
   const fontSize = Math.round((bot?.direct ? 15 : 17) * scale);
@@ -171,7 +196,7 @@ function FocusedReplyBody(props: {
         <View style={styles.headerRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt`${{ heading }}: ${{ excerpt: bodyText }}`}
+            accessibilityLabel={gt`${{ heading }}: ${{ excerpt: blocks.map((block) => block.text).join("\n") }}`}
             accessibilityHint={gt`Shows the message in the chat`}
             onPress={() => {
               selectionHaptic();
@@ -223,16 +248,27 @@ function FocusedReplyBody(props: {
             keyboardShouldPersistTaps="always"
             style={styles.scroll}
           >
-            <Text
-              style={[
-                styles.bubbleText,
-                { fontSize, lineHeight, fontFamily },
-                bot?.direct && !isUser ? { color: BOT_BUBBLE[scheme].ink } : null,
-                userInk !== null ? { color: userInk } : null,
-              ]}
-            >
-              {bodyText}
-            </Text>
+            {blocks.map((block, index) => (
+              <Text
+                // oxlint-disable-next-line react/no-array-index-key -- a quote's blocks never reorder and two may read alike
+                key={index}
+                style={[
+                  styles.bubbleText,
+                  block.kind === "code"
+                    ? {
+                        fontFamily: MOBILE_MONO_FONT_FAMILIES.system,
+                        fontSize: Math.round(13 * Math.min(scale, 1.6)),
+                        lineHeight: Math.round(18 * Math.min(scale, 1.6)),
+                      }
+                    : { fontSize, lineHeight, fontFamily },
+                  index > 0 ? styles.nextBlock : null,
+                  bot?.direct && !isUser ? { color: BOT_BUBBLE[scheme].ink } : null,
+                  userInk !== null ? { color: userInk } : null,
+                ]}
+              >
+                {block.text}
+              </Text>
+            ))}
           </ScrollView>
         </View>
       </GlassOpaqueContext>
@@ -297,4 +333,5 @@ const styles = StyleSheet.create({
   // A growing scroll view fills its parent up to `maxHeight` however short the words are.
   scroll: { flexGrow: 0 },
   bubbleText: { color: MatterColors.label },
+  nextBlock: { marginTop: 8 },
 });

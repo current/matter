@@ -52,6 +52,8 @@ export function classifyTransportFailure(cause: unknown): RelayEnvironmentEndpoi
     current = current.cause;
   }
   const text = parts.join(" ");
+  // standalone/tunnelDns.ts: the relay freed this computer's record while it was away.
+  if (text.includes("ETUNNELUNPUBLISHED")) return "tunnel_down";
   if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|\bDNS\b/i.test(text)) return "dns";
   if (/ECONNREFUSED|refused/i.test(text)) return "refused";
   if (/CERT|\bTLS\b|\bSSL\b|certificate/i.test(text)) return "tls";

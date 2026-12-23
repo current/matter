@@ -189,7 +189,13 @@ export type VoiceRuntimeEvent = (
       readonly type: "latency";
       readonly turn: { readonly endToAudibleMs: number | null; readonly model: string | null };
     }
-  | { readonly type: "error"; readonly message: string; readonly fatal?: boolean }
+  | {
+      readonly type: "error";
+      readonly message: string;
+      readonly fatal?: boolean;
+      /** The host ended a session nobody spoke in; nothing failed. */
+      readonly code?: "idle";
+    }
   | { readonly type: "system"; readonly kind: "interrupted" | "resumable" | "ended" }
   | {
       readonly type: "route";
@@ -743,6 +749,7 @@ export function reduceVoiceRuntime(
         },
       };
     case "error":
+      if (event.code === "idle") return pauseVoiceRuntime(state, "idle");
       if (event.fatal === true) {
         return {
           ...state,

@@ -2,6 +2,7 @@ import {
   MatterChatArtifact,
   MatterChatArtifactDetail,
   MatterChatArtifactShare,
+  MatterChatArtifactShareStatus,
   type MatterChatArtifactCreateRequest,
   type MatterChatArtifactUpdateRequest,
   type MatterChatArtifactShareRequest,
@@ -23,13 +24,15 @@ import { botComputerOrigin, matterBotsDownload, matterBotsRequest } from "./matt
 
 const isList = Schema.is(Schema.Struct({ artifacts: Schema.Array(MatterChatArtifact) }));
 const isDetail = Schema.is(Schema.Struct({ artifact: MatterChatArtifactDetail }));
-const isStatus = Schema.is(Schema.Struct({ share: Schema.NullOr(MatterChatArtifactShare) }));
+const isStatus = Schema.is(MatterChatArtifactShareStatus);
 const isShare = Schema.is(MatterChatArtifactShare);
 const isOk = Schema.is(Schema.Struct({ ok: Schema.Literal(true) }));
 
 function link(share: MatterChatArtifactShare, origin: string | null, customDomain: string | null) {
   const slug = share.slug ?? undefined;
   if (slug !== undefined && parseArtifactSlug(slug) !== slug) throw new ArtifactsUnavailable();
+  const { version, followLatest, expiresAt } = share;
+  if (share.hosted) return { url: share.url, slug, version, followLatest, expiresAt, hosted: true };
   const tokenPath = "/a/t/" + share.token;
   const canonical = artifactShareOrigin(share.url);
   const base =
@@ -44,9 +47,10 @@ function link(share: MatterChatArtifactShare, origin: string | null, customDomai
   return {
     url,
     slug,
-    version: share.version,
-    followLatest: share.followLatest,
-    expiresAt: share.expiresAt,
+    version,
+    followLatest,
+    expiresAt,
+    hosted: false,
   };
 }
 
@@ -139,6 +143,7 @@ export function chatArtifacts({ environmentId, threadId }: ScopedThreadRef) {
       if (!isStatus(reply)) throw new ArtifactsUnavailable();
       return {
         canFollowLatest: true,
+        ...(reply.hosting ? { hosting: reply.hosting } : {}),
         share: reply.share && link(reply.share, origin, customDomain),
       };
     },
@@ -147,10 +152,11 @@ export function chatArtifacts({ environmentId, threadId }: ScopedThreadRef) {
       expectedVersion: number,
       origin: string | null,
       followLatest: boolean,
-      options: { slug: string | undefined; customDomain: string | null },
+      options: { slug: string | undefined; customDomain: string | null; hosted?: boolean },
     ) {
-      const { slug, customDomain } = options;
+      const { slug, customDomain, hosted = false } = options;
       if (
+        !hosted &&
         !customDomain &&
         (!origin || artifactShareOrigin(botComputerOrigin(environmentId)) !== origin)
       )
@@ -159,6 +165,7 @@ export function chatArtifacts({ environmentId, threadId }: ScopedThreadRef) {
         expectedVersion,
         followLatest,
         ...(slug ? { slug } : {}),
+        ...(hosted ? { host: "matter" as const } : {}),
       };
       const reply = await request({ method: "POST", path: item(id) + "/share", body });
       if (
@@ -166,6 +173,7 @@ export function chatArtifacts({ environmentId, threadId }: ScopedThreadRef) {
         reply.version !== expectedVersion ||
         reply.followLatest !== followLatest ||
         reply.slug !== (slug ?? null) ||
+        (reply.hosted === true) !== hosted ||
         !reply.expiresAt
       )
         throw new ArtifactsUnavailable();

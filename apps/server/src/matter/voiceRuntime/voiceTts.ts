@@ -1,5 +1,7 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-random -- Real-time socket client at the adapter boundary, driven by callbacks.
 
+import { elevenLabsProblem } from "./voiceProblems.ts";
+
 // ElevenLabs v4 Turbo over the Text to Dialogue WebSocket: 136/199 ms warm first audio in the
 // Phase 1 bench, against 553 ms for the old whole-sentence HTTP path. One voice per socket, and a
 // socket takes about 220 ms to open, so a session reuses a clean persistent socket across turns
@@ -18,7 +20,11 @@ interface DialogueSocket {
   dead: boolean;
 }
 
-function openDialogueSocket(apiKey: string, voiceId: string): DialogueSocket {
+function openDialogueSocket(
+  apiKey: string,
+  voiceId: string,
+  onProblem: (problem: string) => void,
+): DialogueSocket {
   const socket = new WebSocket(DIALOGUE_URL);
   const ready = Promise.withResolvers<number>();
   void ready.promise.catch(() => undefined);
@@ -60,12 +66,17 @@ function openDialogueSocket(apiKey: string, voiceId: string): DialogueSocket {
     }
   });
   socket.addEventListener("error", entry.fail);
-  socket.addEventListener("close", entry.fail);
+  const refused = (detail: unknown) => {
+    const problem = entry.dead ? null : elevenLabsProblem(String(detail));
+    entry.fail();
+    if (problem) onProblem(problem);
+  };
+  socket.addEventListener("close", (event) => refused(event.reason));
   socket.addEventListener("message", (message) => {
     if (entry.dead || typeof message.data !== "string") return;
     try {
       const data = JSON.parse(message.data);
-      if (data.error) return entry.fail();
+      if (data.error) return refused(`${JSON.stringify(data.error)} ${data.message ?? ""}`);
       if (typeof data.audio === "string" && data.audio) {
         const pcm = Buffer.from(data.audio, "base64");
         if (!pcm.length || pcm.length % 2) return entry.fail();
@@ -96,8 +107,19 @@ export interface VoiceTtsPool {
   close(): void;
 }
 
-export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPool {
+export function createVoiceTtsPool(
+  apiKey: string,
+  voiceId: string,
+  /** The account can't speak at all: a refused key, no credit or a voice that is gone. */
+  onProblem: (problem: string) => void = () => undefined,
+): VoiceTtsPool {
   let closed = false;
+  const open = () =>
+    openDialogueSocket(apiKey, voiceId, (problem) => {
+      if (closed) return;
+      failures = 6;
+      onProblem(problem);
+    });
   let persistent: DialogueSocket | null = null;
   const warm: DialogueSocket[] = [];
   const borrowers = new Set<() => void>();
@@ -117,7 +139,7 @@ export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPoo
     if (closed || retry || failures >= 6) return;
     const target = persistent || borrowers.size > 0 ? 1 : 2;
     while (warm.length < target) {
-      const entry = openDialogueSocket(apiKey, voiceId);
+      const entry = open();
       warm.push(entry);
       entry.onFailure = () => {
         const index = warm.indexOf(entry);
@@ -208,7 +230,7 @@ export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPoo
         }
       };
       const borrow = () => {
-        const socket = persistent ?? warm.shift() ?? openDialogueSocket(apiKey, voiceId);
+        const socket = persistent ?? warm.shift() ?? open();
         if (socket === persistent) persistent = null;
         entry = socket;
         socket.onFailure = () => {

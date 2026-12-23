@@ -39,3 +39,18 @@ export function chatHeaderEdgeFallbackGradient(rgb: string, appearance: "light" 
   ];
   return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
+
+/**
+ * The page's colour over the blurred words behind a bar's own title and subtitle, which no glass
+ * separates from the chat. It holds to the foot of the subtitle and is gone where the edge ends.
+ */
+export function chatHeaderTitleVeil(rgb: string, barHeight: number): string {
+  const stops = [
+    `rgba(${rgb}, 0.95) 0px`,
+    `rgba(${rgb}, 0.93) ${barHeight - 12}px`,
+    `rgba(${rgb}, 0.7) ${barHeight - 3}px`,
+    `rgba(${rgb}, 0.22) ${barHeight + 8}px`,
+    `rgba(${rgb}, 0) ${barHeight + TOP_EDGE_BLUR_TAIL}px`,
+  ];
+  return `linear-gradient(to bottom, ${stops.join(", ")})`;
+}

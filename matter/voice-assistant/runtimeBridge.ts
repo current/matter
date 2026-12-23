@@ -125,7 +125,9 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
   let hotkey: VoiceHotkeyMode = options.hotkey ?? "right-option";
   // A replay of real reply-audio arrivals stalled no turn at 80 ms (5% of turns at 0 ms).
   const prebufferMs = options.prebufferMs ?? 80;
-  let echoTailMs = 600;
+  // The room still holds a reply's sound after it ends: this long, plus what the devices add.
+  let outputLatencyMs = 0;
+  let inputLatencyMs = 0;
   let reportsProcessing = false;
   let apps: ReadonlyArray<string> = [];
   let helper: VoiceHelperProcess | null = null;
@@ -205,7 +207,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
   };
   const finishPlayback = (current: Session) => {
     restore(current);
-    if (current.playing) current.tailUntil = performance.now() + echoTailMs;
+    if (current.playing)
+      current.tailUntil = performance.now() + 600 + Math.max(0, outputLatencyMs + inputLatencyMs);
     current.playing = 0;
   };
   const gated = (current: Session) =>
@@ -216,7 +219,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       case "hello":
         apps = event.apps;
         reportsProcessing = "reportsProcessing" in event && event.reportsProcessing === true;
-        echoTailMs = 600 + Math.max(0, event.outputLatencyMs + event.inputLatencyMs);
+        outputLatencyMs = event.outputLatencyMs;
+        inputLatencyMs = event.inputLatencyMs;
         log("voice helper ready", {
           version: event.version,
           hotkey: event.hotkey,
@@ -316,8 +320,11 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
           return;
         if ((event.event === "drained" || event.event === "flushed") && session.playing === turnId)
           finishPlayback(session);
-        if (event.event === "started" && event.audibleAt !== undefined)
+        if (event.event === "started" && event.audibleAt !== undefined) {
           session.audibleAt.set(turnId, event.audibleAt);
+          // Measured again whenever the output changes, as when AirPods connect.
+          outputLatencyMs = event.audibleAt - event.at;
+        }
         if (event.event === "stalled")
           log("voice playback stalled", { turnId, stallMs: event.stallMs });
         if (
@@ -715,7 +722,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       }
       case "error":
         log("voice runtime error", { message: message.message, fatal: message.fatal === true });
-        emit({ type: "error", message: message.message });
+        if (message.code === "idle") emit({ type: "ended" });
+        else emit({ type: "error", message: message.message, fatal: message.fatal || !!global });
         if (message.fatal || global) stop();
         return;
     }
@@ -774,7 +782,13 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       }
       current.timeout = setTimeout(() => {
         if (session === current) {
-          emit({ type: "error", message: "The voice server did not respond." });
+          emit({
+            type: "error",
+            message:
+              current.micReadyMs === null && current.startWhenReady
+                ? "The microphone isn't responding. Check the input in Sound settings."
+                : "The voice server did not respond.",
+          });
           stop();
         }
       }, 10000);

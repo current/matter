@@ -42,7 +42,7 @@ struct VoiceLiveActivity: Widget {
         .activityBackgroundTint(nil)
         .activitySystemActionForegroundColor(.primary)
     } dynamicIsland: { context in
-      let state = context.state
+      let state = context.shownState
       return DynamicIsland {
         // Beside the camera on other iPhones, so the region is about 130pt wide on every model.
         DynamicIslandExpandedRegion(.leading) {
@@ -53,9 +53,11 @@ struct VoiceLiveActivity: Widget {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-              VoiceElapsed(startedAt: context.attributes.startedAt)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+              if !context.isStale {
+                VoiceElapsed(startedAt: context.attributes.startedAt)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           }
@@ -63,7 +65,7 @@ struct VoiceLiveActivity: Widget {
         }
         DynamicIslandExpandedRegion(.trailing) {
           HStack(spacing: 10) {
-            VoiceMuteButton(muted: state.muted, size: 44)
+            if !context.isStale { VoiceMuteButton(muted: state.muted, size: 44) }
             VoiceEndButton(size: 44)
           }
           .frame(maxWidth: .infinity, alignment: .trailing)
@@ -79,7 +81,9 @@ struct VoiceLiveActivity: Widget {
           .accessibilityHidden(false)
           .accessibilityLabel(Text("Voice Mode, \(state.label)"))
       } compactTrailing: {
-        VoiceCompactTrailing(state: state, startedAt: context.attributes.startedAt)
+        if !context.isStale {
+          VoiceCompactTrailing(state: state, startedAt: context.attributes.startedAt)
+        }
       } minimal: {
         VoiceOrbGlyph(state: state, size: 22)
           .accessibilityHidden(false)
@@ -90,11 +94,20 @@ struct VoiceLiveActivity: Widget {
   }
 }
 
+private extension ActivityViewContext<MatterVoiceAttributes> {
+  /// What to draw: the app's last word, or once that is stale only that Voice Mode stands still.
+  var shownState: MatterVoiceAttributes.ContentState {
+    guard isStale else { return state }
+    return .init(
+      phase: "paused", label: String(localized: "Voice Mode"), caption: "", captionIsYours: false, muted: false)
+  }
+}
+
 private struct VoiceLockScreenView: View {
   let context: ActivityViewContext<MatterVoiceAttributes>
 
   var body: some View {
-    let state = context.state
+    let state = context.shownState
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 12) {
         VoiceOrbGlyph(state: state, size: 44, marksMute: false)
@@ -103,17 +116,19 @@ private struct VoiceLockScreenView: View {
             .font(.headline)
             .lineLimit(1)
           // A system timer takes all the width it is offered, so the name keeps its own first.
-          HStack(spacing: 4) {
-            Text("Voice Mode").fixedSize()
-            Text(verbatim: "·").fixedSize()
-            VoiceElapsed(startedAt: context.attributes.startedAt)
+          if !context.isStale {
+            HStack(spacing: 4) {
+              Text("Voice Mode").fixedSize()
+              Text(verbatim: "·").fixedSize()
+              VoiceElapsed(startedAt: context.attributes.startedAt)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
           }
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
         }
         Spacer(minLength: 8)
-        VoiceMuteButton(muted: state.muted, size: 44)
+        if !context.isStale { VoiceMuteButton(muted: state.muted, size: 44) }
         VoiceEndButton(size: 44)
       }
       VoiceCaption(state: state, font: .body)

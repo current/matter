@@ -3,7 +3,7 @@ import { Pressable, View } from "react-native";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
 
-export function QueuedPreview(props: { text: string; onPress?: () => void }) {
+export function QueuedPreview(props: { text: string; onPress?: (() => void) | undefined }) {
   const gt = useGT();
   const margin = useLayoutMargin();
   const line = (

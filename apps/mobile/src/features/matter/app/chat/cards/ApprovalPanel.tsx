@@ -18,6 +18,7 @@ import { MText } from "../../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTintFill,
   useMatterTintOnFill,
@@ -36,7 +37,7 @@ const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 
 /**
  * An agent asking to go ahead. The ask, what it would run or touch, then the answers: Deny and
- * Allow side by side, or the provider's options stacked and numbered when there are more.
+ * Allow side by side, or the provider's options stacked when there are more.
  */
 export function ApprovalPanel(props: {
   readonly approval: ThreadPendingApproval;
@@ -193,7 +194,7 @@ export function ApprovalPanel(props: {
             <ApprovalButton
               key={option.decision}
               option={option}
-              number={index + 1}
+              stacked
               role={isRefusalDecision(option.decision) ? "deny" : index === 0 ? "allow" : "other"}
               disabled={disabled}
               responding={props.responding === option.decision}
@@ -221,7 +222,8 @@ export function ApprovalPanel(props: {
 function ApprovalButton(props: {
   readonly option: ProviderApprovalOption;
   readonly role: "allow" | "deny" | "other";
-  readonly number?: number;
+  /** One of a column of answers, each the card's width. */
+  readonly stacked?: boolean;
   readonly disabled: boolean;
   readonly responding: boolean;
   readonly sent: boolean;
@@ -230,9 +232,10 @@ function ApprovalButton(props: {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   const fill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const tintOnFill = useMatterTintOnFill();
   const filled = props.role === "allow";
-  const ink = filled ? MatterColors.white : props.role === "deny" ? MatterColors.red : tintOnFill;
+  const ink = filled ? fillInk : props.role === "deny" ? MatterColors.red : tintOnFill;
   return (
     <Pressable
       accessibilityRole="button"
@@ -248,16 +251,11 @@ function ApprovalButton(props: {
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.button,
-        props.number === undefined ? styles.buttonFlex : null,
+        props.stacked ? null : styles.buttonFlex,
         { backgroundColor: filled ? fill : MatterColors.fill },
         { opacity: props.disabled && !props.responding && !props.sent ? 0.45 : pressed ? 0.7 : 1 },
       ]}
     >
-      {props.number !== undefined ? (
-        <MText variant="subheadline" tabular style={[styles.number, { color: ink, opacity: 0.6 }]}>
-          {props.number}
-        </MText>
-      ) : null}
       {props.responding ? (
         <ActivityIndicator color={ink} />
       ) : props.sent ? (
@@ -276,7 +274,7 @@ function ApprovalButton(props: {
         <MText
           variant="body"
           weight="600"
-          align={props.number === undefined ? "center" : "left"}
+          align="center"
           style={[styles.buttonLabel, { color: ink }]}
         >
           {props.option.label}
@@ -335,7 +333,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   buttonFlex: { flexGrow: 1, flexBasis: 120 },
-  number: { minWidth: 16, textAlign: "center" },
   sent: { flexDirection: "row", alignItems: "center", gap: 6 },
   buttonLabel: { flexShrink: 1, flexGrow: 1 },
 });

@@ -1,8 +1,5 @@
-import {
-  ARTIFACT_MEDIA_POLICY,
-  buildReaderArtifactDocument,
-  cspHash,
-} from "@t3tools/shared/matterArtifactDocument";
+import { buildReaderArtifactDocument } from "@t3tools/shared/matterArtifactDocument";
+import { ARTIFACT_MEDIA_POLICY, cspHash } from "@t3tools/shared/matterArtifactFrame";
 import {
   readArtifactPageMessage,
   type ArtifactPageValues,

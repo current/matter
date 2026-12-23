@@ -21,6 +21,7 @@ import * as RelayDb from "../db.ts";
 import * as AccountEmails from "./AccountEmails.ts";
 import * as HeldHooks from "../hooks/HeldHooks.ts";
 import * as HookInbox from "../hooks/HookInbox.ts";
+import * as SharePages from "../matter/SharePages.ts";
 import { unlinkEnvironmentRecord } from "../http/Api.ts";
 import {
   relayAccountDeletions,
@@ -48,6 +49,7 @@ export class AccountDeletionFailed extends Schema.TaggedError<AccountDeletionFai
       "deprovision",
       "delete-rows",
       "unlink-t3chat",
+      "erase-shared-pages",
     ]),
     cause: Schema.Defect(),
   },
@@ -109,6 +111,9 @@ const make = Effect.gen(function* () {
   // unlinkEnvironmentRecord reads these from context; capture them once for the service.
   const unlinkContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof unlinkEnvironmentRecord>>>();
+
+  const shareContext =
+    yield* Effect.context<Effect.Services<ReturnType<typeof SharePages.erase>>>();
 
   const deleteAccount = Effect.fn("relay.account_deletion.delete_account")(function* (input: {
     readonly userId: string;
@@ -262,6 +267,12 @@ const make = Effect.gen(function* () {
         Effect.mapError(fail("unlink-t3chat")),
       );
     }
+
+    // Last: the page host is a service of its own, and while it is down everything else still goes.
+    yield* SharePages.erase(userId).pipe(
+      Effect.provideContext(shareContext),
+      Effect.mapError(fail("erase-shared-pages")),
+    );
   });
 
   const request = Effect.fn("relay.account_deletion.request")(function* (input: {

@@ -38,17 +38,17 @@ import { voiceThreadRelay } from "../voiceThreadRelay";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 
 /**
- * Where an open session stands apart from what the runtime reports: paused by the user, or not
- * listening yet because it is still starting. Muted is neither.
+ * Where an open session stands apart from what the runtime reports: paused, or not listening yet
+ * because it is still starting. Muted wins over both.
  */
 export function voicePresence(
   state: VoiceAssistantStoreState,
   view: VoiceSessionView,
 ): "live" | "paused" | "starting" {
   if (state.voiceInputMissing) return "paused";
+  if (state.muted) return "live";
   if (state.connecting) return "starting";
-  if (state.handsFreeActive || state.muted || view.state !== "listening") return "live";
-  return state.paused ? "paused" : "starting";
+  return state.paused && view.state === "listening" ? "paused" : "live";
 }
 
 /** The session's label, with the two states only the web store knows (Paused, Connecting). */
@@ -70,20 +70,10 @@ export function useVoiceRelayLabel(view: VoiceSessionView, label: string): strin
   const gt = useGT();
   const state = useVoiceAssistantState();
   const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
-  if (
-    view.state === "listening" &&
-    !state.connecting &&
-    !state.paused &&
-    !state.muted &&
-    state.voiceRoute
-  ) {
-    const mode =
-      state.voiceRoute === "live"
-        ? gt`Live`
-        : state.voiceRoute === "clip"
-          ? gt`Voice clips`
-          : gt`Take turns`;
-    return [label, mode].join(" · ");
+  if (view.state === "listening" && !state.connecting && !state.paused && !state.muted) {
+    // Hearing you as you speak, over its own reply too, is what Listening means; less says so.
+    if (state.voiceRoute === "clip") return [label, gt`Voice clips`].join(" · ");
+    if (state.voiceRoute === "takeTurns") return [label, gt`Take turns`].join(" · ");
   }
   if (!relay || view.state !== "thinking") return label;
   if (state.relayStatus === "working") {
@@ -133,6 +123,7 @@ export function useVoiceException(
       action: null,
     };
   }
+  if (state.problem) return { tone: "warning", text: state.problem, action: null };
   // In a bot's Talk, the bot waiting on you says so beside the orb, with what to do.
   const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
   const talk = relay && view.state !== "error" ? relay : null;
@@ -180,7 +171,7 @@ export function useVoiceException(
       return canOpenVoiceMicSettings()
         ? {
             tone: "danger",
-            text: gt`Matter can't use the microphone. Allow it in System Settings.`,
+            text: gt`Allow the microphone for Matter in System Settings.`,
             action: {
               id: "open-mic-settings",
               label: gt({
@@ -190,7 +181,7 @@ export function useVoiceException(
           }
         : {
             tone: "danger",
-            text: gt`Allow the microphone for this site in your browser, then try again.`,
+            text: gt`Allow the microphone for this site in your browser.`,
             action: { id: "retry", label: gt({ context: "verb" })`Try again` },
           };
     case "tool":
@@ -371,16 +362,23 @@ export function useVoiceOverlaySnapshot(): {
   // as the caption above it.
   const text = said && said.trim() === exception?.text.trim() ? "" : said;
   const role = userNewest || !view.assistantCaption ? "user" : "assistant";
+  const orbState = voiceOrbState(view);
   return {
     view,
     snapshot: {
       orbStyle,
-      orbState: voiceOrbState(view),
+      orbState,
       paused: presence === "paused",
       level: view.level,
       label,
       threadTitle: state.scopedThread?.title ?? null,
-      caption: text ? { role, text: captionTail(text) } : null,
+      caption: text
+        ? {
+            role,
+            // Interrupt takes some of the line while a reply is spoken.
+            text: captionTail(text, orbState === "speaking" ? 22 : undefined),
+          }
+        : null,
       muted: state.muted,
       canMute: view.state !== "error" && view.state !== "no-permission",
       exception,

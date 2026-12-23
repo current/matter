@@ -32,6 +32,7 @@ import {
 import * as CloudflareApiPause from "./CloudflareApiPause.ts";
 import * as ManagedEndpointAllocations from "./ManagedEndpointAllocations.ts";
 import * as ManagedEndpointConnectorTokens from "./ManagedEndpointConnectorTokens.ts";
+import * as MatterDnsRecords from "./MatterDnsRecords.ts";
 import * as ManagedTunnelBinding from "./ManagedTunnelBinding.ts";
 import * as ManagedTunnelLimits from "./ManagedTunnelLimits.ts";
 
@@ -54,6 +55,7 @@ const ManagedEndpointProvisioningStage = Schema.Literals([
   "derive-environment-hash",
   "check-tunnel-limit",
   "reserve-allocation",
+  "check-dns-capacity",
   "ensure-tunnel",
   "validate-tunnel-response",
   "record-tunnel",
@@ -325,6 +327,7 @@ interface ManagedEndpointCnameRecordInput {
 
 const ManagedEndpointDnsClientOperation = Schema.Literals([
   "list-records",
+  "read-usage",
   "create-record",
   "update-record",
   "delete-record",
@@ -361,6 +364,13 @@ export class ManagedEndpointDnsClient extends Context.Service<
     readonly deleteRecord: (
       dnsRecordId: string,
     ) => Effect.Effect<unknown, ManagedEndpointDnsClientError>;
+    /** The zone's record count and quota; absent where the quota is not a concern. */
+    readonly usage?: Effect.Effect<
+      { readonly used: number; readonly limit: number },
+      ManagedEndpointDnsClientError
+    >;
+    /** Waits, for a bounded time, until a new record is visible to resolvers. */
+    readonly published?: (hostname: string) => Effect.Effect<void>;
   }
 >()("t3code-relay/environments/ManagedEndpointProvider/ManagedEndpointDnsClient") {}
 
@@ -417,7 +427,7 @@ function isLoopbackOrigin(origin: RelayManagedEndpointOrigin): boolean {
   );
 }
 
-function isManagedEndpointNotFound(cause: unknown): boolean {
+export function isManagedEndpointNotFound(cause: unknown): boolean {
   if (typeof cause !== "object" || cause === null) {
     return false;
   }
@@ -583,7 +593,7 @@ function isManagedEndpointTunnelInUse(cause: unknown): boolean {
 
 type ManagedEndpointClientError = ManagedEndpointTunnelClientError | ManagedEndpointDnsClientError;
 
-const ignoreNotFound = <A>(
+export const ignoreNotFound = <A>(
   effect: Effect.Effect<A, ManagedEndpointClientError>,
 ): Effect.Effect<void, ManagedEndpointClientError> =>
   effect.pipe(
@@ -604,6 +614,7 @@ const make = Effect.gen(function* () {
   const allocations = yield* ManagedEndpointAllocations.ManagedEndpointAllocations;
   const tunnelLimits = yield* ManagedTunnelLimits.ManagedTunnelLimits;
   const connectorTokens = yield* ManagedEndpointConnectorTokens.ManagedEndpointConnectorTokens;
+  const dnsRecords = yield* MatterDnsRecords.MatterDnsRecords;
 
   const updateExistingDnsRecords = Effect.fnUntraced(function* (
     records: ReadonlyArray<{ readonly id: string }>,
@@ -1396,6 +1407,16 @@ const make = Effect.gen(function* () {
         }
       }
 
+      if (!(yield* dnsRecords.hasRoom(allocation))) {
+        return yield* new ManagedEndpointProvisioningFailed({
+          userId: input.userId,
+          environmentId: input.environmentId,
+          stage: "check-dns-capacity",
+          hostname,
+          tunnelName,
+        });
+      }
+
       const tunnelResponse = yield* tunnels.list({ name: tunnelName, isDeleted: false }).pipe(
         Effect.map((tunnels) => tunnels.result),
         Effect.map(Arr.findFirst((tunnel) => tunnel.name === tunnelName)),
@@ -1630,7 +1651,14 @@ const make = Effect.gen(function* () {
       }
       const { dnsRecordId, dnsGeneration } = recordedDns.value;
 
-      const connectorToken = yield* tunnels.getToken(tunnel.id).pipe(
+      // The host looks its address up once its connector runs, and clients once this is ready. Either
+      // one asking before the nameservers have a new record caches "not found" for half an hour.
+      const published =
+        dnsRecordId === allocation.dnsRecordId ? undefined : dns.published?.(hostname);
+      const [connectorToken] = yield* Effect.all(
+        [tunnels.getToken(tunnel.id), published ?? Effect.void],
+        { concurrency: 2 },
+      ).pipe(
         Effect.mapError(
           (cause) =>
             new ManagedEndpointProvisioningFailed({

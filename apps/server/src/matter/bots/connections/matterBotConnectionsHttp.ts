@@ -66,6 +66,7 @@ const STATUS = {
   thread: 409,
   request_waiting: 409,
   request_unknown: 409,
+  ...Store.SHARE_FAILURE_STATUS,
 } as const;
 const decodeServer = Option.liftThrowable(decodeURIComponent);
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotConnectionUpdate);

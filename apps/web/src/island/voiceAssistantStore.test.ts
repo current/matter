@@ -19,6 +19,7 @@ import {
   bargeInVoiceAssistant as bargeIn,
   buildServerTtsPreferences,
   buildVoiceSpeakOptions,
+  cancelVoiceLaunch,
   clearVoiceAssistantHistory as clearHistory,
   confirmsSpokenInterruption,
   echoRemainder,
@@ -89,82 +90,13 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("tryFastPathIntent", () => {
-  it("resolves single pending approval accept, always, session, and decline phrases", () => {
-    const approval = makeApproval();
-    const ctx = { pendingApprovals: [approval] };
-
-    for (const phrase of ["approve", "Allow", "yes!", "go ahead please"]) {
-      const intent = tryFastPathIntent(phrase, ctx);
-      expect(intent?.kind).toBe("approval");
-      if (intent?.kind === "approval") {
-        expect(intent.decision).toBe("accept");
-        expect(intent.action).toEqual({
-          type: "respond-approval",
-          environmentId: "env-1",
-          threadId: "thread-1",
-          requestId: "req-1",
-          decision: "accept",
-        });
-        expect(intent.spokenReply).toBe("Approved.");
-      }
-    }
-
-    const always = tryFastPathIntent("always allow", ctx);
-    expect(always?.kind).toBe("approval");
-    if (always?.kind === "approval") {
-      expect(always.decision).toBe("acceptAlways");
-    }
-
-    const session = tryFastPathIntent("allow for session", ctx);
-    expect(session?.kind).toBe("approval");
-    if (session?.kind === "approval") {
-      expect(session.decision).toBe("acceptForSession");
-    }
-
-    for (const phrase of ["deny", "reject", "no."]) {
-      const denied = tryFastPathIntent(phrase, ctx);
-      expect(denied?.kind).toBe("approval");
-      if (denied?.kind === "approval") {
-        expect(denied.decision).toBe("decline");
-        expect(denied.spokenReply).toBe("Denied.");
-      }
-    }
-  });
-
-  it("falls through when zero or multiple approvals are pending, or when utterance has extra instructions", () => {
-    expect(tryFastPathIntent("approve", { pendingApprovals: [] })).toBeNull();
-    expect(
-      tryFastPathIntent("approve", {
-        pendingApprovals: [
-          makeApproval({ requestId: "req-1" }),
-          makeApproval({ requestId: "req-2" }),
-        ],
-      }),
-    ).toBeNull();
-    expect(
-      tryFastPathIntent("approve it and then run the build", {
-        pendingApprovals: [makeApproval()],
-      }),
-    ).toBeNull();
-    expect(
-      tryFastPathIntent("what threads are running right now?", {
-        pendingApprovals: [makeApproval()],
-      }),
-    ).toBeNull();
-  });
-
-  it("recognizes pause/mute and cancel/stop talking commands", () => {
-    expect(tryFastPathIntent("stop listening", { pendingApprovals: [] })?.kind).toBe(
-      "pause-hands-free",
-    );
-    expect(tryFastPathIntent("pause voice mode", { pendingApprovals: [] })?.kind).toBe(
-      "pause-hands-free",
-    );
-    expect(tryFastPathIntent("mute", { pendingApprovals: [] })?.kind).toBe("pause-hands-free");
-
-    expect(tryFastPathIntent("cancel", { pendingApprovals: [] })?.kind).toBe("cancel-speech");
-    expect(tryFastPathIntent("never mind", { pendingApprovals: [] })?.kind).toBe("cancel-speech");
-    expect(tryFastPathIntent("stop talking", { pendingApprovals: [] })?.kind).toBe("cancel-speech");
+  it("answers pause and stop talking at once, and leaves every other word to the turn", () => {
+    for (const phrase of ["stop listening", "pause voice mode", "mute"])
+      expect(tryFastPathIntent(phrase)?.kind).toBe("pause-hands-free");
+    for (const phrase of ["stop", "cancel", "never mind", "stop talking"])
+      expect(tryFastPathIntent(phrase)?.kind).toBe("cancel-speech");
+    for (const phrase of ["yes", "approve", "always allow", "deny it", "no", "what is running?"])
+      expect(tryFastPathIntent(phrase)).toBeNull();
   });
 });
 
@@ -261,42 +193,78 @@ describe("voiceAssistantStore", () => {
     expect(getVoiceAssistantState().recentTurns).toEqual([]);
   });
 
-  it("handles single pending approval via fast-path without calling /turn", async () => {
-    const executedActions: VoiceAssistantClientAction[] = [];
-    const spokenRequests: VoiceSpeakRequest[] = [];
-    const fetchMock = vi.fn();
-
-    registerHostBridge({
-      getWorkspaceContext: () => makeContext({ pendingApprovals: [makeApproval()] }),
-      executeClientAction: (action) => {
-        executedActions.push(action);
-      },
-      transcribePcm: async () => "",
-      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
-      fetchImpl: fetchMock as unknown as typeof fetch,
-      createTtsPlayer: () => ({
-        speak: async (req) => {
-          spokenRequests.push(req);
-          return "ended";
+  describe("a spoken launch", () => {
+    const line = "Starting a Claude thread to fix the login. Say stop to cancel.";
+    function openWithLaunch() {
+      const turns: VoiceAssistantTurnRequest[] = [];
+      registerHostBridge({
+        getWorkspaceContext: () => makeContext({ pendingApprovals: [makeApproval()] }),
+        executeClientAction: () => {
+          throw new Error("Nothing here is for the host to run.");
         },
-        stop: vi.fn(),
-        isSpeaking: () => false,
-      }),
+        transcribePcm: async () => "",
+        getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+        fetchImpl: (async (_url: string, init?: RequestInit) => {
+          const turn = JSON.parse(String(init?.body)) as VoiceAssistantTurnRequest;
+          turns.push(turn);
+          const reply = turn.launches ? "Started." : line;
+          return jsonResponse({
+            route: "assistant",
+            spokenReply: reply,
+            displayReply: reply,
+            expectFollowUp: false,
+            toolResults: [],
+            clientActions: turn.launches
+              ? []
+              : [{ type: "launch-thread", line, launches: [{ projectId: "p1" }] }],
+          });
+        }) as unknown as typeof fetch,
+        createTtsPlayer: () => ({
+          speak: async () => "ended",
+          stop: vi.fn(),
+          isSpeaking: () => false,
+        }),
+      });
+      return turns;
+    }
+
+    it("starts two seconds after its line, whatever else you agree to", async () => {
+      vi.useFakeTimers();
+      try {
+        const turns = openWithLaunch();
+        const turn = submitUtterance("start a thread to fix the login");
+        await vi.advanceTimersByTimeAsync(1_500);
+        expect(getVoiceAssistantState()).toMatchObject({ pendingLaunch: true, statusLabel: line });
+        await submitUtterance("yes, go ahead");
+        expect(turns).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(700);
+        await turn;
+        expect(turns[1]?.launches).toEqual([{ projectId: "p1" }]);
+        expect(getVoiceAssistantState().pendingLaunch).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
-    const result = await submitUtterance("approve");
-    expect(result?.route).toBe("approval");
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(executedActions).toEqual([
-      {
-        type: "respond-approval",
-        environmentId: "env-1",
-        threadId: "thread-1",
-        requestId: "req-1",
-        decision: "accept",
-      },
-    ]);
-    expect(spokenRequests.map((s) => s.text)).toEqual(["Approved."]);
+    it.each([
+      ["stop", () => submitUtterance("stop")],
+      ["Cancel", () => cancelVoiceLaunch()],
+      ["Mute", () => toggleVoiceAssistantMute()],
+    ])("never starts after %s", async (_name, cancel) => {
+      vi.useFakeTimers();
+      try {
+        const turns = openWithLaunch();
+        const turn = submitUtterance("start a thread to fix the login");
+        await vi.advanceTimersByTimeAsync(1_500);
+        await cancel();
+        await vi.advanceTimersByTimeAsync(5_000);
+        await turn;
+        expect(turns).toHaveLength(1);
+        expect(getVoiceAssistantState().pendingLaunch).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("does not speak replies when server routes an utterance as dictation", async () => {
@@ -718,6 +686,9 @@ describe("Deepgram Flux streaming STT", () => {
   });
 
   it("falls back cleanly to VAD when Flux WS closes with 4401 deepgram_not_configured", async () => {
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
     const constructedUrls: string[] = [];
     const fallbackReasons: string[] = [];
 
@@ -1102,7 +1073,8 @@ describe("streamed voice turns", () => {
     expect(await submitUtterance("can you hear me?")).toBeNull();
     expect(getVoiceAssistantState()).toMatchObject({
       phase: "error",
-      error: "Couldn't reach the voice assistant. Check the connection and try again.",
+      error: "Couldn't reach the voice assistant. Check your connection.",
+      recentTurns: [{ text: "can you hear me?", unsent: true }],
     });
   });
 });

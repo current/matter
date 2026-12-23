@@ -1,5 +1,3 @@
-import { parseAndValidateMatterUiSpec, type Spec } from "@t3tools/shared/matterJsonRenderCatalog";
-
 export const uiShareStyles = `
 :root{
   --ui-bg:#ffffff;--ui-surface:#ffffff;--ui-subtle:#f6f6f8;--ui-line:rgba(24,24,27,.10);
@@ -140,6 +138,7 @@ export const uiShareScript = `
   const tableSorts = new Map();
   const PALETTE = ['var(--ui-c1)','var(--ui-c2)','var(--ui-c3)','var(--ui-c4)','var(--ui-c5)','var(--ui-c6)'];
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CLASSES = new Set(${JSON.stringify([...new Set(uiShareStyles.match(/(?<=\.)jr-[\w-]+/g))])});
 
   const getPath = (obj, path) => {
     if (!path || typeof path !== 'string') return undefined;
@@ -244,9 +243,12 @@ export const uiShareScript = `
     render();
   };
 
+  // A variant ends up in a class. Only ones the style sheet knows get there, so nothing here can
+  // take the look of what Matter puts around it.
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
-    if (cls) n.className = cls;
+    const known = (cls || '').split(' ').filter((name) => CLASSES.has(name));
+    if (known.length) n.className = known.join(' ');
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   };
@@ -790,14 +792,9 @@ export const uiShareScript = `
 })();
 `;
 
-export function parseUiShareSpec(content: string): Spec | null {
-  const result = parseAndValidateMatterUiSpec(content);
-  return result.ok ? result.spec : null;
-}
-
-export function serializeUiSpecForScriptTag(spec: Spec): string {
-  return JSON.stringify(spec)
-    .replaceAll("<", "\\u003c")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
-}
+const LINK = "        const a = el('a', 'jr-link', p.label);\n";
+/** For a page Matter hosts, which opens nothing: a link is its words and its address. */
+export const hostedUiShareScript = uiShareScript.replace(
+  LINK,
+  `        return el('span', 'jr-text', p.label === p.href ? p.href : p.label + ' (' + p.href + ')');\n${LINK}`,
+);

@@ -574,6 +574,12 @@ describe("voice runtime session", () => {
     expect(fatal.status).toBe("idle");
     expect(isVoiceRuntimeTerminated(fatal)).toBe(true);
     expect(voiceRuntimeIdle(fatal, fatal.lastActivityAt + VOICE_IDLE_END_MS)).toBe(false);
+
+    const quiet = run(
+      [{ type: "error", fatal: true, code: "idle", message: "Voice Mode ended." }],
+      listening,
+    );
+    expect(quiet).toMatchObject({ paused: true, pausedBy: "idle", error: null });
   });
 
   it("a socket that closes by itself leaves an error to retry from", () => {

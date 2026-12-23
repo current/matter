@@ -77,6 +77,8 @@ export class RelayConfiguration extends Context.Service<
     /** Seals cached connector tokens. */
     readonly managedEndpointConnectorTokenKey: Redacted.Redacted<string>;
     readonly t3Chat?: T3ChatSettings;
+    /** Where linked environments may publish pages (infra/share); unset refuses them a token. */
+    readonly shareOrigin?: string;
   }
 >()("t3code-relay/Config/RelayConfiguration") {}
 
