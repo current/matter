@@ -2557,7 +2557,6 @@
   "165ebb46ce42ec2e": "Najpierw spytaj.",
   "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
   "16686b85fec51704": "Głosy systemowe",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Przełącz dystrybucję",
   "166b6715f3b3c17d": [
     [
@@ -23047,7 +23046,6 @@
   "b628f596e7e9e45d": "Zaktualizuj T3 Code w tym środowisku, aby zmienić jego nazwę.",
   "b62fb1454a000d47": "Użyj pliku ustawień skrótów Twojego pulpitu. W Omarchy użyj własnego pliku powiązań, nie jego domyślnych.",
   "b63ba0d4a47b501a": "Brak potwierdzenia odpowiedzi",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Zmień kolor akcentu",
   "b64bad46b0393fcc": "czytaj uruchomienie",
   "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
@@ -32560,5 +32558,9 @@
     }
   ],
   "700c4896c89f202a": "beta orchestrate orkiestracja delegowanie podagenci plan decyzje",
-  "93556eee9e4bef85": "Dodaje Orchestrate do menu trybów pola wiadomości. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Wątki, które już go używają, działają dalej po wyłączeniu."
+  "93556eee9e4bef85": "Dodaje Orchestrate do menu trybów pola wiadomości. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Wątki, które już go używają, działają dalej po wyłączeniu.",
+  "851798a4c85015c2": "Sprawdzanie",
+  "adc003d6e642b346": "Ustaw publiczny adres URL lub uruchom Tailscale",
+  "7e4bdcca2815159e": "Dodaj token uwierzytelniania",
+  "f2e0e1eaf51a7e36": "Dodaj token API"
 }

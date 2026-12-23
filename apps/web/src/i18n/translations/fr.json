@@ -2454,7 +2454,6 @@
   "165ebb46ce42ec2e": "Demander d’abord",
   "1665f300c7036112": "Réinitialiser le redimensionnement des images jointes par défaut",
   "16686b85fec51704": "Voix du système",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Changer de distribution",
   "166b6715f3b3c17d": [
     [
@@ -21926,7 +21925,6 @@
   "b628f596e7e9e45d": "Mettez à jour T3 Code dans cet environnement pour le renommer.",
   "b62fb1454a000d47": "Utilisez le fichier de paramètres des raccourcis de votre bureau. Sous Omarchy, utilisez votre propre fichier de raccourcis, pas celui par défaut.",
   "b63ba0d4a47b501a": "Réponse non confirmée",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Changer la couleur d’accent",
   "b64bad46b0393fcc": "lire l'exécution",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
@@ -30940,5 +30938,9 @@
     " fait défiler les modes"
   ],
   "700c4896c89f202a": "bêta orchestrate orchestrer déléguer sous-agents plan décisions",
-  "93556eee9e4bef85": "Ajoute Orchestrate au menu des modes du champ de saisie. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les fils qui orchestrent déjà continuent quand cette option est désactivée."
+  "93556eee9e4bef85": "Ajoute Orchestrate au menu des modes du champ de saisie. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les fils qui orchestrent déjà continuent quand cette option est désactivée.",
+  "851798a4c85015c2": "Vérification",
+  "adc003d6e642b346": "Définissez une URL publique ou démarrez Tailscale",
+  "7e4bdcca2815159e": "Ajoutez le jeton d’authentification",
+  "f2e0e1eaf51a7e36": "Ajoutez le jeton d’API"
 }

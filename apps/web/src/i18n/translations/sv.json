@@ -2414,7 +2414,6 @@
   "165ebb46ce42ec2e": "Fråga först",
   "1665f300c7036112": "Återställ storleksändring av bifogade bilder till standard",
   "16686b85fec51704": "Systemröster",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Byt distribution",
   "166b6715f3b3c17d": [
     [
@@ -21683,7 +21682,6 @@
   "b628f596e7e9e45d": "Uppdatera T3 Code i den här miljön för att byta namn på den.",
   "b62fb1454a000d47": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. På Omarchy använder du din egen bindningsfil, inte dess standardfil.",
   "b63ba0d4a47b501a": "Svaret har inte bekräftats",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Ändra accentfärg",
   "b64bad46b0393fcc": "läs körningen",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
@@ -30586,5 +30584,9 @@
     " växlar mellan lägen"
   ],
   "700c4896c89f202a": "beta orchestrate orkestrera delegera underagenter plan beslut",
-  "93556eee9e4bef85": "Lägger till Orchestrate i skrivfältets lägesmeny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Trådar som redan orkestrerar fortsätter när detta är av."
+  "93556eee9e4bef85": "Lägger till Orchestrate i skrivfältets lägesmeny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Trådar som redan orkestrerar fortsätter när detta är av.",
+  "851798a4c85015c2": "Kontrollerar",
+  "adc003d6e642b346": "Ange en offentlig URL eller starta Tailscale",
+  "7e4bdcca2815159e": "Lägg till autentiseringstoken",
+  "f2e0e1eaf51a7e36": "Lägg till API-token"
 }

@@ -2429,7 +2429,6 @@
   "165ebb46ce42ec2e": "Zuerst nachfragen",
   "1665f300c7036112": "Skalierung von Bildanhängen auf Standard zurücksetzen",
   "16686b85fec51704": "Systemstimmen",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Distribution wechseln",
   "166b6715f3b3c17d": [
     [
@@ -21867,7 +21866,6 @@
   "b628f596e7e9e45d": "Aktualisiere T3 Code in dieser Umgebung, um sie umzubenennen.",
   "b62fb1454a000d47": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Unter Omarchy verwende deine eigene Bindings-Datei, nicht die Standarddatei.",
   "b63ba0d4a47b501a": "Antwort nicht bestätigt",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Akzentfarbe ändern",
   "b64bad46b0393fcc": "Lauf lesen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
@@ -30896,5 +30894,9 @@
     " wechselt zwischen den Modi"
   ],
   "700c4896c89f202a": "beta orchestrate orchestrieren delegieren subagenten plan entscheidungen",
-  "93556eee9e4bef85": "Fügt Orchestrate zum Modusmenü des Eingabefelds hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Threads, die bereits orchestrieren, laufen weiter, wenn dies aus ist."
+  "93556eee9e4bef85": "Fügt Orchestrate zum Modusmenü des Eingabefelds hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Threads, die bereits orchestrieren, laufen weiter, wenn dies aus ist.",
+  "851798a4c85015c2": "Wird geprüft",
+  "adc003d6e642b346": "Lege eine öffentliche URL fest oder starte Tailscale",
+  "7e4bdcca2815159e": "Füge das Auth-Token hinzu",
+  "f2e0e1eaf51a7e36": "Füge das API-Token hinzu"
 }

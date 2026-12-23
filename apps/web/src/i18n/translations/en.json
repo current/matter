@@ -2412,7 +2412,6 @@
   "165ebb46ce42ec2e": "Ask first",
   "1665f300c7036112": "Reset image attachment resizing to default",
   "16686b85fec51704": "System voices",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Switch distro",
   "166b6715f3b3c17d": [
     [
@@ -21513,7 +21512,6 @@
   "b628f596e7e9e45d": "Update T3 Code on this environment to rename it.",
   "b62fb1454a000d47": "Use your desktop's shortcut settings file. On Omarchy, use your own bindings file, not its defaults.",
   "b63ba0d4a47b501a": "Reply unconfirmed",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Change accent color",
   "b64bad46b0393fcc": "read the run",
   "b655b62eded46c1a": "Could not load older threads. Retry",
@@ -30356,5 +30354,9 @@
     "cycles modes"
   ],
   "700c4896c89f202a": "beta orchestrate orchestrator delegate subagents lead plan decisions",
-  "93556eee9e4bef85": "Adds Orchestrate to the composer's mode menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Threads that already orchestrate keep going when this is off."
+  "93556eee9e4bef85": "Adds Orchestrate to the composer's mode menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Threads that already orchestrate keep going when this is off.",
+  "851798a4c85015c2": "Checking",
+  "adc003d6e642b346": "Set a public URL or start Tailscale",
+  "7e4bdcca2815159e": "Add the auth token",
+  "f2e0e1eaf51a7e36": "Add the API token"
 }

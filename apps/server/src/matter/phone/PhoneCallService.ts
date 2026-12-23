@@ -18,6 +18,8 @@ import {
   PHONE_BLOCKED_REASON,
   phoneResultMessageId,
   phoneResultUpdateMessageId,
+  phoneSetupMissing,
+  type AddonRuntimeStatus,
   type PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
@@ -528,6 +530,7 @@ export class PhoneCallService extends Context.Service<
   {
     readonly enabled: Effect.Effect<boolean>;
     readonly getSettings: Effect.Effect<PhoneSettingsResponse, PhoneError>;
+    readonly addonStatus: Effect.Effect<AddonRuntimeStatus>;
     readonly updateSettings: (
       patch: PhoneSettingsPatch,
     ) => Effect.Effect<PhoneSettingsResponse, PhoneError>;
@@ -774,6 +777,20 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       funnel,
     } satisfies PhoneSettingsResponse;
   });
+
+  const addonStatus = getSettings.pipe(
+    Effect.map((state): AddonRuntimeStatus => ({
+      kind: phoneSetupMissing(state) === null ? "connected" : "enabled_unconfigured",
+    })),
+    // Tailscale can take many seconds to answer; the add-on list must not wait on it.
+    Effect.timeoutOrElse({
+      duration: "4 seconds",
+      orElse: () => Effect.succeed({ kind: "connecting" } satisfies AddonRuntimeStatus),
+    }),
+    Effect.catch((error) =>
+      Effect.succeed({ kind: "error", detail: error.message } satisfies AddonRuntimeStatus),
+    ),
+  );
 
   const updateSettings = Effect.fn("PhoneCallService.updateSettings")(function* (
     patch: PhoneSettingsPatch,
@@ -2426,6 +2443,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   return PhoneCallService.of({
     enabled,
     getSettings,
+    addonStatus,
     updateSettings,
     setFunnel,
     startVerification,

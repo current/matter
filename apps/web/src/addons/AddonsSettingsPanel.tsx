@@ -74,6 +74,7 @@ export function AddonsSettingsPanel() {
               canWrite={registry.canWrite}
               onToggle={(enabled) => void registry.setEnabled(entry.manifest.id, enabled)}
               onReconnect={() => registry.reconnect(entry.manifest.id)}
+              onStatusChange={() => void registry.reload()}
             />
           ))}
         </SettingsSection>
@@ -93,12 +94,14 @@ function AddonRow({
   canWrite,
   onToggle,
   onReconnect,
+  onStatusChange,
 }: {
   entry: AddonEntry;
   pending: boolean;
   canWrite: boolean;
   onToggle: (enabled: boolean) => void;
   onReconnect: () => Promise<void>;
+  onStatusChange: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -125,7 +128,11 @@ function AddonRow({
   ) : manifest.id === "claude-cloud" ? (
     <ClaudeCloudAddonSettings canWrite={canWrite} />
   ) : manifest.id === "aside" ? (
-    <AsideAddonSettings canWrite={canWrite} />
+    <AsideAddonSettings
+      canWrite={canWrite}
+      listedReady={state.status.kind === "connected"}
+      onReadyChange={onStatusChange}
+    />
   ) : manifest.id === "matter-bots" ? (
     <div className="flex flex-col gap-3">
       <BotHostAddonSetting />
@@ -134,7 +141,11 @@ function AddonRow({
   ) : manifest.id === "matter-email" ? (
     <BotEmailAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-phone" ? (
-    <PhoneAddonSettings canWrite={canWrite} />
+    <PhoneAddonSettings
+      canWrite={canWrite}
+      listedReady={state.status.kind === "connected"}
+      onReadyChange={onStatusChange}
+    />
   ) : manifest.id === "matter-slack" ? (
     <BotSlackAddonSettings canWrite={canWrite} />
   ) : null;

@@ -2427,7 +2427,6 @@
   "165ebb46ce42ec2e": "Preguntar primero",
   "1665f300c7036112": "Restablecer el redimensionamiento de imágenes adjuntas al valor predeterminado",
   "16686b85fec51704": "Voces del sistema",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Cambiar de distro",
   "166b6715f3b3c17d": [
     [
@@ -21866,7 +21865,6 @@
   "b628f596e7e9e45d": "Actualiza T3 Code en este entorno para cambiarle el nombre.",
   "b62fb1454a000d47": "Usa el archivo de ajustes de atajos de tu escritorio. En Omarchy, usa tu propio archivo de bindings, no el predeterminado.",
   "b63ba0d4a47b501a": "Respuesta sin confirmar",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Cambiar color de acento",
   "b64bad46b0393fcc": "leer la ejecución",
   "b655b62eded46c1a": "No se pudieron cargar los hilos anteriores. Reintentar",
@@ -30843,5 +30841,9 @@
     " alterna entre modos"
   ],
   "700c4896c89f202a": "beta orchestrate orquestar delegar subagentes plan decisiones",
-  "93556eee9e4bef85": "Añade Orchestrate al menú de modos del editor. El agente planifica, reparte el trabajo entre subagentes y vuelve a ti con las decisiones. Los hilos que ya orquestan siguen igual cuando esto está desactivado."
+  "93556eee9e4bef85": "Añade Orchestrate al menú de modos del editor. El agente planifica, reparte el trabajo entre subagentes y vuelve a ti con las decisiones. Los hilos que ya orquestan siguen igual cuando esto está desactivado.",
+  "851798a4c85015c2": "Comprobando",
+  "adc003d6e642b346": "Define una URL pública o inicia Tailscale",
+  "7e4bdcca2815159e": "Añade el token de autenticación",
+  "f2e0e1eaf51a7e36": "Añade el token de API"
 }
