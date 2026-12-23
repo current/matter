@@ -1,6 +1,5 @@
 import { usePreventRemove } from "@react-navigation/native";
 import {
-  hostedFailureText,
   hostedLinkPreview,
   hostedSignInNote,
   hostedStorageNote,
@@ -43,7 +42,7 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
-import { ShareHostRow, ShareSignInRow } from "./ShareHostRows";
+import { hostedErrorText, ShareHostRow, ShareSignInRow } from "./ShareHostRows";
 import { describeArtifactError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
@@ -210,11 +209,8 @@ export function BotArtifactLink() {
           ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
           : action === "create" && isArtifactsUnavailable(error)
             ? gt`The computer didn’t confirm the link settings. Check the active link before sharing.`
-            : (hostedFailureText(
-                isMatterBotsRequestError(error) ? (error.code ?? undefined) : undefined,
-                action === "revoke" ? "end" : action,
-                m,
-              ) ?? describeArtifactError(error, gt)),
+            : (hostedErrorText(error, action === "revoke" ? "end" : action, m) ??
+              describeArtifactError(error, gt)),
       );
     }
     setGeneration((value) => value + 1);

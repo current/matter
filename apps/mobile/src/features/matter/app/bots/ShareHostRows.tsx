@@ -1,4 +1,4 @@
-import { shareHostName } from "@t3tools/client-runtime/matter/share-hosting";
+import { hostedFailureText, shareHostName } from "@t3tools/client-runtime/matter/share-hosting";
 import type {
   EnvironmentId,
   MatterArtifactHosting,
@@ -7,9 +7,20 @@ import type {
 import { useGT } from "gt-react-native";
 
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
+import { isMatterBotsRequestError } from "../api/matterBots";
 import { MMenuRow } from "../settings/kit/MSettingsRows";
 import { MRow } from "../ui/MList";
 import { useShareSignIn } from "./useShareSignIn";
+
+/** What went wrong on Matter's page host, or null when the error isn't from there. */
+export const hostedErrorText = (
+  error: unknown,
+  ...rest: Parameters<typeof hostedFailureText> extends [unknown, ...infer Rest] ? Rest : never
+) =>
+  hostedFailureText(
+    isMatterBotsRequestError(error) ? (error.code ?? undefined) : undefined,
+    ...rest,
+  );
 
 /** Where a new link opens: on Matter's page host or from the computer that has the artifact. */
 export function ShareHostRow(props: {

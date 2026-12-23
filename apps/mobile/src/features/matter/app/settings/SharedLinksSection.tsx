@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  hostedFailureText,
   hostedSignInNote,
   hostedStorageNote,
   sharedItemText,
@@ -25,8 +24,8 @@ import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { serverEnvironment } from "../../../../state/server";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useAtomCommand } from "../../../../state/use-atom-command";
-import { isMatterBotsRequestError, matterBotsRequest } from "../api/matterBots";
-import { ShareHostRow, ShareSignInRow } from "../bots/ShareHostRows";
+import { matterBotsRequest } from "../api/matterBots";
+import { hostedErrorText, ShareHostRow, ShareSignInRow } from "../bots/ShareHostRows";
 import { useBotRequest } from "../bots/useBotRequest";
 import { MRow, MSection } from "../ui/MList";
 import { MatterColors } from "../ui/tokens";
@@ -78,21 +77,22 @@ export function SharedLinksSection({
       Dialog.alert(gt`Could not save settings`, gt`Check your connection and try again.`);
     list.reload();
   };
+  const failStop = (error: unknown) =>
+    Dialog.alert(
+      gt`Couldn’t Stop Sharing`,
+      hostedErrorText(error, "end", m) ?? gt`Check your connection and try again.`,
+    );
   const stop = async (item: MatterArtifactSharedItem | null) => {
     setPending(item?.key ?? "all");
+    const query = item ? `key=${encodeURIComponent(item.key)}` : "all=true";
     try {
-      const query = item ? `key=${encodeURIComponent(item.key)}` : "all=true";
       await matterBotsRequest<unknown>(environmentId, {
         method: "DELETE",
         path: `${MATTER_ARTIFACT_SHARES_PATH}?${query}`,
         timeoutMs: 60_000,
       });
     } catch (error) {
-      const code = isMatterBotsRequestError(error) ? (error.code ?? undefined) : undefined;
-      Dialog.alert(
-        gt`Couldn’t Stop Sharing`,
-        hostedFailureText(code, "end", m) ?? gt`Check your connection and try again.`,
-      );
+      failStop(error);
     }
     setPending(null);
     list.reload();

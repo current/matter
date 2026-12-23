@@ -202,6 +202,8 @@
     "infra/share": {
       // Wrangler bundles src/worker.ts and package.json runs the scripts.
       "entry": ["src/worker.ts!"],
+      // The type list in tsconfig.json and the test service name these.
+      "ignoreDependencies": ["@cloudflare/workers-types", "workerd"],
     },
     "infra/relay": {
       // Alchemy loads src/worker.ts as the Worker entry and reads its default export.
