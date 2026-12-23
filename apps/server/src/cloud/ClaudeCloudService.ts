@@ -679,7 +679,9 @@ export const make = Effect.gen(function* () {
 
   const warningsFor = (repository: ClaudeCloudRepositoryState | null) =>
     repository?.dirty === true
-      ? ["Uncommitted changes stay on this Mac; the cloud session starts from the pushed branch."]
+      ? [
+          "Uncommitted changes stay on this computer; the cloud session starts from the pushed branch.",
+        ]
       : [];
 
   const projectRoot = (projectId: ProjectId) =>

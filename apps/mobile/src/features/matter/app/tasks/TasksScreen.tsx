@@ -248,7 +248,7 @@ export function TasksScreen() {
           page
           symbol="desktopcomputer"
           title={gt`No Machines Connected`}
-          description={gt`Tasks live on your Mac. Connect to one to see them.`}
+          description={gt`Tasks live on your machines. Connect to one to see them.`}
         >
           <MButton
             title={gt`Connect a Machine`}

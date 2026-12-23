@@ -65,7 +65,7 @@ export function BotEmailSheet() {
           title={off ? gt`Bot Email Is Off` : gt`Couldn’t Load Email`}
           description={
             off
-              ? gt`Turn on Bot Email in Settings → Add-ons on the Mac that runs ${{ name }}.`
+              ? gt`Turn on Bot Email in Settings → Add-ons on the machine that runs ${{ name }}.`
               : describeBotError(mail.error, gt)
           }
         />
@@ -86,7 +86,7 @@ export function BotEmailSheet() {
         <MEmptyState
           symbol="envelope"
           title={gt`No Inbox`}
-          description={gt`Give ${{ name }} an inbox from its Email tab on the Mac.`}
+          description={gt`Give ${{ name }} an inbox from its Email tab in Matter on your computer.`}
         />
       </MGroupedScreen>
     );
@@ -98,7 +98,7 @@ export function BotEmailSheet() {
       </MSection>
       <MSection
         header={gt`Mail`}
-        footer={gt`Mail to this address arrives in ${{ name }}’s chat. Replies are approved on the Mac.`}
+        footer={gt`Mail to this address arrives in ${{ name }}’s chat. Replies wait there for your approval.`}
         iconInset
       >
         {mail.value.messages.length === 0 ? (
