@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {{head}}
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      {{style}}
+    </style>
+    <link rel="stylesheet" href="{{asset:lifted.css}}" />
+    <script type="module" src="{{asset:window.js}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="top">
+      <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+      <nav aria-label="Links">
+        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+        <a href="{{repo}}/releases">Releases</a>
+        <a href="{{repo}}">GitHub</a>
+      </nav>
+      <a class="push" href="#install">Install</a>
+    </header>
+
+    <main id="main">
+      <section class="card hero">
+        <h1>Run your coding agents side by side</h1>
+        <p class="lead">
+          Matter is a free, open-source Mac app for Claude Code, Codex, Cursor and the other agents
+          on your machine. It uses the subscriptions you already pay for.
+        </p>
+        <div class="get" id="install">
+          {{install}}
+          <p>For Apple silicon and macOS 13 or later</p>
+        </div>
+
+        <figure class="stage">
+          <div
+            class="app mac"
+            data-window
+            role="img"
+            aria-label="The Matter window. The sidebar lists chats that need you, chats at work and today’s finished ones. The open chat has split a release review across four subagents on Claude, Codex and Cursor."
+          >
+            <div class="scale" aria-hidden="true">{{lift:agents}}</div>
+          </div>
+          <figcaption class="seg" data-moments hidden>
+            <button type="button" aria-pressed="true">Four agents at work</button>
+            <button type="button" aria-pressed="false">One asks</button>
+            <button type="button" aria-pressed="false">You answer</button>
+            <button type="button" aria-pressed="false">It’s done</button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="card needs">
+        <div class="say">
+          <h2>What needs you<br />comes first</h2>
+          <p>
+            Questions, approvals and failed runs from every computer you’ve connected wait on one
+            page. You can answer most of them right there.
+          </p>
+          <p class="keys">
+            <kbd aria-label="Command Shift U">⌘⇧U</kbd> jumps to the next chat waiting on you, from
+            wherever you are in Matter.
+          </p>
+          <p class="try" data-try hidden>
+            <span>This one works. Pick an answer.</span>
+            <button class="push quiet" type="button" data-again hidden>Start over</button>
+          </p>
+        </div>
+        <div class="well">
+          <div class="app page wide" data-needs>{{lift:needs-question}}</div>
+          <div class="app page narrow" data-needs="-narrow">{{lift:needs-question-narrow}}</div>
+        </div>
+      </section>
+
+      <section class="card accounts">
+        <div class="say">
+          <h2>Every account you already pay for</h2>
+          <p>
+            Each agent runs through its own sign-in, so there is nothing new to buy. The status bar
+            shows what every provider has left. Click one to see all its accounts and when they
+            reset.
+          </p>
+        </div>
+        <div class="bench">
+          <figure class="limits">
+            <div
+              class="app pop"
+              role="img"
+              aria-label="Two Claude accounts. Claude personal has 6% of its 5-hour limit left, Claude work has 88%."
+            >
+              <div aria-hidden="true">{{lift:usage}}</div>
+            </div>
+            <div
+              class="app bar"
+              role="img"
+              aria-label="The status bar: Claude 6% left, Cursor 53% left, Codex 59% left."
+            >
+              <div aria-hidden="true">{{lift:meters}}</div>
+            </div>
+          </figure>
+          <figure class="switch">
+            <figcaption>
+              <h3>Nearly out? Send on another account</h3>
+              <p>
+                At 90% of a limit the composer says so and offers the next account with room. It can
+                also switch by itself, and you can leave accounts out.
+              </p>
+            </figcaption>
+            <div class="app composer wide" data-band>{{lift:limit}}</div>
+            <div class="app composer narrow" data-band="-narrow">{{lift:limit-narrow}}</div>
+          </figure>
+        </div>
+        <ul class="agents" aria-label="Agents Matter runs">
+          {{agents}}
+        </ul>
+      </section>
+    </main>
+
+    {{states}}
+  </body>
+</html>

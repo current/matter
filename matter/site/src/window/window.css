@@ -1,0 +1,676 @@
+@font-face {
+  font-family: Geist;
+  src: url("{{asset:geist.woff2}}") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("{{asset:geist-mono.woff2}}") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Holds Geist's line lengths while it loads, so nothing moves when it arrives. */
+@font-face {
+  font-family: "Geist wait";
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 104.5%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+/* The app's own values: matter/shell.css, matter/ink.css and matter/kit-buttons.css. */
+:root {
+  color-scheme: light dark;
+  --sans: Geist, "Geist wait", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --shell: light-dark(#f1f1f2, #0d0e0e);
+  --card: light-dark(#fcfcfc, #141414);
+  --well: light-dark(#f4f4f5, #0f1010);
+  --ink: light-dark(#1a1a1c, #ededef);
+  --quiet: light-dark(#5f5f66, #a3a3ab);
+  --line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 8%));
+  --fill: light-dark(rgb(0 0 0 / 6.5%), rgb(255 255 255 / 11%));
+  --fill-hover: light-dark(rgb(0 0 0 / 10.5%), rgb(255 255 255 / 16%));
+  --on-ink: light-dark(#fff, #161618);
+  --spring: linear(
+    0,
+    0.0406,
+    0.1328,
+    0.2476,
+    0.3684,
+    0.4842,
+    0.5893,
+    0.6811,
+    0.7588,
+    0.8231,
+    0.8752,
+    0.9166,
+    0.9489,
+    0.9736,
+    0.9923,
+    1
+  );
+  --gap: 10px;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  background: var(--shell) url("{{grain}}");
+  color: var(--ink);
+  font: 400 16px / 1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  scroll-padding-top: 72px;
+}
+a {
+  color: inherit;
+}
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  text-wrap: balance;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid light-dark(#55555b, #a3a3ab);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+.skip {
+  position: fixed;
+  top: -60px;
+  left: 12px;
+  z-index: 9;
+  padding: 8px 14px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.skip:focus {
+  top: 8px;
+}
+
+/* ---------- The window's top row ---------- */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  max-width: 1440px;
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 calc(var(--gap) + 14px);
+  font-size: 14px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.brand svg {
+  width: 18px;
+  height: 19.5px;
+}
+.top nav {
+  display: flex;
+  gap: 24px;
+}
+.top nav a {
+  padding: 8px 0;
+  color: var(--quiet);
+  text-decoration: none;
+  transition: color 0.12s;
+}
+.top nav a:hover {
+  color: var(--ink);
+}
+.push {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    scale 0.12s;
+}
+.push:hover {
+  background: light-dark(#343437, #fff);
+}
+.push:active {
+  scale: 0.97;
+}
+.push.quiet {
+  background: var(--fill);
+  color: var(--ink);
+}
+.push.quiet:hover {
+  background: var(--fill-hover);
+}
+
+/* ---------- Cards on the shell ---------- */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--gap) var(--gap);
+}
+.card {
+  position: relative;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+h2 {
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+}
+h3 {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+}
+.say p,
+figcaption p {
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+.say p {
+  font-size: 17px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 60px 40px 0;
+  text-align: center;
+}
+/* Without the script there are no moments to pick, so the window needs its own room below. */
+.stage:has(.seg[hidden]) {
+  padding-bottom: 40px;
+}
+h1 {
+  font-size: clamp(38px, 3.9vw, 56px);
+  line-height: 1.04;
+  letter-spacing: -0.042em;
+}
+.lead {
+  max-width: 690px;
+  margin-top: 16px;
+  color: var(--quiet);
+  font-size: 18px;
+  line-height: 1.5;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+.get {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 26px;
+}
+.get p {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.command {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 40px;
+  padding: 0 5px 0 15px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px rgb(0 0 0 / 6%);
+  cursor: pointer;
+}
+.command code {
+  font: 450 13.5px / 1 var(--mono);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.command i {
+  font-style: normal;
+}
+.command span {
+  display: grid;
+  place-items: center;
+  min-width: 66px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  font-weight: 500;
+  transition: scale 0.12s;
+}
+.command:active span {
+  scale: 0.96;
+}
+
+.stage {
+  width: 100%;
+  margin-top: 46px;
+}
+.mac {
+  position: relative;
+  width: 1200px;
+  max-width: 100%;
+  min-height: 0;
+  aspect-ratio: 1200 / 760;
+  margin: 0 auto;
+  overflow: clip;
+  border-radius: 16px;
+  background: light-dark(#fafafa, #111313);
+  box-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 22%), #000),
+    0 34px 70px -22px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
+    0 10px 24px -8px rgb(0 0 0 / 14%);
+  text-align: left;
+  container-type: inline-size;
+}
+.mac::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 13%));
+  pointer-events: none;
+}
+/* The window is 1200 points wide and shrinks whole, as a picture would. */
+.scale {
+  width: 1200px;
+  height: 760px;
+  transform: scale(1);
+  transform-origin: 0 0;
+}
+@media (max-width: 1301px) {
+  .scale {
+    transform: scale(calc(100cqw / 1200px));
+  }
+}
+.seg {
+  display: flex;
+  width: fit-content;
+  margin: 22px auto 24px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--fill);
+}
+.seg button {
+  height: 26px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.seg button:hover {
+  color: var(--ink);
+}
+.seg [aria-pressed="true"] {
+  background: light-dark(#fff, rgb(255 255 255 / 14%));
+  color: var(--ink);
+  box-shadow: 0 0.5px 2px rgb(0 0 0 / 16%);
+}
+
+/* ---------- Lifted pieces ---------- */
+:where(.app *),
+:where(.app *)::before,
+:where(.app *)::after {
+  box-sizing: border-box;
+  border: 0 solid;
+  margin: 0;
+  padding: 0;
+}
+.app {
+  font-size: 16px;
+  line-height: 24px;
+  cursor: default;
+  user-select: none;
+}
+.app [role="button"] {
+  cursor: pointer;
+}
+.app svg * {
+  vector-effect: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-spin] {
+    animation: spin 0.9s steps(22) infinite;
+  }
+  .running [data-live] {
+    background:
+      linear-gradient(90deg, transparent, light-dark(#09090b, #fff) 2.5em, transparent 4.6em)
+        no-repeat -4.6em 0 / 4.6em 100%,
+      linear-gradient(currentColor, currentColor);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: glint 1.51s steps(45) infinite;
+  }
+  .paused :is([data-spin], [data-live]) {
+    animation-play-state: paused;
+  }
+}
+@keyframes spin {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes glint {
+  from {
+    background-position:
+      -4.6em 0,
+      0 0;
+  }
+  to {
+    background-position:
+      calc(100% + 12.3em) 0,
+      0 0;
+  }
+}
+
+/* ---------- What needs you ---------- */
+.needs {
+  display: grid;
+  grid-template-columns: minmax(0, 432px) minmax(0, 1fr);
+}
+.needs .say {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 56px 48px 40px;
+}
+.keys {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.say .keys {
+  font-size: 15px;
+}
+kbd {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: light-dark(#fff, #1c1c1c);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 1px rgb(0 0 0 / 8%);
+  color: var(--ink);
+  font: 500 13px / 20px var(--sans);
+  letter-spacing: 0.08em;
+}
+.say .try {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  font-size: 15px;
+}
+.well {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 8px 8px 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: clip;
+  background: light-dark(#fbfbfb, #111313) url("{{grain}}");
+}
+.narrow {
+  display: none;
+}
+/* The page keeps the app's 8 points of frame on every side; its status bar's row is cut off. */
+.page {
+  margin: 0 0 -31px 8px;
+  text-wrap-style: balance;
+}
+.page > * {
+  width: 100% !important;
+}
+.page.narrow {
+  margin: 0 0 -130px;
+}
+.page.narrow > * {
+  background: var(--card) !important;
+}
+
+/* ---------- Accounts ---------- */
+.accounts > .say {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: start;
+  padding: 60px 48px 44px;
+}
+.accounts > .say p {
+  max-width: 560px;
+}
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 432px) minmax(0, 1fr);
+  border-block: 1px solid var(--line);
+}
+.bench figure {
+  margin: 0;
+}
+.limits {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 14px;
+  padding: 48px 32px 26px;
+  border-right: 1px solid var(--line);
+  background: light-dark(#fbfbfb, #111313) url("{{grain}}");
+}
+.switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 48px 48px 46px;
+}
+.switch figcaption {
+  align-self: start;
+  max-width: 560px;
+}
+.switch figcaption p {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 24px 48px;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.agents li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.agents svg,
+.agents img {
+  width: 16px;
+  height: 16px;
+}
+.agents a {
+  color: var(--quiet);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Tablet and phone ---------- */
+@media (max-width: 1180px) {
+  .needs,
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .needs .say {
+    padding: 44px 40px 32px;
+  }
+  .well {
+    margin: 0 8px 8px;
+  }
+  .limits {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (max-width: 820px) {
+  .hero {
+    padding: 48px 24px 0;
+  }
+  .accounts > .say {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 44px 40px 32px;
+  }
+  .switch {
+    padding: 36px 24px 32px;
+  }
+  .switch figcaption {
+    padding: 0 16px;
+  }
+  .composer.wide {
+    display: none;
+  }
+  .composer.narrow {
+    display: block;
+  }
+}
+@media (max-width: 690px) {
+  .page.wide {
+    display: none;
+  }
+  .page.narrow {
+    display: block;
+  }
+}
+@media (max-width: 560px) {
+  :root {
+    --gap: 6px;
+  }
+  .top {
+    gap: 16px;
+    padding: 0 14px;
+  }
+  .top nav a:not(:last-child) {
+    display: none;
+  }
+  .hero {
+    align-items: start;
+    padding: 36px 18px 0;
+    text-align: left;
+  }
+  h1 {
+    font-size: 38px;
+  }
+  h2 {
+    font-size: 28px;
+  }
+  .lead {
+    margin-top: 14px;
+    font-size: 17px;
+    text-wrap: pretty;
+  }
+  .get {
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+    width: 100%;
+    margin-top: 22px;
+  }
+  .command {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .command code {
+    font-size: 11.5px;
+    letter-spacing: -0.03em;
+  }
+  .command span {
+    min-width: 60px;
+  }
+  /* The window keeps a readable size and runs off the card's edge. */
+  .stage {
+    margin-top: 32px;
+  }
+  .mac {
+    width: calc(100% + 18px);
+    max-width: none;
+    height: 640px;
+    aspect-ratio: auto;
+    border-radius: 14px 0 0 0;
+  }
+  .scale {
+    transform: scale(0.94);
+  }
+  .seg {
+    display: none;
+  }
+  .needs .say,
+  .accounts > .say {
+    padding: 34px 18px 24px;
+  }
+  .limits {
+    padding: 28px 12px 18px;
+  }
+  .switch {
+    gap: 24px;
+    padding: 28px 8px 20px;
+  }
+  .switch figcaption {
+    padding: 0 10px;
+  }
+  .agents {
+    justify-content: start;
+    padding: 20px 18px;
+  }
+}

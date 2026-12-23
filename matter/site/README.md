@@ -36,6 +36,22 @@ node matter/ui-shot.mjs --stop
 
 The desktop pictures use a 780-point window, so the cube shows the app at about its real size. `shoot.mjs agents` takes only that picture. `shoot.mjs --reuse` converts the last ones again.
 
+## The window page
+
+`src/window/` is a front page of its own, at `/?v=window`. Its app window and cards are not pictures: `capture/lift.mjs` reads the real app's rendered elements in light and dark and writes them as plain HTML and CSS into `lifted.json`. `window.js` then plays them. To lift them again after a visible change to the app, start the app anew for each of the two steps, since each answers the seeded question:
+
+```bash
+node matter/ui-shot.mjs --serve --scene site-question --scale 2   # leave it running
+node matter/ui-shot.mjs --scene site-agents --theme light --width 1200 --height 760 \
+  --do matter/site/src/window/capture/hero.mjs
+node matter/ui-shot.mjs --stop                                    # then serve again
+node matter/ui-shot.mjs --scene site-approval --theme light --width 1232 --height 640 \
+  --do matter/site/src/window/capture/needs.mjs
+node matter/site/src/window/capture/join.mjs
+```
+
+`node matter/site/build.mjs --one-file` also writes the page as one file, `.t3/site-window/matter-window.html`.
+
 ## Put it online
 
 It runs as static assets on Cloudflare Workers, which is free for a site like this. `matter.pm` has to be a zone in the Cloudflare account you sign in to.

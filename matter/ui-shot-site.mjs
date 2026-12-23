@@ -98,6 +98,13 @@ const question = recording([
       required: ["choice"],
     },
   }),
+  // What follows an answer, for the pictures and demos that give one.
+  tool("edit", "Edit src/auth/sessions.ts", "", { runMs: 1_500 }),
+  tool("edit", "Edit migrations/0042_sessions.sql", "", { runMs: 1_500 }),
+  tool("execute", "pnpm test auth", "Tests  31 passed (31)", { runMs: 1_800 }),
+  say(
+    "Sessions live in Postgres now, so a deploy no longer signs anyone out. All 31 sign-in tests pass.",
+  ),
 ]);
 const approval = recording([
   tool("execute", "pnpm test", "Tests  184 passed (184)", { runMs: 200 }),
@@ -118,6 +125,8 @@ const approval = recording([
       { optionId: "deny", name: "Deny", kind: "reject_once" },
     ],
   }),
+  tool("execute", "scripts/deploy.sh staging", "Staging is live", { runMs: 1_500 }),
+  say("The cache is on staging, and search there answers from it."),
 ]);
 const crops = recording([
   think("The editor has one crop today. I will add the presets beside it."),
@@ -192,10 +201,14 @@ export const SITE_AGENTS = {
   codex: { approval, done: short("Done. It is about three times faster on a slow connection.") },
   cursor: { done: short("Done."), upload: recording(live("Running the upload test in a loop.")) },
   // Subagents need ACP v2, so the second Claude account speaks it.
-  "claude-v2": { agents: review(REVIEWERS, "Four agents are on it. I'll sum up as they finish.") },
+  "claude-v2": {
+    agents: review(REVIEWERS, "Four agents are on it. I'll sum up as they finish."),
+    // Named like the other account's, so a chat can move here when that one is out of usage.
+    question: review(REVIEWERS, "Carrying on from here."),
+  },
 };
 
-const limits = (...windows) => ({
+export const limits = (...windows) => ({
   checkedAt: new Date().toISOString(),
   windows: windows.map(([kind, label, usedPercent, hours, windowDurationMins]) => ({
     id: kind,
@@ -206,11 +219,11 @@ const limits = (...windows) => ({
     windowDurationMins,
   })),
 });
-const session = (used, hours) => ["session", "5-hour", used, hours, 300];
-const weekly = (used, hours) => ["weekly", "Weekly", used, hours, 10_080];
+export const session = (used, hours) => ["session", "5-hour", used, hours, 300];
+export const weekly = (used, hours) => ["weekly", "Weekly", used, hours, 10_080];
 const claude = { driver: "claudeAgent", model: "Opus 5.6" };
-/** How each replayed agent shows in the app. */
-const SHOWN_AS = {
+/** How each replayed agent shows in the app. A capture step can change it before a page loads. */
+export const SHOWN_AS = {
   "replay-claude": {
     ...claude,
     displayName: "Claude",
@@ -261,7 +274,11 @@ function relabel(source) {
     driver: shown.driver,
     displayName: shown.displayName,
     ...(shown.driver === "claudeAgent" ? { accentColor: "#d97757" } : {}),
-    auth: { status: "authenticated", type: "subscription" },
+    auth: {
+      status: "authenticated",
+      type: "subscription",
+      ...(shown.plan ? { label: shown.plan } : {}),
+    },
     models: next.models.map((model) => ({ ...model, name: shown.model, shortName: shown.model })),
     ...(shown.usageLimits ? { usageLimits: shown.usageLimits } : {}),
   };

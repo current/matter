@@ -7,6 +7,7 @@ import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
+import { windowPage } from "./src/window/page.mjs";
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "../../packages/shared/src/matterMark.ts";
 
 // The page at matter.pm: "a" the cube, "b" the conversation, "c" one sentence.
@@ -88,6 +89,57 @@ function fill(source) {
     .replaceAll("{{repo}}", REPO);
 }
 
+/** The `window` front page, at /?v=window and as one file in .t3/site-window with --one-file. */
+function buildWindow() {
+  const data = (name, bytes) =>
+    `data:${{ svg: "image/svg+xml", webp: "image/webp", png: "image/png", woff2: "font/woff2" }[name.split(".").at(-1)]};base64,${Buffer.from(bytes).toString("base64")}`;
+  const file = (name, bytes) => {
+    const { name: stem, ext } = NodePath.parse(name);
+    const url = `/assets/${stem}.${hash(bytes).digest("hex").slice(0, 10)}${ext}`;
+    NodeFS.writeFileSync(NodePath.join(dist, url), bytes);
+    return url;
+  };
+  for (const store of process.argv.includes("--one-file") ? [file, data] : [file]) {
+    const parts = windowPage(store, { repo: REPO });
+    const own = {
+      "geist-mono.woff2": parts.mono,
+      "geist.woff2": NodeFS.readFileSync(NodePath.join(root, geist)),
+    };
+    const style = parts.style
+      .replaceAll(/\{\{asset:([^}]+)\}\}/g, (_, name) => store(name, own[name]))
+      .replaceAll(/\/\*[^]*?\*\/|^\s+/gm, "");
+    const script = parts.script.replace('import "./copy.js";', () =>
+      read("src/copy.js").toString(),
+    );
+    let html = parts.html
+      .replace(
+        "{{head}}",
+        `<title>Matter, front page: the window</title><meta name="robots" content="noindex" />`,
+      )
+      .replace(/<style>[^]*?<\/style>/, () => `<style>${style}</style>`)
+      .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${parts.lifted}</style>`);
+    if (store === file) {
+      for (const text of [style, parts.lifted])
+        styles.add(`'sha256-${hash(text).digest("base64")}'`);
+      html = html.replace("{{asset:window.js}}", file("window.js", script));
+      write("drafts/window", fill(html));
+    } else {
+      html = html
+        .replace(
+          /<script type="module"[^>]*><\/script>/,
+          () => `<script type="module">${script}</script>`,
+        )
+        .replace(
+          /href="\/favicon.svg"/,
+          () => `href="${data("i.svg", read("public/favicon.svg"))}"`,
+        );
+      const out = NodePath.join(root, ".t3/site-window");
+      NodeFS.mkdirSync(out, { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(out, "matter-window.html"), fill(html));
+    }
+  }
+}
+
 const styles = new Set();
 function page(source, stylesheet) {
   const style = fill(read("src", stylesheet).toString()).replaceAll(/\/\*[^]*?\*\/|^\s+/gm, "");
@@ -121,6 +173,7 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
 }
+buildWindow();
 write("404", page(read("src/404.html").toString(), "site.css"));
 
 const [marked] = NodeFS.globSync(
