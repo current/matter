@@ -237,6 +237,11 @@ async function startApp({ scene }) {
       }),
     ]);
     const storage = await page.evaluate(() => ({ ...localStorage }));
+    // The app kept copies of the chats while they were still being seeded.
+    await page.evaluate(async () => {
+      for (const { name } of await indexedDB.databases()) indexedDB.deleteDatabase(name);
+    });
+    await page.goto("/", { waitUntil: "load" });
     return { origin, page, context, seeded, storage, close };
   } catch (error) {
     await close();
