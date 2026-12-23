@@ -590,6 +590,8 @@ export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
 export const MatterBotHostStatus = Schema.Struct({
   newBotModelSupported: Schema.optionalKey(Schema.Literal(true)),
   roomRouting: Schema.optionalKey(Schema.Literal(true)),
+  /** Whether a bot created here without a choice checks in daily. Absent on older hosts: it does. */
+  newBotsCheckInDaily: Schema.optionalKey(Schema.Boolean),
   writable: Schema.Boolean,
   desktop: Schema.Literals(["unsupported", "incomplete", "installed"]),
   browserOnly: Schema.optionalKey(Schema.Boolean),

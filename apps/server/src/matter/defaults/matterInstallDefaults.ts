@@ -49,7 +49,13 @@ const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [
   },
 ];
 
-const NEW_INSTALL_IDS: ReadonlyArray<string> = KEPT_SETTINGS.map(({ id }) => id);
+/** Bots keep their own check-in choice, so only bots created without one read this. */
+const BOT_CHECK_INS_ID = "botDailyCheckIns";
+
+const NEW_INSTALL_IDS: ReadonlyArray<string> = [
+  ...KEPT_SETTINGS.map(({ id }) => id),
+  BOT_CHECK_INS_ID,
+];
 
 const MARKER_FILE = "matter-defaults.json";
 
@@ -131,6 +137,10 @@ export function recordInstallDefaults(stateDir: string): void {
     NodeFS.rmSync(temporary, { force: true });
   }
 }
+
+/** Whether a bot created without a choice checks in daily: only where that was already so. */
+export const newBotsCheckInDaily = (stateDir: string): boolean =>
+  !newDefaultIds(stateDir).has(BOT_CHECK_INS_ID);
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

@@ -50,7 +50,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection } from "../ui/MList";
+import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import {
@@ -64,6 +64,7 @@ import { describeBotError } from "./botErrors";
 import { pickBotTemplate } from "./botTemplateFiles";
 import { BotTemplateRows, NewBotTemplateSection } from "./BotTemplateRows";
 import { useNewBotModelRows } from "./NewBotModelRows";
+import { useBotRequest } from "./useBotRequest";
 import { useNewBotModel } from "./useNewBotModel";
 
 function prepareFirstDraft(
@@ -140,6 +141,8 @@ function NewBotForm({
   const [starters, setStarters] = useState<Partial<Record<BotRole, string>>>({});
   const starter = starters[role] ?? "";
   const [delegate, setDelegate] = useState(false);
+  // Null until the user picks, so the computer's own default applies.
+  const [dailyCheckIns, setDailyCheckIns] = useState<boolean | null>(null);
   const [draft, setDraft] = useState<BotDraft>(() => ({
     name: "",
     avatar: defaultMatterBotAvatar(identity),
@@ -173,6 +176,7 @@ function NewBotForm({
   }));
   const computer = machines.find((host) => host.environmentId === machine);
   const connected = !!computer && !roster.failedIds.includes(machine);
+  const hostStatus = useBotRequest(() => matterBotsActions.hostStatus(machine), connected, machine);
   const workspace =
     draft.projectId === null
       ? config?.scratchWorkspaceRoot
@@ -271,6 +275,7 @@ function NewBotForm({
           providerInstanceId: selection.instanceId,
           model: selection.model,
           ...(selection.options ? { options: selection.options } : {}),
+          ...(dailyCheckIns === null ? {} : { dailyCheckIns }),
           ...scope,
         }
       : null;
@@ -488,6 +493,17 @@ function NewBotForm({
               patch(next);
             }}
           />
+          {hostStatus.value ? (
+            <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
+              <MSwitchRow
+                title={gt`Daily Check-Ins`}
+                icon={{ name: "checkmark.circle.fill", tile: MatterColors.blue }}
+                value={dailyCheckIns ?? hostStatus.value.newBotsCheckInDaily ?? true}
+                disabled={!canOperate || saving}
+                onValueChange={setDailyCheckIns}
+              />
+            </MSection>
+          ) : null}
         </>
       )}
       {template && !created ? <BotTemplateRows template={template.value} /> : null}

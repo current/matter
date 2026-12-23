@@ -208,6 +208,8 @@ function NewBotForm({
 
   const [retry, setRetry] = useState(0);
   const [browser, setBrowser] = useState(false);
+  // Null until the user picks, so the computer's own default applies.
+  const [dailyCheckIns, setDailyCheckIns] = useState<boolean | null>(null);
   // A reconnect can reuse both the environment and session IDs. Never reuse the previous review.
   const connectedConfig = host && canOperate ? config : null;
   const [source, setSource] = useState({
@@ -411,6 +413,7 @@ function NewBotForm({
         providerInstanceId: selection.instanceId,
         model: selection.model,
         ...(selection.options ? { options: selection.options } : {}),
+        ...(dailyCheckIns === null ? {} : { dailyCheckIns }),
         ...scope,
       };
       const request =
@@ -781,6 +784,23 @@ function NewBotForm({
                   disabled={!scope || !canOperate || saving}
                   checked={scope?.grants.delegate ?? false}
                   onCheckedChange={setDelegate}
+                />
+              </div>
+            ) : null}
+            {info ? (
+              <div data-mns-form-check="" className="flex items-center justify-between gap-4">
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="matter-bot-check-ins">{gt`Daily check-ins`}</Label>
+                  <p id="matter-bot-check-ins-note" className="text-sm text-muted-foreground">
+                    {gt`Check in once a day on unfinished work in this bot’s scratchpad.`}
+                  </p>
+                </div>
+                <Switch
+                  id="matter-bot-check-ins"
+                  aria-describedby="matter-bot-check-ins-note"
+                  disabled={saving}
+                  checked={dailyCheckIns ?? info.newBotsCheckInDaily ?? true}
+                  onCheckedChange={setDailyCheckIns}
                 />
               </div>
             ) : null}
