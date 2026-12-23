@@ -144,9 +144,17 @@ function MatterThreadRecapDialog(props: {
     state: gt`Where it stands`,
     next: gt`Next`,
   };
+  const activeView: RecapView =
+    config === null
+      ? { phase: "error", problem: "offline", stale: view.phase === "ready" ? view.recap : view.stale }
+      : view;
   const shown =
-    view.phase === "ready" ? view.recap : view.phase === "loading" ? view.stale : view.stale;
-  const isEmptyState = view.phase === "error" && matterRecapProblemIsFinal(view.problem);
+    activeView.phase === "ready"
+      ? activeView.recap
+      : activeView.phase === "loading"
+        ? activeView.stale
+        : activeView.stale;
+  const isEmptyState = activeView.phase === "error" && matterRecapProblemIsFinal(activeView.problem);
   const problemText: Record<MatterRecapProblem, string> = {
     not_found: gt`This thread no longer exists.`,
     nothing_to_recap: gt`Nothing to recap yet: the agent hasn't replied.`,
@@ -156,12 +164,12 @@ function MatterThreadRecapDialog(props: {
     offline: gt`Couldn't reach the server this thread runs on.`,
   };
   const status =
-    view.phase === "loading"
-      ? view.stale === null
+    activeView.phase === "loading"
+      ? activeView.stale === null
         ? gt`Reading the thread…`
         : gt`Updating with the newest messages…`
-      : view.phase === "ready"
-        ? gt`Updated ${{ age: formatRelativeTimeLabel(view.recap.generatedAt) }}`
+      : activeView.phase === "ready"
+        ? gt`Updated ${{ age: formatRelativeTimeLabel(activeView.recap.generatedAt) }}`
         : null;
 
   return (
@@ -172,19 +180,19 @@ function MatterThreadRecapDialog(props: {
           {thread === null ? null : <DialogDescription>{gt`Recap`}</DialogDescription>}
         </DialogHeader>
         <DialogPanel>
-          {view.phase === "error" ? (
+          {activeView.phase === "error" ? (
             isEmptyState ? (
-              <p className="text-muted-foreground text-sm">{problemText[view.problem]}</p>
+              <p className="text-muted-foreground text-sm">{problemText[activeView.problem]}</p>
             ) : (
               <p className="mb-3 text-destructive-foreground text-sm" role="alert">
-                {problemText[view.problem]}
+                {problemText[activeView.problem]}
               </p>
             )
           ) : null}
           {shown !== null ? (
             <div
-              className={view.phase === "ready" ? "space-y-4" : "space-y-4 opacity-60"}
-              aria-busy={view.phase === "loading"}
+              className={activeView.phase === "ready" ? "space-y-4" : "space-y-4 opacity-60"}
+              aria-busy={activeView.phase === "loading"}
             >
               <RecapSection label={labels.goal}>
                 <p>{shown.goal}</p>
@@ -207,7 +215,7 @@ function MatterThreadRecapDialog(props: {
                 </RecapSection>
               ) : null}
             </div>
-          ) : view.phase === "loading" ? (
+          ) : activeView.phase === "loading" ? (
             <div className="space-y-4" aria-busy>
               {RECAP_SKELETON.map((lines, section) => (
                 // oxlint-disable-next-line react/no-array-index-key -- a fixed placeholder layout
@@ -230,29 +238,30 @@ function MatterThreadRecapDialog(props: {
           <span className="me-auto text-muted-foreground text-xs" aria-live="polite">
             {status}
           </span>
-          {view.phase === "error" && !isEmptyState ? (
+          {activeView.phase === "error" && !isEmptyState ? (
             <Button
               variant="outline"
               size="sm"
+              disabled={config === null}
               onClick={() => {
                 if (config === null) return;
                 requestRef.current?.abort();
                 const controller = new AbortController();
                 requestRef.current = controller;
-                setView({ phase: "loading", stale: view.stale });
+                setView({ phase: "loading", stale: activeView.stale });
                 void loadRecap(config, threadId, controller.signal, setView);
               }}
             >
               {gt`Try again`}
             </Button>
           ) : null}
-          {view.phase === "ready" ? (
+          {activeView.phase === "ready" ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() =>
                 copyToClipboard(
-                  matterRecapMarkdown(thread?.title ?? null, view.recap, labels),
+                  matterRecapMarkdown(thread?.title ?? null, activeView.recap, labels),
                   undefined,
                 )
               }
@@ -260,7 +269,7 @@ function MatterThreadRecapDialog(props: {
               {isCopied ? gt`Copied!` : gt`Copy as Markdown`}
             </Button>
           ) : null}
-          {view.phase === "ready" ? (
+          {activeView.phase === "ready" ? (
             <Button size="sm" onClick={closeMatterThreadRecap}>
               {gt`Done`}
             </Button>

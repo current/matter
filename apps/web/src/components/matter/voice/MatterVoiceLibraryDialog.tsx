@@ -292,7 +292,7 @@ function LibraryBrowser({
   const current = results?.query === query ? results : null;
   // While a new query loads, the last results stay up under the field's busy mark.
   const voices = current ? current.voices : results?.state === "ready" ? results.voices : [];
-  const loadState: LoadState = current?.state ?? "loading";
+  const loadState: LoadState = !config ? "error" : (current?.state ?? "loading");
   const active = activeState.query === query ? activeState.index : 0;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the machine for the first page whenever the query changes
