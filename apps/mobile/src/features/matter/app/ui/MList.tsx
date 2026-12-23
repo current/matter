@@ -235,7 +235,10 @@ export function MRow(props: MRowProps) {
       ) : null}
       {props.leading ? <View style={dimmed}>{props.leading}</View> : null}
       <View style={styles.text} onLayout={onTextLayout}>
-        <MText style={{ color: titleColor }}>{props.title}</MText>
+        {/* The default tint is ink like the labels, so weight tells an action row from a plain one. */}
+        <MText weight={props.action ? "500" : undefined} style={{ color: titleColor }}>
+          {props.title}
+        </MText>
         {props.subtitle ? (
           <MText
             variant="footnote"
