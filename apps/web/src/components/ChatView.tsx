@@ -423,6 +423,7 @@ import {
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
+import { MatterWorkspaceControlsRoom } from "./chat/MatterWorkspaceControlsRoom.matter";
 import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
 import { MatterWhisperPill } from "./chat/MatterWhisperPill.matter";
 import { MatterThreadPhoneCall } from "./chat/MatterPhoneCallRow.matter";
@@ -4412,12 +4413,6 @@ export default function ChatView(props: ChatViewProps) {
               COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
           >
-            {isElectron && rightPanelControlsAtRoot ? (
-              <span
-                aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
-              />
-            ) : null}
             {hasWorkspacePanels && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
               ? panelLayoutControls
               : null}
@@ -4481,6 +4476,11 @@ export default function ChatView(props: ChatViewProps) {
                 {...(isServerThread && isGitRepo ? { onToggleChanges: onToggleDiffStable } : {})}
                 backgroundWork={matterBackgroundWork}
                 rightPanelOpen={inlineRightPanelOwnsTitleBar}
+              />
+            ) : null}
+            {hasWorkspacePanels ? (
+              <MatterWorkspaceControlsRoom
+                reserve={!matterThreadRibbon && !inlineRightPanelOwnsTitleBar}
               />
             ) : null}
           </header>
