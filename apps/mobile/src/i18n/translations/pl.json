@@ -2341,11 +2341,6 @@
   "c6b699978e3dfc11": "Couldn't load the legal documents",
   "0b069aa27d11360d": "Spróbuj ponownie",
   "ca49803f0ea85df9": "Diagnostyka połączeń",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "ae81653f020635c8": "Wysyłaj ślady połączeń",
   "16f7045d6e848fd9": "Awarie przy uruchamianiu",
   "f10fcce752292110": "Reading crash log…",
@@ -19079,10 +19074,6 @@
   "bd59b301827ebe40": "Konta i delegowanie",
   "d697d27fa9be4dbd": "Kontrola źródła",
   "7617724f6cb62389": "Zaplanowane zadania",
-  "2836e3fb13778d07": "Informacje prawne",
-  "8253f3871fb0d7ac": "Polityka prywatności",
-  "5b9857a9cd0e7a6f": "Warunki korzystania z usługi",
-  "fdb78cab55d321d7": "Polityka bezpieczeństwa",
   "3e67f95ce22b3343": [["connected"], " ", ["total"]],
   "709630b33dbf28b7": "Sprawdź pisownię lub spróbuj nowego wyszukiwania.",
   "885824eeb3212335": "Podłącz urządzenie do zmiany ustawień agenta i kodu.",
@@ -20731,5 +20722,13 @@
   "8ea43bc41327ca5a": [["window"], ": zużyto ", ["percent"], "%"],
   "9343e0e150a50e17": "Gotowe, zostaje na liście",
   "11e8d1d42162569a": "Więcej",
-  "5ceb5a48558bcdd8": "Znika z listy, zostaje w Zarchiwizowanych rozmowach"
+  "5ceb5a48558bcdd8": "Znika z listy, zostaje w Zarchiwizowanych rozmowach",
+  "286d7a4db0763892": "Prywatność i informacje prawne",
+  "627ba2a398ed6498": "Brak zbierania danych użycia",
+  "499860ca38e0c4e4": "Prywatność",
+  "b2ae7bda246b4c26": "Nigdy nie wysyłane",
+  "db78b1d96e25a946": "Ślady połączeń",
+  "e60d9d908ae1d810": "Matter nie zbiera danych o użytkowaniu.",
+  "ba9f4dde57daa8a5": "Bezpieczeństwo",
+  "cdb586e1a5710116": "Matter nie zbiera danych o użytkowaniu."
 }

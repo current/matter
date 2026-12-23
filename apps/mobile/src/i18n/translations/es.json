@@ -2230,11 +2230,6 @@
   "c6b699978e3dfc11": "No se pudieron cargar los documentos legales",
   "0b069aa27d11360d": "Intentar de nuevo",
   "ca49803f0ea85df9": "Diagnóstico de conexión",
-  "529a904149d3529b": [
-    "Cuando la app se conecta a un equipo mediante ",
-    ["product"],
-    ", registra cuánto tardó cada paso, cualquier tipo de error, un ID para esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
-  ],
   "ae81653f020635c8": "Enviar trazas de conexión",
   "16f7045d6e848fd9": "Fallos al iniciar",
   "f10fcce752292110": "Leyendo registro de fallos…",
@@ -17957,10 +17952,6 @@
   "bd59b301827ebe40": "Cuentas y delegación",
   "d697d27fa9be4dbd": "Control de código",
   "7617724f6cb62389": "Tareas programadas",
-  "2836e3fb13778d07": "Avisos legales",
-  "8253f3871fb0d7ac": "Política de privacidad",
-  "5b9857a9cd0e7a6f": "Condiciones del servicio",
-  "fdb78cab55d321d7": "Política de seguridad",
   "3e67f95ce22b3343": [["connected"], " de ", ["total"]],
   "709630b33dbf28b7": "Comprueba la ortografía o prueba otra búsqueda.",
   "885824eeb3212335": "Conecta un equipo para cambiar sus ajustes de agente y código.",
@@ -19609,5 +19600,13 @@
   "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% usado"],
   "9343e0e150a50e17": "Listo, sigue en la lista",
   "11e8d1d42162569a": "Más",
-  "5ceb5a48558bcdd8": "Fuera de la lista, queda en Chats archivados"
+  "5ceb5a48558bcdd8": "Fuera de la lista, queda en Chats archivados",
+  "286d7a4db0763892": "Privacidad y aviso legal",
+  "627ba2a398ed6498": "Sin recopilación de datos de uso",
+  "499860ca38e0c4e4": "Privacidad",
+  "b2ae7bda246b4c26": "Nunca se envían",
+  "db78b1d96e25a946": "Trazas de conexión",
+  "e60d9d908ae1d810": "Matter no recopila datos de uso.",
+  "ba9f4dde57daa8a5": "Seguridad",
+  "cdb586e1a5710116": "Matter no recopila datos de uso."
 }

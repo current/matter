@@ -2243,11 +2243,6 @@
   "c6b699978e3dfc11": "Impossible de charger les documents juridiques",
   "0b069aa27d11360d": "Réessayer",
   "ca49803f0ea85df9": "Diagnostic de connexion",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "ae81653f020635c8": "Envoyer les traces de connexion",
   "16f7045d6e848fd9": "Plantages au démarrage",
   "f10fcce752292110": "Reading crash log…",
@@ -18025,10 +18020,6 @@
   "bd59b301827ebe40": "Comptes et délégation",
   "d697d27fa9be4dbd": "Contrôle de version",
   "7617724f6cb62389": "Tâches planifiées",
-  "2836e3fb13778d07": "Mentions légales",
-  "8253f3871fb0d7ac": "Politique de confidentialité",
-  "5b9857a9cd0e7a6f": "Conditions d’utilisation",
-  "fdb78cab55d321d7": "Politique de sécurité",
   "3e67f95ce22b3343": [["connected"], " sur ", ["total"]],
   "709630b33dbf28b7": "Vérifiez l’orthographe ou essayez une autre recherche.",
   "885824eeb3212335": "Connectez une machine pour modifier ses paramètres d’agent et de code.",
@@ -19692,5 +19683,13 @@
   "8ea43bc41327ca5a": [["window"], " : ", ["percent"], " % utilisé"],
   "9343e0e150a50e17": "Terminé, reste dans la liste",
   "11e8d1d42162569a": "Plus",
-  "5ceb5a48558bcdd8": "Hors de la liste, conservé dans Discussions archivées"
+  "5ceb5a48558bcdd8": "Hors de la liste, conservé dans Discussions archivées",
+  "286d7a4db0763892": "Confidentialité et mentions légales",
+  "627ba2a398ed6498": "Aucune donnée d’utilisation collectée",
+  "499860ca38e0c4e4": "Confidentialité",
+  "b2ae7bda246b4c26": "Jamais envoyées",
+  "db78b1d96e25a946": "Traces de connexion",
+  "e60d9d908ae1d810": "Matter ne collecte aucune donnée d’utilisation.",
+  "ba9f4dde57daa8a5": "Sécurité",
+  "cdb586e1a5710116": "Matter ne collecte aucune donnée d’utilisation."
 }

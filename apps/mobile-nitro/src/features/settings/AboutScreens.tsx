@@ -15,7 +15,6 @@ import { environmentCacheSize } from "../../connection/cache.ts";
 import { openUrl, t3Platform } from "../../platform/native.ts";
 import { clearEnvironmentCaches } from "../../state/clientCache.ts";
 import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
-import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
@@ -89,7 +88,8 @@ export function AboutScreen() {
         />
         <GroupedRow
           icon="doc.text"
-          title={m(msg("Legal"))}
+          title={m(msg("Privacy and legal"))}
+          detail={m(msg("No usage data collected"))}
           chevron
           onPress={() => navigation.push("Legal", undefined)}
         />
@@ -514,7 +514,6 @@ function CrashRow(props: { readonly record: StartupCrashRecord }) {
 export function DiagnosticsScreen() {
   const theme = useTheme();
   const m = useMessages();
-  const preferences = useAtomValue(preferencesAtom);
   const [crashState, setCrashState] = useState<
     | { readonly status: "loading" }
     | { readonly status: "ready"; readonly records: ReadonlyArray<StartupCrashRecord> }
@@ -541,18 +540,15 @@ export function DiagnosticsScreen() {
     <SettingsPage>
       <GroupedSection
         key="connection-traces"
-        title={m(msg("Connection diagnostics"))}
+        title={m(msg("Privacy"))}
         footer={m(
-          msg`When the app connects to a computer through ${{ product: "T3 Connect" }}, it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`,
+          msg(
+            "Matter sends no crash reports and no connection traces. To share a startup crash, copy its report below.",
+          ),
         )}
       >
-        <ToggleRow
-          title={m(msg("Send connection traces"))}
-          value={preferences.connectionTracesEnabled}
-          onChange={(connectionTracesEnabled) => {
-            void savePreferences({ connectionTracesEnabled });
-          }}
-        />
+        <GroupedRow title={m(msg("Crash reports"))} detail={m(msg("Never sent"))} />
+        <GroupedRow title={m(msg("Connection traces"))} detail={m(msg("Never sent"))} />
       </GroupedSection>
 
       <GroupedSection key="startup-crashes" title={m(msg("Startup crashes"))}>

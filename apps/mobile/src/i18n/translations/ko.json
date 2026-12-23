@@ -2166,11 +2166,6 @@
   "c6b699978e3dfc11": "법적 문서를 불러올 수 없습니다",
   "0b069aa27d11360d": "다시 시도",
   "ca49803f0ea85df9": "연결 진단",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "ae81653f020635c8": "연결 트레이스 보내기",
   "16f7045d6e848fd9": "시작 시 충돌",
   "f10fcce752292110": "Reading crash log…",
@@ -17066,10 +17061,6 @@
   "bd59b301827ebe40": "계정 및 위임",
   "d697d27fa9be4dbd": "소스 제어",
   "7617724f6cb62389": "예약된 작업",
-  "2836e3fb13778d07": "법적 고지",
-  "8253f3871fb0d7ac": "개인정보 처리방침",
-  "5b9857a9cd0e7a6f": "서비스 약관",
-  "fdb78cab55d321d7": "보안 정책",
   "3e67f95ce22b3343": [["connected"], " / ", ["total"]],
   "709630b33dbf28b7": "철자를 확인하거나 새로 검색하세요.",
   "885824eeb3212335": "에이전트 및 코드 설정을 바꾸려면 머신에 연결하세요.",
@@ -18691,5 +18682,13 @@
   "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% 사용"],
   "9343e0e150a50e17": "완료, 목록에 유지",
   "11e8d1d42162569a": "더 보기",
-  "5ceb5a48558bcdd8": "목록에서 빼고 숨긴 채팅에 보관"
+  "5ceb5a48558bcdd8": "목록에서 빼고 숨긴 채팅에 보관",
+  "286d7a4db0763892": "개인정보 및 법적 고지",
+  "627ba2a398ed6498": "사용 데이터 수집 안 함",
+  "499860ca38e0c4e4": "개인정보 보호",
+  "b2ae7bda246b4c26": "전송 안 함",
+  "db78b1d96e25a946": "연결 추적",
+  "e60d9d908ae1d810": "Matter는 사용 데이터를 수집하지 않습니다.",
+  "ba9f4dde57daa8a5": "보안",
+  "cdb586e1a5710116": "Matter는 사용 데이터를 수집하지 않습니다."
 }

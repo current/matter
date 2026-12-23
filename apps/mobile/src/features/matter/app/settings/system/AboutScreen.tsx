@@ -36,6 +36,12 @@ export function AboutScreen() {
         {variant === "production" ? null : <MRow title={gt`Channel`} value={capitalize(variant)} />}
       </MSection>
       {isAppUpdateCheckAvailable() ? <AppUpdateSection /> : null}
+      <MSection footer={gt`Matter collects no usage data.`}>
+        <MRow
+          title={gt`Privacy`}
+          onPress={() => navigation.navigate("LegalDocument", { document: "privacy" })}
+        />
+      </MSection>
       <MSection>
         <MRow title={gt`Storage`} onPress={() => navigation.navigate("Storage")} />
         <MRow title={gt`Diagnostics`} onPress={() => navigation.navigate("Diagnostics")} />

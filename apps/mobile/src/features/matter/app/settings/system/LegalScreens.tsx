@@ -1,3 +1,8 @@
+import {
+  MATTER_LICENSE_PAGE_URL,
+  MATTER_PRIVACY_PAGE_URL,
+  MATTER_SECURITY_PAGE_URL,
+} from "@t3tools/shared/matterLinks";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -5,7 +10,7 @@ import { WebView } from "react-native-webview";
 
 import { tryOpenExternalUrl } from "../../../../../lib/openExternalUrl";
 import { webViewDecelerationRate } from "../../../../../lib/webViewDecelerationRate";
-import { isLegalDocumentUrl, LEGAL_URL } from "../../../../settings/lib/legal-document-url";
+import { isLegalDocumentUrl } from "../../../../settings/lib/legal-document-url";
 import {
   useMatterNavigation,
   useMatterRoute,
@@ -17,32 +22,28 @@ import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors } from "../../ui/tokens";
 
-export type LegalDocumentKind = "legal" | "privacy" | "terms" | "security";
+export type LegalDocumentKind = "privacy" | "security" | "license";
 
-const DOCUMENT_PATHS: Record<LegalDocumentKind, string | null> = {
-  legal: null,
-  privacy: "privacy-policy",
-  terms: "terms-of-service",
-  security: "security-policy",
+const DOCUMENT_URLS: Record<LegalDocumentKind, string> = {
+  privacy: MATTER_PRIVACY_PAGE_URL,
+  security: MATTER_SECURITY_PAGE_URL,
+  license: MATTER_LICENSE_PAGE_URL,
 };
 
-const LEGAL_DOCUMENTS: ReadonlyArray<LegalDocumentKind> = ["legal", "privacy", "terms", "security"];
+const LEGAL_DOCUMENTS: ReadonlyArray<LegalDocumentKind> = ["privacy", "security", "license"];
 
 function legalDocumentUrl(document: LegalDocumentKind) {
-  const path = DOCUMENT_PATHS[document];
-  return path === null ? LEGAL_URL : new URL(path, LEGAL_URL).toString();
+  return DOCUMENT_URLS[document];
 }
 
 export function legalDocumentTitle(document: LegalDocumentKind, gt: ReturnType<typeof useGT>) {
   switch (document) {
-    case "legal":
-      return gt`Legal Notices`;
     case "privacy":
-      return gt`Privacy Policy`;
-    case "terms":
-      return gt`Terms of Service`;
+      return gt`Privacy`;
     case "security":
-      return gt`Security Policy`;
+      return gt`Security`;
+    case "license":
+      return gt`License`;
   }
 }
 
@@ -51,7 +52,7 @@ export function LegalScreen() {
   const navigation = useMatterNavigation<SettingsStackParamList>();
   return (
     <MGroupedScreen>
-      <MSection>
+      <MSection footer={gt`Matter collects no usage data.`}>
         {LEGAL_DOCUMENTS.map((document) => (
           <MRow
             key={document}
@@ -64,7 +65,7 @@ export function LegalScreen() {
   );
 }
 
-/** One document from the website, read in place; links elsewhere open in Safari. */
+/** One document from Matter's repository, read in place; links elsewhere open in Safari. */
 export function LegalDocumentScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<SettingsStackParamList>();

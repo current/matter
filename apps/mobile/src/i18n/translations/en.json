@@ -2212,11 +2212,6 @@
   "c6b699978e3dfc11": "Couldn't load the legal documents",
   "0b069aa27d11360d": "Try Again",
   "ca49803f0ea85df9": "Connection diagnostics",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "ae81653f020635c8": "Send connection traces",
   "16f7045d6e848fd9": "Startup crashes",
   "f10fcce752292110": "Reading crash log…",
@@ -17679,10 +17674,6 @@
   "bd59b301827ebe40": "Accounts & Delegation",
   "d697d27fa9be4dbd": "Source Control",
   "7617724f6cb62389": "Scheduled Tasks",
-  "2836e3fb13778d07": "Legal Notices",
-  "8253f3871fb0d7ac": "Privacy Policy",
-  "5b9857a9cd0e7a6f": "Terms of Service",
-  "fdb78cab55d321d7": "Security Policy",
   "3e67f95ce22b3343": [["connected"], " of ", ["total"]],
   "709630b33dbf28b7": "Check the spelling or try a new search.",
   "885824eeb3212335": "Connect a machine to change its agent and code settings.",
@@ -19321,5 +19312,13 @@
   "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% used"],
   "9343e0e150a50e17": "Done, keep in list",
   "11e8d1d42162569a": "More",
-  "5ceb5a48558bcdd8": "Out of the list, kept in Hidden Chats"
+  "5ceb5a48558bcdd8": "Out of the list, kept in Hidden Chats",
+  "286d7a4db0763892": "Privacy and legal",
+  "627ba2a398ed6498": "No usage data collected",
+  "499860ca38e0c4e4": "Privacy",
+  "b2ae7bda246b4c26": "Never sent",
+  "db78b1d96e25a946": "Connection traces",
+  "e60d9d908ae1d810": "Matter collects no usage data.",
+  "ba9f4dde57daa8a5": "Security",
+  "cdb586e1a5710116": "Matter collects no usage data."
 }

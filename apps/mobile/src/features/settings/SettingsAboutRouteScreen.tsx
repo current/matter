@@ -138,7 +138,10 @@ function AppSettingsSection() {
         label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
       />
-      <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
+      <SettingsRow icon="doc.text" label={gt`Privacy and legal`} fullScreenTarget="SettingsLegal" />
+      <Text className="px-4 pb-3 text-sm leading-normal text-foreground-muted">
+        <T>Matter collects no usage data.</T>
+      </Text>
       {updateCheckAvailable ? (
         <Pressable
           accessibilityLabel={gt`Version ${{ version: versionLabel }}`}

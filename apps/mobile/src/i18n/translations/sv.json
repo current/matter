@@ -2220,11 +2220,6 @@
   "c6b699978e3dfc11": "Kunde inte läsa in de juridiska dokumenten",
   "0b069aa27d11360d": "Försök igen",
   "ca49803f0ea85df9": "Anslutningsdiagnostik",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "ae81653f020635c8": "Skicka anslutningsspårningar",
   "16f7045d6e848fd9": "Krascher vid start",
   "f10fcce752292110": "Reading crash log…",
@@ -17795,10 +17790,6 @@
   "bd59b301827ebe40": "Konton och delegering",
   "d697d27fa9be4dbd": "Versionshantering",
   "7617724f6cb62389": "Schemalagda uppgifter",
-  "2836e3fb13778d07": "Juridisk information",
-  "8253f3871fb0d7ac": "Integritetspolicy",
-  "5b9857a9cd0e7a6f": "Användarvillkor",
-  "fdb78cab55d321d7": "Säkerhetspolicy",
   "3e67f95ce22b3343": [["connected"], " av ", ["total"]],
   "709630b33dbf28b7": "Kontrollera stavningen eller prova en ny sökning.",
   "885824eeb3212335": "Anslut en dator för att ändra dess agent- och kodinställningar.",
@@ -19461,5 +19452,13 @@
   "8ea43bc41327ca5a": [["window"], ": ", ["percent"], " % använt"],
   "9343e0e150a50e17": "Klar, kvar i listan",
   "11e8d1d42162569a": "Mer",
-  "5ceb5a48558bcdd8": "Bort från listan, finns kvar i Dolda chattar"
+  "5ceb5a48558bcdd8": "Bort från listan, finns kvar i Dolda chattar",
+  "286d7a4db0763892": "Integritet och juridisk information",
+  "627ba2a398ed6498": "Ingen användningsdata samlas in",
+  "499860ca38e0c4e4": "Integritet",
+  "b2ae7bda246b4c26": "Skickas aldrig",
+  "db78b1d96e25a946": "Anslutningsspår",
+  "e60d9d908ae1d810": "Matter samlar inte in användningsdata.",
+  "ba9f4dde57daa8a5": "Säkerhet",
+  "cdb586e1a5710116": "Matter samlar inte in användningsdata."
 }
