@@ -417,7 +417,7 @@ export default function SideThreadPane(props: {
                   <span
                     className={
                       subagentRunning
-                        ? "text-info"
+                        ? "text-success-foreground"
                         : subagentStatus === "failed"
                           ? "text-destructive"
                           : undefined

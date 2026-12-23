@@ -204,7 +204,7 @@ html[data-matter-native]
   [data-slot="kbd"] {
   border-color: transparent;
   background: var(--mla-accent-fill);
-  color: #fff;
+  color: var(--mk-accent-ink);
 }
 html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed]:focus-visible {
   outline: 3px solid var(--mla-focus);

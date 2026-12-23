@@ -1,0 +1,89 @@
+/* The default theme's accent is the mark's ink: near-black in light, near-white in dark. Colour is
+   left to mean something: green works, amber needs you, red failed or destroys, and data keeps its
+   own hues (diffs, syntax, charts, provider marks, project icons). Named and custom themes set
+   data-theme-id and keep their accent. Loaded after shell.css (shell.ts). */
+
+:root:is(:not([data-theme-id]), [data-theme-id=""]) {
+  --primary: #1a1a1c;
+  --primary-foreground: #ffffff;
+  --mk-accent: var(--primary);
+  /* Words, checks and knobs on an accent fill. The accent is not always dark enough for white. */
+  --mk-accent-ink: var(--primary-foreground);
+  /* A step off the full ink, so a focused field isn't the loudest thing on the page. */
+  --ring: #55555b;
+  --info: #3f3f45;
+  --info-foreground: #1a1a1c;
+  --update-foreground: var(--primary);
+  --matter-selection: rgb(26 26 28 / 16%);
+  /* Marks drawn over other people's pages, pictures and designs, where an ink line would vanish. */
+  --matter-markup: oklch(0.56 0.23 355);
+  --matter-markup-ink: #ffffff;
+  --matter-chart-1: var(--color-blue-500);
+  --canvas-accent: var(--matter-markup);
+  --canvas-accent-foreground: var(--matter-markup-ink);
+  --canvas-agent: oklch(0.58 0.2 304);
+  --diff-modified-icon: color-mix(in srgb, var(--color-blue-700) 50%, var(--muted-foreground));
+  --terminal-cursor: #1a1a1c;
+  --terminal-selection-background: var(--matter-selection);
+}
+
+:root.dark:is(:not([data-theme-id]), [data-theme-id=""]) {
+  --primary: #ededef;
+  --primary-foreground: #161618;
+  --ring: #a3a3ab;
+  --info: #d4d4d8;
+  --info-foreground: #ededef;
+  --matter-selection: rgb(237 237 239 / 24%);
+  --diff-modified-icon: color-mix(in srgb, var(--color-blue-400) 65%, transparent);
+  --terminal-cursor: #ededef;
+}
+
+/* native-contrast.css caps the fill so white reads on it; ink brings its own words. */
+html[data-matter-native]:is(:not([data-theme-id]), [data-theme-id=""]) {
+  --mla-accent-fill: var(--mk-accent);
+  --mla-focus: var(--ring);
+  --mk-field-focus: var(--ring);
+}
+
+/* ---------- Links ---------- */
+
+/* With no colour to tell them apart, links in running text are underlined at rest. */
+:root:is(:not([data-theme-id]), [data-theme-id=""])
+  :is(
+    .chat-markdown
+      a:not(
+        .chat-markdown-file-link,
+        :has([data-slot="context-chip-label"]),
+        [data-markdown-image-link]
+      ),
+    [data-mbc-table] a,
+    [data-mbc-inline-link],
+    a.text-primary,
+    button.text-primary.hover\:underline
+  ) {
+  text-decoration: underline 1px color-mix(in srgb, currentcolor 38%, transparent);
+  text-underline-offset: 3px;
+  background-image: none;
+}
+:root:is(:not([data-theme-id]), [data-theme-id=""])
+  :is(
+    .chat-markdown a:not(.chat-markdown-file-link, [data-markdown-image-link]),
+    [data-mbc-table] a,
+    [data-mbc-inline-link],
+    a.text-primary,
+    button.text-primary.hover\:underline
+  ):is(:hover, :focus-visible) {
+  text-decoration-color: currentcolor;
+}
+
+.composer-tiptap.ProseMirror-focused .composer-chip-range-selected::after {
+  background: var(--matter-selection, Highlight);
+  opacity: 1;
+}
+
+/* Without a hue the unread light needs its full weight: solid ink beside a bold title. */
+:root:is(:not([data-theme-id]), [data-theme-id=""]) .mts .mts-unread {
+  width: 6px;
+  height: 6px;
+  background: var(--primary);
+}

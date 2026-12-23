@@ -22,7 +22,8 @@ const styles = `
   --text: light-dark(#18181b, #f5f5f5);
   --muted: light-dark(#62626b, #a3a3a3);
   --border: light-dark(#d4d4d8, #393939);
-  --accent: light-dark(oklch(0.488 0.217 264), oklch(0.571 0.21 264));
+  --accent: light-dark(#1a1a1c, #ededef);
+  --accent-ink: light-dark(#ffffff, #161618);
   --warning: light-dark(#92400e, #fbbf24);
 }
 * { box-sizing: border-box; }
@@ -36,7 +37,7 @@ input, button {
 }
 button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 button:hover { background: light-dark(#f4f4f5, #292929); }
-.primary { background: var(--accent); color: white; border-color: transparent; box-shadow: inset 0 1px #ffffff29, 0 1px 2px #0001; }
+.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: inset 0 1px #ffffff29, 0 1px 2px #0001; }
 .primary:hover { background: color-mix(in srgb, var(--accent) 90%, white); }
 button:active { box-shadow: inset 0 1px 3px #0002; }
 a { color: inherit; text-underline-offset: 3px; }

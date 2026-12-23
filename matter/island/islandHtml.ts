@@ -54,7 +54,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     --red: #ff5f57;
     --green: #3dd68c;
     --send: #e5484d;
-    --accent: #8fb3ff;
+    --accent: #ededef;
     --amber-ink: var(--amber);
     --red-ink: var(--red);
     --shell-fill: #000;
@@ -448,7 +448,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   /* The notch stays black in both schemes (it joins the camera housing); a pill on a Mac without one follows the theme. */
   #island.voice-light {
     --fg: #1d1d1f; --muted: rgba(0, 0, 0, 0.62); --subtle: rgba(0, 0, 0, 0.45); --faint: rgba(0, 0, 0, 0.05);
-    --surface: rgba(0, 0, 0, 0.06); --surface-hover: rgba(0, 0, 0, 0.1); --accent: #2f6fe4;
+    --surface: rgba(0, 0, 0, 0.06); --surface-hover: rgba(0, 0, 0, 0.1); --accent: #1a1a1c;
     --amber-ink: #9a5b00; --red-ink: #c4231b; --shell-fill: #f5f5f7; --rim: rgba(0, 0, 0, 0.12);
     color: var(--fg);
   }

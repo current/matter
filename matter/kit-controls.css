@@ -288,6 +288,11 @@ html[data-matter-native]
   box-shadow: var(--mk-knob-shadow);
 }
 
+:is([data-slot="switch"], .dark [data-slot="switch"])[data-checked]:not([data-mixed])
+  [data-slot="switch-thumb"] {
+  background-color: var(--mk-accent-ink);
+}
+
 /* ---------- Checkbox and radio ---------- */
 
 :is([data-slot="checkbox"], [data-slot="radio"]) {
@@ -344,11 +349,11 @@ html[data-matter-native]
 :is([data-slot="checkbox-indicator"], [data-slot="radio-indicator"])[data-checked],
 [data-slot="checkbox-indicator"][data-indeterminate] {
   background-color: var(--mk-accent);
-  color: #fff;
+  color: var(--mk-accent-ink);
 }
 
 [data-slot="radio-indicator"]::before {
-  background-color: #fff;
+  background-color: var(--mk-accent-ink);
 }
 
 /* ---------- Toggle group ---------- */
@@ -437,6 +442,7 @@ html[data-matter-native]
 
 [data-slot="badge"][data-variant="default"] {
   --mk-pill: var(--mk-accent);
+  color: var(--mk-accent-ink);
 }
 
 [data-slot="badge"][data-variant="destructive"] {

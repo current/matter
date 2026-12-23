@@ -901,6 +901,7 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 
 [data-mbc-button="primary"] {
   background: var(--mbc-accent);
+  color: var(--mk-accent-ink, #fff);
 }
 
 [data-mbc-button="danger"] {

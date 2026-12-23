@@ -28,8 +28,6 @@
   --mq-strong-ink: var(--background);
   --mq-idle: color-mix(in srgb, var(--foreground) 14%, transparent);
   --mq-idle-ink: color-mix(in srgb, var(--foreground) 42%, transparent);
-  --mq-blue: #2f6fe4;
-  --mq-blue-bg: rgb(47 111 228 / 11%);
   --mq-green: #0f9f6e;
   --mq-green-bg: rgb(15 159 110 / 12%);
   --mq-tip: #2a2a2d;
@@ -50,8 +48,6 @@
   --mq-recess: #0f1012;
   --mq-idle: color-mix(in srgb, var(--foreground) 34%, transparent);
   --mq-idle-ink: color-mix(in srgb, var(--background) 72%, transparent);
-  --mq-blue: #6d9cff;
-  --mq-blue-bg: rgb(80 130 255 / 15%);
   --mq-green: #3ccf91;
   --mq-green-bg: rgb(52 200 140 / 15%);
   --mq-tip: #3a3a3d;
@@ -99,8 +95,8 @@ html[data-theme-id]
 }
 
 [data-matter-qp-glyph="question"] {
-  background: var(--mq-blue-bg);
-  color: var(--mq-blue);
+  background: var(--mq-key);
+  color: var(--mq-ink);
 }
 
 [data-matter-qp-glyph="plan"] {
