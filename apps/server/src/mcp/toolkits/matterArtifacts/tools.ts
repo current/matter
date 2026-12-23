@@ -2,6 +2,8 @@ import { ThreadManagementService } from "../../../orchestration-v2/ThreadManagem
 import {
   MatterChatArtifact,
   MatterChatArtifactDetail,
+  MATTER_ARTIFACT_PAGE_RULES,
+  MATTER_ARTIFACT_REVISION_RULES,
   MatterBotArtifactToolCreate,
   MatterBotArtifactToolUpdate,
   OrchestratorMcpFailure,
@@ -27,15 +29,13 @@ const result = Schema.Struct({ artifact: MatterChatArtifact });
 export const MatterArtifactsToolkit = Toolkit.make(
   Tool.make("matter_artifact_create", {
     ...write,
-    description:
-      "Save a shareable chat artifact (ui: json-render JSON spec, preferred for dashboards/tables/itineraries/calculators with instant preview; doc: Markdown document; html; react). Starts private until user clicks Share to publish a link. Returns ID and version.",
+    description: `Save a shareable chat artifact (ui: json-render JSON spec, preferred for dashboards/tables/itineraries/calculators with instant preview; doc: Markdown document; html; react). The chat shows a card with a preview, Open and Share, so don't repeat the content. Starts private until user clicks Share to publish a link. ${MATTER_ARTIFACT_PAGE_RULES} Returns ID and version.`,
     parameters: MatterBotArtifactToolCreate,
     success: result,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_artifact_update", {
     ...write,
-    description:
-      "Save a new revision with the full title and content. An active share automatically refreshes at the same URL. This never creates or reactivates a link. Pass the version you read as expectedVersion. On conflict read again and reconcile edits.",
+    description: `Save a new revision with the full title and content. An active share automatically refreshes at the same URL. This never creates or reactivates a link. Pass the version you read as expectedVersion. On conflict read again and reconcile edits. ${MATTER_ARTIFACT_REVISION_RULES}`,
     parameters: MatterBotArtifactToolUpdate,
     success: result,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

@@ -11,6 +11,8 @@ import {
   MatterBotDesktopAction,
   MatterBotDesktopProgram,
   MatterBotArtifact,
+  MATTER_ARTIFACT_PAGE_RULES,
+  MATTER_ARTIFACT_REVISION_RULES,
   MatterBotArtifactToolCreate,
   MatterBotArtifactDetail,
   MatterBotArtifactToolUpdate,
@@ -365,8 +367,7 @@ export const MatterBotsToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_create", {
     ...artifactWriteTool,
-    description:
-      "Save a bot chat artifact: ui (json-render JSON spec, instant preview), doc (Markdown), html, or react. Returns ID and version 1; use update for revisions.",
+    description: `Save a bot chat artifact: ui (json-render JSON spec, instant preview), doc (Markdown), html, or react. The chat shows a card with a preview, Open and Share, so don't repeat the content. ${MATTER_ARTIFACT_PAGE_RULES} Returns ID and version 1; use update for revisions.`,
     parameters: MatterBotArtifactToolCreate,
     success: Schema.Struct({ artifact: MatterBotArtifact }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
@@ -391,8 +392,7 @@ export const MatterBotsToolkit = Toolkit.make(
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_update", {
     ...artifactWriteTool,
-    description:
-      "Save a new version of this bot's artifact with its full title and content. Pass the version you read as expectedVersion. If botReadOnly is true, suggest edits in chat instead. On conflict, read again and reconcile the edits.",
+    description: `Save a new version of this bot's artifact with its full title and content. Pass the version you read as expectedVersion. If botReadOnly is true, suggest edits in chat instead. On conflict, read again and reconcile the edits. ${MATTER_ARTIFACT_REVISION_RULES}`,
     parameters: MatterBotArtifactToolUpdate,
     success: Schema.Struct({ artifact: MatterBotArtifact }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

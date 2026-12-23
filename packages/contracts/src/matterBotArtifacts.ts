@@ -115,6 +115,12 @@ const agentPage = {
     }),
   ),
 };
+/** What agents are told about pages, the same for chats and bots. */
+export const MATTER_ARTIFACT_PAGE_RULES =
+  "html and react run offline: no scripts of your own, nothing remote. In html, give src an absolute path to a local picture, sound (mp3, m4a, wav, ogg) or video and it is saved inside the page; path makes the page from a file. Up to 256 KB of text, 3 MB with files. What people pick and type stays on their device, so give fields a name. Put data-answer on one element to let them copy its text or add it to their chat draft.";
+export const MATTER_ARTIFACT_REVISION_RULES =
+  "Keep matter-file: names as read to keep those files, and keep field names so people keep what they filled in.";
+
 /** What an agent's tools take: the page itself, or a file on the host to make it from. */
 export const MatterBotArtifactToolCreate = Schema.Struct({ title, kind, ...agentPage });
 export const MatterBotArtifactToolUpdate = Schema.Struct({
