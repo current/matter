@@ -171,8 +171,8 @@
   }
 
   /* Continuous width morph (matterSidebarMorph.ts): keep the sidebar container anchored at left: 0
-     instead of sliding offscreen to -sidebarWidth, while WAAPI clips the Timeline body in lockstep
-     with the inset card's margin and glides shared icons between the sidebar and the 38px rail.
+     instead of sliding offscreen to -sidebarWidth, while the page card slides over it and WAAPI
+     glides shared icons between the sidebar and the 38px rail.
      Resize drags ([data-sidebar-drag-state]) and post-drag settle stay instant. */
   [data-matter-rail-host]:not([data-sidebar-drag-state])
     [data-slot="sidebar"][data-side="left"]
@@ -245,6 +245,12 @@
     opacity: 1;
   }
 
+  /* The card is opaque and covers the sidebar and the rail while it slides, so nothing of either
+     can show past its live edge, whatever thread draws the frame. */
+  [data-matter-rail-host][data-matter-morph] > main:where([data-slot="sidebar-inset"]) {
+    z-index: 16;
+  }
+
   /* Overflow opens only during non-scrolled collapse while icons glide across the 38px column
      into the rail. When the rail is scrolled (collapse) or expanding, keep overflow-y: auto so
      scrollTop never resets and widen the scrollport to the open sidebar width with identical 4px
@@ -287,23 +293,6 @@
 
   [data-matter-rail-host][data-matter-morph] [data-morph-dot-hidden]::after {
     opacity: 0 !important;
-  }
-
-  [data-matter-rail-host][data-matter-morph] [data-morph-pill-hidden] {
-    background: transparent !important;
-    box-shadow: none !important;
-    transition: none !important;
-  }
-
-  /* Mounted inside .mts (isolation: isolate) at z-index: -1 so it paints above .mts-nav::before
-     (z-index: -2) and below row icons and labels (z-index: auto) on both collapse and expand. */
-  .msr-morph-pill {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: -1;
-    pointer-events: none;
-    contain: strict;
   }
 }
 

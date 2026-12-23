@@ -13,20 +13,6 @@ interface RectBox {
   readonly height: number;
 }
 
-interface PillMorphContext {
-  readonly fromRect: RectBox;
-  readonly toRect: RectBox;
-  readonly fromRadius: number;
-  readonly toRadius: number;
-  readonly animation: Animation;
-}
-
-interface ClipMorphContext {
-  readonly fromClipRight: number;
-  readonly toClipRight: number;
-  readonly animation: Animation;
-}
-
 type MorphElement = HTMLElement | SVGElement;
 
 interface ActiveMorph {
@@ -35,10 +21,6 @@ interface ActiveMorph {
   readonly hiddenElements: MorphElement[];
   readonly ringOnlyElements: MorphElement[];
   readonly hiddenDotElements: HTMLElement[];
-  readonly hiddenPillElements: HTMLElement[];
-  readonly pillElement: HTMLElement | null;
-  readonly pillContext: PillMorphContext | null;
-  readonly clipContext: ClipMorphContext | null;
   readonly contentSample: HTMLElement | null;
   readonly navCardElement: HTMLElement | null;
   readonly statusLabelElement: HTMLElement | null;
@@ -66,28 +48,6 @@ function toRectBox(rect: DOMRect | RectBox): RectBox {
     width: rect.width,
     height: rect.height,
   };
-}
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
-
-function lerp(from: number, to: number, progress: number): number {
-  return from + (to - from) * progress;
-}
-
-function lerpRect(from: RectBox, to: RectBox, progress: number): RectBox {
-  return {
-    left: lerp(from.left, to.left, progress),
-    top: lerp(from.top, to.top, progress),
-    width: lerp(from.width, to.width, progress),
-    height: lerp(from.height, to.height, progress),
-  };
-}
-
-function animationProgress(animation: Animation): number {
-  const progress = animation.effect?.getComputedTiming().progress;
-  return typeof progress === "number" && Number.isFinite(progress) ? clamp01(progress) : 1;
 }
 
 function prefersReducedMotion(): boolean {
@@ -164,10 +124,7 @@ function collectMorphMap(root: ParentNode): Map<string, MorphElement> {
   return result;
 }
 
-/** A row's highlight: a nav row or rail button is the link itself, a thread row only holds it. */
-function activePillHost(element: Element): HTMLElement | null {
-  return element.closest<HTMLElement>('[aria-current="page"], .mts-row[data-active]');
-}
+const ACTIVE_ITEM_SELECTOR = '[aria-current="page"], .mts-row[data-active]';
 
 function collectExpandRevealTargets(
   timelineRoot: HTMLElement,
@@ -212,7 +169,14 @@ function collectExpandRevealTargets(
   pushAll(".mts-foot .mts-set > span");
   pushAll(".mts-foot .mts-help");
   pushAll(".mts-foot .mlf-foot-update");
-  return targets;
+  // The selected row reveals whole, so its highlight comes in with its icon and words.
+  let revealed = targets;
+  for (const row of timelineRoot.querySelectorAll<HTMLElement>(ACTIVE_ITEM_SELECTOR)) {
+    if (row.getBoundingClientRect().height <= 0) continue;
+    if (revealed.some((target) => target.contains(row))) continue;
+    revealed = [...revealed.filter((target) => !row.contains(target)), row];
+  }
+  return revealed;
 }
 
 function buildIconTransform(
@@ -299,10 +263,6 @@ function readEffectiveOpacity(element: Element, stopAt: Element): number {
   return opacity;
 }
 
-function isOpaqueBackground(color: string): boolean {
-  return color !== "" && color !== "transparent" && color !== "rgba(0, 0, 0, 0)";
-}
-
 function readComputedOpacity(element: Element, pseudoElement?: string): number | null {
   const parsed = Number.parseFloat(getComputedStyle(element, pseudoElement).opacity);
   return Number.isFinite(parsed) ? parsed : null;
@@ -319,7 +279,6 @@ function cleanupActiveMorph(morph: ActiveMorph, wrapper: HTMLElement | null): vo
   const transitionSuppressed = new Set<MorphElement>([
     ...morph.hiddenElements,
     ...morph.ringOnlyElements,
-    ...morph.hiddenPillElements,
   ]);
   for (const element of transitionSuppressed) {
     element.style.transition = "none";
@@ -337,10 +296,6 @@ function cleanupActiveMorph(morph: ActiveMorph, wrapper: HTMLElement | null): vo
   for (const element of morph.hiddenDotElements) {
     delete element.dataset.morphDotHidden;
   }
-  for (const element of morph.hiddenPillElements) {
-    delete element.dataset.morphPillHidden;
-  }
-  morph.pillElement?.remove();
   for (const animation of morph.animations) {
     try {
       animation.cancel();
@@ -348,8 +303,8 @@ function cleanupActiveMorph(morph: ActiveMorph, wrapper: HTMLElement | null): vo
       // Ignore already-detached animations.
     }
   }
-  // Commit restored visibility, opacity, and active-pill backgrounds with transitions disabled
-  // so handoff never fires CSS opacity or background-color transitions, then drop the override.
+  // Commit restored visibility and opacity with transitions disabled so handoff never fires CSS
+  // opacity transitions, then drop the override.
   if (transitionSuppressed.size > 0) {
     void (wrapper ?? document.documentElement).offsetWidth;
     for (const element of transitionSuppressed) {
@@ -359,9 +314,9 @@ function cleanupActiveMorph(morph: ActiveMorph, wrapper: HTMLElement | null): vo
 }
 
 /**
- * Coordinates the desktop sidebar collapse/expand shared-element FLIP morph between the open
- * Timeline sidebar and the collapsed 38px icon rail. All motion runs through compositor-friendly
- * WAAPI transforms, opacity, and clip-path, with full mid-flight interruption and zero rest layers.
+ * FLIP morph between the open Timeline and the 38px rail, on WAAPI transforms and opacity only. The
+ * page card covers the sidebar as it slides (sidebar-rail.css) and is the only clip: Chromium runs
+ * a composited clip-path apart from the transforms and the card's margin.
  */
 export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, open: boolean): void {
   const previousOpenRef = useRef(open);
@@ -490,9 +445,6 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
     const liveSourceColors = new Map<string, string>();
     const liveSourceOpacities = new Map<string, number>();
     const liveSourceElements = new Map<string, MorphElement>();
-    let liveClipRight: number | null = null;
-    let livePillRect: RectBox | null = null;
-    let livePillRadius: number | null = null;
     let liveContentOpacity: number | null = null;
     let liveContentTransform: string | null = null;
     let liveNavCardOpacity: number | null = null;
@@ -523,27 +475,6 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
             }
           }
         }
-      }
-      if (previousMorph.clipContext) {
-        const progress = animationProgress(previousMorph.clipContext.animation);
-        liveClipRight = lerp(
-          previousMorph.clipContext.fromClipRight,
-          previousMorph.clipContext.toClipRight,
-          progress,
-        );
-      }
-      if (previousMorph.pillContext) {
-        const progress = animationProgress(previousMorph.pillContext.animation);
-        livePillRect = lerpRect(
-          previousMorph.pillContext.fromRect,
-          previousMorph.pillContext.toRect,
-          progress,
-        );
-        livePillRadius = lerp(
-          previousMorph.pillContext.fromRadius,
-          previousMorph.pillContext.toRadius,
-          progress,
-        );
       }
       if (previousMorph.contentSample) {
         liveContentOpacity = readComputedOpacity(previousMorph.contentSample);
@@ -602,7 +533,6 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
     wrapper.dataset.matterMorph = collapsing ? "collapsing" : "expanding";
 
     const sidebarRect = toRectBox(sidebarContainer.getBoundingClientRect());
-    const timelineRect = toRectBox(timelineRoot.getBoundingClientRect());
     if (railRect.width <= 0 || sidebarRect.width <= 0) {
       delete wrapper.dataset.matterMorph;
       delete rail.dataset.morphScrolled;
@@ -610,7 +540,6 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
     }
 
     const duration = resolveSynchronizedDuration(inset, sidebarGap);
-    const maxClipRight = Math.max(0, sidebarRect.width - railRect.width);
     const scrollList = timelineRoot.querySelector<HTMLElement>(".mts-list");
 
     const openMorphs = collectMorphMap(sidebarContainer);
@@ -633,6 +562,9 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
     for (const [id, railEl] of railMorphs) {
       const openEl = openMorphs.get(id);
       if (!openEl) continue;
+      // The selected item never glides: its rail button and its row each fade in place, whole, so
+      // its highlight is only ever drawn on its own box.
+      if (openEl.closest(ACTIVE_ITEM_SELECTOR) || railEl.closest(ACTIVE_ITEM_SELECTOR)) continue;
       if (!isMorphElementVisibleInOpenSidebar(openEl, timelineRoot, scrollList)) continue;
       if (!isMorphElementVisibleInRail(railEl, railRect)) continue;
       const rRect = toRectBox(railEl.getBoundingClientRect());
@@ -660,118 +592,15 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
       matchedRailIds.add(id);
     }
 
-    // Check for an active-page pill pair BEFORE hiding backgrounds.
-    let activePillPair: {
-      readonly openRow: HTMLElement;
-      readonly railBtn: HTMLElement;
-      readonly openRowRect: RectBox;
-      readonly railBtnRect: RectBox;
-      readonly openRadius: number;
-      readonly railRadius: number;
-      readonly background: string;
-    } | null = null;
-
-    for (const pair of matchedPairs) {
-      const openRow = activePillHost(pair.openEl);
-      const railBtn = activePillHost(pair.railEl);
-      if (!openRow || !railBtn) continue;
-      const openRowStyle = getComputedStyle(openRow);
-      const railBtnStyle = getComputedStyle(railBtn);
-      const background = isOpaqueBackground(railBtnStyle.backgroundColor)
-        ? railBtnStyle.backgroundColor
-        : openRowStyle.backgroundColor;
-      if (!isOpaqueBackground(background)) continue;
-      activePillPair = {
-        openRow,
-        railBtn,
-        openRowRect: toRectBox(openRow.getBoundingClientRect()),
-        railBtnRect: toRectBox(railBtn.getBoundingClientRect()),
-        openRadius: Number.parseFloat(openRowStyle.borderRadius) || 10,
-        railRadius: Number.parseFloat(railBtnStyle.borderRadius) || 7,
-        background,
-      };
-      break;
-    }
-
     const animations: Animation[] = [];
     const hiddenElements: MorphElement[] = [];
     const ringOnlyElements: MorphElement[] = [];
     const hiddenDotElements: HTMLElement[] = [];
-    const hiddenPillElements: HTMLElement[] = [];
     const unmatchedRailElements = new Set<HTMLElement>();
     const badgeElements = new Set<HTMLElement>();
     const ringElements = new Set<SVGElement>();
 
-    // 5. Continuous clip on the Timeline sidebar body locked to the inset card's edge.
-    const fromClipRight = liveClipRight ?? (collapsing ? 0 : maxClipRight);
-    const toClipRight = collapsing ? maxClipRight : 0;
-    const clipAnimation = timelineRoot.animate(
-      [
-        { clipPath: `inset(0px ${fromClipRight}px 0px 0px)` },
-        { clipPath: `inset(0px ${toClipRight}px 0px 0px)` },
-      ],
-      {
-        duration,
-        easing: MATTER_SIDEBAR_MORPH_EASE,
-        fill: "forwards",
-      },
-    );
-    animations.push(clipAnimation);
-
-    // 6. Active page highlight pill morph mounted inside timelineRoot at z-index: -1 so it paints
-    //    above .mts-nav::before (z-index: -2) and below row icons/labels on both collapse and expand.
-    let pillElement: HTMLElement | null = null;
-    let pillContext: PillMorphContext | null = null;
-    if (activePillPair) {
-      const fromRect =
-        livePillRect ?? (collapsing ? activePillPair.openRowRect : activePillPair.railBtnRect);
-      const toRect = collapsing ? activePillPair.railBtnRect : activePillPair.openRowRect;
-      const fromRadius =
-        livePillRadius ?? (collapsing ? activePillPair.openRadius : activePillPair.railRadius);
-      const toRadius = collapsing ? activePillPair.railRadius : activePillPair.openRadius;
-
-      activePillPair.openRow.dataset.morphPillHidden = "";
-      activePillPair.railBtn.dataset.morphPillHidden = "";
-      hiddenPillElements.push(activePillPair.openRow, activePillPair.railBtn);
-
-      const maxWidth = Math.max(fromRect.width, toRect.width);
-      const maxHeight = Math.max(fromRect.height, toRect.height);
-      pillElement = document.createElement("div");
-      pillElement.className = "msr-morph-pill";
-      pillElement.setAttribute("aria-hidden", "true");
-      pillElement.style.width = `${maxWidth}px`;
-      pillElement.style.height = `${maxHeight}px`;
-      pillElement.style.backgroundColor = activePillPair.background;
-      timelineRoot.append(pillElement);
-
-      const fromLocalX = fromRect.left - timelineRect.left;
-      const fromLocalY = fromRect.top - timelineRect.top;
-      const toLocalX = toRect.left - timelineRect.left;
-      const toLocalY = toRect.top - timelineRect.top;
-      const fromClip = `inset(0px ${Math.max(0, maxWidth - fromRect.width)}px ${Math.max(0, maxHeight - fromRect.height)}px 0px round ${fromRadius}px)`;
-      const toClip = `inset(0px ${Math.max(0, maxWidth - toRect.width)}px ${Math.max(0, maxHeight - toRect.height)}px 0px round ${toRadius}px)`;
-      const pillAnimation = pillElement.animate(
-        [
-          {
-            transform: `translate3d(${fromLocalX}px, ${fromLocalY}px, 0px)`,
-            clipPath: fromClip,
-          },
-          {
-            transform: `translate3d(${toLocalX}px, ${toLocalY}px, 0px)`,
-            clipPath: toClip,
-          },
-        ],
-        {
-          duration,
-          easing: MATTER_SIDEBAR_MORPH_EASE,
-          fill: "forwards",
-        },
-      );
-      animations.push(pillAnimation);
-      pillContext = { fromRect, toRect, fromRadius, toRadius, animation: pillAnimation };
-    }
-
-    // 7. Shared-element FLIP glides (zero duplicate glyphs!).
+    // 5. Shared-element FLIP glides (zero duplicate glyphs!).
     for (const pair of matchedPairs) {
       if (collapsing) {
         pair.openEl.dataset.morphHidden = "";
@@ -910,9 +739,7 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
           // its outline out smoothly.
           if (railButton) {
             railButton.dataset.morphRingOnly = "";
-            railButton.dataset.morphPillHidden = "";
             ringOnlyElements.push(railButton);
-            hiddenPillElements.push(railButton);
           }
           pair.railEl.dataset.morphRingOnly = "";
           ringOnlyElements.push(pair.railEl);
@@ -943,10 +770,6 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
         } else {
           pair.railEl.dataset.morphHidden = "";
           hiddenElements.push(pair.railEl);
-          if (railButton) {
-            railButton.dataset.morphPillHidden = "";
-            hiddenPillElements.push(railButton);
-          }
           if (badge) {
             badgeElements.add(badge);
             const liveBadge = liveBadgeStates.get(badge);
@@ -1017,7 +840,7 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
       }
     }
 
-    // 8. Unmatched rail items visible in the rail's viewport (items not visible in the open
+    // 6. Unmatched rail items visible in the rail's viewport (items not visible in the open
     //    sidebar, dividers, +N overflow): shift smoothly into place on collapse, tuck out on expand.
     let unmatchedIndex = 0;
     for (const child of Array.from(rail.children)) {
@@ -1135,7 +958,7 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
       unmatchedIndex += 1;
     }
 
-    // 9. Open-sidebar non-icon content (text labels, card surface, section headers, thread rows)
+    // 7. Open-sidebar non-icon content (text labels, card surface, section headers, thread rows)
     //    and the status bar's Settings label beside the fixed-column gear.
     const navCard = timelineRoot.querySelector<HTMLElement>(".mts-nav");
     const statusLabel = wrapper.querySelector<HTMLElement>(":scope > .msb-lead .msb-t");
@@ -1163,8 +986,7 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
             },
           ),
         );
-        // Animate .mts-ni children instead of .mts-nav itself so .mts-nav never creates a stacking
-        // context that would lift .mts-nav::before above .msr-morph-pill.
+        // Animate .mts-ni children: .mts-nav's card surface fades on its own through ::before.
         for (const row of navCard.querySelectorAll<HTMLElement>(":scope > .mts-ni")) {
           const rect = row.getBoundingClientRect();
           if (rect.width <= 0 || rect.height <= 0) continue;
@@ -1187,7 +1009,7 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
 
       for (const child of Array.from(timelineRoot.children)) {
         if (!(child instanceof HTMLElement)) continue;
-        if (child === navCard || child === pillElement) continue;
+        if (child === navCard) continue;
         const rect = child.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) continue;
         if (contentSample === null) contentSample = child;
@@ -1306,7 +1128,7 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
       }
     }
 
-    // 10. Subtle directional micro-animation on the sidebar toggle button icon.
+    // 8. Subtle directional micro-animation on the sidebar toggle button icon.
     const triggerIcon = wrapper.querySelector<SVGElement>(
       '[data-sidebar-control] [data-slot="sidebar-trigger"] > svg',
     );
@@ -1338,10 +1160,6 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
       hiddenElements,
       ringOnlyElements,
       hiddenDotElements,
-      hiddenPillElements,
-      pillElement,
-      pillContext,
-      clipContext: { fromClipRight, toClipRight, animation: clipAnimation },
       contentSample,
       navCardElement: navCard,
       statusLabelElement: statusLabel,
@@ -1353,7 +1171,9 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
     };
     activeMorphRef.current = activeMorph;
 
-    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+    // The card has to stay above the sidebar until its own slide ends.
+    const settling = [...animations, ...(inset?.getAnimations?.() ?? [])];
+    void Promise.allSettled(settling.map((animation) => animation.finished)).then(() => {
       if (activeMorphRef.current !== activeMorph) return;
       cleanupActiveMorph(activeMorph, wrapper);
       activeMorphRef.current = null;

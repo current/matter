@@ -408,6 +408,28 @@ function countVisibleMorphCopies(wrapper: HTMLElement, morphId: string): number 
   return visible;
 }
 
+/** At every sampled frame: the card paints over the sidebar, and no highlight leaves its own box. */
+function expectSelectedItemStaysOnItsBox(wrapper: HTMLElement) {
+  const zIndex = (selector: string) =>
+    Number(getComputedStyle(wrapper.querySelector(selector)!).zIndex);
+  const card = zIndex(':scope > [data-slot="sidebar-inset"]');
+  expect(card).toBeGreaterThan(zIndex('[data-slot="sidebar-container"]'));
+  expect(card).toBeGreaterThan(zIndex("[data-matter-sidebar-rail]"));
+  for (const sampleMs of [0, 33, 130, 250]) {
+    seekAllAnimations(wrapper, sampleMs);
+    for (const item of wrapper.querySelectorAll<HTMLElement>(
+      '[aria-current="page"], .mts-row[data-active]',
+    )) {
+      const painted = item.getBoundingClientRect();
+      expect(painted.width).toBeLessThanOrEqual(item.offsetWidth + 0.5);
+      const rest = item.offsetParent!.getBoundingClientRect();
+      const drift = painted.top + painted.height / 2 - rest.top + item.offsetParent!.scrollTop;
+      expect(Math.abs(drift - item.offsetTop - item.offsetHeight / 2)).toBeLessThan(6);
+    }
+  }
+  seekAllAnimations(wrapper, 0);
+}
+
 async function flushMicrotasks() {
   await Promise.resolve();
   await Promise.resolve();
@@ -533,7 +555,7 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
 
     expect(wrapper.hasAttribute("data-matter-rail-host")).toBe(true);
 
-    const sharedIds = ["new-thread", "search", "needs", "tasks", "automations", "settings"];
+    const sharedIds = ["new-thread", "search", "needs", "automations", "settings"];
     for (const [id, supported] of [
       ["issues", environmentSummaries.issuesSupportedAtom],
       ["pull-requests", environmentSummaries.pullRequestsSupportedAtom],
@@ -542,7 +564,7 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
       else expect(wrapper.querySelector(`[data-matter-morph-id="${id}"]`)).toBeNull();
     }
 
-    // Record exact resting open-sidebar coordinates and active glyph color.
+    // Record exact resting open-sidebar coordinates.
     const openRestingCenters = new Map<string, { x: number; y: number }>();
     for (const id of sharedIds) {
       const openEl = sidebarContainer.querySelector<HTMLElement | SVGElement>(
@@ -550,10 +572,6 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
       )!;
       openRestingCenters.set(id, rectCenter(openEl.getBoundingClientRect()));
     }
-    const openTasksRestingColor = getComputedStyle(
-      sidebarContainer.querySelector<SVGElement>('[data-matter-morph-id="tasks"]')!,
-    ).color;
-
     // Trigger collapse (open: true -> false).
     await act(async () => {
       control!.setOpen(false);
@@ -562,7 +580,6 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     expect(wrapper.dataset.matterMorph).toBe("collapsing");
     // Stationary container anchored at left: 0 (not sliding offscreen to -256px).
     expect(sidebarContainer.getBoundingClientRect().left).toBeCloseTo(0, 1);
-    expect(timelineRoot.getAnimations().length).toBeGreaterThan(0);
 
     // Every shared rail icon starts at the exact open-sidebar icon's coordinates, while the open
     // sidebar duplicate is hidden immediately (zero double-icon ghosting).
@@ -586,50 +603,23 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
       expect(Math.abs(startCenter.y - openCenter.y)).toBeLessThanOrEqual(1.5);
     }
 
-    // Active glyph starts at the open-sidebar color (no frame-0 ink snap).
-    const railTasksGlyph = rail.querySelector<SVGElement>('[data-matter-morph-id="tasks"]')!;
-    railTasksGlyph.getAnimations()[0]!.currentTime = 0;
-    expect(getComputedStyle(railTasksGlyph).color).toBe(openTasksRestingColor);
-
     // Collapse content fade clears quickly (~75ms front-loaded ease-out) before icons cross.
     seekAllAnimations(wrapper, 33);
     const openNavRow = timelineRoot.querySelector<HTMLElement>(".mts-nav > .mts-ni")!;
     expect(Number.parseFloat(getComputedStyle(openNavRow).opacity)).toBeLessThan(0.25);
 
-    // Active page highlight pill (`tasks`) sits inside timelineRoot at z-index: -1 above
-    // .mts-nav::before (z-index: -2) and below icons/text, never occluded by .mts-nav.
+    // The selected item (Tasks) never glides, and the page card covers whatever is past its edge.
     const navCard = timelineRoot.querySelector<HTMLElement>(".mts-nav")!;
-    const morphPill = timelineRoot.querySelector<HTMLElement>(".msr-morph-pill");
-    expect(morphPill).not.toBeNull();
-    expect(getComputedStyle(timelineRoot).isolation).toBe("isolate");
-    expect(getComputedStyle(morphPill!).zIndex).toBe("-1");
-    expect(getComputedStyle(navCard, "::before").zIndex).toBe("-2");
-    expect(getComputedStyle(navCard).zIndex).toBe("auto");
-    expect(getComputedStyle(navCard).opacity).toBe("1");
-    for (const sampleMs of [33, 130, 250]) {
-      seekAllAnimations(wrapper, sampleMs);
-      expect(morphPill!.getBoundingClientRect().width).toBeGreaterThan(20);
-      expect(getComputedStyle(morphPill!).visibility).toBe("visible");
-    }
-    expect(
-      sidebarContainer
-        .querySelector('[aria-current="page"]')
-        ?.hasAttribute("data-morph-pill-hidden"),
-    ).toBe(true);
-    expect(
-      rail.querySelector('[aria-current="page"]')?.hasAttribute("data-morph-pill-hidden"),
-    ).toBe(true);
+    expectSelectedItemStaysOnItsBox(wrapper);
 
     // Finish collapse and verify clean settled state.
     finishAllAnimations(wrapper);
     await flushMicrotasks();
 
     expect(wrapper.dataset.matterMorph).toBeUndefined();
-    expect(wrapper.querySelector(".msr-morph-pill")).toBeNull();
     expect(wrapper.querySelectorAll("[data-morph-hidden]").length).toBe(0);
-    expect(wrapper.querySelectorAll("[data-morph-pill-hidden]").length).toBe(0);
 
-    // Record exact resting collapsed rail coordinates and active glyph color.
+    // Record exact resting collapsed rail coordinates.
     const railRestingCenters = new Map<string, { x: number; y: number }>();
     for (const id of sharedIds) {
       const railEl = rail.querySelector<HTMLElement | SVGElement>(
@@ -637,20 +627,13 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
       )!;
       railRestingCenters.set(id, rectCenter(railEl.getBoundingClientRect()));
     }
-    const railTasksRestingColor = getComputedStyle(railTasksGlyph).color;
-
     // Trigger expand (open: false -> true).
     await act(async () => {
       control!.setOpen(true);
     });
 
     expect(wrapper.dataset.matterMorph).toBe("expanding");
-    const expandPill = timelineRoot.querySelector<HTMLElement>(".msr-morph-pill");
-    expect(expandPill).not.toBeNull();
-
-    // Expand pill paints above .mts-nav::before (z-index: -2) and .mts-nav never creates a
-    // stacking context or animates box-shadow on the main thread.
-    expect(getComputedStyle(expandPill!).zIndex).toBe("-1");
+    // The card surface fades on ::before and never animates box-shadow on the main thread.
     expect(getComputedStyle(navCard, "::before").zIndex).toBe("-2");
     expect(getComputedStyle(navCard).zIndex).toBe("auto");
     expect(getComputedStyle(navCard).backgroundColor).toBe("rgba(0, 0, 0, 0)");
@@ -665,12 +648,6 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
       }
       expect((anim.effect as KeyframeEffect | null)?.pseudoElement).toBe("::before");
     }
-    for (const sampleMs of [33, 130, 250]) {
-      seekAllAnimations(wrapper, sampleMs);
-      expect(expandPill!.getBoundingClientRect().width).toBeGreaterThan(20);
-      expect(getComputedStyle(expandPill!).visibility).toBe("visible");
-    }
-
     // Every shared open icon starts at its exact 38px rail coordinate while rail duplicates hide.
     for (const id of sharedIds) {
       const openEl = sidebarContainer.querySelector<HTMLElement | SVGElement>(
@@ -697,18 +674,11 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
       expect(Math.abs(startCenter.y - railCenter.y)).toBeLessThanOrEqual(1.5);
     }
 
-    // Active glyph on expand starts at the rail's active ink color (no frame-0 snap).
-    const openTasksGlyph = sidebarContainer.querySelector<SVGElement>(
-      '[data-matter-morph-id="tasks"]',
-    )!;
-    openTasksGlyph.getAnimations()[0]!.currentTime = 0;
-    expect(getComputedStyle(openTasksGlyph).color).toBe(railTasksRestingColor);
-
+    expectSelectedItemStaysOnItsBox(wrapper);
     finishAllAnimations(wrapper);
     await flushMicrotasks();
 
     expect(wrapper.dataset.matterMorph).toBeUndefined();
-    expect(wrapper.querySelector(".msr-morph-pill")).toBeNull();
     expect(wrapper.querySelectorAll("[data-morph-hidden]").length).toBe(0);
     expect(wrapper.getAnimations({ subtree: true }).length).toBe(0);
   });
@@ -1376,9 +1346,11 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     const sepAnims = sep.getAnimations();
     expect(sepAnims.length).toBeGreaterThan(0);
 
-    // Meanwhile a visible shared icon (`tasks`) still FLIP-glides on its glyph.
-    const railTasksGlyph = rail.querySelector<SVGElement>('[data-matter-morph-id="tasks"]')!;
-    expect(railTasksGlyph.getAnimations().length).toBeGreaterThan(0);
+    // Meanwhile a visible shared icon (`automations`) still FLIP-glides on its glyph.
+    const railAutomationsGlyph = rail.querySelector<SVGElement>(
+      '[data-matter-morph-id="automations"]',
+    )!;
+    expect(railAutomationsGlyph.getAnimations().length).toBeGreaterThan(0);
 
     finishAllAnimations(wrapper);
     await flushMicrotasks();
@@ -1423,9 +1395,9 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     }
 
     const railSearch = rail.querySelector<SVGElement>('[data-matter-morph-id="search"]')!;
-    const railTasks = rail.querySelector<SVGElement>('[data-matter-morph-id="tasks"]')!;
+    const railAutomations = rail.querySelector<SVGElement>('[data-matter-morph-id="automations"]')!;
     const midCollapseSearch = rectCenter(railSearch.getBoundingClientRect());
-    const midCollapseTasks = rectCenter(railTasks.getBoundingClientRect());
+    const midCollapseAutomations = rectCenter(railAutomations.getBoundingClientRect());
 
     // 2. Reverse mid-flight to expand at 50ms.
     await act(async () => {
@@ -1436,50 +1408,54 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     const openSearch = sidebarContainer.querySelector<SVGElement>(
       '[data-matter-morph-id="search"]',
     )!;
-    const openTasks = sidebarContainer.querySelector<SVGElement>('[data-matter-morph-id="tasks"]')!;
+    const openAutomations = sidebarContainer.querySelector<SVGElement>(
+      '[data-matter-morph-id="automations"]',
+    )!;
 
-    for (const animation of [openSearch.getAnimations()[0]!, openTasks.getAnimations()[0]!]) {
+    for (const animation of [openSearch.getAnimations()[0]!, openAutomations.getAnimations()[0]!]) {
       animation.currentTime = 0;
     }
     const reversedStartSearch = rectCenter(openSearch.getBoundingClientRect());
-    const reversedStartTasks = rectCenter(openTasks.getBoundingClientRect());
+    const reversedStartAutomations = rectCenter(openAutomations.getBoundingClientRect());
 
     expect(Math.abs(reversedStartSearch.x - midCollapseSearch.x)).toBeLessThanOrEqual(1.5);
     expect(Math.abs(reversedStartSearch.y - midCollapseSearch.y)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(reversedStartTasks.x - midCollapseTasks.x)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(reversedStartTasks.y - midCollapseTasks.y)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(reversedStartAutomations.x - midCollapseAutomations.x)).toBeLessThanOrEqual(
+      1.5,
+    );
+    expect(Math.abs(reversedStartAutomations.y - midCollapseAutomations.y)).toBeLessThanOrEqual(
+      1.5,
+    );
 
     // 3. Advance expand to 120ms and reverse back to collapse.
     for (const animation of wrapper.getAnimations({ subtree: true })) {
       animation.currentTime = 120;
     }
     const midExpandSearch = rectCenter(openSearch.getBoundingClientRect());
-    const midExpandTasks = rectCenter(openTasks.getBoundingClientRect());
+    const midExpandAutomations = rectCenter(openAutomations.getBoundingClientRect());
 
     await act(async () => {
       control!.setOpen(false);
     });
 
     expect(wrapper.dataset.matterMorph).toBe("collapsing");
-    for (const animation of [railSearch.getAnimations()[0]!, railTasks.getAnimations()[0]!]) {
+    for (const animation of [railSearch.getAnimations()[0]!, railAutomations.getAnimations()[0]!]) {
       animation.currentTime = 0;
     }
     const reCollapsedSearch = rectCenter(railSearch.getBoundingClientRect());
-    const reCollapsedTasks = rectCenter(railTasks.getBoundingClientRect());
+    const reCollapsedAutomations = rectCenter(railAutomations.getBoundingClientRect());
 
     expect(Math.abs(reCollapsedSearch.x - midExpandSearch.x)).toBeLessThanOrEqual(1.5);
     expect(Math.abs(reCollapsedSearch.y - midExpandSearch.y)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(reCollapsedTasks.x - midExpandTasks.x)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(reCollapsedTasks.y - midExpandTasks.y)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(reCollapsedAutomations.x - midExpandAutomations.x)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(reCollapsedAutomations.y - midExpandAutomations.y)).toBeLessThanOrEqual(1.5);
 
     // 4. Finish and verify zero lingering transforms, opacity, or morph state.
     finishAllAnimations(wrapper);
     await flushMicrotasks();
 
     expect(wrapper.dataset.matterMorph).toBeUndefined();
-    expect(wrapper.querySelector(".msr-morph-pill")).toBeNull();
     expect(wrapper.querySelectorAll("[data-morph-hidden]").length).toBe(0);
-    expect(wrapper.querySelectorAll("[data-morph-pill-hidden]").length).toBe(0);
     expect(wrapper.getAnimations({ subtree: true }).length).toBe(0);
     expect(railSearch.style.transform).toBe("");
     expect(railSearch.style.opacity).toBe("");
@@ -1532,11 +1508,12 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     await act(async () => control!.setOpen(false));
     seekAllAnimations(wrapper, 0);
     pins().forEach((pin, index) => {
+      if (index === 0) return; // The selected chat fades in place.
       const mark = rectCenter(pin.querySelector("[data-matter-morph-id]")!.getBoundingClientRect());
       expect(Math.abs(mark.x - rowCenters[index]!.x)).toBeLessThan(1.5);
       expect(Math.abs(mark.y - rowCenters[index]!.y)).toBeLessThan(1.5);
     });
-    expect(wrapper.querySelectorAll(".msr-morph-pill")).toHaveLength(1);
+    expectSelectedItemStaysOnItsBox(wrapper);
     expectSingleCopies();
     seekAllAnimations(wrapper, 120);
     expectSingleCopies();
@@ -1548,7 +1525,6 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     await flushMicrotasks();
     expectSingleCopies();
     expect(wrapper.dataset.matterMorph).toBeUndefined();
-    expect(wrapper.querySelector(".msr-morph-pill")).toBeNull();
 
     pins()[1]!.click();
     expect(model.actions.openThread).toHaveBeenCalledWith(
