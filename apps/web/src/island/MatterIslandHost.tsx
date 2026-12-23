@@ -1476,7 +1476,7 @@ function MatterIslandActiveHost({
           return;
         }
         case "respond-question": {
-          await respondToUserInput({
+          const result = await respondToUserInput({
             environmentId: EnvironmentId.make(action.environmentId),
             input: {
               threadId: ThreadId.make(action.threadId),
@@ -1484,16 +1484,18 @@ function MatterIslandActiveHost({
               answers: action.answers,
             },
           });
+          if (AsyncResult.isFailure(result)) throw new Error(gt`Could not send the decision.`);
           return;
         }
         case "dismiss-question": {
-          await dismissUserInput({
+          const result = await dismissUserInput({
             environmentId: EnvironmentId.make(action.environmentId),
             input: {
               threadId: ThreadId.make(action.threadId),
               requestId: RuntimeRequestId.make(action.requestId),
             },
           });
+          if (AsyncResult.isFailure(result)) throw new Error(gt`Could not send the decision.`);
           return;
         }
       }
