@@ -1398,6 +1398,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "matter-claude-side-answers",
+    title: msg("Answer questions while Claude works"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    environmentOnly: true,
+    searchTerms: [msg("side answers quick answer btw steer queued busy claude usage follow-up")],
+  },
+  {
     id: "thread-title-instructions",
     title: msg("Thread title instructions"),
     to: "/settings/threads",
