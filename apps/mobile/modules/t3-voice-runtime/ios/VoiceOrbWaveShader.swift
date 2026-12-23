@@ -1,263 +1,110 @@
 import Foundation
 
-// Adapted from siri-wave.html in glsl-playground (https://github.com/aaaa-zhen/glsl-playground,
-// MIT licence), by way of Lilt.
-
 extension VoiceOrbShaders {
-  static let siriWave = #"""
-// Siri wave: Lilt's wave (three times its swing, to fill an orb's slot) and, while thinking, its
-// fluid dots on a wider ring (matter/island/siriWaveShaders.ts, SiriWaveOrb.tsx).
-// p[0]: variant (0 wave, 1 dots), time, vertical stretch, layer opacity;
-// p[1]: canvas size (pt), buffer size (px).
+  static let wave = #"""
+// Matter's voice wave: VOICE_WAVE_FRAG in matter/island/voiceWave.ts, line for line. Positions
+// reach it in points from the middle, y down.
+// p[0]: width, height (pt), seconds, seconds in this state;
+// p[1]: how much of idle, connecting, listening, thinking;
+// p[2]: how much of speaking, error; loudness now, held;
+// p[3]: on a dark ground, how far the voice has carried.
+constant float WAVE_PI = 3.14159265;
 
-namespace wave {
-constant float PI = 3.14159265359;
-constant float AMPLITUDE   = 1.0;   // Matter: the orb slot's tall wave (Lilt: 0.32)
-constant float FREQ        = 1.1;
-constant float ABER_FREQ   = 1.0;
-constant float SPEED       = 2.4;
-constant float WAVE_SCALE  = 0.6;
-constant float ABERRATION  = 2.6;
-constant float THICKNESS   = 3.0;
-constant float INTENSITY   = 2.;
-constant float FALLOFF     = 1.7;
-constant float EDGE_MASK   = 0.4;
-constant float EDGE_INSET  = 0.0;
-constant float BAND_FILL   = 30000.0;
-constant float BAND_THICK  = 0.08;
-constant float SOFTNESS    = 2.5;
-constant float LOW_AMP     = 6.0;
-constant float LOW_INT     = 1.5;
-constant float MID_ABER    = 0.8;
-constant float MID_ABAMP   = 0.05;
-constant float MID_SOFT    = 0.4;
-constant float HIGH_ABER   = 0.5;
-constant float HIGH_ABAMP  = 0.06;
-constant float RESOLVED    = 1.0;
-constant float UNRES_SCALE = 0.14;
-
-float3 spectral4(int s){
-    float x = float(s);
-    return clamp(float3(abs(x-3.0)-1.0, 2.0-abs(x-2.0), 2.0-abs(x-4.0)), 0.0, 1.0);
+// Each lobe's height at t, from -1 to 1 along the line. Every lobe leans its own way and drifts, so
+// they part, cross and gather without ever repeating the same picture.
+static float4 waveLobes(float t, float phase, constant OrbFrame& f){
+  float4 lean = float4(0.0, 0.55, 2.75, 3.75) + 0.5*sin(f.p[0].z*float4(0.61, 0.47, 0.53, 0.71) + float4(0.0, 1.7, 3.1, 4.4));
+  float4 size = float4(1.0, 0.9, 0.94, 0.98);
+  return size*cos(t*float4(3.1, 2.7, 3.3, 2.9) - phase - lean);
 }
 
-float4 mainImage(float2 fragCoord, float2 iResolution, float iTime){
-    float2 R = iResolution.xy;
-    float aspect = R.x / R.y;
-    float2 p = (fragCoord + 0.5) * 2.0 / R - 1.0;
-    p.x *= aspect;
-    float yScreen = p.y;
-    p /= max(WAVE_SCALE, 0.1);
-
-    float t   = iTime;
-    float low  = clamp(0.45 + 0.45*sin(t*0.8)*sin(t*0.37+1.0), 0.0, 1.0);
-    float mid  = clamp(0.40 + 0.40*sin(t*1.7+2.0)*sin(t*0.53), 0.0, 1.0);
-    float high = clamp(0.30 + 0.30*sin(t*2.9+4.0)*sin(t*0.71+2.0), 0.0, 1.0);
-
-    float res   = clamp(RESOLVED, 0.0, 1.0);
-    float drift = glmod(t, 20.0*PI) * SPEED;
-
-    float xN  = p.x / max(aspect, 1.0);
-    float env = cos(PI*0.5 * min(abs(0.9*xN), 1.0));
-    env *= env;
-
-    float A1    = AMPLITUDE + 0.01*low*LOW_AMP;
-    float A2    = A1 + mid*MID_ABAMP + high*HIGH_ABAMP;
-    float AB    = (ABERRATION + mid*MID_ABER + high*HIGH_ABER)*res;
-    float th    = mix(0.1, 0.01*THICKNESS, res);
-    float inten = mix(0.1, 0.01*(INTENSITY + low*LOW_INT), res);
-    float soft  = 0.01*res*max(0.0, SOFTNESS + mid*MID_SOFT);
-
-    float dUnres = max(length(p) - mix(0.14, UNRES_SCALE, res), 0.0);
-    float yMain = A1 * env * res * sin(p.x*FREQ + drift);
-
-    float bandFillTh = max(BAND_THICK, 1e-4);
-    float bandAmt    = 1e-4 * BAND_FILL * inten;
-    float3 num = float3(0.0), den = float3(0.0);
-    for(int s = 0; s < 4; s++){
-        float3 hue = mix(float3(1.0), spectral4(s), res);
-        den += hue;
-        float ab = mix(-AB, AB, float(s)/3.0);
-        float yL = A2 * env * res * sin(p.x*ABER_FREQ + drift + ab);
-        float d   = mix(dUnres, abs(p.y - yL), res);
-        float lor = mix(1.0/(1.0 + (0.02*d)*(0.02*d)), 1.0, res);
-        float line = inten / (sqrt(d*d + soft*soft) + th);
-        float lo = min(yMain, yL), hi = max(yMain, yL);
-        float dBand = max(0.0, max(p.y - hi, lo - p.y));
-        float band  = bandAmt / (dBand + bandFillTh);
-        num += hue * lor * (line + band);
-    }
-    float3 col = num / den;
-
-    float dM    = mix(dUnres, abs(p.y - yMain), res);
-    float lorM  = mix(1.0/(1.0 + (0.02*dM)*(0.02*dM)), 1.0, res);
-    float boost = (1.0 - res) * (14.0*low + 4.0);
-    col += 0.5 * inten * (lorM + boost) / (sqrt(dM*dM + soft*soft) + th);
-
-    col = pow(max(col, 0.0), float3(1.5));
-    float emT = clamp((abs(yScreen) - 1.0 + EDGE_INSET) / (-max(EDGE_MASK, 1e-4)), 0.0, 1.0);
-    float em  = emT*emT*(3.0 - 2.0*emT);
-    float gx = xN*FALLOFF;
-    float gauss = exp(-gx*gx);
-    col *= mix(1.0, em*gauss, res);
-    col *= res;
-    return float4(col, 1.0);
-}
+// Tall in the middle, long and thin at the ends.
+static float waveShape(float t){
+  float q = max(1.0 - t*t, 0.0);
+  return q*q*(0.12 + 0.88*q*q);
 }
 
-namespace dots {
-constant float TAU = 6.28318530718;
-constant int N   = 6;
-constant float SMOOTH_K = 0.08;
-constant float INTENSITY  = 0.0025;
-constant float FALLOFF_P  = 1.35;
-constant float FADE_START = 0.02;
-constant float FADE_END   = 0.56;
-constant float ABERR = 0.005;
-constant float3 SPECTRAL = float3(0.0, 0.5, 1.0) * ABERR;
-constant float HUE_SPEED = 0.06;
-constant float COLOR_K   = 0.5;
-constant float SAT       = 0.01;
-constant float HUE_SPAN  = 0.667;
-constant float MERGE_PERIOD = 6.0;
-constant float STAGGER  = 0.33;
-constant float HOLD     = 0.0;
-constant float W = 4.6;
-constant float L = 3.2;
-constant float PIERCE  = 0.12;
-constant float RECOIL  = 0.035;
-constant float REC_LAG = 0.11;
-constant float GATHER_PERIOD = 12.0;
-constant float GATHER_START  = 9.2;
-constant float GATHER_HOLD   = 0.8;
-constant float GATHER_R      = 0.008;
-constant float GATHER_DIM    = 0.85;
-constant float GATHER_IN     = 1.8;
-constant float GATHER_IN_L   = 7.5;
-constant float BURST_W = 6.5;
-constant float BURST_L = 4.0;
-constant float CHARGE_T     = 0.30;
-constant float CHARGE_SHRK  = 0.18;
-constant float CHARGE_GLOW  = 0.35;
-constant float FLASH_GAIN   = 1.2;
-constant float FLASH_DECAY  = 7.0;
-
-float hash11(float n){ return fract(sin(n*127.1 + 311.7)*43758.5453); }
-float settleWL(float tau, float w, float l){
-    if(tau <= 0.0) return 0.0;
-    return 1.0 - exp(-l*tau)*cos(w*tau);
-}
-float settle(float tau){ return settleWL(tau, W, L); }
-float settleCrit(float tau, float l){
-    if(tau <= 0.0) return 0.0;
-    return 1.0 - exp(-l*tau)*(1.0 + l*tau);
-}
-float smin(float a, float b, float k){
-    float h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h*h*k*0.25;
-}
-float3 hue2rgb(float h){
-    h = fract(h);
-    float r = clamp(abs(h*6.0 - 3.0) - 1.0, 0.0, 1.0);
-    float g = clamp(2.0 - abs(h*6.0 - 2.0), 0.0, 1.0);
-    float b = clamp(2.0 - abs(h*6.0 - 4.0), 0.0, 1.0);
-    return float3(r, g, b);
-}
-float dotR(float fi, float seed, float t){
-    return 0.036 + 0.010*sin(t*1.3 + seed*TAU) + 0.005*sin(t*2.4 + fi*1.3);
-}
-float dotSD(float2 p, float2 pos, float r, float t, float fi, float shapeDamp){
-    float2 d = p - pos;
-    float sq = 0.075 * (0.5 + 0.5*sin(t*0.9 + fi*2.0)) * shapeDamp;
-    float ca = cos(t*0.35 + fi), sa = sin(t*0.35 + fi);
-    d = float2x2(ca,-sa,sa,ca) * d;
-    d *= float2(1.0+sq, 1.0-sq);
-    return length(d) - r;
-}
-float3 scene(float2 p, float t){
-    float k  = floor(t/MERGE_PERIOD);
-    float u  = fract(t/MERGE_PERIOD);
-    float te = u * MERGE_PERIOD;
-    float tg = glmod(t, GATHER_PERIOD);
-    float g  = settleCrit((tg - GATHER_START) * GATHER_IN, GATHER_IN_L)
-             - settleWL(tg - GATHER_START - GATHER_HOLD, BURST_W, BURST_L);
-    float gC = clamp(g, 0.0, 1.0);
-    float tb     = tg - (GATHER_START + GATHER_HOLD);
-    float charge = smoothstep(-CHARGE_T, 0.0, min(tb, 0.0)) * gC;
-    float flash  = tb > 0.0 ? exp(-tb * FLASH_DECAY) : 0.0;
-    float gBright = mix(1.0, GATHER_DIM, gC) * (1.0 + CHARGE_GLOW*charge + FLASH_GAIN*flash);
-    float3  total3 = float3(1e5);
-    float3  cAcc   = float3(0.0);
-    float wAcc   = 1e-6;
-    for(int i=0; i<N; i++){
-        float fi   = float(i);
-        float seed = hash11(fi);
-        float ang = fi/float(N)*TAU + t*0.35;
-        float2 dir  = float2(cos(ang), sin(ang));
-        float R = 0.24 + 0.010*sin(t*1.0) + 0.007*sin(t*1.3 + seed*TAU);
-        float pairId   = glmod(fi, 3.0);
-        float moverLow = glmod(k + pairId, 2.0);
-        float isMover  = (fi < 2.5) ? step(moverLow, 0.5) : step(0.5, moverLow);
-        float goStart  = pairId * STAGGER;
-        float retStart = 3.0*STAGGER + HOLD + pairId * STAGGER;
-        float m   = (settle(te - goStart)           - settle(te - retStart))           * isMover;
-        float rec = (settle(te - goStart - REC_LAG) - settle(te - retStart - REC_LAG)) * (1.0 - isMover);
-        float rSelf = dotR(fi, seed, t);
-        rSelf = mix(rSelf, 0.036, gC);
-        rSelf *= 1.0 - CHARGE_SHRK * charge;
-        float fj    = glmod(fi + 3.0, 6.0);
-        float rPart = dotR(fj, hash11(fj), t);
-        float deep   = -(R + RECOIL) - PIERCE * rPart;
-        float radial = mix(R, deep, m) + RECOIL * rec;
-        radial = mix(radial, GATHER_R, g);
-        float2  pos    = radial * dir;
-        float sdR = dotSD(p - SPECTRAL.r*dir, pos, rSelf, t, fi, 1.0 - gC);
-        float sdG = dotSD(p - SPECTRAL.g*dir, pos, rSelf, t, fi, 1.0 - gC);
-        float sdB = dotSD(p - SPECTRAL.b*dir, pos, rSelf, t, fi, 1.0 - gC);
-        total3 = float3( smin(total3.r, sdR, SMOOTH_K),
-                       smin(total3.g, sdG, SMOOTH_K),
-                       smin(total3.b, sdB, SMOOTH_K) );
-        float hue = fract(fi/float(N) + t*HUE_SPEED) * HUE_SPAN;
-        float3 dotCol = mix(float3(1.0), hue2rgb(hue), SAT);
-        float w = exp(-sdG * COLOR_K);
-        cAcc += w * dotCol;
-        wAcc += w;
-    }
-    float3 sd3    = max(total3, float3(0.0)) + 1e-4;
-    float3 core3  = clamp(INTENSITY / pow(sd3, float3(FALLOFF_P)), 0.0, 1.0);
-    float3 edge3  = 1.0 - smoothstep(float3(FADE_START), float3(FADE_END), sd3);
-    float3 bright = core3 * edge3 * gBright;
-    return bright * (cAcc / wAcc);
-}
-float4 mainImage(float2 fragCoord, float2 iResolution, float iTime){
-    float2 res = iResolution.xy;
-    float2 p = (2.0*fragCoord - res) / min(res.x, res.y);
-    float t = iTime;
-    p /= 1.15 * (1.0 + 0.03*sin(t*1.0));
-    float3 col = scene(p, t);
-    col *= 1.0 + 0.05*sin(t*1.0 + 1.0);
-    col = pow(col, float3(1.0/1.2));
-    col = min(col, 1.0);
-    float n = fract(sin(dot(fragCoord, float2(12.9898,78.233)))*43758.5453);
-    col += (n - 0.5)/255.0;
-    return float4(col, 1.0);
-}
+static float3 waveDots(float2 p, float unit, constant OrbFrame& f){
+  float sum = 0.0;
+  float halo = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float n = float(i);
+    float turn = f.p[0].w*(1.05 + 0.13*n) + n*2.51;
+    float2 at = unit*float2(0.62*cos(turn), 0.27*sin(turn*1.31 + n));
+    float r = unit*(0.105 + 0.035*sin(f.p[0].w*1.9 + n*1.9));
+    float d = length(p - at);
+    sum += r*r*r*r/max(d*d*d*d, 0.01);
+    halo += exp(-d/(unit*0.12));
+  }
+  return float3(smoothstep(0.6, 1.5, sum*f.p[1].w), halo, 0.0);
 }
 
-static float4 orbVisual(float2 pt, constant OrbFrame& f) {
-  float2 size = f.p[1].xy;
-  float stretch = max(f.p[0].z, 1e-3);
-  // The canvas's box clips it; inside, the canvas is stretched about its middle.
-  if (abs(pt.x) > size.x * 0.5 || abs(pt.y) > size.y * 0.5) return float4(0.0);
-  float2 local = float2(pt.x, pt.y / stretch);
-  if (abs(local.y) > size.y * 0.5) return float4(0.0);
-  float2 fragCoord = float2(local.x + size.x * 0.5, size.y * 0.5 - local.y) * (f.p[1].zw / size);
-  float4 image = f.p[0].x > 0.5
-    ? dots::mainImage(fragCoord, f.p[1].zw, f.p[0].y)
-    : wave::mainImage(fragCoord, f.p[1].zw, f.p[0].y);
-  // Lilt's transparent main: the colour's brightest channel is its coverage.
-  float3 c = clamp(image.rgb, 0.0, 1.0);
-  return float4(c, max(c.r, max(c.g, c.b))) * f.p[0].w;
+static float4 orbVisual(float2 pt, constant OrbFrame& f){
+  float2 p = float2(pt.x, -pt.y);
+  float reach = 0.5*f.p[0].x - 1.0;
+  float t = p.x/reach;
+  float soft = clamp(min(0.07*f.p[0].y, 0.022*f.p[0].x), 1.4, 6.0);
+  // Its width bounds its height, so the loudest voice still draws a wave and not a ball.
+  float tall = min(0.5*f.p[0].y - 1.1*soft, 0.16*f.p[0].x - 0.9*soft);
+  float voice = 0.7*f.p[2].z + 0.3*f.p[2].w;
+  float amp = 1.12*tall*(0.10*f.p[1].x + 0.50*f.p[1].y + (0.62 + 0.38*voice)*f.p[1].z
+                  + (0.82 + 0.18*voice)*f.p[2].x + 0.75*f.p[2].y);
+  float phase = mix(WAVE_PI*f.p[3].y, 1.1, f.p[2].y);
+
+  float env = amp*waveShape(t);
+  float4 crest = env*waveLobes(t, phase, f);
+  float4 slope = (amp*waveShape(t + 0.5/reach)*waveLobes(t + 0.5/reach, phase, f) - crest)*2.0;
+  float4 tilt = sqrt(1.0 + slope*slope);
+  // Every lobe rises from one gently swinging thread, so colours meet along a curve, not a flat seam.
+  float thread = 0.36*env*sin(t*3.4 - phase + 0.9*sin(f.p[0].z*0.43));
+  float4 up = sign(crest - thread);
+  float4 deep = abs(crest - thread);
+  // Distance past the crest and below the foot.
+  float4 past = (p.y - crest)*up/tilt;
+  float4 under = (thread - p.y)*up;
+  float4 inside = saturate(0.5 - past*f.view.z)*saturate(0.5 - under*f.view.z);
+  float4 rise = saturate(1.0 + (p.y - crest)*up/max(deep, float4(0.5)));
+  float4 there = smoothstep(float4(0.0), float4(2.5), deep);
+  float4 rim = exp(-past*past/(0.10*soft*soft))*step(under, float4(0.0));
+  float4 body = there*(inside*(0.46 + 0.34*rise*rise) + 0.6*rim);
+  // The glow hugs the crest it leaves, so it takes the wave's outline and never a circle.
+  // It is gone before the canvas ends.
+  float room = smoothstep(0.0, 1.8*soft, 0.5*f.p[0].y - abs(p.y));
+  float4 glow = room*mix(0.6, 1.0, f.p[3].x)*there*exp(-max(max(past*tilt, under), float4(0.0))/soft)*(0.24 + 0.14*f.p[2].x)*smoothstep(float4(0.0), float4(0.9*tall), deep)*1.25;
+  float4 lit = body + glow;
+
+  float3 blue = float3(0.02, 0.20, 1.0);
+  float3 violet = float3(0.46, 0.05, 0.95);
+  float3 green = float3(0.08, 0.74, 0.22);
+  float3 orange = mix(float3(1.0, 0.52, 0.04), float3(1.0, 0.10, 0.12), smoothstep(-0.15, 0.4, t));
+  blue = mix(blue, float3(1.0, 0.16, 0.10), f.p[2].y);
+  violet = mix(violet, float3(0.95, 0.10, 0.14), f.p[2].y);
+  green = mix(green, float3(0.95, 0.72, 0.10), f.p[2].y);
+  orange = mix(orange, float3(1.0, 0.55, 0.08), f.p[2].y);
+  float3 light = lit.x*blue + lit.y*violet + lit.z*green + lit.w*orange
+             + min(body.z, body.w)*mix(float3(0.7, 0.05, 1.6), float3(-0.6, 0.5, 1.6), 0.5 + 0.5*sin(t*4.2 + phase))*(1.0 - f.p[2].y);
+
+  // The line they swing about, thinning out to nothing.
+  float ends = max(1.0 - t*t, 0.0);
+  light += float3(0.75, 0.78, 0.95)*exp(-(p.y - thread)*(p.y - thread)/(0.10*soft*soft))*0.75*ends*ends*(1.0 - f.p[1].w);
+  light = mix(light, float3(dot(light, float3(0.33))), 0.6*f.p[1].x);
+  if (f.p[1].w > 0.002) {
+    float3 d = waveDots(p, 0.5*f.p[0].y, f);
+    light = light*(1.0 - f.p[1].w) + float3(2.2)*d.x*smoothstep(0.05, 0.5, f.p[1].w) + f.p[1].w*float3(0.10, 0.10, 0.14)*d.y;
+  }
+
+  light = 1.0 - exp(-2.0*max(light, float3(0.0)));
+  float a = max(max(light.r, light.g), light.b);
+  float3 hue = light/max(a, 0.001);
+  // White light can't show on a white page, so there it turns to a pale violet grey.
+  float pale = min(min(hue.r, hue.g), hue.b);
+  float3 page = mix(hue*mix(0.90, 1.0, f.p[2].y), 0.62 + 0.30*hue, smoothstep(0.55, 0.95, pale));
+  page = mix(page, float3(0.50, 0.47, 1.0), f.p[1].w);
+  float3 colour = mix(page, hue, f.p[3].x);
+  a *= smoothstep(0.0, 0.10, 1.0 - abs(t));
+  // Soft light over a wide area would band without a little grain.
+  a = clamp(a + step(0.004, a)*(fract(52.98*fract(dot(pt*f.view.z, float2(0.0671, 0.00584)))) - 0.5)/255.0, 0.0, 1.0);
+  return float4(colour*a, a);
 }
 """#
 }

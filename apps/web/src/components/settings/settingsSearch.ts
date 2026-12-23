@@ -389,9 +389,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "matter-island",
     desktopOnly: true,
     macOnly: true,
-    searchTerms: [
-      msg("floating notch pill voice siri wave dictation control tap option tap shortcut"),
-    ],
+    searchTerms: [msg("floating notch pill voice wave dictation control tap option tap shortcut")],
   },
   {
     id: "matter-island-enabled",

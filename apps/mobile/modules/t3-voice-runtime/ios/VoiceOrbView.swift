@@ -68,6 +68,8 @@ final class VoiceOrbView: ExpoView, MTKViewDelegate {
     let next = VoiceOrbStyle(id: value)
     guard next != style else { return }
     style = next
+    // The wave steps by time and is drawn at 30 on every platform.
+    metalView.preferredFramesPerSecond = next == .wave ? 30 : 60
     renderer.setStyle(next, state: state, reduceMotion: reduceMotion)
     wake()
   }

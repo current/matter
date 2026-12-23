@@ -25,6 +25,7 @@ export interface VoiceOverlaySnapshot {
   readonly orbState: VoiceOrbState;
   /** The user paused listening: the orb holds still in its own colours, faded, unlike Muted's grey. */
   readonly paused: boolean;
+  readonly connecting?: boolean;
   readonly level: number;
   /** The state in words ("Listening"), always shown so colour and motion are never the only signal. */
   readonly label: string;

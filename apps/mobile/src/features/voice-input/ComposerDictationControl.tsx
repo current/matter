@@ -20,15 +20,15 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { cn } from "../../lib/cn";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
-import { SiriWaveMobile } from "../matter-voice/SiriWaveMobile";
+import { VoiceWaveMobile } from "../matter-voice/VoiceWaveMobile";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { voiceInputAtom } from "./VoiceInputProvider";
 
 const WAVEFORM_HEIGHT = 32;
-const COMPACT_WAVEFORM_WIDTH = 44;
+const COMPACT_WAVEFORM_WIDTH = 52;
 const COMPACT_WAVEFORM_HEIGHT = 18;
 
-/** The newest metering sample drives the wave's stretch. */
+/** The newest metering sample drives the wave. */
 function useLatestLevel(audioLevels: SharedValue<ReadonlyArray<number>>) {
   return useDerivedValue(() => audioLevels.value[VOICE_WAVEFORM_SAMPLE_COUNT - 1] ?? 0);
 }
@@ -38,7 +38,7 @@ export const CompactVoiceWaveform = memo(function CompactVoiceWaveform(props: {
 }) {
   const level = useLatestLevel(props.audioLevels);
   return (
-    <SiriWaveMobile
+    <VoiceWaveMobile
       compact
       active
       level={level}
@@ -70,7 +70,7 @@ export const VoiceWaveform = memo(function VoiceWaveform(props: {
       onLayout={handleLayout}
     >
       {width > 0 ? (
-        <SiriWaveMobile
+        <VoiceWaveMobile
           compact
           active={props.active ?? true}
           level={level}

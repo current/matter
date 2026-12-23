@@ -36,6 +36,7 @@ export function VoiceOrbOverlay(props: {
           state={snapshot.orbState}
           level={snapshot.level}
           still={snapshot.paused}
+          connecting={snapshot.connecting ?? false}
           size={44}
         />
       </span>

@@ -6,3 +6,28 @@
 [data-chat-composer-stack] > :not([data-matter-voice-orb-slot]) {
   pointer-events: auto;
 }
+
+/* Scrolled away from the chat's end, the orb docks into the pill that stands there otherwise (Jump
+   to latest): the same opaque surface, ring, lift and entrance, with messages running behind it. */
+[data-voice-capsule] {
+  max-width: min(32rem, 100%);
+  min-height: 32px;
+  padding: 3px 3px 3px 7px;
+  border: 1px solid var(--mk-pop-ring);
+  border-radius: 16px;
+  background: var(--mk-surface);
+  box-shadow: var(--mk-pop-shadow);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-voice-capsule] {
+    transition: none;
+  }
+}
