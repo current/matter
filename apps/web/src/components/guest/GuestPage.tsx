@@ -456,7 +456,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
 function Notice({ title, detail }: { readonly title: string; readonly detail?: string }) {
   return (
-    <div
+    <main
       className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center"
       data-matter-content-unavailable={detail ? "" : undefined}
     >
@@ -469,7 +469,7 @@ function Notice({ title, detail }: { readonly title: string; readonly detail?: s
           {detail}
         </p>
       ) : null}
-    </div>
+    </main>
   );
 }
 
@@ -499,37 +499,39 @@ function NameForm({
     }
   };
   return (
-    <form
-      className="m-auto flex w-full max-w-xs flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-xs"
-      onSubmit={submit}
-    >
-      <h1 className="text-base font-medium">
-        <T>Join thread</T>
-      </h1>
-      <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
-        {gt`Your name`}
-        <Input
-          id="guest-name"
-          autoFocus
-          autoComplete="name"
-          placeholder={gt`Your name`}
-          maxLength={GUEST_NAME_MAX_LENGTH}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-      {error !== null ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
+    <main className="m-auto w-full max-w-xs">
+      <form
+        className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-xs"
+        onSubmit={submit}
+      >
+        <h1 className="text-base font-medium">
+          <T>Join thread</T>
+        </h1>
+        <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
+          {gt`Your name`}
+          <Input
+            id="guest-name"
+            autoFocus
+            autoComplete="name"
+            placeholder={gt`Your name`}
+            maxLength={GUEST_NAME_MAX_LENGTH}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        {error !== null ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" disabled={submitting || name.trim() === ""}>
+          <T context="verb, join a shared thread">Join</T>
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          <T>Your name appears beside messages you send.</T>
         </p>
-      ) : null}
-      <Button type="submit" disabled={submitting || name.trim() === ""}>
-        <T context="verb, join a shared thread">Join</T>
-      </Button>
-      <p className="text-xs text-muted-foreground">
-        <T>Your name appears beside messages you send.</T>
-      </p>
-    </form>
+      </form>
+    </main>
   );
 }
 
@@ -579,66 +581,70 @@ function GuestThread({
         </h1>
         <ExpiryLabel expiresAt={expiresAt} />
       </header>
-      <HostImageUrlContext value={hostImageUrl}>
-        <ReadOnlyThreadTimeline
-          // No ":" so the timeline finds no environment thread behind the key.
-          threadKey={`guest-${shareId}`}
-          projection={projection}
-          historyControls={historyControls}
-          turnItemSource={turnItemSource}
-          attachmentUrls={attachmentUrls}
-          onImageExpand={openExpandedImage}
-          onFileOpen={openFile}
-          renderHtmlRender={renderHtmlRender}
-          renderFooter={(items) => {
-            const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
-            return unplaced.length === 0 ? null : (
-              <ol className="chat-content-lane flex flex-col gap-4 pb-4">
-                {unplaced.map((message) => (
-                  <li key={message.id}>
-                    <UnplacedGuestMessage
-                      shareId={shareId}
-                      message={message}
-                      viewerName={guestName}
-                    />
-                  </li>
-                ))}
-              </ol>
-            );
-          }}
-        >
-          {({ scroll }) => (
-            <div
-              className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}
-              data-matter-guest-composer=""
-            >
-              {access === "full" ? (
-                <GuestPendingRequests
-                  projection={projection}
-                  respond={(body) => postGuest(guestPath("respond", shareId), { shareId, ...body })}
-                />
-              ) : null}
-              {access === "view" ? (
-                <p
-                  className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
-                  data-matter-guest-view-only=""
-                >
-                  <T>You have view-only access to this thread.</T>
-                </p>
-              ) : (
-                <GuestComposer
-                  guestName={guestName}
-                  shareId={shareId}
-                  model={model}
-                  access={access}
-                  running={hasLiveRun(projection)}
-                  scroll={scroll}
-                />
-              )}
-            </div>
-          )}
-        </ReadOnlyThreadTimeline>
-      </HostImageUrlContext>
+      <main className="flex min-h-0 flex-1 flex-col">
+        <HostImageUrlContext value={hostImageUrl}>
+          <ReadOnlyThreadTimeline
+            // No ":" so the timeline finds no environment thread behind the key.
+            threadKey={`guest-${shareId}`}
+            projection={projection}
+            historyControls={historyControls}
+            turnItemSource={turnItemSource}
+            attachmentUrls={attachmentUrls}
+            onImageExpand={openExpandedImage}
+            onFileOpen={openFile}
+            renderHtmlRender={renderHtmlRender}
+            renderFooter={(items) => {
+              const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
+              return unplaced.length === 0 ? null : (
+                <ol className="chat-content-lane flex flex-col gap-4 pb-4">
+                  {unplaced.map((message) => (
+                    <li key={message.id}>
+                      <UnplacedGuestMessage
+                        shareId={shareId}
+                        message={message}
+                        viewerName={guestName}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              );
+            }}
+          >
+            {({ scroll }) => (
+              <div
+                className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}
+                data-matter-guest-composer=""
+              >
+                {access === "full" ? (
+                  <GuestPendingRequests
+                    projection={projection}
+                    respond={(body) =>
+                      postGuest(guestPath("respond", shareId), { shareId, ...body })
+                    }
+                  />
+                ) : null}
+                {access === "view" ? (
+                  <p
+                    className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
+                    data-matter-guest-view-only=""
+                  >
+                    <T>You have view-only access to this thread.</T>
+                  </p>
+                ) : (
+                  <GuestComposer
+                    guestName={guestName}
+                    shareId={shareId}
+                    model={model}
+                    access={access}
+                    running={hasLiveRun(projection)}
+                    scroll={scroll}
+                  />
+                )}
+              </div>
+            )}
+          </ReadOnlyThreadTimeline>
+        </HostImageUrlContext>
+      </main>
     </OwnerMessageAuthorContext>
   );
 }
