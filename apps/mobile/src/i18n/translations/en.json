@@ -19318,5 +19318,8 @@
   "a8f0d888acf42fb5": "Anyone with this link can collaborate in this thread until it ends or you stop sharing.",
   "73e370a9a3694058": ["Usage, ", ["provider"], " ", ["window"], ", ", ["percent"], "% used"],
   "dfedebf0c1998e27": [["percent"], "% used · ", ["window"]],
-  "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% used"]
+  "8ea43bc41327ca5a": [["window"], ": ", ["percent"], "% used"],
+  "9343e0e150a50e17": "Done, keep in list",
+  "11e8d1d42162569a": "More",
+  "5ceb5a48558bcdd8": "Out of the list, kept in Hidden Chats"
 }

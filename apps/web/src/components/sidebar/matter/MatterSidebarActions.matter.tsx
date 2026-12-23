@@ -4,12 +4,13 @@ import { matterCloudChatActions } from "@t3tools/client-runtime/matter/cloud-cha
 import type { MatterCloudChatRef } from "@t3tools/client-runtime/matter/timeline-feed";
 import {
   MATTER_MARK_READ_MENU_ID,
+  MATTER_MORE_MENU_ID,
   withMatterMarkRead,
 } from "@t3tools/client-runtime/matter/thread-menu";
 import { AuthOrchestrationOperateScope, type ContextMenuItem } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
   CheckIcon,
@@ -17,6 +18,7 @@ import {
   ClockIcon,
   CloudDownloadIcon,
   CopyIcon,
+  EllipsisIcon,
   ExternalLinkIcon,
   EyeOffIcon,
   FolderIcon,
@@ -60,7 +62,7 @@ import { useThreadActionMenu } from "../../../hooks/useThreadActionMenu";
 import { readThreadShell, useProjects } from "../../../state/entities";
 import { readEnvironmentScope } from "../../../state/session";
 import { canShareWithGuestAtom } from "../../chat/guestShareAvailability";
-import type { ThreadActionMenuId } from "../../threadActionMenu.logic";
+import { type ThreadActionMenuId, withMatterHideMenu } from "../../threadActionMenu.logic";
 import {
   markCloudChatRead,
   markCloudChatUnread,
@@ -96,6 +98,7 @@ const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
   "message-square": MessageSquareIcon,
   "message-square-plus": MessageSquarePlusIcon,
   "cloud-download": CloudDownloadIcon,
+  ellipsis: EllipsisIcon,
   "external-link": ExternalLinkIcon,
   "monitor-up": LaptopIcon,
   pencil: SquarePenIcon,
@@ -191,6 +194,8 @@ function MenuEntries<Id extends string>({
         {separator}
         <MenuPrimitive.Item
           className="mk-menu-item"
+          aria-label={item.detail ? item.label : undefined}
+          aria-description={item.detail}
           disabled={item.disabled}
           data-destructive={item.destructive ? "" : undefined}
           onClick={() => onSelect(item.id)}
@@ -261,7 +266,10 @@ function MatterContextMenu<Id extends string>({
   );
 }
 
-type MatterThreadMenuId = ThreadActionMenuId | typeof MATTER_MARK_READ_MENU_ID;
+type MatterThreadMenuId =
+  | ThreadActionMenuId
+  | typeof MATTER_MARK_READ_MENU_ID
+  | typeof MATTER_MORE_MENU_ID;
 
 function ThreadMenu({
   model,
@@ -277,6 +285,7 @@ function ThreadMenu({
   onClosed: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const projects = useProjects();
   const markThreadRead = useMarkThreadVisited();
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(item.ref.environmentId));
@@ -294,7 +303,10 @@ function ThreadMenu({
   });
   const menu = readMenu();
   if (menu === null) return null;
-  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
+  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = withMatterHideMenu(
+    menu.items,
+    m,
+  );
   const items = withMatterMarkRead(upstream, item.unread, {
     id: MATTER_MARK_READ_MENU_ID,
     label: gt`Mark as read`,
@@ -313,7 +325,7 @@ function ThreadMenu({
           markThreadRead(item.ref, new Date().toISOString());
           return;
         }
-        void menu.run(id);
+        if (id !== MATTER_MORE_MENU_ID) void menu.run(id);
       }}
     />
   );

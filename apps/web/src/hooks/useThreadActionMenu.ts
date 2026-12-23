@@ -1,3 +1,4 @@
+import { MATTER_MORE_MENU_ID } from "@t3tools/client-runtime/matter/thread-menu";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -28,6 +29,7 @@ import { type M, useMessages, msg } from "gt-react";
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
   buildThreadActionMenuItems,
+  withMatterHideMenu,
   canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
@@ -458,8 +460,11 @@ export function useThreadActionMenu(input: {
         );
         return;
       }
-      const clicked = await settlePromise(() => api.contextMenu.show(menu.items, position, source));
+      const clicked = await settlePromise(() =>
+        api.contextMenu.show(withMatterHideMenu(menu.items, m), position, source),
+      );
       if (clicked._tag === "Failure" || clicked.value === null) return;
+      if (clicked.value === MATTER_MORE_MENU_ID) return;
       await menu.run(clicked.value);
     })();
   };
