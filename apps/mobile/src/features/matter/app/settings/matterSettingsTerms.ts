@@ -24,3 +24,12 @@ export const MATTER_CHAT_TERMS: readonly (string | Msg)[] = [
   msg({ context: "settings search keyword" })`hide tool calls`,
   msg({ context: "settings search keyword" })`work log`,
 ];
+
+export const MATTER_LABS_TERMS: readonly (string | Msg)[] = [
+  msg({ context: "settings search keyword" })`beta`,
+  msg({ context: "settings search keyword" })`fast worktree checkout`,
+  msg({ context: "settings search keyword" })`clone cache`,
+  msg({ context: "settings search keyword" })`navigation`,
+  msg({ context: "settings search keyword" })`zen mode`,
+  msg({ context: "settings search keyword" })`glass bar`,
+];

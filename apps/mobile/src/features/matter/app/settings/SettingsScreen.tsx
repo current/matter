@@ -21,7 +21,11 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { supportsLocalRunActivity } from "../widgets/widgetNative";
-import { MATTER_APPEARANCE_TERMS, MATTER_CHAT_TERMS } from "./matterSettingsTerms";
+import {
+  MATTER_APPEARANCE_TERMS,
+  MATTER_CHAT_TERMS,
+  MATTER_LABS_TERMS,
+} from "./matterSettingsTerms";
 
 type PageRoute = {
   [Name in keyof SettingsStackParamList]: SettingsStackParamList[Name] extends undefined
@@ -249,12 +253,12 @@ export function SettingsScreen() {
           needsMachine: true,
         },
         {
-          id: "SettingsLabs",
+          id: "MatterLabs",
+          terms: MATTER_LABS_TERMS,
           label: gt`Labs`,
           route: "Labs",
           icon: "flask.fill",
           tile: MatterColors.indigo,
-          needsMachine: true,
         },
         {
           id: "SettingsAbout",

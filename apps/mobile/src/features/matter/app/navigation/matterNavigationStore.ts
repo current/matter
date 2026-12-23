@@ -39,6 +39,16 @@ export function parseStoredMatterNavigation(raw: string | null): NavigationChoic
   }
 }
 
+/** The styles offered in Labs, not in Appearance: Zen Mode, the Glass Bar and the Home page. */
+export type LabsNavigation = "home" | "bar" | "zen";
+
+/** The Labs style in use, or null for the sidebar and the tab bar. */
+export function labsNavigation(choice: NavigationChoice): LabsNavigation | null {
+  if (choice.zen) return "zen";
+  if (choice.bot) return "bar";
+  return choice.value === "home" ? "home" : null;
+}
+
 function storedMode(value: unknown): MatterNavigationMode {
   return value === "tabs" || value === "home" ? value : "sidebar";
 }
@@ -107,6 +117,14 @@ export function setZenMode(zen: boolean) {
 
 export function setBotMode(bot: boolean) {
   update({ value: snapshot.value, zen: bot ? false : snapshot.zen, bot });
+}
+
+/** Turns a Labs style on; null returns to the sidebar or tab bar it stood in for. */
+export function setLabsNavigation(style: LabsNavigation | null) {
+  if (style === "zen") return setZenMode(true);
+  if (style === "bar") return setBotMode(true);
+  if (style === "home") return setMatterNavigationMode("home");
+  setMatterNavigationMode(snapshot.value === "home" ? "sidebar" : snapshot.value);
 }
 
 function update({ value, zen, bot }: NavigationChoice) {

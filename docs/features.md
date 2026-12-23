@@ -91,7 +91,7 @@ Settings → Appearance covers the window material (Liquid Glass, blur, transpar
 
 ## iPhone and iPad
 
-The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-ipad). It has the chat, composer, question and plan cards, tasks and voice mode, along with Home Screen widgets and Live Activities. You can navigate with a sidebar, a tab bar or a floating glass bar. It also adapts to the iPhone Duo's folding screen.
+The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-ipad). It has the chat, composer, question and plan cards, tasks and voice mode, along with Home Screen widgets and Live Activities. You can navigate with a sidebar or a tab bar, and Settings → Labs has three more styles to try. It also adapts to the iPhone Duo's folding screen.
 
 ## Matter Island and voice
 
