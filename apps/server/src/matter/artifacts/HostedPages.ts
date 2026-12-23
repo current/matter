@@ -261,7 +261,8 @@ const make = Effect.gen(function* () {
     const linked = origin ? yield* account : null;
     if (!origin || !linked) return yield* failure("share_sign_in");
     const kept = decodeHostedKey(previous);
-    if (kept?.origin === origin && kept.account === linked.id && kept.name === name)
+    // Replacing a link without a name retires its address, as it does for a link from here.
+    if (name && kept?.origin === origin && kept.account === linked.id && kept.name === name)
       return encodeKey(kept);
     return encodeKey({
       origin,
