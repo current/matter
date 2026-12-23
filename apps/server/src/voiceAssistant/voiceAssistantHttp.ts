@@ -1,6 +1,6 @@
 import { voiceSpeech } from "../matter/voiceRuntime/voiceSpeech.ts";
 import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
-import { authenticate } from "../bots/matterHttp.ts";
+import { authenticate, readBody } from "../bots/matterHttp.ts";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -12,10 +12,12 @@ import {
   type EnvironmentInternalError,
   type EnvironmentScopeRequiredError,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import {
+  HttpIncomingMessage,
   HttpRouter,
   HttpServerRequest,
   HttpServerRespondable,
@@ -44,6 +46,9 @@ import { decodeVoiceTranscriptMessage } from "../matter/voiceRuntime/voiceThread
 import { encodeVoiceTurnStream, makeVoiceTurnStream } from "./voiceTurnStream.ts";
 import * as VoiceTtsService from "./VoiceTtsService.ts";
 import { readVoiceLibraryQuery } from "./voicePicker.ts";
+
+/** One spoken turn, held in memory: about 13 minutes of 16 kHz PCM16. */
+const MAX_TRANSCRIBE_BODY_BYTES = 25 * 1024 * 1024;
 
 const NO_STORE_HEADERS = {
   "cache-control": "no-store",
@@ -264,7 +269,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         const session = yield* authenticate(AuthOrchestrationReadScope);
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const parsed = yield* request.json.pipe(
+        const parsed = yield* readBody(request.json).pipe(
           Effect.flatMap(Schema.decodeUnknownEffect(MatterGlobalVoiceActionRequest)),
           Effect.option,
         );
@@ -293,7 +298,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const raw = yield* request.json.pipe(Effect.option);
+        const raw = yield* readBody(request.json).pipe(Effect.option);
         if (raw._tag === "None") {
           return HttpServerResponse.jsonUnsafe(
             { error: "invalid_json" },
@@ -323,7 +328,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const raw = yield* request.json.pipe(Effect.option);
+        const raw = yield* readBody(request.json).pipe(Effect.option);
         if (raw._tag === "None") {
           return HttpServerResponse.jsonUnsafe(
             { error: "invalid_json" },
@@ -362,7 +367,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const raw = yield* request.json.pipe(Effect.option);
+        const raw = yield* readBody(request.json).pipe(Effect.option);
         if (raw._tag === "None") {
           return HttpServerResponse.jsonUnsafe(
             { error: "invalid_json" },
@@ -389,7 +394,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const raw = yield* request.json.pipe(Effect.option);
+        const raw = yield* readBody(request.json).pipe(Effect.option);
         if (raw._tag === "None") {
           return HttpServerResponse.jsonUnsafe(
             { error: "invalid_json" },
@@ -454,7 +459,13 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const buf = yield* request.arrayBuffer.pipe(Effect.option);
+        const buf = yield* readBody(request.arrayBuffer).pipe(
+          Effect.provideService(
+            HttpIncomingMessage.MaxBodySize,
+            ByteSize.bytes(MAX_TRANSCRIBE_BODY_BYTES),
+          ),
+          Effect.option,
+        );
         if (buf._tag === "None" || buf.value.byteLength === 0) {
           return HttpServerResponse.jsonUnsafe(
             { error: "invalid_audio" },
@@ -508,7 +519,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const raw = yield* request.json.pipe(Effect.option);
+        const raw = yield* readBody(request.json).pipe(Effect.option);
         if (raw._tag === "None") {
           return HttpServerResponse.jsonUnsafe(
             { error: "invalid_json" },
@@ -593,7 +604,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
     const saveConfigHandler = Effect.gen(function* () {
       yield* authenticateOperate();
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const raw = yield* request.json.pipe(Effect.option);
+      const raw = yield* readBody(request.json).pipe(Effect.option);
       if (raw._tag === "None") {
         return HttpServerResponse.jsonUnsafe(
           { error: "invalid_json" },
@@ -649,7 +660,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const raw = yield* request.json.pipe(Effect.option);
+        const raw = yield* readBody(request.json).pipe(Effect.option);
         const body = raw._tag === "Some" ? (raw.value as Record<string, unknown> | null) : null;
         const threadId = typeof body?.threadId === "string" ? body.threadId.trim() : "";
         const message = decodeVoiceTranscriptMessage(body?.message);

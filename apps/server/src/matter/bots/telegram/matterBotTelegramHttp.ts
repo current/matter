@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { HttpRouter, HttpServerRequest } from "effect/http";
-import { catchAuthErrors, INVALID_REQUEST, json } from "../../../bots/matterHttp.ts";
+import { catchAuthErrors, INVALID_REQUEST, json, readBody } from "../../../bots/matterHttp.ts";
 import { makeChannelSettingsRoutes } from "../channels/matterBotChannelHttp.ts";
 import * as Telegram from "./MatterBotTelegramService.ts";
 import type { TelegramUpdate } from "./matterBotTelegramRouting.ts";
@@ -25,7 +25,7 @@ export const layer = Layer.unwrap(
         if (authentication._tag === "Failure") return json({ error: "processing_failed" }, 500);
         if (!authentication.success) return json({ error: "unauthorized" }, 401);
         if (!(yield* telegram.enabled)) return json({ error: "disabled" }, 404);
-        const update = yield* request.json.pipe(Effect.option);
+        const update = yield* readBody(request.json).pipe(Effect.option);
         if (update._tag === "None" || typeof update.value !== "object") return INVALID_REQUEST;
         const received = yield* Effect.result(
           telegram.receiveWebhook(params.id ?? "", presented, update.value as TelegramUpdate),
