@@ -730,6 +730,15 @@ export function ServerSettingsScreen() {
                 m(msg("Allow agents to use the in-app preview browser.")),
               )}
             </GroupedSection>
+            {!projectSelected ? (
+              <GroupedSection title={m(msg("Quick answers"))}>
+                {toggle(
+                  "claudeSideAnswersEnabled",
+                  m(msg("Answer questions while Claude works")),
+                  m(msg("Uses a little extra of your Claude plan.")),
+                )}
+              </GroupedSection>
+            ) : null}
             {!projectSelected && autoSettleRef !== null ? (
               <GroupedSection title={m(msg("Usage limits"))}>
                 {toggle(

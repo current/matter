@@ -1720,6 +1720,8 @@ export const ServerSettings = Schema.Struct({
   matterLiveStatusNarrationEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
+  /** Matter: answer a person's follow-up beside a running Claude turn via askSideQuestion. */
+  claudeSideAnswersEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Matter: per-server sharing, by server name; a name left out takes the suggested scope. */
   matterSharedMcpScopes: Schema.Record(Schema.String, MatterSharedMcpScope).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -2507,6 +2509,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpEnabled: Schema.optionalKey(Schema.Boolean),
   matterLiveStatusNarrationEnabled: Schema.optionalKey(Schema.Boolean),
+  claudeSideAnswersEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpScopes: Schema.optionalKey(Schema.Record(Schema.String, MatterSharedMcpScope)),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),

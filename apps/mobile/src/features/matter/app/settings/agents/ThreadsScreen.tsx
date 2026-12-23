@@ -191,6 +191,21 @@ export function ThreadsScreen() {
       </MSection>
       {!settings.projectSelected ? (
         <MSection
+          header={gt`Quick answers`}
+          footer={settings.managedSubtitle(
+            "claudeSideAnswersEnabled",
+            gt`Uses a little extra of your Claude plan.`,
+          )}
+        >
+          <MServerSwitchRow
+            settings={settings}
+            settingKey="claudeSideAnswersEnabled"
+            title={gt`Answer questions while Claude works`}
+          />
+        </MSection>
+      ) : null}
+      {!settings.projectSelected ? (
+        <MSection
           header={gt`Background compaction`}
           footer={settings.managedSubtitle(
             "backgroundCompactionEnabled",

@@ -13450,6 +13450,9 @@
   "784268b456273cd0": "机器人的主机未列出其规则。",
   "78506b3d25672be9": "提供方状态不可用。请打开“设置 -> 版本控制与 issue”并重新扫描。",
   "785126c56d91c037": "聊天缩略图",
+  "c00ee3a3120751b7": "Uses a little extra of your Claude plan. Replies right away when you ask something while Claude is busy, and may hold a steer for up to 3 seconds.",
+  "b5cfdfacaec63d0f": "Reset answer questions while Claude works to default",
+  "a4a9c87b0b5f9847": "Answer questions while Claude works",
   "78532b4110ca0b48": "混合的边框 · 点击以统一",
   "7853bd9e23f25bb6": "总计",
   "7857ee685d9616bb": "上移一层",
@@ -24689,6 +24692,7 @@
   "dc729eb6c1af3d9b": "使用其他账户",
   "dc739255cb39d311": "在文件查看器中打开",
   "dc77da6341f9aec3": "实时状态 意图 播报 活动 摘要 ai haiku luna 命令",
+  "60dc8f4a1093f7ff": "side answers quick answer btw steer queued busy claude usage follow-up",
   "dc79281c33ab3e2a": [
     [
       "count",

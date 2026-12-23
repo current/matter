@@ -14411,6 +14411,9 @@
   "784268b456273cd0": "El host del bot no listó sus reglas.",
   "78506b3d25672be9": "El estado del proveedor no está disponible. Abre Ajustes -> Control de versiones e issues y vuelve a escanear.",
   "785126c56d91c037": "Minimapa del chat",
+  "c00ee3a3120751b7": "Uses a little extra of your Claude plan. Replies right away when you ask something while Claude is busy, and may hold a steer for up to 3 seconds.",
+  "b5cfdfacaec63d0f": "Reset answer questions while Claude works to default",
+  "a4a9c87b0b5f9847": "Answer questions while Claude works",
   "78532b4110ca0b48": "Bordes distintos · haz clic para unificarlos",
   "7853bd9e23f25bb6": "Total",
   "7857ee685d9616bb": "Adelantar",
@@ -26424,6 +26427,7 @@
   "dc729eb6c1af3d9b": "Usar otra cuenta",
   "dc739255cb39d311": "Abrir en el visor de archivos",
   "dc77da6341f9aec3": "estado en vivo intención narración actividad resumen ia ai haiku luna comando",
+  "60dc8f4a1093f7ff": "side answers quick answer btw steer queued busy claude usage follow-up",
   "dc79281c33ab3e2a": [
     [
       "count",

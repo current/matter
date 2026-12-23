@@ -13736,6 +13736,9 @@
   "784268b456273cd0": "봇의 호스트가 규칙을 나열하지 않았습니다.",
   "78506b3d25672be9": "제공자 상태를 확인할 수 없습니다. 설정 -> 소스 제어 및 이슈를 열고 다시 검색하세요.",
   "785126c56d91c037": "채팅 미니맵",
+  "c00ee3a3120751b7": "Uses a little extra of your Claude plan. Replies right away when you ask something while Claude is busy, and may hold a steer for up to 3 seconds.",
+  "b5cfdfacaec63d0f": "Reset answer questions while Claude works to default",
+  "a4a9c87b0b5f9847": "Answer questions while Claude works",
   "78532b4110ca0b48": "혼합된 테두리 설정 · 클릭해 통일",
   "7853bd9e23f25bb6": "합계",
   "7857ee685d9616bb": "앞으로 가져오기",
@@ -25204,6 +25207,7 @@
   "dc729eb6c1af3d9b": "다른 계정 사용",
   "dc739255cb39d311": "파일 뷰어에서 열기",
   "dc77da6341f9aec3": "실시간 상태 의도 설명 활동 요약 ai haiku luna 명령",
+  "60dc8f4a1093f7ff": "side answers quick answer btw steer queued busy claude usage follow-up",
   "dc79281c33ab3e2a": [
     [
       "count",
