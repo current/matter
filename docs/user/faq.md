@@ -23,7 +23,7 @@ Nothing. You pay your own model/agent providers. T3 Connect is free for up to 3 
 
 ## Can I fork or redistribute T3 Code?
 
-Yes, for the source code. The [MIT License](https://github.com/pingdotgg/t3code/blob/main/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
+Yes, for the source code. The [MIT License](https://github.com/current/matter/blob/main/LICENSE) covers source code only, not upstream T3 Code's trademarks, name, wordmark, logos, or icons. See [TRADEMARK.md](https://github.com/current/matter/blob/main/TRADEMARK.md).
 
 ## Can I connect more than 3 machines with T3 Connect?
 
@@ -33,13 +33,13 @@ Yes. Link a paid T3 Chat account from your account menu → **T3 Chat → Link T
 
 Since v0.1.7, Claude in T3 Code drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update T3 Code](./updating.md) on the machine running your agents.
 
-## How do I use T3 Code remotely?
+## How do I use Matter remotely?
 
-Your agents run wherever the T3 Code server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via T3 Connect, LAN, Tailscale, or [app.t3.codes](https://app.t3.codes). See [Remote access](./remote-access.md).
+Your agents run wherever the Matter server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via Matter Connect, LAN, or Tailscale. See [Remote access](./remote-access.md).
 
-## How do I use T3 Code on my phone?
+## How do I use Matter on my phone?
 
-Install the [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) app and connect it to your computer with T3 Connect or a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+See [Mobile app](./install.md#mobile-app) to install the iOS app from source or use the web app as a PWA, then connect it to your computer with Matter Connect or a pairing link. The phone is a remote control: your host computer runs the agents and must stay on. See [Remote access](./remote-access.md).
 
 ## Why does T3 Connect keep disconnecting?
 

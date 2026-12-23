@@ -7,6 +7,7 @@ import { connectBuildEnv } from "../../matter/build-env.mjs";
 import baseConfig from "../../vite.config.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
+import { rebrandServerLinks } from "../../matter/matterLinks.ts";
 import { matterServerCopyPlugin } from "../../matter/rebrand.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
@@ -94,6 +95,17 @@ export default mergeConfig(
     pack: {
       plugins: [
         matterServerCopyPlugin(),
+        {
+          name: "matter:rebrand-server-links",
+          transform(code: string, id: string) {
+            if (process.env.VITEST) return null;
+            const path = id.split("?")[0] ?? id;
+            if (path.includes("/node_modules/") || /\.test\.ts$/.test(path)) return null;
+            if (!/\/apps\/server\/src\/.*\.ts$/.test(path)) return null;
+            const next = rebrandServerLinks(code, path);
+            return next === code ? null : { code: next, map: null };
+          },
+        },
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",

@@ -90,4 +90,11 @@ export const LEGAL_URL = marketingSiteDocumentUrl("legal");
     expect(compiled).toContain("LICENSE");
     expect(compiled).not.toContain("t3.codes");
   });
+
+  it("rewrites upstream mobile useStartTriage.ts CLI fallback from npx t3 triage to t3 triage", () => {
+    const source = `const CLI_COMMAND = "npx t3 triage";\n`;
+    const compiled = compile(source, true, "src/features/triage/useStartTriage.ts");
+    expect(compiled).toContain('"t3 triage"');
+    expect(compiled).not.toContain('"npx t3 triage"');
+  });
 });
