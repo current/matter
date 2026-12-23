@@ -220,6 +220,6 @@ signs with your personal team and leaves out the entitlements a free account can
 
 ## license
 
-source code is licensed under the [MIT License](./LICENSE).
+source code is licensed under the [MIT License](./LICENSE). third-party notices and attributions live in [matter/NOTICE](./matter/NOTICE) and in-app under settings → open source licenses, including inline AI status and streaming response components adapted from [RareUI](https://rareui.com).
 
 <sub>Matter is maintained by [Christopher Dahl](https://christopherdahl.com/about). it was originally a fork of [t3 code](https://github.com/pingdotgg/t3code) and still merges its nightly builds. it is not affiliated with or endorsed by T3 Tools, Inc., whose trademarks and branding the MIT license does not cover ([TRADEMARK.md](./TRADEMARK.md)).</sub>
