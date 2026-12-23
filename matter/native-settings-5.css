@@ -60,3 +60,32 @@ html[data-matter-native]
 html[data-matter-native] [data-mla-settings] [data-settings-header-action] > * {
   margin-inline-end: 0;
 }
+
+/* ======================================================================================
+   A project's icon: the preview and the glyph well
+   ====================================================================================== */
+
+/* The preview is a row like the settings row the sheet opened from: no frame inside the frame. */
+html[data-matter-native] [data-mns-icon-preview] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+html[data-matter-native] [data-mns-icon-preview] > :first-child {
+  border: 0;
+  border-radius: 10px;
+  background: var(--mk-fill);
+}
+/* A group's name starts over its glyphs, not on the well's edge. */
+html[data-matter-native] [data-mns-icon-well] .mb-1\.5:first-child {
+  margin: 10px 0 0;
+  padding-inline: 16px;
+}
+
+/* A code shown right after it is made: white paper on the sheet, no second frame around it. */
+html[data-matter-native] [data-mns-qr="well"] {
+  padding: 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+}

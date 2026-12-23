@@ -502,7 +502,10 @@ function ProjectIconPickerBody({
           onDraftChange={setDraft}
           onEnter={save}
           preview={
-            <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
+            <div
+              data-mns-icon-preview=""
+              className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3"
+            >
               <span className="flex size-11 shrink-0 items-center justify-center rounded-lg border bg-background">
                 <ProjectIconGlyph
                   icon={shown}
