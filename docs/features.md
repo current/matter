@@ -122,7 +122,6 @@ Add-ons are off by default in Settings → Add-ons. One that is off shows nothin
 | Add-on                              | What it adds                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------- |
 | Claude Cloud                        | claude.ai cloud sessions as threads. Agents can move heavy builds and tests there |
-| Phone Calls                         | Agents call US businesses for you. You approve each call and can take it over     |
 | Bot Email, Slack, Telegram, Discord | An email inbox for each bot, and your bots in those chat apps                     |
 
 ## Privacy
