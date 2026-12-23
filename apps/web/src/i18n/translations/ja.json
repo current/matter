@@ -8228,6 +8228,9 @@
   "4842a70a611cde2a": "現在",
   "4843d5cc4fb4882e": "テキストを調整",
   "4844a59da6fcbdae": "AIライブステータス説明",
+  "1f1ce04cd6b821db": "Serve the interface from a local server on this computer after you reload.",
+  "25a0dd6a1144cad8": "Load the interface from a local copy",
+  "798c8a9345d41a3a": "Live UI",
   "4845d80ee1fe19a3": "解消するまで",
   "4851fe12e61ec84b": "再開の通知を閉じる",
   "485d8d60c22f0aaa": [
@@ -9557,6 +9560,7 @@
   "53893f6abff70b43": "ベータ 高速 ワークツリー チェックアウト クローン APFS コピーオンライト キャッシュ macOS 速度 fast worktree",
   "53943fffe1a49f5a": "ここに項目をドロップすると非表示になります。",
   "53950e7deed2d40e": "CLI ターミナル シェル パス インストール コマンドライン cli",
+  "330d1bac3ec7f018": "live ui local frontend developer vite",
   "539e84a4afe67123": [
     [
       "count",

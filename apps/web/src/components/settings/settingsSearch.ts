@@ -1425,6 +1425,13 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "matter-live-ui",
+    title: msg("Load the interface from a local copy"),
+    to: "/settings/about",
+    searchTerms: [msg("live ui local frontend developer vite")],
+    desktopOnly: true,
+  },
+  {
     id: "mobile-app",
     title: msg("Mobile app"),
     to: "/settings/about",

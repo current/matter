@@ -8576,6 +8576,9 @@
   "4842a70a611cde2a": "Aktuell",
   "4843d5cc4fb4882e": "Text anpassen",
   "4844a59da6fcbdae": "KI-Live-Statusbeschreibung",
+  "1f1ce04cd6b821db": "Serve the interface from a local server on this computer after you reload.",
+  "25a0dd6a1144cad8": "Load the interface from a local copy",
+  "798c8a9345d41a3a": "Live UI",
   "4845d80ee1fe19a3": "Bis es behoben ist",
   "4851fe12e61ec84b": "Aufgeweckt-Hinweis schließen",
   "485d8d60c22f0aaa": [
@@ -9947,6 +9950,7 @@
   "53893f6abff70b43": "beta schneller worktree checkout klonen apfs copy-on-write cache macos geschwindigkeit",
   "53943fffe1a49f5a": "Lege ein Element hier ab, um es auszublenden.",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
+  "330d1bac3ec7f018": "live ui local frontend developer vite",
   "539e84a4afe67123": [
     [
       "count",

@@ -8995,6 +8995,9 @@
   "4842a70a611cde2a": "Bieżące",
   "4843d5cc4fb4882e": "Dostosuj tekst",
   "4844a59da6fcbdae": "Opis statusu AI na żywo",
+  "1f1ce04cd6b821db": "Serve the interface from a local server on this computer after you reload.",
+  "25a0dd6a1144cad8": "Load the interface from a local copy",
+  "798c8a9345d41a3a": "Live UI",
   "4845d80ee1fe19a3": "Do ustąpienia problemu",
   "4851fe12e61ec84b": "Ukryj powiadomienie o obudzeniu",
   "485d8d60c22f0aaa": [
@@ -10451,6 +10454,7 @@
   "53893f6abff70b43": "beta szybki worktree checkout klon apfs copy-on-write pamięć podręczna macos szybkość",
   "53943fffe1a49f5a": "Upuść tu element, aby go ukryć.",
   "53950e7deed2d40e": "cli terminal shell ścieżka instalacja wiersz poleceń",
+  "330d1bac3ec7f018": "live ui local frontend developer vite",
   "539e84a4afe67123": [
     [
       "count",
