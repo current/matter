@@ -6327,6 +6327,7 @@
   "379879dcccc4b8de": "Instala, inicia sesión, pega un código.",
   "379d3b980dbe461c": "Incluir el texto de la app en las capturas",
   "37b9a8bea64a962f": "Estos archivos se conservan en el ordenador del bot cuando entra en reposo. Puedes transferir documentos o imágenes de hasta 8 MB cada uno.",
+  "e94b88cfca068c18": "Los documentos y las imágenes que el bot descarga en su navegador se quedan aquí cuando su ordenador está en reposo.",
   "37c2334897cd002b": ["Fase ", ["number"]],
   "37c363ef09a08a15": ["quitó la etiqueta ", ["label"]],
   "37c5c772522019f5": [
@@ -9402,6 +9403,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "No se pudo transferir el archivo. Actualiza Documentos y comprueba la conexión.",
+  "24431f645de3fee5": [
+    "¿Eliminar “",
+    ["name"],
+    "” del ordenador de este bot? No se puede deshacer."
+  ],
+  "202305ec9e339596": "Ese archivo ya no está.",
+  "d3b64a48456443be": "El archivo cambió u otro dispositivo tiene el control. Revisa la lista e inténtalo de nuevo.",
+  "09c84f403324419b": "No se pudo eliminar el archivo. Actualiza Documentos y comprueba la conexión.",
   "4f6d4b853f5e7adc": "Posponer grupo",
   "4f6e53e33e923a3f": "Mostrar el comentario completo",
   "4f6f8b15315d1da7": "Se produjo un error.",
@@ -29755,6 +29764,8 @@
   "f6c27c57a1184b52": "Enlace de invitado",
   "f6c3b971288c4e32": "Editar recordatorio",
   "f6c73c8195d48836": "Guarda un archivo en Documentos desde una app de escritorio o sube uno aquí.",
+  "0b364c15d0a7a73a": "Los archivos que el bot descarga en su navegador aparecen aquí.",
+  "6bd3940731d49ab9": "Solo se muestran algunos archivos.",
   "f6c8a58623c3a00c": ["No se pudo ejecutar la limpieza en ", ["label"]],
   "f6cda4f7a8ff1ba6": "Ocultar archivos de prueba",
   "f6d06308dde2a062": "Copiar",

@@ -6287,6 +6287,7 @@
   "379879dcccc4b8de": "Installera, logga in, klistra in en kod.",
   "379d3b980dbe461c": "Ta med apptext i ögonblicksbilder",
   "37b9a8bea64a962f": "Filerna finns kvar på bottens dator när den är i viloläge. Överför dokument eller bilder på högst 8 MB per fil.",
+  "e94b88cfca068c18": "Dokument och bilder som botten laddar ner i sin webbläsare finns kvar här när dess dator är i viloläge.",
   "37c2334897cd002b": ["Fas ", ["number"]],
   "37c363ef09a08a15": ["tog bort etiketten ", ["label"]],
   "37c5c772522019f5": [
@@ -9325,6 +9326,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "Kunde inte överföra filen. Uppdatera Dokument och kontrollera anslutningen.",
+  "24431f645de3fee5": [
+    "Radera ”",
+    ["name"],
+    "” från den här bottens dator? Det går inte att ångra."
+  ],
+  "202305ec9e339596": "Filen är redan borta.",
+  "d3b64a48456443be": "Filen har ändrats eller så har en annan enhet kontrollen. Kontrollera listan och försök igen.",
+  "09c84f403324419b": "Det gick inte att radera filen. Uppdatera Dokument och kontrollera anslutningen.",
   "4f6d4b853f5e7adc": "Pausa grupp",
   "4f6e53e33e923a3f": "Visa hela kommentaren",
   "4f6f8b15315d1da7": "Ett fel uppstod.",
@@ -29504,6 +29513,8 @@
   "f6c27c57a1184b52": "Gästlänk",
   "f6c3b971288c4e32": "Redigera påminnelse",
   "f6c73c8195d48836": "Spara en fil i Dokument från en skrivbordsapp eller ladda upp en fil här.",
+  "0b364c15d0a7a73a": "Filer som botten laddar ner i sin webbläsare visas här.",
+  "6bd3940731d49ab9": "Bara vissa filer visas.",
   "f6c8a58623c3a00c": ["Kunde inte köra rensning på ", ["label"]],
   "f6cda4f7a8ff1ba6": "Dölj testfiler",
   "f6d06308dde2a062": "Kopiera",

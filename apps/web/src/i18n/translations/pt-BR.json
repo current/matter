@@ -6314,6 +6314,7 @@
   "379879dcccc4b8de": "Instale, entre, cole um código.",
   "379d3b980dbe461c": "Incluir texto do app nos snapshots",
   "37b9a8bea64a962f": "Estes arquivos ficam no computador do bot mesmo quando ele entra em repouso. Transfira documentos ou imagens de até 8 MB cada.",
+  "e94b88cfca068c18": "Os documentos e imagens que o bot baixa no navegador ficam aqui quando o computador dele está em repouso.",
   "37c2334897cd002b": ["Fase ", ["number"]],
   "37c363ef09a08a15": ["removeu o rótulo ", ["label"]],
   "37c5c772522019f5": [
@@ -9373,6 +9374,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "Não foi possível transferir o arquivo. Atualize a pasta Documentos e verifique a conexão.",
+  "24431f645de3fee5": [
+    "Excluir “",
+    ["name"],
+    "” do computador deste bot? Isso não pode ser desfeito."
+  ],
+  "202305ec9e339596": "Esse arquivo já não existe.",
+  "d3b64a48456443be": "O arquivo mudou ou outro dispositivo está no controle. Confira a lista e tente de novo.",
+  "09c84f403324419b": "Não foi possível excluir o arquivo. Atualize Documentos e verifique a conexão.",
   "4f6d4b853f5e7adc": "Adiar grupo",
   "4f6e53e33e923a3f": "Mostrar comentário completo",
   "4f6f8b15315d1da7": "Ocorreu um erro.",
@@ -29727,6 +29736,8 @@
   "f6c27c57a1184b52": "Link de convidado",
   "f6c3b971288c4e32": "Editar lembrete",
   "f6c73c8195d48836": "Salve um arquivo em Documentos usando um app de desktop ou envie um arquivo por aqui.",
+  "0b364c15d0a7a73a": "Os arquivos que o bot baixa no navegador aparecem aqui.",
+  "6bd3940731d49ab9": "Só alguns arquivos são mostrados.",
   "f6c8a58623c3a00c": ["Não foi possível executar a limpeza em ", ["label"]],
   "f6cda4f7a8ff1ba6": "Ocultar arquivos de teste",
   "f6d06308dde2a062": "Copiar",

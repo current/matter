@@ -6308,6 +6308,7 @@
   "379879dcccc4b8de": "Installieren, anmelden, Code einfügen.",
   "379d3b980dbe461c": "App-Text in Snapshots einbeziehen",
   "37b9a8bea64a962f": "Diese Dateien bleiben auch im Ruhezustand auf dem Computer des Bots. Du kannst Dokumente oder Bilder mit jeweils bis zu 8 MB übertragen.",
+  "e94b88cfca068c18": "Dokumente und Bilder, die der Bot in seinem Browser herunterlädt, bleiben hier, wenn sein Computer schläft.",
   "37c2334897cd002b": ["Phase ", ["number"]],
   "37c363ef09a08a15": ["hat das Label ", ["label"], " entfernt"],
   "37c5c772522019f5": [
@@ -9404,6 +9405,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "Die Datei konnte nicht übertragen werden. Aktualisiere „Dokumente“ und prüfe die Verbindung.",
+  "24431f645de3fee5": [
+    "„",
+    ["name"],
+    "“ vom Computer dieses Bots löschen? Das kann nicht rückgängig gemacht werden."
+  ],
+  "202305ec9e339596": "Diese Datei ist bereits weg.",
+  "d3b64a48456443be": "Die Datei hat sich geändert oder ein anderes Gerät hat die Kontrolle. Prüfe die Liste und versuche es erneut.",
+  "09c84f403324419b": "Die Datei konnte nicht gelöscht werden. Aktualisiere die Dokumente und prüfe die Verbindung.",
   "4f6d4b853f5e7adc": "Gruppe zurückstellen",
   "4f6e53e33e923a3f": "Vollständigen Kommentar anzeigen",
   "4f6f8b15315d1da7": "Ein Fehler ist aufgetreten.",
@@ -29805,6 +29814,8 @@
   "f6c27c57a1184b52": "Gastlink",
   "f6c3b971288c4e32": "Erinnerung bearbeiten",
   "f6c73c8195d48836": "Speichere eine Datei aus einer Desktop-App im Ordner „Dokumente“ oder lade hier eine Datei hoch.",
+  "0b364c15d0a7a73a": "Dateien, die der Bot in seinem Browser herunterlädt, erscheinen hier.",
+  "6bd3940731d49ab9": "Es werden nur einige Dateien angezeigt.",
   "f6c8a58623c3a00c": ["Bereinigung auf ", ["label"], " konnte nicht ausgeführt werden"],
   "f6cda4f7a8ff1ba6": "Testdateien ausblenden",
   "f6d06308dde2a062": "Kopieren",

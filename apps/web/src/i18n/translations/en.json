@@ -6254,6 +6254,7 @@
   "379879dcccc4b8de": "Install, sign in, paste a code.",
   "379d3b980dbe461c": "Include app text in snapshots",
   "37b9a8bea64a962f": "These files stay on this bot’s computer when it sleeps. Transfer documents or images up to 8 MB each.",
+  "e94b88cfca068c18": "Documents and images the bot downloads in its browser stay here when its computer sleeps.",
   "37c2334897cd002b": ["Phase ", ["number"]],
   "37c363ef09a08a15": ["removed the ", ["label"], " label"],
   "37c5c772522019f5": [
@@ -9267,6 +9268,10 @@
     ]
   ],
   "4f6a89c49c1a028a": "Couldn’t transfer the file. Refresh Documents and check the connection.",
+  "24431f645de3fee5": ["Delete “", ["name"], "” from this bot’s computer? This can’t be undone."],
+  "202305ec9e339596": "That file is already gone.",
+  "d3b64a48456443be": "The file changed, or another device has control. Check the list and try again.",
+  "09c84f403324419b": "Couldn’t delete the file. Refresh Documents and check the connection.",
   "4f6d4b853f5e7adc": "Snooze group",
   "4f6e53e33e923a3f": "Show full comment",
   "4f6f8b15315d1da7": "An error occurred.",
@@ -29280,6 +29285,8 @@
   "f6c27c57a1184b52": "Guest link",
   "f6c3b971288c4e32": "Edit reminder",
   "f6c73c8195d48836": "Save a file in Documents from a desktop app or upload one here.",
+  "0b364c15d0a7a73a": "Files the bot downloads in its browser show up here.",
+  "6bd3940731d49ab9": "Only some files are shown.",
   "f6c8a58623c3a00c": ["Could not run cleanup on ", ["label"]],
   "f6cda4f7a8ff1ba6": "Hide test files",
   "f6d06308dde2a062": "Copy",

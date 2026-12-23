@@ -107,7 +107,8 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
   const busy = pending !== null || phase === "offline";
   const mine = state?.controller === "you";
   const botInControl = state?.controller === "bot";
-  const documents = showDocuments && state?.desktopApps === true && operate;
+  const documents =
+    showDocuments && (state?.desktopApps === true || state?.documents === true) && operate;
   const typing = !documents && keyboard > 0 && mine && live;
   const webView = useRef<WebView<object>>(null);
   const canTransfer =
@@ -249,19 +250,19 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
       onPress: reconnect,
     },
   ];
+  if ((state?.desktopApps || state?.documents) && operate)
+    menu.unshift({
+      id: "documents",
+      title: documents ? gt`Back to Computer` : gt`Documents`,
+      icon: documents ? "chevron.backward" : "folder",
+      disabled: pending !== null,
+      onPress: () => {
+        session.text?.cancel();
+        Keyboard.dismiss();
+        setShowDocuments(!documents);
+      },
+    });
   if (state?.desktopApps) {
-    if (operate)
-      menu.unshift({
-        id: "documents",
-        title: documents ? gt`Back to Computer` : gt`Documents`,
-        icon: documents ? "chevron.backward" : "folder",
-        disabled: pending !== null,
-        onPress: () => {
-          session.text?.cancel();
-          Keyboard.dismiss();
-          setShowDocuments(!documents);
-        },
-      });
     menu.unshift({
       id: "surface",
       title: view.apps ? gt`Show Browser` : gt`Show Desktop Apps`,
@@ -411,6 +412,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           host={host}
           botId={botId}
           allowUpload={!busy && state.controller !== "another-device"}
+          apps={state.desktopApps === true}
           onClose={() => setShowDocuments(false)}
         />
       ) : null}

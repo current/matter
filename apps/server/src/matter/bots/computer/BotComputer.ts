@@ -8,6 +8,7 @@ import {
   type MatterBotComputerThumbnail,
   type MatterBotDesktopAction,
   type MatterDesktopArchiveRequest,
+  type MatterDesktopDeleteRequest,
   type MatterDesktopTransfer,
   ThreadId,
 } from "@t3tools/contracts";
@@ -49,6 +50,7 @@ import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDeskto
 import { launchWorkspace, type BotWorkspace } from "./BotWorkspace.ts";
 import {
   archiveDesktopDocuments,
+  deleteDesktopDocument,
   desktopDocumentsDirectory,
   listDesktopDocuments,
   getDesktopDocument,
@@ -637,20 +639,22 @@ const make = Effect.gen(function* () {
   const documents = <A>(
     id: string,
     operation: (dir: string) => Promise<A>,
-    uploadingSession?: string,
+    changingSession?: string,
+    // The browser saves its downloads here with or without desktop apps.
+    allow: (id: string) => Effect.Effect<unknown, MatterBotError> = allowed,
   ) =>
     locked(id)(
       Effect.gen(function* () {
-        yield* allowedApps(id);
-        if (uploadingSession) {
+        yield* allow(id);
+        if (changingSession) {
           const { controller } = yield* state(id);
-          if (controller && controller !== uploadingSession)
+          if (controller && controller !== changingSession)
             return yield* new MatterBotError({ reason: "conflict" });
         }
         const result = yield* documentIO(async () =>
           operation(await desktopDocumentsDirectory(config.stateDir, id)),
         ).pipe(Effect.uninterruptible);
-        yield* allowedApps(id);
+        yield* allow(id);
         return result;
       }),
     );
@@ -894,12 +898,21 @@ const make = Effect.gen(function* () {
     documentTransferAvailable: transfer.available,
     moveDocuments,
     archiveDocuments,
-    listDocuments: (id: string, forExport = false) =>
-      documents(id, (dir) => listDesktopDocuments(dir, forExport)),
+    listDocuments: Effect.fn("BotComputer.listDocuments")(function* (
+      id: string,
+      forExport = false,
+    ) {
+      const list = yield* documents(id, (dir) => listDesktopDocuments(dir, forExport));
+      if (!list.canExportArchive) return list;
+      // A ZIP needs desktop apps, as an upload does.
+      return { ...list, canExportArchive: yield* Effect.isSuccess(allowedApps(id)) };
+    }),
     downloadDocument: (id: string, name: string) =>
       documents(id, (dir) => getDesktopDocument(dir, name)),
     uploadDocument: (id: string, session: string, input: MatterDesktopTransfer) =>
-      documents(id, (dir) => putDesktopDocument(dir, input), session),
+      documents(id, (dir) => putDesktopDocument(dir, input), session, allowedApps),
+    deleteDocument: (id: string, session: string, input: MatterDesktopDeleteRequest) =>
+      documents(id, (dir) => deleteDesktopDocument(dir, input), session),
     desktopAppsAvailable: bots.desktopAppsAvailable,
     forThread: (thread: string) => bots.ownerForThread(ThreadId.make(thread)),
   };

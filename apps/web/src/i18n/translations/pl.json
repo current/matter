@@ -6604,6 +6604,7 @@
   "379879dcccc4b8de": "Zainstaluj, zaloguj się, wklej kod.",
   "379d3b980dbe461c": "Uwzględniaj tekst aplikacji w snapshotach",
   "37b9a8bea64a962f": "Te pliki pozostaną na komputerze bota po jego uśpieniu. Możesz przesyłać dokumenty lub obrazy o rozmiarze do 8 MB każdy.",
+  "e94b88cfca068c18": "Dokumenty i obrazy, które bot pobiera w przeglądarce, zostają tutaj, gdy jego komputer jest uśpiony.",
   "37c2334897cd002b": ["Faza ", ["number"]],
   "37c363ef09a08a15": ["usunął etykietę ", ["label"]],
   "37c5c772522019f5": [
@@ -9878,6 +9879,10 @@
     ]
   ],
   "4f6a89c49c1a028a": "Nie udało się przesłać pliku. Odśwież folder Dokumenty i sprawdź połączenie.",
+  "24431f645de3fee5": ["Usunąć „", ["name"], "” z komputera tego bota? Tego nie można cofnąć."],
+  "202305ec9e339596": "Tego pliku już nie ma.",
+  "d3b64a48456443be": "Plik się zmienił albo steruje inne urządzenie. Sprawdź listę i spróbuj ponownie.",
+  "09c84f403324419b": "Nie udało się usunąć pliku. Odśwież Dokumenty i sprawdź połączenie.",
   "4f6d4b853f5e7adc": "Odłóż grupę",
   "4f6e53e33e923a3f": "Pokaż pełny komentarz",
   "4f6f8b15315d1da7": "Wystąpił błąd.",
@@ -31405,6 +31410,8 @@
   "f6c27c57a1184b52": "Link gościa",
   "f6c3b971288c4e32": "Edytuj przypomnienie",
   "f6c73c8195d48836": "Zapisz plik w folderze Dokumenty z poziomu aplikacji desktopowej lub prześlij go tutaj.",
+  "0b364c15d0a7a73a": "Pliki, które bot pobiera w przeglądarce, pojawiają się tutaj.",
+  "6bd3940731d49ab9": "Widoczne są tylko niektóre pliki.",
   "f6c8a58623c3a00c": ["Nie udało się uruchomić czyszczenia na ", ["label"]],
   "f6cda4f7a8ff1ba6": "Ukryj pliki testowe",
   "f6d06308dde2a062": "Kopiuj",

@@ -6352,6 +6352,7 @@
   "379879dcccc4b8de": "Installez, connectez-vous, collez un code.",
   "379d3b980dbe461c": "Inclure le texte de l’app dans les captures",
   "37b9a8bea64a962f": "Ces fichiers restent sur l’ordinateur du bot lorsqu’il est en veille. Vous pouvez transférer des documents ou des images de 8 Mo maximum chacun.",
+  "e94b88cfca068c18": "Les documents et images que le bot télécharge dans son navigateur restent ici quand son ordinateur est en veille.",
   "37c2334897cd002b": ["Phase ", ["number"]],
   "37c363ef09a08a15": ["a retiré le libellé ", ["label"]],
   "37c5c772522019f5": [
@@ -9427,6 +9428,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "Impossible de transférer le fichier. Actualisez le dossier Documents et vérifiez la connexion.",
+  "24431f645de3fee5": [
+    "Supprimer « ",
+    ["name"],
+    " » de l’ordinateur de ce bot ? Cette action est irréversible."
+  ],
+  "202305ec9e339596": "Ce fichier n’existe déjà plus.",
+  "d3b64a48456443be": "Le fichier a changé ou un autre appareil a le contrôle. Vérifiez la liste et réessayez.",
+  "09c84f403324419b": "Impossible de supprimer le fichier. Actualisez Documents et vérifiez la connexion.",
   "4f6d4b853f5e7adc": "Mettre le groupe en veille",
   "4f6e53e33e923a3f": "Afficher le commentaire complet",
   "4f6f8b15315d1da7": "Une erreur s’est produite.",
@@ -29848,6 +29857,8 @@
   "f6c27c57a1184b52": "Lien invité",
   "f6c3b971288c4e32": "Modifier le rappel",
   "f6c73c8195d48836": "Enregistrez un fichier dans Documents depuis une application de bureau ou envoyez-en un ici.",
+  "0b364c15d0a7a73a": "Les fichiers que le bot télécharge dans son navigateur apparaissent ici.",
+  "6bd3940731d49ab9": "Seuls certains fichiers sont affichés.",
   "f6c8a58623c3a00c": ["Impossible d’exécuter le nettoyage sur ", ["label"]],
   "f6cda4f7a8ff1ba6": "Masquer les fichiers de test",
   "f6d06308dde2a062": "Copier",
