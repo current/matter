@@ -1,5 +1,5 @@
 import type { AddonEntry, AddonListResponse } from "@t3tools/contracts";
-import { MATTER_ADDON_MANIFESTS } from "@t3tools/contracts";
+import { MATTER_ADDON_MANIFESTS, MATTER_HELD_BACK_ADDON_IDS } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -8,6 +8,7 @@ import {
   hasLegacyVoiceAssistantPreference,
   isAddonEnabled,
   loadAddons,
+  offeredAddonEntries,
   resetAddonStoreForTests,
   setAddonEnabled,
 } from "./addonStore";
@@ -70,6 +71,22 @@ describe("addonStore", () => {
     expect(state.entries.every((entry) => !entry.state.enabled)).toBe(true);
     expect(isAddonEnabled("grok-bot")).toBe(false);
     expect(enabledBotProviderAddonIds()).toEqual([]);
+  });
+
+  it("offers a held-back add-on only to someone who uses it, or through Labs", () => {
+    const ids = (enabled: Record<string, boolean>, source: "local" | "server", labs = false) =>
+      offeredAddonEntries({ entries: serverEntries(enabled), source }, labs).map(
+        (entry) => entry.manifest.id,
+      );
+    const open = MATTER_ADDON_MANIFESTS.map((manifest) => manifest.id).filter(
+      (id) => !MATTER_HELD_BACK_ADDON_IDS.includes(id),
+    );
+    expect(ids({}, "server")).toEqual(open);
+    expect(ids({ aside: true }, "local")).toContain("aside");
+    // Turned off by hand: it can be turned back on, once the server has said so.
+    expect(ids({ aside: false }, "server")).toContain("aside");
+    expect(ids({ aside: false }, "local")).toEqual(open);
+    expect(ids({}, "server", true)).toHaveLength(MATTER_ADDON_MANIFESTS.length);
   });
 
   it("detects saved Island voice settings as a legacy voice assistant preference", () => {

@@ -1,6 +1,7 @@
 import { render } from "../../test/render";
 import {
   CLAUDE_CLOUD_DEFAULT_SETTINGS,
+  DEFAULT_CLIENT_SETTINGS,
   MATTER_ADDON_MANIFESTS,
   ProviderInstanceId,
   type AddonEntry,
@@ -11,6 +12,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../index.css";
+import { __setClientSettingsForTests } from "../hooks/useSettings";
 import { resetAddonStoreForTests } from "./addonStore";
 
 const config = vi.hoisted(() => ({ baseUrl: "http://server.test", headers: {} }));
@@ -124,6 +126,7 @@ describe("AddonsSettingsPanel", () => {
     fetchMock.mock.calls.filter(([input]) => String(input).includes("/api/mattr/addons")).length;
 
   function useAddonServer({ refuse = false } = {}): Disposable {
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, matterHeldBackAddonsShown: true });
     enabled = {};
     refuseWrites = refuse;
     grokConfig = {};
@@ -163,6 +166,7 @@ describe("AddonsSettingsPanel", () => {
     resetAddonStoreForTests();
     return {
       [Symbol.dispose]: () => {
+        __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
         vi.unstubAllGlobals();
         window.localStorage.removeItem("mattr:addons:v1");
         resetAddonStoreForTests();
@@ -170,7 +174,7 @@ describe("AddonsSettingsPanel", () => {
     };
   }
 
-  it("lists every add-on under its group heading, off by default", async () => {
+  it("lists every add-on Labs shows under its group heading, off by default", async () => {
     using _server = useAddonServer();
     await using screen = await render(<AddonsSettingsPanel />);
     await expect
