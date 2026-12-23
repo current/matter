@@ -28,6 +28,11 @@ export const LIMITS = {
   pages: 100,
   /** As stored: the page, its source and its download. */
   bytes: 50 * 1024 * 1024,
+  /** For an account that first shared something less than `newMilliseconds` ago. */
+  newBytes: 20 * 1024 * 1024,
+  newMilliseconds: 7 * 24 * 60 * 60 * 1000,
+  /** How long the pages of an account that was turned off are kept, in case that was a mistake. */
+  disabledMilliseconds: 30 * 24 * 60 * 60 * 1000,
   publishesPerHour: 120,
   publishesPerDay: 600,
   /** What is left of a page that ended. */

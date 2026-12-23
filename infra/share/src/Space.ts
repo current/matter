@@ -49,7 +49,13 @@ export class Space extends DurableObject<Env> {
     });
   }
 
+  /** For the service owner, with the accounts that have the most. */
   describe() {
-    return { used: this.#total, of: Number(this.env.SPACE_BYTES) };
+    const accounts = this.#sql
+      .exec<{ account: string; bytes: number }>(
+        "SELECT account,bytes FROM held WHERE account<>'' ORDER BY bytes DESC,account LIMIT 20",
+      )
+      .toArray();
+    return { used: this.#total, of: Number(this.env.SPACE_BYTES), accounts };
   }
 }

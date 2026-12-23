@@ -39,15 +39,22 @@ async function pages(request: Request, env: Env, path: string) {
   const caller = token ? await identify(env, token) : null;
   if (!caller) return refuse("sign_in");
   const { method, headers } = request;
+  const account = env.ACCOUNTS.getByName(caller.account);
+  const isUpload = method === "PUT" && id !== null;
+  const refusal = isUpload ? await account.refusal() : null;
+  if (refusal) return refuse(refusal);
   const body = await readBody(
     request,
-    method === "PUT" && id
-      ? { max: LIMITS.requestBytes, milliseconds: LIMITS.uploadMilliseconds, from: caller.account }
-      : { max: 0, from: caller.account },
+    isUpload
+      ? {
+          max: LIMITS.requestBytes,
+          milliseconds: LIMITS.uploadMilliseconds,
+          account: caller.account,
+        }
+      : { max: 0 },
   );
   if (typeof body === "string") return refuse(body);
   const proof = headers.get(SHARE_PROOF_HEADER);
-  const account = env.ACCOUNTS.getByName(caller.account);
   const answer = await account.answer(caller, { method, id, proof, body });
   return "refusal" in answer ? refuse(answer.refusal) : json(answer.said);
 }
@@ -103,7 +110,7 @@ async function admin(request: Request, env: Env, path: string) {
       return json(await account().describe());
     case "POST accounts disable":
     case "POST accounts enable":
-      await account().setDisabled(action === "disable");
+      await account().setDisabled(id, action === "disable");
       return json(await account().describe());
     case "DELETE accounts":
       await account().erase(id);
@@ -117,7 +124,7 @@ async function report(request: Request, env: Env, id: string) {
   if (request.method === "GET") return reportPage(env, id);
   if (request.method !== "POST") return missingPage(env);
   if (!(await isAllowed(env.REPORTS, request))) return reportedPage(env, "too_often");
-  const body = await readBody(request, { max: LIMITS.reportBytes, from: "reports" });
+  const body = await readBody(request, { max: LIMITS.reportBytes });
   if (typeof body === "string")
     return reportedPage(env, body === "too_large" ? "too_long" : "too_often");
   const form = new URLSearchParams(new TextDecoder().decode(body));

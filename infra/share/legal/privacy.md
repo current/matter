@@ -47,7 +47,9 @@ If the page changes in Matter while the link is on, the newer version replaces t
 
 A page is deleted when its link ends: on the date you picked, or when you stop sharing it, put it in the trash or delete its chat or bot. If your computer is off or can't reach us at that moment, the page goes when it next can. Until then you can also end it from another computer signed in to the same account. In Matter, open Settings, then Sharing & access, to see every page you share and stop it.
 
-Of a page that ended we keep only its address, so that nobody can put another page there. With the ID of your account we keep how many pages ended and how much space you use, until you delete your account.
+Of a page that ended we keep only its address, so that nobody can put another page there. With the ID of your account we keep when you first shared a page, how many pages ended and how much space you use, until you delete your account.
+
+If we turn your account off for breaking the terms, your pages stop opening at once. We delete them 30 days later.
 
 Our host for these pages, Cloudflare, can keep recovery copies for up to 30 days after a page is deleted. They are used only to repair the service.
 

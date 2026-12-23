@@ -34,12 +34,18 @@ interface State {
   readonly space: number;
   /** Pages that ended. Each address keeps its marker for good, and that takes space too. */
   readonly ended: number;
+  /** When it first shared a page. */
+  readonly since: number | null;
 }
-const EMPTY: State = { pages: [], published: [], used: [], space: 0, ended: 0 };
+const EMPTY: State = { pages: [], published: [], used: [], space: 0, ended: 0, since: null };
 
 const SMALLEST_SPACE = 64 * 1024;
+const SPACE_STEP = 1024 * 1024;
+/** Doubles up to one step, then goes step by step, so little more is given out than is used. */
 const spaceFor = (bytes: number) =>
-  bytes && Math.max(SMALLEST_SPACE, 2 ** Math.ceil(Math.log2(bytes)));
+  bytes > SPACE_STEP
+    ? Math.ceil(bytes / SPACE_STEP) * SPACE_STEP
+    : bytes && Math.max(SMALLEST_SPACE, 2 ** Math.ceil(Math.log2(bytes)));
 const markerBytes = (ended: number) => ended * LIMITS.markerBytes;
 
 /**
@@ -98,9 +104,21 @@ export class Account extends DurableObject<Env> {
     );
   }
 
+  /** Its own ID, which an alarm doesn't bring along, while the account is turned off. */
+  #disabled() {
+    return this.ctx.storage.kv.get<string>("disabled");
+  }
+
+  /** Why an upload isn't worth reading, or null. Counts it as a request and writes nothing. */
+  refusal(): HostedPageRefusal | null {
+    if (!this.#isAllowed()) return "too_often";
+    return this.#disabled() ? "disabled" : null;
+  }
+
   /** Ours to answer at once: nothing here waits for whoever is asking. */
   async answer(caller: Caller, request: AccountRequest): Promise<Answer> {
-    if (!this.#isAllowed()) return { refusal: "too_often" };
+    // An upload was counted before it was read.
+    if (request.method !== "PUT" && !this.#isAllowed()) return { refusal: "too_often" };
     const proof = await this.#spendProof(caller, request);
     if (!proof) return { refusal: "sign_in" };
     const { method, id, body } = request;
@@ -130,16 +148,19 @@ export class Account extends DurableObject<Env> {
   async #hold(account: string, bytes: number) {
     const { space } = this.#state;
     const needed = spaceFor(bytes);
-    if (needed === space || (needed < space && needed > space / 4)) return true;
+    if (needed === space) return true;
     const isGranted = await this.env.SPACE.getByName("space").hold(account, needed);
     if (isGranted) this.#save({ ...this.#state, space: needed });
     return isGranted;
   }
 
+  #holdUsed(account: string) {
+    const live = this.#state.pages.reduce((sum, { bytes }) => sum + bytes, 0);
+    return this.#hold(account, live + markerBytes(this.#state.ended));
+  }
   /** After pages ended. What is left over is given back later when this fails. */
   async #release(account: string) {
-    const live = this.#state.pages.reduce((sum, { bytes }) => sum + bytes, 0);
-    await this.#hold(account, live + markerBytes(this.#state.ended)).catch(() => undefined);
+    await this.#holdUsed(account).catch(() => undefined);
   }
 
   async #publish(
@@ -148,7 +169,7 @@ export class Account extends DurableObject<Env> {
     upload: HostedPageUpload,
     proof: string,
   ): Promise<HostedPageRefusal | null> {
-    if (this.ctx.storage.kv.get("disabled")) return "disabled";
+    if (this.#disabled()) return "disabled";
     const { kind, title, version, followLatest, data } = upload.page;
     const { name, expiresAt } = upload;
     const { csp, body } = servedPage(id, upload);
@@ -176,8 +197,10 @@ export class Account extends DurableObject<Env> {
     const others = pages.filter((other) => other.id !== id);
     const bytes = body.byteLength;
     const taken = others.reduce((sum, other) => sum + other.bytes, 0);
-    if (others.length >= LIMITS.pages || taken + bytes > LIMITS.bytes) return "full";
     const now = Date.now();
+    const since = this.#state.since ?? now;
+    const most = now - since < LIMITS.newMilliseconds ? LIMITS.newBytes : LIMITS.bytes;
+    if (others.length >= LIMITS.pages || taken + bytes > most) return "full";
     const today = this.#state.published.filter((at) => at > now - DAY);
     if (
       today.length >= LIMITS.publishesPerDay ||
@@ -187,20 +210,21 @@ export class Account extends DurableObject<Env> {
 
     const updatedAt = new Date(now).toISOString();
     const next = { id, name, title, environmentId, version, updatedAt, expiresAt, bytes };
-    const most = Math.max(bytes, saved?.bytes ?? 0);
-    if (!(await this.#hold(account, taken + most + markerBytes(this.#state.ended + 1))))
+    const larger = Math.max(bytes, saved?.bytes ?? 0);
+    if (!(await this.#hold(account, taken + larger + markerBytes(this.#state.ended + 1))))
       return "full";
     // Counted before the page goes up. If this stops halfway, the page is still listed and can be ended.
     this.#save({
       ...this.#state,
-      pages: [...others, { ...next, bytes: most }],
+      pages: [...others, { ...next, bytes: larger }],
       published: [...today, now],
       used: this.#usedWith(proof),
+      since,
     });
     // Another account can only have come first at an address both were told.
     const late = await stub.publish(page, body);
     if (late) this.#save({ ...this.#state, pages: others });
-    else if (most !== bytes) this.#save({ ...this.#state, pages: [...others, next] });
+    else if (larger !== bytes) this.#save({ ...this.#state, pages: [...others, next] });
     return late;
   }
 
@@ -252,13 +276,25 @@ export class Account extends DurableObject<Env> {
     });
   }
 
-  describe() {
-    return { disabled: this.ctx.storage.kv.get("disabled") === true, pages: this.#list() };
+  async describe() {
+    const pages = this.#list();
+    const at = this.#disabled() && pages.length ? await this.ctx.storage.getAlarm() : null;
+    return { disabled: !!this.#disabled(), pagesEndAt: at && new Date(at).toISOString(), pages };
   }
 
-  /** Turns every page off or on again, and refuses new ones while it is off. */
-  async setDisabled(disabled: boolean) {
-    this.ctx.storage.kv.put("disabled", disabled);
+  /**
+   * Turns every page off or on again, and refuses new ones while it is off. Pages that stay off end
+   * after a while, which is what gives their space back.
+   */
+  async setDisabled(account: string, disabled: boolean) {
+    const { kv } = this.ctx.storage;
+    if (!disabled) kv.delete("disabled");
+    else if (!this.#disabled()) {
+      kv.put("disabled", account);
+      // One that is being erased has an alarm, and no pages.
+      if (!kv.get("closed"))
+        await this.ctx.storage.setAlarm(Date.now() + LIMITS.disabledMilliseconds);
+    }
     await this.#inTurn(async () => {
       await Promise.all(
         this.#state.pages.map(({ id }) => this.env.PAGES.getByName(id).hold("account", disabled)),
@@ -277,9 +313,20 @@ export class Account extends DurableObject<Env> {
 
   override async alarm() {
     const { kv } = this.ctx.storage;
+    const disabled = this.#disabled();
+    if (disabled)
+      try {
+        await this.#inTurn(async () => {
+          await this.#endAll(disabled);
+          await this.#holdUsed(disabled);
+        });
+      } catch {
+        await this.ctx.storage.setAlarm(Date.now() + HOUR);
+        return;
+      }
     if (!kv.get("closed")) return;
     // An account that was turned off stays off, or deleting it would be the way back.
-    if (kv.get("disabled")) this.ctx.storage.transactionSync(() => kv.delete("state"));
+    if (disabled) this.ctx.storage.transactionSync(() => kv.delete("state"));
     else await this.ctx.storage.deleteAll();
     kv.delete("closed");
     this.#state = EMPTY;

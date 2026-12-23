@@ -6,8 +6,10 @@ const usage = `Usage: MATTER_SHARE_ADMIN_TOKEN=... pnpm --filter @t3tools/share 
   page <page>                 who shared a page and when it ends
   disable-page <page>         turn a page off now (enable-page turns it on again)
   account <account>           what an account shares
-  space                       how much of the service's space is given out
-  disable-account <account>   turn off all its pages and refuse new ones (enable-account undoes it)
+  space [percent]             how much of the service's space is given out, and who has the most
+                              (fails when it is more than that percentage)
+  disable-account <account>   turn off all its pages, end them after 30 days and refuse new ones
+                              (enable-account undoes it until then)
   delete-account <account>    delete everything an account shared, for good (one that is off stays off)
 
 <page> is the page's address or its ID.`;
@@ -46,5 +48,9 @@ if (!response.headers.get("content-type")?.startsWith("application/json")) {
   console.error(`${origin} did not accept the token (${response.status}).`);
   process.exit(1);
 }
-console.log(JSON.stringify(await response.json(), null, 2));
-process.exit(response.ok ? 0 : 1);
+const answer = await response.json();
+console.log(JSON.stringify(answer, null, 2));
+const isOver =
+  command === "space" && target !== "" && !(answer.used <= (answer.of * Number(target)) / 100);
+if (isOver) console.error(`More than ${target}% of the space for shared pages is given out.`);
+process.exit(response.ok && !isOver ? 0 : 1);

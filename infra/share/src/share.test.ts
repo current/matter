@@ -1,3 +1,4 @@
+import * as NodeNet from "node:net";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 import { prepareReaderPage } from "@t3tools/shared/matterArtifactReader";
 import type { ReaderView } from "@t3tools/shared/matterArtifactReaderPage";
@@ -259,22 +260,69 @@ it("takes nothing that could leave the place it is put in", async () => {
   expect(before).toContain(`<a href="/report/${open}">Report</a></footer>`);
 });
 
-it("waits only so long, and holds only so much, for what someone sends", async () => {
-  const arriving = (bytes: number) =>
-    new Request("https://share.example.test", {
+it("counts an upload by what is here, and waits only so long for the rest", async () => {
+  const arriving = (sent: number, announced: number) => {
+    const body = new ReadableStream({
+      type: "bytes",
+      start: (controller) => (sent ? controller.enqueue(new Uint8Array(sent)) : undefined),
+    });
+    return new Request("https://share.example.test", {
       method: "POST",
-      headers: { "content-length": String(bytes) },
-      body: new ReadableStream({ start: (controller) => controller.enqueue(new Uint8Array(1)) }),
+      headers: { "content-length": String(announced) },
+      body,
       duplex: "half",
     } as RequestInit);
-  const max = 16 * 1024 * 1024;
-  const held = readBody(arriving(max), { max, milliseconds: 200, from: "greedy" });
-  const others = { max, milliseconds: 20 };
-  expect(await readBody(arriving(2), { ...others, from: "greedy" })).toBe("too_often");
-  await expect(readBody(arriving(2), { ...others, from: "someone" })).rejects.toThrow("too long");
-  expect(await readBody(arriving(max + 1), { ...others, from: "someone" })).toBe("too_large");
-  await expect(held).rejects.toThrow("too long");
-  await expect(readBody(arriving(2), { ...others, from: "greedy" })).rejects.toThrow("too long");
+  };
+  const max = 12 * 1024 * 1024;
+  const waiting = { max, milliseconds: 400, silence: 200 };
+  const upload = (sent: number, account: string) =>
+    readBody(arriving(sent, sent + 1), { ...waiting, account }).catch((error: Error) => error);
+  const late = expect.objectContaining({ message: expect.stringContaining("too long") });
+  // Senders who only say that a lot will come take nothing from anyone.
+  const silent = Array.from({ length: 30 }, (_, at) =>
+    readBody(arriving(0, max), { ...waiting, account: `silent-${at % 3}` }).catch(
+      (error: Error) => error,
+    ),
+  );
+  const greedy = [upload(max - 1, "greedy"), upload(max - 1, "greedy")];
+  expect(await readBody(arriving(1, max + 1), waiting)).toBe("too_large");
+  expect(await Promise.all(greedy)).toEqual(expect.arrayContaining(["too_often", late]));
+  expect(await Promise.all(silent)).toEqual(silent.map(() => late));
+  expect(await upload(1, "greedy")).toEqual(late);
+});
+
+it("lets others publish and report while accounts hold uploads open", async () => {
+  const id = service.newId();
+  const honest = service.computer("honest");
+  await honest.publish(id);
+  const { port } = new URL(service.origin);
+  const held = await Promise.all(
+    Array.from({ length: 6 }, async (_, at) => {
+      const path = `/v1/pages/${service.newId()}`;
+      const { headers } = await service.computer(`holder-${at % 3}`).signed("PUT", path);
+      const socket = NodeNet.connect(Number(port), "127.0.0.1").on("error", () => undefined);
+      const lines = Object.entries({
+        host: `127.0.0.1:${port}`,
+        // Together as much as one account, and all of them, may hold.
+        "content-length": (at < 3 ? 12 : 4) * 1024 * 1024,
+        ...headers,
+      }).map(([name, value]) => `${name}: ${value}\r\n`);
+      await new Promise((resolve) =>
+        socket.write(`PUT ${path} HTTP/1.1\r\n${lines.join("")}\r\n`, resolve),
+      );
+      return socket;
+    }),
+  );
+  expect((await honest.publish(id, { version: 2 })).status).toBe(200);
+  expect((await report(id, { reason: "other" })).status).toBe(200);
+  for (const socket of held) socket.destroy();
+  await honest.send("DELETE", `/v1/pages/${id}`);
+
+  // Turning an account off refuses its uploads before they are read.
+  await service.admin("POST", "accounts/holder-0/disable");
+  const upload = await service.computer("holder-0").signed("PUT", `/v1/pages/${id}`);
+  const refused = await fetch(`${service.origin}/v1/pages/${id}`, { ...upload, body: "x" });
+  expect(await refusal(refused)).toEqual({ status: 403, error: "disabled" });
 });
 
 it("takes no new pages once its space is given out, and still ends the ones it has", async () => {
@@ -297,12 +345,33 @@ it("takes no new pages once its space is given out, and still ends the ones it h
     expect((await full.open(`/${ids[0]}`)).status).toBe(404);
     // An account that goes leaves only its marker behind.
     expect((await full.erase("b")).status).toBe(200);
-    expect(await (await full.admin("GET", "space")).json()).toEqual({
+    const space = async () => await (await full.admin("GET", "space")).json();
+    const accounts64 = (...names: string[]) =>
+      names.map((account) => ({ account, bytes: 64 * 1024 }));
+    expect(await space()).toEqual({
       used: 3 * 64 * 1024 + LIMITS.markerBytes,
       of: 4 * 64 * 1024,
+      accounts: accounts64("a", "c", "d"),
     });
     expect((await full.erase("c")).status).toBe(200);
     expect(await publish(4)).toBe(200);
+
+    // An account that was turned off gives its space back once its pages end.
+    const grown = { version: 2, content: "word ".repeat(200_000 / 5) };
+    expect((await accounts[3]!.publish(ids[3]!, grown)).status).toBe(507);
+    await full.admin("POST", "accounts/late/disable");
+    const off = (await (await full.admin("GET", "accounts/late")).json()) as { pagesEndAt: string };
+    expect(off.pagesEndAt).toBeTruthy();
+    await full.restart({ alarmsDue: true });
+    await vi.waitFor(
+      async () =>
+        expect(await (await full.admin("GET", "accounts/late")).json()).toEqual({
+          disabled: true,
+          pagesEndAt: null,
+          pages: [],
+        }),
+      5_000,
+    );
   } finally {
     await full.close();
   }
@@ -384,7 +453,7 @@ it("holds an account to its limits when everything arrives at once", async () =>
   expect(count(429)).toBe(10);
 });
 
-it("counts what it stores against an account's space", async () => {
+it("counts what it stores against a new account's space, and gives out little more", async () => {
   const heavy = service.computer("heavy");
   const image = "A".repeat(2_900_000);
   const content = `<p>Фото</p><img alt="" src="data:image/png;base64,${image}">`;
@@ -395,7 +464,14 @@ it("counts what it stores against an account's space", async () => {
   expect(opened).toContain(image);
   expect(opened).toContain("Фото");
   expect(opened.endsWith("</html>")).toBe(true);
-  const room = Math.floor(LIMITS.bytes / new TextEncoder().encode(opened).length);
+  const size = new TextEncoder().encode(opened).length;
+  const room = Math.floor(LIMITS.newBytes / size);
+  const space = (await (await service.admin("GET", "space")).json()) as {
+    accounts: { account: string; bytes: number }[];
+  };
+  const own = space.accounts.find(({ account }) => account === "heavy")!.bytes;
+  expect(own - size).toBeGreaterThan(0);
+  expect(own - size).toBeLessThan(1024 * 1024 + LIMITS.markerBytes);
   const upload = uploadOf({ kind: "html", content });
   const others: number[] = [];
   for (let time = 0; time <= room; time++)
