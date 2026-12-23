@@ -610,7 +610,7 @@ function EditorRow(props: {
 
 /**
  * Row 2: + on the leading edge; the mode and model as quiet chips while they fit; the mic and the
- * blue circle on the trailing edge. Dictation takes the row over until it ends. Over the tabletop
+ * ink circle on the trailing edge. Dictation takes the row over until it ends. Over the tabletop
  * pad, whose own mic dictates, the row leaves its mic out.
  */
 function ControlRow(props: {

@@ -482,7 +482,7 @@ export function draftContextRows(actions: ReadonlyArray<MenuAction>): MenuAction
 export type ComposerCircleKind = "stop" | "resume" | "send" | "voice";
 
 /**
- * What the blue circle at the row's end does: Stop or Resume while the draft is empty and the
+ * What the ink circle at the row's end does: Stop or Resume while the draft is empty and the
  * thread can, Send once there is something to send, else Voice Mode. Without Voice Mode an empty
  * draft shows Send, disabled.
  */
