@@ -1,4 +1,5 @@
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
@@ -8,12 +9,14 @@ import type {
   MatterVoiceList,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import {
@@ -163,6 +166,15 @@ export class VoiceLibraryRequestError extends Schema.TaggedError<VoiceLibraryReq
   }
 }
 
+export class VoiceTtsStorageError extends Schema.TaggedError<VoiceTtsStorageError>()(
+  "VoiceTtsStorageError",
+  { operation: Schema.String, detail: Schema.String },
+) {
+  override get message(): string {
+    return `Could not ${this.operation} voice settings: ${this.detail}`;
+  }
+}
+
 // oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvOpenAiKey = Config.String("OPENAI_API_KEY").pipe(
   Config.withDefault(""),
@@ -282,10 +294,12 @@ export class VoiceTtsService extends Context.Service<
       wavBytes: Uint8Array,
       language?: string,
     ) => Effect.Effect<VoiceTranscribeResponse, VoiceTtsUnavailableError | VoiceTtsSynthesisError>;
-    readonly saveDeepgramApiKey: (apiKey: string) => Effect.Effect<VoiceCredentialsStatus>;
+    readonly saveDeepgramApiKey: (
+      apiKey: string,
+    ) => Effect.Effect<VoiceCredentialsStatus, VoiceTtsStorageError>;
     readonly saveCredentials: (
       patch: VoiceCredentialsPatch,
-    ) => Effect.Effect<VoiceCredentialsStatus>;
+    ) => Effect.Effect<VoiceCredentialsStatus, VoiceTtsStorageError>;
     readonly getCredentialsStatus: Effect.Effect<VoiceCredentialsStatus>;
     readonly getTtsPreferences: Effect.Effect<VoiceServerTtsPreferences>;
     /**
@@ -301,7 +315,7 @@ export class VoiceTtsService extends Context.Service<
     ) => Effect.Effect<MatterVoiceLibraryPage, VoiceLibraryRequestError>;
     readonly saveTtsPreferences: (
       patch: VoiceServerTtsPreferencesPatch,
-    ) => Effect.Effect<VoiceServerTtsPreferences>;
+    ) => Effect.Effect<VoiceServerTtsPreferences, VoiceTtsStorageError>;
     readonly resolveDeepgramApiKey: () => Effect.Effect<string | null>;
     readonly resolveElevenLabsApiKey: () => Effect.Effect<string | null>;
     /** Direct LLM host keys for Voice Mode, from the voice secrets file or the environment. */
@@ -532,6 +546,8 @@ const make = Effect.gen(function* () {
 
   const secretsPath = path.join(serverConfig.stateDir, VOICE_SECRETS_FILENAME);
   const configPath = path.join(serverConfig.stateDir, VOICE_CONFIG_FILENAME);
+  const secretsLock = yield* Semaphore.make(1);
+  const configLock = yield* Semaphore.make(1);
 
   const platform = yield* HostProcess.Platform;
   const isMacosSayAvailable =
@@ -557,30 +573,61 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  const quarantineCorruptFile = Effect.fn("VoiceTtsService.quarantineCorruptFile")(function* (
+    filePath: string,
+    cause: unknown,
+  ) {
+    const stamp = DateTime.formatIso(yield* DateTime.now).replaceAll(":", "-");
+    const backupPath = `${filePath}.corrupt-${stamp}`;
+    yield* fileSystem
+      .rename(filePath, backupPath)
+      .pipe(
+        Effect.mapError(
+          (error) => new VoiceTtsStorageError({ operation: "quarantine", detail: error.message }),
+        ),
+      );
+    yield* Effect.logWarning(`${path.basename(filePath)} is unreadable; moved it to ${backupPath}.`, cause);
+  });
+
+  const readStoredVoiceSecretsStrict = Effect.fn("VoiceTtsService.readStoredVoiceSecretsStrict")(
+    function* () {
+      const raw = yield* fileSystem.readFileString(secretsPath).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
+        Effect.mapError(
+          (error) => new VoiceTtsStorageError({ operation: "read", detail: error.message }),
+        ),
+      );
+      if (raw === null) return {} as VoiceSecretsFile;
+      const decoded = yield* decodeVoiceSecretsJson(raw).pipe(
+        Effect.catch((error) => quarantineCorruptFile(secretsPath, error).pipe(Effect.as(null))),
+      );
+      return compactSecrets({
+        deepgramApiKey: decoded?.deepgramApiKey,
+        elevenlabsApiKey: decoded?.elevenlabsApiKey,
+        togetherApiKey: decoded?.togetherApiKey,
+        groqApiKey: decoded?.groqApiKey,
+      });
+    },
+  );
+
   const readStoredVoiceSecrets = Effect.fn("VoiceTtsService.readStoredVoiceSecrets")(function* () {
-    const raw = yield* fileSystem
-      .readFileString(secretsPath)
-      .pipe(Effect.orElseSucceed(() => null));
-    if (!raw) return {} as VoiceSecretsFile;
-    const decoded = yield* decodeVoiceSecretsJson(raw).pipe(Effect.orElseSucceed(() => null));
-    return compactSecrets({
-      deepgramApiKey: decoded?.deepgramApiKey,
-      elevenlabsApiKey: decoded?.elevenlabsApiKey,
-      togetherApiKey: decoded?.togetherApiKey,
-      groqApiKey: decoded?.groqApiKey,
-    });
+    return yield* readStoredVoiceSecretsStrict().pipe(
+      Effect.tapError((error) => Effect.logWarning("Could not read voice secrets.", error)),
+      Effect.orElseSucceed(() => ({}) as VoiceSecretsFile),
+    );
   });
 
   const writeOwnerOnlyFile = Effect.fn("VoiceTtsService.writeOwnerOnlyFile")(function* (
     filePath: string,
     contents: string,
   ) {
-    yield* fileSystem
-      .makeDirectory(serverConfig.stateDir, { recursive: true })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem
-      .writeFileString(filePath, `${contents}\n`, { mode: 0o600 })
-      .pipe(Effect.orElseSucceed(() => undefined));
+    yield* writeFileStringAtomically({ filePath, contents: `${contents}\n` }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.mapError(
+        (error) => new VoiceTtsStorageError({ operation: "save", detail: error.message }),
+      ),
+    );
     yield* fileSystem.chmod(filePath, 0o600).pipe(Effect.orElseSucceed(() => undefined));
   });
 
@@ -591,24 +638,43 @@ const make = Effect.gen(function* () {
     return envKey.length > 0 ? envKey : null;
   });
 
-  const getTtsPreferences: VoiceTtsService["Service"]["getTtsPreferences"] = Effect.gen(
+  const readTtsPreferencesStrict = Effect.fn("VoiceTtsService.readTtsPreferencesStrict")(
     function* () {
-      const raw = yield* fileSystem
-        .readFileString(configPath)
-        .pipe(Effect.orElseSucceed(() => null));
-      if (!raw) return DEFAULT_VOICE_SERVER_TTS_PREFERENCES;
-      const decoded = yield* decodeVoiceConfigJson(raw).pipe(Effect.orElseSucceed(() => null));
+      const raw = yield* fileSystem.readFileString(configPath).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
+        Effect.mapError(
+          (error) => new VoiceTtsStorageError({ operation: "read", detail: error.message }),
+        ),
+      );
+      if (raw === null) return DEFAULT_VOICE_SERVER_TTS_PREFERENCES;
+      const decoded = yield* decodeVoiceConfigJson(raw).pipe(
+        Effect.catch((error) => quarantineCorruptFile(configPath, error).pipe(Effect.as(null))),
+      );
       return decoded ? normalizeTtsPreferences(decoded) : DEFAULT_VOICE_SERVER_TTS_PREFERENCES;
     },
   );
 
+  const getTtsPreferences: VoiceTtsService["Service"]["getTtsPreferences"] =
+    readTtsPreferencesStrict().pipe(
+      Effect.tapError((error) => Effect.logWarning("Could not read voice config.", error)),
+      Effect.orElseSucceed(() => DEFAULT_VOICE_SERVER_TTS_PREFERENCES),
+    );
+
   const saveTtsPreferences: VoiceTtsService["Service"]["saveTtsPreferences"] = Effect.fn(
     "VoiceTtsService.saveTtsPreferences",
   )(function* (patch) {
-    const next = normalizeTtsPreferences(patch, yield* getTtsPreferences);
-    const encoded = yield* encodeVoiceConfigJson(next).pipe(Effect.orElseSucceed(() => "{}"));
-    yield* writeOwnerOnlyFile(configPath, encoded);
-    return next;
+    return yield* configLock.withPermit(
+      Effect.gen(function* () {
+        const next = normalizeTtsPreferences(patch, yield* readTtsPreferencesStrict());
+        const encoded = yield* encodeVoiceConfigJson(next).pipe(
+          Effect.mapError(
+            (error) => new VoiceTtsStorageError({ operation: "encode", detail: String(error) }),
+          ),
+        );
+        yield* writeOwnerOnlyFile(configPath, encoded);
+        return next;
+      }),
+    );
   });
 
   const resolveDeepgramKey = Effect.fn("VoiceTtsService.resolveDeepgramKey")(function* () {
@@ -665,16 +731,24 @@ const make = Effect.gen(function* () {
   const saveCredentials: VoiceTtsService["Service"]["saveCredentials"] = Effect.fn(
     "VoiceTtsService.saveCredentials",
   )(function* (patch) {
-    const stored = yield* readStoredVoiceSecrets();
-    const next = compactSecrets({
-      deepgramApiKey: patch.deepgramApiKey ?? stored.deepgramApiKey,
-      elevenlabsApiKey: patch.elevenlabsApiKey ?? stored.elevenlabsApiKey,
-      togetherApiKey: stored.togetherApiKey,
-      groqApiKey: stored.groqApiKey,
-    });
-    const encoded = yield* encodeVoiceSecretsJson(next).pipe(Effect.orElseSucceed(() => "{}"));
-    yield* writeOwnerOnlyFile(secretsPath, encoded);
-    return yield* getCredentialsStatus;
+    return yield* secretsLock.withPermit(
+      Effect.gen(function* () {
+        const stored = yield* readStoredVoiceSecretsStrict();
+        const next = compactSecrets({
+          deepgramApiKey: patch.deepgramApiKey ?? stored.deepgramApiKey,
+          elevenlabsApiKey: patch.elevenlabsApiKey ?? stored.elevenlabsApiKey,
+          togetherApiKey: stored.togetherApiKey,
+          groqApiKey: stored.groqApiKey,
+        });
+        const encoded = yield* encodeVoiceSecretsJson(next).pipe(
+          Effect.mapError(
+            (error) => new VoiceTtsStorageError({ operation: "encode", detail: String(error) }),
+          ),
+        );
+        yield* writeOwnerOnlyFile(secretsPath, encoded);
+        return yield* getCredentialsStatus;
+      }),
+    );
   });
 
   const saveDeepgramApiKey: VoiceTtsService["Service"]["saveDeepgramApiKey"] = (apiKey) =>

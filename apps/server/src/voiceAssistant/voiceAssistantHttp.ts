@@ -509,8 +509,20 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
             { status: 400, headers: NO_STORE_HEADERS },
           );
         }
-        const status: VoiceCredentialsStatus = yield* tts.saveCredentials(decoded.value);
-        return HttpServerResponse.jsonUnsafe(status, { headers: NO_STORE_HEADERS });
+        return yield* tts.saveCredentials(decoded.value).pipe(
+          Effect.map((status: VoiceCredentialsStatus) =>
+            HttpServerResponse.jsonUnsafe(status, { headers: NO_STORE_HEADERS }),
+          ),
+          Effect.catchTags({
+            VoiceTtsStorageError: (error) =>
+              Effect.succeed(
+                HttpServerResponse.jsonUnsafe(
+                  { error: "storage_failed", message: error.message },
+                  { status: 500, headers: NO_STORE_HEADERS },
+                ),
+              ),
+          }),
+        );
       }).pipe(catchAuthErrors),
     );
 
@@ -594,8 +606,20 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
           { status: 400, headers: NO_STORE_HEADERS },
         );
       }
-      const preferences: VoiceServerTtsPreferences = yield* tts.saveTtsPreferences(decoded.value);
-      return HttpServerResponse.jsonUnsafe(preferences, { headers: NO_STORE_HEADERS });
+      return yield* tts.saveTtsPreferences(decoded.value).pipe(
+        Effect.map((preferences: VoiceServerTtsPreferences) =>
+          HttpServerResponse.jsonUnsafe(preferences, { headers: NO_STORE_HEADERS }),
+        ),
+        Effect.catchTags({
+          VoiceTtsStorageError: (error) =>
+            Effect.succeed(
+              HttpServerResponse.jsonUnsafe(
+                { error: "storage_failed", message: error.message },
+                { status: 500, headers: NO_STORE_HEADERS },
+              ),
+            ),
+        }),
+      );
     }).pipe(catchAuthErrors);
 
     const configSaveRoute = HttpRouter.add(
