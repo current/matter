@@ -172,20 +172,11 @@ function useSidebarProjects(
   }));
 }
 
-/** Everything the custom sidebars read, derived from the same stores upstream's sidebar uses. */
-export function useMatterSidebarModel({
-  everyComputer = false,
-}: {
-  /** Reads past the sidebar's environment filter. */
-  readonly everyComputer?: boolean;
-} = {}): MatterSidebarModel {
-  const gt = useGT();
-  const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const excludedIds = useUiStateStore((state) =>
-    everyComputer ? NO_EXCLUDED : state.sidebarExcludedEnvironmentIds,
-  );
-  const excludedEnvironmentIds = new Set(excludedIds);
+/**
+ * The rows themselves. Apart from the open page, the menu and the rename, which change far more
+ * often: every hook runs before the work, so the work runs again only when what it reads changes.
+ */
+function useSidebarItems(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const { threads, syntheticKeys, launchingThreads } = useSidebarThreads(excludedEnvironmentIds);
   const launchingByKey = new Map(launchingThreads.map((entry) => [entry.key, entry] as const));
   const delegatedUnderParent = useDelegatedUnderParent();
@@ -197,56 +188,17 @@ export function useMatterSidebarModel({
     [...new Set(threads.map((thread) => thread.environmentId))].toSorted(),
   );
   const nowMinute = useNowMinute();
-  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const routeTarget = useShownThreadRouteTarget().shownTarget;
-  // Crew's own pages select their Crew row, not the thread they opened over.
-  const crewPage = useLocation({
-    select: ({ pathname }) => /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname),
-  });
-  // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
-  const botPage = useMatch({
-    from: "/_chat/bots/matter/$botId",
-    shouldThrow: false,
-    select: ({ params, search }) => ({
-      main: matterBotMainThreadId(params.botId),
-      topic: search.topic,
-      environmentId: search.invalidHost ? null : (search.environmentId ?? primaryEnvironmentId),
-    }),
-  });
-  const selectedBotChat =
-    botPage &&
-    threads.find(
-      (thread) =>
-        thread.environmentId === botPage.environmentId &&
-        thread.id === (botPage.topic ?? botPage.main) &&
-        thread.lineage.rootThreadId === botPage.main &&
-        thread.lineage.parentThreadId === null,
-    );
-  const cloudPage = useMatch({
-    from: "/_chat/cloud/$sessionId",
-    shouldThrow: false,
-    select: ({ params }) => params.sessionId,
-  });
-  const { handleNewThread } = useHandleNewThread();
-  const quiet = useMatterQuietSidebar();
-  const scratch = useScratchProject();
-  const { reorderPinnedThread } = useThreadActions();
-  const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
-    reportFailure: false,
-  });
   const index = useDecisionIndex();
-  const [menu, setMenu] = useState<MatterSidebarMenu | null>(null);
-  const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [shareItems] = useState(createMatterItemSharing<MatterThreadItem>);
   const [shareChildren] = useState(createMatterItemSharing<MatterChildItem>);
+  const cloudChatItems = useMatterCloudChatItems(
+    projects.map((project) => ({ ...project, memberProjectRefs: project.group.memberProjectRefs })),
+  );
 
   // The minute tick is a UTC "YYYY-MM-DDTHH:MM" stamp.
   const nowMs = Date.parse(`${nowMinute}:00Z`);
   const nowIso = new Date(nowMs).toISOString();
 
-  const cloudChatItems = useMatterCloudChatItems(
-    projects.map((project) => ({ ...project, memberProjectRefs: project.group.memberProjectRefs })),
-  );
   const projectByMemberKey = new Map<string, MatterSidebarProject>();
   for (const project of projects) {
     for (const ref of project.group.memberProjectRefs) {
@@ -342,6 +294,82 @@ export function useMatterSidebarModel({
       index,
     ),
   );
+
+  return {
+    threads,
+    launchingThreads,
+    projects,
+    primaryEnvironmentId,
+    items,
+    children,
+    cloudRuns,
+    nowMs,
+  };
+}
+
+/** Everything the custom sidebars read, derived from the same stores upstream's sidebar uses. */
+export function useMatterSidebarModel({
+  everyComputer = false,
+}: {
+  /** Reads past the sidebar's environment filter. */
+  readonly everyComputer?: boolean;
+} = {}): MatterSidebarModel {
+  const gt = useGT();
+  const router = useRouter();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const excludedIds = useUiStateStore((state) =>
+    everyComputer ? NO_EXCLUDED : state.sidebarExcludedEnvironmentIds,
+  );
+  const excludedEnvironmentIds = new Set(excludedIds);
+  const {
+    threads,
+    launchingThreads,
+    projects,
+    primaryEnvironmentId,
+    items,
+    children,
+    cloudRuns,
+    nowMs,
+  } = useSidebarItems(excludedEnvironmentIds);
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const routeTarget = useShownThreadRouteTarget().shownTarget;
+  // Crew's own pages select their Crew row, not the thread they opened over.
+  const crewPage = useLocation({
+    select: ({ pathname }) => /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname),
+  });
+  // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
+  const botPage = useMatch({
+    from: "/_chat/bots/matter/$botId",
+    shouldThrow: false,
+    select: ({ params, search }) => ({
+      main: matterBotMainThreadId(params.botId),
+      topic: search.topic,
+      environmentId: search.invalidHost ? null : (search.environmentId ?? primaryEnvironmentId),
+    }),
+  });
+  const selectedBotChat =
+    botPage &&
+    threads.find(
+      (thread) =>
+        thread.environmentId === botPage.environmentId &&
+        thread.id === (botPage.topic ?? botPage.main) &&
+        thread.lineage.rootThreadId === botPage.main &&
+        thread.lineage.parentThreadId === null,
+    );
+  const cloudPage = useMatch({
+    from: "/_chat/cloud/$sessionId",
+    shouldThrow: false,
+    select: ({ params }) => params.sessionId,
+  });
+  const { handleNewThread } = useHandleNewThread();
+  const quiet = useMatterQuietSidebar();
+  const scratch = useScratchProject();
+  const { reorderPinnedThread } = useThreadActions();
+  const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
+    reportFailure: false,
+  });
+  const [menu, setMenu] = useState<MatterSidebarMenu | null>(null);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
