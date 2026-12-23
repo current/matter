@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ActivityIcon, BotIcon, UsersIcon } from "lucide-react";
+import { BotIcon, UsersIcon } from "lucide-react";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
 import { crewRows } from "../../sidebar/matter/matterBots.logic";
@@ -12,7 +12,7 @@ import { matterBotLink, useMatterBotRoster } from "./matterBotHosts";
 import { openMatterBotQuickChat } from "./inbox/matterBotQuickChatStore";
 import { useBotPins } from "./useBotPins";
 
-/** "New bot", Fleet health and "Message <bot>" for each Matter Bot, while the add-on is on. */
+/** "New bot", the Bots page and "Message <bot>" for each Matter Bot, while the add-on is on. */
 export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
@@ -41,15 +41,15 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       run: async () => openMatterNewRoom(roomHost.environmentId),
     });
   }
-  if (bots.length > 0) {
+  if (bots.length > 0 || roomHosts.length > 0) {
     items.push({
       kind: "action",
       value: "action:matter-bot-fleet-health",
-      searchTerms: ["fleet", "health", "bots", "status", "crew", "computers"],
-      title: gt`Fleet health`,
-      icon: <ActivityIcon className={ITEM_ICON_CLASS} />,
+      searchTerms: ["fleet health", "today", "due", "status", "crew", "computers", "retired"],
+      title: gt`Bots`,
+      icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/bots/matter/health" });
+        await navigate({ to: "/bots" });
       },
     });
   }

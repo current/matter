@@ -555,6 +555,21 @@ it.effect(
           (yield* Effect.flip(computer.uploadDocument(first.id, owner, { ...file, name }))).reason,
         ).toBe("invalid_path");
       }
+      // Browser downloads land here too, so without desktop apps they are still seen and deleted.
+      yield* store.update(first.id, { grants: { ...first.grants, desktopApps: false } });
+      const { files, canExportArchive } = yield* computer.listDocuments(first.id, true);
+      expect(canExportArchive).toBe(false);
+      const listed = { name: file.name, revision: files[0]!.revision! };
+      const remove = (id: string, revision = listed.revision, session = owner) =>
+        computer.deleteDocument(id, session, { ...listed, revision });
+      expect((yield* Effect.flip(remove(first.id, "0".repeat(64)))).reason).toBe("conflict");
+      expect((yield* Effect.flip(remove(other.id))).reason).toBe("not_found");
+      yield* computer.changeControl(first.id, owner, true);
+      expect(
+        (yield* Effect.flip(remove(first.id, undefined, AuthSessionId.make("phone")))).reason,
+      ).toBe("conflict");
+      yield* remove(first.id);
+      expect((yield* computer.listDocuments(first.id)).files).toHaveLength(0);
       expect(computer.status(first.id).awake).toBe(false);
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
 );

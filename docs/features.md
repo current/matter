@@ -117,9 +117,10 @@ Bots are an add-on: agents that keep their own memory and stay around between ta
 - Bots show results and ask questions through cards such as forms, time slots, tables and places.
 - An email or message from a bot is a draft that you edit and send, unless you have told Matter to send to that recipient without asking.
 - Bots can work through email, Slack, Telegram, Discord and iMessage, and connect to Gmail, Google Calendar, APIs and MCP servers. You set the permissions for each tool.
-- Each bot can have its own browser, which you can watch and take over, and a documents folder.
+- Each bot can have its own browser, which you can watch and take over, and a documents folder where its downloads land.
 - Rooms are group chats with two to six bots.
 - Bot cards, approvals and questions waiting on you, across machines, are on the Needs you page.
+- The Bots page lists every bot with its state, what is due today and any health problem.
 
 ## Matter Design
 

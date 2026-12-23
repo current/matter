@@ -176,7 +176,7 @@ export function useMatterSidebarModel({
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   // Crew's own pages select their Crew row, not the thread they opened over.
   const crewPage = useLocation({
-    select: ({ pathname }) => /^\/(cloud|aside|needs-you)\/?$/.test(pathname),
+    select: ({ pathname }) => /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname),
   });
   // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
   const botPage = useMatch({

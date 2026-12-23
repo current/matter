@@ -204,11 +204,14 @@ export function createBotCardStore(transport: BotCardTransport): BotCardStore {
           upsert(reply.card);
           return { kind: "conflict", card: reply.card };
         }
-        if (status === 422 || status === 403)
+        // The host answered and changed nothing. Only its silence or a fault of its own is unknown.
+        if (status >= 400 && status < 500 && status !== 408) {
+          if (status === 404) await readCards([card.id]);
           return {
             kind: "refused",
             detail: typeof reply?.detail === "string" ? reply.detail : null,
           };
+        }
       } catch {
         // Read below: the action may have landed.
       }

@@ -97,6 +97,50 @@ function duration(value: string): number | undefined {
 const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const MAX_STEPS = 20_000;
 
+/** One BYDAY entry: a weekday, or its nth (from the end when negative) in the month or year. */
+interface ByDay {
+  readonly nth: number;
+  readonly day: number;
+}
+
+const integers = (value: string | undefined) =>
+  (value ?? "")
+    .split(",")
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n !== 0);
+
+const daysInMonth = (year: number, month: number) =>
+  new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/** The BYDAY days among `length` days in a row, the first of them on weekday `from`; 1-based. */
+function weekdaysIn(length: number, from: number, byDay: readonly ByDay[]): Set<number> {
+  const days = new Set<number>();
+  for (const { nth, day } of byDay) {
+    const all: number[] = [];
+    for (let at = 1 + ((day - from + 7) % 7); at <= length; at += 7) all.push(at);
+    for (const at of nth === 0 ? all : [all.at(nth > 0 ? nth - 1 : nth)])
+      if (at !== undefined) days.add(at);
+  }
+  return days;
+}
+
+interface MonthRule {
+  readonly byDay: readonly ByDay[];
+  readonly byMonthDay: readonly number[];
+}
+
+/** The days of a month a rule names, else the event's own day; one the month lacks is skipped. */
+function monthDays(year: number, month: number, own: number, rule: MonthRule): number[] {
+  const length = daysInMonth(year, month);
+  const named = rule.byDay.length
+    ? weekdaysIn(length, new Date(Date.UTC(year, month - 1, 1)).getUTCDay(), rule.byDay)
+    : undefined;
+  if (named && !rule.byMonthDay.length) return [...named];
+  return (rule.byMonthDay.length ? rule.byMonthDay : [own])
+    .map((day) => (day < 0 ? length + 1 + day : day))
+    .filter((day) => day >= 1 && day <= length && (!named || named.has(day)));
+}
+
 /** The starts of a repeat, as wall times in the event's zone (so 9:00 stays 9:00 across DST). */
 function* repeats(rule: string, first: Stamp): Generator<WallTime> {
   const parts = Object.fromEntries(
@@ -111,10 +155,28 @@ function* repeats(rule: string, first: Stamp): Generator<WallTime> {
   const until = parts.UNTIL
     ? stamp({ name: "UNTIL", params: {}, value: parts.UNTIL }, first.zone)
     : undefined;
-  const byDay = (parts.BYDAY ?? "")
-    .split(",")
-    .map((day) => DAYS.indexOf(day.slice(-2)))
-    .filter((day) => day >= 0);
+  const byDay = (parts.BYDAY ?? "").split(",").flatMap((value): ByDay[] => {
+    const match = /^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/.exec(value.trim());
+    return match ? [{ nth: Number(match[1] ?? 0), day: DAYS.indexOf(match[2] ?? "") }] : [];
+  });
+  const byMonth = integers(parts.BYMONTH).filter((month) => month >= 1 && month <= 12);
+  const byMonthDay = integers(parts.BYMONTHDAY);
+  const bySetPos = integers(parts.BYSETPOS);
+  const inMonths = (year: number, months: readonly number[]) => {
+    const dates = months.flatMap((month) =>
+      monthDays(year, month, first.wall.day, { byDay, byMonthDay }).map((day) => ({ month, day })),
+    );
+    return dates.map(({ month, day }): WallTime => ({ ...first.wall, year, month, day }));
+  };
+  /** A period's dates in order, or only the ones BYSETPOS picks from it. */
+  const picked = (dates: readonly WallTime[]) => {
+    const key = (wall: WallTime) => Date.UTC(wall.year, wall.month - 1, wall.day);
+    const sorted = [...new Map(dates.map((wall) => [key(wall), wall])).values()].sort(
+      (a, b) => key(a) - key(b),
+    );
+    if (!bySetPos.length) return sorted;
+    return sorted.filter((_, i) => bySetPos.some((n) => (n > 0 ? n - 1 : sorted.length + n) === i));
+  };
   let emitted = 0;
   const ok = (wall: WallTime) => {
     const ms = first.allDay
@@ -127,19 +189,30 @@ function* repeats(rule: string, first: Stamp): Generator<WallTime> {
     if (freq === "DAILY") candidates = [addDays(first.wall, step * interval)];
     else if (freq === "WEEKLY") {
       const weekStart = addDays(first.wall, step * interval * 7 - weekday(first.wall));
-      const days = byDay.length ? byDay : [weekday(first.wall)];
+      const days = byDay.length ? byDay.map(({ day }) => day) : [weekday(first.wall)];
       candidates = [...days].sort((a, b) => a - b).map((day) => addDays(weekStart, day));
-    } else if (freq === "MONTHLY" || freq === "YEARLY") {
-      const months = freq === "MONTHLY" ? step * interval : step * interval * 12;
-      const total = first.wall.month - 1 + months;
-      const wall = {
-        ...first.wall,
-        year: first.wall.year + Math.floor(total / 12),
-        month: (total % 12) + 1,
-      };
-      // A day the month doesn't have is skipped, as RFC 5545 says.
-      const real = new Date(Date.UTC(wall.year, wall.month - 1, wall.day));
-      candidates = real.getUTCDate() === wall.day ? [wall] : [];
+    } else if (freq === "MONTHLY") {
+      const total = first.wall.month - 1 + step * interval;
+      const month = (total % 12) + 1;
+      candidates =
+        byMonth.length && !byMonth.includes(month)
+          ? []
+          : picked(inMonths(first.wall.year + Math.floor(total / 12), [month]));
+    } else if (freq === "YEARLY") {
+      const year = first.wall.year + step * interval;
+      if (byDay.length && !byMonth.length && !byMonthDay.length) {
+        // Without a month, "20MO" counts Mondays of the whole year.
+        const start = { ...first.wall, year, month: 1, day: 1 };
+        const length = daysInMonth(year, 2) + 337;
+        candidates = picked(
+          [...weekdaysIn(length, weekday(start), byDay)].map((day) => addDays(start, day - 1)),
+        );
+      } else {
+        const every = byMonthDay.length ? Array.from({ length: 12 }, (_, i) => i + 1) : null;
+        candidates = picked(
+          inMonths(year, byMonth.length ? byMonth : (every ?? [first.wall.month])),
+        );
+      }
     } else return;
     for (const wall of candidates) {
       const before =

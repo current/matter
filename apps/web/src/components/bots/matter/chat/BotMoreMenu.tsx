@@ -8,7 +8,6 @@ import {
   EllipsisIcon,
   FileOutputIcon,
   FolderIcon,
-  HeartPulseIcon,
   LayoutDashboardIcon,
   LibraryBigIcon,
   MailIcon,
@@ -39,13 +38,12 @@ export const BOT_PAGE_SECTIONS = [
   "email",
   "calls",
   "files",
-  "health",
   "settings",
 ] as const;
 /** A part of the bot that opens in its right panel. */
 export type BotPageSection = (typeof BOT_PAGE_SECTIONS)[number];
 
-/** Top-level Bot Options sections; Overview, Health and Files stay reachable via URL or Library. */
+/** Top-level Bot Options sections; Overview and Files stay reachable via URL or Library. */
 export const BOT_MENU_SECTIONS: readonly BotPageSection[] = [
   "settings",
   "memory",
@@ -61,7 +59,6 @@ export const BOT_SECTION_ICONS: Record<BotPageSection, LucideIcon> = {
   email: MailIcon,
   calls: PhoneIcon,
   files: FolderIcon,
-  health: HeartPulseIcon,
   settings: SettingsIcon,
 };
 
@@ -80,7 +77,6 @@ export function useBotSectionLabels(): Record<BotPageSection, string> {
     email: gt({ context: "bot page section" })`Email`,
     calls: gt({ context: "bot page section" })`Calls`,
     files: gt({ context: "bot page section" })`Files`,
-    health: gt({ context: "bot page section" })`Health`,
     settings: gt({ context: "bot page section" })`Settings`,
   };
 }

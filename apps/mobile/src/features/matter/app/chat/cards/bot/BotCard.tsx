@@ -172,9 +172,13 @@ function LiveCard({
         <CardNotice tone="danger">
           {card.kind === "confirm"
             ? error.message
-            : error.uncertain
-              ? gt`This may have gone out. Check before you send it again.`
-              : gt`Couldn’t send: ${{ reason: error.message }}`}
+            : card.result?.action === "save_draft"
+              ? error.uncertain
+                ? gt`The draft may already be in the mailbox. Check before you save it again.`
+                : gt`Couldn’t save the draft: ${{ reason: error.message }}`
+              : error.uncertain
+                ? gt`This may have gone out. Check before you send it again.`
+                : gt`Couldn’t send: ${{ reason: error.message }}`}
         </CardNotice>
       ) : null}
       {shownNotice ? <CardNotice tone={shownNotice.tone}>{shownNotice.text}</CardNotice> : null}

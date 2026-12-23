@@ -1,5 +1,11 @@
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId, type MatterBot } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderInstanceId,
+  ThreadId,
+  matterBotCardActions,
+  type MatterBot,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Schema from "effect/Schema";
@@ -123,6 +129,20 @@ it.effect("requires an editable review card for a draft even with a single send 
               payload: { ...fields, to: [fields.to], from: { kind: "gmail", email } },
             },
           });
+          // A mailbox that only takes drafts gets a card that saves and never offers Send.
+          expect(
+            card &&
+              matterBotCardActions({
+                ...card.content,
+                state: "open",
+                origin: "chat",
+                result: null,
+              }),
+          ).toEqual(
+            mode === "send"
+              ? ["send", "edit", "save_draft", "discard"]
+              : ["save_draft", "edit", "discard"],
+          );
           return { status: "awaiting_approval", matterCard };
         }),
     });

@@ -31,6 +31,7 @@ Click **+** in the **Bots** section and choose **New room**, then pick the membe
 ## Good to know
 
 - Bot chats stay out of the thread list. The bot's own row shows when it is working or needs you.
-- **…** in the **Bots** section has **Needs you**, which lists every card, approval and question waiting on you beside your waiting chats, along with **Today**, **Fleet health** and your rooms.
+- Click **Bots** in the sidebar to see every bot, what is due today and anything that needs fixing, such as a failed run or a reached turn limit. You can also bring back a retired bot there.
+- **…** in the **Bots** section has **Needs you**, which lists every card, approval and question waiting on you beside your waiting chats, and your rooms.
 - A quiet room leaves the sidebar. You can find it under **…**.
 - A room pauses after a set number of replies, so bots can't talk to each other forever. Click **Continue** to let them carry on.

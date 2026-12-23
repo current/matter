@@ -1,13 +1,9 @@
-/* oxlint-disable shadcn/no-unknown-classes -- mk-row and mk-empty come from matter/kit.css. */
+/* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
+import { botDayDueCount } from "@t3tools/client-runtime/matter/bot-health";
 import { buildBotDayBrief, type BotDayRow } from "@t3tools/client-runtime/matter/bot-watch";
-import {
-  type EnvironmentId,
-  MatterBot,
-  MatterTaskListResponse,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { MatterBot, MatterTaskListResponse, type ScheduledTask } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
@@ -24,10 +20,11 @@ import {
   type LucideIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
-import { useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { matterApiConfigFor, matterApiRequest } from "../../../addons/matterApi";
 import { useDeadlinePassed, useNowAfter } from "../../../hooks/useDeadline";
+import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import {
@@ -40,9 +37,7 @@ import { serverEnvironment } from "../../../state/server";
 import { environmentThreadShells } from "../../../state/threads";
 import { formatDayAwareTimestamp } from "../../../timestampFormat";
 import { Button } from "../../ui/button";
-import { DialogDescription, DialogHeader, DialogPanel, DialogTitle } from "../../ui/dialog";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { useSidebarMobile } from "../../ui/sidebar";
+import { SettingsSection } from "../../settings/settingsLayout";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { botWatchOutcome, routineReviewKey } from "./botWatchOutcome";
 import { useRoutineReviewKeys } from "./MatterBotRoutineReview";
@@ -75,87 +70,100 @@ function localDay(nowMs: number, locale: string) {
   return { date: date.format(nowMs), timeZone: date.resolvedOptions().timeZone };
 }
 
-export default function MatterBotDayBrief({
+/** What the bots have today, a section for each computer that has bots. */
+export function MatterBotDay({
   hosts,
   roster,
-  nowMs,
-  close,
 }: {
   hosts: readonly BotDayHost[];
   roster: ReturnType<typeof useMatterBotRoster>["roomHosts"];
-  nowMs: number;
-  close: () => void;
 }) {
-  const gt = useGT();
+  const label = (item: BotDayHost) =>
+    hosts.some((other) => other !== item && other.label === item.label)
+      ? `${item.label} · ${item.environmentId.slice(0, 8)}`
+      : item.label;
+  return hosts.map((host) => (
+    <HostDay
+      key={host.environmentId}
+      host={host}
+      label={hosts.length > 1 ? label(host) : null}
+      roster={roster}
+    />
+  ));
+}
+
+function HostDay({
+  host,
+  label,
+  roster,
+}: {
+  host: BotDayHost;
+  label: string | null;
+  roster: ReturnType<typeof useMatterBotRoster>["roomHosts"];
+}) {
   const locale = useLocale();
-  // By id: a renewed session is a new host object for the same computer.
-  const [selectedId, select] = useState<EnvironmentId | null>(null);
-  const selected =
-    hosts.length === 1 ? hosts[0]! : hosts.find((item) => item.environmentId === selectedId);
-  const expired = useDeadlinePassed(selected?.expiresAt ?? null);
-  const host = selected && !expired ? selected : null;
+  const expired = useDeadlinePassed(host.expiresAt);
   const [returnedAt, setReturnedAt] = useState(Date.now);
   const refresh = useStableCallback(() => setReturnedAt(Date.now()));
   const { visible } = useSyncExternalStore(subscribeDocumentActivity, getDocumentActivity);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the board can change on another device while this window is away
   useEffect(() => subscribeDocumentReturn(refresh), [refresh]);
-  const now = useNowAfter(Math.max(nowMs, returnedAt));
+  const now = useNowAfter(Math.max(Date.parse(`${useNowMinute()}:00Z`), returnedAt));
   const { date, timeZone } = localDay(now, locale);
   const revision = useMatterBotsRevision();
   const identities = roster
-    .find((entry) => entry.environmentId === host?.environmentId)
+    .find((entry) => entry.environmentId === host.environmentId)
     ?.bots.map((bot) => [
       bot.remoteBotId,
       bot.defaultConversationId,
       bot.name,
       bot.metadata["activity"] === "offline",
     ]);
-  const label = (item: BotDayHost) =>
-    hosts.some((other) => other !== item && other.label === item.label)
-      ? `${item.label} · ${item.environmentId.slice(0, 8)}`
-      : item.label;
-  const picker = hosts.length > 1 || !host;
+  if (expired || !visible) return null;
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{gt`Today`}</DialogTitle>
-        <DialogDescription>{host && !picker ? `${date} · ${host.label}` : date}</DialogDescription>
-        {picker ? (
-          <Select value={host?.environmentId ?? null} onValueChange={(id) => select(id)}>
-            <SelectTrigger size="sm" aria-label={gt`Computer`}>
-              <SelectValue>{host ? label(host) : gt`Choose a computer`}</SelectValue>
-            </SelectTrigger>
-            <SelectPopup alignItemWithTrigger={false}>
-              {hosts.map((item) => (
-                <SelectItem key={item.environmentId} value={item.environmentId}>
-                  {label(item)}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        ) : null}
-      </DialogHeader>
-      {host && visible ? (
-        <DialogPanel>
-          <HostBrief
-            key={JSON.stringify([
-              host.environmentId,
-              host.sessionId,
-              revision,
-              identities,
-              date,
-              timeZone,
-              returnedAt,
-            ])}
-            host={host}
-            nowMs={now}
-            timeZone={timeZone}
-            refresh={refresh}
-            close={close}
-          />
-        </DialogPanel>
-      ) : null}
-    </>
+    <HostBrief
+      key={JSON.stringify([
+        host.environmentId,
+        host.sessionId,
+        revision,
+        identities,
+        date,
+        timeZone,
+        returnedAt,
+      ])}
+      host={host}
+      label={label}
+      nowMs={now}
+      timeZone={timeZone}
+      refresh={refresh}
+    />
+  );
+}
+
+/** Every state of a computer's day keeps the same heading, so nothing below it jumps. */
+function DaySection({
+  label,
+  due = 0,
+  children,
+}: {
+  label: string | null;
+  due?: number;
+  children: ReactNode;
+}) {
+  const gt = useGT();
+  return (
+    <SettingsSection
+      title={label ? gt`Today on ${{ computer: label }}` : gt`Today`}
+      headerAction={
+        due > 0 ? (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {gt`${{ count: due }} due`}
+          </span>
+        ) : undefined
+      }
+    >
+      <div className="p-1.5">{children}</div>
+    </SettingsSection>
   );
 }
 
@@ -163,8 +171,8 @@ interface BriefProps {
   host: BotDayHost;
   nowMs: number;
   timeZone: string;
+  label: string | null;
   refresh: () => void;
-  close: () => void;
 }
 
 function HostBrief(props: BriefProps) {
@@ -179,13 +187,21 @@ function HostBrief(props: BriefProps) {
     );
     return currentBotDayHost(registry, host) ? decodeBots(bots) : null;
   });
-  if (roster.loading) return <p role="status" className="mk-empty">{gt`Loading…`}</p>;
+  if (roster.loading) {
+    return (
+      <DaySection label={props.label}>
+        <p role="status" className="mk-row text-muted-foreground">{gt`Loading…`}</p>
+      </DaySection>
+    );
+  }
   if (!roster.data || roster.error) {
     return (
-      <div className="mk-empty" role="status">
-        {gt`Could not load bots`}
-        <Button variant="outline" size="xs" onClick={props.refresh}>{gt`Retry`}</Button>
-      </div>
+      <DaySection label={props.label}>
+        <div className="mk-row justify-between" role="status">
+          {gt`Could not load bots`}
+          <Button variant="outline" size="xs" onClick={props.refresh}>{gt`Retry`}</Button>
+        </div>
+      </DaySection>
     );
   }
   return <DayRows {...props} bots={roster.data} />;
@@ -196,8 +212,8 @@ function DayRows({
   bots,
   nowMs,
   timeZone,
+  label,
   refresh,
-  close,
 }: BriefProps & { bots: readonly MatterBot[] }) {
   const gt = useGT();
   const messages = useMessages();
@@ -205,7 +221,6 @@ function DayRows({
   const registry = useContext(RegistryContext);
   const navigate = useNavigate();
   const openThread = useOpenThreadPage();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
   const { environmentId } = host;
   const [keys] = useRoutineReviewKeys();
   const reviewed = new Set(keys);
@@ -271,8 +286,6 @@ function DayRows({
       refresh();
       return;
     }
-    close();
-    if (isMobile) setOpenMobile(false);
     if (row.routineId) {
       void navigate({
         to: "/settings/scheduled-tasks",
@@ -308,7 +321,7 @@ function DayRows({
     .filter(Boolean)
     .join(" · ");
   return (
-    <div>
+    <DaySection label={label} due={botDayDueCount(rows)}>
       {rows.length ? (
         <ul>
           {rows.slice(0, limit).map((row) => {
@@ -363,10 +376,14 @@ function DayRows({
           ) : null}
         </ul>
       ) : !loading ? (
-        <div className="mk-empty" role="status">
+        <div className="mk-row" role="status">
           <CalendarDaysIcon aria-hidden />
-          <p className="mk-empty-title">{gt`Nothing to show today`}</p>
-          <p>{gt`Decisions, deadlines and activity from visible bot chats appear here.`}</p>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5">
+            <span className="font-medium">{gt`Nothing to show today`}</span>
+            <span className="text-xs text-muted-foreground">
+              {gt`Decisions, deadlines and activity from visible bot chats appear here.`}
+            </span>
+          </span>
         </div>
       ) : null}
       {loading ? (
@@ -384,6 +401,6 @@ function DayRows({
           <Button variant="outline" size="xs" onClick={refresh}>{gt`Retry`}</Button>
         </div>
       ) : null}
-    </div>
+    </DaySection>
   );
 }
