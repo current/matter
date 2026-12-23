@@ -600,7 +600,7 @@ function BotTurnCap({
         subtitle={[
           progress,
           reason,
-          waiting && gt`Waiting routines keep their retry times. See Fleet health for details.`,
+          waiting && gt`Waiting routines keep their retry times. See Bots for details.`,
         ]
           .filter(Boolean)
           .join("\n")}

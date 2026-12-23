@@ -360,6 +360,8 @@ export const layer = Layer.unwrap(
                           : {}),
                       }
                     : undefined,
+                  // Talk is Main's alone.
+                  input.source === "voice" ? undefined : input.topicId,
                 ),
               )
             : INVALID_REQUEST;

@@ -3661,7 +3661,8 @@ const make = Effect.gen(function* () {
     )
       return yield* new BrowserControlInterrupted({ message: "The bot's computer is disabled." });
     if (!bot || !computers) return yield* action;
-    if (READ_OPERATIONS.has(request.operation)) return yield* computers.run(bot, action);
+    if (READ_OPERATIONS.has(request.operation))
+      return yield* computers.run(bot, action, request.threadId);
     return yield* computers.run(
       bot,
       Effect.acquireUseRelease(
@@ -3672,6 +3673,7 @@ const make = Effect.gen(function* () {
             computerActions.delete(bot.id);
           }),
       ),
+      request.threadId,
     );
   });
   const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>

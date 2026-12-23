@@ -732,6 +732,17 @@
   "0694603d410049b0": "Mais sobre este bot",
   "0694e0e11af3b700": "Salvar atalho",
   "069652bc1fe584b3": ["Última execução ", ["time"]],
+  "88c04c4c6849d8a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turno hoje"],
+        "many": [["count"], " turnos hoje"],
+        "other": [["count"], " turnos hoje"]
+      }
+    ]
+  ],
   "06982c843603cbbf": "Sobrepor os quadros dos elementos",
   "06a135ab75d733ca": "Descarga de trabalho pesado",
   "06a651fec1e45057": ["Não foi possível verificar o T3 Connect: ", ["detail"]],
@@ -1429,7 +1440,6 @@
   "0c77a4b58ee4661c": "Usar modo claro",
   "0c7c6c3323a52183": ["Gravação ", ["bytes"]],
   "0c7e161ff15a9cbb": "Desanexar",
-  "0c7ffc2dacea60c3": "As rotinas em espera mantêm os horários das novas tentativas. Veja os detalhes em Saúde.",
   "0c806b0d379af99e": "Mostra o Markdown formatado enquanto você digita.",
   "0c8a3ff900193f6d": [
     "Faça login em ",
@@ -2862,7 +2872,6 @@
   "195f45e34fcbb18e": "Só ícone",
   "1968340fef77df87": "Resolvida",
   "196f10d90dcf0729": "Ferramentas",
-  "196f2f7c0e117dca": "Saúde",
   "1970dd579f8318a4": "Tokens processados",
   "197655ee40d5423a": "Abrir página",
   "197f61aefe90ccb0": "Trunca com uma elipse",
@@ -3846,6 +3855,7 @@
   "22b64f4a5b05269d": "Criando...",
   "22bc67cd349cb76e": "Falha ao atualizar o backend do WSL.",
   "22bce906cfb793b2": "Novo bot",
+  "80cb8c49ca3311e9": "Pronto",
   "22c061bbf746d551": ["Verifique se ", ["host"], " está ativo e com o T3 Code em execução."],
   "22c11a0a71dcce05": "Checkout feito aqui",
   "22c2d1815cdc19fc": ["Abrir no navegador de ", ["environment"]],
@@ -4952,14 +4962,6 @@
   "2cab47bc07d1607d": "Webhooks não são mais retidos",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
   "2cad0f26be633e40": "Mostrar resolvido",
-  "2cb31008a851111b": [
-    ["name"],
-    " atingiu o limite diário. Aumente de ",
-    ["cap"],
-    " para ",
-    ["next"],
-    " turnos."
-  ],
   "2cb8dac3fa962595": "Sala",
   "2cbe9321e5d8acd4": "Concluir automaticamente threads inativas",
   "2cc1ee6977e4b43a": "Aprove o app no GitHub para concluir o login.",
@@ -5506,7 +5508,6 @@
       "v": "v"
     }
   ],
-  "30947a1cc878bdb6": "Nenhuma alteração sugerida",
   "3099b310230e538b": "Excluir a thread também exclui esta tarefa.",
   "309a68dc21af399d": "Qualquer pessoa",
   "309c0d506880df5e": [
@@ -6357,6 +6358,7 @@
   "379879dcccc4b8de": "Instale, entre, cole um código.",
   "379d3b980dbe461c": "Incluir texto do app nos snapshots",
   "37b9a8bea64a962f": "Estes arquivos ficam no computador do bot mesmo quando ele entra em repouso. Transfira documentos ou imagens de até 8 MB cada.",
+  "e94b88cfca068c18": "Os documentos e imagens que o bot baixa no navegador ficam aqui quando o computador dele está em repouso.",
   "37c2334897cd002b": ["Fase ", ["number"]],
   "37c363ef09a08a15": ["removeu o rótulo ", ["label"]],
   "37c5c772522019f5": [
@@ -6951,7 +6953,6 @@
   ],
   "3bcb3fc1a1c35db7": "Sua sessão não tem permissão para gerenciar o acesso.",
   "3bcdb4aa83c99ebf": "Valor",
-  "3bd16767c04d287a": "Nenhum bot na Crew deste host",
   "3bd17825c03a079e": "Remover deste dispositivo",
   "3bd49cfd79716c62": "Livros",
   "3bd99f4244a51051": "A verificação de atualizações falhou.",
@@ -8948,6 +8949,8 @@
   "4b7633215fa5791a": "Agentes veem os limites de uso",
   "4b79ca149209a529": "Usa as configurações de limpeza de worktrees de cada máquina.",
   "4b7dba63751d7dbf": [["count"], " de ", ["cap"], " turnos hoje"],
+  "5ed05240027442f0": "Saúde",
+  "c0ea15700d69addf": "Tudo certo",
   "4b7dbf58080ff51b": "Redimensionar a viewport do navegador pela borda inferior",
   "4b827101f8a6eebf": ["App para desktop reaberto na versão ", ["version"], "."],
   "4b8588ed7561704f": [
@@ -9420,6 +9423,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "Não foi possível transferir o arquivo. Atualize a pasta Documentos e verifique a conexão.",
+  "24431f645de3fee5": [
+    "Excluir “",
+    ["name"],
+    "” do computador deste bot? Isso não pode ser desfeito."
+  ],
+  "202305ec9e339596": "Esse arquivo já não existe.",
+  "d3b64a48456443be": "O arquivo mudou ou outro dispositivo está no controle. Confira a lista e tente de novo.",
+  "09c84f403324419b": "Não foi possível excluir o arquivo. Atualize Documentos e verifique a conexão.",
   "4f6d4b853f5e7adc": "Adiar grupo",
   "4f6e53e33e923a3f": "Mostrar comentário completo",
   "4f6f8b15315d1da7": "Ocorreu um erro.",
@@ -10878,7 +10889,6 @@
   "5b64e8bec77304dd": "Executar comando do provedor",
   "5b6abd53629bad9c": "Salvo como rascunho",
   "5b6e3b63f0dad1df": ["Informe o repositório do ", ["source"], " (", ["hint"], ")"],
-  "5b6f02d2de2bd92c": [["count"], " turnos hoje"],
   "5b705311db255000": "Conectado",
   "5b70ee26739beb98": "Leitura lógica",
   "5b77aa0071e5b735": "Enviar",
@@ -12973,7 +12983,6 @@
   "6d55f7af5d5b5d2c": "Abrir",
   "6d59e1e516e53d17": "Ver licenças",
   "6d6454d444301bec": "React como texto",
-  "6d67f965a43149e6": "Escolha um computador",
   "6d68e5b480f74ad2": [
     "Não foi possível carregar a atividade",
     " ",
@@ -13442,7 +13451,6 @@
       }
     ]
   ],
-  "716fadb2630dad2b": "Revisar o limite diário de turnos",
   "7174ec78d27b54d4": "Mais ações para esta máquina",
   "717fd012104018c8": "Arquivado",
   "71891fc6045ccfaf": "Alternar",
@@ -13875,6 +13883,8 @@
   "74a10123b38df1e9": "Abra uma página para capturá-la",
   "74a14e9c0f45ef09": "Cole em células vazias para manter os valores existentes.",
   "74a2143d8e0d0a39": ["Não foi possível adicionar: ", ["reason"]],
+  "01f800c3e05e6919": "O rascunho talvez já esteja na caixa de e-mail. Confira antes de salvar de novo.",
+  "7cc2cbb1fe6e8187": ["Não foi possível salvar o rascunho: ", ["reason"]],
   "74a3058e993f7089": "O Xcode e o iOS Simulator estão disponíveis.",
   "74a3b24efdb1d2f9": [
     "Você disse",
@@ -14046,6 +14056,7 @@
   "75906223e72ba19c": "Estilos colados",
   "7596b3ecbb5b5b89": "Chave IA do Google",
   "759ac07d8f8dd5a1": "Mais páginas de bots",
+  "8bc6e87b6afb38c0": "Abrir Bots",
   "759c80b7c01e5a6c": "Novo arquivo de memória",
   "75a44bdd14d5f8f2": "Comentar",
   "75aebd806f505fd2": "Não foi possível baixar o modelo",
@@ -15923,7 +15934,6 @@
   "84f3d2cefc8d2a74": "Pergunta antes de excluir uma thread e o histórico dela.",
   "84f46bbfb6d142e3": "Input",
   "84f4cf2931251360": "Envie um feedback para recusar esta solicitação",
-  "84f5ec09d714b58a": "Saúde",
   "84f8299ec3ca6406": "Atualização disponível: instale a versão mais recente do provedor.",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
   "84fa83b8efce4497": ["Herdado de ", ["environment"]],
@@ -16006,7 +16016,6 @@
     " para gerenciar calendários."
   ],
   "8606cf0257c46069": ["Commit, push e ", ["shortLabel"]],
-  "860e94135cd9a926": "Saúde da frota",
   "860fdb206f13d343": "Partiu",
   "8611834cf38bdc10": "Gravação de chamadas",
   "861cbd07668127be": "Sessão encerrada",
@@ -17394,6 +17403,7 @@
   "922ad738dc8c3f75": "Capture uma janela e anexe-a ao seu rascunho atual.",
   "92313d40f9e4064b": ["Turnos de hoje (UTC) · ", ["progress"]],
   "3a1d6545e3f6fbf7": "Cada execução no chat principal ou em um chat secundário é contada uma única vez, no início. Isso inclui rotinas e execuções que acabam falhando.",
+  "ee43d84f4838cf0a": "As rotinas em espera mantêm os horários das novas tentativas. Veja os detalhes em Bots.",
   "92331a279d905231": "Endpoint de logs",
   "923433741e1c10a2": "Conectado",
   "92347683e33e9f02": "Encaminhar para esta máquina, para qualquer app aqui",
@@ -18381,7 +18391,6 @@
       }
     ]
   ],
-  "9b8bef64b4b9610a": "Crew",
   "9b8d730a3582217a": "Este login não pode continuar",
   "9b947621373c1dcb": "Link atual · Inclui edições futuras",
   "9b9afa274b56257d": "Claude Cloud está desligado",
@@ -18795,6 +18804,7 @@
   "9eb4c2de6252d332": "Ícone",
   "9eb72afe6b556646": "Revise a alteração abaixo e salve seu atalho.",
   "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "8010f76f4361d636": "Rotina pausada",
   "9ebfbb25fac124f7": "Aguardando ação",
   "9ec40be10697b223": "Configurando o worktree…",
   "9ec433045537acfc": "Verificar novamente",
@@ -19401,6 +19411,8 @@
   "a32bedfa7112003e": "Marcador opcional exibido no seletor.",
   "a32c4f3a09a999d8": "Não foi possível ler o arquivo. Escolha um modelo salvo pelo Matter.",
   "a335123c423df5da": "Próxima verificação",
+  "0408fc0afac005ff": ["Hoje em ", ["computer"]],
+  "4933e9661c214125": [["count"], " pendentes"],
   "a338ec1b5745c745": [["count"], "s"],
   "a33947f17a81a235": "Aprovar",
   "a34017c7bb90d72b": "Use Tirar snapshot na paleta de comandos para escolher uma janela.",
@@ -19496,7 +19508,6 @@
   "a3d2819013fb5ad6": ["Executado em ", ["host"]],
   "a3db5fd6c4b955ec": "Voltar",
   "a3de7be51efc0bf0": "Os cookies e logins dele serão excluídos. As abas do desktop já abertas neste perfil continuam abertas até você fechá-las; as abas do navegador do servidor fecham agora.",
-  "a3df64dd94b41f48": "Mostrando últimos valores conhecidos",
   "a3eda37e8d337ebb": "Diga uma frase. A limpeza é ignorada, então você vê exatamente o que o modelo ouviu.",
   "a3edb5a4f8bb2dce": "Dispensar erro da entrada de voz",
   "a3f1cc14d6e2d568": "O Matter precisa de Acesso Total ao Disco para ler novas mensagens e de Automação para enviá-las.",
@@ -21673,6 +21684,13 @@
   "b4d3e3d43fd03323": "Disco",
   "b4d65967585aebbc": ["Ir para a mensagem: ", ["text"]],
   "b4d703428369c811": [["count"], " falhas em 24 horas"],
+  "28d5a7d7a2a10f6d": [
+    "Atingiu o limite diário de ",
+    ["cap"],
+    ". Ele é redefinido à meia-noite UTC."
+  ],
+  "70ad3b986384c76b": "Aumentar limite…",
+  "1679172a7bbf9aa2": ["Aguardando a redefinição do uso. Retoma: ", ["time"]],
   "b4daeec78d3aa287": ["Porta ", ["port"], " em ", ["environment"]],
   "b4dc01021faf4127": "Vincule este ambiente ao T3 Connect para ter uma URL pública.",
   "b4dd87f8f1884ded": ["Mostrar ", ["count"], " mais subagentes em execução"],
@@ -21771,7 +21789,6 @@
   "b59d3237caf8d13d": "Liga para empresas por você. Você aprova cada chamada antes da discagem.",
   "b59db11faa0ed7ac": "Não foi possível abrir a pré-visualização",
   "b59e148b58063f63": "Não foi possível desenhar estas células. Tente rolar para outra área.",
-  "b5a58e13d6cbb1ba": [["count"], " aguardando a renovação do uso"],
   "b5b1d34a29df2ce4": "Anima as janelas capturadas até o seu rascunho.",
   "b5b841f1f227da08": "Manter o contexto do editor de mensagens visível nas threads ativas",
   "b5be1c0e1fdaeff5": "Redefinir a aparência padrão do navegador para o padrão",
@@ -23280,7 +23297,6 @@
   "c3c28d3d785601ea": "Deepgram API chave salva localmente.",
   "c3c361654e12af03": "O que ele faz e como. Ele lê isto no início de cada execução.",
   "c3c3ab27089186ab": ["Você escolheu ", ["choice"]],
-  "c3c6e99d979a1d9b": "Revisar rotina pausada",
   "c3ca8935c08b8299": "Arquivos",
   "c3d067503b300cdb": "Sugestões",
   "c3d6c8494c7d4b8f": "O atalho da conta, o endereço de login sem https:// ou o ID que op account list mostra.",
@@ -29760,6 +29776,8 @@
   "f6c27c57a1184b52": "Link de convidado",
   "f6c3b971288c4e32": "Editar lembrete",
   "f6c73c8195d48836": "Salve um arquivo em Documentos usando um app de desktop ou envie um arquivo por aqui.",
+  "0b364c15d0a7a73a": "Os arquivos que o bot baixa no navegador aparecem aqui.",
+  "6bd3940731d49ab9": "Só alguns arquivos são mostrados.",
   "f6c8a58623c3a00c": ["Não foi possível executar a limpeza em ", ["label"]],
   "f6cda4f7a8ff1ba6": "Ocultar arquivos de teste",
   "f6d06308dde2a062": "Copiar",
@@ -30685,7 +30703,6 @@
     ]
   ],
   "ff5390ce987074ee": "O ambiente não está conectado.",
-  "ff55896f64e2040f": [["outcome"], " ", ["time"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "ff5f1c260e87ecde": "Verifique se o backend está acessível a partir deste navegador, se permite CORS para clientes hospedados e se é servido por HTTPS quando esta página é aberta via HTTPS.",
   "ff62d4b1b4c6c1f3": "Novas respostas",

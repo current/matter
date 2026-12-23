@@ -488,6 +488,8 @@ export const MatterBotMessageRequest = Schema.Struct({
    * one. Absent: typed, and sent as before.
    */
   source: Schema.optionalKey(Schema.Literal("voice")),
+  /** A typed message for one of the bot's topics. Absent, or on an older host: Main. */
+  topicId: Schema.optionalKey(ThreadId),
 });
 export type MatterBotMessageRequest = typeof MatterBotMessageRequest.Type;
 /** The request a spoken message was refused for, and the chat that asks. */
@@ -651,6 +653,12 @@ export const MatterDesktopFilename = Schema.String.check(
     /^[^./\\:\p{C}\s][^/\\:\p{C}]*\.(?:txt|md|json|pdf|rtf|csv|tsv|odt|ods|odp|docx|xlsx|pptx|png|jpe?g|webp|gif)$/iu,
   ),
 );
+/** Deletes the file as listed: one saved over it since is kept. */
+export const MatterDesktopDeleteRequest = Schema.Struct({
+  name: MatterDesktopFilename,
+  revision: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
+});
+export type MatterDesktopDeleteRequest = typeof MatterDesktopDeleteRequest.Type;
 export const MATTER_DESKTOP_ARCHIVE_LIMIT = 20;
 const desktopRevision = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
 export const MatterDesktopFile = Schema.Struct({
@@ -664,6 +672,7 @@ export const MatterDesktopDocuments = Schema.Struct({
   files: Schema.Array(MatterDesktopFile),
   truncated: Schema.Boolean,
   canExportArchive: Schema.optionalKey(Schema.Boolean),
+  canDelete: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterDesktopDocuments = typeof MatterDesktopDocuments.Type;
 export const MatterDesktopArchiveRequest = Schema.Struct({
@@ -687,6 +696,8 @@ export const MatterBotComputerState = Schema.Struct({
   botName: Schema.optional(Schema.String),
   awake: Schema.optionalKey(Schema.Boolean),
   desktopApps: Schema.optionalKey(Schema.Boolean),
+  /** The host opens the bot's Documents without desktop apps, for files its browser downloads. */
+  documents: Schema.optionalKey(Schema.Boolean),
   appsOpen: Schema.optionalKey(Schema.Boolean),
   recoverControl: Schema.optionalKey(Schema.String),
   viewers: Schema.optionalKey(Schema.Number),

@@ -61,6 +61,8 @@ type Props = {
   readonly host: EnvironmentId;
   readonly botId: string;
   readonly allowUpload: boolean;
+  /** Desktop apps share the folder. Without them it holds what the browser downloads. */
+  readonly apps: boolean;
   readonly onClose: () => void;
 };
 
@@ -101,6 +103,7 @@ function DocumentsPane({
   host,
   botId,
   allowUpload,
+  apps,
   onClose,
   origin,
   sessionId,
@@ -140,7 +143,7 @@ function DocumentsPane({
   const [pending, setPending] = useState<"upload" | "archive" | MatterDesktopFile | null>(null);
   const active = useRef<{
     controller: AbortController;
-    kind: "archive" | "upload" | "download";
+    kind: "archive" | "upload" | "download" | "delete";
   } | null>(null);
   const loading = connected && !list.value && list.error === null;
   const busy = loading || pending !== null;
@@ -365,6 +368,46 @@ function DocumentsPane({
     }
   });
 
+  const remove = useStableCallback(async (file: MatterDesktopFile) => {
+    const ready = () =>
+      mounted.current &&
+      connected &&
+      allowUpload &&
+      botComputerOrigin(host) === origin &&
+      readEnvironmentScope(host, AuthOrchestrationOperateScope) &&
+      !active.current;
+    if (!ready()) return;
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Dialog.confirm({
+        title: gt`Delete “${{ name: file.name }}”?`,
+        message: gt`It’s deleted from this bot’s computer. This can’t be undone.`,
+        confirmText: gt`Delete`,
+        destructive: true,
+        onConfirm: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed || !ready()) return;
+    active.current = { controller: new AbortController(), kind: "delete" };
+    setPending(file);
+    const title = gt`Couldn’t Delete File`;
+    try {
+      if ((await botDocuments.remove(host, botId, file)) === "deleted") successHaptic();
+    } catch (error) {
+      if (mounted.current)
+        Dialog.alert(
+          title,
+          isMatterBotsRequestError(error) && error.status === 409
+            ? gt`The file changed, or another device has control. Check the list and try again.`
+            : documentError(error, gt),
+        );
+    }
+    active.current = null;
+    if (!mounted.current) return;
+    setPending(null);
+    refresh();
+  });
+
   if (selection && canArchive && entry && list.value) {
     return (
       <BotDocumentArchive
@@ -387,6 +430,18 @@ function DocumentsPane({
       />
     );
   }
+  const deleteItem = (file: MatterDesktopFile) =>
+    list.value?.canDelete === true && file.revision && allowUpload
+      ? [
+          {
+            id: "delete",
+            title: gt`Delete`,
+            icon: "trash" as const,
+            destructive: true,
+            onPress: () => void remove(file),
+          },
+        ]
+      : [];
   return (
     <View style={{ flex: 1 }}>
       <View accessibilityRole="toolbar" style={[readableColumn(margins), styles.toolbar]}>
@@ -418,13 +473,15 @@ function DocumentsPane({
           disabled={busy || !connected}
           onPress={refresh}
         />
-        <Tool
-          icon="arrow.up.doc"
-          label={gt`Upload File`}
-          disabled={busy || !allowUpload || !list.value}
-          loading={pending === "upload"}
-          onPress={() => void transfer()}
-        />
+        {apps ? (
+          <Tool
+            icon="arrow.up.doc"
+            label={gt`Upload File`}
+            disabled={busy || !allowUpload || !list.value}
+            loading={pending === "upload"}
+            onPress={() => void transfer()}
+          />
+        ) : null}
       </View>
       <NativeScrollView
         style={{ flex: 1 }}
@@ -447,9 +504,11 @@ function DocumentsPane({
               <View style={[readableColumn(margins, 16), { paddingBottom: 12, gap: 4 }]}>
                 {!allowUpload ? (
                   <MText variant="footnote" color="secondaryInk">
-                    {list.value.canExportArchive === true
-                      ? gt`Wait for the computer to reconnect or for the other device to give back control before uploading or sharing a ZIP.`
-                      : gt`Wait for the computer to reconnect or for the other device to give back control before uploading.`}
+                    {!apps
+                      ? gt`Wait for the computer to reconnect or for the other device to give back control before deleting.`
+                      : list.value.canExportArchive === true
+                        ? gt`Wait for the computer to reconnect or for the other device to give back control before uploading or sharing a ZIP.`
+                        : gt`Wait for the computer to reconnect or for the other device to give back control before uploading.`}
                   </MText>
                 ) : null}
                 {list.value.truncated ? (
@@ -464,7 +523,11 @@ function DocumentsPane({
               <MEmptyState
                 symbol="folder"
                 title={gt`No Documents`}
-                description={gt`Files saved in the computer’s Documents folder appear here.`}
+                description={
+                  apps
+                    ? gt`Files saved in the computer’s Documents folder appear here.`
+                    : gt`Files the bot downloads in its browser appear here.`
+                }
               />
             ) : (
               <MSection>
@@ -482,6 +545,20 @@ function DocumentsPane({
                           gt`Over the 8 MB download limit`,
                         ].join(" · ")}
                         detailColor="secondaryInk"
+                        accessory={
+                          pending === file ? (
+                            "spinner"
+                          ) : busy || deleteItem(file).length === 0 ? (
+                            "none"
+                          ) : (
+                            <TabletopMenu
+                              icon="ellipsis.circle"
+                              label={gt`Actions for ${{ name: file.name }}`}
+                              title={file.name}
+                              items={deleteItem(file)}
+                            />
+                          )
+                        }
                       />
                     );
                   }
@@ -510,7 +587,7 @@ function DocumentsPane({
                                 icon: "square.and.arrow.up",
                                 onPress: () => void transfer(file),
                               },
-                              ...(target && entry?.bot.enabled
+                              ...(apps && target && entry?.bot.enabled
                                 ? [
                                     {
                                       id: "chat",
@@ -520,6 +597,7 @@ function DocumentsPane({
                                     },
                                   ]
                                 : []),
+                              ...deleteItem(file),
                             ]}
                           />
                         )

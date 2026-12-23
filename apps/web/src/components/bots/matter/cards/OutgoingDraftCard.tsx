@@ -41,6 +41,13 @@ export function OutgoingDraftCard({
                 ? gt({ context: "button that sends a message again" })`Send again`
                 : gt`Approve and send`}
             </CardButton>
+          ) : can("save_draft") ? (
+            <CardButton
+              variant="primary"
+              disabled={waiting}
+              busy={busy === "save_draft"}
+              onClick={() => void act({ action: "save_draft" })}
+            >{gt`Save as draft in the mailbox`}</CardButton>
           ) : null}
           {can("discard") ? (
             <CardButton
@@ -63,7 +70,7 @@ export function OutgoingDraftCard({
               {gt({ context: "verb, button that edits a draft" })`Edit`}
             </CardButton>
           ) : null}
-          {can("save_draft") ? (
+          {can("send") && can("save_draft") ? (
             <Menu>
               <MenuTrigger
                 render={

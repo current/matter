@@ -7,6 +7,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   type MatterBotComputerSteps,
   MatterDesktopArchiveRequest,
+  MatterDesktopDeleteRequest,
   MatterDesktopFilename,
   MatterDesktopTransfer,
 } from "@t3tools/contracts";
@@ -448,6 +449,22 @@ export const layer = Layer.unwrap(
           catchAuthErrors,
         ),
       ),
+      HttpRouter.add(
+        "POST",
+        `${documents}/delete`,
+        Effect.gen(function* () {
+          const auth = yield* viewerAuth;
+          if (!auth) return json({ error: "forbidden" }, 403);
+          const id = (yield* HttpRouter.params).id ?? "";
+          const request = yield* readJson(Schema.decodeUnknownEffect(MatterDesktopDeleteRequest));
+          if (!request) return INVALID_REQUEST;
+          return json(yield* computer.deleteDocument(id, auth.sessionId, request));
+        }).pipe(
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(4096)),
+          Effect.catchTags({ MatterBotError: transferError }),
+          catchAuthErrors,
+        ),
+      ),
       ...([documents, `${documents}/move`] as const).flatMap((path) =>
         (["list", "upload", "download"] as const).map((operation) =>
           HttpRouter.add(
@@ -531,6 +548,7 @@ export const layer = Layer.unwrap(
               ...(yield* computer.details(id)),
               desktopApps:
                 bot.grants.desktopApps === true && (yield* computer.desktopAppsAvailable),
+              documents: true,
               recoverControl:
                 controller &&
                 controller !== auth.sessionId &&

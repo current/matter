@@ -211,13 +211,13 @@ export const canUseDesktop = (
 export const desktopLayer = Access.toLayer(DesktopToolkit, {
   matter_bot_desktop: Access.actsAsCaller(({ action }) =>
     Effect.gen(function* () {
-      const { bot, service } = yield* own;
+      const { bot, service, thread } = yield* own;
       if (!(yield* canUseDesktop(service, bot)))
         return yield* deny(
           "This bot needs an available desktop and permission to use desktop apps.",
         );
       const computer = yield* BotComputer;
-      return yield* computer.desktopAction(bot, action).pipe(
+      return yield* computer.desktopAction(bot, action, thread.threadId).pipe(
         Effect.mapError((error) => {
           if (error._tag === "BrowserControlInterrupted")
             return deny("A person has control. Wait for Give back, then view the screen.");

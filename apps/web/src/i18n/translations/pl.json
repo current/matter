@@ -783,6 +783,18 @@
   "0694603d410049b0": "Więcej o tym bocie",
   "0694e0e11af3b700": "Zapisz skrót",
   "069652bc1fe584b3": ["Ostatnie uruchomienie ", ["time"]],
+  "88c04c4c6849d8a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tura dziś"],
+        "few": [["count"], " tury dziś"],
+        "many": [["count"], " tur dziś"],
+        "other": [["count"], " tury dziś"]
+      }
+    ]
+  ],
   "06982c843603cbbf": "Nakładka ramek elementów",
   "06a135ab75d733ca": "Ciężka praca w czasie odciążenia",
   "06a651fec1e45057": ["Nie udało się sprawdzić T3 Connect: ", ["detail"]],
@@ -1524,7 +1536,6 @@
   "0c77a4b58ee4661c": "Użyj trybu jasnego",
   "0c7c6c3323a52183": ["Zapis ", ["bytes"]],
   "0c7e161ff15a9cbb": "Odłącz",
-  "0c7ffc2dacea60c3": "Terminy ponownych prób dla oczekujących rutyn pozostają bez zmian. Szczegóły znajdziesz w sekcji „Kondycja”.",
   "0c806b0d379af99e": "Pokazuj sformatowany Markdown w trakcie pisania.",
   "0c8a3ff900193f6d": [
     "Zaloguj się do ",
@@ -3005,7 +3016,6 @@
   "195f45e34fcbb18e": "Tylko ikona",
   "1968340fef77df87": "Rozwiązano",
   "196f10d90dcf0729": "Narzędzia",
-  "196f2f7c0e117dca": "Kondycja",
   "1970dd579f8318a4": "Przetworzone tokeny",
   "197655ee40d5423a": "Otwórz stronę",
   "197f61aefe90ccb0": "Osad z elipsą",
@@ -4052,6 +4062,7 @@
   "22b64f4a5b05269d": "Tworzenie...",
   "22bc67cd349cb76e": "Nie udało się zaktualizować backendu WSL.",
   "22bce906cfb793b2": "Nowy bot",
+  "80cb8c49ca3311e9": "Gotowy",
   "22c061bbf746d551": ["Upewnij się, że ", ["host"], " nie śpi i że działa na nim T3 Code."],
   "22c11a0a71dcce05": "Wykonano checkout tutaj",
   "22c2d1815cdc19fc": ["Otwórz w przeglądarce środowiska ", ["environment"]],
@@ -5189,14 +5200,6 @@
   "2cab47bc07d1607d": "Webhooki już niewstrzymywane",
   "2cab5cc58b8bf952": "Wersje narzędzi urządzenia nie zostały sprawdzone.",
   "2cad0f26be633e40": "Pokaż rozwiązane",
-  "2cb31008a851111b": [
-    ["name"],
-    " osiągnął dzienny limit. Zwiększ go z ",
-    ["cap"],
-    " do ",
-    ["next"],
-    " tur."
-  ],
   "2cb8dac3fa962595": "Pokój",
   "2cbe9321e5d8acd4": "Automatyczne dokańczanie nieaktywnych wątków",
   "2cc1ee6977e4b43a": "Zatwierdź aplikację na GitHubie, aby dokończyć logowanie.",
@@ -5757,7 +5760,6 @@
       "v": "v"
     }
   ],
-  "30947a1cc878bdb6": "Brak sugerowanych zmian",
   "3099b310230e538b": "Usunięcie wątku usuwa również to zadanie.",
   "309a68dc21af399d": "Każdy",
   "309c0d506880df5e": [
@@ -6647,6 +6649,7 @@
   "379879dcccc4b8de": "Zainstaluj, zaloguj się, wklej kod.",
   "379d3b980dbe461c": "Uwzględniaj tekst aplikacji w snapshotach",
   "37b9a8bea64a962f": "Te pliki pozostaną na komputerze bota po jego uśpieniu. Możesz przesyłać dokumenty lub obrazy o rozmiarze do 8 MB każdy.",
+  "e94b88cfca068c18": "Dokumenty i obrazy, które bot pobiera w przeglądarce, zostają tutaj, gdy jego komputer jest uśpiony.",
   "37c2334897cd002b": ["Faza ", ["number"]],
   "37c363ef09a08a15": ["usunął etykietę ", ["label"]],
   "37c5c772522019f5": [
@@ -7267,7 +7270,6 @@
   ],
   "3bcb3fc1a1c35db7": "Twoja sesja nie ma uprawnień do zarządzania dostępem.",
   "3bcdb4aa83c99ebf": "Wartość",
-  "3bd16767c04d287a": "Brak botów w sekcji Crew na tym hoście",
   "3bd17825c03a079e": "Usuń z tego urządzenia",
   "3bd49cfd79716c62": "Książki",
   "3bd99f4244a51051": "Sprawdzenie aktualizacji nie powiodło się.",
@@ -9407,6 +9409,8 @@
   "4b7633215fa5791a": "Agenci widzą ograniczenia użytkowania",
   "4b79ca149209a529": "Użyj ustawień czyszczenia worktree każdego komputera.",
   "4b7dba63751d7dbf": [["count"], " z ", ["cap"], " tur dziś"],
+  "5ed05240027442f0": "Kondycja",
+  "c0ea15700d69addf": "Wszystko w porządku",
   "4b7dbf58080ff51b": "Zmiana rozmiaru viewportu przeglądarki z dolnej krawędzi",
   "4b827101f8a6eebf": ["Aplikacja desktopowa ponownie uruchomiona na ", ["version"], "."],
   "4b8588ed7561704f": [
@@ -9925,6 +9929,10 @@
     ]
   ],
   "4f6a89c49c1a028a": "Nie udało się przesłać pliku. Odśwież folder Dokumenty i sprawdź połączenie.",
+  "24431f645de3fee5": ["Usunąć „", ["name"], "” z komputera tego bota? Tego nie można cofnąć."],
+  "202305ec9e339596": "Tego pliku już nie ma.",
+  "d3b64a48456443be": "Plik się zmienił albo steruje inne urządzenie. Sprawdź listę i spróbuj ponownie.",
+  "09c84f403324419b": "Nie udało się usunąć pliku. Odśwież Dokumenty i sprawdź połączenie.",
   "4f6d4b853f5e7adc": "Odłóż grupę",
   "4f6e53e33e923a3f": "Pokaż pełny komentarz",
   "4f6f8b15315d1da7": "Wystąpił błąd.",
@@ -11450,7 +11458,6 @@
   "5b64e8bec77304dd": "Uruchom polecenie dostawcy",
   "5b6abd53629bad9c": "Zapisano jako szkic",
   "5b6e3b63f0dad1df": ["Podaj repozytorium ", ["source"], " (", ["hint"], ")"],
-  "5b6f02d2de2bd92c": [["count"], " tur dziś"],
   "5b705311db255000": "Połączono",
   "5b70ee26739beb98": "Odczyt logiczny",
   "5b77aa0071e5b735": "Wyślij",
@@ -13693,7 +13700,6 @@
   "6d55f7af5d5b5d2c": "Otwórz",
   "6d59e1e516e53d17": "Wyświetl licencje",
   "6d6454d444301bec": "React jako tekst",
-  "6d67f965a43149e6": "Wybierz komputer",
   "6d68e5b480f74ad2": [
     "Nie udało się wczytać",
     " ",
@@ -14174,7 +14180,6 @@
       }
     ]
   ],
-  "716fadb2630dad2b": "Przejrzyj dzienny limit tur",
   "7174ec78d27b54d4": "Więcej akcji dla tego komputera",
   "717fd012104018c8": "Zarchiwizowane",
   "71891fc6045ccfaf": "Przełącz",
@@ -14641,6 +14646,8 @@
   "74a10123b38df1e9": "Otwórz stronę, aby zrobić jej zrzut",
   "74a14e9c0f45ef09": "Wklej dane do pustych komórek, aby zachować istniejące wartości.",
   "74a2143d8e0d0a39": ["Nie udało się dodać: ", ["reason"]],
+  "01f800c3e05e6919": "Szkic może już być w skrzynce. Sprawdź, zanim zapiszesz go ponownie.",
+  "7cc2cbb1fe6e8187": ["Nie udało się zapisać szkicu: ", ["reason"]],
   "74a3058e993f7089": "Xcode i symulator iOS są dostępne.",
   "74a3b24efdb1d2f9": [
     "Odpowiedziałeś",
@@ -14815,6 +14822,7 @@
   "75906223e72ba19c": "Wklejone style",
   "7596b3ecbb5b5b89": "Klawisz Google AI",
   "759ac07d8f8dd5a1": "Więcej stron botów",
+  "8bc6e87b6afb38c0": "Otwórz Boty",
   "759c80b7c01e5a6c": "Nowy plik pamięci",
   "75a44bdd14d5f8f2": "Komentarz",
   "75aebd806f505fd2": "Nie udało się pobrać modelu",
@@ -16784,7 +16792,6 @@
   "84f3d2cefc8d2a74": "Pytaj przed usunięciem wątku i jego historii czatu.",
   "84f46bbfb6d142e3": "Input",
   "84f4cf2931251360": "Wyślij opinię, aby odrzucić to żądanie",
-  "84f5ec09d714b58a": "Kondycja",
   "84f8299ec3ca6406": "Dostępna aktualizacja: zainstaluj najnowszą wersję dostawcy.",
   "84fa7d3765db7e84": "Nie ma jeszcze wątków",
   "84fa83b8efce4497": ["Dziedziczone z ", ["environment"]],
@@ -16870,7 +16877,6 @@
     ", aby zarządzać kalendarzami."
   ],
   "8606cf0257c46069": ["Commit, push i ", ["shortLabel"]],
-  "860e94135cd9a926": "Kondycja floty",
   "860fdb206f13d343": "Odleciał",
   "8611834cf38bdc10": "Nagranie połączenia",
   "861cbd07668127be": "Wylogowano",
@@ -18301,6 +18307,7 @@
   "922ad738dc8c3f75": "Przechwyć okno i dołącz je do bieżącego szkicu.",
   "92313d40f9e4064b": ["Dzisiejsze tury (UTC) · ", ["progress"]],
   "3a1d6545e3f6fbf7": "Każde uruchomienie na głównym czacie lub na czacie podrzędnym liczy się raz, w chwili rozpoczęcia. Dotyczy to także rutyn i uruchomień zakończonych później niepowodzeniem.",
+  "ee43d84f4838cf0a": "Terminy ponownych prób dla oczekujących rutyn pozostają bez zmian. Szczegóły znajdziesz na stronie „Boty”.",
   "92331a279d905231": "Punkt końcowy logów",
   "923433741e1c10a2": "Połączono",
   "92347683e33e9f02": "Przekieruj na ten komputer, dla dowolnej aplikacji tutaj",
@@ -19344,7 +19351,6 @@
       }
     ]
   ],
-  "9b8bef64b4b9610a": "Crew",
   "9b8d730a3582217a": "To logowanie nie może być kontynuowane",
   "9b947621373c1dcb": "Bieżący link · Obejmuje przyszłe zmiany",
   "9b9afa274b56257d": "Claude Cloud jest wyłączony",
@@ -19777,6 +19783,7 @@
   "9eb4c2de6252d332": "Ikona",
   "9eb72afe6b556646": "Przejrzyj zmianę poniżej, a następnie zapisz swój skrót.",
   "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "8010f76f4361d636": "Wstrzymana rutyna",
   "9ebfbb25fac124f7": "Oczekujące na działanie",
   "9ec40be10697b223": "Konfigurowanie worktree…",
   "9ec433045537acfc": "Sprawdź ponownie",
@@ -20414,6 +20421,8 @@
   "a32bedfa7112003e": "Opcjonalny znacznik wyświetlany w selektorze.",
   "a32c4f3a09a999d8": "Nie udało się odczytać pliku. Wybierz szablon zapisany przez Matter.",
   "a335123c423df5da": "Następne sprawdzenie",
+  "0408fc0afac005ff": ["Dziś na ", ["computer"]],
+  "4933e9661c214125": ["Do zrobienia: ", ["count"]],
   "a338ec1b5745c745": [["count"], "s"],
   "a33947f17a81a235": "Zatwierdź",
   "a34017c7bb90d72b": "Użyj opcji Zrób snapshot z palety poleceń, aby wybrać okno.",
@@ -20529,7 +20538,6 @@
   "a3d2819013fb5ad6": ["Działa na ", ["host"]],
   "a3db5fd6c4b955ec": "Wstecz",
   "a3de7be51efc0bf0": "Ich pliki cookies i loginy zostaną usunięte. Karty aplikacji pulpitowej otwarte w tym profilu pozostaną otwarte, dopóki ich nie zamkniesz; karty przeglądarki serwerowej zamykają się teraz.",
-  "a3df64dd94b41f48": "Wyświetlanie ostatnich znanych wartości",
   "a3eda37e8d337ebb": "Powiedz zdanie. Czyszczenie jest pomijane, więc widzisz dokładnie to, co usłyszał model.",
   "a3edb5a4f8bb2dce": "Zamknij błąd wprowadzania głosowego",
   "a3f1cc14d6e2d568": "Matter potrzebuje pełnego dostępu do dysku, aby czytać nowe wiadomości, oraz Automatyzacji, aby je wysyłać.",
@@ -22880,6 +22888,9 @@
   "b4d3e3d43fd03323": "Dysk",
   "b4d65967585aebbc": ["Przejdź do wiadomości: ", ["text"]],
   "b4d703428369c811": [["count"], " błędów w ciągu 24 godzin"],
+  "28d5a7d7a2a10f6d": ["Osiągnięto dzienny limit: ", ["cap"], ". Odnawia się o północy UTC."],
+  "70ad3b986384c76b": "Zwiększ limit…",
+  "1679172a7bbf9aa2": ["Czeka na odnowienie limitu użycia. Wznowienie: ", ["time"]],
   "b4daeec78d3aa287": ["Port ", ["port"], " na ", ["environment"]],
   "b4dc01021faf4127": "Powiąż to środowisko z T3 Connect, aby uzyskać publiczny adres URL.",
   "b4dd87f8f1884ded": ["Pokaż więcej działających subagentów ", ["count"]],
@@ -22982,7 +22993,6 @@
   "b59d3237caf8d13d": "Dzwoni do firm w Twoim imieniu. Zatwierdzasz każde połączenie przed wybieraniem numeru.",
   "b59db11faa0ed7ac": "Nie można otworzyć podglądu",
   "b59e148b58063f63": "Nie udało się narysować tych komórek. Spróbuj przewinąć do innego obszaru.",
-  "b5a58e13d6cbb1ba": [["count"], " czeka na reset limitu"],
   "b5b1d34a29df2ce4": "Animuj przechwycone okna do Twojego szkicu.",
   "b5b841f1f227da08": "Utrzymuj widoczny kontekst edytora w aktywnych wątkach",
   "b5be1c0e1fdaeff5": "Resetuj wygląd domyślnej przeglądarki do wartości domyślnej",
@@ -24606,7 +24616,6 @@
   "c3c28d3d785601ea": "Deepgram API klucz zapisany lokalnie.",
   "c3c361654e12af03": "Co robi i jak. Czyta to na początku każdego uruchomienia.",
   "c3c3ab27089186ab": ["Wybrano: ", ["choice"]],
-  "c3c6e99d979a1d9b": "Przejrzyj wstrzymaną rutynę",
   "c3ca8935c08b8299": "Pliki",
   "c3d067503b300cdb": "Sugestie",
   "c3d6c8494c7d4b8f": "Skrót konta, adres logowania bez https:// lub identyfikator pokazywany przez op account list.",
@@ -31438,6 +31447,8 @@
   "f6c27c57a1184b52": "Link gościa",
   "f6c3b971288c4e32": "Edytuj przypomnienie",
   "f6c73c8195d48836": "Zapisz plik w folderze Dokumenty z poziomu aplikacji desktopowej lub prześlij go tutaj.",
+  "0b364c15d0a7a73a": "Pliki, które bot pobiera w przeglądarce, pojawiają się tutaj.",
+  "6bd3940731d49ab9": "Widoczne są tylko niektóre pliki.",
   "f6c8a58623c3a00c": ["Nie udało się uruchomić czyszczenia na ", ["label"]],
   "f6cda4f7a8ff1ba6": "Ukryj pliki testowe",
   "f6d06308dde2a062": "Kopiuj",
@@ -32428,7 +32439,6 @@
     ]
   ],
   "ff5390ce987074ee": "Środowisko nie jest połączone.",
-  "ff55896f64e2040f": [["outcome"], " ", ["time"]],
   "ff56417bdb195448": ["Środowisko: ", ["environment"]],
   "ff5f1c260e87ecde": "Sprawdź, czy backend jest osiągalny z tej przeglądarki, obsługuje CORS dla klientów hostowanych i jest serwowany po HTTPS, gdy ta strona jest otwierana z HTTPS.",
   "ff62d4b1b4c6c1f3": "Nowe odpowiedzi",

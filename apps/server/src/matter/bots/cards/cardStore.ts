@@ -53,6 +53,14 @@ const parse = (json: string | null): unknown => {
   }
 };
 
+/** Draft-only cards posted before the payload said so still say it, from the host's own record. */
+const payloadOf = (row: CardRow): unknown => {
+  const payload = parse(row.payload_json);
+  if (row.kind !== "email_draft" || typeof payload !== "object" || payload === null) return payload;
+  const input = effectOf(row)?.input as { readonly args?: { readonly op?: unknown } } | undefined;
+  return input?.args?.op === "gmail_create_draft" ? { ...payload, draftOnly: true } : payload;
+};
+
 /** A row the current contract can't read (a newer host's kind) is left out, not an error. */
 export const rowToCard = (row: CardRow): MatterBotCard | undefined =>
   Option.getOrUndefined(
@@ -65,7 +73,7 @@ export const rowToCard = (row: CardRow): MatterBotCard | undefined =>
       revision: row.revision,
       state: row.state,
       title: row.title,
-      payload: parse(row.payload_json),
+      payload: payloadOf(row),
       result: parse(row.result_json),
       origin: row.origin,
       editedBy: row.edited_by,
