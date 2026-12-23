@@ -167,7 +167,7 @@
   min-height: 26px;
   overflow: hidden;
   border: 1px solid transparent;
-  border-radius: var(--mk-btn-r-md);
+  border-radius: var(--mk-btn-r-md, 7px);
   background-color: var(--mr-chip);
   box-shadow: none;
   color: var(--mr-text);
