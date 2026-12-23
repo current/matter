@@ -53,6 +53,7 @@ import type {
   VoiceAssistantTurnResponse,
   VoiceBriefingRequest,
   VoiceBriefingResponse,
+  VoiceThreadLaunch,
   VoiceWorkspaceApprovalSummary,
   VoiceWorkspaceContext,
   VoiceWorkspaceProjectSummary,
@@ -160,11 +161,6 @@ export type VoicePlannedAction =
     }
   | {
       readonly type: "respond_approval";
-      readonly environmentId?: string | undefined;
-      readonly threadId?: string | undefined;
-      readonly threadTitle?: string | undefined;
-      readonly requestId?: string | undefined;
-      readonly decision: "accept" | "acceptAlways" | "acceptForSession" | "decline" | "cancel";
     }
   | {
       readonly type: "respond_question";
@@ -345,7 +341,7 @@ CRITICAL VOICE RULES:
 - Never sound robotic: never say "As an AI", "I have executed the tool", "Action completed successfully", or narrate JSON/tool names. Speak naturally about what you did or found.
 - Voice transcripts frequently mishear workspace terms: threat/threats = thread/threads, matter/madre = Matter, devon = Devin, grock = Grok, sub-agents = delegated child threads. Always interpret naturally in workspace context.
 - When summarizing running threads, group delegated subagents under their parent/main thread (e.g., "Your main thread Matter setup check has two subagents running right now: Claude Cloud and Devin Bot."). Never claim you cannot access the main chat: you have authoritative server-side workspace state in context.
-- When the user asks if any threads are waiting on input or approvals, check pendingQuestions and pendingApprovals, name the thread, briefly explain what it's asking, and read the concrete numbered options clearly so they can choose by number or name (set expectFollowUp: true). When they answer with a choice (like "option 1", "the second one", "approve it", or a custom answer), immediately emit respond_question / respond_approval / dismiss_question with the exact threadId, requestId, and answers!
+- When the user asks if any threads are waiting on input or approvals, check pendingQuestions and pendingApprovals, name the thread, briefly explain what it's asking, and read the concrete numbered options clearly so they can choose by number or name (set expectFollowUp: true). When they answer a question with a choice (like "option 1", "the second one", or a custom answer), immediately emit respond_question / dismiss_question with the exact threadId, requestId, and answers! You can never approve or deny anything: approvals are decided on their card in the chat, so say that and offer to open the thread.
 - When the user asks how something works in their codebase, docs, or past threads (even with no thread open), or asks to "dig deeper" / "explain more thoroughly", emit search_workspace (with depth: "quick" for normal questions or depth: "deep" for thorough explanations) and/or read_project_file or read_thread so you answer from real source files and thread history instead of guessing.
 - In mode="voice-mode", be genuinely conversational and proactive like a trusted co-pilot.
 - Conversational greetings, casual banter, brainstorming, open-ended engineering questions, and quick status check-ins that are already answered by the hydrated workspace context work in ONE single fast turn with actions: [] and route: "assistant".
@@ -355,7 +351,7 @@ CRITICAL VOICE RULES:
 ROUTING MODES:
 - mode="voice-mode" or mode="assistant": treat every utterance as a live conversation or workspace command for Matter.
 - mode="smart": if context.composerFocused is true AND the utterance sounds like prompt text to type into the active thread (not a command to Matter, not asking about workspace status, not answering an approval/question, not navigating), choose route="dictation" with action { "type": "insert_dictation", "text": "<cleaned text>", "autoSend": false } and empty spokenReply "". Otherwise handle as assistant/approval/question/direct-reply.
-- If there are pending approvals and the user says approve / yes / allow / always allow / deny / reject / cancel, use route="approval" with respond_approval.
+- If the user tries to approve, allow or deny a request, don't act on it: say it is decided on its card, and use navigate_thread to open that chat.
 - If there are pending questions and the user answers one, use route="question" with respond_question (or dismiss_question if they say dismiss/skip/cancel the question).
 - If the user asks to tell or reply to a specific thread (or the active thread), use route="direct-reply" with send_to_thread.
 
@@ -373,13 +369,12 @@ AVAILABLE ACTIONS (return an array in "actions"):
    - Reads a bounded excerpt of a specific file inside a registered project root.
 7. { "type": "interrupt_thread", "threadId": "optional-id", "threadTitle": "optional-title" }
 8. { "type": "organize_thread", "threadId": "optional-id", "threadTitle": "optional-title", "operation": "settle" | "unsettle" | "archive" | "unarchive" | "pin" | "unpin" | "snooze", "snoozeMinutes": 60 }
-9. { "type": "respond_approval", "environmentId": "optional", "threadId": "...", "threadTitle": "optional", "requestId": "...", "decision": "accept" | "acceptForSession" | "acceptAlways" | "decline" | "cancel" }
-10. { "type": "respond_question", "environmentId": "optional", "threadId": "...", "threadTitle": "optional", "requestId": "...", "answers": { "<questionId>": "<exact option label or answer>" } }
-11. { "type": "dismiss_question", "environmentId": "optional", "threadId": "...", "threadTitle": "optional", "requestId": "..." }
-12. { "type": "navigate_thread", "environmentId": "optional", "threadId": "...", "threadTitle": "optional" }
-13. { "type": "navigate_route", "to": "/settings" }
-14. { "type": "insert_dictation", "text": "...", "autoSend": false }
-15. { "type": "focus_window" }
+9. { "type": "respond_question", "environmentId": "optional", "threadId": "...", "threadTitle": "optional", "requestId": "...", "answers": { "<questionId>": "<exact option label or answer>" } }
+10. { "type": "dismiss_question", "environmentId": "optional", "threadId": "...", "threadTitle": "optional", "requestId": "..." }
+11. { "type": "navigate_thread", "environmentId": "optional", "threadId": "...", "threadTitle": "optional" }
+12. { "type": "navigate_route", "to": "/settings" }
+13. { "type": "insert_dictation", "text": "...", "autoSend": false }
+14. { "type": "focus_window" }
 
 OUTPUT FORMAT:
 Return ONLY valid JSON with keys in this EXACT order ("route" first, "actions" second, "spokenReply" third) so streaming TTS starts speaking immediately:
@@ -567,32 +562,6 @@ function normalizeRoute(value: unknown): VoiceAssistantTurnResponse["route"] {
   }
 }
 
-function normalizeDecision(
-  value: unknown,
-): "accept" | "acceptAlways" | "acceptForSession" | "decline" | "cancel" {
-  switch (value) {
-    case "accept":
-    case "acceptAlways":
-    case "acceptForSession":
-    case "decline":
-    case "cancel":
-      return value;
-    case "approve":
-    case "allow":
-      return "accept";
-    case "always":
-    case "allow_always":
-      return "acceptAlways";
-    case "session":
-      return "acceptForSession";
-    case "deny":
-    case "reject":
-      return "decline";
-    default:
-      return "accept";
-  }
-}
-
 function normalizeAnswers(value: unknown): Record<string, string | ReadonlyArray<string>> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const result: Record<string, string | ReadonlyArray<string>> = {};
@@ -683,16 +652,8 @@ function parsePlannedAction(raw: unknown): VoicePlannedAction | null {
             : undefined,
       };
     }
-    case "respond_approval": {
-      return {
-        type: "respond_approval",
-        environmentId: normalizeString(record.environmentId),
-        threadId: normalizeString(record.threadId),
-        threadTitle: normalizeString(record.threadTitle),
-        requestId: normalizeString(record.requestId),
-        decision: normalizeDecision(record.decision),
-      };
-    }
+    case "respond_approval":
+      return { type: "respond_approval" };
     case "respond_question": {
       return {
         type: "respond_question",
@@ -1101,39 +1062,6 @@ export function resolveQuestionAnswers(
   return resolved;
 }
 
-function matchPendingApproval(
-  approvals: ReadonlyArray<VoiceWorkspaceApprovalSummary>,
-  input: {
-    readonly requestId?: string | undefined;
-    readonly threadId?: string | undefined;
-    readonly threadTitle?: string | undefined;
-  },
-): VoiceWorkspaceApprovalSummary | undefined {
-  if (input.requestId) {
-    const byReq = approvals.find((entry) => entry.requestId === input.requestId);
-    if (byReq) return byReq;
-  }
-  if (input.threadId) {
-    const byThread = approvals.find((entry) => entry.threadId === input.threadId);
-    if (byThread) return byThread;
-  }
-  if (input.threadTitle) {
-    let best: VoiceWorkspaceApprovalSummary | undefined;
-    let bestScore = 0;
-    for (const entry of approvals) {
-      const score = fuzzyScore(input.threadTitle, entry.threadTitle);
-      if (score > bestScore) {
-        bestScore = score;
-        best = entry;
-      }
-    }
-    if (best && bestScore >= 40) return best;
-  }
-  if (approvals.length === 1) return approvals[0];
-  if (!input.requestId && !input.threadId && !input.threadTitle) return approvals[0];
-  return undefined;
-}
-
 function matchPendingQuestion(
   questions: ReadonlyArray<VoiceWorkspaceQuestionSummary>,
   input: {
@@ -1165,6 +1093,22 @@ function matchPendingQuestion(
   if (questions.length === 1) return questions[0];
   if (!input.requestId && !input.threadId && !input.threadTitle) return questions[0];
   return undefined;
+}
+
+/** "Starting a Claude thread to fix the login. Say stop to cancel." Every screen reads this shape. */
+function voiceLaunchLine(
+  proposed: ReadonlyArray<{ readonly label: string; readonly launch: VoiceThreadLaunch }>,
+): string | null {
+  const first = proposed[0];
+  if (!first) return null;
+  if (proposed.length > 1) return `Starting ${proposed.length} threads. Say stop to cancel.`;
+  // One clause, without the paths and code a prompt may hold.
+  const task = sanitizeSpeechText(first.launch.title || first.launch.prompt || "", 90)
+    .replace(/[.!?:]+(?:\s.*)?$/, "")
+    .replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
+  return task
+    ? `Starting a ${first.label} thread to ${task}. Say stop to cancel.`
+    : `Starting a ${first.label} thread. Say stop to cancel.`;
 }
 
 function firstTwoSentences(text: string, maxChars: number): string {
@@ -1951,14 +1895,16 @@ const make = Effect.gen(function* () {
       hooks,
       (prefix) => PLAN_ACTIONS_EMPTY.test(prefix) && !PLAN_ROUTE_DICTATION.test(prefix),
     );
-    const rawPlanText = yield* runLlm({
-      systemPrompt: VOICE_ASSISTANT_SYSTEM_PROMPT,
-      userPrompt: buildTurnUserPrompt(hydratedReq),
-      expectJson: true,
-      directTimeoutMs: DIRECT_TURN_TIMEOUT_MS,
-      fallbackTimeoutMs: FALLBACK_TURN_TIMEOUT_MS,
-      onText: planSpoken.onText,
-    }).pipe(Effect.option);
+    const rawPlanText = req.launches
+      ? Option.some("{}")
+      : yield* runLlm({
+          systemPrompt: VOICE_ASSISTANT_SYSTEM_PROMPT,
+          userPrompt: buildTurnUserPrompt(hydratedReq),
+          expectJson: true,
+          directTimeoutMs: DIRECT_TURN_TIMEOUT_MS,
+          fallbackTimeoutMs: FALLBACK_TURN_TIMEOUT_MS,
+          onText: planSpoken.onText,
+        }).pipe(Effect.option);
 
     if (Option.isNone(rawPlanText)) {
       return {
@@ -1971,7 +1917,15 @@ const make = Effect.gen(function* () {
       } satisfies VoiceAssistantTurnResponse;
     }
 
-    const plan = parseVoiceAssistantPlan(rawPlanText.value);
+    const plan: VoiceAssistantPlan = req.launches
+      ? {
+          route: "assistant",
+          spokenReply: "",
+          displayReply: "",
+          expectFollowUp: false,
+          actions: req.launches.map((launch) => ({ type: "launch_thread", ...launch })),
+        }
+      : parseVoiceAssistantPlan(rawPlanText.value);
     // Legacy HTTP clips have no trusted playback or finality evidence for permission grants.
     if (
       plan.actions.some(
@@ -2012,6 +1966,8 @@ const make = Effect.gen(function* () {
     const clientActions: Array<VoiceAssistantClientAction> = [];
     const createdProjects: Array<VoiceWorkspaceProjectSummary> = [];
     const launchedThreads: Array<VoiceWorkspaceThreadSummary> = [];
+    const proposedLaunches: Array<{ readonly label: string; readonly launch: VoiceThreadLaunch }> =
+      [];
     const readThreadExcerpts: Array<ReadThreadExcerpt> = [];
     const workspaceSearches: Array<WorkspaceSearchResult> = [];
     const projectFileExcerpts: Array<SafeProjectFileResult> = [];
@@ -2221,9 +2177,9 @@ const make = Effect.gen(function* () {
               matchedProject = yield* resolveProject(activeThread.projectId, undefined);
             }
           }
-          let projectId: ProjectId | undefined = matchedProject
-            ? ProjectId.make(matchedProject.id)
-            : undefined;
+          // A confirmed launch names the project this turn already settled on, No project included.
+          const settledId = matchedProject?.id ?? (req.launches ? action.projectId : undefined);
+          let projectId: ProjectId | undefined = settledId ? ProjectId.make(settledId) : undefined;
           let projectTitle = matchedProject?.title ?? null;
 
           if (projectId === undefined && !action.projectName && !action.projectId) {
@@ -2260,6 +2216,22 @@ const make = Effect.gen(function* () {
                   ? "That account is excluded from delegation."
                   : "No model provider is configured to launch a thread.",
               projectId,
+            });
+            break;
+          }
+
+          if (req.confirmLaunches && !req.launches) {
+            const provider = (yield* providerRegistry.getProviders).find(
+              (candidate) => candidate.instanceId === modelSelection.instanceId,
+            );
+            proposedLaunches.push({
+              label: providerLabel(provider?.driver),
+              launch: {
+                projectId,
+                prompt: action.prompt,
+                title: action.title,
+                useWorktree: action.useWorktree,
+              },
             });
             break;
           }
@@ -2754,77 +2726,9 @@ const make = Effect.gen(function* () {
           break;
         }
 
-        case "respond_approval": {
-          const matchedApproval = matchPendingApproval(hydratedContext.pendingApprovals, {
-            requestId: action.requestId,
-            threadId: action.threadId,
-            threadTitle: action.threadTitle,
-          });
-          const environmentId =
-            action.environmentId ?? matchedApproval?.environmentId ?? localEnvironmentId;
-          const threadId = action.threadId ?? matchedApproval?.threadId;
-          const requestId = action.requestId ?? matchedApproval?.requestId;
-          const threadLabel = matchedApproval?.threadTitle ?? action.threadTitle ?? "the thread";
-          if (!threadId || !requestId) {
-            toolResults.push({
-              tool: "respond_approval",
-              ok: false,
-              summary: "Could not find a matching pending approval.",
-            });
-            break;
-          }
-          const isLocal = !environmentId || environmentId === localEnvironmentId;
-          if (isLocal && typeof threadManagement.dispatch === "function") {
-            const commandId = CommandId.make(yield* newId("voice-approval-respond"));
-            const responded = yield* threadManagement
-              .dispatch({
-                type: "runtime-request.respond",
-                commandId,
-                threadId: ThreadId.make(threadId),
-                requestId: RuntimeRequestId.make(requestId),
-                decision: action.decision,
-              })
-              .pipe(
-                Effect.as({ ok: true as const }),
-                Effect.catch((error) =>
-                  Effect.succeed({ ok: false as const, error: error.message }),
-                ),
-              );
-            toolResults.push(
-              responded.ok
-                ? {
-                    tool: "respond_approval",
-                    ok: true,
-                    summary: `Sent approval decision (${action.decision}) to "${threadLabel}".`,
-                    environmentId: localEnvironmentId,
-                    threadId,
-                  }
-                : {
-                    tool: "respond_approval",
-                    ok: false,
-                    summary: responded.error,
-                    environmentId: localEnvironmentId,
-                    threadId,
-                  },
-            );
-          } else {
-            clientActions.push({
-              type: "respond-approval",
-              environmentId,
-              threadId,
-              requestId,
-              decision: action.decision,
-            });
-            toolResults.push({
-              tool: "respond_approval",
-              ok: true,
-              summary: `Forwarded approval decision (${action.decision}) for "${threadLabel}".`,
-              environmentId,
-              threadId,
-            });
-          }
+        case "respond_approval":
+          // Refused above: a request is decided on its card.
           break;
-        }
 
         case "respond_question": {
           const matchedQuestion = matchPendingQuestion(hydratedContext.pendingQuestions, {
@@ -3033,6 +2937,13 @@ const make = Effect.gen(function* () {
     let spokenReply = plan.spokenReply;
     let displayReply = plan.displayReply;
     let expectFollowUp = plan.expectFollowUp;
+    const launchLine = voiceLaunchLine(proposedLaunches);
+    if (launchLine)
+      clientActions.push({
+        type: "launch-thread",
+        line: launchLine,
+        launches: proposedLaunches.map(({ launch }) => launch),
+      });
 
     if (hooks !== undefined && (toolResults.length > 0 || clientActions.length > 0)) {
       yield* hooks.onToolResults(toolResults, clientActions);
@@ -3111,6 +3022,12 @@ const make = Effect.gen(function* () {
       const errorNote = sanitizeSpeechText(failedTools[0]?.summary ?? "That action failed.", 220);
       spokenReply = `I ran into a problem: ${errorNote}`;
       displayReply = failedTools.map((result) => result.summary).join(" ");
+    }
+
+    if (launchLine) {
+      spokenReply = launchLine;
+      displayReply = launchLine;
+      expectFollowUp = false;
     }
 
     if (plan.route !== "dictation" && !spokenReply) {

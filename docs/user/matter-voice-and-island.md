@@ -15,7 +15,7 @@ You can change the shortcut on the same settings page.
 
 ## Voice Mode
 
-1. Open **Settings → General → Voice & dictation** and click **Set up** in the Voice Mode row. On a Mac and in the iPhone app, Voice Mode uses three online services with your own API keys: ElevenLabs to speak, Deepgram to hear you and OpenRouter for the assistant's replies. Setup asks for each one you haven't added.
+1. Open **Settings → General → Voice & dictation** and click **Set up** in the Voice Mode row. On a Mac and in the iPhone app, Voice Mode uses three online services with your own API keys: ElevenLabs to speak, Deepgram to hear you and OpenRouter for the assistant's replies. In a browser a Deepgram key is enough to start, and the other two make it answer faster and sound better. Setup asks only for the keys that are missing.
 2. Pick how it sounds in **Matter's voice** on the same page. The same voice and the same ElevenLabs key read replies aloud when read aloud uses ElevenLabs.
 3. In a chat, hover over the dictate button and click **Voice mode**.
 
@@ -23,7 +23,7 @@ To talk from any app, set up **Global Voice Mode (Mac)** in **Settings → Gener
 
 ## Good to know
 
-- Voice Mode starts a new thread only when you ask for one.
-- It never approves anything for a bot. If the bot needs an answer, use the card in its chat.
+- Voice Mode starts a new thread only when you ask for one. It says so first, and "stop" or **Cancel** calls it off.
+- Nothing you say approves a request. When an agent or a bot needs an answer, use the card in its chat.
 - Dictation is separate. It types what you say into the composer and can run on your Mac without any key. See [voice input](./voice-input.md).
 - In the iPhone app a session keeps going when you leave the app, with controls on the Lock Screen.

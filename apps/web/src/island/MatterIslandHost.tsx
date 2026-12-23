@@ -122,7 +122,6 @@ import {
   retryVoiceSession,
   setVoiceModeOpen,
   toIslandVoiceAssistantState,
-  toggleVoiceAssistantHandsFree,
   toggleVoiceAssistantMute,
   useVoiceAssistantState,
   type VoiceAssistantThreadScope,
@@ -912,9 +911,6 @@ function MatterIslandActiveHost({
   const liveStatusEntries = useMatterLiveStatusSnapshot();
   const tasksApiConfig = useMatterApiConfig();
 
-  const respondToApproval = useOrchestrationCommand(threadEnvironment.respondToApproval, {
-    reportFailure: false,
-  });
   const respondToUserInput = useOrchestrationCommand(threadEnvironment.respondToUserInput, {
     reportFailure: false,
   });
@@ -953,12 +949,6 @@ function MatterIslandActiveHost({
   useEffect(() => {
     deepgramAvailableRef.current = deepgramAvailable;
   }, [deepgramAvailable]);
-
-  const assistantHandsFreeRef = useRef(assistantState.handsFreeActive);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps hands-free state fresh for Island push-to-talk fallback
-  useEffect(() => {
-    assistantHandsFreeRef.current = assistantState.handsFreeActive;
-  }, [assistantState.handsFreeActive]);
 
   const draftRef = useRef(draftText);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps latest draft visible to async speech callbacks
@@ -1461,19 +1451,6 @@ function MatterIslandActiveHost({
           }
           return;
         }
-        case "respond-approval": {
-          // Voice says "Approved" only once the host took it, so a failure has to surface here.
-          const result = await respondToApproval({
-            environmentId: EnvironmentId.make(action.environmentId),
-            input: {
-              threadId: ThreadId.make(action.threadId),
-              requestId: RuntimeRequestId.make(action.requestId),
-              decision: action.decision as ProviderApprovalDecision,
-            },
-          });
-          if (AsyncResult.isFailure(result)) throw new Error(gt`Could not send the decision.`);
-          return;
-        }
         case "respond-question": {
           const result = await respondToUserInput({
             environmentId: EnvironmentId.make(action.environmentId),
@@ -1663,7 +1640,7 @@ function MatterIslandActiveHost({
       }
       case "voice-start": {
         if (!speechRef.current.available && deepgramAvailableRef.current) {
-          if (!assistantHandsFreeRef.current) toggleVoiceAssistantHandsFree();
+          setVoiceModeOpen(true);
           return;
         }
         void speechRef.current.start();
@@ -1671,7 +1648,7 @@ function MatterIslandActiveHost({
       }
       case "voice-stop": {
         if (!speechRef.current.available && deepgramAvailableRef.current) {
-          if (assistantHandsFreeRef.current) toggleVoiceAssistantHandsFree();
+          setVoiceModeOpen(false);
           return;
         }
         void speechRef.current.stop();
@@ -1679,7 +1656,7 @@ function MatterIslandActiveHost({
       }
       case "voice-cancel": {
         if (!speechRef.current.available && deepgramAvailableRef.current) {
-          if (assistantHandsFreeRef.current) toggleVoiceAssistantHandsFree();
+          setVoiceModeOpen(false);
           return;
         }
         speechRef.current.cancel();

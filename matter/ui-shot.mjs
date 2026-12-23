@@ -43,6 +43,8 @@ Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows
   --frames <ms>         Records that long from the start of --do (or from its startFrames() call)
                         and writes one contact sheet per theme
   --out <dir>           Where PNGs go (default .t3/ui-shot)
+  --built               Serves the production build in apps/web/dist (run vp build in apps/web
+                        first) instead of compiling the app, for measuring
   --serve               Keeps the app up for later captures until Ctrl+C, --stop or 15 idle minutes
   --stop                Stops the served app of this checkout
 `;
@@ -103,7 +105,7 @@ function chromiumPath() {
 }
 
 /** Starts the app on throwaway data and signs a browser in. `close` ends all it started. */
-async function startApp({ scene }) {
+async function startApp({ scene, built }) {
   const home = NodeFS.realpathSync(
     NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-ui-shot-")),
   );
@@ -184,7 +186,8 @@ async function startApp({ scene }) {
     };
     spawn("server", ["src/bin.ts"], SERVER_DIR);
     const vp = NodePath.join(CHECKOUT, "node_modules/vite-plus/bin/vp");
-    spawn("web", [vp, "dev"], NodePath.join(CHECKOUT, "apps/web"));
+    const web = built ? ["preview", "--host", "127.0.0.1", "--port", String(webPort)] : ["dev"];
+    spawn("web", [vp, ...web], NodePath.join(CHECKOUT, "apps/web"));
     const alive = () => {
       const dead = children.findIndex((child) => child.exitCode !== null);
       if (dead === -1) return;
@@ -212,6 +215,7 @@ async function startApp({ scene }) {
       ]);
     // Vite compiles the app as a page asks for it, so that starts before there is a server.
     const compiling = up(origin).then(() => {
+      if (built) return page.goto("/", { waitUntil: "load" });
       // Vite goes on to the imports of what it serves, so these bring in most of the app.
       for (const file of ["ChatView", "bots/matter/MatterBotPage", "bots/matter/MatterBotRoomPage"])
         void fetch(`${origin}/src/components/${file}.tsx`).catch(() => {});
@@ -531,7 +535,9 @@ async function seed({ request, server, project, pinsProject, database }) {
     return response.json();
   };
   const post = (path, data) => call("POST", path, data);
-  const rpc = await openRpc(server, (await post("/api/auth/websocket-ticket")).ticket);
+  // The server answers its descriptor before it has finished starting.
+  const { ticket } = await until("server start", () => post("/api/auth/websocket-ticket"));
+  const rpc = await openRpc(server, ticket);
   const { environmentId } = await call("GET", "/.well-known/t3/environment");
   const createProject = async (title, workspaceRoot) => {
     const id = NodeCrypto.randomUUID();
@@ -919,6 +925,7 @@ async function main() {
       do: { type: "string" },
       frames: { type: "string" },
       out: { type: "string", default: NodePath.join(CHECKOUT, ".t3/ui-shot") },
+      built: { type: "boolean", default: false },
       serve: { type: "boolean", default: false },
       stop: { type: "boolean", default: false },
       help: { type: "boolean", default: false },

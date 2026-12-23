@@ -164,6 +164,7 @@ function streamOnce(
         for (const line of lines) {
           if (line.trim() === "data: [DONE]") {
             complete = true;
+            finishTools();
             void reader.cancel().catch(() => undefined);
             break read;
           }

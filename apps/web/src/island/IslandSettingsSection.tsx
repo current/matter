@@ -42,6 +42,7 @@ import { useEnvironmentScope, usePreparedConnection } from "../state/session";
 import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
 import { SiriWaveVisual } from "./SiriWave";
 import { useVoiceModeReady, VOICE_CREDENTIALS_CHANGED_EVENT } from "./useVoiceModeReady";
+import { useNativeVoiceRuntimeExpected } from "./voiceNativeRuntime";
 import {
   ELEVENLABS_VOICE_ID_PATTERN,
   getIslandSettings,
@@ -216,8 +217,6 @@ const DEFAULT_VOICE_SENTINEL = "__default__";
 
 type CredentialProvider = "deepgram" | "elevenlabs" | "openrouter";
 
-const NO_VOICE_KEYS: VoiceModeKeys = { deepgram: false, elevenlabs: false, llm: false };
-
 const KEY_PAGES: Record<CredentialProvider, string> = {
   elevenlabs: "https://elevenlabs.io/app/settings/api-keys",
   deepgram: "https://console.deepgram.com/",
@@ -244,9 +243,21 @@ const KEY_NAMES: Record<CredentialProvider, string> = {
   openrouter: "OpenRouter",
 };
 
-/** The first key Voice Mode still needs, in the order Settings shows them. */
-const firstMissingKey = (keys: VoiceModeKeys): CredentialProvider | null =>
-  !keys.elevenlabs ? "elevenlabs" : !keys.deepgram ? "deepgram" : !keys.llm ? "openrouter" : null;
+/**
+ * The keys Voice Mode can't start without, in the order Settings shows them. The Mac's runtime
+ * needs all three; a browser only has to hear you, and answers and speaks with what is there.
+ */
+function missingVoiceKeys(
+  keys: VoiceModeKeys,
+  nativeRuntime: boolean,
+): ReadonlyArray<CredentialProvider> {
+  if (!nativeRuntime) return keys.deepgram ? [] : ["deepgram"];
+  return [
+    ...(keys.elevenlabs ? [] : ["elevenlabs" as const]),
+    ...(keys.deepgram ? [] : ["deepgram" as const]),
+    ...(keys.llm ? [] : ["openrouter" as const]),
+  ];
+}
 
 /** Saves or, when empty, removes a key, then says which keys Voice Mode has. */
 async function storeVoiceKey(
@@ -663,16 +674,15 @@ export function VoiceAssistantSettingsSections({
   const hasElevenLabsKey = Boolean(speechKeys?.elevenlabs);
   const macosAvailable = serverMacosAvailable ?? serverConfig?.environment.platform.os === "darwin";
   const voiceModeReady = useVoiceModeReady();
+  const nativeRuntime = useNativeVoiceRuntimeExpected();
 
   // Null until the server answers, so a machine that has its keys never flashes as unset.
   const [savedKeys, setSavedKeys] = useState<VoiceModeKeys | null>(null);
-  const {
-    deepgram: deepgramAvailable,
-    elevenlabs: elevenlabsAvailable,
-    llm: llmAvailable,
-  } = savedKeys ?? NO_VOICE_KEYS;
-  const canOpenVoiceMode =
-    voiceModeReady || (deepgramAvailable && elevenlabsAvailable && llmAvailable);
+  const [keysUnread, setKeysUnread] = useState(false);
+  const elevenlabsAvailable = savedKeys?.elevenlabs ?? false;
+  const missingKeys = savedKeys === null ? [] : missingVoiceKeys(savedKeys, nativeRuntime);
+  const missingKeyNames = missingKeys.map((provider) => KEY_NAMES[provider]).join(", ");
+  const canOpenVoiceMode = voiceModeReady || (savedKeys !== null && missingKeys.length === 0);
   const [elevenlabsKeysDiffer, setElevenlabsKeysDiffer] = useState(false);
   // Setting up walks through the missing keys, one open at a time.
   const [settingUp, setSettingUp] = useState(false);
@@ -703,7 +713,9 @@ export function VoiceAssistantSettingsSections({
     const api = buildVoiceApiConfig(prepared, window.location.origin);
     void fetchVoiceTtsInfo(api)
       .then((info) => {
-        if (!info || disposed) return;
+        if (disposed) return;
+        setKeysUnread(!info);
+        if (!info) return;
         const keys = voiceModeKeys(info);
         setSavedKeys({
           deepgram: keys.deepgram,
@@ -731,7 +743,9 @@ export function VoiceAssistantSettingsSections({
           });
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!disposed) setKeysUnread(true);
+      });
     return () => {
       disposed = true;
     };
@@ -789,7 +803,9 @@ export function VoiceAssistantSettingsSections({
     if (keys) setSavedKeys(keys);
     if (saved.info) setElevenlabsKeysDiffer(saved.info.elevenlabsKeysDiffer === true);
     setSharedKeyRevision((revision) => revision + 1);
-    setOpenKey(settingUp && nextKey && keys ? firstMissingKey(keys) : null);
+    setOpenKey(
+      settingUp && nextKey && keys ? (missingVoiceKeys(keys, nativeRuntime)[0] ?? null) : null,
+    );
     window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
   };
 
@@ -1129,7 +1145,11 @@ export function VoiceAssistantSettingsSections({
         {canOpenVoiceMode || savedKeys === null ? (
           <SettingsRow
             {...searchableSetting("matter-voice-hands-free")}
-            description={gt`Talk with Matter hands-free. It hears when you finish, and you can interrupt it.`}
+            description={
+              keysUnread && !canOpenVoiceMode
+                ? gt`Couldn’t reach the machine Voice Mode runs on. Check its connection.`
+                : gt`Talk with Matter hands-free. It hears when you finish, and you can interrupt it.`
+            }
             control={
               <Button
                 type="button"
@@ -1146,7 +1166,15 @@ export function VoiceAssistantSettingsSections({
         ) : (
           <SettingsRow
             {...searchableSetting("matter-voice-hands-free")}
-            description={gt`Needs three keys: ElevenLabs, Deepgram and OpenRouter. Takes about 5 minutes. The button appears in your chats after setup.`}
+            description={
+              missingKeys.length === 1
+                ? gt({
+                    context: "the value is a company, such as Deepgram",
+                  })`Needs a key from ${{ provider: missingKeyNames }}. The button then appears in your chats.`
+                : gt({
+                    context: "the value is a list of companies, such as ElevenLabs, Deepgram",
+                  })`Needs a key from each of these: ${{ providers: missingKeyNames }}. The button then appears in your chats.`
+            }
             control={
               <Button
                 type="button"
@@ -1154,7 +1182,7 @@ export function VoiceAssistantSettingsSections({
                 variant="outline"
                 onClick={() => {
                   setSettingUp(true);
-                  setOpenKey(firstMissingKey(savedKeys));
+                  setOpenKey(missingKeys[0] ?? null);
                 }}
               >
                 {gt({ context: "verb, goes to the first missing Voice Mode key" })`Set up`}
@@ -1165,7 +1193,7 @@ export function VoiceAssistantSettingsSections({
         {settingUp ? (
           <>
             {deepgramKeyRow}
-            {openRouterKeyRow}
+            {nativeRuntime ? openRouterKeyRow : null}
           </>
         ) : null}
         <AdvancedSettings label={gt`More Voice Mode settings`} targetIds={FOLDED_VOICE_SETTINGS}>
@@ -1493,7 +1521,7 @@ export function VoiceAssistantSettingsSections({
                 <SettingsRow
                   {...searchableSetting("matter-voice-announce-approvals")}
                   devicePreference
-                  description={gt`Say what an agent asks or wants to do, so you can answer by voice.`}
+                  description={gt`Say what an agent asks or wants to do. You decide on its card.`}
                   resetAction={
                     va.announceApprovals !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals ||
                     va.announceQuestions !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions ? (
@@ -1881,9 +1909,9 @@ export function VoiceAssistantSettingsSections({
               </>
             ) : null}
           </AdvancedGroup>
-          {settingUp ? null : (
+          {settingUp && nativeRuntime ? null : (
             <AdvancedGroup title={gt`Keys`}>
-              {deepgramKeyRow}
+              {settingUp ? null : deepgramKeyRow}
               {openRouterKeyRow}
             </AdvancedGroup>
           )}

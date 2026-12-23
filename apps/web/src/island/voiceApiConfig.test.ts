@@ -299,6 +299,9 @@ describe("buildVoiceApiConfig", () => {
   });
 
   it("signs Flux WebSocket ticket requests with DPoP on remote connections", async () => {
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
     const api = buildVoiceApiConfig(makeDpopPrepared(), "https://app.matter.test");
     fetchMock.mockResolvedValueOnce(Response.json({ ticket: "dpop-ws-ticket" }));
     const constructedUrls: string[] = [];

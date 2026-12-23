@@ -137,6 +137,17 @@ const VoiceTurnRequestSchema = Schema.Struct({
     pendingApprovals: Schema.Array(VoiceApprovalSummarySchema),
     pendingQuestions: Schema.Array(VoiceQuestionSummarySchema),
   }),
+  confirmLaunches: Schema.optional(Schema.Boolean),
+  launches: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        projectId: Schema.String,
+        prompt: Schema.optional(Schema.String),
+        title: Schema.optional(Schema.String),
+        useWorktree: Schema.optional(Schema.Boolean),
+      }),
+    ),
+  ),
 });
 
 const ElevenLabsVoiceSettingsPatchSchema = Schema.Struct({

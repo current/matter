@@ -567,6 +567,12 @@ export function createChatScrollView(pane = "main") {
     const top = dom.scroller.scrollTop;
     const moved = top - written;
     if (Math.abs(moved) < 1) return;
+    const max = dom.scroller.scrollHeight - dom.scroller.clientHeight;
+    if (max < written && top >= max - 1) {
+      // The page got shorter than our place and the browser pulled it back: not the reader.
+      written = top;
+      return;
+    }
     reveal?.abort();
     takeOver();
     state = chatScroll(
