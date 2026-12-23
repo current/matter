@@ -34,7 +34,7 @@ node matter/site/portrait.mjs
 node matter/ui-shot.mjs --stop
 ```
 
-`shoot.mjs agents` takes only that picture. `shoot.mjs --reuse` converts the last ones again.
+The desktop pictures use a 780-point window, so the cube shows the app at about its real size. `shoot.mjs agents` takes only that picture. `shoot.mjs --reuse` converts the last ones again.
 
 ## Put it online
 

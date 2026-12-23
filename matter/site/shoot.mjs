@@ -18,14 +18,16 @@ const sharp = NodeModule.createRequire(
 const run = (...args) =>
   NodeChildProcess.execFileSync(process.execPath, args, { cwd: root, stdio: "inherit" });
 
-const WIDE = 1040;
+const WIDE = 780;
 const NARROW = 440;
-/** name, scene, window size, step */
+/** The middle of the design window's canvas, in points. */
+const CANVAS = 886;
+/** name, scene, window width, step, window height */
 const SHOTS = [
   ["needs-you", "site-question", WIDE],
   ["agents", "site-agents", WIDE, "agents"],
   ["bot", "site-bot", WIDE],
-  ["design", "site-design", 1240, "design"],
+  ["design", "site-design", 1640, "design", 940],
   ["needs-you-narrow", "site-question", NARROW],
   ["agents-narrow", "site-agents", NARROW, "agents"],
   ["bot-narrow", "site-bot", NARROW],
@@ -70,32 +72,63 @@ NodeFS.mkdirSync(images, { recursive: true });
 
 for (const theme of THEMES) {
   for (const [name, , width] of SHOTS)
-    if (wanted(name) && !name.startsWith("phone"))
+    if (wanted(name) && !name.startsWith("phone") && name !== "design")
       await save(read(`${name}-${theme}`), `${name}-${theme}`, width === NARROW ? 880 : 1560);
 
-  // The notch hangs from the top edge of an empty screen.
+  // The canvas with its three screens, without the panels beside it.
+  if (wanted("design"))
+    await save(
+      read(`design-${theme}`).extract({
+        left: (CANVAS - 430) * 2,
+        top: 42 * 2,
+        width: 860 * 2,
+        height: 860 * 2,
+      }),
+      `design-${theme}`,
+      1560,
+    );
+
+  // The notch, open at the top of a screen that has the design window on it: the menu bar's empty
+  // middle, then the window. Sizes are in points.
   if (wanted("notch"))
-    for (const [name, size, scale] of [
-      ["notch", 1560, 1.2],
-      ["notch-narrow", 880, 1.2],
+    for (const [name, size, wide] of [
+      ["notch", 1560, 600],
+      ["notch-narrow", 880, 470],
     ]) {
-      const notch = await read("notch-list")
-        .resize({ width: Math.round(size * scale) })
-        .toBuffer({ resolveWithObject: true });
-      const wide = Math.min(size, notch.info.width);
-      const crop = {
-        left: Math.round((notch.info.width - wide) / 2),
-        top: 0,
-        width: wide,
-        height: Math.min(size, notch.info.height),
-      };
+      const scale = size / wide;
+      const px = (points) => Math.round(points * scale);
+      const windowPart = await read(`design-${theme}`)
+        .extract({
+          left: Math.round((CANVAS - wide / 2) * 2),
+          top: 0,
+          width: wide * 2,
+          height: Math.round((wide - 32) * 2),
+        })
+        .resize({ width: size, height: size - px(32), fit: "fill" })
+        .toBuffer();
+      const notch = sharp(
+        await read("notch-list")
+          .resize({ width: px(520) })
+          .png()
+          .toBuffer(),
+      );
+      const { width, height } = await notch.metadata();
+      const shown = Math.min(size, width);
       const screen = await sharp({
         create: { width: size, height: size, channels: 3, background: GROUND[theme] },
       })
         .composite([
+          { input: windowPart, left: 0, top: px(32) },
           {
-            input: await sharp(notch.data).extract(crop).toBuffer(),
-            left: Math.round((size - wide) / 2),
+            input: await notch
+              .extract({
+                left: Math.round((width - shown) / 2),
+                top: 0,
+                width: shown,
+                height: Math.min(size, height),
+              })
+              .toBuffer(),
+            left: Math.round((size - shown) / 2),
             top: 0,
           },
         ])

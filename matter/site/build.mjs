@@ -73,11 +73,12 @@ function picture(name, alt) {
   return `<picture>${sources.join("")}<img src="${asset(`${name}-light.webp`)}" width="1560" height="1560" loading="lazy" decoding="async" alt="${alt.replaceAll(/\s+/g, " ").trim()}" /></picture>`;
 }
 
-/** The cube before the script draws it. With reduced motion the first one is a picture instead. */
+/** The cube before the script draws it, and the picture that stands in when nothing moves. It is
+ * hidden and lazy, so a browser that draws the cube never fetches it. */
 function poster(first) {
   if (!first) return mark;
   const open = ["dark", "light"].map((scheme) => asset(`cube-${scheme}.webp`));
-  return `${mark}<picture><source srcset="${open[0]}" media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" /><source srcset="${open[1]}" media="(prefers-reduced-motion: reduce)" /><img src="${open[1]}" width="1200" height="1200" loading="lazy" alt="" /></picture>`;
+  return `${mark}<picture><source srcset="${open[0]}" media="(prefers-color-scheme: dark)" /><img src="${open[1]}" width="1200" height="1200" loading="lazy" alt="" /></picture>`;
 }
 
 /** A cut of a picture set in a line of text (direction C only). */

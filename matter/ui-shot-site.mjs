@@ -138,6 +138,23 @@ const screens = recording([
     "Three screens are on the canvas:\n\n- **Tonight** lists the free berths with their price.\n- **Pick a berth** marks yours on the pontoon map.\n- **Booked** is one big berth number, so you can read it from the wheel.\n\nThe orange is the buoy colour from your theme. Move anything you like, or tell me what to change.",
   ),
 ]);
+const PLAN = `# Dark mode for the dashboards
+
+Charts and cards use fixed light colours today, so the work starts with tokens.
+
+## To-dos
+
+- [ ] Move every chart and card colour into CSS tokens with light and dark values.
+- [ ] Follow the system's appearance, with a switch in Settings.
+- [ ] Give the chart palette dark variants that keep 4.5:1 contrast.
+- [ ] Add dark versions of the 12 screenshot tests.
+`;
+const plan = recording([
+  tool("search", "Search for hard-coded colours", "38 results"),
+  tool("read", "Read src/charts/palette.ts"),
+  tool("execute", "proposed plan"),
+  say("The palette is the only part I'd want you to look at closely. Approve it and I'll start."),
+]);
 const REVIEWERS = [
   ["api", "Check the booking API", ["Read src/api/bookings.ts", "Read src/api/rates.ts"]],
   ["ui", "Go through the calendar", ["Read src/ui/Calendar.tsx", "Read src/ui/Berth.tsx"]],
@@ -167,6 +184,7 @@ export const SITE_AGENTS = {
   claude: {
     question,
     crops,
+    plan,
     screens,
     rex,
     done: short("Done. The tests pass and nothing else changed."),
@@ -299,9 +317,69 @@ function age(database, threadId, minutes) {
   db.close();
 }
 
+/** Turns the plan chat's placeholder step into the plan only a real agent's plan mode sends. */
+async function addPlan(database, threadId) {
+  const db = new NodeSqlite.DatabaseSync(database, { timeout: 30_000 });
+  const items = "orchestration_v2_projection_turn_items";
+  const find = db.prepare(
+    `SELECT rowid AS id, payload_json FROM ${items} WHERE thread_id = ? AND payload_json LIKE '%proposed plan%'`,
+  );
+  let row;
+  for (let tries = 0; !row && tries < 120; tries += 1) {
+    row = find.get(threadId);
+    if (!row) await NodeTimersPromises.setTimeout(250);
+  }
+  // Its last words follow the step.
+  await NodeTimersPromises.setTimeout(1_500);
+  const { type: _, ...step } = JSON.parse(row.payload_json);
+  const base = Object.fromEntries(
+    "id threadId runId nodeId providerThreadId providerTurnId nativeItemRef parentItemId ordinal status startedAt completedAt updatedAt"
+      .split(" ")
+      .map((key) => [key, step[key]]),
+  );
+  const planId = `plan:${threadId}`;
+  const item = {
+    ...base,
+    title: null,
+    type: "proposed_plan",
+    planId,
+    markdown: PLAN,
+    streaming: false,
+  };
+  db.prepare(`UPDATE ${items} SET type = 'proposed_plan', payload_json = ? WHERE rowid = ?`).run(
+    JSON.stringify(item),
+    row.id,
+  );
+  const { runId, nodeId } = step;
+  const saved = { id: planId, threadId, runId, nodeId, status: "active", kind: "proposed_plan" };
+  db.prepare(
+    `INSERT INTO orchestration_v2_projection_plans
+      (plan_id, thread_id, run_id, node_id, kind, status, payload_json)
+      VALUES (?, ?, ?, ?, 'proposed_plan', 'active', ?)`,
+  ).run(planId, threadId, runId, nodeId, JSON.stringify({ ...saved, markdown: PLAN }));
+  db.close();
+}
+
+/** title, project, status, the rest */
+const TASKS = [
+  ["Add a custom ratio to the crop presets", "mugshot", "todo", { priority: "medium" }],
+  ["Retry failed upload parts with backoff", "mugshot", "todo", { priority: "high" }],
+  ["Show coupon savings on the receipt", "ledger", "todo", { priority: "low" }],
+  ["Translate the pricing page into German", "harbor", "todo", {}],
+  ["Fix the flaky upload test", "mugshot", "in_progress", { priority: "high" }],
+  ["Review the 2.4 release", "harbor", "in_progress", { priority: "medium" }],
+  [
+    "Dark mode for the dashboards",
+    "pulse",
+    "in_review",
+    { priority: "medium", note: "Tokens first, then the chart palette." },
+  ],
+  ["Speed up large uploads", "mugshot", "done", { priority: "medium" }],
+  ["Rate limit the public API", "ledger", "done", { priority: "high" }],
+];
+
 const DONE_CHATS = [
   // project, agent, title, minutes ago
-  ["pulse", "codex", "Dark mode for dashboards", 52],
   ["mugshot", "codex", "Speed up large uploads", 96],
   ["ledger", "cursor", "Rate limit the public API", 171],
   ["ledger", "claude", "Apply coupons before tax", 1_490],
@@ -339,6 +417,13 @@ export async function seedSite({
     "Avatar crop presets",
     "crops",
     "Add square, portrait and banner crop presets to the avatar editor, and remember the last one people used.",
+  );
+  const planChat = await start(
+    "pulse",
+    "claude",
+    "Dark mode for dashboards",
+    "plan",
+    "Plan dark mode for the dashboards.",
   );
   const done = await Promise.all(
     DONE_CHATS.map(async ([project, agent, title, minutes]) => [
@@ -395,7 +480,11 @@ export async function seedSite({
     await post(`/api/mattr/native-bots/${bot.id}/message`, { text });
   // The chats have to end before their times move.
   await NodeTimersPromises.setTimeout(6_000);
+  await addPlan(database, planChat);
+  for (const [title, project, status, rest] of TASKS)
+    await post("/api/mattr/tasks", { title, projectId: projects[project], status, ...rest });
   age(database, cropsChat, 14);
+  age(database, planChat, 11);
   for (const [id, minutes] of done) age(database, id, minutes);
   age(database, upload, 6);
   age(database, agents, 3);
@@ -405,7 +494,8 @@ export async function seedSite({
   for (const id of [
     cropsChat,
     designChat,
-    ...done.map(([id]) => id).filter((_, index) => index !== 1),
+    planChat,
+    ...done.map(([id]) => id).filter((_, index) => index !== 0),
   ])
     await rpc("orchestration.dispatchCommand", {
       type: "thread.visit",
@@ -419,6 +509,7 @@ export async function seedSite({
     "site-approval": [`/${environmentId}/${approvalChat}`, "needs your OK"],
     "site-agents": [`/${environmentId}/${agents}`, "4 subagents"],
     "site-chat": [`/${environmentId}/${cropsChat}`, "custom ratio"],
+    "site-plan": [`/${environmentId}/${planChat}`, "Approve it"],
     "site-bot": [`/bots/matter/${bot.id}`, "your read is"],
     "site-design": [`/design/${work}`],
   };
