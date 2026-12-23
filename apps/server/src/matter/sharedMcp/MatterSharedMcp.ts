@@ -29,6 +29,7 @@ import { SharedStdioMcpServer, type SharedStdioSpec } from "./sharedStdioMcp.ts"
 /** Drivers that take an HTTP MCP entry in place of a same-named stdio one. */
 const SHARING_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
 const IDLE_MS = 10 * 60 * 1000;
+const MAX_BINDINGS = 256;
 
 export interface SharedMcpRouteInput {
   readonly threadId: ThreadId;
@@ -122,6 +123,7 @@ const make = Effect.gen(function* () {
     const settings = yield* input.settings;
     if (settings?.matterSharedMcpEnabled !== true || !SHARING_DRIVERS.has(input.driver)) {
       bindings.delete(input.threadId);
+      prune();
       return input.tools;
     }
     const scopes = input.tools.servers.map((server) =>
@@ -169,7 +171,13 @@ const make = Effect.gen(function* () {
       prune();
       return input.tools;
     }
+    bindings.delete(input.threadId);
     bindings.set(input.threadId, { credentialId: input.credentialId, servers: routed });
+    while (bindings.size > MAX_BINDINGS) {
+      const oldest = bindings.keys().next().value;
+      if (oldest === undefined) break;
+      bindings.delete(oldest);
+    }
     prune();
     return agentTools(servers, input.tools.disabledSkills, input.tools.disabledAgentMcpServers);
   });
@@ -179,6 +187,8 @@ const make = Effect.gen(function* () {
     target: (threadId: ThreadId, credentialId: string, name: string) => {
       const binding = bindings.get(threadId);
       if (binding === undefined || binding.credentialId !== credentialId) return undefined;
+      bindings.delete(threadId);
+      bindings.set(threadId, binding);
       return binding.servers.get(name)?.target;
     },
     running: Effect.sync(() =>
