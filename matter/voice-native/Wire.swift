@@ -44,13 +44,18 @@ final class Writer: @unchecked Sendable {
     enqueue(frame)
   }
 
+  /// Ends the session: main shows the message to the user. Anything it can ride through is a `log`.
   func sendError(_ message: String) { send(["type": "error", "message": message]) }
+
+  func log(_ message: String) {
+    FileHandle.standardError.write("matter-voice: \(message)\n".data(using: .utf8)!)
+  }
 
   /// Kind-2 mic frame: f64 capturedAt, then 16 kHz mono Int16 PCM.
   func sendMic(_ samples: UnsafePointer<Int16>, count: Int, capturedAt: Double) {
     if pendingBytes.load(ordering: .relaxed) > Writer.micDropBytes {
       let dropped = droppedMicFrames.add(1, ordering: .relaxed).newValue
-      if dropped == 1 || dropped % 250 == 0 { sendError("stdout is backed up; dropped \(dropped) mic frames") }
+      if dropped == 1 || dropped % 250 == 0 { log("stdout is backed up; dropped \(dropped) mic frames") }
       return
     }
     let payload = 8 + count * 2

@@ -5,15 +5,12 @@ import Foundation
 final class Controller: @unchecked Sendable {
   enum Capture {
     case none
-    case mic
+    case mic(requestedAt: Double)
     case liveInject(LiveInjector)
     case virtualInject(VirtualInjector)
   }
 
   static let version = "0.1.0"
-  /// A torn-down engine costs a restart on the next turn; keep it briefly so back-to-back
-  /// replies and the device's output latency tail are not cut.
-  static let engineLingerMs = 1000
 
   let queue = DispatchQueue(label: "matter-voice.control", qos: .userInteractive)
   let writer: Writer
@@ -38,7 +35,6 @@ final class Controller: @unchecked Sendable {
   private var finishedTurns: [UInt32] = []
   private var overflowReported = false
   private var levelTimer: DispatchSourceTimer?
-  private var lingerGeneration = 0
 
   init(writer: Writer, playback: PlaybackCore, sink: CaptureSink, offline: Bool) {
     self.writer = writer
@@ -125,7 +121,7 @@ final class Controller: @unchecked Sendable {
     }
     if dropped > 0 && !overflowReported {
       overflowReported = true
-      writer.sendError("reply audio overflowed the playback buffer; dropped \(dropped) samples")
+      writer.log("reply audio overflowed the playback buffer; dropped \(dropped) samples")
     }
   }
 
@@ -150,7 +146,6 @@ final class Controller: @unchecked Sendable {
       return
     }
     // Nothing of it is playing: answer at once so main is never left waiting.
-    markFinished(turn)
     sendPlayback(turn, "flushed", at: now(), playedFrames: 0)
   }
 
@@ -219,8 +214,11 @@ final class Controller: @unchecked Sendable {
       if offline {
         capture = .virtualInject(VirtualInjector(clip: clip, sink: sink, requestedAt: requestedAt, startMs: now()))
       } else {
-        let injector = LiveInjector(clip: clip, sink: sink) { [weak self] in
-          self?.queue.async { self?.injectEnded() }
+        let injector = LiveInjector(clip: clip, sink: sink) { [weak self] ended in
+          self?.queue.async {
+            guard let self, case .liveInject(let current) = self.capture, current === ended else { return }
+            self.injectEnded()
+          }
         }
         capture = .liveInject(injector)
         injector.start(requestedAt: requestedAt)
@@ -228,22 +226,14 @@ final class Controller: @unchecked Sendable {
       activityChanged()
       return
     }
-    guard !offline, let audio else { return writer.sendError("the mic is unavailable in offline rendering") }
+    guard audio != nil else { return writer.sendError("the mic is unavailable in offline rendering") }
     let permission = SystemInfo.micPermission()
     guard permission == "granted" else {
-      return writer.sendError("microphone permission is \(permission); not starting capture")
+      writer.log("microphone permission is \(permission); not starting capture")
+      return writer.sendError("Allow microphone access for Matter in System Settings.")
     }
-    do {
-      capture = .mic
-      try audio.startMic(requestedAt: requestedAt)
-      activityChanged()
-    } catch {
-      capture = .none
-      audio.teardown()
-      writer.sendError("cannot start the mic: \(error)")
-      writer.send(["type": "mic-stopped", "at": now(), "reason": "error"])
-      activityChanged()
-    }
+    capture = .mic(requestedAt: requestedAt)
+    activityChanged()
   }
 
   func stopCapture(reason: String) {
@@ -252,7 +242,6 @@ final class Controller: @unchecked Sendable {
       return
     case .mic:
       capture = .none
-      audio?.stopMic(playing: !awaitingEnd.isEmpty)
     case .liveInject(let injector):
       capture = .none
       injector.stop()
@@ -297,18 +286,9 @@ final class Controller: @unchecked Sendable {
         levelTimer = nil
       }
     }
-    guard let audio else { return }
-    let playing = !awaitingEnd.isEmpty
-    lingerGeneration += 1
-    if playing {
-      do { try audio.update(playing: true) } catch { writer.sendError("cannot start playback: \(error)") }
-    } else if audio.isRunning {
-      let generation = lingerGeneration
-      queue.asyncAfter(deadline: .now() + .milliseconds(Controller.engineLingerMs)) { [weak self] in
-        guard let self, generation == lingerGeneration, awaitingEnd.isEmpty else { return }
-        try? audio.update(playing: false)
-      }
-    }
+    var micRequestedAt: Double?
+    if case .mic(let requestedAt) = capture { micRequestedAt = requestedAt }
+    audio?.need(micRequestedAt: micRequestedAt, playing: !awaitingEnd.isEmpty)
   }
 
   func tickLevels() {
@@ -318,10 +298,20 @@ final class Controller: @unchecked Sendable {
       droppable: true)
   }
 
-  func engineConfigurationChanged() {
-    guard let audio, !audio.rebuild(playing: !awaitingEnd.isEmpty), case .mic = capture else { return }
-    capture = .none
-    writer.send(["type": "mic-stopped", "at": now(), "reason": "error"])
+  /// No engine would start: nothing plays or captures any more, and nothing is left waiting.
+  func audioFailed(_ message: String) {
+    writer.sendError(message)
+    if case .mic = capture {
+      capture = .none
+      writer.send(["type": "mic-stopped", "at": now(), "reason": "error"])
+    }
+    for turn in awaitingEnd {
+      flush(turn)
+      sendPlayback(turn, "flushed", at: now(), playedFrames: 0)
+    }
+    awaitingEnd.removeAll()
+    flushRequested.removeAll()
+    endIndexByTurn.removeAll()
     activityChanged()
   }
 

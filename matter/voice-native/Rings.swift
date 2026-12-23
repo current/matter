@@ -81,15 +81,6 @@ final class SampleRing: @unchecked Sendable {
 
   /// Producer: free space right now.
   func free() -> Int { capacity - (writeIndex.load(ordering: .relaxed) - readIndex.load(ordering: .acquiring)) }
-
-  /// Producer: copies up to `count` samples; returns how many fit.
-  func write(_ source: UnsafePointer<Float>, count: Int) -> Int {
-    let w = writeIndex.load(ordering: .relaxed)
-    let n = min(count, capacity - (w - readIndex.load(ordering: .acquiring)))
-    for i in 0..<n { samples[(w + i) & mask] = source[i] }
-    writeIndex.store(w + n, ordering: .releasing)
-    return n
-  }
 }
 
 /// A float stored in an atomic word, for levels and gains shared between threads.
