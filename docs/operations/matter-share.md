@@ -20,7 +20,7 @@ Keep `share.matter.pm` out of Clerk's [allowed subdomains](./02_connect-setup.md
 
 ## Set it up once
 
-1. Have `matter.pm` as a zone in the Cloudflare account that will run the service. The free plan is enough to start.
+1. Have `matter.pm` as a zone in the Cloudflare account that will run the service. The free plan is enough to try it. [Which plan](#which-plan) says why the launch needs Workers Paid.
 2. Make an API token for that account with **Workers Scripts: Edit** on the account, and **Workers Routes: Edit** and **DNS: Edit** on the zone.
 3. On the relay's machine, print the public half of its mint key:
 
@@ -58,6 +58,17 @@ Matter prepares a page on the computer that shares it, and the service checks th
 
 Then share a page from Matter, open it in a private window, stop sharing it and check that it is gone.
 
+### Check on the deployed Worker
+
+Local runs have no limits on memory or processor time, so these are only known once it is deployed. Do them before the first release that offers hosted links, and again after a change to `infra/share` or to the page format.
+
+1. **The largest upload.** Share an HTML page with about 2.9 MB of pictures in it, which uploads about 7 MB, then open it. Send one of just under 12 MB too, the most the service takes. Both must answer 200, and the Worker's **Metrics → Errors by outcome** must show no `Exceeded memory limit` and no `Exceeded CPU limit`. A Worker and an object have 128 MB each.
+2. **Processor time.** Read the CPU time of those requests, and of an ordinary page, under **Metrics**. The numbers to compare with are under [Limits](#which-plan).
+3. **Slow connections.** Upload a page at a few bytes a second (`curl --limit-rate`), and open the largest page and stop reading it. In the metrics of the Durable Objects, the duration must not grow while either one waits. The upload must end with 503 after a minute.
+4. **Many readers at once.** Open the largest page from about 20 slow connections together. Other pages must still open.
+5. **Space.** `admin space` must show what the pages shared so far were given, and `of` must be what `SPACE_BYTES` says.
+6. **A full service.** Deploy once with `SPACE_BYTES` at 65536. The first account can share a small page, a second account's is refused as full, and stopping the first one works. Then deploy again with the real value.
+
 To go back, run `pnpm dlx wrangler@4.177.0 rollback` in `infra/share`. Stored pages stay.
 
 ## Reports and abuse
@@ -77,7 +88,25 @@ Run `admin` alone for every command. A page that is turned off stops opening at 
 
 One account can have 100 pages and 50 MB, publish 120 times an hour and 600 times a day. Space counts the page as stored, which is about three times what its author wrote, because it also holds the source and the download. They are in `LIMITS` in `infra/share/src/env.ts`.
 
-On the Workers free plan a visit costs one Worker request and one Durable Object request, and each has 100,000 a day. A visit reads the stored page back and renders nothing. Publishing or ending a page writes about five rows out of 100,000 a day. Visits, lists and refused requests write none. All pages together have 5 GB. An address that ended keeps an 8 KB marker for good, so nobody can publish there again. Past a limit Cloudflare refuses requests until midnight UTC: pages don't open, publishing fails and Matter says so. Nothing is billed. Move to Workers Paid, 5 dollars a month, when visits pass about 70,000 a day or stored pages pass 4 GB. Check Cloudflare's current prices first.
+On the Workers free plan a visit costs one Worker request and one Durable Object request, and each has 100,000 a day. A visit reads the stored page back and renders nothing. Publishing or ending a page writes about five rows out of 100,000 a day. Visits, lists and refused requests write none. Past a limit Cloudflare refuses requests until midnight UTC: pages don't open, publishing fails and Matter says so. Nothing is billed.
+
+Durable Objects also have 13,000 GB-seconds a day, which is about 29 hours of one object at work. So the Worker does all the waiting: it takes an upload whole, within a minute, before it calls the account's object, and takes a page whole from its object before the visitor gets the first byte.
+
+All pages together have 5 GB. New pages and larger edits stop at 4 GB (`SPACE_BYTES` in `wrangler.jsonc`), because ending a page has to write too and can't once the storage is full. Accounts get space in steps that double, from 64 KB, so `admin space` shows up to twice what is stored. An address that ended keeps an 8 KB marker for good, so nobody can publish there again, and it counts. Ending a page deletes the page first and writes the marker after that.
+
+### Which plan
+
+**Use Workers Paid for the launch.** The free plan is enough to try the service out, and for ordinary pages, but not for the largest ones.
+
+Cloudflare gives [a request 10 ms of processor time on the free plan](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and 30 seconds on Workers Paid. It ends a Worker that keeps going over with error 1102. [An object has 30 seconds on both plans](https://developers.cloudflare.com/durable-objects/platform/limits/), so checking and putting together a page is not what runs out. Taking the upload in is. Measured with workerd on a development machine:
+
+| Page                       | Upload | Publish, Worker only | Publish, with the objects | Open, with the objects |
+| -------------------------- | ------ | -------------------- | ------------------------- | ---------------------- |
+| a page of text             | 10 KB  | 0.8 ms               | 1.8 ms                    | 0.5 ms                 |
+| a 255 KB table             | 0.8 MB | 1.8 ms               | 6 ms                      | 0.8 ms                 |
+| 2.9 MB of pictures in HTML | 6.9 MB | 10.5 ms              | 58 ms                     | 5 ms                   |
+
+A page near the 12 MB limit takes longer in proportion. Cloudflare's own numbers can differ, which is why the check above reads them there. Workers Paid is 5 dollars a month and also lifts the daily ceilings. It bills what passes the included amounts, so set a [spending limit](https://developers.cloudflare.com/workers/platform/spend-management/) with it. Storage has no fixed end there, so raise `SPACE_BYTES` when `admin space` comes near it. Check Cloudflare's current prices first.
 
 ### Floods
 
