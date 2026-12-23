@@ -199,7 +199,13 @@ function TooltipPopup({
           data-variant={variant}
           {...props}
         >
-          <div className="min-w-0 px-2 py-1" data-slot="tooltip-viewport">
+          <div
+            className={cn(
+              "min-w-0 px-2 py-1",
+              !props.dir && variant !== "code" && "[unicode-bidi:plaintext]",
+            )}
+            data-slot="tooltip-viewport"
+          >
             {variant === "path" && typeof children === "string" ? (
               <TooltipPath>{children}</TooltipPath>
             ) : (

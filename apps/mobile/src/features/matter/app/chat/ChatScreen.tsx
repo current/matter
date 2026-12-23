@@ -1,5 +1,6 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useAtomMount } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { NavigationRouteContext, useIsFocused } from "@react-navigation/native";
@@ -35,7 +36,7 @@ import {
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useEnvironmentShellReadiness } from "../../../../state/shell";
-import { useEnvironmentThread } from "../../../../state/threads";
+import { environmentThreads } from "../../../../state/threads";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
 import {
@@ -336,13 +337,19 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   );
 }
 
+const NO_THREAD_ATOM = Atom.make(null);
+
 /**
  * Subscribing keeps the thread loaded and streaming while it is open, and counts as visiting it.
  * The whole thread changes with every event of a running turn, so this renders nothing of its own.
  */
 function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
   const { detailRef } = useChatCreationDetail(props.thread);
-  useEnvironmentThread(detailRef?.environmentId ?? null, detailRef?.threadId ?? null);
+  useAtomMount(
+    detailRef === null
+      ? NO_THREAD_ATOM
+      : environmentThreads.stateAtom(detailRef.environmentId, detailRef.threadId),
+  );
   useAtomMount(chatVisitTracker(props.thread));
   return null;
 }

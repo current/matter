@@ -58,8 +58,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
         const fs = yield* FileSystem.FileSystem;
 
         assert.isFalse(yield* analytics.record("test.event", { index: 1 }));
-        assert.isFalse(yield* analytics.record("test.anonymous", {}, { anonymous: true }));
-        yield* analytics.recordOwners([{ source: "connect", ownerId: "a".repeat(64) }], "server");
+        assert.isFalse(yield* analytics.record("test.anonymous", {}));
+        assert.isFalse(
+          yield* analytics.recordError({ runtime: "server", source: "test", errorTag: "Error" }),
+        );
+        const owners = [{ source: "connect", ownerId: "a".repeat(64) }] as const;
+        yield* analytics.recordOwners(owners, "server");
+        yield* Effect.scoped(analytics.watchOwners(owners, "client"));
+        assert.strictEqual((yield* analytics.status).effectiveTier, "off");
+        // An older client can still ask for more; the answer stays off.
+        const raised = yield* analytics.setTier({ tier: "full", source: "fleet_sync" });
+        assert.strictEqual(raised.effectiveTier, "off");
         yield* analytics.flush;
 
         assert.isFalse(yield* fs.exists(anonymousIdPath));

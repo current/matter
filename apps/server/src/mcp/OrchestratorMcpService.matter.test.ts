@@ -133,7 +133,7 @@ const serviceLayer = (
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
-          hasReceipt: () => Effect.succeed(false),
+          hasAcceptedReceipt: () => Effect.succeed(false),
           getThreadRecords: () => Effect.succeed(parentProjection),
           ...threads,
         }),

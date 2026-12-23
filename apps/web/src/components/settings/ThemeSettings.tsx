@@ -262,7 +262,9 @@ function ThemeLibraryCard({
                                   variantNavigation?.onSelectAndUse(option.themeIndex, group.mode)
                                 }
                               >
-                                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                <span dir="auto" className="min-w-0 flex-1 truncate">
+                                  {option.label}
+                                </span>
                                 {optionIsActive ? (
                                   <CheckIcon aria-hidden className="size-3.5 shrink-0" />
                                 ) : null}
@@ -801,7 +803,10 @@ export function ThemeLibrary({
                         </span>
                       ))}
                     </span>
-                    <p className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm">
+                    <p
+                      dir="auto"
+                      className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm"
+                    >
                       {customTheme.label}
                     </p>
                   </label>

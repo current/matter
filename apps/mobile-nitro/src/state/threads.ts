@@ -384,6 +384,8 @@ export function sendMessage(
       readonly messageId: MessageId;
       readonly dispatchMode: ComposerDispatchMode;
     }) => void;
+    /** For a sender that keeps the text until then: the message may wait for a reconnect. */
+    readonly onSent?: () => void;
   },
 ) {
   const thread = appAtomRegistry.get(environmentThreadDetails.threadAtom(input));
@@ -422,6 +424,7 @@ export function sendMessage(
           runtimeMode,
           interactionMode,
           dispatchMode: "queue",
+          waitForSession: input.onSent !== undefined,
         },
       })
     : null;
@@ -447,6 +450,7 @@ export function sendMessage(
         interactionMode,
         dispatchMode,
         ...(input.freshContext ? { freshContext: true } : {}),
+        ...(input.onSent ? { waitForSession: true, onSent: input.onSent } : {}),
       },
     });
   return (

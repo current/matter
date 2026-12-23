@@ -302,7 +302,10 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
   )
     return yield* threads.dispatch(command);
   // An accepted edit's retry replays its receipt even if a later cleanup removed its files.
-  if (command.type === "queued-run.edit" && !(yield* threads.hasReceipt(command.commandId))) {
+  if (command.type === "queued-run.edit") {
+    if (yield* threads.hasReceipt(command.commandId)) {
+      return yield* threads.dispatch(command);
+    }
     const config = yield* ServerConfig.ServerConfig;
     const fileSystem = yield* FileSystem.FileSystem;
     // A stale view can keep a file that another client's edit dropped and deleted.
@@ -324,8 +327,11 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     attachments: command.attachments ?? [],
   }).pipe(Effect.result);
   if (claim._tag === "Failure") {
-    // A retry can lose access to the upload after the first send committed its own copy.
-    if (command.type === "message.dispatch" && (yield* threads.hasReceipt(command.commandId))) {
+    // A retry can lose access to the upload after the first send or edit committed its own copy.
+    if (
+      (command.type === "message.dispatch" || command.type === "queued-run.edit") &&
+      (yield* threads.hasReceipt(command.commandId))
+    ) {
       return yield* threads.dispatch(command);
     }
     return yield* claim.failure;
@@ -375,8 +381,14 @@ class AttachmentSendConflictError extends Schema.TaggedError<AttachmentSendConfl
 const sendToThread = Effect.fn("ThreadMessageIntake.sendToThread")(function* (
   input: ThreadManagement.ThreadManagementSendInput,
 ) {
-  const claimed = yield* AttachmentClaims.claimPendingAttachments(input);
-  return yield* sendClaimedToThread(input, claimed);
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const claim = yield* AttachmentClaims.claimPendingAttachments(input).pipe(Effect.result);
+  if (claim._tag === "Failure") {
+    // A rejected send's retry replays its rejection even after the upload is gone.
+    if (yield* threads.hasReceipt(input.commandId)) return yield* threads.sendToThread(input);
+    return yield* claim.failure;
+  }
+  return yield* sendClaimedToThread(input, claim.success);
 });
 
 export const sendClaimedToThread = Effect.fn("ThreadMessageIntake.sendClaimedToThread")(function* (

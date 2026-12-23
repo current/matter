@@ -15,7 +15,7 @@ import { matterErrorText } from "../../../addons/matterErrorText";
 import { Cancel01Icon, MoreHorizontalIcon, ResolveIcon, RestoreIcon, SendIcon } from "../icons";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
@@ -776,7 +776,7 @@ function CommentThreadCard({
       {thread.askedAt && (
         <p className="px-3 pb-2 text-2xs text-muted-foreground">
           {gt`Sent to the agent`}
-          {` · ${formatRelativeTimeLabel(thread.askedAt, undefined, messages)}`}
+          {` · ${formatRelativeTimeLabel(thread.askedAt, messages)}`}
         </p>
       )}
       {writable && (

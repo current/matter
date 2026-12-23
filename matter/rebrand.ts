@@ -1075,7 +1075,7 @@ export function matterDesktopCopyPlugin() {
           : rebrandTranslationCatalog(code, path);
         return next === code ? null : { code: next, map: null };
       }
-      if (!/\/apps\/desktop\/src\/.*\.ts$/.test(path)) return null;
+      if (!/\/apps\/desktop\/src\/.*\.(?:ts|html)$/.test(path)) return null;
       if (DESKTOP_REBRAND_SKIP_FILE.test(path)) return null;
 
       let working = code;
@@ -1110,7 +1110,7 @@ const SERVER_REBRAND_SOURCE = /\/(apps\/server\/src|packages\/[^/]+\/src)\/.*\.t
 /** Rewrites user-facing copy in server, provider, and contracts bundles at pack time. */
 export function rebrandServerSource(code: string, filePath: string): string {
   let working = code;
-  if (/\/CodexAuthCallbackPage\.ts$/.test(filePath)) {
+  if (/\/codexAuthCallback\.raw\.html$/.test(filePath)) {
     working = working.replace(
       '<div class="brand"><strong>T3</strong> Code</div>',
       '<div class="brand"><strong>Matter</strong></div>',

@@ -149,7 +149,8 @@ export function listenForChatScrollInput(
           consumed ||
           event.isComposing ||
           event.altKey ||
-          event.ctrlKey ||
+          // Browsers scroll to an end for Ctrl+Home and Ctrl+End, as for the bare keys.
+          (event.ctrlKey && event.key !== "Home" && event.key !== "End") ||
           event.metaKey ||
           (event.shiftKey && event.key !== " ") ||
           !isElementOfAnyWindow(event.target) ||

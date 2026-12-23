@@ -1,5 +1,6 @@
 import type {
   EnvironmentId,
+  OrchestrationV2AppThread,
   ProjectId,
   ProviderInstanceId,
   ResolvedMcpServer,
@@ -79,6 +80,10 @@ export interface McpProviderSessionConfig {
   /** Stable cache-prefix system prompt for `"bot"` sessions when resolved on the host. */
   readonly botSystemPrompt?: string;
   readonly botToolPolicy?: BotToolPolicy;
+  /** Recheck gateway routes before deciding whether a live process can serve this turn. */
+  readonly refreshGatewayTools?: (
+    thread: OrchestrationV2AppThread,
+  ) => Effect.Effect<McpProviderSessionConfig | undefined>;
   /** The user's servers and skill switches; absent means none. */
   readonly tools?: McpProviderSessionTools;
   readonly mcpProject?:
