@@ -425,7 +425,12 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
 ];
 
 /** Add-ons that aren't ready to offer to everyone. Settings → Labs can list them. */
-export const MATTER_HELD_BACK_ADDON_IDS: ReadonlyArray<string> = ["grok-bot", "devin-bot", "aside"];
+export const MATTER_HELD_BACK_ADDON_IDS: ReadonlyArray<string> = [
+  "grok-bot",
+  "devin-bot",
+  "aside",
+  "matter-phone",
+];
 
 export function findAddonManifest(id: string): AddonManifest | undefined {
   return MATTER_ADDON_MANIFESTS.find((manifest) => manifest.id === id);
