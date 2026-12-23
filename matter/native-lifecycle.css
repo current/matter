@@ -45,10 +45,6 @@ html[data-matter-native] [data-matter-resource-tile] {
   border-radius: 0;
   background: transparent;
 }
-/* Its Open button is native-mac.css's push button, borderless. */
-html[data-matter-native] [data-v2-item-type="thread_created"] [data-slot="button"] {
-  border: 0;
-}
 
 /* ======================================================================================
    Superseded attempt: folded like the turn fold

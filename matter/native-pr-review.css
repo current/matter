@@ -250,7 +250,7 @@ html[data-matter-native]
   color: var(--mk-danger);
 }
 /* Fix sits on the status words' 12px inset, not the card's 4px. */
-html[data-matter-native] [data-matter-pr-check] > [data-matter-pr-push] {
+html[data-matter-native] [data-matter-pr-check] > [data-slot="button"] {
   margin-inline-end: 8px;
 }
 

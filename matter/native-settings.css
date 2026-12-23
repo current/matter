@@ -407,19 +407,6 @@ html[data-matter-native] [data-mla-settings] section[id^="keybindings-"] [data-k
   width: 9rem;
 }
 
-/* A destructive action in a settings row (Remove, Revoke others) takes the rows' push button size
-   (native-mac.css), so a Remove sits level with Add folder; item rows keep their buttons' size. */
-html[data-matter-native]
-  [data-mla-settings]
-  :is([data-slot="settings-row"], [data-settings-scroll-target])
-  [data-slot="button"][data-variant="destructive-outline"]:not([data-size]) {
-  height: 28px;
-  min-height: 28px;
-  gap: 6px;
-  padding-inline: 10px;
-  font-size: 13px;
-}
-
 /* ======================================================================================
    Environments, Sharing & access
    ====================================================================================== */
@@ -579,10 +566,7 @@ html[data-matter-native]
   [data-mla-settings]
   section
   > [data-settings-scroll-target]
-  :is([data-variant="ghost"], [data-variant="ghost-muted"]):not(
-    [data-size],
-    [data-mns-push]
-  ):last-child {
+  :is([data-variant="ghost"], [data-variant="ghost-muted"]):not([data-size]):last-child {
   margin-inline-end: -8px;
 }
 
@@ -683,27 +667,6 @@ html[data-matter-native]
 /* A Button rendered as a Menu or Dialog trigger carries the trigger's data-slot, so the settings
    rows' button rules (native-mac.css) miss it. It takes the same 13px button; a menu trigger reads
    as the row's other pop-ups (Thread details' count), with their regular weight and small chevron. */
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-row"]
-  :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"] {
-  height: 28px;
-  min-height: 28px;
-  gap: 6px;
-  padding-inline: 10px;
-  border-color: transparent;
-  border-radius: 6px;
-  background: var(--mla-button);
-  font-size: 13px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-row"]
-  :is([data-slot="menu-trigger"], [data-slot="dialog-trigger"])[data-variant="outline"]:not(
-    :focus-visible
-  ) {
-  box-shadow: var(--mla-button-ring);
-}
 html[data-matter-native]
   [data-mla-settings]
   [data-slot="settings-row"]

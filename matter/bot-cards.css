@@ -39,7 +39,7 @@
     0 1px 1.5px rgb(20 22 30 / 9%)
   );
   --mbc-accent: var(--mla-accent-fill, var(--mk-accent, var(--primary)));
-  --mbc-danger: var(--mla-danger-fill, var(--destructive));
+  --mbc-danger: var(--mk-btn-danger, var(--destructive));
 }
 
 [data-matter-bot-card] {

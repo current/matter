@@ -567,20 +567,3 @@ html[data-matter-native] [data-matter-tunnel-limit] [data-slot="alert-icon"] {
   align-self: flex-start;
   height: 1lh;
 }
-
-/* ======================================================================================
-   Push buttons: a row's action in these lists is native-mac.css's push button
-   ====================================================================================== */
-
-html[data-matter-native]
-  :is(
-    [data-matter-device-list] [data-variant="outline"],
-    [data-matter-permission-checklist] [data-slot="button"]
-  ) {
-  gap: 5px;
-  padding-inline: 11px;
-}
-html[data-matter-native] [data-matter-device-list] [data-variant="outline"][data-size^="icon"] {
-  width: 24px;
-  padding-inline: 0;
-}

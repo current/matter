@@ -189,7 +189,7 @@ html[data-matter-native] [data-matter-child-approval] [data-approval-detail] {
   line-height: 18px;
 }
 
-/* native-mac.css draws the push buttons; a child card has no status text to sit beside. */
+/* kit-buttons.css draws the push buttons; a child card has no status text to sit beside. */
 html[data-matter-native] [data-matter-child-approval-actions] {
   justify-content: flex-end;
   gap: 8px;

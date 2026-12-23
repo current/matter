@@ -2,7 +2,7 @@
    chat (ProviderSubagentBar), scoped under html[data-matter-native]. It reads like that subagent's
    row in its parent's timeline: the provider glyph in colour while it works and gray once it
    settles, "model · effort", and its state as the kit's status pill (the hover card's tones). Its
-   actions are the shared push button (native-mac.css, Push buttons). The status word carries
+   actions are the shared push button (kit-buttons.css). The status word carries
    data-matter-status, which is what tells this bar from a linked thread's read-only bar. */
 
 /* The push buttons' 12px from the bar's top and bottom (48 - 24) is their inset from its end too,

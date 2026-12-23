@@ -449,12 +449,6 @@ html[data-matter-native] [data-matter-bg-command] {
   line-height: 1.5;
 }
 
-/* Open subagent is native-mac.css's push button, as tight as native-pages-account.css's list
-   actions. */
-html[data-matter-native] [data-matter-bg-task] [data-slot="button"] {
-  padding-inline: 11px;
-}
-
 /* ======================================================================================
    Usage access: a macOS permission alert
    ====================================================================================== */
