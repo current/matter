@@ -6,11 +6,11 @@ import {
   useLocalStorage,
 } from "./hooks/useLocalStorage";
 
-export const MATTER_PANEL_ANIMATIONS_STORAGE_KEY = "mattr:panel-animations:v1";
+const MATTER_PANEL_ANIMATIONS_STORAGE_KEY = "mattr:panel-animations:v1";
 
 export const DEFAULT_MATTER_PANEL_ANIMATIONS = true;
 
-export function readMatterPanelAnimations(): boolean {
+function readMatterPanelAnimations(): boolean {
   return readLocalStorageValue(
     MATTER_PANEL_ANIMATIONS_STORAGE_KEY,
     DEFAULT_MATTER_PANEL_ANIMATIONS,
@@ -18,7 +18,7 @@ export function readMatterPanelAnimations(): boolean {
   );
 }
 
-export function applyMatterPanelAnimations(root: HTMLElement, enabled: boolean): void {
+function applyMatterPanelAnimations(root: HTMLElement, enabled: boolean): void {
   if (enabled) {
     delete root.dataset.matterPanelAnimations;
   } else {
@@ -26,6 +26,7 @@ export function applyMatterPanelAnimations(root: HTMLElement, enabled: boolean):
   }
 }
 
+/** @public Called from the line `matter/shell.ts` adds to `main.tsx`. */
 export function startMatterPanelAnimations(): () => void {
   const sync = () => {
     applyMatterPanelAnimations(document.documentElement, readMatterPanelAnimations());

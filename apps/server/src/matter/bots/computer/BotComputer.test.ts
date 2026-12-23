@@ -451,7 +451,14 @@ it.effect("keeps apps under the human lease and requires explicit sleep confirma
     const { start, withBrowser, store } = yield* setup;
     using _host = vi
       .spyOn(store, "hostStatus")
-      .mockReturnValue(Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }));
+      .mockReturnValue(
+        Effect.succeed({
+          desktop: "installed",
+          desktopApps: true,
+          writable: true,
+          newBotsCheckInDaily: false,
+        }),
+      );
     const browser = yield* withBrowser("Paper");
     const live = desktop();
     using _launch = vi.spyOn(Desktop, "launchBotDesktop").mockResolvedValue(live);
@@ -516,7 +523,12 @@ it.effect(
       using _host = vi
         .spyOn(store, "hostStatus")
         .mockReturnValue(
-          Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+          Effect.succeed({
+            desktop: "installed",
+            desktopApps: true,
+            writable: true,
+            newBotsCheckInDaily: false,
+          }),
         );
       const computer = yield* start;
       const first = yield* withBrowser("Fern");
@@ -617,7 +629,12 @@ it.effect(
       using _host = vi
         .spyOn(store, "hostStatus")
         .mockReturnValue(
-          Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+          Effect.succeed({
+            desktop: "installed",
+            desktopApps: true,
+            writable: true,
+            newBotsCheckInDaily: false,
+          }),
         );
       yield* enable;
       const bot = yield* prepare("Coast");
@@ -686,7 +703,12 @@ it.effect(
       using _host = vi
         .spyOn(store, "hostStatus")
         .mockReturnValue(
-          Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+          Effect.succeed({
+            desktop: "installed",
+            desktopApps: true,
+            writable: true,
+            newBotsCheckInDaily: false,
+          }),
         );
       expect((yield* request(capability)).status).toBe(404);
       yield* enable;
@@ -732,13 +754,20 @@ it.effect(
       yield* enable;
       using host = vi
         .spyOn(store, "hostStatus")
-        .mockReturnValue(Effect.succeed({ desktop: "incomplete", writable: true }));
+        .mockReturnValue(
+          Effect.succeed({ desktop: "incomplete", writable: true, newBotsCheckInDaily: false }),
+        );
       expect((yield* request(capability)).body).toEqual({ available: false });
       const target = yield* prepare("Target");
       const path = movePath(target.id);
       expect((yield* request(path)).status).toBe(403);
       host.mockReturnValue(
-        Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+        Effect.succeed({
+          desktop: "installed",
+          desktopApps: true,
+          writable: true,
+          newBotsCheckInDaily: false,
+        }),
       );
       for (const scope of ["", ...session.scopes]) {
         for (const [route, body] of [
@@ -779,7 +808,14 @@ it.effect("does not publish an upload if the target is enabled while staging the
     const { request, prepare, store, enable } = yield* moveSetup;
     using _host = vi
       .spyOn(store, "hostStatus")
-      .mockReturnValue(Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }));
+      .mockReturnValue(
+        Effect.succeed({
+          desktop: "installed",
+          desktopApps: true,
+          writable: true,
+          newBotsCheckInDaily: false,
+        }),
+      );
     yield* enable;
     const target = yield* prepare("Stage");
     const path = movePath(target.id);
@@ -809,7 +845,14 @@ it.effect("withholds a downloaded document if the operator is revoked during the
     const { request, prepare, store, enable, revoke } = yield* moveSetup;
     using _host = vi
       .spyOn(store, "hostStatus")
-      .mockReturnValue(Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }));
+      .mockReturnValue(
+        Effect.succeed({
+          desktop: "installed",
+          desktopApps: true,
+          writable: true,
+          newBotsCheckInDaily: false,
+        }),
+      );
     yield* enable;
     const path = movePath((yield* prepare("Stage")).id);
     expect((yield* request(path + "/upload", report)).status).toBe(201);
