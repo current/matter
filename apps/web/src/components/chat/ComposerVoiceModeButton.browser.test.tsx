@@ -9,6 +9,7 @@ import {
   resetVoiceAssistantStoreForTests,
   setVoiceModeOpen,
 } from "../../island/voiceAssistantStore";
+import { glideOnComposer } from "../../island/voiceOrb/voiceOrbGlide";
 import { VoiceOrbOverlay } from "../../island/voiceOrb/VoiceOrbOverlay";
 import { act, render } from "../../../test/render";
 
@@ -149,4 +150,28 @@ it("keeps tracked work independent of speech and reveals the matching approval i
   await screen.getByText("Review").click();
   await expect.element(screen.getByRole("button", { name: "Deploy request" })).toHaveFocus();
   expect(screen.router?.state.location.pathname).toBe("/mac/task");
+});
+
+it("glides the orb to its new place when the composer takes a card, and leaves its room alone", async () => {
+  using cleanup = new DisposableStack();
+  const stack = document.createElement("div");
+  stack.style.cssText = "position:fixed;bottom:0;left:0;width:200px";
+  stack.innerHTML = `<div><div style="height:80px"></div></div><div style="height:100px"></div>`;
+  document.body.append(stack);
+  cleanup.defer(() => stack.remove());
+  const [room, composer] = stack.children as unknown as [HTMLElement, HTMLElement];
+  const orb = room.firstElementChild!;
+  cleanup.defer(glideOnComposer(orb, composer));
+  const top = () => orb.getBoundingClientRect().top;
+  const rested = top();
+
+  composer.style.height = "300px";
+  await vi.waitFor(() => expect(orb.getAnimations()).toHaveLength(1));
+  expect(room.getBoundingClientRect().top).toBeCloseTo(rested - 200, 0);
+  const [glide] = orb.getAnimations();
+  glide!.pause();
+  glide!.currentTime = 0;
+  expect(top()).toBeCloseTo(rested, 0);
+  glide!.finish();
+  expect(top()).toBeCloseTo(rested - 200, 0);
 });

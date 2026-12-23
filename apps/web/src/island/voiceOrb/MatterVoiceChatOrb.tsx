@@ -37,6 +37,7 @@ import { VoiceOrb } from "./VoiceOrb";
 import { PAUSED_ORB } from "./VoiceOrbOverlay";
 import { ORB_FADE_MS, usePrefersReducedMotion } from "./voiceComposer";
 import { chatRunsUnderOrb, dockTimeline } from "./voiceOrbDock";
+import { glideOnComposer } from "./voiceOrbGlide";
 
 function VoiceWorkRows() {
   const gt = useGT();
@@ -250,6 +251,7 @@ function VoiceChatOrb(props: {
     voiceThreadRelay(state.sessionOpen ? scoped : null) !== null ||
     label !== presenceLabel ||
     presence === "starting" ||
+    view.state === "approval" ||
     view.muted ||
     (view.mode === "ptt" && view.state === "listening");
   const orbAction =
@@ -289,6 +291,12 @@ function VoiceChatOrb(props: {
         : orbButton;
     target?.focus({ preventScroll: true });
   }, [refocus, root]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the orb's DOM box when the composer under it resizes
+  useLayoutEffect(() => {
+    const composer = root?.closest("[data-matter-voice-orb-slot]")?.nextElementSibling;
+    const orb = root?.firstElementChild;
+    return composer && orb ? glideOnComposer(orb, composer) : undefined;
+  }, [root]);
   const { onDockedChange } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- docking follows the timeline's scroll position in the DOM, and the chat's pill must step aside before the docked line paints
   useLayoutEffect(() => {

@@ -71,6 +71,17 @@ describe("workspace area focus", () => {
     expect(document.activeElement).toBe(panel.button);
   });
 
+  it("gives a card in the composer the keyboard, not the voice orb above it", () => {
+    using fixture = setup();
+    const { element, button } = fixture.area("composer", 0);
+    element.insertAdjacentHTML(
+      "afterbegin",
+      "<div data-matter-voice-orb-slot><button>Pause listening</button></div>",
+    );
+    expect(fixture.controller.focus("composer")).toBe(true);
+    expect(button).toHaveFocus();
+  });
+
   it("returns to an editor whose shadow root belongs to a pop-out's window", () => {
     using fixture = setup();
     const composer = fixture.area("composer", 2);
