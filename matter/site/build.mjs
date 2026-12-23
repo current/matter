@@ -24,6 +24,20 @@ const [geist] = NodeFS.globSync(
 );
 if (!geist) throw new Error("Geist is missing. Run `vp i` in the repository first.");
 
+/** /privacy and /terms, whose words live beside the sharing service. One with no file yet is left
+ * out, links included. */
+const TEXTS = [
+  { name: "privacy", title: "Privacy" },
+  { name: "terms", title: "Terms" },
+].flatMap((text) => {
+  const file = NodePath.join(
+    process.env.MATTER_LEGAL ?? NodePath.join(root, "infra/share/legal"),
+    `${text.name}.md`,
+  );
+  return NodeFS.existsSync(file) ? [{ ...text, markdown: NodeFS.readFileSync(file, "utf8") }] : [];
+});
+const texts = TEXTS.map(({ name, title }) => `<a href="/${name}">${title}</a>`).join("\n");
+
 const mark = `<svg viewBox="${MATTER_MARK_VIEW_BOX}" width="23" height="25" aria-hidden="true"><path fill="currentColor" d="${MATTER_MARK_PATH}"/></svg>`;
 const install = `<button class="command" type="button"><code>${COMMAND.replace("--cask", "<i>--cask</i>")}</code><span aria-live="polite">Copy</span></button>`;
 
@@ -72,6 +86,8 @@ const piece = (name) =>
 
 function fill(source) {
   return source
+    .replaceAll(/\{\{include:([^}]+)\}\}/g, (_, name) => fill(read("src", name).toString()))
+    .replaceAll("{{texts}}", texts)
     .replaceAll(/\{\{asset:([^}]+)\}\}/g, (_, name) => asset(name))
     .replaceAll(/\{\{picture:([^|}]+)\|([^}]+)\}\}/g, (_, name, alt) => picture(name, alt))
     .replaceAll(/\{\{piece:([\w-]+)\}\}/g, (_, name) => piece(name))
@@ -99,6 +115,32 @@ NodeFS.mkdirSync(NodePath.join(dist, "assets"), { recursive: true });
 NodeFS.cpSync(NodePath.join(here, "public"), dist, { recursive: true });
 for (const file of ["index.html", "404.html"])
   NodeFS.writeFileSync(NodePath.join(dist, file), page(read("src", file).toString(), "site.css"));
+
+if (TEXTS.length > 0) {
+  const [marked] = NodeFS.globSync(
+    "node_modules/.pnpm/marked@*/node_modules/marked/lib/marked.esm.js",
+    { cwd: root },
+  )
+    .toSorted((a, b) => a.localeCompare(b, "en", { numeric: true }))
+    .toReversed();
+  const { parse } = await import(NodePath.join(root, marked));
+  for (const { name, title, markdown } of TEXTS)
+    NodeFS.writeFileSync(
+      NodePath.join(dist, `${name}.html`),
+      page(read("src/text.html").toString(), "site.css")
+        .replaceAll("{{name}}", name)
+        .replaceAll("{{title}}", title)
+        .replace("{{text}}", () => parse(markdown)),
+    );
+  const map = NodePath.join(dist, "sitemap.xml");
+  NodeFS.writeFileSync(
+    map,
+    NodeFS.readFileSync(map, "utf8").replace(
+      "</urlset>",
+      `${TEXTS.map(({ name }) => `  <url><loc>https://matter.pm/${name}</loc></url>\n`).join("")}</urlset>`,
+    ),
+  );
+}
 
 // The two directions not picked, at ?v=b and ?v=c. Delete drafts/, this block and the two lines
 // in src/site.js that read `v` once one is chosen.
@@ -141,10 +183,10 @@ if (process.argv.includes("--serve")) {
   const port = Number(process.env.PORT ?? 4173);
   NodeHttp.createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
-    const wanted = NodePath.join(
-      dist,
-      NodePath.normalize(pathname === "/" ? "/index.html" : pathname),
-    );
+    const named = pathname === "/" ? "/index.html" : pathname;
+    // The host serves /privacy from privacy.html.
+    const asked = NodePath.extname(named) === "" ? `${named}.html` : named;
+    const wanted = NodePath.join(dist, NodePath.normalize(asked));
     const found = NodeFS.existsSync(wanted) && NodeFS.statSync(wanted).isFile();
     const file = found ? wanted : NodePath.join(dist, "404.html");
     for (const [path, lines] of rules())
