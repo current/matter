@@ -49,6 +49,18 @@ export interface BotLandingRow {
   readonly kind: "reply" | "typing" | "other";
 }
 
+/** A timeline row's part in a landing: a line sent through the bot's message tool is a reply too. */
+export function botLandingKind(row: {
+  readonly kind: string;
+  readonly message?: { readonly role: string };
+}): BotLandingRow["kind"] {
+  if (row.kind === "working") return "typing";
+  return row.kind === "sent-message" ||
+    (row.kind === "message" && row.message?.role === "assistant")
+    ? "reply"
+    : "other";
+}
+
 export interface BotLandingChange {
   /** Replies that arrived while their run was being watched, in order. */
   readonly arrived: readonly string[];

@@ -6,6 +6,7 @@ import {
   botLandingBlockDelayMs,
   botLandingChange,
   botLandingEnd,
+  botLandingKind,
   type BotLandingRow,
 } from "./botLanding.ts";
 
@@ -21,6 +22,31 @@ describe("botLandingChange", () => {
       typingLeft: false,
       typingEntered: false,
     });
+  });
+
+  it("lands each line a bot sends through its message tool, and the reply after them", () => {
+    const row = (id: string, kind: string, role?: string): BotLandingRow => ({
+      id,
+      kind: botLandingKind({ kind, ...(role ? { message: { role } } : {}) }),
+    });
+    const [asked, first, second, answer, working] = [
+      row("u1", "message", "user"),
+      row("tell-1", "sent-message"),
+      row("tell-2", "sent-message"),
+      row("a1", "message", "assistant"),
+      row("working", "working"),
+    ] as const;
+    const commits = [
+      [asked, working],
+      [asked, first, working],
+      [asked, first, second, working],
+      [asked, first, second, answer, working],
+    ];
+    expect(
+      commits.slice(1).map((after, index) => botLandingChange(commits[index]!, after).arrived),
+    ).toEqual([["tell-1"], ["tell-2"], ["a1"]]);
+    // Opening the chat on those same rows still moves nothing.
+    expect(botLandingChange([], commits[3]!).arrived).toEqual([]);
   });
 
   it("reports the reply and the run's end when they arrive together", () => {

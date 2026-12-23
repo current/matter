@@ -60,6 +60,30 @@ const tool = (kind, title, output = "", { runMs = 60, afterMs = 60 } = {}) => {
   ];
 };
 
+/** A line a bot sends before it is done, through the tool its prompt names for that. */
+const tell = (message, { runMs = 60, afterMs = 60 } = {}) => {
+  const toolCallId = `tool-${++toolId}`;
+  const call = {
+    toolCallId,
+    title: "matter_bot_message_user",
+    rawInput: { server: "t3-code", tool: "matter_bot_message_user", message },
+    _meta: { is_mcp_tool_call: true },
+  };
+  return [
+    frame({ sessionUpdate: "tool_call", ...call, status: "in_progress" }, undefined, afterMs),
+    frame(
+      {
+        sessionUpdate: "tool_call_update",
+        ...call,
+        status: "completed",
+        rawOutput: { sentMessage: message, message: "Shown in your chat." },
+      },
+      undefined,
+      runMs,
+    ),
+  ];
+};
+
 /** Steps a live run repeats for about 25 minutes, so a served app still has one running. */
 const LIVE_STEPS = [
   ["read", "Read src/release/checklist.ts"],
@@ -331,14 +355,19 @@ const LANDING_LONG =
   "Three things came in overnight:\n\n- **Ada** wants the 2.4 notes by noon\n- The build on Linux went green at 6:12\n- Support asked whether sizes carry over\n\n```sh\nvp run build --target linux\n```\n\nI answered support already. The notes are the only thing that needs you.";
 const LANDING_SHORT = "Nothing new since this morning. Inbox is clear.";
 // Each send lands a reply and ends the run 110 ms later, the way a bot's turn usually ends: by
-// turns an interim line and a streamed long reply, then a short one. Repeats for a served app.
+// turns two lines sent through the bot's own tool, one written as text and a streamed long reply,
+// then a short one. Repeats for a served app.
 const nova = recordingEndingAfter(
   110,
   [say("Ready when you are.")],
   ...Array.from({ length: 12 }, () => [
     [
+      think("Thinking it through before I look."),
+      tell("I'll check your mail for what came in overnight.", { afterMs: 1_300 }),
       tool("search", "Checking Gmail", "3 new", { runMs: 1_300 }),
-      say("Looking now."),
+      tell("Three new ones. Reading them now."),
+      tool("read", "Read inbox/ada.md", "ok", { runMs: 1_300 }),
+      say("Looking at the build too."),
       tool("read", "Read inbox/overnight.md", "ok", { runMs: 1_300 }),
       stream(LANDING_LONG),
     ],

@@ -1,4 +1,8 @@
-import { botLandingChange, type BotLandingRow } from "@t3tools/client-runtime/matter/bot-landing";
+import {
+  botLandingChange,
+  botLandingKind,
+  type BotLandingRow,
+} from "@t3tools/client-runtime/matter/bot-landing";
 import { use, useLayoutEffect, useRef, useState } from "react";
 
 import type { TimelineEntry } from "../../../../session-logic";
@@ -17,12 +21,7 @@ import {
 
 const landingRow = (row: MessagesTimelineRow): BotLandingRow => ({
   id: row.id,
-  kind:
-    row.kind === "working"
-      ? "typing"
-      : row.kind === "message" && row.message.role === "assistant"
-        ? "reply"
-        : "other",
+  kind: botLandingKind(row),
 });
 
 /** Plays a watched reply's landing and its run's end; opening, paging and syncs move nothing. */
