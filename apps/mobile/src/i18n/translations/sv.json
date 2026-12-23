@@ -17922,6 +17922,7 @@
   "223e1a7f295319dc": "Kantglöd",
   "b7820586fa60bf27": "Siri-våg",
   "49a747f8b8f19cfa": "Vad röstläget visar när du talar. Indikatorn rör sig med din röst och svaret och står still med Minska rörelse.",
+  "95d1fefd952cec4a": "Röstläget kräver tre nycklar: ElevenLabs, Deepgram och OpenRouter. Lägg till dem i Matter på datorn under Inställningar, Röst. Det tar ungefär 5 minuter. Knappen visas här efter konfigurationen.",
   "d349b00803808aff": ["Det gick inte att läsa in rösterna från ", ["machine"], "."],
   "d4d5d17a63172b05": ["Det gick inte att spara rösten på ", ["machine"], ". Försök igen."],
   "46706fb0dfa30f5d": [

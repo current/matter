@@ -18069,6 +18069,7 @@
   "223e1a7f295319dc": "Glow Edge",
   "b7820586fa60bf27": "Onda da Siri",
   "49a747f8b8f19cfa": "Cada visual se move com sua voz e a resposta, e ainda mantém o movimento reduzido.",
+  "95d1fefd952cec4a": "O modo de voz precisa de três chaves: ElevenLabs, Deepgram e OpenRouter. Adicione-as no Matter no seu computador, em Configurações, Voz. Leva cerca de 5 minutos. O botão aparece aqui após a configuração.",
   "d349b00803808aff": ["Não foi possível carregar as vozes de ", ["machine"], "."],
   "d4d5d17a63172b05": ["Não foi possível salvar a voz em ", ["machine"], ". Tente novamente."],
   "46706fb0dfa30f5d": [

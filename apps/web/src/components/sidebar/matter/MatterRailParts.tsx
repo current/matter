@@ -25,6 +25,7 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
 import { useNowMinute } from "../../../hooks/useNowMinute";
+import { useVoiceModeReady } from "../../../island/useVoiceModeReady";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { attachPresenceMotion, useMatterPresence } from "../../../lib/matterPresence";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
@@ -189,7 +190,8 @@ export function MatterBrandMenu({
   const gt = useGT();
   const navigate = useNavigate();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
-  const voiceEnabled = useIsAddonEnabled("voice-assistant");
+  const voiceModeReady = useVoiceModeReady();
+  const voiceEnabled = useIsAddonEnabled("voice-assistant") && voiceModeReady;
   const host = useHostStatus();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const go = (to: () => void) => {

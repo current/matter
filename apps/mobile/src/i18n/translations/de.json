@@ -18152,6 +18152,7 @@
   "223e1a7f295319dc": "Randleuchten",
   "b7820586fa60bf27": "Siri-Welle",
   "49a747f8b8f19cfa": "Anzeige des Sprachmodus beim Sprechen. Die Darstellung bewegt sich mit Ihrer Stimme und der Antwort. Mit „Bewegung reduzieren“ bleibt sie still.",
+  "95d1fefd952cec4a": "Der Sprachmodus benötigt drei Schlüssel: ElevenLabs, Deepgram und OpenRouter. Füge sie in Matter auf deinem Computer unter Einstellungen, Sprache hinzu. Das dauert etwa 5 Minuten. Die Schaltfläche erscheint nach der Einrichtung hier.",
   "d349b00803808aff": ["Die Stimmen von ", ["machine"], " konnten nicht geladen werden."],
   "d4d5d17a63172b05": [
     "Die Stimme konnte auf ",

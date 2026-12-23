@@ -1,8 +1,11 @@
+import { voiceModeKeys, type VoiceModeKeys } from "@t3tools/client-runtime/matter/voice-runtime";
+import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { isMacPlatform } from "../lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { RadioIcon, Volume2Icon } from "lucide-react";
+import { ExternalLinkIcon, RadioIcon, Volume2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -28,10 +31,13 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
-import { usePrimaryEnvironmentId } from "../state/environments";
+import { ensureLocalApi } from "../localApi";
+import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
-import { usePreparedConnection } from "../state/session";
+import { useEnvironmentScope, usePreparedConnection } from "../state/session";
+import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
 import { SiriWaveVisual } from "./SiriWave";
+import { useVoiceModeReady, VOICE_CREDENTIALS_CHANGED_EVENT } from "./useVoiceModeReady";
 import {
   ELEVENLABS_VOICE_ID_PATTERN,
   getIslandSettings,
@@ -202,7 +208,29 @@ const ELEVENLABS_VOICE_OPTIONS: ReadonlyArray<{
 
 const DEFAULT_VOICE_SENTINEL = "__default__";
 
-type CredentialProvider = "deepgram" | "elevenlabs";
+type CredentialProvider = "deepgram" | "elevenlabs" | "openrouter";
+
+const NO_VOICE_KEYS: VoiceModeKeys = { deepgram: false, elevenlabs: false, llm: false };
+
+const KEY_PAGES: Record<CredentialProvider, string> = {
+  elevenlabs: "https://elevenlabs.io/app/settings/api-keys",
+  deepgram: "https://console.deepgram.com/",
+  openrouter: "https://openrouter.ai/settings/keys",
+};
+
+function GetKeyButton({ provider }: { readonly provider: CredentialProvider }) {
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant="ghost"
+      onClick={() => void ensureLocalApi().shell.openExternal(KEY_PAGES[provider])}
+    >
+      <T>Get a key</T>
+      <ExternalLinkIcon className="size-3.5" />
+    </Button>
+  );
+}
 
 function CredentialStatusBadge({ configured }: { readonly configured: boolean }) {
   return configured ? (
@@ -383,8 +411,22 @@ export function VoiceAssistantSettingsSections() {
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
   const matterConfig = useMatterApiConfig(targetEnvironmentId);
 
-  const [deepgramAvailable, setDeepgramAvailable] = useState(false);
-  const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
+  const canManageOpenRouter = useEnvironmentScope(targetEnvironmentId, AuthSettingsWriteScope);
+  const hasOpenRouterKey = Boolean(
+    useEnvironment(targetEnvironmentId)?.serverConfig?.settings?.cloudSpeechCredentials?.openrouter,
+  );
+  const voiceModeReady = useVoiceModeReady();
+
+  // Null until the server answers, so a machine that has its keys never flashes as unset.
+  const [savedKeys, setSavedKeys] = useState<VoiceModeKeys | null>(null);
+  const {
+    deepgram: deepgramAvailable,
+    elevenlabs: elevenlabsAvailable,
+    llm: llmAvailable,
+  } = savedKeys ?? NO_VOICE_KEYS;
+  const canOpenVoiceMode =
+    voiceModeReady || (deepgramAvailable && elevenlabsAvailable && llmAvailable);
+  const keyInputs = useRef<Partial<Record<CredentialProvider, HTMLInputElement | null>>>({});
   const voiceList = useMatterVoiceList(
     matterConfig,
     va.elevenlabsCustomVoiceId || null,
@@ -393,6 +435,7 @@ export function VoiceAssistantSettingsSections() {
   const [voiceLibraryOpen, setVoiceLibraryOpen] = useState(false);
   const [deepgramKeyInput, setDeepgramKeyInput] = useState("");
   const [elevenlabsKeyInput, setElevenlabsKeyInput] = useState("");
+  const [openRouterKeyInput, setOpenRouterKeyInput] = useState("");
   const [customVoiceInput, setCustomVoiceInput] = useState("");
   const [savingKey, setSavingKey] = useState<CredentialProvider | null>(null);
   const [testingVoice, setTestingVoice] = useState(false);
@@ -410,8 +453,7 @@ export function VoiceAssistantSettingsSections() {
     void fetchVoiceTtsInfo(api)
       .then((info) => {
         if (!info || disposed) return;
-        setDeepgramAvailable(info.deepgramAvailable === true);
-        setElevenlabsAvailable(info.elevenlabsAvailable === true);
+        setSavedKeys(voiceModeKeys(info));
         // The phone may have picked the voice on the server; adopt it so the next sync from
         // here doesn't put back the old one.
         const server = info.preferences;
@@ -457,7 +499,7 @@ export function VoiceAssistantSettingsSections() {
     );
   };
 
-  const handleSaveKey = async (provider: CredentialProvider, nextKey: string) => {
+  const handleSaveKey = async (provider: "deepgram" | "elevenlabs", nextKey: string) => {
     setSavingKey(provider);
     setCredentialFeedback(null);
     const result = await postVoiceCredentials(
@@ -477,14 +519,17 @@ export function VoiceAssistantSettingsSections() {
       });
       return;
     }
-    setDeepgramAvailable(result.status.deepgramAvailable);
-    setElevenlabsAvailable(result.status.elevenlabsConfigured === true);
+    setSavedKeys({
+      deepgram: result.status.deepgramAvailable,
+      elevenlabs: result.status.elevenlabsConfigured === true,
+      llm: llmAvailable,
+    });
     if (provider === "elevenlabs") {
       setElevenlabsKeyInput("");
     } else {
       setDeepgramKeyInput("");
     }
-    window.dispatchEvent(new Event("mattr:voice-credentials-changed"));
+    window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
     const stillConfigured =
       provider === "elevenlabs"
         ? result.status.elevenlabsConfigured === true
@@ -501,6 +546,39 @@ export function VoiceAssistantSettingsSections() {
             ? gt`ElevenLabs API key removed.`
             : gt`Deepgram API key removed.`,
     });
+  };
+
+  // OpenRouter's key is the machine's own cloud speech key, so dictation and read aloud share it.
+  const handleSaveOpenRouterKey = async (nextKey: string) => {
+    if (!prepared) return;
+    setSavingKey("openrouter");
+    setCredentialFeedback(null);
+    const key = nextKey.trim() || null;
+    try {
+      await runEnvironmentSpeech(setCloudSpeechKey(prepared, "openrouter", key));
+      const info = await fetchVoiceTtsInfo(buildVoiceApiConfig(prepared, window.location.origin));
+      if (info) setSavedKeys(voiceModeKeys(info));
+      setOpenRouterKeyInput("");
+      window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
+      setCredentialFeedback({
+        kind: "ok",
+        text: key ? gt`OpenRouter API key saved.` : gt`OpenRouter API key removed.`,
+      });
+    } catch {
+      setCredentialFeedback({ kind: "error", text: gt`Could not save the OpenRouter API key.` });
+    }
+    setSavingKey(null);
+  };
+
+  const showFirstMissingKey = () => {
+    const missing = !elevenlabsAvailable
+      ? "elevenlabs"
+      : !deepgramAvailable
+        ? "deepgram"
+        : "openrouter";
+    const input = keyInputs.current[missing];
+    input?.scrollIntoView({ block: "center" });
+    input?.focus({ preventScroll: true });
   };
 
   const handleUseCustomVoice = () => {
@@ -635,21 +713,34 @@ export function VoiceAssistantSettingsSections() {
   return (
     <>
       <SettingsSection id="matter-voice-assistant" title={gt`Voice Assistant & Voice Mode`}>
-        <SettingsRow
-          title={gt`Hands-Free Voice Mode`}
-          description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
-          control={
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setVoiceModeOpen(true)}
-            >
-              <RadioIcon className="size-3.5" />
-              <T>Open Voice Mode</T>
-            </Button>
-          }
-        />
+        {canOpenVoiceMode || savedKeys === null ? (
+          <SettingsRow
+            title={gt`Hands-Free Voice Mode`}
+            description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
+            control={
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={!canOpenVoiceMode}
+                onClick={() => setVoiceModeOpen(true)}
+              >
+                <RadioIcon className="size-3.5" />
+                <T>Open Voice Mode</T>
+              </Button>
+            }
+          />
+        ) : (
+          <SettingsRow
+            title={gt`Voice Mode`}
+            description={gt`Needs three keys: ElevenLabs, Deepgram and OpenRouter. Takes about 5 minutes. The button appears in your chats after setup.`}
+            control={
+              <Button type="button" size="xs" variant="outline" onClick={showFirstMissingKey}>
+                {gt({ context: "verb, goes to the first missing Voice Mode key" })`Set up`}
+              </Button>
+            }
+          />
+        )}
 
         <SettingsRow
           title={gt`Voice Mode visual`}
@@ -1154,6 +1245,9 @@ export function VoiceAssistantSettingsSections() {
               type="password"
               size="sm"
               className="max-w-xs flex-1"
+              ref={(input) => {
+                keyInputs.current.elevenlabs = input;
+              }}
               value={elevenlabsKeyInput}
               onChange={(event) => setElevenlabsKeyInput(event.target.value)}
               placeholder={
@@ -1183,6 +1277,8 @@ export function VoiceAssistantSettingsSections() {
               >
                 <T>Clear</T>
               </Button>
+            ) : savedKeys ? (
+              <GetKeyButton provider="elevenlabs" />
             ) : null}
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">
@@ -1207,6 +1303,9 @@ export function VoiceAssistantSettingsSections() {
               type="password"
               size="sm"
               className="max-w-xs flex-1"
+              ref={(input) => {
+                keyInputs.current.deepgram = input;
+              }}
               value={deepgramKeyInput}
               onChange={(event) => setDeepgramKeyInput(event.target.value)}
               placeholder={
@@ -1236,6 +1335,63 @@ export function VoiceAssistantSettingsSections() {
               >
                 <T>Clear</T>
               </Button>
+            ) : savedKeys ? (
+              <GetKeyButton provider="deepgram" />
+            ) : null}
+          </div>
+        </SettingsRow>
+
+        <SettingsRow
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span>{gt`OpenRouter API key`}</span>
+              <CredentialStatusBadge configured={llmAvailable} />
+            </span>
+          }
+          description={gt`Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.`}
+        >
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Input
+              type="password"
+              size="sm"
+              className="max-w-xs flex-1"
+              ref={(input) => {
+                keyInputs.current.openrouter = input;
+              }}
+              value={openRouterKeyInput}
+              disabled={!canManageOpenRouter}
+              onChange={(event) => setOpenRouterKeyInput(event.target.value)}
+              placeholder={
+                hasOpenRouterKey
+                  ? gt`Enter new key to replace saved key`
+                  : gt`Paste OpenRouter API key`
+              }
+              autoComplete="off"
+              aria-label={gt`OpenRouter API key`}
+            />
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={
+                !canManageOpenRouter || savingKey !== null || openRouterKeyInput.trim().length === 0
+              }
+              onClick={() => void handleSaveOpenRouterKey(openRouterKeyInput)}
+            >
+              {savingKey === "openrouter" ? <T>Saving...</T> : <T>Save</T>}
+            </Button>
+            {hasOpenRouterKey ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={!canManageOpenRouter || savingKey !== null}
+                onClick={() => void handleSaveOpenRouterKey("")}
+              >
+                <T>Clear</T>
+              </Button>
+            ) : savedKeys && !llmAvailable ? (
+              <GetKeyButton provider="openrouter" />
             ) : null}
           </div>
         </SettingsRow>

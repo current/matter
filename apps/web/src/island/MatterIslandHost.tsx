@@ -127,6 +127,7 @@ import {
   useVoiceAssistantState,
   type VoiceAssistantThreadScope,
 } from "./voiceAssistantStore";
+import { useVoiceModeReady, VOICE_CREDENTIALS_CHANGED_EVENT } from "./useVoiceModeReady";
 import { useVoiceSessionLabel, useVoiceSessionView } from "./voiceSessionView";
 import { buildVoiceApiConfig, fetchVoiceTtsInfo, transcribeVoiceWav } from "./voiceApiConfig";
 import { encodeWav16k } from "./voiceModeAudio";
@@ -893,6 +894,7 @@ function MatterIslandActiveHost({
   const floatingVoiceMode =
     assistantState.origin !== "global" && assistantState.sessionOpen && !hasVoiceModeHost;
   const speechDestination = useVoiceTranscriptionDestination();
+  const voiceModeReady = useVoiceModeReady();
   const [pageCard, setPageCard] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
   const voiceSessionView = useVoiceSessionView();
@@ -1522,10 +1524,10 @@ function MatterIslandActiveHost({
     const onCredentialsChanged = () => {
       void probe();
     };
-    window.addEventListener("mattr:voice-credentials-changed", onCredentialsChanged);
+    window.addEventListener(VOICE_CREDENTIALS_CHANGED_EVENT, onCredentialsChanged);
     return () => {
       disposed = true;
-      window.removeEventListener("mattr:voice-credentials-changed", onCredentialsChanged);
+      window.removeEventListener(VOICE_CREDENTIALS_CHANGED_EVENT, onCredentialsChanged);
     };
   }, [primaryPrepared]);
 
@@ -1686,7 +1688,8 @@ function MatterIslandActiveHost({
       }
       case "assistant-open-voice-mode-modal": {
         window.focus();
-        setVoiceModeOpen(true);
+        if (voiceModeReady) setVoiceModeOpen(true);
+        else void navigate({ to: "/settings/voice", hash: "matter-voice-assistant" });
         return;
       }
       case "open-voice-settings": {
@@ -1842,6 +1845,7 @@ function MatterIslandActiveHost({
           draftRevision,
           error: speech.state.phase === "error" ? speech.state.error : null,
           available: speech.available || deepgramAvailable,
+          modeReady: voiceModeReady,
         },
         assistant: toIslandVoiceAssistantState(assistantState),
         voiceWorkLabels: {

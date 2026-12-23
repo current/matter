@@ -18087,6 +18087,7 @@
   "223e1a7f295319dc": "Resplandor en los bordes",
   "b7820586fa60bf27": "Onda de Siri",
   "49a747f8b8f19cfa": "Lo que muestra Voice Mode mientras hablas. Cada animación se mueve con tu voz y la respuesta, y se queda quieta con Reducir movimiento.",
+  "95d1fefd952cec4a": "El modo de voz necesita tres claves: ElevenLabs, Deepgram y OpenRouter. Añádelas en Matter en tu ordenador, en Configuración, Voz. Tarda unos 5 minutos. El botón aparece aquí tras la configuración.",
   "d349b00803808aff": ["No se pudieron cargar las voces de ", ["machine"], "."],
   "d4d5d17a63172b05": ["No se pudo guardar la voz en ", ["machine"], ". Inténtalo de nuevo."],
   "46706fb0dfa30f5d": [

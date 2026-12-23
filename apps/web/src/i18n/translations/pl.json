@@ -2172,6 +2172,7 @@
   "12e0b17270235916": "Otwórz projekt, aby przeszukać jego pliki.",
   "12e3af154119250d": "Podaj ścieżkę projektu (np. ~/projects/my-app)",
   "12e3b8a04f515fad": "Ogłaszanie uzupełnień i błędów",
+  "c29443cf02d905d6": "Pobierz klucz",
   "12e72bb6c7bdd471": "Rozstaw liter",
   "12ea720683d50ab9": "Okładka",
   "12ebc88b678d7a97": "Zgłoszeń tego hosta nie można jeszcze przeglądać.",
@@ -9783,6 +9784,9 @@
   "4ec0de91eee41e29": ["Użycie tokenu agent-urządzenia tego komputera (", ["signedInAs"], ")."],
   "4ec45d8f95fdcfe2": "Nie udało się skopiować planu",
   "4ec869843d9f0315": "Deepgram API klucz usunięty.",
+  "0805e6fab52a8d1a": "Zapisano klucz API OpenRouter.",
+  "859478d8890b142d": "Usunięto klucz API OpenRouter.",
+  "ce77f51a08b02324": "Nie udało się zapisać klucza API OpenRouter.",
   "4ece402ab42212cd": [["seconds"], "s"],
   "4ed1be4d0997cc31": ["Zrób domyślną wartość ", ["name"]],
   "4ed27bf946e504db": "Skonfiguruj",
@@ -17375,6 +17379,8 @@
   "8a51da6d48b38844": "Zapis cache",
   "8a52f98a7c002b34": "Komentarze do wierszy są zapisywane z całej zmiany",
   "8a630a7b74af33d2": "Tryb głosowy",
+  "6948e839a1186f23": "Wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Zajmuje około 5 minut. Po konfiguracji przycisk pojawi się w Twoich czatach.",
+  "2235bbaee4fe7e4d": "Skonfiguruj",
   "8a63f26157d11a06": ["Okno kontekstowe ", ["percent"], "% pełne"],
   "8f9fffc1bb483d73": [
     [
@@ -21397,6 +21403,8 @@
   "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
   "a9e6c227674d5eae": "Dzienniki, ślady i badania zdrowia dla tego środowiska.",
   "a9e75877f7f560ac": "Wznów",
+  "4cf91bdd80cd933e": "Trybowi głosowemu brakuje klucza.",
+  "d8575865b8df11ea": "Skonfiguruj",
   "a9f016ec2776a62e": "Sprawdź ponowną próbę…",
   "a9f93d88f46da966": [
     ["share"],
@@ -30907,6 +30915,9 @@
   "f3de0e2fedbaace6": "Nie udało się wczytać tego wątku",
   "f3de9c05fc1bcd6e": "Pokaż pasek boczny",
   "f3dedb4e23c8a045": "Wklej klawisz Deepgram API",
+  "13f12e324c9924b2": "Klucz API OpenRouter",
+  "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
+  "fd64372b861751da": "Wklej klucz API OpenRouter",
   "f3dee9f6c1472bb5": ["Udostępnij przeglądarkę botowi ", ["name"]],
   "f3df412f1662e110": ["Pobrano ", ["percent"], "%"],
   "f3e316ff9ac84c8f": [

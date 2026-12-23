@@ -647,6 +647,25 @@ const make = Effect.gen(function* () {
     return (yield* readEnvOpenAiKey).length > 0;
   });
 
+  const resolveDirectLlmKey = Effect.fn("VoiceTtsService.resolveDirectLlmApiKey")(function* (
+    host: "together" | "groq",
+  ) {
+    const stored = yield* readStoredVoiceSecrets();
+    const fromFile = host === "together" ? stored.togetherApiKey : stored.groqApiKey;
+    if (fromFile) return fromFile;
+    const fromEnv = yield* host === "together" ? readEnvTogetherKey : readEnvGroqKey;
+    return fromEnv.length > 0 ? fromEnv : null;
+  });
+
+  const hasVoiceLlmConfigured = Effect.fn("VoiceTtsService.hasVoiceLlmConfigured")(function* () {
+    const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+    if (settings?.cloudSpeechCredentials.openrouter) return true;
+    return (
+      (yield* resolveDirectLlmKey("together")) !== null ||
+      (yield* resolveDirectLlmKey("groq")) !== null
+    );
+  });
+
   const getCredentialsStatus: VoiceTtsService["Service"]["getCredentialsStatus"] = Effect.gen(
     function* () {
       const [deepgramConfigured, elevenlabsConfigured, openaiConfigured] = yield* Effect.all(
@@ -803,6 +822,7 @@ const make = Effect.gen(function* () {
         elevenlabsAvailable,
         deepgramAvailable,
         openaiAvailable,
+        llmAvailable,
         macosAvailable,
         macosVoices,
         preferences,
@@ -811,6 +831,7 @@ const make = Effect.gen(function* () {
           hasElevenLabsConfigured(),
           hasDeepgramConfigured(),
           hasOpenAiConfigured(),
+          hasVoiceLlmConfigured(),
           isMacosSayAvailable,
           loadMacosVoices,
           getTtsPreferences,
@@ -831,6 +852,7 @@ const make = Effect.gen(function* () {
         elevenlabsAvailable,
         deepgramAvailable,
         openaiAvailable,
+        llmAvailable,
         macosAvailable,
         defaultProvider,
         elevenlabsModels: ELEVENLABS_TTS_MODELS,
@@ -1197,13 +1219,7 @@ const make = Effect.gen(function* () {
     saveTtsPreferences,
     resolveDeepgramApiKey: resolveDeepgramKey,
     resolveElevenLabsApiKey: resolveElevenLabsKey,
-    resolveDirectLlmApiKey: Effect.fn("VoiceTtsService.resolveDirectLlmApiKey")(function* (host) {
-      const stored = yield* readStoredVoiceSecrets();
-      const fromFile = host === "together" ? stored.togetherApiKey : stored.groqApiKey;
-      if (fromFile) return fromFile;
-      const fromEnv = yield* host === "together" ? readEnvTogetherKey : readEnvGroqKey;
-      return fromEnv.length > 0 ? fromEnv : null;
-    }),
+    resolveDirectLlmApiKey: resolveDirectLlmKey,
   });
 });
 

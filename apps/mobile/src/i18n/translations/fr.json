@@ -18148,6 +18148,7 @@
   "223e1a7f295319dc": "Halo sur les bords",
   "b7820586fa60bf27": "Onde Siri",
   "49a747f8b8f19cfa": "Ce que Voice Mode affiche pendant que vous parlez. Chaque animation réagit à votre voix et à la réponse, puis reste fixe si Réduire les animations est activé.",
+  "95d1fefd952cec4a": "Le mode vocal nécessite trois clés : ElevenLabs, Deepgram et OpenRouter. Ajoutez-les dans Matter sur votre ordinateur, sous Réglages, Voix. Cela prend environ 5 minutes. Le bouton apparaît ici après la configuration.",
   "d349b00803808aff": ["Impossible de charger les voix de ", ["machine"], "."],
   "d4d5d17a63172b05": ["Impossible d’enregistrer la voix sur ", ["machine"], ". Réessayez."],
   "46706fb0dfa30f5d": [

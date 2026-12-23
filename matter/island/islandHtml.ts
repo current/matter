@@ -1118,7 +1118,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     // The hover glance is read-only: no Voice Mode button until the island is opened.
     // A Voice Mode session keeps its wave here, so the open list never hides that it listens.
     let right = snapshot.voiceSession || listening ? { key: "o:wave", html: '<canvas id="wave" data-wave aria-hidden="true"></canvas>' }
-      : open ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" title="Voice Mode">' + ICONS.wave + "</button>" }
+      : open && snapshot.voice.modeReady ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" title="Voice Mode">' + ICONS.wave + "</button>" }
       : NONE;
     if (open && snapshot.botPanel && !dropActive && !listening && !snapshot.voiceSession) {
       const { rows, labels } = snapshot.botPanel;

@@ -144,6 +144,7 @@ import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { markLaunchSettled } from "./lib/launchSettled";
 import { perfProbe } from "./features/development/perf-probe-hooks";
 import { MatterInterfaceGate, matterLinkToAppPath } from "./features/matter/app/MatterApp";
+import { VoiceReadinessLoader } from "./features/matter/app/voice/VoiceReadinessLoader";
 
 import "../global.css";
 
@@ -454,6 +455,7 @@ function AppContent() {
                     onStateChange={handleNavigationStateChange}
                   />
                 </MatterInterfaceGate>
+                <VoiceReadinessLoader />
                 <Dialog.Host />
                 <ThreadArrangementHost />
                 <AccountSheetHost />

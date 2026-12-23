@@ -83,6 +83,11 @@ export function useMatterInterface(): Snapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/** Whether the new interface is the one showing. */
+export function matterInterfaceShowing(): boolean {
+  return MATTER_INTERFACE_AVAILABLE && snapshot.value === "matter";
+}
+
 /** Runs `run` with whether the new interface is showing, once the stored choice is known. */
 export function whenMatterInterfaceKnown(run: (matter: boolean) => void) {
   if (!MATTER_INTERFACE_AVAILABLE) return run(false);
