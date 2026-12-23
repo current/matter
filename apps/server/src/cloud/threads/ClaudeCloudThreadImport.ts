@@ -379,13 +379,7 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       if (archived === null || commandId?.startsWith(AUTO_SETTLE_COMMAND)) return Effect.void;
       const { threadId } = event;
       if (event.type === "thread.deleted") {
-        return backend
-          .dropLaunchBranch(threadId)
-          .pipe(
-            Effect.andThen(backend.forgetThread(threadId)),
-            Effect.forkIn(scope),
-            Effect.asVoid,
-          );
+        return backend.forgetThread(threadId).pipe(Effect.forkIn(scope), Effect.asVoid);
       }
       const bound = claudeCloudSessionsOf(threadId);
       const toArchive = commandId?.startsWith(ARCHIVED_THERE_COMMAND) ? [] : bound;

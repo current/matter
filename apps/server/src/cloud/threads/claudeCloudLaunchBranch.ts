@@ -97,14 +97,23 @@ export const prepareClaudeCloudBranch = Effect.fn("ClaudeCloud.prepareBranch")(f
   return { commit: base, leftOut: yield* count(["HEAD", ...published]), created: true };
 });
 
-/** Takes a branch Matter created off GitHub, unless something was pushed to it since. */
+/**
+ * Takes a branch Matter created off GitHub, unless something was pushed to it since. Answers
+ * false when GitHub couldn't be asked, so it is still owed.
+ */
 export const removeClaudeCloudLaunchBranch = <E, R>(input: {
   readonly branch: string;
   readonly commit: string;
   readonly git: (args: ReadonlyArray<string>) => Effect.Effect<GitResult, E, R>;
-}): Effect.Effect<GitResult, E, R> => {
+}): Effect.Effect<boolean, E, R> => {
   const ref = `refs/heads/${input.branch}`;
-  return input.git(["push", `--force-with-lease=${ref}:${input.commit}`, "origin", `:${ref}`]);
+  return input
+    .git(["push", `--force-with-lease=${ref}:${input.commit}`, "origin", `:${ref}`])
+    .pipe(
+      Effect.map(
+        ({ exitCode, stderr }) => exitCode === 0 || /stale info|does not exist/u.test(stderr),
+      ),
+    );
 };
 
 /** What the cloud session starts without, in one line, or null when it has everything. */

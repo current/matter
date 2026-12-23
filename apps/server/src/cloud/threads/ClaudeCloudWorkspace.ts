@@ -4,7 +4,7 @@ import {
   CommandId,
   type ProviderInstanceId,
   type RunId,
-  type ThreadId,
+  ThreadId,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -46,7 +47,7 @@ const SYNC_TIMEOUT = "20 seconds";
 
 const Workspace = Schema.Struct({
   version: Schema.Literal(1),
-  threadId: Schema.String,
+  threadId: ThreadId,
   /** The checkout the session is launched from. */
   source: Schema.String,
   /** The thread's own worktree, which follows the session's branch. */
@@ -87,6 +88,7 @@ export const make = Effect.gen(function* () {
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const scope = yield* Effect.scope;
 
   const directory = path.join(stateDir, "claude-cloud-threads", "workspaces");
   const fileFor = (threadId: ThreadId) =>
@@ -354,14 +356,17 @@ export const make = Effect.gen(function* () {
   /**
    * Takes the branch Matter put on GitHub for a launch off again, once every session that started
    * from it has its checkout. A session's own branch stays: it can hold work nobody has merged.
+   * Answers false while GitHub can't be reached.
    */
   const dropLaunchBranch = Effect.fn("ClaudeCloudWorkspace.dropLaunchBranch")(function* (
     threadId: ThreadId,
   ) {
     const workspace = yield* read(threadId);
     const mine = workspace?.launchBranch;
-    if (workspace === null || mine === undefined || mine.cloned === true) return;
-    yield* save(threadId, { ...workspace, launchBranch: { ...mine, cloned: true } });
+    if (workspace === null || mine === undefined) return true;
+    if (mine.cloned !== true) {
+      yield* save(threadId, { ...workspace, launchBranch: { ...mine, cloned: true } });
+    }
     const names = yield* fileSystem.readDirectory(directory);
     const saved = yield* Effect.forEach(names, (name) =>
       fileSystem
@@ -372,22 +377,45 @@ export const make = Effect.gen(function* () {
       other?.launchBranch !== undefined &&
       other.source === workspace.source &&
       other.launchBranch.branch === mine.branch
-        ? [other.launchBranch]
+        ? [{ ...other, launchBranch: other.launchBranch }]
         : [],
     );
-    const made = sharing.find((launch) => launch.created);
-    if (made === undefined || sharing.some((launch) => launch.cloned !== true)) return;
+    const made = sharing.find((other) => other.launchBranch.created);
+    if (made === undefined || sharing.some((other) => other.launchBranch.cloned !== true)) {
+      return true;
+    }
     const cwd = (yield* exists(workspace.path)) ? workspace.path : workspace.source;
-    yield* removeClaudeCloudLaunchBranch({ ...made, git: gitIn(cwd) });
+    if (!(yield* removeClaudeCloudLaunchBranch({ ...made.launchBranch, git: gitIn(cwd) }))) {
+      return false;
+    }
+    yield* save(made.threadId, {
+      ...made,
+      launchBranch: { ...made.launchBranch, created: false },
+    });
+    return true;
   });
+
+  /** A try GitHub never answered is made again now, and by the session's next turn after that. */
+  const dropUntilGone = (threadId: ThreadId) =>
+    branches.withPermit(dropLaunchBranch(threadId)).pipe(
+      Effect.timeoutOrElse({ duration: SYNC_TIMEOUT, orElse: () => Effect.succeed(false) }),
+      Effect.repeat({ schedule: Schedule.spaced("30 seconds"), times: 10, until: (gone) => gone }),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("claude-cloud.launch-branch-kept", { threadId, cause }),
+      ),
+      Effect.asVoid,
+    );
 
   return {
     prepare,
     launch,
-    dropLaunchBranch: (threadId: ThreadId) =>
-      quietly(threadId, branches.withPermit(dropLaunchBranch(threadId))),
+    dropLaunchBranch: dropUntilGone,
     forget: (threadId: ThreadId) =>
-      fileSystem.remove(fileFor(threadId), { force: true }).pipe(Effect.ignore),
+      dropUntilGone(threadId).pipe(
+        Effect.andThen(fileSystem.remove(fileFor(threadId), { force: true }).pipe(Effect.ignore)),
+        Effect.forkIn(scope),
+        Effect.asVoid,
+      ),
     share,
     sync: (input: Parameters<typeof follow>[0]) => quietly(input.threadId, follow(input, "sync")),
   };

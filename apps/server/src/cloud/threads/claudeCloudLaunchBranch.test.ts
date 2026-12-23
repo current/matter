@@ -108,14 +108,17 @@ it.effect("a branch created for a launch is removed only while it is as Matter p
     git.run(["push", "-q", "origin", "main"]);
     git.run(["checkout", "-q", "-b", "feature"]);
     yield* git.prepare("feature", false);
-    yield* git.removeBranch("feature", "main");
+    assert.isTrue(yield* git.removeBranch("feature", "main"));
     assert.strictEqual(git.remoteSubject("feature"), "");
+    assert.isTrue(yield* git.removeBranch("feature", "main"));
 
     yield* git.prepare("feature", false);
     git.commit("mine");
     git.run(["push", "-q", "origin", "feature"]);
-    yield* git.removeBranch("feature", "main");
+    assert.isTrue(yield* git.removeBranch("feature", "main"));
     assert.strictEqual(git.remoteSubject("feature"), "mine");
+    git.run(["remote", "set-url", "origin", "/nowhere"]);
+    assert.isFalse(yield* git.removeBranch("feature", "main"));
   }).pipe(Effect.scoped),
 );
 
