@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
 import { claudeCloudCatalog } from "../../cloud/threads/claudeCloudCatalog.ts";
+import { claudeHealthChanges } from "../../cloud/threads/claudeCloudHealth.ts";
 import { makeClaudeCloudQueryRunner } from "../../cloud/threads/claudeCloudQueryRunner.ts";
 import { claudeCloudThreadBackend } from "../../cloud/threads/claudeCloudThreadBackend.ts";
 import { makeDriverRemap, remapIdAllocator } from "../../cloud/threads/driverRemap.ts";
@@ -93,6 +94,10 @@ export const ClaudeCloudDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, 
         IdAllocator.IdAllocatorV2,
         remapIdAllocator(idAllocator, CLAUDE_PROVIDER, CLAUDE_CLOUD_DRIVER_KIND),
       ),
+    );
+    yield* claudeHealthChanges(accountInstanceId).pipe(
+      Stream.runForEach(() => instance.snapshot.refresh.pipe(Effect.ignore)),
+      Effect.forkScoped,
     );
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: CLAUDE_CLOUD_DRIVER_KIND,

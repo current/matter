@@ -1,4 +1,8 @@
-import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
+import {
+  claudeCloudAccountInstanceId,
+  WORKSPACE_MISSING_ERROR_CODE,
+  missingWorkspaceMessage,
+} from "@t3tools/contracts";
 import {
   classifyCodexManagedError,
   isCodexRejectedAudioInput,
@@ -3708,7 +3712,10 @@ export const layer: Layer.Layer<
             ),
             yield* claudeCloudTurnContext(
               { projectId: projection.thread.projectId, cwd: projection.thread.worktreePath },
-              compact || slashCommand || turnInput.resume === true,
+              compact ||
+                slashCommand ||
+                turnInput.resume === true ||
+                claudeCloudAccountInstanceId(run.providerInstanceId) !== undefined,
             ),
             yield* matterOrchestratorTurnContext(
               projection.thread.id,

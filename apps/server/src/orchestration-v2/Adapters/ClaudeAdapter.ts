@@ -6407,7 +6407,7 @@ interface ActiveClaudeSubagent {
 
 // A fresh CLI writes its session only after init, so exiting before then leaves nothing to resume.
 const claudeQueryLeftNoSession = (query: ClaudeLiveQueryContext) =>
-  !query.resumed && !query.receivedInit;
+  (!query.resumed || query.query.startedNothing?.() === true) && !query.receivedInit;
 
 interface ClaudeLiveQueryContext {
   // What the process was opened with; a background compaction runs its copy the same way.

@@ -8948,7 +8948,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (stopped?.status !== "failed" && stopped?.status !== "interrupted") ||
       stopped.workspacePreparation?.type !== "worktree" ||
       // Earlier work or a fork's history needs the handoff only an ordinary start prepares.
-      projection.runs.some((candidate) => candidate.startedAt !== null) ||
+      projection.runs.some(
+        (candidate) =>
+          candidate.startedAt !== null ||
+          (isHandoffSourceRun(candidate) && candidate.providerThreadId !== run.providerThreadId),
+      ) ||
       projection.contextTransfers.length > 0
     ) {
       return false;

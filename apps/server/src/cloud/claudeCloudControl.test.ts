@@ -49,9 +49,14 @@ describe("claudeCloudControl", () => {
     }
     expect(bash("pnpm test && pnpm build")).toBe(true);
     expect(bash("git commit -am 'Fix flaky waits'")).toBe(true);
-    expect(bash("git push")).toBe(true);
+    expect(bash("git commit -m 'Say why git push waits for gh pr create'")).toBe(true);
+    expect(bash("git stash push -m wip")).toBe(true);
     expect(bash("git push -u origin claude/fix-tests")).toBe(true);
-    expect(bash("git push origin HEAD")).toBe(true);
+    expect(bash("git push origin HEAD:claude/fix-tests 2>&1 | tail -5")).toBe(true);
+    expect(bash("gh pr view 42 --json state && gh run list")).toBe(true);
+    expect(bash("gh api repos/acme/app/pulls/42/comments")).toBe(true);
+    expect(bash("gh api -X GET search/issues -f q=flaky")).toBe(true);
+    expect(bash("docker build -t app .")).toBe(true);
     expect(bash("curl -sSL https://example.com/install.json")).toBe(true);
     expect(bash("curl -sSf -X GET https://example.com/health")).toBe(true);
     expect(allows("WebFetch", { url: "https://docs.example.com", prompt: "Summarize" })).toBe(true);
@@ -66,6 +71,21 @@ describe("claudeCloudControl", () => {
       "cargo publish",
       "twine upload dist/*",
       "gh release create v1.2.0",
+      "gh api repos/acme/app/issues/42/comments -f body=hi",
+      "gh api 'repos/acme/app/issues?a=1&b=2' --input body.json",
+      "gh api \\\n  --method PATCH repos/acme/app",
+      "gh workflow run deploy.yml",
+      "gh pr create --fill",
+      "gh pr comment 42 --body hi",
+      "gh -R acme/app pr close 42",
+      "docker push acme/app:latest",
+      "docker buildx build --push -t acme/app .",
+      "git push",
+      "git push origin",
+      "git push origin HEAD",
+      "git push upstream claude/fix-tests",
+      "git -C ../other push origin claude/fix-tests",
+      "bash -c 'git push origin main'",
       "vercel --prod",
       "netlify deploy --prod",
       "fly deploy",
@@ -101,6 +121,7 @@ describe("claudeCloudControl", () => {
     }
     // Without the session's branch, a push naming any branch waits for the agent.
     expect(allows("Bash", { command: "git push origin claude/fix-tests" }, null)).toBe(false);
+    expect(allows("Bash", { command: "git push origin main" }, "main")).toBe(false);
   });
 
   it("sends MCP tools, questions, plans and unknown tools to the chat's agent", () => {

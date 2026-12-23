@@ -67,6 +67,11 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   openSession: () => Effect.die("provider execution is disabled in launch tests"),
 };
 
+const otherSelection = {
+  instanceId: ProviderInstanceId.make("codex-other"),
+  model: "gpt-5.1-codex",
+} as const;
+
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
@@ -98,7 +103,10 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
     prefix: "t3-launch-test-",
     name: "thread-launch",
     baseDir: options.workspaceRoot,
-    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([
+      codexAdapter,
+      { ...codexAdapter, instanceId: otherSelection.instanceId },
+    ]),
     ...(options.serverSettings === undefined ? {} : { settings: options.serverSettings }),
   });
   const overrides = Layer.mergeAll(
@@ -772,6 +780,67 @@ it.live.each(["message", "send-now"] as const)(
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
+);
+
+it.live("a message to another provider after Stop during setup waits, so nothing is lost", () =>
+  withGitRepo("launch-after-stop-switch-", ({ repo }) =>
+    Effect.gen(function* () {
+      const checkoutEntered = yield* Deferred.make<void>();
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        serverSettings: {
+          providerInstances: {
+            [otherSelection.instanceId]: { driver: codexAdapter.driver, enabled: true },
+          },
+        },
+        generateBranchName: () =>
+          Deferred.succeed(checkoutEntered, undefined).pipe(Effect.andThen(Effect.never)),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const { threadId } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:after-stop-switch",
+            thread: "thread:after-stop-switch",
+            message: "Fix bug X",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+        );
+        yield* Deferred.await(checkoutEntered);
+        const [stopped] = (yield* threads.getThreadProjection(threadId)).runs;
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("stop-switch"),
+          threadId,
+          runId: stopped!.id,
+        });
+        const command = {
+          type: "message.dispatch",
+          commandId: CommandId.make("go-ahead"),
+          threadId,
+          messageId: MessageId.make("go-ahead"),
+          text: "go ahead",
+          attachments: [],
+          createdBy: "user",
+          creationSource: "web",
+          modelSelection: otherSelection,
+          dispatchMode: { type: "queue_after_active" },
+        } as const;
+        yield* preparingStoppedWorktree({ launches, tracker }, command, threads.dispatch(command));
+        const { thread, runs } = yield* threads.getThreadProjection(threadId);
+        assert.equal(thread.providerInstanceId, modelSelection.instanceId);
+        assert.deepEqual(
+          runs.map((run) => [run.userMessageId, run.status]),
+          [
+            [stopped!.userMessageId, "interrupted"],
+            ["go-ahead", "queued"],
+          ],
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
 );
 
 const launchInExistingTaskFolder = <E>(

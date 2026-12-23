@@ -202,7 +202,7 @@ function buildMatterCloudChatItem(
 
 /**
  * Every session without a thread, as Timeline items, but for one an older Matter brought back into
- * a local thread and a finished run of a chat that is still listed.
+ * a local thread. A run of a chat that is still listed reported there, so its end isn't news.
  */
 export function buildMatterCloudChatItems<P extends MatterCloudChatProject>(
   sessions: ReadonlyArray<MatterCloudChatSession> | null,
@@ -216,15 +216,14 @@ export function buildMatterCloudChatItems<P extends MatterCloudChatProject>(
   const environmentId = options.environmentId;
   if (sessions === null || environmentId === null) return [];
   return sessions
-    .filter(({ tracked }) => {
-      if (tracked?.teleportedThreadId != null) return false;
-      return tracked?.sourceThreadId == null || !options.isListedChat(tracked.sourceThreadId);
-    })
-    .map((session) =>
-      buildMatterCloudChatItem(session, {
+    .filter(({ tracked }) => tracked?.teleportedThreadId == null)
+    .map((session) => {
+      const source = session.tracked?.sourceThreadId ?? null;
+      const reported = source !== null && options.isListedChat(source);
+      return buildMatterCloudChatItem(reported ? { ...session, unread: false } : session, {
         environmentId,
         project: cloudChatProject(session, options.projects),
         marks: options.marks,
-      }),
-    );
+      });
+    });
 }

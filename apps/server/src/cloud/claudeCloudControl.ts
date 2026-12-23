@@ -66,10 +66,9 @@ const OUTWARD_COMMANDS: ReadonlyArray<RegExp> = [
   /\b(?:npm|pnpm|yarn|bun)\b[^\n;&|]*\bpublish\b/,
   /\bcargo\s+publish\b/,
   /\btwine\s+upload\b/,
-  /\bgh\s+release\s+create\b/,
-  /\bgh\s+pr\s+merge\b/,
-  /\bgh\s+repo\s+delete\b/,
-  new RegExp(String.raw`\bgh\s+api\b[^\n;&|]*(?:-X|--method)[\s=]*${WRITE_METHOD}\b`, "i"),
+  /\bglab\b/,
+  /\b(?:docker|docker-compose|podman|buildah|nerdctl)\b[^\n;&|]*(?:\b(?:push|login)\b|type=registry)/,
+  /\b(?:skopeo|crane|oras|helm)\s+(?:push|copy|cp)\b/,
   /\bvercel\b/,
   /\bnetlify\b[^\n;&|]*\bdeploy\b/,
   /\bfly(?:ctl)?\s+deploy\b/,
@@ -95,33 +94,89 @@ const shellWords = (command: string): ReadonlyArray<string> =>
     .map((word) => word.replace(/^['"]|['"]$/g, ""))
     .filter((word) => word.length > 0);
 
-const REWRITING_PUSH_FLAG =
-  /^(?:-f|--force(?:-with-lease|-if-includes)?(?:=.*)?|-d|--delete|--mirror|--all|--tags|--prune)$/;
+/** How Claude quotes a commit message; a quoted delimiter expands nothing inside. */
+const HEREDOC_MESSAGE = /"\$\(cat <<'(\w+)'\n(?:(?!\n\1\n)[\s\S])*\n\1\n\s*\)"/g;
+const QUIET_REDIRECT = /\s2>&1|\s[12]?>\s?\/dev\/null/g;
 
-/**
- * Whether one `git push` keeps to the session's own branch without rewriting or deleting: no
- * force or delete flags, and every refspec names only that branch or HEAD.
- */
-function isOwnBranchPush(segment: string, ownBranch: string | null): boolean {
-  const words = shellWords(segment);
-  const args = words.slice(words.indexOf("push") + 1);
-  if (args.some((arg) => REWRITING_PUSH_FLAG.test(arg))) return false;
-  // The first positional is the remote; the rest are refspecs.
-  const refspecs = args.filter((arg) => !arg.startsWith("-")).slice(1);
-  return refspecs.every((refspec) => {
-    if (refspec.startsWith("+") || refspec.startsWith(":")) return false;
-    const target = refspec.includes(":") ? refspec.slice(refspec.indexOf(":") + 1) : refspec;
-    const name = target.replace(/^refs\/heads\//, "");
-    return name === "HEAD" || (ownBranch !== null && name === ownBranch);
+/** The command without its commit messages, whose words run nothing. */
+const withoutCommitMessages = (command: string): string =>
+  /\bgit\s+commit\b/.test(command)
+    ? command
+        .replace(HEREDOC_MESSAGE, "''")
+        .replace(/(\s-[asqvnS]*m\s*|\s--message[\s=]\s*)(?:'[^']*'|"[^"$`\\]*")/g, "$1''")
+    : command;
+
+/** What `gh` can do without changing anything on GitHub. */
+const GH_READ =
+  /^(?:(?:-R|--repo)[\s=]\s*\S+\s+)?(?:(?:pr|issue|run|release|repo|workflow|label|gist|cache|ruleset)\s+(?:view|list|status|diff|checks|watch|download|clone|checkout)\b|auth\s+status\b(?!.*\s(?:-t|--show-token)\b)|search\s|status\b|(?:--)?version\b|(?:--)?help\b)/;
+const GH_API_METHOD = /\s(?:-X|--method)[\s=]*['"]?(\w+)/g;
+const GH_API_FIELD = /\s(?:-[A-Za-z]*[fF]|--(?:raw-)?field\b|--input\b)/;
+
+/** Whether any `gh` in the command may change something: a request with fields is a POST. */
+function writesToGitHub(command: string): boolean {
+  return [...command.matchAll(/(?:^|[^\w.-])gh\s+/g)].some((match) => {
+    const rest = command.slice(match.index + match[0].length);
+    if (!/^api\b/.test(rest)) return !GH_READ.test(rest);
+    const methods = [...rest.matchAll(GH_API_METHOD)].map(([, method]) => method!.toUpperCase());
+    return methods.length > 0
+      ? methods.some((method) => method !== "GET" && method !== "HEAD")
+      : GH_API_FIELD.test(rest);
   });
 }
 
-function isOutwardBashCommand(command: string, ownBranch: string | null): boolean {
-  if (OUTWARD_COMMANDS.some((pattern) => pattern.test(command))) return true;
+const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose|--progress|--porcelain)$/;
+const GIT_OPTION_WITH_VALUE = /^(?:-C|-c|--git-dir|--work-tree|--namespace)$/;
+
+/** The words of a `git … push …`, or null when the segment runs none. */
+function pushWords(
+  segment: string,
+): { readonly plain: boolean; readonly args: ReadonlyArray<string> } | null {
+  const words = shellWords(segment);
+  for (const [index, word] of words.entries()) {
+    if (!/(?:^|[^\w.-])git$/.test(word)) continue;
+    let next = index + 1;
+    while (words[next]?.startsWith("-") === true) {
+      next += GIT_OPTION_WITH_VALUE.test(words[next]!) ? 2 : 1;
+    }
+    if (words[next] === "push") return { plain: next === index + 1, args: words.slice(next + 1) };
+  }
+  return null;
+}
+
+/**
+ * Whether one `git push` clearly keeps to the session's own branch: it goes to `origin`, names
+ * that branch in full, and neither rewrites nor deletes. A bare push goes wherever git is set up
+ * to send it, so it doesn't count.
+ */
+function isOwnBranchPush(segment: string, ownBranch: string | null): boolean {
+  const push = pushWords(segment.replace(QUIET_REDIRECT, ""));
+  if (push === null || !push.plain || ownBranch === null) return false;
+  if (ownBranch === "main" || ownBranch === "master") return false;
+  if (push.args.some((arg) => arg.startsWith("-") && !PLAIN_PUSH_FLAG.test(arg))) return false;
+  const [remote, ...refspecs] = push.args.filter((arg) => !arg.startsWith("-"));
+  return (
+    remote === "origin" &&
+    refspecs.length > 0 &&
+    refspecs.every((refspec) => {
+      const [source, target = source, ...more] = refspec.split(":");
+      const from = source!.replace(/^refs\/heads\//, "");
+      return (
+        more.length === 0 &&
+        (from === "HEAD" || from === ownBranch) &&
+        target!.replace(/^refs\/heads\//, "") === ownBranch
+      );
+    })
+  );
+}
+
+function isOutwardBashCommand(raw: string, ownBranch: string | null): boolean {
+  const command = withoutCommitMessages(raw.replace(/\\\n/g, " "));
+  if (OUTWARD_COMMANDS.some((pattern) => pattern.test(command)) || writesToGitHub(command)) {
+    return true;
+  }
   return command
     .split(/&&|\|\||;|\n|\|/)
-    .filter((segment) => /\bgit\b[^\n]*\bpush\b/.test(segment))
-    .some((segment) => !isOwnBranchPush(segment, ownBranch));
+    .some((segment) => pushWords(segment) !== null && !isOwnBranchPush(segment, ownBranch));
 }
 
 /**
@@ -153,7 +208,6 @@ export function isAutoAllowable(request: JsonRecord, ownBranch: string | null = 
 
 const READ_OR_COMMIT =
   /^git (?:(?:add|commit|check-ignore|rev-list)\b|fetch(?: origin(?: [\w./-]+)?)?$|remote -v$|branch (?:--show-current|-a|-r|-v+)$)/;
-const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose)$/;
 
 /**
  * Whether a command does nothing but read, commit and push the session's own branch: what the
@@ -161,10 +215,9 @@ const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose)$/;
  */
 export function isOwnCommitCommand(command: string, ownBranch: string | null): boolean {
   const bare = command
-    // How Claude quotes a commit message; a quoted delimiter expands nothing inside.
-    .replace(/"\$\(cat <<'(\w+)'\n(?:(?!\n\1\n)[\s\S])*\n\1\n\s*\)"/g, "''")
+    .replace(HEREDOC_MESSAGE, "''")
     .replace(/'[^']*'|"[^"$`\\]*"/g, "''")
-    .replace(/\s2>&1|\s[12]?>\s?\/dev\/null/g, "");
+    .replace(QUIET_REDIRECT, "");
   if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(bare)) return false;
   return bare
     .split(/&&|\|\||[;|\n]/)
@@ -172,11 +225,7 @@ export function isOwnCommitCommand(command: string, ownBranch: string | null): b
     .filter((part) => part !== "")
     .every((part) => {
       if (READ_OR_COMMIT.test(part) || isReadOnlyBashCommand(part)) return true;
-      if (!/^git push\b/.test(part) || !isOwnBranchPush(part, ownBranch)) return false;
-      const args = shellWords(part).slice(2);
-      const flags = args.filter((arg) => arg.startsWith("-"));
-      const [remote = "origin"] = args.filter((arg) => !arg.startsWith("-"));
-      return remote === "origin" && flags.every((flag) => PLAIN_PUSH_FLAG.test(flag));
+      return /^git push\b/.test(part) && isOwnBranchPush(part, ownBranch);
     });
 }
 
