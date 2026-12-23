@@ -1,8 +1,10 @@
 import { StackActions } from "@react-navigation/native";
+import * as Option from "effect/Option";
 import { use } from "react";
 import { useWindowDimensions } from "react-native";
 
-import { startOpeningEnvironmentThread } from "../../../../state/threads";
+import { appAtomRegistry } from "../../../../state/atom-registry";
+import { environmentThreadDetails, startOpeningEnvironmentThread } from "../../../../state/threads";
 
 import { chatPreloadTarget } from "../chat/chatCreation";
 import { chatOpensInPage, openChatAction } from "./chatPlacement";
@@ -24,6 +26,37 @@ export function preloadChat(chat: ChatParams) {
   startOpeningEnvironmentThread(target.environmentId, target.threadId);
 }
 
+/** The longest an open waits for the chat's rows; a slower chat shows its empty page. */
+const ROWS_WAIT_MS = 150;
+let latestOpen = 0;
+
+/**
+ * Runs `open` once the chat has rows, so its page arrives drawn. Mounting the page first holds the
+ * JS thread, and the rows with it, for longer than reading them takes. A later open wins.
+ */
+export function openWithRows(chat: ChatParams, open: () => void) {
+  latestOpen += 1;
+  const turn = latestOpen;
+  const target = chatPreloadTarget(chat);
+  if (target === null || !startOpeningEnvironmentThread(target.environmentId, target.threadId))
+    return open();
+  const state = environmentThreadDetails.stateAtom(target);
+  const loaded = () => {
+    const { data, status } = appAtomRegistry.get(state);
+    return Option.isSome(data) || status === "deleted";
+  };
+  if (loaded()) return open();
+  const finish = () => {
+    clearTimeout(timer);
+    unsubscribe();
+    if (turn === latestOpen) open();
+  };
+  const timer = setTimeout(finish, ROWS_WAIT_MS);
+  const unsubscribe = appAtomRegistry.subscribe(state, () => {
+    if (loaded()) finish();
+  });
+}
+
 /** Opens a chat where it belongs: in the page under the drawer, beside the sidebar, or pushed. */
 export function useOpenChat(): (chat: ChatParams) => void {
   const chrome = use(ShellChromeContext);
@@ -31,19 +64,19 @@ export function useOpenChat(): (chat: ChatParams) => void {
   const wide = isRegularShell(useWindowDimensions());
   const mode = useMatterNavigationMode();
   const home = useHomeNavigation();
-  return (chat) => {
-    preloadChat(chat);
-    if (chrome?.openChat) {
-      chrome.openChat(chat);
-      return;
-    }
-    root.dispatch(
-      openChatAction(
-        chat,
-        !mode.bot && chatOpensInPage({ wide, tabs: !mode.zen && mode.value === "tabs", home }),
-      ),
-    );
-  };
+  return (chat) =>
+    openWithRows(chat, () => {
+      if (chrome?.openChat) {
+        chrome.openChat(chat);
+        return;
+      }
+      root.dispatch(
+        openChatAction(
+          chat,
+          !mode.bot && chatOpensInPage({ wide, tabs: !mode.zen && mode.value === "tabs", home }),
+        ),
+      );
+    });
 }
 
 /**
@@ -67,10 +100,10 @@ export function useOpenSearch(): () => void {
 export function useOpenLinkedChat(): (chat: ChatParams) => void {
   const chrome = use(ShellChromeContext);
   const root = useMatterRootNavigation();
-  return (chat) => {
-    preloadChat(chat);
-    if (chrome?.sidebar && chrome.openChat) chrome.openChat(chat);
-    // Push, not navigate: navigating to the focused Chat route would only swap its params.
-    else root.dispatch(StackActions.push("Chat", chat));
-  };
+  return (chat) =>
+    openWithRows(chat, () => {
+      if (chrome?.sidebar && chrome.openChat) chrome.openChat(chat);
+      // Push, not navigate: navigating to the focused Chat route would only swap its params.
+      else root.dispatch(StackActions.push("Chat", chat));
+    });
 }

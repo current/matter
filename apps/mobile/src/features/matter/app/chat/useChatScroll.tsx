@@ -1,6 +1,5 @@
 import type { KeyboardChatScrollViewProps } from "react-native-keyboard-controller";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
-import { useShellLayout } from "../navigation/useShellLayout";
 import {
   chatScroll,
   initialChatScroll,
@@ -38,6 +37,9 @@ import { useMatterMotion } from "./chatMotion";
 import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
 
+/** How long a sent message takes to rise from the composer to its place, as in Messages. */
+export const SENT_RISE_MS = 290;
+
 // The title carries its own material. A second UIKit edge would blur the lines below it.
 const CHAT_SCROLL_EDGES = {
   top: "hidden",
@@ -48,6 +50,8 @@ const CHAT_SCROLL_EDGES = {
 
 export const ChatScrollRefContext = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
 
+// UIKit takes a tap on the chat's title for one on the status bar, and the top of the loaded history
+// is nowhere a reader wants to go: it would only lose their place.
 function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   const own = use(ChatScrollRefContext);
   const attach = (node: Animated.ScrollView | null) => {
@@ -55,12 +59,9 @@ function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated
     else if (ref) ref.current = node;
     own?.(node);
   };
-  // On the Duo (both upright and landscape), floating bar controls sit in UIKit's top status-tap
-  // band, so tapping the sidebar toggle would otherwise scroll the transcript to its top first.
-  const suppressScrollToTop = useShellLayout().suppressScrollToTop;
   return (
     <NativeScrollViewMarker style={{ flex: 1 }} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
-      <Animated.ScrollView ref={attach} scrollsToTop={!suppressScrollToTop} {...props} />
+      <Animated.ScrollView ref={attach} scrollsToTop={false} {...props} />
     </NativeScrollViewMarker>
   );
 }
@@ -118,6 +119,8 @@ export function useChatScroll(options: {
   contentTop: SharedValue<number>;
   scrollRef: AnimatedRef<Animated.ScrollView>;
   momentum: SharedValue<boolean>;
+  /** The native list holds its first row in view, so an offset read under a finger has moved with it. */
+  anchored: boolean;
   onPill: (pill: ChatScrollState["pill"]) => void;
   onDrag?: () => void;
   onHistory?: (event: NativeScrollEvent, begin: boolean) => void;
@@ -138,6 +141,7 @@ export function useChatScroll(options: {
     contentTop,
     scrollRef,
     momentum,
+    anchored,
     onPill,
     onHistory,
     onDrag,
@@ -163,7 +167,7 @@ export function useChatScroll(options: {
   const positioned = useSharedValue(false);
   const visibility = useAnimatedStyle(() => ({ opacity: positioned.get() ? 1 : 0 }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
-  const { user, answer, kind, queued } = rows;
+  const { user, answer, kind, queued, steered } = rows;
   const wake = () => {
     "worklet";
     if (scheduled.get() || !mounted.get()) return;
@@ -232,14 +236,20 @@ export function useChatScroll(options: {
       message,
       answerTop: box(answer)?.top,
       kind,
+      steered,
       working,
       selected,
       enabled,
       reducedMotion: reduced || !active,
+      liftMs: SENT_RISE_MS,
       needsInput,
       card: box(card),
       anchorDelta:
-        readingTarget !== null ? readingTarget - before.top : old && held ? old.top - held.top : 0,
+        readingTarget !== null
+          ? readingTarget - before.top
+          : old && held && !(input && anchored)
+            ? old.top - held.top
+            : 0,
     };
     if (!input || (pending.get() !== "dequeue" && pending.get() !== "remote"))
       pending.set("layout");
@@ -391,7 +401,6 @@ export function useChatScroll(options: {
     })();
   return {
     jump,
-    onScrollToTop: () => jump(0),
     visibility,
     registry,
     head,

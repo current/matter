@@ -27,6 +27,9 @@ vi.mock("../../../connection/devAutoConnect", () => ({
 vi.mock("../machines/matterAutoPair", () => ({ startMatterAutoPair }));
 vi.mock("../matterInterfaceStore", () => ({ launchedMatterInterface: () => "matter" }));
 vi.mock("./regularShell", () => ({ chatOpensInPageNow: () => chatInPage }));
+vi.mock("./useOpenChat", () => ({
+  openWithRows: (_chat: unknown, open: () => void) => open(),
+}));
 
 const { matterPathnameFromState, matterStateFromPath } = await import("./matterLinking");
 
