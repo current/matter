@@ -84,7 +84,7 @@ const UNPLAYABLE = {
 };
 
 /** A browser that can't decode a file says so in words, as the sanitizer does for other formats. */
-export const artifactPlayers = `
+const artifactPlayers = `
 document.addEventListener("error", event => {
   const node = event.target;
   if (!(node instanceof HTMLMediaElement)) return;
