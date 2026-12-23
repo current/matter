@@ -1,6 +1,6 @@
 # Get started with Matter
 
-Matter runs the coding agents installed on your machine, such as Claude Code, Codex and Cursor, side by side in one window. You use the subscriptions or API keys you already have, and your code and prompts go from your machine to the agent's own provider. Matter collects no usage data.
+Matter runs the coding agents installed on your machine, such as Claude Code, Codex and Grok Build, side by side in one window. You use the subscriptions or API keys you already have, and your code and prompts go from your machine to the agent's own provider. Matter collects no usage data.
 
 ## Install and set up
 

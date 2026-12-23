@@ -206,7 +206,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [Matter](https://github.com/current/matter).",
+    "Created in [Matter](https://matter.pm).",
     "",
   ].join("\n");
 }

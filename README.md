@@ -9,9 +9,11 @@
 <h1 align="center">Matter</h1>
 
 <p align="center">
-  a mac app for running claude code, codex, cursor and your other coding agents<br />
+  a mac app for running claude code, codex, grok build and your other coding agents<br />
   side by side, on the subscriptions you already pay for.
 </p>
+
+<p align="center"><a href="https://matter.pm">matter.pm</a></p>
 
 ```bash
 brew install --cask current/tap/matter
@@ -27,7 +29,7 @@ brew install --cask current/tap/matter
 
 <!-- short video goes here -->
 
-Matter drives the agents installed on your machine through their own sign-ins: claude code, codex, cursor, opencode, grok build, antigravity, kiro, pi, muse code, fx and any [acp](./docs/user/providers-acp.md) agent.
+Matter drives the agents installed on your machine through their own sign-ins: claude code, codex, grok build, opencode, antigravity, kiro, pi, muse code, fx and any [acp](./docs/user/providers-acp.md) agent.
 
 ## what it does
 
