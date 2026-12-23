@@ -14,8 +14,10 @@ import * as ThreadManagement from "../../orchestration-v2/ThreadManagementServic
 import * as ClaudeCloudService from "../ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
 import { setClaudeCloudInstancesEnabled } from "./claudeCloudInstances.ts";
+import * as ClaudeCloudThreadImport from "./ClaudeCloudThreadImport.ts";
 import * as ClaudeCloudWorkspace from "./ClaudeCloudWorkspace.ts";
 import {
+  claudeCloudNativeThreadOf,
   ClaudeCloudThreadBinding,
   noteClaudeCloudBinding,
   registerClaudeCloudThreadBackend,
@@ -100,11 +102,30 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const imports = yield* ClaudeCloudThreadImport.make({
+    writeBinding,
+    takePrompt,
+    bindingOf: (sessionId) => {
+      const nativeThreadId = claudeCloudNativeThreadOf(sessionId);
+      return nativeThreadId === undefined ? Effect.succeed(null) : readBinding(nativeThreadId);
+    },
+  });
+
   const addons = yield* AddonConfigService.AddonConfigService;
-  yield* setClaudeCloudInstancesEnabled(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID));
+  const scope = yield* Effect.scope;
+  const enabled = yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID);
+  yield* setClaudeCloudInstancesEnabled(enabled);
   yield* addons.changes.pipe(
     Stream.filter((change) => change.id === CLAUDE_CLOUD_ADDON_ID),
-    Stream.runForEach((change) => setClaudeCloudInstancesEnabled(change.enabled)),
+    Stream.runForEach((change) =>
+      setClaudeCloudInstancesEnabled(change.enabled).pipe(
+        Effect.andThen(
+          change.enabled
+            ? imports.carryRuns.pipe(Effect.forkIn(scope), Effect.asVoid)
+            : Effect.void,
+        ),
+      ),
+    ),
     Effect.forkScoped,
   );
 
@@ -118,6 +139,8 @@ const make = Effect.gen(function* () {
         listEventsAfter: (input) =>
           sessions.listEventsAfter(input).pipe(Effect.map((page) => page.events)),
         sendPrompt: (input) => cloud.sendFollowUp(input).pipe(Effect.asVoid),
+        openSession: imports.open,
+        noticeSession: imports.notice,
         postEvents: sessions.postSessionEvents,
         takePrompt,
         rename: sessions.renameSession,
@@ -139,6 +162,7 @@ const make = Effect.gen(function* () {
     ),
     () => Effect.sync(() => registerClaudeCloudThreadBackend(null)),
   );
+  if (enabled) yield* imports.carryRuns.pipe(Effect.forkScoped);
 });
 
 export const layer = Layer.effectDiscard(make);

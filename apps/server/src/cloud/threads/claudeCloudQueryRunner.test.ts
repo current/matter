@@ -44,6 +44,8 @@ const makeCloud = () => {
   };
   const backend: ClaudeCloudThreadBackend = {
     prepareWorkspace: () => Effect.void,
+    openSession: () => Effect.die("not opened here"),
+    noticeSession: () => Effect.void,
     syncWorkspace: () => Effect.void,
     shareWorkspace: () => Effect.succeed({ forSession: null, forUser: null }),
     launch: ({ prompt }) =>

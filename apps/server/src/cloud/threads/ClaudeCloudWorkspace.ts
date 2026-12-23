@@ -1,4 +1,5 @@
 import {
+  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   claudeCloudAccountInstanceId,
   CommandId,
   type ProviderInstanceId,
@@ -34,7 +35,7 @@ import {
   syncClaudeCloudMirror,
 } from "./claudeCloudMirror.ts";
 import { claudeCloudUnsharedNote } from "./claudeCloudLaunchBranch.ts";
-import type { ClaudeCloudWorkspaceShare } from "./claudeCloudThreadBackend.ts";
+import { claudeCloudThreadOf, type ClaudeCloudWorkspaceShare } from "./claudeCloudThreadBackend.ts";
 
 const GIT_TIMEOUT_MS = 30_000;
 const SYNC_TIMEOUT = "20 seconds";
@@ -150,6 +151,25 @@ export const make = Effect.gen(function* () {
       runIds: [runId],
     });
 
+  /** The newest commit of a session's branch, or the checkout's own when it has pushed none. */
+  const sessionCommit = Effect.fnUntraced(function* (cwd: string, sessionId: string) {
+    const git = gitIn(cwd);
+    const { branch } = yield* sessions.getSession({ sessionId });
+    const upstream = `refs/remotes/origin/${branch}`;
+    const fetched =
+      branch === null
+        ? null
+        : yield* git([
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "origin",
+            `+refs/heads/${branch}:${upstream}`,
+          ]);
+    const found = yield* git(["rev-parse", fetched?.exitCode === 0 ? upstream : "HEAD"]);
+    return { commit: found.stdout.trim() };
+  });
+
   const prepareNow = Effect.fn("ClaudeCloudWorkspace.prepare")(function* (
     threadId: ThreadId,
     runId: RunId,
@@ -167,9 +187,18 @@ export const make = Effect.gen(function* () {
         ? thread.worktreePath
         : project?.workspaceRoot;
     if (source === undefined) return;
-    const { commit } = yield* cloud.prepareThreadBranch(source);
+    const importedFrom = threadId.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)
+      ? threadId.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length)
+      : null;
+    // A session started elsewhere already has its branch, which the worktree joins.
+    const joins =
+      known === null && importedFrom !== null && claudeCloudThreadOf(importedFrom) === threadId;
+    const { commit } = joins
+      ? yield* sessionCommit(source, importedFrom)
+      : yield* cloud.prepareThreadBranch(source);
     const sharing = yield* projections.getThreadWorktreePaths({ includeArchived: true });
     const own =
+      !joins &&
       source === thread.worktreePath &&
       sharing.every((other) => other.threadId === threadId || other.worktreePath !== source) &&
       (yield* isPristine(gitIn(source), commit));
@@ -190,7 +219,7 @@ export const make = Effect.gen(function* () {
       path: cwd,
       placeholder,
       synced: commit,
-      launched: false,
+      launched: joins,
     });
     yield* moveThread(records, cwd);
   });

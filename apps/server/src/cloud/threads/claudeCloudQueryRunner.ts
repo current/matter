@@ -221,7 +221,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       ) {
         return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
       }
-      const mayAnswer = fullAccess || (!asks && (yield* backend.answersPrompts));
+      const mayAnswer =
+        fullAccess || (!asks && binding.asksUser !== true && (yield* backend.answersPrompts));
       if (mayAnswer && toolName === "Bash" && ownBranch === null && binding.sessionId !== null) {
         ownBranch = yield* backend
           .ownBranch({ sessionId: binding.sessionId, instanceId })
@@ -579,6 +580,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }
       if (events.length === 0) return;
       yield* post("configure", events);
+      if (mode !== binding.permissionMode) binding = { ...binding, asksUser: false };
       binding = { ...binding, permissionMode: mode, model, effort: effort ?? binding.effort };
       yield* save;
     });
@@ -731,7 +733,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             askRulesEvent({ mode, requestId: yield* uuid, uuid: yield* uuid }),
           ]);
         }
-        binding = { ...binding, permissionMode: mode };
+        binding = { ...binding, permissionMode: mode, asksUser: false };
         yield* save;
       }),
       renameSession: (title) =>

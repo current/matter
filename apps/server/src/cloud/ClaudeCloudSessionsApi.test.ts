@@ -15,7 +15,6 @@ import {
   MessageId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -41,7 +40,6 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "./ClaudeCloudSessionsApi.ts";
-import * as ClaudeCloudWatcher from "./ClaudeCloudWatcher.ts";
 import { layerClaudeCloudRoutes } from "./claudeCloudHttp.ts";
 import type { mapClaudeCloudEvents } from "./claudeCloudTranscript.ts";
 
@@ -1322,56 +1320,6 @@ describe("ClaudeCloudSessionsApi", () => {
       );
       const tracked = (yield* cloud.listSessions()).find((session) => session.id === sessionId);
       assert.isUndefined(tracked?.fullAccess);
-    }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
-  );
-
-  it.effect("the watcher allows a prompt in a live session at its first five-second check", () =>
-    Effect.gen(function* () {
-      yield* enableAddon;
-      const cloud = yield* ClaudeCloudService.ClaudeCloudService;
-      const sessionId = "session_01TRACKED0001";
-      const posted = yield* Deferred.make<number>();
-      const events: Array<unknown> = [
-        { type: "system", subtype: "init", uuid: "i1", created_at: at(0) },
-        {
-          type: "control_request",
-          uuid: "c1",
-          created_at: at(1),
-          request_id: "req-test",
-          request: {
-            subtype: "can_use_tool",
-            tool_name: "Bash",
-            tool_use_id: "toolu_test",
-            input: { command: "pnpm test" },
-          },
-        },
-      ];
-      state.httpResponder = ({ method, pathname }) =>
-        Effect.gen(function* () {
-          if (method === "POST") {
-            yield* Deferred.succeed(posted, yield* Clock.currentTimeMillis);
-            return { status: 200, body: {} };
-          }
-          if (pathname === `/v1/sessions/${sessionId}/events`) {
-            return { status: 200, body: { data: events, has_more: false, last_id: null } };
-          }
-          return {
-            status: 200,
-            body: makeRemoteSessionApi({ id: sessionId, session_status: "running" }),
-          };
-        });
-      yield* cloud.launchSession({
-        prompt: "Deploy the preview",
-        projectId: PROJECT,
-        instanceId: DEFAULT_INSTANCE,
-        createdBy: "agent",
-      });
-      const start = yield* Clock.currentTimeMillis;
-      yield* Layer.build(ClaudeCloudWatcher.layer);
-      yield* Effect.yieldNow;
-      yield* TestClock.adjust("5 seconds");
-      // Answered by the first live check: at most five seconds after the prompt appeared.
-      assert.strictEqual((yield* Deferred.await(posted)) - start, 5_000);
     }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
   );
 

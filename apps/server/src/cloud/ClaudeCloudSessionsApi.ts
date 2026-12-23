@@ -67,7 +67,10 @@ import {
   type ClaudeCloudTranscriptActivity,
   mapClaudeCloudEvents,
 } from "./claudeCloudTranscript.ts";
-import { claudeCloudThreadOf } from "./threads/claudeCloudThreadBackend.ts";
+import {
+  claudeCloudThreadOf,
+  noticeClaudeCloudSession,
+} from "./threads/claudeCloudThreadBackend.ts";
 
 const API_BASE = "https://api.anthropic.com";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -1028,8 +1031,6 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         }
         for (const raw of result.response.data) {
           if (raw.environment_kind === "bridge") continue;
-          // It is a chat of its own here.
-          if (claudeCloudThreadOf(raw.id) !== undefined) continue;
           const mapped = mapRemoteSession({
             raw,
             instanceId: result.account.instanceId,
@@ -1038,6 +1039,11 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
           if (mapped === null) continue;
           seenRemoteIds.add(mapped.id);
           yield* rememberSessionInstance(mapped.id, result.account.instanceId);
+          // It is a chat of its own here.
+          if (claudeCloudThreadOf(mapped.id) !== undefined) {
+            yield* noticeClaudeCloudSession(mapped);
+            continue;
+          }
           if (!includeArchived && mapped.state === "archived") continue;
           if (!mergedById.has(mapped.id)) {
             mergedById.set(mapped.id, mapped);
@@ -1047,6 +1053,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
 
       for (const tracked of trackedList) {
         if (seenRemoteIds.has(tracked.id) || mergedById.has(tracked.id)) continue;
+        if (claudeCloudThreadOf(tracked.id) !== undefined) continue;
         mergedById.set(tracked.id, trackedFallbackSession(tracked));
       }
 

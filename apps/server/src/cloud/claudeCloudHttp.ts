@@ -7,6 +7,7 @@ import {
   ClaudeCloudFollowUpRequest,
   ClaudeCloudInterruptRequest,
   ClaudeCloudLaunchRequest,
+  ClaudeCloudOpenRequest,
   ClaudeCloudRenameRequest,
   ClaudeCloudRespondRequest,
   ClaudeCloudSetPermissionRequest,
@@ -32,6 +33,7 @@ import {
 } from "../bots/matterHttp.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "./ClaudeCloudSessionsApi.ts";
+import { claudeCloudThreadBackend } from "./threads/claudeCloudThreadBackend.ts";
 
 const decodeEligibility = Schema.decodeUnknownEffect(ClaudeCloudEligibilityRequest);
 const decodeLaunch = Schema.decodeUnknownEffect(ClaudeCloudLaunchRequest);
@@ -40,6 +42,7 @@ const decodeInterrupt = Schema.decodeUnknownEffect(ClaudeCloudInterruptRequest);
 const decodeRespond = Schema.decodeUnknownEffect(ClaudeCloudRespondRequest);
 const decodeSetPermission = Schema.decodeUnknownEffect(ClaudeCloudSetPermissionRequest);
 const decodeArchive = Schema.decodeUnknownEffect(ClaudeCloudArchiveRequest);
+const decodeOpen = Schema.decodeUnknownEffect(ClaudeCloudOpenRequest);
 const decodeRename = Schema.decodeUnknownEffect(ClaudeCloudRenameRequest);
 const decodeTeleport = Schema.decodeUnknownEffect(ClaudeCloudTeleportRequest);
 const decodeSettings = Schema.decodeUnknownEffect(ClaudeCloudSettingsPatch);
@@ -370,6 +373,22 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
+    const openRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/claude-cloud/sessions/:id/open",
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const sessionId = decodePathSegment((yield* HttpRouter.params).id ?? "");
+        const body = yield* readJson(decodeOpen);
+        if (!sessionId || !body) return INVALID_REQUEST;
+        return yield* claudeCloudThreadBackend.pipe(
+          Effect.flatMap((backend) => backend.openSession({ ...body, sessionId })),
+          Effect.map((threadId) => json({ threadId })),
+          Effect.catchTags({ ClaudeCloudError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
     const archiveRoute = HttpRouter.add(
       "POST",
       "/api/mattr/claude-cloud/archive",
@@ -403,6 +422,7 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
     );
 
     return Layer.mergeAll(
+      openRoute,
       renameRoute,
       respondRoute,
       permissionRoute,

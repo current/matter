@@ -622,6 +622,17 @@ export const ClaudeCloudRenameRequest = Schema.Struct({
 });
 export type ClaudeCloudRenameRequest = typeof ClaudeCloudRenameRequest.Type;
 
+/** Opens a session as a thread; the marks are what an older client kept on its device. */
+export const ClaudeCloudOpenRequest = Schema.Struct({
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  pinned: Schema.optionalKey(Schema.Boolean),
+  unread: Schema.optionalKey(Schema.Boolean),
+});
+export type ClaudeCloudOpenRequest = typeof ClaudeCloudOpenRequest.Type;
+
+export const ClaudeCloudOpenResponse = Schema.Struct({ threadId: ThreadId });
+export type ClaudeCloudOpenResponse = typeof ClaudeCloudOpenResponse.Type;
+
 export const CLAUDE_CLOUD_THREAD_ID_PREFIX = "claude-cloud:";
 
 export const ClaudeCloudErrorCode = Schema.Literals([

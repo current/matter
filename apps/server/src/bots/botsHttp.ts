@@ -27,8 +27,8 @@ import { HttpRouter } from "effect/http";
 
 import * as ClaudeCloudService from "../cloud/ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../cloud/ClaudeCloudSessionsApi.ts";
-import * as ClaudeCloudWatcher from "../cloud/ClaudeCloudWatcher.ts";
 import * as ClaudeCloudRunner from "../cloud/ClaudeCloudRunner.ts";
+import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import * as ClaudeCloudThreadBackendLive from "../cloud/threads/ClaudeCloudThreadBackendLive.ts";
 import { layerClaudeCloudRoutes } from "../cloud/claudeCloudHttp.ts";
 import { eventStreamResponse } from "../eventStreamResponse.ts";
@@ -369,8 +369,9 @@ export const layerMatterAddonsAndBots = Layer.mergeAll(
   layerBotsRoutes,
   layerRegisteredBotProviders,
   layerClaudeCloudRoutes,
-  ClaudeCloudWatcher.layer,
-  ClaudeCloudThreadBackendLive.layer.pipe(Layer.provide(ClaudeCloudRunner.layer)),
+  ClaudeCloudThreadBackendLive.layer.pipe(
+    Layer.provide(Layer.mergeAll(ClaudeCloudRunner.layer, ProviderSessionRuntime.layer)),
+  ),
   layerAsideRoutes,
 ).pipe(
   Layer.provide(

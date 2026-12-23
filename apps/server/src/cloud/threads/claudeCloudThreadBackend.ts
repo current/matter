@@ -1,5 +1,7 @@
 import {
   claudeCloudAccountInstanceId,
+  type ClaudeCloudOpenRequest,
+  type ClaudeCloudRemoteSession,
   ProviderInstanceId,
   type RunId,
   type ThreadId,
@@ -31,6 +33,8 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
   ),
   /** A Stop whose turn had not ended when the thread let go; its leftovers are skipped. */
   skipToResult: Schema.Boolean,
+  /** Started outside Matter: its prompts are the user's until they pick a level in Matter. */
+  asksUser: Schema.optionalKey(Schema.Boolean),
   /** The turn the session was in when last read, so a reopened thread can take it up again. */
   turn: Schema.optionalKey(
     Schema.Struct({
@@ -108,6 +112,12 @@ export interface ClaudeCloudThreadBackend {
     readonly uuid: string;
     readonly text: string;
   }) => Effect.Effect<void>;
+  /** The thread of any session, made from it the first time it is opened. */
+  readonly openSession: (
+    input: ClaudeCloudOpenRequest & { readonly sessionId: string },
+  ) => Effect.Effect<ThreadId, ClaudeCloudError>;
+  /** A list read showed this session, which may have moved on without its thread. */
+  readonly noticeSession: (session: ClaudeCloudRemoteSession) => Effect.Effect<void>;
   readonly rename: (input: {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
@@ -127,14 +137,25 @@ export interface ClaudeCloudThreadBackend {
 }
 
 /** The thread each bound session belongs to, by session id. */
-const threadsBySession = new Map<string, string>();
+const threadsBySession = new Map<string, { threadId: string; nativeThreadId: string }>();
 
 export const noteClaudeCloudBinding = (binding: ClaudeCloudThreadBinding): void => {
-  if (binding.sessionId !== null) threadsBySession.set(binding.sessionId, binding.threadId);
+  if (binding.sessionId === null) return;
+  const { threadId, nativeThreadId } = binding;
+  threadsBySession.set(binding.sessionId, { threadId, nativeThreadId });
 };
 
 export const claudeCloudThreadOf = (sessionId: string): string | undefined =>
-  threadsBySession.get(sessionId);
+  threadsBySession.get(sessionId)?.threadId;
+
+export const claudeCloudNativeThreadOf = (sessionId: string): string | undefined =>
+  threadsBySession.get(sessionId)?.nativeThreadId;
+
+/** Every session a thread has run in; switching accounts starts another. */
+export const claudeCloudSessionsOf = (threadId: string): ReadonlyArray<string> =>
+  [...threadsBySession].flatMap(([sessionId, bound]) =>
+    bound.threadId === threadId ? [sessionId] : [],
+  );
 
 /** Wakes the open reader of a thread's session, by native thread id. */
 const readers = new Map<string, Effect.Effect<void>>();
@@ -172,6 +193,9 @@ export const prepareClaudeCloudWorkspace = (
   runId: RunId,
 ): Effect.Effect<void> =>
   Effect.suspend(() => registered?.prepareWorkspace(threadId, runId) ?? Effect.void);
+
+export const noticeClaudeCloudSession = (session: ClaudeCloudRemoteSession): Effect.Effect<void> =>
+  Effect.suspend(() => registered?.noticeSession(session) ?? Effect.void);
 
 /** Providers can open before the add-on's layer has started, so this waits a moment for it. */
 export const claudeCloudThreadBackend = Effect.gen(function* () {
