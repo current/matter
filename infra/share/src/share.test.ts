@@ -407,6 +407,12 @@ it("keeps every reported page in sight however many reports others get", async (
   expect(spam.map(({ page }) => page).toSorted()).toEqual(junk.toSorted());
   expect(spam.reduce((sum, { count }) => sum + count, 0)).toBe(LIMITS.reportsPerAccount);
 
+  // With the pages even and the account full, more of the same changes nothing.
+  const before = service.written();
+  for (const id of [...junk, ...junk])
+    expect((await report(id, { reason: "other", details: "more" })).status).toBe(200);
+  expect(service.written()).toEqual(before);
+
   // What was said about a page goes with it.
   await spammer.send("DELETE", "/v1/pages");
   expect((await reported()).map(({ page }) => page)).toEqual([real]);
