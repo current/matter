@@ -244,7 +244,7 @@ export function NewAsideChatSheet() {
         ) : optionsStatus === "failed" ? (
           <MRow
             title={gt`Couldn’t Read Aside’s Settings`}
-            subtitle={gt`Start waits until permission and model show here.`}
+            subtitle={gt`You can start the chat once its permission and model load.`}
             value={gt`Try Again`}
             onPress={retryOptions}
           />

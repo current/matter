@@ -249,7 +249,7 @@ function BotListRow({
                   other: part`${{ count: health.turns }} turns today`,
                 },
               )}`
-            : gt`${{ count: health.turns }} of ${{ cap: health.cap }} turns today`,
+            : gt`${plural({ cap: health.cap }, { one: part`${{ count: health.turns }} of ${{ cap: health.cap }} turn today`, other: part`${{ count: health.turns }} of ${{ cap: health.cap }} turns today` })}`,
         ]
       : []),
   ]

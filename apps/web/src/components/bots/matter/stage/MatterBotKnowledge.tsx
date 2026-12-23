@@ -5,7 +5,7 @@ import type {
   MatterBotRecallHit,
 } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, part, plural } from "gt-react";
 import {
   BookOpenIcon,
   BrainIcon,
@@ -252,7 +252,7 @@ export function MatterBotKnowledge({
               : hits.error
                 ? matterBotErrorMessage(hits.error)
                 : results?.length
-                  ? gt`Found ${{ count: results.length }} entries`
+                  ? gt`${plural({ count: results.length }, { one: part`Found ${{ count: results.length }} entry`, other: part`Found ${{ count: results.length }} entries` })}`
                   : gt`Nothing in memory or chats matches.`}
           </p>
           {results?.length ? (

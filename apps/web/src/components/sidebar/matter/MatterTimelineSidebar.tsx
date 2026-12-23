@@ -1011,7 +1011,7 @@ function TimelineSubagents({
             aria-label={
               shownMoreExpanded
                 ? gt`Show fewer subagents`
-                : gt`Show ${{ count: shownMoreCount }} more running subagents`
+                : gt`${plural({ count: shownMoreCount }, { one: part`Show ${{ count: shownMoreCount }} more running subagent`, other: part`Show ${{ count: shownMoreCount }} more running subagents` })}`
             }
             onClick={() => context.toggleSubagents(parent.key)}
           />

@@ -229,6 +229,24 @@ describe("matter/rebrand", () => {
     }
   });
 
+  it("rewords upstream copy that reads badly, with its translations", () => {
+    const shown = (text: string) => rebrandTerminologyText(rebrandCopy(text));
+    expect(shown('Delete thread "this thread"?')).toBe("Delete this thread?");
+    expect(shown('Unpin thread "this thread"?')).toBe("Unpin this thread?");
+    expect(shown(" settled hidden)")).toBe(" archived)");
+    const file = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/de.json");
+    const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+    for (const source of [
+      "Delete this thread?",
+      "Unpin this thread?",
+      "This prompt had hidden characters and may be malicious",
+    ]) {
+      expect(catalog[gtHashCatalogEntry({ source, dataFormat: "MESSAGE_TREE" })]).toBeTypeOf(
+        "string",
+      );
+    }
+  });
+
   it("rewrites source copy without touching identifiers, keys, routes, ZIP copy, or project archive copy", () => {
     const undoNotice = rebrandSource(
       `const SHORT_SUMMARY = {
@@ -662,7 +680,8 @@ describe("matter/rebrand desktop copy", () => {
       for (const [hide, archive] of [
         ["Hide", "Archive"],
         ["Hidden", "Archived"],
-        ["Hidden threads", "Archived threads"],
+        // Web has no "Settled threads" message, so nothing there reads "Archived threads".
+        ...(app === "mobile" ? ([["Hidden threads", "Archived threads"]] as const) : []),
       ] as const) {
         expect(shown(hide), `${name}: ${hide}`).toBeTypeOf("string");
         expect(shown(archive), `${name}: ${archive}`).toBeTypeOf("string");

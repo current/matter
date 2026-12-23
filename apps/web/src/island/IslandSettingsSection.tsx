@@ -1564,8 +1564,8 @@ export function VoiceAssistantSettingsSections({
               {...searchableSetting("matter-voice-tts-provider")}
               description={
                 macosAvailable
-                  ? gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key, else your Mac’s own voice.`
-                  : gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key.`
+                  ? gt`The voice service Voice Mode uses here and on your iPhone. Auto picks the first one with a key, or your Mac’s own voice if none has one.`
+                  : gt`The voice service Voice Mode uses here and on your iPhone. Auto picks the first one with a key.`
               }
               resetAction={
                 va.ttsProvider !== DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider ? (
