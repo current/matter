@@ -257,7 +257,9 @@ it("takes nothing that could leave the place it is put in", async () => {
   const unclosed = doc(`<div class="scroll"><table><tbody><tr>${"<td>word</td>".repeat(300)}<td>`);
   await computer.send("PUT", `/v1/pages/${open}`, encodeHostedPage(unclosed, meta));
   const [before] = (await (await service.open(`/${open}`)).text()).split("<main");
-  expect(before).toContain(`<a href="/report/${open}">Report</a></footer>`);
+  const reportLink = `<a href="/report/${open}">Report</a>`;
+  expect(before).toContain(`${reportLink}</nav>`);
+  expect(before).toContain(`${reportLink}</footer>`);
 });
 
 it("counts an upload by what is here, and waits only so long for the rest", async () => {

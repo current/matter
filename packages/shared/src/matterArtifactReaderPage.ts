@@ -175,6 +175,7 @@ const footerStyles = `
 body>footer{display:flex;position:relative;z-index:1;align-items:center;justify-content:center;gap:7px;height:var(--foot-h);padding:0 12px;background:var(--bar);border-top:1px solid var(--line);color:var(--muted);font:450 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
 body:not(.is-preview){display:flex;flex-direction:column;min-height:100dvh;reading-flow:flex-visual}
 body:not(.is-preview)>main{width:100%;isolation:isolate}
+body:not(.is-preview)>header{flex:none}
 body:not(.is-preview)>footer{flex:none;order:1;margin-top:auto}
 body>footer a{color:inherit;padding:8px 2px;text-underline-offset:2px}
 body>footer a:hover{color:var(--ink)}
@@ -284,6 +285,9 @@ export function assembleReaderPage<T>(parts: ReaderParts<T>, hosted?: HostedRead
   const footer = hosted
     ? `<footer><a href="${escapeHtml(hosted.madeWithHref)}">Made with Matter</a><span aria-hidden="true">·</span><a href="${escapeHtml(hosted.reportHref)}">Report</a></footer>\n`
     : "";
+  // Also at the top, since browsers can't show the end of a page that is millions of lines tall. A
+  // framed page scrolls by itself, so its footer is always there.
+  const topReport = hosted && !frame ? `<a href="${escapeHtml(hosted.reportHref)}">Report</a>` : "";
   const pieces: Array<string | T> = [
     `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -293,7 +297,7 @@ export function assembleReaderPage<T>(parts: ReaderParts<T>, hosted?: HostedRead
 <nav aria-label="Artifact actions">${frame || isUi ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}${frame?.answer ? `<button type="button" data-copy-answer data-said="Answer copied" disabled>${icon("M4 12l5 5L20 6")}<span role="status">Copy answer</span></button>` : ""}<button type="button" data-copy data-said="${LANGUAGE[kind]} copied">${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
 <a download="${filename} v${version}.${SUFFIX[kind]}" href="data:text/plain;charset=utf-8;base64,`,
     data,
-    `">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}<span>Download</span></a></nav></header>
+    `">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}<span>Download</span></a>${topReport}</nav></header>
 ${footer}`,
     ...viewPieces(parts, title),
     `
