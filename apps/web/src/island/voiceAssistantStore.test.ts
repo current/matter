@@ -1074,6 +1074,7 @@ describe("streamed voice turns", () => {
     expect(getVoiceAssistantState()).toMatchObject({
       phase: "error",
       error: "Couldn't reach the voice assistant. Check your connection.",
+      recentTurns: [{ text: "can you hear me?", unsent: true }],
     });
   });
 });
