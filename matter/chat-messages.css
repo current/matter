@@ -278,6 +278,39 @@
   margin-inline-end: 4px;
 }
 
+/* What a finished turn changed and used, before the time and actions so neither moves it. */
+[data-matter-turn-summary] {
+  display: flex;
+  min-width: 0;
+  order: -1;
+  margin-inline-end: 6px;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-matter-turn-summary] > * {
+  flex: none;
+}
+[data-matter-turn-summary] > * + *::before {
+  margin-inline: 5px;
+  content: "·";
+}
+[data-matter-turn-summary] > button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+[data-matter-turn-summary] > button:is(:hover, :focus-visible) {
+  color: var(--foreground);
+}
+[data-matter-turn-summary] > button:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
 @media (hover: none), (pointer: coarse) {
   [data-matter-message-time] {
     opacity: 0.72;

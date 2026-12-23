@@ -30375,5 +30375,30 @@
       }
     ]
   ],
-  "ae844979e694958c": "Nothing to commit."
+  "ae844979e694958c": "Nothing to commit.",
+  "381d3fc0c1cc7381": "See what this turn changed",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 file",
+        "other": [["count"], " files"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " new input, ",
+    ["output"],
+    " output. ",
+    ["cached"],
+    " read from cache is not counted."
+  ],
+  "e6851caa55ea9304": [["input"], " input, ", ["output"], " output"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "files changed diff tokens used time summary",
+  "e2f428241c12f53a": "Show the files a finished turn changed and the tokens it used under its reply. Click the files to see that turn's diff.",
+  "b844114f33955082": "Reset what changed after each turn to default",
+  "722da9d9164ed50c": "What changed after each turn"
 }

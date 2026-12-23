@@ -30959,5 +30959,31 @@
       }
     ]
   ],
-  "ae844979e694958c": "Rien à commiter."
+  "ae844979e694958c": "Rien à commiter.",
+  "381d3fc0c1cc7381": "Voir ce que ce tour a modifié",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fichier",
+        "many": [["count"], " fichiers"],
+        "other": [["count"], " fichiers"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " en nouvelle entrée, ",
+    ["output"],
+    " en sortie. ",
+    ["cached"],
+    " lus dans le cache ne sont pas comptés."
+  ],
+  "e6851caa55ea9304": [["input"], " en entrée, ", ["output"], " en sortie"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "fichiers modifiés diff tokens utilisés durée résumé",
+  "e2f428241c12f53a": "Affiche sous la réponse les fichiers modifiés par un tour terminé et les tokens utilisés. Cliquez sur les fichiers pour voir le diff de ce tour.",
+  "b844114f33955082": "Réinitialiser « Modifications après chaque tour » par défaut",
+  "722da9d9164ed50c": "Modifications après chaque tour"
 }

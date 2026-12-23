@@ -30914,5 +30914,30 @@
       }
     ]
   ],
-  "ae844979e694958c": "Nichts zu committen."
+  "ae844979e694958c": "Nichts zu committen.",
+  "381d3fc0c1cc7381": "Änderungen dieser Runde ansehen",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Datei",
+        "other": [["count"], " Dateien"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " neue Eingabe, ",
+    ["output"],
+    " Ausgabe. ",
+    ["cached"],
+    " aus dem Cache nicht mitgezählt."
+  ],
+  "e6851caa55ea9304": [["input"], " Eingabe, ", ["output"], " Ausgabe"],
+  "c777dcec7fc957e8": [["tokens"], " Tokens"],
+  "03a0fba4ba071078": "dateien geändert diff tokens verbraucht zeit zusammenfassung",
+  "e2f428241c12f53a": "Zeigt unter der Antwort, welche Dateien eine abgeschlossene Runde geändert und wie viele Tokens sie verbraucht hat. Klicke auf die Dateien, um den Diff dieser Runde zu sehen.",
+  "b844114f33955082": "„Änderungen nach jeder Runde“ auf Standard zurücksetzen",
+  "722da9d9164ed50c": "Änderungen nach jeder Runde"
 }

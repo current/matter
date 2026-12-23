@@ -54,6 +54,7 @@ Switch modes with `Shift+Tab`, the mode menu in the model picker, or `/plan`, `/
 - When an account runs out, work can move to another one. Accounts you exclude are skipped.
 - The status bar shows each provider's tightest limit. Click one for every account's limits and reset times.
 - Running subagents, background commands, servers and automations are listed above the composer.
+- Under a finished turn's reply you see the files it changed and the tokens it used. Click the files to open that turn's diff. Settings → Chat turns this on or off.
 
 ## Tasks
 

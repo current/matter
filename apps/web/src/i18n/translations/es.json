@@ -30862,5 +30862,31 @@
       }
     ]
   ],
-  "ae844979e694958c": "No hay nada para el commit."
+  "ae844979e694958c": "No hay nada para el commit.",
+  "381d3fc0c1cc7381": "Ver lo que cambió este turno",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 archivo",
+        "many": [["count"], " archivos"],
+        "other": [["count"], " archivos"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " de entrada nueva, ",
+    ["output"],
+    " de salida. No se cuentan ",
+    ["cached"],
+    " leídos de la caché."
+  ],
+  "e6851caa55ea9304": [["input"], " de entrada, ", ["output"], " de salida"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "archivos cambiados diff tokens usados tiempo resumen",
+  "e2f428241c12f53a": "Muestra bajo la respuesta los archivos que cambió un turno finalizado y los tokens que usó. Haz clic en los archivos para ver el diff de ese turno.",
+  "b844114f33955082": "Restablecer «Cambios después de cada turno» al valor predeterminado",
+  "722da9d9164ed50c": "Cambios después de cada turno"
 }

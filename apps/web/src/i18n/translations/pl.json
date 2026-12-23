@@ -32579,5 +32579,33 @@
       }
     ]
   ],
-  "ae844979e694958c": "Nie ma nic do commitowania."
+  "ae844979e694958c": "Nie ma nic do commitowania.",
+  "381d3fc0c1cc7381": "Zobacz, co zmieniła ta tura",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 plik",
+        "few": [["count"], " pliki"],
+        "many": [["count"], " plików"],
+        "other": [["count"], " pliku"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    "Nowe wejście: ",
+    ["input"],
+    ", wyjście: ",
+    ["output"],
+    ". Nie wliczono odczytu z pamięci podręcznej: ",
+    ["cached"],
+    "."
+  ],
+  "e6851caa55ea9304": ["Wejście: ", ["input"], ", wyjście: ", ["output"]],
+  "c777dcec7fc957e8": ["Tokeny: ", ["tokens"]],
+  "03a0fba4ba071078": "zmienione pliki diff użyte tokeny czas podsumowanie",
+  "e2f428241c12f53a": "Pokazuje pod odpowiedzią pliki zmienione w zakończonej turze i zużyte tokeny. Kliknij pliki, aby zobaczyć diff tej tury.",
+  "b844114f33955082": "Przywróć domyślne ustawienie „Zmiany po każdej turze”",
+  "722da9d9164ed50c": "Zmiany po każdej turze"
 }

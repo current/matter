@@ -30605,5 +30605,30 @@
       }
     ]
   ],
-  "ae844979e694958c": "Inget att committa."
+  "ae844979e694958c": "Inget att committa.",
+  "381d3fc0c1cc7381": "Se vad den här omgången ändrade",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fil",
+        "other": [["count"], " filer"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " ny indata, ",
+    ["output"],
+    " utdata. ",
+    ["cached"],
+    " som lästs från cacheminnet räknas inte."
+  ],
+  "e6851caa55ea9304": [["input"], " indata, ", ["output"], " utdata"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "03a0fba4ba071078": "ändrade filer diff använda tokens tid sammanfattning",
+  "e2f428241c12f53a": "Visar under svaret vilka filer en slutförd omgång ändrade och hur många tokens den använde. Klicka på filerna för att se omgångens diff.",
+  "b844114f33955082": "Återställ ”Ändringar efter varje omgång” till standard",
+  "722da9d9164ed50c": "Ändringar efter varje omgång"
 }

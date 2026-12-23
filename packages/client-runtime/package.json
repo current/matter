@@ -284,6 +284,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/turn-summary": {
+      "types": "./src/matter/turnSummary.ts",
+      "default": "./src/matter/turnSummary.ts"
+    },
     "./matter/status-text": {
       "types": "./src/matter/statusText.ts",
       "default": "./src/matter/statusText.ts"
