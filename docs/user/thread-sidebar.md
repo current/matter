@@ -83,13 +83,13 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 
 ## Settle, snooze, and archive
 
-| Action      | When to use          | Effect                                                                                                                                         |
-| ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`).   |
-| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                  |
-| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
+| Action      | When to use          | Effect                                                                                                                                       |
+| ----------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`). |
+| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                |
+| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and automations) until unarchived.   |
 
-> Tip: If a scheduled task targets a thread, settle it instead of archiving—archiving causes scheduled runs to fail.
+> Tip: If an automation targets a thread, settle it instead of archiving—archiving causes scheduled runs to fail.
 
 ### Settlement rules and hooks
 

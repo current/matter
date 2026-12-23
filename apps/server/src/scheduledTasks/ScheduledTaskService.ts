@@ -1519,7 +1519,7 @@ export const layer = Layer.effect(
             )
             .pipe(
               Effect.mapError((cause) =>
-                taskError("Could not park bot routine.", { taskId: active.id, cause }),
+                taskError("Could not park bot automation.", { taskId: active.id, cause }),
               ),
             );
           yield* notifyChanged;
@@ -1684,7 +1684,7 @@ export const layer = Layer.effect(
                   reserveTurn &&
                   !(yield* watchTurns.reserve(active, startedAtIso, commandId, messageId))
                 )
-                  return yield* taskError("The routine changed or already ran.", {
+                  return yield* taskError("The automation changed or already ran.", {
                     taskId: active.id,
                   });
                 if (
@@ -1711,7 +1711,7 @@ export const layer = Layer.effect(
                 isScheduledTaskError(cause)
                   ? cause
                   : taskError(
-                      webhook ? "Could not start webhook run." : "Could not start bot routine.",
+                      webhook ? "Could not start webhook run." : "Could not start bot automation.",
                       { taskId: task.id, cause },
                     ),
               ),
@@ -1853,7 +1853,7 @@ export const layer = Layer.effect(
         const lastRunError = runSucceeded
           ? null
           : (inputFailure ??
-            (botTurn ? "Could not dispatch the routine." : dispatchErrorMessage(result.cause)));
+            (botTurn ? "Could not start the automation." : dispatchErrorMessage(result.cause)));
         const threadId = runSucceeded ? result.value.threadId : null;
         const lastRunQueued = runSucceeded && result.value.queued;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);

@@ -791,9 +791,9 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       );
       const key = Buffer.from(digest).toString("hex").slice(0, 32);
       return yield* proposeOnCard(
-        `Add the routine "${input.title}"?`,
-        `@${bot.handle} wants to add a routine to its chat. It is saved only if you confirm.`,
-        "Add routine",
+        `Add the automation "${input.title}"?`,
+        `@${bot.handle} wants to add an automation to its chat. It is saved only if you confirm.`,
+        "Add automation",
         routinePreview(input),
         { type: "routine_create", input: { key, request } },
       );

@@ -103,7 +103,7 @@ Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhon
 
 Bots are an add-on: agents that keep their own memory and stay around between tasks. Create one from a role, a template or your own instructions, then choose its machine, model, project and permissions.
 
-- Routines run on a schedule, or when a page, an inbox, a project or a webhook changes. They keep running with the app closed, as long as the machine is on. A [Linux server](../matter/bot-computer/README.md) works for overnight jobs.
+- Automations run on a schedule, or when a page, an inbox, a project or a webhook changes. They keep running with the app closed, as long as the machine is on. A [Linux server](../matter/bot-computer/README.md) works for overnight jobs.
 - Bots show results and ask questions through cards such as forms, time slots, tables and places.
 - An email or message from a bot is a draft that you edit and send, unless you have told Matter to send to that recipient without asking.
 - Bots can work through email, Slack, Telegram, Discord and iMessage, and connect to Gmail, Google Calendar, APIs and MCP servers. You set the permissions for each tool.

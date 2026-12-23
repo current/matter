@@ -52,7 +52,7 @@ export const makeRoutineAccess = Effect.gen(function* () {
     if (!bot?.enabled || !bot.mainThreadId || bot.mainThreadId !== task.threadId)
       return park("Matter Bot is unavailable.");
     if (bot.projectId != null && bot.projectId !== task.projectId)
-      return park("This routine no longer belongs to its bot's project.");
+      return park("This automation no longer belongs to its bot's project.");
     if (!task.botId) return { park: null, modelSelection: undefined };
     if (sql && bot.usageCap != null) {
       const day = DateTime.formatIso(DateTime.makeUnsafe(now)).slice(0, 10);

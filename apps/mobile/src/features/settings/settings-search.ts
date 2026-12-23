@@ -113,6 +113,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`automations`,
     msg({ context: "settings search keyword" })`schedule`,
     "cron",
+    // The build renames this page to Automations; its earlier names still find it.
+    "scheduled tasks",
+    "routines",
     msg({ context: "settings search keyword" })`recurring`,
     msg({ context: "settings search keyword" })`webhook`,
   ],

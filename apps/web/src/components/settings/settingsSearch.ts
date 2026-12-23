@@ -1587,6 +1587,8 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "scheduled-tasks",
     title: msg("Scheduled tasks"),
     to: "/settings/scheduled-tasks",
+    // The build renames this page to Automations; its earlier names still find it.
+    searchTerms: ["scheduled tasks", "routines"],
   },
   {
     id: "mcp-servers",

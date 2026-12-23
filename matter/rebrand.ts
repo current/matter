@@ -5,6 +5,12 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import type { Plugin } from "vite-plus";
 
+import {
+  automationTerms,
+  rebrandAutomationText,
+  SCHEDULED_TASK_FILE,
+  translateAutomationTerms,
+} from "./automationTerms.ts";
 import { rebrandLinks } from "./linkRules.ts";
 
 // Rewrites upstream's product names in the client bundle at build time, so the rebrand
@@ -126,12 +132,14 @@ export interface RebrandTerminologyOptions {
   readonly skipArchiveToHide?: boolean;
   readonly skipSettleToArchive?: boolean;
   readonly isSettingsNavTitle?: boolean;
+  readonly isScheduledTaskFile?: boolean;
 }
 
 /**
- * Chain-renames user-facing thread terminology:
+ * Chain-renames user-facing terminology:
  * 1. Upstream's thread "Archive" -> "Hide" / "Hidden" (skipping ZIP and project archives).
  * 2. Upstream's thread "Settle" -> "Archive" / "Archived".
+ * 3. Scheduled tasks and bot routines -> "Automations" (automationTerms.ts).
  */
 export function rebrandTerminologyText(
   text: string,
@@ -162,7 +170,7 @@ export function rebrandTerminologyText(
     }
   }
 
-  return result;
+  return rebrandAutomationText(result, options.isScheduledTaskFile);
 }
 
 /** Rewrites plain text segments inside a `<T>...</T>` body without touching `{...}` or child tags. */
@@ -398,7 +406,7 @@ export function rewriteMessageTemplates(
   return output + code.slice(cursor);
 }
 
-const TERMINOLOGY_WORD = /archiv|settl/i;
+const TERMINOLOGY_WORD = /archiv|settl|routine|schedul/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 function __matterRebrandServerError(text: string): string {
@@ -433,6 +441,7 @@ function __matterRebrandServerError(text: string): string {
 export function rebrandTerminologyInSource(code: string, filePath: string): string {
   const isZipOrProjectFile = ZIP_OR_PROJECT_FILE.test(filePath);
   const isStreamAnimationFile = STREAM_ANIMATION_FILE.test(filePath);
+  const isScheduledTaskFile = SCHEDULED_TASK_FILE.test(filePath);
   const isSettingsSearch = /\/settingsSearch\.ts$/.test(filePath);
 
   const isSettingsNavTitle = (source: string, offset: number) =>
@@ -448,6 +457,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
               PROJECT_ARCHIVE_PHRASE.test(message.text),
             skipSettleToArchive: isStreamAnimationFile,
             isSettingsNavTitle: isSettingsNavTitle(code, message.start),
+            isScheduledTaskFile,
           }),
         )
       : code;
@@ -461,6 +471,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
         skipArchiveToHide: isZipOrProjectFile,
         skipSettleToArchive: isStreamAnimationFile,
         isSettingsNavTitle: isSettingsNavTitle(source, offset),
+        isScheduledTaskFile,
       });
       if (replaced === inner) return full;
       return `${full.slice(0, full.length - literal.length)}${quote}${replaced}${quote}`;
@@ -473,6 +484,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
         rebrandTerminologyText(segment, {
           skipArchiveToHide: isZipOrProjectFile,
           skipSettleToArchive: isStreamAnimationFile,
+          isScheduledTaskFile,
         }),
       );
       return replaced === body ? full : `${open}${replaced}${close}`;
@@ -513,7 +525,7 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 }
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
-const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv/i;
+const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {
@@ -722,12 +734,15 @@ function collectSourceContexts(translationsDir: string): ReadonlySet<string> {
   return contexts;
 }
 
+/** Old key, new key, and the automation words the alias's translation needs renamed. */
+type CatalogAlias = readonly [string, string, ReturnType<typeof automationTerms>];
+
 const catalogAliasCache = new Map<
   string,
-  { readonly mtimeMs: number; readonly aliases: ReadonlyArray<readonly [string, string]> }
+  { readonly mtimeMs: number; readonly aliases: ReadonlyArray<CatalogAlias> }
 >();
 
-function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [string, string]> {
+function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<CatalogAlias> {
   const enPath = NodePath.join(translationsDir, "en.json");
   let stat: NodeFS.Stats;
   try {
@@ -746,12 +761,24 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [
   }
 
   let contexts: ReadonlySet<string> | null = null;
-  const aliases: Array<readonly [string, string]> = [];
+  const aliases: CatalogAlias[] = [];
   const transforms: ReadonlyArray<(text: string) => string> = [
     (text) => rebrandTerminologyText(rebrandCopy(text)),
     (text) => rebrandTerminologyText(rebrandCopy(text), { skipArchiveToHide: true }),
     (text) => rebrandCopy(text),
   ];
+  const scheduledTaskFileTransform = (text: string) =>
+    rebrandTerminologyText(rebrandCopy(text), { isScheduledTaskFile: true });
+  /** The strongest rename any text in the entry needs. */
+  const termsIn = (enValue: unknown, dataFormat: "MESSAGE_TREE" | "JSX", isTaskFile: boolean) => {
+    let terms: ReturnType<typeof automationTerms> = null;
+    rebrandCatalogNode(enValue, dataFormat, (text) => {
+      const found = automationTerms(text, isTaskFile);
+      if (terms !== "task") terms = found ?? terms;
+      return text;
+    });
+    return terms;
+  };
 
   for (const [oldKey, enValue] of Object.entries(enCatalog)) {
     if (!REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue))) continue;
@@ -788,7 +815,7 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [
     if (dataFormat === null) continue;
 
     const seen = new Set<string>([oldKey]);
-    const emitVariant = (variant: unknown) => {
+    const emitVariant = (variant: unknown, terms: CatalogAlias[2] = null) => {
       if (variant === enValue) return;
       const newKey = gtHashCatalogEntry({
         source: variant,
@@ -797,13 +824,18 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [
       });
       if (!seen.has(newKey)) {
         seen.add(newKey);
-        aliases.push([oldKey, newKey]);
+        aliases.push([oldKey, newKey, terms]);
       }
     };
 
+    const named = termsIn(enValue, dataFormat, false);
     for (const transform of transforms) {
-      emitVariant(rebrandCatalogNode(enValue, dataFormat, transform));
+      emitVariant(rebrandCatalogNode(enValue, dataFormat, transform), named);
     }
+    emitVariant(
+      rebrandCatalogNode(enValue, dataFormat, scheduledTaskFileTransform),
+      termsIn(enValue, dataFormat, true),
+    );
     if (enValue === "Archive") {
       emitVariant(
         rebrandCatalogNode(enValue, dataFormat, (text) =>
@@ -926,9 +958,14 @@ export function rebrandTranslationCatalog(code: string, filePath: string): strin
     }
   }
   const aliases = getCatalogKeyAliases(NodePath.dirname(filePath));
-  for (const [oldKey, newKey] of aliases) {
+  const locale = NodePath.basename(filePath, ".json");
+  for (const [oldKey, newKey, terms] of aliases) {
     if (Object.hasOwn(catalog, oldKey) && !Object.hasOwn(catalog, newKey)) {
-      catalog[newKey] = catalog[oldKey];
+      catalog[newKey] = terms
+        ? rebrandCatalogValue(catalog[oldKey], (text) =>
+            translateAutomationTerms(locale, text, terms),
+          )
+        : catalog[oldKey];
       changed = true;
     }
   }
