@@ -259,6 +259,23 @@ describe("MatterQuestionsCard", () => {
     });
   });
 
+  it("selects on the last question without auto-submitting on a stray letter", async () => {
+    const onSubmit = vi.fn();
+    await using screen = await render(
+      <Harness onSubmit={onSubmit} onDismiss={vi.fn()} initialIndex={2} />,
+    );
+    await expect.element(screen.getByText("3/3")).toBeVisible();
+    using _timers = fakeTimers();
+    await act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    });
+    await expect
+      .element(screen.getByRole("button", { name: "Yes - gradual rollout" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await act(() => vi.advanceTimersByTime(300));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("Skip dismisses the request", async () => {
     const onDismiss = vi.fn();
     await using screen = await render(<Harness onSubmit={vi.fn()} onDismiss={onDismiss} />);

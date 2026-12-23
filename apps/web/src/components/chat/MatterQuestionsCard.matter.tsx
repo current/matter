@@ -161,6 +161,8 @@ export function MatterQuestionsCard({
     setOptimisticSelect({ questionId, optionValue });
     // With previews, picking one shows it; Continue confirms.
     if (activeQuestion?.options.some((option) => option.preview)) return;
+    // Never auto-submit the last question; the user confirms with Submit or Enter.
+    if (isLast) return;
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
       advance();

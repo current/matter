@@ -1,5 +1,6 @@
+import { isMacPlatform } from "@t3tools/shared/keybindings";
 import type { ProviderInteractionMode } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   ChevronUpIcon,
   HammerIcon,
@@ -48,7 +49,9 @@ const MODE_COPY = {
   },
 } as const;
 
-const MATTER_MODE_SHORTCUT_LABEL = "⇧Tab";
+function modeShortcutLabel(): string {
+  return isMacPlatform(navigator.platform) ? "⇧Tab" : "Shift+Tab";
+}
 
 /** Orchestrate sits beside the mode, not in it: a Plan or Goal thread can orchestrate too. */
 export interface MatterOrchestrateControl {
@@ -119,7 +122,10 @@ function MatterModeMenuItems(props: {
       ) : null}
       <div data-matter-mode-menu-hint="" className="px-2 pt-1.5 pb-1 text-muted-foreground text-xs">
         <T>
-          <kbd className="font-sans">⇧Tab</kbd> cycles modes
+          <kbd className="font-sans">
+            <Var>{modeShortcutLabel()}</Var>
+          </kbd>{" "}
+          cycles modes
         </T>
       </div>
     </div>
@@ -208,7 +214,7 @@ export function MatterComposerModeControl(props: {
             ) : null}
           </TooltipTrigger>
           <TooltipPopup side="top">
-            {tooltip} · {MATTER_MODE_SHORTCUT_LABEL}
+            {tooltip} · {modeShortcutLabel()}
           </TooltipPopup>
         </Tooltip>
         <MenuPopup side="top" align="start" {...composerMenuProps}>
@@ -358,7 +364,7 @@ export function MatterComposerModePickerMenu(props: {
           <ChevronUpIcon aria-hidden="true" className="size-3" />
         </TooltipTrigger>
         <TooltipPopup side="top">
-          {gt`Interaction mode`} · {MATTER_MODE_SHORTCUT_LABEL}
+          {gt`Interaction mode`} · {modeShortcutLabel()}
         </TooltipPopup>
       </Tooltip>
       <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
