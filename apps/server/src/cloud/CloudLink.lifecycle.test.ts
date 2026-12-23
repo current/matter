@@ -685,7 +685,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
       return Effect.gen(function* () {
         const link = yield* CloudLink.CloudLink;
         yield* link.applyRelayConfig({
-          relayUrl: "https://connect.christopherdahl.dev",
+          relayUrl: "https://connect.example.com",
           cloudUserId: "user-new-relay",
           environmentCredential: "fresh-credential",
           cloudMintPublicKey,
@@ -696,7 +696,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
           linked: true,
           linkRevoked: false,
           cloudUserId: "user-new-relay",
-          relayUrl: "https://connect.christopherdahl.dev",
+          relayUrl: "https://connect.example.com",
         });
         expect(values.has(CLOUD_CLI_DESIRED_LINK_SECRET)).toBe(false);
         expect(applyConfigCalls).toEqual([null]);

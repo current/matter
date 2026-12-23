@@ -57,8 +57,8 @@ jobs:
 
           remote_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           git -C "$publish_dir" init -b upstream-issues
-          git -C "$publish_dir" config user.name "Chris"
-          git -C "$publish_dir" config user.email "dahl1376@umn.edu"
+          git -C "$publish_dir" config user.name "github-actions[bot]"
+          git -C "$publish_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$publish_dir" remote add origin "$remote_url"
 
           if git -C "$publish_dir" ls-remote --exit-code --heads origin upstream-issues >/dev/null 2>&1; then

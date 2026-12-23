@@ -24,7 +24,7 @@ describe("matterSubagentDetail", () => {
   it("shortens absolute paths to their file name, leaving URLs and words alone", () => {
     expect(
       matterSubagentDetail(
-        "Saved to /Users/chris/Library/Aside/report.pdf and ~/notes/a.md; see https://x.com/a/b and/or /tmp",
+        "Saved to /Users/me/Library/Aside/report.pdf and ~/notes/a.md; see https://x.com/a/b and/or /tmp",
       ),
     ).toBe("Saved to report.pdf and a.md; see https://x.com/a/b and/or /tmp");
   });

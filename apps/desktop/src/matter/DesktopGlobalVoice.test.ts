@@ -248,7 +248,7 @@ it("opens only the verified destination, ignores duplicate requests, and cancels
     h.controller.result({ ...result, receipt: { ...result.receipt, environmentId: "other" } }),
   ).toBe(false);
   expect(h.controller.result(result)).toBe(true);
-  expect(h.views.at(-1)?.actionPill).toBe("Sent · Matter lead · Mac");
+  expect(h.views.at(-1)?.actionPill).toBe("Sent · Main thread · Mac");
   h.controller.control("open", sessionId);
   expect(h.open).toHaveBeenCalledWith("mac", "lead");
   socket.receive(request);

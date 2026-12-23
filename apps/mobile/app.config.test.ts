@@ -92,9 +92,12 @@ it.each([
   ["development", "com.current.antimatter.mobile.dev"],
   ["preview", "com.current.antimatter.mobile.preview"],
 ])("signs Personal Team builds for APP_VARIANT=%j without paid capabilities", async (value, id) => {
-  const config = await loadConfig(value, { T3CODE_IOS_PERSONAL_TEAM: "1" });
+  const config = await loadConfig(value, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
   expect(config.ios?.bundleIdentifier).toBe(id);
-  expect(config.ios?.appleTeamId).toBe("5PS35RR9RY");
+  expect(config.ios?.appleTeamId).toBe("ABCDE12345");
   expect(config.ios?.icon).toContain("assets/matter/MatterDark.icon");
   expect(config.plugins).toContain("./plugins/withMatterAppIcon.cjs");
   expect(config.ios).not.toHaveProperty("associatedDomains");
@@ -115,9 +118,16 @@ it.each([
   ]);
 });
 
+it("asks for your own Apple team on Personal Team builds", async () => {
+  await expect(loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" })).rejects.toThrow(
+    "T3CODE_IOS_APPLE_TEAM_ID",
+  );
+});
+
 it("leaves the Live Activity extension out only when asked", async () => {
   const config = await loadConfig("preview", {
     T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
     T3CODE_IOS_VOICE_ACTIVITY: "0",
   });
   expect(config.plugins).toContainEqual([
@@ -157,7 +167,10 @@ it("rejects an invalid Personal Team bundle id", async () => {
 });
 
 it("defaults relay and Clerk config from matter/build-env.mjs when unset", async () => {
-  const config = await loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" });
+  const config = await loadConfig(undefined, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
   expect(config.extra?.relay?.url).toBe("https://connect.christopherdahl.dev");
   expect(config.extra?.clerk?.publishableKey).toBe(
     "pk_test_YmFsYW5jZWQtc3R1cmdlb24tNTMwOS5jbGVyay5hY2NvdW50cy5kZXYk",
@@ -166,7 +179,10 @@ it("defaults relay and Clerk config from matter/build-env.mjs when unset", async
 });
 
 it("blackholes expo-observe and strips Axiom observability traces", async () => {
-  const config = await loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" });
+  const config = await loadConfig(undefined, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
   expect(config.extra?.eas?.observe?.endpointUrl).toBe("https://observe.invalid");
   expect(config.extra?.observability).toEqual({
     tracesUrl: null,

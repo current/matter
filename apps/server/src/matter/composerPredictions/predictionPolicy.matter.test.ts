@@ -57,18 +57,28 @@ describe("predictionRoutes", () => {
     provider("codex", "codex"),
   ];
 
-  it("never routes to lutheos, even when the thread runs on it", () => {
-    const withLutheos = [provider("lutheos", "claudeAgent"), ...providers];
-    for (const threadInstanceId of [null, ProviderInstanceId.make("lutheos")]) {
-      assert.deepStrictEqual(
-        routeIds({ providers: withLutheos, threadInstanceId, excludedInstanceIds: [], nowMs }),
-        [
-          "claude:claudeAgent:claude-sonnet-5-5",
-          "claude:claude-alt:claude-sonnet-5-5",
-          "codex:codex:gpt-5.5-mini",
-        ],
-      );
-    }
+  it("keeps an account on its own endpoint to its own threads", () => {
+    const gateway = provider("gateway", "claudeAgent", {
+      auth: { status: "authenticated", endpoint: "https://gateway.example.com" },
+    });
+    const unchecked = provider("unchecked", "claudeAgent", { auth: { status: "unknown" } });
+    const others = [
+      "claude:claudeAgent:claude-sonnet-5-5",
+      "claude:claude-alt:claude-sonnet-5-5",
+      "codex:codex:gpt-5.5-mini",
+    ];
+    const routesFor = (threadInstanceId: ProviderInstanceId | null) =>
+      routeIds({
+        providers: [gateway, unchecked, ...providers],
+        threadInstanceId,
+        excludedInstanceIds: [],
+        nowMs,
+      });
+    assert.deepStrictEqual(routesFor(null), others);
+    assert.deepStrictEqual(routesFor(gateway.instanceId), [
+      "claude:gateway:claude-sonnet-5-5",
+      ...others,
+    ]);
   });
 
   it("puts the thread's own Claude account first and skips excluded ones", () => {
@@ -121,7 +131,7 @@ describe("predictionRoutes", () => {
 
   it("selects the cheapest fast models (haiku / gpt-6-luna) for tier='fast' while keeping exclusions", () => {
     const fastProviders = [
-      provider("lutheos", "claudeAgent"),
+      provider("excluded", "claudeAgent"),
       provider("claudeAgent", "claudeAgent"),
       provider("codex", "codex", {
         models: [
@@ -135,7 +145,7 @@ describe("predictionRoutes", () => {
       routeIds({
         providers: fastProviders,
         threadInstanceId: null,
-        excludedInstanceIds: [],
+        excludedInstanceIds: [ProviderInstanceId.make("excluded")],
         tier: "fast",
         nowMs,
       }),

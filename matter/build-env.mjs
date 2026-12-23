@@ -9,12 +9,12 @@ export const BUILD_ENV = {
 };
 
 // loadRepoEnv normalizes aliases. Keep a custom relay and its Clerk deployment together,
-// even if the checkout configured only part of one.
+// even if the checkout configured only part of one. An empty variable counts as unset.
 export function connectBuildEnv(env) {
-  return env.T3CODE_RELAY_URL !== undefined ||
-    env.T3CODE_CLERK_PUBLISHABLE_KEY !== undefined ||
-    env.T3CODE_CLERK_JWT_TEMPLATE !== undefined ||
-    env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID !== undefined
+  return env.T3CODE_RELAY_URL?.trim() ||
+    env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ||
+    env.T3CODE_CLERK_JWT_TEMPLATE?.trim() ||
+    env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim()
     ? env
     : BUILD_ENV;
 }
