@@ -106,7 +106,7 @@ const SHORTCUT_OPTIONS: ReadonlyArray<{
   },
 ];
 
-/** Lilt's names for its visuals, which Chris picks them by. */
+/** The visuals go by their names in Lilt. */
 const VOICE_OVERLAY_OPTIONS: ReadonlyArray<{
   readonly value: VoiceOverlayMode;
   readonly label: string;

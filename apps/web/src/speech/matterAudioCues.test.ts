@@ -95,7 +95,7 @@ function emptyWorkspaceContext(): VoiceWorkspaceContext {
 }
 
 describe("audioCuesSynth (Lilt pop DNA)", () => {
-  it("matches Chris's selected Lilt pentatonic pitches and variation hash", () => {
+  it("matches the chosen Lilt pentatonic pitches and variation hash", () => {
     expect(LILT_SELECTED_CUES.theme).toBe("pop");
     expect(LILT_SELECTED_CUES.start).toEqual({ sound: "pop", note: 3, variation: 1 });
     expect(LILT_SELECTED_CUES.stop).toEqual({ sound: "pop", note: 0, variation: 7 });

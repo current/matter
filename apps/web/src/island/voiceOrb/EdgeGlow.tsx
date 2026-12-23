@@ -10,7 +10,7 @@ import {
   voiceOrbHoldsStill,
 } from "./voiceShaderLoop";
 
-// Edge glow, ported from Chris's Lilt (@lilt/visuals edge-glow): a multicolour glow round the
+// Edge glow, ported from Lilt (@lilt/visuals edge-glow): a multicolour glow round the
 // inside of a rounded edge, thickening with the voice, its colours deepened on a light page.
 // Lilt stacks blurred conic-gradient rings in CSS; repainting those blurs every frame is costly,
 // so here one shader draws the same three layers (wide glow, tighter counter-turning glow, rim).

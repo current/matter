@@ -12,9 +12,9 @@ import {
 } from "./voiceShaderLoop";
 
 // Live Orb: a marbled violet, teal and rose sphere with two capsule eyes, the look of the Live
-// Orb Chris picked in Lilt. That component has no licence, so this is Matter's own shader. While
-// thinking the marble calms toward violet and the eyes, now white, look up; speaking or held
-// still, the eyes look ahead.
+// Orb in Lilt. That component has no licence, so this is Matter's own shader. While thinking the
+// marble calms toward violet and the eyes, now white, look up; speaking or held still, the eyes
+// look ahead.
 
 const FRAGMENT = `
 uniform vec2 uRes;

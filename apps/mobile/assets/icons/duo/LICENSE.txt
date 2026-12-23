@@ -1,4 +1,4 @@
-bars-3-bottom-left: Heroicons (outline)
+bars-3-bottom-left, and settings (cog), plus and list (queue-list) in ../zen: Heroicons (outline)
 https://github.com/tailwindlabs/heroicons
 
 MIT License

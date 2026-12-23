@@ -25,6 +25,18 @@
       ]
     },
     {
+      "bundles": ["desktop", "mobile", "web"],
+      "license": "MIT",
+      "name": "glsl-playground (siri-wave.html, adapted as the Siri wave, by way of Lilt)",
+      "sourceUrl": "https://github.com/aaaa-zhen/glsl-playground",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 aaaa-zhen"]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "server", "web"],
       "license": "MIT",
       "name": "tactile-design (adapted as Matter Design's tactile style register)",
@@ -102,7 +114,7 @@
     {
       "bundles": ["mobile"],
       "license": "MIT",
-      "name": "Heroicons (outline) and ProIcons (mobile Duo rail icons)",
+      "name": "Heroicons (outline) and ProIcons (mobile Duo rail and Zen Mode icons)",
       "sourceUrl": "https://github.com/tailwindlabs/heroicons",
       "noticeFile": "apps/mobile/assets/icons/duo/LICENSE.txt"
     },

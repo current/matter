@@ -8050,7 +8050,7 @@
   "1c53528b3c122faa": "Pour apporter des modifications, ouvrez cette routine dans l’éditeur principal de la section Routines de Matter.",
   "66a99cb4be5e2ccf": "Signaux sonores",
   "ed604f47ba2bd9a1": "Signaux sonores de la voix et de la dictée",
-  "404bb2d5b20ef65e": "Jouer des sons de type Lilt au début et à la fin de la dictée ou du mode vocal.",
+  "38977b42076ca4ad": "Jouer un son bref au début et à la fin de la dictée, et à l’ouverture et à la fermeture du mode vocal.",
   "5b065f5de575ffd6": "Son de réflexion du mode vocal",
   "72931ba899c52914": "Jouer un bref son discret quand votre tour se termine et que Matter commence à réfléchir.",
   "4b7633215fa5791a": "Les agents voient les limites d’utilisation",

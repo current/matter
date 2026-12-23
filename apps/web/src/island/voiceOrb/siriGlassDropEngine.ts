@@ -1,7 +1,7 @@
 /*
  * SiriGlass (https://github.com/haplollc/SiriGlass), Copyright (c) 2026 Haplo LLC, MIT licence.
  * Translated from Drop/DropEngine.swift, Voice/VoiceAnalyzer.swift and Voice/VoiceStream.swift
- * by way of Chris's Lilt (@lilt/visuals siri-glass), keeping only what a drop centred on its own
+ * by way of Lilt (@lilt/visuals siri-glass), keeping only what a drop centred on its own
  * needs: the drop blooms from a point, breathes and swells with the voice, and gathers its light
  * into one swirling lens while thinking. Lilt's additions: `dark` puts the light out (error) and
  * `motion` slows the strands under Reduce Motion. Matter's: `settle` draws the drop already out

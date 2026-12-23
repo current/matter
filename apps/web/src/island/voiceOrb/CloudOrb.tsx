@@ -10,7 +10,7 @@ import {
   voiceOrbToneFilter,
 } from "./voiceShaderLoop";
 
-// Cloud: "a soft blue cloud of light", the orb of Chris's Lilt app (its @lilt/orb cloud theme),
+// Cloud: "a soft blue cloud of light", the orb of the Lilt app (its @lilt/orb cloud theme),
 // adapted from orb-ui (MIT, Alexander Chen). The look is Lilt's; the states are Matter's: waiting
 // rests, hearing you swells with your voice, thinking shrinks to a slow, turning breath, and
 // speaking wears a halo that stays between words.
