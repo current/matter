@@ -19,7 +19,6 @@ import { matterApiRequest, type MatterApiConfig } from "./matterApi";
 
 /** Last enablement the server reported, so the first paint matches before the request returns. */
 const CACHE_KEY = "mattr:addons:v1";
-const LEGACY_ISLAND_SETTINGS_KEY = "mattr:island:settings:v1";
 
 const AddonCache = Schema.Struct({ enabled: Schema.Record(Schema.String, Schema.Boolean) });
 
@@ -56,24 +55,6 @@ const writeCache = (entries: ReadonlyArray<AddonEntry>) => {
   }
 };
 
-/** The voice assistant shipped before add-ons; saved Island settings mean the user set it up. */
-export function hasLegacyVoiceAssistantPreference(): boolean {
-  try {
-    const raw = window.localStorage.getItem(LEGACY_ISLAND_SETTINGS_KEY);
-    if (!raw) return false;
-    const parsed: unknown = JSON.parse(raw);
-    return (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "voiceAssistant" in parsed &&
-      typeof parsed.voiceAssistant === "object" &&
-      parsed.voiceAssistant !== null
-    );
-  } catch {
-    return false;
-  }
-}
-
 /** Only the server knows whether these are set up. */
 const SERVER_CHECKED_ADDON_IDS: ReadonlyArray<string> = [
   "claude-cloud",
@@ -93,14 +74,13 @@ function localEntries(): ReadonlyArray<AddonEntry> {
   const cache = readCache();
   return MATTER_ADDON_MANIFESTS.map((manifest) => {
     const cached = cache[manifest.id];
-    const legacy = manifest.id === "voice-assistant" && hasLegacyVoiceAssistantPreference();
-    const enabled = cached ?? (legacy || manifest.defaultEnabled);
+    const enabled = cached ?? manifest.defaultEnabled;
     return {
       manifest,
       state: {
         id: manifest.id,
         enabled,
-        enablementSource: cached === undefined ? (legacy ? "migrated" : "default") : "user",
+        enablementSource: cached === undefined ? "default" : "user",
         updatedAt: null,
         status: localStatus(manifest, enabled),
       },
@@ -183,7 +163,6 @@ export function loadAddons(config: MatterApiConfig): Promise<void> {
     try {
       const response = await matterApiRequest<AddonListResponse>(config, "/api/mattr/addons");
       applyServerResponse(response);
-      await migrateLegacyVoiceAssistant(config, response);
     } catch (error) {
       emit({ error: error instanceof Error ? error.message : String(error) });
     } finally {
@@ -192,17 +171,6 @@ export function loadAddons(config: MatterApiConfig): Promise<void> {
     }
   })();
   return inflight;
-}
-
-async function migrateLegacyVoiceAssistant(config: MatterApiConfig, response: AddonListResponse) {
-  const voice = response.addons.find((entry) => entry.manifest.id === "voice-assistant");
-  if (!voice || voice.state.enablementSource !== "default" || voice.state.enabled) return;
-  if (!hasLegacyVoiceAssistantPreference()) return;
-  const migrated = await matterApiRequest<AddonListResponse>(config, "/api/mattr/addons/enabled", {
-    method: "POST",
-    body: { id: "voice-assistant", enabled: true, source: "migrated" },
-  });
-  applyServerResponse(migrated);
 }
 
 export async function setAddonEnabled(
