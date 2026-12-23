@@ -251,7 +251,7 @@ function heldForLimitRecovery(
 }
 
 /** PR metadata refreshes must not reset the inactivity clock. */
-function storageCleanupActivityAt(thread: OrchestrationV2ThreadShell): number {
+export function storageCleanupActivityAt(thread: OrchestrationV2ThreadShell): number {
   return Math.max(
     ...[
       thread.createdAt,
@@ -353,6 +353,11 @@ export class StorageCleanup extends Context.Service<
     readonly latestReport: Effect.Effect<StorageCleanupReport | null>;
     readonly reports: Stream.Stream<StorageCleanupReport | null>;
     readonly drain: Effect.Effect<void>;
+    /** Bytes removal would free; with true, the reason removal would lose a repository inside it. */
+    readonly measureWorktree: (
+      worktreePath: string,
+      inspectRepositories?: boolean,
+    ) => Effect.Effect<{ readonly bytes: number | null; readonly reason: string | null }>;
   }
 >()("t3/storageCleanup") {}
 
@@ -3131,6 +3136,7 @@ const make = Effect.gen(function* () {
     latestReport: SubscriptionRef.get(reportRef),
     reports: SubscriptionRef.changes(reportRef),
     drain: worker.drain,
+    measureWorktree,
   });
 });
 

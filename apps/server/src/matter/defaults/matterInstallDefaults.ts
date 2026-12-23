@@ -131,7 +131,7 @@ export function recordInstallDefaults(stateDir: string): void {
   const contents = encodeMarker({ version: 1, newDefaults: [...newDefaultIds(stateDir)] });
   const temporary = NodePath.join(stateDir, `.${MARKER_FILE}.${process.pid}`);
   try {
-    NodeFS.writeFileSync(temporary, `${contents}\n`, { mode: 0o600 });
+    NodeFS.writeFileSync(temporary, `${contents}\n`, { mode: 0o600, flush: true });
     NodeFS.renameSync(temporary, NodePath.join(stateDir, MARKER_FILE));
   } catch {
     NodeFS.rmSync(temporary, { force: true });

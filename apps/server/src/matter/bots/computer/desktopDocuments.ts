@@ -121,7 +121,7 @@ export async function stageDesktopDocument(dir: string, { name, data }: MatterDe
   const temporary = NodePath.join(NodePath.dirname(dir), ".upload-" + NodeCrypto.randomUUID());
   const discard = () => NodeFSP.rm(temporary, { force: true });
   try {
-    await NodeFSP.writeFile(temporary, bytes, { flag: "wx", mode: 0o600 });
+    await NodeFSP.writeFile(temporary, bytes, { flag: "wx", mode: 0o600, flush: true });
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) await discard();
     throw error;

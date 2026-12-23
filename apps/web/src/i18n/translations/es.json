@@ -18051,5 +18051,44 @@
   "678f545b8f02bd9e": "Una regla abarca toda la herramienta, incluidas todas las apps y acciones a las que llega. Los niveles de acceso de Gmail solo se aplican a las herramientas de Gmail propias de Matter.",
   "40512114bdf766b4": ["Añade un servidor por URL o comando en Servidores MCP en ", ["host"], " y vuelve aquí para darle acceso."],
   "840abe642eab29a1": ["Para añadir un servidor o iniciar sesión, abre Ajustes → Servidores MCP en ", ["host"], ". Necesitas permiso para gestionar los proveedores y los ajustes."],
-  "adcb0473ac919a14": "Conexiones"
+  "adcb0473ac919a14": "Conexiones",
+  "16e2d2bf6ec0df74": "espacio en disco almacenamiento tamaño worktrees antiguos eliminar revisar",
+  "d9c60e670b9e3cc4": "Worktrees sin usar",
+  "0ebab06c729e82ac": "Revisar worktrees sin usar",
+  "44d7dedc9ca00884": "Aún sin medir. Matter lo comprueba en segundo plano, más o menos una vez al día.",
+  "6cfa93f0e8913a2f": "No hay worktrees sin usar.",
+  "c9b06ca0eb259ecb": [["count", "plural", { "one": [["count"], " worktree ocupa ", ["size"], ". No se elimina nada hasta que lo elijas."], "other": [["count"], " worktrees ocupan ", ["size"], ". No se elimina nada hasta que lo elijas."] }]],
+  "efa2212b5af6a4fc": ["Revisar worktrees sin usar en ", ["machine"]],
+  "ba418854e536fc1d": "Solo podrás copiar este enlace ahora.",
+  "f4b556cb3b7f1d48": "Matter no guarda una copia de este enlace. Para volver a compartirlo, reemplázalo.",
+  "647b5820a42c5ffb": ["Ningún chat los ha usado en ", ["days"], " días. Elige los que quieras eliminar."],
+  "b4580a29b9a021c0": ["Ningún chat en ", ["machine"], " los ha usado en ", ["days"], " días. Elige los que quieras eliminar."],
+  "eb2609d3b0a99d85": ["Eliminar ", ["count"], " (", ["size"], ")"],
+  "90dc5992790bb344": [["count", "plural", { "one": ["¿Eliminar ", ["count"], " worktree?"], "other": ["¿Eliminar ", ["count"], " worktrees?"] }]],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo sin confirmar se elimina para siempre, igual que los archivos que Git ignora, como .env. Las ramas y los commits se conservan."],
+        "other": [["count"], " archivos sin confirmar se eliminan para siempre, igual que los archivos que Git ignora, como .env. Las ramas y los commits se conservan."]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Los archivos que Git ignora, como .env, se eliminan para siempre. Las ramas y los commits se conservan.",
+  "223b42d96bbfbadd": "Sin rama",
+  "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " archivo sin confirmar"], "other": [["count"], " archivos sin confirmar"] }]],
+  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " commit sin enviar"], "other": [["count"], " commits sin enviar"] }]],
+  "dd2ebe2c154b5fab": "No se eliminó: ya no está donde estaba.",
+  "179de86237bc98bd": "No se eliminó: un chat o una terminal lo vuelve a usar.",
+  "e1538aca49e75171": "No se eliminó: contiene trabajo más reciente que el que se mostraba aquí.",
+  "4c161798b4b5ee15": "No se eliminó: contiene un repositorio o commits que se perderían.",
+  "c1159ac2dc02f935": "No se pudo eliminar. Inténtalo de nuevo.",
+  "bda401d12132bf32": "Chat eliminado",
+  "4dc89379abb84a3f": ["Último uso: ", ["when"]],
+  "a34a45ee3e0c0d30": "Sin trabajo por confirmar ni enviar",
+  "f27201be340972ae": "Tamaño desconocido",
+  "aeb87f2fd18936a4": [["size"], " en worktrees sin usar en ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " en worktrees sin usar"],
+  "0d0f97b7c307c2ca": "Ocultar hasta que se acumule mucho más"
 }

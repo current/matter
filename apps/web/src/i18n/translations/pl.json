@@ -18832,5 +18832,44 @@
   "678f545b8f02bd9e": "Zasada obejmuje całe narzędzie, w tym każdą aplikację i czynność, do której ma ono dostęp. Poziomy dostępu do Gmaila dotyczą tylko własnych narzędzi Gmaila w Matter.",
   "40512114bdf766b4": ["Dodaj serwer przez adres URL lub polecenie w sekcji Serwery MCP na ", ["host"], ", a potem wróć tutaj, aby przyznać dostęp."],
   "840abe642eab29a1": ["Aby dodać serwer lub się zalogować, otwórz sekcję Ustawienia → Serwery MCP na hoście ", ["host"], ". Potrzebujesz uprawnień do zarządzania dostawcami i ustawieniami."],
-  "adcb0473ac919a14": "Połączenia"
+  "adcb0473ac919a14": "Połączenia",
+  "16e2d2bf6ec0df74": "miejsce na dysku rozmiar stare worktree usuń przejrzyj",
+  "d9c60e670b9e3cc4": "Nieużywane worktree",
+  "0ebab06c729e82ac": "Przejrzyj nieużywane worktree",
+  "44d7dedc9ca00884": "Jeszcze nie zmierzono. Matter sprawdza w tle mniej więcej raz dziennie.",
+  "6cfa93f0e8913a2f": "Brak nieużywanych worktree.",
+  "c9b06ca0eb259ecb": [["count", "plural", { "one": [["count"], " worktree zajmuje ", ["size"], ". Nic nie zostanie usunięte, dopóki tego nie wybierzesz."], "other": ["Worktree (", ["count"], ") zajmują ", ["size"], ". Nic nie zostanie usunięte, dopóki tego nie wybierzesz."] }]],
+  "efa2212b5af6a4fc": ["Przejrzyj nieużywane worktree na ", ["machine"]],
+  "ba418854e536fc1d": "Tylko teraz możesz skopiować ten link.",
+  "f4b556cb3b7f1d48": "Matter nie zachowuje kopii tego linku. Aby udostępnić go ponownie, zastąp go nowym.",
+  "647b5820a42c5ffb": ["Żaden czat nie używał ich od ", ["days"], " dni. Wybierz, które usunąć."],
+  "b4580a29b9a021c0": ["Żaden czat na ", ["machine"], " nie używał ich od ", ["days"], " dni. Wybierz, które usunąć."],
+  "eb2609d3b0a99d85": ["Usuń ", ["count"], " (", ["size"], ")"],
+  "90dc5992790bb344": [["count", "plural", { "one": ["Usunąć ", ["count"], " worktree?"], "other": ["Usunąć ", ["count"], " worktree?"] }]],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niezatwierdzony plik zostanie trwale usunięty, podobnie jak pliki ignorowane przez Git, na przykład .env. Gałęzie i commity zostają."],
+        "other": ["Niezatwierdzone pliki (", ["count"], ") zostaną trwale usunięte, podobnie jak pliki ignorowane przez Git, na przykład .env. Gałęzie i commity zostają."]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają.",
+  "223b42d96bbfbadd": "Brak gałęzi",
+  "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " niezatwierdzony plik"], "other": ["Niezatwierdzone pliki: ", ["count"]] }]],
+  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " niewypchnięty commit"], "other": ["Niewypchnięte commity: ", ["count"]] }]],
+  "dd2ebe2c154b5fab": "Nie usunięto: nie ma go już w tym miejscu.",
+  "179de86237bc98bd": "Nie usunięto: czat lub terminal znowu go używa.",
+  "e1538aca49e75171": "Nie usunięto: zawiera nowszą pracę, niż tu pokazano.",
+  "4c161798b4b5ee15": "Nie usunięto: zawiera repozytorium lub commity, które by przepadły.",
+  "c1159ac2dc02f935": "Nie udało się usunąć. Spróbuj ponownie.",
+  "bda401d12132bf32": "Czat usunięty",
+  "4dc89379abb84a3f": ["Użyto: ", ["when"]],
+  "a34a45ee3e0c0d30": "Brak niezatwierdzonej i niewypchniętej pracy",
+  "f27201be340972ae": "Rozmiar nieznany",
+  "aeb87f2fd18936a4": [["size"], " w nieużywanych worktree na ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " w nieużywanych worktree"],
+  "0d0f97b7c307c2ca": "Ukryj, dopóki nie uzbiera się znacznie więcej"
 }

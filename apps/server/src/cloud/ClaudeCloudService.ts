@@ -127,6 +127,10 @@ const StoredSessionsFile = Schema.Struct({
 type StoredSessionsFile = typeof StoredSessionsFile.Type;
 const StoredSessionsJson = fromJsonStringPretty(StoredSessionsFile);
 const decodeStoredSessions = Schema.decodeUnknownSync(StoredSessionsFile);
+const sessionEntries = {
+  key: "sessions",
+  decode: Schema.decodeUnknownSync(TrackedClaudeCloudSession),
+};
 const encodeStoredSessions = Schema.encodeEffect(StoredSessionsJson);
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 
@@ -339,6 +343,7 @@ export const make = Effect.gen(function* () {
     filePath: path.join(serverConfig.stateDir, CLAUDE_CLOUD_SESSIONS_FILENAME),
     empty: { version: 1, sessions: [] },
     decode: decodeStoredSessions,
+    entries: sessionEntries,
   });
   const storageError = (error: StateFile.StateFileError) =>
     new ClaudeCloudError({ code: "cli_failed", message: error.message });

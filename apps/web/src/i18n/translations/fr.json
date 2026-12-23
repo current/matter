@@ -18120,5 +18120,44 @@
   "678f545b8f02bd9e": "Une règle couvre l’outil entier, y compris toutes les applications et actions qu’il peut atteindre. Les niveaux d’accès Gmail ne concernent que les outils Gmail de Matter.",
   "40512114bdf766b4": ["Ajoutez un serveur par URL ou commande dans Serveurs MCP sur ", ["host"], ", puis revenez ici pour accorder l’accès."],
   "840abe642eab29a1": ["Pour ajouter un serveur ou vous connecter, ouvrez Paramètres → Serveurs MCP sur ", ["host"], ". Vous devez avoir l’autorisation de gérer les fournisseurs et les paramètres."],
-  "adcb0473ac919a14": "Connexions"
+  "adcb0473ac919a14": "Connexions",
+  "16e2d2bf6ec0df74": "espace disque stockage taille anciens worktrees supprimer vérifier",
+  "d9c60e670b9e3cc4": "Worktrees inutilisés",
+  "0ebab06c729e82ac": "Vérifier les worktrees inutilisés",
+  "44d7dedc9ca00884": "Pas encore mesuré. Matter vérifie environ une fois par jour, en arrière-plan.",
+  "6cfa93f0e8913a2f": "Aucun worktree inutilisé.",
+  "c9b06ca0eb259ecb": [["count", "plural", { "one": [["count"], " worktree occupe ", ["size"], ". Rien n’est supprimé tant que vous ne l’avez pas choisi."], "other": [["count"], " worktrees occupent ", ["size"], ". Rien n’est supprimé tant que vous ne l’avez pas choisi."] }]],
+  "efa2212b5af6a4fc": ["Vérifier les worktrees inutilisés sur ", ["machine"]],
+  "ba418854e536fc1d": "Vous ne pouvez copier ce lien que maintenant.",
+  "f4b556cb3b7f1d48": "Matter ne conserve pas de copie de ce lien. Pour le partager à nouveau, remplacez-le.",
+  "647b5820a42c5ffb": ["Aucun chat ne les a utilisés depuis ", ["days"], " jours. Choisissez ceux à supprimer."],
+  "b4580a29b9a021c0": ["Aucun chat sur ", ["machine"], " ne les a utilisés depuis ", ["days"], " jours. Choisissez ceux à supprimer."],
+  "eb2609d3b0a99d85": ["Supprimer ", ["count"], " (", ["size"], ")"],
+  "90dc5992790bb344": [["count", "plural", { "one": ["Supprimer ", ["count"], " worktree ?"], "other": ["Supprimer ", ["count"], " worktrees ?"] }]],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier non commité est supprimé définitivement, tout comme les fichiers ignorés par Git, par exemple .env. Les branches et les commits restent."],
+        "other": [["count"], " fichiers non commités sont supprimés définitivement, tout comme les fichiers ignorés par Git, par exemple .env. Les branches et les commits restent."]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Les fichiers ignorés par Git, par exemple .env, sont supprimés définitivement. Les branches et les commits restent.",
+  "223b42d96bbfbadd": "Aucune branche",
+  "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " fichier non commité"], "other": [["count"], " fichiers non commités"] }]],
+  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " commit non poussé"], "other": [["count"], " commits non poussés"] }]],
+  "dd2ebe2c154b5fab": "Non supprimé : il n’est plus au même endroit.",
+  "179de86237bc98bd": "Non supprimé : un chat ou un terminal l’utilise à nouveau.",
+  "e1538aca49e75171": "Non supprimé : il contient un travail plus récent que celui affiché ici.",
+  "4c161798b4b5ee15": "Non supprimé : il contient un dépôt ou des commits qui seraient perdus.",
+  "c1159ac2dc02f935": "Impossible de le supprimer. Réessayez.",
+  "bda401d12132bf32": "Chat supprimé",
+  "4dc89379abb84a3f": ["Utilisé : ", ["when"]],
+  "a34a45ee3e0c0d30": "Aucun travail non commité ou non poussé",
+  "f27201be340972ae": "Taille inconnue",
+  "aeb87f2fd18936a4": [["size"], " dans des worktrees inutilisés sur ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " dans des worktrees inutilisés"],
+  "0d0f97b7c307c2ca": "Masquer jusqu’à ce qu’il y en ait beaucoup plus"
 }

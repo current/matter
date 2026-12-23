@@ -194,6 +194,18 @@ export function isValidLamlSignature(
   return expected.length === given.length && NodeCrypto.timingSafeEqual(expected, given);
 }
 
+/**
+ * What Twilio may have signed for the media stream's handshake: the socket's own address, which it
+ * writes with or without a closing slash and a nonstandard port.
+ */
+export const mediaSignatureUrls = (publicBaseUrl: string, path: string): ReadonlyArray<string> => {
+  const base = publicBaseUrl.replace(/^http/, "ws");
+  return [base, base.replace(/:\d+$/, "")].flatMap((origin) => [
+    `${origin}${path}`,
+    `${origin}${path}/`,
+  ]);
+};
+
 const escapeXml = (value: string) =>
   value.replace(/[<>&"']/g, (c) =>
     c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === "&" ? "&amp;" : c === '"' ? "&quot;" : "&apos;",

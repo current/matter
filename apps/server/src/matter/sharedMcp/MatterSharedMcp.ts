@@ -29,6 +29,8 @@ import { SharedStdioMcpServer, type SharedStdioSpec } from "./sharedStdioMcp.ts"
 /** Drivers that take an HTTP MCP entry in place of a same-named stdio one. */
 const SHARING_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
 const IDLE_MS = 10 * 60 * 1000;
+/** Far more than run at once. A chat routes again whenever its session starts. */
+const MAX_BINDINGS = 500;
 
 export interface SharedMcpRouteInput {
   readonly threadId: ThreadId;
@@ -169,7 +171,12 @@ const make = Effect.gen(function* () {
       prune();
       return input.tools;
     }
+    bindings.delete(input.threadId);
     bindings.set(input.threadId, { credentialId: input.credentialId, servers: routed });
+    for (const threadId of bindings.keys()) {
+      if (bindings.size <= MAX_BINDINGS) break;
+      bindings.delete(threadId);
+    }
     prune();
     return agentTools(servers, input.tools.disabledSkills, input.tools.disabledAgentMcpServers);
   });
@@ -179,6 +186,9 @@ const make = Effect.gen(function* () {
     target: (threadId: ThreadId, credentialId: string, name: string) => {
       const binding = bindings.get(threadId);
       if (binding === undefined || binding.credentialId !== credentialId) return undefined;
+      // In use, so the last to be dropped.
+      bindings.delete(threadId);
+      bindings.set(threadId, binding);
       return binding.servers.get(name)?.target;
     },
     running: Effect.sync(() =>

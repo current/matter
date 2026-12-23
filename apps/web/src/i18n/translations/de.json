@@ -18300,5 +18300,41 @@
   "678f545b8f02bd9e": "Eine Regel gilt für das ganze Werkzeug, einschließlich aller Apps und Aktionen, die es erreicht. Gmail-Zugriffsstufen gelten nur für Matters eigene Gmail-Werkzeuge.",
   "40512114bdf766b4": ["Füge unter „MCP-Server“ auf ", ["host"], " einen Server per URL oder Befehl hinzu und komm dann hierher zurück, um den Zugriff zu erlauben."],
   "840abe642eab29a1": ["Öffne auf ", ["host"], " „Einstellungen → MCP-Server“, um einen Server hinzuzufügen oder dich anzumelden. Dazu brauchst du die Berechtigung, Anbieter und Einstellungen zu verwalten."],
-  "adcb0473ac919a14": "Verbindungen"
+  "adcb0473ac919a14": "Verbindungen",
+  "16e2d2bf6ec0df74": "speicherplatz größe alte worktrees löschen prüfen",
+  "d9c60e670b9e3cc4": "Ungenutzte Worktrees",
+  "0ebab06c729e82ac": "Ungenutzte Worktrees prüfen",
+  "44d7dedc9ca00884": "Noch nicht gemessen. Matter prüft etwa einmal am Tag im Hintergrund.",
+  "6cfa93f0e8913a2f": "Keine ungenutzten Worktrees.",
+  "c9b06ca0eb259ecb": [["count", "plural", { "one": [["count"], " Worktree belegt ", ["size"], ". Nichts wird gelöscht, bevor du es auswählst."], "other": [["count"], " Worktrees belegen ", ["size"], ". Nichts wird gelöscht, bevor du es auswählst."] }]],
+  "efa2212b5af6a4fc": ["Ungenutzte Worktrees auf ", ["machine"], " prüfen"],
+  "ba418854e536fc1d": "Du kannst diesen Link nur jetzt kopieren.",
+  "f4b556cb3b7f1d48": "Matter speichert keine Kopie dieses Links. Ersetze ihn, um ihn erneut zu teilen.",
+  "647b5820a42c5ffb": ["Seit ", ["days"], " Tagen hat kein Chat diese genutzt. Wähle aus, was gelöscht werden soll."],
+  "b4580a29b9a021c0": ["Seit ", ["days"], " Tagen hat kein Chat auf ", ["machine"], " diese genutzt. Wähle aus, was gelöscht werden soll."],
+  "eb2609d3b0a99d85": [["count"], " löschen (", ["size"], ")"],
+  "90dc5992790bb344": [["count", "plural", { "one": [["count"], " Worktree löschen?"], "other": [["count"], " Worktrees löschen?"] }]],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " nicht committete Datei wird endgültig gelöscht, ebenso Dateien, die Git ignoriert, etwa .env. Branches und Commits bleiben."], "other": [["count"], " nicht committete Dateien werden endgültig gelöscht, ebenso Dateien, die Git ignoriert, etwa .env. Branches und Commits bleiben."] }
+    ]
+  ],
+  "54f97bcf645cd487": "Dateien, die Git ignoriert, etwa .env, werden endgültig gelöscht. Branches und Commits bleiben.",
+  "223b42d96bbfbadd": "Kein Branch",
+  "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " nicht committete Datei"], "other": [["count"], " nicht committete Dateien"] }]],
+  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " nicht gepushter Commit"], "other": [["count"], " nicht gepushte Commits"] }]],
+  "dd2ebe2c154b5fab": "Nicht gelöscht: Er ist nicht mehr dort, wo er war.",
+  "179de86237bc98bd": "Nicht gelöscht: Ein Chat oder Terminal nutzt ihn wieder.",
+  "e1538aca49e75171": "Nicht gelöscht: Er enthält neuere Arbeit, als hier angezeigt wurde.",
+  "4c161798b4b5ee15": "Nicht gelöscht: Er enthält ein Repository oder Commits, die verloren gingen.",
+  "c1159ac2dc02f935": "Löschen nicht möglich. Versuche es erneut.",
+  "bda401d12132bf32": "Chat gelöscht",
+  "4dc89379abb84a3f": ["Genutzt: ", ["when"]],
+  "a34a45ee3e0c0d30": "Keine nicht committete oder nicht gepushte Arbeit",
+  "f27201be340972ae": "Größe unbekannt",
+  "aeb87f2fd18936a4": [["size"], " in ungenutzten Worktrees auf ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " in ungenutzten Worktrees"],
+  "0d0f97b7c307c2ca": "Ausblenden, bis deutlich mehr zusammenkommt"
 }

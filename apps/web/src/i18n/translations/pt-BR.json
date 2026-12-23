@@ -18011,5 +18011,41 @@
   "678f545b8f02bd9e": "Uma regra vale para a ferramenta inteira, incluindo todos os apps e ações que ela alcança. Os níveis de acesso ao Gmail valem só para as ferramentas de Gmail do próprio Matter.",
   "40512114bdf766b4": ["Adicione um servidor por URL ou comando em Servidores MCP em ", ["host"], " e volte aqui para conceder acesso."],
   "840abe642eab29a1": ["Para adicionar um servidor ou fazer login, abra Configurações → Servidores MCP em ", ["host"], " com permissão para gerenciar provedores e configurações."],
-  "adcb0473ac919a14": "Conexões"
+  "adcb0473ac919a14": "Conexões",
+  "16e2d2bf6ec0df74": "espaço em disco armazenamento tamanho worktrees antigos excluir revisar",
+  "d9c60e670b9e3cc4": "Worktrees não usados",
+  "0ebab06c729e82ac": "Revisar worktrees não usados",
+  "44d7dedc9ca00884": "Ainda não medido. O Matter verifica em segundo plano cerca de uma vez por dia.",
+  "6cfa93f0e8913a2f": "Nenhum worktree não usado.",
+  "c9b06ca0eb259ecb": [["count", "plural", { "one": [["count"], " worktree ocupa ", ["size"], ". Nada é excluído até você escolher."], "other": [["count"], " worktrees ocupam ", ["size"], ". Nada é excluído até você escolher."] }]],
+  "efa2212b5af6a4fc": ["Revisar worktrees não usados em ", ["machine"]],
+  "ba418854e536fc1d": "Você só poderá copiar este link agora.",
+  "f4b556cb3b7f1d48": "O Matter não guarda uma cópia deste link. Para compartilhar de novo, substitua-o.",
+  "647b5820a42c5ffb": ["Nenhum chat os usou há ", ["days"], " dias. Escolha os que deseja excluir."],
+  "b4580a29b9a021c0": ["Nenhum chat em ", ["machine"], " os usou há ", ["days"], " dias. Escolha os que deseja excluir."],
+  "eb2609d3b0a99d85": ["Excluir ", ["count"], " (", ["size"], ")"],
+  "90dc5992790bb344": [["count", "plural", { "one": ["Excluir ", ["count"], " worktree?"], "other": ["Excluir ", ["count"], " worktrees?"] }]],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " arquivo sem commit é excluído para sempre, assim como os arquivos que o Git ignora, como .env. Os branches e commits permanecem."], "other": [["count"], " arquivos sem commit são excluídos para sempre, assim como os arquivos que o Git ignora, como .env. Os branches e commits permanecem."] }
+    ]
+  ],
+  "54f97bcf645cd487": "Os arquivos que o Git ignora, como .env, são excluídos para sempre. Os branches e commits permanecem.",
+  "223b42d96bbfbadd": "Sem branch",
+  "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " arquivo sem commit"], "other": [["count"], " arquivos sem commit"] }]],
+  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " commit não enviado"], "other": [["count"], " commits não enviados"] }]],
+  "dd2ebe2c154b5fab": "Não excluído: não está mais onde estava.",
+  "179de86237bc98bd": "Não excluído: um chat ou terminal voltou a usá-lo.",
+  "e1538aca49e75171": "Não excluído: contém trabalho mais recente do que o mostrado aqui.",
+  "4c161798b4b5ee15": "Não excluído: contém um repositório ou commits que seriam perdidos.",
+  "c1159ac2dc02f935": "Não foi possível excluir. Tente novamente.",
+  "bda401d12132bf32": "Chat excluído",
+  "4dc89379abb84a3f": ["Último uso: ", ["when"]],
+  "a34a45ee3e0c0d30": "Nenhum trabalho sem commit ou não enviado",
+  "f27201be340972ae": "Tamanho desconhecido",
+  "aeb87f2fd18936a4": [["size"], " em worktrees não usados em ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " em worktrees não usados"],
+  "0d0f97b7c307c2ca": "Ocultar até acumular muito mais"
 }

@@ -241,8 +241,8 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
         yield* authenticate(AuthOrchestrationOperateScope);
         const request = yield* HttpServerRequest.HttpServerRequest;
         const pathname = request.url.split("?", 1)[0] ?? "";
-        const id = decodeURIComponent(pathname.slice(SESSIONS_PATH.length + 1));
-        if (id === "") return INVALID_REQUEST;
+        const id = decodePathSegment(pathname.slice(SESSIONS_PATH.length + 1));
+        if (id === null) return INVALID_REQUEST;
         const status = yield* cloud.getStatus().pipe(Effect.orElseSucceed(() => null));
         if (status?.enabled !== true) {
           return json(

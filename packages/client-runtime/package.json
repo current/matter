@@ -97,6 +97,10 @@
       "types": "./src/matter/agentSetup.ts",
       "default": "./src/matter/agentSetup.ts"
     },
+    "./matter/worktree-space": {
+      "types": "./src/matter/worktreeSpace.ts",
+      "default": "./src/matter/worktreeSpace.ts"
+    },
     "./matter/turn-summary": {
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"
