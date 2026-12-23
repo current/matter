@@ -195,6 +195,11 @@ function TaskTitleField({
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(task.title);
+  const [synced, setSynced] = useState(task.title);
+  if (task.title !== synced) {
+    setSynced(task.title);
+    if (draft === synced) setDraft(task.title);
+  }
   const commit = () => {
     const title = draft.trim();
     if (title.length === 0) setDraft(task.title);
@@ -227,6 +232,11 @@ function TaskNoteField({
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(task.note);
+  const [synced, setSynced] = useState(task.note);
+  if (task.note !== synced) {
+    setSynced(task.note);
+    if (draft === synced) setDraft(task.note);
+  }
   return (
     <textarea
       className="mtk-inspector-note"

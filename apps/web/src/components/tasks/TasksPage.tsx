@@ -164,6 +164,7 @@ export function TasksPage() {
             tasks={tasks}
             awaitingIds={awaitingIds}
             loaded={loaded}
+            error={error}
             projects={projects}
             actions={actions}
             selectedId={selected?.id ?? null}
@@ -655,6 +656,7 @@ function TaskBoardView({
   tasks,
   awaitingIds,
   loaded,
+  error,
   projects,
   actions,
   selectedId,
@@ -664,13 +666,15 @@ function TaskBoardView({
   readonly tasks: ReadonlyArray<MatterTask>;
   readonly awaitingIds: ReadonlySet<string>;
   readonly loaded: boolean;
+  readonly error: string | null;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly actions: MatterTasksActions;
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
   readonly onHandOff: (task: MatterTask) => void;
 }) {
-  return (
+  const gt = useGT();
+  const columns = (
     <TaskBoardColumns
       key={loaded ? "loaded" : "loading"}
       tasks={tasks}
@@ -681,6 +685,15 @@ function TaskBoardView({
       onSelect={onSelect}
       onHandOff={onHandOff}
     />
+  );
+  if (!error) return columns;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <p className="mtk-error px-5 pt-3" role="alert">
+        {gt`Tasks could not load: ${{ error }}`}
+      </p>
+      {columns}
+    </div>
   );
 }
 
