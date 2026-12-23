@@ -1186,7 +1186,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   if (unsettled.size > 0) void reconcileLoop();
 
   let listenerScope: Scope.Closeable | null = null;
-  let listenerStarting: Promise<void> | null = null;
+  const listenerLock = yield* Semaphore.make(1);
   let funnelOpenedByUs = false;
 
   const stopListenerIfIdle = () => {
@@ -1981,7 +1981,6 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   const ensureListener = Effect.fn("PhoneCallService.ensureListener")(function* () {
     if (listenerScope) return;
-    if (listenerStarting) return yield* Effect.promise(() => listenerStarting!);
     const scope = yield* Scope.make();
     const start = HttpRouter.serve(listenerRoutes, {
       disableListenLog: true,
@@ -2017,7 +2016,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       );
     }
     listenerScope = scope;
-  });
+  }, listenerLock.withPermit);
 
   const resolvePublicBase = Effect.fn("PhoneCallService.resolvePublicBase")(function* (
     settings: PhoneSettings,
@@ -2201,7 +2200,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
             });
         },
         (settings.maxMinutes * 60 + 15) * 1000,
-      );
+      ).unref();
     log("call placed", { callId: entry.call.id });
     persist();
     return publicCall(entry.call);
@@ -2411,9 +2410,12 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (saveSoon) clearTimeout(saveSoon);
       if (unreachableRetry) clearTimeout(unreachableRetry);
       for (const entry of live.values()) {
+        if (entry.timeLimit) clearTimeout(entry.timeLimit);
         entry.agent?.close();
         if (entry.callSid) void entry.client.hangupCall(entry.callSid).catch(() => undefined);
       }
+      // Not awaited: an open media stream would hold the shutdown up.
+      if (listenerScope) runFork(Scope.close(listenerScope, Exit.void));
       if (funnelOpenedByUs) void runTailscale(funnelArgs(false, PHONE_LISTENER_DEFAULT_PORT));
     }).pipe(
       // Saves still queued land before the service goes: a transfer's state is saved mid-call.

@@ -329,6 +329,25 @@ const withAnsweredCall = <A, E>(
     }).pipe(Effect.scoped, Effect.provide(layer));
   }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
 
+it.live("the call listener closes with the service", () =>
+  Effect.gen(function* () {
+    const port = yield* Effect.promise(freePort);
+    fakeSignalWire(port);
+    yield* Effect.gen(function* () {
+      yield* configure(port);
+      const phone = yield* Phone.PhoneCallService;
+      yield* phone.place(CALL);
+    }).pipe(Effect.scoped, Effect.provide(service(port).pipe(Layer.provideMerge(home()))));
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const next = NodeNet.createServer().once("error", reject);
+          next.listen(port, "127.0.0.1", () => next.close(() => resolve()));
+        }),
+    );
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
+);
+
 it.live(
   "Take over reports the user's phone ringing, then answered, and files the call as taken over",
   () =>
