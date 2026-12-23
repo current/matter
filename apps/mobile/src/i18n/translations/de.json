@@ -11801,5 +11801,8 @@
   "a3ceffa0fd7a8537": "Originalaudio",
   "42c5a8dc5a255fbf": "Unbenannter Chat",
   "39d259a2340d54f6": "Plan genehmigt",
-  "38977b42076ca4ad": "Spielt einen kurzen Ton, wenn ein Diktat beginnt oder endet und wenn der Sprachmodus geöffnet oder geschlossen wird."
+  "38977b42076ca4ad": "Spielt einen kurzen Ton, wenn ein Diktat beginnt oder endet und wenn der Sprachmodus geöffnet oder geschlossen wird.",
+  "1c4e7e2f24933ff0": ["T3 Code auf ", ["host"], " hat einen Fehler zurückgegeben"],
+  "4f2ace4d4e73132b": ["Versuche es erneut. Wenn es weiter fehlschlägt, starte T3 Code auf ", ["host"], " neu."],
+  "559fd34749ff5eb2": ["Wenn das nicht hilft, kopiere die Diagnosedaten und suche im Protokoll von T3 Code auf ", ["host"], " nach der Trace-ID."]
 }

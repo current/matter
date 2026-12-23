@@ -11393,5 +11393,8 @@
   "a3ceffa0fd7a8537": "Originalljud",
   "42c5a8dc5a255fbf": "Namnlös chatt",
   "39d259a2340d54f6": "Godkände planen",
-  "38977b42076ca4ad": "Spela upp ett kort ljud när diktering startas eller stoppas och när röstläget öppnas eller stängs."
+  "38977b42076ca4ad": "Spela upp ett kort ljud när diktering startas eller stoppas och när röstläget öppnas eller stängs.",
+  "1c4e7e2f24933ff0": ["T3 Code på ", ["host"], " returnerade ett fel"],
+  "4f2ace4d4e73132b": ["Försök igen. Om det fortsätter att misslyckas, starta om T3 Code på ", ["host"], "."],
+  "559fd34749ff5eb2": ["Om det inte hjälper, kopiera diagnostiken och sök efter spårnings-ID:t i T3 Codes logg på ", ["host"], "."]
 }

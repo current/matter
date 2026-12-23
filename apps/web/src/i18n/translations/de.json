@@ -6721,7 +6721,6 @@
   "9d82ebf35bfb4043": "Hier ist noch nichts passiert.",
   "72676bb6ee0259c2": "Status",
   "b41dac24853bef0c": "Beteiligung",
-  "eeb78eea8e8a26a5": [["hidden", "plural", { "other": [["hidden"], " ausgeblendet"] }]],
   "e339f34bb2e4ad66": "Beliebig",
   "2b234896c0ffea22": [["count", "plural", { "one": [["count"], " Label"], "other": [["count"], " Labels"] }]],
   "c6cd4fa0f73cfbee": "Beliebig",
@@ -7062,7 +7061,6 @@
   "d6383e4d9c5818ca": "Mehr",
   "9a4b206f464e2a69": "Auf der Seite suchen",
   "ca25cfeda6c731f5": "Hart neu laden",
-  "7632e576bfdde552": "DevTools öffnen",
   "a1f05362e8741905": "Darstellung",
   "b9bc0e4256a4f6a5": "Zoom",
   "c3f240817daeb15f": ["Profil: ", { "i": 1, "v": "v" }],
@@ -18454,5 +18452,13 @@
   "73b61c6992586277": "Der Code hat nicht funktioniert. Ein Code gilt nur einmal und läuft nach ein paar Minuten ab. Erstelle auf dem Computer einen neuen.",
   "3d588c6ac4848a8b": "Diese Adresse sieht nicht richtig aus. Kopiere sie aus Matter auf dem Computer.",
   "a4bf13f7cdfc8850": "Plan",
-  "39d259a2340d54f6": "Plan genehmigt"
+  "39d259a2340d54f6": "Plan genehmigt",
+  "1c4e7e2f24933ff0": ["T3 Code auf ", ["host"], " hat einen Fehler zurückgegeben"],
+  "4f2ace4d4e73132b": ["Versuche es erneut. Wenn es weiter fehlschlägt, starte T3 Code auf ", ["host"], " neu."],
+  "559fd34749ff5eb2": ["Wenn das nicht hilft, kopiere die Diagnosedaten und suche im Protokoll von T3 Code auf ", ["host"], " nach der Trace-ID."],
+  "8e4a0116a2538d46": [["hidden", "plural", { "one": [["hidden"], " ausgeblendet"], "other": [["hidden"], " ausgeblendet"] }]],
+  "60596eecf48fd5ad": "DevTools ein-/ausblenden",
+  "72d1c7bd9f9a10ec": "Vorheriger Monat",
+  "8b20245acb50edfd": "Nächster Monat",
+  "a30f97d7f85ecb99": "Ausgewählt"
 }

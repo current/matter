@@ -11640,5 +11640,8 @@
   "a3ceffa0fd7a8537": "Audio original",
   "42c5a8dc5a255fbf": "Chat sin título",
   "39d259a2340d54f6": "Plan aprobado",
-  "38977b42076ca4ad": "Reproduce un sonido breve al iniciar o detener el dictado y al abrir o cerrar el modo de voz."
+  "38977b42076ca4ad": "Reproduce un sonido breve al iniciar o detener el dictado y al abrir o cerrar el modo de voz.",
+  "1c4e7e2f24933ff0": ["T3 Code en ", ["host"], " devolvió un error"],
+  "4f2ace4d4e73132b": ["Vuelve a intentarlo. Si sigue fallando, reinicia T3 Code en ", ["host"], "."],
+  "559fd34749ff5eb2": ["Si eso no ayuda, copia el diagnóstico y busca el ID de traza en el registro de T3 Code en ", ["host"], "."]
 }

@@ -11660,5 +11660,8 @@
   "a3ceffa0fd7a8537": "Audio brut",
   "42c5a8dc5a255fbf": "Discussion sans titre",
   "39d259a2340d54f6": "Plan approuvé",
-  "38977b42076ca4ad": "Jouer un son bref au début et à la fin de la dictée, et à l’ouverture et à la fermeture du mode vocal."
+  "38977b42076ca4ad": "Jouer un son bref au début et à la fin de la dictée, et à l’ouverture et à la fermeture du mode vocal.",
+  "1c4e7e2f24933ff0": ["T3 Code sur ", ["host"], " a renvoyé une erreur"],
+  "4f2ace4d4e73132b": ["Réessayez. Si l’échec persiste, redémarrez T3 Code sur ", ["host"], "."],
+  "559fd34749ff5eb2": ["Si cela ne suffit pas, copiez les diagnostics et recherchez l’ID de trace dans le journal de T3 Code sur ", ["host"], "."]
 }

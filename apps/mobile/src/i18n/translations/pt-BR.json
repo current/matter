@@ -11601,5 +11601,8 @@
   "a3ceffa0fd7a8537": "Áudio original",
   "42c5a8dc5a255fbf": "Chat sem título",
   "39d259a2340d54f6": "Plano aprovado",
-  "38977b42076ca4ad": "Toca um som curto ao iniciar ou parar o ditado e ao abrir ou fechar o modo de voz."
+  "38977b42076ca4ad": "Toca um som curto ao iniciar ou parar o ditado e ao abrir ou fechar o modo de voz.",
+  "1c4e7e2f24933ff0": ["O T3 Code em ", ["host"], " retornou um erro"],
+  "4f2ace4d4e73132b": ["Tente novamente. Se continuar falhando, reinicie o T3 Code em ", ["host"], "."],
+  "559fd34749ff5eb2": ["Se isso não ajudar, copie o diagnóstico e procure o ID de rastreamento no log do T3 Code em ", ["host"], "."]
 }

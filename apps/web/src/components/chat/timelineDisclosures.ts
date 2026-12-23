@@ -1,9 +1,10 @@
-import type { RunAttemptId, RunId } from "@t3tools/contracts";
+import { INITIAL_RUN_FOLDS, type RunFolds } from "@t3tools/client-runtime/work-log/run-folds";
+import type { RunAttemptId } from "@t3tools/contracts";
 
 import type { WorkGroupViewState } from "./timelineRowContext";
 
 export interface TimelineDisclosures {
-  readonly runs: ReadonlySet<RunId>;
+  readonly runs: RunFolds;
   readonly workGroups: ReadonlySet<string>;
   readonly attempts: ReadonlySet<RunAttemptId>;
   readonly workGroupState: WorkGroupViewState;
@@ -16,7 +17,7 @@ const remembered = new Map<string, TimelineDisclosures>();
 export function readTimelineDisclosures(threadKey: string): TimelineDisclosures {
   return (
     remembered.get(threadKey) ?? {
-      runs: new Set(),
+      runs: INITIAL_RUN_FOLDS,
       workGroups: new Set(),
       attempts: new Set(),
       workGroupState: { scrollPositions: new Map(), expandedEntries: new Set() },

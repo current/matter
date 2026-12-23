@@ -66,6 +66,7 @@ import { openMatterThreadRecap } from "./matterThreadRecapStore";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import { MatterDesignRibbonItem } from "../matterDesign/matterDesignEntry";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+import { type ThreadWorkspace, useThreadWorkspaceRevision } from "../../hooks/useWorkspaceRevision";
 import { resolveThreadDetailsVisibility } from "./threadDetailsItems";
 import {
   MatterLineagePopoverContent,
@@ -315,6 +316,18 @@ function RibbonChips(props: {
  * lineage and the full card stay one click away in the More menu, and PR / diff fold into More as
  * the header narrows.
  */
+/** Reads the workspace revision itself, so a finished tool renders the ribbon and not the chat. */
+export function MatterThreadRibbonHost(
+  props: Omit<MatterThreadRibbonProps, "workspaceMutationId"> & {
+    readonly workspace: ThreadWorkspace;
+  },
+) {
+  const { workspace, ...rest } = props;
+  return (
+    <MatterThreadRibbon {...rest} workspaceMutationId={useThreadWorkspaceRevision(workspace)} />
+  );
+}
+
 export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
   const gt = useGT();
   const visible = useClientSettings(resolveThreadDetailsVisibility);

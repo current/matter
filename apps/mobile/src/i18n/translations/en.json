@@ -11139,5 +11139,8 @@
   "a3ceffa0fd7a8537": "Raw Audio",
   "42c5a8dc5a255fbf": "Untitled chat",
   "39d259a2340d54f6": "Approved the plan",
-  "38977b42076ca4ad": "Play a short sound when dictation starts or stops and when Voice Mode opens or closes."
+  "38977b42076ca4ad": "Play a short sound when dictation starts or stops and when Voice Mode opens or closes.",
+  "1c4e7e2f24933ff0": ["T3 Code on ", ["host"], " returned an error"],
+  "4f2ace4d4e73132b": ["Retry. If it keeps failing, restart T3 Code on ", ["host"], "."],
+  "559fd34749ff5eb2": ["If that doesn't help, copy the diagnostics and check T3 Code's log on ", ["host"], " for the trace ID."]
 }

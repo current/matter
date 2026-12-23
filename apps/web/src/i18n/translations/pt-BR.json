@@ -6494,7 +6494,6 @@
   "9d82ebf35bfb4043": "Nada aconteceu aqui ainda.",
   "72676bb6ee0259c2": "Estado",
   "b41dac24853bef0c": "Envolvimento",
-  "eeb78eea8e8a26a5": [["hidden", "plural", { "other": [["hidden"], " ocultos"] }]],
   "e339f34bb2e4ad66": "Qualquer",
   "2b234896c0ffea22": [["count", "plural", { "one": [["count"], " rótulo"], "other": [["count"], " rótulos"] }]],
   "c6cd4fa0f73cfbee": "Qualquer pessoa",
@@ -6835,7 +6834,6 @@
   "d6383e4d9c5818ca": "Mais",
   "9a4b206f464e2a69": "Localizar na página",
   "ca25cfeda6c731f5": "Recarregamento forçado",
-  "7632e576bfdde552": "Abrir DevTools",
   "a1f05362e8741905": "Aparência",
   "b9bc0e4256a4f6a5": "Zoom",
   "c3f240817daeb15f": ["Perfil: ", { "i": 1, "v": "v" }],
@@ -18150,5 +18148,13 @@
   "73b61c6992586277": "Esse código não funcionou. Cada código funciona uma vez e expira em alguns minutos, então crie um novo no computador.",
   "3d588c6ac4848a8b": "Esse endereço não parece correto. Copie-o do Matter no computador.",
   "a4bf13f7cdfc8850": "Plano",
-  "39d259a2340d54f6": "Plano aprovado"
+  "39d259a2340d54f6": "Plano aprovado",
+  "1c4e7e2f24933ff0": ["O T3 Code em ", ["host"], " retornou um erro"],
+  "4f2ace4d4e73132b": ["Tente novamente. Se continuar falhando, reinicie o T3 Code em ", ["host"], "."],
+  "559fd34749ff5eb2": ["Se isso não ajudar, copie o diagnóstico e procure o ID de rastreamento no log do T3 Code em ", ["host"], "."],
+  "8e4a0116a2538d46": [["hidden", "plural", { "one": [["hidden"], " oculto"], "other": [["hidden"], " ocultos"] }]],
+  "60596eecf48fd5ad": "Alternar DevTools",
+  "72d1c7bd9f9a10ec": "Mês anterior",
+  "8b20245acb50edfd": "Próximo mês",
+  "a30f97d7f85ecb99": "Selecionado"
 }

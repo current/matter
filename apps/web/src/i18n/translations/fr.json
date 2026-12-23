@@ -6575,7 +6575,6 @@
   "9d82ebf35bfb4043": "Rien ne s’est encore passé ici.",
   "72676bb6ee0259c2": "État",
   "b41dac24853bef0c": "Participation",
-  "eeb78eea8e8a26a5": [["hidden", "plural", { "other": [["hidden"], " masqués"] }]],
   "e339f34bb2e4ad66": "Tous",
   "2b234896c0ffea22": [["count", "plural", { "one": [["count"], " libellé"], "other": [["count"], " libellés"] }]],
   "c6cd4fa0f73cfbee": "N’importe qui",
@@ -6916,7 +6915,6 @@
   "d6383e4d9c5818ca": "Plus",
   "9a4b206f464e2a69": "Rechercher dans la page",
   "ca25cfeda6c731f5": "Recharger sans le cache",
-  "7632e576bfdde552": "Ouvrir les DevTools",
   "a1f05362e8741905": "Apparence",
   "b9bc0e4256a4f6a5": "Zoom",
   "c3f240817daeb15f": ["Profil : ", { "i": 1, "v": "v" }],
@@ -18268,5 +18266,13 @@
   "73b61c6992586277": "Ce code n’a pas fonctionné. Un code sert une seule fois et expire au bout de quelques minutes : créez-en un nouveau sur l’ordinateur.",
   "3d588c6ac4848a8b": "Cette adresse semble incorrecte. Copiez-la depuis Matter sur l’ordinateur.",
   "a4bf13f7cdfc8850": "Plan",
-  "39d259a2340d54f6": "Plan approuvé"
+  "39d259a2340d54f6": "Plan approuvé",
+  "1c4e7e2f24933ff0": ["T3 Code sur ", ["host"], " a renvoyé une erreur"],
+  "4f2ace4d4e73132b": ["Réessayez. Si l’échec persiste, redémarrez T3 Code sur ", ["host"], "."],
+  "559fd34749ff5eb2": ["Si cela ne suffit pas, copiez les diagnostics et recherchez l’ID de trace dans le journal de T3 Code sur ", ["host"], "."],
+  "8e4a0116a2538d46": [["hidden", "plural", { "one": [["hidden"], " masqué"], "other": [["hidden"], " masqués"] }]],
+  "60596eecf48fd5ad": "Afficher/masquer les DevTools",
+  "72d1c7bd9f9a10ec": "Mois précédent",
+  "8b20245acb50edfd": "Mois suivant",
+  "a30f97d7f85ecb99": "Sélectionné"
 }
