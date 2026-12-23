@@ -181,7 +181,7 @@ function ShellSafeArea(props: { readonly children: ReactNode }) {
 }
 
 /**
- * The shell, in the navigation this device chose (Settings → Appearance). Sidebar: Home over the
+ * The shell, in the navigation this device chose (Settings → Appearance and Labs). Sidebar: Home over the
  * drawer, which shows Tasks, Canvas (while Matter Design is on somewhere), Pull Requests, Usage,
  * Archived and Settings as the page beneath it. Tab bar: Dockside's nav over Home · Chats · Tasks ·
  * Canvas · Settings, with Pull Requests, Usage and Archived in Chats and Settings. The iPad always has the sidebar.
