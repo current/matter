@@ -36,6 +36,7 @@ import {
   SHELL_COLOR_LABELS,
 } from "./MatterAppearanceControls";
 import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
+import { MatterDictationGlowSetting } from "./MatterDictationGlowSetting";
 import { MatterStatusRowsSetting } from "./MatterStatusRowsSetting";
 import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -371,6 +372,7 @@ export function MatterShellAppearanceSettings() {
       </SettingsSection>
       <SettingsSection title={gt`Composer`}>
         <MatterComposerAppearanceSettings />
+        <MatterDictationGlowSetting />
       </SettingsSection>
     </>
   );

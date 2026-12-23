@@ -1664,6 +1664,9 @@ importers:
       use-sync-external-store:
         specifier: ^1.6.0
         version: 1.7.0(react@19.3.0)
+      voice-glow:
+        specifier: 0.5.0
+        version: 0.5.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       webm-muxer:
         specifier: 5.1.4
         version: 5.1.4
@@ -15224,6 +15227,12 @@ packages:
 
   vlq@1.0.1:
     resolution: {integrity: sha512-gQpnTgkubC6hQgdIcRdYGDSDc+SaujOdyesZQMv6JlfQee/9Mp0Qhnys6WxDWvQnL5WZdT7o2Ul187aSt0Rq+w==}
+
+  voice-glow@0.5.0:
+    resolution: {integrity: sha512-ADmrdAhsBUDJKSo8+ng0F9zo3OzjDOS7+oEajjG26X/SYzYMLAw2lprVIeaUXFIHSvkkn9ehEF3VDVnRKTCPOw==}
+    peerDependencies:
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
 
   volar-service-css@0.0.70:
     resolution: {integrity: sha512-K1qyOvBpE3rzdAv3e4/6Rv5yizrYPy5R/ne3IWCAzLBuMO4qBMV3kSqWzj6KUVe6S0AnN6wxF7cRkiaKfYMYJw==}
@@ -28796,6 +28805,11 @@ snapshots:
       - msw
 
   vlq@1.0.1: {}
+
+  voice-glow@0.5.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
 
   volar-service-css@0.0.70(@volar/language-service@2.4.28(typescript@6.0.3)):
     dependencies:
