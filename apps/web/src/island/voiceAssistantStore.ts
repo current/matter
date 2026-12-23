@@ -104,6 +104,8 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
   readonly paused: boolean;
   /** The microphone is opening: no words are heard yet, so the session shows Connecting. */
   readonly voiceRoute?: "live" | "takeTurns" | "clip" | null;
+  /** Words on their way to a bot, shown in its chat until its computer has them. */
+  readonly sendingWords?: string | null;
   readonly connecting: boolean;
   /** No speech-to-text works here (no Deepgram key, no on-device or server speech). */
   readonly voiceInputMissing: boolean;
@@ -3017,10 +3019,10 @@ async function submitRelayedUtterance(
 ): Promise<VoiceAssistantTurnResponse | null> {
   setRelayNotice(null);
   const enteredThinking = state.phase !== "thinking";
-  // The words are a message in the chat now, so the growing bubble goes.
   emit({
     phase: "thinking",
     liveTranscript: "",
+    sendingWords: utterance,
     statusLabel: null,
     error: null,
     relayStatus: "working",
@@ -3058,6 +3060,7 @@ async function submitRelayedUtterance(
     turnFailed(matterErrorText(error, m(msg("The message wasn't sent."))));
     return null;
   } finally {
+    if (state.sendingWords === utterance) emit({ sendingWords: null });
     if (turnId === activeTurnCounter) activeTurnRunning = false;
   }
   if ("refused" in sent) {

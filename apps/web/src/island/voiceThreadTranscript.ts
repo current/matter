@@ -179,7 +179,7 @@ function mirrorLiveTurns() {
       cutAt.set(reply.id, spokenFrom.has(reply.id) ? (shownChars.get(reply.id) ?? 0) : 0);
   }
   wasInterrupted = state.interrupted;
-  const liveText = state.liveTranscript?.trim() ?? "";
+  const liveText = (state.liveTranscript || state.sendingWords)?.trim() ?? "";
   const nextLive =
     liveText && scope
       ? {
