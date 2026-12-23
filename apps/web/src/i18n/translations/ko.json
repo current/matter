@@ -1207,6 +1207,9 @@
   "0b183e0210f2132e": ["첨부 파일을 복원할 수 없습니다: ", ["name"]],
   "0b19e2c6b3bf3879": "ACP 세션을 이미 가져왔습니다",
   "0b1c10bc7d006bf1": "칸반",
+  "95867bc1f9798000": "It may be asleep. Your tasks are safe there.",
+  "5238692b6620876a": "Connect a computer to view and edit your tasks.",
+  "913c908aa5d48572": "Couldn't load tasks",
   "0b1e6f5608826387": "파일을 불러오고 내 변경 사항 버리기",
   "0b22b1c734847fe6": [
     [
@@ -1862,6 +1865,7 @@
   "111dbc8f88feacff": "일치하는 언어가 없습니다.",
   "11213168a44bd636": "지금 메시지를 받을 대상을 확인하고 다시 보내세요.",
   "11231c8a87ed2e39": "DM을 받을 봇을 바꾸지 못했습니다",
+  "4c9c06a88fd596b5": "Connect to this computer to manage Bot Slack.",
   "112aa42155af0019": "명령 실행과 파일 변경 전에 확인합니다.",
   "112e982023432264": "라이브러리 섹션",
   "113072211034fd8f": [["query"], " 검색 중"],
@@ -2629,6 +2633,7 @@
     ["rounds"],
     ")를 넘으면 답변이 대기 상태가 되고 방이 일시 정지됩니다."
   ],
+  "77bb10d960df577a": "It may be asleep or off the network. Reconnect to open this room.",
   "1894118c5ac15892": "변수 이름",
   "189a7d2fecc4dc90": [
     [
@@ -3104,6 +3109,7 @@
   "1ce8ed8a85af072d": [["used"], "% 사용 · 기간 ", ["timeLeft"], "% 남음"],
   "1ced62d877f1e5f4": "지원되는 파일을 찾지 못했습니다.",
   "1cf185bf99a3d14b": "편집 가능한 캔버스 내보내기",
+  "d815bbed6150d78a": "No computer connected. Connect a computer to open Matter Design.",
   "1cf1af1cc93ab96e": "음소거됨",
   "1cf82eac83527dee": "배터리 절약",
   "1cf9b18d5ab1518d": "MCP 접근 권한을 확인할 수 없습니다.",
@@ -3732,6 +3738,7 @@
     ]
   ],
   "2345cd96590139e4": "Grok Bot을 종료하고 터미널에서 다음 명령을 실행해 디버그 포트를 열어 다시 실행한 뒤, 연결을 테스트하세요:",
+  "bab291a587fcb41d": "Connect to this computer to manage Phone Calls.",
   "23461ee9ffbb6b52": "질문을 닫지 못했습니다.",
   "234f95bd63b6ac4c": "웹사이트 모니터링",
   "234faf7d865dd9e7": "스레드 메시지를 검색할 수 없습니다",
@@ -4098,6 +4105,7 @@
   "266da790de214c2f": ["표 ", ["number"]],
   "266f294dbd384a34": [["group"], ": 연결 없는 환경 ", ["count"], "개, ", ["range"]],
   "2675095d9a2ff9e9": "작업 중인 Aside 채팅",
+  "869cd04e06fe9fc0": "Couldn't reach Aside",
   "2677b2dcc81ecb76": "소스 표시",
   "2682ac8c9cb59733": "업로드에 실패했습니다. 탭하여 다시 시도하세요.",
   "268dae0b09025f0b": ["내일 ", ["time"]],
@@ -5517,6 +5525,8 @@
   "32eb4273c43a5e00": "선택…",
   "32eb627b10b0c354": "브라우저 미리 보기 키보드 단축키 키 입력 오버레이 캡처",
   "32ee88d07db157b3": "메모를 보내지 못했습니다",
+  "106724988afed8de": "No permission to view this bot",
+  "abdc0027620fbffc": "This connection cannot read bot chats on this computer.",
   "32f0bf2767460473": "앱 새로 고침",
   "32f47785ff4bbcbc": "다음 주 토요일",
   "32f47ed89434ad8f": "디자인",
@@ -5830,6 +5840,8 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "0d60dd8c3151207c": [["label"], " is offline"],
+  "76fbae17e23edc82": "It may be asleep or off the network. Reconnect to load this chat.",
   "352f2af61f23c178": "눈",
   "352f63986c28d1c6": "문서 폴더를 검증하지 못했습니다. 두 컴퓨터를 모두 확인한 뒤 다시 시도하세요.",
   "35305496295eb206": "워크트리",
@@ -6395,6 +6407,7 @@
   ],
   "39ca71ea767d048c": "실패한 메시지를 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "39cf2422ad0be923": "Matter Bots가 꺼져 있습니다",
+  "a5585638e3ed79e1": "This computer is offline",
   "39d9985f1d90084c": "호주",
   "39d9f538dcb99b23": [
     [
@@ -8406,6 +8419,9 @@
   "4a235d1b7925d25e": "OTel OTLP 원격 분석 내보내기 엔드포인트 로그 추적 메트릭 Grafana",
   "4a2528bddfc4b083": "요청에 실패했습니다.",
   "4a28b56ab348075e": "켜기",
+  "156127c50e085943": "No computer connected",
+  "c6b6e62ef498cc6c": "Reconnect a computer to see questions, approvals, and drafts waiting on you.",
+  "c39fc3e230b0f6bf": "Open Machines",
   "4a2910e1cc245da8": "사용 가능한 제공자 없음",
   "4a293e5eccd4847d": "참조를 찾을 수 없습니다.",
   "4a29bb29589a92c0": "브라우저 연결이 거부되었습니다.",
@@ -9429,6 +9445,7 @@
   "529933838852a5e8": "열기",
   "529b4c559722a334": "스레드 실패",
   "529d5976794bcc84": "이 컴퓨터를 사용할 수 없습니다.",
+  "65179e37232d5e06": "It may be asleep or off the network. Reconnect to check your bots.",
   "52a49c91029053f0": "폴더",
   "52acf53fb73c5091": "마이크 테스트 오디오 재생 루프백 녹음 입력 레벨",
   "52af3952496fc162": "듣기가 일시 정지되어 있습니다",
@@ -9656,6 +9673,7 @@
   "547d15c444d601ac": "스크립트를 저장했지만 이 연결로는 더 이상 단축키를 변경할 수 없습니다.",
   "547f96861c267f10": "파일 읽음",
   "547f96bbea508e91": "채팅에서 계속하기",
+  "8ec37cee3684fb63": "Connect a computer to check your bots.",
   "5480cdeb9795f7a1": "프로젝트를 추가할 수 있는 연결된 환경이 없습니다",
   "5481d774ff388a5c": [
     "이 앱은 전환할 수 없습니다. 서버가 데이터베이스 검사 이전 버전이므로 먼저 ",
@@ -12357,6 +12375,8 @@
   "6d59e1e516e53d17": "라이선스 보기",
   "6d6454d444301bec": "React를 텍스트로 사용",
   "6d67f965a43149e6": "컴퓨터 선택",
+  "68b4fcfa0ea4a0d8": "No connected bot computers",
+  "722a347e7d77457e": "Reconnect a computer running Matter Bots to see today's summary.",
   "6d68e5b480f74ad2": [
     {
       "d": {
@@ -16578,6 +16598,16 @@
   "921adb918d97c345": ["다음 항목이 재설정됩니다: ", ["settings"], "."],
   "921d084f1108785b": "머신",
   "921e608e5fef7ef6": "오류",
+  "4d11eb337fc1b1e8": "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+  "7a22c9ec5895287d": "This computer took too long to answer. It may be asleep or offline.",
+  "b979e7e6c114d6fc": "Could not reach this computer. It may be asleep or offline.",
+  "25d49119b4345181": "You do not have permission for this action on this computer.",
+  "3ff8363bc030f7e7": "Update Matter on this computer to use this feature.",
+  "15cacd37390e40c6": "This item is no longer available.",
+  "8bf4863b8989969f": "This feature is turned off on this computer.",
+  "4ad689270c2d62ac": "Something changed before your update finished. Refresh and try again.",
+  "fad3bf5c0789d624": "This computer is unavailable right now. It may be asleep or restarting.",
+  "3054bdf69c182622": "Something went wrong on this computer. Try again.",
   "9223c987b1aa4fd1": [["section"], " 파일"],
   "922783a6b2755f58": "설치에 실패했습니다.",
   "922ad738dc8c3f75": "창을 캡처해 현재 초안에 첨부합니다.",
@@ -17955,6 +17985,7 @@
     ]
   ],
   "9eb2dbf6073def42": "저장",
+  "4eac62689d90185b": "Connect to this computer to manage Claude Cloud.",
   "9eb3c400bafa7f76": [["symbol"], " 가격 차트, ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "아이콘",
   "9eb72afe6b556646": "아래 변경 사항을 검토한 후 단축키를 저장하세요.",
@@ -19268,6 +19299,7 @@
   "a8ada2e08c85bfec": [["host"], "에서 마치세요. 완료되면 이 페이지가 업데이트됩니다."],
   "a8ae0f6522dda11b": "아래 약관에 동의하세요",
   "a8ae410c17aa1caa": "Allow",
+  "562e53990ff205ce": "It may be asleep or off the network. Reconnect to load this session.",
   "a8b1857c458708aa": "텍스트 윤곽선",
   "a8b4dd002a1ff797": [
     [
@@ -19496,6 +19528,7 @@
   ],
   "aa2bccb8210fafaa": "연결 시간이 초과되었습니다",
   "aa2f2488fa2af339": "호스트 상태",
+  "7ea38134882616f8": "Matter Bots is turned off on this computer.",
   "aa30e856573729b0": "코드 블록, 변경 사항, 파일 미리 보기, 터미널입니다.",
   "aa32886149a65e0e": "기본값",
   "aa33f1bf18961089": "검토 요청됨",
@@ -19922,6 +19955,7 @@
   "aeb981d8559be27f": "다음 단계",
   "aebe99fc984b1f7a": "티켓",
   "aec42e88d40f3847": "원래 채팅을 기다리는 중",
+  "9972bd6c12e00d53": "Sign in to Claude in Settings to load cloud sessions.",
   "aecd9dc9516169d2": "파일 선택기",
   "aed00530c8bb0c82": [["origin"], "의 백엔드를 추가할까요?"],
   "aed0a7c805cb166e": "서버 전체 허용됨",
@@ -20918,6 +20952,7 @@
   ],
   "b745d481a18e6108": "끔",
   "b746ff89419e03ef": "새 폴더",
+  "5e57bbb6f02f536d": "This computer is offline. It may be asleep or disconnected.",
   "b74b7af65c40cb27": ["음성 모드의 음성(", ["name"], ")"],
   "b74bbfc9600eb015": "Alloy(중립적)",
   "b75105bef8f564a4": "처음 1,024열을 표시합니다. 소스와 저장에는 모든 열이 유지됩니다.",
@@ -22733,6 +22768,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "설정",
+  "541efe566fbf8904": "Connect to this computer to manage Aside.",
   "c86d858fa4ac7dba": "문서 개요",
   "c8708b67ca7185a9": "찰칵",
   "c870f332717d2183": "로그인할 수 없습니다. 다시 시도하세요.",
@@ -23682,6 +23718,7 @@
   "cf1deab87ce46a07": "서브에이전트 대기 중",
   "cf24fc99165c6b36": "HTTP 또는 HTTPS 엔드포인트를 입력하거나, 내보내기를 끄려면 비워 두세요.",
   "cf2996a69cdbb072": "이전 결정",
+  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "저장소도 되돌리기",
   "cf2d0f7908e7e145": "릴레이가 DPoP 증명을 거부했습니다.",
   "cf351d5d12aa11e4": "봇",
@@ -25229,14 +25266,6 @@
   "dc7b9a7105f8a050": "검토 없음",
   "dc7dde9e5aa8c55e": "디스크가 가득 차면 에이전트가 실패합니다. 공간을 확보하거나 사용하지 않는 워크트리를 삭제하세요.",
   "dc828161fb5bae3d": "아직 활동이 없습니다.",
-  "dc82afec0b71a847": [
-    "설정을 변경하려면 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "을(를) 다시 연결하세요."
-  ],
   "dc8379827614781d": "제공자 업데이트 중",
   "dc854a4d33cabeee": "기본값으로 설정…",
   "dc86c8aff6df73a3": ["현재 프로젝트에서 새 스레드: Shift+클릭(", ["shortcut"], ")"],
@@ -25559,6 +25588,10 @@
   "e0013f727fefa10e": "Aside 채팅 없음",
   "e005ab50ede7a5e6": "제공자를 설정하려면 환경을 연결하세요.",
   "3b2ce1f38abd643b": "기기 기본값 복원",
+  "ce7731e34345a72d": [
+    ["label"],
+    " is offline. It may be asleep or off the network. Reconnect to change its settings."
+  ],
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["현재 ", ["shortLabel"], " 보기를 사용할 수 없습니다."],
   "e00d3a5841d2ccdc": "이 스레드가 계속 작업하는 동안 곁가지 질문을 하세요.",
@@ -27590,6 +27623,8 @@
   "f0dee97ffafeeb7d": ["인용된 어시스턴트 텍스트 보기: ", ["label"]],
   "f0e72f780902f355": "풀 리퀘스트 URL 또는 #42",
   "f0e90fac269930df": "봇 탐색 경로",
+  "fd57c5946c50188d": "It may be asleep or off the network. Reconnect to open this bot.",
+  "0e43683010f03982": ["Couldn't reach ", ["name"]],
   "f0e943bdf993c7da": "사이드바의 스레드 메뉴에서.",
   "f0ecab7a174a5038": "다른 시간을 제안함",
   "f0f10661820bdfea": "복사됨",
@@ -28812,6 +28847,7 @@
   "fb333d76045b519b": "이 기기를 더 이상 사용할 수 없습니다. 계속하려면 다시 여세요.",
   "fb3692e31c480e22": "오디오 녹음",
   "fb3c2a0c1ae66a18": "받은편지함을 삭제할 수 없습니다",
+  "74ec66e77727bdb0": "Connect to this computer to manage Bot Email.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

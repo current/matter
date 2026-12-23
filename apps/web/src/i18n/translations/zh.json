@@ -1176,6 +1176,9 @@
   "0b183e0210f2132e": ["无法恢复附件：", ["name"]],
   "0b19e2c6b3bf3879": "ACP 运行实例已导入",
   "0b1c10bc7d006bf1": "看板",
+  "95867bc1f9798000": "It may be asleep. Your tasks are safe there.",
+  "5238692b6620876a": "Connect a computer to view and edit your tasks.",
+  "913c908aa5d48572": "Couldn't load tasks",
   "0b1e6f5608826387": "加载该文件并放弃我的更改",
   "0b22b1c734847fe6": [
     [
@@ -1802,6 +1805,7 @@
   "111dbc8f88feacff": "没有匹配的语言。",
   "11213168a44bd636": "请先确认你的消息现在会发给谁，然后重新发送。",
   "11231c8a87ed2e39": "无法更改接收私信的 Bot",
+  "4c9c06a88fd596b5": "Connect to this computer to manage Bot Slack.",
   "112aa42155af0019": "执行命令和修改文件前询问。",
   "112e982023432264": "库分区",
   "113072211034fd8f": ["正在搜索 ", ["query"]],
@@ -2560,6 +2564,7 @@
     ["rounds"],
     "）时，它的回复会等待，房间会暂停。"
   ],
+  "77bb10d960df577a": "It may be asleep or off the network. Reconnect to open this room.",
   "1894118c5ac15892": "变量名称",
   "189a7d2fecc4dc90": [
     [
@@ -3026,6 +3031,7 @@
   "1ce8ed8a85af072d": ["已用 ", ["used"], "% · 窗口剩余 ", ["timeLeft"], "%"],
   "1ced62d877f1e5f4": "未找到支持的文件。",
   "1cf185bf99a3d14b": "导出可编辑画布",
+  "d815bbed6150d78a": "No computer connected. Connect a computer to open Matter Design.",
   "1cf1af1cc93ab96e": "已静音",
   "1cf82eac83527dee": "省电",
   "1cf9b18d5ab1518d": "MCP 访问权限未知。",
@@ -3638,6 +3644,7 @@
     ]
   ],
   "2345cd96590139e4": "退出 Grok Bot，在终端中运行下面的命令，用调试端口重新打开它，然后测试连接：",
+  "bab291a587fcb41d": "Connect to this computer to manage Phone Calls.",
   "23461ee9ffbb6b52": "无法忽略这个问题。",
   "234f95bd63b6ac4c": "网站监控",
   "234faf7d865dd9e7": "无法搜索会话消息",
@@ -4000,6 +4007,7 @@
   "266da790de214c2f": ["表格 ", ["number"]],
   "266f294dbd384a34": [["group"], ":", ["count"], " 个没有链接的环境,", ["range"]],
   "2675095d9a2ff9e9": "进行中的 Aside 聊天",
+  "869cd04e06fe9fc0": "Couldn't reach Aside",
   "2677b2dcc81ecb76": "显示源码",
   "2682ac8c9cb59733": "上传失败。点按以重试。",
   "268dae0b09025f0b": ["明天 ", ["time"]],
@@ -5414,6 +5422,8 @@
   "32eb4273c43a5e00": "选择…",
   "32eb627b10b0c354": "浏览器 预览 键盘 快捷键 按键 叠加层 捕获",
   "32ee88d07db157b3": "无法发送你的备注",
+  "106724988afed8de": "No permission to view this bot",
+  "abdc0027620fbffc": "This connection cannot read bot chats on this computer.",
   "32f0bf2767460473": "重新加载应用",
   "32f47785ff4bbcbc": "下周六",
   "32f47ed89434ad8f": "设计",
@@ -5727,6 +5737,8 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "0d60dd8c3151207c": [["label"], " is offline"],
+  "76fbae17e23edc82": "It may be asleep or off the network. Reconnect to load this chat.",
   "352f2af61f23c178": "雪",
   "352f63986c28d1c6": "无法验证“文档”。请检查两台电脑后重试。",
   "35305496295eb206": "工作树",
@@ -6261,6 +6273,7 @@
   "39c2d2c7b54388eb": [["description"], " 请改为在那台机器的终端中运行 ", ["command"], "。"],
   "39ca71ea767d048c": "复制发送失败的消息时剪贴板 API 不可用。",
   "39cf2422ad0be923": "Matter Bots 已关闭",
+  "a5585638e3ed79e1": "This computer is offline",
   "39d9985f1d90084c": "澳大利亚",
   "39d9f538dcb99b23": [
     [
@@ -8233,6 +8246,9 @@
   "4a235d1b7925d25e": "OTel OTLP 遥测 导出 端点 日志 追踪 指标 Grafana",
   "4a2528bddfc4b083": "请求失败。",
   "4a28b56ab348075e": "启用",
+  "156127c50e085943": "No computer connected",
+  "c6b6e62ef498cc6c": "Reconnect a computer to see questions, approvals, and drafts waiting on you.",
+  "c39fc3e230b0f6bf": "Open Machines",
   "4a2910e1cc245da8": "没有可用的提供方",
   "4a293e5eccd4847d": "未找到引用。",
   "4a29bb29589a92c0": "浏览器连接被拒绝。",
@@ -9242,6 +9258,7 @@
   "529933838852a5e8": "打开",
   "529b4c559722a334": "会话失败",
   "529d5976794bcc84": "此电脑不可用。",
+  "65179e37232d5e06": "It may be asleep or off the network. Reconnect to check your bots.",
   "52a49c91029053f0": "文件夹",
   "52acf53fb73c5091": "测试 麦克风 音频 回放 回环 录音 输入电平",
   "52af3952496fc162": "聆听已暂停",
@@ -9459,6 +9476,7 @@
   "547d15c444d601ac": "脚本已保存，但此连接已无法修改快捷键。",
   "547f96861c267f10": "已读取文件",
   "547f96bbea508e91": "在聊天中继续",
+  "8ec37cee3684fb63": "Connect a computer to check your bots.",
   "5480cdeb9795f7a1": "没有可添加项目的已连接环境",
   "5481d774ff388a5c": [
     "此应用无法切换：其服务器早于数据库检查功能；请先在 ",
@@ -12098,6 +12116,8 @@
   "6d59e1e516e53d17": "查看许可证",
   "6d6454d444301bec": "将 React 作为文本",
   "6d67f965a43149e6": "选择电脑",
+  "68b4fcfa0ea4a0d8": "No connected bot computers",
+  "722a347e7d77457e": "Reconnect a computer running Matter Bots to see today's summary.",
   "6d68e5b480f74ad2": [
     "无法加载",
     " ",
@@ -16234,6 +16254,16 @@
   "921adb918d97c345": ["将重置：", ["settings"], "。"],
   "921d084f1108785b": "机器",
   "921e608e5fef7ef6": "错误",
+  "4d11eb337fc1b1e8": "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+  "7a22c9ec5895287d": "This computer took too long to answer. It may be asleep or offline.",
+  "b979e7e6c114d6fc": "Could not reach this computer. It may be asleep or offline.",
+  "25d49119b4345181": "You do not have permission for this action on this computer.",
+  "3ff8363bc030f7e7": "Update Matter on this computer to use this feature.",
+  "15cacd37390e40c6": "This item is no longer available.",
+  "8bf4863b8989969f": "This feature is turned off on this computer.",
+  "4ad689270c2d62ac": "Something changed before your update finished. Refresh and try again.",
+  "fad3bf5c0789d624": "This computer is unavailable right now. It may be asleep or restarting.",
+  "3054bdf69c182622": "Something went wrong on this computer. Try again.",
   "9223c987b1aa4fd1": [["section"], " 文件"],
   "922783a6b2755f58": "安装失败。",
   "922ad738dc8c3f75": "截取窗口并将截图添加到当前草稿。",
@@ -17577,6 +17607,7 @@
     ]
   ],
   "9eb2dbf6073def42": "保存",
+  "4eac62689d90185b": "Connect to this computer to manage Claude Cloud.",
   "9eb3c400bafa7f76": [["symbol"], " 价格走势图，", ["range"], "，", ["trend"]],
   "9eb4c2de6252d332": "图标",
   "9eb72afe6b556646": "检查下方更改后保存快捷键。",
@@ -18852,6 +18883,7 @@
   "a8ada2e08c85bfec": ["请在 ", ["host"], " 完成。完成后此页面会更新。"],
   "a8ae0f6522dda11b": "接受下方条款",
   "a8ae410c17aa1caa": "Allow",
+  "562e53990ff205ce": "It may be asleep or off the network. Reconnect to load this session.",
   "a8b1857c458708aa": "文本描边",
   "a8b4dd002a1ff797": [
     [
@@ -19081,6 +19113,7 @@
   ],
   "aa2bccb8210fafaa": "连接超时",
   "aa2f2488fa2af339": "主机状态",
+  "7ea38134882616f8": "Matter Bots is turned off on this computer.",
   "aa30e856573729b0": "代码块、差异、文件预览和终端。",
   "aa32886149a65e0e": "默认",
   "aa33f1bf18961089": "已请求我审查",
@@ -19500,6 +19533,7 @@
   "aeb981d8559be27f": "下一步",
   "aebe99fc984b1f7a": "门票",
   "aec42e88d40f3847": "正在等待其聊天",
+  "9972bd6c12e00d53": "Sign in to Claude in Settings to load cloud sessions.",
   "aecd9dc9516169d2": "文件选择器",
   "aed00530c8bb0c82": ["要添加位于 ", ["origin"], " 的后端吗？"],
   "aed0a7c805cb166e": "可使用整个服务器",
@@ -20481,6 +20515,7 @@
   ],
   "b745d481a18e6108": "关闭",
   "b746ff89419e03ef": "新建文件夹",
+  "5e57bbb6f02f536d": "This computer is offline. It may be asleep or disconnected.",
   "b74b7af65c40cb27": ["语音模式的声音（", ["name"], "）"],
   "b74bbfc9600eb015": "Alloy（中性）",
   "b75105bef8f564a4": "仅显示前 1,024 列。查看源码或保存文件时会保留所有列。",
@@ -22258,6 +22293,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "配置",
+  "541efe566fbf8904": "Connect to this computer to manage Aside.",
   "c86d858fa4ac7dba": "文档大纲",
   "c8708b67ca7185a9": "快门声",
   "c870f332717d2183": "无法登录。请重试。",
@@ -23193,6 +23229,7 @@
   "cf1deab87ce46a07": "子智能体等待中",
   "cf24fc99165c6b36": "输入 HTTP 或 HTTPS 端点，留空则停用导出。",
   "cf2996a69cdbb072": "较早的决策",
+  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "同时还原仓库",
   "cf2d0f7908e7e145": "中继拒绝了 DPoP 证明。",
   "cf351d5d12aa11e4": "机器人",
@@ -24714,14 +24751,6 @@
   "dc7b9a7105f8a050": "无审查结果",
   "dc7dde9e5aa8c55e": "磁盘满后智能体会失败。请清理空间或删除不再使用的工作树。",
   "dc828161fb5bae3d": "还没有动态。",
-  "dc82afec0b71a847": [
-    "请重新连接 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 以更改其设置。"
-  ],
   "dc8379827614781d": "正在更新智能体提供方",
   "dc854a4d33cabeee": "设为默认值…",
   "dc86c8aff6df73a3": ["在当前项目中新建会话：Shift+点击（", ["shortcut"], "）"],
@@ -25042,6 +25071,10 @@
   "e0013f727fefa10e": "没有 Aside 聊天",
   "e005ab50ede7a5e6": "连接一个环境以设置其提供方。",
   "3b2ce1f38abd643b": "恢复设备默认设置",
+  "ce7731e34345a72d": [
+    ["label"],
+    " is offline. It may be asleep or off the network. Reconnect to change its settings."
+  ],
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["当前无法查看 ", ["shortLabel"], "。"],
   "e00d3a5841d2ccdc": "在会话继续运行的同时追问一个旁支问题。",
@@ -27002,6 +27035,8 @@
   "f0dee97ffafeeb7d": ["查看引用的助手回复：", ["label"]],
   "f0e72f780902f355": "PR URL 或 #42",
   "f0e90fac269930df": "机器人面包屑导航",
+  "fd57c5946c50188d": "It may be asleep or off the network. Reconnect to open this bot.",
+  "0e43683010f03982": ["Couldn't reach ", ["name"]],
   "f0e943bdf993c7da": "通过侧边栏中的会话菜单。",
   "f0ecab7a174a5038": "你建议了其他时间",
   "f0f10661820bdfea": "已复制",
@@ -28179,6 +28214,7 @@
   "fb333d76045b519b": "此设备已不可用。请重新打开以继续。",
   "fb3692e31c480e22": "录音",
   "fb3c2a0c1ae66a18": "无法删除收件箱",
+  "74ec66e77727bdb0": "Connect to this computer to manage Bot Email.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

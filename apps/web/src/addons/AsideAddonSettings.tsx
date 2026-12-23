@@ -72,7 +72,10 @@ export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
       );
     }
     return error ? (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+      <div
+        className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground"
+        role="alert"
+      >
         <span>{error}</span>
         <Button size="xs" variant="outline" disabled={checking} onClick={() => void load()}>
           {gt`Retry`}

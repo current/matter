@@ -66,8 +66,6 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
   const [saving, setSaving] = useState(false);
   const [rulesDraft, setRulesDraft] = useState<string | null>(null);
 
-  const [reloads, setReloads] = useState(0);
-
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's settings and tracked sessions from the server; it never probes the CLI
   useEffect(() => {
     if (config === null) return;
@@ -81,7 +79,15 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
         if (!controller.signal.aborted) setError(errorText(cause));
       });
     return () => controller.abort();
-  }, [config, reloads]);
+  }, [config]);
+
+  const retryLoad = () => {
+    if (config === null) return;
+    setError(null);
+    void fetchClaudeCloudStatus(config)
+      .then(setStatus)
+      .catch((cause: unknown) => setError(errorText(cause)));
+  };
 
   if (status === null) {
     if (config === null) {
@@ -92,16 +98,12 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
       );
     }
     return error ? (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+      <div
+        className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground"
+        role="alert"
+      >
         <span>{error}</span>
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => {
-            setError(null);
-            setReloads((count) => count + 1);
-          }}
-        >
+        <Button size="xs" variant="outline" onClick={retryLoad}>
           {gt`Retry`}
         </Button>
       </div>

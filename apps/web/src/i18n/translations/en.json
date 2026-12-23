@@ -1226,6 +1226,9 @@
   "0b183e0210f2132e": ["Could not restore attachment: ", ["name"]],
   "0b19e2c6b3bf3879": "ACP session already imported",
   "0b1c10bc7d006bf1": "Kanban",
+  "95867bc1f9798000": "It may be asleep. Your tasks are safe there.",
+  "5238692b6620876a": "Connect a computer to view and edit your tasks.",
+  "913c908aa5d48572": "Couldn't load tasks",
   "0b1e6f5608826387": "Load the file and drop my changes",
   "0b22b1c734847fe6": [
     [
@@ -1902,6 +1905,7 @@
   "111dbc8f88feacff": "No languages match.",
   "11213168a44bd636": "Check who your message reaches now, then send it again.",
   "11231c8a87ed2e39": "Could not change the bot for DMs",
+  "4c9c06a88fd596b5": "Connect to this computer to manage Bot Slack.",
   "112aa42155af0019": "Ask before commands and file changes.",
   "112e982023432264": "Library sections",
   "113072211034fd8f": ["Searching ", ["query"]],
@@ -2692,6 +2696,7 @@
     ["rounds"],
     "), its reply waits and the room pauses."
   ],
+  "77bb10d960df577a": "It may be asleep or off the network. Reconnect to open this room.",
   "1894118c5ac15892": "Variable name",
   "189a7d2fecc4dc90": [
     [
@@ -3173,6 +3178,7 @@
   "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
   "1ced62d877f1e5f4": "No supported files found.",
   "1cf185bf99a3d14b": "Export editable canvas",
+  "d815bbed6150d78a": "No computer connected. Connect a computer to open Matter Design.",
   "1cf1af1cc93ab96e": "Muted",
   "1cf82eac83527dee": "Battery saver",
   "1cf9b18d5ab1518d": "MCP access is unknown.",
@@ -3828,6 +3834,7 @@
     ]
   ],
   "2345cd96590139e4": "Quit Grok Bot, run this in Terminal to reopen it with its debug port, then test the connection:",
+  "bab291a587fcb41d": "Connect to this computer to manage Phone Calls.",
   "23461ee9ffbb6b52": "Failed to dismiss the question.",
   "234f95bd63b6ac4c": "Website watch",
   "234faf7d865dd9e7": "Couldn't search thread messages",
@@ -4210,6 +4217,7 @@
   "266da790de214c2f": ["Table ", ["number"]],
   "266f294dbd384a34": [["group"], ": ", ["count"], " environments with no links, ", ["range"]],
   "2675095d9a2ff9e9": "Aside chats at work",
+  "869cd04e06fe9fc0": "Couldn't reach Aside",
   "2677b2dcc81ecb76": "Show source",
   "2682ac8c9cb59733": "Upload failed. Tap to retry.",
   "268dae0b09025f0b": ["tomorrow at ", ["time"]],
@@ -5649,6 +5657,8 @@
   "32eb4273c43a5e00": "Choose…",
   "32eb627b10b0c354": "browser preview keyboard shortcuts keystrokes overlay capture",
   "32ee88d07db157b3": "Could not send your note",
+  "106724988afed8de": "No permission to view this bot",
+  "abdc0027620fbffc": "This connection cannot read bot chats on this computer.",
   "32f0bf2767460473": "Reload app",
   "32f47785ff4bbcbc": "Next Saturday",
   "32f47ed89434ad8f": "Design",
@@ -5968,6 +5978,8 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "0d60dd8c3151207c": [["label"], " is offline"],
+  "76fbae17e23edc82": "It may be asleep or off the network. Reconnect to load this chat.",
   "352f2af61f23c178": "Snow",
   "352f63986c28d1c6": "Couldn’t verify Documents. Check both computers before retrying.",
   "35305496295eb206": "worktree",
@@ -6553,6 +6565,7 @@
   ],
   "39ca71ea767d048c": "Clipboard API is unavailable while copying failed message.",
   "39cf2422ad0be923": "Matter Bots is turned off",
+  "a5585638e3ed79e1": "This computer is offline",
   "39d9985f1d90084c": "Australian",
   "39d9f538dcb99b23": [
     [
@@ -8658,6 +8671,9 @@
   "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
   "4a2528bddfc4b083": "The request failed.",
   "4a28b56ab348075e": "Enable",
+  "156127c50e085943": "No computer connected",
+  "c6b6e62ef498cc6c": "Reconnect a computer to see questions, approvals, and drafts waiting on you.",
+  "c39fc3e230b0f6bf": "Open Machines",
   "4a2910e1cc245da8": "No provider available",
   "4a293e5eccd4847d": "No refs found.",
   "4a29bb29589a92c0": "Browser connection was refused.",
@@ -9719,6 +9735,7 @@
   "529933838852a5e8": "Open",
   "529b4c559722a334": "A thread fails",
   "529d5976794bcc84": "This computer is unavailable.",
+  "65179e37232d5e06": "It may be asleep or off the network. Reconnect to check your bots.",
   "52a49c91029053f0": "Folder",
   "52acf53fb73c5091": "test mic audio playback loopback record input level",
   "52af3952496fc162": "Listening is paused",
@@ -9947,6 +9964,7 @@
   "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
   "547f96861c267f10": "Read file",
   "547f96bbea508e91": "Continue in chat",
+  "8ec37cee3684fb63": "Connect a computer to check your bots.",
   "5480cdeb9795f7a1": "No connected environment can add a project",
   "5481d774ff388a5c": [
     "This app cannot switch: its server predates database checks; update it on ",
@@ -12760,6 +12778,8 @@
   "6d59e1e516e53d17": "View licenses",
   "6d6454d444301bec": "React as text",
   "6d67f965a43149e6": "Choose a computer",
+  "68b4fcfa0ea4a0d8": "No connected bot computers",
+  "722a347e7d77457e": "Reconnect a computer running Matter Bots to see today's summary.",
   "6d68e5b480f74ad2": [
     "Could not load",
     " ",
@@ -17068,6 +17088,16 @@
   "921adb918d97c345": ["This will reset: ", ["settings"], "."],
   "921d084f1108785b": "Machine",
   "921e608e5fef7ef6": "Error",
+  "4d11eb337fc1b1e8": "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+  "7a22c9ec5895287d": "This computer took too long to answer. It may be asleep or offline.",
+  "b979e7e6c114d6fc": "Could not reach this computer. It may be asleep or offline.",
+  "25d49119b4345181": "You do not have permission for this action on this computer.",
+  "3ff8363bc030f7e7": "Update Matter on this computer to use this feature.",
+  "15cacd37390e40c6": "This item is no longer available.",
+  "8bf4863b8989969f": "This feature is turned off on this computer.",
+  "4ad689270c2d62ac": "Something changed before your update finished. Refresh and try again.",
+  "fad3bf5c0789d624": "This computer is unavailable right now. It may be asleep or restarting.",
+  "3054bdf69c182622": "Something went wrong on this computer. Try again.",
   "9223c987b1aa4fd1": [["section"], " files"],
   "922783a6b2755f58": "Install failed.",
   "922ad738dc8c3f75": "Capture a window and attach it to your current draft.",
@@ -18476,6 +18506,7 @@
     ]
   ],
   "9eb2dbf6073def42": "Save",
+  "4eac62689d90185b": "Connect to this computer to manage Claude Cloud.",
   "9eb3c400bafa7f76": [["symbol"], " price chart, ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "Icon",
   "9eb72afe6b556646": "Review the change below, then save your shortcut.",
@@ -19825,6 +19856,7 @@
   "a8ada2e08c85bfec": ["Finish at ", ["host"], ". This page updates when you are done."],
   "a8ae0f6522dda11b": "Accept the terms below",
   "a8ae410c17aa1caa": "Allow",
+  "562e53990ff205ce": "It may be asleep or off the network. Reconnect to load this session.",
   "a8b1857c458708aa": "Text stroke",
   "a8b4dd002a1ff797": [
     [
@@ -20073,6 +20105,7 @@
   ],
   "aa2bccb8210fafaa": "Connection timed out",
   "aa2f2488fa2af339": "Host status",
+  "7ea38134882616f8": "Matter Bots is turned off on this computer.",
   "aa30e856573729b0": "Code blocks, diffs, file previews, and the terminal.",
   "aa32886149a65e0e": "default",
   "aa33f1bf18961089": "Review requested",
@@ -20519,6 +20552,7 @@
   "aeb981d8559be27f": "Next step",
   "aebe99fc984b1f7a": "Tickets",
   "aec42e88d40f3847": "Waiting on its chat",
+  "9972bd6c12e00d53": "Sign in to Claude in Settings to load cloud sessions.",
   "aecd9dc9516169d2": "File picker",
   "aed00530c8bb0c82": ["Add the backend at ", ["origin"], "?"],
   "aed0a7c805cb166e": "Whole server allowed",
@@ -21574,6 +21608,7 @@
   ],
   "b745d481a18e6108": "Off",
   "b746ff89419e03ef": "New folder",
+  "5e57bbb6f02f536d": "This computer is offline. It may be asleep or disconnected.",
   "b74b7af65c40cb27": ["Voice Mode's voice (", ["name"], ")"],
   "b74bbfc9600eb015": "Alloy (neutral)",
   "b75105bef8f564a4": "Showing the first 1,024 columns. Source and Save retain every column.",
@@ -23450,6 +23485,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "Configure",
+  "541efe566fbf8904": "Connect to this computer to manage Aside.",
   "c86d858fa4ac7dba": "Document outline",
   "c8708b67ca7185a9": "Click",
   "c870f332717d2183": "Could not sign in. Try again.",
@@ -24424,6 +24460,7 @@
   "cf1deab87ce46a07": "Subagent waiting",
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
   "cf2996a69cdbb072": "Older decisions",
+  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "Revert repositories too",
   "cf2d0f7908e7e145": "Relay rejected the DPoP proof.",
   "cf351d5d12aa11e4": "Bot",
@@ -26066,14 +26103,6 @@
   "dc7b9a7105f8a050": "No reviews",
   "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
   "dc828161fb5bae3d": "No activity yet.",
-  "dc82afec0b71a847": [
-    "Reconnect ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to change its settings."
-  ],
   "dc8379827614781d": "updating providers",
   "dc854a4d33cabeee": "Set as default…",
   "dc86c8aff6df73a3": ["New thread in current project: Shift+click (", ["shortcut"], ")"],
@@ -26402,6 +26431,10 @@
   "e0013f727fefa10e": "No Aside chats",
   "e005ab50ede7a5e6": "Connect an environment to set up its providers.",
   "3b2ce1f38abd643b": "Restore device defaults",
+  "ce7731e34345a72d": [
+    ["label"],
+    " is offline. It may be asleep or off the network. Reconnect to change its settings."
+  ],
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["View ", ["shortLabel"], " is currently unavailable."],
   "e00d3a5841d2ccdc": "Ask a side question while this thread keeps working.",
@@ -28486,6 +28519,8 @@
   "f0dee97ffafeeb7d": ["View cited assistant text: ", ["label"]],
   "f0e72f780902f355": "Pull request URL or #42",
   "f0e90fac269930df": "Bot breadcrumb",
+  "fd57c5946c50188d": "It may be asleep or off the network. Reconnect to open this bot.",
+  "0e43683010f03982": ["Couldn't reach ", ["name"]],
   "f0e943bdf993c7da": "From its menu in the sidebar.",
   "f0ecab7a174a5038": "You suggested another time",
   "f0f10661820bdfea": "Copied",
@@ -29719,6 +29754,7 @@
   "fb333d76045b519b": "This device is no longer available. Open it again to continue.",
   "fb3692e31c480e22": "Record audio",
   "fb3c2a0c1ae66a18": "Could not delete the inbox",
+  "74ec66e77727bdb0": "Connect to this computer to manage Bot Email.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

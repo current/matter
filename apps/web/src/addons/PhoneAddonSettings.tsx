@@ -136,8 +136,6 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
     busy: boolean;
   }>({ number: "", verificationId: null, code: "", shownCode: null, busy: false });
 
-  const [reloads, setReloads] = useState(0);
-
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's settings, secret presence and Funnel state from the server
   useEffect(() => {
     if (config === null) return;
@@ -152,7 +150,18 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
         if (!controller.signal.aborted) setLoadError(errorText(cause));
       });
     return () => controller.abort();
-  }, [config, reloads]);
+  }, [config]);
+
+  const retryLoad = () => {
+    if (config === null) return;
+    setLoadError(null);
+    void getPhoneSettings(config)
+      .then((next) => {
+        latest.current = next;
+        setState(next);
+      })
+      .catch((cause: unknown) => setLoadError(errorText(cause)));
+  };
 
   if (state === null) {
     if (config === null) {
@@ -163,16 +172,12 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
       );
     }
     return loadError ? (
-      <div className="flex flex-wrap items-center gap-2 pb-3 text-xs text-destructive-foreground" role="alert">
+      <div
+        className="flex flex-wrap items-center gap-2 pb-3 text-xs text-destructive-foreground"
+        role="alert"
+      >
         <span>{loadError}</span>
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => {
-            setLoadError(null);
-            setReloads((count) => count + 1);
-          }}
-        >
+        <Button size="xs" variant="outline" onClick={retryLoad}>
           {gt`Retry`}
         </Button>
       </div>

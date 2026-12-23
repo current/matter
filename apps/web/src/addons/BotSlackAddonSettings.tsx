@@ -124,7 +124,10 @@ export function BotSlackAddonSettings({ canWrite }: { canWrite: boolean }) {
   }
   if (!data)
     return status.error ? (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+      <div
+        className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground"
+        role="alert"
+      >
         <span>{matterBotErrorMessage(status.error)}</span>
         <Button size="xs" variant="outline" onClick={reload}>
           {gt`Retry`}

@@ -433,7 +433,7 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
         ) : null}
         {!rows.length && !staleCount ? (
           <div className="py-16 text-center text-sm text-muted-foreground" role="status">
-            {hosts.some((host) => host.status === "loading")
+            {hosts.some((host) => host.status === "connecting")
               ? gt`Checking what needs you…`
               : later
                 ? gt`No snoozed or dismissed decisions`

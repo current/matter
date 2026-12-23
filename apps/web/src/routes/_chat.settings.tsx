@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Link, Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
@@ -176,10 +176,7 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   }
   if (scope.kind === "environment" && connectedEnvironments.length === 0) {
     return (
-      <DisconnectedEnvironmentSettings
-        label={scope.label}
-        environmentId={scope.environmentId}
-      />
+      <DisconnectedEnvironmentSettings label={scope.label} environmentId={scope.environmentId} />
     );
   }
   return children;

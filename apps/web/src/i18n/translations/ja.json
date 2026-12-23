@@ -1208,6 +1208,9 @@
   "0b183e0210f2132e": ["添付ファイルを復元できませんでした: ", ["name"]],
   "0b19e2c6b3bf3879": "ACP セッションはインポート済みです",
   "0b1c10bc7d006bf1": "カンバン",
+  "95867bc1f9798000": "It may be asleep. Your tasks are safe there.",
+  "5238692b6620876a": "Connect a computer to view and edit your tasks.",
+  "913c908aa5d48572": "Couldn't load tasks",
   "0b1e6f5608826387": "ファイルを読み込んで自分の変更を破棄",
   "0b22b1c734847fe6": [
     [
@@ -1857,6 +1860,7 @@
   "111dbc8f88feacff": "一致する言語はありません。",
   "11213168a44bd636": "現在の宛先を確認して、もう一度送信してください。",
   "11231c8a87ed2e39": "DM を受ける Bot を変更できませんでした",
+  "4c9c06a88fd596b5": "Connect to this computer to manage Bot Slack.",
   "112aa42155af0019": "コマンドとファイルの変更の前に確認します。",
   "112e982023432264": "ライブラリのセクション",
   "113072211034fd8f": [["query"], "を検索中"],
@@ -2629,6 +2633,7 @@
     ["rounds"],
     "）を超える場合、その返信は保留され、ルームは一時停止します。"
   ],
+  "77bb10d960df577a": "It may be asleep or off the network. Reconnect to open this room.",
   "1894118c5ac15892": "変数名",
   "189a7d2fecc4dc90": [
     [
@@ -3102,6 +3107,7 @@
   "1ce8ed8a85af072d": [["used"], "% 使用済み · 期間の残り ", ["timeLeft"], "%"],
   "1ced62d877f1e5f4": "対応するファイルが見つかりません。",
   "1cf185bf99a3d14b": "編集可能なキャンバスを書き出す",
+  "d815bbed6150d78a": "No computer connected. Connect a computer to open Matter Design.",
   "1cf1af1cc93ab96e": "ミュート中",
   "1cf82eac83527dee": "バッテリーセーバー",
   "1cf9b18d5ab1518d": "MCP へのアクセス権は不明です。",
@@ -3752,6 +3758,7 @@
     ]
   ],
   "2345cd96590139e4": "Grok Bot を終了し、ターミナルで次のコマンドを実行してデバッグポートを開いた状態で起動してから、接続をテストしてください：",
+  "bab291a587fcb41d": "Connect to this computer to manage Phone Calls.",
   "23461ee9ffbb6b52": "質問を閉じられませんでした。",
   "234f95bd63b6ac4c": "Web サイトの監視",
   "234faf7d865dd9e7": "スレッドのメッセージを検索できませんでした",
@@ -4113,6 +4120,7 @@
   "266da790de214c2f": ["表 ", ["number"]],
   "266f294dbd384a34": [["group"], ": リンクのない環境 ", ["count"], " 個、", ["range"]],
   "2675095d9a2ff9e9": "作業中の Aside チャット",
+  "869cd04e06fe9fc0": "Couldn't reach Aside",
   "2677b2dcc81ecb76": "ソースを表示",
   "2682ac8c9cb59733": "アップロードに失敗しました。タップして再試行してください。",
   "268dae0b09025f0b": ["明日 ", ["time"]],
@@ -5538,6 +5546,8 @@
   "32eb4273c43a5e00": "選択…",
   "32eb627b10b0c354": "ブラウザー プレビュー キーボードショートカット キー入力 オーバーレイ キャプチャ keystrokes",
   "32ee88d07db157b3": "メモを送信できませんでした",
+  "106724988afed8de": "No permission to view this bot",
+  "abdc0027620fbffc": "This connection cannot read bot chats on this computer.",
   "32f0bf2767460473": "アプリを再読み込み",
   "32f47785ff4bbcbc": "次の土曜日",
   "32f47ed89434ad8f": "デザイン",
@@ -5851,6 +5861,8 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "0d60dd8c3151207c": [["label"], " is offline"],
+  "76fbae17e23edc82": "It may be asleep or off the network. Reconnect to load this chat.",
   "352f2af61f23c178": "雪",
   "352f63986c28d1c6": "「ドキュメント」を検証できませんでした。再試行する前に両方のコンピューターを確認してください。",
   "35305496295eb206": "ワークツリー",
@@ -6425,6 +6437,7 @@
   ],
   "39ca71ea767d048c": "失敗したメッセージをコピーする際にクリップボード API を利用できませんでした。",
   "39cf2422ad0be923": "Matter Bots はオフです",
+  "a5585638e3ed79e1": "This computer is offline",
   "39d9985f1d90084c": "オーストラリア",
   "39d9f538dcb99b23": [
     [
@@ -8435,6 +8448,9 @@
   "4a235d1b7925d25e": "OTel OTLP テレメトリー エクスポート エンドポイント ログ トレース メトリクス Grafana",
   "4a2528bddfc4b083": "リクエストに失敗しました。",
   "4a28b56ab348075e": "有効にする",
+  "156127c50e085943": "No computer connected",
+  "c6b6e62ef498cc6c": "Reconnect a computer to see questions, approvals, and drafts waiting on you.",
+  "c39fc3e230b0f6bf": "Open Machines",
   "4a2910e1cc245da8": "利用できるプロバイダーがありません",
   "4a293e5eccd4847d": "ref が見つかりません。",
   "4a29bb29589a92c0": "ブラウザーへの接続が拒否されました。",
@@ -9465,6 +9481,7 @@
   "529933838852a5e8": "開く",
   "529b4c559722a334": "スレッドの失敗",
   "529d5976794bcc84": "このコンピュータは利用できません。",
+  "65179e37232d5e06": "It may be asleep or off the network. Reconnect to check your bots.",
   "52a49c91029053f0": "フォルダー",
   "52acf53fb73c5091": "テスト マイク オーディオ 再生 ループバック 録音 入力レベル test mic",
   "52af3952496fc162": "聞き取りを一時停止しています",
@@ -9687,6 +9704,7 @@
   "547d15c444d601ac": "スクリプトは保存されましたが、この接続ではキーボードショートカットを変更できなくなりました。",
   "547f96861c267f10": "ファイルを読み取りました",
   "547f96bbea508e91": "チャットで続ける",
+  "8ec37cee3684fb63": "Connect a computer to check your bots.",
   "5480cdeb9795f7a1": "プロジェクトを追加できる接続済みの環境がありません",
   "5481d774ff388a5c": [
     "このアプリは切り替えられません: サーバーがデータベースのチェック導入前のバージョンです。先に ",
@@ -12405,6 +12423,8 @@
   "6d59e1e516e53d17": "ライセンスを表示",
   "6d6454d444301bec": "React をテキストとして使用",
   "6d67f965a43149e6": "コンピューターを選択",
+  "68b4fcfa0ea4a0d8": "No connected bot computers",
+  "722a347e7d77457e": "Reconnect a computer running Matter Bots to see today's summary.",
   "6d68e5b480f74ad2": [
     {
       "d": {
@@ -16657,6 +16677,16 @@
   "921adb918d97c345": ["リセットされる項目: ", ["settings"], "。"],
   "921d084f1108785b": "マシン",
   "921e608e5fef7ef6": "エラー",
+  "4d11eb337fc1b1e8": "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+  "7a22c9ec5895287d": "This computer took too long to answer. It may be asleep or offline.",
+  "b979e7e6c114d6fc": "Could not reach this computer. It may be asleep or offline.",
+  "25d49119b4345181": "You do not have permission for this action on this computer.",
+  "3ff8363bc030f7e7": "Update Matter on this computer to use this feature.",
+  "15cacd37390e40c6": "This item is no longer available.",
+  "8bf4863b8989969f": "This feature is turned off on this computer.",
+  "4ad689270c2d62ac": "Something changed before your update finished. Refresh and try again.",
+  "fad3bf5c0789d624": "This computer is unavailable right now. It may be asleep or restarting.",
+  "3054bdf69c182622": "Something went wrong on this computer. Try again.",
   "9223c987b1aa4fd1": [["section"], " のファイル"],
   "922783a6b2755f58": "インストールに失敗しました。",
   "922ad738dc8c3f75": "ウィンドウをキャプチャして、現在の下書きに添付します。",
@@ -18033,6 +18063,7 @@
     ]
   ],
   "9eb2dbf6073def42": "保存",
+  "4eac62689d90185b": "Connect to this computer to manage Claude Cloud.",
   "9eb3c400bafa7f76": [["symbol"], " の価格チャート、", ["range"], "、", ["trend"]],
   "9eb4c2de6252d332": "アイコン",
   "9eb72afe6b556646": "下の変更内容を確認してから、ショートカットを保存してください。",
@@ -19364,6 +19395,7 @@
   "a8ada2e08c85bfec": [["host"], " で完了してください。完了するとこのページが更新されます。"],
   "a8ae0f6522dda11b": "以下の利用条件に同意してください",
   "a8ae410c17aa1caa": "Allow",
+  "562e53990ff205ce": "It may be asleep or off the network. Reconnect to load this session.",
   "a8b1857c458708aa": "テキストの輪郭線",
   "a8b4dd002a1ff797": [
     [
@@ -19590,6 +19622,7 @@
   ],
   "aa2bccb8210fafaa": "接続がタイムアウトしました",
   "aa2f2488fa2af339": "ホストの状態",
+  "7ea38134882616f8": "Matter Bots is turned off on this computer.",
   "aa30e856573729b0": "コードブロック、差分、ファイルのプレビュー、ターミナル。",
   "aa32886149a65e0e": "デフォルト",
   "aa33f1bf18961089": "レビューを依頼されたもの",
@@ -20028,6 +20061,7 @@
   "aeb981d8559be27f": "次のステップ",
   "aebe99fc984b1f7a": "チケット",
   "aec42e88d40f3847": "元のチャットを待機中",
+  "9972bd6c12e00d53": "Sign in to Claude in Settings to load cloud sessions.",
   "aecd9dc9516169d2": "ファイル選択",
   "aed00530c8bb0c82": [["origin"], " のバックエンドを追加しますか？"],
   "aed0a7c805cb166e": "サーバー全体を許可",
@@ -21040,6 +21074,7 @@
   ],
   "b745d481a18e6108": "オフ",
   "b746ff89419e03ef": "新規フォルダ",
+  "5e57bbb6f02f536d": "This computer is offline. It may be asleep or disconnected.",
   "b74b7af65c40cb27": ["音声モードの音声（", ["name"], "）"],
   "b74bbfc9600eb015": "Alloy（中立的な声）",
   "b75105bef8f564a4": "最初の 1,024 列を表示しています。ソースと保存ではすべての列が保持されます。",
@@ -22872,6 +22907,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "設定",
+  "541efe566fbf8904": "Connect to this computer to manage Aside.",
   "c86d858fa4ac7dba": "文書のアウトライン",
   "c8708b67ca7185a9": "Click",
   "c870f332717d2183": "サインインできませんでした。もう一度お試しください。",
@@ -23852,6 +23888,7 @@
   "cf1deab87ce46a07": "サブエージェントが待機中",
   "cf24fc99165c6b36": "HTTP または HTTPS のエンドポイントを入力してください。空のままにするとエクスポートは無効になります。",
   "cf2996a69cdbb072": "以前の判断項目",
+  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "リポジトリも元に戻す",
   "cf2d0f7908e7e145": "リレーが DPoP 証明を拒否しました。",
   "cf351d5d12aa11e4": "ボット",
@@ -25403,14 +25440,6 @@
   "dc7b9a7105f8a050": "レビューなし",
   "dc7dde9e5aa8c55e": "ディスクがいっぱいになるとエージェントは失敗します。空き容量を増やすか、不要なワークツリーを削除してください。",
   "dc828161fb5bae3d": "アクティビティはまだありません。",
-  "dc82afec0b71a847": [
-    "設定を変更するには ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " に再接続してください。"
-  ],
   "dc8379827614781d": "プロバイダーを更新中",
   "dc854a4d33cabeee": "デフォルトに設定…",
   "dc86c8aff6df73a3": ["現在のプロジェクトで新しいスレッド: Shift+クリック (", ["shortcut"], ")"],
@@ -25740,6 +25769,10 @@
   "e0013f727fefa10e": "Aside のチャットはありません",
   "e005ab50ede7a5e6": "プロバイダーを設定するには環境を接続してください。",
   "3b2ce1f38abd643b": "デバイスの設定を初期値に戻す",
+  "ce7731e34345a72d": [
+    ["label"],
+    " is offline. It may be asleep or off the network. Reconnect to change its settings."
+  ],
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["現在 ", ["shortLabel"], " を表示できません。"],
   "e00d3a5841d2ccdc": "このスレッドの作業を続けたまま、別の質問をします。",
@@ -27799,6 +27832,8 @@
   "f0dee97ffafeeb7d": ["引用されたアシスタントのテキストを表示: ", ["label"]],
   "f0e72f780902f355": "プルリクエストの URL または #42",
   "f0e90fac269930df": "ボットのパンくずリスト",
+  "fd57c5946c50188d": "It may be asleep or off the network. Reconnect to open this bot.",
+  "0e43683010f03982": ["Couldn't reach ", ["name"]],
   "f0e943bdf993c7da": "サイドバーのスレッドのメニューから行えます。",
   "f0ecab7a174a5038": "別の日時を提案しました",
   "f0f10661820bdfea": "コピーしました",
@@ -29037,6 +29072,7 @@
   "fb333d76045b519b": "このデバイスは利用できなくなりました。続けるにはもう一度開いてください。",
   "fb3692e31c480e22": "録音する",
   "fb3c2a0c1ae66a18": "受信トレイを削除できませんでした",
+  "74ec66e77727bdb0": "Connect to this computer to manage Bot Email.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

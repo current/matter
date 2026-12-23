@@ -1224,6 +1224,9 @@
   "0b183e0210f2132e": ["No se pudo restaurar el adjunto: ", ["name"]],
   "0b19e2c6b3bf3879": "La sesión ACP ya está importada",
   "0b1c10bc7d006bf1": "Kanban",
+  "95867bc1f9798000": "It may be asleep. Your tasks are safe there.",
+  "5238692b6620876a": "Connect a computer to view and edit your tasks.",
+  "913c908aa5d48572": "Couldn't load tasks",
   "0b1e6f5608826387": "Cargar el archivo y descartar mis cambios",
   "0b22b1c734847fe6": [
     [
@@ -1914,6 +1917,7 @@
   "111dbc8f88feacff": "Ningún idioma coincide.",
   "11213168a44bd636": "Comprueba a quién llegará tu mensaje y vuelve a enviarlo.",
   "11231c8a87ed2e39": "No se pudo cambiar el bot de los MD",
+  "4c9c06a88fd596b5": "Connect to this computer to manage Bot Slack.",
   "112aa42155af0019": "Pregunta antes de comandos y cambios en archivos.",
   "112e982023432264": "Secciones de la biblioteca",
   "113072211034fd8f": ["Buscando ", ["query"]],
@@ -2713,6 +2717,7 @@
     ["rounds"],
     "), la respuesta queda pendiente y la sala se pone en pausa."
   ],
+  "77bb10d960df577a": "It may be asleep or off the network. Reconnect to open this room.",
   "1894118c5ac15892": "Nombre de la variable",
   "189a7d2fecc4dc90": [
     [
@@ -3198,6 +3203,7 @@
   "1ce8ed8a85af072d": [["used"], " % usado · queda un ", ["timeLeft"], "% de la ventana"],
   "1ced62d877f1e5f4": "No se han encontrado archivos compatibles.",
   "1cf185bf99a3d14b": "Exportar lienzo editable",
+  "d815bbed6150d78a": "No computer connected. Connect a computer to open Matter Design.",
   "1cf1af1cc93ab96e": "Silenciado",
   "1cf82eac83527dee": "Ahorro de batería",
   "1cf9b18d5ab1518d": "Se desconoce el acceso a MCP.",
@@ -3875,6 +3881,7 @@
     ]
   ],
   "2345cd96590139e4": "Cierra Grok Bot, ejecuta este comando en Terminal para abrirlo con su puerto de depuración y prueba la conexión:",
+  "bab291a587fcb41d": "Connect to this computer to manage Phone Calls.",
   "23461ee9ffbb6b52": "No se pudo descartar la pregunta.",
   "234f95bd63b6ac4c": "Monitorización de un sitio web",
   "234faf7d865dd9e7": "No se pudo buscar en los mensajes de los hilos",
@@ -4257,6 +4264,7 @@
   "266da790de214c2f": ["Tabla ", ["number"]],
   "266f294dbd384a34": [["group"], ": ", ["count"], " entornos sin vínculos, ", ["range"]],
   "2675095d9a2ff9e9": "Chats de Aside en curso",
+  "869cd04e06fe9fc0": "Couldn't reach Aside",
   "2677b2dcc81ecb76": "Mostrar el código fuente",
   "2682ac8c9cb59733": "Error al subir. Toca para reintentar.",
   "268dae0b09025f0b": ["mañana a las ", ["time"]],
@@ -5716,6 +5724,8 @@
   "32eb4273c43a5e00": "Elegir…",
   "32eb627b10b0c354": "navegador vista previa atajos de teclado pulsaciones superposición captura",
   "32ee88d07db157b3": "No se pudo enviar tu nota",
+  "106724988afed8de": "No permission to view this bot",
+  "abdc0027620fbffc": "This connection cannot read bot chats on this computer.",
   "32f0bf2767460473": "Recargar app",
   "32f47785ff4bbcbc": "El próximo sábado",
   "32f47ed89434ad8f": "Diseño",
@@ -6041,6 +6051,8 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "0d60dd8c3151207c": [["label"], " is offline"],
+  "76fbae17e23edc82": "It may be asleep or off the network. Reconnect to load this chat.",
   "352f2af61f23c178": "Nieve",
   "352f63986c28d1c6": "No se pudo verificar la carpeta Documentos. Comprueba ambos ordenadores antes de volver a intentarlo.",
   "35305496295eb206": "worktree",
@@ -6642,6 +6654,7 @@
   ],
   "39ca71ea767d048c": "La API del portapapeles no está disponible al copiar el mensaje fallido.",
   "39cf2422ad0be923": "Matter Bots está desactivado",
+  "a5585638e3ed79e1": "This computer is offline",
   "39d9985f1d90084c": "Australiano",
   "39d9f538dcb99b23": [
     [
@@ -8789,6 +8802,9 @@
   "4a235d1b7925d25e": "OTel OTLP telemetría exportar endpoints registros trazas métricas Grafana",
   "4a2528bddfc4b083": "La solicitud falló.",
   "4a28b56ab348075e": "Activar",
+  "156127c50e085943": "No computer connected",
+  "c6b6e62ef498cc6c": "Reconnect a computer to see questions, approvals, and drafts waiting on you.",
+  "c39fc3e230b0f6bf": "Open Machines",
   "4a2910e1cc245da8": "No hay ningún proveedor disponible",
   "4a293e5eccd4847d": "No se encontraron refs.",
   "4a29bb29589a92c0": "Se rechazó la conexión con el navegador.",
@@ -9857,6 +9873,7 @@
   "529933838852a5e8": "Abrir",
   "529b4c559722a334": "Falla un hilo",
   "529d5976794bcc84": "Este equipo no está disponible.",
+  "65179e37232d5e06": "It may be asleep or off the network. Reconnect to check your bots.",
   "52a49c91029053f0": "Carpeta",
   "52acf53fb73c5091": "probar micrófono audio reproducción loopback grabar nivel de entrada",
   "52af3952496fc162": "Escucha en pausa",
@@ -10089,6 +10106,7 @@
   "547d15c444d601ac": "El script se guardó, pero esta conexión ya no puede cambiar los atajos de teclado.",
   "547f96861c267f10": "Archivo leído",
   "547f96bbea508e91": "Continuar en el chat",
+  "8ec37cee3684fb63": "Connect a computer to check your bots.",
   "5480cdeb9795f7a1": "Ningún entorno conectado puede añadir un proyecto",
   "5481d774ff388a5c": [
     "Esta app no puede cambiar: su servidor es anterior a las comprobaciones de base de datos; actualízalo primero en ",
@@ -12961,6 +12979,8 @@
   "6d59e1e516e53d17": "Ver licencias",
   "6d6454d444301bec": "React como texto",
   "6d67f965a43149e6": "Elige un ordenador",
+  "68b4fcfa0ea4a0d8": "No connected bot computers",
+  "722a347e7d77457e": "Reconnect a computer running Matter Bots to see today's summary.",
   "6d68e5b480f74ad2": [
     "No se pudo cargar la actividad de la",
     " ",
@@ -17358,6 +17378,16 @@
   "921adb918d97c345": ["Se restablecerá: ", ["settings"], "."],
   "921d084f1108785b": "Máquina",
   "921e608e5fef7ef6": "Error",
+  "4d11eb337fc1b1e8": "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+  "7a22c9ec5895287d": "This computer took too long to answer. It may be asleep or offline.",
+  "b979e7e6c114d6fc": "Could not reach this computer. It may be asleep or offline.",
+  "25d49119b4345181": "You do not have permission for this action on this computer.",
+  "3ff8363bc030f7e7": "Update Matter on this computer to use this feature.",
+  "15cacd37390e40c6": "This item is no longer available.",
+  "8bf4863b8989969f": "This feature is turned off on this computer.",
+  "4ad689270c2d62ac": "Something changed before your update finished. Refresh and try again.",
+  "fad3bf5c0789d624": "This computer is unavailable right now. It may be asleep or restarting.",
+  "3054bdf69c182622": "Something went wrong on this computer. Try again.",
   "9223c987b1aa4fd1": ["Archivos de ", ["section"]],
   "922783a6b2755f58": "Falló la instalación.",
   "922ad738dc8c3f75": "Captura una ventana y adjúntala a tu borrador actual.",
@@ -18772,6 +18802,7 @@
     ]
   ],
   "9eb2dbf6073def42": "Guardar",
+  "4eac62689d90185b": "Connect to this computer to manage Claude Cloud.",
   "9eb3c400bafa7f76": ["Gráfico de precio de ", ["symbol"], ", ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "Icono",
   "9eb72afe6b556646": "Revisa el cambio de abajo y guarda tu atajo.",
@@ -20140,6 +20171,7 @@
   "a8ada2e08c85bfec": ["Termina en ", ["host"], ". Esta página se actualiza cuando termines."],
   "a8ae0f6522dda11b": "Acepta las condiciones siguientes",
   "a8ae410c17aa1caa": "Allow",
+  "562e53990ff205ce": "It may be asleep or off the network. Reconnect to load this session.",
   "a8b1857c458708aa": "Contorno del texto",
   "a8b4dd002a1ff797": [
     [
@@ -20397,6 +20429,7 @@
   ],
   "aa2bccb8210fafaa": "Se agotó el tiempo de conexión",
   "aa2f2488fa2af339": "Estado del host",
+  "7ea38134882616f8": "Matter Bots is turned off on this computer.",
   "aa30e856573729b0": "Bloques de código, diffs, vistas previas de archivos y la terminal.",
   "aa32886149a65e0e": "predeterminado",
   "aa33f1bf18961089": "Revisión solicitada",
@@ -20851,6 +20884,7 @@
   "aeb981d8559be27f": "Paso siguiente",
   "aebe99fc984b1f7a": "Entradas",
   "aec42e88d40f3847": "Esperando a su chat",
+  "9972bd6c12e00d53": "Sign in to Claude in Settings to load cloud sessions.",
   "aecd9dc9516169d2": "Selector de archivos",
   "aed00530c8bb0c82": ["¿Añadir el backend en ", ["origin"], "?"],
   "aed0a7c805cb166e": "Acceso a todo el servidor",
@@ -21931,6 +21965,7 @@
   ],
   "b745d481a18e6108": "Desactivado",
   "b746ff89419e03ef": "Nueva carpeta",
+  "5e57bbb6f02f536d": "This computer is offline. It may be asleep or disconnected.",
   "b74b7af65c40cb27": ["Voz de Voice Mode (", ["name"], ")"],
   "b74bbfc9600eb015": "Alloy (neutra)",
   "b75105bef8f564a4": "Se muestran las primeras 1024 columnas. El código fuente y Guardar conservan todas las columnas.",
@@ -23837,6 +23872,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "Configurar",
+  "541efe566fbf8904": "Connect to this computer to manage Aside.",
   "c86d858fa4ac7dba": "Esquema del documento",
   "c8708b67ca7185a9": "Clic",
   "c870f332717d2183": "No se pudo iniciar sesión. Inténtalo de nuevo.",
@@ -24816,6 +24852,7 @@
   "cf1deab87ce46a07": "Subagente en espera",
   "cf24fc99165c6b36": "Introduce un endpoint HTTP o HTTPS, o déjalo vacío para desactivar la exportación.",
   "cf2996a69cdbb072": "Decisiones anteriores",
+  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "Revertir también los repositorios",
   "cf2d0f7908e7e145": "El relay rechazó la prueba DPoP.",
   "cf351d5d12aa11e4": "Bot",
@@ -26465,14 +26502,6 @@
   "dc7b9a7105f8a050": "Sin revisiones",
   "dc7dde9e5aa8c55e": "Los agentes fallan cuando el disco se llena. Libera espacio o elimina los worktrees sin usar.",
   "dc828161fb5bae3d": "Aún no hay actividad.",
-  "dc82afec0b71a847": [
-    "Vuelve a conectar ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para cambiar sus ajustes."
-  ],
   "dc8379827614781d": "actualizando proveedores",
   "dc854a4d33cabeee": "Definir por defecto…",
   "dc86c8aff6df73a3": ["Nuevo hilo en el proyecto actual: Shift+clic (", ["shortcut"], ")"],
@@ -26805,6 +26834,10 @@
   "e0013f727fefa10e": "No hay chats de Aside",
   "e005ab50ede7a5e6": "Conecta un entorno para configurar sus proveedores.",
   "3b2ce1f38abd643b": "Restablecer valores del dispositivo",
+  "ce7731e34345a72d": [
+    ["label"],
+    " is offline. It may be asleep or off the network. Reconnect to change its settings."
+  ],
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["Ver ", ["shortLabel"], " no está disponible en este momento."],
   "e00d3a5841d2ccdc": "Haz una pregunta aparte mientras este hilo sigue trabajando.",
@@ -28923,6 +28956,8 @@
   "f0dee97ffafeeb7d": ["Ver el texto citado del asistente: ", ["label"]],
   "f0e72f780902f355": "URL de la pull request o #42",
   "f0e90fac269930df": "Ruta de navegación del bot",
+  "fd57c5946c50188d": "It may be asleep or off the network. Reconnect to open this bot.",
+  "0e43683010f03982": ["Couldn't reach ", ["name"]],
   "f0e943bdf993c7da": "Desde su menú en la barra lateral.",
   "f0ecab7a174a5038": "Sugeriste otra hora",
   "f0f10661820bdfea": "Copiado",
@@ -30199,6 +30234,7 @@
   "fb333d76045b519b": "Este dispositivo ya no está disponible. Ábrelo de nuevo para continuar.",
   "fb3692e31c480e22": "Grabar audio",
   "fb3c2a0c1ae66a18": "No se ha podido eliminar el buzón",
+  "74ec66e77727bdb0": "Connect to this computer to manage Bot Email.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

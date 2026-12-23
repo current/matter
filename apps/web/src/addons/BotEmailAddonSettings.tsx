@@ -84,7 +84,10 @@ export function BotEmailAddonSettings({ canWrite }: { canWrite: boolean }) {
   }
   if (!account.data)
     return account.error ? (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground" role="alert">
+      <div
+        className="flex flex-wrap items-center gap-2 text-xs text-destructive-foreground"
+        role="alert"
+      >
         <span>{matterBotErrorMessage(account.error)}</span>
         <Button size="xs" variant="outline" onClick={() => setReloads((count) => count + 1)}>
           {gt`Retry`}

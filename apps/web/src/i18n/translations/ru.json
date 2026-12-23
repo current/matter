@@ -1247,6 +1247,9 @@
   "0b183e0210f2132e": ["Не удалось восстановить вложение: ", ["name"]],
   "0b19e2c6b3bf3879": "Сеанс ACP уже импортирован",
   "0b1c10bc7d006bf1": "Канбан",
+  "95867bc1f9798000": "It may be asleep. Your tasks are safe there.",
+  "5238692b6620876a": "Connect a computer to view and edit your tasks.",
+  "913c908aa5d48572": "Couldn't load tasks",
   "0b1e6f5608826387": "Загрузить файл и сбросить мои изменения",
   "0b22b1c734847fe6": [
     [
@@ -1981,6 +1984,7 @@
   "111dbc8f88feacff": "Нет подходящих языков.",
   "11213168a44bd636": "Проверьте, кому сейчас адресовано ваше сообщение, и отправьте его снова.",
   "11231c8a87ed2e39": "Не удалось сменить бота для личных сообщений",
+  "4c9c06a88fd596b5": "Connect to this computer to manage Bot Slack.",
   "112aa42155af0019": "Спрашивать перед командами и изменением файлов.",
   "112e982023432264": "Разделы библиотеки",
   "113072211034fd8f": ["Поиск ", ["query"]],
@@ -2801,6 +2805,7 @@
     ["rounds"],
     "), его ответ ждёт, а комната приостанавливается."
   ],
+  "77bb10d960df577a": "It may be asleep or off the network. Reconnect to open this room.",
   "1894118c5ac15892": "Имя переменной",
   "189a7d2fecc4dc90": [
     [
@@ -3294,6 +3299,7 @@
   "1ce8ed8a85af072d": ["Израсходовано ", ["used"], "% · от окна осталось ", ["timeLeft"], "%"],
   "1ced62d877f1e5f4": "Поддерживаемых файлов не найдено.",
   "1cf185bf99a3d14b": "Экспортировать редактируемый холст",
+  "d815bbed6150d78a": "No computer connected. Connect a computer to open Matter Design.",
   "1cf1af1cc93ab96e": "Без звука",
   "1cf82eac83527dee": "Экономия заряда",
   "1cf9b18d5ab1518d": "Неизвестно, есть ли доступ к MCP.",
@@ -4024,6 +4030,7 @@
     ]
   ],
   "2345cd96590139e4": "Закройте Grok Bot, выполните это в Терминале, чтобы открыть его снова с отладочным портом, затем проверьте подключение:",
+  "bab291a587fcb41d": "Connect to this computer to manage Phone Calls.",
   "23461ee9ffbb6b52": "Не удалось закрыть вопрос.",
   "234f95bd63b6ac4c": "Отслеживание сайта",
   "234faf7d865dd9e7": "Не удалось выполнить поиск по сообщениям тредов",
@@ -4433,6 +4440,7 @@
   "266da790de214c2f": ["Таблица ", ["number"]],
   "266f294dbd384a34": [["group"], ": окружений без связей — ", ["count"], ", ", ["range"]],
   "2675095d9a2ff9e9": "Чаты Aside в работе",
+  "869cd04e06fe9fc0": "Couldn't reach Aside",
   "2677b2dcc81ecb76": "Показать исходник",
   "2682ac8c9cb59733": "Ошибка загрузки. Нажмите, чтобы повторить.",
   "268dae0b09025f0b": ["завтра в ", ["time"]],
@@ -5929,6 +5937,8 @@
   "32eb4273c43a5e00": "Выбрать…",
   "32eb627b10b0c354": "браузер предпросмотр сочетания клавиш нажатия наложение захват",
   "32ee88d07db157b3": "Не удалось отправить заметку",
+  "106724988afed8de": "No permission to view this bot",
+  "abdc0027620fbffc": "This connection cannot read bot chats on this computer.",
   "32f0bf2767460473": "Перезагрузить приложение",
   "32f47785ff4bbcbc": "В следующую субботу",
   "32f47ed89434ad8f": "Дизайн",
@@ -6259,6 +6269,8 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "0d60dd8c3151207c": [["label"], " is offline"],
+  "76fbae17e23edc82": "It may be asleep or off the network. Reconnect to load this chat.",
   "352f2af61f23c178": "Снег",
   "352f63986c28d1c6": "Не удалось проверить папку «Документы». Прежде чем повторить попытку, проверьте оба компьютера.",
   "35305496295eb206": "рабочее дерево",
@@ -6891,6 +6903,7 @@
   ],
   "39ca71ea767d048c": "API буфера обмена недоступен при копировании неотправленного сообщения.",
   "39cf2422ad0be923": "Matter Bots выключен",
+  "a5585638e3ed79e1": "This computer is offline",
   "39d9985f1d90084c": "Австралийский",
   "39d9f538dcb99b23": [
     [
@@ -9131,6 +9144,9 @@
   "4a235d1b7925d25e": "OTel OTLP телеметрия экспорт конечные точки логи трассировки метрики Grafana",
   "4a2528bddfc4b083": "Запрос не выполнен.",
   "4a28b56ab348075e": "Включить",
+  "156127c50e085943": "No computer connected",
+  "c6b6e62ef498cc6c": "Reconnect a computer to see questions, approvals, and drafts waiting on you.",
+  "c39fc3e230b0f6bf": "Open Machines",
   "4a2910e1cc245da8": "Нет доступного провайдера",
   "4a293e5eccd4847d": "Ссылки не найдены.",
   "4a29bb29589a92c0": "Подключение к браузеру отклонено.",
@@ -10265,6 +10281,7 @@
   "529933838852a5e8": "Открыть",
   "529b4c559722a334": "Тред завершился ошибкой",
   "529d5976794bcc84": "Этот компьютер недоступен.",
+  "65179e37232d5e06": "It may be asleep or off the network. Reconnect to check your bots.",
   "52a49c91029053f0": "Папка",
   "52acf53fb73c5091": "проверка микрофон звук воспроизведение петля запись уровень входа",
   "52af3952496fc162": "Прослушивание приостановлено",
@@ -10513,6 +10530,7 @@
   "547d15c444d601ac": "Скрипт сохранён, но это подключение больше не может менять сочетания клавиш.",
   "547f96861c267f10": "Прочитан файл",
   "547f96bbea508e91": "Продолжить в чате",
+  "8ec37cee3684fb63": "Connect a computer to check your bots.",
   "5480cdeb9795f7a1": "Нет подключённого окружения, в которое можно добавить проект",
   "5481d774ff388a5c": [
     "Это приложение нельзя переключить: его сервер старее проверок базы данных; сначала обновите его на ",
@@ -13570,6 +13588,8 @@
   "6d59e1e516e53d17": "Открыть лицензии",
   "6d6454d444301bec": "React как текст",
   "6d67f965a43149e6": "Выберите компьютер",
+  "68b4fcfa0ea4a0d8": "No connected bot computers",
+  "722a347e7d77457e": "Reconnect a computer running Matter Bots to see today's summary.",
   "6d68e5b480f74ad2": [
     "Не удалось загрузить активность",
     " ",
@@ -18167,6 +18187,16 @@
   "921adb918d97c345": ["Будет сброшено: ", ["settings"], "."],
   "921d084f1108785b": "Машина",
   "921e608e5fef7ef6": "Ошибка",
+  "4d11eb337fc1b1e8": "This computer is out of disk space. Free space or remove unused worktrees in Settings > Maintenance, then try again.",
+  "7a22c9ec5895287d": "This computer took too long to answer. It may be asleep or offline.",
+  "b979e7e6c114d6fc": "Could not reach this computer. It may be asleep or offline.",
+  "25d49119b4345181": "You do not have permission for this action on this computer.",
+  "3ff8363bc030f7e7": "Update Matter on this computer to use this feature.",
+  "15cacd37390e40c6": "This item is no longer available.",
+  "8bf4863b8989969f": "This feature is turned off on this computer.",
+  "4ad689270c2d62ac": "Something changed before your update finished. Refresh and try again.",
+  "fad3bf5c0789d624": "This computer is unavailable right now. It may be asleep or restarting.",
+  "3054bdf69c182622": "Something went wrong on this computer. Try again.",
   "9223c987b1aa4fd1": ["Файлы: ", ["section"]],
   "922783a6b2755f58": "Установка не удалась.",
   "922ad738dc8c3f75": "Захватите окно и прикрепите его к текущему черновику.",
@@ -19655,6 +19685,7 @@
     ]
   ],
   "9eb2dbf6073def42": "Сохранить",
+  "4eac62689d90185b": "Connect to this computer to manage Claude Cloud.",
   "9eb3c400bafa7f76": ["График цены ", ["symbol"], ", ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "Значок",
   "9eb72afe6b556646": "Проверьте изменение ниже, затем сохраните сочетание.",
@@ -21121,6 +21152,7 @@
   "a8ada2e08c85bfec": ["Завершите на ", ["host"], ". Эта страница обновится, когда вы закончите."],
   "a8ae0f6522dda11b": "Примите условия ниже",
   "a8ae410c17aa1caa": "Allow",
+  "562e53990ff205ce": "It may be asleep or off the network. Reconnect to load this session.",
   "a8b1857c458708aa": "Обводка текста",
   "a8b4dd002a1ff797": [
     [
@@ -21390,6 +21422,7 @@
   ],
   "aa2bccb8210fafaa": "Истекло время подключения",
   "aa2f2488fa2af339": "Состояние хоста",
+  "7ea38134882616f8": "Matter Bots is turned off on this computer.",
   "aa30e856573729b0": "Блоки кода, диффы, предпросмотр файлов и терминал.",
   "aa32886149a65e0e": "по умолчанию",
   "aa33f1bf18961089": "Запрошено ревью",
@@ -21873,6 +21906,7 @@
   "aeb981d8559be27f": "Следующий шаг",
   "aebe99fc984b1f7a": "Билеты",
   "aec42e88d40f3847": "Ждёт свой чат",
+  "9972bd6c12e00d53": "Sign in to Claude in Settings to load cloud sessions.",
   "aecd9dc9516169d2": "Выбор файла",
   "aed00530c8bb0c82": ["Добавить бэкенд по адресу ", ["origin"], "?"],
   "aed0a7c805cb166e": "Открыт доступ ко всему серверу",
@@ -23026,6 +23060,7 @@
   ],
   "b745d481a18e6108": "Выкл.",
   "b746ff89419e03ef": "Новая папка",
+  "5e57bbb6f02f536d": "This computer is offline. It may be asleep or disconnected.",
   "b74b7af65c40cb27": ["Голос голосового режима (", ["name"], ")"],
   "b74bbfc9600eb015": "Alloy (нейтральный)",
   "b75105bef8f564a4": "Показаны первые 1 024 столбца. «Исходник» и «Сохранить» сохраняют все столбцы.",
@@ -25077,6 +25112,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "Настроить",
+  "541efe566fbf8904": "Connect to this computer to manage Aside.",
   "c86d858fa4ac7dba": "Структура документа",
   "c8708b67ca7185a9": "Щелчок",
   "c870f332717d2183": "Не удалось войти. Попробуйте ещё раз.",
@@ -26112,6 +26148,7 @@
   "cf1deab87ce46a07": "Субагент ждёт",
   "cf24fc99165c6b36": "Введите HTTP- или HTTPS-адрес либо оставьте пустым, чтобы отключить экспорт.",
   "cf2996a69cdbb072": "Предыдущие решения",
+  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "Откатить и репозитории",
   "cf2d0f7908e7e145": "Relay отклонил DPoP-подтверждение.",
   "cf351d5d12aa11e4": "Бот",
@@ -27938,14 +27975,6 @@
   "dc7b9a7105f8a050": "Нет ревью",
   "dc7dde9e5aa8c55e": "Когда диск заполнится, агенты начнут завершаться с ошибкой. Освободите место или удалите неиспользуемые рабочие деревья.",
   "dc828161fb5bae3d": "Активности пока нет.",
-  "dc82afec0b71a847": [
-    "Переподключите ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", чтобы изменить его настройки."
-  ],
   "dc8379827614781d": "обновление провайдеров",
   "dc854a4d33cabeee": "Использовать по умолчанию…",
   "dc86c8aff6df73a3": ["Новый тред в текущем проекте: Shift+клик (", ["shortcut"], ")"],
@@ -28281,6 +28310,10 @@
   "e0013f727fefa10e": "Нет чатов Aside",
   "e005ab50ede7a5e6": "Подключите окружение, чтобы настроить его провайдеров.",
   "3b2ce1f38abd643b": "Восстановить настройки устройства по умолчанию",
+  "ce7731e34345a72d": [
+    ["label"],
+    " is offline. It may be asleep or off the network. Reconnect to change its settings."
+  ],
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["Открыть ", ["shortLabel"], " сейчас нельзя."],
   "e00d3a5841d2ccdc": "Задайте побочный вопрос, пока тред продолжает работу.",
@@ -30471,6 +30504,8 @@
   "f0dee97ffafeeb7d": ["Посмотреть цитируемый текст ассистента: ", ["label"]],
   "f0e72f780902f355": "URL пул-реквеста или #42",
   "f0e90fac269930df": "Навигационная цепочка бота",
+  "fd57c5946c50188d": "It may be asleep or off the network. Reconnect to open this bot.",
+  "0e43683010f03982": ["Couldn't reach ", ["name"]],
   "f0e943bdf993c7da": "Из его меню на боковой панели.",
   "f0ecab7a174a5038": "Вы предложили другое время",
   "f0f10661820bdfea": "Скопировано",
@@ -31806,6 +31841,7 @@
   "fb333d76045b519b": "Это устройство больше недоступно. Откройте его снова, чтобы продолжить.",
   "fb3692e31c480e22": "Записать аудио",
   "fb3c2a0c1ae66a18": "Не удалось удалить почтовый ящик",
+  "74ec66e77727bdb0": "Connect to this computer to manage Bot Email.",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

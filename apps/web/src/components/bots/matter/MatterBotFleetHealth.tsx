@@ -45,7 +45,7 @@ export function MatterBotFleetHealth() {
           >{gt`Refresh`}</Button>
         </div>
         {environments.length === 0 ? (
-          <Empty className="py-12">
+          <Empty>
             <EmptyHeader>
               <EmptyTitle>{gt`No computer connected`}</EmptyTitle>
               <EmptyDescription>{gt`Connect a computer to check your bots.`}</EmptyDescription>

@@ -190,8 +190,7 @@ function ArtifactWorkspace({
     Date.parse(latest.updatedAt) <= Date.parse(completedAt);
   const expandLabel = expanded ? gt`Show chat` : gt`Expand artifacts`;
   const disabled = artifactErrorCode(list.error) === "disabled";
-  const unsupported =
-    isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError;
+  const unsupported = isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError;
   const editable = canEdit && !unavailable && !list.error;
   const canManageLibrary = editable && !!items && !!scope && !selection && !editing;
   const create = (choice: ArtifactChoice) => {
