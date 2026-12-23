@@ -4,11 +4,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildTimelineSections,
+  effectiveTimelineGrouping,
+  firstTimelineRows,
   compactAge,
   isTimelineSectionOpen,
   matterAttentionChats,
   matterAttentionQueue,
+  moveInOrder,
   nextAttentionKey,
+  timelineRowDensity,
   timelineRowState,
   withDescendantWork,
   withOrchestratorAsks,
@@ -120,6 +124,136 @@ describe("buildTimelineSections", () => {
   it("keeps generic item fields on the rows it returns", () => {
     const rows = [{ ...item("today"), extra: 1 }];
     expect(buildTimelineSections(rows, options)[0]?.items[0]?.extra).toBe(1);
+  });
+});
+
+describe("Timeline groupings", () => {
+  const project = (name: string | null) => ({
+    projectKey: name === null ? null : `p:${name}`,
+    projectName: name,
+  });
+  const other = { environmentId: EnvironmentId.make("other"), threadId: ThreadId.make("remote") };
+  const rows = [
+    item("asks", { ...project("Beta"), attention: "needs", needsKind: "approval" }),
+    item("pin", { ...project("Alpha"), pinned: true }),
+    item("runs", {
+      ...project("Alpha"),
+      attention: "running",
+      runningSince: local(3, 10, 8),
+      activityAt: local(3, 9),
+    }),
+    item("new reply", { ...project("Alpha"), unread: true, activityAt: local(3, 10, 11) }),
+    item("in review", {
+      ...project("Beta"),
+      ref: other,
+      pullRequest: { number: 7, state: "open" },
+      activityAt: local(3, 4),
+    }),
+    item("loose", { ...project(null), activityAt: local(3, 10, 10) }),
+    item("old", { ...project("Beta"), activityAt: local(1, 4) }),
+    item("later", { ...project("Alpha"), snoozed: true }),
+    item("archived", { ...project("Alpha"), settled: true, settledAt: local(3, 9) }),
+  ];
+
+  it("keeps Needs you and Pinned first and the put-away last, each chat once", () => {
+    for (const grouping of ["activity", "project", "status", "machine", "none"] as const) {
+      const sections = shape(buildTimelineSections(rows, { ...options, grouping }));
+      expect(sections.slice(0, 2)).toEqual([
+        ["needs", ["asks"]],
+        ["pinned", ["pin"]],
+      ]);
+      expect(sections.slice(-2)).toEqual([
+        ["snoozed", ["later"]],
+        ["settled", ["archived"]],
+      ]);
+      expect(sections.flatMap(([, titles]) => titles).sort()).toEqual(
+        rows.map((row) => row.title).sort(),
+      );
+    }
+  });
+
+  const between = (extra: Partial<Parameters<typeof buildTimelineSections>[1]>) =>
+    shape(buildTimelineSections(rows, { ...options, ...extra })).slice(2, -2);
+
+  it("files by project, what works first, and by status, machine or not at all", () => {
+    expect(between({ grouping: "project" })).toEqual([
+      ["project:p:Beta", ["in review", "old"]],
+      ["project:p:Alpha", ["runs", "new reply"]],
+      ["project:none", ["loose"]],
+    ]);
+    expect(between({ grouping: "status" })).toEqual([
+      ["working", ["runs"]],
+      ["unread", ["new reply"]],
+      ["review", ["in review"]],
+      ["rest", ["loose", "old"]],
+    ]);
+    expect(between({ grouping: "machine", machineOrder: ["other", "local"] })).toEqual([
+      ["machine:other", ["in review"]],
+      ["machine:local", ["runs", "new reply", "loose", "old"]],
+    ]);
+    expect(between({ grouping: "none" })).toEqual([
+      ["all", ["new reply", "loose", "runs", "in review", "old"]],
+    ]);
+    expect(between({ grouping: "none", sort: "name" })).toEqual([
+      ["all", ["in review", "loose", "new reply", "old", "runs"]],
+    ]);
+  });
+
+  it("holds projects still by name or by hand, whatever their chats do", () => {
+    const ids = (extra: object) => between({ grouping: "project", ...extra }).map(([id]) => id);
+    expect(ids({ projectSort: "name" })).toEqual([
+      "project:p:Alpha",
+      "project:p:Beta",
+      "project:none",
+    ]);
+    expect(ids({ projectSort: "name", pinnedProjects: new Set(["project:p:Beta"]) })).toEqual([
+      "project:p:Beta",
+      "project:p:Alpha",
+      "project:none",
+    ]);
+    // A project the order has never seen joins the end.
+    expect(
+      ids({ projectSort: "manual", projectOrder: ["project:none", "project:p:Beta"] }),
+    ).toEqual(["project:none", "project:p:Beta", "project:p:Alpha"]);
+  });
+
+  it("moves a project beside another and keeps the place of ones not shown", () => {
+    expect(moveInOrder(["a", "hidden", "b"], ["a", "b", "new"], "new", "a", "after")).toEqual([
+      "a",
+      "new",
+      "hidden",
+      "b",
+    ]);
+    expect(moveInOrder(["a", "b"], ["a", "b"], "b", "gone", "before")).toEqual(["a", "b"]);
+  });
+
+  it("saves folds per grouping, starting from Activity's for a section both have", () => {
+    const [, pinned] = buildTimelineSections(rows, { ...options, grouping: "status" });
+    if (pinned === undefined) throw new Error("no Pinned section");
+    expect(isTimelineSectionOpen(pinned, {})).toBe(true);
+    expect(isTimelineSectionOpen(pinned, { pinned: false })).toBe(false);
+    expect(isTimelineSectionOpen(pinned, { pinned: false, [pinned.foldKey]: true })).toBe(true);
+  });
+
+  it("falls back to Activity where a grouping has nothing to tell apart", () => {
+    const scope = { projectScoped: true, machineCount: 1 };
+    expect(effectiveTimelineGrouping("project", scope)).toBe("activity");
+    expect(effectiveTimelineGrouping("machine", scope)).toBe("activity");
+    expect(effectiveTimelineGrouping("status", scope)).toBe("status");
+  });
+
+  it("caps a group without hiding what must stay, and drops history to one line", () => {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((title) => item(title));
+    const shown = firstTimelineRows([a!, b!, c!, d!], 2, (row) => row.title === "d");
+    expect(shown.map((row) => row.title)).toEqual(["a", "d"]);
+    const mixed = { density: "mixed", kind: "all" } as const;
+    const old = item("old", { activityAt: local(2, 1) });
+    expect(timelineRowDensity(mixed, item("now"), options)).toBe("full");
+    expect(timelineRowDensity(mixed, old, options)).toBe("compact");
+    expect(timelineRowDensity(mixed, old, { ...options, sort: "name" })).toBe("full");
+    const project = { density: "mixed", kind: "project" } as const;
+    expect(timelineRowDensity(project, item("bare"), options)).toBe("compact");
+    expect(timelineRowDensity(project, item("branched", { branch: "main" }), options)).toBe("full");
   });
 });
 

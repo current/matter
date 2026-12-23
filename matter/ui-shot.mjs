@@ -34,7 +34,8 @@ const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
         status-rows-running, failed-step, side-answers, bot, bot-running, bot-landing, bot-room,
         bot-room-live, settings, pins (pinned chats from two projects), approval, bot-approval,
-        question (a card waits on you); start the app with one of these four to have them
+        question (a card waits on you), groups (a sidebar of four projects on two machines, with
+        chats of every state); start the app with one of these five to have them
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -136,7 +137,8 @@ async function startApp({ scene, built }) {
     const baseDir = NodePath.join(home, "t3");
     const project = NodePath.join(home, "aurora");
     prepareHome({ home, baseDir, project });
-    const pinsProject = ["pins", "approval", "bot-approval", "question"].includes(scene)
+    const groups = scene === "groups";
+    const pinsProject = ["pins", "approval", "bot-approval", "question", "groups"].includes(scene)
       ? NodePath.join(home, "borealis")
       : undefined;
     if (pinsProject !== undefined) {
@@ -175,11 +177,11 @@ async function startApp({ scene, built }) {
       // Keeps the server's stripped and compiled TypeScript, so later runs here boot faster.
       NODE_COMPILE_CACHE: NodePath.join(CHECKOUT, ".t3/ui-shot-cache"),
     };
-    const spawn = (name, args, cwd) => {
+    const spawn = (name, args, cwd, extra = {}) => {
       const output = NodeFS.openSync(NodePath.join(home, `${name}.log`), "a");
       const child = NodeChildProcess.spawn(process.execPath, args, {
         cwd,
-        env,
+        env: { ...env, ...extra },
         detached: true,
         stdio: ["ignore", output, output],
       });
@@ -191,16 +193,31 @@ async function startApp({ scene, built }) {
     const vp = NodePath.join(CHECKOUT, "node_modules/vite-plus/bin/vp");
     const web = built ? ["preview", "--host", "127.0.0.1", "--port", String(webPort)] : ["dev"];
     spawn("web", [vp, ...web], NodePath.join(CHECKOUT, "apps/web"));
+    const devbox = groups ? { home: NodePath.join(home, "devbox"), port: await freePort() } : null;
+    if (devbox !== null) {
+      devbox.server = `http://127.0.0.1:${devbox.port}`;
+      devbox.baseDir = NodePath.join(devbox.home, "t3");
+      devbox.project = NodePath.join(devbox.home, "borealis");
+      NodeFS.mkdirSync(devbox.home);
+      prepareHome(devbox);
+      spawn("devbox", ["src/bin.ts"], SERVER_DIR, {
+        HOME: devbox.home,
+        T3CODE_HOME: devbox.baseDir,
+        T3CODE_PORT: String(devbox.port),
+        T3CODE_ENVIRONMENT_LABEL: "Devbox",
+        T3CODE_ENVIRONMENT_MACHINE_KIND: "server",
+      });
+    }
     const alive = () => {
       const dead = children.findIndex((child) => child.exitCode !== null);
       if (dead === -1) return;
-      const file = NodePath.join(home, `${["server", "web"][dead]}.log`);
+      const file = NodePath.join(home, `${["server", "web", "devbox"][dead]}.log`);
       throw new Error(`An app process exited:\n${NodeFS.readFileSync(file, "utf8").slice(-3_000)}`);
     };
 
-    const { chromium } = NodeModule.createRequire(NodePath.join(CHECKOUT, "scripts/package.json"))(
-      "playwright-core",
-    );
+    const { chromium, request: requests } = NodeModule.createRequire(
+      NodePath.join(CHECKOUT, "scripts/package.json"),
+    )("playwright-core");
     browser = await chromium.launch({
       executablePath: chromiumPath(),
       // Playwright's own handlers exit at once, before the app's processes have been stopped.
@@ -244,11 +261,29 @@ async function startApp({ scene, built }) {
         log("app open");
       }),
     ]);
+    if (devbox !== null) {
+      await up(`${devbox.server}/.well-known/t3/environment`);
+      const own = await requests.newContext();
+      await own.post(`${devbox.server}/api/auth/browser-session`, { data: { credential } });
+      await seedGroups(
+        { request, server, database: NodePath.join(baseDir, "userdata/statev2.sqlite"), home },
+        own,
+        devbox,
+      );
+      await own.dispose();
+      log("machines seeded");
+    }
     const storage = await page.evaluate(() => ({ ...localStorage }));
     // The app kept copies of the chats while they were still being seeded.
     await page.evaluate(async () => {
       for (const { name } of await indexedDB.databases()) indexedDB.deleteDatabase(name);
     });
+    if (devbox !== null) {
+      await page.goto(`/pair?host=${encodeURIComponent(devbox.server)}#token=${credential}`);
+      await page.getByRole("button", { name: /^Add/ }).click();
+      await page.getByText(/paired$/).waitFor();
+      Object.assign(storage, await page.evaluate(() => ({ ...localStorage })));
+    }
     await page.goto("/", { waitUntil: "load" });
     return { origin, page, context, seeded, storage, close };
   } catch (error) {
@@ -529,6 +564,153 @@ function addAskingAgent(db, parentThreadId, at) {
   );
 }
 
+/** What the `groups` scene adds, by machine and project. `ago` is in hours. */
+const GROUP_CHATS = {
+  Studio: {
+    Borealis: [
+      { title: "Move the map tiles to the new host", ago: 3, unread: true },
+      { title: "Trim the bundle", ago: 30, pr: 212 },
+      { title: "Cache the forecast", ago: 100 },
+      { title: "Compress the icons", ago: 24 * 12 },
+      { title: "Drop the old API", ago: 24 * 50 },
+    ],
+    Cobalt: [
+      { title: "Write the import tests", model: "juno", ago: 0 },
+      { title: "Fix the invoice totals", ago: 1, unread: true, pr: 88 },
+      { title: "Round money the same way everywhere", ago: 26, pr: 91 },
+      { title: "Explain the tax table", ago: 24 * 3 },
+      { title: "Add a CSV export", ago: 24 * 9, settled: true },
+    ],
+    Drift: [
+      { title: "Sketch the empty states", ago: 5 },
+      { title: "Name the new colors", ago: 24 * 20 },
+    ],
+  },
+  Devbox: {
+    Borealis: [
+      { title: "Profile the slow query", model: "juno", ago: 0 },
+      { title: "Upgrade Postgres", ago: 7, unread: true },
+      { title: "Rotate the staging keys", ago: 24 * 2 },
+    ],
+    Embers: [
+      { title: "Train on last week's logs", ago: 28 },
+      { title: "Clean up old checkpoints", ago: 24 * 6 },
+    ],
+  },
+};
+
+/** Fills both machines of the `groups` scene, then dates and marks the chats in their databases. */
+async function seedGroups(studio, own, devbox) {
+  const machines = {
+    Studio: studio,
+    Devbox: {
+      request: own,
+      server: devbox.server,
+      database: NodePath.join(devbox.baseDir, "userdata/statev2.sqlite"),
+      home: devbox.home,
+    },
+  };
+  for (const [name, { request, server, database, home }] of Object.entries(machines)) {
+    const post = async (path, data) => {
+      const response = await request.post(`${server}${path}`, { data });
+      if (!response.ok()) throw new Error(`${path}: ${response.status()} ${await response.text()}`);
+      return response.json();
+    };
+    const { ticket } = await until(`${name}'s start`, () => post("/api/auth/websocket-ticket"));
+    const rpc = await openRpc(server, ticket);
+    const db = new NodeSqlite.DatabaseSync(database, { timeout: 10_000 });
+    const chats = [];
+    for (const [title, seeds] of Object.entries(GROUP_CHATS[name])) {
+      const known = db.prepare("SELECT project_id FROM projection_projects WHERE title = ?");
+      const projectId = known?.get(title)?.project_id ?? NodeCrypto.randomUUID();
+      if (known.get(title) === undefined) {
+        const workspaceRoot = NodePath.join(home, title.toLowerCase());
+        NodeFS.mkdirSync(workspaceRoot, { recursive: true });
+        await post("/api/projects/mutate", {
+          type: "project.create",
+          commandId: NodeCrypto.randomUUID(),
+          projectId,
+          title,
+          workspaceRoot,
+        });
+      }
+      for (const seed of seeds) {
+        const threadId = NodeCrypto.randomUUID();
+        chats.push({ ...seed, threadId });
+        await until("the replay provider's models", () =>
+          rpc("orchestration.launchThread", {
+            commandId: NodeCrypto.randomUUID(),
+            threadId,
+            projectId,
+            title: seed.title,
+            modelSelection: { instanceId: "replay-v1", model: seed.model ?? "short" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            workspaceStrategy: { type: "root" },
+            initialMessage: { text: `${seed.title}, please.`, attachments: [] },
+          }),
+        );
+      }
+    }
+    const done = chats.filter((chat) => chat.model === undefined);
+    await until("the chats' answers", () =>
+      done.every(
+        ({ threadId }) =>
+          db
+            .prepare("SELECT status FROM orchestration_v2_projection_runs WHERE thread_id = ?")
+            .get(threadId)?.status === "completed",
+      ),
+    );
+    await NodeTimersPromises.setTimeout(1_500);
+    for (const { threadId, ago, unread, pr, settled } of done) {
+      const at = new Date(Date.now() - ago * 3_600_000).toISOString();
+      const patch = (table, columns, change) => {
+        for (const { id, payload_json } of db
+          .prepare(`SELECT rowid AS id, payload_json FROM ${table} WHERE thread_id = ?`)
+          .all(threadId)) {
+          db.prepare(
+            `UPDATE ${table} SET ${[...columns, "payload_json"].map((column) => `${column} = ?`).join(", ")} WHERE rowid = ?`,
+          ).run(...columns.map(() => at), JSON.stringify(change(JSON.parse(payload_json))), id);
+        }
+      };
+      patch("orchestration_v2_projection_runs", ["requested_at", "completed_at"], (run) => ({
+        ...run,
+        requestedAt: at,
+        startedAt: at,
+        completedAt: at,
+      }));
+      patch("orchestration_v2_projection_messages", ["updated_at"], (message) => ({
+        ...message,
+        createdAt: at,
+        updatedAt: at,
+      }));
+      patch("orchestration_v2_projection_threads", [], (thread) => ({
+        ...thread,
+        createdAt: at,
+        lastVisitedAt: unread ? new Date(Date.parse(at) - 60_000).toISOString() : at,
+        ...(settled ? { settledOverride: "settled", settledAt: at } : {}),
+        ...(pr === undefined
+          ? {}
+          : {
+              pullRequests: [
+                {
+                  host: "github.com",
+                  repository: "example/repo",
+                  number: pr,
+                  url: `https://github.com/example/repo/pull/${pr}`,
+                  source: "manual",
+                  linkedAt: at,
+                  snapshot: null,
+                  stack: null,
+                },
+              ],
+            }),
+      }));
+    }
+    db.close();
+  }
+}
+
 /** Chats, bots and a room, made through the app's own API. */
 async function seed({ request, server, project, pinsProject, database }) {
   const call = async (method, path, data) => {
@@ -746,7 +928,11 @@ async function seed({ request, server, project, pinsProject, database }) {
       settings: ["/settings/appearance", "Color scheme"],
       ...(pinsProject === undefined
         ? {}
-        : { pins: [`/${environmentId}/${chat}`, "ready for review"], ...waiting }),
+        : {
+            pins: [`/${environmentId}/${chat}`, "ready for review"],
+            groups: [`/${environmentId}/${chat}`, "ready for review"],
+            ...waiting,
+          }),
     },
     liveUntil: Date.now() + LIVE_RUN_MS - 60_000,
   };

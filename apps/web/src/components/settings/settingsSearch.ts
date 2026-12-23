@@ -767,6 +767,26 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("prompt input box tint colour hue shell match")],
   },
   {
+    id: "matter-timeline-grouping",
+    title: msg("Group threads by"),
+    to: "/settings/sidebar",
+    searchTerms: [msg("sidebar timeline sections activity project status machine none flat list")],
+  },
+  {
+    id: "matter-timeline-project-sort",
+    title: msg("Order projects by"),
+    to: "/settings/sidebar",
+    // Shown only while threads are grouped by project, so search lands on the grouping.
+    targetId: "matter-timeline-grouping",
+    searchTerms: [msg("sidebar project sections recent name alphabetical manual drag reorder")],
+  },
+  {
+    id: "matter-timeline-sort",
+    title: msg("Sort threads by"),
+    to: "/settings/sidebar",
+    searchTerms: [msg("sidebar timeline order last update created name alphabetical")],
+  },
+  {
     id: "matter-timeline-subagents",
     title: msg("Show active subagents"),
     to: "/settings/sidebar",

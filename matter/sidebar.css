@@ -500,16 +500,16 @@ button.mfs-lab:hover {
   pointer-events: auto;
 }
 
-/* Drag to reorder in Pinned: the dragged row dims and a line marks where it lands. */
-[data-matter-pinned-drag][data-dragging] {
+/* Drag to reorder pins and projects: the dragged one dims and a line marks where it lands. */
+[data-matter-reorder][data-dragging] {
   opacity: 0.45;
 }
 
-[data-matter-pinned-drag][data-drop="before"] {
+[data-matter-reorder][data-drop="before"] {
   box-shadow: inset 0 2px 0 var(--ring);
 }
 
-[data-matter-pinned-drag][data-drop="after"] {
+[data-matter-reorder][data-drop="after"] {
   box-shadow: inset 0 -2px 0 var(--ring);
 }
 

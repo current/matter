@@ -20,7 +20,19 @@ import { resolveThreadCurrentPullRequestLink } from "../threadPullRequests.ts";
 /** Where a thread sits in the attention order, most urgent first. */
 export type MatterThreadAttention = "needs" | "running" | "review" | "idle";
 export type MatterNeedsKind = "approval" | "input" | "request" | "limited";
-export type MatterTimelineSort = "updated" | "created";
+export const MATTER_TIMELINE_SORTS = ["updated", "created", "name"] as const;
+export type MatterTimelineSort = (typeof MATTER_TIMELINE_SORTS)[number];
+/** What the sections between Pinned and Snoozed stand for. */
+export const MATTER_TIMELINE_GROUPINGS = [
+  "activity",
+  "project",
+  "status",
+  "machine",
+  "none",
+] as const;
+export type MatterTimelineGrouping = (typeof MATTER_TIMELINE_GROUPINGS)[number];
+export const MATTER_PROJECT_SORTS = ["recent", "name", "manual"] as const;
+export type MatterProjectSort = (typeof MATTER_PROJECT_SORTS)[number];
 export type MatterListFilter = "all" | "needs";
 
 export type MatterPullRequestState = "open" | "merged" | "closed" | "draft";
@@ -393,18 +405,31 @@ export type MatterTimelineSectionKind =
   | "week"
   | "days30"
   | "month"
+  | "unread"
+  | "review"
+  | "rest"
+  | "project"
+  | "machine"
+  | "all"
   | "snoozed"
   | "settled";
 
 export interface MatterTimelineSection<T extends MatterThreadItem = MatterThreadItem> {
-  /** Stable across renders, so a saved fold finds its section again: the kind, or "YYYY-MM". */
+  /** Stable across renders: the kind, "YYYY-MM", or the project or machine it stands for. */
   readonly id: string;
+  /** Where its fold is saved. Each grouping keeps its own folds. */
+  readonly foldKey: string;
   readonly kind: MatterTimelineSectionKind;
+  /** The project or machine a section stands for; null for chats outside any project. */
+  readonly groupKey: string | null;
   /** Local midnight on the 1st, for a month section's label. */
   readonly monthStartMs: number | null;
   readonly items: ReadonlyArray<T>;
-  /** Two-line rows while the context still matters, one line once a thread is history. */
-  readonly density: "full" | "compact";
+  /**
+   * Two-line rows while the context still matters, one line once a thread is history. A "mixed"
+   * section spans both, so `timelineRowDensity` settles each row.
+   */
+  readonly density: "full" | "compact" | "mixed";
   readonly foldable: boolean;
   readonly openByDefault: boolean;
 }
@@ -417,6 +442,10 @@ const FIXED_ORDER = [
   "yesterday",
   "week",
   "days30",
+  "unread",
+  "review",
+  "rest",
+  "all",
 ] as const satisfies ReadonlyArray<MatterTimelineSectionKind>;
 
 /** After the months: threads put away, which come back by themselves or from their row menu. */
@@ -437,6 +466,12 @@ const SECTION_SHAPE: Record<
   week: { density: "compact", foldable: true, openByDefault: true },
   days30: { density: "compact", foldable: true, openByDefault: false },
   month: { density: "compact", foldable: true, openByDefault: false },
+  unread: { density: "full", foldable: true, openByDefault: true },
+  review: { density: "mixed", foldable: true, openByDefault: true },
+  rest: { density: "mixed", foldable: true, openByDefault: true },
+  project: { density: "mixed", foldable: true, openByDefault: true },
+  machine: { density: "mixed", foldable: true, openByDefault: true },
+  all: { density: "mixed", foldable: true, openByDefault: true },
   snoozed: { density: "compact", foldable: true, openByDefault: false },
   settled: { density: "compact", foldable: true, openByDefault: false },
 };
@@ -447,9 +482,12 @@ function timelineAt(item: MatterThreadItem, sort: MatterTimelineSort): number | 
   return Number.isFinite(at) ? at : null;
 }
 
-/** Newest first by the list's sort; a timestamp that doesn't parse sorts last. */
-function timelineNewestFirst(sort: MatterTimelineSort) {
+const NAMES = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** By title, or newest first by the list's sort; a timestamp that doesn't parse sorts last. */
+function timelineOrder(sort: MatterTimelineSort) {
   return (left: MatterThreadItem, right: MatterThreadItem) =>
+    (sort === "name" ? NAMES.compare(left.title, right.title) : 0) ||
     (timelineAt(right, sort) ?? 0) - (timelineAt(left, sort) ?? 0);
 }
 
@@ -522,95 +560,284 @@ export function matterPinnedThreads<T extends MatterThreadItem>(items: ReadonlyA
   );
 }
 
+export interface MatterTimelineOptions {
+  readonly nowMs: number;
+  readonly sort: MatterTimelineSort;
+  readonly projectFilter: string | null;
+  readonly filter: MatterListFilter;
+  readonly needsChildParents?: ReadonlySet<string>;
+  readonly grouping?: MatterTimelineGrouping;
+  readonly projectSort?: MatterProjectSort;
+  /** The order the user gave their projects, as section ids. */
+  readonly projectOrder?: ReadonlyArray<string>;
+  /** Section ids of pinned projects, which lead unless the order is the user's own. */
+  readonly pinnedProjects?: ReadonlySet<string>;
+  /** Machines in the order their sections take. */
+  readonly machineOrder?: ReadonlyArray<string>;
+  /** Files waiting chats in their project, for a client whose own row above the list counts them. */
+  readonly needsInProjects?: boolean;
+}
+
+/** A project's section, and its fold; null files chats outside any project. */
+export function timelineProjectSectionId(projectKey: string | null): string {
+  return `project:${projectKey ?? "none"}`;
+}
+
+/** The fold that says whether a project lists every chat or only its first few. */
+export function timelineProjectExpandKey(projectKey: string | null): string {
+  return `project-all:${projectKey ?? "none"}`;
+}
+
 /**
- * The feed in reading order: waiting on you, pinned, working, then by day, week and month, with
- * snoozed and settled threads last so nothing put away vanishes. Empty sections are left out, and
- * so are bots' conversations: their Crew row carries their state.
+ * The grouping a list can show: one project's chats have no projects to tell apart, nor one
+ * machine's any machines, so those read by activity. The saved choice stays.
+ */
+export function effectiveTimelineGrouping(
+  grouping: MatterTimelineGrouping,
+  scope: { readonly projectScoped: boolean; readonly machineCount: number },
+): MatterTimelineGrouping {
+  if (grouping === "project" && scope.projectScoped) return "activity";
+  if (grouping === "machine" && scope.machineCount < 2) return "activity";
+  return grouping;
+}
+
+/** Where a grouping saves the fold of a section the groupings share. */
+export function timelineFoldKey(grouping: MatterTimelineGrouping, id: string): string {
+  return grouping === "activity" ? id : `${grouping}/${id}`;
+}
+
+/**
+ * Whether a grouped row still needs its second line: history has dropped to one, and so has a row
+ * whose project is named above it when nothing else would stand there.
+ */
+export function timelineRowDensity(
+  section: Pick<MatterTimelineSection, "density" | "kind">,
+  item: MatterThreadItem,
+  options: { readonly nowMs: number; readonly sort: MatterTimelineSort },
+): "full" | "compact" {
+  if (section.density !== "mixed") return section.density;
+  if (
+    section.kind === "project" &&
+    item.attention !== "running" &&
+    !item.failed &&
+    item.branch === null &&
+    item.worktreePath === null &&
+    item.pullRequest === null
+  ) {
+    return "compact";
+  }
+  // A list by name keeps one row height, so nothing in it moves as chats age.
+  if (options.sort === "name" || item.unread || item.attention !== "idle") return "full";
+  const at = timelineAt(item, options.sort);
+  return at === null || at >= startOfLocalDay(options.nowMs, 1) ? "full" : "compact";
+}
+
+/** A long group's first rows, plus any further down that `keep` names. */
+export function firstTimelineRows<T extends MatterThreadItem>(
+  items: ReadonlyArray<T>,
+  limit: number,
+  keep: (item: T) => boolean,
+): ReadonlyArray<T> {
+  if (items.length <= limit) return items;
+  const kept = new Set(items.filter(keep));
+  for (const item of items) {
+    if (kept.size >= limit) break;
+    kept.add(item);
+  }
+  return items.filter((item) => kept.has(item));
+}
+
+/** An order after one id moves beside another. Ids not drawn now keep their place. */
+export function moveInOrder(
+  saved: ReadonlyArray<string>,
+  drawn: ReadonlyArray<string>,
+  moved: string,
+  target: string,
+  edge: "before" | "after",
+): ReadonlyArray<string> {
+  if (moved === target) return saved;
+  const order = [...saved, ...drawn.filter((id) => !saved.includes(id))].filter(
+    (id) => id !== moved,
+  );
+  const at = order.indexOf(target);
+  if (at === -1) return saved;
+  order.splice(edge === "after" ? at + 1 : at, 0, moved);
+  return order;
+}
+
+/** Project sections as `projectSort` has them; `recent` arrives most pressing first. */
+function orderProjects(
+  recent: ReadonlyArray<string>,
+  names: ReadonlyMap<string, string | null>,
+  options: MatterTimelineOptions,
+): ReadonlyArray<string> {
+  const sort = options.projectSort ?? "recent";
+  const pins = sort === "manual" ? undefined : options.pinnedProjects;
+  const pinnedFirst = (left: string, right: string) =>
+    Number(pins?.has(right) ?? false) - Number(pins?.has(left) ?? false);
+  // Copied, not `toSorted`: Hermes has none.
+  if (sort === "recent") return [...recent].sort(pinnedFirst);
+  const saved = sort === "manual" ? (options.projectOrder ?? []) : [];
+  const place = new Map(saved.map((id, index) => [id, index]));
+  return [...recent].sort((left, right) => {
+    const byPin = pinnedFirst(left, right);
+    if (byPin !== 0) return byPin;
+    const byPlace = (place.get(left) ?? saved.length) - (place.get(right) ?? saved.length);
+    if (byPlace !== 0) return byPlace;
+    const leftName = names.get(left) ?? null;
+    const rightName = names.get(right) ?? null;
+    if (leftName === null || rightName === null) {
+      return Number(leftName === null) - Number(rightName === null);
+    }
+    return NAMES.compare(leftName, rightName) || (left < right ? -1 : 1);
+  });
+}
+
+/**
+ * The feed in reading order: waiting on you, pinned, then the chosen grouping (by activity:
+ * working, then by day, week and month), with snoozed and settled threads last so nothing put
+ * away vanishes. Empty sections are left out, and so are bots' conversations: their Crew row
+ * carries their state.
  */
 export function buildTimelineSections<T extends MatterThreadItem>(
   items: ReadonlyArray<T>,
-  options: {
-    readonly nowMs: number;
-    readonly sort: MatterTimelineSort;
-    readonly projectFilter: string | null;
-    readonly filter: MatterListFilter;
-    readonly needsChildParents?: ReadonlySet<string>;
-  },
+  options: MatterTimelineOptions,
 ): ReadonlyArray<MatterTimelineSection<T>> {
   const needsChildParents = options.needsChildParents ?? new Set<string>();
+  const grouping = options.grouping ?? "activity";
   const todayStart = startOfLocalDay(options.nowMs);
   const yesterdayStart = startOfLocalDay(options.nowMs, 1);
   const weekStart = startOfLocalDay(options.nowMs, 7);
   const days30Start = startOfLocalDay(options.nowMs, 30);
   const fixed = new Map<MatterTimelineSectionKind, T[]>();
   const months = new Map<number, T[]>();
-  const push = (kind: MatterTimelineSectionKind, item: T) => {
-    const bucket = fixed.get(kind);
-    if (bucket === undefined) fixed.set(kind, [item]);
+  const groups = new Map<string, T[]>();
+  const push = <K>(buckets: Map<K, T[]>, key: K, item: T) => {
+    const bucket = buckets.get(key);
+    if (bucket === undefined) buckets.set(key, [item]);
     else bucket.push(item);
   };
+  const fileByDay = (item: T) => {
+    const at = timelineAt(item, options.sort);
+    if (at === null || at >= todayStart) push(fixed, "today", item);
+    else if (at >= yesterdayStart) push(fixed, "yesterday", item);
+    else if (at >= weekStart) push(fixed, "week", item);
+    else if (at >= days30Start) push(fixed, "days30", item);
+    else push(months, startOfLocalMonth(at), item);
+  };
+  const file = (item: T) => {
+    if (grouping === "project") push(groups, timelineProjectSectionId(item.projectKey), item);
+    else if (grouping === "machine") push(groups, item.ref.environmentId, item);
+    else if (grouping === "none") push(fixed, "all", item);
+    else if (item.attention === "running") push(fixed, "working", item);
+    else if (grouping === "activity") fileByDay(item);
+    else if (item.unread) push(fixed, "unread", item);
+    else if (item.pullRequest?.state === "open") push(fixed, "review", item);
+    else push(fixed, "rest", item);
+  };
+  const needsInGroups = grouping === "project" && options.needsInProjects === true;
+  const raised = new Set<T>();
   for (const item of items) {
     if (item.botId != null) continue;
     const raisesHand = timelineRaisesHand(item, needsChildParents);
     if (options.projectFilter !== null && item.projectKey !== options.projectFilter) continue;
     if (options.filter === "needs" && !raisesHand) continue;
-    if (raisesHand) push("needs", item);
-    else if (item.settled) push("settled", item);
-    else if (item.snoozed) push("snoozed", item);
-    else if (item.pinned) push("pinned", item);
-    else if (item.attention === "running") push("working", item);
-    else {
-      const at = timelineAt(item, options.sort);
-      if (at === null || at >= todayStart) push("today", item);
-      else if (at >= yesterdayStart) push("yesterday", item);
-      else if (at >= weekStart) push("week", item);
-      else if (at >= days30Start) push("days30", item);
-      else {
-        const monthStart = startOfLocalMonth(at);
-        const bucket = months.get(monthStart);
-        if (bucket === undefined) months.set(monthStart, [item]);
-        else bucket.push(item);
-      }
-    }
+    if (raisesHand) raised.add(item);
+    if (raisesHand && !needsInGroups) push(fixed, "needs", item);
+    else if (raisesHand) file(item);
+    else if (item.settled) push(fixed, "settled", item);
+    else if (item.snoozed) push(fixed, "snoozed", item);
+    else if (item.pinned) push(fixed, "pinned", item);
+    else file(item);
   }
-  const newestFirst = timelineNewestFirst(options.sort);
+  const inOrder = timelineOrder(options.sort);
   const latestStartFirst = (left: T, right: T) => runningAt(right) - runningAt(left);
+  const workingOrder = options.sort === "name" ? inOrder : latestStartFirst;
+  const pressing = (item: T) => (raised.has(item) ? 2 : item.attention === "running" ? 1 : 0);
+  // What waits or works leads its group, so a long one never buries it. By name, rows hold still.
+  const groupOrder = (sort: MatterTimelineSort) => {
+    const order = timelineOrder(sort);
+    return (left: T, right: T) =>
+      (sort === "name" ? 0 : pressing(right) - pressing(left)) ||
+      (sort !== "name" && pressing(left) === 1
+        ? latestStartFirst(left, right)
+        : order(left, right));
+  };
   const sections: MatterTimelineSection<T>[] = [];
+  const add = (
+    kind: MatterTimelineSectionKind,
+    rows: ReadonlyArray<T>,
+    extra: Partial<MatterTimelineSection<T>> = {},
+  ) => {
+    const id = extra.id ?? kind;
+    sections.push({
+      id,
+      foldKey: timelineFoldKey(grouping, id),
+      kind,
+      groupKey: null,
+      monthStartMs: null,
+      items: rows,
+      ...SECTION_SHAPE[kind],
+      ...extra,
+    });
+  };
   for (const kind of FIXED_ORDER) {
     const bucket = fixed.get(kind);
     if (bucket === undefined) continue;
-    sections.push({
-      id: kind,
+    add(
       kind,
-      monthStartMs: null,
-      items:
-        kind === "pinned"
-          ? sortMatterPinned(bucket)
-          : [...bucket].sort(kind === "working" ? latestStartFirst : newestFirst),
-      ...SECTION_SHAPE[kind],
-    });
+      kind === "pinned"
+        ? sortMatterPinned(bucket)
+        : [...bucket].sort(kind === "working" ? workingOrder : inOrder),
+    );
   }
   for (const monthStartMs of [...months.keys()].sort((left, right) => right - left)) {
-    sections.push({
+    add("month", [...(months.get(monthStartMs) ?? [])].sort(inOrder), {
       id: monthId(monthStartMs),
-      kind: "month",
       monthStartMs,
-      items: [...(months.get(monthStartMs) ?? [])].sort(newestFirst),
-      ...SECTION_SHAPE.month,
     });
+  }
+  if (grouping === "project") {
+    // Chats waiting above still count for their project's place, or it would sink as one asks.
+    const recent = [...[...groups.values()].flat(), ...raised].sort(groupOrder("updated"));
+    const names = new Map(
+      recent.map((item) => [timelineProjectSectionId(item.projectKey), item.projectName] as const),
+    );
+    for (const id of orderProjects([...names.keys()], names, options)) {
+      const bucket = groups.get(id);
+      if (bucket === undefined) continue;
+      add("project", [...bucket].sort(groupOrder(options.sort)), {
+        id,
+        foldKey: id,
+        groupKey: bucket[0]?.projectKey ?? null,
+      });
+    }
+  } else if (grouping === "machine") {
+    const machineOrder = options.machineOrder ?? [];
+    const place = (id: string) => {
+      const at = machineOrder.indexOf(id);
+      return at === -1 ? machineOrder.length : at;
+    };
+    for (const environmentId of [...groups.keys()].sort(
+      (left, right) => place(left) - place(right) || (left < right ? -1 : 1),
+    )) {
+      const id = `machine:${environmentId}`;
+      add("machine", [...(groups.get(environmentId) ?? [])].sort(groupOrder(options.sort)), {
+        id,
+        foldKey: id,
+        groupKey: environmentId,
+      });
+    }
   }
   for (const kind of TAIL_ORDER) {
     const bucket = fixed.get(kind);
     if (bucket === undefined) continue;
-    sections.push({
-      id: kind,
+    add(
       kind,
-      monthStartMs: null,
-      items: [...bucket].sort(
-        kind === "settled" ? (left, right) => settledAtMs(right) - settledAtMs(left) : newestFirst,
+      [...bucket].sort(
+        kind === "settled" ? (left, right) => settledAtMs(right) - settledAtMs(left) : inOrder,
       ),
-      ...SECTION_SHAPE[kind],
-    });
+    );
   }
   return sections;
 }
@@ -638,8 +865,8 @@ export function matterAttentionQueue(
       unseen.push(item);
     }
   }
-  const newestFirst = timelineNewestFirst(options.sort);
-  return [...needs.sort(newestFirst), ...unseen.sort(newestFirst)].map((item) => item.key);
+  const inOrder = timelineOrder(options.sort);
+  return [...needs.sort(inOrder), ...unseen.sort(inOrder)].map((item) => item.key);
 }
 
 export interface MatterBotChat {
@@ -721,25 +948,32 @@ export function nextAttentionKey(
 }
 
 /** The Settled section before any of its rows are local, when they all wait on a page read. */
-export function emptyTimelineSettledSection<
-  T extends MatterThreadItem = MatterThreadItem,
->(): MatterTimelineSection<T> {
+export function emptyTimelineSettledSection<T extends MatterThreadItem = MatterThreadItem>(
+  grouping: MatterTimelineGrouping = "activity",
+): MatterTimelineSection<T> {
   return {
     id: "settled",
+    foldKey: timelineFoldKey(grouping, "settled"),
     kind: "settled",
+    groupKey: null,
     monthStartMs: null,
     items: [],
     ...SECTION_SHAPE.settled,
   };
 }
 
-/** Whether a section shows its rows: the saved choice, else the section's own default. */
+/**
+ * Whether a section shows its rows: the choice saved for this grouping, else the one made under
+ * Activity for a section both have, else the section's own default.
+ */
 export function isTimelineSectionOpen(
-  section: Pick<MatterTimelineSection, "id" | "foldable" | "openByDefault">,
+  section: Pick<MatterTimelineSection, "id" | "foldable" | "openByDefault"> & {
+    readonly foldKey?: string;
+  },
   folds: Readonly<Record<string, boolean>>,
 ): boolean {
   if (!section.foldable) return true;
-  return folds[section.id] ?? section.openByDefault;
+  return folds[section.foldKey ?? section.id] ?? folds[section.id] ?? section.openByDefault;
 }
 
 export type MatterTimelineNeedsKind = MatterNeedsKind | "subagent" | "decision";

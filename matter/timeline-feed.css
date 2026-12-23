@@ -55,6 +55,45 @@
   margin-left: -1px;
 }
 
+/* A project or machine heads its rows: icon and name on the rows' own rails, + at the edge. */
+.mts.mlf .mlf-sec:is([data-kind="project"], [data-kind="machine"]) .mts-fold {
+  min-width: 0;
+  gap: 8px;
+}
+
+.mts.mlf .mlf-group-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.mts.mlf .mlf-group-name {
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--mts-ink) 80%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mts.mlf .mlf-sec :is(.mts-need, .mts-spin) {
+  flex: none;
+}
+
+.mts.mlf .mlf-sec .mts-spin {
+  color: var(--mlf-running-ink);
+}
+
+.mts.mlf .mlf-sec .mlf-sec-add {
+  flex: none;
+  margin: -4px -6px -4px 8px;
+  color: var(--mts-muted);
+}
+
+.mts.mlf .mlf-sec .mlf-sec-add:hover {
+  background: var(--mts-hover);
+  color: var(--mts-ink);
+}
+
 .mts.mlf .mlf-sec[data-kind="needs"] {
   color: var(--mlf-needs-ink);
 }
@@ -134,7 +173,8 @@
 }
 
 /* Offscreen history skips layout and paint, so a long open fold costs what is on screen. */
-.mts.mlf .mlf-rows[data-density="compact"] > li {
+.mts.mlf .mlf-rows[data-density="compact"] > li,
+.mts.mlf .mlf-rows > li[data-row-density="compact"] {
   content-visibility: auto;
   contain-intrinsic-size: auto 31px;
 }

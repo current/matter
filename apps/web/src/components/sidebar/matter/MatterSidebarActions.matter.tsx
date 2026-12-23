@@ -1,6 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import type { MatterCloudChatRef } from "@t3tools/client-runtime/matter/timeline-feed";
+import { moveInOrder, type MatterCloudChatRef } from "@t3tools/client-runtime/matter/timeline-feed";
 import {
   MATTER_MARK_READ_MENU_ID,
   MATTER_MORE_MENU_ID,
@@ -43,14 +43,7 @@ import {
   UserPlusIcon,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Fragment,
-  useRef,
-  useState,
-  type DragEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-} from "react";
+import { Fragment, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { openClaudeCloudSession, settle } from "../../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -74,6 +67,7 @@ import type {
   MatterSidebarRowModel,
   MatterSidebarProject,
 } from "./useMatterSidebarModel";
+import { useMatterReorderDrag } from "./useMatterReorderDrag";
 
 // Upstream's menu builders name icons for the native menu; the popover draws the same glyphs.
 const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
@@ -654,52 +648,18 @@ export function useMatterPinnedDrag(
   model: MatterSidebarModel,
   pinned: ReadonlyArray<MatterThreadItem>,
 ) {
-  const [drag, setDrag] = useState<{
-    readonly key: string;
-    readonly over: string | null;
-    readonly edge: "before" | "after";
-  } | null>(null);
+  const drag = useMatterReorderDrag(PINNED_DRAG_TYPE, (moved, target, edge) => {
+    const current = pinned.map((entry) => entry.key);
+    const next = moveInOrder(current, current, moved, target, edge);
+    if (next.every((key, index) => key === current[index])) return;
+    model.actions.reorderPinned(next, moved);
+  });
   // Cloud chats have no pin order to write.
   const reorderable = pinned.filter((entry) => entry.cloud == null).length;
   return (item: MatterThreadItem) => {
     if (reorderable < 2 || model.renamingKey === item.key) return {};
     if (!pinned.some((entry) => entry.key === item.key)) return {};
-    const draggable = item.cloud == null && canOperate(item);
-    const dropping = drag !== null && drag.over === item.key && drag.key !== item.key;
-    return {
-      draggable,
-      "data-matter-pinned-drag": "",
-      "data-dragging": drag?.key === item.key ? "" : undefined,
-      "data-drop": dropping ? drag.edge : undefined,
-      onDragStart: (event: DragEvent) => {
-        if (!draggable) return;
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData(PINNED_DRAG_TYPE, item.key);
-        setDrag({ key: item.key, over: null, edge: "before" });
-      },
-      onDragOver: (event: DragEvent) => {
-        if (drag === null || !event.dataTransfer.types.includes(PINNED_DRAG_TYPE)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const edge = event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
-        if (drag.over !== item.key || drag.edge !== edge) {
-          setDrag({ ...drag, over: item.key, edge });
-        }
-      },
-      onDrop: (event: DragEvent) => {
-        if (drag === null || !event.dataTransfer.types.includes(PINNED_DRAG_TYPE)) return;
-        event.preventDefault();
-        setDrag(null);
-        const current = pinned.map((entry) => entry.key);
-        const next = current.filter((key) => key !== drag.key);
-        const at = next.indexOf(item.key);
-        if (at === -1) return;
-        next.splice(drag.edge === "after" ? at + 1 : at, 0, drag.key);
-        if (next.every((key, index) => key === current[index])) return;
-        model.actions.reorderPinned(next, drag.key);
-      },
-      onDragEnd: () => setDrag(null),
-    };
+    const { source, target } = drag(item.key, item.cloud == null && canOperate(item));
+    return { ...source, ...target };
   };
 }

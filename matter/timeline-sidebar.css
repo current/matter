@@ -428,7 +428,7 @@ html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) 
   background: var(--mts-press);
 }
 
-.mts .mts-so[data-sort="created"] {
+.mts .mts-so:is([data-sort="created"], [data-sort="name"]) {
   background: var(--mts-active);
   box-shadow: inset 0 0 0 1px var(--mts-selected-ring);
   color: var(--mts-ink);

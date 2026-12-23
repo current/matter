@@ -12,7 +12,14 @@ import { NeedsYouSidebarRow } from "../../needsYou/NeedsYouSidebarRow";
 import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
-import { CheckIcon, FolderPlusIcon, LayersIcon, ServerIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  FolderPlusIcon,
+  LayersIcon,
+  PlusIcon,
+  ServerIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   Fragment,
   useState,
@@ -82,8 +89,14 @@ import {
 import {
   buildTimelineSections,
   compactAge,
+  effectiveTimelineGrouping,
   emptyTimelineSettledSection,
+  firstTimelineRows,
   isTimelineSectionOpen,
+  moveInOrder,
+  timelineProjectExpandKey,
+  timelineProjectSectionId,
+  timelineRowDensity,
   timelineRowState,
   shortTimelineBranchLabel,
   type MatterTimelineNeedsKind,
@@ -95,7 +108,10 @@ import { MatterTip } from "./MatterSidebarParts";
 import {
   useMatterHiddenUsageMeters,
   useMatterInboxProjectFilter,
+  useMatterProjectOrder,
+  useMatterProjectSort,
   useMatterSubagentStepAlign,
+  useMatterTimelineGrouping,
   useMatterTimelineSort,
   useMatterTimelineSubagents,
 } from "./matterSidebarStore";
@@ -162,6 +178,8 @@ import {
 } from "./matterThreadNavigation.logic";
 import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { useTimelineFolds } from "./matterTimelineFolds";
+import { MatterTimelineViewChoices, useTimelineViewLabels } from "./MatterTimelineViewMenu.matter";
+import { useMatterReorderDrag } from "./useMatterReorderDrag";
 import { attachSidebarRowMotion, onTimelineSubRowAnimationEnd } from "./matterSidebarMotion";
 import { useMatterThreadAdvance } from "./useMatterThreadAdvance";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
@@ -184,6 +202,10 @@ const ALL_ACTIVITY = "__all__";
 const NO_ROWS: ReadonlyArray<MatterThreadItem> = [];
 const NO_CHILDREN: ReadonlyArray<MatterChildItem> = [];
 const METER_LIMIT = 5;
+/** A project lists this many rows until it is asked for the rest; other long groups page. */
+const PROJECT_ROWS = 5;
+const GROUP_ROWS = 25;
+const PROJECT_DRAG_TYPE = "application/x-matter-project";
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
   "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, a.mcb-head-link, button.mcb-head-fold";
@@ -274,7 +296,12 @@ export function needsLabel(kind: MatterTimelineNeedsKind, gt: GT, count = 1): st
   }
 }
 
-function sectionLabel(section: MatterTimelineSection, nowMs: number, gt: GT): string {
+function sectionLabel(
+  section: MatterTimelineSection,
+  nowMs: number,
+  gt: GT,
+  groupName: string | null,
+): string {
   switch (section.kind) {
     case "needs":
       return gt`Needs you`;
@@ -301,6 +328,18 @@ function sectionLabel(section: MatterTimelineSection, nowMs: number, gt: GT): st
           : { month: "long", year: "numeric" },
       ).format(month);
     }
+    case "unread":
+      return gt({ context: "sidebar section: finished threads nobody has opened" })`New replies`;
+    case "review":
+      return gt({ context: "sidebar section: threads with an open pull request" })`In review`;
+    case "rest":
+      return gt({ context: "sidebar section: threads that need nothing" })`Everything else`;
+    case "project":
+      return groupName ?? gt`No project`;
+    case "machine":
+      return groupName ?? gt`Unknown machine`;
+    case "all":
+      return gt({ context: "sidebar section: every thread in one list" })`Threads`;
     case "snoozed":
       return gt({ context: "sidebar section" })`Snoozed`;
     case "settled":
@@ -504,14 +543,18 @@ function TimelineRow({
   item,
   density,
   context,
+  projectNamed,
   leaving = false,
 }: {
   model: MatterSidebarModel;
   item: MatterThreadItem;
-  density: MatterTimelineSection["density"];
+  density: "full" | "compact";
   context: TimelineRowContext;
+  /** The row's section is its project, so it leads with its provider and leaves the name out. */
+  projectNamed: boolean;
   leaving?: boolean;
 }) {
+  const projectScoped = context.projectScoped || projectNamed;
   const active = item.key === model.activeThreadKey;
   const holdsActive = context.hiddenActiveParent === item.key;
   const revealKey = leaving ? null : active ? item.key : holdsActive ? model.activeThreadKey : null;
@@ -530,9 +573,9 @@ function TimelineRow({
       revealActiveRow={revealKey === null ? null : context.revealActiveRow}
       jumpLabel={leaving ? undefined : context.jumpLabels?.get(item.key)}
       subagentsRunning={context.subagentCounts.get(item.key) ?? 0}
-      projectScoped={context.projectScoped}
+      projectScoped={projectScoped}
       project={
-        context.projectScoped || item.projectKey === null
+        projectScoped || item.projectKey === null
           ? undefined
           : context.projectByKey.get(item.projectKey)
       }
@@ -562,7 +605,7 @@ function TimelineRowView({
   model: MatterSidebarRowModel;
   nowMs: number;
   item: MatterThreadItem;
-  density: MatterTimelineSection["density"];
+  density: "full" | "compact";
   leaving: boolean;
   active: boolean;
   holdsActive: boolean;
@@ -1186,6 +1229,10 @@ function TimelineSectionList({
         const foldRow = aroundFold !== null && entry.key !== keptKey ? aroundFold : undefined;
         const leaving = entry.phase === "exit" || foldRow === "closing";
         const isFirstFoldRow = foldRow !== undefined && entry.key === firstFoldRowKey;
+        const density = timelineRowDensity(section, entry.item, {
+          nowMs: model.nowMs,
+          sort: context.sort,
+        });
         return (
           <li
             key={entry.key}
@@ -1212,6 +1259,7 @@ function TimelineSectionList({
               foldRow !== undefined || entry.phase === "steady" ? undefined : entry.phase
             }
             data-fold-row={foldRow}
+            data-row-density={section.density === "mixed" ? density : undefined}
             inert={leaving || undefined}
             onAnimationEnd={(event) => {
               if (isFirstFoldRow && event.target === event.currentTarget) {
@@ -1232,7 +1280,8 @@ function TimelineSectionList({
               <TimelineRow
                 model={model}
                 item={entry.item}
-                density={section.density}
+                density={density}
+                projectNamed={section.kind === "project"}
                 context={context}
                 leaving={leaving || inert}
               />
@@ -1246,32 +1295,58 @@ function TimelineSectionList({
   );
 }
 
+type ProjectDrag = ReturnType<ReturnType<typeof useMatterReorderDrag>>;
+
+/** What a project or machine section adds to its header. */
+interface TimelineGroupHeader {
+  readonly name: string | null;
+  readonly icon: ReactNode;
+  /** Its chats waiting under Needs you, which a folded project still shows. */
+  readonly needs: boolean;
+  readonly onNewThread?: () => void;
+  readonly onMenu?: (event: ReactMouseEvent) => void;
+  /** Present while projects are ordered by hand. */
+  readonly drag?: ProjectDrag;
+  readonly onMove?: (step: -1 | 1) => void;
+}
+
 function TimelineSection({
   model,
   section,
+  all = section.items,
   open,
   onToggle,
   context,
+  group = null,
   count: totalCount,
   footer: lastRow,
 }: {
   model: MatterSidebarModel;
+  /** With the rows it lists while open, which may be the first few of `all`. */
   section: MatterTimelineSection;
+  all?: ReadonlyArray<MatterThreadItem>;
   open: boolean;
   onToggle: () => void;
   context: TimelineRowContext;
+  group?: TimelineGroupHeader | null;
   /** The header's count when the section holds more than its local rows. */
   count?: number;
   /** A last row inside the open list, such as Show more. */
   footer?: ReactNode;
 }) {
   const gt = useGT();
-  const label = sectionLabel(section, model.nowMs, gt);
-  const count = totalCount ?? section.items.length;
+  const label = sectionLabel(section, model.nowMs, gt, group?.name ?? null);
+  const count = totalCount ?? all.length;
   const footer = lastRow ?? null;
   const rows = timelineSectionRows(section.items, open, context.openRowKey);
-  const listId = `mlf-section-${section.id}`;
-  const hiddenUnread = !open && section.items.some((item) => item.unread && !rows.includes(item));
+  // A project's key can hold a path, and `aria-controls` splits on spaces.
+  const listId = `mlf-section-${encodeURIComponent(section.id)}`;
+  const hiddenUnread = !open && all.some((item) => item.unread && !rows.includes(item));
+  const hiddenNeeds = !open && group !== null && group.needs;
+  const hiddenWork =
+    !open &&
+    group !== null &&
+    all.some((item) => item.attention === "running" && !rows.includes(item));
   const keptRow =
     context.openRowKey !== null && section.items.some((item) => item.key === context.openRowKey);
   const [fold, setFold] = useState<{
@@ -1327,23 +1402,51 @@ function TimelineSection({
   const bodyOpen = shownRows.length > 0 || shownFooter !== null || open;
 
   return (
-    <section aria-label={label} data-matter-timeline-section={section.id} data-kind={section.kind}>
-      <h3 className="mts-sec mlf-sec" data-kind={section.kind}>
+    <section
+      aria-label={label}
+      data-matter-timeline-section={section.id}
+      data-kind={section.kind}
+      {...group?.drag?.target}
+    >
+      <h3
+        className="mts-sec mlf-sec"
+        data-kind={section.kind}
+        onContextMenu={group?.onMenu}
+        {...group?.drag?.source}
+      >
         {section.foldable ? (
           <button
             type="button"
             className="mts-fold"
-            aria-label={
+            aria-label={[
               hiddenUnread
                 ? gt`${{ label }}, ${{ count }}, has unread threads`
-                : `${label}, ${count}`
-            }
+                : `${label}, ${count}`,
+              ...(hiddenNeeds ? [gt`Needs you`] : []),
+              ...(hiddenWork ? [gt({ context: "a thread's agent is running now" })`Working`] : []),
+            ].join(", ")}
+            aria-keyshortcuts={group?.onMove ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
             aria-expanded={open}
             aria-controls={rows.length > 0 || footer !== null ? listId : undefined}
             onClick={onToggle}
+            onKeyDown={(event) => {
+              const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : null;
+              if (!event.altKey || step === null || !group?.onMove) return;
+              event.preventDefault();
+              group.onMove(step);
+              // The move puts the header back in the page, which drops its focus.
+              const header = event.currentTarget;
+              requestAnimationFrame(() => {
+                header.focus();
+                header.scrollIntoView({ block: "nearest" });
+              });
+            }}
           >
-            <span>{label}</span>
+            {group?.icon}
+            <span className={group === null ? undefined : "mlf-group-name"}>{label}</span>
             <span className="mlf-count">{count}</span>
+            {hiddenNeeds ? <span className="mts-need" aria-hidden /> : null}
+            {hiddenWork ? <SpinnerGlyph className="mts-spin" /> : null}
             {hiddenUnread ? <span className="mts-unread mlf-fold-unread" aria-hidden /> : null}
             <ChevronGlyph className="mts-cr" />
           </button>
@@ -1351,6 +1454,20 @@ function TimelineSection({
           // Only Needs you never folds. Its button holds the count, which takes in more than chats.
           <span>{label}</span>
         )}
+        {group?.onNewThread ? (
+          <button
+            type="button"
+            className="mfs-crew-act mlf-sec-add"
+            aria-label={
+              section.groupKey === null
+                ? gt`New thread without a project`
+                : gt`New thread in ${{ project: label }}`
+            }
+            onClick={group.onNewThread}
+          >
+            <PlusIcon aria-hidden />
+          </button>
+        ) : null}
       </h3>
       {bodyOpen ? (
         <div
@@ -1674,6 +1791,11 @@ export function MatterTimelineSidebar({
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   const [subagentStepAlign] = useMatterSubagentStepAlign();
   const [folds, setFolds] = useTimelineFolds();
+  const [savedGrouping, setGrouping] = useMatterTimelineGrouping();
+  const [projectSort, setProjectSort] = useMatterProjectSort();
+  const [projectOrder, setProjectOrder] = useMatterProjectOrder();
+  const viewLabels = useTimelineViewLabels();
+  const [groupPages, setGroupPages] = useState<ReadonlyMap<string, number>>(new Map());
   const [filter, setFilter] = useState<MatterListFilter>("all");
   const [expandedSubagents, setExpandedSubagents] = useState<ReadonlySet<string>>(new Set());
   const [fallbackReveal] = useState<SidebarRouteReveal>(() => ({
@@ -1705,15 +1827,33 @@ export function MatterTimelineSidebar({
   const needsChildParents = parentsWithNeedsChild(indexChildrenByParent(children));
   const subagents = activeSubagentsByParent(children, showSubagents);
   const subagentCounts = showSubagents ? NO_SUBAGENT_COUNTS : activeSubagentCounts(children);
+  const grouping = effectiveTimelineGrouping(savedGrouping, {
+    projectScoped: projectFilter !== null,
+    machineCount: environments.length,
+  });
   const feed = buildTimelineSections(items, {
     nowMs,
     sort,
     projectFilter,
     filter,
     needsChildParents,
+    grouping,
+    projectSort,
+    projectOrder,
+    pinnedProjects: new Set(
+      projects.flatMap((project) =>
+        project.group.pinned ? [timelineProjectSectionId(project.key)] : [],
+      ),
+    ),
+    machineOrder: environments
+      .toSorted(
+        (left, right) =>
+          Number(right.environmentId === primaryId) - Number(left.environmentId === primaryId),
+      )
+      .map(({ environmentId }) => environmentId),
   });
   const settledSection =
-    feed.find((section) => section.kind === "settled") ?? emptyTimelineSettledSection();
+    feed.find((section) => section.kind === "settled") ?? emptyTimelineSettledSection(grouping);
   const settledOpen = isTimelineSectionOpen(settledSection, folds);
   const settledShelf = useMatterSettledShelf({
     items: settledSection.items,
@@ -1733,14 +1873,26 @@ export function MatterTimelineSidebar({
   const openRowKey = activeChild?.ancestorKey ?? activeThreadKey;
   const openFinishedChild =
     activeChild !== undefined && showSubagents && !activeChildHasRow ? activeChild : null;
+  // What each section draws: a long group its first rows, with what runs or is open always there.
+  const drawnSections = sections.map((section) => {
+    const open = isTimelineSectionOpen(section, folds);
+    if (section.kind === "settled") return { section, open, rows: settledShelf.rows };
+    if (section.density !== "mixed") return { section, open, rows: section.items };
+    const limit =
+      section.kind !== "project"
+        ? (groupPages.get(section.id) ?? GROUP_ROWS)
+        : folds[timelineProjectExpandKey(section.groupKey)] === true
+          ? Number.POSITIVE_INFINITY
+          : PROJECT_ROWS;
+    const rows = firstTimelineRows(
+      section.items,
+      limit,
+      (item) => item.attention === "running" || item.key === openRowKey,
+    );
+    return { section, open, rows };
+  });
   const navigationOrder = matterNavigationOrder(
-    sections.flatMap((section) =>
-      timelineSectionRows(
-        section.kind === "settled" ? settledShelf.rows : section.items,
-        isTimelineSectionOpen(section, folds),
-        openRowKey,
-      ),
-    ),
+    drawnSections.flatMap(({ open, rows }) => timelineSectionRows(rows, open, openRowKey)),
     (row) => [
       ...timelineSubagentRows(subagents.get(row.key) ?? [], {
         expanded: expandedSubagents.has(row.key),
@@ -1795,6 +1947,118 @@ export function MatterTimelineSidebar({
     items.find((item) => item.key === activeThreadKey)?.projectKey ??
     activeChild?.projectKey ??
     null;
+  const drawnProjects = sections.flatMap((section) =>
+    section.kind === "project" ? [section.id] : [],
+  );
+  const chooseProjectSort = (next: typeof projectSort) => {
+    // By hand starts from the order on screen, so choosing it moves nothing.
+    if (next === "manual" && projectOrder.length === 0) setProjectOrder(drawnProjects);
+    setProjectSort(next);
+  };
+  const moveProject = (moved: string, target: string, edge: "before" | "after") =>
+    setProjectOrder(moveInOrder(projectOrder, drawnProjects, moved, target, edge));
+  const projectDrag = useMatterReorderDrag(PROJECT_DRAG_TYPE, moveProject);
+  const groupHeader = (section: MatterTimelineSection): TimelineGroupHeader | null => {
+    if (section.kind === "machine") {
+      const machine = environments.find((entry) => entry.environmentId === section.groupKey);
+      return {
+        name: machine?.label ?? null,
+        icon: (
+          <EnvironmentMachineIcon
+            aria-hidden
+            kind={
+              (machine === undefined ? undefined : machines.get(machine.environmentId)) ?? "server"
+            }
+            className="mlf-group-icon"
+          />
+        ),
+        needs: needsRows.some((item) => item.ref.environmentId === section.groupKey),
+      };
+    }
+    if (section.kind !== "project") return null;
+    const key = section.groupKey;
+    const project = key === null ? undefined : rowContext.projectByKey.get(key);
+    const byHand = projectSort === "manual" && drawnProjects.length > 1;
+    const name = project?.name ?? section.items[0]?.projectName ?? null;
+    // Folders of one name on two machines are two projects, so their headers say which.
+    const machine =
+      name !== null && projects.some((other) => other.key !== key && other.name === name)
+        ? environments.find((entry) => entry.environmentId === project?.group.environmentId)?.label
+        : undefined;
+    return {
+      name: machine === undefined ? name : `${name} · ${machine}`,
+      icon:
+        project === undefined ? (
+          <LayersIcon aria-hidden className="mlf-group-icon" />
+        ) : (
+          <ProjectFavicon project={project.group} className="mlf-group-icon" />
+        ),
+      needs: needsRows.some((item) => item.projectKey === key),
+      onNewThread: () => (key === null ? actions.newScratchThread() : actions.newThread(key)),
+      ...(key === null
+        ? {}
+        : {
+            onMenu: (event: ReactMouseEvent) => {
+              event.preventDefault();
+              actions.openProjectMenu(key, menuAnchorOf(event));
+            },
+          }),
+      ...(byHand
+        ? {
+            drag: projectDrag(section.id, true),
+            onMove: (step: -1 | 1) => {
+              const target = drawnProjects[drawnProjects.indexOf(section.id) + step];
+              if (target !== undefined) {
+                moveProject(section.id, target, step === 1 ? "after" : "before");
+              }
+            },
+          }
+        : {}),
+    };
+  };
+  const groupFooter = ({ section, rows }: (typeof drawnSections)[number]): ReactNode => {
+    if (section.density !== "mixed") return null;
+    const hidden = section.items.length - rows.length;
+    const project = section.kind === "project";
+    const expandKey = timelineProjectExpandKey(section.groupKey);
+    const expanded = project && folds[expandKey] === true && section.items.length > PROJECT_ROWS;
+    if (hidden === 0 && !expanded) return null;
+    const next = Math.min(hidden, GROUP_ROWS);
+    return (
+      <li>
+        <button
+          type="button"
+          className="mlf-show-more"
+          aria-expanded={project ? expanded : undefined}
+          onClick={() =>
+            project
+              ? setFolds((current) => ({ ...current, [expandKey]: !expanded }))
+              : setGroupPages((current) =>
+                  new Map(current).set(
+                    section.id,
+                    (current.get(section.id) ?? GROUP_ROWS) + GROUP_ROWS,
+                  ),
+                )
+          }
+        >
+          <ChevronDownGlyph aria-hidden />
+          <span>
+            {expanded
+              ? gt`Show fewer`
+              : project
+                ? gt`${{ count: hidden }} more`
+                : gt`${plural(
+                    { count: next },
+                    {
+                      one: part`Show ${{ count: next }} more`,
+                      other: part`Show ${{ count: next }} more`,
+                    },
+                  )}`}
+          </span>
+        </button>
+      </li>
+    );
+  };
   const quiet = useMatterQuietSidebar();
   const [startedQuiet] = useState(quiet);
   const nothingYet = quiet && sections.length === 0 && filter === "all" && !filteredEnvironments;
@@ -1964,30 +2228,29 @@ export function MatterTimelineSidebar({
             <MenuPrimitive.Trigger
               className="mts-so"
               aria-label={
-                sort === "created" ? gt`View options: sorted by created` : gt`View options`
+                sort === "created"
+                  ? gt`View options: sorted by created`
+                  : sort === "name"
+                    ? gt`View options: sorted by name`
+                    : gt`View options`
               }
               data-sort={sort}
             >
               <SortGlyph />
-              {sort === "created" ? <span className="mts-so-lab">{gt`Created`}</span> : null}
+              {sort !== "updated" ? (
+                <span className="mts-so-lab">{viewLabels.sort[sort]}</span>
+              ) : null}
             </MenuPrimitive.Trigger>
           </MatterTip>
           <MatterMenuPopup align="end">
-            <MenuPrimitive.Group>
-              <MenuPrimitive.GroupLabel className="mk-menu-label">
-                {gt({ context: "heading over the ways to order the thread list" })`Sort`}
-              </MenuPrimitive.GroupLabel>
-              <MenuPrimitive.RadioGroup
-                value={sort}
-                onValueChange={(value: MatterTimelineSort) => setSort(value)}
-              >
-                <MatterMenuRadioItem value="updated" label={gt`Last update`} />
-                <MatterMenuRadioItem
-                  value="created"
-                  label={gt({ context: "sort threads by when they were created" })`Created`}
-                />
-              </MenuPrimitive.RadioGroup>
-            </MenuPrimitive.Group>
+            <MatterTimelineViewChoices
+              grouping={savedGrouping}
+              onGrouping={setGrouping}
+              sort={sort}
+              onSort={setSort}
+              projectSort={projectSort}
+              onProjectSort={chooseProjectSort}
+            />
             <MenuPrimitive.Separator className="mk-menu-sep" />
             <MenuPrimitive.Group>
               <MenuPrimitive.GroupLabel className="mk-menu-label">
@@ -2066,18 +2329,21 @@ export function MatterTimelineSidebar({
             <ChevronGlyph className="mts-cr" aria-hidden />
           </button>
         ) : null}
-        {sections.map((section) => {
-          const open = isTimelineSectionOpen(section, folds);
+        {drawnSections.map((drawn) => {
+          const { section, open, rows } = drawn;
           const settled = section.kind === "settled";
-          const scopeKey = `${projectFilter ?? ""}:${filter}:${sort}`;
+          const scopeKey = `${projectFilter ?? ""}:${filter}:${sort}:${grouping}`;
           return (
             <TimelineSection
               key={`${section.id}:${scopeKey}`}
               model={model}
-              section={settled ? { ...section, items: settledShelf.rows } : section}
+              section={rows === section.items ? section : { ...section, items: rows }}
+              all={settled ? rows : section.items}
               open={open}
-              onToggle={() => setFolds((current) => ({ ...current, [section.id]: !open }))}
+              onToggle={() => setFolds((current) => ({ ...current, [section.foldKey]: !open }))}
               context={rowContext}
+              group={groupHeader(section)}
+              footer={groupFooter(drawn)}
               {...(settled
                 ? {
                     count: settledShelf.total,

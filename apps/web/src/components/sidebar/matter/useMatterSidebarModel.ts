@@ -92,6 +92,8 @@ export type MatterSidebarMenu =
 export interface MatterSidebarActions {
   readonly openThread: (item: MatterThreadItem) => void;
   readonly newThread: (projectKey: string | null) => void;
+  /** A thread outside every project. */
+  readonly newScratchThread: () => void;
   readonly openThreadMenu: (item: MatterThreadItem, anchor: MatterMenuAnchor) => void;
   readonly openProjectMenu: (projectKey: string, anchor: MatterMenuAnchor) => void;
   readonly closeMenu: () => void;
@@ -374,14 +376,20 @@ export function useMatterSidebarModel({
     });
   });
 
+  const newScratchThread = useStableCallback(() => {
+    closeMobile();
+    const scratchId = scratch.scratchEnvironmentId(null);
+    if (scratchId !== null) void scratch.startScratchThread(scratchId);
+    else openCommandPalette({ open: "new-thread-in" });
+  });
+
   const newThread = useStableCallback((projectKey: string | null) => {
     closeMobile();
     const project = projects.find((candidate) => candidate.key === projectKey);
     const projectRef = project?.group.memberProjectRefs[0];
     if (projectRef === undefined) {
       // With no project to pick, the picker would offer only "No project".
-      const scratchId = quiet ? scratch.scratchEnvironmentId(null) : null;
-      if (scratchId !== null) void scratch.startScratchThread(scratchId);
+      if (quiet) newScratchThread();
       else openCommandPalette({ open: "new-thread-in" });
       return;
     }
@@ -504,6 +512,7 @@ export function useMatterSidebarModel({
     actions: {
       openThread,
       newThread,
+      newScratchThread,
       openThreadMenu,
       openProjectMenu,
       closeMenu: () => setMenu(null),

@@ -1,3 +1,7 @@
+import {
+  MATTER_PROJECT_SORTS,
+  MATTER_TIMELINE_SORTS,
+} from "@t3tools/client-runtime/matter/timeline-feed";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
 
@@ -6,6 +10,7 @@ import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingResetButton, SettingsRow } from "../../settings/settingsLayout";
 import { useSearchableSetting } from "../../settings/settingsSearch";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Switch } from "../../ui/switch";
 import { Checkbox } from "../../ui/checkbox";
 import { MatterProviderMark } from "./MatterRailParts";
@@ -13,9 +18,127 @@ import { pickUsageMeters } from "./matterFinalSidebar.logic";
 import {
   DEFAULT_MATTER_TIMELINE_SUBAGENTS,
   useMatterHiddenUsageMeters,
+  useMatterProjectSort,
   useMatterSubagentStepAlign,
+  useMatterTimelineGrouping,
+  useMatterTimelineSort,
   useMatterTimelineSubagents,
 } from "./matterSidebarStore";
+import { useTimelineGroupings, useTimelineViewLabels } from "./MatterTimelineViewMenu.matter";
+
+function ChoiceSelect<T extends string>({
+  label,
+  value,
+  options,
+  labels,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<T>;
+  labels: Readonly<Record<T, string>>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => next !== null && onChange(next)}>
+      <SelectTrigger size="sm" className="w-full sm:w-auto" aria-label={label}>
+        <SelectValue>{labels[value]}</SelectValue>
+      </SelectTrigger>
+      <SelectPopup align="end" alignItemWithTrigger={false}>
+        {options.map((option) => (
+          <SelectItem hideIndicator key={option} value={option}>
+            {labels[option]}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  );
+}
+
+/** The sidebar's view menu, as settings. */
+function TimelineViewSettings() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const labels = useTimelineViewLabels();
+  const [grouping, setGrouping] = useMatterTimelineGrouping();
+  const [sort, setSort] = useMatterTimelineSort();
+  const [projectSort, setProjectSort] = useMatterProjectSort();
+  return (
+    <>
+      <SettingsRow
+        {...searchableSetting("matter-timeline-grouping")}
+        description={gt`Threads that need you and pinned threads stay on top in every grouping.`}
+        devicePreference
+        resetAction={
+          grouping === "activity" ? null : (
+            <SettingResetButton
+              ariaLabel={gt`Reset thread grouping to default`}
+              onClick={() => setGrouping("activity")}
+            />
+          )
+        }
+        control={
+          <ChoiceSelect
+            label={gt`Group threads by`}
+            value={grouping}
+            options={useTimelineGroupings(grouping)}
+            labels={labels.grouping}
+            onChange={setGrouping}
+          />
+        }
+      />
+      {grouping === "project" ? (
+        <SettingsRow
+          {...searchableSetting("matter-timeline-project-sort")}
+          description={
+            projectSort === "manual"
+              ? gt`Drag a project's header in the sidebar, or focus it and press Option or Alt with the up and down arrows.`
+              : gt`Order of the project sections in the sidebar.`
+          }
+          devicePreference
+          resetAction={
+            projectSort === "recent" ? null : (
+              <SettingResetButton
+                ariaLabel={gt`Reset project section order to default`}
+                onClick={() => setProjectSort("recent")}
+              />
+            )
+          }
+          control={
+            <ChoiceSelect
+              label={gt`Order projects by`}
+              value={projectSort}
+              options={MATTER_PROJECT_SORTS}
+              labels={labels.projectSort}
+              onChange={setProjectSort}
+            />
+          }
+        />
+      ) : null}
+      <SettingsRow
+        {...searchableSetting("matter-timeline-sort")}
+        devicePreference
+        resetAction={
+          sort === "updated" ? null : (
+            <SettingResetButton
+              ariaLabel={gt`Reset thread order to default`}
+              onClick={() => setSort("updated")}
+            />
+          )
+        }
+        control={
+          <ChoiceSelect
+            label={gt`Sort threads by`}
+            value={sort}
+            options={MATTER_TIMELINE_SORTS}
+            labels={labels.sort}
+            onChange={setSort}
+          />
+        }
+      />
+    </>
+  );
+}
 
 /** Settings → Sidebar rows for the Timeline sidebar; saved on this device. */
 export function MatterSidebarSettings() {
@@ -25,6 +148,7 @@ export function MatterSidebarSettings() {
   const [align, setAlign] = useMatterSubagentStepAlign();
   return (
     <>
+      <TimelineViewSettings />
       <SettingsRow
         {...searchableSetting("matter-timeline-subagents")}
         description={gt`Nest a thread's running subagents under it. Each one leaves the list when it finishes.`}

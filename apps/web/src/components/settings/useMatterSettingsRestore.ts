@@ -57,7 +57,11 @@ import {
 import {
   DEFAULT_MATTER_TIMELINE_SUBAGENTS,
   useMatterHiddenUsageMeters,
+  useMatterProjectOrder,
+  useMatterProjectSort,
   useMatterSubagentStepAlign,
+  useMatterTimelineGrouping,
+  useMatterTimelineSort,
   useMatterTimelineSubagents,
 } from "../sidebar/matter/matterSidebarStore";
 import { DEFAULT_MATTER_APP_ICON } from "./MatterAppIconSetting";
@@ -117,6 +121,10 @@ export function useMatterSettingsRestore() {
   const [statusBar, setStatusBar] = useMatterStatusBarSetting();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   const [subagentStepAlign, setSubagentStepAlign] = useMatterSubagentStepAlign();
+  const [grouping, setGrouping] = useMatterTimelineGrouping();
+  const [threadSort, setThreadSort] = useMatterTimelineSort();
+  const [projectSort, setProjectSort] = useMatterProjectSort();
+  const [projectOrder, setProjectOrder] = useMatterProjectOrder();
   const [hiddenUsageMeters, setHiddenUsageMeters] = useMatterHiddenUsageMeters();
   const [scrollToNewMessages, setScrollToNewMessages] = useScrollToNewMessagesSetting();
   const [planAutoApprove, setPlanAutoApprove] = useMatterPlanAutoApproveSetting();
@@ -197,6 +205,16 @@ export function useMatterSettingsRestore() {
       gt`Status bar`,
       () => setStatusBar(DEFAULT_MATTER_STATUS_BAR),
     ],
+    [grouping !== "activity", gt`Group threads by`, () => setGrouping("activity")],
+    [
+      projectSort !== "recent" || projectOrder.length > 0,
+      gt`Order projects by`,
+      () => {
+        setProjectSort("recent");
+        setProjectOrder([]);
+      },
+    ],
+    [threadSort !== "updated", gt`Sort threads by`, () => setThreadSort("updated")],
     [
       showSubagents !== DEFAULT_MATTER_TIMELINE_SUBAGENTS,
       gt`Show active subagents`,
