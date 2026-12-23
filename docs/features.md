@@ -71,6 +71,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 
 - Turn on **Settings → Threads → Suggest next prompt** and the empty composer suggests your likely next message after each turn. Press `Tab` or `→` to use it.
 - Send a follow-up while Claude is working and you get a quick answer from the conversation so far. The work carries on and your message still goes through.
+- While you dictate, light rises in the composer with your voice. **Settings → Appearance → Dictation glow** switches it to a dithered look or off.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.

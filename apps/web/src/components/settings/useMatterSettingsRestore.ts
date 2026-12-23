@@ -23,6 +23,10 @@ import {
   DEFAULT_MATTER_COMPOSER_APPEARANCE,
   useMatterComposerAppearance,
 } from "../../matterComposerAppearance";
+import {
+  DEFAULT_MATTER_DICTATION_GLOW,
+  useMatterDictationGlowSetting,
+} from "../../matterDictationGlow";
 import { DEFAULT_MATTER_GOOEY_VOICE, useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
 import {
   DEFAULT_MATTER_NOTIFICATION_SOUNDS,
@@ -104,6 +108,7 @@ export function useMatterSettingsRestore() {
   const [streamAnimation, setStreamAnimation] = useMatterStreamAnimationSetting();
   const [chatMinimap, setChatMinimap] = useMatterChatMinimapSetting();
   const [accountMark, setAccountMark] = useMatterAccountMarkSetting();
+  const [dictationGlow, setDictationGlow] = useMatterDictationGlowSetting();
   const [gooeyVoice, setGooeyVoice] = useMatterGooeyVoiceSetting();
   const [threadRibbon, setThreadRibbon] = useMatterThreadRibbonSetting();
   const [statusBar, setStatusBar] = useMatterStatusBarSetting();
@@ -165,6 +170,11 @@ export function useMatterSettingsRestore() {
       accountMark !== DEFAULT_MATTER_ACCOUNT_MARK,
       gt`Account mark`,
       () => setAccountMark(DEFAULT_MATTER_ACCOUNT_MARK),
+    ],
+    [
+      dictationGlow !== DEFAULT_MATTER_DICTATION_GLOW,
+      gt`Dictation glow`,
+      () => setDictationGlow(DEFAULT_MATTER_DICTATION_GLOW),
     ],
     [
       gooeyVoice !== DEFAULT_MATTER_GOOEY_VOICE,
