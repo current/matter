@@ -8,7 +8,6 @@ final class Actions: @unchecked Sendable {
   private let catalog: () -> AppCatalog
   private var volumeScript: NSAppleScript?
   private static let clipboardLimit = 2_000
-  private static let hushTimeoutSeconds = 5.0
 
   init(writer: Writer, catalog: @escaping () -> AppCatalog) {
     self.writer = writer
@@ -42,9 +41,6 @@ final class Actions: @unchecked Sendable {
       DispatchQueue.main.async { self.setVolume((action["level"] as? NSNumber)?.doubleValue, done) }
     case "media": DispatchQueue.main.async { self.media(target, done) }
     case "clipboard_read": DispatchQueue.main.async { self.readClipboard(done) }
-    case "hush":
-      let args = (action["args"] as? [Any])?.compactMap { $0 as? String } ?? []
-      DispatchQueue.global(qos: .userInitiated).async { self.hush(args, done) }
     default: done(false, "unknown action \(kind)")
     }
   }
@@ -72,9 +68,8 @@ final class Actions: @unchecked Sendable {
   }
 
   private func openURL(_ text: String, _ done: @Sendable (Bool, String) -> Void) {
-    guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-      ["http", "https", "mailto"].contains(scheme)
-    else { return done(false, "refused to open \(text): only http, https and mailto URLs") }
+    guard let url = URL(string: text), url.scheme?.lowercased() == "https"
+    else { return done(false, "refused to open \(text): only https URLs") }
     done(NSWorkspace.shared.open(url), "opened \(text)")
   }
 
@@ -118,67 +113,5 @@ final class Actions: @unchecked Sendable {
     }
     guard let text = NSPasteboard.general.string(forType: .string) else { return done(true, "") }
     done(true, String(text.prefix(Actions.clipboardLimit)))
-  }
-
-  private func hush(_ args: [String], _ done: @escaping @Sendable (Bool, String) -> Void) {
-    let local = NSHomeDirectory() + "/.local/bin/hush"
-    let path =
-      FileManager.default.isExecutableFile(atPath: local)
-      ? local
-      : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map { "\($0)/hush" }.first {
-        FileManager.default.isExecutableFile(atPath: $0)
-      }
-    guard let path else { return done(false, "hush is not installed") }
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: path)
-    process.arguments = args
-    // Never let the child inherit the protocol pipe on stdin.
-    process.standardInput = FileHandle.nullDevice
-    let stdout = Pipe()
-    let stderr = Pipe()
-    process.standardOutput = stdout
-    process.standardError = stderr
-    let exited = DispatchSemaphore(value: 0)
-    process.terminationHandler = { _ in exited.signal() }
-    let output = PipeCollector(stdout.fileHandleForReading)
-    let errors = PipeCollector(stderr.fileHandleForReading)
-    do { try process.run() } catch { return done(false, "hush failed to start: \(error.localizedDescription)") }
-    if exited.wait(timeout: .now() + Actions.hushTimeoutSeconds) == .timedOut {
-      process.terminate()
-      if exited.wait(timeout: .now() + 0.5) == .timedOut { kill(process.processIdentifier, SIGKILL) }
-      return done(false, "hush timed out after 5 s")
-    }
-    let text = output.text(waitMs: 200).trimmingCharacters(in: .whitespacesAndNewlines)
-    if process.terminationStatus != 0 {
-      let message = errors.text(waitMs: 200).trimmingCharacters(in: .whitespacesAndNewlines)
-      return done(false, String("hush exited \(process.terminationStatus): \(message.isEmpty ? text : message)".prefix(Actions.clipboardLimit)))
-    }
-    done(true, String(text.prefix(Actions.clipboardLimit)))
-  }
-}
-
-/// Drains a pipe on a background queue so a chatty child never blocks on a full pipe.
-private final class PipeCollector: @unchecked Sendable {
-  private let lock = NSLock()
-  private var data = Data()
-  private let finished = DispatchSemaphore(value: 0)
-  private static let limit = 64 * 1024
-
-  init(_ handle: FileHandle) {
-    DispatchQueue.global(qos: .utility).async { [self] in
-      while true {
-        let chunk = handle.availableData
-        if chunk.isEmpty { break }
-        lock.withLock {
-          if data.count < PipeCollector.limit { data.append(chunk.prefix(PipeCollector.limit - data.count)) }
-        }
-      }
-      finished.signal()
-    }
-  }
-
-  func text(waitMs: Int) -> String {
-    _ = finished.wait(timeout: .now() + .milliseconds(waitMs))
-    return lock.withLock { String(decoding: data, as: UTF8.self) }
   }
 }

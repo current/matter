@@ -186,13 +186,6 @@ async function testLive() {
   );
   await action(
     helper,
-    "hush --version",
-    { kind: "hush", args: ["--version"] },
-    (r) => r.ok && /hush/i.test(r.summary),
-    (r) => r.summary,
-  );
-  await action(
-    helper,
     "open_url refuses file://",
     { kind: "open_url", target: "file:///etc/passwd" },
     (r) => !r.ok,
