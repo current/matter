@@ -30,6 +30,7 @@ import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
 
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
+import { withLinkedChatsWarning } from "../home/linkedChatsWarning.ts";
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { environmentPresentations, environmentShell } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -180,8 +181,11 @@ async function runThreadAction(
 async function confirmDelete(thread: EnvironmentThreadShell): Promise<boolean> {
   const confirmed = await confirmAlert({
     title: mNow(msg("Delete thread?")),
-    message: mNow(
-      msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
+    message: await withLinkedChatsWarning(
+      [thread],
+      mNow(
+        msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
+      ),
     ),
     confirmTitle: mNow(msg({ context: "verb, confirms deleting a thread" })`Delete`),
     destructive: true,

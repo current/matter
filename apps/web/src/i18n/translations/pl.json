@@ -32639,5 +32639,7 @@
     "Ten link otworzą tylko osoby, które mają dostęp do ",
     ["host"],
     ". Obejmuje przyszłe zmiany, dopóki nie wygaśnie lub go nie unieważnisz."
-  ]
+  ],
+  "06dd806e8fc554a7": "Linki udostępnione z tego wątku przestaną działać.",
+  "b8c1c46defe7d7d1": "Linki udostępnione z tych wątków przestaną działać."
 }

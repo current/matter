@@ -40,6 +40,7 @@ import {
   threadEnvironment,
 } from "../../state/threads.ts";
 import { alert, chooseOption, confirm, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
+import { withLinkedChatsWarning } from "./linkedChatsWarning.ts";
 import { showThreadUndoNotice } from "./threadUndoNotice.ts";
 
 // apps/mobile's useThreadListActions, as plain functions: Nitro's list rows call them from
@@ -351,8 +352,11 @@ export async function confirmDeleteThread(thread: Thread) {
   if (!checkPermission(live, m(ACTION_FAILURE_TITLES.delete))) return false;
   const confirmed = await confirm({
     title: m(msg("Delete thread?")),
-    message: m(
-      msg`“${{ title: live.title }}” will be permanently deleted, including its terminal history.`,
+    message: await withLinkedChatsWarning(
+      [live],
+      m(
+        msg`“${{ title: live.title }}” will be permanently deleted, including its terminal history.`,
+      ),
     ),
     confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
     destructive: true,
@@ -1565,7 +1569,8 @@ export async function confirmDeleteThreads(
                 },
               )}`,
             ),
-      message:
+      message: await withLinkedChatsWarning(
+        targets,
         only !== null
           ? m(
               msg`“${{ title: only.title }}” will be permanently deleted, including its terminal history.`,
@@ -1579,6 +1584,7 @@ export async function confirmDeleteThreads(
                 },
               )}`,
             ),
+      ),
       confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
       destructive: true,
     });

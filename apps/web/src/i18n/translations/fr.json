@@ -31017,5 +31017,7 @@
     "Seules les personnes qui peuvent joindre ",
     ["host"],
     " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."
-  ]
+  ],
+  "06dd806e8fc554a7": "Les liens que vous avez partagés depuis ce fil cesseront de fonctionner.",
+  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner."
 }

@@ -30432,5 +30432,7 @@
     "Only people who can reach ",
     ["host"],
     " can open this link. It includes future edits until it expires or you revoke it."
-  ]
+  ],
+  "06dd806e8fc554a7": "Links you shared from this thread will stop working.",
+  "b8c1c46defe7d7d1": "Links you shared from these threads will stop working."
 }

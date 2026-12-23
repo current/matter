@@ -354,3 +354,52 @@ it.effect(
       expect(published?.body.csp).toContain("style-src 'sha256-");
     }).pipe(Effect.provide(services)),
 );
+
+it.effect("takes a deleted chat's pages down, including a page its subagent shared", () =>
+  Effect.gen(function* () {
+    const { fetch, calls } = yield* endpoint;
+    const sql = yield* SqlClient.SqlClient;
+    const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+    const shares = yield* ChatShares.MatterChatArtifactShares;
+    const thread = (id: string, payload: object) =>
+      sql`INSERT INTO orchestration_v2_projection_threads (thread_id,project_id,title,default_provider,
+        provider_instance_id,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
+        VALUES(${id},'p','t','codex','codex','full-access','default','','',${JSON.stringify(payload)})`;
+    yield* thread("chat", {});
+    yield* thread("child", {
+      lineage: { parentThreadId: "chat", relationshipToParent: "subagent" },
+    });
+    yield* thread("kept", {});
+    yield* thread("guest", { guestShare: { id: "one", expiresAt: null } });
+    yield* thread("ended", { guestShare: { id: "two", expiresAt: "1969-01-01T00:00:00.000Z" } });
+    const share = (threadId: string, slug: string) =>
+      artifacts
+        .create(threadId, first)
+        .pipe(
+          Effect.flatMap(({ id }) => shares.create(threadId, id, { expectedVersion: 1, slug })),
+        );
+    yield* share("chat", "gone");
+    yield* share("child", "gone-too");
+    yield* share("kept", "kept");
+    expect(new Set(yield* shares.linkedChats())).toEqual(
+      new Set(["chat", "child", "kept", "guest"]),
+    );
+
+    yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at='now' WHERE thread_id='chat'`;
+    for (const slug of ["gone", "gone-too"])
+      expect(yield* Effect.flip(shares.resolve(slug, true))).toMatchObject({ reason: "not_found" });
+    expect(yield* shares.resolve("kept", true)).toMatchObject({ title: "Report" });
+
+    fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    yield* Effect.flip(shares.revokeDeletedChats());
+    yield* shares.revokeDeletedChats();
+    expect(calls().at(-1)).toMatchObject({
+      method: "DELETE",
+      body: { keys: ["slug/gone", "slug/gone-too"] },
+    });
+    const sent = calls().length;
+    yield* shares.revokeDeletedChats();
+    expect(calls()).toHaveLength(sent);
+    expect(new Set(yield* shares.linkedChats())).toEqual(new Set(["kept", "guest"]));
+  }).pipe(Effect.provide(services)),
+);

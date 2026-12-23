@@ -30888,5 +30888,7 @@
     "Só quem consegue acessar ",
     ["host"],
     " pode abrir este link. Ele inclui edições futuras até expirar ou você revogá-lo."
-  ]
+  ],
+  "06dd806e8fc554a7": "Os links que você compartilhou desta thread deixarão de funcionar.",
+  "b8c1c46defe7d7d1": "Os links que você compartilhou destas threads deixarão de funcionar."
 }

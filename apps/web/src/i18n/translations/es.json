@@ -30920,5 +30920,7 @@
     "Solo quienes puedan acceder a ",
     ["host"],
     " pueden abrir este enlace. Incluye los cambios futuros hasta que caduque o lo revoques."
-  ]
+  ],
+  "06dd806e8fc554a7": "Los enlaces que compartiste desde este hilo dejarán de funcionar.",
+  "b8c1c46defe7d7d1": "Los enlaces que compartiste desde estos hilos dejarán de funcionar."
 }

@@ -30971,5 +30971,7 @@
     "Nur wer ",
     ["host"],
     " erreichen kann, kann diesen Link öffnen. Er enthält auch künftige Änderungen, bis er abläuft oder du ihn widerrufst."
-  ]
+  ],
+  "06dd806e8fc554a7": "Links, die du aus diesem Thread geteilt hast, funktionieren dann nicht mehr.",
+  "b8c1c46defe7d7d1": "Links, die du aus diesen Threads geteilt hast, funktionieren dann nicht mehr."
 }
