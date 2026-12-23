@@ -37,7 +37,7 @@ import { useLayoutMargin } from "../ui/tokens";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
-import { useBarInset } from "../../../../components/ui/useBarInset";
+import { useChatBarInset } from "./useChatBarInset";
 import { RAIL_BLEED } from "../navigation/PageSlideLayout";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
 import { useHomeNavigation } from "../navigation/homeNavigation";
@@ -90,7 +90,7 @@ export function RailChatTitle(props: {
   const hidden = useSharedValue(false);
   const travel = useSharedValue(0);
   const margin = useLayoutMargin();
-  const top = railTitleTop(useBarInset());
+  const top = railTitleTop(useChatBarInset());
   const split = use(ShellChromeContext)?.sidebarFold != null;
   const slide = use(PageContentWidthContext);
   // Keep the title's layout origin fixed through React commits, including rapid reversals.
@@ -209,7 +209,7 @@ export function ChatHeaderEdge(props: {
 }) {
   const ground = useChatGround();
   const appearance = useColorScheme() === "dark" ? "dark" : "light";
-  const bar = useBarInset();
+  const bar = useChatBarInset();
   const slide = use(PageContentWidthContext);
   const totalHeight = resolveChatHeaderEdgeHeight(props.height ?? bar);
   if (totalHeight <= 0) return null;

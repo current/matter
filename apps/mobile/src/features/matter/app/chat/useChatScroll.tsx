@@ -32,6 +32,7 @@ import Animated, {
   type AnimatedRef,
   type SharedValue,
 } from "react-native-reanimated";
+import { endAnchorMove, NO_END_ANCHOR_MOVE } from "./chatEndAnchor";
 import type { ChatEndState } from "./ChatMotionHeight";
 import { useMatterMotion } from "./chatMotion";
 import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
@@ -50,10 +51,76 @@ const CHAT_SCROLL_EDGES = {
 
 export const ChatScrollRefContext = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
 
+/** Which child UIKit holds still in the commit that moves it: the end, or the first row in view. */
+export type NativeAnchorPlace = "end" | "first" | null;
+export const NativeAnchorContext = createContext<{
+  readonly place: SharedValue<NativeAnchorPlace>;
+  /** Whether the list holds its end by now: `place` reaches it through React. */
+  readonly holdsEnd: SharedValue<boolean>;
+  /** The index of `EndAnchor` among the list's children. */
+  readonly end: number;
+  /** The newest message, unless it steered the running turn: the lift carries it up from the composer. */
+  readonly sent: string | null;
+} | null>(null);
+
+/** How many frames of the rows' shutting a change of anchor may take to reach UIKit. */
+const NATIVE_ANCHOR_LEAD = 4;
+
+/**
+ * The child UIKit holds while the chat rests at its end. A message about to rise joins behind the
+ * composer, so the commit that brings one replaces this view: React Native then moves nothing.
+ * Dropping the prop for that commit would leave it the old view's place to correct from later.
+ */
+export function EndAnchor() {
+  const sent = use(NativeAnchorContext)?.sent ?? null;
+  const [risen, setRisen] = useState(sent);
+  if (sent !== null && sent !== risen) setRisen(sent);
+  return <View key={risen} collapsable={false} style={{ height: 0 }} />;
+}
+
+/**
+ * The scroll controller hears of a commit a frame after it shows, so a chat resting at its end
+ * would hop by whatever the rows above it lost in that frame.
+ */
+function useNativeAnchor() {
+  const anchor = use(NativeAnchorContext);
+  const place = anchor?.place;
+  const sent = anchor?.sent ?? null;
+  const [held, setHeld] = useState<{ place: NativeAnchorPlace; sent: string | null }>({
+    place: "first",
+    sent,
+  });
+  const placed = useSharedValue(sent);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the UI thread's controller places the anchor again once it has seen the new message
+  useLayoutEffect(() => {
+    if (!place || sent === null) return;
+    runOnUI(() => {
+      "worklet";
+      if (placed.get() === sent) return;
+      placed.set(sent);
+      place.set(null);
+    })();
+  }, [place, placed, sent]);
+  useAnimatedReaction(
+    () => place?.get() ?? null,
+    (next, before) => {
+      if (next !== null && next !== before) runOnJS(setHeld)({ place: next, sent: placed.get() });
+    },
+  );
+  const atEnd = held.place === "end" && (sent === null || held.sent === sent);
+  const holdsEnd = anchor?.holdsEnd;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread's controller what the list was handed
+  useLayoutEffect(() => {
+    holdsEnd?.set(atEnd);
+  }, [holdsEnd, atEnd]);
+  return anchor ? { minIndexForVisible: atEnd ? anchor.end : 1 } : undefined;
+}
+
 // UIKit takes a tap on the chat's title for one on the status bar, and the top of the loaded history
 // is nowhere a reader wants to go: it would only lose their place.
 function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   const own = use(ChatScrollRefContext);
+  const anchor = useNativeAnchor();
   const attach = (node: Animated.ScrollView | null) => {
     if (typeof ref === "function") ref(node);
     else if (ref) ref.current = node;
@@ -61,7 +128,12 @@ function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated
   };
   return (
     <NativeScrollViewMarker style={{ flex: 1 }} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
-      <Animated.ScrollView ref={attach} scrollsToTop={false} {...props} />
+      <Animated.ScrollView
+        ref={attach}
+        scrollsToTop={false}
+        maintainVisibleContentPosition={anchor}
+        {...props}
+      />
     </NativeScrollViewMarker>
   );
 }
@@ -70,6 +142,14 @@ function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated
 export const CHAT_SCROLL_VIEW = ChatScrollView as NonNullable<
   KeyboardChatScrollViewProps["ScrollViewComponent"]
 >;
+
+/** How long an opening list waits for its first offset before it shows anyway. */
+const LANDING_FRAMES = 10;
+/** How long after its page an opening list may land and still read as part of it. */
+const SEEN_EMPTY_MS = 150;
+/** Words that miss that show at once, faint, and take this long to reach full ink. */
+const LATE_INK = 0.4;
+const LATE_INK_MS = 120;
 
 type Anchor = { key: string; top: number };
 type Memory = { state: ChatScrollState; rows: ScrollRows; anchor: Anchor | null };
@@ -156,6 +236,10 @@ export function useChatScroll(options: {
   const marker = useAnimatedRef<View>();
   const spacer = useAnimatedRef<View>();
   const pending = useSharedValue<ChatScrollEvent>("layout");
+  const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
+  const nativeAnchor = useSharedValue<NativeAnchorPlace>("first");
+  const holdsEnd = useSharedValue(false);
+  const doubted = useSharedValue(false);
   const unread = useSharedValue<string | null>(null);
   const tick = useSharedValue(0);
   const resume = useSharedValue(0);
@@ -165,7 +249,10 @@ export function useChatScroll(options: {
   const previous = useRef<ScrollRows | null>(saved?.rows ?? null);
   const restoring = useRef(!!saved);
   const positioned = useSharedValue(false);
-  const visibility = useAnimatedStyle(() => ({ opacity: positioned.get() ? 1 : 0 }));
+  const landing = useSharedValue(0);
+  const committedAt = useSharedValue(0);
+  const shown = useSharedValue(0);
+  const visibility = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
   const { user, answer, kind, queued, steered } = rows;
   const wake = () => {
@@ -224,6 +311,21 @@ export function useChatScroll(options: {
         : undefined;
     const held = anchor.get();
     const old = held && box(held.key);
+    const moved = old && held && !input ? old.top - held.top : 0;
+    // A commit can measure rows at heights UIKit never shows, right again a frame later. A jump no
+    // spring explains, and UIKit's own anchor hasn't answered, is measured twice before it counts.
+    const doubtful =
+      anchored &&
+      before.mode !== "FOLLOW" &&
+      Math.abs(moved) >= 1 &&
+      end.shrinking.get() === 0 &&
+      Math.abs(end.scrollY.get() - before.top - moved) >= 1;
+    if (doubtful && !doubted.get()) {
+      doubted.set(true);
+      wake();
+      return;
+    }
+    doubted.set(false);
     const readingTarget = end.slide.readingTarget.get();
     if (readingTarget !== null) end.slide.readingTarget.set(null);
     const frame = {
@@ -270,6 +372,24 @@ export function useChatScroll(options: {
     end.fromEnd.set(frame.end - next.top - viewport);
     end.pinned.set(next.mode === "FOLLOW");
     end.lifting.set(next.mode === "LIFTING");
+    // Only while the end itself decides the offset: a chat shorter than its page rests at its top.
+    // Rows shutting toward that let go some frames ahead, as the change goes through React; under
+    // Reduce Motion they shut in one step, so it lets go before that.
+    const bottom = frame.end - viewport;
+    let move = endAnchorMove(anchorMove.get(), {
+      held: holdsEnd.get(),
+      offset: end.scrollY.get(),
+      grew: frame.end - before.end,
+    });
+    const step = Math.max(0, before.end - frame.end);
+    nativeAnchor.set(
+      anchored &&
+        next.mode === "FOLLOW" &&
+        next.top === bottom &&
+        bottom > Math.min(end.shrinking.get(), reduced ? Infinity : NATIVE_ANCHOR_LEAD * step)
+        ? "end"
+        : "first",
+    );
     if (next.pill !== before.pill || event === "restore" || event === "unread")
       runOnJS(onPill)(next.pill);
     if (!held || !old || old.top + old.height <= next.top || old.top > next.top) {
@@ -282,7 +402,6 @@ export function useChatScroll(options: {
       anchor.set(first);
     } else if (old.top !== held.top) anchor.set({ key: held.key, top: old.top });
     const waiting = next.room > room.height + 0.5;
-    if (!waiting) positioned.set(true);
     const correcting =
       (offset === undefined || input === "scroll") && Math.abs(frame.anchorDelta) > 0.5;
     if (
@@ -291,13 +410,30 @@ export function useChatScroll(options: {
         (Math.abs(next.top - top) > 0.5 &&
           (correcting || (!input && !end.dragging.get() && !momentum.get()))))
     ) {
-      scrollTo(scrollRef, 0, next.top, false);
+      move = { ...move, from: end.scrollY.get(), offset: next.top - move.owed };
+      scrollTo(scrollRef, 0, move.offset, false);
+    }
+    anchorMove.set(move);
+    if (move.owed !== 0) wake();
+    // The list shows once its first offset has landed: UIKit clamps one sent before the rows mount.
+    // A short chat rests at its top, whatever room it waits for.
+    if (!positioned.get() && (!waiting || next.top < 1)) {
+      landing.set(landing.get() + 1);
+      if (Math.abs(end.scrollY.get() - next.top) >= 1 && landing.get() <= LANDING_FRAMES) wake();
+      else {
+        positioned.set(true);
+        const seenEmpty = Date.now() - committedAt.get() > SEEN_EMPTY_MS;
+        shown.set(seenEmpty ? LATE_INK : 1);
+        if (seenEmpty)
+          shown.set(withTiming(1, { duration: LATE_INK_MS, reduceMotion: ReduceMotion.Never }));
+      }
     }
     if ((next.mode === "LIFTING" && !waiting) || (waiting && next.room !== before.room)) wake();
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- snapshot the mounted transcript for a later navigation back to this pane
   useLayoutEffect(() => {
     mounted.set(true);
+    committedAt.set(Date.now());
     return () => {
       mounted.set(false);
       if (previous.current) {
@@ -306,7 +442,7 @@ export function useChatScroll(options: {
         if (history.size > 100) history.delete(history.keys().next().value!);
       }
     };
-  }, [key, mounted, state, anchor]);
+  }, [key, mounted, state, anchor, committedAt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- send committed row identities and native layout events to the UI thread
   useLayoutEffect(() => {
     if (!ready || !loaded) return;
@@ -401,6 +537,8 @@ export function useChatScroll(options: {
     })();
   return {
     jump,
+    nativeAnchor,
+    holdsEnd,
     visibility,
     registry,
     head,
