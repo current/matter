@@ -38,7 +38,7 @@ await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}</style
   [data-card]::before{height:100%!important}
   [data-first]{margin-bottom:0!important}
   [data-first]::after{display:none!important}
-</style><div class="app">${pieces.agents}</div>`);
+</style><div class="app">${pieces.answered}</div>`);
 const amber = await page.evaluate(() => {
   const all = [...document.querySelectorAll(".app *")];
   const word = (text) => all.filter((el) => !el.children.length && el.textContent.trim() === text);
@@ -58,35 +58,35 @@ const amber = await page.evaluate(() => {
     drop(word(name)[0].parentElement);
   drop(up(word("Bots")[0], (el) => box(el).height >= 80));
   drop(up(word("All activity")[0], (el) => box(el).width > 200));
-  drop(
-    up(
-      document.querySelector('[data-row="Deploy the new cache"]'),
-      (el) => getComputedStyle(el).display === "list-item",
-    ),
-  );
   up(word("Artifacts")[0], (el) => getComputedStyle(el).position === "fixed").remove();
   up(word("+0")[0], (el) => box(el).width > 90).remove();
-  for (const el of word("2")) if (Math.round(box(el).height) === 15) el.remove();
-  for (const el of all)
-    if (box(el).height === 38 && getComputedStyle(el).position === "fixed" && box(el).left > 1000)
-      el.remove();
-  for (const el of word("CW")) {
-    for (let at = el.parentElement; box(at).width < 60; at = at.parentElement)
-      at.style.width = "17px";
-    el.remove();
+  for (const el of word("1")) if (Math.round(box(el).height) === 15) el.remove();
+  for (const el of all) {
+    const { left, top, height } = box(el);
+    if (getComputedStyle(el).position === "fixed" && left > 1000 && height === 38) el.remove();
+    // The usage meters, at the trailing end of the status bar.
+    if (top > 730 && left > 850) el.remove();
   }
-  for (const name of ["Yesterday", "Previous 7 days"])
-    document.querySelector(`[data-section="${name}"]`).remove();
+  for (const el of word("6")) if (box(el).left < 100) el.textContent = "4";
   const first = word("New thread")[0].parentElement;
   first.dataset.first = "";
   first.parentElement.dataset.card = "";
-  const steps = ["Running e2e tests", "Reading routes.ts"];
-  word("Using tool").forEach((el, index) => {
-    for (let at = el, i = 0; i < 2; i++, at = at.parentElement) at.style.width = "auto";
-    el.textContent = steps[index];
-  });
-  for (const el of word("Reading changelog md")) el.textContent = "Reading changelog.md";
-  const row = box(document.querySelector('[data-row="Persist sign-in sessions"]'));
+  for (const name of ["Yesterday", "Previous 7 days"])
+    document.querySelector(`[data-section="${name}"]`).remove();
+  const quiet = [
+    ...document.querySelectorAll(
+      '[data-section="Active"] [data-row], [data-section="Today"] [data-row]',
+    ),
+  ];
+  // One line a row, as the app draws its older ones; the waiting row keeps both.
+  for (const row of quiet) {
+    drop(row.children[2]);
+    for (const el of [row, row.children[0]]) el.style.height = "32px";
+    row.style.marginBottom = "0";
+  }
+  for (const row of quiet.slice(6))
+    drop(up(row, (el) => getComputedStyle(el).display === "list-item"));
+  const row = box(document.querySelector('[data-row="Deploy the new cache"]'));
   return { top: row.top - 34, bottom: row.bottom, right: 256 };
 });
 await page.waitForTimeout(300);
@@ -102,7 +102,7 @@ for (let at = 0; at < data.length; at += 3) {
   data.fill(Math.round(0.3 * r + 0.59 * g + 0.11 * b), at, at + 3);
 }
 const write = async (name, make) => {
-  const drawn = await make(sharp(data, { raw: info }))
+  const drawn = await make(sharp(window, { raw: short }))
     .png()
     .toBuffer();
   await sharp(drawn)
@@ -113,8 +113,12 @@ const write = async (name, make) => {
       .webp({ quality: 84 })
       .toFile(NodePath.join(here, "art", `${name}.webp`));
 };
+// Nothing is drawn between the last chat in the sidebar and the composer, so that band goes.
+const [cut, back] = [480 * scale, 590 * scale];
+const line = info.width * 3;
+const window = Buffer.concat([data.subarray(0, cut * line), data.subarray(back * line)]);
+const short = { width: info.width, height: info.height - back + cut, channels: 3 };
 await Promise.all([
-  write("app", (image) => image.resize({ width: width * 2 })),
-  write("app-phone", (image) => image.extract({ left: 0, top: 114, width: 762, height: 960 })),
+  write("app", (raw) => raw.resize({ width: width * 2 })),
+  write("app-phone", (raw) => raw.extract({ left: 0, top: 114, width: 762, height: 855 })),
 ]);
-console.log(amber);

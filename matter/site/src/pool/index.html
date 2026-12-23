@@ -52,9 +52,9 @@
             <img
               src="{{last:pool-1392.webp}}"
               width="1392"
-              height="740"
+              height="682"
               fetchpriority="high"
-              alt="Swimmers in their lanes, seen from above. One in an amber cap has stopped, with a hand on the rope."
+              alt="A pool from above. One swimmer passes; another, in an amber cap, has stopped with a hand on the rope."
             />
           </picture>
           <div class="say">
@@ -72,14 +72,14 @@
             type="image/avif"
             srcset="{{font:app-phone.avif}}"
             width="762"
-            height="960"
+            height="855"
           />
           <source type="image/avif" srcset="{{font:app.avif}}" />
           <img
             src="{{last:app.webp}}"
             width="2400"
-            height="1520"
-            alt="The Matter window. In the open chat, four agents review a release. In the sidebar, one other chat needs you: it has a question."
+            height="1300"
+            alt="The Matter window. The open chat ends in a finished answer. In the sidebar, one other chat needs your approval."
           />
         </picture>
       </section>
@@ -105,58 +105,27 @@
           <h2>What needs&nbsp;you comes&nbsp;first</h2>
           <p>
             Questions, approvals and failed runs from every computer you’ve connected wait on one
-            page. You can answer most of them right there.
+            page. You can answer most of them there.
           </p>
         </div>
         <div class="panel">
           <form class="card ask" data-ask>
-            <p class="head"><i class="lamp"></i>Persist sign-in sessions</p>
+            <p class="head"><i class="lamp"></i>Dark mode for dashboards</p>
             <fieldset>
-              <legend>Where should sign-in sessions live?</legend>
+              <legend>Should the charts go dark too?</legend>
               <label
-                ><input type="radio" name="store" value="Postgres" /><kbd>A</kbd><b>Postgres</b
-                ><span>Uses the database you already run</span></label
+                ><input type="radio" name="charts" value="Yes" /><kbd>A</kbd
+                ><b>Yes, match the page</b></label
               >
               <label
-                ><input type="radio" name="store" value="Redis" /><kbd>B</kbd><b>Redis</b
-                ><span>Fastest, but one more service</span></label
+                ><input type="radio" name="charts" value="No" /><kbd>B</kbd
+                ><b>No, keep them light</b></label
               >
             </fieldset>
             <p class="foot">
               <span role="status"></span><button class="push" type="submit">Submit</button>
             </p>
           </form>
-        </div>
-      </section>
-
-      <section class="row">
-        <div class="say">
-          <h2>One agent hands work to others</h2>
-          <p>
-            Ask for subagents and they run on the accounts you’re signed in to. You keep one chat,
-            and it sums up at the end.
-          </p>
-        </div>
-        <div class="panel">
-          <div
-            class="card crew"
-            role="img"
-            aria-label="One chat, Review the 2.4 release, has three subagents on Codex, Cursor and a second Claude account. Two are done and one is running."
-          >
-            <p>{{mark:claude}}<b>Review the 2.4 release</b><i class="arc" data-arc></i></p>
-            <ul>
-              <li>
-                {{mark:codex}}<b>Check the booking API</b><span>Codex</span><i class="done"></i>
-              </li>
-              <li>
-                {{mark:cursor}}<b>Find the slow tests</b><span>Cursor</span><i class="done"></i>
-              </li>
-              <li>
-                {{mark:claude}}<b>Draft the release notes</b><span>Claude work</span
-                ><i class="arc"></i>
-              </li>
-            </ul>
-          </div>
         </div>
       </section>
 
@@ -169,27 +138,54 @@
           </p>
         </div>
         <div class="panel">
-          <div class="card limit" data-limit>
-            <p class="head">
-              <i class="lamp"></i><span role="status">Claude personal, 6% left until 9:07 PM</span
-              ><button class="push" type="button">Send on Claude work</button>
-            </p>
-            <p class="prompt">Now do the same for the calendar</p>
-            <p class="foot">
-              {{mark:claude}}<span data-account>Claude personal</span
-              ><i class="send"
-                ><svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path
-                    d="M8 13V3.5M3.8 7.6 8 3.4l4.2 4.2"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  /></svg
-              ></i>
-            </p>
+          <div
+            class="accounts"
+            data-accounts
+            role="img"
+            aria-label="The account Claude personal is empty until 9:07 PM, so the chat Fix the calendar moves to Claude work, which has 88% left."
+          >
+            <div class="card">
+              <p>{{mark:claude}}Claude personal</p>
+              <i class="meter"></i>
+              <p>Empty until 9:07 PM</p>
+            </div>
+            <div class="card">
+              <p>{{mark:claude}}Claude work</p>
+              <i class="meter room"></i>
+              <p>88% left</p>
+            </div>
+            <p class="chat">Fix the calendar</p>
           </div>
+        </div>
+      </section>
+
+      <section class="crew" data-crew>
+        <div class="say">
+          <h2>One agent hands work to others</h2>
+          <p>
+            Ask for subagents and they run on the accounts you’re signed in to. You keep one chat,
+            and it sums up.
+          </p>
+        </div>
+        <div class="lanes">
+          <p class="ask-for">Split the 2.4 review across four agents.</p>
+          <ul>
+            <li>
+              <div>{{mark:codex}}<b>Check the booking API</b><span>Reading routes.ts</span></div>
+            </li>
+            <li>
+              <div>{{mark:cursor}}<b>Find the slow tests</b><span>Running the suite</span></div>
+            </li>
+            <li class="needs" tabindex="-1">
+              <div>
+                {{mark:claude}}<b>Tag the release</b><span role="status">Needs your OK</span
+                ><button class="push" type="button">Approve</button>
+              </div>
+            </li>
+            <li>
+              <div>{{mark:grok}}<b>Trim the bundle</b><span>Comparing chunks</span></div>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -201,47 +197,36 @@
               role="img"
               aria-label="Matter on a phone. A chat asks to run scripts/deploy.sh staging, with Decline and Approve."
             >
-              <p class="head">Deploy the new cache</p>
-              <p>The tests pass. Staging is next.</p>
-              <div class="card">
-                <p class="head">Command approval</p>
+              <p>Deploy the new cache</p>
+              <div>
+                <p>Run this command?</p>
                 <code>scripts/deploy.sh staging</code>
-                <p class="foot">
-                  <span class="push soft">Decline</span><span class="push">Approve</span>
-                </p>
+                <span class="push soft">Decline</span><span class="push">Approve</span>
               </div>
             </div>
           </div>
           <h2>Answer from your phone</h2>
           <p>
-            Scan a code and your phone’s browser is paired with your Mac. The agents keep working
-            there.
+            Turn on network access, scan a code, and your chats open in the phone’s browser. The
+            agents stay on your Mac.
           </p>
         </div>
         <div>
           <div class="panel">
-            <div
-              class="card bot"
-              role="img"
-              aria-label="A bot named Rex reports every weekday at 7 AM. Today two of three pull requests are ready."
-            >
-              <p class="head">
-                <svg class="face" viewBox="0 0 30 22" aria-hidden="true">
-                  <rect x="1" y="3" width="28" height="16" rx="8" transform="rotate(-9 15 11)" />
-                  <path
-                    d="m16.5 6.2.8 4M22 5.3l.8 4"
-                    stroke="#fff"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  /></svg
-                >Rex<time>Weekdays, 7:00 AM</time>
+            <div class="note" role="img" aria-label="A message from the bot Rex at 7:00 AM.">
+              <p>Rex<time>7:00 AM</time></p>
+              <svg class="face" viewBox="0 0 30 22" aria-hidden="true">
+                <rect x="1" y="3" width="28" height="16" rx="8" transform="rotate(-9 15 11)" />
+                <path
+                  d="m16.5 6.2.8 4M22 5.3l.8 4"
+                  stroke="#fff"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <p>
+                Morning. Two pull requests are ready to merge. The cache one still fails a test.
               </p>
-              <p>Morning. Two of the three open pull requests are ready.</p>
-              <ul>
-                <li><b>Booking API</b><span>Ready</span></li>
-                <li><b>Calendar in Safari</b><span>Ready</span></li>
-                <li><b>New cache</b><span>One test fails</span></li>
-              </ul>
             </div>
           </div>
           <h2>Give a bot a standing job</h2>
