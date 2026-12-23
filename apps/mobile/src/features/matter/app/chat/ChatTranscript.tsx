@@ -989,6 +989,7 @@ export function ChatTranscript({
   const {
     jump: jumpScroll,
     nativeAnchor,
+    heldRow,
     holdsEnd,
     visibility: scrollVisibility,
     registry: scrollRowRegistry,
@@ -1014,7 +1015,8 @@ export function ChatTranscript({
     contentTop,
     scrollRef,
     momentum,
-    anchored: !paned,
+    anchored: true,
+    rewraps: paned,
     onPill: props.onPill,
     onHistory: (event, begin) => {
       "worklet";
@@ -1234,16 +1236,16 @@ export function ChatTranscript({
             <ScrollRowsContext value={scrollRowRegistry}>
               <ChatScrollRefContext value={scrollRef}>
                 <NativeAnchorContext
-                  value={
-                    paned
-                      ? null
-                      : {
-                          place: nativeAnchor,
-                          holdsEnd,
-                          end: shown.length + AROUND_ROWS,
-                          sent: metadata.steered ? null : metadata.user,
-                        }
-                  }
+                  value={{
+                    place: nativeAnchor,
+                    holdsEnd,
+                    end: shown.length + AROUND_ROWS,
+                    row: heldRow,
+                    rowAt: paned
+                      ? (key) => shown.findIndex((item) => item.row.key === key) + 1
+                      : null,
+                    sent: metadata.steered ? null : metadata.user,
+                  }}
                 >
                   <View style={styles.flex} onLayout={handleLayout}>
                     <Animated.View
