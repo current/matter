@@ -4,11 +4,6 @@ import { Fragment, use, type ReactNode } from "react";
 
 import type { MessagesTimelineRow, StatusLine } from "./MessagesTimeline.logic";
 import { TimelineRowCtx } from "./timelineRowContext";
-import {
-  noteWorkGroupToggle,
-  useWorkGroupCascade,
-  workGroupCascadeStyle,
-} from "./matterWorklog.matter";
 import { statusLineTally } from "./matterStatusRows.matter";
 
 type Words = { readonly key: string; readonly text: string; readonly failed?: boolean };
@@ -100,10 +95,7 @@ function StatusLineToggle({ line, children }: { line: StatusLine; children: Reac
       data-matter-status-line=""
       data-scroll-anchor-ignore
       aria-expanded={line.expanded}
-      onClick={() => {
-        noteWorkGroupToggle(line.expanded);
-        onToggleStatusLine(line);
-      }}
+      onClick={() => onToggleStatusLine(line)}
     >
       <span>{children}</span>
       <ChevronRightIcon aria-hidden className="size-3.5 shrink-0" />
@@ -156,12 +148,4 @@ export function WithEarlierSteps({
       </StatusLineToggle>
     </div>
   );
-}
-
-/** Rows a line just showed land one after another, as an opened work group's do. */
-export function useStatusLineCascade(lineIndex: number | undefined) {
-  const cascade = useWorkGroupCascade();
-  return cascade && lineIndex !== undefined
-    ? { "data-matter-cascade": "", style: workGroupCascadeStyle(lineIndex) }
-    : undefined;
 }

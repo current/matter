@@ -1,13 +1,10 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 
 // Matter "Tighter" work log motion; upstream tests keep upstream's instant disclosures.
 const MOTION = import.meta.env.MODE !== "test";
 const OPEN_MS = 220;
 export const WORKLOG_DISCLOSURE_CLOSE_MS = 200;
 const DECISION_IN_MS = 180;
-const CASCADE_WINDOW_MS = 400;
-const CASCADE_MAX_ROWS = 8;
-const CASCADE_STEP_MS = 24;
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -84,38 +81,4 @@ export function useApprovalDecisionArrival(entryId: string, isPending: boolean):
     return () => clearTimeout(timer);
   }, [state.arrived, state.entryId]);
   return state.entryId === entryId && state.arrived;
-}
-
-let workGroupOpenedAt = Number.NEGATIVE_INFINITY;
-
-/** Called by every control that toggles a work group, before it toggles. */
-export function noteWorkGroupToggle(wasExpanded: boolean) {
-  if (!wasExpanded) workGroupOpenedAt = performance.now();
-}
-
-/**
- * Whether a work group's rows should cascade in: only for a group the user just opened, and only
- * for its first moments, so rows scrolled into view later (or recycled) appear still.
- */
-export function useWorkGroupCascade(): boolean {
-  const [cascade, setCascade] = useState(
-    () => MOTION && !reducedMotion() && performance.now() - workGroupOpenedAt < CASCADE_WINDOW_MS,
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cascade ends with wall-clock time, after its last row has landed.
-  useEffect(() => {
-    if (!cascade) return;
-    const timer = setTimeout(
-      () => setCascade(false),
-      CASCADE_MAX_ROWS * CASCADE_STEP_MS + CASCADE_WINDOW_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [cascade]);
-  return cascade;
-}
-
-/** Inline style for a cascading row at `index`; rows past the first few land together. */
-export function workGroupCascadeStyle(index: number) {
-  return {
-    "--matter-cascade-delay": `${Math.min(index, CASCADE_MAX_ROWS - 1) * CASCADE_STEP_MS}ms`,
-  } as CSSProperties;
 }

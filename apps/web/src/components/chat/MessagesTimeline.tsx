@@ -105,11 +105,7 @@ import {
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
 import { useMatterStatusRowsStyle } from "../../matterStatusRows";
-import {
-  StatusLineTimelineRow,
-  useStatusLineCascade,
-  WithEarlierSteps,
-} from "./MatterStatusLine.matter";
+import { StatusLineTimelineRow, WithEarlierSteps } from "./MatterStatusLine.matter";
 import {
   foldedHistoryRunIds,
   statusLineFolds,
@@ -122,6 +118,7 @@ import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { MatterScrollEdgeBlur } from "../MatterScrollEdgeBlur";
 import { observeMatterMessageProximity } from "./matterMessageProximity.matter";
+import { noteFoldToggle } from "./chatFoldMotion";
 import { chatScrollRow } from "./chatScrollRows";
 import type { ChatScrollView } from "./chatScrollView";
 import { readTimelineDisclosures, rememberTimelineDisclosures } from "./timelineDisclosures";
@@ -1202,6 +1199,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .filter(isVisiblePendingApproval)
       .map((approval) => [approval.requestId, approval]),
   );
+  const withFoldMotion =
+    <Fold,>(toggle: (fold: Fold) => void) =>
+    (fold: Fold) => {
+      noteFoldToggle(scroll, listRef.current?.getScrollableNode() ?? null);
+      toggle(fold);
+    };
   const sharedState: TimelineRowSharedState = {
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
@@ -1238,10 +1241,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
     turnItemSource,
     workflowOpening,
     onForkFromRun,
-    onToggleTurnFold,
-    onToggleAttemptFold,
-    onToggleWorkGroup,
-    onToggleStatusLine,
+    // A bot's steps open above the reply that asked, which bot chats move themselves.
+    onToggleTurnFold: botChat ? onToggleTurnFold : withFoldMotion(onToggleTurnFold),
+    onToggleAttemptFold: withFoldMotion(onToggleAttemptFold),
+    onToggleWorkGroup: withFoldMotion(onToggleWorkGroup),
+    onToggleStatusLine: withFoldMotion(onToggleStatusLine),
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,
@@ -1891,12 +1895,10 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
     row.expanded === true;
   const botStepsMenu = useBotStepsRowMenu(row);
   const botChat = use(MatterBotChatPresentationCtx) !== null;
-  const cascade = useStatusLineCascade(row.lineIndex);
 
   return (
     <div
       {...botStepsMenu}
-      {...cascade}
       className={cn(
         isWorkLogRow || isWorkLogEvent
           ? undefined

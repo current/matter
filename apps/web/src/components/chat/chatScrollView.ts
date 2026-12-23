@@ -824,6 +824,7 @@ export function createChatScrollView(pane = "main") {
       settled.add(listener);
       return () => void settled.delete(listener);
     },
+    rowIds: (): readonly string[] => model?.rows.map((row) => row.id) ?? [],
     readPill: () => pill.label,
     readShownPill: () => pill,
     readState: () => state,

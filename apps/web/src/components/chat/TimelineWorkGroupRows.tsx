@@ -70,10 +70,7 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import {
   WORKLOG_DISCLOSURE_CLOSE_MS,
   notePendingApproval,
-  noteWorkGroupToggle,
   useMatterDisclosure,
-  useWorkGroupCascade,
-  workGroupCascadeStyle,
 } from "./matterWorklog.matter";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 
@@ -221,7 +218,6 @@ function ExpandedWorkGroupEntries({
   }
 
   const viewedImages = useWorkGroupViewedImages(groupedEntries);
-  const cascade = useWorkGroupCascade();
   const groupView = {
     state: viewState,
     viewedImages,
@@ -297,12 +293,8 @@ function ExpandedWorkGroupEntries({
     return observeResize(content ? [element, content] : element, updateLayout);
   }, [updateScrollFades]);
 
-  const renderEntry = ({ item, index }: { item: TimelineWorkEntry; index: number }) => (
-    <div
-      className="min-h-7"
-      data-matter-cascade={cascade || undefined}
-      style={cascade ? workGroupCascadeStyle(index) : undefined}
-    >
+  const renderEntry = ({ item }: { item: TimelineWorkEntry }) => (
+    <div className="min-h-7">
       <SimpleWorkEntryRow key={item.id} workEntry={item} workspaceRoot={workspaceRoot} />
     </div>
   );
@@ -614,10 +606,7 @@ export function ThinkingTimelineRow({
       type="button"
       className="group/live-work flex min-h-6 w-full max-w-full cursor-pointer items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       aria-expanded={row.expanded === true}
-      onClick={() => {
-        noteWorkGroupToggle(row.expanded === true);
-        ctx.onToggleWorkGroup(groupId);
-      }}
+      onClick={() => ctx.onToggleWorkGroup(groupId)}
     >
       {activity}
     </button>
@@ -785,10 +774,7 @@ export function LiveWorkEntryTimelineRow({
           : undefined
       }
       aria-expanded={row.expanded}
-      onClick={() => {
-        noteWorkGroupToggle(row.expanded);
-        ctx.onToggleWorkGroup(row.groupId);
-      }}
+      onClick={() => ctx.onToggleWorkGroup(row.groupId)}
     >
       {shownThoughtLine ? (
         <div data-matter-thought-line={thoughtDisclosure.phase ?? undefined} className="w-full">
@@ -873,10 +859,7 @@ export function WorkGroupToggleTimelineRow({
       expanded={row.expanded}
       createdAt={row.createdAt}
       timestampFormat={ctx.timestampFormat}
-      onToggle={() => {
-        noteWorkGroupToggle(row.expanded);
-        ctx.onToggleWorkGroup(row.groupId);
-      }}
+      onToggle={() => ctx.onToggleWorkGroup(row.groupId)}
     />
   );
 }

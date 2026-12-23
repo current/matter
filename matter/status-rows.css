@@ -320,7 +320,7 @@
 }
 [data-matter-status-line] > svg {
   opacity: 0.7;
-  transition: transform 160ms var(--matter-wl-ease);
+  transition: transform 220ms var(--matter-wl-ease);
 }
 [data-matter-status-line][aria-expanded="true"] > svg {
   transform: rotate(90deg);

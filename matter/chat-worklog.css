@@ -103,7 +103,7 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   transition: opacity 120ms var(--matter-wl-ease);
 }
 [data-matter-wl-chevron] svg {
-  transition-duration: 160ms;
+  transition-duration: 220ms;
   transition-timing-function: var(--matter-wl-ease);
 }
 :is(:hover, :focus-visible, [aria-expanded="true"]) > [data-matter-wl-chevron],
@@ -213,18 +213,6 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   }
 }
 
-/* A work group the user just opened: its first rows land 24 ms apart. */
-[data-matter-cascade] {
-  animation: matter-wl-cascade 160ms var(--matter-wl-ease) var(--matter-cascade-delay, 0ms)
-    backwards;
-}
-@keyframes matter-wl-cascade {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-}
-
 /* "Worked for", "Working for" and a superseded attempt sit in the flow like any work row: a 24px
    line in 28px, without upstream's rule or the space it kept. */
 :is(
@@ -255,10 +243,10 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 /* The turn fold swaps a right chevron for a down one; a click turns the new one in from the
    old angle. Keyboard focus alone (`:focus-visible`) never spins it. */
 [data-timeline-row-kind="turn-fold"] button[aria-expanded="true"]:focus:not(:focus-visible) svg {
-  animation: matter-wl-turn-down 160ms var(--matter-wl-ease);
+  animation: matter-wl-turn-down 220ms var(--matter-wl-ease);
 }
 [data-timeline-row-kind="turn-fold"] button[aria-expanded="false"]:focus:not(:focus-visible) svg {
-  animation: matter-wl-turn-right 160ms var(--matter-wl-ease);
+  animation: matter-wl-turn-right 220ms var(--matter-wl-ease);
 }
 @keyframes matter-wl-turn-down {
   from {
@@ -850,7 +838,6 @@ html:not(.dark) [data-matter-subagent-state][data-tone="attention"] {
   [data-matter-disclosure] > *,
   [data-matter-thought-line],
   [data-matter-thought-line] > div,
-  [data-matter-cascade],
   [data-matter-pulse],
   [data-timeline-row-kind="turn-fold"] svg {
     animation: none !important;

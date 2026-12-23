@@ -118,10 +118,7 @@ function openedRows(line: StatusLine, rows: ReadonlyArray<Row>, following: Row |
   const turns = line.members.filter((row) => row.kind === "turn-fold");
   const said = turns.length === 1 && turns[0]!.expanded ? turns[0] : undefined;
   const shown = rows.filter((row) => row !== said);
-  return shown.map((row, lineIndex) => ({
-    ...withGap(row, shown[lineIndex + 1] ?? following),
-    lineIndex,
-  }));
+  return shown.map((row, index) => withGap(row, shown[index + 1] ?? following));
 }
 
 /**

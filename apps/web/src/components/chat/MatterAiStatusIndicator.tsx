@@ -39,7 +39,6 @@ import {
   type TimelineRow,
   type TimelineRowActivityState,
 } from "./timelineRowContext";
-import { noteWorkGroupToggle } from "./matterWorklog.matter";
 import { ThinkingTimelineRow, WorkingTimelineRow } from "./TimelineWorkGroupRows";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import {
@@ -248,10 +247,7 @@ export function MatterThinkingTimelineRow({
       type="button"
       className="group/live-work flex min-h-6 w-full max-w-full cursor-pointer items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       aria-expanded={row.expanded === true}
-      onClick={() => {
-        noteWorkGroupToggle(row.expanded === true);
-        ctx.onToggleWorkGroup(groupId);
-      }}
+      onClick={() => ctx.onToggleWorkGroup(groupId)}
     >
       {status}
     </button>

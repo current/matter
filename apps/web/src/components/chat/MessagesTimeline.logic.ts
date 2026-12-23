@@ -579,8 +579,6 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly historyEndOrdinal?: number | undefined;
   /** The open "Worked for" or superseded attempt row this row shows under. */
   readonly openFoldId?: string | undefined;
-  /** Matter: the row's place in the open status line above it. */
-  readonly lineIndex?: number | undefined;
   /** Matter: a fold row with no other status row beside it. */
   readonly alone?: boolean | undefined;
 };
@@ -3433,8 +3431,7 @@ function sameStatusLine(a: StatusLine | undefined, b: StatusLine | undefined): b
 
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
   if (a.kind !== b.kind || a.id !== b.id || a.gapClass !== b.gapClass) return false;
-  if (a.openFoldId !== b.openFoldId || a.lineIndex !== b.lineIndex || a.alone !== b.alone)
-    return false;
+  if (a.openFoldId !== b.openFoldId || a.alone !== b.alone) return false;
 
   switch (a.kind) {
     case "status-line":
