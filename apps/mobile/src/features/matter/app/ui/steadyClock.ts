@@ -1,7 +1,13 @@
 import { defineAnimation, type Animation, type AnimationObject } from "react-native-reanimated";
 
+import { startStall } from "./startStall";
+
 interface SteadyClock extends Animation<SteadyClock> {
   steadyInner: AnimationObject;
+  frames: number;
+  lastFrame: number;
+  /** How far this clock runs behind the wall's: the stalls its starts left out. */
+  behind: number;
 }
 
 /** What moves along with a steady animation, on the UI thread. */
@@ -36,9 +42,15 @@ function isSteadyClock(animation: unknown): animation is SteadyClock {
 /**
  * `animation` with a follower that moves with each of its steps; with `step`, it holds until it
  * has moved that far and lands on its end. It runs on wall-clock time, as Core Animation does: a
- * slow frame drops frames rather than stretching the motion.
+ * slow frame drops frames rather than stretching the motion. With `commits`, the motion starts with
+ * a commit, whose mount may hold up its first frames: see `startStall`.
  */
-export function withSteadyClock(animation: number, follower?: SteadyFollower, step = 0): number {
+export function withSteadyClock(
+  animation: number,
+  follower?: SteadyFollower,
+  step = 0,
+  commits = false,
+): number {
   "worklet";
   const steady = defineAnimation<SteadyClock, AnimationObject>(
     animation as unknown as AnimationObject,
@@ -51,6 +63,9 @@ export function withSteadyClock(animation: number, follower?: SteadyFollower, st
       const self: SteadyClock = {
         isHigherOrder: true,
         steadyInner: inner,
+        frames: 0,
+        lastFrame: 0,
+        behind: 0,
         current: inner.current,
         callback: (finished) => {
           if (!finished) follower?.cut(self.current as number);
@@ -59,10 +74,16 @@ export function withSteadyClock(animation: number, follower?: SteadyFollower, st
         onStart: (state, value, now, previous) => {
           const prior = isSteadyClock(previous) ? previous.steadyInner : previous;
           state.current = value;
-          inner.onStart(inner, value, now, prior);
+          state.frames = 0;
+          state.lastFrame = now;
+          state.behind = isSteadyClock(previous) ? previous.behind : 0;
+          inner.onStart(inner, value, now - state.behind, prior);
         },
         onFrame: (state, now) => {
-          const finished = inner.onFrame(inner, now);
+          state.frames += 1;
+          if (commits) state.behind += startStall(state.frames, now - state.lastFrame);
+          state.lastFrame = now;
+          const finished = inner.onFrame(inner, now - state.behind);
           let next = inner.current as number;
           let ends = finished;
           if (!finished && step > 0) {

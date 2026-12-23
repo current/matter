@@ -411,11 +411,16 @@ export function ChatShell(props: {
 
   const fadeTo = (fade: number, wait: number) => {
     "worklet";
-    const timing = withTiming(fade, {
-      duration: reduced ? MATTER_REDUCED_FADE_MS : fade === 1 ? FADE_IN_MS : FADE_OUT_MS,
-      easing: Easing.out(Easing.quad),
-      reduceMotion: ReduceMotion.Never,
-    });
+    const timing = withSteadyClock(
+      withTiming(fade, {
+        duration: reduced ? MATTER_REDUCED_FADE_MS : fade === 1 ? FADE_IN_MS : FADE_OUT_MS,
+        easing: Easing.out(Easing.quad),
+        reduceMotion: ReduceMotion.Never,
+      }),
+      undefined,
+      0,
+      true,
+    );
     shown.set(wait > 0 ? withDelay(wait, timing, ReduceMotion.Never) : timing);
   };
 
@@ -478,7 +483,7 @@ export function ChatShell(props: {
       // The fade plays first; the height then takes its size in one step.
       motion.height.set(
         withDelay(
-          isOpen ? 0 : MATTER_REDUCED_FADE_MS,
+          shrink > 0 ? MATTER_REDUCED_FADE_MS : 0,
           withTiming(to, { duration: 0, reduceMotion: ReduceMotion.Never }, (finished) => {
             releaseSpace();
             if (!finished) return;
@@ -511,7 +516,9 @@ export function ChatShell(props: {
 
         if (!isOpen && onClosed) runOnJS(onClosed)();
       };
-      motion.height.set(withSteadyClock(withSpring(to, SHELL_SPRING, done), undefined, SHELL_STEP));
+      motion.height.set(
+        withSteadyClock(withSpring(to, SHELL_SPRING, done), undefined, SHELL_STEP, true),
+      );
     });
   };
 
