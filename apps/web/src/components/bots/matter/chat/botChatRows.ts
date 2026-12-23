@@ -313,8 +313,17 @@ function setInfo(row: object, info: BotRowInfo) {
   ROW_INFO.set(row, info);
 }
 
-const GROUP_GAP_MS = 5 * 60_000;
+export const GROUP_GAP_MS = 5 * 60_000;
 const TIME_DIVIDER_GAP_MS = 20 * 60_000;
+
+/** Whether a message opens a new time cluster: the first, a new day, or after a long pause. */
+export function startsTimeCluster(previousMs: number | null, ms: number): boolean {
+  return (
+    previousMs === null ||
+    ms - previousMs >= TIME_DIVIDER_GAP_MS ||
+    new Date(ms).toDateString() !== new Date(previousMs).toDateString()
+  );
+}
 
 export interface BotRowsCache {
   readonly cards: WeakMap<WorkRow, WorkRow>;
@@ -421,20 +430,13 @@ export function presentBotChatRows(
   let botAt: number | null = null;
   // Last timestamped visible row, for centered Grok/iMessage-style time cluster dividers.
   let lastDividerMs: number | null = null;
-  let lastDividerDay: string | null = null;
   const timeDividerFor = (createdAt: string | undefined): string | undefined => {
     if (!createdAt) return undefined;
     const ms = Date.parse(createdAt);
     if (!Number.isFinite(ms)) return undefined;
-    const date = new Date(ms);
-    const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-    const startsCluster =
-      lastDividerMs === null ||
-      dayKey !== lastDividerDay ||
-      ms - lastDividerMs >= TIME_DIVIDER_GAP_MS;
+    const starts = startsTimeCluster(lastDividerMs, ms);
     lastDividerMs = ms;
-    lastDividerDay = dayKey;
-    return startsCluster ? createdAt : undefined;
+    return starts ? createdAt : undefined;
   };
   // An activity line hands on its run's last moment, so a long run's reply stays in its group.
   const leads = (createdAt: string | undefined, endedAt?: string | null) => {

@@ -38,6 +38,7 @@ import {
   completeRoomMention,
   matterBotRoomDraftRef,
   roomAudienceNames,
+  roomMessageRuns,
   roomDeliveryChat,
   roomDeliveryDecision,
   roomDeliveryThread,
@@ -1038,4 +1039,34 @@ it("keeps room post pins local to the exact host and room, even when the post is
   expect(scoped(saved).rows([post])).toEqual([{ id: "post", post }]);
   expect(saved).toEqual([...other, 'room-post:["a:b","c"]:post']);
   expect(withBotPin(saved, scoped(saved).key("post"), false)).toEqual(other);
+});
+
+it("runs one speaker's consecutive messages together until the time, the speaker or New replies parts them", () => {
+  const post = (seq: number, speaker: string, minutes: number) => ({
+    seq,
+    speaker,
+    createdAt: new Date(Date.UTC(2026, 11, 23, 9, minutes)).toISOString(),
+  });
+  const posts = [
+    post(1, "user", 0),
+    post(2, "rex", 1),
+    post(3, "rex", 1),
+    post(4, "milo", 1),
+    post(5, "milo", 1),
+    post(6, "milo", 55),
+  ];
+  const joined = (firstUnread?: number) =>
+    roomMessageRuns(posts, firstUnread).map(
+      (run) => `${run.joinsPrevious ? "<" : ""}${run.joinsNext ? ">" : ""}`,
+    );
+  expect(joined()).toEqual(["", ">", "<", ">", "<", ""]);
+  expect(joined(3)).toEqual(["", "", "", ">", "<", ""]);
+  expect(roomMessageRuns(posts).map((run) => run.opensCluster)).toEqual([
+    true,
+    false,
+    false,
+    false,
+    false,
+    true,
+  ]);
 });

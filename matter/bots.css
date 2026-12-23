@@ -358,8 +358,9 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   padding-bottom: 48px;
 }
 
-/* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
-   in the chat's reading column. */
+/* The transcript is a bot chat's (bot-chat.css, on [data-matter-bot-presentation]): its bubbles,
+   typing row, dividers and hover tray. Rooms add who is speaking: a face in front of a run's last
+   bubble and a name above its first. */
 .mbr-scroll {
   overflow-anchor: none;
   display: flex;
@@ -373,10 +374,8 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 .mbr-log {
   display: flex;
   width: 100%;
-  max-width: calc(var(--chat-content-max-width, 46rem) + 48px);
   flex-direction: column;
-  margin: 0 auto;
-  padding: 28px 24px 16px;
+  padding: 28px 0 4px;
   list-style: none;
 }
 
@@ -387,47 +386,64 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   padding-bottom: 12vh;
 }
 
-.mbr-msg {
+/* The typing row's face and gap, so a bubble, a status line and their faces share two edges. */
+[data-matter-bot-presentation] .mbr-msg[data-timeline-row-kind]:not([data-message-role="user"]) {
+  --mbr-lead: 38px;
+  padding-inline-start: var(--mbr-lead);
+}
+
+.mbr-msg > .mbc-typing {
+  margin-inline-start: calc(-1 * var(--mbr-lead));
+  /* The words start where the reply's will, under the name. */
+  gap: 24px;
+}
+
+/* A live line centres in its face's height, so its name closes up and the row above steps back. */
+.mbr-msg[data-timeline-row-kind="working"]:has(> .mbr-meta) {
+  padding-top: 8px;
+}
+
+.mbr-msg > .mbr-meta + .mbc-typing {
+  margin-top: -9px;
+}
+
+.mbr-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mbr-face {
+  position: absolute;
+  bottom: 0;
   display: flex;
-  gap: 10px;
-  padding-top: 14px;
+  width: 28px;
+  height: 28px;
+  grid-area: 1 / 1;
+  inset-inline-start: calc(-1 * var(--mbr-lead));
 }
 
-.mbr-msg[data-grouped] {
-  padding-top: 4px;
+/* A bubble pads its words by 14px: the lines above and below it start and end with them. */
+.mbr-msg:not([data-message-role="user"]) > :is(.mbr-meta, .mbr-to) {
+  padding-inline-start: 14px;
 }
 
-.mbr-msg[data-user] {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-}
-
-.mbr-av {
-  display: flex;
-  width: 26px;
-  flex: none;
-  padding-top: 1px;
-}
-
-.mbr-body {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
+.mbr-msg [data-matter-user-row] > .mbr-to {
+  padding-inline-end: 14px;
 }
 
 .mbr-meta {
   display: flex;
   align-items: baseline;
+  margin-bottom: 3px;
   gap: 7px;
+  line-height: 16px;
 }
 
 .mbr-who {
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--mbc-ink-2);
+  font-size: 12px;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -436,134 +452,72 @@ a.mbr-who:hover {
   text-underline-offset: 2px;
 }
 
-.mbr-meta time,
-.mbr-meta .mbr-tag {
+.mbr-tag,
+.mbr-time {
   color: var(--mk-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
-.mbr-text {
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.mbr-bubble {
-  max-width: min(80%, 560px);
-  padding: 7px 12px;
-  border-radius: 16px 16px 5px 16px;
-  background: var(--mk-fill-hover, color-mix(in srgb, var(--foreground) 8%, transparent));
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.mbr-bubble,
-.mbr-body {
-  position: relative;
-}
-
-.mbr-body:has(.mbr-reply-action) {
-  padding-inline-end: 30px;
-}
-
-.mbr-reply-action {
-  position: absolute;
-  top: 0;
-  inset-inline-end: 0;
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border-radius: 7px;
-  color: var(--muted-foreground);
-}
-
-.mbr-bubble .mbr-reply-action {
-  top: 50%;
-  inset-inline-end: calc(100% + 5px);
-  transform: translateY(-50%);
+/* The tray's time comes and goes with its buttons. */
+[data-matter-bot-presentation] .mbr-msg .mbr-time {
+  padding-inline: 4px;
+  opacity: 1;
+  transform: none;
+  white-space: nowrap;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .mbr-msg:not(:hover, :focus-within) .mbr-reply-action {
+  [data-matter-bot-presentation] .mbr-msg:not(:hover, :focus-within) .mbr-time {
     opacity: 0;
   }
 }
 
-.mbr-reply-action:is(:hover, :focus-visible) {
-  background: var(--mk-fill-hover);
-  color: var(--foreground);
-}
-
-.mbr-msg[data-user][data-grouped] .mbr-bubble {
-  border-top-right-radius: 5px;
-}
-
-/* Markdown's outer block margins would double the bubble's padding. */
-.mbr-bubble > :first-child > :first-child,
-.mbr-text > :first-child > :first-child {
-  margin-top: 0;
-}
-
-.mbr-bubble > :last-child > :last-child,
-.mbr-text > :last-child > :last-child {
-  margin-bottom: 0;
+/* Touch keeps the actions beside a user's bubble in view, so the bubble leaves them room. */
+@media (hover: none), (pointer: coarse) {
+  .mbr-msg[data-message-role="user"] {
+    --mbc-tray-room: 150px;
+  }
 }
 
 .mbr-to {
+  display: block;
+  margin-top: 3px;
   color: var(--mk-muted);
   font-size: 11.5px;
 }
 
-/* A late reply quotes the message it answers, as the chat's reply reference does; the button's
-   own inset is pulled back so its icon sits on the text column. */
+.mbc-typing .mbr-to {
+  margin-top: 0;
+}
+
+/* A late reply quotes the message it answers above its bubble, as the chat's reply reference does;
+   the button's own inset is pulled back so its icon sits on the words' edge. */
 .mbr-quote[data-matter-reply-header] {
   max-width: 100%;
-  align-self: flex-start;
-  margin: 1px 0 1px -8px;
+  margin: 0 0 2px 6px;
 }
 
-/* The message a quote scrolled to flashes the chat's reply ring once: around the user's bubble,
-   or around a bot's message with room to breathe. */
-.mbr-msg[data-flash] .mbr-bubble {
-  animation: mbr-flash 1800ms ease-out 1 both;
+[data-matter-user-row] > .mbr-quote[data-matter-reply-header] {
+  margin: 0 6px 2px 0;
 }
 
-/* The quote moves focus to its source. Reached by keyboard, the ring stays while focus does. */
+/* The quote moves focus to its source, whose bubble wears the ring: reached by keyboard it stays
+   while focus does, else it flashes once. */
 .mbr-msg:focus {
   outline: none;
 }
 
-.mbr-msg:is(:focus-visible, [data-room-match]) .mbr-bubble {
-  box-shadow: 0 0 0 2px var(--ring);
-}
-
-.mbr-msg:is(:focus-visible, [data-room-match]) .mbr-body {
-  border-radius: 6px;
+.mbr-msg:is(:focus-visible, [data-room-match], [data-flash]) .mbr-bubble {
   outline: 2px solid var(--ring);
-  outline-offset: 5px;
 }
 
-.mbr-msg[data-flash] .mbr-body {
-  border-radius: 6px;
-  outline: 2px solid transparent;
-  outline-offset: 5px;
-  animation: mbr-flash-outline 1800ms ease-out 1 both;
+.mbr-msg[data-flash] .mbr-bubble {
+  animation: mbr-flash 1800ms ease-out 1 both;
 }
 
 @keyframes mbr-flash {
   /* Full strength first, long enough to find after a jump, then it fades. */
-  0%,
-  55% {
-    box-shadow: 0 0 0 2px var(--ring);
-  }
-  100% {
-    box-shadow: 0 0 0 2px transparent;
-  }
-}
-
-@keyframes mbr-flash-outline {
   0%,
   55% {
     outline-color: var(--ring);
@@ -575,10 +529,29 @@ a.mbr-who:hover {
 
 /* Reduced motion holds the ring still, then drops it. */
 @media (prefers-reduced-motion: reduce) {
-  .mbr-msg[data-flash] .mbr-bubble,
-  .mbr-msg[data-flash] .mbr-body {
+  .mbr-msg[data-flash] .mbr-bubble {
     animation-timing-function: steps(1, end);
   }
+}
+
+/* New replies: the row above already leaves 12px. */
+.mbr-unread {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 16px;
+  color: var(--mbc-divider-ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.mbr-unread::before,
+.mbr-unread::after {
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+  content: "";
 }
 
 .mbr-state-pill {
@@ -622,174 +595,21 @@ a.mbr-who:hover {
   color: inherit;
 }
 
-.mbr-waiting {
-  display: inline-block;
-}
-
-.mbr-dots-row {
-  display: flex;
-  height: 20px;
-  align-items: center;
-}
-
-.mbr-dots {
-  display: inline-flex;
-  height: 20px;
-  align-items: center;
-  gap: 4px;
-}
-
-.mbr-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--mk-muted);
-  /* Stepped at ~24 steps/s (29 / 1.2s) and observed on `.mbr-dots` so off-screen rooms stay idle. */
-  animation: mbr-dot 1.2s steps(29) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-}
-
-.mbr-dots[data-animation-idle] i {
-  animation-name: none;
-}
-
-.mbr-dots i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.mbr-dots i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .mbr-waiting {
-    transition:
-      opacity 133.33ms linear 120ms,
-      translate 133.33ms linear 120ms;
-  }
-
-  .mbr-waiting[data-presence="enter"] {
-    animation: mbr-waiting-in 253.33ms linear;
-  }
-
-  @starting-style {
-    .mbr-waiting[data-presence="enter"] {
-      opacity: 0;
-      translate: 0 0.21em;
-    }
-  }
-
-  .mbr-waiting[data-presence="exit"] {
-    opacity: 0;
-    translate: 0 -0.19em;
-    transition:
-      opacity 100ms linear,
-      translate 100ms linear;
-    animation: mbr-waiting-out 100ms linear forwards;
-  }
-
-  .mbr-dots-row > .mbr-dots {
-    transition:
-      opacity 160ms linear 80ms,
-      translate 160ms linear 80ms;
-  }
-
-  .mbr-dots-row[data-presence="enter"] {
-    overflow: clip;
-    animation: mbr-dots-open 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
-  }
-
-  @starting-style {
-    .mbr-dots-row[data-presence="enter"] > .mbr-dots {
-      opacity: 0;
-      translate: 0 3px;
-    }
-  }
-
-  .mbr-dots-row[data-presence="exit"] {
-    overflow: clip;
-    pointer-events: none;
-    animation: mbr-dots-close 200ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
-  }
-
-  .mbr-dots-row[data-presence="exit"] > .mbr-dots {
-    opacity: 0;
-    transition: opacity 140ms cubic-bezier(0.4, 0, 1, 1);
-  }
-}
-
-@keyframes mbr-waiting-out {
-  from {
-    border-spacing: 0;
-  }
-}
-
-@keyframes mbr-waiting-in {
-  from {
-    border-spacing: 0;
-  }
-}
-
-@keyframes mbr-dots-open {
-  from {
-    height: 0;
-    margin-top: -2px;
-  }
-}
-
-@keyframes mbr-dots-close {
-  to {
-    height: 0;
-    margin-top: -2px;
-  }
-}
-
-@keyframes mbr-dot {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .mbr-state-pill,
   .mbr-state-pill-track {
     transition: none;
-  }
-
-  .mbr-dots i {
-    animation: none;
-    opacity: 0.55;
-  }
-
-  .mbr-waiting[data-presence="enter"] {
-    animation: mbr-waiting-in 1ms;
-  }
-
-  .mbr-waiting[data-presence="exit"] {
-    opacity: 0;
-    animation: mbr-waiting-out 1ms forwards;
-  }
-
-  .mbr-dots-row[data-presence="enter"] {
-    animation: mbr-dots-open 1ms;
-  }
-
-  .mbr-dots-row[data-presence="exit"] {
-    opacity: 0;
-    animation: mbr-dots-close 1ms forwards;
   }
 }
 
 /* A missed answer reads as a line of the message it was owed to, on the recipient line's inset. */
 .mbr-to[data-missed] {
   color: var(--color-muted-foreground, var(--muted-foreground));
+}
+
+/* Retry's label, not its padding, ends on the bubble's words. */
+[data-matter-user-row] > .mbr-to[data-missed] > button:last-child {
+  margin-inline-end: -8px;
 }
 
 .mbr-to[data-missed] a {
@@ -829,14 +649,14 @@ a.mbr-who:hover {
 /* Composer: the chat composer's card alone; with no tray there is no shelf to hold. */
 .mbr-composer-wrap {
   flex: none;
-  padding: 0 24px 18px;
+  padding: 0 16px 18px;
 }
 
 /* Paused, waiting and mention notices sit above the card as the chat composer's banner rows,
    with Stop all in the same place in every state. */
 .mbr-composer {
   position: relative;
-  max-width: var(--chat-content-max-width, 46rem);
+  max-width: 768px;
   margin: 0 auto;
   container: mbr-composer / inline-size;
 }

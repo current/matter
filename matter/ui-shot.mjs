@@ -31,8 +31,8 @@ const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
 Scenes: chat, chat-scrolled, subagents, status-rows, status-rows-mixed,
-        status-rows-running, bot, bot-running, bot-landing, bot-room, settings,
-        pins (pinned chats from two projects; start the app with this scene)
+        status-rows-running, bot, bot-running, bot-landing, bot-room, bot-room-live,
+        settings, pins (pinned chats from two projects; start the app with this scene)
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -628,14 +628,22 @@ async function seed({ request, server, project, pinsProject, database }) {
     title: "Release room",
     memberIds: [rex.id, milo.id],
   });
+  // Rex and Nova answer each message sent here while Juno keeps working.
+  const { room: liveRoom } = await post("/api/mattr/native-bot-rooms", {
+    title: "Launch room",
+    memberIds: [nova.id, juno.id, rex.id],
+  });
+  const ask = (id, text) =>
+    post(`/api/mattr/native-bot-rooms/${id}/messages`, {
+      text,
+      clientNonce: NodeCrypto.randomUUID(),
+    });
   await Promise.all([
     say(rex.id, "How is 2.4 looking?").then(() => say(rex.id, "Please add it to the notes.")),
     say(juno.id, "Can you get the 2.4 build ready?"),
     say(nova.id, "Are you there?"),
-    post(`/api/mattr/native-bot-rooms/${room.id}/messages`, {
-      text: "Where are we on the release?",
-      clientNonce: NodeCrypto.randomUUID(),
-    }),
+    ask(room.id, "Where are we on the release?"),
+    ask(liveRoom.id, "Morning. Is everyone ready for launch day?"),
   ]);
   const [chat, subagents] = await chats;
   const [statusRows, statusRowsMixed, statusRowsRunning] = await statusChats;
@@ -675,6 +683,7 @@ async function seed({ request, server, project, pinsProject, database }) {
       // Each message sent here lands a reply and ends the run: film it with --do.
       "bot-landing": [`/bots/matter/${nova.id}`, /Ready when you are|Inbox is clear|needs you/],
       "bot-room": [`/bots/matter/rooms/${room.id}`, "Support is quiet"],
+      "bot-room-live": [`/bots/matter/rooms/${liveRoom.id}`, "Version 2.4 is ready"],
       settings: ["/settings/appearance", "Color scheme"],
       ...(pinsProject === undefined
         ? {}
@@ -737,7 +746,9 @@ async function open(app, path, options) {
       Object.assign(localStorage, saved);
     }, app.storage);
   }
-  if (app.dirty || options.path) await page.goto(path, { waitUntil: "networkidle" });
+  // A scene waits for its own words instead, since a live room never stops polling.
+  if (app.dirty || options.path)
+    await page.goto(path, { waitUntil: options.path ? "networkidle" : "load" });
   else if (at.pathname !== path) {
     await page.evaluate((to) => {
       history.pushState(null, "", to);

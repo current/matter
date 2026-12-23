@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-chat.css, which loads outside Tailwind. */
+import type { MatterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import { useGT } from "gt-react";
-import { use } from "react";
+import { use, type ReactNode } from "react";
 
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
 import type { TimelineRow } from "../../../chat/timelineRowContext";
@@ -12,13 +13,14 @@ import {
   MatterBotLiveActivityCtx,
   MatterBotLiveComputerCtx,
   MatterBotLiveHostCtx,
+  type MatterBotChatIdentity,
 } from "./botChatPresentation";
 import { BotTypingStepsToggle } from "./BotStepsToggle";
 
 type GT = ReturnType<typeof useGT>;
 
 /** Clean human-phrased fallback when the active run has no specific live step detail yet. */
-function botPhaseFallback(phase: MatterAiStatusPhase, host: string | null, gt: GT): string {
+export function botPhaseFallback(phase: MatterAiStatusPhase, host: string | null, gt: GT): string {
   switch (phase) {
     case "input":
       return gt({ context: "bot live status" })`Needs you`;
@@ -65,33 +67,72 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
       ? botPhaseFallback(phase, host, gt)
       : (liveActivity ?? botPhaseFallback(phase, host, gt));
   return (
+    <BotTypingFrame
+      bot={bot}
+      face={botChatLiveFace(presentation, phase)}
+      needsYou={needsYou}
+      after={
+        computer && !needsYou ? <div className="mbc-typing-computer">{computer}</div> : undefined
+      }
+    >
+      {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
+      <BotTypingStatus text={statusText} live={!needsYou} />
+      {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
+    </BotTypingFrame>
+  );
+}
+
+/** A bot's face beside its live line: this chat's typing row, and each answering bot's in a room. */
+export function BotTypingFrame({
+  bot,
+  face,
+  needsYou = false,
+  after,
+  children,
+}: {
+  bot: Pick<MatterBotChatIdentity, "id" | "avatar">;
+  face: MatterBotAvatarState;
+  needsYou?: boolean;
+  after?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
     <div className="mbc-typing" data-matter-bot-typing={needsYou ? "needs-you" : ""}>
       <span className="mbc-typing-face" aria-hidden="true">
-        <MatterBotAvatar
-          avatar={bot.avatar}
-          identity={bot.id}
-          state={botChatLiveFace(presentation, phase)}
-          size={28}
-        />
+        <MatterBotAvatar avatar={bot.avatar} identity={bot.id} state={face} size={28} />
       </span>
       <div className="mbc-typing-body">
         <div className="mbc-typing-line" data-matter-status-scope="">
-          {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
-          <span className="mbc-typing-text" role="status">
-            {/* Read once per phrase; the words that sweep and glide are for the eye. */}
-            <span className="sr-only">{statusText}</span>
-            <MatterStatusText
-              key={needsYou ? "needs-you" : "live"}
-              className="mbc-typing-status"
-              text={statusText}
-              live={!needsYou}
-              data-mbc-motion={needsYou ? undefined : "shimmer"}
-            />
-          </span>
-          {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
+          {children}
         </div>
-        {computer && !needsYou ? <div className="mbc-typing-computer">{computer}</div> : null}
+        {after}
       </div>
     </div>
+  );
+}
+
+/** The live phrase: it changes in place and shimmers while `live`. */
+export function BotTypingStatus({
+  text,
+  spoken = text,
+  live,
+}: {
+  text: string;
+  /** What a screen reader hears instead of every phrase. */
+  spoken?: string;
+  live: boolean;
+}) {
+  return (
+    <span className="mbc-typing-text" role="status">
+      {/* Read once per phrase; the words that sweep and glide are for the eye. */}
+      <span className="sr-only">{spoken}</span>
+      <MatterStatusText
+        key={live ? "live" : "still"}
+        className="mbc-typing-status"
+        text={text}
+        live={live}
+        data-mbc-motion={live ? "shimmer" : undefined}
+      />
+    </span>
   );
 }

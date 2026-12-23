@@ -1,4 +1,8 @@
-import { computeGroupSlots } from "@t3tools/client-runtime/matter/bot-avatar";
+import {
+  computeGroupSlots,
+  matterBotAvatarState,
+  matterBotLiveFace,
+} from "@t3tools/client-runtime/matter/bot-avatar";
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
   roomNeedsDiscussionArchive,
@@ -64,6 +68,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -77,16 +82,11 @@ import {
 } from "../../../composerDraftStore";
 import { composerRequiresModifier } from "../../../composer-logic";
 import { useStableCallback } from "../../../hooks/useStableCallback";
-import { useEnvironmentSettings } from "../../../hooks/useSettings";
-import {
-  attachPresenceMotion,
-  endWithoutAnimation,
-  useMatterPresence,
-} from "../../../lib/matterPresence";
+import { useMatterLiveActivity } from "../../../hooks/useMatterLiveActivity";
+import { useClientSettings, useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
 import { useScrollToNewMessagesSetting } from "../../../scrollToNewMessages";
-import { isMacPlatform } from "../../../lib/utils";
-import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
+import { cn, isMacPlatform } from "../../../lib/utils";
 import { registerCommands } from "../../../shortcuts/dispatcher";
 import { TextFieldSpeechControls } from "../../../speech/useTextFieldSpeech";
 import ChatMarkdown from "../../ChatMarkdown";
@@ -126,6 +126,7 @@ import {
 } from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import { buildThreadRouteParams } from "../../../threadRoutes";
+import { formatShortTimestamp } from "../../../timestampFormat";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
 import {
   buildUserMessageReplyRecord,
@@ -136,6 +137,8 @@ import { getTimelinePageScrollKey, isTimelineScrollKey } from "../../chat/pageSc
 import { ChatScrollPill } from "../../chat/TimelineOverlays";
 import { useChatScroll, useChatScrollKeys } from "../../chat/useChatScroll";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
+import { BotTimeDividerLine } from "./chat/BotMessageRow";
+import { botPhaseFallback, BotTypingFrame, BotTypingStatus } from "./chat/BotTypingRow";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomPins, MatterBotRoomSearch } from "./MatterBotRoomSearch";
 import { useBotPins } from "./useBotPins";
@@ -156,6 +159,7 @@ import {
   completeRoomMention,
   matterBotRoomDraftRef,
   roomAudienceNames,
+  roomMessageRuns,
   roomDeliveryChat,
   roomDeliveryDecision,
   roomDeliveryThread,
@@ -1135,8 +1139,6 @@ function RoomMembers({
   );
 }
 
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
 function RoomTranscript({
   reactions,
   onDecision,
@@ -1189,6 +1191,7 @@ function RoomTranscript({
   const scroller = useRef<HTMLDivElement>(null);
   const { scroll, pill } = useChatScroll();
   const pageKeys = useChatScrollKeys(scroll);
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [scrollToNewMessages] = useScrollToNewMessagesSetting();
   /** A quote or pin jump flashes the source once. */
   const [flash, setFlash] = useState<string | null>(null);
@@ -1336,6 +1339,10 @@ function RoomTranscript({
     );
   };
   const last = messages.at(-1)?.id ?? "";
+  const runs = roomMessageRuns(messages, firstUnread);
+  // A bot that answers again right under its own last bubble continues that run.
+  const continuing = answering.find((d) => members.some((member) => member.id === d.botId));
+  const typingJoins = !!continuing && continuing.botId === messages.at(-1)?.speaker;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the scroller to the view that owns its position
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -1380,6 +1387,7 @@ function RoomTranscript({
   return (
     <div
       className="mbr-transcript"
+      data-matter-bot-presentation=""
       data-away={pill.label === null || search ? undefined : ""}
       onKeyDown={(event) => {
         if (
@@ -1406,7 +1414,7 @@ function RoomTranscript({
           onClose={closeSearch}
         />
       ) : null}
-      <div ref={scroller} className="mbr-scroll">
+      <div ref={scroller} className="mbr-scroll messages-timeline-scroll">
         <ol
           className="mbr-log"
           aria-label={gt`Room transcript`}
@@ -1428,10 +1436,7 @@ function RoomTranscript({
             </li>
           ) : null}
           {messages.map((message, index) => {
-            const previous = messages[index - 1];
-            const grouped =
-              previous?.speaker === message.speaker &&
-              Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
+            const run = runs[index]!;
             // A missed answer sits under the message it was owed to, on its recipient line's inset.
             const missed = unanswered
               .filter((d) => d.messageId === message.id)
@@ -1472,61 +1477,50 @@ function RoomTranscript({
             const chips = controls?.byMessage.has(message.id) ? (
               <ReactionChips reactions={controls} messageId={message.id} />
             ) : null;
+            // Direct children of the bubble's hover tray, which bot-chat.css places and reveals.
             const actions = (
-              <div
-                className={
-                  message.speaker === "user"
-                    ? "absolute end-full top-1 flex pe-1"
-                    : "absolute end-0 top-0 flex"
-                }
-              >
-                {controls?.toggle ? (
-                  <span className="flex pointer-fine:opacity-0 group-hover/post:opacity-100 group-focus-within/post:opacity-100 has-aria-expanded:opacity-100">
-                    <ReactionPicker reactions={controls} messageId={message.id} />
-                  </span>
-                ) : null}
-                <span
-                  className={
-                    pinned
-                      ? "flex"
-                      : "flex pointer-fine:opacity-0 group-hover/post:opacity-100 group-focus-within/post:opacity-100"
+              <>
+                <SharedTooltipTrigger
+                  label={pinLabel}
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={pinLabel}
+                      data-mbr-pin={pinned ? "" : undefined}
+                      onClick={() => onPin(message.id, !pinned)}
+                    />
                   }
                 >
+                  <PinIcon
+                    className={pinned ? "fill-current text-(--mk-accent)" : undefined}
+                    aria-hidden
+                  />
+                </SharedTooltipTrigger>
+                {controls?.toggle ? (
+                  <ReactionPicker reactions={controls} messageId={message.id} />
+                ) : null}
+                {onReply ? (
                   <SharedTooltipTrigger
-                    label={pinLabel}
+                    label={gt`Reply`}
                     render={
                       <Button
                         size="icon-xs"
                         variant="ghost-muted"
-                        aria-label={pinLabel}
-                        onClick={() => onPin(message.id, !pinned)}
+                        aria-label={gt`Reply`}
+                        onClick={() => onReply(message)}
                       />
                     }
                   >
-                    <PinIcon
-                      className={pinned ? "fill-current text-(--mk-accent)" : undefined}
-                      aria-hidden
-                    />
+                    <ReplyIcon aria-hidden />
                   </SharedTooltipTrigger>
-                </span>
-                {onReply ? (
-                  <span className="flex pointer-fine:opacity-0 group-hover/post:opacity-100 group-focus-within/post:opacity-100">
-                    <SharedTooltipTrigger
-                      label={gt`Reply`}
-                      render={
-                        <Button
-                          size="icon-xs"
-                          variant="ghost-muted"
-                          aria-label={gt`Reply`}
-                          onClick={() => onReply(message)}
-                        />
-                      }
-                    >
-                      <ReplyIcon aria-hidden />
-                    </SharedTooltipTrigger>
-                  </span>
                 ) : null}
-              </div>
+              </>
+            );
+            const at = (
+              <time className="mbr-time" dateTime={message.createdAt}>
+                {formatShortTimestamp(message.createdAt, timestampFormat)}
+              </time>
             );
             const goal = goals.get(message.id);
             const coordinatorId = message.goalCoordinatorId ?? goal?.coordinatorId;
@@ -1534,69 +1528,102 @@ function RoomTranscript({
               message.speaker === "user"
                 ? roomMessageAudience(message.recipients, detail.room.memberIds)
                 : null;
-            return message.speaker === "user" ? (
-              <li
-                key={message.id}
-                className="mbr-msg group/post"
-                data-user=""
-                data-timeline-row-id={message.id}
-                data-grouped={grouped || undefined}
-                id={`mbr-${message.id}`}
-                tabIndex={-1}
-                data-flash={flash === message.id || undefined}
-              >
-                <span className="sr-only">{gt`You`}</span>
-                <div
-                  className={
-                    controls?.toggle
-                      ? "mbr-bubble max-w-[min(80%,560px,calc(100%_-_5.75rem))]!"
-                      : "mbr-bubble"
-                  }
-                >
-                  {actions}
-                  {quote}
-                  <ChatMarkdown text={message.text} cwd={undefined} />
-                  {message.attachments?.length ? (
-                    <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
-                  ) : null}
-                </div>
-                {chips}
-                {coordinatorId ? (
-                  <RoomGoalStatus
-                    coordinator={nameOf(coordinatorId) ?? gt`a former member`}
-                    goal={goal}
-                  />
-                ) : sentTo ? (
-                  <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
-                ) : null}
-                {missed}
-              </li>
-            ) : (
+            const row = {
+              "data-timeline-row-id": message.id,
+              "data-timeline-row-kind": "message",
+              "data-mbc-joins-previous": run.joinsPrevious ? "" : undefined,
+              "data-mbc-joins-next": run.joinsNext ? "" : undefined,
+              "data-mbr-pinned": pinned ? "" : undefined,
+              "data-flash": flash === message.id || undefined,
+              id: `mbr-${message.id}`,
+              tabIndex: -1,
+            };
+            return (
               <Fragment key={message.id}>
-                {message.seq === firstUnread ? (
-                  <li
-                    className="flex items-center gap-2 text-muted-foreground text-xs font-medium"
-                    data-matter-unread=""
-                  >
-                    <span className="h-px flex-1 bg-border" />
-                    <T>New replies</T>
-                    <span className="h-px flex-1 bg-border" />
+                {run.opensCluster ? (
+                  <li>
+                    <BotTimeDividerLine at={message.createdAt} timestampFormat={timestampFormat} />
                   </li>
                 ) : null}
-                <BotMessage
-                  environmentId={environmentId}
-                  message={message}
-                  bot={botFor(message.speaker)}
-                  former={formerFor(message.speaker)}
-                  grouped={grouped && message.seq !== firstUnread}
-                  flash={flash === message.id}
-                  handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
-                  quote={quote}
-                  actions={actions}
-                  chips={chips}
-                  actionCount={1 + Number(!!onReply) + Number(!!controls?.toggle)}
-                  missed={missed}
-                />
+                {message.speaker !== "user" && message.seq === firstUnread ? (
+                  <li className="mbr-unread" data-matter-unread="">
+                    <T>New replies</T>
+                  </li>
+                ) : null}
+                <li>
+                  {message.speaker === "user" ? (
+                    <div className="messages-timeline-row-frame">
+                      <div {...row} className="mbr-msg" data-message-role="user">
+                        <div className="@container flex flex-col items-end" data-matter-user-row="">
+                          <span className="sr-only">{gt`You`}</span>
+                          {quote}
+                          <div
+                            className={cn(
+                              "mbr-bubble relative min-w-0",
+                              run.joinsPrevious && "rounded-tr-md",
+                              run.joinsNext && "rounded-br-md",
+                            )}
+                            data-user-message-bubble=""
+                          >
+                            <div data-thread-find-text="">
+                              <ChatMarkdown text={message.text} cwd={undefined} />
+                            </div>
+                            <div
+                              className="absolute end-full top-1/2 me-1.5 flex w-max -translate-y-1/2"
+                              data-matter-actions-overlay=""
+                            >
+                              <div data-matter-message-actions="">
+                                <div
+                                  className="flex flex-wrap items-center justify-end"
+                                  data-matter-message-buttons=""
+                                >
+                                  {at}
+                                  {actions}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          {message.attachments?.length ? (
+                            <MatterBotRoomFiles
+                              environmentId={environmentId}
+                              files={message.attachments}
+                            />
+                          ) : null}
+                          {chips}
+                          {coordinatorId ? (
+                            <RoomGoalStatus
+                              coordinator={nameOf(coordinatorId) ?? gt`a former member`}
+                              goal={goal}
+                            />
+                          ) : sentTo ? (
+                            <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
+                          ) : null}
+                          {missed}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <BotMessage
+                      environmentId={environmentId}
+                      message={message}
+                      bot={botFor(message.speaker)}
+                      former={formerFor(message.speaker)}
+                      row={row}
+                      named={!run.joinsPrevious}
+                      faced={!run.joinsNext && !(typingJoins && message.id === last)}
+                      handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
+                      quote={quote}
+                      actions={
+                        <>
+                          {actions}
+                          {at}
+                        </>
+                      }
+                      chips={chips}
+                      missed={missed}
+                    />
+                  )}
+                </li>
               </Fragment>
             );
           })}
@@ -1611,6 +1638,7 @@ function RoomTranscript({
                 delivery={delivery}
                 room={detail.room}
                 current={current}
+                named={!typingJoins || delivery !== continuing}
                 quote={
                   delivery.messageId === last
                     ? null
@@ -1681,9 +1709,11 @@ function MissedTurnLink(props: DeliveryProps) {
   );
 }
 
-function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: DecisionListener }) {
+function RoomDelivery(
+  props: DeliveryProps & { quote: ReactNode; named: boolean; onDecision: DecisionListener },
+) {
   const gt = useGT();
-  const { bot, delivery, quote, onDecision } = props;
+  const { bot, delivery, quote, named, onDecision } = props;
   const decisionRef = useStableCallback((node: HTMLSpanElement | null) =>
     onDecision(delivery.id, node !== null),
   );
@@ -1711,121 +1741,66 @@ function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: Dec
       ? roomDeliveryDecision(target, delivery, pending, detail)
       : null;
   const typing = !!chat && !pending && chat.activeRunId === delivery.runId;
-  const hasDecision = !!(decision && candidate);
-  const waitingPresence = useMatterPresence(!hasDecision && !typing ? ["waiting"] : [], (k) => k);
-  const typingPresence = useMatterPresence(!hasDecision && typing ? ["typing"] : [], (k) => k);
-  if (hasDecision && waitingPresence.entries.some((entry) => entry.phase === "exit")) {
-    waitingPresence.exited("waiting");
-  }
+  const phrase = useMatterLiveActivity(typing && target ? target.ref : null);
   return (
-    <li
-      className="mbr-msg"
-      data-typing={typing ? "" : undefined}
-      data-timeline-row-id={delivery.id}
-    >
-      <span className="mbr-av">
-        <MatterBotAvatar
-          avatar={bot.avatar}
-          identity={bot.id}
-          activity={decision ? "needs-you" : typing ? "working" : "waiting"}
-          size={26}
-        />
-      </span>
-      <div className="mbr-body">
-        <div className="mbr-meta flex-wrap">
-          <span className="mbr-who wrap-anywhere" aria-hidden={typing}>
-            {bot.name}
-          </span>
-          {decision && candidate ? (
-            <span
-              className="mbr-to flex flex-wrap items-center gap-2"
-              data-missed=""
-              ref={decisionRef}
-              data-matter-room-needs-you=""
-            >
-              <span className="mk-pill" data-dot="" data-tone="warning">
-                {decision === "approval" ? gt`Needs approval` : gt`Needs your input`}
-              </span>
-              <Link
-                to="/$environmentId/$threadId"
-                params={buildThreadRouteParams(candidate)}
-                aria-description={gt`Needs you before it can answer.`}
-                aria-label={
-                  decision === "approval"
-                    ? gt`Review approval for ${{ name: bot.name }}`
-                    : gt`Answer ${{ name: bot.name }}’s question`
-                }
-              >
-                {decision === "approval" ? gt`Review approval` : gt`Answer question`}
-              </Link>
-            </span>
+    <li>
+      <div className="messages-timeline-row-frame">
+        <div
+          className="mbr-msg"
+          data-timeline-row-id={delivery.id}
+          data-timeline-row-kind="working"
+          data-mbr-bot={bot.id}
+        >
+          {named ? (
+            <p className="mbr-meta">
+              <span className="mbr-who">{bot.name}</span>
+            </p>
           ) : (
-            waitingPresence.entries.map(({ key, phase }) => (
+            <span className="sr-only">{bot.name}</span>
+          )}
+          {quote}
+          {decision && candidate ? (
+            <BotTypingFrame bot={bot} face={matterBotLiveFace("input")}>
               <span
-                key={key}
-                className="mbr-to mbr-waiting"
-                data-presence={phase === "steady" ? undefined : phase}
-                aria-hidden={phase === "exit" || undefined}
-                ref={(el) => {
-                  if (phase === "enter" || phase === "exit") {
-                    endWithoutAnimation(
-                      el,
-                      phase === "enter" ? "mbr-waiting-in" : "mbr-waiting-out",
-                      () =>
-                        phase === "enter"
-                          ? waitingPresence.entered(key)
-                          : waitingPresence.exited(key),
-                    );
-                  }
-                }}
-                onAnimationEnd={(event) => {
-                  if (event.target !== event.currentTarget) return;
-                  if (phase === "enter" && event.animationName === "mbr-waiting-in")
-                    waitingPresence.entered(key);
-                  else if (phase === "exit" && event.animationName === "mbr-waiting-out")
-                    waitingPresence.exited(key);
-                }}
+                className="mbr-to flex flex-wrap items-center gap-2"
+                data-missed=""
+                ref={decisionRef}
+                data-matter-room-needs-you=""
               >
-                {gt({ context: "bot state" })`Waiting`}
+                <span className="mk-pill" data-dot="" data-tone="warning">
+                  {decision === "approval" ? gt`Needs approval` : gt`Needs your input`}
+                </span>
+                <Link
+                  to="/$environmentId/$threadId"
+                  params={buildThreadRouteParams(candidate)}
+                  aria-description={gt`Needs you before it can answer.`}
+                  aria-label={
+                    decision === "approval"
+                      ? gt`Review approval for ${{ name: bot.name }}`
+                      : gt`Answer ${{ name: bot.name }}’s question`
+                  }
+                >
+                  {decision === "approval" ? gt`Review approval` : gt`Answer question`}
+                </Link>
               </span>
-            ))
+            </BotTypingFrame>
+          ) : (
+            <BotTypingFrame
+              bot={bot}
+              face={typing ? matterBotLiveFace("thinking") : matterBotAvatarState("waiting")}
+            >
+              {typing ? (
+                <BotTypingStatus
+                  text={phrase ?? botPhaseFallback("thinking", null, gt)}
+                  spoken={gt`${{ name: bot.name }} is answering`}
+                  live
+                />
+              ) : (
+                <BotTypingStatus text={gt({ context: "bot state" })`Waiting`} live={false} />
+              )}
+            </BotTypingFrame>
           )}
         </div>
-        {quote}
-        {!hasDecision && typing ? (
-          <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
-        ) : null}
-        {typingPresence.entries.map(({ key, phase }) => (
-          <span
-            key={key}
-            className="mbr-dots-row"
-            data-presence={phase === "steady" ? undefined : phase}
-            ref={(el) =>
-              attachPresenceMotion(
-                el,
-                phase === "enter" ? "open" : phase === "exit" ? "close" : null,
-                phase === "enter" ? "mbr-dots-open" : "mbr-dots-close",
-                phase === "enter" || phase === "exit"
-                  ? () =>
-                      phase === "enter" ? typingPresence.entered(key) : typingPresence.exited(key)
-                  : undefined,
-              )
-            }
-            onAnimationEnd={(event) => {
-              if (event.target !== event.currentTarget) return;
-              if (phase === "enter" && event.animationName === "mbr-dots-open")
-                typingPresence.entered(key);
-              else if (phase === "exit" && event.animationName === "mbr-dots-close")
-                typingPresence.exited(key);
-            }}
-          >
-            <span className="mbr-dots" ref={observeVisibleAnimation} aria-hidden>
-              <i />
-              <i />
-              <i />
-            </span>
-          </span>
-        ))}
       </div>
     </li>
   );
@@ -1836,13 +1811,13 @@ function BotMessage({
   message,
   bot,
   former,
-  grouped,
-  flash,
+  row,
+  named,
+  faced,
   handedTo,
   quote,
   actions,
   chips,
-  actionCount,
   missed,
 }: {
   environmentId: EnvironmentId;
@@ -1850,46 +1825,30 @@ function BotMessage({
   bot: Bot | undefined;
   /** The speaker when it was retired since: it keeps its face and name, with no chat to open. */
   former: MatterBot | undefined;
-  grouped: boolean;
-  flash: boolean;
+  row: ComponentProps<"div">;
+  /** Opens a run, which carries the bot's name once, above its first bubble. */
+  named: boolean;
+  /** Closes a run, which carries the bot's face once, at the foot of its last bubble. */
+  faced: boolean;
   /** The members this message was handed to, by name. */
   handedTo: string | null;
   quote: ReactNode;
   actions: ReactNode;
   chips: ReactNode;
-  actionCount: number;
   missed: ReactNode;
 }) {
   const gt = useGT();
   const face = bot ?? former;
   const name = face?.name ?? gt`Former member`;
+  const files = message.attachments?.length ? (
+    <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
+  ) : null;
+  const wordless = files !== null && !message.text.trim();
   return (
-    <li
-      className="mbr-msg group/post"
-      data-timeline-row-id={message.id}
-      data-grouped={grouped || undefined}
-      id={`mbr-${message.id}`}
-      tabIndex={-1}
-      data-flash={flash || undefined}
-    >
-      <span className="mbr-av" aria-hidden>
-        {face && !grouped ? (
-          <MatterBotAvatar avatar={face.avatar} identity={face.id} size={26} still />
-        ) : null}
-      </span>
-      <div
-        className={
-          actionCount === 3
-            ? "mbr-body flex-initial! pe-22 sm:pe-20"
-            : actionCount === 2
-              ? "mbr-body flex-initial! pe-16 sm:pe-14"
-              : "mbr-body flex-initial! pe-8"
-        }
-      >
-        {actions}
-        {grouped ? <span className="sr-only">{name}</span> : null}
-        {grouped ? null : (
-          <div className="mbr-meta">
+    <div className="messages-timeline-row-frame">
+      <div {...row} className="mbr-msg" data-message-role="assistant">
+        {named ? (
+          <p className="mbr-meta">
             {bot ? (
               <Link
                 className="mbr-who"
@@ -1904,21 +1863,30 @@ function BotMessage({
               <span className="mbr-who">{name}</span>
             )}
             {former && !bot ? <span className="mbr-tag">{gt`Retired`}</span> : null}
-            <time dateTime={message.createdAt}>{time.format(Date.parse(message.createdAt))}</time>
-          </div>
+          </p>
+        ) : (
+          <span className="sr-only">{name}</span>
         )}
         {quote}
-        <div className="mbr-text">
-          <ChatMarkdown text={message.text} cwd={undefined} />
+        <div className="mbr-line">
+          {face && faced ? (
+            <span className="mbr-face" aria-hidden>
+              <MatterBotAvatar avatar={face.avatar} identity={face.id} size={28} still />
+            </span>
+          ) : null}
+          <div className="mbr-bubble" data-thread-find-text="">
+            {wordless ? files : <ChatMarkdown text={message.text} cwd={undefined} />}
+          </div>
+          <div className="mt-1 flex items-center gap-1" data-matter-assistant-meta="">
+            {actions}
+          </div>
         </div>
-        {message.attachments?.length ? (
-          <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
-        ) : null}
+        {wordless ? null : files}
         {chips}
         {handedTo ? <span className="mbr-to">{gt`handed to ${{ names: handedTo }}`}</span> : null}
         {missed}
       </div>
-    </li>
+    </div>
   );
 }
 

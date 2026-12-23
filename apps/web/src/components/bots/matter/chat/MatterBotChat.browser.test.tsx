@@ -827,35 +827,35 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                   {/* Multi-bot group room list keeps per-bot avatars & names intact. */}
                   <ul className="mbr-log" data-test-room-list="">
                     <li className="mbr-msg">
-                      <span className="mbr-av">
-                        <MatterBotAvatar
-                          avatar={SCHOOL_AVATAR}
-                          identity="bot-school"
-                          size={26}
-                          still
-                        />
-                      </span>
-                      <div className="mbr-body">
-                        <div className="mbr-meta">
-                          <span className="mbr-who">School</span>
-                        </div>
-                        <div className="mbr-text">I checked the syllabus.</div>
+                      <div className="mbr-meta">
+                        <span className="mbr-who">School</span>
+                      </div>
+                      <div className="mbr-line">
+                        <span className="mbr-face">
+                          <MatterBotAvatar
+                            avatar={SCHOOL_AVATAR}
+                            identity="bot-school"
+                            size={28}
+                            still
+                          />
+                        </span>
+                        <div className="mbr-bubble">I checked the syllabus.</div>
                       </div>
                     </li>
                     <li className="mbr-msg">
-                      <span className="mbr-av">
-                        <MatterBotAvatar
-                          avatar={SCOUT_AVATAR}
-                          identity="bot-scout"
-                          size={26}
-                          still
-                        />
-                      </span>
-                      <div className="mbr-body">
-                        <div className="mbr-meta">
-                          <span className="mbr-who">Scout</span>
-                        </div>
-                        <div className="mbr-text">I can cross-check the dates.</div>
+                      <div className="mbr-meta">
+                        <span className="mbr-who">Scout</span>
+                      </div>
+                      <div className="mbr-line">
+                        <span className="mbr-face">
+                          <MatterBotAvatar
+                            avatar={SCOUT_AVATAR}
+                            identity="bot-scout"
+                            size={28}
+                            still
+                          />
+                        </span>
+                        <div className="mbr-bubble">I can cross-check the dates.</div>
                       </div>
                     </li>
                   </ul>

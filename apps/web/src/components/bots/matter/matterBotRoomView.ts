@@ -27,6 +27,7 @@ import {
 } from "@t3tools/contracts";
 import { derivePendingUserInputs, type PendingUserInput } from "../../../session-logic";
 import { randomUUID } from "../../../lib/utils";
+import { GROUP_GAP_MS, startsTimeCluster } from "./chat/botChatRows";
 
 /**
  * Where a room's unsent message lives in the chat composer's draft store: one draft per room
@@ -465,6 +466,30 @@ export function roomReplySource<M extends RoomReply>(messages: readonly M[], ind
     if (message.parentId !== reply.parentId) apart = true;
   }
   return null;
+}
+
+/**
+ * How each message sits among its neighbours: the time it opens a cluster with, and whether it
+ * joins the bubble above or below it, as consecutive messages from one speaker do in a bot chat.
+ */
+export function roomMessageRuns(
+  messages: readonly Pick<MatterBotRoomMessage, "speaker" | "createdAt" | "seq">[],
+  firstUnread?: number | null,
+) {
+  const runs = messages.map((message, index) => {
+    const previous = messages[index - 1];
+    const at = Date.parse(message.createdAt);
+    const before = previous ? Date.parse(previous.createdAt) : null;
+    const opensCluster = startsTimeCluster(before, at);
+    const joinsPrevious =
+      !opensCluster &&
+      message.seq !== firstUnread &&
+      previous?.speaker === message.speaker &&
+      at - before! < GROUP_GAP_MS;
+    return { opensCluster, joinsPrevious, joinsNext: false };
+  });
+  for (const [index, run] of runs.entries()) run.joinsNext = !!runs[index + 1]?.joinsPrevious;
+  return runs;
 }
 
 /**

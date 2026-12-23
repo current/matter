@@ -1,6 +1,7 @@
-/* A native 1:1 bot's chat, drawn as a clean Grok-Bot-grade messenger over upstream's ChatView.
-   Every rule is scoped to [data-matter-bot-presentation] (MatterBotChatView), so coding chats
-   and multi-bot Rooms (MatterBotRoomPage) never see them. */
+/* A native bot's chat, drawn as a clean Grok-Bot-grade messenger over upstream's ChatView.
+   Every rule is scoped to [data-matter-bot-presentation], so coding chats never see them. A room's
+   transcript (MatterBotRoomPage) wears the same attribute and row hooks, so the two can't drift;
+   bots.css adds its faces and names. */
 
 [data-matter-bot-presentation] {
   /* Centered, focused messenger reading column even on wide desktop windows. */
@@ -296,7 +297,7 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   padding-bottom: 6px;
 }
 
-[data-matter-bot-presentation] [data-message-role="user"].pb-1 {
+[data-matter-bot-presentation] [data-message-role="user"]:is(.pb-1, [data-mbc-joins-next]) {
   padding-bottom: 4px;
 }
 
@@ -310,7 +311,8 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
       > div:first-child:not(.mbc-time-divider)
   )
   > .messages-timeline-row-frame
-  [data-message-role="assistant"] {
+  [data-message-role="assistant"],
+[data-matter-bot-presentation] [data-message-role="assistant"][data-mbc-joins-next] {
   padding-bottom: 4px;
   --mbc-bot-bottom: 6px;
 }
@@ -321,7 +323,8 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   )
   + *
   > .messages-timeline-row-frame
-  [data-message-role="assistant"]:not(:has(> .mbc-time-divider)) {
+  [data-message-role="assistant"]:not(:has(> .mbc-time-divider)),
+[data-matter-bot-presentation] [data-message-role="assistant"][data-mbc-joins-previous] {
   --mbc-bot-top: 6px;
 }
 
@@ -654,6 +657,18 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
     pointer-events: auto;
   }
 
+  /* A room's pinned message keeps its pin in view, and a tray stays while its menu is open. */
+  :is(html, html[data-matter-native])
+    [data-matter-bot-presentation]
+    [data-message-role]:is([data-mbr-pinned], :has(button[aria-expanded="true"]))
+    :is(
+      [data-matter-assistant-meta],
+      [data-matter-user-row] [data-user-message-bubble] [data-matter-actions-overlay]
+    ) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   [data-matter-bot-presentation]
     [data-message-role]
     :is([data-matter-assistant-meta], [data-matter-message-buttons]) {
@@ -687,7 +702,11 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   [data-matter-bot-presentation]
     [data-message-role]:is(:hover, :focus-within, [data-matter-near])
     :is([data-matter-assistant-meta], [data-matter-message-buttons], [data-matter-message-actions])
-    > button {
+    > button,
+  [data-matter-bot-presentation]
+    [data-message-role]
+    :is([data-matter-assistant-meta], [data-matter-message-buttons])
+    > button:is([data-mbr-pin], [aria-expanded="true"]) {
     opacity: 1;
   }
 }
