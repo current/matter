@@ -117,7 +117,7 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (path === share && (method === "POST" || method === "PATCH")) {
+          if (path === share) {
             yield* authenticate(
               AuthOrchestrationOperateScope,
               AuthAccessWriteScope,

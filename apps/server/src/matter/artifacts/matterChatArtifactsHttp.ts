@@ -149,7 +149,7 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (path === share && method !== "DELETE")
+          if (path === share)
             yield* authenticate(
               AuthOrchestrationOperateScope,
               AuthOrchestrationReadScope,
