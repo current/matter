@@ -114,6 +114,8 @@ void main(){
   float pale = min(min(hue.r, hue.g), hue.b);
   vec3 page = mix(hue*mix(0.90, 1.0, uVoice.y), 0.62 + 0.30*hue, smoothstep(0.55, 0.95, pale));
   page = mix(page, vec3(0.50, 0.47, 1.0), uStates.w);
+  // Muted is one thin line, so on a page it needs an ink of its own to be seen.
+  page = mix(page, vec3(0.44, 0.44, 0.49), 0.9*uStates.x);
   vec3 colour = mix(page, hue, uLook.x);
   a *= smoothstep(0.0, 0.10, 1.0 - abs(t));
   // Soft light over a wide area would band without a little grain.

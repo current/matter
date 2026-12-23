@@ -101,6 +101,8 @@ static float4 orbVisual(float2 pt, constant OrbFrame& f){
   float pale = min(min(hue.r, hue.g), hue.b);
   float3 page = mix(hue*mix(0.90, 1.0, f.p[2].y), 0.62 + 0.30*hue, smoothstep(0.55, 0.95, pale));
   page = mix(page, float3(0.50, 0.47, 1.0), f.p[1].w);
+  // Muted is one thin line, so on a page it needs an ink of its own to be seen.
+  page = mix(page, float3(0.44, 0.44, 0.49), 0.9*f.p[1].x);
   float3 colour = mix(page, hue, f.p[3].x);
   a *= smoothstep(0.0, 0.10, 1.0 - abs(t));
   // Soft light over a wide area would band without a little grain.

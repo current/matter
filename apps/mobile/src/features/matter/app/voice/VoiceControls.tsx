@@ -162,6 +162,16 @@ export function useVoiceStateLabel(snapshot: VoiceModeSnapshot): string {
   }
 }
 
+/** The same in the small pill, where a failure's whole sentence doesn't fit; the stage has it. */
+export function useVoicePillLabel(snapshot: VoiceModeSnapshot): string {
+  const gt = useGT();
+  const label = useVoiceStateLabel(snapshot);
+  if (snapshot.view.state === "error") return gt`Voice Mode stopped`;
+  if (snapshot.view.state === "no-permission")
+    return gt({ context: "Voice Mode status" })`Microphone blocked`;
+  return label;
+}
+
 /** Whether the label shows when motion is on: only for what the orb can't say by itself. */
 export function voiceStateNeedsWords(snapshot: VoiceModeSnapshot): boolean {
   const { view, runtime } = snapshot;

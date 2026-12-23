@@ -1,6 +1,6 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
-import { useEffect } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Pressable, StyleSheet, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -15,10 +15,13 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
-import { JumpToLatestButton } from "../chat/JumpToLatestButton";
 import { useChatGround } from "../chat/chatColors";
+import { useJumpLabel } from "../chat/useJumpLabel";
+import { tapHaptic } from "../ui/haptics";
 import { MATTER_SPRING } from "../ui/motion";
+import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { MatterColors, MatterSpace } from "../ui/tokens";
 import {
   VOICE_BAR_TEXT_SCALE,
   VoiceCaption,
@@ -30,7 +33,7 @@ import {
   useLinesHeight,
   useShownVoiceWork,
   useVoiceAnnouncements,
-  useVoiceStateLabel,
+  useVoicePillLabel,
   voiceOrbStill,
   voiceSpeechStoppable,
   voiceStateNeedsWords,
@@ -58,16 +61,19 @@ const ACTION_ROOM = 44;
 const STAGE_FOOT = 8;
 /** The words end in this much of the stage's own top, clear of the orb. */
 const EDGE_FADE = 18;
-/** The bar: Mute and End at their least size, and the orb beside them. */
-const BAR = 56;
-const BAR_CONTROL = 44;
-const BAR_ORB = 52;
-const BAR_JUMP_GAP = 12;
+/** The pill that stands where Jump to latest does: the orb small, then Mute and End at 44pt. */
+const PILL = 52;
+const PILL_INSET = 4;
+const PILL_ORB = 1 / 3;
+const PILL_ORB_SLOT = 40;
+const PILL_WAVE_SLOT = 68;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 /** The chat's title over the transcript, and what is always left of the transcript under it. */
 const HEADER = 64;
 const TRANSCRIPT_LEAST = 72;
+/** Longer than the chat takes to come to its end. */
+const GROWTH_MS = 900;
 const STAGE_EASE = Easing.out(Easing.cubic);
 const STAGE_IN = FadeIn.duration(260).easing(STAGE_EASE).reduceMotion(ReduceMotion.Never);
 const STAGE_OUT = FadeOut.duration(180).easing(STAGE_EASE).reduceMotion(ReduceMotion.Never);
@@ -87,7 +93,8 @@ export interface VoiceChatStageProps {
 /**
  * Voice Mode in its chat. At the chat's end the orb stands over the composer with Mute and End
  * beside it, on the page's own ground, so the messages end above it. Scrolled away from the end, or
- * where there is no room for that, it is a bar on the composer. What is said lands in the chat.
+ * where there is no room for that, it is a small opaque pill the messages run behind. What is said
+ * lands in the chat.
  */
 export function VoiceChatStage(props: VoiceChatStageProps) {
   const here = useVoiceModeInChat(props.environmentId, props.threadId);
@@ -137,7 +144,9 @@ function StageBody(props: VoiceChatStageProps) {
   const ground = useChatGround();
   const { height: windowHeight, fontScale } = useWindowDimensions();
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
-  const label = useVoiceStateLabel(snapshot);
+  const dark = useColorScheme() === "dark";
+  const label = useVoicePillLabel(snapshot);
+  const jumpLabel = useJumpLabel(props.pill);
   useVoiceAnnouncements(snapshot);
   const scale = Math.max(fontScale, 1);
   const work = useShownVoiceWork(runtime.workItems);
@@ -153,14 +162,30 @@ function StageBody(props: VoiceChatStageProps) {
       ? windowHeight / 2
       : windowHeight - HEADER - TRANSCRIPT_LEAST - keyboard) - composer;
   const row = voiceWorkRowHeight(fontScale);
-  // Mute and End come first: where the whole stage and a task don't fit, both shrink to the bar.
+  // Mute and End come first: where the whole stage and a task don't fit, both shrink to the pill.
   const small = room < whole + (work.length > 0 ? row : 0);
   const trayRoom = Math.min(
-    room + (small ? TRANSCRIPT_LEAST - BAR - STAGE_FOOT - EDGE_FADE : -whole),
+    room + (small ? TRANSCRIPT_LEAST - PILL - STAGE_FOOT - EDGE_FADE : -whole),
     3.4 * (row + 6),
   );
   const docks = !props.pad;
-  const away = docks && props.pill !== null;
+  // A chat resting on its last answer stays put as the dock grows. When it is the stage's own growth
+  // that covers the end, the reader hasn't left it: the chat follows, and the stage stays whole.
+  const [growing, setGrowing] = useState(false);
+  const stageHeight = useRef(0);
+  const covers = growing && props.pill !== null;
+  const away = docks && props.pill !== null && !growing;
+  const follow = useEffectEvent(props.onJumpToLatest);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the scroll position lives in the chat's controller, which hears that the end is wanted
+  useEffect(() => {
+    if (covers) follow();
+  }, [covers]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the growth has been laid out and followed by then
+  useEffect(() => {
+    if (!growing) return;
+    const timer = setTimeout(() => setGrowing(false), GROWTH_MS);
+    return () => clearTimeout(timer);
+  }, [growing]);
   const still = voiceOrbStill(snapshot);
   const face = (size: number) =>
     bot && bot.bot.avatar.kind === "mascot" ? (
@@ -176,45 +201,55 @@ function StageBody(props: VoiceChatStageProps) {
       <VoiceOrb style={style} state={voiceOrbState(view)} size={size} still={still} />
     );
 
-  const barred = small || away;
-  const progress = useSharedValue(barred ? 1 : 0);
+  const docked = small || away;
+  const progress = useSharedValue(docked ? 1 : 0);
   const lowered = useSharedValue(away ? 1 : 0);
+  const pillLeft = useSharedValue(0);
   const box = useSharedValue({ width: 0, height: 0 });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the stage between the orb and the bar as the reader leaves the chat's end or comes back
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the stage between the orb and the pill as the reader leaves the chat's end or comes back
   useEffect(() => {
     const move = (to: boolean) =>
       reduced
         ? withTiming(to ? 1 : 0, REDUCED_DOCK)
         : withSpring(to ? 1 : 0, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never });
-    progress.set(move(barred));
+    progress.set(move(docked));
     lowered.set(move(away));
-  }, [away, barred, lowered, progress, reduced]);
+  }, [away, docked, lowered, progress, reduced]);
   const wholeStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, progress.get() * 2) }));
-  const barStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, progress.get() * 2 - 1) }));
-  const groundStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: lowered.get() * Math.max(0, box.get().height - BAR - STAGE_FOOT) }],
-  }));
+  const pillStyle = useAnimatedStyle(() => {
+    const shown = Math.max(0, progress.get() * 2 - 1);
+    return {
+      opacity: shown,
+      transform: reduced ? [] : [{ translateY: 8 * (1 - shown) }, { scale: 0.92 + 0.08 * shown }],
+    };
+  });
+  const groundStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, progress.get()) }));
   const trayStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, lowered.get() * 2) }));
+  const mascot = bot !== null && bot.bot.avatar.kind === "mascot";
+  const slot = !mascot && style === "siri-wave" ? PILL_WAVE_SLOT : PILL_ORB_SLOT;
   // One orb travels between its two places, so its light never restarts.
   const orbStyle = useAnimatedStyle(() => {
     const at = progress.get();
     const { width, height } = box.get();
     const from = (width - ORB_BOX) / 2;
-    const to = STAGE_SIDE - (ORB_BOX - BAR_ORB) / 2;
-    const low = height - STAGE_FOOT - BAR / 2 - ORB_BOX / 2;
+    const to = pillLeft.get() + PILL_INSET + (slot - ORB_BOX) / 2;
+    const low = height - STAGE_FOOT - PILL / 2 - ORB_BOX / 2;
     return {
       opacity: width === 0 ? 0 : reduced ? Math.abs(2 * at - 1) : 1,
       transform: [
         { translateX: from + (to - from) * at },
         { translateY: low * at },
-        { scale: 1 + (BAR_ORB / ORB_BOX - 1) * at },
+        { scale: 1 + (PILL_ORB - 1) * at },
       ],
     };
   });
 
   const needsYou = voiceStateNeedsYou(snapshot);
   const asks = needsYou || voiceSpeechStoppable(snapshot);
-  const heard = view.state === "user-speaking" ? view.userCaption : "";
+  // With the microphone shut there is nothing to mute, and the words need its room.
+  const closed = view.state === "error" || view.state === "no-permission";
+  // The orb says most states by itself; under Reduce Motion every one needs its words.
+  const worded = reduced || voiceStateNeedsWords(snapshot);
   const tray = (
     <VoiceWorkTray items={work} cancellingTaskIds={runtime.cancellingTaskIds} room={trayRoom} />
   );
@@ -226,6 +261,8 @@ function StageBody(props: VoiceChatStageProps) {
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         box.set({ width, height });
+        if (height > stageHeight.current && props.pill === null) setGrowing(true);
+        stageHeight.current = height;
       }}
     >
       {docks ? (
@@ -247,12 +284,12 @@ function StageBody(props: VoiceChatStageProps) {
           style={[styles.small, trayStyle]}
         >
           {work.length > 0 && trayRoom >= row ? <View style={styles.trayLead}>{tray}</View> : null}
-          <View style={{ height: BAR }} />
+          <View style={{ height: PILL }} />
         </Animated.View>
       ) : (
         <Animated.View
-          pointerEvents={barred ? "none" : "auto"}
-          accessibilityElementsHidden={barred}
+          pointerEvents={docked ? "none" : "auto"}
+          accessibilityElementsHidden={docked}
           style={[styles.stage, wholeStyle]}
         >
           <View style={styles.row}>
@@ -273,31 +310,43 @@ function StageBody(props: VoiceChatStageProps) {
           {tray}
         </Animated.View>
       )}
+      <Animated.View
+        pointerEvents={docked ? "auto" : "none"}
+        accessibilityElementsHidden={!docked}
+        onLayout={(event) => pillLeft.set(event.nativeEvent.layout.x)}
+        style={[styles.pill, dark ? styles.pillDark : null, pillStyle]}
+      >
+        <View style={{ width: slot }} />
+        <MText
+          variant="footnote"
+          weight="600"
+          numberOfLines={2}
+          maxFontSizeMultiplier={VOICE_BAR_TEXT_SCALE}
+          style={worded ? styles.pillWords : styles.unseen}
+        >
+          {label}
+        </MText>
+        {/* Scrolled up you can still talk over a reply; with no room for the stage, Stop is here. */}
+        {needsYou || (!away && asks) ? <VoiceStateAction snapshot={snapshot} bar /> : null}
+        {away ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={jumpLabel}
+            onPress={() => {
+              tapHaptic();
+              props.onJumpToLatest();
+            }}
+            style={({ pressed }) => [styles.latest, pressed ? styles.pressed : null]}
+          >
+            <MSymbol name="chevron.down" size={15} weight="semibold" color="secondaryInk" />
+          </Pressable>
+        ) : null}
+        {closed ? null : <VoiceMuteButton muted={runtime.muted} size={MatterSpace.hit} />}
+        <VoiceEndButton size={MatterSpace.hit} />
+      </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.orb, orbStyle]}>
         {face(ORB_BOX)}
       </Animated.View>
-      <Animated.View
-        pointerEvents={barred ? "box-none" : "none"}
-        accessibilityElementsHidden={!barred}
-        style={[styles.bar, barStyle]}
-      >
-        <MText
-          variant="subheadline"
-          color={heard ? "secondaryInk" : "label"}
-          numberOfLines={1}
-          ellipsizeMode={heard ? "head" : "tail"}
-          maxFontSizeMultiplier={VOICE_BAR_TEXT_SCALE}
-          style={styles.fill}
-        >
-          {heard || label}
-        </MText>
-        {asks ? <VoiceStateAction snapshot={snapshot} bar /> : null}
-        <VoiceMuteButton muted={runtime.muted} size={BAR_CONTROL} />
-        <VoiceEndButton size={BAR_CONTROL} />
-      </Animated.View>
-      {docks ? (
-        <JumpToLatestButton pill={props.pill} onPress={props.onJumpToLatest} style={styles.jump} />
-      ) : null}
     </Animated.View>
   );
 }
@@ -324,15 +373,31 @@ const styles = StyleSheet.create({
   words: { justifyContent: "center", paddingHorizontal: 8 },
   action: { alignItems: "center", justifyContent: "center" },
   orb: { position: "absolute", top: 0, left: 0, width: ORB_BOX, height: ORB_BOX },
-  bar: {
+  pill: {
     position: "absolute",
-    left: STAGE_SIDE + BAR_ORB + 8,
-    right: STAGE_SIDE,
+    alignSelf: "center",
     bottom: STAGE_FOOT,
-    height: BAR,
+    maxWidth: "94%",
+    height: PILL,
+    padding: PILL_INSET,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 4,
+    borderRadius: PILL / 2,
+    borderCurve: "continuous",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(0, 0, 0, 0.1)",
+    backgroundColor: MatterColors.groupedCell,
+    boxShadow: "0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 20px rgba(0, 0, 0, 0.12)",
   },
-  jump: { position: "absolute", bottom: STAGE_FOOT + BAR + BAR_JUMP_GAP, alignSelf: "center" },
+  pillDark: { borderColor: "rgba(255, 255, 255, 0.14)" },
+  pillWords: { flexShrink: 1, paddingHorizontal: 4 },
+  unseen: { position: "absolute", width: 1, height: 1, opacity: 0.01 },
+  latest: {
+    width: MatterSpace.hit - 8,
+    height: MatterSpace.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressed: { opacity: 0.5 },
 });
