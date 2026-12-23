@@ -1345,8 +1345,20 @@ export const RelayWakeHeldHooksResponse = Schema.Struct({
 });
 export type RelayWakeHeldHooksResponse = typeof RelayWakeHeldHooksResponse.Type;
 
+/** Lets one linked computer publish to Matter's page host as its account, for a few minutes. */
+export const RelayShareTokenResponse = Schema.Struct({
+  token: Schema.String,
+  expiresAt: Schema.String,
+});
+
 const RelayServerGroup = HttpApiGroup.make("server")
   .add(
+    HttpApiEndpoint.post("shareToken", "/v1/environments/:environmentId/share-token", {
+      params: Schema.Struct({ environmentId: EnvironmentId }),
+      payload: Schema.Struct({ cloudUserId: Schema.String }),
+      success: RelayShareTokenResponse,
+      error: RelayAuthAndInternalErrors,
+    }).annotate(OpenApi.Summary, "Vouch for an environment to the page host"),
     HttpApiEndpoint.post(
       "registerManagedEndpointRecovery",
       "/v1/environments/:environmentId/tunnel/recovery",

@@ -162,6 +162,14 @@
       "types": "./src/matterArtifactDocument.ts",
       "import": "./src/matterArtifactDocument.ts"
     },
+    "./matterArtifactReader": {
+      "types": "./src/matterArtifactReader.ts",
+      "import": "./src/matterArtifactReader.ts"
+    },
+    "./matterShareHost": {
+      "types": "./src/matterShareHost.ts",
+      "import": "./src/matterShareHost.ts"
+    },
     "./matterArtifactPage": {
       "types": "./src/matterArtifactPage.ts",
       "import": "./src/matterArtifactPage.ts"

@@ -786,6 +786,20 @@ export const Host = {
         }),
     ),
 
+  requestShareToken: (host: Runner.HostRef, user: Runner.UserRef): Runner.StoryStep =>
+    step("host", `${host.id} asks to share pages as ${user.userId}`, (state) =>
+      Effect.gen(function* () {
+        const linked = state.getLinkedHost(host);
+        yield* state.http("POST", `/v1/environments/${host.id}/share-token`, {
+          headers: {
+            authorization: `Bearer ${linked.environmentCredential}`,
+            "content-type": "application/json",
+          },
+          body: encodeJson({ cloudUserId: user.userId }),
+        });
+      }),
+    ),
+
   wakeHooks: (host: Runner.HostRef): Runner.StoryStep =>
     step("host", `${host.id} wakes held webhook inbox`, (state) =>
       Effect.gen(function* () {

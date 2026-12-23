@@ -1,0 +1,32 @@
+{
+  // scripts/deploy.mjs deploys this and fills in what differs per account. See docs/operations/matter-share.md.
+  "$schema": "https://unpkg.com/wrangler@4.177.0/config-schema.json",
+  "name": "matter-share",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-17",
+  "minify": true,
+  "send_metrics": false,
+  // Only the share domain serves pages: no workers.dev address, no previews.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "share.matter.pm", "custom_domain": true }],
+  "vars": {
+    "SHARE_ORIGIN": "https://share.matter.pm",
+    "ABUSE_EMAIL": "abuse@matter.pm",
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACCOUNTS", "class_name": "Account" },
+      { "name": "PAGES", "class_name": "Page" },
+      { "name": "DESK", "class_name": "Desk" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account", "Page", "Desk"] }],
+  "ratelimits": [
+    { "name": "VISITS", "namespace_id": "7101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "WRITES", "namespace_id": "7102", "simple": { "limit": 240, "period": 60 } },
+    { "name": "REPORTS", "namespace_id": "7103", "simple": { "limit": 5, "period": 60 } },
+  ],
+  // An address is what lets someone open a page, so requests are never logged with theirs.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+}

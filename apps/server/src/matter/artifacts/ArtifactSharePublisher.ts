@@ -1,3 +1,4 @@
+import { renderReaderPage, type ArtifactRevision } from "@t3tools/shared/matterArtifactReader";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FileSystem from "effect/FileSystem";
 import { identity } from "effect/Function";
@@ -9,12 +10,11 @@ import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../../config.ts";
 import { MatterBotError } from "../bots/MatterBotStore.ts";
-import { renderReaderPage, type Revision } from "../bots/artifacts/artifactReader.ts";
 import { makeShareOrigin } from "./shareUrls.ts";
 
 type Snapshot = {
   keys: ReadonlyArray<string>;
-  revision: Revision;
+  revision: ArtifactRevision;
   expiresAt: string | null;
 };
 
@@ -58,7 +58,6 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const render = yield* renderReaderPage;
   // Share mutations span HTTP and SQLite. Serialize them across both slug owners without holding a transaction.
   const lock = yield* Semaphore.make(1);
   const target = Effect.gen(function* () {
@@ -85,7 +84,7 @@ const make = Effect.gen(function* () {
     const destination = yield* target;
     if (!destination) return false;
     const body = snapshot
-      ? { keys, ...render(snapshot.revision), expiresAt: snapshot.expiresAt }
+      ? { keys, ...renderReaderPage(snapshot.revision), expiresAt: snapshot.expiresAt }
       : { keys };
     const request = yield* FetchHttpClient.Fetch;
     const response = yield* Effect.tryPromise({
@@ -129,7 +128,7 @@ export const replace = Effect.fn("ArtifactSharePublisher.replace")(function* <A,
   publisher: ArtifactSharePublisher["Service"],
   previous: string | null,
   key: string,
-  revision: Revision,
+  revision: ArtifactRevision,
   expiresAt: string | null,
   commit: (published: boolean) => Effect.Effect<A, E, R>,
 ) {

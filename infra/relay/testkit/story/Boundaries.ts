@@ -564,6 +564,7 @@ const makeFakeExternalHttp = (
   const axiomRequests: Array<RecordedExternalRequest> = [];
   const hostHookRequests = new Map<string, Array<RecordedExternalRequest>>();
   const t3ChatUnlinks: Array<string> = [];
+  const shareErasures: Array<RecordedExternalRequest> = [];
   const t3ChatLinks = new Map<string, RelayT3ChatLink | null>();
   const hostResponders = new Map<
     string,
@@ -751,6 +752,10 @@ const makeFakeExternalHttp = (
           return HttpClientResponse.fromWeb(request, jsonResponse({ ok: true }));
         }
       }
+      if (parsed.origin === Crypto.TEST_SHARE_ORIGIN) {
+        shareErasures.push(recorded);
+        return HttpClientResponse.fromWeb(request, jsonResponse({ erased: true }));
+      }
       if (parsed.hostname === "axiom.example.test") {
         logBoundaryCall(`axiom ${request.method} ${parsed.pathname}`);
         axiomRequests.push(recorded);
@@ -780,6 +785,7 @@ const makeFakeExternalHttp = (
     hostHookRequests,
     t3ChatLinks,
     t3ChatUnlinks,
+    shareErasures,
     hostResponders,
     registerHost,
     setApnsResponder: (fn: typeof apnsResponder) => {
@@ -889,6 +895,7 @@ export const makeRelayTestContext = Effect.fn("RelayStory.makeContext")(function
   const keys = Crypto.getTestKeys();
   const config: RelayConfiguration.RelayConfiguration["Service"] = {
     relayIssuer: Crypto.TEST_RELAY_ISSUER,
+    shareOrigin: Crypto.TEST_SHARE_ORIGIN,
     apns: {
       teamId: "TESTTEAM12",
       keyId: "TESTKEY123",

@@ -1,0 +1,21 @@
+{
+  "name": "@t3tools/share",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "node scripts/deploy.mjs",
+    "admin": "node scripts/admin.mjs"
+  },
+  "dependencies": {
+    "@t3tools/contracts": "workspace:*",
+    "@t3tools/shared": "workspace:*",
+    "jose": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "0.28.2",
+    "vite-plus": "catalog:",
+    "workerd": "1.20261117.1"
+  }
+}

@@ -33,7 +33,7 @@ import type { MatterBotError } from "../MatterBotStore.ts";
 import * as Artifacts from "./MatterBotArtifacts.ts";
 import * as Shares from "./MatterBotArtifactShares.ts";
 import { readArtifactPdf } from "./artifactPdfFile.ts";
-import { readerResponse } from "./artifactReader.ts";
+import { readerResponse } from "../../artifacts/readerResponse.ts";
 
 const base = "/api/mattr/native-bots/:id/artifacts";
 const item = `${base}/:artifactId` as const;
@@ -88,7 +88,6 @@ export const layer = Layer.unwrap(
     const artifacts = yield* Artifacts.MatterBotArtifacts;
     const shareUrls = yield* makeShareUrls;
     const shares = yield* Shares.MatterBotArtifactShares;
-    const render = yield* readerResponse;
     const browser = yield* PreviewBrowser;
     const withExport = (artifact: MatterBotArtifactDetail) =>
       artifact.kind === "doc"
@@ -175,7 +174,7 @@ export const layer = Layer.unwrap(
           const token = params.get("token");
           if (params.size !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return unavailable;
           const revision = yield* shares.resolve(token);
-          return render(revision);
+          return readerResponse(revision);
         }).pipe(Effect.catchTags({ MatterBotError: () => Effect.succeed(unavailable) })),
       ),
       route("GET", share, (botId, id) =>

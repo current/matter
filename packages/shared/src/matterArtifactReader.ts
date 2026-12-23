@@ -1,23 +1,24 @@
 import type { MatterBotArtifactDetail } from "@t3tools/contracts";
-import { parseMarkdownWithMath } from "@t3tools/shared/markdownMath";
+import { parseMarkdownWithMath } from "./markdownMath.ts";
 import {
   ARTIFACT_MEDIA_POLICY,
   buildReaderArtifactDocument,
-} from "@t3tools/shared/matterArtifactDocument";
-import { foldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
-import { ARTIFACT_ANSWER_HIDDEN, ARTIFACT_ANSWER_MAX } from "@t3tools/shared/matterArtifactPage";
-import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMark";
-import * as Digest from "effect/crypto/Digest";
-import * as Effect from "effect/Effect";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
+  cspHash,
+} from "./matterArtifactDocument.ts";
+import { foldArtifactMedia } from "./matterArtifactMedia.ts";
+import { ARTIFACT_ANSWER_HIDDEN, ARTIFACT_ANSWER_MAX } from "./matterArtifactPage.ts";
 import {
   parseUiShareSpec,
   serializeUiSpecForScriptTag,
   uiShareScript,
   uiShareStyles,
-} from "./artifactUiShare.ts";
+} from "./matterArtifactUiShare.ts";
+import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "./matterMark.ts";
 
-export type Revision = Pick<MatterBotArtifactDetail, "title" | "content" | "kind" | "version"> & {
+export type ArtifactRevision = Pick<
+  MatterBotArtifactDetail,
+  "title" | "content" | "kind" | "version"
+> & {
   followLatest: boolean;
 };
 type MarkdownNode = ReturnType<typeof parseMarkdownWithMath>["children"][number];
@@ -89,7 +90,7 @@ function renderNode(node: MarkdownNode): string {
   }
 }
 
-function documentBody({ content, title }: Revision) {
+function documentBody({ content, title }: ArtifactRevision) {
   try {
     const { children } = parseMarkdownWithMath(foldArtifactMedia(content).text);
     const first = children[0];
@@ -235,7 +236,7 @@ const icon = (path: string) =>
   `<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 const brackets = icon("m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16");
 
-function preparePreview({ kind, content }: Revision) {
+function preparePreview({ kind, content }: ArtifactRevision) {
   if (kind === "doc" || kind === "ui") return null;
   try {
     return buildReaderArtifactDocument(kind, content, { bridge: bridgeScript, page: {} });
@@ -244,7 +245,10 @@ function preparePreview({ kind, content }: Revision) {
   }
 }
 
-function appBody({ kind, content, title }: Revision, preview: ReturnType<typeof preparePreview>) {
+function appBody(
+  { kind, content, title }: ArtifactRevision,
+  preview: ReturnType<typeof preparePreview>,
+) {
   if (!preview) {
     const help =
       kind === "react"
@@ -258,75 +262,93 @@ function appBody({ kind, content, title }: Revision, preview: ReturnType<typeof 
 <main class="source" id="source" hidden>${code(content)}</main>`;
 }
 
-export const renderReaderPage = Effect.gen(function* () {
-  const digest = yield* Digest.Digest;
-  const hash = (text: string) =>
-    digest
-      .digest(Digest.sha256, Buffer.from(text))
-      .pipe(Effect.map((bytes) => `'sha256-${Buffer.from(bytes).toString("base64")}'`));
-  const styleHash = yield* hash(styles);
-  const copyHash = yield* hash(copyScript);
-  const previewHash = yield* hash(previewScript);
-  const uiStyleHash = yield* hash(uiShareStyles);
-  const uiScriptHash = yield* hash(uiShareScript);
-  return (revision: Revision) => {
-    const { kind, content, version } = revision;
-    const preview = preparePreview(revision);
-    const uiSpec = kind === "ui" ? parseUiShareSpec(content) : null;
-    const scripts = [
-      copyHash,
-      preview && previewHash,
-      preview?.scriptHash,
-      uiSpec && uiScriptHash,
-    ].filter(Boolean);
-    const sheets = [styleHash, preview?.styleHash, uiSpec && uiStyleHash].filter(Boolean);
-    const sandbox = uiSpec
+const base64 = (text: string) => {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 32_768)
+    binary += String.fromCharCode(...bytes.subarray(at, at + 32_768));
+  return btoa(binary);
+};
+
+const footerStyles = `
+:root{--foot-h:30px}
+.foot{display:flex;align-items:center;justify-content:center;gap:7px;height:var(--foot-h);padding:0 12px;background:var(--bar);border-top:1px solid var(--line);color:var(--muted);font:450 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.foot a{color:inherit;padding:8px 2px;text-underline-offset:2px}
+.foot a:hover{color:var(--ink)}
+body.is-preview .foot{position:fixed;right:0;bottom:0;left:0;z-index:10}
+body.is-preview #stage{bottom:var(--foot-h)}
+@media(pointer:coarse){:root{--foot-h:40px}.foot a{padding:12px 6px}}
+@media print{.foot{display:none}}
+`;
+
+/** A page Matter hosts for its users: it says who made it and how to report it, and opens nothing. */
+export interface HostedReader {
+  readonly madeWithHref: string;
+  readonly reportHref: string;
+}
+
+let hashes: Record<"style" | "copy" | "preview" | "uiStyle" | "uiScript" | "footer", string>;
+const fixedHashes = () =>
+  (hashes ??= {
+    style: cspHash(styles),
+    copy: cspHash(copyScript),
+    preview: cspHash(previewScript),
+    uiStyle: cspHash(uiShareStyles),
+    uiScript: cspHash(uiShareScript),
+    footer: cspHash(footerStyles),
+  });
+
+/** The page someone who opens a link gets, and the only policy it may run under. */
+export function renderReaderPage(revision: ArtifactRevision, hosted?: HostedReader) {
+  const hash = fixedHashes();
+  const { kind, content, version } = revision;
+  const preview = preparePreview(revision);
+  const uiSpec = kind === "ui" ? parseUiShareSpec(content) : null;
+  const scripts = [
+    hash.copy,
+    preview && hash.preview,
+    preview?.scriptHash,
+    uiSpec && hash.uiScript,
+  ].filter(Boolean);
+  const sheets = [
+    hash.style,
+    preview?.styleHash,
+    uiSpec && hash.uiStyle,
+    hosted && hash.footer,
+  ].filter(Boolean);
+  const sandbox =
+    uiSpec && !hosted
       ? "allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
       : "allow-scripts allow-downloads";
-    // The framed page inherits this policy, so its pictures need the same permission here.
-    const media = preview ? ` ${ARTIFACT_MEDIA_POLICY};` : "";
-    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox ${sandbox}; style-src ${sheets.join(" ")};${media} script-src ${scripts.join(" ")}`;
-    const title = escape(revision.title);
-    const meta = `${title} · v${version} · ${revision.followLatest ? "Follows latest" : "Fixed snapshot"}`;
-    const stem = revision.title.replace(/[^\p{L}\p{M}\p{N}_ ()-]+/gu, " ").trim();
-    const filename = Array.from(stem).slice(0, 55).join("").trimEnd() || "Artifact";
-    const suffix =
-      kind === "doc" ? "md" : kind === "html" ? "html.txt" : kind === "ui" ? "json" : "jsx.txt";
-    const data = Buffer.from(content).toString("base64");
-    const body =
-      kind === "doc"
-        ? `<main class="document"><h1 dir="auto">${title}</h1><article>${documentBody(revision)}</article></main>`
-        : uiSpec
-          ? `<main class="ui-stage" id="ui-stage"><div id="matter-ui-root"></div></main>
+  // The framed page inherits this policy, so its pictures need the same permission here.
+  const media = preview ? ` ${ARTIFACT_MEDIA_POLICY};` : "";
+  const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox ${sandbox}; style-src ${sheets.join(" ")};${media} script-src ${scripts.join(" ")}`;
+  const title = escape(revision.title);
+  const meta = `${title} · v${version} · ${revision.followLatest ? "Follows latest" : "Fixed snapshot"}`;
+  const stem = revision.title.replace(/[^\p{L}\p{M}\p{N}_ ()-]+/gu, " ").trim();
+  const filename = Array.from(stem).slice(0, 55).join("").trimEnd() || "Artifact";
+  const suffix =
+    kind === "doc" ? "md" : kind === "html" ? "html.txt" : kind === "ui" ? "json" : "jsx.txt";
+  const data = base64(content);
+  const body =
+    kind === "doc"
+      ? `<main class="document"><h1 dir="auto">${title}</h1><article>${documentBody(revision)}</article></main>`
+      : uiSpec
+        ? `<main class="ui-stage" id="ui-stage"><div id="matter-ui-root"></div></main>
 <main class="source" id="source" hidden>${code(content)}</main>
 <script type="application/json" id="matter-ui-spec">${serializeUiSpecForScriptTag(uiSpec)}</script>`
-          : appBody(revision, preview);
-    const page = `<!doctype html>
+        : appBody(revision, preview);
+  const footer = hosted
+    ? `\n<footer class="foot"><a href="${escape(hosted.madeWithHref)}">Made with Matter</a><span aria-hidden="true">·</span><a href="${escape(hosted.reportHref)}">Report</a></footer>`
+    : "";
+  const page = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-<title>${title} · Matter</title><style>${styles}</style>${uiSpec ? `<style>${uiShareStyles}</style>` : ""}</head>
-<body${preview ? ' class="is-preview"' : ""}><header class="ribbon"><div class="brand" title="${meta}"><svg aria-hidden="true" width="14" height="16" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg><span class="wordmark">Matter</span><span class="sep" aria-hidden="true">/</span><span class="title" dir="auto">${title}</span></div>
+<title>${title} · Matter</title><style>${styles}</style>${uiSpec ? `<style>${uiShareStyles}</style>` : ""}${hosted ? `<style>${footerStyles}</style>` : ""}</head>
+<body${preview ? ' class="is-preview"' : ""}${hosted ? " data-plain-links" : ""}><header class="ribbon"><div class="brand" title="${meta}"><svg aria-hidden="true" width="14" height="16" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg><span class="wordmark">Matter</span><span class="sep" aria-hidden="true">/</span><span class="title" dir="auto">${title}</span></div>
 <nav aria-label="Artifact actions">${preview || uiSpec ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}${preview?.answer ? `<button type="button" data-copy-answer disabled>${icon("M4 12l5 5L20 6")}<span role="status">Copy answer</span></button>` : ""}<button type="button" data-copy>${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
 <a download="${filename} v${version}.${suffix}" href="data:text/plain;charset=utf-8;base64,${data}">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}<span>Download</span></a></nav></header>
-${body}
+${body}${footer}
 <script>${copyScript}</script>${preview ? `<script>${previewScript}</script>` : ""}${uiSpec ? `<script>${uiShareScript}</script>` : ""}</body></html>`;
-    return { html: page, csp: policy };
-  };
-});
-
-export const readerResponse = Effect.gen(function* () {
-  const render = yield* renderReaderPage;
-  return (revision: Revision) => {
-    const { html, csp } = render(revision);
-    return HttpServerResponse.text(html, {
-      contentType: "text/html; charset=utf-8",
-      headers: {
-        "content-security-policy": csp,
-        "referrer-policy": "no-referrer",
-        "cache-control": "private, no-store",
-        "x-content-type-options": "nosniff",
-        "x-robots-tag": "noindex, nofollow, noarchive",
-      },
-    });
-  };
-});
+  return { html: page, csp: policy };
+}

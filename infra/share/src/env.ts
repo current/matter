@@ -1,0 +1,34 @@
+import type { Account } from "./Account.ts";
+import type { Desk } from "./Desk.ts";
+import type { Page } from "./Page.ts";
+
+export interface Env {
+  readonly ACCOUNTS: DurableObjectNamespace<Account>;
+  readonly PAGES: DurableObjectNamespace<Page>;
+  readonly DESK: DurableObjectNamespace<Desk>;
+  /** Counted per address. Missing in local runs, where the account limits still hold. */
+  readonly VISITS?: RateLimit;
+  readonly WRITES?: RateLimit;
+  readonly REPORTS?: RateLimit;
+  readonly SHARE_ORIGIN: string;
+  readonly RELAY_ISSUER: string;
+  /** One or more SPKI PEM keys, so the relay's key can change without a gap. */
+  readonly RELAY_MINT_PUBLIC_KEYS: string;
+  readonly ADMIN_TOKEN?: string;
+  readonly ABUSE_EMAIL: string;
+  /** The day the owner approved the terms and the privacy note. Without it both say they are drafts. */
+  readonly TERMS_DATE?: string;
+}
+
+/** Sized for Cloudflare's free plan; docs/operations/matter-share.md has the arithmetic. */
+export const LIMITS = {
+  pages: 100,
+  bytes: 30 * 1024 * 1024,
+  publishesPerHour: 120,
+  publishesPerDay: 600,
+  requestsPerMinute: 120,
+  requestBytes: 6 * 1024 * 1024,
+  reportBytes: 16 * 1024,
+  reportsPerPage: 20,
+  reports: 2_000,
+} as const;

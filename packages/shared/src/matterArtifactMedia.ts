@@ -1,4 +1,4 @@
-import { matterArtifactFiles } from "@t3tools/contracts";
+import { matterArtifactFiles } from "@t3tools/contracts/matterBotArtifacts";
 
 /** Media a page may play: inline, in a format browsers play as a plain file. No SVG, no streams. */
 const PLAYABLE = {

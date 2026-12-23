@@ -141,6 +141,9 @@ describe("Spec: Account Deletion and Mobile Telemetry", () => {
               expect(state.ctx.cloudflare.tunnels.get(tunnelId)?.deletedAt).not.toBeNull();
               expect(state.ctx.hookInbox.clearedEndpoints.length).toBeGreaterThanOrEqual(1);
               expect(state.ctx.http.t3ChatUnlinks).toContain(doomed.userId);
+              expect(state.ctx.http.shareErasures).toMatchObject([
+                { method: "DELETE", url: `${Crypto.TEST_SHARE_ORIGIN}/v1/account` },
+              ]);
 
               const emptyChecks = yield* Effect.promise(() =>
                 Promise.all([

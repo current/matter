@@ -2,10 +2,12 @@ import {
   DESIGN_CANVAS_MAX_DEPTH,
   DESIGN_CANVAS_MAX_LAYERS,
   DESIGN_CANVAS_MAX_SVG_LAYERS,
-  type CanvasAsset,
-  type DesignLayer,
-  type DesignLayerAppliedEdit,
-  type DesignLayerTree,
+} from "@t3tools/contracts/matterDesign/designCanvas";
+import type {
+  CanvasAsset,
+  DesignLayer,
+  DesignLayerAppliedEdit,
+  DesignLayerTree,
 } from "@t3tools/contracts";
 import {
   DESIGN_SVG_TAGS,

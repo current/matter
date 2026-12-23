@@ -21,6 +21,7 @@ import * as RelayDb from "../db.ts";
 import * as AccountEmails from "./AccountEmails.ts";
 import * as HeldHooks from "../hooks/HeldHooks.ts";
 import * as HookInbox from "../hooks/HookInbox.ts";
+import * as SharePages from "../matter/SharePages.ts";
 import { unlinkEnvironmentRecord } from "../http/Api.ts";
 import {
   relayAccountDeletions,
@@ -48,6 +49,7 @@ export class AccountDeletionFailed extends Schema.TaggedError<AccountDeletionFai
       "deprovision",
       "delete-rows",
       "unlink-t3chat",
+      "erase-shared-pages",
     ]),
     cause: Schema.Defect(),
   },
@@ -110,6 +112,9 @@ const make = Effect.gen(function* () {
   const unlinkContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof unlinkEnvironmentRecord>>>();
 
+  const shareContext =
+    yield* Effect.context<Effect.Services<ReturnType<typeof SharePages.erase>>>();
+
   const deleteAccount = Effect.fn("relay.account_deletion.delete_account")(function* (input: {
     readonly userId: string;
   }) {
@@ -118,6 +123,10 @@ const make = Effect.gen(function* () {
     const fail = (stage: AccountDeletionFailed["stage"]) => (cause: unknown) =>
       new AccountDeletionFailed({ userId, stage, cause });
 
+    yield* SharePages.erase(userId).pipe(
+      Effect.provideContext(shareContext),
+      Effect.mapError(fail("erase-shared-pages")),
+    );
     // First, so no approval this account gave can hand a host a new link challenge.
     yield* db
       .delete(relayHostRequests)

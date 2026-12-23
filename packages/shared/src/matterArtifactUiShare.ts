@@ -1,4 +1,4 @@
-import { parseAndValidateMatterUiSpec, type Spec } from "@t3tools/shared/matterJsonRenderCatalog";
+import { parseAndValidateMatterUiSpec, type Spec } from "./matterJsonRenderCatalog.ts";
 
 export const uiShareStyles = `
 :root{
@@ -726,6 +726,7 @@ export const uiShareScript = `
         return el('p', 'jr-text' + (p.variant && p.variant !== 'body' ? ' jr-text-' + p.variant : ''), p.text);
       case 'Link': {
         if (!isSafeUrl(p.href)) return el('span', 'jr-text jr-text-muted', p.label);
+        if (document.body.hasAttribute('data-plain-links')) return el('span', 'jr-text', p.label === p.href ? p.href : p.label + ' (' + p.href + ')');
         const a = el('a', 'jr-link', p.label);
         a.href = p.href;
         a.target = '_blank';

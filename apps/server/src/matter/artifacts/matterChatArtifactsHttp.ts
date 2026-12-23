@@ -30,7 +30,7 @@ import {
   readQuery,
 } from "../../bots/matterHttp.ts";
 import { PreviewBrowser } from "../../preview/PreviewBrowser.ts";
-import { readerResponse } from "../bots/artifacts/artifactReader.ts";
+import { readerResponse } from "./readerResponse.ts";
 import { printArtifactPdf } from "../bots/artifacts/artifactPdfFile.ts";
 import type { MatterBotError } from "../bots/MatterBotStore.ts";
 import * as Artifacts from "./MatterChatArtifacts.ts";
@@ -55,10 +55,9 @@ const unavailable = HttpServerResponse.text("This link is unavailable or has exp
 });
 const publicReader = Effect.gen(function* () {
   const shares = yield* Shares.MatterChatArtifactShares;
-  const render = yield* readerResponse;
   return (key: string, bySlug: boolean) =>
     shares.resolve(key, bySlug).pipe(
-      Effect.map(render),
+      Effect.map(readerResponse),
       Effect.orElseSucceed(() => unavailable),
     );
 });

@@ -159,7 +159,9 @@ const main = Effect.gen(function* () {
   const clerkWebhookSigningSecret = Option.getOrUndefined(
     yield* Config.option(secret("CLERK_WEBHOOK_SIGNING_SECRET")),
   );
+  const shareOrigin = Option.getOrUndefined(yield* Config.option(Config.URL("RELAY_SHARE_ORIGIN")));
   const config = RelayConfiguration.layer({
+    ...(shareOrigin ? { shareOrigin: (yield* parsePublicOrigin(shareOrigin)).origin } : {}),
     relayIssuer: origin.origin,
     managedEndpointBaseDomain: yield* Config.NonEmptyString("RELAY_TUNNEL_ZONE_NAME"),
     managedEndpointNamespace: "matter",

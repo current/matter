@@ -599,6 +599,11 @@ export default defineConfig({
         },
       },
       {
+        // A small Cloudflare Worker on the platform's own types. Effect would be most of its weight.
+        files: ["infra/share/**"],
+        rules: Object.fromEntries(Object.keys(EFFECT_RULES).map((rule) => [rule, "off" as const])),
+      },
+      {
         files: [
           "apps/mobile/scripts/*.{ts,mts}",
           "apps/mobile/fingerprint.config.js",
