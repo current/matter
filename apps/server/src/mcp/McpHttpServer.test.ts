@@ -68,6 +68,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
+import { AgentFeedbackDelivers } from "../matter/agentFeedback.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
@@ -1429,6 +1430,7 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
             }),
           ),
         ),
+        Layer.provide(Layer.succeed(AgentFeedbackDelivers, true)),
         Layer.provide(Layer.succeedContext(registryContext)),
         Layer.provide(
           Layer.succeed(McpHttpServer.McpClientAuthenticator)({

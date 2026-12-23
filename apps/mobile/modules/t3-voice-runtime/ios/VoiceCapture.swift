@@ -95,8 +95,6 @@ final class CaptureSink: @unchecked Sendable {
   private var vad = Vad()
   private var firstFrame = true
   private var ready: (requestedAt: Double, engineStartedAt: Double, source: String) = (0, 0, "mic")
-  private var checkedFrames = 0
-  private var checkedPeak: Float = 0
   private var bargeSeq = 0
 
   init(playback: PlaybackCore, epoch: Int = 0) {
@@ -107,8 +105,6 @@ final class CaptureSink: @unchecked Sendable {
   func begin(requestedAt: Double, engineStartedAt: Double, source: String) {
     vad = Vad()
     firstFrame = true
-    checkedFrames = 0
-    checkedPeak = 0
     ready = (requestedAt, engineStartedAt, source)
   }
 
@@ -142,11 +138,6 @@ final class CaptureSink: @unchecked Sendable {
     }
     let rms = (energy / Float(CaptureSink.frameSamples)).squareRoot()
     inputLevel.raise(to: rms)
-    if checkedFrames < 150 {
-      checkedFrames += 1
-      checkedPeak = max(checkedPeak, rms)
-      if checkedFrames == 150 { NSLog("matter-voice: first 3 s of mic, peak level %.4f", checkedPeak) }
-    }
     output?.captureFrame(frame, count: CaptureSink.frameSamples, capturedAt: capturedAt, epoch: epoch)
     guard let change = vad.process(rms: rms, at: capturedAt) else { return }
     let playing = playback.playingTurn.load(ordering: .relaxed)

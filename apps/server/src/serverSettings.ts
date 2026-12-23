@@ -523,6 +523,8 @@ const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServ
 /**
  * The settings on disk with the managed policy laid over them, read without the service: no
  * database, no write, no legacy migration. A missing or unreadable file reads as the defaults.
+ *
+ * @public Upstream's feedback command reads it; Matter's has no setting to check.
  */
 export const readServerSettingsFromDisk = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;

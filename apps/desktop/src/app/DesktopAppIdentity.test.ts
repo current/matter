@@ -165,7 +165,7 @@ describe("DesktopAppIdentity", () => {
           assert.deepEqual(calls.setDockIcon, []);
           assert.equal(runtimeName, `Matter ${stage}`);
           assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Matter (${stage})`);
+          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, "Matter");
         }),
         { calls, environment },
       );

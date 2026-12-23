@@ -113,6 +113,7 @@ import {
 } from "@t3tools/provider-core/server/subagentProjection";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { deliverableAgentFeedbackMode } from "../matter/agentFeedback.ts";
 import { withoutNativePromptSuggestions } from "../matter/composerPredictions/nativePromptSuggestions.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
@@ -705,12 +706,14 @@ export const layerWithOptions = (
             Effect.orElseSucceed(() => false),
           );
       // Read per turn, so the feedback instruction follows the setting without a restart.
-      const agentFeedbackMode = Option.isNone(serverSettings)
-        ? Effect.succeed("off" as const)
-        : serverSettings.value.getSettings.pipe(
-            Effect.map((settings) => settings.agentFeedback.mode),
-            Effect.orElseSucceed(() => "off" as const),
-          );
+      const agentFeedbackMode = deliverableAgentFeedbackMode(
+        Option.isNone(serverSettings)
+          ? Effect.succeed("off" as const)
+          : serverSettings.value.getSettings.pipe(
+              Effect.map((settings) => settings.agentFeedback.mode),
+              Effect.orElseSucceed(() => "off" as const),
+            ),
+      );
       const agentAccessSettings = Effect.fn("ProviderSessionManagerV2.agentAccessSettings")(
         function* (threadId: ThreadId, driver: ProviderDriverKind) {
           // Resolve tools and bot ownership from the same projection. A failed lineage read

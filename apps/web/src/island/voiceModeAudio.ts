@@ -1249,6 +1249,69 @@ function selectBrowserVoice(requestedVoice: string | undefined): SpeechSynthesis
   );
 }
 
+let playbackContext: AudioContext | null = null;
+let playbackLeases = 0;
+let playbackIdle: ReturnType<typeof setTimeout> | null = null;
+/** Bluetooth outputs can take a second or two to wake. */
+const PLAYBACK_START_MS = 3000;
+const PLAYBACK_IDLE_MS = 10_000;
+
+export interface VoicePlaybackLease {
+  readonly context: AudioContext;
+  /** False when the browser would not let sound start. */
+  readonly ready: Promise<boolean>;
+  release(): void;
+}
+
+/**
+ * Spoken replies share one context, since Safari and Firefox only let one start inside a click
+ * and a reply arrives long after it. It is suspended while nobody holds a lease.
+ */
+export function openVoicePlayback(): VoicePlaybackLease | null {
+  if (typeof AudioContext === "undefined") return null;
+  if (playbackContext === null || playbackContext.state === "closed")
+    playbackContext = new AudioContext();
+  const context = playbackContext;
+  if (playbackIdle !== null) clearTimeout(playbackIdle);
+  playbackIdle = null;
+  playbackLeases += 1;
+  let released = false;
+  return {
+    context,
+    ready: startAudioContext(context),
+    release: () => {
+      if (released) return;
+      released = true;
+      playbackLeases -= 1;
+      if (playbackLeases > 0) return;
+      playbackIdle = setTimeout(() => {
+        playbackIdle = null;
+        void context.suspend().catch(() => undefined);
+      }, PLAYBACK_IDLE_MS);
+    },
+  };
+}
+
+/** Lets replies play later. Call it synchronously inside the click that starts Voice Mode. */
+export function unlockVoicePlayback(): void {
+  openVoicePlayback()?.release();
+}
+
+/** `resume()` never settles while the browser blocks sound, so it gets a limit. */
+async function startAudioContext(context: AudioContext): Promise<boolean> {
+  if (context.state === "running") return true;
+  const limit = Promise.withResolvers<void>();
+  const timer = setTimeout(limit.resolve, PLAYBACK_START_MS);
+  try {
+    await Promise.race([context.resume(), limit.promise]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+  return (context.state as AudioContextState) === "running";
+}
+
 /**
  * Interruptible TTS player that fetches server-synthesized audio first, plays it
  * through a Web Audio AnalyserNode for real-time 30fps output metering, and
@@ -1258,7 +1321,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
   let speaking = false;
   let playbackToken = 0;
   let abortController: AbortController | null = null;
-  let audioContext: AudioContext | null = null;
+  let activeLease: VoicePlaybackLease | null = null;
   let activeSource: AudioBufferSourceNode | null = null;
   let activeAnalyser: AnalyserNode | null = null;
   let meterTimer: ReturnType<typeof setInterval> | null = null;
@@ -1299,6 +1362,8 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
       } catch {}
       activeAnalyser = null;
     }
+    activeLease?.release();
+    activeLease = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
         window.speechSynthesis.cancel();
@@ -1313,27 +1378,28 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     }
   };
 
-  const ensureAudioContext = async (): Promise<AudioContext> => {
-    if (!audioContext || audioContext.state === "closed") {
-      audioContext = new AudioContext();
-    }
-    if (audioContext.state === "suspended") {
-      await audioContext.resume();
-    }
-    return audioContext;
-  };
-
   /** Null when this browser can't play decoded audio, so browser speech takes over. */
   const playAudioBuffer = async (
     arrayBuffer: ArrayBuffer,
     token: number,
   ): Promise<VoicePlayback | null> => {
-    if (typeof AudioContext === "undefined") return null;
-    const ctx = await ensureAudioContext();
+    const lease = openVoicePlayback();
+    if (lease === null) return null;
+    activeLease = lease;
+    const ctx = lease.context;
+    const running = await lease.ready;
     if (token !== playbackToken) return "stopped";
+    if (!running) {
+      lease.release();
+      return null;
+    }
 
-    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0)).catch(() => null);
     if (token !== playbackToken) return "stopped";
+    if (decoded === null) {
+      lease.release();
+      return null;
+    }
 
     const source = ctx.createBufferSource();
     const analyser = ctx.createAnalyser();
@@ -1374,6 +1440,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
             } catch {}
             activeAnalyser = null;
           }
+          lease.release();
           stopMeter();
           setSpeakingState(false);
         }

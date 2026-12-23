@@ -20,16 +20,20 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { matterErrorText } from "../../addons/matterErrorText";
 import {
   attachPresenceMotion,
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../lib/matterPresence";
 import { observeResize } from "../../lib/observeResize";
-import { usePrimaryEnvironmentId } from "../../state/environments";
+import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { useProjects, useQuietThreadShells } from "../../state/entities";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import { MatterInsetPage } from "../MatterInsetPage";
+import { Button } from "../ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { toastManager } from "../ui/toast";
 import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 import {
@@ -74,6 +78,7 @@ export function TasksPage() {
   const gt = useGT();
   const { config, tasks, loaded, error } = useMatterTasks();
   const environmentId = usePrimaryEnvironmentId();
+  const primaryEnvironment = usePrimaryEnvironment();
   const projects = useProjects().filter(
     (project) =>
       project.environmentId === environmentId && !project.isScratch && !project.archivedAt,
@@ -148,7 +153,23 @@ export function TasksPage() {
           }
         }}
       >
-        {!actions ? null : view === "list" ? (
+        {!actions ? (
+          <ComputerUnavailable
+            environment={primaryEnvironment}
+            offline={gt`It may be asleep. Your tasks are safe there.`}
+            none={gt`Connect a computer to see your tasks.`}
+          />
+        ) : !loaded && error ? (
+          <Empty className="flex-1">
+            <EmptyHeader>
+              <EmptyTitle>{gt`Couldn't load tasks`}</EmptyTitle>
+              <EmptyDescription>{error}</EmptyDescription>
+            </EmptyHeader>
+            <Button size="sm" variant="outline" onClick={() => void actions.reload()}>
+              {gt`Retry`}
+            </Button>
+          </Empty>
+        ) : view === "list" ? (
           <TaskListView
             tasks={tasks}
             awaitingIds={awaitingIds}
@@ -166,6 +187,7 @@ export function TasksPage() {
             tasks={tasks}
             awaitingIds={awaitingIds}
             loaded={loaded}
+            error={error}
             projects={projects}
             actions={actions}
             selectedId={selected?.id ?? null}
@@ -202,8 +224,12 @@ function useCreateTask(actions: MatterTasksActions) {
   return async (input: MatterTaskCreateRequest) => {
     try {
       return await actions.create(input);
-    } catch {
-      toastManager.add({ type: "error", title: gt`Could not add the task` });
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not add the task`,
+        description: matterErrorText(error),
+      });
       return null;
     }
   };
@@ -266,7 +292,14 @@ function TaskListView({
               </button>
             ) : null}
           </p>
-          {error ? <p className="mtk-error">{gt`Tasks could not load: ${{ error }}`}</p> : null}
+          {error ? (
+            <div className="mtk-error flex items-center gap-2" role="alert">
+              <span>{gt`Tasks could not load: ${{ error }}`}</span>
+              <Button size="xs" variant="outline" onClick={() => void actions.reload()}>
+                {gt`Retry`}
+              </Button>
+            </div>
+          ) : null}
         </header>
         <TaskListSections
           key={loaded ? "loaded" : "loading"}
@@ -465,9 +498,13 @@ function TaskCheck({
       aria-label={done ? gt`Mark as not done` : gt`Mark as done`}
       onClick={(event) => {
         event.stopPropagation();
-        void actions
-          .update(task.id, { status: done ? "todo" : "done" })
-          .catch(() => toastManager.add({ type: "error", title: gt`Could not save the task` }));
+        void actions.update(task.id, { status: done ? "todo" : "done" }).catch((error: unknown) =>
+          toastManager.add({
+            type: "error",
+            title: gt`Could not save the task`,
+            description: matterErrorText(error),
+          }),
+        );
       }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
@@ -657,6 +694,7 @@ function TaskBoardView({
   tasks,
   awaitingIds,
   loaded,
+  error,
   projects,
   actions,
   selectedId,
@@ -666,23 +704,35 @@ function TaskBoardView({
   readonly tasks: ReadonlyArray<MatterTask>;
   readonly awaitingIds: ReadonlySet<string>;
   readonly loaded: boolean;
+  readonly error: string | null;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly actions: MatterTasksActions;
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
   readonly onHandOff: (task: MatterTask) => void;
 }) {
+  const gt = useGT();
   return (
-    <TaskBoardColumns
-      key={loaded ? "loaded" : "loading"}
-      tasks={tasks}
-      awaitingIds={awaitingIds}
-      projects={projects}
-      actions={actions}
-      selectedId={selectedId}
-      onSelect={onSelect}
-      onHandOff={onHandOff}
-    />
+    <>
+      {error ? (
+        <div className="mtk-error flex items-center gap-2 px-6 pt-3" role="alert">
+          <span>{gt`Tasks could not load: ${{ error }}`}</span>
+          <Button size="xs" variant="outline" onClick={() => void actions.reload()}>
+            {gt`Retry`}
+          </Button>
+        </div>
+      ) : null}
+      <TaskBoardColumns
+        key={loaded ? "loaded" : "loading"}
+        tasks={tasks}
+        awaitingIds={awaitingIds}
+        projects={projects}
+        actions={actions}
+        selectedId={selectedId}
+        onSelect={onSelect}
+        onHandOff={onHandOff}
+      />
+    </>
   );
 }
 
@@ -733,9 +783,13 @@ function TaskBoardColumns({
   const move = (taskId: string, status: MatterTaskStatus, beforeId: string | null) => {
     const planned = planTaskMove(tasks, taskId, status, beforeId);
     if (!planned) return;
-    void actions
-      .move([planned])
-      .catch(() => toastManager.add({ type: "error", title: gt`Could not move the task` }));
+    void actions.move([planned]).catch((error: unknown) =>
+      toastManager.add({
+        type: "error",
+        title: gt`Could not move the task`,
+        description: matterErrorText(error),
+      }),
+    );
   };
 
   const targetFromPointer = (

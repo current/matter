@@ -563,6 +563,21 @@ const approval = recording([
   },
 ]);
 
+// One failure put right by a later run of the same command, and one that is still there.
+const failedStep = recording([
+  tool("read", "Read src/auth/login.ts", "export async function login() {}"),
+  tool("execute", "pnpm lint", "1 error", { status: "failed" }),
+  tool("edit", "Edit src/auth/login.ts"),
+  tool("execute", "pnpm lint", "No problems found"),
+  tool(
+    "execute",
+    "pnpm test",
+    " ✗ src/auth/login.test.ts (2 failed)\n\n Tests  2 failed | 41 passed (43)\n\nCommand exited with code 1",
+    { status: "failed", runMs: 400 },
+  ),
+  say("Two tests still need work. Both expect the old error text."),
+]);
+
 /** Model name to recording, by the protocol its agent speaks. */
 export const RECORDINGS = {
   v1: {
@@ -571,6 +586,7 @@ export const RECORDINGS = {
     "status-rows-mixed": statusRowsMixed,
     "status-rows-running": statusRowsRunning,
     "side-answers": sideAnswers,
+    "failed-step": failedStep,
     rex,
     milo,
     juno,

@@ -97,7 +97,7 @@ const INTERPRETERS = /^(?:node|bun|deno|python[\d.]*|ruby|perl)$/;
 
 function databaseReason(words, command, cwd, home) {
   const program = name(words);
-  const live = [".t3", ".antimatter"].map((dir) => NodePath.join(home, dir, "userdata"));
+  const live = [".t3", ".antimatter", ".matter"].map((dir) => NodePath.join(home, dir, "userdata"));
   const absolute = (word) => (cwd === null ? word : NodePath.resolve(cwd, word));
   const inLive = (word) => live.some((dir) => absolute(word).startsWith(`${dir}/`));
   const isDatabase = (word) => inLive(word) && /sqlite/.test(word);
@@ -128,7 +128,7 @@ function databaseReason(words, command, cwd, home) {
         (inLive(word) && /sqlite|\*/.test(word)),
     );
     return hit
-      ? `this deletes the live app's data (~/.t3/userdata or ~/.antimatter/userdata).`
+      ? `this deletes the live app's data (userdata in ~/.t3, ~/.antimatter or ~/.matter).`
       : null;
   }
   if (INTERPRETERS.test(program)) {
@@ -136,7 +136,7 @@ function databaseReason(words, command, cwd, home) {
       ? args.join("\n")
       : command.heredoc;
     const path = new RegExp(
-      `(?:~|\\$\\{?HOME\\}?|${home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})/\\.(?:t3|antimatter)/userdata/[^\\s"'\`]*\\.sqlite`,
+      `(?:~|\\$\\{?HOME\\}?|${home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})/\\.(?:t3|antimatter|matter)/userdata/[^\\s"'\`]*\\.sqlite`,
     );
     if (path.test(inline) && !/mode=ro|immutable=1|read_?only/i.test(inline)) {
       return `this script opens the live file without \`mode=ro\` or \`readOnly\`, and ${DATABASE_HELP}`;

@@ -17,12 +17,13 @@ import { Link } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { matterApiConfigFor, useMatterApiConfig } from "../../../addons/matterApi";
+import { MatterApiError, matterApiConfigFor, useMatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { environmentCatalog } from "../../../connection/catalog";
 import { useNowMinute } from "../../../hooks/useNowMinute";
@@ -43,8 +44,8 @@ import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { BotAvatar } from "../BotAvatarRenderer";
 import { refreshBotsSnapshot } from "../botsStore";
 import { MatterBotDay } from "./MatterBotDay";
-import { MatterBotsDisabled } from "./MatterBotHostUnavailable";
-import { matterBotLink } from "./matterBotHosts";
+import { MatterBotHostUnavailable } from "./MatterBotHostUnavailable";
+import { matterBotLink, useMatterBotHostsState } from "./matterBotHosts";
 import {
   bumpMatterBots,
   isMatterBotConflict,
@@ -53,6 +54,8 @@ import {
   useMatterBotsRevision,
 } from "./matterBotsApi";
 import { useBotDayHosts } from "./useBotDayHosts";
+
+const isApiError = Schema.is(MatterApiError);
 
 const connected = Atom.family((id: EnvironmentId) =>
   Atom.make(
@@ -134,7 +137,9 @@ export function MatterBotsHome() {
     if (primaryConfig) refreshBotsSnapshot(primaryConfig);
     bumpMatterBots();
   };
-  if (crew.rows.length === 0 && hosts.length === 0) return <MatterBotsDisabled />;
+  const available = useMatterBotHostsState();
+  if (crew.rows.length === 0 && available.status !== "enabled")
+    return <MatterBotHostUnavailable host={available} />;
   return (
     <MatterInsetPage
       label={gt`Bots`}
@@ -320,6 +325,8 @@ function HostRows({
   const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const { environmentId } = host;
   const fresh = online && !loading && !error;
+  const off =
+    isApiError(error) && (error.code === "disabled" || error.code === "provider_disabled");
   return (
     <>
       {!online ? (
@@ -340,8 +347,16 @@ function HostRows({
       ) : error ? (
         <SettingsRow
           title={host.label}
-          description={matterBotErrorMessage(error)}
-          control={<Pill tone="warning">{gt`Health unavailable`}</Pill>}
+          description={
+            off ? gt`Matter Bots is turned off on this computer.` : matterBotErrorMessage(error)
+          }
+          control={
+            off ? (
+              <Pill tone={null}>{gt`Off`}</Pill>
+            ) : (
+              <Pill tone="warning">{gt`Health unavailable`}</Pill>
+            )
+          }
         />
       ) : loading && !answer ? (
         <SettingsRow

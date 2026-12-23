@@ -142,6 +142,7 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
@@ -1367,7 +1368,10 @@ export function PullRequestsPage() {
   const listBody = (
     <>
       {!capabilityKnown ? (
-        <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
+        <ComputerUnavailable
+          none={gt`Connect a computer to see your pull requests.`}
+          loading={<PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />}
+        />
       ) : !pullRequestsSupported ? (
         <PullRequestsUnavailableState
           title={gt`Pull requests unavailable`}

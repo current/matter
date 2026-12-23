@@ -8,10 +8,10 @@ import { statusLineTally } from "./matterStatusRows.matter";
 
 type Words = { readonly key: string; readonly text: string; readonly failed?: boolean };
 
-function useStatusLineWords(members: ReadonlyArray<MessagesTimelineRow>): Words[] {
+function useStatusLineWords(line: StatusLine): Words[] {
   const gt = useGT();
   const { labels, agents, commands, updates, compactions, compactionFailed, attempts, steps } =
-    statusLineTally(members);
+    statusLineTally(line);
   const words: Words[] = labels.map(({ id, label }) => ({ key: id, text: label }));
   // Failures come first, so a narrow chat never cuts them off.
   if (agents.failed > 0)
@@ -30,7 +30,7 @@ function useStatusLineWords(members: ReadonlyArray<MessagesTimelineRow>): Words[
     words.push({
       key: "steps-failed",
       failed: true,
-      text: gt`${plural({ count: steps.failed }, { one: part`${{ count: steps.failed }} step, failed`, other: part`${{ count: steps.failed }} steps, some failed` })}`,
+      text: gt`${plural({ count: steps.failed }, { one: part`${{ count: steps.failed }} step failed`, other: part`${{ count: steps.failed }} steps failed` })}`,
     });
   if (compactionFailed)
     words.push({
@@ -108,7 +108,7 @@ export function StatusLineTimelineRow({
 }: {
   row: Extract<MessagesTimelineRow, { kind: "status-line" }>;
 }) {
-  const words = useStatusLineWords(row.members);
+  const words = useStatusLineWords(row);
   return (
     <StatusLineToggle line={row}>
       {words.map(({ key, text, failed }, index) => (
@@ -131,7 +131,7 @@ export function WithEarlierSteps({
 }) {
   const gt = useGT();
   if (!steps) return children;
-  const { failed, total: count } = statusLineTally(steps.members);
+  const { failed, total: count } = statusLineTally(steps);
   return (
     <div data-matter-live-line="">
       {children}

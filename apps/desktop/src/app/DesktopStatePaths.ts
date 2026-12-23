@@ -1,3 +1,4 @@
+import { resolveMatterHome } from "@t3tools/shared/matterHome";
 import * as Option from "effect/Option";
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
@@ -12,11 +13,19 @@ function normalizeConfiguredBaseDir(t3Home: Option.Option<string>): Option.Optio
 
 export function resolveDesktopBaseDir(input: {
   readonly homeDirectory: string;
+  readonly isDevelopment: boolean;
   readonly joinPath: JoinPath;
+  readonly platform: NodeJS.Platform;
   readonly t3Home: Option.Option<string>;
 }): string {
   return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, ".antimatter"),
+    resolveMatterHome({
+      app: "desktop",
+      homeDirectory: input.homeDirectory,
+      joinPath: input.joinPath,
+      platform: input.platform,
+      state: input.isDevelopment ? "dev" : "userdata",
+    }),
   );
 }
 

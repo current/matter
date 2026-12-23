@@ -15,6 +15,10 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
 - [Other add-ons](#other-add-ons)
 - [Privacy](#privacy)
 
+## Coming from T3 Code
+
+A new Matter on a computer with T3 Code offers to import from it on the welcome page and in Settings → Projects. It copies your projects, chats, accounts, preferences and shortcuts, and T3 Code keeps everything it has. Saved keys, MCP servers and schedules are not copied. Import before you start your first chat in Matter, because it only fills an empty one.
+
 ## Threads that need you
 
 <p align="center">
@@ -75,6 +79,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - While you dictate, light rises in the composer with your voice. **Settings → Appearance → Dictation glow** switches it to a dithered look or off.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
+- Finished steps fold into one line. A step that failed stays under it in red, one click from its output.
 - The Commit button in the chat header commits, commits and pushes, or opens a pull request. It goes quiet when there is nothing to commit.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.

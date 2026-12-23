@@ -51,4 +51,4 @@ See [Install Matter](./install.md) for installation (Homebrew cask, GitHub relea
 | `t3 browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
 | `t3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
 | `t3 triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the triage playbook.                       |
-| `t3 feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |
+| `t3 feedback`      | `t3 feedback list [--json]` shows the reports saved on this computer. Matter sends none.                   |

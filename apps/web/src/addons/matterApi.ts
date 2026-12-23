@@ -120,7 +120,12 @@ export async function matterApiFetch(
   }
   // A server that never answers is given up on; one that has answered is read at its own pace.
   const deadline = init.answerWithinMs === undefined ? null : new AbortController();
-  const timer = deadline && setTimeout(() => deadline.abort(), init.answerWithinMs);
+  const timer =
+    deadline &&
+    setTimeout(
+      () => deadline.abort(new DOMException("The request timed out.", "TimeoutError")),
+      init.answerWithinMs,
+    );
   const signals = [init.signal, deadline?.signal].filter((signal) => signal !== undefined);
   const fetchFn = init.fetchImpl ?? fetch;
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
@@ -138,6 +143,12 @@ export async function matterApiFetch(
   }
 }
 
+/**
+ * A read that gets no answer in this long is given up on, as on a proof-bound connection. A
+ * write has no deadline here: it may still be working, and giving up on it would call it failed.
+ */
+export const MATTER_READ_TIMEOUT_MS = 90_000;
+
 export async function matterApiRequest<A>(
   config: MatterApiConfig,
   path: string,
@@ -145,10 +156,15 @@ export async function matterApiRequest<A>(
     readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     readonly body?: unknown;
     readonly signal?: AbortSignal;
+    readonly answerWithinMs?: number;
   } = {},
 ): Promise<A> {
+  const method = init.method ?? "GET";
+  const answerWithinMs =
+    init.answerWithinMs ?? (method === "GET" ? MATTER_READ_TIMEOUT_MS : undefined);
   const response = await matterApiFetch(config, path, {
-    method: init.method ?? "GET",
+    method,
+    ...(answerWithinMs === undefined ? {} : { answerWithinMs }),
     ...(init.body === undefined
       ? {}
       : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.body) }),

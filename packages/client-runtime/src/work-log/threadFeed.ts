@@ -57,6 +57,7 @@ import {
   type WorkLogToolLifecycleStatus,
   workEntryHiddenByToolCallVisibility,
 } from "./presentation.ts";
+import { deriveFailedSteps, failedStepsRow, type FailedSteps } from "../matter/failedSteps.ts";
 import { isMatterReminderTime } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
@@ -151,6 +152,8 @@ export interface ThreadFeedActivity {
   readonly lifecycleStatus: WorkLogToolLifecycleStatus;
   readonly workEntry: WorkLogPresentationEntry;
   readonly groupedToolDetail?: boolean;
+  /** A failed step kept in view under the row its steps are folded into. */
+  readonly failedStep?: true;
   readonly live?: boolean;
   /** Lone calls carry the group header's label and id until a second call joins. */
   readonly groupStandIn?: { readonly groupId: string; readonly label: string };
@@ -450,6 +453,7 @@ const presentedActivityGroupsCache = new WeakMap<
     readonly isWorking: boolean;
     readonly activeTail: boolean;
     readonly failedRun: boolean;
+    readonly failures: number;
     readonly windowsHost: boolean;
     readonly locale: string | undefined;
     readonly rows: ReadonlyArray<ThreadFeedEntry>;
@@ -2493,6 +2497,17 @@ function presentThreadFeed(
   }
   const tailStart = result.length;
   const lastEntryByRun = new Map<RunId, number>();
+  const hidesWork =
+    display.toolCallVisibility === "zen" || display.toolCallVisibility === "hideAll";
+  const { shown: shownFailures } = deriveFailedSteps(
+    hidesWork
+      ? []
+      : feed.flatMap((entry) =>
+          entry.type === "activity-group"
+            ? entry.activities.map(({ runId, workEntry }) => ({ runId, entry: workEntry }))
+            : [],
+        ),
+  );
 
   const retainedFeed: Array<
     Exclude<
@@ -2690,6 +2705,16 @@ function presentThreadFeed(
     };
   }
   let liveFoldPlaced = false;
+  const failedGroups = new Map(
+    shownFailures.size === 0
+      ? []
+      : sourceFeed.flatMap((entry) =>
+          entry.type === "activity-group" &&
+          entry.activities.some(({ workEntry }) => shownFailures.has(workEntry))
+            ? [[entry.id, entry] as const]
+            : [],
+        ),
+  );
   // Earlier turns can hold the run's own items (a subagent it continued), so wait for its prompt.
   let liveFoldReady =
     liveFold !== null &&
@@ -2753,6 +2778,13 @@ function presentThreadFeed(
         runFoldRowsCache.set(entry, row);
       }
       result.push(row);
+      if (!expanded && failedGroups.size > 0) {
+        const folded = [...fold.hiddenEntryIds].flatMap(
+          (id) => failedGroups.get(id)?.activities ?? [],
+        );
+        const failed = failedStepsRow(row.id, folded, shownFailures);
+        if (failed) result.push(failed);
+      }
     }
     if (
       (entry.type === "message" &&
@@ -2827,6 +2859,7 @@ function presentThreadFeed(
           visibleEntry.runId !== null &&
           visibleEntry.runId !== activeRunId &&
           failedRunIds.has(visibleEntry.runId),
+        shownFailures,
         windowsHost,
         resolve,
         locale,
@@ -3054,6 +3087,7 @@ function appendPresentedFeedEntry(
   isWorking: boolean,
   activeTail: boolean,
   failedRun: boolean,
+  shownFailures: FailedSteps["shown"],
   windowsHost: boolean,
   resolve: M,
   locale: string | undefined,
@@ -3078,6 +3112,7 @@ function appendPresentedFeedEntry(
     return;
   }
 
+  const failures = entry.activities.filter(({ workEntry }) => shownFailures.has(workEntry)).length;
   let cached = presentedActivityGroupsCache.get(entry);
   if (
     !cached ||
@@ -3085,6 +3120,7 @@ function appendPresentedFeedEntry(
     cached.isWorking !== isWorking ||
     cached.activeTail !== activeTail ||
     cached.failedRun !== failedRun ||
+    cached.failures !== failures ||
     cached.windowsHost !== windowsHost ||
     cached.locale !== locale ||
     cached.rows.some(
@@ -3100,11 +3136,12 @@ function appendPresentedFeedEntry(
       isWorking,
       activeTail,
       failedRun,
+      shownFailures,
       windowsHost,
       resolve,
       locale,
     );
-    cached = { activeRunId, isWorking, activeTail, failedRun, windowsHost, locale, rows };
+    cached = { activeRunId, isWorking, activeTail, failedRun, failures, windowsHost, locale, rows };
     presentedActivityGroupsCache.set(entry, cached);
   }
   for (const row of cached.rows) {
@@ -3120,6 +3157,7 @@ function appendActivityGroupRows(
   isWorking: boolean,
   activeTail: boolean,
   failedRun: boolean,
+  shownFailures: FailedSteps["shown"],
   windowsHost: boolean,
   resolve: M,
   locale: string | undefined,
@@ -3159,6 +3197,7 @@ function appendActivityGroupRows(
       activeRunId,
       isWorking,
       activeTail && isTrailingRun,
+      shownFailures,
       windowsHost,
       resolve,
       locale,
@@ -3203,6 +3242,7 @@ function appendToolGroupRows(
   activeRunId: RunId | null,
   isWorking: boolean,
   activeTail: boolean,
+  shownFailures: FailedSteps["shown"],
   windowsHost: boolean,
   resolve: M,
   locale: string | undefined,
@@ -3325,7 +3365,11 @@ function appendToolGroupRows(
     live,
     shimmer,
   });
-  if (!expanded) return;
+  if (!expanded) {
+    const failed = failedStepsRow(groupId, activities, shownFailures);
+    if (failed) result.push(failed);
+    return;
+  }
   result.push({
     type: "activity-group",
     id: `work-details:${groupId}`,
