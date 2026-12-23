@@ -4961,14 +4961,6 @@
   "2d3081454819881e": ["Esperando trabalho de fundo para ", ["duration"]],
   "2d32b09cd64362e8": "Saturato",
   "2d388b5fe6a02fcc": "Não foi possível ativar o merge automático",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " modos de ciclos"
-  ],
   "2d3bdacf1809c3b9": "Expandir o painel de artefatos",
   "2d3d7b18b952105e": "Reiniciar a sessão do agente",
   "2d426f2964867a62": "Ligaturas raras",
@@ -22702,6 +22694,8 @@
     ]
   ],
   "be33b349950e9693": "Execução autônoma de ponta a ponta até a conclusão ser verificada",
+  "b3eb410754b49c9c": ["Não disponível em ", ["provider"]],
+  "91d32b11bf145cf1": "Não disponível para este agente",
   "be370e07948a1bd6": ["Abrir em ", ["machine"]],
   "be385a7c7317d75f": ["Rotinas copiadas e mantidas em pausa: ", ["count"], " de ", ["total"]],
   "be3ed44e10f3eb05": "Todos os arquivos que você não selecionar ficarão aqui.",
@@ -29574,6 +29568,17 @@
   "f5d56981bcdd4e88": "Pausa as verificações para clientes ociosos, hosts bloqueados ou modo de pouca energia.",
   "f5d986fad54b4670": "Adicionar ao PATH",
   "f5dc013b9a10aabb": "Planeja e delega; não edita arquivos por conta própria",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " modos de ciclos"
+  ],
   "f5dfd8cd69fc27fd": "O acesso ao T3 Connect será revogado, os túneis gerenciados serão removidos e um espaço de host ficará disponível. As conexões locais nos seus dispositivos não mudam.",
   "f5e3dbe04a7f9b3c": ["Caminho JSON ", ["path"]],
   "f5e6fabea1e206a2": "As configurações do provedor não estão disponíveis",

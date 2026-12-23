@@ -29,11 +29,20 @@ export function MatterComposerModeControl(props: {
   readonly mode: ProviderInteractionMode;
   readonly onModeChange: (mode: ProviderInteractionMode) => void;
   readonly onClear: () => void;
+  readonly planSupported?: boolean;
+  readonly providerName?: string | undefined;
   readonly disabled?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { mode, onModeChange, onClear, disabled = false } = props;
+  const {
+    mode,
+    onModeChange,
+    onClear,
+    planSupported = true,
+    providerName,
+    disabled = false,
+  } = props;
   const active = mode !== "default";
   const label = messages(MATTER_INTERACTION_MODE_COPY[mode].label);
 
@@ -78,15 +87,24 @@ export function MatterComposerModeControl(props: {
   ) : (
     <Menu
       title={gt`Mode`}
-      actions={MATTER_INTERACTION_MODES.map((option) => ({
-        id: option,
-        title: messages(MATTER_INTERACTION_MODE_COPY[option].label),
-        subtitle: messages(MATTER_INTERACTION_MODE_COPY[option].description),
-        image: MODE_MENU_IMAGE[option],
-        state: option === mode ? ("on" as const) : ("off" as const),
-      }))}
+      actions={MATTER_INTERACTION_MODES.map((option) => {
+        const optionDisabled = option === "plan" && !planSupported;
+        return {
+          id: option,
+          title: messages(MATTER_INTERACTION_MODE_COPY[option].label),
+          subtitle: optionDisabled
+            ? providerName
+              ? gt`Not available in ${{ provider: providerName }}`
+              : gt`Not available for this agent`
+            : messages(MATTER_INTERACTION_MODE_COPY[option].description),
+          image: MODE_MENU_IMAGE[option],
+          state: option === mode ? ("on" as const) : ("off" as const),
+          ...(optionDisabled ? { attributes: { disabled: true } } : {}),
+        };
+      })}
       onPressAction={({ nativeEvent }) => {
         const next = nativeEvent.event as ProviderInteractionMode;
+        if (next === "plan" && !planSupported) return;
         if (next !== mode) onModeChange(next);
       }}
     >

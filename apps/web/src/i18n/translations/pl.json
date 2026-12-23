@@ -5200,14 +5200,6 @@
   "2d3081454819881e": ["Czekamy na pracę w tle na ", ["duration"]],
   "2d32b09cd64362e8": "Nasycenie",
   "2d388b5fe6a02fcc": "Nie udało się włączyć automatycznego scalania",
-  "2d399b57adb61182": [
-    "Tryby cykli ",
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    }
-  ],
   "2d3bdacf1809c3b9": "Rozwiń panel artefaktów",
   "2d3d7b18b952105e": "Uruchom ponownie sesję agenta",
   "2d426f2964867a62": "Rzadko",
@@ -23965,6 +23957,8 @@
     ]
   ],
   "be33b349950e9693": "Autonomiczne wykonanie typu „end-to-end” do czasu zakończenia weryfikacji",
+  "b3eb410754b49c9c": ["Niedostępne w ", ["provider"]],
+  "91d32b11bf145cf1": "Niedostępne dla tego agenta",
   "be370e07948a1bd6": ["Otwórz na ", ["machine"]],
   "be385a7c7317d75f": ["Skopiowano jako wstrzymane: ", ["count"], " z ", ["total"]],
   "be3ed44e10f3eb05": "Wszystkie niezaznaczone pliki pozostaną tutaj.",
@@ -31249,6 +31243,17 @@
   "f5d56981bcdd4e88": "Wstrzymuje sondowanie dla bezczynnych klientów, zablokowanych hostów albo trybu niskiego zużycia energii.",
   "f5d986fad54b4670": "Dodaj do PATH",
   "f5dc013b9a10aabb": "Planuje i deleguje, sam nie edytuje plików",
+  "3b28723b3e582cf5": [
+    "Tryby cykli ",
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "f5dfd8cd69fc27fd": "Dostęp T3 Connect zostanie cofnięty, każdy zarządzany tunel zostanie usunięty, a miejsce hosta stanie się dostępne. Lokalne połączenia na Twoich urządzeniach nie zostaną zmienione.",
   "f5e3dbe04a7f9b3c": ["Ścieżka JSON ", ["path"]],
   "f5e6fabea1e206a2": "Ustawienia dostawcy są niedostępne",

@@ -16663,6 +16663,8 @@
   "ff240d7a3287c2f2": "Ustawienie worktree",
   "e81bb058f3bfade0": ["Tryb interakcji: ", ["label"]],
   "5f57f3ac58f21b31": "Tryb",
+  "b3eb410754b49c9c": ["Niedostępne w ", ["provider"]],
+  "91d32b11bf145cf1": "Niedostępne dla tego agenta",
   "db1ca9300ec96340": ["Pozostaw tryb ", ["label"]],
   "a780c1b51c861343": ["Uprawnienia: ", ["mode"]],
   "74594082aa2028e4": "Najpierw plan: badania i zaproponowanie planu przed jego edycją",

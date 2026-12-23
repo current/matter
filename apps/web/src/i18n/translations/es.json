@@ -4974,14 +4974,6 @@
   "2d3081454819881e": ["Esperando al trabajo en segundo plano desde hace ", ["duration"]],
   "2d32b09cd64362e8": "Saturar",
   "2d388b5fe6a02fcc": "No se pudo activar la fusión automática",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " alterna entre modos"
-  ],
   "2d3bdacf1809c3b9": "Ampliar el panel de artefactos",
   "2d3d7b18b952105e": "Reiniciar sesión del agente",
   "2d426f2964867a62": "Ligaduras poco frecuentes",
@@ -22744,6 +22736,8 @@
     ]
   ],
   "be33b349950e9693": "Ejecución autónoma de principio a fin hasta verificar que está completa",
+  "b3eb410754b49c9c": ["No disponible en ", ["provider"]],
+  "91d32b11bf145cf1": "No disponible para este agente",
   "be370e07948a1bd6": ["Abrir en ", ["machine"]],
   "be385a7c7317d75f": ["Rutinas copiadas en pausa: ", ["count"], " de ", ["total"]],
   "be3ed44e10f3eb05": "Solo se copiarán los archivos que selecciones.",
@@ -29602,6 +29596,17 @@
   "f5d56981bcdd4e88": "Pausa las comprobaciones de clientes inactivos, hosts bloqueados o en modo de bajo consumo.",
   "f5d986fad54b4670": "Añadir al PATH",
   "f5dc013b9a10aabb": "Planifica y delega; no edita archivos por sí mismo",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " alterna entre modos"
+  ],
   "f5dfd8cd69fc27fd": "Se revocará el acceso a T3 Connect, se quitará cualquier túnel gestionado y quedará disponible una plaza de host. Las conexiones locales de tus dispositivos no cambian.",
   "f5e3dbe04a7f9b3c": ["Ruta JSON ", ["path"]],
   "f5e6fabea1e206a2": "Los ajustes del proveedor no están disponibles",

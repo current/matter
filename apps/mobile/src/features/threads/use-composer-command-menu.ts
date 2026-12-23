@@ -149,6 +149,7 @@ export function buildComposerSlashCommandItems(
     readonly offersSideChat?: boolean;
     readonly offersInteractionModes?: boolean;
     readonly nativeGoalProvider?: boolean;
+    readonly planModeSupported?: boolean;
     readonly offersSecret?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
@@ -182,7 +183,12 @@ export function buildComposerSlashCommandItems(
   if (!input.atMessageStart) return items;
   if (input.offersInteractionModes) {
     items.push(
-      ...matterMobileInteractionModeSlashItems(query, input.nativeGoalProvider === true, resolve),
+      ...matterMobileInteractionModeSlashItems(
+        query,
+        input.nativeGoalProvider === true,
+        resolve,
+        input.planModeSupported !== false,
+      ),
     );
   }
   if (input.offersSideChat) {
@@ -341,6 +347,7 @@ export function useComposerCommandMenu({
   offersSideChat = false,
   offersInteractionModes = false,
   nativeGoalProvider = false,
+  planModeSupported = true,
   onSelectInteractionMode,
   onAddSecret,
 }: {
@@ -374,6 +381,7 @@ export function useComposerCommandMenu({
   readonly offersSideChat?: boolean;
   readonly offersInteractionModes?: boolean;
   readonly nativeGoalProvider?: boolean;
+  readonly planModeSupported?: boolean;
   readonly onSelectInteractionMode?: (mode: ProviderInteractionMode) => void;
   /** `/secret` opens the add-secret sheet, which inserts where the command was typed. */
   readonly onAddSecret?: (target: ComposerDraftInsertion) => void;
@@ -489,6 +497,7 @@ export function useComposerCommandMenu({
           offersSideChat,
           offersInteractionModes,
           nativeGoalProvider,
+          planModeSupported,
           offersSecret: onAddSecret !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {

@@ -4913,14 +4913,6 @@
   "2d3081454819881e": ["Waiting on background work for ", ["duration"]],
   "2d32b09cd64362e8": "Saturate",
   "2d388b5fe6a02fcc": "Could not enable auto-merge",
-  "2d399b57adb61182": [
-    {
-      "t": "kbd",
-      "i": 1,
-      "c": "⇧Tab"
-    },
-    " cycles modes"
-  ],
   "2d3bdacf1809c3b9": "Expand artifacts",
   "2d3d7b18b952105e": "Restart agent session",
   "2d426f2964867a62": "Rare ligatures",
@@ -22377,6 +22369,8 @@
     ]
   ],
   "be33b349950e9693": "Autonomous end-to-end execution until verified complete",
+  "b3eb410754b49c9c": ["Not available in ", ["provider"]],
+  "91d32b11bf145cf1": "Not available for this agent",
   "be370e07948a1bd6": ["Open on ", ["machine"]],
   "be385a7c7317d75f": [["count"], " of ", ["total"], " copied paused"],
   "be3ed44e10f3eb05": "All files stay here unless selected.",
@@ -29140,6 +29134,18 @@
   "f5d56981bcdd4e88": "Pauses probes for idle clients, locked hosts, or low power mode.",
   "f5d986fad54b4670": "Add to PATH",
   "f5dc013b9a10aabb": "Plans and delegates; doesn't edit files itself",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "cycles modes"
+  ],
   "f5dfd8cd69fc27fd": "T3 Connect access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.",
   "f5e3dbe04a7f9b3c": ["JSON path ", ["path"]],
   "f5e6fabea1e206a2": "Provider settings are unavailable",

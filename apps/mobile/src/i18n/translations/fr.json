@@ -15598,6 +15598,8 @@
   "ff240d7a3287c2f2": "Configuration du worktree",
   "e81bb058f3bfade0": ["Mode d’interaction : ", ["label"]],
   "5f57f3ac58f21b31": "Mode",
+  "b3eb410754b49c9c": ["Non disponible dans ", ["provider"]],
+  "91d32b11bf145cf1": "Non disponible pour cet agent",
   "db1ca9300ec96340": ["Quitter le mode ", ["label"]],
   "a780c1b51c861343": ["Autorisations : ", ["mode"]],
   "74594082aa2028e4": "Planifier d’abord : rechercher et proposer un plan avant de modifier",

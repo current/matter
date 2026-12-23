@@ -15401,6 +15401,8 @@
   "ff240d7a3287c2f2": "Konfigurerar worktree",
   "e81bb058f3bfade0": ["Interaktionsläge: ", ["label"]],
   "5f57f3ac58f21b31": "Läge",
+  "b3eb410754b49c9c": ["Inte tillgängligt i ", ["provider"]],
+  "91d32b11bf145cf1": "Inte tillgängligt för den här agenten",
   "db1ca9300ec96340": ["Lämna läget ", ["label"]],
   "a780c1b51c861343": ["Behörigheter: ", ["mode"]],
   "74594082aa2028e4": "Planera först: undersök och föreslå en plan innan något ändras",

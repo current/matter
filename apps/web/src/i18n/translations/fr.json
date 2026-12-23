@@ -4993,14 +4993,6 @@
   "2d3081454819881e": ["En attente de tâches en arrière-plan depuis ", ["duration"]],
   "2d32b09cd64362e8": "Saturer",
   "2d388b5fe6a02fcc": "Impossible d’activer la fusion automatique",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " fait défiler les modes"
-  ],
   "2d3bdacf1809c3b9": "Agrandir le panneau des artefacts",
   "2d3d7b18b952105e": "Redémarrer la session de l’agent",
   "2d426f2964867a62": "Ligatures rares",
@@ -22805,6 +22797,8 @@
     ]
   ],
   "be33b349950e9693": "Exécution autonome de bout en bout jusqu’à vérification de l’achèvement",
+  "b3eb410754b49c9c": ["Non disponible dans ", ["provider"]],
+  "91d32b11bf145cf1": "Non disponible pour cet agent",
   "be370e07948a1bd6": ["Ouvrir sur ", ["machine"]],
   "be385a7c7317d75f": [["count"], " sur ", ["total"], " · en pause après la copie"],
   "be3ed44e10f3eb05": "Tous les fichiers non sélectionnés restent ici.",
@@ -29700,6 +29694,17 @@
   "f5d56981bcdd4e88": "Suspend les sondages pour les clients inactifs, les hôtes verrouillés ou en mode basse consommation.",
   "f5d986fad54b4670": "Ajouter au PATH",
   "f5dc013b9a10aabb": "Planifie et délègue, ne modifie pas les fichiers lui-même",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " fait défiler les modes"
+  ],
   "f5dfd8cd69fc27fd": "L’accès T3 Connect sera révoqué, tout tunnel géré sera supprimé et un emplacement d’hôte se libérera. Les connexions locales de vos appareils ne sont pas modifiées.",
   "f5e3dbe04a7f9b3c": ["Chemin JSON ", ["path"]],
   "f5e6fabea1e206a2": "Les paramètres du fournisseur ne sont pas disponibles",

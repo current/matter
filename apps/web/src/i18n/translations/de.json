@@ -4957,14 +4957,6 @@
   "2d3081454819881e": ["Wartet auf Hintergrundarbeit für ", ["duration"]],
   "2d32b09cd64362e8": "Sättigen",
   "2d388b5fe6a02fcc": "Auto-Merge konnte nicht aktiviert werden",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " wechselt zwischen den Modi"
-  ],
   "2d3bdacf1809c3b9": "Artefaktbereich vergrößern",
   "2d3d7b18b952105e": "Agentensitzung neu starten",
   "2d426f2964867a62": "Seltene Ligaturen",
@@ -22757,6 +22749,8 @@
     ]
   ],
   "be33b349950e9693": "Selbstständige Umsetzung von Anfang bis Ende, bis der Abschluss geprüft ist",
+  "b3eb410754b49c9c": ["In ", ["provider"], " nicht verfügbar"],
+  "91d32b11bf145cf1": "Für diesen Agenten nicht verfügbar",
   "be370e07948a1bd6": ["Auf ", ["machine"], " öffnen"],
   "be385a7c7317d75f": [["count"], " von ", ["total"], " im pausierten Zustand kopiert"],
   "be3ed44e10f3eb05": "Alle nicht ausgewählten Dateien bleiben hier.",
@@ -29657,6 +29651,17 @@
   "f5d56981bcdd4e88": "Pausiert Prüfungen bei inaktiven Clients, gesperrten Hosts oder im Stromsparmodus.",
   "f5d986fad54b4670": "Zu PATH hinzufügen",
   "f5dc013b9a10aabb": "Plant und delegiert, bearbeitet selbst keine Dateien",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " wechselt zwischen den Modi"
+  ],
   "f5dfd8cd69fc27fd": "Der T3-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
   "f5e3dbe04a7f9b3c": ["JSON-Pfad ", ["path"]],
   "f5e6fabea1e206a2": "Anbietereinstellungen sind nicht verfügbar",
