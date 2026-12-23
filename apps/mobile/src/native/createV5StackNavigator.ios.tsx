@@ -168,6 +168,12 @@ export function V5CardStackView(
           if (!descriptor) return null;
           const options = slotScreenOptions(slot, route.key, descriptor.options);
           const attached = props.state.routes.some((current) => current.key === route.key);
+          const under = screens.routes[index - 1];
+          const underOptions =
+            under && (props.descriptors[under.key] ?? screens.descriptors[under.key])?.options;
+          const backUntitled =
+            underOptions !== undefined &&
+            (underOptions.headerShown === false || !underOptions.title);
           return (
             <Stack.Screen
               key={route.key}
@@ -261,6 +267,7 @@ export function V5CardStackView(
                         ? props.state.routes.findIndex((current) => current.key === route.key) > 0
                         : index > 0
                     }
+                    backUntitled={backUntitled}
                   />
                   <NativeColumnContent
                     backgroundColor={StyleSheet.flatten(options.contentStyle)?.backgroundColor}
