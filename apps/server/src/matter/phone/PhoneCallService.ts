@@ -55,6 +55,7 @@ import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import { readBody } from "../../bots/matterHttp.ts";
 import * as ServerConfig from "../../config.ts";
 import * as StateFile from "../stateFile.ts";
+import { writeFileDurably } from "../writeFileDurably.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -700,17 +701,50 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   }
   const live = new Map<string, LiveCall>();
   const byToken = new Map<string, LiveCall>();
+  const filing = new Set<string>();
   /** Ended calls whose transfer is unsettled: their token still takes the leg's callback. */
   const awaitingLeg = new Map<string, LiveCall>();
 
   let saveSoon: ReturnType<typeof setTimeout> | null = null;
+  /** Takes the oldest calls past the limit off the record, never one that still has work to do. */
+  const evictOldest = () => {
+    const evicted: string[] = [];
+    for (let i = 0; i < stored.length && stored.length > MAX_STORED_CALLS;) {
+      const { id, resultPosted } = stored[i]!;
+      if (live.has(id) || filing.has(id) || unsettled.has(id) || resultPosted === false) i++;
+      else evicted.push(...stored.splice(i, 1).map((call) => call.id));
+    }
+    return evicted;
+  };
   const write = writeLock.withPermit(
-    Effect.suspend(() =>
-      callsError
-        ? Effect.fail(callsError)
-        : callsFile.write(JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) })),
-    ),
+    Effect.suspend(() => {
+      if (callsError) return Effect.fail(callsError);
+      const evicted = evictOldest();
+      return callsFile.write(JSON.stringify({ calls: stored })).pipe(
+        Effect.andThen(
+          Effect.promise(async () => {
+            for (const id of evicted)
+              await NodeFSP.rm(recordingPath(id), { force: true }).catch(() => undefined);
+          }),
+        ),
+      );
+    }),
   );
+  // Recordings of calls taken off the record earlier. With a calls file missing or set aside, the
+  // recordings are all that is left of its calls, so nothing is deleted.
+  yield* Effect.promise(async () => {
+    const recordings = await NodeFSP.readdir(recordingsDir).catch(() => []);
+    if (callsError || recordings.length === 0) return;
+    const saved = await NodeFSP.readFile(callsPath, "utf8").catch(() => null);
+    const siblings = await NodeFSP.readdir(stateDir);
+    if (saved === null || siblings.some((name) => name.startsWith(`${CALLS_FILE}.corrupt-`)))
+      return;
+    for (const name of recordings) {
+      const id = name.endsWith(".wav") ? name.slice(0, -".wav".length) : null;
+      if (id && !saved.includes(JSON.stringify(id)))
+        await NodeFSP.rm(recordingPath(id), { force: true }).catch(() => undefined);
+    }
+  }).pipe(Effect.forkScoped);
   const persist = () => runFork(write.pipe(Effect.ignoreCause));
   /** Whether the calls as they are now reached the disk. */
   const saved = () =>
@@ -1265,7 +1299,6 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     );
 
   /** Calls still being filed (summary, recording, a leg's last word): their result isn't ready. */
-  const filing = new Set<string>();
   /** Calls whose thread couldn't take a message (archived, deleted): tried again in a while. */
   const unreachable = new Set<string>();
   let unreachableRetry: ReturnType<typeof setTimeout> | null = null;
@@ -1528,9 +1561,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       }
       if (entry.recorder.seconds >= 1) {
         const saved = await NodeFSP.mkdir(recordingsDir, { recursive: true, mode: 0o700 })
-          .then(() =>
-            NodeFSP.writeFile(recordingPath(entry.call.id), entry.recorder.wav(), { mode: 0o600 }),
-          )
+          .then(() => writeFileDurably(recordingPath(entry.call.id), entry.recorder.wav()))
           .then(() => true)
           .catch((error: unknown) => {
             log("recording not saved", { callId: entry.call.id, error: String(error) });

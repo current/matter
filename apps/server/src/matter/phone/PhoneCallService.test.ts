@@ -2083,6 +2083,30 @@ it.live("a result isn't posted while the note that it is about to be can't be sa
   );
 });
 
+it.live("a recording goes with its call once the call is off the record", () =>
+  afterRestart(
+    [
+      savedCall({ id: "oldest", status: "completed", endedAt: RECENT, hasRecording: true }),
+      ...Array.from({ length: 199 }, (_, index) =>
+        savedCall({ id: `call-${index}`, status: "completed", endedAt: RECENT }),
+      ),
+      owedCall("newest"),
+    ],
+    (_provider, stateDir) => {
+      const recordings = NodePath.join(stateDir, "matter-phone-recordings");
+      NodeFS.mkdirSync(recordings);
+      for (const id of ["oldest", "call-0", "gone"])
+        NodeFS.writeFileSync(NodePath.join(recordings, `${id}.wav`), "RIFF");
+    },
+    (_phone, stateDir) =>
+      Effect.promise(() =>
+        expect
+          .poll(() => NodeFSP.readdir(NodePath.join(stateDir, "matter-phone-recordings")))
+          .toEqual(["call-0.wav"]),
+      ),
+  ),
+);
+
 it.live("a thread unarchived while Matter runs gets the result it was owed", () =>
   afterRestart(
     [owedCall("archived")],
