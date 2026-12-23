@@ -23,9 +23,11 @@ import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts
 import type { ClaudeCloudError } from "../ClaudeCloudService.ts";
 import {
   applyEffortEvent,
+  askRulesEvent,
   controlResponseEvent,
   interruptEvent,
   isAutoAllowable,
+  isReadOnlyBashCommand,
   openToolRequests,
   setModelEvent,
 } from "../claudeCloudControl.ts";
@@ -58,11 +60,18 @@ const UNREAD_PROMPT_MS = 120_000;
 /** How long a turn left open waits for the thread to take it up again before it is read anyway. */
 const ADOPT_WAIT_MS = 10_000;
 
+/** Linux takes at most 128 KB in one argument, and a character can be four bytes. */
+const MAX_CLI_PROMPT_CHARS = 30_000;
+
 /** The CLI and the sessions API name Supervised differently. */
 const cliPermissionMode = (mode: string): string => (mode === "default" ? "manual" : mode);
 /** A cloud launch can't start in bypass: Auto runs, and Matter answers what stays in the sandbox. */
 const remotePermissionMode = (mode: string): string =>
   mode === "bypassPermissions" || mode === "dontAsk" ? "auto" : mode;
+
+const EDIT_TOOLS: ReadonlySet<string> = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
+/** Allowing one way to edit files for the session allows the others, as Claude Code does. */
+const grantOf = (toolName: string): string => (EDIT_TOOLS.has(toolName) ? "Edit" : toolName);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -127,8 +136,9 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       launchPrompt: null,
       skipToResult: false,
     };
-    const fullAccess = input.options.permissionMode === "bypassPermissions";
-    const supervised = input.options.permissionMode === "default";
+    let fullAccess = input.options.permissionMode === "bypassPermissions";
+    /** Tools the user allowed for the rest of the session: an ask rule outranks the CLI's own. */
+    const granted = new Set<string>();
 
     const scope = yield* Scope.make();
     const messages = yield* Queue.unbounded<
@@ -191,7 +201,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const toolName = str(request.tool_name) ?? "a tool";
       const toolInput = isRecord(request.input) ? request.input : {};
       const toolUseID = str(request.tool_use_id) ?? requestId;
-      const mayAnswer = fullAccess || (!supervised && (yield* backend.answersPrompts));
+      const asks = binding.permissionMode === "default" || binding.permissionMode === "acceptEdits";
+      if (
+        granted.has(grantOf(toolName)) ||
+        (asks && toolName === "Bash" && isReadOnlyBashCommand(str(toolInput.command) ?? ">"))
+      ) {
+        return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
+      }
+      const mayAnswer = fullAccess || (!asks && (yield* backend.answersPrompts));
       if (mayAnswer && toolName === "Bash" && ownBranch === null && binding.sessionId !== null) {
         ownBranch = yield* backend
           .ownBranch({ sessionId: binding.sessionId, instanceId })
@@ -229,7 +246,16 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           } as Parameters<typeof canUseTool>[2]),
         catch: (cause) => new ClaudeAgentSdkQueryRunnerError({ method: "canUseTool", cause }),
       });
-      if (result !== null) yield* answer(requestId, result);
+      if (result === null) return;
+      if (result.behavior === "allow") {
+        for (const update of result.updatedPermissions ?? []) {
+          if (update.type !== "addRules" || update.behavior !== "allow") continue;
+          for (const rule of update.rules) {
+            if (rule.ruleContent === undefined) granted.add(grantOf(rule.toolName));
+          }
+        }
+      }
+      yield* answer(requestId, result);
     });
 
     /** Shows what the session waits on and withdraws what was answered somewhere else. */
@@ -313,6 +339,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             cwd: input.options.cwd,
             launchPrompt,
           }),
+          launchPrompt?.remote === id,
         );
         if (message !== null) deliver.push(message);
       }
@@ -450,6 +477,15 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const { sessionId, note } = launched.success;
       binding = { ...binding, sessionId };
       yield* save;
+      // The session's computer takes seconds to start, so the rules are there before the first tool.
+      const rules = yield* askRules();
+      if (rules.length > 0) {
+        // Without them it would run commands unasked, so it stops instead.
+        const stop = interruptEvent({ requestId: yield* uuid, uuid: yield* uuid });
+        yield* post("launch", rules).pipe(
+          Effect.tapError(() => post("launch", [stop]).pipe(Effect.ignore)),
+        );
+      }
       if (note !== null) {
         yield* Queue.offer(messages, {
           type: "system",
@@ -484,6 +520,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const events: Array<Record<string, unknown>> = [];
       if (mode !== binding.permissionMode) {
         events.push(yield* permissionEvent(mode));
+        events.push(askRulesEvent({ mode, requestId: yield* uuid, uuid: yield* uuid }));
       }
       if (model !== binding.model) {
         events.push(setModelEvent({ model, requestId: yield* uuid, uuid: yield* uuid }));
@@ -497,6 +534,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       yield* save;
     });
 
+    /** Empty for the modes that ask nothing. Repeated with each prompt: a paused session forgets. */
+    const askRules = Effect.fnUntraced(function* () {
+      const mode = binding.permissionMode;
+      return mode === "default" || mode === "acceptEdits"
+        ? [askRulesEvent({ mode, requestId: yield* uuid, uuid: yield* uuid })]
+        : [];
+    });
+
     const permissionEvent = Effect.fnUntraced(function* (mode: string) {
       return {
         type: "control_request",
@@ -504,6 +549,29 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         request: { subtype: "set_permission_mode", mode },
         uuid: yield* uuid,
       };
+    });
+
+    /**
+     * The session takes only what the CLI sends as the user's own words, and runs slash commands
+     * only from there. The CLI carries text alone, so a message with files is posted instead.
+     */
+    const send = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
+      const sessionId = yield* sessionOf("offer");
+      const { text, attachments } = splitPrompt(message);
+      if (attachments.length === 0 && text.length <= MAX_CLI_PROMPT_CHARS) {
+        turns.sent(offered, text);
+        return yield* backend
+          .sendPrompt({ sessionId, instanceId, prompt: text })
+          .pipe(Effect.mapError(toRunnerError("offer")));
+      }
+      turns.posted(offered);
+      yield* post("offer", [
+        {
+          ...(message as unknown as Record<string, unknown>),
+          uuid: offered,
+          session_id: "",
+        },
+      ]);
     });
 
     const offering = yield* Semaphore.make(1);
@@ -539,14 +607,11 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
               }
             } else {
               yield* configure();
-              turns.posted(offered);
-              yield* post("offer", [
-                {
-                  ...(message as unknown as Record<string, unknown>),
-                  uuid: offered,
-                  session_id: "",
-                },
-              ]).pipe(Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))));
+              const rules = yield* askRules();
+              if (rules.length > 0) yield* post("offer", rules);
+              yield* send(message, offered).pipe(
+                Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))),
+              );
             }
             adoptable = false;
             onQueued?.();
@@ -577,9 +642,13 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }),
       setPermissionMode: Effect.fnUntraced(function* (requested) {
         const mode = remotePermissionMode(requested);
+        fullAccess = requested === "bypassPermissions";
         if (mode === binding.permissionMode) return;
         if (binding.sessionId !== null) {
-          yield* post("setPermissionMode", [yield* permissionEvent(mode)]);
+          yield* post("setPermissionMode", [
+            yield* permissionEvent(mode),
+            askRulesEvent({ mode, requestId: yield* uuid, uuid: yield* uuid }),
+          ]);
         }
         binding = { ...binding, permissionMode: mode };
         yield* save;

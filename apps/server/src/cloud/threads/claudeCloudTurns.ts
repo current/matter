@@ -26,22 +26,46 @@ const echoing = (message: SDKMessage, uuids: ReadonlyArray<string>): SDKMessage 
         ...(message.type === "result" ? { origin: { kind: "human" } } : {}),
       } as unknown as SDKMessage);
 
+const sentText = (event: ClaudeCloudEvent): string | null => {
+  const content = isRecord(event.message) ? event.message.content : undefined;
+  return event.type === "user" && typeof content === "string" && event.client_platform != null
+    ? content.trim()
+    : null;
+};
+
+interface UnreadPrompt {
+  readonly offered: string;
+  logged: boolean;
+  /** Set for a prompt the CLI sent, whose uuid only the log tells. */
+  readonly text?: string;
+}
+
 /**
- * A session names the prompt a turn answers only for the prompt it was launched with: one posted
- * later counts as a peer's, unnamed. This reads from the log's order which posted prompts a turn
- * took, and names them as a local CLI would. It also hides the cloud CLI's WrapUp step, after which
+ * A session names the prompt a turn answers by the uuid the CLI gave it, and not at all when it was
+ * posted. This reads from the log's order which prompts a turn took, and names them as the thread
+ * knows them. It also hides the cloud CLI's WrapUp step, after which
  * the model says its closing message a second time.
  */
 export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) => {
   /** Posted prompts the log hasn't shown being read, oldest first, by the uuid the thread knows. */
-  const unread = new Map<string, { readonly offered: string; logged: boolean }>(
-    left?.unread.map(({ uuid, offered, logged }) => [uuid, { offered, logged }]),
+  const unread = new Map<string, UnreadPrompt>(
+    left?.unread.map(({ uuid, ...prompt }) => [uuid, prompt]),
   );
   let answering: ReadonlyArray<string> = left?.answering ?? [];
   let sawToolResult = false;
   const wrapUps = new Set<string>();
   let lastText: string | null = null;
   let wrappedUp = false;
+
+  const promptOf = (event: ClaudeCloudEvent, uuid: string): UnreadPrompt | undefined => {
+    const posted = unread.get(uuid);
+    const text = sentText(event);
+    if (posted !== undefined || text === null) return posted;
+    const sent = [...unread.values()].filter(
+      (prompt) => !prompt.logged && prompt.text !== undefined,
+    );
+    return sent.find((prompt) => prompt.text === text) ?? sent[0];
+  };
 
   const takeLogged = () => {
     const taken = [...unread].filter(([, prompt]) => prompt.logged);
@@ -82,6 +106,9 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     posted: (uuid: string, offered = uuid) => {
       unread.set(uuid, { offered, logged: false });
     },
+    sent: (offered: string, text: string) => {
+      unread.set(offered, { offered, logged: false, text: text.trim() });
+    },
     withdrawn: (uuid: string) => {
       unread.delete(uuid);
     },
@@ -101,8 +128,13 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
       unread: [...unread].map(([uuid, prompt]) => ({ uuid, ...prompt })),
     }),
     /** The message as the thread's adapter should see it, or null when it shouldn't. */
-    read: (event: ClaudeCloudEvent, message: SDKMessage | null): SDKMessage | null => {
-      const prompt = typeof event.uuid === "string" ? unread.get(event.uuid) : undefined;
+    read: (
+      event: ClaudeCloudEvent,
+      message: SDKMessage | null,
+      isLaunchPrompt = false,
+    ): SDKMessage | null => {
+      const prompt =
+        typeof event.uuid === "string" && !isLaunchPrompt ? promptOf(event, event.uuid) : undefined;
       if (prompt !== undefined) {
         prompt.logged = true;
         sawToolResult = false;

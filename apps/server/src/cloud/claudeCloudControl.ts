@@ -302,7 +302,7 @@ export function setModelEvent(input: {
   };
 }
 
-/** Effort is a flag setting: the one key besides `ultracode` a remote session lets a client set. */
+/** Effort is a flag setting of the remote session. */
 export function applyEffortEvent(input: {
   readonly effort: string;
   readonly requestId: string;
@@ -314,6 +314,41 @@ export function applyEffortEvent(input: {
     request: { subtype: "apply_flag_settings", settings: { effortLevel: input.effort } },
     uuid: input.uuid,
   };
+}
+
+/**
+ * What a mode has to ask about. A cloud session runs commands and edits in its sandbox without a
+ * prompt whatever its mode says, so the modes that ask on this machine need these rules there.
+ */
+const ASK_RULES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  default: ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch"],
+  acceptEdits: ["Bash", "WebFetch"],
+};
+
+export function askRulesEvent(input: {
+  readonly mode: string;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: `apply-ask-rules-${input.requestId}`,
+    request: {
+      subtype: "apply_flag_settings",
+      settings: { permissions: { ask: ASK_RULES[input.mode] ?? [] } },
+    },
+    uuid: input.uuid,
+  };
+}
+
+const READ_ONLY_COMMAND =
+  /^(?:(?:ls|cat|head|tail|wc|pwd|grep|stat|file|which|cd|echo|du|df|uname|whoami|basename|dirname|realpath)(?:\s|$)|git\s+(?:status|log|diff|show|rev-parse|ls-files|blame)(?:\s|$)(?!.*\s--(?:output|ext-diff)))/;
+
+/** Commands that only read, which Claude Code runs without asking under Supervised too. */
+export function isReadOnlyBashCommand(command: string): boolean {
+  // Redirects, substitutions, variables, escapes and background jobs are never taken for a read.
+  if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(command)) return false;
+  return command.split(/&&|\|\||[;|\n]/).every((part) => READ_ONLY_COMMAND.test(part.trim()));
 }
 
 export function setPermissionModeEvent(input: {

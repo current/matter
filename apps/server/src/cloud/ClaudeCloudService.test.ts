@@ -376,8 +376,7 @@ describe("ClaudeCloudService", () => {
         "Fix flaky tests",
         "--permission-mode",
         "auto",
-        "--cloud",
-        "Run the full test suite and fix failures",
+        "--cloud=Run the full test suite and fix failures",
       ]);
       assert.strictEqual(pty?.cwd, ROOT);
       for (const call of claudeCalls()) {
@@ -555,11 +554,12 @@ describe("ClaudeCloudService", () => {
       const call = claudeCalls().find((entry) => entry.args.includes("-p"));
       assert.deepStrictEqual(call?.args, [
         "-p",
-        "Did they pass?",
         "--cloud",
         CLOUD_ID,
         "--output-format",
         "json",
+        "--",
+        "Did they pass?",
       ]);
       const [tracked] = yield* cloud.listSessions();
       assert.strictEqual(tracked?.lastReplyPreview, "All 412 tests pass.");

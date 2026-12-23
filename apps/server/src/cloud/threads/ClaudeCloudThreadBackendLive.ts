@@ -82,6 +82,7 @@ const make = Effect.gen(function* () {
         launch: cloud.launchForThread,
         listEventsAfter: (input) =>
           sessions.listEventsAfter(input).pipe(Effect.map((page) => page.events)),
+        sendPrompt: (input) => cloud.sendFollowUp(input).pipe(Effect.asVoid),
         postEvents: sessions.postSessionEvents,
         rename: sessions.renameSession,
         ownBranch: (input) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch)),

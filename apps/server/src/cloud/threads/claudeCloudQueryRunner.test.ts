@@ -61,8 +61,21 @@ const makeCloud = () => {
       Effect.sync(() => log.slice(log.findIndex((event) => event.uuid === afterId) + 1)),
     postEvents: ({ events }) =>
       Effect.sync(() => {
+        // The API refuses an empty list.
+        expect(events.length).toBeGreaterThan(0);
         posted.push(...events);
         add(...events.filter((event) => event.type === "user"));
+      }),
+    sendPrompt: ({ prompt: content }) =>
+      Effect.sync(() => {
+        const event = {
+          type: "user",
+          uuid: `cli-${log.length}`,
+          client_platform: "claude_code_sdk",
+          message: { role: "user", content },
+        };
+        posted.push(event);
+        add(event);
       }),
     delegationRefusal: () => Effect.succeed(null),
     rename: () => Effect.void,
@@ -288,6 +301,66 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       cloud.add({ type: "control_response", response: { request_id: "deploy" } });
       yield* settle;
       expect(asked[0]!.signal.aborted).toBe(true);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("makes a Supervised session ask, and stops once the mode or the user allows it", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const asked: Array<string> = [];
+      const { query, settle } = yield* openQuery(cloud, {
+        options: {
+          permissionMode: "default",
+          canUseTool: async (tool, input) => {
+            asked.push(tool);
+            return {
+              behavior: "allow",
+              updatedInput: input,
+              updatedPermissions: [
+                {
+                  type: "addRules",
+                  behavior: "allow",
+                  destination: "session",
+                  rules: [{ toolName: tool }],
+                },
+              ],
+            };
+          },
+        },
+      });
+      const asks = (request_id: string, tool_name: string, command: string) => ({
+        type: "control_request",
+        request_id,
+        request: {
+          subtype: "can_use_tool",
+          tool_name,
+          tool_use_id: request_id,
+          input: { command },
+        },
+      });
+      const rules = () =>
+        cloud.posted.flatMap((event) => {
+          const request = event.request as { settings?: { permissions?: { ask: unknown } } };
+          return request?.settings?.permissions === undefined
+            ? []
+            : [request.settings.permissions.ask];
+        });
+      yield* query.offer(prompt(FIRST, "Start"));
+      expect(rules()).toEqual([["Bash", "Edit", "Write", "NotebookEdit", "WebFetch"]]);
+
+      cloud.add(init, asks("read", "Bash", "ls -la && git status | head"));
+      yield* settle;
+      expect(asked).toEqual([]);
+      cloud.add(asks("sneaky", "Bash", "ls $(rm -rf .)"));
+      yield* settle;
+      cloud.add(asks("granted", "Bash", "rm -rf ."), asks("write", "Write", ""));
+      yield* settle;
+      expect(asked).toEqual(["Bash", "Write"]);
+      expect(cloud.posted.filter((event) => event.type === "control_response")).toHaveLength(4);
+
+      yield* query.setPermissionMode("auto");
+      expect(rules().at(-1)).toEqual([]);
       yield* query.close;
     }),
   );

@@ -33,7 +33,12 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
       tasks: Schema.Array(Schema.String),
       answering: Schema.Array(Schema.String),
       unread: Schema.Array(
-        Schema.Struct({ uuid: Schema.String, offered: Schema.String, logged: Schema.Boolean }),
+        Schema.Struct({
+          uuid: Schema.String,
+          offered: Schema.String,
+          logged: Schema.Boolean,
+          text: Schema.optionalKey(Schema.String),
+        }),
       ),
     }),
   ),
@@ -57,6 +62,12 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
     readonly afterId: string | null;
   }) => Effect.Effect<ReadonlyArray<ClaudeCloudEvent>, ClaudeCloudError>;
+  /** Sends the user's message through the CLI, which the session takes as the user's own. */
+  readonly sendPrompt: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+    readonly prompt: string;
+  }) => Effect.Effect<void, ClaudeCloudError>;
   readonly postEvents: (input: {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;

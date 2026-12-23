@@ -1069,8 +1069,8 @@ export const make = Effect.gen(function* () {
           input.permissionMode,
           ...(input.model === undefined ? [] : ["--model", input.model]),
           ...(input.effort === undefined ? [] : ["--effort", input.effort]),
-          "--cloud",
-          input.prompt,
+          // One argument, so a prompt that opens with a dash isn't read as an option.
+          `--cloud=${input.prompt}`,
         ],
         cwd: input.cwd,
         env: launch.env,
@@ -1281,7 +1281,7 @@ export const make = Effect.gen(function* () {
     const result = yield* runner
       .exec({
         command: launch.command,
-        args: ["-p", input.prompt, "--cloud", id, "--output-format", "json"],
+        args: ["-p", "--cloud", id, "--output-format", "json", "--", input.prompt],
         cwd: tracked?.cwd ?? home,
         env: launch.env,
         timeoutMs: FOLLOW_UP_TIMEOUT_MS,
