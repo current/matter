@@ -128,6 +128,7 @@ function withConnections(
   return {
     ...(state.presetInstall === undefined ? {} : { presetInstall: state.presetInstall }),
     ...(state.googleConfigured === undefined ? {} : { googleConfigured: state.googleConfigured }),
+    ...(state.clientPresets === undefined ? {} : { clientPresets: state.clientPresets }),
     ...(state.hostManagedConnectors === undefined
       ? {}
       : { hostManagedConnectors: state.hostManagedConnectors }),

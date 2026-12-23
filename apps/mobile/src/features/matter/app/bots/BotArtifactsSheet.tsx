@@ -40,11 +40,11 @@ import { setBotPinned, useBotPins } from "./botPins";
 
 type Kind = MatterBotArtifact["kind"];
 const starterIcons = {
-  assignments: { name: "checklist", tile: MatterColors.blue },
-  rubric: { name: "list.clipboard.fill", tile: MatterColors.green },
   brief: { name: "briefcase.fill", tile: MatterColors.orange },
-  cards: { name: "rectangle.stack.fill", tile: MatterColors.indigo },
-  packing: { name: "backpack.fill", tile: MatterColors.blue },
+  bugs: { name: "ladybug.fill", tile: MatterColors.red },
+  review: { name: "list.clipboard.fill", tile: MatterColors.green },
+  release: { name: "checklist", tile: MatterColors.blue },
+  lookup: { name: "magnifyingglass", tile: MatterColors.indigo },
 } as const;
 
 export type ArtifactStackParams = {
@@ -139,7 +139,7 @@ function ArtifactLibrary() {
       navigation.push("Artifact", {
         owner,
         kind,
-        ...(starter?.id === "assignments" ? { openTable: true } : {}),
+        ...(starter?.id === "bugs" ? { openTable: true } : {}),
         ...(starter ? { starter: { title: starter.title, content: starter.content } } : {}),
       });
     },

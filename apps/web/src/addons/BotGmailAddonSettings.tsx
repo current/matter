@@ -183,6 +183,9 @@ function GmailSettings({
     .filter((bot) => bot.archivedAt === null)
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 
+  // Nobody to give mail to yet, so a first look at the add-on doesn't start with Gmail.
+  if (accounts.length === 0 && bots.data && live.length === 0) return null;
+
   return (
     <section
       className="flex flex-col gap-3 pb-3 text-sm"
@@ -195,7 +198,10 @@ function GmailSettings({
             <T>Gmail</T>
           </span>
           <span className="text-xs text-muted-foreground">
-            <T>Choose a Gmail connector, then set each bot's access.</T>
+            <T>
+              Accounts from your own Gmail MCP servers, and which bots may use them. To sign in with
+              Google instead, open a bot's settings and choose Connect Gmail.
+            </T>
           </span>
         </span>
         <Button
@@ -207,7 +213,7 @@ function GmailSettings({
           onClick={() => void discover()}
           data-matter-bot-gmail-connect=""
         >
-          <T>Connect Gmail…</T>
+          <T>Find MCP accounts</T>
         </Button>
       </div>
       {!canManage ? (
@@ -276,15 +282,14 @@ function GmailSettings({
           ) : null}
           <p className="text-xs text-muted-foreground">
             <T>
-              Use Gmail from a bot's running Codex or Claude Code session. For multiple bots or
-              scheduled checks, add or enable a Gmail MCP server in{" "}
+              Accounts come from the Gmail servers in{" "}
               <Link
                 to="/settings/tools"
                 search={{ machine: environmentId ?? undefined }}
                 hash="mcp-servers"
                 className="underline underline-offset-2"
               >
-                Settings → Tools
+                Settings → MCP servers
               </Link>
               .
             </T>
@@ -408,7 +413,7 @@ function AccountRow({
         <p className="text-xs text-muted-foreground">
           {account.botId
             ? gt`The bot that owns this connector is unavailable.`
-            : gt`No bots yet. Create one under Crew in the sidebar, then choose its access here.`}
+            : gt`No bots yet. Create one under Bots in the sidebar, then choose its access here.`}
         </p>
       ) : (
         <ul className="flex flex-col gap-1 border-t pt-2">

@@ -125,7 +125,7 @@ function stubHost({
   };
 }
 
-const openPicker = () => userEvent.click(page.getByRole("button", { name: "Connect Gmail…" }));
+const openPicker = () => userEvent.click(page.getByRole("button", { name: "Find MCP accounts" }));
 const connectShared = () =>
   page.getByRole("button", { name: "Connect work@example.com via Work Gmail" });
 const connectSession = () =>
@@ -203,7 +203,7 @@ describe("BotGmailAddonSettings", () => {
     await userEvent.click(page.getByRole("button", { name: "Retry" }));
     await expect.element(page.getByRole("button", { name: "Retry" })).toBeEnabled();
     await expect
-      .element(page.getByRole("button", { name: "Connect Gmail…" }))
+      .element(page.getByRole("button", { name: "Find MCP accounts" }))
       .not.toBeInTheDocument();
     await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
     expect(host.posts("discover")).toHaveLength(0);

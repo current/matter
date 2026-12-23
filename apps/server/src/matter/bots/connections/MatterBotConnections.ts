@@ -9,6 +9,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -301,6 +302,11 @@ export const make = Effect.gen(function* () {
     const oauth = yield* McpClientOAuth;
     const target = presetServer(bot.id, preset, servers);
     const start = Effect.gen(function* () {
+      const registered = target.transport.type === "http" && target.transport.oauth?.clientId;
+      if (!registered && (preset.id === "gmail" || preset.id === "google-calendar"))
+        return {
+          problem: `${preset.name} needs your own Google key on this computer. Follow ${MATTER_GOOGLE_GUIDE_URL}`,
+        };
       const result = yield* oauth.start(target, { publicOnly: true }).pipe(Effect.result);
       if (result._tag === "Failure")
         return { problem: result.failure.detail.replaceAll(target.name, preset.name) };

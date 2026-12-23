@@ -1,5 +1,6 @@
 import {
   botIntegrationStatus,
+  botPresetSetup,
   buildIntegrationGalleryOverview,
   connectBotPreset,
   filterIntegrationPresets,
@@ -8,7 +9,7 @@ import {
   type BotPresetStep,
   type IntegrationGalleryCategory,
 } from "@t3tools/client-runtime/matter/bot-app-search";
-import type { MatterBotConnection, MatterBotMcpPreset } from "@t3tools/contracts";
+import type { MatterBotConnectionsState, MatterBotMcpPreset } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard, Linking, Pressable, ScrollView, StyleSheet } from "react-native";
@@ -20,8 +21,6 @@ import { MRow, MSection } from "../ui/MList";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
-
-const OVERVIEW = buildIntegrationGalleryOverview(6);
 
 export function useBotPresetConnect(owner: ConnectionOwner, onConnected?: () => void) {
   const gt = useGT();
@@ -111,9 +110,8 @@ export function useBotPresetConnect(owner: ConnectionOwner, onConnected?: () => 
 export function BotPresetApps({
   initialQuery,
   owner,
-  connections,
+  state,
   disabled,
-  googleConfigured = true,
   presetsEnabled = true,
   onConnectGoogle,
   onOpenCustom,
@@ -121,9 +119,8 @@ export function BotPresetApps({
 }: {
   initialQuery: string;
   owner: ConnectionOwner;
-  connections: readonly MatterBotConnection[];
+  state: MatterBotConnectionsState;
   disabled: boolean;
-  googleConfigured?: boolean;
   presetsEnabled?: boolean;
   onConnectGoogle?: (service: "gmail" | "calendar") => void;
   onOpenCustom?: () => void;
@@ -148,21 +145,18 @@ export function BotPresetApps({
 
   const handlePress = (preset: MatterBotMcpPreset) => {
     const googleService = integrationPresetGoogleService(preset.id);
-    if (googleService && onConnectGoogle) {
-      if (!googleConfigured) {
-        Dialog.alert(
-          preset.name,
-          gt`Add Google OAuth credentials on this host to enable one-click sign-in.`,
-        );
-        return;
-      }
+    if (
+      googleService &&
+      onConnectGoogle &&
+      (state.googleConfigured || botPresetSetup(preset, state) === "google_key")
+    ) {
       onConnectGoogle(googleService);
       return;
     }
     if (!presetsEnabled) {
       Dialog.alert(
         preset.name,
-        gt`1-click app installs aren’t enabled on this host. Add a custom server instead.`,
+        gt`Matter on this machine is too old to add apps here. Update it, or add an MCP server instead.`,
       );
       return;
     }
@@ -170,14 +164,17 @@ export function BotPresetApps({
   };
 
   const renderPresetRow = (preset: MatterBotMcpPreset) => {
-    const status = botIntegrationStatus(preset, connections);
+    const status = botIntegrationStatus(preset, state.connections);
+    const needsKey = botPresetSetup(preset, state) === "google_key";
     const activeAccounts = status.accounts.filter((account) => account.listError === null);
     const subtitle =
       activeAccounts.length === 1
         ? activeAccounts[0]!.email
         : activeAccounts.length > 1
           ? gt`${{ email: activeAccounts[0]!.email }} + ${{ count: activeAccounts.length - 1 }} more`
-          : preset.description;
+          : needsKey
+            ? gt`Uses your own Google key`
+            : preset.description;
     const googleService = integrationPresetGoogleService(preset.id);
     return (
       <MRow
@@ -204,8 +201,14 @@ export function BotPresetApps({
             <MButton
               size="small"
               variant="tinted"
-              title={gt({ context: "button to add an integration app" })`Add`}
-              accessibilityLabel={gt`Add ${{ name: preset.name }}`}
+              title={
+                needsKey
+                  ? gt({ context: "button that opens an app's setup steps" })`Set Up`
+                  : gt({ context: "button to add an integration app" })`Add`
+              }
+              accessibilityLabel={
+                needsKey ? gt`Set up ${{ name: preset.name }}` : gt`Add ${{ name: preset.name }}`
+              }
               loading={pending === preset.id}
               disabled={disabled || !!pending}
               onPress={() => handlePress(preset)}
@@ -218,7 +221,10 @@ export function BotPresetApps({
 
   const trimmedQuery = query.trim();
   const filtered =
-    trimmedQuery !== "" || category !== "all" ? filterIntegrationPresets(query, category) : null;
+    trimmedQuery !== "" || category !== "all"
+      ? filterIntegrationPresets(query, category, state)
+      : null;
+  const overview = buildIntegrationGalleryOverview(state);
 
   return (
     <>
@@ -284,9 +290,9 @@ export function BotPresetApps({
         </MSection>
       ) : (
         <>
-          <MSection header={gt`Core Apps`}>{OVERVIEW.core.map(renderPresetRow)}</MSection>
-          <MSection header={gt`Recommended`}>{OVERVIEW.recommended.map(renderPresetRow)}</MSection>
-          {OVERVIEW.sections.map((section) => (
+          <MSection header={gt`Core Apps`}>{overview.core.map(renderPresetRow)}</MSection>
+          <MSection header={gt`Recommended`}>{overview.recommended.map(renderPresetRow)}</MSection>
+          {overview.sections.map((section) => (
             <MSection key={section.category} header={labels[section.category]}>
               {section.presets.map(renderPresetRow)}
               <MRow

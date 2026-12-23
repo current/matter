@@ -8,7 +8,7 @@
 - [Artifacts and sharing](./user/matter-artifacts-and-sharing.md)
 - [Use Matter from your phone](./user/matter-phone.md)
 
-More guides: [work across machines](./user/matter-machines.md) · [Tasks](./user/matter-tasks.md) · [Matter Design](./user/matter-design.md) · [Matter Island and Voice Mode](./user/matter-voice-and-island.md) · [change how Matter looks](./user/matter-appearance.md)
+More guides: [connect Gmail and Google Calendar](./user/matter-connect-google.md) · [work across machines](./user/matter-machines.md) · [Tasks](./user/matter-tasks.md) · [Matter Design](./user/matter-design.md) · [Matter Island and Voice Mode](./user/matter-voice-and-island.md) · [change how Matter looks](./user/matter-appearance.md)
 
 See also [everything Matter adds](./features.md) and [building from source](./build-from-source.md).
 
