@@ -36,6 +36,7 @@ export type BotRowAction =
   | "computer"
   | "memory"
   | "routines"
+  | "email"
   | "calls"
   | "settings";
 
@@ -135,6 +136,13 @@ export function BotRow(props: {
         { id: "memory", title: gt`Memory`, image: "brain" },
         { id: "routines", title: gt`Routines`, image: "calendar.badge.clock" },
       );
+      if (bot.grants.email === true) {
+        menu.push({
+          id: "email",
+          title: gt`Email`,
+          image: "envelope",
+        });
+      }
       if (bot.enabled && bot.grants.phoneCalls === true) {
         menu.push({
           id: "calls",

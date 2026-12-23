@@ -84,11 +84,13 @@ export function MatterBotSettings({
   config,
   environmentId,
   bot,
+  onOpenSection,
 }: {
   computerLabel: string | undefined;
   config: MatterApiConfig;
   environmentId: EnvironmentId;
   bot: MatterBotWithActivity;
+  onOpenSection?: (section: "email" | "calls") => void;
 }) {
   const gt = useGT();
   // Add-ons live on the bot's host, which is not always the primary environment shown in Settings.
@@ -101,6 +103,7 @@ export function MatterBotSettings({
   const m = useMessages();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
+  const emailOn = hostAddonOn("matter-email");
   const slackOn = hostAddonOn("matter-slack");
   const telegramOn = hostAddonOn("matter-telegram");
   const discordOn = hostAddonOn("matter-discord");
@@ -396,31 +399,60 @@ export function MatterBotSettings({
               />
             ) : null}
             {visibleBotGrants(bot.grants, addons.data, computer.data?.desktopApps === true).map(
-              (grant) => (
-                <SettingsRow
-                  key={grant.key}
-                  title={m(grant.title)}
-                  description={m(grant.description)}
-                  control={
-                    <Switch
-                      checked={bot.grants[grant.key] === true}
-                      disabled={
-                        saving ||
-                        (grant.key === "desktopApps" &&
-                          !bot.grants.browser &&
-                          !bot.grants.desktopApps)
-                      }
-                      aria-label={m(grant.title)}
-                      onCheckedChange={(checked) =>
-                        void patch({
-                          grants: { ...bot.grants, [grant.key]: checked },
-                          expectedGrants: bot.grants,
-                        })
-                      }
-                    />
-                  }
-                />
-              ),
+              (grant) => {
+                const openSection =
+                  grant.key === "email" && emailOn
+                    ? ("email" as const)
+                    : grant.key === "phoneCalls" &&
+                        hostAddonOn("matter-phone") &&
+                        environmentId === primaryEnvironmentId
+                      ? ("calls" as const)
+                      : null;
+                const toggle = (
+                  <Switch
+                    checked={bot.grants[grant.key] === true}
+                    disabled={
+                      saving ||
+                      (grant.key === "desktopApps" &&
+                        !bot.grants.browser &&
+                        !bot.grants.desktopApps)
+                    }
+                    aria-label={m(grant.title)}
+                    onCheckedChange={(checked) =>
+                      void patch({
+                        grants: { ...bot.grants, [grant.key]: checked },
+                        expectedGrants: bot.grants,
+                      })
+                    }
+                  />
+                );
+                return (
+                  <SettingsRow
+                    key={grant.key}
+                    title={m(grant.title)}
+                    description={m(grant.description)}
+                    control={
+                      openSection && onOpenSection ? (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => onOpenSection(openSection)}
+                          >
+                            {openSection === "email"
+                              ? gt({ context: "bot page section" })`Email`
+                              : gt({ context: "bot page section" })`Calls`}
+                          </Button>
+                          {toggle}
+                        </div>
+                      ) : (
+                        toggle
+                      )
+                    }
+                  />
+                );
+              },
             )}
           </SettingsSection>
 

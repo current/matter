@@ -302,7 +302,7 @@ function crewIdentity(
 
 export function matterBotLink(
   bot: Pick<NativeCrewBot, "environmentId" | "remoteBotId">,
-  tab?: "computer" | "overview" | "memory" | "routines" | "settings",
+  tab?: "computer" | "overview" | "memory" | "routines" | "email" | "calls" | "settings",
 ) {
   return linkOptions({
     to: "/bots/matter/$botId",
