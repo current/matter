@@ -39,9 +39,9 @@ export function rebrandMachineWords(text: string): string {
 // A server error can carry a tool's own words ("conda environment"), so only phrases that can mean
 // one of the user's machines change.
 const SERVER_PHRASE =
-  /\b(?:(?:in|on)\s+)?(?:this|that|another|the\s+other|both|(?:(?:a|the|this|that)\s+)?(?:linked|selected|connected|remote|saved)|T3(?:\s+Code)?|Matter)\s+environments?\b(?:['’]s\s+variables\b|\s+variables?\b)?/gi;
+  /\b(?:(?:in|on)\s+)?(?:this|that|another|the\s+other|both|(?:(?:a|the|this|that)\s+)?(?:linked|selected|connected|remote|saved|read-aloud)|T3(?:\s+Code)?|Matter)\s+environments?\b(?:['’]s(?:\s+(?:variables|machine)\b)?|\s+variables?\b)?|^(?:the\s+)?environment(?=\s+(?:is\s+not\s+connected|rejected|refused|failed\s+to|could\s+not|did\s+not|does\s+not)\b)/gi;
 
-/** Rewrites an error the server sent, at the moment a person sees it. Agents read the original. */
+/** Rewrites text the server sent, at the moment a person sees it. Agents read the original. */
 export function rebrandMachineServerText(text: string): string {
   return text.replace(SERVER_PHRASE, (phrase) => rebrandMachineWords(phrase));
 }

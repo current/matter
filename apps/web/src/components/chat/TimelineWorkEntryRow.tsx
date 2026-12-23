@@ -99,7 +99,7 @@ import {
   thoughtPreviewDirection,
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
-import { rebrandTimelineServerText } from "./matterRebrandTimelineText";
+import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { workEntryDurationMs } from "./matterWorkDuration.matter";
 import { useMatterQuietOutcome } from "./matterStatusRows.matter";

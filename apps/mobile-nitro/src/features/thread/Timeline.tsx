@@ -1,3 +1,4 @@
+import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { failedStepExitCode } from "@t3tools/client-runtime/matter/failed-steps";
@@ -1496,7 +1497,7 @@ function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
       </View>
       {warning ? null : (
         <Text fontSize={14} color={theme.foreground} layout={{ marginLeft: 26 }}>
-          {item.failure.message}
+          {rebrandTimelineServerText(item.failure.message)}
         </Text>
       )}
     </Pressable>

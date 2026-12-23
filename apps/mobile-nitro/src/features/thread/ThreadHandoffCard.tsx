@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { environmentTurnedOff } from "@t3tools/client-runtime/state/connections";
 import { threadAwaitsAdoption } from "@t3tools/client-runtime/state/peerLinks";
@@ -53,7 +54,7 @@ function AdoptMovedThread(props: {
     const failure = squashAtomCommandFailure(result);
     alert(
       mNow(msg("Could not make it a normal thread")),
-      failure instanceof Error ? failure.message : mNow(msg("Try again.")),
+      thrownErrorMessage(failure) ?? mNow(msg("Try again.")),
     );
   };
 
@@ -167,7 +168,7 @@ function ThreadHandoffCardContent(props: { readonly thread: EnvironmentThreadShe
     const failure = squashAtomCommandFailure(result);
     alert(
       mNow(msg("Could not cancel the move")),
-      failure instanceof Error ? failure.message : mNow(msg("Try again.")),
+      thrownErrorMessage(failure) ?? mNow(msg("Try again.")),
     );
   };
 

@@ -952,7 +952,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const selectedEnvironmentLabel =
     props.selectedEnvironmentId === null
       ? null
-      : (environmentLabelsById.get(props.selectedEnvironmentId) ?? "this environment");
+      : (environmentLabelsById.get(props.selectedEnvironmentId) ?? gt`this environment`);
   const discovering = useAtomValue(
     relayEnvironmentDiscovery.stateValueAtom,
     (state) => !props.catalogState.hasConnections && state.refreshing,

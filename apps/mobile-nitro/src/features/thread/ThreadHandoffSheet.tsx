@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -79,7 +79,7 @@ export function ThreadHandoffSheet() {
     }
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : mNow(msg("Could not move the thread.")));
+    setError(thrownErrorMessage(failure) ?? mNow(msg("Could not move the thread.")));
   };
 
   const options = targetsData?.options ?? [];

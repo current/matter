@@ -138,6 +138,31 @@ const SETTLE_TO_ARCHIVE: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bsettlement\b/g, "archiving"],
 ];
 
+// Upstream's Diagnostics page is in title case, unlike the rest of Settings.
+const SENTENCE_CASE: ReadonlyMap<string, string> = new Map(
+  [
+    "Live processes",
+    "Child processes",
+    "Resource history",
+    "CPU time",
+    "Max mem",
+    "Peak mem",
+    "Read total",
+    "Write total",
+    "Logical read",
+    "Logical write",
+    "Trace diagnostics",
+    "Slow spans",
+    "Parse errors",
+    "Latest failures",
+    "Most common failures",
+    "Slowest spans",
+    "Span logs",
+    "Top span names",
+    "Last seen",
+  ].map((text) => [text.replace(/ [a-z]/g, (start) => start.toUpperCase()), text]),
+);
+
 const ICU_SETTLED_PLACEHOLDER = "\uE000SETTLED_VAR\uE001";
 
 export interface RebrandTerminologyOptions {
@@ -156,7 +181,7 @@ export function rebrandTerminologyText(
   text: string,
   options: RebrandTerminologyOptions = {},
 ): string {
-  let result = text;
+  let result = SENTENCE_CASE.get(text) ?? text;
 
   if (!options.skipArchiveToHide && !PROJECT_ARCHIVE_PHRASE.test(result)) {
     if (options.isSettingsNavTitle && result === "Archive") {
@@ -419,7 +444,7 @@ export function rewriteMessageTemplates(
   return output + code.slice(cursor);
 }
 
-const TERMINOLOGY_WORD = /archiv|settl|routine|schedul|environment/i;
+const TERMINOLOGY_WORD = /archiv|settl|routine|schedul|environment|Live Processes/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";
@@ -837,7 +862,9 @@ function getCatalogKeyAliases(translationsDir: string): {
   };
 
   for (const [oldKey, enValue] of Object.entries(enCatalog)) {
-    const rebrandable = REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue));
+    const rebrandable =
+      REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue)) ||
+      (typeof enValue === "string" && SENTENCE_CASE.has(enValue));
     let dataFormat: "MESSAGE_TREE" | "JSX" | null = null;
     let context: string | undefined;
 

@@ -433,6 +433,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .chip button:hover { background: var(--surface-hover); color: var(--fg); }
   .notice { color: var(--amber); font-size: 12px; margin: 6px 4px 0; }
   .notice:empty { display: none; }
+  .notice button { color: var(--fg); text-decoration: underline; }
   .hint { color: var(--subtle); font-size: 11px; text-align: center; margin-top: 7px; }
   .zones { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding-top: 4px; }
   .zone { height: 74px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,0.22); display: flex; flex-direction: column;
@@ -561,7 +562,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
         <button class="icon-btn" data-action="mic" id="mic" title="Dictate (hold ⌃)"></button>
         <button class="icon-btn send" data-action="send" id="send" title="Send ↵" disabled></button>
       </div>
-      <div class="notice" id="notice"></div>
+      <div class="notice" role="status" id="notice"></div>
     </div>
   </div>
 </div>
@@ -2161,7 +2162,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     const chips = files.map((f, i) => '<span class="chip"><span>' + esc(f.name) + '</span><button data-action="remove-file" data-index="' + i + '">×</button></span>')
       .concat(urls.map((u, i) => '<span class="chip"><span>' + esc(u) + '</span><button data-action="remove-url" data-index="' + i + '">×</button></span>')).join("");
     if (chipsEl.dataset.key !== chips) { chipsEl.dataset.key = chips; chipsEl.innerHTML = chips; }
-    noticeEl.textContent = notice;
+    const voice = snapshot.voice;
+    const blocked = !notice && voice.micBlocked;
+    const noticeHtml = blocked
+      ? esc(blocked.help) + ' <button data-action="mic-settings">' + esc(blocked.openSettings) + "</button>"
+      : esc(notice || voice.error || "");
+    if (noticeEl.dataset.key !== noticeHtml) { noticeEl.dataset.key = noticeHtml; noticeEl.innerHTML = noticeHtml; }
     sendEl.disabled = !(target && (parsed.text.length > 0 || files.length > 0 || urls.length > 0));
     micEl.classList.toggle("is-on", listening);
     micEl.title = dictationHeld ? "Release ⌃ to stop" : "Dictate (hold ⌃)";
@@ -2406,6 +2412,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     notice = "";
     focusedId = null;
     if (snapshot && snapshot.voice.phase === "recording") bridge.sendAction({ type: "voice-stop" });
+    if (snapshot && snapshot.voice.phase === "error") bridge.sendAction({ type: "voice-cancel" });
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (wasOpen) bridge.releaseFocus();
     // Main made the window click-through; the next pointer move re-sends what the pointer is over.
@@ -2627,6 +2634,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       case "remove-file": files = files.filter((_, i) => i !== Number(d.index)); render(); return;
       case "remove-url": urls = urls.filter((_, i) => i !== Number(d.index)); render(); return;
       case "mic": toggleDictation(); return;
+      case "mic-settings": bridge.sendAction({ type: "voice-session-open-mic-settings" }); closeIsland(); return;
       case "send": submitCapture(); return;
       case "voice-mode":
         bridge.sendAction({ type: "assistant-open-voice-mode-modal" });
