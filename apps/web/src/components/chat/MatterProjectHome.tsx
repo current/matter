@@ -34,9 +34,10 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 const card = "rounded-xl border border-border/60 bg-card";
 
-function useProjectThreads(project: ScopedProjectRef) {
+function useProjectThreads(project: ScopedProjectRef | null) {
   const threads = useQuietThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
+  if (project === null) return [];
   return filterVisibleThreadListThreads(
     threads.filter(
       (thread) =>
@@ -46,6 +47,10 @@ function useProjectThreads(project: ScopedProjectRef) {
     ),
     { delegatedUnderParent },
   );
+}
+
+export function useProjectHasThreads(project: ScopedProjectRef | null): boolean {
+  return useProjectThreads(project).length > 0;
 }
 
 export function ProjectMetadata({

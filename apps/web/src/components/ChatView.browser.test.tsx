@@ -332,10 +332,8 @@ it("a first New worktree send reaches launch while Git status is pending", async
   await expect.element(editor).toBeVisible();
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
   await userEvent.click(editor);
-  await expect.element(page.getByTestId("project-home").getByText("No threads yet")).toBeVisible();
-  await expect
-    .element(page.getByTestId("project-home").getByRole("button"))
-    .not.toBeInTheDocument();
+  await expect.element(page.getByTestId("project-home")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("heading", { name: /What should we build/ })).toBeVisible();
   await insertText("Start without waiting for status");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
