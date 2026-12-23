@@ -20,6 +20,7 @@ import {
   VoiceTranscript,
   VoiceWorkTray,
   useShownVoiceWork,
+  useVoiceAnnouncements,
   voiceOrbStill,
   voiceSpeechStoppable,
   voiceStateNeedsYou,
@@ -131,6 +132,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const [frame, onGroundLayout] = useWindowFrame(window, ground);
   const { posture } = layout;
   const { snapshot } = props;
+  useVoiceAnnouncements(snapshot);
   // The screen's container may already leave out a side's safe area (the Duo's outer display
   // does, for its camera), so the room is the ground's own frame, less what's left of each inset.
   const inset = {

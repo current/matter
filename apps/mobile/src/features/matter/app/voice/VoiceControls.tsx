@@ -474,6 +474,17 @@ function useScreenReader(): boolean {
   );
 }
 
+/** VoiceOver hears a state that needs you (paused, an error, a launch) once, as it comes. */
+export function useVoiceAnnouncements(snapshot: VoiceModeSnapshot) {
+  const reader = useScreenReader();
+  const label = useVoiceStateLabel(snapshot);
+  const asks = voiceStateNeedsYou(snapshot);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- speaks through VoiceOver; iOS has no live regions
+  useEffect(() => {
+    if (reader && asks) AccessibilityInfo.announceForAccessibility(label);
+  }, [reader, asks, label]);
+}
+
 /**
  * The fixed room under the orb: a state's words only when the orb can't say it (and always under
  * Reduce Motion or VoiceOver), with the button that state needs unless the screen puts it beside
@@ -493,11 +504,6 @@ export function VoiceStateLine(props: {
   const shown = reduced || reader || needed;
   const { view } = props.snapshot;
   const tone = view.state === "error" || view.state === "no-permission" ? "red" : "secondaryLabel";
-  const asks = voiceStateNeedsYou(props.snapshot);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- VoiceOver hears a state that needs you (paused, an error, a launch) once, as it comes; iOS has no live regions
-  useEffect(() => {
-    if (reader && asks) AccessibilityInfo.announceForAccessibility(label);
-  }, [reader, asks, label]);
   // The spoken line already says it is starting a thread, so the room names only where and what.
   const launch = view.pendingLaunch
     ? [view.launchTarget, view.detail].filter(Boolean).join(" · ")

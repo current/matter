@@ -29,6 +29,7 @@ import {
   VoiceWorkTray,
   useLinesHeight,
   useShownVoiceWork,
+  useVoiceAnnouncements,
   useVoiceStateLabel,
   voiceOrbStill,
   voiceSpeechStoppable,
@@ -137,6 +138,7 @@ function StageBody(props: VoiceChatStageProps) {
   const { height: windowHeight, fontScale } = useWindowDimensions();
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const label = useVoiceStateLabel(snapshot);
+  useVoiceAnnouncements(snapshot);
   const scale = Math.max(fontScale, 1);
   const work = useShownVoiceWork(runtime.workItems);
   // A bot is sent what you say, so its chat doesn't show the words as they come; the stage does.
