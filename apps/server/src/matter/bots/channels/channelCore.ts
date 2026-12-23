@@ -489,6 +489,8 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
         if (
           !senderAllowed(allowed, [inbound.senderId, inbound.senderUsername, inbound.senderTag])
         ) {
+          // A refusal is a post too, so a bot without the grant stays silent.
+          if (bot.grants[config.grant] !== true) return false;
           // Exactly one polite refusal per sender and conversation; bot authors get none.
           const inserted =
             yield* sql`INSERT OR IGNORE INTO ${refusalsTable}(bot_id,sender_id,conversation_id,refused_at) VALUES (${botId},${inbound.senderId},${inbound.conversationId},${new Date().toISOString()}) RETURNING sender_id`.pipe(
