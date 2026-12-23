@@ -40,14 +40,7 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to the page</a>
-    <header class="top">
-      <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
-      <nav aria-label="Links">
-        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
-        <a href="{{repo}}/releases">Releases</a>
-        <a href="{{repo}}">GitHub</a>
-      </nav>
-    </header>
+    {{include:top.html}}
 
     <main id="main">
       <section class="first">
@@ -198,20 +191,6 @@
       </section>
     </main>
 
-    <footer>
-      <nav aria-label="More">
-        <a href="{{repo}}">GitHub</a>
-        <a href="{{repo}}/releases">Releases</a>
-        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
-        <a href="{{repo}}/issues">Issues</a>
-        <a href="{{repo}}/blob/main/.github/SECURITY.md">Security</a>
-        <a href="{{repo}}/blob/main/LICENSE">MIT license</a>
-      </nav>
-      <p>Made by <a href="https://christopherdahl.com/about">Christopher Dahl</a>.</p>
-      <p class="small">
-        Matter is an unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>
-        and is not affiliated with or endorsed by its makers.
-      </p>
-    </footer>
+    {{include:foot.html}}
   </body>
 </html>

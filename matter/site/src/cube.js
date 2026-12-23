@@ -386,7 +386,7 @@ export function startCube() {
   let frame = 0;
   let last = 0;
   const tick = (now) => {
-    const seconds = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    const seconds = Math.min(0.1, last ? (now - last) / 1000 : 0.016);
     last = now;
     const fading = draw();
     const moving = [stop, ...spin].map((one) => step(one, seconds)).some(Boolean);

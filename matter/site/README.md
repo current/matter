@@ -2,17 +2,18 @@
 
 The landing page. Plain HTML, CSS and two small scripts, with no framework, outside requests or trackers. The page is built around the logo: a cube whose speech cutout holds the app, and which turns to a new face as you scroll.
 
-| Path             | What it is                                                                       |
-| ---------------- | -------------------------------------------------------------------------------- |
-| `src/index.html` | The page and its words                                                           |
-| `src/site.css`   | Its styles, inlined at build                                                     |
-| `src/cube.js`    | The cube: one shader, drawn only while something moves                           |
-| `images/`        | Real pictures of the app, light and dark                                         |
-| `drafts/`        | The two directions not picked, at `?v=b` and `?v=c`                              |
-| `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture       |
-| `build.mjs`      | Writes `dist/`                                                                   |
-| `shoot.mjs`      | Takes the app's pictures again with `matter/ui-shot.mjs` and its `site-*` scenes |
-| `portrait.mjs`   | Takes the share picture and the still cube from the built page                   |
+| Path             | What it is                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `src/index.html` | The page and its words                                                                     |
+| `src/site.css`   | Its styles, inlined at build                                                               |
+| `src/cube.js`    | The cube: one shader, drawn only while something moves                                     |
+| `src/text.html`  | `/privacy` and `/terms`, from `infra/share/legal/*.md`; a missing file leaves its page out |
+| `images/`        | Real pictures of the app, light and dark                                                   |
+| `drafts/`        | The two directions not picked, at `?v=b` and `?v=c`                                        |
+| `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture                 |
+| `build.mjs`      | Writes `dist/`                                                                             |
+| `shoot.mjs`      | Takes the app's pictures again with `matter/ui-shot.mjs` and its `site-*` scenes           |
+| `portrait.mjs`   | Takes the share picture and the still cube from the built page                             |
 
 ## Look at it
 

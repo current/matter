@@ -422,3 +422,64 @@ footer .small {
   max-width: 900px;
   padding: 0 var(--edge);
 }
+
+/* Privacy and terms: one readable column on the first screen's left edge. */
+.text {
+  max-width: calc(39em + 2 * var(--edge));
+  padding: 168px var(--edge) 120px;
+}
+.text h1 {
+  margin-bottom: 0.5em;
+}
+.text h2 {
+  margin: 2em 0 0.5em;
+  font-size: 1.5em;
+  letter-spacing: -0.03em;
+}
+.text h3 {
+  margin: 1.6em 0 0.3em;
+  font-size: 1em;
+  font-weight: 560;
+}
+.text :is(p, ul, ol, table) {
+  margin-top: 0.9em;
+  text-wrap: pretty;
+}
+.text :is(ul, ol) {
+  padding-left: 1.2em;
+}
+.text li + li {
+  margin-top: 0.4em;
+}
+.text strong {
+  font-weight: 560;
+}
+.text a {
+  overflow-wrap: anywhere;
+}
+.text code {
+  font:
+    0.88em ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+.text table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.text :is(th, td) {
+  padding: 0.6em 1.4em 0.6em 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.text th {
+  font-weight: 560;
+}
+@media (max-width: 820px) {
+  .text {
+    padding-block: 110px 80px;
+  }
+}
