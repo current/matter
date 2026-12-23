@@ -19,6 +19,7 @@ import { part, plural, useGT, useMessages } from "gt-react";
 import { useId, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { matterApiConfigFor } from "../../../addons/matterApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { useStableCallback } from "../../../hooks/useStableCallback";
@@ -80,6 +81,7 @@ function useCrewBotNav(
   const navigate = useNavigate();
   const gt = useGT();
   const primaryId = usePrimaryEnvironmentId();
+  const primaryPhoneOn = useIsAddonEnabled("matter-phone");
   const native = bot.providerId === "matter" && "environmentId" in bot ? bot : null;
   const href = `/bots/${encodeURIComponent(bot.providerId)}/${encodeURIComponent(bot.remoteBotId)}`;
   const active = useLocation({
@@ -147,8 +149,27 @@ function useCrewBotNav(
         items.push(
           { id: "memory", label: gt`Memory`, icon: "folder" },
           { id: "routines", label: gt`Routines`, icon: "clock" },
-          { id: "settings", label: gt`Bot settings`, icon: "settings", separatorBefore: true },
         );
+        if (native.emailOn) {
+          items.push({
+            id: "email",
+            label: gt({ context: "bot page section" })`Email`,
+            icon: "mail",
+          });
+        }
+        if (native.environmentId === primaryId && primaryPhoneOn) {
+          items.push({
+            id: "calls",
+            label: gt({ context: "bot page section" })`Calls`,
+            icon: "phone",
+          });
+        }
+        items.push({
+          id: "settings",
+          label: gt`Bot settings`,
+          icon: "settings",
+          separatorBefore: true,
+        });
       }
     }
     const action = await api.contextMenu.show(

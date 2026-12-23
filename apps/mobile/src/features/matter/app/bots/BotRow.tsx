@@ -36,6 +36,7 @@ export type BotRowAction =
   | "computer"
   | "memory"
   | "routines"
+  | "email"
   | "calls"
   | "settings";
 
@@ -83,6 +84,9 @@ export function BotRow(props: {
   readonly compactMachine: boolean;
   readonly disconnected: boolean;
   readonly canEdit: boolean;
+  /** Bot Email and Phone Calls are add-ons of the machine the bot lives on. */
+  readonly emailOn: boolean;
+  readonly callsOn: boolean;
   readonly activity: MatterBotActivity;
   readonly reason: BotNeedsYouReason | null;
   /** The machine's name, when the roster spans several. */
@@ -135,7 +139,14 @@ export function BotRow(props: {
         { id: "memory", title: gt`Memory`, image: "brain" },
         { id: "routines", title: gt`Routines`, image: "calendar.badge.clock" },
       );
-      if (bot.enabled && bot.grants.phoneCalls === true) {
+      if (props.emailOn) {
+        menu.push({
+          id: "email",
+          title: gt`Email`,
+          image: "envelope",
+        });
+      }
+      if (props.callsOn && bot.enabled && bot.grants.phoneCalls === true) {
         menu.push({
           id: "calls",
           title: gt({ context: "a bot's phone calls" })`Calls`,

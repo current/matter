@@ -45,8 +45,14 @@ export const BOT_PAGE_SECTIONS = [
 /** A part of the bot that opens in its right panel. */
 export type BotPageSection = (typeof BOT_PAGE_SECTIONS)[number];
 
-/** Decluttered top-level Bot Options sections; Overview, Health, Files, Email and Calls stay reachable via URL or Settings/Library. */
-export const BOT_MENU_SECTIONS: readonly BotPageSection[] = ["settings", "memory", "routines"];
+/** Top-level Bot Options sections; Overview, Health and Files stay reachable via URL or Library. */
+export const BOT_MENU_SECTIONS: readonly BotPageSection[] = [
+  "settings",
+  "memory",
+  "routines",
+  "email",
+  "calls",
+];
 
 export const BOT_SECTION_ICONS: Record<BotPageSection, LucideIcon> = {
   overview: LayoutDashboardIcon,

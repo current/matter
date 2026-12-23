@@ -37,6 +37,7 @@ import { useDefaultBotHost } from "./useDefaultBotHost";
 interface HostRoster {
   readonly status: "checking" | "enabled" | "disabled" | "disconnected" | "unavailable";
   readonly bots: readonly BotIdentity[];
+  readonly emailOn?: true;
 }
 
 const remoteAccess = Atom.family((id: EnvironmentId) =>
@@ -89,7 +90,12 @@ export function createRemoteBotRoster(accessAtom: ReturnType<typeof remoteAccess
         get.setSelf({ status: "disabled", bots: [] });
         return;
       }
-      get.setSelf({ status: "enabled", bots: cached });
+      const email = addons.some(
+        (entry) => entry.manifest.id === "matter-email" && entry.state.enabled,
+      )
+        ? { emailOn: true as const }
+        : {};
+      get.setSelf({ status: "enabled", bots: cached, ...email });
       // Only the native provider's public identities, never other providers, prompts or drafts.
       const result = await matterApiRequest<unknown>(
         matterApiConfigFor(access),
@@ -100,7 +106,7 @@ export function createRemoteBotRoster(accessAtom: ReturnType<typeof remoteAccess
       const bots = decodeRoster(result).bots.filter(
         (bot) => bot.providerId === "matter" && bot.accountScopeId === access.environmentId,
       );
-      get.setSelf({ status: "enabled", bots });
+      get.setSelf({ status: "enabled", bots, ...email });
     };
     void read().catch((error: unknown) => {
       if (controller.signal.aborted) return;
@@ -195,6 +201,8 @@ export interface NativeCrewBot extends BotIdentity {
   readonly environmentId: EnvironmentId;
   readonly hostLabel: string | null;
   readonly disconnected: boolean;
+  /** Bot Email is on where the bot lives, which is not always this app's own computer. */
+  readonly emailOn: boolean;
 }
 
 function useHostRefresh(ids: readonly EnvironmentId[], key: string, intervalMs: number | null) {
@@ -209,6 +217,7 @@ function useHostRefresh(ids: readonly EnvironmentId[], key: string, intervalMs: 
 
 export function useMatterBotRoster(state: BotsState) {
   const { primaryId, primaryEnabled, ids, remotes } = useMatterBotHosts();
+  const primaryEmailOn = useIsAddonEnabled("matter-email");
   const hosts = useAtomValue(environmentSummaries.environmentsAtom);
   const primaryLabel = remotes.some((host) => host.status === "enabled" || host.bots.length > 0)
     ? (hosts.find((host) => host.environmentId === primaryId)?.environmentLabel ?? null)
@@ -241,13 +250,19 @@ export function useMatterBotRoster(state: BotsState) {
     )
       ? (state.botsByProvider["matter"] ?? [])
           .filter((bot) => bot.providerId === "matter" && bot.accountScopeId === primaryId)
-          .map((bot) => crewIdentity(bot, primaryId, primaryLabel, !connected))
+          .map((bot) => crewIdentity(bot, primaryId, primaryLabel, !connected, primaryEmailOn))
       : [];
   const bots = [
     ...primaryBots,
     ...remotes.flatMap((host) =>
       host.bots.map((bot) =>
-        crewIdentity(bot, host.environmentId, host.label, host.status !== "enabled"),
+        crewIdentity(
+          bot,
+          host.environmentId,
+          host.label,
+          host.status !== "enabled",
+          host.emailOn === true,
+        ),
       ),
     ),
   ];
@@ -280,6 +295,7 @@ function crewIdentity(
   environmentId: EnvironmentId,
   hostLabel: string | null,
   disconnected: boolean,
+  emailOn: boolean,
 ): NativeCrewBot {
   return {
     ...bot,
@@ -297,12 +313,13 @@ function crewIdentity(
     environmentId,
     hostLabel,
     disconnected,
+    emailOn,
   };
 }
 
 export function matterBotLink(
   bot: Pick<NativeCrewBot, "environmentId" | "remoteBotId">,
-  tab?: "computer" | "overview" | "memory" | "routines" | "settings",
+  tab?: "computer" | "overview" | "memory" | "routines" | "email" | "calls" | "settings",
 ) {
   return linkOptions({
     to: "/bots/matter/$botId",

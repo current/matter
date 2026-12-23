@@ -37,6 +37,7 @@ import {
   type MachineBot,
 } from "../api/matterBots";
 import { matterBotRoomsActions, useMatterBotRooms, type MachineRoom } from "../api/matterBotRooms";
+import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
@@ -61,6 +62,13 @@ export function BotsScreen() {
   const [query, setQuery] = useState("");
   const pins = useBotPins();
   const environments = useWorkspaceEnvironments();
+  const addons = useAddonMachines();
+  const emailHosts = new Set(
+    addons.enabled("matter-email").machines.map((machine) => machine.environmentId),
+  );
+  const callHosts = new Set(
+    addons.enabled("matter-phone").machines.map((machine) => machine.environmentId),
+  );
   const readable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationReadScope);
   const writable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationOperateScope);
   const available = new Map(
@@ -230,6 +238,8 @@ export function BotsScreen() {
         return root.navigate("BotMemory", params);
       case "routines":
         return root.navigate("BotRoutines", params);
+      case "email":
+        return root.navigate("BotEmail", params);
       case "calls":
         return root.navigate("BotCalls", params);
       case "settings":
@@ -352,6 +362,8 @@ export function BotsScreen() {
               pinned={pinned}
               disconnected={!online.has(entry.environmentId)}
               canEdit={online.has(entry.environmentId) && writable.has(entry.environmentId)}
+              emailOn={emailHosts.has(entry.environmentId)}
+              callsOn={callHosts.has(entry.environmentId)}
               entry={entry}
               namesake={duplicates.has(key)}
               compactMachine={shortLabels.size === labels.size}
