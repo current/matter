@@ -16,6 +16,13 @@ const NewBot = onDemand(() =>
 const NewRoom = onDemand(() =>
   import("./bots/matter/MatterBotRoomSettings").then((module) => module.MatterNewRoomHost),
 );
+// Throwaway: the update dialog's three designs (?update=a|b|c).
+const UPDATE_MOCKUPS = new URLSearchParams(window.location.search).has("update")
+  ? window.location.search
+  : null;
+const UpdateMockups = onDemand(() =>
+  import("./sidebar/updateMockups/UpdateMockups").then((module) => module.UpdateMockups),
+);
 const Recap = onDemand(() =>
   import("./chat/MatterThreadRecap.matter").then((module) => module.MatterThreadRecap),
 );
@@ -38,6 +45,7 @@ export function MatterChatHosts({ modalOpen }: { readonly modalOpen: boolean }) 
       <MatterDesignEventBridge />
       {newBot ? <NewBot /> : null}
       {newRoom ? <NewRoom /> : null}
+      {UPDATE_MOCKUPS === null ? null : <UpdateMockups search={UPDATE_MOCKUPS} />}
       {recap ? <Recap recap={recap} /> : null}
     </>
   );
