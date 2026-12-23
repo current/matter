@@ -24,10 +24,6 @@ if (!keys.includes("BEGIN PUBLIC KEY") || keys.includes("PRIVATE KEY")) {
   process.exit(1);
 }
 const vars = [`RELAY_ISSUER:${issuer}`, `RELAY_MINT_PUBLIC_KEYS:${keys}`];
-const termsDate = process.env.MATTER_SHARE_TERMS_DATE?.trim();
-if (termsDate) vars.push(`TERMS_DATE:${termsDate}`);
-else
-  console.warn("MATTER_SHARE_TERMS_DATE is not set: /terms and /privacy will say they are drafts.");
 
 const { status } = NodeChildProcess.spawnSync(
   "pnpm",

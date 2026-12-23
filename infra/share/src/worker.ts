@@ -8,13 +8,12 @@ import { type Env, LIMITS } from "./env.ts";
 import { json, readBody, refuse } from "./http.ts";
 import { bearer, identify, identifyErasure, sameSecret } from "./identity.ts";
 import {
+  LEGAL,
   homePage,
   missingPage,
-  privacyPage,
   REPORT_REASONS,
   reportedPage,
   reportPage,
-  termsPage,
 } from "./sitePages.ts";
 
 export { Account } from "./Account.ts";
@@ -118,8 +117,8 @@ async function route(request: Request, env: Env) {
   if (isHostedPageId(reported)) return report(request, env, reported);
   if (request.method !== "GET" && request.method !== "HEAD") return missingPage(env);
   if (path === "/") return homePage(env);
-  if (path === "/terms") return termsPage(env);
-  if (path === "/privacy") return privacyPage(env);
+  if (path === "/terms") return Response.redirect(LEGAL.terms, 302);
+  if (path === "/privacy") return Response.redirect(LEGAL.privacy, 302);
   const target = parseHostedPagePath(path);
   if (!target) return missingPage(env);
   if (!(await isAllowed(env.VISITS, request))) return missingPage(env, 429);

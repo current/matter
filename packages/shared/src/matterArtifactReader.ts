@@ -273,6 +273,9 @@ const base64 = (text: string) => {
 const footerStyles = `
 :root{--foot-h:30px}
 .foot{display:flex;align-items:center;justify-content:center;gap:7px;height:var(--foot-h);padding:0 12px;background:var(--bar);border-top:1px solid var(--line);color:var(--muted);font:450 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body:not(.is-preview){display:flex;flex-direction:column;min-height:100dvh}
+body:not(.is-preview)>main{width:100%}
+body:not(.is-preview) .foot{flex:none;margin-top:auto}
 .foot a{color:inherit;padding:8px 2px;text-underline-offset:2px}
 .foot a:hover{color:var(--ink)}
 body.is-preview .foot{position:fixed;right:0;bottom:0;left:0;z-index:10}

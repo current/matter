@@ -16,8 +16,6 @@ export interface Env {
   readonly RELAY_MINT_PUBLIC_KEYS: string;
   readonly ADMIN_TOKEN?: string;
   readonly ABUSE_EMAIL: string;
-  /** The day the owner approved the terms and the privacy note. Without it both say they are drafts. */
-  readonly TERMS_DATE?: string;
 }
 
 /** Sized for Cloudflare's free plan; docs/operations/matter-share.md has the arithmetic. */
