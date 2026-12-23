@@ -131,6 +131,8 @@ export const MatterBotEmailDraftPayload = Schema.Struct({
   inReplyTo: Schema.optionalKey(text(512)),
   /** Gmail: the thread this answers. */
   replyToThreadId: Schema.optionalKey(text(200)),
+  /** Set by the host when the bot may only save drafts in this mailbox: the card never sends. */
+  draftOnly: Schema.optionalKey(Schema.Literal(true)),
 });
 export type MatterBotEmailDraftPayload = typeof MatterBotEmailDraftPayload.Type;
 
@@ -1185,6 +1187,11 @@ const isPickable = (payload: unknown) =>
   payload !== null &&
   (payload as { readonly pickable?: unknown }).pickable === true;
 
+const isDraftOnly = (payload: unknown) =>
+  typeof payload === "object" &&
+  payload !== null &&
+  (payload as { readonly draftOnly?: unknown }).draftOnly === true;
+
 /** The actions a card offers in its current state. A host refuses any other. */
 export const matterBotCardActions = (
   card: Pick<MatterBotCard, "kind" | "state" | "origin" | "result"> & {
@@ -1200,14 +1207,14 @@ export const matterBotCardActions = (
     return card.result?.error?.uncertain === true
       ? ["dismiss"]
       : ["add", "suggest_time", "dismiss"];
-  if (card.state === "failed")
-    return card.result?.error?.uncertain === true
-      ? ["edit", "discard"]
-      : ["send", "edit", "discard"];
+  if (card.state === "failed" && card.result?.error?.uncertain === true) return ["edit", "discard"];
+  if (card.kind === "email_draft" && (card.state === "open" || card.state === "failed"))
+    return isDraftOnly(card.payload)
+      ? ["save_draft", "edit", "discard"]
+      : ["send", "edit", "save_draft", "discard"];
+  if (card.state === "failed") return ["send", "edit", "discard"];
   if (card.state !== "open") return [];
   switch (card.kind) {
-    case "email_draft":
-      return ["send", "edit", "save_draft", "discard"];
     case "message_draft":
       return ["send", "edit", "discard"];
     case "choice":

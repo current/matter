@@ -7,6 +7,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   MatterDesktopFilename,
   type MatterDesktopArchiveRequest,
+  type MatterDesktopDeleteRequest,
   type MatterDesktopDocuments,
   type MatterDesktopFile,
   type MatterDesktopTransfer,
@@ -95,7 +96,11 @@ export async function listDesktopDocuments(
       });
   }
   files.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name));
-  return { files, truncated: scanned > MAX_ENTRIES, ...(forExport && { canExportArchive: true }) };
+  return {
+    files,
+    truncated: scanned > MAX_ENTRIES,
+    ...(forExport && { canExportArchive: true, canDelete: true }),
+  };
 }
 
 export async function stageDesktopDocument(dir: string, { name, data }: MatterDesktopTransfer) {
@@ -198,6 +203,22 @@ export async function getDesktopDocument(
 ): Promise<MatterDesktopTransfer> {
   const bytes = await documentBytes(dir, name);
   return { name, data: bytes.toString("base64") };
+}
+
+export async function deleteDesktopDocument(
+  dir: string,
+  { name, revision: listed }: MatterDesktopDeleteRequest,
+) {
+  checkName(name);
+  const path = NodePath.join(dir, name);
+  const stat = await NodeFSP.lstat(path, { bigint: true }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  if (!stat?.isFile() || stat.nlink !== 1n) throw new MatterBotError({ reason: "not_found" });
+  if (revision(dir, name, stat) !== listed) throw new MatterBotError({ reason: "conflict" });
+  await NodeFSP.unlink(path);
+  return { ok: true as const };
 }
 
 export async function archiveDesktopDocuments(

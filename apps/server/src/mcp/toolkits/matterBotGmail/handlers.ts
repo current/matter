@@ -55,6 +55,7 @@ const prepareEmail = Effect.fn("MatterBotGmailMcp.prepareEmail")(function* (
           subject: input.subject,
           text: input.text,
           ...(input.replyToThreadId ? { replyToThreadId: input.replyToThreadId } : {}),
+          ...(account.mode === "draft" ? { draftOnly: true as const } : {}),
         },
       },
     },

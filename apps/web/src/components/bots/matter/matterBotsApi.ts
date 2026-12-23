@@ -165,6 +165,12 @@ export const matterBotsApi = {
       },
       ...(signal ? { signal } : {}),
     }),
+  /** A user's note for the bot, in the topic it is about or in Main. */
+  note: (config: MatterApiConfig, id: string, text: string, topicId?: ThreadId) =>
+    matterApiRequest<MatterBotMessageResult>(config, path(id, "/message"), {
+      method: "POST",
+      body: { text, clientNonce: randomUUID(), ...(topicId ? { topicId } : {}) },
+    }),
   /**
    * What the bot's host would refuse spoken words for now: it alone sees linked machines. With
    * `after` (an answer's `version`) the host answers once that changes, or after 25 s.
@@ -178,8 +184,8 @@ export const matterBotsApi = {
       ),
       signal ? { signal } : {},
     ),
-  health: (config: MatterApiConfig) =>
-    matterApiRequest<unknown>(config, BASE + "/health").then(
+  health: (config: MatterApiConfig, signal?: AbortSignal) =>
+    matterApiRequest<unknown>(config, BASE + "/health", signal ? { signal } : {}).then(
       Schema.decodeUnknownSync(MatterBotFleetHealthResponse),
     ),
   restore: (config: MatterApiConfig, id: string, input: MatterBotRestoreRequest) =>

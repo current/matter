@@ -191,7 +191,9 @@ const localCredentials = Effect.gen(function* () {
   const path = yield* Path.Path;
   const file = path.join(directory, "matter-google-oauth.json");
   const info = yield* fs.stat(file);
-  if (info.type !== "File" || (info.mode & 0o777) !== 0o600) return;
+  if (info.type !== "File") return;
+  // Windows has no owner-only mode bits; the file there takes the data folder's own access rules.
+  if ((yield* HostProcess.Platform) !== "win32" && (info.mode & 0o777) !== 0o600) return;
   const credentials = yield* decodeCredentials(yield* fs.readFileString(file));
   if (!("web" in credentials)) return credentials;
   const { client_id, client_secret, redirect_uris } = credentials.web;

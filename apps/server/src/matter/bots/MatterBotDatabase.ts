@@ -107,6 +107,9 @@ export const layer = Layer.effectDiscard(
         }>`PRAGMA table_info(matter_bot_computers)`;
         if (!computerColumns.some((column) => column.name === "site_at"))
           yield* sql`ALTER TABLE matter_bot_computers ADD COLUMN site_at TEXT`;
+        // The chat whose work met the sign-in, told once it is done.
+        if (!computerColumns.some((column) => column.name === "site_thread"))
+          yield* sql`ALTER TABLE matter_bot_computers ADD COLUMN site_thread TEXT`;
         // The source message survives hiding and rollback. Purging its chat drops the receipt.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_assignments (
           id TEXT PRIMARY KEY, environment_id TEXT NOT NULL,

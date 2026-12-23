@@ -203,9 +203,13 @@ export function LiveCard({
               ? error.uncertain
                 ? gt`The calendar may already have it. Check before you add it again.`
                 : gt`Couldn't add: ${{ reason: error.message }}`
-              : error.uncertain
-                ? gt`This may have gone out. Check before you send it again.`
-                : gt`Couldn't send: ${{ reason: error.message }}`}
+              : card.result?.action === "save_draft"
+                ? error.uncertain
+                  ? gt`The draft may already be in the mailbox. Check before you save it again.`
+                  : gt`Couldn't save the draft: ${{ reason: error.message }}`
+                : error.uncertain
+                  ? gt`This may have gone out. Check before you send it again.`
+                  : gt`Couldn't send: ${{ reason: error.message }}`}
         </p>
       ) : null}
       {shownNotice ? (

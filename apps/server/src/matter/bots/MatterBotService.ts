@@ -738,6 +738,17 @@ const make = Effect.gen(function* () {
       }),
     );
   });
+  /** The topic a chat of the bot's belongs to while it can take a message, else undefined. */
+  const liveTopic = Effect.fn("MatterBotService.liveTopic")(function* (
+    bot: MatterBot,
+    threadId: ThreadId,
+  ) {
+    const origin = yield* computerOrigin(bot, threadId);
+    // A room's discussion takes new messages through the room only.
+    if (origin?.kind !== "topic" || !origin.threadId.startsWith(topicPrefix)) return;
+    const shell = yield* threads.getThreadShell(origin.threadId).pipe(Effect.mapError(threadError));
+    if (shell && !shell.archivedAt && !shell.handoff) return shell;
+  });
   const message = Effect.fn("MatterBotService.message")(function* (
     id: string,
     text: string,
@@ -760,6 +771,8 @@ const make = Effect.gen(function* () {
       readonly expectedThreadId?: string;
       readonly linkedRequests: RemoteDelegation["Service"]["requestsWaiting"];
     },
+    /** One of the bot's live topics, in place of Main. */
+    topic?: ThreadId,
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
@@ -773,7 +786,9 @@ const make = Effect.gen(function* () {
         return yield* new MatterBotError({ reason: "conflict" });
     });
     yield* checkPrimary(bot.mainThreadId);
-    const { id: threadId, projectId } = yield* mainThreadTarget(bot);
+    const chat = topic === undefined ? undefined : yield* liveTopic(bot, topic);
+    if (topic !== undefined && !chat) return yield* new MatterBotError({ reason: "not_found" });
+    const { id: threadId, projectId } = chat ?? (yield* mainThreadTarget(bot));
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
     // raised, and those of the bot's subagents, here and in linked environments.
@@ -810,7 +825,7 @@ const make = Effect.gen(function* () {
             }),
         threadId,
         projectId,
-        modelSelection: modelFor(bot),
+        modelSelection: chat?.modelSelection ?? modelFor(bot),
         commandId,
         messageId: MessageId.make(commandId),
         text: agent ? attributedText(agent.label, text) : text,
@@ -923,17 +938,21 @@ const make = Effect.gen(function* () {
     id: string,
     site: string,
     nonce: string,
+    /** The chat whose work met the sign-in; a topic hears it there. */
+    askedIn: ThreadId | null,
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return;
-    const { id: threadId } = yield* mainThreadTarget(bot);
-    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
-    if (shell?.activeRunId) return;
+    const topic = askedIn === null ? undefined : yield* liveTopic(bot, askedIn);
+    const shell = topic ?? (yield* mainThreadTarget(bot));
+    if (shell.activeRunId) return;
     yield* message(
       id,
       `[computer] The user signed in to ${site} and gave control back.`,
       "computer",
       nonce,
+      undefined,
+      topic?.id,
     );
   });
   // A confirmed batch must share a stable profile with its review, including through a pause or restore.

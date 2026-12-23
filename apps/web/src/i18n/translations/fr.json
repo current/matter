@@ -737,6 +737,17 @@
   "0694603d410049b0": "En savoir plus sur ce bot",
   "0694e0e11af3b700": "Enregistrer le raccourci",
   "069652bc1fe584b3": ["Dernière exécution ", ["time"]],
+  "88c04c4c6849d8a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tour aujourd’hui"],
+        "many": [["count"], " tours aujourd’hui"],
+        "other": [["count"], " tours aujourd’hui"]
+      }
+    ]
+  ],
   "06982c843603cbbf": "Superposer les cadres des éléments",
   "06a135ab75d733ca": "Déporter les tâches lourdes",
   "06a651fec1e45057": ["Impossible de vérifier T3 Connect : ", ["detail"]],
@@ -1448,7 +1459,6 @@
   "0c77a4b58ee4661c": "Utiliser le mode clair",
   "0c7c6c3323a52183": ["Écriture ", ["bytes"]],
   "0c7e161ff15a9cbb": "Dissocier",
-  "0c7ffc2dacea60c3": "Les routines en attente conservent les horaires prévus pour les nouvelles tentatives. Consultez la section État pour en savoir plus.",
   "0c806b0d379af99e": "Affiche le Markdown mis en forme pendant la saisie.",
   "0c8a3ff900193f6d": [
     "Connectez-vous à ",
@@ -2875,7 +2885,6 @@
   "195f45e34fcbb18e": "Icône seule",
   "1968340fef77df87": "Résolue",
   "196f10d90dcf0729": "Outils",
-  "196f2f7c0e117dca": "État",
   "1970dd579f8318a4": "Tokens traités",
   "197655ee40d5423a": "Ouvrir la page",
   "197f61aefe90ccb0": "Tronquer avec des points de suspension",
@@ -3865,6 +3874,7 @@
   "22b64f4a5b05269d": "Création...",
   "22bc67cd349cb76e": "Échec de la mise à jour du backend WSL.",
   "22bce906cfb793b2": "Nouveau bot",
+  "80cb8c49ca3311e9": "Prêt",
   "22c061bbf746d551": ["Vérifiez que ", ["host"], " est allumé et que T3 Code y est lancé."],
   "22c11a0a71dcce05": "Récupérée ici",
   "22c2d1815cdc19fc": ["Ouvrir dans le navigateur de ", ["environment"]],
@@ -4965,14 +4975,6 @@
   "2cab47bc07d1607d": "Webhooks plus conservés",
   "2cab5cc58b8bf952": "Les versions des outils d’appareil n’ont pas été vérifiées.",
   "2cad0f26be633e40": "Afficher les éléments résolus",
-  "2cb31008a851111b": [
-    ["name"],
-    " a atteint sa limite quotidienne. Augmentez-la de ",
-    ["cap"],
-    " à ",
-    ["next"],
-    " tours."
-  ],
   "2cb8dac3fa962595": "Salon",
   "2cbe9321e5d8acd4": "Clore automatiquement les fils inactifs",
   "2cc1ee6977e4b43a": "Approuvez l’app sur GitHub pour terminer la connexion.",
@@ -5509,7 +5511,6 @@
       "v": "v"
     }
   ],
-  "30947a1cc878bdb6": "Aucune modification suggérée",
   "3099b310230e538b": "Supprimer le fil supprime aussi cette tâche.",
   "309a68dc21af399d": "N’importe qui",
   "309c0d506880df5e": [
@@ -6366,6 +6367,7 @@
   "379879dcccc4b8de": "Installez, connectez-vous, collez un code.",
   "379d3b980dbe461c": "Inclure le texte de l’app dans les captures",
   "37b9a8bea64a962f": "Ces fichiers restent sur l’ordinateur du bot lorsqu’il est en veille. Vous pouvez transférer des documents ou des images de 8 Mo maximum chacun.",
+  "e94b88cfca068c18": "Les documents et images que le bot télécharge dans son navigateur restent ici quand son ordinateur est en veille.",
   "37c2334897cd002b": ["Phase ", ["number"]],
   "37c363ef09a08a15": ["a retiré le libellé ", ["label"]],
   "37c5c772522019f5": [
@@ -6949,7 +6951,6 @@
   ],
   "3bcb3fc1a1c35db7": "Votre session n’est pas autorisée à gérer l’accès.",
   "3bcdb4aa83c99ebf": "Valeur",
-  "3bd16767c04d287a": "Aucun bot dans Crew sur cet hôte",
   "3bd17825c03a079e": "Retirer de cet appareil",
   "3bd49cfd79716c62": "Livres",
   "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
@@ -8953,6 +8954,8 @@
   "4b7633215fa5791a": "Les agents voient les limites d’utilisation",
   "4b79ca149209a529": "Utilise les paramètres de nettoyage des worktrees de chaque machine.",
   "4b7dba63751d7dbf": [["count"], " sur ", ["cap"], " tours aujourd’hui"],
+  "5ed05240027442f0": "État",
+  "c0ea15700d69addf": "Tout va bien",
   "4b7dbf58080ff51b": "Redimensionner la fenêtre d’affichage depuis le bord inférieur",
   "4b827101f8a6eebf": ["App desktop relancée en version ", ["version"], "."],
   "4b8588ed7561704f": [
@@ -9432,6 +9435,14 @@
     ]
   ],
   "4f6a89c49c1a028a": "Impossible de transférer le fichier. Actualisez le dossier Documents et vérifiez la connexion.",
+  "24431f645de3fee5": [
+    "Supprimer « ",
+    ["name"],
+    " » de l’ordinateur de ce bot ? Cette action est irréversible."
+  ],
+  "202305ec9e339596": "Ce fichier n’existe déjà plus.",
+  "d3b64a48456443be": "Le fichier a changé ou un autre appareil a le contrôle. Vérifiez la liste et réessayez.",
+  "09c84f403324419b": "Impossible de supprimer le fichier. Actualisez Documents et vérifiez la connexion.",
   "4f6d4b853f5e7adc": "Mettre le groupe en veille",
   "4f6e53e33e923a3f": "Afficher le commentaire complet",
   "4f6f8b15315d1da7": "Une erreur s’est produite.",
@@ -10907,7 +10918,6 @@
   "5b64e8bec77304dd": "Exécuter une commande du fournisseur",
   "5b6abd53629bad9c": "Enregistré comme brouillon",
   "5b6e3b63f0dad1df": ["Saisissez le dépôt ", ["source"], " (", ["hint"], ")"],
-  "5b6f02d2de2bd92c": [["count"], " tours aujourd’hui"],
   "5b705311db255000": "Connecté",
   "5b70ee26739beb98": "Lecture logique",
   "5b77aa0071e5b735": "Envoyer",
@@ -12993,7 +13003,6 @@
   "6d55f7af5d5b5d2c": "Ouvrir",
   "6d59e1e516e53d17": "Voir les licences",
   "6d6454d444301bec": "React en texte brut",
-  "6d67f965a43149e6": "Choisir un ordinateur",
   "6d68e5b480f74ad2": [
     "Impossible de charger l’activité de la",
     " ",
@@ -13461,7 +13470,6 @@
       }
     ]
   ],
-  "716fadb2630dad2b": "Vérifier la limite quotidienne de tours",
   "7174ec78d27b54d4": "Plus d’actions pour cette machine",
   "717fd012104018c8": "Archivé",
   "71891fc6045ccfaf": "Bascule",
@@ -13897,6 +13905,8 @@
   "74a10123b38df1e9": "Ouvrez une page pour la capturer",
   "74a14e9c0f45ef09": "Collez dans des cellules vides pour conserver les valeurs existantes.",
   "74a2143d8e0d0a39": ["Impossible d'ajouter : ", ["reason"]],
+  "01f800c3e05e6919": "Le brouillon est peut-être déjà dans la boîte mail. Vérifiez avant de l’enregistrer à nouveau.",
+  "7cc2cbb1fe6e8187": ["Impossible d’enregistrer le brouillon : ", ["reason"]],
   "74a3058e993f7089": "Xcode et le simulateur iOS sont disponibles.",
   "74a3b24efdb1d2f9": [
     "Vous avez répondu",
@@ -14067,6 +14077,7 @@
   "75906223e72ba19c": "Styles collés",
   "7596b3ecbb5b5b89": "Clé Google AI",
   "759ac07d8f8dd5a1": "Autres pages des bots",
+  "8bc6e87b6afb38c0": "Ouvrir Bots",
   "759c80b7c01e5a6c": "Nouveau fichier de mémoire",
   "75a44bdd14d5f8f2": "Commenter",
   "75aebd806f505fd2": "Impossible de télécharger le modèle",
@@ -15924,7 +15935,6 @@
   "84f3d2cefc8d2a74": "Demande confirmation avant de supprimer un fil et son historique de discussion.",
   "84f46bbfb6d142e3": "Input",
   "84f4cf2931251360": "Envoyez un commentaire pour refuser cette demande",
-  "84f5ec09d714b58a": "État",
   "84f8299ec3ca6406": "Mise à jour disponible : installez la dernière version du fournisseur.",
   "84fa7d3765db7e84": "Aucun fil pour l’instant",
   "84fa83b8efce4497": ["Hérité de ", ["environment"]],
@@ -16007,7 +16017,6 @@
     " pour gérer les calendriers."
   ],
   "8606cf0257c46069": ["Commiter, pousser et ", ["shortLabel"]],
-  "860e94135cd9a926": "État de la flotte",
   "860fdb206f13d343": "Parti",
   "8611834cf38bdc10": "Enregistrement de l’appel",
   "861cbd07668127be": "Déconnecté",
@@ -17390,6 +17399,7 @@
   "922ad738dc8c3f75": "Capturez une fenêtre et joignez-la à votre brouillon actuel.",
   "92313d40f9e4064b": ["Tours aujourd’hui (UTC) · ", ["progress"]],
   "3a1d6545e3f6fbf7": "Chaque exécution dans la discussion principale ou une discussion secondaire compte pour un tour dès son démarrage. Cela inclut les routines et les exécutions qui échouent par la suite.",
+  "ee43d84f4838cf0a": "Les routines en attente conservent les horaires prévus pour les nouvelles tentatives. Consultez la page Bots pour en savoir plus.",
   "92331a279d905231": "Point de terminaison des journaux",
   "923433741e1c10a2": "Connecté",
   "92347683e33e9f02": "Rediriger vers cette machine, pour toute app ici",
@@ -18386,7 +18396,6 @@
       }
     ]
   ],
-  "9b8bef64b4b9610a": "Crew",
   "9b8d730a3582217a": "Cette connexion ne peut pas se poursuivre",
   "9b947621373c1dcb": "Lien actuel · Modifications futures incluses",
   "9b9afa274b56257d": "Claude Cloud est désactivé",
@@ -18792,6 +18801,7 @@
   "9eb4c2de6252d332": "Icône",
   "9eb72afe6b556646": "Vérifiez la modification ci-dessous, puis enregistrez votre raccourci.",
   "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "8010f76f4361d636": "Routine en pause",
   "9ebfbb25fac124f7": "En attente d’action",
   "9ec40be10697b223": "Configuration du worktree…",
   "9ec433045537acfc": "Vérifier à nouveau",
@@ -19393,6 +19403,8 @@
   "a32bedfa7112003e": "Repère facultatif affiché dans le sélecteur.",
   "a32c4f3a09a999d8": "Impossible de lire le fichier. Choisissez un modèle enregistré par Matter.",
   "a335123c423df5da": "Prochaine vérification",
+  "0408fc0afac005ff": ["Aujourd’hui sur ", ["computer"]],
+  "4933e9661c214125": [["count"], " à venir"],
   "a338ec1b5745c745": [["count"], " s"],
   "a33947f17a81a235": "Approuver",
   "a34017c7bb90d72b": "Utilisez Prendre une capture dans la palette de commandes pour choisir une fenêtre.",
@@ -19488,7 +19500,6 @@
   "a3d2819013fb5ad6": ["Exécution sur ", ["host"]],
   "a3db5fd6c4b955ec": "Retour",
   "a3de7be51efc0bf0": "Ses cookies et identifiants sont supprimés. Les onglets de bureau déjà ouverts dans ce profil restent ouverts jusqu’à ce que vous les fermiez ; les onglets du navigateur serveur se ferment maintenant.",
-  "a3df64dd94b41f48": "Dernières valeurs connues affichées",
   "a3eda37e8d337ebb": "Dites une phrase. Le nettoyage est ignoré, vous voyez donc exactement ce que le modèle a entendu.",
   "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
   "a3f1cc14d6e2d568": "Matter a besoin de l’accès complet au disque pour lire les nouveaux messages et de l’automatisation pour les envoyer.",
@@ -21663,6 +21674,13 @@
   "b4d3e3d43fd03323": "Disque",
   "b4d65967585aebbc": ["Aller au message : ", ["text"]],
   "b4d703428369c811": [["count"], " échecs en 24 heures"],
+  "28d5a7d7a2a10f6d": [
+    "Limite quotidienne de ",
+    ["cap"],
+    " atteinte. Elle est réinitialisée à minuit UTC."
+  ],
+  "70ad3b986384c76b": "Augmenter la limite…",
+  "1679172a7bbf9aa2": ["En attente de réinitialisation de l’utilisation. Reprise : ", ["time"]],
   "b4daeec78d3aa287": ["Port ", ["port"], " sur ", ["environment"]],
   "b4dc01021faf4127": "Associez cet environnement à T3 Connect pour obtenir une URL publique.",
   "b4dd87f8f1884ded": ["Afficher ", ["count"], " autres sous-agents actifs"],
@@ -21761,7 +21779,6 @@
   "b59d3237caf8d13d": "Passe des appels à des entreprises pour vous. Vous approuvez chaque appel avant la composition du numéro.",
   "b59db11faa0ed7ac": "Impossible d’ouvrir l’aperçu",
   "b59e148b58063f63": "Ces cellules n’ont pas pu être affichées. Essayez de faire défiler vers une autre zone.",
-  "b5a58e13d6cbb1ba": [["count"], " en attente de la réinitialisation de l’usage"],
   "b5b1d34a29df2ce4": "Anime les fenêtres capturées jusque dans votre brouillon.",
   "b5b841f1f227da08": "Garder le contexte de la zone de saisie visible dans les fils actifs",
   "b5be1c0e1fdaeff5": "Réinitialiser l’apparence par défaut du navigateur à la valeur par défaut",
@@ -23285,7 +23302,6 @@
   "c3c28d3d785601ea": "Clé API Deepgram enregistrée localement.",
   "c3c361654e12af03": "Ce qu'il fait et comment. Il le lit au début de chaque exécution.",
   "c3c3ab27089186ab": ["Vous avez choisi ", ["choice"]],
-  "c3c6e99d979a1d9b": "Vérifier la routine en pause",
   "c3ca8935c08b8299": "Fichiers",
   "c3d067503b300cdb": "Suggestions",
   "c3d6c8494c7d4b8f": "Le raccourci du compte, l’adresse de connexion sans https://, ou l’ID affiché par op account list.",
@@ -29762,6 +29778,8 @@
   "f6c27c57a1184b52": "Lien invité",
   "f6c3b971288c4e32": "Modifier le rappel",
   "f6c73c8195d48836": "Enregistrez un fichier dans Documents depuis une application de bureau ou envoyez-en un ici.",
+  "0b364c15d0a7a73a": "Les fichiers que le bot télécharge dans son navigateur apparaissent ici.",
+  "6bd3940731d49ab9": "Seuls certains fichiers sont affichés.",
   "f6c8a58623c3a00c": ["Impossible d’exécuter le nettoyage sur ", ["label"]],
   "f6cda4f7a8ff1ba6": "Masquer les fichiers de test",
   "f6d06308dde2a062": "Copier",
@@ -30690,7 +30708,6 @@
     ]
   ],
   "ff5390ce987074ee": "L’environnement n’est pas connecté.",
-  "ff55896f64e2040f": [["outcome"], " ", ["time"]],
   "ff56417bdb195448": ["Environnement : ", ["environment"]],
   "ff5f1c260e87ecde": "Vérifiez que le backend est joignable depuis ce navigateur, qu’il prend en charge CORS pour les clients hébergés et qu’il est servi en HTTPS si cette page est ouverte en HTTPS.",
   "ff62d4b1b4c6c1f3": "Nouvelles réponses",

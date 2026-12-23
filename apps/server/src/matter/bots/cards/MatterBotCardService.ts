@@ -386,14 +386,20 @@ const make = Effect.gen(function* () {
           return yield* conflict(
             "A draft keeps its sender and destination; post a new one instead.",
           );
-        // An event keeps the calendar its proposal bound; a bot can't name another one.
+        // An event keeps the calendar its proposal bound, and an email whether it may send; a bot
+        // can't change either.
         const payload =
           card.kind === "event" && input.content.kind === "event"
             ? (({ calendar: _ignored, ...rest }) => ({
                 ...rest,
                 ...(card.payload.calendar ? { calendar: card.payload.calendar } : {}),
               }))(input.content.payload)
-            : input.content.payload;
+            : card.kind === "email_draft" && input.content.kind === "email_draft"
+              ? (({ draftOnly: _ignored, ...rest }) => ({
+                  ...rest,
+                  ...(card.payload.draftOnly ? { draftOnly: true as const } : {}),
+                }))(input.content.payload)
+              : input.content.payload;
         const next = {
           ...card,
           payload,

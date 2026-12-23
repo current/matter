@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
+import { botDayDueCount } from "@t3tools/client-runtime/matter/bot-health";
 import { buildBotDayBrief, type BotDayRow } from "@t3tools/client-runtime/matter/bot-watch";
 import {
   AuthOrchestrationReadScope,
@@ -27,7 +28,6 @@ import { decodeTaskList } from "../../tasks/matterTasksWire";
 import { matterBotsRequest, type MachineBot } from "../api/matterBots";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
-import { MMenuRow } from "../settings/kit/MSettingsRows";
 import { MRow, MSection } from "../ui/MList";
 import { MatterColors } from "../ui/tokens";
 import { useRoutineReviews } from "./botRoutineReviews";
@@ -35,6 +35,7 @@ import { botWatchSummary, routineReviewKey } from "./botWatchSummary";
 
 type Machine = { readonly value: EnvironmentId; readonly label: string };
 
+/** What the bots have today, a section for each machine. */
 export function BotDayBrief({
   machines,
   bots,
@@ -44,43 +45,15 @@ export function BotDayBrief({
   bots: readonly MachineBot[];
   generation: number;
 }) {
-  const gt = useGT();
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<EnvironmentId | undefined>();
-  const selected = machines.find((machine) => machine.value === picked);
-  // Losing the selected machine must never move an open brief to another machine.
-  if (open && picked && !selected) setOpen(false);
-  if (machines.length === 0) return null;
-  return (
-    <>
-      <MSection>
-        <MRow
-          title={gt`Today`}
-          icon={{ name: "calendar", tile: MatterColors.red }}
-          value={open ? gt`Hide` : gt`Show`}
-          detailColor="secondaryInk"
-          accessory="none"
-          onPress={() => {
-            setPicked(!open && machines.length === 1 ? machines[0]?.value : undefined);
-            setOpen(!open);
-          }}
-        />
-        {open && (machines.length > 1 || !selected) ? (
-          <MMenuRow
-            key={JSON.stringify(machines.map((machine) => machine.value))}
-            title={gt`Machine`}
-            choices={machines}
-            selected={selected?.value}
-            placeholder={gt`Choose…`}
-            onSelect={setPicked}
-          />
-        ) : null}
-      </MSection>
-      {open && selected ? (
-        <OpenBrief machine={selected} generation={generation} bots={bots} />
-      ) : null}
-    </>
-  );
+  return machines.map((machine) => (
+    <OpenBrief
+      key={machine.value}
+      machine={machine}
+      several={machines.length > 1}
+      generation={generation}
+      bots={bots}
+    />
+  ));
 }
 
 const briefSession = Atom.family((id: EnvironmentId) =>
@@ -111,10 +84,12 @@ function currentSession(id: EnvironmentId, session: string) {
 
 function OpenBrief({
   machine,
+  several,
   bots,
   generation,
 }: {
   machine: Machine;
+  several: boolean;
   bots: readonly MachineBot[];
   generation: number;
 }) {
@@ -125,11 +100,15 @@ function OpenBrief({
     .filter((entry) => entry.environmentId === machine.value)
     .map(({ bot }) => [bot.id, bot.name, bot.mainThreadId, bot.projectId, bot.enabled]);
   return (
-    <MachineBrief key={JSON.stringify([machine.value, generation, revision])} machine={machine} />
+    <MachineBrief
+      key={JSON.stringify([machine.value, generation, revision])}
+      machine={machine}
+      several={several}
+    />
   );
 }
 
-function MachineBrief({ machine }: { machine: Machine }) {
+function MachineBrief({ machine, several }: { machine: Machine; several: boolean }) {
   const gt = useGT();
   const id = machine.value;
   const session = useAtomValue(briefSession(id));
@@ -151,12 +130,12 @@ function MachineBrief({ machine }: { machine: Machine }) {
       environmentId={id}
       session={session}
       nowMs={nowMs}
-      label={machine.label}
+      label={several ? machine.label : null}
       supportsRoutines={supportsRoutines}
       reload={() => retry((n) => n + 1)}
     />
   ) : (
-    <MSection>
+    <MSection header={gt`Today`} captionInk={MatterColors.secondaryInk}>
       <MRow title={gt`Today is unavailable on ${{ machine: machine.label }}.`} />
     </MSection>
   );
@@ -173,7 +152,7 @@ type BriefProps = {
   environmentId: EnvironmentId;
   session: string;
   nowMs: number;
-  label: string;
+  label: string | null;
   supportsRoutines: boolean;
   reload: () => void;
 };
@@ -290,14 +269,10 @@ function BriefData(props: BriefProps) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const date = new Date(nowMs).toLocaleDateString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  const due = botDayDueCount(rows);
   return (
     <MSection
-      header={[date, label].join(" · ")}
+      header={[gt`Today`, label, due > 0 && gt`${{ count: due }} due`].filter(Boolean).join(" · ")}
       captionInk={MatterColors.secondaryInk}
       footer={coverage || undefined}
     >
