@@ -50,7 +50,7 @@ it.effect(
           preflight: (input) => {
             const checked = checkPhoneNumber(input.to);
             return checked.ok
-              ? Effect.succeed({ to: checked.e164, callerId: "+16083675801", callerName: "Chris" })
+              ? Effect.succeed({ to: checked.e164, callerId: "+12025550142", callerName: "Alex" })
               : Effect.fail(
                   new Phone.PhoneError({
                     reason: "blocked",
@@ -86,7 +86,7 @@ it.effect(
               Effect.provide(deps),
             );
 
-        expect(yield* place("+16083675801")).toMatchObject({
+        expect(yield* place("+12025550142")).toMatchObject({
           code: "capability_denied",
           message: expect.stringContaining("add-on is off"),
         });
@@ -97,7 +97,7 @@ it.effect(
           enabled: true,
           grants: { createBots: false },
         } as unknown as MatterBot;
-        expect(yield* place("+16083675801")).toMatchObject({
+        expect(yield* place("+12025550142")).toMatchObject({
           code: "capability_denied",
           message: expect.stringContaining("Place phone calls"),
         });
@@ -108,7 +108,7 @@ it.effect(
         });
         expect(yield* place("+44 20 7946 0958")).toMatchObject({ code: "invalid_request" });
         // No client that can show an approval: the call is refused, never placed silently.
-        expect(yield* place("+16083675801")).toMatchObject({
+        expect(yield* place("+12025550142")).toMatchObject({
           code: "capability_denied",
           message: expect.stringContaining("approval"),
         });

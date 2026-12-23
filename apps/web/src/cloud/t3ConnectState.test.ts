@@ -65,7 +65,7 @@ describe("cloudChangeReplacesLink", () => {
     {
       name: "keeping tunnel on a mismatched relay",
       state: { linked: true, tunnel: true, relayUrl: "https://relay.t3.codes" },
-      configuredRelayUrl: "https://connect.christopherdahl.dev",
+      configuredRelayUrl: "https://connect.example.com",
       tunnel: true,
       publish: false,
       expected: true,
@@ -73,7 +73,7 @@ describe("cloudChangeReplacesLink", () => {
     {
       name: "toggling publish on a mismatched relay",
       state: { linked: true, tunnel: true, relayUrl: "https://relay.t3.codes" },
-      configuredRelayUrl: "https://connect.christopherdahl.dev",
+      configuredRelayUrl: "https://connect.example.com",
       tunnel: true,
       publish: true,
       expected: true,
@@ -81,15 +81,15 @@ describe("cloudChangeReplacesLink", () => {
     {
       name: "unlinking from a mismatched relay does not require relinking",
       state: { linked: true, tunnel: true, relayUrl: "https://relay.t3.codes" },
-      configuredRelayUrl: "https://connect.christopherdahl.dev",
+      configuredRelayUrl: "https://connect.example.com",
       tunnel: false,
       publish: false,
       expected: false,
     },
     {
       name: "keeping tunnel when normalized relay origins match",
-      state: { linked: true, tunnel: true, relayUrl: "https://connect.christopherdahl.dev/" },
-      configuredRelayUrl: "https://CONNECT.CHRISTOPHERDAHL.DEV",
+      state: { linked: true, tunnel: true, relayUrl: "https://connect.example.com/" },
+      configuredRelayUrl: "https://CONNECT.EXAMPLE.COM",
       tunnel: true,
       publish: false,
       expected: false,

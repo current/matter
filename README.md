@@ -70,6 +70,6 @@ you also need at least one coding agent installed and signed in. to run Matter f
 
 ## license and credits
 
-[mit](./LICENSE). most of this code is t3 code, by T3 Tools, Inc. and its contributors. the design canvas is ported from [synara](https://github.com/Emanuele-web04/synara). third-party notices are in [matter/NOTICE](./matter/NOTICE), [third-party-licenses.config.json](./third-party-licenses.config.json) and settings → about → legal in the app.
+[mit](./LICENSE). most of this code is t3 code, by T3 Tools, Inc. and its contributors. the design canvas is ported from [synara](https://github.com/Emanuele-web04/synara), and the ai status row and one streaming text style are adapted from [rareui](https://rareui.com). third-party notices are in [matter/NOTICE](./matter/NOTICE), [third-party-licenses.config.json](./third-party-licenses.config.json) and settings → about → legal in the app.
 
 Matter is maintained by [Christopher Dahl](https://christopherdahl.com/about). it is not affiliated with or endorsed by T3 Tools, Inc., and the mit license does not cover their trademarks or branding ([TRADEMARK.md](./TRADEMARK.md)).

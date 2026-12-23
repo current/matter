@@ -284,7 +284,7 @@ const inboxWatch = {
   schedule: { type: "interval", everyMs: 15 * 60_000 },
   matterTrigger: { type: "gmail", email: inbox },
 } as const;
-const projectQuery = "{Cusplight Hitogai cusplight.com hitogai.com}";
+const projectQuery = "{Acme Northwind acme.example northwind.example}";
 const filteredWatch = (query: string) => ({
   ...inboxWatch,
   matterTrigger: { ...inboxWatch.matterTrigger, query },
@@ -1303,7 +1303,7 @@ describe("Gmail routines", () => {
       yield* TestClock.setTime(Date.parse(start));
       const h = yield* harness;
       const { state, calls, layer } = gmailFixture((query, mail) => {
-        if (query.endsWith(" " + projectQuery)) return mail.subject.includes("Hitogai");
+        if (query.endsWith(" " + projectQuery)) return mail.subject.includes("Northwind");
         if (query.endsWith(" subject:Payroll")) return mail.subject.includes("Payroll");
         return true;
       });
@@ -1311,10 +1311,10 @@ describe("Gmail routines", () => {
         const tasks = yield* Tasks.ScheduledTaskService;
         for (const query of [
           "x".repeat(257),
-          "Hitogai\n",
+          "Northwind\n",
           "from:alice OR from:bob",
-          "{Hitogai} OR {Cusplight}",
-          "{Hitogai in:anywhere}",
+          "{Northwind} OR {Acme}",
+          "{Northwind in:anywhere}",
           "after:1",
           "-from:me",
           "subject:(a b)",
@@ -1333,7 +1333,7 @@ describe("Gmail routines", () => {
         expect(yield* Ref.get(h.prompts)).toEqual([]);
 
         state.results.push(
-          { ...hit("relevant", "12:18"), subject: "Hitogai" },
+          { ...hit("relevant", "12:18"), subject: "Northwind" },
           { ...hit("earlier", "12:29"), subject: "Payroll" },
         );
         yield* pollInbox(h);
@@ -1341,7 +1341,7 @@ describe("Gmail routines", () => {
         expect(prompts).toHaveLength(1);
         expect(prompts[0]).toContain("thread-f:relevant");
         expect(prompts[0]).not.toContain("thread-f:unrelated");
-        expect(prompts[0]).not.toContain("Hitogai");
+        expect(prompts[0]).not.toContain("Northwind");
 
         const edited = yield* tasks.upsert(filteredWatch("subject:Payroll"));
         expect(edited.task.matterWatch?.checkedAt).toBeNull();

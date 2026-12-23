@@ -25,8 +25,6 @@ const MATTER_IOS_ICON = fromRepoRoot("assets/matter/MatterDark.icon");
 const MATTER_SPLASH_LIGHT = fromRepoRoot("assets/matter/splash-light.png");
 const MATTER_SPLASH_DARK = fromRepoRoot("assets/matter/splash-dark.png");
 
-// Chris's free Apple ID Personal Team OU; `T3CODE_IOS_APPLE_TEAM_ID` signs with another one.
-const MATTER_PERSONAL_TEAM_ID = "5PS35RR9RY";
 const PERSONAL_TEAM_CAPABILITIES_PLUGIN = "./plugins/withoutIosPersonalTeamCapabilities.cjs";
 const VOICE_ACTIVITY_PLUGIN = "./plugins/withVoiceLiveActivity.cjs";
 
@@ -200,7 +198,12 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
   > & {
     entitlements?: object;
   };
-  const personalTeamId = options.env.T3CODE_IOS_APPLE_TEAM_ID?.trim() || MATTER_PERSONAL_TEAM_ID;
+  const personalTeamId = options.env.T3CODE_IOS_APPLE_TEAM_ID?.trim();
+  if (options.isIosPersonalTeamBuild && !personalTeamId) {
+    throw new Error(
+      "Set T3CODE_IOS_APPLE_TEAM_ID to your 10-character Apple team ID to build with T3CODE_IOS_PERSONAL_TEAM=1. docs/build-from-source.md says where to find it.",
+    );
+  }
   const infoPlist = (ios.infoPlist ?? {}) as Record<string, unknown>;
 
   return {

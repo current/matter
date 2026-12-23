@@ -29,35 +29,27 @@ describe("normalizeSecureRelayUrl", () => {
 
 describe("isRelayUrlMismatch", () => {
   it("returns true when two valid secure relay URLs have different origins", () => {
-    expect(
-      isRelayUrlMismatch("https://relay.t3.codes", "https://connect.christopherdahl.dev"),
-    ).toBe(true);
+    expect(isRelayUrlMismatch("https://relay.t3.codes", "https://connect.example.com")).toBe(true);
     expect(isRelayUrlMismatch("https://relay.t3.codes:8443", "https://relay.t3.codes")).toBe(true);
   });
 
   it("returns false when origins match after normalization", () => {
     expect(
-      isRelayUrlMismatch(
-        " https://CONNECT.CHRISTOPHERDAHL.DEV/// ",
-        "https://connect.christopherdahl.dev",
-      ),
+      isRelayUrlMismatch(" https://CONNECT.EXAMPLE.COM/// ", "https://connect.example.com"),
     ).toBe(false);
     expect(
-      isRelayUrlMismatch(
-        "https://connect.christopherdahl.dev:443",
-        "https://connect.christopherdahl.dev",
-      ),
+      isRelayUrlMismatch("https://connect.example.com:443", "https://connect.example.com"),
     ).toBe(false);
   });
 
   it.each([
-    [null, "https://connect.christopherdahl.dev"],
+    [null, "https://connect.example.com"],
     ["https://relay.t3.codes", null],
-    [undefined, "https://connect.christopherdahl.dev"],
+    [undefined, "https://connect.example.com"],
     ["https://relay.t3.codes", undefined],
-    ["http://relay.t3.codes", "https://connect.christopherdahl.dev"],
-    ["https://relay.t3.codes/path", "https://connect.christopherdahl.dev"],
-    ["not-a-url", "https://connect.christopherdahl.dev"],
+    ["http://relay.t3.codes", "https://connect.example.com"],
+    ["https://relay.t3.codes/path", "https://connect.example.com"],
+    ["not-a-url", "https://connect.example.com"],
   ])("returns false for missing or invalid URLs (%s vs %s)", (linked, configured) => {
     expect(isRelayUrlMismatch(linked, configured)).toBe(false);
   });

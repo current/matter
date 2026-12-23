@@ -11,8 +11,6 @@ import { buildPredictionTranscript, type PredictionMessage } from "./predictionT
 
 const PREDICTION_CLAUDE_MODEL = "claude-sonnet-5-5";
 const FAST_CLAUDE_MODEL = "claude-haiku-5-5";
-/** A third-party model Chris tests by hand: chat text must never reach it, whatever the settings say. */
-const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["lutheos"]);
 const SMALL_CODEX_MODEL = /mini|spark|nano|flash/i;
 const FAST_CODEX_MODEL = /luna|mini|spark|nano|flash/i;
 const PREFERRED_FAST_CODEX_MODEL = "gpt-6-luna";
@@ -32,8 +30,17 @@ const usable = (provider: ServerProvider, nowMs: number, model: string | undefin
   !exhaustedUsageWindow(provider, nowMs, model);
 
 /**
+ * An account on its own endpoint may belong to someone else, so chats from other accounts never
+ * go there. Claude names the endpoint only once its account check is done.
+ */
+const mayReceiveOtherChats = (provider: ServerProvider) =>
+  provider.auth.endpoint === undefined &&
+  (provider.driver !== "claudeAgent" || provider.auth.status !== "unknown");
+
+/**
  * Where a prediction may run, best first: Claude instances (the thread's own account first), then
- * a Codex instance with a small model. Excluded instances and `lutheos` never appear.
+ * a Codex instance with a small model. Excluded instances never appear, and an account on a custom
+ * endpoint only serves its own threads.
  */
 export function predictionRoutes(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
@@ -46,10 +53,12 @@ export function predictionRoutes(input: {
 }): ReadonlyArray<PredictionRoute> {
   const fast = input.tier === "fast";
   const claudeModel = fast ? FAST_CLAUDE_MODEL : PREDICTION_CLAUDE_MODEL;
-  const excluded = new Set<string>([...NEVER_PREDICT_WITH, ...input.excludedInstanceIds]);
+  const excluded = new Set<string>(input.excludedInstanceIds);
   const allowed = input.providers.filter(
     (provider) =>
-      !excluded.has(provider.instanceId) && !input.unreadableInstanceIds?.has(provider.instanceId),
+      !excluded.has(provider.instanceId) &&
+      !input.unreadableInstanceIds?.has(provider.instanceId) &&
+      (provider.instanceId === input.threadInstanceId || mayReceiveOtherChats(provider)),
   );
   const threadFirst = allowed.toSorted(
     (left, right) =>

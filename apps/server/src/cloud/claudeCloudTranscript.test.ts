@@ -461,8 +461,8 @@ describe("mapClaudeCloudEvents", () => {
   });
 
   it("reads a permission prompt's input as words, never JSON", () => {
-    expect(readableToolInput({ access: "push", owner: "current", repo: "cusplight" })).toBe(
-      "current/cusplight with push access",
+    expect(readableToolInput({ access: "push", owner: "acme", repo: "web-app" })).toBe(
+      "acme/web-app with push access",
     );
     expect(readableToolInput({ command: "rm -rf build", description: "Clean" })).toBe(
       "rm -rf build",

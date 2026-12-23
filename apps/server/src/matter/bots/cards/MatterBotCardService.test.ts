@@ -937,7 +937,7 @@ it.effect(
   () => {
     const h = harness({});
     const runId = RunId.make("run-1");
-    const email = "dahl1376@umn.edu";
+    const email = "owner@example.com";
     const googleServer = "Google/gmail/" + email + "/sub-readonly";
     const readOnlyEntries = [
       scopeTool(googleServer, { name: "gmail_search_messages", readOnly: true, mode: "allow" }),
@@ -1041,7 +1041,7 @@ it.effect(
 
       const searched = yield* hybrid.call(bot, threadId, {
         op: "gmail_search_messages",
-        email: "Dahl1376@UMN.edu",
+        email: "Owner@Example.com",
         query: "subject:OAuth",
         offset: 0,
       });

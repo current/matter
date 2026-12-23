@@ -78,7 +78,7 @@ Matter isn't on the App Store or TestFlight. To install it you need:
 - your Apple ID added in Xcode → Settings → Accounts. A free one works
 - the device connected by USB, unlocked, trusted, and with Settings → Privacy & Security → Developer Mode on
 
-You also need your 10-character Apple team ID and a bundle ID of your own, such as `com.yourname.matter`. Set both, because the defaults belong to the maintainer. For a paid account, the team ID is on the Membership details page at [developer.apple.com/account](https://developer.apple.com/account). For a free account, open your Apple Development certificate in Keychain Access and copy the Organizational Unit.
+You also need your 10-character Apple team ID and a bundle ID of your own, such as `com.yourname.matter`. The build stops without a team ID, and the default bundle ID belongs to the maintainer. For a paid account, the team ID is on the Membership details page at [developer.apple.com/account](https://developer.apple.com/account). For a free account, open your Apple Development certificate in Keychain Access and copy the Organizational Unit.
 
 ### Install it on a device
 

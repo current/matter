@@ -247,7 +247,7 @@ describe("hostDotTone", () => {
 
 describe("shortHostLabel", () => {
   it("drops a possessive owner prefix", () => {
-    expect(shortHostLabel("Christopher’s MacBook Pro")).toBe("MacBook Pro");
+    expect(shortHostLabel("Alex’s MacBook Pro")).toBe("MacBook Pro");
     expect(shortHostLabel("Chris's Mac mini")).toBe("Mac mini");
     expect(shortHostLabel("build-server")).toBe("build-server");
   });

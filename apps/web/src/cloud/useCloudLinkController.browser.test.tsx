@@ -241,7 +241,7 @@ describe("useCloudLinkController", () => {
 
   it("detects relay mismatch and unlinks locally before relinking onto the configured relay", async () => {
     using _setup = setup();
-    testState.configuredRelayUrl = "https://connect.christopherdahl.dev";
+    testState.configuredRelayUrl = "https://connect.example.com";
     testState.snapshot = { ...linkedState, relayUrl: "https://relay.t3.codes" };
     testState.renderedSnapshot = testState.snapshot;
     const callOrder: string[] = [];
@@ -261,7 +261,7 @@ describe("useCloudLinkController", () => {
 
     expect(screen.controller()?.relayMismatch).toBe(true);
     expect(screen.controller()?.linkedRelayHost).toBe("relay.t3.codes");
-    expect(screen.controller()?.configuredRelayHost).toBe("connect.christopherdahl.dev");
+    expect(screen.controller()?.configuredRelayHost).toBe("connect.example.com");
 
     expect(await screen.reconcile({ managedTunnel: true, publish: true })).toBe(true);
     expect(callOrder).toEqual(["unlink", "link", "preferences"]);
@@ -283,7 +283,7 @@ describe("useCloudLinkController", () => {
 
   it("passes linkedRelayUrl when unlinking a mismatched relay", async () => {
     using _setup = setup();
-    testState.configuredRelayUrl = "https://connect.christopherdahl.dev";
+    testState.configuredRelayUrl = "https://connect.example.com";
     testState.snapshot = { ...linkedState, relayUrl: "https://relay.t3.codes" };
     testState.renderedSnapshot = testState.snapshot;
     await using screen = await mountController();

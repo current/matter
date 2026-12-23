@@ -291,7 +291,7 @@ describe("Standalone Matter Connect", () => {
     "resolves canonical HTTPS public origin and verifies DPoP over plain HTTP behind a reverse proxy",
     () =>
       Effect.gen(function* () {
-        const issuer = "https://connect.christopherdahl.dev";
+        const issuer = "https://connect.example.com";
         const publicOrigin = new URL(issuer);
 
         // 1. Verify HttpServerRequest.toURL resolves the canonical HTTPS public origin on a real
@@ -420,7 +420,7 @@ describe("Standalone Matter Connect", () => {
             "x-forwarded-proto": "https",
             dpop: dpopKey.signProof({
               method: "POST",
-              url: "http://connect.christopherdahl.dev/v1/client/dpop-token",
+              url: "http://connect.example.com/v1/client/dpop-token",
               iat,
             }),
           },
