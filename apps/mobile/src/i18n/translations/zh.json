@@ -16757,6 +16757,7 @@
   "223e1a7f295319dc": "边缘辉光",
   "b7820586fa60bf27": "Siri 波形",
   "49a747f8b8f19cfa": "语音模式在你说话时绘制的内容。每种视觉效果都随你的声音和回复而动，开启“减少动态效果”时则保持静止。",
+  "678fb037ea8bea67": "Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.",
   "d349b00803808aff": ["无法从 ", ["machine"], " 载入语音。"],
   "d4d5d17a63172b05": ["无法在 ", ["machine"], " 上保存语音。请重试。"],
   "46706fb0dfa30f5d": [

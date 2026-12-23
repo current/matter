@@ -17189,6 +17189,7 @@
   "223e1a7f295319dc": "가장자리 빛",
   "b7820586fa60bf27": "Siri 파형",
   "49a747f8b8f19cfa": "대화 중 음성 모드에서 표시되는 효과입니다. 목소리와 답변에 맞춰 움직이며 동작 줄이기가 켜져 있으면 멈춥니다.",
+  "678fb037ea8bea67": "Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.",
   "d349b00803808aff": [["machine"], "에서 음성을 불러오지 못했습니다."],
   "d4d5d17a63172b05": [["machine"], "에 음성을 저장하지 못했습니다. 다시 시도하세요."],
   "46706fb0dfa30f5d": [

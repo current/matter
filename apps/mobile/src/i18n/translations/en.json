@@ -17787,6 +17787,7 @@
   "223e1a7f295319dc": "Edge Glow",
   "b7820586fa60bf27": "Siri Wave",
   "49a747f8b8f19cfa": "What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.",
+  "678fb037ea8bea67": "Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.",
   "d349b00803808aff": ["Couldn't load the voices from ", ["machine"], "."],
   "d4d5d17a63172b05": ["Couldn't save the voice on ", ["machine"], ". Try again."],
   "46706fb0dfa30f5d": [

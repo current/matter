@@ -8,12 +8,14 @@ import { MRow, MSection } from "../ui/MList";
 import { selectionHaptic } from "../ui/haptics";
 import { VoiceOrb } from "./VoiceOrb";
 import { voiceModeSupported } from "./voiceModeStore";
+import { useAnyVoiceModeReady } from "./voiceReadiness";
 import { setVoiceOrbStyle, useVoiceOrbStyle } from "./voiceOrbStyleStore";
 
 /** Voice Mode's visual on this device, by its name in Lilt's picker (as on desktop). */
 export function VoiceModeSettingsSection() {
   const gt = useGT();
   const selected = useVoiceOrbStyle();
+  const voiceModeReady = useAnyVoiceModeReady();
   if (!voiceModeSupported) return null;
   const names: Record<VoiceOrbStyle, string> = {
     cloud: gt`Cloud`,
@@ -26,7 +28,11 @@ export function VoiceModeSettingsSection() {
   return (
     <MSection
       header={gt`Voice Mode`}
-      footer={gt`What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.`}
+      footer={
+        voiceModeReady
+          ? gt`What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.`
+          : gt`Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.`
+      }
     >
       {VOICE_ORB_STYLES.map((style) => (
         <MRow

@@ -336,6 +336,8 @@ export interface VoiceAvailableTtsInfo {
   readonly deepgramAvailable: boolean;
   readonly openaiAvailable: boolean;
   readonly macosAvailable: boolean;
+  readonly llmAvailable?: boolean;
+  readonly voiceModeReady?: boolean;
   readonly defaultProvider: Exclude<VoiceTtsProvider, "auto" | "off">;
   readonly elevenlabsModels: ReadonlyArray<string>;
   readonly elevenlabsVoices: ReadonlyArray<string>;
@@ -357,4 +359,6 @@ export interface VoiceCredentialsStatus {
   readonly deepgramConfigured: boolean;
   readonly elevenlabsConfigured: boolean;
   readonly openaiConfigured: boolean;
+  readonly llmConfigured?: boolean;
+  readonly voiceModeReady?: boolean;
 }

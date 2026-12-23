@@ -863,3 +863,52 @@ export function voiceRuntimeSessionInput(state: VoiceRuntimeState) {
     mode: state.mode,
   } as const;
 }
+
+export interface VoiceModeReadiness {
+  readonly ready: boolean;
+  readonly deepgram: boolean;
+  readonly elevenlabs: boolean;
+  readonly llm: boolean;
+}
+
+export interface VoiceModeReadinessInput {
+  readonly voiceModeReady?: boolean | undefined;
+  readonly deepgramAvailable?: boolean | undefined;
+  readonly deepgramConfigured?: boolean | undefined;
+  readonly elevenlabsAvailable?: boolean | undefined;
+  readonly elevenlabsConfigured?: boolean | undefined;
+  readonly llmAvailable?: boolean | undefined;
+  readonly llmConfigured?: boolean | undefined;
+}
+
+export const VOICE_MODE_UNREADY: VoiceModeReadiness = {
+  ready: false,
+  deepgram: false,
+  elevenlabs: false,
+  llm: false,
+};
+
+/**
+ * Evaluates whether a host has the three keys Voice Mode needs (Deepgram, ElevenLabs, and an
+ * OpenRouter, Together, or Groq key). Hosts that don't report readiness stay unready so the
+ * chat button does not appear only to end in a 4401 error.
+ */
+export function evaluateVoiceModeReadiness(
+  input: VoiceModeReadinessInput | null | undefined,
+): VoiceModeReadiness {
+  if (!input) return VOICE_MODE_UNREADY;
+  const deepgram = input.deepgramAvailable === true || input.deepgramConfigured === true;
+  const elevenlabs = input.elevenlabsAvailable === true || input.elevenlabsConfigured === true;
+  const llm = input.llmAvailable === true || input.llmConfigured === true;
+  const ready =
+    typeof input.voiceModeReady === "boolean"
+      ? input.voiceModeReady
+      : deepgram && elevenlabs && llm;
+  return { ready, deepgram, elevenlabs, llm };
+}
+
+/** Matches the server's missing-key error so clients offer Voice settings instead of a retry loop. */
+export function isVoiceNotConfiguredError(detail: string | null | undefined): boolean {
+  if (!detail) return false;
+  return /voice mode needs a .* key/i.test(detail) || detail.includes("voice_not_configured");
+}

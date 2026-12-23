@@ -19202,6 +19202,7 @@
   "223e1a7f295319dc": "Glow krawędzi",
   "b7820586fa60bf27": "Fala Siri",
   "49a747f8b8f19cfa": "Wizualizacja rysowana przez Voice Mode podczas rozmowy. Porusza się wraz z Twoim głosem i odpowiedzią, a przy zmniejszonym ruchu pozostaje nieruchoma.",
+  "678fb037ea8bea67": "Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.",
   "d349b00803808aff": ["Nie udało się wczytać głosów z ", ["machine"], "."],
   "d4d5d17a63172b05": ["Nie udało się zapisać głosu na ", ["machine"], ". Spróbuj ponownie."],
   "46706fb0dfa30f5d": [

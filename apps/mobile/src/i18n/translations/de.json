@@ -18152,6 +18152,7 @@
   "223e1a7f295319dc": "Randleuchten",
   "b7820586fa60bf27": "Siri-Welle",
   "49a747f8b8f19cfa": "Anzeige des Sprachmodus beim Sprechen. Die Darstellung bewegt sich mit Ihrer Stimme und der Antwort. Mit „Bewegung reduzieren“ bleibt sie still.",
+  "678fb037ea8bea67": "Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.",
   "d349b00803808aff": ["Die Stimmen von ", ["machine"], " konnten nicht geladen werden."],
   "d4d5d17a63172b05": [
     "Die Stimme konnte auf ",

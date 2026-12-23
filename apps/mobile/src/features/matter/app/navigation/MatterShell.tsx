@@ -17,6 +17,7 @@ import { archivePages, MatterArchivedTab } from "../archive/routes";
 import { useHasMatterBots, useLoadMatterBots, MATTER_BOTS_ADDON_ID } from "../api/matterBots";
 import { useLoadMatterPhone } from "../api/matterPhone";
 import { useCallAnnouncements } from "../phone/useCallAnnouncements";
+import { useLoadVoiceModeReadiness } from "../voice/voiceReadiness";
 import { useMatterWidgetFeed } from "../widgets/widgetFeed";
 import { useLoadMatterOrchestrator } from "../orchestrate/orchestratorStore";
 import { useLoadAsideMachines } from "../aside/asideStore";
@@ -197,6 +198,7 @@ export function MatterShell() {
   useLoadAsideMachines(aside.machines);
   useLoadMatterPhone(manifests);
   useCallAnnouncements();
+  useLoadVoiceModeReadiness();
   useMatterWidgetFeed();
   useLoadMatterOrchestrator();
   const mode = useMatterNavigationMode();

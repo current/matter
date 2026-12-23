@@ -5,7 +5,9 @@ import {
   canSendVoiceCommand,
   closeVoiceRuntime,
   effectiveVoiceWorkStatus,
+  evaluateVoiceModeReadiness,
   isHeadphoneVoiceRoute,
+  isVoiceNotConfiguredError,
   isVoiceRuntimeTerminated,
   markVoiceWorkCancelling,
   muteVoiceRuntime,
@@ -651,5 +653,40 @@ describe("voice runtime session", () => {
 
   it("End forgets the session", () => {
     expect(closeVoiceRuntime()).toBe(VOICE_RUNTIME_CLOSED);
+  });
+
+  it("reports Voice Mode ready only when all three required keys are configured", () => {
+    expect(evaluateVoiceModeReadiness(null)).toEqual({
+      ready: false,
+      deepgram: false,
+      elevenlabs: false,
+      llm: false,
+    });
+    expect(
+      evaluateVoiceModeReadiness({
+        deepgramAvailable: true,
+        elevenlabsAvailable: true,
+        llmAvailable: false,
+      }),
+    ).toEqual({ ready: false, deepgram: true, elevenlabs: true, llm: false });
+    expect(
+      evaluateVoiceModeReadiness({
+        deepgramAvailable: true,
+        elevenlabsAvailable: true,
+        llmAvailable: true,
+      }),
+    ).toEqual({ ready: true, deepgram: true, elevenlabs: true, llm: true });
+    expect(
+      evaluateVoiceModeReadiness({
+        deepgramConfigured: true,
+        elevenlabsConfigured: true,
+        llmConfigured: true,
+        voiceModeReady: true,
+      }),
+    ).toEqual({ ready: true, deepgram: true, elevenlabs: true, llm: true });
+    expect(
+      isVoiceNotConfiguredError("Voice Mode needs a Deepgram, ElevenLabs, OpenRouter key."),
+    ).toBe(true);
+    expect(isVoiceNotConfiguredError("Connection dropped.")).toBe(false);
   });
 });

@@ -98,6 +98,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
+import { useIsVoiceModeReady } from "../island/voiceReadinessStore";
 import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
 import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
@@ -2261,27 +2262,31 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:voice-mode-open",
-    searchTerms: ["voice", "assistant", "road trip", "hands free", "driving", "siri", "speak"],
-    title: gt`Open Voice Mode`,
-    icon: <RadioIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      setVoiceModeOpen(true);
-    },
-  });
+  const voiceModeReady = useIsVoiceModeReady(primaryEnvironmentId);
 
-  actionItems.push({
-    kind: "action",
-    value: "action:voice-mode-toggle",
-    searchTerms: ["voice", "hands free", "toggle", "assistant", "road trip", "listen"],
-    title: gt`Toggle Hands-Free Voice Mode`,
-    icon: <RadioIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      toggleVoiceAssistantHandsFree();
-    },
-  });
+  if (voiceModeReady) {
+    actionItems.push({
+      kind: "action",
+      value: "action:voice-mode-open",
+      searchTerms: ["voice", "assistant", "road trip", "hands free", "driving", "siri", "speak"],
+      title: gt`Open Voice Mode`,
+      icon: <RadioIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        setVoiceModeOpen(true);
+      },
+    });
+
+    actionItems.push({
+      kind: "action",
+      value: "action:voice-mode-toggle",
+      searchTerms: ["voice", "hands free", "toggle", "assistant", "road trip", "listen"],
+      title: gt`Toggle Hands-Free Voice Mode`,
+      icon: <RadioIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        toggleVoiceAssistantHandsFree();
+      },
+    });
+  }
 
   // Matter: a cloud chat's page recaps its session (`claude-cloud:<id>`) on the primary server.
   const cloudRecapSessionId = /^\/cloud\/([^/]+)$/.exec(pathname)?.[1];

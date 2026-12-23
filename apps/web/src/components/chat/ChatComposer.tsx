@@ -242,6 +242,7 @@ import {
 } from "../../island/voiceOrb/MatterVoiceChatOrb";
 import { openThreadVoiceMode } from "../../island/voiceAssistantStore";
 import { useIsVoiceModeHost, voiceModeThreadKey } from "../../island/voiceModeHost";
+import { useIsVoiceModeReady } from "../../island/voiceReadinessStore";
 import { useHasVoiceThreadRelay } from "../../island/voiceThreadRelay";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
@@ -5107,7 +5108,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       />
     ) : null;
+  const voiceModeReady = useIsVoiceModeReady(routeKind === "server" ? environmentId : null);
   const showVoiceModeTrigger =
+    voiceModeReady &&
     !botSendBlocked &&
     routeKind === "server" &&
     activeThreadId !== null &&
@@ -5324,7 +5327,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   )}
                 </button>
                 {collapsedComposerImagePreviews}
-                {!botSendBlocked &&
+                {voiceModeReady &&
+                !botSendBlocked &&
                 routeKind === "server" &&
                 activeThreadId !== null &&
                 !isEditingQueuedMessage &&

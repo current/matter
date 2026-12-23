@@ -1,3 +1,6 @@
+import { evaluateVoiceModeReadiness } from "@t3tools/client-runtime/matter/voice-runtime";
+import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { isMacPlatform } from "../lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
@@ -30,7 +33,9 @@ import {
 } from "../components/settings/settingsLayout";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
-import { usePreparedConnection } from "../state/session";
+import { useEnvironmentScope, usePreparedConnection } from "../state/session";
+import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
+import { setEnvironmentVoiceReadiness } from "./voiceReadinessStore";
 import { SiriWaveVisual } from "./SiriWave";
 import {
   ELEVENLABS_VOICE_ID_PATTERN,
@@ -202,7 +207,7 @@ const ELEVENLABS_VOICE_OPTIONS: ReadonlyArray<{
 
 const DEFAULT_VOICE_SENTINEL = "__default__";
 
-type CredentialProvider = "deepgram" | "elevenlabs";
+type CredentialProvider = "deepgram" | "elevenlabs" | "openrouter";
 
 function CredentialStatusBadge({ configured }: { readonly configured: boolean }) {
   return configured ? (
@@ -381,19 +386,29 @@ export function VoiceAssistantSettingsSections() {
   const environmentIds = useAtomValue(environmentSummaries.environmentIdsAtom);
   const targetEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
+  const canManageOpenRouter = useEnvironmentScope(targetEnvironmentId, AuthSettingsWriteScope);
   const matterConfig = useMatterApiConfig(targetEnvironmentId);
 
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
   const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
+  const [llmAvailable, setLlmAvailable] = useState(false);
+  const voiceModeReady = deepgramAvailable && elevenlabsAvailable && llmAvailable;
   const [serverVoice, setServerVoice] = useState<{
+    readonly environmentId: string | null;
     readonly elevenlabsVoice: string;
     readonly elevenlabsCustomVoiceId: string;
     readonly elevenlabsCustomVoiceName: string;
   } | null>(null);
-  const effectiveElevenLabsVoice = serverVoice?.elevenlabsVoice ?? va.elevenlabsVoice;
-  const effectiveCustomVoiceId = serverVoice?.elevenlabsCustomVoiceId ?? va.elevenlabsCustomVoiceId;
+  const activeServerVoice =
+    serverVoice &&
+    serverVoice.environmentId === (targetEnvironmentId ? String(targetEnvironmentId) : null)
+      ? serverVoice
+      : null;
+  const effectiveElevenLabsVoice = activeServerVoice?.elevenlabsVoice ?? va.elevenlabsVoice;
+  const effectiveCustomVoiceId =
+    activeServerVoice?.elevenlabsCustomVoiceId ?? va.elevenlabsCustomVoiceId;
   const effectiveCustomVoiceName =
-    serverVoice?.elevenlabsCustomVoiceName ?? va.elevenlabsCustomVoiceName;
+    activeServerVoice?.elevenlabsCustomVoiceName ?? va.elevenlabsCustomVoiceName;
   const voiceList = useMatterVoiceList(
     matterConfig,
     effectiveCustomVoiceId || null,
@@ -402,6 +417,7 @@ export function VoiceAssistantSettingsSections() {
   const [voiceLibraryOpen, setVoiceLibraryOpen] = useState(false);
   const [deepgramKeyInput, setDeepgramKeyInput] = useState("");
   const [elevenlabsKeyInput, setElevenlabsKeyInput] = useState("");
+  const [openrouterKeyInput, setOpenrouterKeyInput] = useState("");
   const [customVoiceInput, setCustomVoiceInput] = useState("");
   const [savingKey, setSavingKey] = useState<CredentialProvider | null>(null);
   const [testingVoice, setTestingVoice] = useState(false);
@@ -415,13 +431,18 @@ export function VoiceAssistantSettingsSections() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads TTS credential status from the connected server without mutating local settings on read
   useEffect(() => {
     let disposed = false;
-    setServerVoice(null);
+    const envKey = targetEnvironmentId ? String(targetEnvironmentId) : null;
     const api = buildVoiceApiConfig(prepared, window.location.origin);
     void fetchVoiceTtsInfo(api)
       .then((info) => {
         if (!info || disposed) return;
-        setDeepgramAvailable(info.deepgramAvailable === true);
-        setElevenlabsAvailable(info.elevenlabsAvailable === true);
+        const readiness = evaluateVoiceModeReadiness(info);
+        setDeepgramAvailable(readiness.deepgram);
+        setElevenlabsAvailable(readiness.elevenlabs);
+        setLlmAvailable(readiness.llm);
+        if (envKey) {
+          setEnvironmentVoiceReadiness(envKey, readiness);
+        }
         // The phone may have picked the voice on the server; keep it in view state so the next
         // user edit carries it forward without writing localStorage on a passive page open.
         const server = info.preferences;
@@ -433,6 +454,7 @@ export function VoiceAssistantSettingsSections() {
             (server.customVoiceName ?? "") !== local.elevenlabsCustomVoiceName)
         ) {
           setServerVoice({
+            environmentId: envKey,
             elevenlabsVoice: server.elevenlabsVoice,
             elevenlabsCustomVoiceId: server.customVoiceId ?? "",
             elevenlabsCustomVoiceName: server.customVoiceName ?? "",
@@ -445,7 +467,7 @@ export function VoiceAssistantSettingsSections() {
     return () => {
       disposed = true;
     };
-  }, [prepared]);
+  }, [prepared, targetEnvironmentId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases temporary audio playback object URL on unmount
   useEffect(() => {
@@ -462,7 +484,14 @@ export function VoiceAssistantSettingsSections() {
   }, []);
 
   const updateTtsSettings = (patch: Partial<VoiceAssistantSettings>) => {
-    const mergedPatch = serverVoice ? { ...serverVoice, ...patch } : patch;
+    const mergedPatch = activeServerVoice
+      ? {
+          elevenlabsVoice: activeServerVoice.elevenlabsVoice,
+          elevenlabsCustomVoiceId: activeServerVoice.elevenlabsCustomVoiceId,
+          elevenlabsCustomVoiceName: activeServerVoice.elevenlabsCustomVoiceName,
+          ...patch,
+        }
+      : patch;
     setServerVoice(null);
     const next = updateVoiceAssistantSettings(mergedPatch);
     void syncVoiceTtsPreferencesToServer(
@@ -471,7 +500,7 @@ export function VoiceAssistantSettingsSections() {
     );
   };
 
-  const handleSaveKey = async (provider: CredentialProvider, nextKey: string) => {
+  const handleSaveKey = async (provider: "deepgram" | "elevenlabs", nextKey: string) => {
     setSavingKey(provider);
     setCredentialFeedback(null);
     const result = await postVoiceCredentials(
@@ -491,8 +520,13 @@ export function VoiceAssistantSettingsSections() {
       });
       return;
     }
-    setDeepgramAvailable(result.status.deepgramAvailable);
-    setElevenlabsAvailable(result.status.elevenlabsConfigured === true);
+    const readiness = evaluateVoiceModeReadiness(result.status);
+    setDeepgramAvailable(readiness.deepgram);
+    setElevenlabsAvailable(readiness.elevenlabs);
+    setLlmAvailable(readiness.llm);
+    if (targetEnvironmentId) {
+      setEnvironmentVoiceReadiness(String(targetEnvironmentId), readiness);
+    }
     if (provider === "elevenlabs") {
       setElevenlabsKeyInput("");
     } else {
@@ -515,6 +549,41 @@ export function VoiceAssistantSettingsSections() {
             ? gt`ElevenLabs API key removed.`
             : gt`Deepgram API key removed.`,
     });
+  };
+
+  const handleSaveOpenRouterKey = async (nextKey: string) => {
+    if (!prepared || !canManageOpenRouter) return;
+    setSavingKey("openrouter");
+    setCredentialFeedback(null);
+    const trimmed = nextKey.trim();
+    try {
+      await runEnvironmentSpeech(setCloudSpeechKey(prepared, "openrouter", trimmed || null));
+      const info = await fetchVoiceTtsInfo(buildVoiceApiConfig(prepared, window.location.origin));
+      const readiness = evaluateVoiceModeReadiness(info);
+      setDeepgramAvailable(readiness.deepgram);
+      setElevenlabsAvailable(readiness.elevenlabs);
+      setLlmAvailable(readiness.llm);
+      if (targetEnvironmentId) {
+        setEnvironmentVoiceReadiness(String(targetEnvironmentId), readiness);
+      }
+      setOpenrouterKeyInput("");
+      window.dispatchEvent(new Event("mattr:voice-credentials-changed"));
+      setCredentialFeedback({
+        kind: "ok",
+        text: trimmed
+          ? gt`OpenRouter API key saved locally.`
+          : readiness.llm
+            ? gt`Cleared saved key (using environment variable).`
+            : gt`OpenRouter API key removed.`,
+      });
+    } catch {
+      setCredentialFeedback({
+        kind: "error",
+        text: gt`Could not save OpenRouter API key.`,
+      });
+    } finally {
+      setSavingKey(null);
+    }
   };
 
   const handleUseCustomVoice = () => {
@@ -652,21 +721,42 @@ export function VoiceAssistantSettingsSections() {
   return (
     <>
       <SettingsSection id="matter-voice-assistant" title={gt`Voice Assistant & Voice Mode`}>
-        <SettingsRow
-          title={gt`Hands-Free Voice Mode`}
-          description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
-          control={
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setVoiceModeOpen(true)}
-            >
-              <RadioIcon className="size-3.5" />
-              <T>Open Voice Mode</T>
-            </Button>
-          }
-        />
+        {voiceModeReady ? (
+          <SettingsRow
+            title={gt`Hands-Free Voice Mode`}
+            description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
+            control={
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setVoiceModeOpen(true)}
+              >
+                <RadioIcon className="size-3.5" />
+                <T>Open Voice Mode</T>
+              </Button>
+            }
+          />
+        ) : (
+          <SettingsRow
+            title={gt`Voice Mode`}
+            description={gt`Needs three keys. Takes about 5 minutes. The button appears after setup.`}
+            control={
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  document
+                    .getElementById("matter-voice-keys")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                <T>Set up</T>
+              </Button>
+            }
+          />
+        )}
 
         <SettingsRow
           title={gt`Voice Mode visual`}
@@ -1158,6 +1248,7 @@ export function VoiceAssistantSettingsSections() {
         ) : null}
 
         <SettingsRow
+          id="matter-voice-keys"
           title={
             <span className="inline-flex items-center gap-2">
               <span>{gt`ElevenLabs API key`}</span>
@@ -1250,6 +1341,57 @@ export function VoiceAssistantSettingsSections() {
                 variant="ghost"
                 disabled={savingKey !== null}
                 onClick={() => void handleSaveKey("deepgram", "")}
+              >
+                <T>Clear</T>
+              </Button>
+            ) : null}
+          </div>
+        </SettingsRow>
+
+        <SettingsRow
+          title={
+            <span className="inline-flex items-center gap-2">
+              <span>{gt`OpenRouter API key`}</span>
+              <CredentialStatusBadge configured={llmAvailable} />
+            </span>
+          }
+          description={gt`Powers fast voice replies for Voice Mode. Stored locally on this machine.`}
+        >
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Input
+              type="password"
+              size="sm"
+              className="max-w-xs flex-1"
+              value={openrouterKeyInput}
+              disabled={!prepared || !canManageOpenRouter}
+              onChange={(event) => setOpenrouterKeyInput(event.target.value)}
+              placeholder={
+                llmAvailable ? gt`Enter new key to replace saved key` : gt`Paste OpenRouter API key`
+              }
+              autoComplete="off"
+              aria-label={gt`OpenRouter API key`}
+            />
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={
+                !prepared ||
+                !canManageOpenRouter ||
+                savingKey !== null ||
+                openrouterKeyInput.trim().length === 0
+              }
+              onClick={() => void handleSaveOpenRouterKey(openrouterKeyInput)}
+            >
+              {savingKey === "openrouter" ? <T>Saving...</T> : <T>Save</T>}
+            </Button>
+            {llmAvailable && prepared && canManageOpenRouter ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={savingKey !== null}
+                onClick={() => void handleSaveOpenRouterKey("")}
               >
                 <T>Clear</T>
               </Button>

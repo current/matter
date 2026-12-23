@@ -1,6 +1,7 @@
 import { useAtomSet } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isVoiceNotConfiguredError } from "@t3tools/client-runtime/matter/voice-runtime";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -160,6 +161,16 @@ export function useVoiceException(
   }
   switch (view.state) {
     case "error":
+      if (isVoiceNotConfiguredError(view.detail)) {
+        return {
+          tone: "warning",
+          text: view.detail ?? gt`Voice Mode needs Deepgram, ElevenLabs, and OpenRouter keys.`,
+          action: {
+            id: "open-voice-settings",
+            label: gt({ context: "verb, opens Voice settings" })`Settings`,
+          },
+        };
+      }
       return {
         tone: "danger",
         text: view.detail ?? gt({ context: "Voice Mode status" })`Voice stopped`,

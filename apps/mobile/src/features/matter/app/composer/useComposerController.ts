@@ -77,6 +77,7 @@ import { useSecurePastedKeys } from "../../../threads/useSecurePastedKeys";
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
 import { watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
+import { useAnyVoiceModeReady, useVoiceModeReadyForMachine } from "../voice/voiceReadiness";
 import {
   composerVoiceTarget,
   resolveExpectedBotIdForThread,
@@ -726,8 +727,14 @@ export function useComposerController(input: {
     environmentId === null ? null : String(environmentId),
     source.threadId === null ? null : String(source.threadId),
   );
+  const machineVoiceReady = useVoiceModeReadyForMachine(
+    voiceTarget.kind === "chat" ? voiceTarget.environmentId : null,
+  );
+  const anyVoiceReady = useAnyVoiceModeReady();
+  const voiceModeReady = voiceTarget.kind === "chat" ? machineVoiceReady : anyVoiceReady;
   // While Voice Mode runs in this chat, its End replaces the circle's voice button.
   const voiceModeAvailable =
+    voiceModeReady &&
     queuedEdit === null &&
     !(thread?.operateDenied ?? false) &&
     !voiceHere &&

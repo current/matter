@@ -128,7 +128,9 @@ import {
   type VoiceAssistantThreadScope,
 } from "./voiceAssistantStore";
 import { useVoiceSessionLabel, useVoiceSessionView } from "./voiceSessionView";
+import { evaluateVoiceModeReadiness } from "@t3tools/client-runtime/matter/voice-runtime";
 import { buildVoiceApiConfig, fetchVoiceTtsInfo, transcribeVoiceWav } from "./voiceApiConfig";
+import { setEnvironmentVoiceReadiness } from "./voiceReadinessStore";
 import { encodeWav16k } from "./voiceModeAudio";
 import type {
   IslandAction,
@@ -1514,6 +1516,12 @@ function MatterIslandActiveHost({
         if (!info || disposed) return;
         setDeepgramAvailable(info.deepgramAvailable === true);
         setDeepgramProbed(true);
+        if (primaryPrepared) {
+          setEnvironmentVoiceReadiness(
+            String(primaryPrepared.environmentId),
+            evaluateVoiceModeReadiness(info),
+          );
+        }
       } catch {
         // Ignore transient probe errors when server is starting or offline.
       }

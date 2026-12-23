@@ -18148,6 +18148,7 @@
   "223e1a7f295319dc": "Halo sur les bords",
   "b7820586fa60bf27": "Onde Siri",
   "49a747f8b8f19cfa": "Ce que Voice Mode affiche pendant que vous parlez. Chaque animation réagit à votre voix et à la réponse, puis reste fixe si Réduire les animations est activé.",
+  "678fb037ea8bea67": "Needs three keys on your computer (Deepgram, ElevenLabs, and OpenRouter). Takes about 5 minutes. The button appears after setup.",
   "d349b00803808aff": ["Impossible de charger les voix de ", ["machine"], "."],
   "d4d5d17a63172b05": ["Impossible d’enregistrer la voix sur ", ["machine"], ". Réessayez."],
   "46706fb0dfa30f5d": [

@@ -30,6 +30,10 @@ import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useRememberThreadSearch } from "../../home/useThreadSearchHistory";
 import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequestReference";
+import {
+  useAnyVoiceModeReady,
+  useLoadVoiceModeReadiness,
+} from "../../matter/app/voice/voiceReadiness";
 
 const SEARCH_LABELS = {
   threads: msg("Search threads"),
@@ -43,6 +47,8 @@ export function WorkspaceToolbar(props: {
   readonly sidebar?: boolean;
 }) {
   const gt = useGT();
+  useLoadVoiceModeReadiness();
+  const voiceModeReady = useAnyVoiceModeReady();
   const m = useMessages();
   const workspace = useWorkspaceTabs()!;
   const navigation = useNavigation();
@@ -260,12 +266,14 @@ export function WorkspaceToolbar(props: {
               onPress={focusSearch}
             />
           )}
-          <Toolbar.Button
-            identifier="workspace-voice-mode"
-            accessibilityLabel={gt`Voice mode`}
-            icon="waveform"
-            onPress={() => navigation.navigate("MatterVoiceMode")}
-          />
+          {voiceModeReady ? (
+            <Toolbar.Button
+              identifier="workspace-voice-mode"
+              accessibilityLabel={gt`Voice mode`}
+              icon="waveform"
+              onPress={() => navigation.navigate("MatterVoiceMode")}
+            />
+          ) : null}
         </Toolbar>
       )}
       <Toolbar placement="bottom">
