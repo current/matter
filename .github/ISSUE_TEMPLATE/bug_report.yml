@@ -3,14 +3,13 @@ description: Report broken behavior, regressions, crashes, or reliability issues
 title: "[Bug]: "
 labels:
   - bug
-  - needs-triage
 body:
   - type: markdown
     attributes:
       value: |
-        Use this form for broken behavior, regressions, crashes, or reliability problems in Matter.
-        Search existing issues first and keep the report focused on one problem.
-        Do not report security vulnerabilities here. See [.github/SECURITY.md](https://github.com/current/matter/blob/main/.github/SECURITY.md).
+        Search existing issues first, and report one problem at a time.
+        For an idea or a question, open a blank issue instead.
+        Report security vulnerabilities [privately](https://github.com/current/matter/security/advisories/new).
 
   - type: checkboxes
     id: checks

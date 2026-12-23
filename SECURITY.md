@@ -1,9 +1,8 @@
 # Security
 
-Report vulnerabilities in Matter privately. See [.github/SECURITY.md](.github/SECURITY.md)
-for reporting instructions (`[TODO: owner: set reporting channel in .github/SECURITY.md]`).
-If a vulnerability also affects upstream T3 Code, check upstream's security policy
-at [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+[Report vulnerabilities in Matter privately](https://github.com/current/matter/security/advisories/new).
+The [security policy](.github/SECURITY.md) says what to include. If the problem is also in T3 Code,
+report it to [that project](https://github.com/pingdotgg/t3code) as well.
 
 The rest of this file is inherited from upstream T3 Code and is for agents and maintainers
 auditing the codebase or triaging reports. It defines who is trusted with what, which

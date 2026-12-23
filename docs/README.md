@@ -1,5 +1,7 @@
 # T3 Code docs
 
+These docs come from T3 Code, so they use its name and its install steps. For Matter, see [what it adds](./features.md) and [building from source](./build-from-source.md).
+
 ## Using T3 Code
 
 New to T3 Code? Start with the **[User Guide & Index](./user/README.md)** for how T3 Code works, prerequisites, expectations, and the complete directory of feature guides.

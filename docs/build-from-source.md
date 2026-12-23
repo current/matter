@@ -1,27 +1,25 @@
-# Platform support and building from source
+# Building from source
 
-This guide lists what currently works on each platform and how to build Matter from source on a Mac and for an iPhone.
+## Platforms
 
-## What runs where
+| Platform                | Status  | How to get it                                                                                        |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| Mac                     | Ready   | Homebrew or [Releases](https://github.com/current/matter/releases). Apple silicon, macOS 13 or later |
+| Web, from any computer  | Ready   | Pair a browser with the machine running Matter                                                       |
+| iPhone and iPad         | Preview | [Build it yourself](#iphone-and-ipad) with a Mac and Xcode. iOS 18 or later                          |
+| Android, Windows, Linux | Not yet | No builds                                                                                            |
 
-| Platform                                | Status                      | Notes                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Mac (Apple Silicon, macOS 13+)**      | Ready                       | Prebuilt releases on [GitHub Releases](https://github.com/current/matter/releases) and Homebrew (`current/tap/matter`), or build from source below. Signed with Matter's own certificate, not notarized by Apple.                                                                                                                                                                                         |
-| **Mac (Intel)**                         | Build from source           | No prebuilt Intel `.dmg` is published yet. Build locally with `vp run dist:desktop:dmg:x64`.                                                                                                                                                                                                                                                                                                              |
-| **Web (any computer or phone browser)** | Ready                       | Served by your Matter host (Mac app or local/remote server) over LAN, Tailscale, or Matter Connect. Installable as a PWA.                                                                                                                                                                                                                                                                                 |
-| **iPhone and iPad (iOS 18+)**           | Preview (build from source) | No App Store or TestFlight release yet (`[TODO: owner: update if TestFlight or App Store becomes available]`). Needs a Mac with Xcode to build and install. Works with a free Apple ID with reduced capabilities.                                                                                                                                                                                         |
-| **Linux**                               | Server from source          | No standalone Linux desktop or CLI release packages are published by Matter yet. Run the server and web app from source (`vp run dev` or the systemd host guide in [matter/bot-computer/README.md](../matter/bot-computer/README.md)), or build an unsigned local AppImage (`vp run dist:desktop:linux`). Mac-only features (Matter Island, macOS glass shell, macOS voice helper) do not apply on Linux. |
-| **Windows and Android**                 | Not ready                   | Matter does not publish Windows installers or Android builds yet. Building from source falls back to upstream T3 Code targets without Matter's Mac and iOS features.                                                                                                                                                                                                                                      |
+There is no prebuilt app for Intel Macs, but you can [build one](#package-the-mac-app). There is no desktop app for Linux, but a Linux machine can run the Matter server from a checkout and serve the web app. The [Linux host guide](../matter/bot-computer/README.md) covers that setup.
 
-## Common prerequisites
+## Get the code
 
-1. Install Git and [Vite+](https://viteplus.dev/guide/) (`vp` installs the pinned Node.js version from `package.json`, currently `26.14.0`):
+1. Install Git and [Vite+](https://viteplus.dev/guide/), which installs the Node.js version the repo pins:
 
    ```sh
    curl -fsSL https://vite.plus | bash
    ```
 
-2. Clone the repository and install dependencies from the repository root:
+2. Clone the repository and install its dependencies:
 
    ```sh
    git clone https://github.com/current/matter.git
@@ -29,128 +27,94 @@ This guide lists what currently works on each platform and how to build Matter f
    vp i
    ```
 
-3. To start chats, install and sign in to at least one coding agent CLI on the machine (such as Claude Code or Codex).
+3. To start chats, install and sign in to at least one coding agent, such as Claude Code or Codex.
 
-## Build and run on Mac
-
-### Development mode
-
-To run Matter directly from source with hot reload:
+## Run it in development
 
 ```sh
-# Mac desktop app (opens a separate "Matter (Dev)" window with isolated dev data)
 vp run dev:desktop
+```
 
-# Or run just the local server and web UI (open the pairing URL printed in the terminal)
+This opens a separate Matter (Dev) window that reloads as you edit. It keeps its data apart from an installed copy of Matter.
+
+For the server and web app without the desktop window, run the command below and open the pairing URL it prints:
+
+```sh
 vp run dev
 ```
 
-Dev mode builds `native/resource-monitor` automatically when Rust is installed; without Rust, it starts without process telemetry.
+Process monitoring needs [Rust](https://rustup.rs). Without it, everything else still runs.
 
-### Standalone macOS `.dmg`
+## Package the Mac app
 
-Building a packaged Mac app checks for Xcode Command Line Tools and Rust (`scripts/build-desktop-artifact.ts`):
-
-1. Install Xcode Command Line Tools:
-
-   ```sh
-   xcode-select --install
-   ```
-
-2. Install Rust from [rustup.rs](https://rustup.rs) and add your Mac's Rust target:
-
-   ```sh
-   # Apple Silicon
-   rustup target add aarch64-apple-darwin
-
-   # Intel Mac
-   rustup target add x86_64-apple-darwin
-   ```
-
-3. Build an unsigned `.dmg` (output is written to `release/`):
-
-   ```sh
-   # Apple Silicon
-   vp run dist:desktop:dmg:arm64
-
-   # Intel Mac
-   vp run dist:desktop:dmg:x64
-   ```
-
-   You can also run `vp run dist:desktop:dmg` to build for your current Mac's architecture.
-
-4. Open the `.dmg` in `release/` and drag Matter to `/Applications`. Because local builds are unsigned and not notarized, macOS may block the first open until you allow it in **System Settings > Privacy & Security** or run:
-
-   ```sh
-   xattr -dr com.apple.quarantine /Applications/Matter.app
-   ```
-
-> **Note:** `matter/ship-local.mjs` is the maintainer's local signing and install script (it expects `mise` and either an Apple codesigning identity in your login keychain or `~/.antimatter-signing`). Use `vp run dev:desktop` or `vp run dist:desktop:dmg:arm64` instead.
-
-## Build and install the iPhone app
-
-There is no App Store build of Matter yet. Building for an iPhone requires a Mac with Xcode.
-
-### Prerequisites
-
-- A Mac with Xcode installed (iOS 18.0+ deployment target in `apps/mobile/app.config.ts`) and CocoaPods (`pod`).
-- Your Apple ID signed into **Xcode > Settings > Accounts** (a free Apple ID Personal Team works, or a paid Apple Developer account).
-- Dependencies installed at the repo root (`vp i`).
-- Your iPhone connected by USB, unlocked, trusted, with **Settings > Privacy & Security > Developer Mode** enabled.
-
-### Find your Apple Team ID
-
-`matter/mobile-config.ts` defaults to the maintainer's team ID and bundle ID, so you must override both with your own 10-character Apple Team ID and a unique reverse-DNS bundle identifier (for example `com.yourname.matter`).
-
-To find your Team ID, check **Xcode > Settings > Accounts** or run:
+You need the Xcode Command Line Tools and Rust:
 
 ```sh
-security find-identity -v -p codesigning
+xcode-select --install
+rustup target add aarch64-apple-darwin   # x86_64-apple-darwin on an Intel Mac
 ```
 
-### Standalone Release build on a plugged-in iPhone (free Apple ID)
-
-This builds a self-contained app that runs without a Metro dev server. Run from `apps/mobile`:
+Then build a DMG into `release/`:
 
 ```sh
-cd apps/mobile
-T3CODE_IOS_PERSONAL_TEAM=1 \
-T3CODE_IOS_APPLE_TEAM_ID=<YOUR_10_CHAR_TEAM_ID> \
-T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.matter \
-vp run ios:release -- --device
+vp run dist:desktop:dmg:arm64 --build-version 0.1.17-nightly.20261223.1
 ```
 
-Select your connected iPhone when prompted.
+Use `dist:desktop:dmg:x64` for an Intel Mac. Put today's date in the version and keep the `-nightly.YYYYMMDD.N` ending. The build script only names the app Matter when it sees that ending. Without it, you get an app called T3 Code (Beta).
 
-- **If you hit Apple's free-account App ID limit:** add `T3CODE_IOS_VOICE_ACTIVITY=0` to omit the Live Activity extension (this also turns off Live Activities).
-- **If automatic signing prompts in Xcode:** open the generated `apps/mobile/ios/*.xcworkspace` in Xcode, select your Team under **Signing & Capabilities** for the app target (and `MatterVoiceActivity` if enabled), then run on your iPhone.
-- **First launch on iPhone:** trust your developer certificate in **Settings > General > VPN & Device Management**.
-- **Paid Apple Developer account:** omit `T3CODE_IOS_PERSONAL_TEAM=1` and sign with your team and bundle ID in Xcode.
-
-### Development build (iOS Simulator or iPhone with live reload)
-
-Run from `apps/mobile`:
+The app is unsigned and doesn't update itself. If you move the DMG to another Mac, macOS may block the first launch. Clear the flag on that Mac:
 
 ```sh
-cd apps/mobile
+xattr -dr com.apple.quarantine /Applications/Matter.app
+```
+
+`matter/ship-local.mjs` is the maintainer's build, signing and install script. It expects their signing setup, so use the commands above.
+
+## iPhone and iPad
+
+Matter isn't on the App Store or TestFlight. To install it you need:
+
+- a Mac with Xcode and CocoaPods
+- your Apple ID added in Xcode → Settings → Accounts. A free one works
+- the device connected by USB, unlocked, trusted, and with Settings → Privacy & Security → Developer Mode on
+
+You also need your 10-character Apple team ID and a bundle ID of your own, such as `com.yourname.matter`. Set both, because the defaults belong to the maintainer. For a paid account, the team ID is on the Membership details page at [developer.apple.com/account](https://developer.apple.com/account). For a free account, open your Apple Development certificate in Keychain Access and copy the Organizational Unit.
+
+### Install it on a device
+
+From `apps/mobile`, run:
+
+```sh
 T3CODE_IOS_PERSONAL_TEAM=1 \
-T3CODE_IOS_APPLE_TEAM_ID=<YOUR_10_CHAR_TEAM_ID> \
-T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.matter.dev \
+T3CODE_IOS_APPLE_TEAM_ID=YOUR_TEAM_ID \
+T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.yourname.matter \
+vp run ios:release --device
+```
+
+Choose your device when asked. This version runs without a development server.
+
+On the first launch, trust your certificate on the device in Settings → General → VPN & Device Management. Then pair it with your Mac: in Matter on the Mac, open Settings → Sharing & access and scan the pairing code, or paste the link into the iOS app.
+
+If the build fails while signing, open the workspace in `apps/mobile/ios` with Xcode and select your team under Signing & Capabilities, for both the app and `MatterVoiceActivity`.
+
+### Work on the iOS app
+
+Use the same three variables with `ios:dev`, and a different bundle ID so it doesn't replace the release build:
+
+```sh
+T3CODE_IOS_PERSONAL_TEAM=1 \
+T3CODE_IOS_APPLE_TEAM_ID=YOUR_TEAM_ID \
+T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.yourname.matter.dev \
 vp run ios:dev
 ```
 
-- Pass `-- --device` to install on a plugged-in iPhone instead of the iOS Simulator.
-- On later runs with the dev client already installed, start Metro from `apps/mobile` with `vp run dev:client`.
-- Do not use `vp run mobile:install ios` for physical iPhones or Personal Team builds: `scripts/mobile-native-client.ts` forces `T3CODE_IOS_PERSONAL_TEAM=0` and only installs onto booted Apple Silicon simulators.
+This installs on the simulator. Add `--device` for a connected iPhone or iPad. Once it is installed, `vp run dev:client` from `apps/mobile` starts the development server by itself.
 
-### Free Apple ID (Personal Team) limits
+`vp run mobile:install ios` works only with simulators, because it turns the personal team setting off.
 
-When `T3CODE_IOS_PERSONAL_TEAM=1` is set (`apps/mobile/app.config.ts` and `apps/mobile/plugins/withoutIosPersonalTeamCapabilities.cjs`):
+### What this build leaves out
 
-- Home screen widgets, the iOS share extension, push notifications, and Sign in with Apple are omitted because free Apple IDs cannot sign those entitlements.
-- Local Live Activities work when `T3CODE_IOS_VOICE_ACTIVITY` is not `0`, though updates may pause in the background without push notifications.
-- Free-account installs expire after 7 days and need to be reinstalled from your Mac.
-
-### Pair your iPhone with your Mac
-
-Run Matter on your Mac (or `vp run dev --share` over Tailscale), open **Settings > Sharing & access**, and scan or paste the pairing link in the Matter iPhone app.
+- Push notifications, the share extension and Sign in with Apple are left out, because a free Apple ID can't sign them. The same command leaves them out with a paid account too.
+- Matter's Home Screen widgets and Live Activities work, but Live Activity updates can pause while the app is in the background.
+- The widgets and Live Activities use one more App ID. If you reach Apple's limit for free accounts, add `T3CODE_IOS_VOICE_ACTIVITY=0` to build without them.
+- With a free Apple ID, the app stops opening after seven days until you install it again.
