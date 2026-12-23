@@ -20,7 +20,11 @@ import { MatterApiError, matterApiConfigFor, matterApiRequest } from "../../../a
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { environmentCatalog } from "../../../connection/catalog";
 import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
-import { useConnectedEnvironmentIds, usePrimaryEnvironmentId } from "../../../state/environments";
+import {
+  useConnectedEnvironmentIds,
+  usePrimaryEnvironment,
+  usePrimaryEnvironmentId,
+} from "../../../state/environments";
 import { environmentPresentations, environmentSummaries } from "../../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../../state/primaryEnvironment";
 import {
@@ -158,6 +162,44 @@ function useMatterBotHosts() {
 /** Connected computers with the add-on on, primary first. */
 export function useMatterBotHostIds() {
   return useMatterBotHosts().ids;
+}
+
+/** Overall availability across hosts so offline/connecting states never read as turned off. */
+export function useMatterBotHostsState(): {
+  readonly status: "checking" | "enabled" | "disconnected" | "disabled";
+  readonly environmentId: EnvironmentId | null;
+  readonly label: string | null;
+} {
+  const { primaryEnabled, ids, remotes } = useMatterBotHosts();
+  const primary = usePrimaryEnvironment();
+  const ready = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
+  if (ids.length > 0) return { status: "enabled", environmentId: null, label: null };
+  if (
+    !ready ||
+    primary?.connection.phase === "connecting" ||
+    remotes.some((host) => host.status === "checking")
+  ) {
+    return { status: "checking", environmentId: null, label: null };
+  }
+  if (primaryEnabled && primary && primary.connection.phase !== "connected") {
+    return {
+      status: "disconnected",
+      environmentId: primary.environmentId,
+      label: primary.label,
+    };
+  }
+  const disconnectedRemote = remotes.find((host) => host.status === "disconnected");
+  if (disconnectedRemote) {
+    return {
+      status: "disconnected",
+      environmentId: disconnectedRemote.environmentId,
+      label: disconnectedRemote.label,
+    };
+  }
+  if (primary === null && remotes.length === 0) {
+    return { status: "disconnected", environmentId: null, label: null };
+  }
+  return { status: "disabled", environmentId: null, label: null };
 }
 
 /** A missing host means the primary computer. A malformed host must never match it. */
