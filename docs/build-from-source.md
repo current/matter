@@ -87,6 +87,8 @@ T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=
 
 [Connect setup](./operations/02_connect-setup.md) explains where each one comes from.
 
+To host shared artifacts too, run [your own page host](./operations/matter-share.md) and set `MATTER_SHARE_URL` to its address. Without it, links open from your computer or your own domain.
+
 ## Package the Mac app
 
 You need the Xcode Command Line Tools and Rust:
