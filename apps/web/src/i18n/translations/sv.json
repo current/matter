@@ -5924,6 +5924,27 @@
   "34b2fc1931b046b5": "Teckensnittet kunde inte avkodas.",
   "34b3a6036113bad9": "Visas först och får dina frågor som standard på den här datorn. En bot per dator.",
   "34b5ccf452e1dc18": "Använd det klassiska detaljkortet",
+  "381d3fc0c1cc7381": "Se vad den här omgången ändrade",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fil",
+        "other": [["count"], " filer"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " ny indata, ",
+    ["output"],
+    " utdata. ",
+    ["cached"],
+    " som lästs från cacheminnet räknas inte."
+  ],
+  "e6851caa55ea9304": [["input"], " indata, ", ["output"], " utdata"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
   "34bb5bc6948a02bf": [
     "Kunde inte läsa in aktivitet för ",
     [
@@ -10198,6 +10219,7 @@
   "5654e658c8e6145e": "Viktigt",
   "5655eaf95aa81b92": "Granska kopian",
   "565ad40c7a8f73db": "Användningsmätare",
+  "03a0fba4ba071078": "ändrade filer diff använda tokens tid sammanfattning",
   "565d6dfb9d21f3f0": "Läser in telefonsamtal…",
   "565e362437d7ca22": "Länka ett ärende",
   "5661952178e12a5b": "Färg",
@@ -13844,6 +13866,9 @@
   "74f5809cf881d8cd": "Bara rutan där du skriver promptar. Fast bredd fungerar bra här.",
   "74f662d8737f0f32": [["name"], " nådde dagens gräns för turer, så dess dator gick i viloläge."],
   "74f74c4fc61484e3": "Kan användas som ersättning",
+  "e2f428241c12f53a": "Visar under svaret vilka filer en slutförd omgång ändrade och hur många tokens den använde. Klicka på filerna för att se omgångens diff.",
+  "b844114f33955082": "Återställ ”Ändringar efter varje omgång” till standard",
+  "722da9d9164ed50c": "Ändringar efter varje omgång",
   "750861180b803c23": "Kunde inte verifiera Dokument på måldatorn. Kontrollera anslutningen och inställningarna för Skrivbordsappar. Låt en eventuell kopia vara pausad med behörigheterna avstängda.",
   "751a7c7e9d81ed38": "Skapa ett ärende",
   "75252e1ef2685e52": "Ge din bott ett namn och en roll. När botten har skapats går det inte att byta projekt.",

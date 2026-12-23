@@ -5956,6 +5956,28 @@
   "34b2fc1931b046b5": "No se pudo decodificar la fuente.",
   "34b3a6036113bad9": "Aparece primero y recibe tus preguntas por defecto en este ordenador. Un bot por ordenador.",
   "34b5ccf452e1dc18": "Usar la tarjeta de detalles clásica",
+  "381d3fc0c1cc7381": "Ver lo que cambió este turno",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 archivo",
+        "many": [["count"], " archivos"],
+        "other": [["count"], " archivos"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " de entrada nueva, ",
+    ["output"],
+    " de salida. No se cuentan ",
+    ["cached"],
+    " leídos de la caché."
+  ],
+  "e6851caa55ea9304": [["input"], " de entrada, ", ["output"], " de salida"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
   "34bb5bc6948a02bf": [
     "No se pudo cargar la actividad de la ",
     [
@@ -10293,6 +10315,7 @@
   "5654e658c8e6145e": "Importante",
   "5655eaf95aa81b92": "Revisar copia",
   "565ad40c7a8f73db": "Indicadores de uso",
+  "03a0fba4ba071078": "archivos cambiados diff tokens usados tiempo resumen",
   "565d6dfb9d21f3f0": "Cargando llamadas telefónicas…",
   "565e362437d7ca22": "Vincular una issue",
   "5661952178e12a5b": "Color",
@@ -13965,6 +13988,9 @@
     " alcanzó el límite de turnos de hoy, así que su ordenador entró en reposo."
   ],
   "74f74c4fc61484e3": "Se puede cambiar a",
+  "e2f428241c12f53a": "Muestra bajo la respuesta los archivos que cambió un turno finalizado y los tokens que usó. Haz clic en los archivos para ver el diff de ese turno.",
+  "b844114f33955082": "Restablecer «Cambios después de cada turno» al valor predeterminado",
+  "722da9d9164ed50c": "Cambios después de cada turno",
   "750861180b803c23": "No se pudo verificar la carpeta Documentos en el destino. Comprueba la conexión y los ajustes de Apps de escritorio. Mantén las copias en pausa con los permisos desactivados.",
   "751a7c7e9d81ed38": "Abrir una issue",
   "75252e1ef2685e52": "Dale un nombre y una función a tu bot. Una vez creado, no podrás cambiar su proyecto.",

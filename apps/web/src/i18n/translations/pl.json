@@ -6210,6 +6210,30 @@
   "34b2fc1931b046b5": "Nie udało się zdekodować czcionki.",
   "34b3a6036113bad9": "Wyświetlany jako pierwszy i domyślnie otrzymuje Twoje pytania na tym komputerze. Jeden bot na komputer.",
   "34b5ccf452e1dc18": "Użyj klasycznej karty szczegółów",
+  "381d3fc0c1cc7381": "Zobacz, co zmieniła ta tura",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 plik",
+        "few": [["count"], " pliki"],
+        "many": [["count"], " plików"],
+        "other": [["count"], " pliku"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    "Nowe wejście: ",
+    ["input"],
+    ", wyjście: ",
+    ["output"],
+    ". Nie wliczono odczytu z pamięci podręcznej: ",
+    ["cached"],
+    "."
+  ],
+  "e6851caa55ea9304": ["Wejście: ", ["input"], ", wyjście: ", ["output"]],
+  "c777dcec7fc957e8": ["Tokeny: ", ["tokens"]],
   "34bb5bc6948a02bf": [
     "Nie udało się wczytać aktywności ",
     [
@@ -10815,6 +10839,7 @@
   "5654e658c8e6145e": "Ważne",
   "5655eaf95aa81b92": "Sprawdź kopię",
   "565ad40c7a8f73db": "Mierniki wykorzystania",
+  "03a0fba4ba071078": "zmienione pliki diff użyte tokeny czas podsumowanie",
   "565d6dfb9d21f3f0": "Wczytywanie połączeń telefonicznych…",
   "565e362437d7ca22": "Powiąż zgłoszenie",
   "5661952178e12a5b": "Kolor",
@@ -14701,6 +14726,9 @@
     " osiągnął dzisiejszy limit tur, więc jego komputer został uśpiony."
   ],
   "74f74c4fc61484e3": "Można zmienić na",
+  "e2f428241c12f53a": "Pokazuje pod odpowiedzią pliki zmienione w zakończonej turze i zużyte tokeny. Kliknij pliki, aby zobaczyć diff tej tury.",
+  "b844114f33955082": "Przywróć domyślne ustawienie „Zmiany po każdej turze”",
+  "722da9d9164ed50c": "Zmiany po każdej turze",
   "750861180b803c23": "Nie udało się zweryfikować folderu Dokumenty na komputerze docelowym. Sprawdź jego połączenie i konfigurację aplikacji desktopowych. Pozostaw każdą kopię wstrzymaną i z wyłączonymi uprawnieniami.",
   "751a7c7e9d81ed38": "Utwórz zgłoszenie",
   "75252e1ef2685e52": "Nadaj botowi nazwę i przypisz mu rolę. Po utworzeniu bota nie będzie można zmienić jego projektu.",

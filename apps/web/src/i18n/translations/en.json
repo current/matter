@@ -5885,6 +5885,27 @@
   "34b2fc1931b046b5": "The font could not be decoded.",
   "34b3a6036113bad9": "Listed first and gets your questions by default on this computer. One bot per computer.",
   "34b5ccf452e1dc18": "Use the classic details card",
+  "381d3fc0c1cc7381": "See what this turn changed",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 file",
+        "other": [["count"], " files"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " new input, ",
+    ["output"],
+    " output. ",
+    ["cached"],
+    " read from cache is not counted."
+  ],
+  "e6851caa55ea9304": [["input"], " input, ", ["output"], " output"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
   "34bb5bc6948a02bf": [
     "Could not load ",
     [
@@ -10141,6 +10162,7 @@
   "5654e658c8e6145e": "Important",
   "5655eaf95aa81b92": "Review copy",
   "565ad40c7a8f73db": "Usage meters",
+  "03a0fba4ba071078": "files changed diff tokens used time summary",
   "565d6dfb9d21f3f0": "Loading Phone Calls…",
   "565e362437d7ca22": "Link an issue",
   "5661952178e12a5b": "Color",
@@ -13746,6 +13768,9 @@
   "74f5809cf881d8cd": "Only the box you write prompts in. Mono works well here.",
   "74f662d8737f0f32": [["name"], " reached today’s turn limit, so its computer went to sleep."],
   "74f74c4fc61484e3": "Can be switched to",
+  "e2f428241c12f53a": "Show the files a finished turn changed and the tokens it used under its reply. Click the files to see that turn's diff.",
+  "b844114f33955082": "Reset what changed after each turn to default",
+  "722da9d9164ed50c": "What changed after each turn",
   "750861180b803c23": "Couldn’t verify Documents on the destination. Check its connection and Desktop apps setup. Keep any copy paused with permissions off.",
   "751a7c7e9d81ed38": "File an issue",
   "75252e1ef2685e52": "Give your bot a name and a role. Its project is fixed once you create it.",

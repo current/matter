@@ -5943,6 +5943,28 @@
   "34b2fc1931b046b5": "Não foi possível decodificar a fonte.",
   "34b3a6036113bad9": "Aparece primeiro e recebe suas perguntas por padrão neste computador. Um bot por computador.",
   "34b5ccf452e1dc18": "Use o cartão de detalhes clássico",
+  "381d3fc0c1cc7381": "Ver o que este turno alterou",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 arquivo",
+        "many": [["count"], " arquivos"],
+        "other": [["count"], " arquivos"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " de entrada nova, ",
+    ["output"],
+    " de saída. ",
+    ["cached"],
+    " lidos do cache não são contados."
+  ],
+  "e6851caa55ea9304": [["input"], " de entrada, ", ["output"], " de saída"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
   "34bb5bc6948a02bf": [
     "Não foi possível carregar a atividade ",
     [
@@ -10253,6 +10275,7 @@
   "5654e658c8e6145e": "Importante",
   "5655eaf95aa81b92": "Revisar cópia",
   "565ad40c7a8f73db": "Medidores de uso",
+  "03a0fba4ba071078": "arquivos alterados diff tokens usados tempo resumo",
   "565d6dfb9d21f3f0": "Carregando chamadas telefônicas…",
   "565e362437d7ca22": "Vincular uma issue",
   "5661952178e12a5b": "Cor",
@@ -13929,6 +13952,9 @@
     " atingiu o limite de turnos de hoje, então o computador dele entrou em repouso."
   ],
   "74f74c4fc61484e3": "Pode ser trocado para",
+  "e2f428241c12f53a": "Mostra abaixo da resposta os arquivos que um turno concluído alterou e os tokens que ele usou. Clique nos arquivos para ver o diff desse turno.",
+  "b844114f33955082": "Redefinir “Alterações após cada turno” para o padrão",
+  "722da9d9164ed50c": "Alterações após cada turno",
   "750861180b803c23": "Não foi possível verificar a pasta Documentos no destino. Confira a conexão e a configuração dos apps de desktop. Mantenha as cópias pausadas e com as permissões desativadas.",
   "751a7c7e9d81ed38": "Abrir uma issue",
   "75252e1ef2685e52": "Dê um nome e uma função ao seu bot. Depois de criar o bot, você não poderá mudar o projeto dele.",

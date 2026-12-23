@@ -641,6 +641,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["send to top scroll anchor composer chat message"],
   },
   {
+    id: "matter-turn-summary",
+    title: msg("What changed after each turn"),
+    to: "/settings/chat",
+    searchTerms: [msg("files changed diff tokens used time summary")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

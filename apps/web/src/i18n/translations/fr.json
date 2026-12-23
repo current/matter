@@ -5974,6 +5974,28 @@
   "34b2fc1931b046b5": "Impossible de décoder la police.",
   "34b3a6036113bad9": "Affiché en premier et reçoit vos questions par défaut sur cet ordinateur. Un bot par ordinateur.",
   "34b5ccf452e1dc18": "Utiliser la carte de détails classique",
+  "381d3fc0c1cc7381": "Voir ce que ce tour a modifié",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fichier",
+        "many": [["count"], " fichiers"],
+        "other": [["count"], " fichiers"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " en nouvelle entrée, ",
+    ["output"],
+    " en sortie. ",
+    ["cached"],
+    " lus dans le cache ne sont pas comptés."
+  ],
+  "e6851caa55ea9304": [["input"], " en entrée, ", ["output"], " en sortie"],
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
   "34bb5bc6948a02bf": [
     "Impossible de charger l’activité de la ",
     [
@@ -10315,6 +10337,7 @@
   "5654e658c8e6145e": "Important",
   "5655eaf95aa81b92": "Vérifier la copie",
   "565ad40c7a8f73db": "Jauges d’utilisation",
+  "03a0fba4ba071078": "fichiers modifiés diff tokens utilisés durée résumé",
   "565d6dfb9d21f3f0": "Chargement des appels téléphoniques…",
   "565e362437d7ca22": "Associer un ticket",
   "5661952178e12a5b": "Couleur",
@@ -13997,6 +14020,9 @@
     " a atteint la limite de tours du jour, son ordinateur s’est donc mis en veille."
   ],
   "74f74c4fc61484e3": "Peut être remplacé par",
+  "e2f428241c12f53a": "Affiche sous la réponse les fichiers modifiés par un tour terminé et les tokens utilisés. Cliquez sur les fichiers pour voir le diff de ce tour.",
+  "b844114f33955082": "Réinitialiser « Modifications après chaque tour » par défaut",
+  "722da9d9164ed50c": "Modifications après chaque tour",
   "750861180b803c23": "Impossible de vérifier le dossier Documents sur l’ordinateur de destination. Vérifiez sa connexion et la configuration des applications de bureau. Laissez toute copie en pause, avec les autorisations désactivées.",
   "751a7c7e9d81ed38": "Ouvrir un ticket",
   "75252e1ef2685e52": "Donnez un nom et un rôle à votre bot. Vous ne pourrez plus changer son projet après sa création.",

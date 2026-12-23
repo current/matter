@@ -5942,6 +5942,27 @@
   "34b2fc1931b046b5": "Die Schriftart konnte nicht decodiert werden.",
   "34b3a6036113bad9": "Steht zuerst in der Liste und bekommt auf diesem Computer standardmäßig deine Fragen. Ein Bot pro Computer.",
   "34b5ccf452e1dc18": "Klassische Detailkarte verwenden",
+  "381d3fc0c1cc7381": "Änderungen dieser Runde ansehen",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Datei",
+        "other": [["count"], " Dateien"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    ["input"],
+    " neue Eingabe, ",
+    ["output"],
+    " Ausgabe. ",
+    ["cached"],
+    " aus dem Cache nicht mitgezählt."
+  ],
+  "e6851caa55ea9304": [["input"], " Eingabe, ", ["output"], " Ausgabe"],
+  "c777dcec7fc957e8": [["tokens"], " Tokens"],
   "34bb5bc6948a02bf": [
     "Aktivität für ",
     [
@@ -10280,6 +10301,7 @@
   "5654e658c8e6145e": "Wichtig",
   "5655eaf95aa81b92": "Kopie prüfen",
   "565ad40c7a8f73db": "Nutzungsanzeigen",
+  "03a0fba4ba071078": "dateien geändert diff tokens verbraucht zeit zusammenfassung",
   "565d6dfb9d21f3f0": "Telefonanrufe werden geladen…",
   "565e362437d7ca22": "Ein Issue verknüpfen",
   "5661952178e12a5b": "Farbe",
@@ -13955,6 +13977,9 @@
     " hat das heutige Zuglimit erreicht, deshalb ist sein Computer im Ruhezustand."
   ],
   "74f74c4fc61484e3": "Als Ersatz verfügbar",
+  "e2f428241c12f53a": "Zeigt unter der Antwort, welche Dateien eine abgeschlossene Runde geändert und wie viele Tokens sie verbraucht hat. Klicke auf die Dateien, um den Diff dieser Runde zu sehen.",
+  "b844114f33955082": "„Änderungen nach jeder Runde“ auf Standard zurücksetzen",
+  "722da9d9164ed50c": "Änderungen nach jeder Runde",
   "750861180b803c23": "„Dokumente“ konnte auf dem Zielcomputer nicht überprüft werden. Prüfe dort die Verbindung und die Einrichtung der Desktop-Apps. Lass vorhandene Kopien pausiert und ihre Berechtigungen deaktiviert.",
   "751a7c7e9d81ed38": "Ein Issue erstellen",
   "75252e1ef2685e52": "Gib deinem Bot einen Namen und eine Rolle. Nach dem Erstellen kannst du sein Projekt nicht mehr ändern.",
