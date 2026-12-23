@@ -1,5 +1,6 @@
 import type { MatterChatArtifact, MatterChatArtifactDetail } from "@t3tools/contracts";
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";
 import { useGT } from "gt-react";
 import { ChevronLeftIcon, DownloadIcon, Trash2Icon, XIcon } from "lucide-react";
@@ -353,6 +354,12 @@ export default function ChatArtifactStudio({
             <MatterArtifactPreview
               kind={current.kind}
               content={current.content}
+              id={current.id}
+              chat={
+                workspace.environmentId
+                  ? { threadRef: scopeThreadRef(workspace.environmentId, current.threadId) }
+                  : undefined
+              }
               onHold={(hold) => setRunning(hold ? current : null)}
               newer={
                 running && latest && latest.version > running.version

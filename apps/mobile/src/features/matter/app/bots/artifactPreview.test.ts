@@ -4,6 +4,7 @@ import {
   allowArtifactDocument,
   prepareArtifactPreview,
   prepareUiArtifactPreview,
+  readArtifactPagePost,
 } from "./artifactPreview";
 
 function openFrame(kind: "html" | "react", content: string) {
@@ -55,6 +56,22 @@ it("grants only the reader's fixed controls to supported JSX", async () => {
   expect(preview.html.match(/&lt;script&gt;/g)).toHaveLength(1);
   expect(preview.html).toContain("data-op=&quot;+1&quot;");
   expect(preview.html).not.toMatch(/run\(\)|onClick|ReactNativeWebView/);
+});
+
+it("relays only the page's own frame to an app that keeps its answers", () => {
+  const page = '<label><input type="checkbox"> Pack</label><p data-answer>Yes</p>';
+  const preview = prepareArtifactPreview("html", page, { "pick:Pack": "true" });
+  if (typeof preview === "string") throw new Error(preview);
+  expect(preview).toMatchObject({ javaScriptEnabled: true, remembers: true, answer: true });
+  expect(preview.html.match(/<script/g)).toHaveLength(1);
+  expect(preview.html).toContain('event.source === document.querySelector("iframe").contentWindow');
+  expect(preview.html.match(/script-src '[^']+' '[^']+'/g)).toHaveLength(1);
+  expect(readArtifactPagePost('{"t":"matter:page","v":{"pick:Pack":"true"},"a":"Yes"}')).toEqual({
+    values: { "pick:Pack": "true" },
+    answer: "Yes",
+  });
+  expect(readArtifactPagePost('{"t":"matter:page","v":{},"send":true}')).toBeNull();
+  expect(readArtifactPagePost("{")).toBeNull();
 });
 
 it("falls back to source for unsupported apps and script-only pages", () => {

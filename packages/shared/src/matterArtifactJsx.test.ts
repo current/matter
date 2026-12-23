@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { buildArtifactDocument, buildReaderArtifactDocument } from "./matterArtifactDocument.ts";
 import { artifactControls, artifactJsx } from "./matterArtifactJsx.ts";
+import { readArtifactPageMessage } from "./matterArtifactPage.ts";
 
 const report = `
   const staff = [{name:'Ada',team:'Design'}, {name:'<i title="{run()}">$&</i>',team:'Ops'}];
@@ -130,4 +131,49 @@ it("plays inline sound and video with controls, and says so in words when it can
     expect(build("react", row(2_000))?.srcDoc.match(/<img src="data:/g)).toHaveLength(100);
     expect(build("react", row(200_000))).toBeNull();
   }
+});
+
+it("watches fields and one answer block only for an app that asked, with saved values as inert data", () => {
+  const page = `<h1>Trip</h1><input name="q"><p data-answer onclick="run()">Yes</p><p data-answer>No</p>`;
+  const values = { "text:q": "</script><script>run()</script>" };
+  const watched = buildArtifactDocument("html", page, { values })!;
+  expect(watched).toMatchObject({ sandbox: "allow-scripts", remembers: true, answer: true });
+  expect(watched.srcDoc.match(/<p data-answer="">/g)).toHaveLength(1);
+  expect(watched.srcDoc).toContain(
+    '{"text:q":"\\u003c/script>\\u003cscript>run()\\u003c/script>"}',
+  );
+  expect(watched.srcDoc).not.toMatch(/<script>run|onclick/);
+  expect(buildArtifactDocument("html", page)).toMatchObject({ sandbox: "", answer: false });
+  expect(buildReaderArtifactDocument("html", page, { page: {} })).toMatchObject({
+    remembers: false,
+    answer: true,
+  });
+  expect(buildReaderArtifactDocument("html", "<input>", { page: {} })?.sandbox).toBe("");
+});
+
+it("takes only small, plain messages from a page", () => {
+  const read = (more: object) => readArtifactPageMessage({ t: "matter:page", v: {}, ...more });
+  expect(read({ v: { "pick:Pack": "true" }, a: "[x] Pack\u202e\u0000\u{e0041}\n" })).toEqual({
+    values: { "pick:Pack": "true" },
+    answer: "[x] Pack\n",
+  });
+  for (const forged of [
+    null,
+    "matter:page",
+    { t: "matter:s", v: {} },
+    { t: "matter:page", v: [] },
+    { t: "matter:page", v: { a: 1 } },
+    { t: "matter:page", v: { a: { b: "c" } } },
+    { t: "matter:page", v: {}, a: 1 },
+    { t: "matter:page", v: {}, send: true },
+    { t: "matter:page", v: {}, a: "a".repeat(30_001) },
+    { t: "matter:page", v: { a: "a".repeat(8_193) } },
+    { t: "matter:page", v: { ["a".repeat(201)]: "a" } },
+    { t: "matter:page", v: Object.fromEntries(Array.from({ length: 513 }, (_, i) => [i, ""])) },
+    {
+      t: "matter:page",
+      v: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i, "a".repeat(8_000)])),
+    },
+  ])
+    expect(readArtifactPageMessage(forged)).toBeNull();
 });

@@ -5,6 +5,7 @@ import {
   buildReaderArtifactDocument,
 } from "@t3tools/shared/matterArtifactDocument";
 import { foldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
+import { ARTIFACT_ANSWER_HIDDEN, ARTIFACT_ANSWER_MAX } from "@t3tools/shared/matterArtifactPage";
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMark";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -123,6 +124,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 -apple-sys
 .ribbon nav{display:flex;align-items:center;gap:2px;flex:none}
 .ribbon a,.ribbon button{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:500 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background .12s ease,color .12s ease}
 .ribbon a:hover,.ribbon button:hover,.ribbon button[aria-pressed="true"]{background:var(--hover);color:var(--ink)}
+.ribbon button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body.is-preview{overflow:hidden;height:100dvh}
 body.is-preview .ribbon{position:fixed;top:0;left:0;right:0;z-index:10;transition:transform .22s cubic-bezier(.32,.72,0,1),opacity .18s ease}
@@ -162,12 +164,12 @@ textarea{position:fixed;top:0;left:-9999px}
 `;
 
 const copyScript = `
-const button = document.querySelector('[data-copy]');
+const copyFrom = (button, read) => {
 let reset;
+const label = button.querySelector('span');
+const name = label.textContent;
 button.addEventListener('click', async () => {
-  const data = document.querySelector('a[download]').href.split(',')[1];
-  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
-  const source = new TextDecoder('utf-8', {ignoreBOM:true}).decode(bytes);
+  const source = read();
   let copied = false;
   try {
     await navigator.clipboard.writeText(source);
@@ -182,10 +184,15 @@ button.addEventListener('click', async () => {
     field.remove();
     button.focus();
   }
-  const label = button.querySelector('span');
   label.textContent = copied ? 'Copied' : 'Copy failed';
   clearTimeout(reset);
-  reset = setTimeout(() => { label.textContent = 'Copy'; }, 2200);
+  reset = setTimeout(() => { label.textContent = name; }, 2200);
+});
+};
+copyFrom(document.querySelector('[data-copy]'), () => {
+  const data = document.querySelector('a[download]').href.split(',')[1];
+  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  return new TextDecoder('utf-8', {ignoreBOM:true}).decode(bytes);
 });
 `;
 
@@ -196,11 +203,19 @@ const toggle = document.querySelector('[data-toggle]');
 const stage = document.getElementById('stage');
 const frame = document.getElementById('frame');
 const source = document.getElementById('source');
+const copyAnswer = document.querySelector('[data-copy-answer]');
 let scrolled = false;
+let answer = '';
+if (copyAnswer) copyFrom(copyAnswer, () => answer);
 window.addEventListener('message', (event) => {
   if (event.source !== frame.contentWindow) return;
   const data = event.data;
-  if (!data || data.t !== 'matter:s' || typeof data.s !== 'boolean') return;
+  if (copyAnswer && data?.t === 'matter:page' && typeof data.a === 'string' && data.a.length <= ${ARTIFACT_ANSWER_MAX}) {
+    answer = data.a.replaceAll(${ARTIFACT_ANSWER_HIDDEN}, '');
+    copyAnswer.disabled = !answer;
+  }
+  // The button that copies the answer stays in reach however far the page is scrolled.
+  if (copyAnswer || !data || data.t !== 'matter:s' || typeof data.s !== 'boolean') return;
   scrolled = data.s;
   if (!source.hidden) return;
   document.body.classList.toggle('scrolled', scrolled);
@@ -223,7 +238,7 @@ const brackets = icon("m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16");
 function preparePreview({ kind, content }: Revision) {
   if (kind === "doc" || kind === "ui") return null;
   try {
-    return buildReaderArtifactDocument(kind, content, { bridge: bridgeScript });
+    return buildReaderArtifactDocument(kind, content, { bridge: bridgeScript, page: {} });
   } catch {
     return null;
   }
@@ -291,7 +306,7 @@ export const renderReaderPage = Effect.gen(function* () {
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>${title} · Matter</title><style>${styles}</style>${uiSpec ? `<style>${uiShareStyles}</style>` : ""}</head>
 <body${preview ? ' class="is-preview"' : ""}><header class="ribbon"><div class="brand" title="${meta}"><svg aria-hidden="true" width="14" height="16" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg><span class="wordmark">Matter</span><span class="sep" aria-hidden="true">/</span><span class="title" dir="auto">${title}</span></div>
-<nav aria-label="Artifact actions">${preview || uiSpec ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}<button type="button" data-copy>${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
+<nav aria-label="Artifact actions">${preview || uiSpec ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}${preview?.answer ? `<button type="button" data-copy-answer disabled>${icon("M4 12l5 5L20 6")}<span role="status">Copy answer</span></button>` : ""}<button type="button" data-copy>${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
 <a download="${filename} v${version}.${suffix}" href="data:text/plain;charset=utf-8;base64,${data}">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}<span>Download</span></a></nav></header>
 ${body}
 <script>${copyScript}</script>${preview ? `<script>${previewScript}</script>` : ""}${uiSpec ? `<script>${uiShareScript}</script>` : ""}</body></html>`;

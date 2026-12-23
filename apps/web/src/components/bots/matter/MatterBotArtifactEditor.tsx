@@ -834,6 +834,12 @@ export function MatterBotArtifactEditor({
                     key={JSON.stringify([id, shown?.version])}
                     kind={kind}
                     content={content}
+                    id={id ?? undefined}
+                    chat={
+                      owner
+                        ? { threadRef: owner.threadRef, onAdded: owner.returnToChat }
+                        : undefined
+                    }
                   />
                 )}
               </div>
