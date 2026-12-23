@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
+  GuestShareId,
   MessageId,
   NodeId,
   type OrchestrationV2Run,
@@ -145,6 +146,17 @@ it.effect("cancels active work without reviving a run while disposing delegated 
     const taskId = NodeId.make("task:delete-plan");
     const projection: OrchestrationV2ThreadProjection = {
       ...base,
+      thread: {
+        ...base.thread,
+        guestShare: {
+          id: GuestShareId.make("share:delete-plan"),
+          host: "env.t3.test",
+          createdAt: "2026-09-01T00:00:00.000Z",
+          expiresAt: null,
+          guestName: null,
+          messages: [],
+        },
+      },
       runs: base.runs.map((run) =>
         run.id === parentRun.id
           ? {
@@ -193,6 +205,7 @@ it.effect("cancels active work without reviving a run while disposing delegated 
     });
     const deleted = plan.events.reduce(applyToProjection, projection);
     assert.deepEqual(deleted.thread.deletedAt, deletedAt);
+    assert.isNull(deleted.thread.guestShare);
     assert.equal(deleted.thread.worktreePath, "/workspace/feature");
     assert.isNull(projection.thread.deletedAt);
     for (const run of deleted.runs) {

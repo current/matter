@@ -2,6 +2,7 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  isGuestShareExpired,
   MatterChatArtifactCreateRequest,
   MatterChatArtifactUpdateRequest,
   MatterChatArtifactShareRequest,
@@ -10,6 +11,7 @@ import {
   type MatterChatArtifactShare,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -29,6 +31,7 @@ import {
   readQuery,
 } from "../../bots/matterHttp.ts";
 import { PreviewBrowser } from "../../preview/PreviewBrowser.ts";
+import { ProjectionStoreV2 } from "../../orchestration-v2/ProjectionStore.ts";
 import { readerResponse } from "../bots/artifacts/artifactReader.ts";
 import { printArtifactPdf } from "../bots/artifacts/artifactPdfFile.ts";
 import type { MatterBotError } from "../bots/MatterBotStore.ts";
@@ -37,6 +40,7 @@ import * as Shares from "./MatterChatArtifactShares.ts";
 import { makeShareUrls, makeShareOrigin } from "./shareUrls.ts";
 
 const base = "/api/mattr/threads/:threadId/artifacts";
+const shareSummary = "/api/mattr/threads/:threadId/share-summary";
 const item = `${base}/:artifactId` as const;
 const share = `${item}/share` as const;
 const isThreadId = Schema.is(ThreadId);
@@ -136,6 +140,7 @@ export const layer = Layer.unwrap(
       return { ...s, ...(yield* shareUrls(path, s.slug)) };
     });
     const browser = yield* PreviewBrowser;
+    const projections = yield* Effect.serviceOption(ProjectionStoreV2);
     const serve = yield* publicReader;
     const route = <R>(
       method: "GET" | "POST" | "PATCH" | "DELETE",
@@ -186,6 +191,24 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const slug = decodeSlug((yield* HttpRouter.params).slug);
           return Option.isSome(slug) ? yield* serve(slug.value, true) : unavailable;
+        }),
+      ),
+      route("GET", shareSummary, (t) =>
+        Effect.gen(function* () {
+          const artifactLinks = yield* shares.countActiveForThread(t);
+          const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+          const guestLink = Option.isSome(projections)
+            ? yield* projections.value.getThreadRecords(ThreadId.make(t), []).pipe(
+                Effect.map(
+                  ({ thread }) =>
+                    thread.deletedAt === null &&
+                    thread.guestShare != null &&
+                    !isGuestShareExpired(thread.guestShare, nowMs),
+                ),
+                Effect.orElseSucceed(() => false),
+              )
+            : false;
+          return json({ artifactLinks, guestLink });
         }),
       ),
       route("GET", base, (t) =>

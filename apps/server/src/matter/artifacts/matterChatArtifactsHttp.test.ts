@@ -154,6 +154,11 @@ it.effect("isolates threads and PDF revisions while updating active links until 
     ).toBe(403);
     const share = yield* link(yield* request(path + "/share", "POST", { expectedVersion: 1 }));
     expect(share.url).toBe(domain + "/a/t/" + share.token);
+    const summary = yield* request("/api/mattr/threads/alpha/share-summary");
+    expect(yield* Effect.promise(() => summary.json())).toEqual({
+      artifactLinks: 1,
+      guestLink: false,
+    });
     const status = yield* request(path + "/share");
     expect(yield* Effect.promise(() => status.json())).toEqual({ share });
     expect((yield* artifact(yield* request(path, "PATCH", edit))).version).toBe(2);

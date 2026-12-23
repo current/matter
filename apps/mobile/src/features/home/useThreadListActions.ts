@@ -5,11 +5,18 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  EMPTY_THREAD_SHARE_SUMMARY,
+  parseThreadShareSummary,
+  threadShareSummaryPath,
+  type ThreadShareSummary,
+} from "@t3tools/shared/matterArtifactLinks";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";
 import { useRef } from "react";
 
+import { matterBotsRequest } from "../matter/app/api/matterBots";
 import { withThreadDismissal } from "./thread-dismissal";
 import * as Dialog from "../../components/ui/Dialog";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -249,6 +256,36 @@ function useThreadActionExecutor(
   return executeAction;
 }
 
+async function fetchMobileThreadShareSummary(
+  thread: EnvironmentThreadShell,
+): Promise<ThreadShareSummary> {
+  try {
+    const response = await matterBotsRequest<unknown>(thread.environmentId, {
+      method: "GET",
+      path: threadShareSummaryPath(thread.id),
+      timeoutMs: 1500,
+    });
+    return parseThreadShareSummary(response);
+  } catch {
+    return EMPTY_THREAD_SHARE_SUMMARY;
+  }
+}
+
+function mobileDeleteLinksWarning(summary: ThreadShareSummary, m: M): string | null {
+  if (summary.guestLink && summary.artifactLinks > 0) {
+    return summary.artifactLinks === 1
+      ? m(msg("This also revokes its guest link and shared artifact link."))
+      : m(msg("This also revokes its guest link and shared artifact links."));
+  }
+  if (summary.guestLink) return m(msg("This also revokes its guest link."));
+  if (summary.artifactLinks > 0) {
+    return summary.artifactLinks === 1
+      ? m(msg("This also revokes its shared artifact link."))
+      : m(msg("This also revokes its shared artifact links."));
+  }
+  return null;
+}
+
 // Hookless use* functions skip compilation, leaving their returned handlers unstable.
 function confirmThreadDeletion(
   m: M,
@@ -256,19 +293,25 @@ function confirmThreadDeletion(
   thread: EnvironmentThreadShell,
 ) {
   if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, "delete"))) return;
-  const title = m(msg("Delete thread?"));
-  const message = m(
-    msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
-  );
-  Dialog.confirm({
-    title,
-    message,
-    confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-    destructive: true,
-    onConfirm: () => {
-      void executeAction("delete", thread);
-    },
-  });
+  void (async () => {
+    const title = m(msg("Delete thread?"));
+    const linksWarning = mobileDeleteLinksWarning(await fetchMobileThreadShareSummary(thread), m);
+    const message = [
+      m(
+        msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
+      ),
+      ...(linksWarning ? [linksWarning] : []),
+    ].join("\n\n");
+    Dialog.confirm({
+      title,
+      message,
+      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
+      destructive: true,
+      onConfirm: () => {
+        void executeAction("delete", thread);
+      },
+    });
+  })();
 }
 
 export function useThreadListActions(): {

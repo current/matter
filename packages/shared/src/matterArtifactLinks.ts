@@ -67,6 +67,33 @@ function isValidArtifactSharePath(path: string, slug?: string): boolean {
  * canonical `url` (including custom share domains) when valid and public, and falling back to
  * `customDomain` or the verified host `origin` for older servers.
  */
+export interface ThreadShareSummary {
+  readonly artifactLinks: number;
+  readonly guestLink: boolean;
+}
+
+export const EMPTY_THREAD_SHARE_SUMMARY: ThreadShareSummary = {
+  artifactLinks: 0,
+  guestLink: false,
+};
+
+export function threadShareSummaryPath(threadId: string): string {
+  return `/api/mattr/threads/${encodeURIComponent(threadId)}/share-summary`;
+}
+
+export function parseThreadShareSummary(raw: unknown): ThreadShareSummary {
+  if (typeof raw !== "object" || raw === null) return EMPTY_THREAD_SHARE_SUMMARY;
+  const candidate = raw as { readonly artifactLinks?: unknown; readonly guestLink?: unknown };
+  const artifactLinks =
+    typeof candidate.artifactLinks === "number" &&
+    Number.isInteger(candidate.artifactLinks) &&
+    candidate.artifactLinks > 0
+      ? candidate.artifactLinks
+      : 0;
+  const guestLink = candidate.guestLink === true;
+  return { artifactLinks, guestLink };
+}
+
 export function resolveCanonicalArtifactShareUrl(input: {
   readonly url?: string | null | undefined;
   readonly path?: string | null | undefined;

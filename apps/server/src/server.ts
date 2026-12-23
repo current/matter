@@ -1070,7 +1070,9 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(ChatShares.layer),
       Layer.provide(AddonConfig.layer),
     ),
-    ChatArtifactsHttp.layer.pipe(Layer.provide(AddonConfig.layer)),
+    ChatArtifactsHttp.layer.pipe(
+      Layer.provide(Layer.mergeAll(AddonConfig.layer, ProjectionStoreV2.layer)),
+    ),
     Ws.layer.pipe(
       Layer.provide(MatterComposerPredictions.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
     ),
@@ -1571,6 +1573,7 @@ const layerMakeServer = Layer.unwrap(
     const layerServerApplication = Layer.mergeAll(
       // Discard unused forks before runtime shutdown closes the provider connections.
       layerBackgroundCompactionWorker,
+      ChatShares.layerThreadDeletionRevocation.pipe(Layer.provide(AddonConfig.layer)),
       layerRoutes,
       layerHttpListening,
       layerDesktopReadySignal,

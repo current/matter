@@ -177,6 +177,10 @@ import {
   useEnvironmentsWithScope,
 } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import {
+  fetchThreadShareSummary,
+  threadDeleteLinksWarning,
+} from "./artifacts/threadDeleteShareWarning";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -3599,11 +3603,16 @@ function ClassicSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
           }
           case "delete": {
             if (confirmThreadDelete) {
+              const linksWarning = threadDeleteLinksWarning(
+                await fetchThreadShareSummary(threadRef.environmentId, threadRef.threadId),
+                messages,
+              );
               const confirmed = await settlePromise(() =>
                 api.dialogs.confirm(
                   [
                     gt`Delete thread "${{ title: thread.title }}"?`,
                     gt`This permanently clears conversation history for this thread.`,
+                    ...(linksWarning ? [linksWarning] : []),
                   ].join("\n"),
                   { variant: "destructive" },
                 ),

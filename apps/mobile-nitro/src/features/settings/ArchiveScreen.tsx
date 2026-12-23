@@ -28,6 +28,10 @@ import { Fragment, useEffect, useState } from "react";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
+import {
+  fetchNitroThreadShareSummary,
+  nitroDeleteLinksWarning,
+} from "../home/threadListActions.ts";
 
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
@@ -178,11 +182,15 @@ async function runThreadAction(
 }
 
 async function confirmDelete(thread: EnvironmentThreadShell): Promise<boolean> {
+  const linksWarning = nitroDeleteLinksWarning(await fetchNitroThreadShareSummary(thread));
   const confirmed = await confirmAlert({
     title: mNow(msg("Delete thread?")),
-    message: mNow(
-      msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
-    ),
+    message: [
+      mNow(
+        msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
+      ),
+      ...(linksWarning ? [linksWarning] : []),
+    ].join("\n\n"),
     confirmTitle: mNow(msg({ context: "verb, confirms deleting a thread" })`Delete`),
     destructive: true,
   });

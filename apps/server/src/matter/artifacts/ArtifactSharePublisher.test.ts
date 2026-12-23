@@ -354,3 +354,38 @@ it.effect(
       expect(published?.body.csp).toContain("style-src 'sha256-");
     }).pipe(Effect.provide(services)),
 );
+
+it.effect(
+  "revokes and unpublishes remote and local chat artifact shares for a deleted thread",
+  () =>
+    Effect.gen(function* () {
+      const { calls } = yield* endpoint;
+      const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+      const shares = yield* ChatShares.MatterChatArtifactShares;
+
+      const firstDoc = yield* artifacts.create("thread-delete", first);
+      const secondDoc = yield* artifacts.create("thread-delete", { ...first, title: "Second" });
+      const otherDoc = yield* artifacts.create("thread-keep", first);
+
+      const slugShare = yield* shares.create("thread-delete", firstDoc.id, {
+        expectedVersion: 1,
+        slug: "gone-doc",
+      });
+      const tokenShare = yield* shares.create("thread-delete", secondDoc.id, {
+        expectedVersion: 1,
+      });
+      yield* shares.create("thread-keep", otherDoc.id, { expectedVersion: 1, slug: "kept-doc" });
+
+      expect(yield* shares.countActiveForThread("thread-delete")).toBe(2);
+      yield* shares.revokeForThread("thread-delete");
+
+      expect(yield* shares.countActiveForThread("thread-delete")).toBe(0);
+      expect(yield* shares.countActiveForThread("thread-keep")).toBe(1);
+      expect(yield* shares.status("thread-delete", firstDoc.id)).toBeNull();
+      expect(yield* shares.status("thread-delete", secondDoc.id)).toBeNull();
+      expect(calls().at(-1)).toMatchObject({
+        method: "DELETE",
+        body: { keys: expect.arrayContaining([`slug/${slugShare.slug}`, `t/${tokenShare.token}`]) },
+      });
+    }).pipe(Effect.provide(services)),
+);

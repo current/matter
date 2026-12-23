@@ -4,9 +4,11 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { base64UrlEncode } from "../../auth/utils.ts";
+import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import * as Bots from "../bots/artifacts/MatterBotArtifactShares.ts";
 import * as Artifacts from "./MatterChatArtifacts.ts";
 import { failure, isUniqueConstraint, storage } from "./MatterChatArtifacts.ts";
@@ -84,6 +86,42 @@ const make = Effect.gen(function* () {
       Effect.mapError(storage),
     );
   }, publisher.serialize);
+  const countActiveForThread = Effect.fn("MatterChatArtifactShares.countActiveForThread")(
+    function* (threadId: string) {
+      const [row] = yield* sql<{ count: number }>`
+        SELECT COUNT(*) AS count
+        FROM matter_chat_artifact_shares s
+        JOIN matter_chat_artifacts a ON a.id = s.artifact_id
+        WHERE a.thread_id = ${threadId}
+          AND a.trashed_at IS NULL
+          AND (s.expires_at IS NULL OR s.expires_at > ${yield* now})`.pipe(
+        Effect.mapError(storage),
+      );
+      return row?.count ?? 0;
+    },
+  );
+  const revokeForThread = Effect.fn("MatterChatArtifactShares.revokeForThread")(function* (
+    threadId: string,
+  ) {
+    const rows = yield* sql<{ slug: string | null; token: string }>`
+      SELECT s.slug, s.token
+      FROM matter_chat_artifact_shares s
+      JOIN matter_chat_artifacts a ON a.id = s.artifact_id
+      WHERE a.thread_id = ${threadId}`.pipe(Effect.mapError(storage));
+    if (rows.length === 0) return;
+    yield* publisher.unpublish(rows.map((row) => Publisher.chatKey(row))).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("Failed to unpublish artifact shares for deleted thread", {
+          threadId,
+          cause,
+        }),
+      ),
+    );
+    yield* sql`DELETE FROM matter_chat_artifact_shares
+      WHERE artifact_id IN (SELECT id FROM matter_chat_artifacts WHERE thread_id = ${threadId})`.pipe(
+      Effect.mapError(storage),
+    );
+  }, publisher.serialize);
   const resolve = Effect.fn("MatterChatArtifactShares.resolve")(function* (
     key: string,
     bySlug: boolean,
@@ -100,7 +138,7 @@ const make = Effect.gen(function* () {
     if (row) return { ...row, followLatest: row.followLatest === 1 };
     return yield* bots.resolve(key, bySlug);
   });
-  return { status, create, refresh, revoke, resolve };
+  return { status, create, refresh, revoke, countActiveForThread, revokeForThread, resolve };
 });
 export class MatterChatArtifactShares extends Context.Service<
   MatterChatArtifactShares,
@@ -109,3 +147,21 @@ export class MatterChatArtifactShares extends Context.Service<
 export const layer = Layer.effect(MatterChatArtifactShares, make).pipe(
   Layer.provide([Artifacts.layer, Bots.layer]),
 );
+export const layerThreadDeletionRevocation = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const orchestrator = yield* OrchestratorV2;
+    const shares = yield* MatterChatArtifactShares;
+    yield* Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+      event.type === "thread.deleted"
+        ? shares.revokeForThread(event.threadId).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Failed to revoke artifact shares for deleted thread", {
+                threadId: event.threadId,
+                cause,
+              }),
+            ),
+          )
+        : Effect.void,
+    ).pipe(Effect.forkScoped);
+  }),
+).pipe(Layer.provide(layer));

@@ -13,11 +13,19 @@ import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/th
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  EMPTY_THREAD_SHARE_SUMMARY,
+  parseThreadShareSummary,
+  threadShareSummaryPath,
+  type ThreadShareSummary,
+} from "@t3tools/shared/matterArtifactLinks";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";
+import { platformFetch } from "../../platform/globals.ts";
 import { readPreferences } from "../../state/preferences.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -346,14 +354,56 @@ export function archiveThread(thread: Thread) {
   return executeAction("archive", liveThread(thread));
 }
 
+export async function fetchNitroThreadShareSummary(thread: Thread): Promise<ThreadShareSummary> {
+  const prepared = Option.getOrNull(
+    appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(thread.environmentId)),
+  );
+  if (!prepared || !prepared.httpBaseUrl) return EMPTY_THREAD_SHARE_SUMMARY;
+  const auth = prepared.httpAuthorization;
+  if (auth?._tag === "Dpop") return EMPTY_THREAD_SHARE_SUMMARY;
+  const baseUrl = prepared.httpBaseUrl.replace(/\/+$/, "");
+  const headers: Record<string, string> =
+    auth?._tag === "Bearer" ? { authorization: `Bearer ${auth.token}` } : {};
+  try {
+    const response = await platformFetch(`${baseUrl}${threadShareSummaryPath(thread.id)}`, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!response.ok) return EMPTY_THREAD_SHARE_SUMMARY;
+    return parseThreadShareSummary(await response.json());
+  } catch {
+    return EMPTY_THREAD_SHARE_SUMMARY;
+  }
+}
+
+export function nitroDeleteLinksWarning(summary: ThreadShareSummary): string | null {
+  if (summary.guestLink && summary.artifactLinks > 0) {
+    return summary.artifactLinks === 1
+      ? m(msg("This also revokes its guest link and shared artifact link."))
+      : m(msg("This also revokes its guest link and shared artifact links."));
+  }
+  if (summary.guestLink) return m(msg("This also revokes its guest link."));
+  if (summary.artifactLinks > 0) {
+    return summary.artifactLinks === 1
+      ? m(msg("This also revokes its shared artifact link."))
+      : m(msg("This also revokes its shared artifact links."));
+  }
+  return null;
+}
+
 export async function confirmDeleteThread(thread: Thread) {
   const live = liveThread(thread);
   if (!checkPermission(live, m(ACTION_FAILURE_TITLES.delete))) return false;
+  const linksWarning = nitroDeleteLinksWarning(await fetchNitroThreadShareSummary(live));
   const confirmed = await confirm({
     title: m(msg("Delete thread?")),
-    message: m(
-      msg`“${{ title: live.title }}” will be permanently deleted, including its terminal history.`,
-    ),
+    message: [
+      m(
+        msg`“${{ title: live.title }}” will be permanently deleted, including its terminal history.`,
+      ),
+      ...(linksWarning ? [linksWarning] : []),
+    ].join("\n\n"),
     confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
     destructive: true,
   });
