@@ -5,15 +5,110 @@ https://github.com/vercel-labs/json-render.
 Copyright Vercel, Inc. Licensed under the Apache License, Version 2.0,
 reproduced below.
 
-Matter bot chat cards
+Matter bot chat cards, avatars, prompts, and macOS app adapters
 
-Portions of the web and mobile card layouts, interactions, styles, and product
+Portions of the web and mobile card layouts, interactions, styles, bot mascot
+avatars, system prompt instructions, macOS app adapters, and product
 illustrations are adapted from Rakazo, https://github.com/elie222/rakazo
 (revision 15cbcba8e7b7640b249e4b9971595d16918bf4c6).
 Copyright 2026 Rakazo contributors. Licensed under the Apache License,
-Version 2.0, reproduced below. Matter changed the components for its card
-contracts, client actions, localization, accessibility and native rendering.
+Version 2.0, reproduced below. Matter changed the avatars to a shared frame
+sampler and adapted the components for its card contracts, client actions,
+localization, accessibility and native rendering.
 The WebP illustrations in matter/product-art are unmodified.
+
+Matter Design
+
+Synara Design (ported as Matter Design), https://github.com/Emanuele-web04/synara
+Copyright (c) 2026 T3 Tools Inc.
+Copyright (c) 2026 Emanuele Di Pietro
+Licensed under the MIT License, reproduced below.
+
+tactile-design (adapted as Matter Design's tactile style register),
+https://github.com/kosta4a/tactile-design
+Copyright (c) 2026 the tactile-design authors
+Licensed under the MIT License, reproduced below.
+
+Voice Mode orbs
+
+orb-ui (adapted as Voice Mode's Cloud orb, by way of Lilt),
+https://www.npmjs.com/package/orb-ui
+Copyright (c) 2026 Alexander Chen
+Licensed under the MIT License, reproduced below.
+
+SiriGlass (adapted as Voice Mode's Siri Glass drop orb, by way of Lilt),
+https://github.com/haplollc/SiriGlass
+Copyright (c) 2026 Haplo LLC
+Licensed under the MIT License, reproduced below.
+
+Icons
+
+Hugeicons, https://github.com/hugeicons/hugeicons-react
+Copyright (c) Hugeicons
+Licensed under the MIT License, reproduced below.
+
+Tabler Icons, https://github.com/tabler/tabler-icons
+Copyright (c) 2020-2024 Paweł Kuna
+Licensed under the MIT License, reproduced below.
+
+Phosphor Icons (Matter Design), https://github.com/phosphor-icons/core
+Copyright (c) 2023 Phosphor Icons
+Licensed under the MIT License, reproduced below.
+
+Heroicons (outline, mobile Duo rail icon bars-3-bottom-left),
+https://github.com/tailwindlabs/heroicons
+Copyright (c) Tailwind Labs, Inc.
+Licensed under the MIT License, reproduced below.
+
+ProIcons 4.13.7 (mobile Duo rail icons chat, task-list, branch-pull-request,
+settings, add), https://github.com/ProCode-Software/proicons
+Copyright (c) 2025 ProCode
+Licensed under the MIT License, reproduced below.
+
+Simple Icons (Matter Design brand marks, bot channel marks, and iOS widget
+provider marks), https://github.com/simple-icons/simple-icons
+Dedicated to the public domain under CC0 1.0 Universal
+(https://creativecommons.org/publicdomain/zero/1.0/). The marks remain
+trademarks of their owners; Matter uses each only to depict the company it
+belongs to.
+
+Inline AI Status and Streaming Response
+
+RareUI (https://rareui.com), adapted as Matter's Inline AI Status and
+Streaming Response.
+
+MIT + Commons Clause License Condition v1.0 + Attribution
+
+Copyright (c) 2026 Swami Malode
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, and distribute the Software as part of
+an application, website, or product, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+Attribution Requirement
+Any project that ships any part of the Software must credit Rare UI with a
+visible link to https://rareui.com, placed where a visitor or user can find it,
+such as a site footer, an about page, a credits screen or a README. The credit
+and the copyright notice above must not be removed from the source you copied.
+
+Commons Clause Restriction
+You may use this Software, including for any commercial purpose, so long as you
+do not sell, sublicense, or redistribute the components themselves, whether
+alone, in a bundle, or as a ported version.
+
+No Warranty
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 Beautiful UI primitives (https://github.com/TurboKach/ai-native-react-components)
 are adapted via Rakazo under the MIT License.
