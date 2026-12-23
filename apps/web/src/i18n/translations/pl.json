@@ -2477,6 +2477,11 @@
     ]
   ],
   "15803be23a4fc975": "Nowy bot",
+  "81da954b6ba094e3": "Nadaj mu nazwę, zadanie i komputer, na którym ma działać.",
+  "2803195059fa2d83": "Zadanie",
+  "b242b18b1e0292fd": "Więcej opcji",
+  "bb84413d1c3dfbf0": "Twarz, model, projekt, pliki",
+  "2925ee112d093706": "Zacznij od pliku",
   "1584ac6104a32261": "Utwórz go jako wtyczkę, a następnie zainstaluj.",
   "158a785cabe10dda": "Panel obszaru roboczego",
   "1591611d81463719": "To połączenie nie może testować hostów urządzeń.",
@@ -12453,6 +12458,8 @@
   "64cb46f72002c126": "Awaria",
   "64d07c90396d11ae": "Nie udało się dodać komputera.",
   "64d08c3a886f4e28": "Usuń szablon",
+  "d33fecf511531268": "Dodaj projekt na tym komputerze albo wybierz inne zadanie.",
+  "3fc8648dd2e875a0": "Nie można go później zmienić.",
   "64d36a4b81586d43": "Anulować przypomnienie?",
   "64d6b4cc5c1ce06f": "Emulatory Android",
   "64de9ca9d84bb8cb": "Powiązanie dociera do jednego komputera i tam się kończy.",
@@ -14699,7 +14706,6 @@
   "dd2da45a70d84841": [["account"], " · Płatność za użycie"],
   "750861180b803c23": "Nie udało się zweryfikować folderu Dokumenty na komputerze docelowym. Sprawdź jego połączenie i konfigurację aplikacji desktopowych. Pozostaw każdą kopię wstrzymaną i z wyłączonymi uprawnieniami.",
   "751a7c7e9d81ed38": "Utwórz zgłoszenie",
-  "75252e1ef2685e52": "Nadaj botowi nazwę i przypisz mu rolę. Po utworzeniu bota nie będzie można zmienić jego projektu.",
   "752bb62e866abeed": "Czarny",
   "752f6e3cfe0e6952": "Przygotuj plan spotkania",
   "75302d75e5939d6a": "Dostawca sekretów o tej nazwie już istnieje.",
@@ -17090,7 +17096,6 @@
     ]
   ],
   "8825051eff86c96f": "Otwieranie aplikacji offline i praca w folderze Dokumenty tego bota. Wymaga dostępu do przeglądarki.",
-  "882899ce03a4baa3": "Rola",
   "882a7614e3caa566": "Podlinkuj do tego wątku",
   "882fd25f90c63141": [
     [
@@ -17274,7 +17279,6 @@
       }
     ]
   ],
-  "8943231fb35ee9a9": "Dodaj projekt na tym komputerze lub wybierz inną rolę.",
   "8945d4f46f6f548f": "Przywróć domyślne wyświetlanie poziomu rozumowania",
   "8951fc74cc2eb122": "Sesja",
   "895464babf5c9670": "Automatyczne pokazywanie pływającego podglądu",
@@ -17620,6 +17624,7 @@
   "8c9d4f289dd4f137": "Dodaj tabelę na końcu dokumentu, a następnie wpisz dane lub wklej komórki z arkusza kalkulacyjnego.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Wybierz inny model dla tego bota lub usuń ustawienia domyślne.",
+  "2e0b9a1f7a3238cb": "Napisz instrukcje dla tego bota.",
   "8caa967f1ebc3d8e": "Nawigacja boczna",
   "8cab109c2402af05": [["name"], " potrzebuje twojego OK na karcie."],
   "8cab6609659bf27c": "Linia",
@@ -18736,6 +18741,7 @@
   "965f8441ae89f0ab": ["Skopiowano polecenie aktualizacji ", ["provider"]],
   "96603d7e8cfe4489": "Nie można wysłać instrukcji",
   "966105be21c9f0c0": "Scout",
+  "5dcfccbe55bcfd8f": "Zadanie",
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "9665db9756ab802e": ["Wygasa ", ["date"]],
   "ab95754868c76804": "Nie wygasa",
@@ -20646,6 +20652,7 @@
   "a4d53f024fc1fa78": ["Przystanek ", ["number"], ", przeczytane"],
   "a4d918fb05b43a82": "Otwórz w oficjalnej aplikacji",
   "a4dc744e12f34fec": "Sprawdź, czy na tym komputerze dodatek Matter Bots jest włączony i aktualny.",
+  "c76c3a8105e439f3": "Pokaż opcje",
   "a4de092c36888183": "Composer: Gałąź",
   "a4e0e1e0bad3dcd8": "Brak powiązanych pull requestów",
   "a4e595301b3341ed": "Mikrofon",

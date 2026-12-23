@@ -2332,6 +2332,11 @@
     ]
   ],
   "15803be23a4fc975": "New bot",
+  "81da954b6ba094e3": "Give it a name, a job and a computer to run on.",
+  "2803195059fa2d83": "Job",
+  "b242b18b1e0292fd": "More options",
+  "bb84413d1c3dfbf0": "Face, model, project, files",
+  "2925ee112d093706": "Start from a file",
   "1584ac6104a32261": "Create it as a plugin, then install it.",
   "158a785cabe10dda": "Workspace panel",
   "1591611d81463719": "This connection cannot test device hosts.",
@@ -11674,6 +11679,8 @@
   "64cb46f72002c126": "Failing",
   "64d07c90396d11ae": "Could not add the machine.",
   "64d08c3a886f4e28": "Remove template",
+  "d33fecf511531268": "Add a project on this computer or choose another job.",
+  "3fc8648dd2e875a0": "You can’t change it later.",
   "64d36a4b81586d43": "Cancel reminder?",
   "64d6b4cc5c1ce06f": "Android Emulators",
   "64de9ca9d84bb8cb": "A link reaches one machine and stops there.",
@@ -13748,7 +13755,6 @@
   "dd2da45a70d84841": [["account"], " · Pay-per-use"],
   "750861180b803c23": "Couldn’t verify Documents on the destination. Check its connection and Desktop apps setup. Keep any copy paused with permissions off.",
   "751a7c7e9d81ed38": "File an issue",
-  "75252e1ef2685e52": "Give your bot a name and a role. Its project is fixed once you create it.",
   "752bb62e866abeed": "Black",
   "752f6e3cfe0e6952": "Draft an agenda",
   "75302d75e5939d6a": "A secret provider with this name exists.",
@@ -15983,7 +15989,6 @@
     ]
   ],
   "8825051eff86c96f": "Open offline apps and work in this bot’s Documents folder. Requires browser access.",
-  "882899ce03a4baa3": "Role",
   "882a7614e3caa566": "Link to this thread",
   "882fd25f90c63141": [
     [
@@ -16157,7 +16162,6 @@
       }
     ]
   ],
-  "8943231fb35ee9a9": "Add a project on this computer or choose another role.",
   "8945d4f46f6f548f": "Reset effort display to default",
   "8951fc74cc2eb122": "Session",
   "895464babf5c9670": "Auto-show floating preview",
@@ -16472,6 +16476,7 @@
   "8c9d4f289dd4f137": "Add a table at the end of this document, then type or paste cells from a spreadsheet.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Choose another model for this bot or clear the default.",
+  "2e0b9a1f7a3238cb": "Write instructions for this bot.",
   "8caa967f1ebc3d8e": "Sidebar navigation",
   "8cab109c2402af05": [["name"], " needs your OK on the card."],
   "8cab6609659bf27c": "Line",
@@ -17528,6 +17533,7 @@
   "965f8441ae89f0ab": [["provider"], " update command copied"],
   "96603d7e8cfe4489": "Could not send the instruction",
   "966105be21c9f0c0": "Scout",
+  "5dcfccbe55bcfd8f": "Job",
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "9665db9756ab802e": ["Expires ", ["date"]],
   "ab95754868c76804": "Never expires",
@@ -19327,6 +19333,7 @@
   "a4d53f024fc1fa78": ["Stop ", ["number"], ", read"],
   "a4d918fb05b43a82": "Open in official app",
   "a4dc744e12f34fec": "Check that Matter Bots is enabled and up to date on this computer.",
+  "c76c3a8105e439f3": "Show options",
   "a4de092c36888183": "Composer: Branch",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "a4e595301b3341ed": "Microphone",

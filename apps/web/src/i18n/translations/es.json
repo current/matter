@@ -2347,6 +2347,11 @@
     ]
   ],
   "15803be23a4fc975": "Nuevo bot",
+  "81da954b6ba094e3": "Dale un nombre, un trabajo y un ordenador en el que ejecutarse.",
+  "2803195059fa2d83": "Trabajo",
+  "b242b18b1e0292fd": "Más opciones",
+  "bb84413d1c3dfbf0": "Cara, modelo, proyecto, archivos",
+  "2925ee112d093706": "Empezar desde un archivo",
   "1584ac6104a32261": "Créalo como plugin y luego instálalo.",
   "158a785cabe10dda": "Panel de trabajo",
   "1591611d81463719": "Esta conexión no puede probar los hosts de dispositivos.",
@@ -11861,6 +11866,8 @@
   "64cb46f72002c126": "Con errores",
   "64d07c90396d11ae": "No se pudo añadir el equipo.",
   "64d08c3a886f4e28": "Quitar plantilla",
+  "d33fecf511531268": "Añade un proyecto en este ordenador o elige otro trabajo.",
+  "3fc8648dd2e875a0": "No podrás cambiarlo después.",
   "64d36a4b81586d43": "¿Cancelar el recordatorio?",
   "64d6b4cc5c1ce06f": "Emuladores de Android",
   "64de9ca9d84bb8cb": "Un vínculo llega a una máquina y termina ahí.",
@@ -13967,7 +13974,6 @@
   "dd2da45a70d84841": [["account"], " · Pago por uso"],
   "750861180b803c23": "No se pudo verificar la carpeta Documentos en el destino. Comprueba la conexión y los ajustes de Apps de escritorio. Mantén las copias en pausa con los permisos desactivados.",
   "751a7c7e9d81ed38": "Abrir una issue",
-  "75252e1ef2685e52": "Dale un nombre y una función a tu bot. Una vez creado, no podrás cambiar su proyecto.",
   "752bb62e866abeed": "Negro",
   "752f6e3cfe0e6952": "Preparar el orden del día",
   "75302d75e5939d6a": "Ya existe un proveedor de secretos con este nombre.",
@@ -16256,7 +16262,6 @@
     ]
   ],
   "8825051eff86c96f": "Abrir apps sin conexión y trabajar en la carpeta Documentos de este bot. Requiere acceso al navegador.",
-  "882899ce03a4baa3": "Función",
   "882a7614e3caa566": "Vincular a este hilo",
   "882fd25f90c63141": [
     [
@@ -16430,7 +16435,6 @@
       }
     ]
   ],
-  "8943231fb35ee9a9": "Añade un proyecto en este equipo o elige otro rol.",
   "8945d4f46f6f548f": "Restablecer la visualización del esfuerzo al valor predeterminado",
   "8951fc74cc2eb122": "Sesión",
   "895464babf5c9670": "Mostrar automáticamente la vista previa flotante",
@@ -16753,6 +16757,7 @@
   "8c9d4f289dd4f137": "Añade una tabla al final de este documento y escribe en ella o pega celdas de una hoja de cálculo.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Elige otro modelo para este bot o elimina la configuración predeterminada.",
+  "2e0b9a1f7a3238cb": "Escribe instrucciones para este bot.",
   "8caa967f1ebc3d8e": "Navegación de la barra lateral",
   "8cab109c2402af05": [["name"], " necesita tu aprobación en la tarjeta."],
   "8cab6609659bf27c": "Línea",
@@ -17817,6 +17822,7 @@
   "965f8441ae89f0ab": ["Comando de actualización de ", ["provider"], " copiado"],
   "96603d7e8cfe4489": "No se ha podido enviar la instrucción",
   "966105be21c9f0c0": "Scout",
+  "5dcfccbe55bcfd8f": "Trabajo",
   "9664d6196205ab00": "exponer backend remoto emparejamiento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Caduca el ", ["date"]],
   "ab95754868c76804": "No caduca",
@@ -19636,6 +19642,7 @@
   "a4d53f024fc1fa78": ["Parada ", ["number"], ", leída"],
   "a4d918fb05b43a82": "Abrir en la aplicación oficial",
   "a4dc744e12f34fec": "Comprueba que Matter Bots esté activado y actualizado en este equipo.",
+  "c76c3a8105e439f3": "Mostrar opciones",
   "a4de092c36888183": "Cuadro de mensaje: rama",
   "a4e0e1e0bad3dcd8": "No hay pull requests vinculadas",
   "a4e595301b3341ed": "Micrófono",

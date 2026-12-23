@@ -2334,6 +2334,11 @@
     ]
   ],
   "15803be23a4fc975": "Ny bott",
+  "81da954b6ba094e3": "Ge den ett namn, en uppgift och en dator att köra på.",
+  "2803195059fa2d83": "Uppgift",
+  "b242b18b1e0292fd": "Fler alternativ",
+  "bb84413d1c3dfbf0": "Ansikte, modell, projekt, filer",
+  "2925ee112d093706": "Börja från en fil",
   "1584ac6104a32261": "Skapa den som ett plugin och installera det sedan.",
   "158a785cabe10dda": "Arbetsytepanel",
   "1591611d81463719": "Den här anslutningen kan inte testa enhetsvärdar.",
@@ -11755,6 +11760,8 @@
   "64cb46f72002c126": "Fungerar inte",
   "64d07c90396d11ae": "Det gick inte att lägga till datorn.",
   "64d08c3a886f4e28": "Ta bort mall",
+  "d33fecf511531268": "Lägg till ett projekt på den här datorn eller välj en annan uppgift.",
+  "3fc8648dd2e875a0": "Det går inte att ändra senare.",
   "64d36a4b81586d43": "Avboka påminnelsen?",
   "64d6b4cc5c1ce06f": "Android-emulatorer",
   "64de9ca9d84bb8cb": "En länk når en maskin och slutar där.",
@@ -13846,7 +13853,6 @@
   "dd2da45a70d84841": [["account"], " · Betala per användning"],
   "750861180b803c23": "Kunde inte verifiera Dokument på måldatorn. Kontrollera anslutningen och inställningarna för Skrivbordsappar. Låt en eventuell kopia vara pausad med behörigheterna avstängda.",
   "751a7c7e9d81ed38": "Skapa ett ärende",
-  "75252e1ef2685e52": "Ge din bott ett namn och en roll. När botten har skapats går det inte att byta projekt.",
   "752bb62e866abeed": "Svart",
   "752f6e3cfe0e6952": "Gör ett utkast till en dagordning",
   "75302d75e5939d6a": "Det finns redan en hemlighetsleverantör med det här namnet.",
@@ -16109,7 +16115,6 @@
     ]
   ],
   "8825051eff86c96f": "Öppna offlineappar och arbeta i mappen Dokument på bottens dator. Kräver åtkomst till webbläsaren.",
-  "882899ce03a4baa3": "Roll",
   "882a7614e3caa566": "Länka till den här tråden",
   "882fd25f90c63141": [
     [
@@ -16283,7 +16288,6 @@
       }
     ]
   ],
-  "8943231fb35ee9a9": "Lägg till ett projekt på den här datorn eller välj en annan roll.",
   "8945d4f46f6f548f": "Återställ visning av ansträngning till standard",
   "8951fc74cc2eb122": "Session",
   "895464babf5c9670": "Visa flytande förhandsvisning automatiskt",
@@ -16604,6 +16608,7 @@
   "8c9d4f289dd4f137": "Lägg till en tabell i slutet av dokumentet. Skriv sedan i cellerna eller klistra in celler från ett kalkylblad.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Välj en annan modell för den här boten eller ta bort standardvalet.",
+  "2e0b9a1f7a3238cb": "Skriv instruktioner för boten.",
   "8caa967f1ebc3d8e": "Navigering i sidofältet",
   "8cab109c2402af05": [["name"], " behöver ditt godkännande på kortet."],
   "8cab6609659bf27c": "Rad",
@@ -17665,6 +17670,7 @@
   "965f8441ae89f0ab": ["Uppdateringskommandot för ", ["provider"], " kopierades"],
   "96603d7e8cfe4489": "Kunde inte skicka instruktionen",
   "966105be21c9f0c0": "Scout",
+  "5dcfccbe55bcfd8f": "Uppgift",
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "9665db9756ab802e": ["Går ut ", ["date"]],
   "ab95754868c76804": "Upphör aldrig",
@@ -19479,6 +19485,7 @@
   "a4d53f024fc1fa78": ["Stopp ", ["number"], ", läst"],
   "a4d918fb05b43a82": "Öppna i den officiella appen",
   "a4dc744e12f34fec": "Kontrollera att Matter Bots är aktiverat och uppdaterat på den här datorn.",
+  "c76c3a8105e439f3": "Visa alternativ",
   "a4de092c36888183": "Inmatningsfält: gren",
   "a4e0e1e0bad3dcd8": "Inga länkade pull requests",
   "a4e595301b3341ed": "Mikrofon",

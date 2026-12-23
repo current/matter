@@ -2374,6 +2374,11 @@
     ]
   ],
   "15803be23a4fc975": "Nouveau bot",
+  "81da954b6ba094e3": "Donnez-lui un nom, un rôle et un ordinateur sur lequel tourner.",
+  "2803195059fa2d83": "Rôle",
+  "b242b18b1e0292fd": "Plus d’options",
+  "bb84413d1c3dfbf0": "Visage, modèle, projet, fichiers",
+  "2925ee112d093706": "Partir d’un fichier",
   "1584ac6104a32261": "Créez-le en tant que plugin, puis installez-le.",
   "158a785cabe10dda": "Panneau de l’espace de travail",
   "1591611d81463719": "Cette connexion ne peut pas tester les hôtes d’appareils.",
@@ -11882,6 +11887,8 @@
   "64cb46f72002c126": "En échec",
   "64d07c90396d11ae": "Impossible d'ajouter la machine.",
   "64d08c3a886f4e28": "Retirer le modèle",
+  "d33fecf511531268": "Ajoutez un projet sur cet ordinateur ou choisissez un autre rôle.",
+  "3fc8648dd2e875a0": "Vous ne pourrez pas le changer plus tard.",
   "64d36a4b81586d43": "Annuler le rappel ?",
   "64d6b4cc5c1ce06f": "Émulateurs Android",
   "64de9ca9d84bb8cb": "Une association atteint une machine et s’arrête là.",
@@ -13999,7 +14006,6 @@
   "dd2da45a70d84841": [["account"], " · Paiement à l’usage"],
   "750861180b803c23": "Impossible de vérifier le dossier Documents sur l’ordinateur de destination. Vérifiez sa connexion et la configuration des applications de bureau. Laissez toute copie en pause, avec les autorisations désactivées.",
   "751a7c7e9d81ed38": "Ouvrir un ticket",
-  "75252e1ef2685e52": "Donnez un nom et un rôle à votre bot. Vous ne pourrez plus changer son projet après sa création.",
   "752bb62e866abeed": "Noir",
   "752f6e3cfe0e6952": "Préparer un ordre du jour",
   "75302d75e5939d6a": "Un fournisseur de secrets porte déjà ce nom.",
@@ -16293,7 +16299,6 @@
     ]
   ],
   "8825051eff86c96f": "Ouvrir des applications hors ligne et travailler dans le dossier Documents de ce bot. Nécessite l’accès au navigateur.",
-  "882899ce03a4baa3": "Rôle",
   "882a7614e3caa566": "Associer à ce fil",
   "882fd25f90c63141": [
     [
@@ -16467,7 +16472,6 @@
       }
     ]
   ],
-  "8943231fb35ee9a9": "Ajoutez un projet sur cet ordinateur ou choisissez un autre rôle.",
   "8945d4f46f6f548f": "Réinitialiser l’affichage de l’effort à la valeur par défaut",
   "8951fc74cc2eb122": "Session",
   "895464babf5c9670": "Afficher automatiquement l’aperçu flottant",
@@ -16790,6 +16794,7 @@
   "8c9d4f289dd4f137": "Ajoutez un tableau à la fin de ce document, puis saisissez des valeurs ou collez des cellules depuis une feuille de calcul.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Choisissez un autre modèle pour ce bot ou supprimez le réglage par défaut.",
+  "2e0b9a1f7a3238cb": "Rédigez des instructions pour ce bot.",
   "8caa967f1ebc3d8e": "Navigation de la barre latérale",
   "8cab109c2402af05": [["name"], " attend votre approbation sur sa carte."],
   "8cab6609659bf27c": "Ligne",
@@ -17864,6 +17869,7 @@
   "965f8441ae89f0ab": ["Commande de mise à jour de ", ["provider"], " copiée"],
   "96603d7e8cfe4489": "Impossible d’envoyer l’instruction",
   "966105be21c9f0c0": "Scout",
+  "5dcfccbe55bcfd8f": "Rôle",
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "9665db9756ab802e": ["Expire le ", ["date"]],
   "ab95754868c76804": "N’expire jamais",
@@ -19684,6 +19690,7 @@
   "a4d53f024fc1fa78": ["Étape ", ["number"], ", lue"],
   "a4d918fb05b43a82": "Ouvrir dans l’application officielle",
   "a4dc744e12f34fec": "Vérifiez que Matter Bots est activé et à jour sur cet ordinateur.",
+  "c76c3a8105e439f3": "Afficher les options",
   "a4de092c36888183": "Zone de saisie : branche",
   "a4e0e1e0bad3dcd8": "Aucune pull request associée",
   "a4e595301b3341ed": "Micro",

@@ -2349,6 +2349,11 @@
     ]
   ],
   "15803be23a4fc975": "Neuer Bot",
+  "81da954b6ba094e3": "Gib ihm einen Namen, eine Aufgabe und einen Computer, auf dem er läuft.",
+  "2803195059fa2d83": "Aufgabe",
+  "b242b18b1e0292fd": "Weitere Optionen",
+  "bb84413d1c3dfbf0": "Gesicht, Modell, Projekt, Dateien",
+  "2925ee112d093706": "Mit einer Datei beginnen",
   "1584ac6104a32261": "Erstelle es als Plugin und installiere es dann.",
   "158a785cabe10dda": "Arbeitsbereichspanel",
   "1591611d81463719": "Diese Verbindung kann keine Geräte-Hosts testen.",
@@ -11842,6 +11847,8 @@
   "64cb46f72002c126": "Fehlerhaft",
   "64d07c90396d11ae": "Der Rechner konnte nicht hinzugefügt werden.",
   "64d08c3a886f4e28": "Vorlage entfernen",
+  "d33fecf511531268": "Füge auf diesem Computer ein Projekt hinzu oder wähle eine andere Aufgabe.",
+  "3fc8648dd2e875a0": "Du kannst es später nicht ändern.",
   "64d36a4b81586d43": "Erinnerung absagen?",
   "64d6b4cc5c1ce06f": "Android-Emulatoren",
   "64de9ca9d84bb8cb": "Eine Verknüpfung reicht bis zu einem Rechner und endet dort.",
@@ -13957,7 +13964,6 @@
   "dd2da45a70d84841": [["account"], " · Nutzungsbasiert"],
   "750861180b803c23": "„Dokumente“ konnte auf dem Zielcomputer nicht überprüft werden. Prüfe dort die Verbindung und die Einrichtung der Desktop-Apps. Lass vorhandene Kopien pausiert und ihre Berechtigungen deaktiviert.",
   "751a7c7e9d81ed38": "Ein Issue erstellen",
-  "75252e1ef2685e52": "Gib deinem Bot einen Namen und eine Rolle. Nach dem Erstellen kannst du sein Projekt nicht mehr ändern.",
   "752bb62e866abeed": "Schwarz",
   "752f6e3cfe0e6952": "Tagesordnung entwerfen",
   "75302d75e5939d6a": "Ein Geheimnisanbieter mit diesem Namen existiert bereits.",
@@ -16230,7 +16236,6 @@
     ]
   ],
   "8825051eff86c96f": "Offline-Apps öffnen und im Ordner „Dokumente“ dieses Bots arbeiten. Erfordert Browserzugriff.",
-  "882899ce03a4baa3": "Rolle",
   "882a7614e3caa566": "Mit diesem Thread verknüpfen",
   "882fd25f90c63141": [
     [
@@ -16401,7 +16406,6 @@
       }
     ]
   ],
-  "8943231fb35ee9a9": "Füge auf diesem Computer ein Projekt hinzu oder wähle eine andere Rolle.",
   "8945d4f46f6f548f": "Anzeige des Aufwands auf Standard zurücksetzen",
   "8951fc74cc2eb122": "Sitzung",
   "895464babf5c9670": "Schwebende Vorschau automatisch anzeigen",
@@ -16733,6 +16737,7 @@
   "8c9d4f289dd4f137": "Füge am Ende dieses Dokuments eine Tabelle hinzu. Gib dann Werte ein oder füge Zellen aus einer Tabellenkalkulation ein.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Wähle ein anderes Modell für diesen Bot oder entferne die Standardeinstellung.",
+  "2e0b9a1f7a3238cb": "Schreibe Anweisungen für diesen Bot.",
   "8caa967f1ebc3d8e": "Navigation der Seitenleiste",
   "8cab109c2402af05": [["name"], " braucht Ihre Zustimmung auf der Karte."],
   "8cab6609659bf27c": "Zeile",
@@ -17804,6 +17809,7 @@
   "965f8441ae89f0ab": ["Update-Befehl für ", ["provider"], " kopiert"],
   "96603d7e8cfe4489": "Anweisung konnte nicht gesendet werden",
   "966105be21c9f0c0": "Scout",
+  "5dcfccbe55bcfd8f": "Aufgabe",
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "9665db9756ab802e": ["Gültig bis ", ["date"]],
   "ab95754868c76804": "Läuft nie ab",
@@ -19613,6 +19619,7 @@
   "a4d53f024fc1fa78": ["Halt ", ["number"], ", gelesen"],
   "a4d918fb05b43a82": "In der offiziellen App öffnen",
   "a4dc744e12f34fec": "Prüfe, ob Matter Bots auf diesem Computer aktiviert und auf dem neuesten Stand ist.",
+  "c76c3a8105e439f3": "Optionen anzeigen",
   "a4de092c36888183": "Eingabefeld: Branch",
   "a4e0e1e0bad3dcd8": "Keine verknüpften Pull Requests",
   "a4e595301b3341ed": "Mikrofon",
