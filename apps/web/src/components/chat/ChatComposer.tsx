@@ -1845,8 +1845,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : props.resumeCompactionTokens !== null && !props.keepFullHistory
           ? gt`Open composer to compact and send`
           : gt`Send message`);
+  // Voice Mode keeps the footer, which holds Mute and End.
   const showMobilePendingAnswerActions =
-    isMobileViewport && !isComposerCollapsedMobile && activePendingProgress !== null;
+    isMobileViewport &&
+    !isComposerCollapsedMobile &&
+    !voiceModeHere &&
+    activePendingProgress !== null;
 
   const setPrompt = (nextPrompt: string) => {
     setComposerDraftPrompt(composerDraftTarget, nextPrompt);
