@@ -102,7 +102,6 @@
         "src/preload.ts!",
         "src/preview-pick-preload.ts!",
         "src/preview-pip-preload.ts!",
-        "src/mac-permission-preload.ts!",
         "src/island/island-preload.ts!",
         "src/matter/voice-orb-panel-preload.ts!",
         "src/preview/Annotation.css!",

@@ -58,11 +58,10 @@ import {
   type IslandSnapshot,
   type IslandWindowCommand,
 } from "../../../../matter/island/types.ts";
+import { MacPermissions } from "../permissions/MacPermissions.ts";
 import { focusIslandWithoutActivating } from "./IslandMacPanel.ts";
 
 const ISLAND_FALLBACK_SHORTCUT = "CommandOrControl+Shift+Space";
-const MICROPHONE_SETTINGS_URL =
-  "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
 const HIDE_FALLBACK_TIMEOUT_MS = 420;
 const DRAG_WATCH_INTERVAL_MS = 60;
 const MONITOR_RETRY_BASE_MS = 1000;
@@ -488,6 +487,9 @@ export const layer = Layer.effect(
         closePanel: Effect.fn("desktop.island.closePanel")(function* () {}),
       });
     }
+    const permissions = yield* MacPermissions;
+    const runFork = Effect.runForkWith(yield* Effect.context<never>());
+    const openMicrophoneSettings = () => void runFork(permissions.openSettings("microphone"));
 
     let islandWindow: Electron.BrowserWindow | null = null;
     let islandReady = false;
@@ -932,7 +934,7 @@ export const layer = Layer.effect(
       }
       if (voice) return;
       if (action.type === "voice-session-open-mic-settings") {
-        void Electron.shell.openExternal(MICROPHONE_SETTINGS_URL).catch(() => undefined);
+        openMicrophoneSettings();
         return;
       }
       if (

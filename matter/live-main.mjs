@@ -52,6 +52,7 @@ const NOT_WEB = [
   ":(exclude)matter/bot-computer",
   ":(exclude)matter/hooks",
   ":(exclude)matter/voice-native",
+  ":(exclude)matter/permission-guide",
   ":(exclude,glob)matter/*.mjs",
   "matter/build-env.mjs",
 ];

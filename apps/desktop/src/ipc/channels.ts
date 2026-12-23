@@ -145,7 +145,7 @@ export const PORT_FORWARD_LIST_CHANNEL = "desktop:port-forward-list";
 export const PORT_FORWARD_CHANGE_CHANNEL = "desktop:port-forward-change";
 export const PORT_FORWARD_SHARES_LOOPBACK_CHANNEL = "desktop:port-forward-shares-loopback";
 
-export const MAC_PERMISSION_HELPER_CHANNEL = "desktop:mac-permission-helper";
+export const GUIDE_PERMISSIONS_CHANNEL = "desktop:guide-permissions";
 
 export const CHECK_SYSTEM_PERMISSION_CHANNEL = "desktop:check-system-permission";
 export const APPLE_SPEECH_AVAILABLE_CHANNEL = "desktop:apple-speech-available";

@@ -47,12 +47,12 @@ export function createLocalApi(): LocalApi {
         opened.document.body.append(link);
         link.click();
       },
-      openSystemSettings: async (pane) => {
+      openSystemSettings: async (permission) => {
         const m = await getMessages();
         if (!window.desktopBridge) {
           throw new Error(m(msg("Unable to open System Settings.")));
         }
-        const opened = await window.desktopBridge.openSystemSettings(pane);
+        const opened = await window.desktopBridge.openSystemSettings(permission);
         if (!opened) {
           throw new Error(m(msg("Unable to open System Settings.")));
         }

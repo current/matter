@@ -112,6 +112,15 @@ async function signApp(appPath) {
     optionsForFile: () => ({ hardenedRuntime: false, timestamp: "none" }),
   });
   run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", appPath]);
+  // An app without its permission guide still builds and runs, so check it here.
+  run("codesign", [
+    "--verify",
+    "--strict",
+    NodePath.join(
+      appPath,
+      "Contents/Resources/matter-permission-guide/matter-permission-guide.dylib",
+    ),
+  ]);
 }
 
 async function packageSignedApp({ appPath, outputDir, zipName, dmgName, workDir, buildBlockMap }) {

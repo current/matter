@@ -205,6 +205,7 @@ import * as DesktopLocalEnvironmentAuth from "../backend/DesktopLocalEnvironment
 import { ElectronWindow } from "../electron/ElectronWindow.ts";
 import { DesktopIsland } from "../island/DesktopIsland.ts";
 import { DesktopSnapShot } from "../snapShot/DesktopSnapShot.ts";
+import { MacPermissions } from "../permissions/MacPermissions.ts";
 import * as DesktopVoiceOrbPanel from "./DesktopVoiceOrbPanel.ts";
 import * as DesktopVoiceRuntime from "./DesktopVoiceRuntime.ts";
 
@@ -292,6 +293,7 @@ describe("DesktopVoiceRuntime IPC sender trust", () => {
           Layer.succeed(DesktopSnapShot, {
             state: Effect.succeed({ shortcutRegistered: false, shortcut: "off" }),
           } as unknown as DesktopSnapShot["Service"]),
+          Layer.succeed(MacPermissions, {} as unknown as MacPermissions["Service"]),
         );
 
         yield* Layer.build(DesktopVoiceRuntime.layer.pipe(Layer.provide(deps)));

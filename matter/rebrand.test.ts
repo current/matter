@@ -573,7 +573,6 @@ describe("matter/rebrand desktop copy", () => {
       "window/DesktopApplicationMenu.ts",
       "backend/DesktopHomeOwner.ts",
       "snapShot/DesktopSnapShot.ts",
-      "permissions/MacPermissionHelper.ts",
       "updates/DesktopUpdates.ts",
       "backend/DesktopBackendManager.ts",
     ]) {
