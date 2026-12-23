@@ -2027,7 +2027,7 @@ function PromptSuggestionsRow() {
       serverScoped
       {...setting("prompt-suggestions")}
       settingKeys={["promptSuggestionsEnabled"]}
-      description={gt`Predict your next message after each turn, in any provider's thread, and show it in the empty composer. Tab or → fills it in, Esc hides it. Each prediction is one small Claude (or Codex) request on an account that isn't excluded from account switching.`}
+      description={gt`Predict your next message after each answer and show it in the empty composer. Tab or → fills it in, Esc hides it. Each prediction uses a little of a Claude or Codex plan.`}
       resetAction={
         mixed ||
         settings.promptSuggestionsEnabled !== DEFAULT_UNIFIED_SETTINGS.promptSuggestionsEnabled ? (
