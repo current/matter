@@ -766,7 +766,17 @@ function NewBotForm({
                 />
               </div>
             ) : info?.desktop === "incomplete" ? (
-              <p className="text-sm text-muted-foreground">{gt`Browser setup is incomplete on this server. Other bot tools are still available.`}</p>
+              <div className="grid gap-1.5">
+                <Label>
+                  <T>Browser</T>
+                </Label>
+                <p className="ps-3 py-1 text-sm">
+                  <T>Needs setup</T>
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  <T>Other bot tools still work.</T>
+                </p>
+              </div>
             ) : null}
             {role === "lead" ? (
               <div data-mns-form-check="" className="flex items-center justify-between gap-4">
