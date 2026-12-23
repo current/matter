@@ -222,9 +222,7 @@ export function useSettingsEnvironmentMenu(): {
 
   return {
     noServerTargets: selectedTargets.length === 0,
-    hasAgentFeedback:
-      selectedProjectKey === null &&
-      selectedTargets.some((target) => target.serverConfig.environment.capabilities.agentFeedback),
+    hasAgentFeedback: selectedProjectKey === null,
     filters:
       items.length === 0
         ? null

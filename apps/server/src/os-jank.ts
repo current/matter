@@ -14,6 +14,11 @@ import {
   WindowsPathRegistry,
   WindowsShellEnvironment,
 } from "@t3tools/shared/shell";
+import {
+  type HomeState,
+  type MatterHomeUnreadableError,
+  resolveMatterHome,
+} from "@t3tools/shared/matterHome";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -21,6 +26,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as CliError from "effect/cli/CliError";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the shared login shell probe runs synchronously through execFileSync.
@@ -329,10 +335,28 @@ export const expandHomePath = Effect.fn(function* (input: string) {
   return input;
 });
 
-export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
-  const { join, resolve } = yield* Path.Path;
+export const defaultBaseDir = Effect.fn(function* (
+  homeDirectory: string,
+  state: HomeState = "userdata",
+) {
+  const { join: joinPath } = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  return yield* Effect.try({
+    try: () => resolveMatterHome({ homeDirectory, platform, state, joinPath }),
+    catch: (cause) => {
+      const { message } = cause as MatterHomeUnreadableError;
+      return new CliError.UserError({ cause, userMessage: message });
+    },
+  });
+});
+
+export const resolveBaseDir = Effect.fn(function* (
+  raw: string | undefined,
+  state: HomeState = "userdata",
+) {
+  const { resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3");
+    return yield* defaultBaseDir(yield* HostProcess.HomeDirectory, state);
   }
   return resolve(yield* expandHomePath(raw.trim()));
 });

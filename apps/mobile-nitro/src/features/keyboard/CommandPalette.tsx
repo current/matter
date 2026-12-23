@@ -1,3 +1,4 @@
+import { Platform } from "nitro-ui-core";
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
@@ -231,7 +232,7 @@ function PaletteRowView(props: PaletteListRow["item"]) {
         </View>
         {index < 9 ? (
           <Text fontSize={14} color={muted} textAlign="end" layout={{ minWidth: 32 }}>
-            {`⌘${index + 1}`}
+            {Platform.OS === "android" ? `Ctrl+${index + 1}` : `⌘${index + 1}`}
           </Text>
         ) : null}
       </Pressable>

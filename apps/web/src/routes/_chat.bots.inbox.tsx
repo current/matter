@@ -2,14 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { MatterBotInbox } from "../components/bots/matter/inbox/MatterBotInbox";
-import { MatterBotsDisabled } from "../components/bots/matter/MatterBotHostUnavailable";
-import { useMatterBotHostIds } from "../components/bots/matter/matterBotHosts";
+import { MatterBotHostUnavailable } from "../components/bots/matter/MatterBotHostUnavailable";
+import { useMatterBotHostsState } from "../components/bots/matter/matterBotHosts";
 import { MatterInsetPage } from "../components/MatterInsetPage";
 
 function InboxPage() {
   const gt = useGT();
   const { item } = Route.useSearch();
-  if (useMatterBotHostIds().length === 0) return <MatterBotsDisabled />;
+  const hosts = useMatterBotHostsState();
+  if (hosts.status !== "enabled") return <MatterBotHostUnavailable host={hosts} />;
   return (
     <MatterInsetPage label={gt`Bot inbox`} breadcrumb={gt`Bot inbox`}>
       <MatterBotInbox focusKey={item} />

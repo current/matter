@@ -1,3 +1,4 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -121,7 +122,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
       Dialog.alert(gt`Plan saved to workspace`, result.value.relativePath);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt`Could not save plan`, errorDisplayMessage(error, m) ?? String(error));
+      Dialog.alert(gt`Could not save plan`, plainErrorText(error, m));
     }
   };
 
@@ -166,7 +167,7 @@ export function MatterPlanOverviewCard(props: MatterPlanOverviewCardProps) {
       .catch((error: unknown) => {
         Dialog.alert(
           gt`Could not approve plan`,
-          error instanceof Error ? error.message : gt`An error occurred while approving.`,
+          plainErrorText(error, m, gt`An error occurred while approving.`),
         );
       })
       .finally(() => {

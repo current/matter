@@ -773,8 +773,6 @@
   "070db499fea900d8": "Zuletzt gesehen",
   "0711643f9d3fb731": "Das Relay hat einen abgelaufenen Nachweis zum Veröffentlichen von Agentenaktivität abgelehnt.",
   "07180b528a89e375": "Antwort entwerfen",
-  "a2cef44e10cec246": "Version im Blick behalten",
-  "8272527e99d23014": "Abhängigkeiten prüfen",
   "071b8c1c6ac06f60": "Sende eine Nachricht, um abzulehnen und den Agenten umzulenken",
   "071df873d735b899": "Agent",
   "0720c6a62e83b5b4": [
@@ -1231,6 +1229,9 @@
   "0b183e0210f2132e": ["Anhang konnte nicht wiederhergestellt werden: ", ["name"]],
   "0b19e2c6b3bf3879": "ACP-Sitzung bereits importiert",
   "0b1c10bc7d006bf1": "Kanban",
+  "95867bc1f9798000": "Er ist vielleicht im Ruhezustand. Deine Aufgaben sind dort sicher.",
+  "e15d9d335cc98aa8": "Verbinde einen Computer, um deine Aufgaben zu sehen.",
+  "913c908aa5d48572": "Aufgaben konnten nicht geladen werden",
   "0b1e6f5608826387": "Datei laden und meine Änderungen verwerfen",
   "0b22b1c734847fe6": [
     [
@@ -1751,6 +1752,28 @@
   "0f653542ff9c0cae": [["action"], " für ", ["serverLabel"]],
   "0f6ba73e793b3561": ["Gesehen von ", ["agent"]],
   "0f6d03b1323bca27": "Etwas ist schiefgelaufen. Versuche es erneut.",
+  "85200727ae60003b": "Der Computer hat keinen Speicherplatz mehr. Gib etwas frei und versuche es erneut.",
+  "5fa8ea5e13611fab": "Noch keine Antwort. Es läuft vielleicht noch. Prüfe das, bevor du es erneut versuchst.",
+  "1017acd52cebb03e": "Der Computer ist nicht erreichbar. Er ist vielleicht im Ruhezustand oder offline.",
+  "3274a61e0c4ec3bd": "Dieses Gerät darf das auf diesem Computer nicht.",
+  "48c32e8d2e4c2678": "Deine Anmeldung an diesem Computer ist abgelaufen. Verbinde dich erneut.",
+  "922adb7d5f85a0b9": "Aktualisiere Matter auf diesem Computer, um das zu nutzen.",
+  "caf688af7b66e39f": "Das ist nicht mehr vorhanden. Lade neu, um die Änderungen zu sehen.",
+  "dba9c595e6ad6b62": "Das ist auf diesem Computer ausgeschaltet. Schalte es unter Einstellungen > Add-ons ein.",
+  "6ac576305352108d": "Etwas hat sich geändert, bevor gespeichert wurde. Lade neu und versuche es erneut.",
+  "f814703d92d9a488": "Das ist zu groß zum Senden.",
+  "437d1cf0282cc42f": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+  "174747de80f61e09": "Der Computer kann gerade nicht antworten. Versuche es gleich noch einmal.",
+  "935deea56f8d911b": "Auf diesem Computer ist etwas schiefgelaufen. Versuche es erneut.",
+  "6db3906efe66791e": "Der Computer konnte das nicht speichern. Versuche es erneut.",
+  "02d2736f7d6721ff": "Das muss zuerst eingerichtet werden. Prüfe die Einstellungen auf diesem Computer.",
+  "d0430a0913c09afe": "Der verbundene Dienst hat das nicht abgeschlossen. Versuche es gleich noch einmal.",
+  "17c9e847093ac573": "Das benötigte Werkzeug wurde vorzeitig beendet. Versuche es erneut.",
+  "40e19f21a44bf276": "Das benötigte Werkzeug ist auf diesem Computer nicht installiert.",
+  "b0157494efaa8016": "Akzeptiere zuerst die Bedingungen unter Einstellungen > Add-ons.",
+  "ac59ba89f45e791c": "Du hast das Limit erreicht. Entferne etwas und versuche es erneut.",
+  "b4ba31c56647c095": "Dieser Anruf ist nicht mehr aktiv.",
+  "f7517f7dfec22c82": "Dieser Name wird bereits verwendet. Wähle einen anderen.",
   "0f76b72a688bd2b0": "Prozessdiagnose aktualisieren",
   "0f789aa53e979191": "Wird widerrufen…",
   "0f7bd4a3bc5eb8e5": "Der Status eines Threads, etwa „Arbeitet“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
@@ -1762,7 +1785,7 @@
   "0f9de8001f153304": "Automatisch (gemischt)",
   "0faf99576edf98ea": "Textgenerator hinzufügen",
   "0fb3ec7b1900cc02": "Zuerst pushen",
-  "faa3fde0258edf2b": "Nicht committete Änderungen bleiben auf diesem Computer. Die Cloud-Sitzung startet vom gepushten Branch.",
+  "faa3fde0258edf2b": "Nicht committete Änderungen bleiben auf diesem Computer; die Cloud-Sitzung startet vom gepushten Branch.",
   "0fcb991d175718b3": "Seite löschen",
   "0fcc836b691057f8": [
     [
@@ -1888,6 +1911,10 @@
   "10d51e27c7200d31": "In separates Fenster auslagern",
   "10da7d087cc8511f": "Schließen",
   "10daa080e8af2b4c": "Der Worktree-Layout-Befehl konnte nicht genehmigt werden.",
+  "39e584753eef9b97": [
+    ["label"],
+    " ist offline. Die Einstellungen erscheinen, sobald er wieder da ist."
+  ],
   "10e85e82b54f8225": "Hagel",
   "10ece99a3ab75b6a": "Helena (deutliche Aussprache)",
   "10f12314e3757c24": "Videovorschau schließen",
@@ -1915,6 +1942,7 @@
   "111dbc8f88feacff": "Keine passenden Sprachen.",
   "11213168a44bd636": "Prüfen Sie, wer Ihre Nachricht jetzt erhält, und senden Sie sie erneut.",
   "11231c8a87ed2e39": "Der Bot für DMs konnte nicht geändert werden",
+  "3d5f481fab93da68": "Bot Slack wird geladen…",
   "112aa42155af0019": "Vor Befehlen und Dateiänderungen nachfragen.",
   "112e982023432264": "Bibliotheksabschnitte",
   "113072211034fd8f": ["Suche nach ", ["query"]],
@@ -2344,11 +2372,6 @@
     ]
   ],
   "15803be23a4fc975": "Neuer Bot",
-  "81da954b6ba094e3": "Gib ihm einen Namen, eine Aufgabe und einen Computer, auf dem er läuft.",
-  "2803195059fa2d83": "Aufgabe",
-  "b242b18b1e0292fd": "Weitere Optionen",
-  "bb84413d1c3dfbf0": "Gesicht, Modell, Projekt, Dateien",
-  "2925ee112d093706": "Mit einer Datei beginnen",
   "1584ac6104a32261": "Erstelle es als Plugin und installiere es dann.",
   "158a785cabe10dda": "Arbeitsbereichspanel",
   "1591611d81463719": "Diese Verbindung kann keine Geräte-Hosts testen.",
@@ -2391,6 +2414,7 @@
   "15eb78d09462585e": "Ein Rundgang durch den Diff und was du genau lesen solltest.",
   "15ecf7229f8d57d7": "Projektsteckbrief",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
+  "d79545aee1847273": "Verbinde einen Computer, um deine Pull Requests zu sehen.",
   "15ff0de995d2f414": "Keine eigenen Preise oder Zuordnungen. Füge eine Zeile hinzu, um einen festzulegen.",
   "16001dc86b606203": "Was passiert ist",
   "1606ea78606fccb5": "Nie",
@@ -2714,6 +2738,7 @@
     ["rounds"],
     ") antworten soll, wartet seine Antwort und der Raum pausiert."
   ],
+  "5e3d08146206be7e": "Er ist vielleicht im Ruhezustand. Dieser Raum ist dort sicher.",
   "1894118c5ac15892": "Variablenname",
   "189a7d2fecc4dc90": [
     [
@@ -2831,7 +2856,6 @@
   "197655ee40d5423a": "Seite öffnen",
   "197f61aefe90ccb0": "Mit Auslassungszeichen kürzen",
   "197fffb8b81abaa2": "Verbinde mit Slack …",
-  "1981b20a6a3405ba": "Starten Sie einen Chat, um mit einem Agenten an diesem Design zu arbeiten.",
   "1982fcdabf3508e7": "T3 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
   "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "19951ac86bb7bbd7": "Diff-Layout",
@@ -3197,6 +3221,7 @@
   "1ce8ed8a85af072d": [["used"], " % verbraucht · ", ["timeLeft"], " % des Zeitfensters übrig"],
   "1ced62d877f1e5f4": "Keine unterstützten Dateien gefunden.",
   "1cf185bf99a3d14b": "Bearbeitbare Designfläche exportieren",
+  "6cda0a17d93cfdde": "Verbinde einen Computer, um Matter Design zu öffnen.",
   "1cf1af1cc93ab96e": "Stummgeschaltet",
   "1cf82eac83527dee": "Energiesparen",
   "1cf9b18d5ab1518d": "Der MCP-Zugriff ist unbekannt.",
@@ -3329,6 +3354,15 @@
   "1e19a67bae375ed3": "Textfüllungen mit Verläufen oder Bildern wurden in Vollfarben umgewandelt",
   "1e1c10648a3a7ecb": "Dieses Rich-Text-Dokument hat zu viel Inhalt für die Vorschau.",
   "1e250a0d4195d554": "Kontomarkierung",
+  "1e18623513a88c74": [
+    "Bleibt auf diesem Computer. Melde Fehler auf ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "Tatsächlich passiert",
   "1e3375e17e0b0704": "Erforderlich",
   "1e37ead68eea295e": "Ungespeicherte Änderungen verwerfen?",
@@ -3494,14 +3528,6 @@
   "1fd36ece520b22eb": "Roboter",
   "1fd4f0445bf2745e": "Kürbis",
   "1fd6ce070ab16765": "Lege das Ziel fest, stimme den Umfang ab und weise die Meilensteine zu.",
-  "97cc16f01588a859": "Fehlerliste",
-  "f133d543a8acb835": "Liste offene Fehler nach Auswirkung auf, mit Status und nächstem Schritt.",
-  "25be3fc6154b4005": "Pull-Request-Review",
-  "ae93c1f3bd24b9fd": "Fasse eine Änderung zusammen und halte fest, was behoben werden muss und was getestet wurde.",
-  "8a9ddfd808b151ef": "Checkliste für ein Release",
-  "1f103a4846638ce3": "Passe die Schritte an dein Release an und hake sie in der Vorschau ab.",
-  "4a7d970495f74506": "Statuscodes nachschlagen",
-  "deac1d143bde377f": "Durchsuche gängige HTTP-Statuscodes und was jeweils zu tun ist.",
   "1fd83569bffef27c": "Zurückstellen aufheben",
   "1fd84d1550e1213f": "Fehler",
   "1fd9c2b27316619a": "Zeilen",
@@ -3868,6 +3894,7 @@
     ]
   ],
   "2345cd96590139e4": "Beenden Sie Grok Bot und führen Sie diesen Befehl im Terminal aus, um die App mit geöffnetem Debug-Port zu starten. Testen Sie dann die Verbindung:",
+  "3a747e67cdbe8913": "Phone Calls wird geladen…",
   "23461ee9ffbb6b52": "Die Frage konnte nicht geschlossen werden.",
   "234f95bd63b6ac4c": "Website-Überwachung",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
@@ -4245,6 +4272,7 @@
   "266da790de214c2f": ["Tabelle ", ["number"]],
   "266f294dbd384a34": [["group"], ": ", ["count"], " Umgebungen ohne Verknüpfungen, ", ["range"]],
   "2675095d9a2ff9e9": "Aktive Aside-Chats",
+  "869cd04e06fe9fc0": "Aside nicht erreichbar",
   "2677b2dcc81ecb76": "Quelltext anzeigen",
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
   "268dae0b09025f0b": ["morgen um ", ["time"]],
@@ -4678,6 +4706,7 @@
     ["title"],
     " ist für das ausgewählte Ziel nicht verfügbar. Wähle den zugehörigen Bereich, um fortzufahren."
   ],
+  "109be46a92c2ca49": "Er ist vielleicht im Ruhezustand. Seine Einstellungen lassen sich ändern, sobald er wieder da ist.",
   "2ae162803828606a": "Status",
   "2ae9cc7b1d916b40": "Speisekarte",
   "2aed9f73e41e16ca": ["Wird heruntergeladen ", ["percent"], " %"],
@@ -4835,7 +4864,6 @@
   "2bee523455d79530": "Anweisungen prüfen",
   "2bee8f4618e777e8": "Zurück zum Archiv",
   "2bf4a47937791d44": "Nicht unterstützt",
-  "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "2bf54d619b02857b": "Bild konnte nicht kopiert werden",
   "2bf8adcfa47d8d6a": "Pull Request öffnen",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
@@ -4992,7 +5020,6 @@
   "61490c93d5478e57": "Verwende einen gültigen, nicht reservierten Header- oder Parameternamen aus Buchstaben, Ziffern, Binde- und Unterstrichen.",
   "df668c5fc85d2c72": "Gib die Anmeldedaten ein.",
   "815dab3dbec323b9": "Anmeldedaten dürfen keine Zeilenumbrüche enthalten.",
-  "fc297d955da884b3": "MCP-Server öffnen",
   "2d6107cb78382d08": "Workflows",
   "2d656102f51076b2": [
     "Geprüft ",
@@ -5534,8 +5561,6 @@
   "314f73e9224b0f02": "Optional. Wird in jeder Umgebung separat aufgelöst.",
   "3151fa577f0a6433": "Fehlgeschlagen",
   "3154808ccf9cb181": "Verbindungen werden geprüft…",
-  "a39bf036b4eb77e6": "Fehlt oder ist unter „Einstellungen → MCP-Server“ deaktiviert",
-  "f315a76916a3ad2f": "Unter „Einstellungen → MCP-Server“ prüfen",
   "3156457de567e2e3": "Vorlesegeschwindigkeit",
   "3156e97be5954f86": "Aktueller Worktree",
   "3166aac59e03e6b1": "Änderungen committen",
@@ -5688,6 +5713,8 @@
   "32eb4273c43a5e00": "Auswählen…",
   "32eb627b10b0c354": "browser vorschau tastenkürzel tastenanschläge overlay aufnahme",
   "32ee88d07db157b3": "Deine Notiz konnte nicht gesendet werden",
+  "106724988afed8de": "Keine Berechtigung, diesen Bot anzusehen",
+  "7e7a2908dcf84406": "Dieses Gerät darf Bot-Chats auf diesem Computer nicht lesen.",
   "32f0bf2767460473": "App neu laden",
   "32f47785ff4bbcbc": "Nächsten Samstag",
   "32f47ed89434ad8f": "Design",
@@ -6012,6 +6039,7 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "9ed2e259bd1fd412": "Er ist vielleicht im Ruhezustand. Deine Aside-Chats sind dort sicher.",
   "352f2af61f23c178": "Schnee",
   "352f63986c28d1c6": "„Dokumente“ konnte nicht überprüft werden. Prüfe beide Computer, bevor du es erneut versuchst.",
   "35305496295eb206": "Worktree",
@@ -6428,11 +6456,6 @@
     ["name"],
     " arbeitet gerade. Änderungen hier gelten ab der nächsten Nachricht, sobald diese Arbeit beendet ist."
   ],
-  "a285d084167c933c": [
-    "Füge eine App, ein Google-Konto, einen MCP-Server oder eine API hinzu, die ",
-    ["name"],
-    " nutzen darf."
-  ],
   "38ab9296e1a7e849": "Spielort",
   "38b344bfa7d50343": "Alias",
   "38b8b1a5d243c116": "Warte mit dem Export, bis die gesamte Unterhaltung geladen ist.",
@@ -6532,8 +6555,6 @@
   "394d2bba8dd9a14b": "Diese Design-Sammlung ist ungültig.",
   "394fba17cd1fcd32": "Matter ruft keine Notrufnummern, Krisendienste, Mehrwertdienstnummern, Kurzwahlen oder Nummern außerhalb der USA an und legt beim Erreichen des Zeitlimits auf.",
   "39521aab44a1af98": "Pull Request reviewen",
-  "73ba1149e9d76a17": "Offene Reviews sortieren",
-  "413a38a2f30d93d4": "Offene Issues sortieren",
   "3953d1cccd71ab7e": "Name (optional)",
   "3954f6c19f96250e": [
     [
@@ -6749,8 +6770,6 @@
   "3aea27773d2ebc38": "Andere Adresse…",
   "3aea54806f468c65": "Gesamtes Artefakt überarbeiten",
   "3aeb9bb1568e25ce": "Gmail",
-  "dcde83d648e46f20": "Konten aus deinen eigenen Gmail-MCP-Servern und welche Bots sie nutzen dürfen. Um dich stattdessen bei Google anzumelden, öffne die Einstellungen eines Bots und wähle „Gmail verbinden“.",
-  "9ab0b36fca70cc22": "MCP-Konten suchen",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
   "3aebd9ec1ecd4bb3": "Das Gedächtnis konnte nicht kopiert werden. Prüfe beide Bots auf geänderte Dateien, bevor du es erneut versuchst.",
   "3aebe557ae208ade": "Vorheriges Bild",
@@ -7815,7 +7834,6 @@
   "429183d24e43185d": "Hauptkomponente",
   "42939dde597c8912": "Gerät falten",
   "42a2921a9d17e1c7": "Werkzeuge werden geprüft…",
-  "d3d1dc47f7d31b51": "Melde dich unter „Einstellungen → MCP-Server“ an und prüfe dann erneut.",
   "42a29c5954f76a27": [["account"], " kann keine Cloud-Sitzungen ausführen: ", ["detail"]],
   "42a37adef06e2621": "Überspringen",
   "42a45d7d7b15a0df": [
@@ -8399,7 +8417,6 @@
   "46cdfebc92dbf456": "Arbeitet",
   "46cff07dcff340b3": "Dieses Archiv hat keine lesbaren Einträge.",
   "46d31b9560639bff": "Sprachaktionen",
-  "8788e405c0be278c": "Verbindungen…",
   "46d479d1b152442f": [["server"], " gespeichert"],
   "46d65943e4f39c17": [["provider"], " aktivieren"],
   "46db66aa80b96c4f": [
@@ -8761,6 +8778,8 @@
   "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "4a2528bddfc4b083": "Die Anfrage ist fehlgeschlagen.",
   "4a28b56ab348075e": "Aktivieren",
+  "b02ef35271ffc93d": "Er ist vielleicht im Ruhezustand. Was dich braucht, erscheint, sobald er wieder da ist.",
+  "0296b926588b5939": "Verbinde einen Computer, um zu sehen, was dich braucht.",
   "4a2910e1cc245da8": "Kein Anbieter verfügbar",
   "4a293e5eccd4847d": "Keine Refs gefunden.",
   "4a29bb29589a92c0": "Die Browserverbindung wurde abgelehnt.",
@@ -8912,6 +8931,7 @@
   "4b615738deb70c94": "Alle aktualisieren",
   "4b6e7911bab62085": "Wähle in den Spracheinstellungen den aktuellen primären Bot oder wechsle zum allgemeinen Assistenten.",
   "4b715d65a773423f": "Die Voice Library konnte nicht durchsucht werden",
+  "f721bc747f7d5659": "Matter erreicht den Computer nicht, den der Sprachmodus verwendet. Die Stimmen erscheinen, sobald er wieder da ist.",
   "4b72b8be48a8c35f": "Transparenz des Eingabefelds auf Standard zurücksetzen",
   "4b7633215fa5791a": "Agents sehen Nutzungslimits",
   "4b79ca149209a529": "Die Worktree-Bereinigungseinstellungen jedes Rechners verwenden.",
@@ -9021,6 +9041,7 @@
   "4c1690b0cf374017": [["title"], " (Kopie)"],
   "4c20bbeb65e064d1": "Freitag",
   "4c31745bd7e9dc28": "Die Entscheidung konnte nicht gesendet werden.",
+  "022900589d616a01": "Die Antwort konnte nicht gesendet werden.",
   "4c322a734555389a": "Kleinste",
   "4c34950054e6bfaf": "Graustufen",
   "4c363d865e9f082e": "Projekt wählen",
@@ -10210,7 +10231,6 @@
   "55db22de95835682": "Gib einen Backend-Host ein.",
   "55deb73d09aefc3a": "Warte auf Genehmigung…",
   "55e990cbc913f037": "Bildschirmansicht beurteilen",
-  "507952a129601eef": "Landingpage prüfen",
   "55ea4384a5bea291": "Speichern",
   "55eb018f648b3b80": "Bogen",
   "55f0ea2207e185b2": "Oktopus",
@@ -10256,7 +10276,6 @@
   "5654e658c8e6145e": "Wichtig",
   "5655eaf95aa81b92": "Kopie prüfen",
   "565ad40c7a8f73db": "Nutzungsanzeigen",
-  "565d6dfb9d21f3f0": "Telefonanrufe werden geladen…",
   "565e362437d7ca22": "Ein Issue verknüpfen",
   "5661952178e12a5b": "Farbe",
   "566344f3e35cbcd6": "Prüfe die Änderung unten, um dein Tastenkürzel zu entfernen.",
@@ -11001,7 +11020,6 @@
   "5d32a2f2dc3fa825": "Standard verwenden",
   "5d33c99fd54012f5": "Dieses Dokument enthält ungültige wiederholte Inhalte.",
   "5d342cbc0a787874": "Stimmverstärkung bei ElevenLabs",
-  "5d381e48fec89417": "Die npm-Registry dieser Umgebung konnte nicht geprüft werden. Prüfe die Verbindung und die Registry-Einstellungen.",
   "5d389cb6fccc8743": "Lesegröße erhöhen",
   "5d3d77350b09e739": "Schriftgröße im Terminal",
   "5d3ec9d6b326fe06": "Einordnung konnte nicht gestartet werden",
@@ -11100,6 +11118,15 @@
   "5e1345a5470b935d": "Du kannst in dieser Umgebung keine Geheimnisse prüfen",
   "5e169fb3b957638c": "Projektbereich",
   "5e187b57c02408b8": "Mir zugewiesene Issues",
+  "156127c50e085943": "Kein Computer verbunden",
+  "7dd21363cb66e0cf": "Verbinde einen, um fortzufahren.",
+  "8abc98984d012167": "Prüfe die Internetverbindung. Deine Arbeit ist auf deinem Computer sicher.",
+  "b147f0eee20736eb": [["label"], " ist hier ausgeschaltet"],
+  "cc42d8d8f182d010": "Schalte ihn unter Rechner wieder ein, um fortzufahren.",
+  "2782af6eebc2207a": ["Verbindung zu ", ["label"], " nicht möglich"],
+  "3db9f96d00bf04b6": "Prüfe ihn unter Rechner.",
+  "965ed9039a50566f": "Er ist vielleicht im Ruhezustand.",
+  "cf90ee426e291357": "Rechner öffnen",
   "5e1bae93ab39df81": "Nutzung im Hauptchat",
   "5e234c337a1af33b": "„Einmal“ ist hier nicht verfügbar",
   "5e24485f648d882d": "Keine Gmail-Connectors gefunden.",
@@ -11772,6 +11799,7 @@
   "64481e76ed30c67f": "Verfügbar",
   "644eb87a8989531d": [["name"], " Hexwert"],
   "644edc77b09ac50d": "Konten verwalten",
+  "9b35e2e3658e084c": "Verbinde den Computer, auf dem deine Bots laufen.",
   "64513ec98c90736a": "Geräte-Host hinzufügen",
   "645318050ff9cf71": "Gedanke",
   "64565bcf0b25ff9e": "Google-Konto und Gemini Enterprise nutzen deinen bestehenden Tarif. Gemini-API-Schlüssel und Agent Platform rechnen pro Nutzung über deinen Schlüssel oder dein Google-Cloud-Projekt ab.",
@@ -11823,8 +11851,6 @@
   "64cb46f72002c126": "Fehlerhaft",
   "64d07c90396d11ae": "Der Rechner konnte nicht hinzugefügt werden.",
   "64d08c3a886f4e28": "Vorlage entfernen",
-  "d33fecf511531268": "Füge auf diesem Computer ein Projekt hinzu oder wähle eine andere Aufgabe.",
-  "3fc8648dd2e875a0": "Du kannst es später nicht ändern.",
   "64d36a4b81586d43": "Erinnerung absagen?",
   "64d6b4cc5c1ce06f": "Android-Emulatoren",
   "64de9ca9d84bb8cb": "Eine Verknüpfung reicht bis zu einem Rechner und endet dort.",
@@ -13604,6 +13630,7 @@
     ]
   ],
   "73106b0483bd0c27": [["label"], ", ungelesen"],
+  "46ffa3863bc50be3": "Verwende hier stattdessen das Tastenkürzel zum Einfügen.",
   "731106995021d820": "Duplizieren",
   "7313b90e81b56d8a": "Gestrichelt",
   "73141a97368ef69c": "Niedrigere Werte klingen ausdrucksstärker, höhere gleichmäßiger.",
@@ -14193,26 +14220,15 @@
   "e609b94b4bf4bc47": "Dokumentation",
   "148f43842cd08c78": "Füge nach der Genehmigung die vollständige Adresse aus dem Anmeldetab ein, auch wenn die Seite nicht geladen wurde.",
   "d4fd34a7dc28ad2b": "Apps suchen",
-  "3dc655494f75387a": "App-Kategorien",
-  "d6f9f373655c13ee": [
-    "Du kannst die Apps auf ",
-    ["host"],
-    " ansehen, brauchst zum Verbinden aber die Berechtigung für Einstellungen."
-  ],
-  "a603dbe5e7732cee": ["Setze ", ["name"], " fort, um Verbindungen hinzuzufügen."],
   "48fd5559566d388a": "Hinweis schließen",
   "49bb58233e438d56": [["name"], " verbinden"],
   "baf731cfc34a0987": "Benutzerdefinierten Server hinzufügen",
   "689a01ed7b27c687": [["email"], " + ", ["count"], " weitere"],
-  "28e03ea7ea91370b": "Nutzt deinen eigenen Google-Schlüssel",
   "657813e2d07ddac2": [["name"], " verwalten"],
   "8ac38c4f56b63ccc": ["Verbunden · ", ["count"]],
-  "ee0c7687fdd39843": [["name"], " einrichten"],
-  "e7e9530b58078198": "Einrichten",
   "5c713d779d4c34b9": "Hinzufügen",
   "109dc54962ee3652": ["Alle anzeigen: ", ["category"]],
   "9e1510fcbfdbfdc9": "Alle anzeigen",
-  "51503dea5757838f": "Zurück zu Verbindungen",
   "67a01ff21833a31c": [["count"], " verbunden"],
   "2da9f3eb5fee0f6a": "Keine passenden Apps",
   "c722cd9edef4dbbb": "Verbinde stattdessen einen eigenen MCP-Server, eine OpenAPI-Spezifikation oder einen GraphQL-Endpunkt.",
@@ -14222,15 +14238,6 @@
   "f9234b566b802d30": "Anmeldung abgelaufen oder erfordert Aufmerksamkeit",
   "d9d3b8f350f46a7e": "Google · Lesen und Schreiben",
   "ca98f18ff6603843": "Google · Nur Lesen",
-  "3e237a1859da61fd": [
-    "Matter hat keinen eigenen Google-Schlüssel, daher braucht ",
-    ["app"],
-    " deinen. Du erstellst ihn kostenlos in Google Cloud und speicherst ihn auf ",
-    ["host"],
-    ". Das machst du einmal, und er gilt für Gmail und Google Calendar."
-  ],
-  "15098a6dea8f4e5e": "Wenn der Bot deine Termine nur sehen soll, brauchst du keinen Schlüssel: Nutze „Abo hinzufügen“ unter „Kalender“ in den Einstellungen des Bots.",
-  "bda6502d02164e2b": "Schritt-für-Schritt-Anleitung",
   "f71a40c5705d617d": "Weiteres Konto hinzufügen",
   "573f70ab340674c5": "Google-Anmeldeseite öffnen",
   "773b27e0db18f18e": "Vorhandenes Projekt hinzufügen",
@@ -16513,7 +16520,6 @@
   "8ab8ef3dc5c9ccbe": "Nur diese Änderungen werden gespeichert. Wir behalten eine Sicherung.",
   "8abb35a2b7c99f0a": "Bisherige Schritte",
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
-  "8ac13a498b26b43a": "Checking Aside…",
   "8ac3744ac74d19db": "Diese Umgebung akzeptiert einmalige Kopplungstokens. Kopplungslinks können diese Seite direkt öffnen, oder du fügst das Token hier ein.",
   "8ac7383058617d75": "Verfügbar",
   "8ac8be9426fd1abc": "ersetzt die ausstehenden Antworten",
@@ -16554,7 +16560,6 @@
   "8b17add48e05904e": "Der Agent bittet um Genehmigung",
   "8b1eae2b2d097c84": "Zeitpunkt zum Entladen des Modells konnte nicht geändert werden",
   "8b212e79445bd089": "Vor dem ersten Anruf",
-  "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
   "8b245053a71ae528": "Außer Betrieb genommene Bots verlassen diesen Raum beim Speichern.",
   "8b2617913e34bcbe": "Prüfe Git-Änderungen",
   "8b317df13b514c87": [
@@ -16707,7 +16712,6 @@
   "8c9d4f289dd4f137": "Füge am Ende dieses Dokuments eine Tabelle hinzu. Gib dann Werte ein oder füge Zellen aus einer Tabellenkalkulation ein.",
   "8ca26cc5715cc640": "Aside is turned off",
   "8ca7df2f2e90a60e": "Wähle ein anderes Modell für diesen Bot oder entferne die Standardeinstellung.",
-  "2e0b9a1f7a3238cb": "Schreibe Anweisungen für diesen Bot.",
   "8caa967f1ebc3d8e": "Navigation der Seitenleiste",
   "8cab109c2402af05": [["name"], " braucht Ihre Zustimmung auf der Karte."],
   "8cab6609659bf27c": "Zeile",
@@ -16804,7 +16808,6 @@
   "8d5cae422ef84b98": "Zurück zum Hauptfenster, um den Browser anzuzeigen",
   "8d60a0a27c146cab": "Leerlauf",
   "8d6117fec2119be4": ["So ändern sich die Zugriffsrechte auf ", ["host"], " beim Modellwechsel"],
-  "70a74643e06e2dee": "Diese Regeln gelten für jedes Modell. „Erlauben“ führt ein Werkzeug ohne Rückfrage aus, „Fragen“ verlangt eine Genehmigung und „Aus“ blendet es aus. Laufende Arbeit behält ihre aktuellen Regeln.",
   "8d6121f852cb7856": "Eingereihte Nachrichten auflisten",
   "8d64869059ad6f90": "Gastlinks",
   "8d71d280ab32e12a": "Editor: Favoriten öffnen",
@@ -17345,7 +17348,6 @@
   "924e0352121dc0b3": "Verknüpfung lösen",
   "924e03e2b25540c1": "Thread-Details auf Standard zurücksetzen",
   "9255e32d756b986b": "Dieser Kalender oder Bot existiert nicht mehr.",
-  "6bfbfcfc1b1f5cc0": "Prüfe den MCP-Server des Kalenders und versuche es dann erneut.",
   "925784e5630d12ab": "Diese App ist nicht damit verbunden",
   "9258c0e31a62c306": "Tastenkürzel zum Senden auf Standard zurücksetzen",
   "9261863a1fd3bf5e": "Fristen finden",
@@ -17780,7 +17782,6 @@
   "965f8441ae89f0ab": ["Update-Befehl für ", ["provider"], " kopiert"],
   "96603d7e8cfe4489": "Anweisung konnte nicht gesendet werden",
   "966105be21c9f0c0": "Scout",
-  "5dcfccbe55bcfd8f": "Aufgabe",
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "9665db9756ab802e": ["Gültig bis ", ["date"]],
   "ab95754868c76804": "Läuft nie ab",
@@ -17790,13 +17791,6 @@
   "1b6bc73683c05e54": "24 Std.",
   "1057f5f3ef32dcb3": "7 T.",
   "28584a869e6d5810": "30 T.",
-  "966bdcf0e0beaf09": [
-    "Stoppe t3 auf ",
-    ["serverLabel"],
-    " und starte es dann mit `",
-    ["command"],
-    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
-  ],
   "9672487a555c8e95": "Bereinigung",
   "9676c51f3d0ae707": "Fehler aufspüren",
   "967be4590b4e8cee": "Der Branch liegt hinter dem Upstream. Vor dem Pushen pullen/rebasen.",
@@ -18265,13 +18259,6 @@
   "9aea02b654162049": "Symbole",
   "9aea542ec6a53fc9": "Hinzugefügt",
   "9aea90dd2673afd1": "Höhe der Befehlsausgabe ändern",
-  "9aebed060b7e8b35": [
-    "Führe `",
-    ["command"],
-    "` auf ",
-    ["serverLabel"],
-    " aus und starte t3 dann mit deinen üblichen Optionen neu."
-  ],
   "9aede2e3f482a399": "Das T3-Chat-Konto konnte nicht getrennt werden:",
   "9aefa9b0e36ba9f6": "Gespräch beenden",
   "9af1bc483925f286": [["name"], " einklappen"],
@@ -18718,11 +18705,6 @@
   ],
   "9e689642d94a03ff": "G",
   "9e7efc7aa9e65225": "Assistent",
-  "44f28d83c20fd0fc": "Release-Beobachter",
-  "ea6c7e5ed01b80ec": "PR-Reviewer",
-  "6c535ea2725433d9": "Fehlersortierung",
-  "c88e416e195a76ea": "Recherche",
-  "36a31cf9d7ab5746": "Posteingangshilfe",
   "9e804a6f336ca577": "Genehmigung angefordert",
   "9e8470dfcf1004d6": "Thread erledigen",
   "9e8b725de0072098": "Angemeldet als",
@@ -18748,6 +18730,7 @@
     ]
   ],
   "9eb2dbf6073def42": "Speichern",
+  "78d5f21f9c66fdce": "Claude Cloud wird geladen…",
   "9eb3c400bafa7f76": ["Kurschart für ", ["symbol"], ", ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "Symbol",
   "9eb72afe6b556646": "Prüfe die Änderung unten und speichere dann dein Tastenkürzel.",
@@ -18821,6 +18804,7 @@
   "9f63780fba436eaf": ["Die Richtlinie von ", ["organization"], " erlaubt T3 Connect nicht."],
   "9f6387a26c5fe74d": ["Frage von ", ["name"], " beantworten"],
   "9f69134e21a5865e": "Wähle eine Umgebung, um die Nutzung zu sehen.",
+  "c39fc3e230b0f6bf": "Rechner öffnen",
   "9f6d295cdaf7958b": "Der Server dieser Umgebung unterstützt das Umsortieren angehefteter Threads noch nicht. Aktualisiere den Server, um sie umzusortieren.",
   "9f6da3c4955bdd3a": "Nicht begonnen",
   "9f752a4c8096028a": "Passagen aus dem Gedächtnis",
@@ -18899,13 +18883,6 @@
   "9fff0b93f46f5dc7": "Datei im Vorschaubrowser öffnen",
   "a00152beb1dfb9b0": "Nicht unterstützter Bildtyp",
   "a00263b717132889": "Trenne die Verbindung zu einem Konto, bevor du dessen Connector wechselst.",
-  "06bb5c5a0a5b70b5": [
-    "Konten stammen von den Gmail-Servern unter",
-    " ",
-    { "c": "Einstellungen → MCP-Server", "i": 1, "t": "Link" },
-    "."
-  ],
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
   "a004925201ea5f96": ["Terminal-Auszug, ", ["label"]],
   "a00650204a67f954": "Nur eine Adresse, die T3 Connect gefunden hat, kann direkt gekoppelt werden.",
   "a00d971844a867cc": "Bernstein",
@@ -19585,7 +19562,6 @@
   "a4d53f024fc1fa78": ["Halt ", ["number"], ", gelesen"],
   "a4d918fb05b43a82": "In der offiziellen App öffnen",
   "a4dc744e12f34fec": "Prüfe, ob Matter Bots auf diesem Computer aktiviert und auf dem neuesten Stand ist.",
-  "c76c3a8105e439f3": "Optionen anzeigen",
   "a4de092c36888183": "Eingabefeld: Branch",
   "a4e0e1e0bad3dcd8": "Keine verknüpften Pull Requests",
   "a4e595301b3341ed": "Mikrofon",
@@ -19670,7 +19646,6 @@
   "a555a49e784942da": "Ebene auswählen",
   "a55af3e007ec44ec": "Hier erscheinen Dateien, die du hochlädst oder die der Bot teilt oder bearbeitet.",
   "a56008a20d8b5b26": "Weitere Kommentare laden",
-  "a5660eb857f3a3e2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
   "a5685cbc046dc83b": "Weiches Licht",
   "a5698640005f0bcd": "In Arbeit",
   "a56e633dfbfa5a62": "Wartet auf Antwort…",
@@ -19971,16 +19946,6 @@
   "cc4123d28e55c056": "Dokumentation",
   "ffcfa2ffaee032f5": "Google-Anmeldelink konnte nicht geöffnet werden.",
   "d2376b6eba8c3619": "API-Connector konnte nicht installiert werden",
-  "9b0471e8cb443b7b": [
-    "Um Apps hinzuzufügen, brauchst du auf ",
-    ["host"],
-    " die Berechtigung, Anbieter zu verwalten."
-  ],
-  "821a9f975139717b": [
-    "Matter auf ",
-    ["host"],
-    " ist zu alt, um hier Apps hinzuzufügen. Klicke auf +, um stattdessen einen MCP-Server anzubinden."
-  ],
   "a7e2554c47b04d38": "Ansicht löschen",
   "a7e28cc09bb85621": "Checkout entfernen",
   "a7e53d815b06c809": [
@@ -20112,6 +20077,7 @@
   ],
   "a8ae0f6522dda11b": "Akzeptieren Sie die folgenden Bedingungen",
   "a8ae410c17aa1caa": "Allow",
+  "e78409cc87ba8f4c": "Er ist vielleicht im Ruhezustand. Die Cloud-Sitzung läuft ohne ihn weiter.",
   "a8b1857c458708aa": "Textkontur",
   "a8b4dd002a1ff797": [
     [
@@ -20359,6 +20325,7 @@
   ],
   "aa2bccb8210fafaa": "Zeitüberschreitung der Verbindung",
   "aa2f2488fa2af339": "Host-Status",
+  "7ea38134882616f8": "Matter Bots ist auf diesem Computer ausgeschaltet.",
   "aa30e856573729b0": "Codeblöcke, Diffs, Dateivorschauen und das Terminal.",
   "aa32886149a65e0e": "Standard",
   "aa33f1bf18961089": "Review angefordert",
@@ -20574,7 +20541,6 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "Du wählst, welche Kalender er sehen kann. Nichts landet in deinem Kalender, bevor du auf Hinzufügen klickst.",
-  "612a09b10c2e934d": "Dafür wird dein eigener Google-Schlüssel genutzt. Unter „Verbindungen“ findest du die Anmeldung und die Schritte zum Einrichten.",
   "94c6104fa24f5093": "Richte diesen HTTP-API-Connector unter „Verbindungen“ ein und prüfe die Regeln für die einzelnen Werkzeuge.",
   "aca49af80df5d1da": ["Berechtigungen: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
@@ -21892,6 +21858,8 @@
   ],
   "b745d481a18e6108": "Aus",
   "b746ff89419e03ef": "Neuer Ordner",
+  "dd4608434d04fa4c": "Er ist vielleicht im Ruhezustand. Deine Entwürfe sind dort sicher.",
+  "3297b114569d0fa4": "Dieser Computer ist offline. Das sind die zuletzt gesendeten Entwürfe.",
   "b74b7af65c40cb27": ["Stimme des Sprachmodus (", ["name"], ")"],
   "b74bbfc9600eb015": "Alloy (neutral)",
   "b75105bef8f564a4": "Die ersten 1.024 Spalten werden angezeigt. Quelltext und Speichern behalten alle Spalten.",
@@ -22442,6 +22410,8 @@
   "bbd1f0ff713dfe01": "Entsperren",
   "bbdde7f1e9922194": "Erledigte ausblenden",
   "bbe34284050132a0": "Erstellten Thread öffnen",
+  "4858ec16d99b6a65": ["exit ", ["code"]],
+  "c613d31cb53cde80": "fehlgeschlagen",
   "bbe74fb72b580e54": "Ordner kann nicht hinzugefügt werden",
   "bbf04c5214fca9bb": "Zustellung",
   "bbf692be592c65d3": [
@@ -23171,7 +23141,7 @@
   ],
   "c25af012d8b60677": "Offen",
   "c25b98fd3388c429": "1 bis 60",
-  "92b270a61bbcf932": "Zugriff auf diesen Computer",
+  "92b270a61bbcf932": "Erreichbarkeit dieses Computers",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -23256,7 +23226,6 @@
   "c35a9e00ff7290ce": "Prompt Eingabefeld matt Glas getönt minimal deckend durchscheinend Oberfläche",
   "c35ff689e28afdcf": "Runde",
   "c3614d77118d3289": "Der Bot, dem dieser Connector gehört, ist nicht verfügbar.",
-  "7ff7044c0337e9c4": "Noch keine Bots. Erstelle einen unter „Bots“ in der Seitenleiste und wähle dann hier seinen Zugriff.",
   "c3634a39f8c033a6": "Widerrufen",
   "c363944848453019": ["Einrichtung von ", ["provider"], " schließen"],
   "c363f865fafdad87": "Erstellungsdatum",
@@ -23696,6 +23665,7 @@
   "c6fd2848c9e031cd": ["Lizenzeintrag ", ["number"], " ist kein Objekt."],
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
   "c70a976de1e15652": "Noch keine verknüpften Chats",
+  "ff2af4a446ede6c5": "Füge ein Projekt hinzu, um mit einem Agenten über dieses Design zu chatten.",
   "c70da95957fbc4d7": "API-Token",
   "c711b55bc1500f08": "Umlenken",
   "c71681d1aae665e8": "über ein nicht verfügbares Gerät",
@@ -23821,6 +23791,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "Konfigurieren",
+  "b954a8d104c6f73d": "Aside wird geprüft…",
   "c86d858fa4ac7dba": "Dokumentgliederung",
   "c8708b67ca7185a9": "Klick",
   "c870f332717d2183": "Anmeldung fehlgeschlagen. Versuche es erneut.",
@@ -23844,7 +23815,6 @@
     ["handle"],
     " pausiert. Beim nächsten Versuch wird erst die vorhandene Kopie geprüft und dann das Original pausiert."
   ],
-  "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
   "c88afa0588d3f7a7": "Entwurf öffnen",
   "c88c197f21703ff3": "Websuche",
   "c8931991393ed6ef": ["Rechtes Panel umschalten (", ["shortcut"], ")"],
@@ -24493,8 +24463,8 @@
     ["minutes"],
     " wurde beibehalten."
   ],
-  "0bd56271bf881147": "Zugriff auf diesen Computer",
-  "f67b6b84e6d02377": "Tailscale läuft nicht auf diesem Computer.",
+  "0bd56271bf881147": "Erreichbarkeit dieses Computers",
+  "f67b6b84e6d02377": "Tailscale läuft auf diesem Computer nicht.",
   "cccc94379e723aa9": [
     [
       "count",
@@ -24832,6 +24802,7 @@
   "cf1deab87ce46a07": "Subagent wartet",
   "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
   "cf2996a69cdbb072": "Ältere Entscheidungen",
+  "473a12642246b701": "Es wird geprüft, was dich braucht…",
   "cf29d70fe35f9529": "Auch Repositorys zurücksetzen",
   "cf2d0f7908e7e145": "Das Relay hat den DPoP-Nachweis abgelehnt.",
   "cf351d5d12aa11e4": "Bot",
@@ -25289,7 +25260,6 @@
   ],
   "d2f8b0c9d9908aa6": "Download wird gestartet…",
   "d2fab7af1622c30d": "Schatten",
-  "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "d30468c73618914d": "Nach Anbieter filtern",
   "d309ce12b509a995": "Verbinde einen weiteren Computer, auf dem Matter Bots aktiviert ist.",
   "d30cae1f132f6fe4": "Blau / Gelb (Tritanopie)",
@@ -25420,7 +25390,6 @@
   ],
   "d40984e17cd0c75e": "Loading screenshot",
   "d409e0df1468b1df": "Belege prüfen",
-  "f1b1c0a358a387da": "Monat zusammenfassen",
   "d410bd202b803e05": "Favoriten",
   "d418eea30fe3a72c": [
     [
@@ -26110,8 +26079,6 @@
   "d963b815412a7698": "Tastenkürzel kopieren",
   "d967b0104ee266d8": "Hat Konflikte",
   "d976db0a86d59f12": "Grok Bot-App nicht installiert",
-  "6201e85e3fa1c7a2": "Matter Bots",
-  "fed47daee9963fff": "Dauerhafte Teammitglieder auf dieser Umgebung, mit eigenem Gedächtnis und eigenen Automatisierungen.",
   "d97769037cd3f5c1": "Persönlicher Skill",
   "d97b3b273277772c": "Bild einpassen",
   "d97bd3895f42af39": "Das Relay hat einen abgelaufenen Nachweis für die Umgebungsverknüpfung abgelehnt.",
@@ -26500,14 +26467,6 @@
   "dc7b9a7105f8a050": "Keine Reviews",
   "dc7dde9e5aa8c55e": "Agents schlagen fehl, sobald die Festplatte voll ist. Schaffe freien Speicherplatz oder entferne ungenutzte Worktrees.",
   "dc828161fb5bae3d": "Noch keine Aktivität.",
-  "dc82afec0b71a847": [
-    "Verbinde ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " neu, um die Einstellungen zu ändern."
-  ],
   "dc8379827614781d": "Anbieter werden aktualisiert",
   "dc854a4d33cabeee": "Als Standard festlegen…",
   "dc86c8aff6df73a3": ["Neuer Thread im aktuellen Projekt: Shift+Klick (", ["shortcut"], ")"],
@@ -26657,7 +26616,6 @@
   "de57709b5c104ab0": "Braucht ein Projekt und den Anbieter Replay (dev), den Dev-Server starten.",
   "de5c52c3f47ff209": "Von T3 Code gesendet",
   "de6386675de36ccc": "Dieses Gmail-Konto oder dieser Bot existiert nicht mehr.",
-  "ba486c9774ff0a5f": "Prüfe den Gmail-MCP-Server und versuche es dann erneut.",
   "de66cb5e279ce082": ["Wartet auf Sie: ", ["count"]],
   "de6ec54cc23b1488": "Chat-Minimap auf Standard zurücksetzen",
   "de704e778acd2c95": "Terminals verwenden",
@@ -27111,7 +27069,6 @@
   "e23a337ce7f03a2c": "Im Systembrowser öffnen",
   "e23dff838f9ec4f8": "typografie ui schriftart größe system sans geist inter ibm plex sans berkeley mono",
   "e241efca0b87b61f": ["Modelle mit Zugriff auf ganze Server lassen ", ["servers"], " aus."],
-  "678f545b8f02bd9e": "Eine Regel gilt für das ganze Werkzeug, einschließlich aller Apps und Aktionen, die es erreicht. Gmail-Zugriffsstufen gelten nur für Matters eigene Gmail-Werkzeuge.",
   "e24d919461c4febd": "iOS-Simulatoren",
   "e24e37b097fc521a": ["In ", ["editor"], " öffnen"],
   "e250dd3ecc9f364a": ["Übergeordneten Thread öffnen: ", ["title"]],
@@ -27419,7 +27376,6 @@
   "e570baebc968676c": ["Nebenchats · ", ["runningSideChats"], " laufen"],
   "e5739bec88e46560": "Füge eine Umgebung hinzu, um Projekte zu laden und Coding-Sitzungen zu starten.",
   "e576e5296c0e150a": "Eingabefeld: Im Hintergrund starten",
-  "e57d9acafee56822": "Neustart-Befehl kopieren",
   "e57f07999371a29c": "Schriftvorschauen sind auf 10 MB begrenzt.",
   "e581c9ddc41e2ce3": [
     [
@@ -28250,7 +28206,6 @@
   "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
   "eb7afc7a2ce7c6c0": "Wählen Sie, welche Anbieterlimits unten in der Seitenleiste erscheinen.",
   "eb7bc66b7b9b37bf": "Datenbank",
-  "eb7d5f3d1a368769": "Claude Cloud wird geladen…",
   "eb84517c95dccad2": "Submit",
   "eb8a04a7e7446253": "Gedrückte Tasten und Tastenkürzel in neuen Aufnahmen anzeigen. Passwortfelder sind ausgenommen.",
   "eb8ec851b8c14d3b": "„Dokumente“ wird geprüft…",
@@ -28562,16 +28517,6 @@
   "eddd3c7b416761b2": "Automatische Genehmigung abbrechen",
   "edde0b7e8a04b15b": "Commits werden geladen...",
   "ede25384c82f045c": "Keine weiteren MCP-Server verfügbar.",
-  "40512114bdf766b4": [
-    "Füge unter „MCP-Server“ auf ",
-    ["host"],
-    " einen Server per URL oder Befehl hinzu und komm dann hierher zurück, um den Zugriff zu erlauben."
-  ],
-  "840abe642eab29a1": [
-    "Öffne auf ",
-    ["host"],
-    " „Einstellungen → MCP-Server“, um einen Server hinzuzufügen oder dich anzumelden. Dazu brauchst du die Berechtigung, Anbieter und Einstellungen zu verwalten."
-  ],
   "ede60430012b40b4": ["CPU-Spitze ", ["percent"], " %"],
   "ede61c8c0ccd2063": "Denkt nach",
   "edeee12c4f26b552": ["Seitenmodus (", ["mode"], ")"],
@@ -28596,6 +28541,7 @@
   "ee013911cb499b1e": "Verknüpfte Pull Requests",
   "ee028b4f46a2c336": "CPU",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
+  "61e36a292bd2eb08": "Verbinde einen Computer, um deine Issues zu sehen.",
   "ee07cdc25d1562d0": "Codex aktualisieren",
   "ee09132fd00f7052": "läuft",
   "ee0fa654072fd5eb": "Der Entwurf hat diesen Anhang abgelehnt (Duplikat oder Limit für Anhänge erreicht).",
@@ -28849,6 +28795,7 @@
   "f013457581cc40f2": "Es wird noch darauf gewartet, dass du dich ab- und wieder anmeldest.",
   "f01602eaa3509e7f": "Argumente",
   "f017662739db2d57": "Stellen Sie dieses Design aus dem Archiv wieder her, um darüber zu chatten.",
+  "1981b20a6a3405ba": "Start a chat to work on this design with an agent.",
   "f028016069ad2196": "Dieser Diff konnte nicht geladen werden.",
   "f02a7d2cb457ef60": "Branch-Name kopiert",
   "f02a82691ebf5309": ["Quelle von ", ["name"], " anzeigen"],
@@ -28960,6 +28907,8 @@
   "f0dee97ffafeeb7d": ["Zitierten Assistententext anzeigen: ", ["label"]],
   "f0e72f780902f355": "Pull-Request-URL oder #42",
   "f0e90fac269930df": "Bot-Navigationspfad",
+  "661c5c9b1b0419f3": "Er ist vielleicht im Ruhezustand. Deine Bots und ihre Chats sind dort sicher.",
+  "0e43683010f03982": [["name"], " nicht erreichbar"],
   "f0e943bdf993c7da": "Über sein Menü in der Seitenleiste.",
   "f0ecab7a174a5038": "Du hast eine andere Zeit vorgeschlagen",
   "f0f10661820bdfea": "Kopiert",
@@ -29009,11 +28958,6 @@
   "f17acad47ad65898": "Du hast bestätigt",
   "f17da93535da7121": "Zeilen, die der Bot gelernt hat",
   "f1822f458a7738b8": [["label"], " ersetzen"],
-  "f185179de4cad4e1": [
-    "Die neueste Version von ",
-    ["label"],
-    " wurde in der npm-Registry dieser Umgebung nicht gefunden."
-  ],
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
   "f192df1431dc553d": ["in ", ["app"], " angesehen"],
   "f196ae267ebfc28d": "Lesedurchsatz",
@@ -29309,7 +29253,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "Zu erledigen",
   "f3ccff9ed3620d1d": ["Konnte nicht in ", ["editor"], " geöffnet werden"],
@@ -29563,6 +29506,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Schritt fehlgeschlagen"],
+        "other": [["count"], " Schritte fehlgeschlagen"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29580,16 +29533,6 @@
       {
         "one": [["count"], " Befehl gestoppt"],
         "other": [["count"], " Befehle gestoppt"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Schritt, fehlgeschlagen"],
-        "other": [["count"], " Schritte, einige fehlgeschlagen"]
       }
     ]
   ],
@@ -29827,6 +29770,7 @@
   "f7551c16659295e4": ["Kommentare (", ["count"], ")"],
   "f756f59e7851e007": "Ereignis als Auslöser",
   "f766f7cc003d992e": "Give Aside a task or ask anything",
+  "0d60dd8c3151207c": [["label"], " ist offline"],
   "f76ea65218a25f9f": "SSH-Verifizierung erforderlich",
   "f77ac1fe59643605": "Header müssen gültiges JSON sein.",
   "f77d000c0710f066": "Aktivieren",
@@ -30238,6 +30182,7 @@
   "fb333d76045b519b": "Dieses Gerät ist nicht mehr verfügbar. Öffne es erneut, um fortzufahren.",
   "fb3692e31c480e22": "Audio aufnehmen",
   "fb3c2a0c1ae66a18": "Postfach konnte nicht gelöscht werden",
+  "684ef280f24b0a08": "Bot Email wird geladen…",
   "fb3d7fe2ca54e8d6": [
     [
       "status",
@@ -30453,7 +30398,6 @@
   "fd16edb8e14be650": "Zeitüberschreitung bei der T3-Chat-Verknüpfungsanfrage über das Relay.",
   "fd17ae88c25015b1": ["Audio nicht verfügbar. ", ["name"], " erneut versuchen"],
   "fd1889c216c28450": "Einstellungen",
-  "adcb0473ac919a14": "Verbindungen",
   "6190850abc4c215a": "Als vollständigen Thread öffnen",
   "de6d9599c9700c3a": "Chat exportieren",
   "fd18f75aef440ee9": "Vorschau auf 2.000 Seiten begrenzt. Speichere dieses PDF, um es vollständig zu lesen.",
@@ -30911,6 +30855,81 @@
   "ecea5473fad0b6d2": "Link gilt",
   "ec4c2fa23944ea1d": "Er ist abgelaufen. Bitte den Besitzer um einen neuen Link.",
   "aede122eac89699e": "Alle mit diesem Link können diesen Thread ansehen, bis er abläuft oder du die Freigabe beendest.",
+  "3a75b5fecfde6291": "Versionen konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
+  "3192ef91b1ad79c9": "Um 90° im Uhrzeigersinn drehen (Alt für gegen den Uhrzeigersinn)",
+  "53e6fce9e8c71058": "Es gibt noch keine Stable-Version. Bis zur ersten kommen Updates über Nightly.",
+  "40daae5dd6dd6bb1": "Derzeit gibt es keine Nightly-Version, zu der du wechseln kannst.",
+  "db5462ecac506685": "Mica",
+  "70857f7f5396018a": "Wird kopiert. Bei einem langen Verlauf kann das einige Minuten dauern.",
+  "14300183aa8c5f21": [
+    "Deine Projekte, Chats, Einstellungen und Tastenkürzel sind da. Gespeicherte Schlüssel, MCP-Server und Zeitpläne bleiben in ",
+    ["app"],
+    ". Füge sie in den Einstellungen neu hinzu."
+  ],
+  "67000195e51b4d0a": [
+    "Deine Projekte und Chats sind da. Deine ",
+    ["app"],
+    "-Einstellungen konnten nicht gelesen werden. Richte sie in den Einstellungen neu ein."
+  ],
+  "77f588215a9706f4": "Es wurde nichts kopiert. Versuche es erneut.",
+  "c1637c409ee13b27": [
+    "Kopiert deine Projekte, Chats, Einstellungen und Tastenkürzel nach Matter. ",
+    ["app"],
+    " behält alles, was es hat."
+  ],
+  "184c1f80f71590ea": "Das geht nur vor deinem ersten Projekt oder Chat in Matter.",
+  "b35112231f7a9933": [
+    "In ",
+    ["app"],
+    " läuft noch ein Chat. Lass ihn fertig werden oder stoppe ihn dort und prüfe dann erneut."
+  ],
+  "fce330f5d0f73634": [
+    "Aktualisiere ",
+    ["app"],
+    " und öffne es einmal, damit es seine Chats fertig aktualisieren kann. Prüfe dann erneut."
+  ],
+  "cdc501bc7b65bd08": [
+    "Dein ",
+    ["app"],
+    " ist neuer als diese Version von Matter. Aktualisiere Matter und prüfe dann erneut."
+  ],
+  "2d0acc115cd00975": ["Matter kann die ", ["app"], "-Daten auf diesem Computer nicht lesen."],
+  "3e638c53e1efef9a": ["Aus ", ["app"], " importiert"],
+  "f3083752eaf6a312": ["Aus ", ["app"], " importieren"],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat"],
+        "other": [["count"], " Chats"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Projekt"],
+        "other": [["count"], " Projekte"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Umstieg",
+  "b16f79142eb479af": "Importieren",
+  "6f6d26c0f1164ad1": [
+    "Führe auf ",
+    ["serverLabel"],
+    " im Matter-Checkout `",
+    ["command"],
+    "` aus und starte den Server dann mit deinen üblichen Optionen neu."
+  ],
+  "6bbb894bd70b0f55": "Engine für Antworten des Assistenten und gesprochene Thread-Zusammenfassungen, auf diesem Gerät und in der Matter-iPhone-App. Automatisch verwendet ElevenLabs, falls eingerichtet, dann Deepgram Aura-2, dann OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% übrig, Limit erreicht"],
   "538e9d9e7b071154": [["percent"], "% übrig, fast am Limit"],
   "149cfe3c4e215303": ["Limit für ", ["account"], " ", ["limit"], ": ", ["percent"], "% übrig"],
@@ -30982,5 +31001,105 @@
   "499860ca38e0c4e4": "Datenschutz",
   "5ca33ac8ed60c838": "Datenschutzrichtlinie Telemetrie Analyse Nutzungsdaten Tracking Rechtliches",
   "17a2f8bdbf219b8c": "Lesen",
-  "affc83d83dc45a04": "Installationsanleitung"
+  "affc83d83dc45a04": "Installationsanleitung",
+  "a2cef44e10cec246": "Version im Blick behalten",
+  "8272527e99d23014": "Abhängigkeiten prüfen",
+  "81da954b6ba094e3": "Gib ihm einen Namen, eine Aufgabe und einen Computer, auf dem er läuft.",
+  "2803195059fa2d83": "Aufgabe",
+  "b242b18b1e0292fd": "Weitere Optionen",
+  "bb84413d1c3dfbf0": "Gesicht, Modell, Projekt, Dateien",
+  "2925ee112d093706": "Mit einer Datei beginnen",
+  "97cc16f01588a859": "Fehlerliste",
+  "f133d543a8acb835": "Liste offene Fehler nach Auswirkung auf, mit Status und nächstem Schritt.",
+  "25be3fc6154b4005": "Pull-Request-Review",
+  "ae93c1f3bd24b9fd": "Fasse eine Änderung zusammen und halte fest, was behoben werden muss und was getestet wurde.",
+  "8a9ddfd808b151ef": "Checkliste für ein Release",
+  "1f103a4846638ce3": "Passe die Schritte an dein Release an und hake sie in der Vorschau ab.",
+  "4a7d970495f74506": "Statuscodes nachschlagen",
+  "deac1d143bde377f": "Durchsuche gängige HTTP-Statuscodes und was jeweils zu tun ist.",
+  "fc297d955da884b3": "MCP-Server öffnen",
+  "a39bf036b4eb77e6": "Fehlt oder ist unter „Einstellungen → MCP-Server“ deaktiviert",
+  "f315a76916a3ad2f": "Unter „Einstellungen → MCP-Server“ prüfen",
+  "a285d084167c933c": [
+    "Füge eine App, ein Google-Konto, einen MCP-Server oder eine API hinzu, die ",
+    ["name"],
+    " nutzen darf."
+  ],
+  "73ba1149e9d76a17": "Offene Reviews sortieren",
+  "413a38a2f30d93d4": "Offene Issues sortieren",
+  "dcde83d648e46f20": "Konten aus deinen eigenen Gmail-MCP-Servern und welche Bots sie nutzen dürfen. Um dich stattdessen bei Google anzumelden, öffne die Einstellungen eines Bots und wähle „Gmail verbinden“.",
+  "9ab0b36fca70cc22": "MCP-Konten suchen",
+  "d3d1dc47f7d31b51": "Melde dich unter „Einstellungen → MCP-Server“ an und prüfe dann erneut.",
+  "8788e405c0be278c": "Verbindungen…",
+  "507952a129601eef": "Landingpage prüfen",
+  "d33fecf511531268": "Füge auf diesem Computer ein Projekt hinzu oder wähle eine andere Aufgabe.",
+  "3fc8648dd2e875a0": "Du kannst es später nicht ändern.",
+  "3dc655494f75387a": "App-Kategorien",
+  "d6f9f373655c13ee": [
+    "Du kannst die Apps auf ",
+    ["host"],
+    " ansehen, brauchst zum Verbinden aber die Berechtigung für Einstellungen."
+  ],
+  "a603dbe5e7732cee": ["Setze ", ["name"], " fort, um Verbindungen hinzuzufügen."],
+  "28e03ea7ea91370b": "Nutzt deinen eigenen Google-Schlüssel",
+  "ee0c7687fdd39843": [["name"], " einrichten"],
+  "e7e9530b58078198": "Einrichten",
+  "51503dea5757838f": "Zurück zu Verbindungen",
+  "3e237a1859da61fd": [
+    "Matter hat keinen eigenen Google-Schlüssel, daher braucht ",
+    ["app"],
+    " deinen. Du erstellst ihn kostenlos in Google Cloud und speicherst ihn auf ",
+    ["host"],
+    ". Das machst du einmal, und er gilt für Gmail und Google Calendar."
+  ],
+  "15098a6dea8f4e5e": "Wenn der Bot deine Termine nur sehen soll, brauchst du keinen Schlüssel: Nutze „Abo hinzufügen“ unter „Kalender“ in den Einstellungen des Bots.",
+  "bda6502d02164e2b": "Schritt-für-Schritt-Anleitung",
+  "2e0b9a1f7a3238cb": "Schreibe Anweisungen für diesen Bot.",
+  "70a74643e06e2dee": "Diese Regeln gelten für jedes Modell. „Erlauben“ führt ein Werkzeug ohne Rückfrage aus, „Fragen“ verlangt eine Genehmigung und „Aus“ blendet es aus. Laufende Arbeit behält ihre aktuellen Regeln.",
+  "6bfbfcfc1b1f5cc0": "Prüfe den MCP-Server des Kalenders und versuche es dann erneut.",
+  "5dcfccbe55bcfd8f": "Aufgabe",
+  "44f28d83c20fd0fc": "Release-Beobachter",
+  "ea6c7e5ed01b80ec": "PR-Reviewer",
+  "6c535ea2725433d9": "Fehlersortierung",
+  "c88e416e195a76ea": "Recherche",
+  "36a31cf9d7ab5746": "Posteingangshilfe",
+  "06bb5c5a0a5b70b5": [
+    "Konten stammen von den Gmail-Servern unter",
+    " ",
+    {
+      "c": "Einstellungen → MCP-Server",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
+  "c76c3a8105e439f3": "Optionen anzeigen",
+  "9b0471e8cb443b7b": [
+    "Um Apps hinzuzufügen, brauchst du auf ",
+    ["host"],
+    " die Berechtigung, Anbieter zu verwalten."
+  ],
+  "821a9f975139717b": [
+    "Matter auf ",
+    ["host"],
+    " ist zu alt, um hier Apps hinzuzufügen. Klicke auf +, um stattdessen einen MCP-Server anzubinden."
+  ],
+  "612a09b10c2e934d": "Dafür wird dein eigener Google-Schlüssel genutzt. Unter „Verbindungen“ findest du die Anmeldung und die Schritte zum Einrichten.",
+  "7ff7044c0337e9c4": "Noch keine Bots. Erstelle einen unter „Bots“ in der Seitenleiste und wähle dann hier seinen Zugriff.",
+  "f1b1c0a358a387da": "Monat zusammenfassen",
+  "6201e85e3fa1c7a2": "Matter Bots",
+  "fed47daee9963fff": "Dauerhafte Teammitglieder auf dieser Umgebung, mit eigenem Gedächtnis und eigenen Automatisierungen.",
+  "ba486c9774ff0a5f": "Prüfe den Gmail-MCP-Server und versuche es dann erneut.",
+  "678f545b8f02bd9e": "Eine Regel gilt für das ganze Werkzeug, einschließlich aller Apps und Aktionen, die es erreicht. Gmail-Zugriffsstufen gelten nur für Matters eigene Gmail-Werkzeuge.",
+  "40512114bdf766b4": [
+    "Füge unter „MCP-Server“ auf ",
+    ["host"],
+    " einen Server per URL oder Befehl hinzu und komm dann hierher zurück, um den Zugriff zu erlauben."
+  ],
+  "840abe642eab29a1": [
+    "Öffne auf ",
+    ["host"],
+    " „Einstellungen → MCP-Server“, um einen Server hinzuzufügen oder dich anzumelden. Dazu brauchst du die Berechtigung, Anbieter und Einstellungen zu verwalten."
+  ],
+  "adcb0473ac919a14": "Verbindungen"
 }

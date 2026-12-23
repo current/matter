@@ -6,6 +6,7 @@ import { msg } from "gt-react";
 import { browserSurfaceElementId } from "~/browser/browserSurfaceStore";
 import { toastManager } from "~/components/ui/toast";
 import { mSource as m } from "gt-react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 import { randomUUID } from "~/lib/utils";
 import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
 import { openCanvasPane } from "../canvasPaneOpen";
@@ -87,7 +88,7 @@ export async function snapshotPreviewToCanvas(input: {
     toastManager.add({
       type: "error",
       title: m(msg("Could not snapshot the page")),
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
   };
   const webview = previewWebview(input.runtimeTabId);

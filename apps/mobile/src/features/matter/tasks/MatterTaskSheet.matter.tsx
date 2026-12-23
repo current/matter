@@ -604,10 +604,7 @@ function AgentGroup(props: {
       },
       (error: unknown) => {
         setStarting(false);
-        Dialog.alert(
-          gt`Could not start the agent`,
-          error instanceof Error ? error.message : describeMatterTaskError(error, m),
-        );
+        Dialog.alert(gt`Could not start the agent`, describeMatterTaskError(error, m));
       },
     );
   };

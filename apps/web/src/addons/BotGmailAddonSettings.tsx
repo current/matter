@@ -31,6 +31,7 @@ import { Spinner } from "../components/ui/spinner";
 import { toastManager } from "../components/ui/toast";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentScope } from "../state/session";
+import { AddonCardStatus } from "./AddonCardStatus";
 import { useMatterApiConfig, type MatterApiConfig } from "./matterApi";
 
 type Picker =
@@ -52,7 +53,7 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
       canManage={canManage}
     />
   ) : (
-    <Spinner className="size-4" aria-label={gt`Loading Gmail accounts`} />
+    <AddonCardStatus loading={gt`Loading Gmail accounts`} error={null} onRetry={() => {}} />
   );
 }
 

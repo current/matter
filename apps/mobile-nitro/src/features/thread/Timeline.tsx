@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { failedStepExitCode } from "@t3tools/client-runtime/matter/failed-steps";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -1583,7 +1584,14 @@ const WorkRow = memo(function WorkRow(props: {
     (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
   const toolIcon = resolveWorkEntryToolIcon(workEntry);
-  const icon = item.type === "reasoning" ? "brain" : (toolIcon ?? ACTIVITY_SYMBOL[row.icon]);
+  const keptFailure = row.failedStep === true && !expanded;
+  const icon =
+    item.type === "reasoning"
+      ? "brain"
+      : keptFailure
+        ? "xmark"
+        : (toolIcon ?? ACTIVITY_SYMBOL[row.icon]);
+  const exitCode = failedStepExitCode(workEntry);
   const tone = usageLimit ? theme.warningForeground : destructive ? theme.closed : undefined;
   // A sign-in notice opens its sheet instead; signed in or turned off, it is an ordinary row again.
   const opensMcpSignIn = mcpSignIn !== null && !mcpSignIn.signedIn && !mcpSignIn.turnedOff;
@@ -1645,7 +1653,10 @@ const WorkRow = memo(function WorkRow(props: {
             <Icon
               name={icon}
               size={14}
-              color={tone ?? (failed ? `${theme.danger}66` : theme.iconSubtle)}
+              color={
+                tone ??
+                (keptFailure ? theme.danger : failed ? `${theme.danger}66` : theme.iconSubtle)
+              }
             />
           </View>
           {commandNotice ? (
@@ -1707,7 +1718,15 @@ const WorkRow = memo(function WorkRow(props: {
               : m(msg("Sign in"))}
         </Text>
       ) : null}
-      {failed ? <Icon name="xmark" size={11} color={`${theme.danger}66`} /> : null}
+      {keptFailure ? (
+        <Text fontSize={14} color={theme.danger}>
+          {exitCode
+            ? m(msg({ context: "a command's nonzero exit code" })`exit ${{ code: exitCode }}`)
+            : m(msg({ context: "a step of the agent's work" })`failed`)}
+        </Text>
+      ) : failed ? (
+        <Icon name="xmark" size={11} color={`${theme.danger}66`} />
+      ) : null}
       <View layout={CHEVRON_SLOT}>
         {canExpand ? <Chevron expanded={expanded} collapsed="down" size={11} /> : null}
       </View>

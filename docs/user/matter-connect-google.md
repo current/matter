@@ -47,7 +47,7 @@ On a Mac, open Terminal and run this command. Change the first path to the file 
 install -m 600 ~/Downloads/client_secret.json ~/.antimatter/userdata/secrets/matter-google-oauth.json
 ```
 
-On a Linux machine set up with the [Linux host guide](../../matter/bot-computer/README.md), copy the file there first and save it as `~/.local/share/matter-bot-host/userdata/secrets/matter-google-oauth.json`. On any other Matter server the folder is `~/.t3/userdata/secrets`.
+On a Linux machine set up with the [Linux host guide](../../matter/bot-computer/README.md), copy the file there first and save it as `~/.local/share/matter-bot-host/userdata/secrets/matter-google-oauth.json`. On any other Linux machine the folder is `~/.matter/userdata/secrets`, or `~/.t3/userdata/secrets` if Matter already ran from there.
 
 `-m 600` makes the file readable only by you. Matter ignores the file without it.
 

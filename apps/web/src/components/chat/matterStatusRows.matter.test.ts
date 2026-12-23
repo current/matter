@@ -6,6 +6,7 @@ import {
   foldedHistoryRunIds,
   layOutStatusRows,
   statusLineFolds,
+  statusLineTally,
 } from "./matterStatusRows.matter";
 
 const row = (value: { kind: MessagesTimelineRow["kind"]; id: string } & Record<string, unknown>) =>
@@ -93,6 +94,33 @@ describe("layOutStatusRows", () => {
     expect(idsOf(laidOut)).toEqual(["status-line:one", "running", "ask"]);
     expect(timelineRowHistoryEndOrdinal(laidOut[0]!)).toBe(7);
     expect(foldedHistoryRunIds(laidOut[0]!)).toEqual(["run:one", "run:two"]);
+  });
+
+  it("keeps a failed step in view under its fold and doesn't count the rest as failed", () => {
+    const failed = { id: "tests", itemType: "command_execution", createdAt: "" };
+    const group = (id: string, expanded = false) =>
+      row({
+        kind: "work-toggle",
+        id,
+        groupId: id,
+        hiddenCount: 5,
+        expanded,
+        failures: { count: 1, shown: [failed] },
+      });
+    const input = { style: "one-line", expandedIds: closed } as const;
+    expect(idsOf(layOutStatusRows([group("steps"), reply("b")], input))).toEqual([
+      "steps",
+      "failed-step:tests",
+      "b",
+    ]);
+    expect(idsOf(layOutStatusRows([group("steps", true), reply("b")], input))).toEqual([
+      "steps",
+      "b",
+    ]);
+    const [line, ...rest] = layOutStatusRows([group("steps"), compaction("c"), reply("b")], input);
+    expect(idsOf(rest)).toEqual(["failed-step:tests", "b"]);
+    if (line?.kind !== "status-line") throw new Error("no line");
+    expect(statusLineTally(line)).toMatchObject({ failed: 0, steps: { finished: 4, failed: 0 } });
   });
 
   it("puts a running turn's settled steps behind its live row", () => {

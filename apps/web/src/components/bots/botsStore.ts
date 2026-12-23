@@ -12,6 +12,7 @@ import { useSyncExternalStore } from "react";
 
 import { getAddonStoreState, reconnectAddon } from "../../addons/addonStore";
 import { matterApiFetch, matterApiRequest, type MatterApiConfig } from "../../addons/matterApi";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 export interface BotsState {
   readonly providers: ReadonlyArray<BotProviderDescriptor>;
@@ -200,7 +201,7 @@ export function retainBotsSync(config: MatterApiConfig): () => void {
           await readEventStream(config, current.signal);
         } catch (error) {
           if (current.signal.aborted) return;
-          emit({ ...state, error: error instanceof Error ? error.message : String(error) });
+          emit({ ...state, error: matterErrorText(error) });
         }
         failures += 1;
         const delay = Math.min(MAX_RECONNECT_MS, 1_000 * 2 ** Math.min(failures, 6));

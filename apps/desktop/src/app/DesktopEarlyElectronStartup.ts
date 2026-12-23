@@ -56,7 +56,10 @@ function resolveEarlyDesktopSettingsPath(input: {
   const t3Home = Option.fromUndefinedOr(input.env.T3CODE_HOME);
   const baseDir = resolveDesktopBaseDir({
     homeDirectory: input.homeDirectory,
+    isDevelopment: isDevelopmentEnvironment(input.env),
     joinPath: input.joinPath,
+    // Only Linux reads its settings this early.
+    platform: "linux",
     t3Home,
   });
   const stateDir = resolveDesktopStateDir({

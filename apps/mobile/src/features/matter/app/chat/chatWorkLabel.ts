@@ -28,15 +28,7 @@ function lifecycle(item: OrchestrationV2TurnItem): WorkLogToolLifecycleStatus {
   }
 }
 
-/**
- * A work step's one-line label, as the classic work log words it (the command, the file read,
- * the search, the tool's own label). Only the fields that labeling reads are filled in.
- */
-export function chatWorkLabel(
-  item: OrchestrationV2TurnItem,
-  workspaceRoot: string | null,
-  resolve: MessageResolver,
-): string {
+function buildWorkEntry(item: OrchestrationV2TurnItem): WorkLogPresentationEntry {
   const title = item.title?.trim() || null;
   const common = {
     ...extractToolActivityPresentation(item),
@@ -48,36 +40,59 @@ export function chatWorkLabel(
     toolLifecycleStatus: lifecycle(item),
     structuredPayload: item,
   };
-  const entry: WorkLogPresentationEntry = (() => {
-    switch (item.type) {
-      case "command_execution":
-        return { ...common, command: item.input, rawCommand: item.input, toolData: item };
-      case "file_change":
-        return {
-          ...common,
-          changedFiles: item.changes?.length
-            ? item.changes.map((change) => change.path)
-            : [item.fileName],
-          toolData: item,
-        };
-      case "file_search":
-        return { ...common, ...(item.pattern ? { detail: item.pattern } : {}), toolData: item };
-      case "web_search":
-        return {
-          ...common,
-          ...(item.patterns?.length ? { detail: item.patterns.join(", ") } : {}),
-          toolData: item,
-        };
-      case "dynamic_tool":
-        return {
-          ...common,
-          toolTitle: title ?? item.toolName ?? undefined,
-          toolData: { input: item.input, output: item.output },
-        };
-      default:
-        return { ...common, toolData: item };
-    }
-  })();
+  switch (item.type) {
+    case "command_execution":
+      return { ...common, command: item.input, rawCommand: item.input, toolData: item };
+    case "file_change":
+      return {
+        ...common,
+        changedFiles: item.changes?.length
+          ? item.changes.map((change) => change.path)
+          : [item.fileName],
+        toolData: item,
+      };
+    case "file_search":
+      return { ...common, ...(item.pattern ? { detail: item.pattern } : {}), toolData: item };
+    case "web_search":
+      return {
+        ...common,
+        ...(item.patterns?.length ? { detail: item.patterns.join(", ") } : {}),
+        toolData: item,
+      };
+    case "dynamic_tool":
+      return {
+        ...common,
+        toolTitle: title ?? item.toolName ?? undefined,
+        toolData: { input: item.input, output: item.output },
+      };
+    default:
+      return { ...common, toolData: item };
+  }
+}
+
+const workEntries = new WeakMap<OrchestrationV2TurnItem, WorkLogPresentationEntry>();
+
+/** The work log's entry for a turn item, with only the fields its label and outcome read. */
+export function chatWorkEntry(item: OrchestrationV2TurnItem): WorkLogPresentationEntry {
+  let entry = workEntries.get(item);
+  if (!entry) {
+    entry = buildWorkEntry(item);
+    workEntries.set(item, entry);
+  }
+  return entry;
+}
+
+/**
+ * A work step's one-line label, as the classic work log words it (the command, the file read,
+ * the search, the tool's own label).
+ */
+export function chatWorkLabel(
+  item: OrchestrationV2TurnItem,
+  workspaceRoot: string | null,
+  resolve: MessageResolver,
+): string {
+  const title = item.title?.trim() || null;
+  const entry = chatWorkEntry(item);
   // Reasoning reads as Thinking or Thought; its text belongs to the reply, not the row.
   const label = workEntryRowLabel(entry, item.type === "reasoning", resolve).trim();
   // Files read as paths inside the chat's folder; a command keeps the text it ran.

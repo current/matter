@@ -2,7 +2,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { buildBotDayBrief, type BotDayRow } from "@t3tools/client-runtime/matter/bot-watch";
-import { MatterBot, MatterTaskListResponse, type ScheduledTask } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  MatterBot,
+  MatterTaskListResponse,
+  type ScheduledTask,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
@@ -83,10 +88,12 @@ export default function MatterBotDayBrief({
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const [selected, select] = useState(hosts.length === 1 ? hosts[0] : null);
+  // By id: a renewed session is a new host object for the same computer.
+  const [selectedId, select] = useState<EnvironmentId | null>(null);
+  const selected =
+    hosts.length === 1 ? hosts[0]! : hosts.find((item) => item.environmentId === selectedId);
   const expired = useDeadlinePassed(selected?.expiresAt ?? null);
-  const host = selected && !expired && hosts.includes(selected) ? selected : null;
-  if (selected && !host) select(null);
+  const host = selected && !expired ? selected : null;
   const [returnedAt, setReturnedAt] = useState(Date.now);
   const refresh = useStableCallback(() => setReturnedAt(Date.now()));
   const { visible } = useSyncExternalStore(subscribeDocumentActivity, getDocumentActivity);
@@ -114,10 +121,7 @@ export default function MatterBotDayBrief({
         <DialogTitle>{gt`Today`}</DialogTitle>
         <DialogDescription>{host && !picker ? `${date} · ${host.label}` : date}</DialogDescription>
         {picker ? (
-          <Select
-            value={host?.environmentId ?? null}
-            onValueChange={(id) => select(hosts.find((item) => item.environmentId === id) ?? null)}
-          >
+          <Select value={host?.environmentId ?? null} onValueChange={(id) => select(id)}>
             <SelectTrigger size="sm" aria-label={gt`Computer`}>
               <SelectValue>{host ? label(host) : gt`Choose a computer`}</SelectValue>
             </SelectTrigger>

@@ -4,7 +4,9 @@ export const MATTER_REPOSITORY = `${MATTER_REPOSITORY_OWNER}/${MATTER_REPOSITORY
 /** @public Used by matter/linkRules.ts, which Knip does not scan. */
 export const MATTER_REPOSITORY_URL = `https://github.com/${MATTER_REPOSITORY}`;
 export const MATTER_RELEASES_URL = `${MATTER_REPOSITORY_URL}/releases`;
-export const MATTER_NEW_ISSUE_URL = `${MATTER_REPOSITORY_URL}/issues/new`;
+/** Where people report bugs in Matter. */
+export const MATTER_ISSUES_URL = `${MATTER_REPOSITORY_URL}/issues`;
+export const MATTER_NEW_ISSUE_URL = `${MATTER_ISSUES_URL}/new`;
 export const MATTER_HOMEBREW_INSTALL_COMMAND = "brew install --cask current/tap/matter";
 
 const MATTER_DOCS_URL = `${MATTER_REPOSITORY_URL}/blob/main/docs`;

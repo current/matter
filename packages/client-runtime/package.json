@@ -384,6 +384,10 @@
       "types": "./src/matter/mergeSettlePrompt.ts",
       "default": "./src/matter/mergeSettlePrompt.ts"
     },
+    "./matter/t3-import": {
+      "types": "./src/matter/t3Import.ts",
+      "default": "./src/matter/t3Import.ts"
+    },
     "./matter/prompt-prediction": {
       "types": "./src/matter/promptPrediction.ts",
       "default": "./src/matter/promptPrediction.ts"
@@ -451,6 +455,14 @@
     "./matter/thread-menu": {
       "types": "./src/matter/threadMenu.ts",
       "default": "./src/matter/threadMenu.ts"
+    },
+    "./matter/failed-steps": {
+      "types": "./src/matter/failedSteps.ts",
+      "default": "./src/matter/failedSteps.ts"
+    },
+    "./matter/plain-error": {
+      "types": "./src/matter/plainError.ts",
+      "default": "./src/matter/plainError.ts"
     },
     "./matter/guest-link-end": {
       "types": "./src/matter/guestLinkEnd.ts",

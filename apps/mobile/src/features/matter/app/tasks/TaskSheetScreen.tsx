@@ -790,10 +790,7 @@ function AgentSection(props: {
         startingNow.current = false;
         setStarting(false);
         errorHaptic();
-        Dialog.alert(
-          gt`Couldn’t Start the Agent`,
-          error instanceof Error ? error.message : describeMatterTaskError(error, m),
-        );
+        Dialog.alert(gt`Couldn’t Start the Agent`, describeMatterTaskError(error, m));
       },
     );
   };

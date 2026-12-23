@@ -35,6 +35,7 @@ import {
   usePreparedConnection,
 } from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
+import { ComputerUnavailable } from "../../matter/ComputerUnavailable";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
 import { Button } from "../../ui/button";
@@ -542,13 +543,9 @@ export function MatterBotPage({
 
   const mainContent = !ready ? (
     !config || !hostId || !connected ? (
-      <BotPageMessage
-        title={
-          host && host.connection.phase !== "connecting" && !connected
-            ? gt`Disconnected`
-            : gt`Connecting…`
-        }
-        description={host?.label ?? ""}
+      <ComputerUnavailable
+        environment={host}
+        offline={gt`It may be asleep. Your bots and their chats are safe there.`}
       />
     ) : query.error || (canRead && current && !bot) ? (
       <BotPageMessage
@@ -558,7 +555,10 @@ export function MatterBotPage({
         onRetry={reload}
       />
     ) : readDenied ? (
-      <BotPageMessage title={gt`Chat status unavailable`} />
+      <BotPageMessage
+        title={gt`No permission to view this bot`}
+        description={gt`This device isn't allowed to read bot chats on that computer.`}
+      />
     ) : (
       <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
         <Spinner />

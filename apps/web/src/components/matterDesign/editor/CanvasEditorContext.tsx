@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from "react";
 import { useGT } from "gt-react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 import {
   sanitizeDesignStyle,
   type DesignLayerElement,
@@ -406,7 +407,7 @@ export function CanvasEditorProvider({
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
 
   /**
@@ -635,7 +636,7 @@ export function CanvasEditorProvider({
       runCanvasJob(gt`Adding image…`, job, {
         failure: (cause) => ({
           title: gt`Could not save the change. Retry before leaving.`,
-          description: cause instanceof Error ? cause.message : undefined,
+          description: matterErrorText(cause),
         }),
       }),
     changeComponents: (operation) => {

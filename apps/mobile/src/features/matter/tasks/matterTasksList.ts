@@ -1,3 +1,4 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import {
   awaitingTaskIds,
   completedTasks,
@@ -239,5 +240,9 @@ export function describeMatterTaskError(error: unknown, resolve: MessageResolver
     }
     return resolve(msg`The server couldn't save the change (${{ status: error.status }}).`);
   }
-  return resolve(msg("The server's reply didn't make sense. Update Matter on your computer."));
+  return plainErrorText(
+    error,
+    resolve,
+    resolve(msg("The server's reply didn't make sense. Update Matter on your computer.")),
+  );
 }
