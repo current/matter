@@ -89,6 +89,7 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { MatterDecisionInboxSetting } from "./MatterDelegationSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
+import { MatterClaudeSideAnswersSetting } from "./MatterClaudeSideAnswersSetting";
 import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSetting";
 import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
 import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
@@ -2534,6 +2535,7 @@ export function ThreadsSettingsPanel() {
         />
         <PromptSuggestionsRow />
         <MatterLiveStatusNarrationSetting />
+        <MatterClaudeSideAnswersSetting />
         <AdvancedSettings
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >
