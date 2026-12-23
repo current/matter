@@ -16,7 +16,7 @@ The service trusts one thing: a token the Matter Connect relay signs with its mi
 
 The relay gives this token only to a linked computer that proves its key, after it has checked the account with Clerk (issuer `https://clerk.matter.pm`). The service never sees a Clerk token and refuses one, and it refuses the relay's own `t3-code-relay` audience. So there is no second Clerk JWT template to make: `t3-relay` stays the only one. The account owns a page. The computer is recorded so that its links can be told apart.
 
-Keep `share.matter.pm` out of Clerk's allowed origins and redirect lists.
+Keep `share.matter.pm` out of Clerk's [allowed subdomains](./02_connect-setup.md#allowed-subdomains), allowed origins and redirect lists, so a shared page can never act on someone's sign-in.
 
 ## Set it up once
 
