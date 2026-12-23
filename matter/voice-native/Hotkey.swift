@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 
@@ -7,7 +8,9 @@ import Foundation
 /// - Double tap (two presses under 220 ms each, the second starting within 350 ms of the first
 ///   release): `toggle`, at the second release.
 /// - Hold past 220 ms with nothing else pressed: `ptt-down` (at the press), `ptt-up` at release.
-/// - Any other key or modifier during a hold: `ptt-cancel`; a chord before 220 ms is ignored.
+/// - Any other key, modifier or click during a hold: `ptt-cancel`; a chord before 220 ms is ignored.
+/// - While a password field has secure input, other keys are invisible, so ⌥-letter can't be told
+///   from a hold: holds are ignored there, double taps still work.
 final class Hotkey: @unchecked Sendable {
   enum Mechanism: String { case eventTap = "event-tap", poll, off }
 
@@ -16,6 +19,7 @@ final class Hotkey: @unchecked Sendable {
   static let rightOptionKeyCode: Int64 = 61
   // Device-dependent modifier bits (IOLLEvent.h): which physical key is down.
   static let rightOptionBit: UInt64 = 0x40
+  static let otherInputs: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
   static let otherModifierBits: UInt64 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x2000
 
   private enum State {
@@ -103,7 +107,8 @@ final class Hotkey: @unchecked Sendable {
   // MARK: Gesture (on `queue`)
 
   private func press(at: Double, othersHeld: Bool) {
-    if othersHeld {
+    // A button already down is a drag that Option turns into a copy.
+    if othersHeld || CGEventSource.buttonState(.combinedSessionState, button: .left) {
       state = .blocked
       return
     }
@@ -123,7 +128,7 @@ final class Hotkey: @unchecked Sendable {
   private func holdElapsed() {
     holdTimer = nil
     guard case .pressed(let downAt, _) = state else { return }
-    if mechanism == .poll && keyPressedSince(downAt) {
+    if IsSecureEventInputEnabled() || (mechanism == .poll && keyPressedSince(downAt)) {
       state = .blocked
       return
     }
@@ -137,7 +142,9 @@ final class Hotkey: @unchecked Sendable {
     setKeyTapEnabled(false)
     switch state {
     case .pressed(let downAt, let second):
-      if at - downAt >= Hotkey.holdMs {
+      if at - downAt >= Hotkey.holdMs && IsSecureEventInputEnabled() {
+        state = .idle
+      } else if at - downAt >= Hotkey.holdMs {
         // The hold timer lost the race with the release: it was a (very short) hold.
         emit("ptt-down", downAt)
         emit("ptt-up", at)
@@ -197,10 +204,10 @@ final class Hotkey: @unchecked Sendable {
         eventsOfInterest: CGEventMask(1 << CGEventType.flagsChanged.rawValue), callback: hotkeyTapCallback,
         userInfo: refcon)
     else { return false }
-    // Listen for key downs only during a gesture or a global session.
+    // Listen for key downs and clicks only during a gesture or a global session.
     let keys = CGEvent.tapCreate(
       tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
-      eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue), callback: hotkeyTapCallback,
+      eventsOfInterest: Hotkey.otherInputs.reduce(0) { $0 | CGEventMask(1 << $1.rawValue) }, callback: hotkeyTapCallback,
       userInfo: refcon)
     CGEvent.tapEnable(tap: flags, enable: false)
     if let keys { CGEvent.tapEnable(tap: keys, enable: false) }
@@ -228,6 +235,9 @@ final class Hotkey: @unchecked Sendable {
       queue.async { [self] in
         if enabled, let flagsTap { CGEvent.tapEnable(tap: flagsTap, enable: true) }
         setKeyTapEnabled(isPressedOrHolding)
+        // The release may be among the events macOS dropped; without it the mic would stay open.
+        let flags = CGEventSource.flagsState(.combinedSessionState).rawValue
+        if isPressedOrHolding && !Hotkey.isRightOption(flags) { release(at: Clock.epochMs()) }
       }
       return
     }
@@ -240,10 +250,10 @@ final class Hotkey: @unchecked Sendable {
         escapeWriter?.send(["type": "escape", "sessionId": session])
       }
       guard enabled else { return }
-      if type == .keyDown {
+      if type != .flagsChanged {
         otherInput(at: at)
       } else if keyCode == Hotkey.rightOptionKeyCode {
-        if flags & Hotkey.rightOptionBit != 0 {
+        if Hotkey.isRightOption(flags) {
           press(at: at, othersHeld: flags & Hotkey.otherModifierBits != 0)
         } else {
           release(at: at)
@@ -288,10 +298,12 @@ final class Hotkey: @unchecked Sendable {
     }
   }
 
-  /// Whether a key went down after `since` (epoch ms), without an event tap.
+  /// Whether a key or button went down after `since` (epoch ms), without an event tap.
   private func keyPressedSince(_ since: Double) -> Bool {
-    let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-    return idle * 1000 < Clock.epochMs() - since
+    let elapsed = (Clock.epochMs() - since) / 1000
+    return Hotkey.otherInputs.contains {
+      CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < elapsed
+    }
   }
 
   private static func isRightOption(_ flags: UInt64) -> Bool {
