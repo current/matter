@@ -15315,6 +15315,8 @@
   "0496ba8a837967d6": "Diseño terminado",
   "5723cbf48f9e5719": [["label"], " ×", ["count"]],
   "53ae11ac35051433": ["+", ["count"], " más"],
+  "06dd806e8fc554a7": "Los enlaces que compartiste desde este hilo dejarán de funcionar.",
+  "b8c1c46defe7d7d1": "Los enlaces que compartiste desde estos hilos dejarán de funcionar.",
   "5c2fc0842480813c": ["Actualizando ", ["count"], " archivos"],
   "e22183d8ec5178aa": "Editando archivos",
   "3101d82c3f867428": "Leyendo archivos",

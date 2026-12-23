@@ -50,3 +50,7 @@ export const MatterChatArtifactShare = Schema.Struct({
   followLatest: Schema.Boolean,
 });
 export type MatterChatArtifactShare = typeof MatterChatArtifactShare.Type;
+
+/** The chats on a host whose deletion would end a guest link or a shared artifact. */
+export const MATTER_LINKED_CHATS_PATH = "/api/mattr/linked-chats";
+export const MatterLinkedChats = Schema.Struct({ threadIds: Schema.Array(ThreadId) });

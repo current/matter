@@ -9839,6 +9839,8 @@
   "53a7e2c8c19a08f3": "Remove",
   "53aa3165c34a2082": "Copy command",
   "53ae11ac35051433": ["+", ["count"], " more"],
+  "06dd806e8fc554a7": "Links you shared from this thread will stop working.",
+  "b8c1c46defe7d7d1": "Links you shared from these threads will stop working.",
   "53ae361d4ac01e63": "Start with files expanded or collapsed when opening diffs or a pull request's Code tab.",
   "53b662fae4c6403b": "Left out",
   "53b80c4203368803": "Off. Matter opens it for a call and closes it after.",

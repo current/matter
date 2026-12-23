@@ -1571,6 +1571,7 @@ const layerMakeServer = Layer.unwrap(
     const layerServerApplication = Layer.mergeAll(
       // Discard unused forks before runtime shutdown closes the provider connections.
       layerBackgroundCompactionWorker,
+      ChatShares.layerDeletedChats.pipe(Layer.provide(AddonConfig.layer)),
       layerRoutes,
       layerHttpListening,
       layerDesktopReadySignal,

@@ -15365,6 +15365,8 @@
   "0496ba8a837967d6": "Design terminé",
   "5723cbf48f9e5719": [["label"], " ×", ["count"]],
   "53ae11ac35051433": ["+", ["count"], " de plus"],
+  "06dd806e8fc554a7": "Les liens que vous avez partagés depuis ce fil cesseront de fonctionner.",
+  "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner.",
   "5c2fc0842480813c": ["Mise à jour de ", ["count"], " fichiers"],
   "e22183d8ec5178aa": "Modification des fichiers",
   "3101d82c3f867428": "Lecture des fichiers",

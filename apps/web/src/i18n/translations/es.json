@@ -9977,6 +9977,8 @@
   "53a7e2c8c19a08f3": "Quitar",
   "53aa3165c34a2082": "Copiar comando",
   "53ae11ac35051433": ["+", ["count"], " más"],
+  "06dd806e8fc554a7": "Los enlaces que compartiste desde este hilo dejarán de funcionar.",
+  "b8c1c46defe7d7d1": "Los enlaces que compartiste desde estos hilos dejarán de funcionar.",
   "53ae361d4ac01e63": "Empieza con los archivos expandidos o contraídos al abrir diffs o la pestaña Código de una pull request.",
   "53b662fae4c6403b": "Excluido",
   "53b80c4203368803": "Desactivado. Matter lo abre durante la llamada y lo cierra después.",

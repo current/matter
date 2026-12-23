@@ -10,6 +10,7 @@ import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";
 import { useRef } from "react";
 
+import { withLinkedChatsWarning } from "../matter/linkedChatsWarning";
 import { withThreadDismissal } from "./thread-dismissal";
 import * as Dialog from "../../components/ui/Dialog";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -260,15 +261,17 @@ function confirmThreadDeletion(
   const message = m(
     msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
   );
-  Dialog.confirm({
-    title,
-    message,
-    confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-    destructive: true,
-    onConfirm: () => {
-      void executeAction("delete", thread);
-    },
-  });
+  withLinkedChatsWarning(m, [thread], message, (message) =>
+    Dialog.confirm({
+      title,
+      message,
+      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
+      destructive: true,
+      onConfirm: () => {
+        void executeAction("delete", thread);
+      },
+    }),
+  );
 }
 
 export function useThreadListActions(): {
@@ -1642,104 +1645,107 @@ export function useThreadListActions(): {
     let confirmRunning = false;
     const count = targets.length;
     const only = count === 1 ? targets[0]! : null;
-    Dialog.confirm({
-      title:
-        only !== null
-          ? m(msg("Delete thread?"))
-          : m(
-              msg`${plural(
-                { count },
-                {
-                  one: part`Delete ${{ count }} thread?`,
-                  other: part`Delete ${{ count }} threads?`,
-                },
-              )}`,
-            ),
-      message:
-        only !== null
-          ? m(
-              msg`“${{ title: only.title }}” will be permanently deleted, including its terminal history.`,
-            )
-          : m(
-              msg`${plural(
-                { count },
-                {
-                  one: part`This ${{ count }} thread will be permanently deleted, including its terminal history.`,
-                  other: part`These ${{ count }} threads will be permanently deleted, including their terminal history.`,
-                },
-              )}`,
-            ),
-      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-      destructive: true,
-      onCancel: () => {
-        bulkDeleteInFlight.current = false;
-        onSettled?.(new Set());
-      },
-      onConfirm: () => {
-        if (confirmRunning) return;
-        confirmRunning = true;
-        bulkDeleteInFlight.current = true;
-        const deletedKeys = new Set<string>();
-        void (async () => {
-          const liveTargets = deduplicateLiveThreads(targets);
-          const failures: string[] = [];
-          const permitted: EnvironmentThreadShell[] = [];
-          for (const thread of liveTargets) {
-            if (!hasThreadOperationPermission(thread)) {
-              failures.push(m(msg("This connection cannot change threads.")));
-              continue;
-            }
-            permitted.push(thread);
-          }
-          if (permitted.length > 0) selectionHaptic();
-          const refreshedEnvironments = new Set<EnvironmentThreadShell["environmentId"]>();
-          if (permitted.length > 0) {
-            await Promise.all(
-              permitted.map(async (thread) => {
-                const key = scopedThreadKey(thread.environmentId, thread.id);
-                const result = await deleteMutation({
-                  environmentId: thread.environmentId,
-                  input: { threadId: thread.id },
-                });
-                if (result._tag === "Failure") {
-                  failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.delete), m));
-                  return;
-                }
-                for (const kind of ["settle", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
-                clearComposerDraft(key);
-                refreshedEnvironments.add(thread.environmentId);
-                deletedKeys.add(key);
-              }),
-            );
-          }
-          for (const environmentId of refreshedEnvironments) {
-            refreshArchivedThreadsForEnvironment(environmentId);
-          }
-          if (failures.length > 0) {
-            const failureCount = failures.length;
-            Dialog.alert(
-              failureCount === 1
-                ? actionFailureTitle(m, "delete")
-                : m(
-                    msg`${plural(
-                      { count: failureCount },
-                      {
-                        one: part`Could not delete ${{ count: failureCount }} thread`,
-                        other: part`Could not delete ${{ count: failureCount }} threads`,
-                      },
-                    )}`,
-                  ),
-              failures[0]!,
-            );
-          }
-          if (deletedKeys.size > 0) onDeleted?.(deletedKeys);
-        })().finally(() => {
-          confirmRunning = false;
+    const message =
+      only !== null
+        ? m(
+            msg`“${{ title: only.title }}” will be permanently deleted, including its terminal history.`,
+          )
+        : m(
+            msg`${plural(
+              { count },
+              {
+                one: part`This ${{ count }} thread will be permanently deleted, including its terminal history.`,
+                other: part`These ${{ count }} threads will be permanently deleted, including their terminal history.`,
+              },
+            )}`,
+          );
+    withLinkedChatsWarning(m, targets, message, (message) =>
+      Dialog.confirm({
+        title:
+          only !== null
+            ? m(msg("Delete thread?"))
+            : m(
+                msg`${plural(
+                  { count },
+                  {
+                    one: part`Delete ${{ count }} thread?`,
+                    other: part`Delete ${{ count }} threads?`,
+                  },
+                )}`,
+              ),
+        message,
+        confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
+        destructive: true,
+        onCancel: () => {
           bulkDeleteInFlight.current = false;
-          onSettled?.(deletedKeys);
-        });
-      },
-    });
+          onSettled?.(new Set());
+        },
+        onConfirm: () => {
+          if (confirmRunning) return;
+          confirmRunning = true;
+          bulkDeleteInFlight.current = true;
+          const deletedKeys = new Set<string>();
+          void (async () => {
+            const liveTargets = deduplicateLiveThreads(targets);
+            const failures: string[] = [];
+            const permitted: EnvironmentThreadShell[] = [];
+            for (const thread of liveTargets) {
+              if (!hasThreadOperationPermission(thread)) {
+                failures.push(m(msg("This connection cannot change threads.")));
+                continue;
+              }
+              permitted.push(thread);
+            }
+            if (permitted.length > 0) selectionHaptic();
+            const refreshedEnvironments = new Set<EnvironmentThreadShell["environmentId"]>();
+            if (permitted.length > 0) {
+              await Promise.all(
+                permitted.map(async (thread) => {
+                  const key = scopedThreadKey(thread.environmentId, thread.id);
+                  const result = await deleteMutation({
+                    environmentId: thread.environmentId,
+                    input: { threadId: thread.id },
+                  });
+                  if (result._tag === "Failure") {
+                    failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.delete), m));
+                    return;
+                  }
+                  for (const kind of ["settle", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
+                  clearComposerDraft(key);
+                  refreshedEnvironments.add(thread.environmentId);
+                  deletedKeys.add(key);
+                }),
+              );
+            }
+            for (const environmentId of refreshedEnvironments) {
+              refreshArchivedThreadsForEnvironment(environmentId);
+            }
+            if (failures.length > 0) {
+              const failureCount = failures.length;
+              Dialog.alert(
+                failureCount === 1
+                  ? actionFailureTitle(m, "delete")
+                  : m(
+                      msg`${plural(
+                        { count: failureCount },
+                        {
+                          one: part`Could not delete ${{ count: failureCount }} thread`,
+                          other: part`Could not delete ${{ count: failureCount }} threads`,
+                        },
+                      )}`,
+                    ),
+                failures[0]!,
+              );
+            }
+            if (deletedKeys.size > 0) onDeleted?.(deletedKeys);
+          })().finally(() => {
+            confirmRunning = false;
+            bulkDeleteInFlight.current = false;
+            onSettled?.(deletedKeys);
+          });
+        },
+      }),
+    );
   };
 
   // Stable, so a list that re-renders does not re-render every row these reach.

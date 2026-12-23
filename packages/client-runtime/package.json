@@ -444,6 +444,10 @@
       "types": "./src/matter/threadMenu.ts",
       "default": "./src/matter/threadMenu.ts"
     },
+    "./matter/linked-chats": {
+      "types": "./src/matter/linkedChats.ts",
+      "default": "./src/matter/linkedChats.ts"
+    },
     "./matter/tasks": {
       "types": "./src/matter/tasks.ts",
       "default": "./src/matter/tasks.ts"
