@@ -166,6 +166,12 @@ const GIT_REBASE_FLAG =
 const GIT_GREP_FLAG =
   /^(?:-[EFGHILPcehilnovw]+|-[ABCm]\d*|--(?:cached|count|files-with-matches|ignore-case|line-number|name-only|untracked)|--)$/;
 
+/** `git config user.name`: a setting named alone is read, and one with a value after it is written. */
+const isSettingRead = (args: ReadonlyArray<string>) => {
+  const [name = "", ...more] = args.filter((arg) => !/^--(?:global|local|system)$/.test(arg));
+  return more.length === 0 && /^\w[\w-]*(?:\.[\w-]+)+$/.test(name);
+};
+
 function isGitInSandbox(args: ShellCommand["words"]): boolean {
   if (args[0]?.text === "--version") return args.length === 1;
   if (args[0]?.text === "--no-pager") return isGitInSandbox(args.slice(1));
@@ -188,6 +194,7 @@ function isGitInSandbox(args: ShellCommand["words"]): boolean {
     case "remote":
       return /^(?:|-v|--verbose|(?:show|get-url)(?: .*)?)$/.test(rest.map(oneWord).join(" "));
     case "config":
+      if (isSettingRead(rest)) return true;
       return /^(?:--get(?:-all|-regexp)?|--list|-l|get|list)$/.test(rest[0] ?? "");
     case "submodule":
       return /^(?:status|init|update)$/.test(rest[0] ?? "status");
@@ -228,7 +235,40 @@ const oneWord = (word: string) => word.replace(/[\s;&|]/g, "_");
 const nameOf = ({ words }: ShellCommand) => (words[0]?.text ?? "").replace(/^.*\//, "");
 const lineOf = ({ words }: ShellCommand) => words.map((word) => oneWord(word.text)).join(" ");
 const isRead = (command: ShellCommand) =>
-  command.settings.length === 0 && READ_ONLY_COMMAND.test(lineOf(command));
+  command.settings.length === 0 &&
+  (READ_ONLY_COMMAND.test(lineOf(command)) || isTextSearch(command));
+
+/** `rg` only reads, unless a flag names a program for it to run. */
+const isTextSearch = ({ words: [name, ...args] }: ShellCommand) =>
+  name?.text === "rg" && !args.some(({ text }) => /^--(?:pre|hostname-bin)/.test(text));
+
+/**
+ * The session's own machine, with nothing in the address that could name another. A local proxy to
+ * GitHub could listen under `/git/`, so that path doesn't count.
+ */
+const OWN_MACHINE =
+  /^(?!.*\/git\b)(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?:\/[\w.~/?&=:,+-]*)?$/i;
+/** The `curl` flags that leave where a request goes to its address, and those that take a value. */
+const CURL_FLAG =
+  /^(?:-[fgikNsSv]+|--(?:compressed|fail|fail-with-body|include|insecure|no-buffer|show-error|silent|verbose))$/;
+const CURL_VALUE_FLAG =
+  /^(?:-[fgikNsSv]*[bcdFHmouwX]|--(?:connect-timeout|cookie|cookie-jar|data|data-binary|data-raw|data-urlencode|form|header|json|max-time|output|request|retry|retry-delay|user|write-out))$/;
+/** What may send a request for this machine elsewhere. */
+const REDIRECTS_REQUESTS = /curlrc|proxy|\/etc\/hosts/i;
+
+/** Whether a command is a `curl` that reaches the session's own machine and no other. */
+function isOwnMachineRequest({ settings, words }: ShellCommand): boolean {
+  if (words[0]?.text !== "curl" || settings.length > 0) return false;
+  if (words.some((word) => word.expands)) return false;
+  let addresses = 0;
+  for (let at = 1; at < words.length; at += 1) {
+    const { text } = words[at]!;
+    if (CURL_VALUE_FLAG.test(text)) at += 1;
+    else if (OWN_MACHINE.test(text)) addresses += 1;
+    else if (!CURL_FLAG.test(text) && !/^-[fgikNsSv]*X[A-Z]+$/.test(text)) return false;
+  }
+  return addresses > 0;
+}
 
 /** Signs, in text that can't be taken apart, of something that may leave the sandbox. */
 const MAY_REACH_OUTSIDE: ReadonlyArray<RegExp> = [
@@ -306,12 +346,19 @@ function isOutwardBashCommand(line: string, ownBranch: string | null): boolean {
       RUNS_UNSEEN.some((pattern) => pattern.test(unquoted))
     );
   }
+  const requestsStay = !chain.some(
+    (command) =>
+      command.settings.length > 0 ||
+      CHANGES_SHELL.test(nameOf(command)) ||
+      command.words.some((word) => REDIRECTS_REQUESTS.test(word.text)),
+  );
   let pushes = false;
   for (const [index, command] of chain.entries()) {
     if (isOwnBranchPush(command, ownBranch)) {
       pushes = true;
       continue;
     }
+    if (requestsStay && isOwnMachineRequest(command)) continue;
     // What a read prints is only text, unless something else is handed it.
     let last = index;
     while (chain[last]!.piped && isRead(chain[last]!)) last += 1;

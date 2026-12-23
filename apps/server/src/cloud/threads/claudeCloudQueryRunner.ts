@@ -49,6 +49,7 @@ import {
   sessionEnded,
   splitPrompt,
   typedPromptText,
+  wordsFirst,
   type EventMark,
 } from "./claudeCloudEvents.ts";
 import {
@@ -74,11 +75,12 @@ const RETRY_MAX_MS = 30_000;
 /** A question beside the turn goes through the session's log both ways. */
 const SIDE_ANSWER_TIMEOUT = "9 seconds";
 /** After this long without an answer the thread says so, and again every minute. */
-const UNREACHABLE_AFTER_MS = 10_000;
+const UNREACHABLE_AFTER_MS = 5_000;
 const UNREACHABLE_REPEAT_MS = 60_000;
 /** The API can show an event moments after taking it. */
 const ARRIVAL_MS = 3_000;
-const STOP_WAIT_MS = 8_000;
+/** How long a Stop waits for the end of a turn the session has begun. */
+const STOP_WAIT_MS = 3_000;
 /** A steer the session never read goes back to the thread, which sends it as the next turn. */
 const UNREAD_PROMPT_MS = 120_000;
 /** How long a turn left open waits for the thread to take it up again before it is read anyway. */
@@ -216,6 +218,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let syncing: Fiber.Fiber<void> | null = null;
     let marks: ReadonlyArray<EventMark> = [];
     let turnActive = binding.turn?.active ?? false;
+    /** The session is at work on it: a prompt waits for the cloud machine before that. */
+    let turnBegun = turnActive;
     let settledReads = 0;
     let lastEventAt = 0;
     let closed = false;
@@ -296,7 +300,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const watchReach = Effect.gen(function* () {
       while (true) {
         yield* awake.await;
-        yield* Effect.sleep(ARRIVAL_MS);
+        yield* Effect.sleep("1 second");
         const now = yield* Clock.currentTimeMillis;
         if (troubleSince === null || now - troubleSince < UNREACHABLE_AFTER_MS) continue;
         if (!turnActive && !delivering && owedStop === "none") continue;
@@ -525,6 +529,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const track = (event: ClaudeCloudEvent) => {
       if (isStopHookFeedback(event)) hookAsked = true;
       else if (event.type === "result" || event.subtype === "init") hookAsked = false;
+      if (event.subtype === "init") turnBegun = true;
+      else if (event.type === "result") turnBegun = false;
       if (event.type === "result") turnActive = false;
       else if (event.type === "assistant" || event.type === "user") turnActive = true;
       if (event.type !== "system") return;
@@ -543,6 +549,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         instanceId,
         afterId: binding.cursor,
       });
+      // What follows, such as fetching what the session pushed, takes its own time.
+      yield* reached;
       const fresh = page.filter((event) => {
         const id = eventUuid(event);
         return id !== null && !seen.has(id);
@@ -922,7 +930,9 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const carried = yield* carry(message).pipe(Effect.result);
       if (stopRequested) return;
       if (carried._tag === "Failure") return yield* failLaunch(carried.failure, offered);
-      const { text, files, left, ahead } = carried.success;
+      const { files, left, ahead } = carried.success;
+      // Claude names the session's branch from how its first message opens.
+      const text = wordsFirst(carried.success.text);
       const { author } = yield* backend.commitStyle({ cwd, instanceId });
       const told = author !== null && !text.startsWith("/");
       binding = {
@@ -1149,10 +1159,10 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }
       yield* reached;
       if (yield* isArchived) turnActive = false;
-      // The adapter closes right after this; reading the interrupted turn's end here keeps it
-      // from ending the next turn.
+      // The adapter closes right after this. A turn the session has begun ends in a moment, and is
+      // read to its end; one still waiting for its machine is skipped by the next reader.
       const deadline = (yield* Clock.currentTimeMillis) + STOP_WAIT_MS;
-      while (turnActive && (yield* Clock.currentTimeMillis) < deadline) {
+      while (turnActive && turnBegun && (yield* Clock.currentTimeMillis) < deadline) {
         yield* readOnce.pipe(Effect.ignore);
         if (turnActive) yield* Effect.sleep("500 millis");
       }

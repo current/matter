@@ -12,8 +12,10 @@ import type {
   ClaudeAgentSdkQueryOpenInput,
   ClaudeAgentSdkQueryOptions,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
+import { withInlineContext } from "../../orchestration-v2/ContextHandoffDelivery.ts";
 import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
 import { ClaudeCloudError } from "../ClaudeCloudService.ts";
+import { withoutMatterAdditions } from "../claudeCloudTranscript.ts";
 import { makeClaudeCloudQueryRunner } from "./claudeCloudQueryRunner.ts";
 import {
   type ClaudeCloudEvent,
@@ -780,6 +782,58 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect("is done with a Stop at once when the session has yet to begin the turn", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      yield* before.settle;
+      const stopping = yield* before.query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("1 millis");
+      expect(stopping.pollUnsafe()).toBeDefined();
+      yield* before.query.close;
+
+      // The machine starts late, and works on the stopped prompt before it reads the Stop.
+      const after = yield* openQuery(cloud, { resume: true });
+      yield* after.query.offer(prompt(NEXT, "Carry on"));
+      const next = { user_message_uuids: [cloud.posted.at(-1)!.uuid] };
+      cloud.add(
+        { ...init, user_message_uuids: ["remote-first"] },
+        said("Too late."),
+        { ...launchResult, user_message_uuids: ["remote-first"] },
+        { ...init, ...next },
+        said("Here again."),
+        { ...launchResult, ...next },
+      );
+      yield* after.settle;
+      expect(texts(after.messages)).toEqual(["Here again."]);
+      expect(results(after.messages).map(echoes)).toEqual([[...next.user_message_uuids, NEXT]]);
+      yield* after.query.close;
+    }),
+  );
+
+  it.effect("opens a chat that moves to the cloud with the user's own words", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const launched: Array<string> = [];
+      const { launch } = cloud.backend;
+      Object.assign(cloud.backend, {
+        launch: (input: Parameters<typeof launch>[0]) => {
+          launched.push(input.prompt);
+          return launch(input);
+        },
+      });
+      const { query, settle } = yield* openQuery(cloud);
+      const history = "Context handoff (delta):\nCommand: Preparing workspace\nFailed.";
+      yield* query.offer(prompt(FIRST, withInlineContext(history, "Fix the login page")));
+      yield* settle;
+      expect(launched[0]).toMatch(/^Fix the login page\n/);
+      expect(launched[0]).toContain(history);
+      expect(withoutMatterAdditions(launched[0]!)).toBe("Fix the login page");
+      yield* query.close;
+    }),
+  );
+
   it.effect("stops a launch whose Stop came before the next message", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();
@@ -1114,7 +1168,7 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       cloud.add(init, said("Working."));
       yield* settle;
       cloud.setOffline(true);
-      yield* TestClock.adjust("15 seconds");
+      yield* TestClock.adjust("8 seconds");
       expect(retries(messages)).toEqual([1]);
       cloud.add(said("Still working."), launchResult);
       yield* TestClock.adjust("1 hour");

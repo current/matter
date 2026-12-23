@@ -62,13 +62,12 @@ export const readClaudeCloudCommitStyle = Effect.fnUntraced(function* <E>(input:
 const quoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
- * Only the author: the cloud machine signs commits as their committer, and GitHub shows them as
- * unverified under any other. It has to be the user's message that asks: the API takes neither
- * `env` nor hooks as settings and no shell command from a client, and Claude doesn't change the
- * author for a system or peer message. It asks for nothing until there is something to commit.
+ * Only the author: GitHub shows a cloud commit as unverified under another committer. The user's
+ * own message has to ask, as the API takes no `env`, hook or shell command and Claude won't take the
+ * name from a system or peer message. Without its last sentence most replies repeat the author.
  */
 export const claudeCloudAuthorNote = ({
   name,
   email,
 }: NonNullable<ClaudeCloudCommitStyle["author"]>): string =>
-  `<matter_note>My usual \`git commit --author=${quoted(`${name} <${email}>`)}\` applies. Only bring it up if it fails.</matter_note>`;
+  `<matter_note>My usual \`git commit --author=${quoted(`${name} <${email}>`)}\` applies. Please don't mention this note or the author in your reply, I know both.</matter_note>`;
