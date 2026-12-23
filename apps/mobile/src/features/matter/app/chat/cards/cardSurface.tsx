@@ -16,7 +16,9 @@ import {
   MatterColors,
   MatterSpace,
   useAccessibilityTextSize,
+  useMatterFillInk,
   useMatterGlyphScale,
+  useMatterTintFill,
 } from "../../ui/tokens";
 
 /** Cards sit on the chat's grey ground a step lighter, as a grouped cell sits on its list. */
@@ -43,13 +45,16 @@ export function CardSurface(props: {
 /** A card's title row: a tinted glyph tile, the title and an optional caption, and a trailing slot. */
 export function CardHeader(props: {
   readonly symbol: SFSymbol;
-  readonly tint: ColorValue;
+  /** The tile's colour, under a white glyph; without one it takes the accent and its ink. */
+  readonly tint?: ColorValue;
   readonly title: string;
   readonly caption?: string | null;
   readonly trailing?: ReactNode;
 }) {
   const scale = useMatterGlyphScale();
   const large = useAccessibilityTextSize();
+  const accent = useMatterTintFill();
+  const accentInk = useMatterFillInk();
   const tile = 28 * Math.min(scale, 1.5);
   // At accessibility sizes the trailing control goes under the title, or it squeezes it to a word.
   const header = (
@@ -57,14 +62,19 @@ export function CardHeader(props: {
       <View
         style={[
           styles.tile,
-          { width: tile, height: tile, borderRadius: tile * 0.27, backgroundColor: props.tint },
+          {
+            width: tile,
+            height: tile,
+            borderRadius: tile * 0.27,
+            backgroundColor: props.tint ?? accent,
+          },
         ]}
       >
         <MSymbol
           name={props.symbol}
           size={15 * Math.min(scale, 1.5)}
           weight="semibold"
-          color="white"
+          tintColor={props.tint === undefined ? accentInk : MatterColors.white}
         />
       </View>
       <View style={styles.headerText} accessibilityRole="header">

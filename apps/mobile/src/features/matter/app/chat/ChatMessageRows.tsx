@@ -136,7 +136,13 @@ import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
-import { MatterColors, MatterSpace, useMatterTintBubble } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useMatterFillInk,
+  useMatterTint,
+  useMatterTintFill,
+} from "../ui/tokens";
 
 const BUBBLE_FOLD_LINES = 14;
 const BUBBLE_FOLD_CHARS = 900;
@@ -444,7 +450,9 @@ function ChatUserRow(props: {
   const bot = useBotChat();
   const receipt = useSteerReceiptText(bot?.direct ? null : props.steer, transcript.agentName);
   const [expanded, setExpanded] = useState(false);
-  const tintBubble = useMatterTintBubble();
+  const tint = useMatterTint();
+  const tintBubble = useMatterTintFill();
+  const tintBubbleInk = useMatterFillInk();
   const presentation = resolveUserMessagePresentation({
     id: props.messageId,
     memoryUpkeep: props.memoryUpkeep,
@@ -484,7 +492,7 @@ function ChatUserRow(props: {
   const bubbleInk =
     userPreference !== null
       ? MatterColors.white
-      : (botAccent?.ink ?? (botChat ? MatterColors.white : null));
+      : (botAccent?.ink ?? (botChat ? tintBubbleInk : null));
   const bubbleWidth = useSentBubbleMax(useRowColumn());
   const long =
     bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;
@@ -680,7 +688,7 @@ function ChatUserRow(props: {
                         weight="600"
                         {...(bubbleInk !== null
                           ? { style: { color: bubbleInk } }
-                          : { color: "blue" })}
+                          : { style: { color: tint } })}
                       >
                         {folded ? gt`Show more` : gt`Show less`}
                       </MText>

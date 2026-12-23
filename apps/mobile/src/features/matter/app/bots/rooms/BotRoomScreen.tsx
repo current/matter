@@ -2608,7 +2608,7 @@ const styles = StyleSheet.create({
     paddingVertical: 48,
   },
   center: { textAlign: "center" },
-  match: { outlineWidth: 2, outlineColor: MatterColors.blue, outlineOffset: 3 },
+  match: { outlineWidth: 2, outlineColor: MatterColors.ink, outlineOffset: 3 },
   userRow: { alignItems: "flex-end", gap: 4 },
   userMenu: { maxWidth: "82%" },
   afterFiles: { marginTop: 4 },

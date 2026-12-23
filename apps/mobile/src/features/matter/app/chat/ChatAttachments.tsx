@@ -292,7 +292,7 @@ function useAttachmentMenu(
 }
 
 const styles = StyleSheet.create({
-  highlight: { outlineWidth: 2, outlineColor: MatterColors.blue, outlineOffset: 2 },
+  highlight: { outlineWidth: 2, outlineColor: MatterColors.ink, outlineOffset: 2 },
   stack: { gap: 6 },
   leading: { alignItems: "flex-start" },
   trailing: { alignItems: "flex-end" },

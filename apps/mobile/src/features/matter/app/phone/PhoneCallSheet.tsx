@@ -46,7 +46,13 @@ import { MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterTint, useMatterTintFill, useUnderBarReach } from "../ui/tokens";
+import {
+  MatterColors,
+  useMatterFillInk,
+  useMatterTint,
+  useMatterTintFill,
+  useUnderBarReach,
+} from "../ui/tokens";
 import {
   CallClock,
   CallDisc,
@@ -361,6 +367,7 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
   const navigation = useMatterNavigation();
   const tint = useMatterTint();
   const tintFill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const quietInk = useComposerQuietInk();
   const { call } = props.entry;
   const environmentId = props.entry.environmentId as EnvironmentId;
@@ -524,7 +531,7 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
               name="arrow.up"
               size={15}
               weight="bold"
-              tintColor={ready ? MatterColors.white : MatterColors.tertiaryLabel}
+              tintColor={ready ? fillInk : MatterColors.tertiaryLabel}
             />
           </Pressable>
         </View>

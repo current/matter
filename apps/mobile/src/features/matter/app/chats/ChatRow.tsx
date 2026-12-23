@@ -41,11 +41,11 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useSideStatusBar } from "../chat/ChatHeaderEdge";
 import {
+  type MatterColorName,
   MatterColors,
+  type PageMargins,
   useAccessibilityTextSize,
   useMatterGlyphScale,
-  type MatterColorName,
-  type PageMargins,
 } from "../ui/tokens";
 import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
 import type { ChatRowActionSet, ChatRowState, ChatSwipeAction } from "./chatRowActions";
@@ -88,7 +88,7 @@ export function closeOpenChatRow() {
 
 /**
  * A chat in the list. At accessibility sizes the state and time lead line two, so the time
- * never takes a line of its own. A dot ends line two: unread (blue) or waiting on you (orange).
+ * never takes a line of its own. A dot ends line two: unread (ink) or waiting on you (orange).
  */
 interface ChatRowProps {
   readonly entry: ChatEntry;
@@ -141,7 +141,7 @@ function ChatRowView(props: ChatRowProps) {
     <MSymbol
       name={props.selected ? "checkmark.circle.fill" : "circle"}
       size={22}
-      color={props.selected ? "blue" : "secondaryInk"}
+      color={props.selected ? "ink" : "secondaryInk"}
     />
   ) : props.leading ? (
     props.leading
@@ -152,7 +152,7 @@ function ChatRowView(props: ChatRowProps) {
   );
   const quiet = item.settled || item.snoozed;
   const needs = state.tone === "needs";
-  const badge: MatterColorName | null = needs ? "orange" : item.unread ? "blue" : null;
+  const badge: MatterColorName | null = needs ? "orange" : item.unread ? "ink" : null;
 
   const act = (id: string) => {
     closeOpenChatRow();
@@ -176,7 +176,7 @@ function ChatRowView(props: ChatRowProps) {
     chatPreviewText(chatPreview({ state, item, shell: props.shell, reply }), m) ??
     (props.entry.detail || null);
   const detailText = compact ? null : (props.detail ?? said);
-  // The unread (blue) or waiting-on-you (orange) dot ends line two, as in the drawer.
+  // The unread (ink) or waiting-on-you (orange) dot ends line two, as in the drawer.
   const dotView =
     badge && !props.home ? (
       <View

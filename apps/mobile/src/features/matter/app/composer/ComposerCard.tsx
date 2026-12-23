@@ -68,8 +68,8 @@ const HOME_INDICATOR_TUCK = 9;
 const COMPACT_CHIP_WIDTH = 102;
 /** Row 2's width when it last laid out, so a new composer's chips show on its first frame. */
 let lastRowWidth = 0;
-// Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.
-const MODE_INK = { light: "#3F6496", dark: "#8EAEDB" } as const;
+// Plan and Goal read in full ink beside the quiet chips.
+const MODE_INK = { light: "#1A1A1C", dark: "#EDEDEF" } as const;
 export type ComposerVariant = "default" | "bot-pill";
 
 export interface ComposerPrediction {
@@ -610,7 +610,7 @@ function EditorRow(props: {
 
 /**
  * Row 2: + on the leading edge; the mode and model as quiet chips while they fit; the mic and the
- * blue circle on the trailing edge. Dictation takes the row over until it ends. Over the tabletop
+ * ink circle on the trailing edge. Dictation takes the row over until it ends. Over the tabletop
  * pad, whose own mic dictates, the row leaves its mic out.
  */
 function ControlRow(props: {

@@ -349,7 +349,7 @@ export function SidebarSectionHeader(props: {
         ) : showActiveDot ? (
           <View style={[styles.headerDot, { backgroundColor: MatterColors.green }]} />
         ) : showUnreadDot ? (
-          <View style={[styles.headerDot, { backgroundColor: MatterColors.blue }]} />
+          <View style={[styles.headerDot, { backgroundColor: MatterColors.ink }]} />
         ) : null}
         {showSubagentPill ? <LiveSubagentCount count={props.workingSubagents ?? 0} /> : null}
         {showCount ? (
@@ -663,7 +663,7 @@ export function ChatTile(props: {
 /**
  * The leading gutter's mark, where Messages puts its unread dot: orange while the chat waits on
  * you, red when its run failed unseen, a green spinner while it runs, a green ring while it waits
- * on its own background work, blue while unread. Line two, when there is one, says what it needs or does.
+ * on its own background work, ink while unread. Line two, when there is one, says what it needs or does.
  */
 export function ChatStatusMark(props: {
   readonly entry: Pick<DrawerChat, "state"> & { readonly item: { readonly unread: boolean } };
@@ -713,7 +713,7 @@ export function ChatStatusMark(props: {
       );
     }
     case "idle":
-      return item.unread ? dot(MatterColors.blue) : null;
+      return item.unread ? dot(MatterColors.ink) : null;
   }
 }
 
@@ -1112,7 +1112,7 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
               <MSymbol
                 name={props.selected ? "checkmark.circle.fill" : "circle"}
                 size={20}
-                color={props.selected ? "blue" : "secondaryInk"}
+                color={props.selected ? "ink" : "secondaryInk"}
               />
             </View>
           ) : props.messenger ? null : props.outline ? (
