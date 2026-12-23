@@ -4841,7 +4841,6 @@
   "2bee523455d79530": "Revisar instruções",
   "2bee8f4618e777e8": "Voltar ao arquivo compactado",
   "2bf4a47937791d44": "Sem suporte",
-  "2bf4d5fc40e2f0fa": "Falha ao copiar o comando de reinicialização para a área de transferência.",
   "2bf54d619b02857b": "Não foi possível copiar a imagem",
   "2bf8adcfa47d8d6a": "Abrir um pull request",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
@@ -16569,7 +16568,6 @@
   "8b17add48e05904e": "O agente pede aprovação",
   "8b1eae2b2d097c84": "Não foi possível alterar quando o modelo é descarregado",
   "8b212e79445bd089": "Antes da primeira chamada",
-  "8b21f11b7c0996f8": "Comando de reinício copiado",
   "8b245053a71ae528": "Os bots aposentados saem desta room quando você salva.",
   "8b2617913e34bcbe": "Inspecionando alterações no Git",
   "8b317df13b514c87": [
@@ -17792,13 +17790,6 @@
   "1b6bc73683c05e54": "24 h",
   "1057f5f3ef32dcb3": "7 d",
   "28584a869e6d5810": "30 d",
-  "966bdcf0e0beaf09": [
-    "Pare o t3 em ",
-    ["serverLabel"],
-    " e reinicie com `",
-    ["command"],
-    "` usando o mesmo subcomando e as mesmas opções. Isso não atualiza um comando t3 instalado."
-  ],
   "9672487a555c8e95": "Limpeza",
   "9676c51f3d0ae707": "Rastrear um bug",
   "967be4590b4e8cee": "O branch está atrás do upstream. Faça pull/rebase antes de fazer push.",
@@ -18269,13 +18260,6 @@
   "9aea02b654162049": "Ícones",
   "9aea542ec6a53fc9": "Adicionado",
   "9aea90dd2673afd1": "Ajustar a altura da saída do comando",
-  "9aebed060b7e8b35": [
-    "Execute `",
-    ["command"],
-    "` em ",
-    ["serverLabel"],
-    " e reinicie o t3 com as opções de sempre."
-  ],
   "9aede2e3f482a399": "Não foi possível desvincular a conta do T3 Chat:",
   "9aefa9b0e36ba9f6": "Terminar a conversa",
   "9af1bc483925f286": ["Recolher ", ["name"]],
@@ -25236,7 +25220,6 @@
   ],
   "d2f8b0c9d9908aa6": "Iniciando download…",
   "d2fab7af1622c30d": "Sombra",
-  "d301890d58e8e79d": "A API da área de transferência não está disponível ao copiar o comando de reinicialização.",
   "d30468c73618914d": "Filtrar por provedor",
   "d309ce12b509a995": "Conecte outro computador com o Matter Bots ativado.",
   "d30cae1f132f6fe4": "Azul / amarelo (tritanopia)",
@@ -27352,7 +27335,6 @@
   "e570baebc968676c": ["Chats paralelos · ", ["runningSideChats"], " em execução"],
   "e5739bec88e46560": "Adicione um ambiente para carregar projetos e iniciar sessões de programação.",
   "e576e5296c0e150a": "Editor: iniciar em segundo plano",
-  "e57d9acafee56822": "Copiar comando de reinício",
   "e57f07999371a29c": "As pré-visualizações de fontes são limitadas a 10 MB.",
   "e581c9ddc41e2ce3": [
     [
@@ -30374,6 +30356,13 @@
   "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
   "fcd608ad734737d9": "Falha ao atualizar o ícone do projeto",
   "fcd997c4fbc229c5": "Comando de atualização copiado",
+  "6f6d26c0f1164ad1": [
+    "Em ",
+    ["serverLabel"],
+    ", execute `",
+    ["command"],
+    "` no checkout do Matter e reinicie o servidor com as opções de costume."
+  ],
   "fcdec2506ba52c87": "Organizar",
   "fce3c612dd8fcf83": "Sem vínculos",
   "fcec2af28d2309e2": [["count"], " em execução"],

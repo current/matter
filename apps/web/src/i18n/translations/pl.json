@@ -5078,7 +5078,6 @@
   "2bee523455d79530": "Przejrzyj instrukcje",
   "2bee8f4618e777e8": "Powrót do archiwum",
   "2bf4a47937791d44": "Brak obsługi",
-  "2bf4d5fc40e2f0fa": "Nie udało się skopiować polecenia ponownego uruchomienia do schowka.",
   "2bf54d619b02857b": "Nie udało się skopiować obrazu",
   "2bf8adcfa47d8d6a": "Otwórz pull request",
   "2bf8fbd744403f7e": "Czaty boczne nie są jeszcze gotowe. Spróbuj ponownie za chwilę.",
@@ -17460,7 +17459,6 @@
   "8b17add48e05904e": "Agent prosi o zatwierdzenie",
   "8b1eae2b2d097c84": "Nie udało się zmienić momentu zwalniania modelu",
   "8b212e79445bd089": "Przed pierwszą rozmową",
-  "8b21f11b7c0996f8": "Polecenie ponownego uruchomienia skopiowane",
   "8b245053a71ae528": "Wycofane boty opuszczą ten pokój po zapisaniu.",
   "8b2617913e34bcbe": "Przeglądanie zmian Git",
   "8b317df13b514c87": [
@@ -18743,13 +18741,6 @@
   "1b6bc73683c05e54": "24 godz.",
   "1057f5f3ef32dcb3": "7 dni",
   "28584a869e6d5810": "30 dni",
-  "966bdcf0e0beaf09": [
-    "Zatrzymaj t3 na ",
-    ["serverLabel"],
-    ", a następnie uruchom ponownie z `",
-    ["command"],
-    "` używając tego samego podpolecenia i opcji. To nie aktualizuje zainstalowanego polecenia t3."
-  ],
   "9672487a555c8e95": "Czyszczenie",
   "9676c51f3d0ae707": "Znajdź przyczynę błędu",
   "967be4590b4e8cee": "Gałąź jest w tyle za upstream. Zrób pull/rebase przed pushem.",
@@ -19232,13 +19223,6 @@
   "9aea02b654162049": "Ikony",
   "9aea542ec6a53fc9": "Dodane",
   "9aea90dd2673afd1": "Zmień wysokość danych wyjściowych polecenia",
-  "9aebed060b7e8b35": [
-    "Uruchom `",
-    ["command"],
-    "` na ",
-    ["serverLabel"],
-    ", a następnie uruchom ponownie t3 z Twoimi zwykłymi opcjami."
-  ],
   "9aede2e3f482a399": "Nie udało się usunąć powiązania konta T3 Chat:",
   "9aefa9b0e36ba9f6": "Zakończ rozmowę.",
   "9af1bc483925f286": ["Zwiń ", ["name"]],
@@ -26742,7 +26726,6 @@
   ],
   "d2f8b0c9d9908aa6": "Rozpoczynanie pobierania…",
   "d2fab7af1622c30d": "Cień",
-  "d301890d58e8e79d": "Clipboard API jest niedostępne podczas kopiowania polecenia ponownego uruchomienia.",
   "d30468c73618914d": "Filtruj według dostawcy",
   "d309ce12b509a995": "Podłącz inny komputer z włączonym dodatkiem Matter Bots.",
   "d30cae1f132f6fe4": "Niebieski / żółty (tritanopia)",
@@ -28938,7 +28921,6 @@
   "e570baebc968676c": ["Czaty boczne · ", ["runningSideChats"], " w toku"],
   "e5739bec88e46560": "Dodaj środowisko, aby wczytać projekty i rozpocząć sesje kodowania.",
   "e576e5296c0e150a": "Composer: Uruchom w tle",
-  "e57d9acafee56822": "Skopiuj polecenie ponownego uruchomienia",
   "e57f07999371a29c": "Podglądy czcionek są ograniczone do 10 MB.",
   "e581c9ddc41e2ce3": [
     [
@@ -32074,6 +32056,13 @@
   "fcd156036dc2d6e9": "Nie udało się zmienić obszaru roboczego.",
   "fcd608ad734737d9": "Nie udało się zaktualizować ikony projektu",
   "fcd997c4fbc229c5": "Polecenie aktualizacji skopiowane",
+  "6f6d26c0f1164ad1": [
+    "Na ",
+    ["serverLabel"],
+    " uruchom `",
+    ["command"],
+    "` w katalogu z kodem Matter, a potem uruchom serwer ponownie z tymi samymi opcjami co zwykle."
+  ],
   "fcdec2506ba52c87": "Uporządkuj",
   "fce3c612dd8fcf83": "Brak powiązań",
   "fcec2af28d2309e2": [["count"], " działa"],

@@ -4869,7 +4869,6 @@
   "2bee523455d79530": "Vérifier les instructions",
   "2bee8f4618e777e8": "Retour à l’archive",
   "2bf4a47937791d44": "Non pris en charge",
-  "2bf4d5fc40e2f0fa": "Impossible de copier la commande de relance dans le presse-papiers.",
   "2bf54d619b02857b": "Impossible de copier l’image",
   "2bf8adcfa47d8d6a": "Ouvrir une pull request",
   "2bf8fbd744403f7e": "Les discussions annexes ne sont pas encore prêtes. Réessayez dans un instant.",
@@ -16635,7 +16634,6 @@
   "8b17add48e05904e": "L'agent demande une approbation",
   "8b1eae2b2d097c84": "Impossible de changer le moment où le modèle est déchargé",
   "8b212e79445bd089": "Avant le premier appel",
-  "8b21f11b7c0996f8": "Commande de relance copiée",
   "8b245053a71ae528": "Les bots retirés quittent le salon lorsque vous enregistrez.",
   "8b2617913e34bcbe": "Examen des changements Git",
   "8b317df13b514c87": [
@@ -17867,13 +17865,6 @@
   "1b6bc73683c05e54": "24 h",
   "1057f5f3ef32dcb3": "7 j",
   "28584a869e6d5810": "30 j",
-  "966bdcf0e0beaf09": [
-    "Arrêtez t3 sur ",
-    ["serverLabel"],
-    ", puis relancez-le avec `",
-    ["command"],
-    "` en utilisant la même sous-commande et les mêmes options. Cela ne met pas à jour une commande t3 installée."
-  ],
   "9672487a555c8e95": "Nettoyage",
   "9676c51f3d0ae707": "Trouver l’origine d’un bug",
   "967be4590b4e8cee": "La branche est en retard sur l’upstream. Faites un pull ou un rebase avant de pousser.",
@@ -18350,13 +18341,6 @@
   "9aea02b654162049": "Icônes",
   "9aea542ec6a53fc9": "Ajouté",
   "9aea90dd2673afd1": "Redimensionner la sortie de la commande",
-  "9aebed060b7e8b35": [
-    "Exécutez `",
-    ["command"],
-    "` sur ",
-    ["serverLabel"],
-    ", puis redémarrez t3 avec vos options habituelles."
-  ],
   "9aede2e3f482a399": "Impossible de dissocier le compte T3 Chat :",
   "9aefa9b0e36ba9f6": "Mettre fin à la conversation",
   "9af1bc483925f286": ["Réduire ", ["name"]],
@@ -25343,7 +25327,6 @@
   ],
   "d2f8b0c9d9908aa6": "Démarrage du téléchargement…",
   "d2fab7af1622c30d": "Ombre",
-  "d301890d58e8e79d": "L’API Presse-papiers n’est pas disponible pour copier la commande de relance.",
   "d30468c73618914d": "Filtrer par fournisseur",
   "d309ce12b509a995": "Connectez un autre ordinateur sur lequel Matter Bots est activé.",
   "d30cae1f132f6fe4": "Bleu / jaune (tritanopie)",
@@ -27463,7 +27446,6 @@
   "e570baebc968676c": ["Discussions annexes · ", ["runningSideChats"], " en cours"],
   "e5739bec88e46560": "Ajoutez un environnement pour charger des projets et démarrer des sessions de code.",
   "e576e5296c0e150a": "Zone de saisie : démarrer en arrière-plan",
-  "e57d9acafee56822": "Copier la commande de relance",
   "e57f07999371a29c": "Les aperçus de polices sont limités à 10 Mo.",
   "e581c9ddc41e2ce3": [
     [
@@ -30495,6 +30477,13 @@
   "fcd156036dc2d6e9": "Impossible de changer l’espace de travail.",
   "fcd608ad734737d9": "Échec de la mise à jour de l’icône du projet",
   "fcd997c4fbc229c5": "Commande de mise à jour copiée",
+  "6f6d26c0f1164ad1": [
+    "Sur ",
+    ["serverLabel"],
+    ", exécute `",
+    ["command"],
+    "` dans la copie locale de Matter, puis redémarre le serveur avec tes options habituelles."
+  ],
   "fcdec2506ba52c87": "Organiser",
   "fce3c612dd8fcf83": "Aucune association",
   "fcec2af28d2309e2": [["count"], " en cours"],

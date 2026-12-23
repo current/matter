@@ -654,6 +654,10 @@
       "types": "./src/hostClassification.ts",
       "import": "./src/hostClassification.ts"
     },
+    "./matterHome": {
+      "types": "./src/matterHome.ts",
+      "import": "./src/matterHome.ts"
+    },
     "./cliRelease": {
       "types": "./src/cliRelease.ts",
       "import": "./src/cliRelease.ts"

@@ -4833,7 +4833,6 @@
   "2bee523455d79530": "Anweisungen prüfen",
   "2bee8f4618e777e8": "Zurück zum Archiv",
   "2bf4a47937791d44": "Nicht unterstützt",
-  "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "2bf54d619b02857b": "Bild konnte nicht kopiert werden",
   "2bf8adcfa47d8d6a": "Pull Request öffnen",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
@@ -16574,7 +16573,6 @@
   "8b17add48e05904e": "Der Agent bittet um Genehmigung",
   "8b1eae2b2d097c84": "Zeitpunkt zum Entladen des Modells konnte nicht geändert werden",
   "8b212e79445bd089": "Vor dem ersten Anruf",
-  "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
   "8b245053a71ae528": "Außer Betrieb genommene Bots verlassen diesen Raum beim Speichern.",
   "8b2617913e34bcbe": "Prüfe Git-Änderungen",
   "8b317df13b514c87": [
@@ -17807,13 +17805,6 @@
   "1b6bc73683c05e54": "24 Std.",
   "1057f5f3ef32dcb3": "7 T.",
   "28584a869e6d5810": "30 T.",
-  "966bdcf0e0beaf09": [
-    "Stoppe t3 auf ",
-    ["serverLabel"],
-    " und starte es dann mit `",
-    ["command"],
-    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
-  ],
   "9672487a555c8e95": "Bereinigung",
   "9676c51f3d0ae707": "Fehler aufspüren",
   "967be4590b4e8cee": "Der Branch liegt hinter dem Upstream. Vor dem Pushen pullen/rebasen.",
@@ -18283,13 +18274,6 @@
   "9aea02b654162049": "Symbole",
   "9aea542ec6a53fc9": "Hinzugefügt",
   "9aea90dd2673afd1": "Höhe der Befehlsausgabe ändern",
-  "9aebed060b7e8b35": [
-    "Führe `",
-    ["command"],
-    "` auf ",
-    ["serverLabel"],
-    " aus und starte t3 dann mit deinen üblichen Optionen neu."
-  ],
   "9aede2e3f482a399": "Das T3-Chat-Konto konnte nicht getrennt werden:",
   "9aefa9b0e36ba9f6": "Gespräch beenden",
   "9af1bc483925f286": [["name"], " einklappen"],
@@ -25326,7 +25310,6 @@
   ],
   "d2f8b0c9d9908aa6": "Download wird gestartet…",
   "d2fab7af1622c30d": "Schatten",
-  "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "d30468c73618914d": "Nach Anbieter filtern",
   "d309ce12b509a995": "Verbinde einen weiteren Computer, auf dem Matter Bots aktiviert ist.",
   "d30cae1f132f6fe4": "Blau / Gelb (Tritanopie)",
@@ -27447,7 +27430,6 @@
   "e570baebc968676c": ["Nebenchats · ", ["runningSideChats"], " laufen"],
   "e5739bec88e46560": "Füge eine Umgebung hinzu, um Projekte zu laden und Coding-Sitzungen zu starten.",
   "e576e5296c0e150a": "Eingabefeld: Im Hintergrund starten",
-  "e57d9acafee56822": "Neustart-Befehl kopieren",
   "e57f07999371a29c": "Schriftvorschauen sind auf 10 MB begrenzt.",
   "e581c9ddc41e2ce3": [
     [
@@ -30454,6 +30436,13 @@
   "fcd156036dc2d6e9": "Der Arbeitsordner konnte nicht geändert werden.",
   "fcd608ad734737d9": "Projektsymbol konnte nicht aktualisiert werden",
   "fcd997c4fbc229c5": "Update-Befehl kopiert",
+  "6f6d26c0f1164ad1": [
+    "Führe auf ",
+    ["serverLabel"],
+    " im Matter-Checkout `",
+    ["command"],
+    "` aus und starte den Server dann mit deinen üblichen Optionen neu."
+  ],
   "fcdec2506ba52c87": "Organisieren",
   "fce3c612dd8fcf83": "Keine Verknüpfungen",
   "fcec2af28d2309e2": [["count"], " laufen"],

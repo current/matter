@@ -24,6 +24,7 @@ import {
   readPosixLauncherTarget,
   resolveLauncherPath,
 } from "../cloud/pinnedRuntime.ts";
+import { MATTER_STANDALONE_SELF_UPDATE_DISABLED_REASON } from "../matter/matterSelfUpdate.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
@@ -102,7 +103,7 @@ it.effect("authenticates each release page until the requested channel is found"
     const httpClient = HttpClient.make((request) => {
       const url = new URL(request.url);
       assert.equal(url.origin, "https://api.github.com");
-      assert.equal(url.pathname, "/repos/pingdotgg/t3code/releases");
+      assert.equal(url.pathname, "/repos/current/matter/releases");
       assert.equal(request.headers.accept, "application/vnd.github+json");
       assert.equal(request.headers.authorization, "Bearer gh-token");
       const page = url.searchParams.get("page") ?? "";
@@ -203,6 +204,36 @@ it.layer(NodeServices.layer)("t3 update under a managed policy", (it) => {
         ),
       ),
     );
+
+  it.effect("turns off standalone t3 update by default without hitting GitHub", () =>
+    Effect.gen(function* () {
+      const error = yield* runUpdate({
+        baseDir: "/unused",
+        logsDir: "/unused",
+        databasePath: "/unused/statev2.sqlite",
+        serverRuntimeStatePath: "/unused/server-runtime.json",
+        channel: "stable",
+        requestedVersion: undefined,
+        allowDowngrade: false,
+        assumeYes: false,
+      }).pipe(
+        Effect.flip,
+        Effect.provide(
+          Layer.mergeAll(
+            ManagedPolicy.layerTest(),
+            emptyBootServiceLayer({ baseDir: "/unused", logsDir: "/unused" }),
+            unusedProcessRunnerLayer,
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make(() => Effect.die("unexpected release lookup")),
+            ),
+            Layer.succeed(HostProcess.Environment, {}),
+          ),
+        ),
+      );
+      assert.equal(error.message, MATTER_STANDALONE_SELF_UPDATE_DISABLED_REASON);
+    }),
+  );
 
   it.effect("refuses to update when updates are off", () =>
     Effect.gen(function* () {
@@ -719,7 +750,10 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
       ]);
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, { PATH: "" }),
+      Effect.provideService(HostProcess.Environment, {
+        PATH: "",
+        T3CODE_RELEASE_BASE_URL: "https://updates.test.local/releases",
+      }),
     ),
   );
 

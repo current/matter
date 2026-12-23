@@ -4818,7 +4818,6 @@
   "2bee523455d79530": "Granska instruktioner",
   "2bee8f4618e777e8": "Tillbaka till arkivet",
   "2bf4a47937791d44": "Stöds inte",
-  "2bf4d5fc40e2f0fa": "Kunde inte kopiera omstartskommandot till urklipp.",
   "2bf54d619b02857b": "Kunde inte kopiera bilden",
   "2bf8adcfa47d8d6a": "Öppna en pull request",
   "2bf8fbd744403f7e": "Sidochattar är inte redo än. Försök igen om en stund.",
@@ -16448,7 +16447,6 @@
   "8b17add48e05904e": "Agenten ber om godkännande",
   "8b1eae2b2d097c84": "Kunde inte ändra när modellen laddas ur",
   "8b212e79445bd089": "Före det första samtalet",
-  "8b21f11b7c0996f8": "Omstartskommandot kopierades",
   "8b245053a71ae528": "Bottar som tagits ur bruk lämnar rummet när du sparar.",
   "8b2617913e34bcbe": "Granskar Git-ändringar",
   "8b317df13b514c87": [
@@ -17668,13 +17666,6 @@
   "1b6bc73683c05e54": "24 h",
   "1057f5f3ef32dcb3": "7 d",
   "28584a869e6d5810": "30 d",
-  "966bdcf0e0beaf09": [
-    "Stoppa t3 på ",
-    ["serverLabel"],
-    " och starta sedan om med `",
-    ["command"],
-    "` med samma underkommando och alternativ. Det här uppdaterar inte ett installerat t3-kommando."
-  ],
   "9672487a555c8e95": "Rensning",
   "9676c51f3d0ae707": "Spåra en bugg",
   "967be4590b4e8cee": "Grenen ligger efter upstream. Pulla/rebasa innan du pushar.",
@@ -18138,13 +18129,6 @@
   "9aea02b654162049": "Ikoner",
   "9aea542ec6a53fc9": "Tillagd",
   "9aea90dd2673afd1": "Ändra höjd på kommandots utdata",
-  "9aebed060b7e8b35": [
-    "Kör `",
-    ["command"],
-    "` på ",
-    ["serverLabel"],
-    " och starta sedan om t3 med dina vanliga alternativ."
-  ],
   "9aede2e3f482a399": "Kunde inte ta bort länken till T3 Chat-kontot:",
   "9aefa9b0e36ba9f6": "Avsluta samtalet",
   "9af1bc483925f286": ["Fäll ihop ", ["name"]],
@@ -25068,7 +25052,6 @@
   ],
   "d2f8b0c9d9908aa6": "Startar nedladdning…",
   "d2fab7af1622c30d": "Skugga",
-  "d301890d58e8e79d": "Urklipps-API:t är inte tillgängligt vid kopiering av omstartskommandot.",
   "d30468c73618914d": "Filtrera efter leverantör",
   "d309ce12b509a995": "Anslut en annan dator där Matter Bots är aktiverat.",
   "d30cae1f132f6fe4": "Blå/gul (tritanopi)",
@@ -27172,7 +27155,6 @@
   "e570baebc968676c": ["Sidochattar · ", ["runningSideChats"], " körs"],
   "e5739bec88e46560": "Lägg till en miljö för att läsa in projekt och starta kodsessioner.",
   "e576e5296c0e150a": "Inmatningsfält: starta i bakgrunden",
-  "e57d9acafee56822": "Kopiera omstartskommando",
   "e57f07999371a29c": "Förhandsvisningar av teckensnitt är begränsade till 10 MB.",
   "e581c9ddc41e2ce3": [
     [
@@ -30149,6 +30131,13 @@
   "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
   "fcd608ad734737d9": "Kunde inte uppdatera projektikonen",
   "fcd997c4fbc229c5": "Uppdateringskommandot kopierades",
+  "6f6d26c0f1164ad1": [
+    "Kör `",
+    ["command"],
+    "` i Matter-utcheckningen på ",
+    ["serverLabel"],
+    " och starta sedan om servern med dina vanliga alternativ."
+  ],
   "fcdec2506ba52c87": "Organisera",
   "fce3c612dd8fcf83": "Inga länkar",
   "fcec2af28d2309e2": [["count"], " körs"],

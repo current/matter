@@ -224,20 +224,23 @@ const runAppCommand = Effect.fn("cli.app")(function* (flags: {
 
   const path = yield* Path.Path;
   const configuredBaseDir = Option.getOrUndefined(flags.baseDir) ?? environment.t3Home;
-  const baseDir = yield* resolveBaseDir(configuredBaseDir);
   const allowDevFallback = Option.isNone(flags.baseDir) && !environment.t3Home?.trim();
   const rawWorkspaceRoot =
     Option.getOrUndefined(flags.workspaceRoot) ?? (yield* HostProcess.WorkingDirectory);
   const workspaceRoot = path.resolve(yield* expandHomePath(rawWorkspaceRoot));
   const userId = yield* HostProcess.UserId;
-  const resolveAddress = (stateSubdirectory: "userdata" | "dev") =>
-    resolveDesktopAppControlAddress({
-      stateDir: path.join(baseDir, stateSubdirectory),
+  const resolveAddress = Effect.fn(function* (stateSubdirectory: "userdata" | "dev") {
+    return resolveDesktopAppControlAddress({
+      stateDir: path.join(
+        yield* resolveBaseDir(configuredBaseDir, stateSubdirectory),
+        stateSubdirectory,
+      ),
       platform: hostPlatform,
       tempDir: NodeOS.tmpdir(),
       userId,
       joinPath: path.join,
     });
+  });
   const random = yield* SecureRandom.SecureRandom;
   const requestId = yield* random.uuidV4();
   const request: DesktopAppActivationRequest = {
@@ -247,8 +250,8 @@ const runAppCommand = Effect.fn("cli.app")(function* (flags: {
     workspaceRoot,
     platform: hostPlatform,
   };
-  const address = resolveAddress("userdata");
-  const fallbackAddress = allowDevFallback ? resolveAddress("dev") : undefined;
+  const address = yield* resolveAddress("userdata");
+  const fallbackAddress = allowDevFallback ? yield* resolveAddress("dev") : undefined;
 
   const response = yield* Effect.tryPromise({
     try: () =>
