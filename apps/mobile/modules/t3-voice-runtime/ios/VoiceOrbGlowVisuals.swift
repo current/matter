@@ -120,8 +120,8 @@ final class VoiceOrbEdgeGlow: VoiceOrbVisual {
 
 // MARK: - Wave
 
-/// Matter's voice wave in the orb slot: as tall as the slot and wider, so it spills a little past
-/// its sides. Its motion is `createMotion`'s, step for step.
+/// Matter's voice wave: as tall as the sphere and as wide as the view, since its width bounds its
+/// height. Its motion is `createMotion`'s, step for step.
 @MainActor
 final class VoiceOrbWave: VoiceOrbVisual {
   /// The shader's order; the orb has no connecting state of its own.
@@ -137,20 +137,13 @@ final class VoiceOrbWave: VoiceOrbVisual {
     }
   }
 
-  private static let nodes = 8
-  private static let trailSeconds = 0.6
-
-  private var trail = [Double](repeating: 0, count: nodes)
   private var weights = [Double](repeating: 0, count: WaveState.allCases.count)
   private var speeds = [Double](repeating: 0, count: WaveState.allCases.count)
-  private var heard: [(at: Double, level: Double)] = []
-  private var clock = 0.0
   private var breath = 0.0
   private var since = 0.0
   private var travel = 0.0
   private var now = 0.0
   private var held = 0.0
-  private var past = 0.0
   private var peak = 0.0
   private var trough = 0.0
   private var shown: WaveState?
@@ -174,35 +167,19 @@ final class VoiceOrbWave: VoiceOrbVisual {
       : 0
     let settle = input.still || shown == nil
     let rest = state == .idle || state == .error
-    // At rest the thinking swell stands off the middle, where no voice would put it.
+    // At rest the dots stand spread out.
     since = rest || input.still ? 1.2 : shown == state ? since + dt : 0
     shown = state
     if input.still {
       travel = 0.4
-      past = state == .speaking ? 0.45 : 0
-      now = past
-      held = past
-      heard = []
-      trail = [Double](repeating: past, count: Self.nodes)
+      now = state == .speaking ? 0.45 : 0
+      held = now
     } else {
-      clock += dt
       if !rest { breath += dt }
       now = follow(now, goal, 42, 11)
       held = follow(held, goal, 14, 3.2)
-      past = follow(past, now, 45, 45)
-      // The louder the voice, the faster it carries; the shader's cycles meet again at 2.
+      // The louder the voice, the faster it carries; the lobes meet again at 2.
       if !rest { travel = (travel + dt * (0.75 + 0.9 * now)).truncatingRemainder(dividingBy: 2) }
-      heard.insert((at: clock, level: past), at: 0)
-      while heard.count > 2 && heard[heard.count - 2].at < clock - Self.trailSeconds { heard.removeLast() }
-      var i = 0
-      for node in 0..<Self.nodes {
-        let at = clock - Double(node) / Double(Self.nodes - 1) * Self.trailSeconds
-        while i < heard.count - 1 && heard[i + 1].at > at { i += 1 }
-        let newer = heard[i]
-        let older = i + 1 < heard.count ? heard[i + 1] : newer
-        let part = newer.at > older.at ? (newer.at - at) / (newer.at - older.at) : 0
-        trail[node] = voiceOrbMix(newer.level, older.level, voiceOrbClamp01(part))
-      }
     }
     for key in WaveState.allCases {
       let index = key.rawValue
@@ -217,14 +194,10 @@ final class VoiceOrbWave: VoiceOrbVisual {
 
     params[1] = voiceOrbVec(weights[0], weights[1], weights[2], weights[3])
     params[2] = voiceOrbVec(weights[4], weights[5], now, held)
-    for row in 0..<2 {
-      params[4 + row] = voiceOrbVec(
-        trail[row * 4], trail[row * 4 + 1], trail[row * 4 + 2], trail[row * 4 + 3])
-    }
   }
 
   func overlay(_ input: VoiceOrbInput, params: inout [SIMD4<Float>]) -> VoiceOrbOverlay {
-    let width = max(4, min((input.diameter * 1.65).rounded(), input.viewSize.x))
+    let width = max(4, input.viewSize.x)
     let height = max(4, min(input.diameter, input.viewSize.y))
     params[0] = voiceOrbVec(width, height, breath, since)
     params[3] = voiceOrbVec(input.dark ? 1 : 0, travel)

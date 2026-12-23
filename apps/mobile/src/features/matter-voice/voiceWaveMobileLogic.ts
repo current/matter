@@ -75,11 +75,11 @@ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 function at(name){return gl.getUniformLocation(program,name);}
-var U={frame:at("uFrame"),states:at("uStates"),voice:at("uVoice"),look:at("uLook"),trail:at("uTrail")};
+var U={frame:at("uFrame"),states:at("uStates"),voice:at("uVoice"),look:at("uLook")};
 var STATES=["idle","connecting","listening","thinking","speaking","error"];
 var state={state:"idle",onDark:true,still:true},level=0,shown=null;
-var weights=[0,0,0,0,0,0],speeds=[0,0,0,0,0,0],trail=new Float32Array(8),heard=[];
-var clock=0,breath=0,since=0,travel=0,now=0,held=0,past=0,peak=0,trough=0,raf=0,timer=0,last=0;
+var weights=[0,0,0,0,0,0],speeds=[0,0,0,0,0,0];
+var breath=0,since=0,travel=0,now=0,held=0,peak=0,trough=0,raf=0,timer=0,last=0;
 function follow(from,to,up,down,dt){return from+(to-from)*(1-Math.exp(-(to>from?up:down)*dt));}
 function step(dt){
   var voiced=state.state==="listening"||state.state==="speaking";
@@ -89,20 +89,11 @@ function step(dt){
   var rest=state.state==="idle"||state.state==="error",settle=state.still||shown===null,moving=false;
   since=rest||state.still?1.2:shown===state.state?since+dt:0;
   shown=state.state;
-  if(state.still){travel=0.4;now=held=past=state.state==="speaking"?0.45:0;heard=[];trail.fill(past);}
+  if(state.still){travel=0.4;now=held=state.state==="speaking"?0.45:0;}
   else{
-    clock+=dt;if(!rest)breath+=dt;
-    now=follow(now,goal,42,11,dt);held=follow(held,goal,14,3.2,dt);past=follow(past,now,45,45,dt);
+    if(!rest)breath+=dt;
+    now=follow(now,goal,42,11,dt);held=follow(held,goal,14,3.2,dt);
     if(!rest)travel=(travel+dt*(0.75+0.9*now))%2;
-    heard.unshift({at:clock,level:past});
-    while(heard.length>2&&heard[heard.length-2].at<clock-0.6)heard.pop();
-    for(var node=0,i=0;node<8;node++){
-      var when=clock-node/7*0.6;
-      while(i<heard.length-1&&heard[i+1].at>when)i++;
-      var newer=heard[i],older=heard[i+1]||newer;
-      var part=newer.at>older.at?(newer.at-when)/(newer.at-older.at):0;
-      trail[node]=newer.level+(older.level-newer.level)*Math.min(1,Math.max(0,part));
-    }
   }
   STATES.forEach(function(name,index){
     var target=name===state.state?1:0,decay=Math.exp(-16*dt),off=weights[index]-target,push=speeds[index]+16*off;
@@ -123,7 +114,6 @@ function frame(time){
   gl.uniform4f(U.states,weights[0],weights[1],weights[2],weights[3]);
   gl.uniform4f(U.voice,weights[4],weights[5],now,held);
   gl.uniform3f(U.look,state.onDark?1:0,since,travel);
-  gl.uniform4fv(U.trail,trail);
   gl.drawArrays(gl.TRIANGLES,0,3);
   last=settled?0:time;
   if(!settled)timer=setTimeout(function(){timer=0;wake();},26);

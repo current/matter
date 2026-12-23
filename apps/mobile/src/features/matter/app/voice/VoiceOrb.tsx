@@ -30,7 +30,16 @@ export function VoiceOrb(props: {
   readonly size: number;
   readonly still?: boolean;
 }) {
-  const box = { width: props.size, height: props.size };
+  // The wave runs wider than the others' square, over the same room.
+  const spill =
+    props.style === "siri-wave"
+      ? Math.round((props.size * (props.size >= 64 && props.size < 160 ? 0.75 : 0.3)) / 2)
+      : 0;
+  const box = {
+    width: props.size + 2 * spill,
+    height: props.size,
+    marginHorizontal: -spill,
+  };
   if (!NativeOrb) return <View style={box} />;
   return (
     <NativeOrb
