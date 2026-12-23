@@ -13,16 +13,20 @@ const decodePatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const decodeClientPatch = Schema.decodeUnknownSync(ClientServerSettingsPatch);
 
 describe("Matter delegation settings", () => {
-  it("turns delegation on with an empty exclusion list for settings files written before it", () => {
+  it("turns delegation on with an empty exclusion list and safe defaults for new installs", () => {
     const decoded = decodeServerSettings({});
     expect(decoded.mattrMultiProviderDelegation).toBe(true);
     expect(decoded.mattrDelegationExcludedInstanceIds).toEqual([]);
+    expect(decoded.mattrDelegationAllowPayPerUse).toBe(false);
+    expect(decoded.mattrDelegationAllowedPayPerUseInstanceIds).toEqual([]);
     expect(decoded.mattrDelegationBalanceByPace).toBe(true);
     expect(DEFAULT_SERVER_SETTINGS.mattrMultiProviderDelegation).toBe(true);
     expect(DEFAULT_SERVER_SETTINGS.mattrDelegationExcludedInstanceIds).toEqual([]);
+    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationAllowPayPerUse).toBe(false);
+    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationAllowedPayPerUseInstanceIds).toEqual([]);
     expect(DEFAULT_SERVER_SETTINGS.mattrDelegationBalanceByPace).toBe(true);
-    expect(decoded.mattrDelegationMaxPerAccount).toBe(0);
-    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationMaxPerAccount).toBe(0);
+    expect(decoded.mattrDelegationMaxPerAccount).toBe(3);
+    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationMaxPerAccount).toBe(3);
   });
 
   it("keeps a saved choice", () => {

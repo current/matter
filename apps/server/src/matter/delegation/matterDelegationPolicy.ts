@@ -5,7 +5,7 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
-import { rankByUsagePace } from "@t3tools/shared/matterUsagePace";
+import { isPayPerUseProvider, rankByUsagePace } from "@t3tools/shared/matterUsagePace";
 
 import { matterDelegationAtCapacity } from "./matterDelegationQueueHooks.ts";
 
@@ -15,7 +15,10 @@ type DelegationSettings = Pick<
   | "mattrMultiProviderDelegation"
   | "mattrDelegationExcludedInstanceIds"
   | "mattrDelegationBalanceByPace"
->;
+> & {
+  readonly mattrDelegationAllowPayPerUse?: boolean;
+  readonly mattrDelegationAllowedPayPerUseInstanceIds?: ReadonlyArray<ProviderInstanceId>;
+};
 
 export const MATTER_DELEGATION_EXCLUDED_CONSTRAINT =
   "The user keeps this instance out of delegation; delegate_task to it fails with instance_excluded.";
@@ -24,13 +27,27 @@ export const MATTER_DELEGATION_EXCLUDED_CONSTRAINT =
 export const matterUsageVisible = (settings: DelegationSettings): boolean =>
   settings.agentUsageLimitsVisible || settings.mattrMultiProviderDelegation;
 
+const isPayPerUseBlocked = (
+  settings: Pick<
+    DelegationSettings,
+    "mattrDelegationAllowPayPerUse" | "mattrDelegationAllowedPayPerUseInstanceIds"
+  >,
+  provider: Pick<ServerProvider, "instanceId" | "auth" | "usageLimits"> | undefined,
+): boolean =>
+  provider !== undefined &&
+  isPayPerUseProvider(provider) &&
+  !settings.mattrDelegationAllowPayPerUse &&
+  !(settings.mattrDelegationAllowedPayPerUseInstanceIds ?? []).includes(provider.instanceId);
+
 /** Exclusions belong to multi-provider delegation; off restores upstream behavior. */
 export const matterDelegationExcludes = (
   settings: DelegationSettings,
   instanceId: ProviderInstanceId,
+  provider?: Pick<ServerProvider, "instanceId" | "auth" | "usageLimits">,
 ): boolean =>
   settings.mattrMultiProviderDelegation &&
-  settings.mattrDelegationExcludedInstanceIds.includes(instanceId);
+  (settings.mattrDelegationExcludedInstanceIds.includes(instanceId) ||
+    isPayPerUseBlocked(settings, provider));
 
 /** Pace ranking belongs to multi-provider delegation, like exclusions. */
 const matterDelegationRanksByPace = (
@@ -116,15 +133,26 @@ export interface MatterDelegationPool {
 
 export function matterDelegationPool(
   providers: ReadonlyArray<ServerProvider>,
-  settings: Pick<DelegationSettings, "mattrDelegationExcludedInstanceIds">,
+  settings: Pick<
+    DelegationSettings,
+    | "mattrDelegationExcludedInstanceIds"
+    | "mattrDelegationAllowPayPerUse"
+    | "mattrDelegationAllowedPayPerUseInstanceIds"
+  >,
 ): MatterDelegationPool {
   const excludedIds = new Set<string>(settings.mattrDelegationExcludedInstanceIds);
-  const ready = providers.filter(isDelegationReady).map((provider) => provider.instanceId);
+  const blocked = (provider: ServerProvider) =>
+    excludedIds.has(provider.instanceId) || isPayPerUseBlocked(settings, provider);
+  const ready = providers.filter(isDelegationReady);
   return {
-    pool: ready.filter((instanceId) => !excludedIds.has(instanceId)),
+    pool: ready.filter((provider) => !blocked(provider)).map((provider) => provider.instanceId),
     excluded: providers
-      .map((provider) => provider.instanceId)
-      .filter((instanceId) => excludedIds.has(instanceId)),
+      .filter(
+        (provider) =>
+          excludedIds.has(provider.instanceId) ||
+          (isDelegationReady(provider) && isPayPerUseBlocked(settings, provider)),
+      )
+      .map((provider) => provider.instanceId),
   };
 }
 

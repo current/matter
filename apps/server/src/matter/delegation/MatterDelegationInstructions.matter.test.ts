@@ -118,6 +118,33 @@ describe("Matter delegation policy", () => {
       matterDelegationExcludes({ ...settings, mattrMultiProviderDelegation: false }, claudeAlt),
     );
   });
+
+  it("keeps pay-per-use accounts out of delegation until explicitly allowed", () => {
+    const apiKeyId = ProviderInstanceId.make("openai-api");
+    const apiKey = provider(apiKeyId, {
+      driver: ProviderDriverKind.make("codex"),
+      auth: { status: "authenticated", type: "apiKey", label: "OpenAI API key" },
+    });
+    assert.deepEqual(
+      matterDelegationPool([provider(claudeMain), apiKey], DEFAULT_SERVER_SETTINGS),
+      { pool: [claudeMain], excluded: [apiKeyId] },
+    );
+    assert.isTrue(matterDelegationExcludes(DEFAULT_SERVER_SETTINGS, apiKeyId, apiKey));
+    assert.deepEqual(
+      matterDelegationPool([provider(claudeMain), apiKey], {
+        ...DEFAULT_SERVER_SETTINGS,
+        mattrDelegationAllowedPayPerUseInstanceIds: [apiKeyId],
+      }),
+      { pool: [claudeMain, apiKeyId], excluded: [] },
+    );
+    assert.deepEqual(
+      matterDelegationPool([provider(claudeMain), apiKey], {
+        ...DEFAULT_SERVER_SETTINGS,
+        mattrDelegationAllowPayPerUse: true,
+      }),
+      { pool: [claudeMain, apiKeyId], excluded: [] },
+    );
+  });
 });
 
 describe("MatterDelegationInstructions", () => {

@@ -51,12 +51,33 @@ export function usagePace(provider: ServerProvider, now: number, model?: string)
   return { leftPercentPerHour, bindingWindow, nearLimit };
 }
 
-/** Best first: a known pace before an unknown one, and anything near its limit last. */
+const PAY_PER_USE_AUTH_TYPE =
+  /api[-_]?key|bedrock|vertex|foundry|customendpoint|agent-platform|openrouter/i;
+const PAY_PER_USE_AUTH_LABEL = /api key|custom api endpoint|bedrock|vertex|openrouter/i;
+
+/** Whether a provider bills per token/request instead of a flat-rate subscription plan. */
+export function isPayPerUseProvider(
+  provider: Pick<ServerProvider, "auth" | "usageLimits">,
+): boolean {
+  const { auth } = provider;
+  if (auth.type !== undefined && PAY_PER_USE_AUTH_TYPE.test(auth.type)) return true;
+  if (auth.endpoint !== undefined && auth.endpoint.length > 0) return true;
+  if (
+    (provider.usageLimits?.windows.length ?? 0) === 0 &&
+    auth.label !== undefined &&
+    PAY_PER_USE_AUTH_LABEL.test(auth.label)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Best first: known pace before unknown/pay-per-use, and anything near its limit after healthy subscriptions. */
 function compareUsagePace(a: UsagePace, b: UsagePace): number {
-  if (a.nearLimit !== b.nearLimit) return a.nearLimit ? 1 : -1;
   if (a.leftPercentPerHour === null || b.leftPercentPerHour === null) {
     return (a.leftPercentPerHour === null ? 1 : 0) - (b.leftPercentPerHour === null ? 1 : 0);
   }
+  if (a.nearLimit !== b.nearLimit) return a.nearLimit ? 1 : -1;
   return b.leftPercentPerHour - a.leftPercentPerHour;
 }
 

@@ -1,3 +1,7 @@
+import {
+  isMatterDelegationAccountAllowed,
+  withMatterDelegationAccountAllowed,
+} from "@t3tools/client-runtime/matter/delegation-settings";
 import { DEFAULT_SERVER_SETTINGS, MAX_MATTER_DELEGATION_PER_ACCOUNT } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -74,6 +78,25 @@ export function MatterDelegationSettings({
               excludedInstanceIds={settings.mattrDelegationExcludedInstanceIds}
               disabled={disabled}
               legend={gt`Delegation pool`}
+              isChecked={(entry) =>
+                entry.snapshot !== undefined
+                  ? isMatterDelegationAccountAllowed(settings, entry.snapshot)
+                  : !settings.mattrDelegationExcludedInstanceIds.includes(entry.instanceId)
+              }
+              onToggleEntry={(entry, allowed) => {
+                if (entry.snapshot !== undefined) {
+                  updateSettings(
+                    withMatterDelegationAccountAllowed(settings, entry.snapshot, allowed),
+                  );
+                } else {
+                  const ids = settings.mattrDelegationExcludedInstanceIds.filter(
+                    (id) => id !== entry.instanceId,
+                  );
+                  updateSettings({
+                    mattrDelegationExcludedInstanceIds: allowed ? ids : [...ids, entry.instanceId],
+                  });
+                }
+              }}
               onChange={(ids) => updateSettings({ mattrDelegationExcludedInstanceIds: ids })}
             />
             {/* -mt-2 cancels the pool's bottom margin so the two rails read as one. */}

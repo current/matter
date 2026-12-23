@@ -160,7 +160,7 @@ export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
 export const MAX_MATTER_DELEGATION_PER_ACCOUNT = 8;
-const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 0;
+const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 3;
 export const MatterDelegationMaxPerAccount = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: MAX_MATTER_DELEGATION_PER_ACCOUNT }),
 );
@@ -1634,6 +1634,14 @@ export const ServerSettings = Schema.Struct({
   mattrDelegationExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  /** Matter: whether pay-per-use accounts join delegation automatically; false requires explicit opt-in. */
+  mattrDelegationAllowPayPerUse: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  /** Matter: pay-per-use instances the user explicitly allowed into the delegation pool. */
+  mattrDelegationAllowedPayPerUseInstanceIds: Schema.Array(ProviderInstanceId).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   /** Matter: delegation prefers instances with the most usage left per hour until reset. */
   mattrDelegationBalanceByPace: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -2463,6 +2471,8 @@ export const ServerSettingsPatch = Schema.Struct({
   customShareDomain: Schema.optionalKey(Schema.NullOr(MatterArtifactShareOrigin)),
   mattrMultiProviderDelegation: Schema.optionalKey(Schema.Boolean),
   mattrDelegationExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
+  mattrDelegationAllowPayPerUse: Schema.optionalKey(Schema.Boolean),
+  mattrDelegationAllowedPayPerUseInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   mattrDelegationBalanceByPace: Schema.optionalKey(Schema.Boolean),
   mattrDelegationMaxPerAccount: Schema.optionalKey(MatterDelegationMaxPerAccount),
   /** Replaces each project's override set; null removes it. Omitted providerInstances retains its stored value. */

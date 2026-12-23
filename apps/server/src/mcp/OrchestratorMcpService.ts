@@ -1929,13 +1929,16 @@ const make = Effect.gen(function* () {
   );
 
   const assertMatterDelegationAllowed = (instanceId: ProviderInstanceId) =>
-    serverSettings.getSettings.pipe(
-      Effect.orElseSucceed(() => undefined),
-      Effect.flatMap((settings) =>
-        settings !== undefined && matterDelegationExcludes(settings, instanceId)
+    Effect.all([
+      serverSettings.getSettings.pipe(Effect.orElseSucceed(() => undefined)),
+      loadProviders.pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<ServerProvider>)),
+    ]).pipe(
+      Effect.flatMap(([settings, providers]) => {
+        const provider = providers.find((candidate) => candidate.instanceId === instanceId);
+        return settings !== undefined && matterDelegationExcludes(settings, instanceId, provider)
           ? Effect.fail(failure("instance_excluded", matterDelegationExcludedMessage(instanceId)))
-          : Effect.void,
-      ),
+          : Effect.void;
+      }),
     );
 
   /** The folder the composer's model picker scans for this thread. */
@@ -3340,7 +3343,11 @@ const make = Effect.gen(function* () {
         interactionMode: limits.interactionMode,
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
-          const excludedFromDelegation = matterDelegationExcludes(settings, provider.instanceId);
+          const excludedFromDelegation = matterDelegationExcludes(
+            settings,
+            provider.instanceId,
+            provider,
+          );
           const constraints = [
             ...providerConstraints(
               enabledForCaller(provider) ? provider : { ...provider, enabled: false },

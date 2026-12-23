@@ -1,7 +1,10 @@
 import {
   MATTER_DELEGATION_CAP_CHOICES,
+  isMatterDelegationAccountAllowed,
+  isPayPerUseProvider,
   matterSwitchableAccounts,
   withMatterAccountSwitchable,
+  withMatterDelegationAccountAllowed,
 } from "@t3tools/client-runtime/matter/delegation-settings";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { ServerProvider } from "@t3tools/contracts";
@@ -169,6 +172,7 @@ function AccountsSection(props: {
   if (accounts.length === 0) return null;
   const excluded = target.settings[settingKey];
   const disabled = settings.disabledFor(settingKey);
+  const isDelegation = settingKey === "mattrDelegationExcludedInstanceIds";
   return (
     <MSection
       header={props.header}
@@ -181,12 +185,24 @@ function AccountsSection(props: {
           title={resolveProviderInstanceDisplayName(provider)}
           subtitle={accountDetail(gt, provider)}
           leading={<ProviderLeading driver={provider.driver} iconUrl={provider.iconUrl} />}
-          checked={!excluded.includes(provider.instanceId)}
+          checked={
+            isDelegation
+              ? isMatterDelegationAccountAllowed(target.settings, provider)
+              : !excluded.includes(provider.instanceId)
+          }
           disabled={disabled}
           onToggle={(checked) =>
-            settings.write({
-              [settingKey]: withMatterAccountSwitchable(excluded, provider.instanceId, checked),
-            })
+            settings.write(
+              isDelegation
+                ? withMatterDelegationAccountAllowed(target.settings, provider, checked)
+                : {
+                    [settingKey]: withMatterAccountSwitchable(
+                      excluded,
+                      provider.instanceId,
+                      checked,
+                    ),
+                  },
+            )
           }
         />
       ))}
@@ -198,5 +214,6 @@ function AccountsSection(props: {
 function accountDetail(gt: ReturnType<typeof useGT>, provider: ServerProvider) {
   if (!provider.installed) return gt`Not installed`;
   if (provider.auth.status === "unauthenticated") return gt`Not signed in`;
+  if (isPayPerUseProvider(provider)) return gt`Pay-per-use`;
   return provider.auth.email ?? provider.auth.label ?? provider.instanceId;
 }

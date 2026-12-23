@@ -7,7 +7,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { rankByUsagePace, usagePace } from "./matterUsagePace.ts";
+import { isPayPerUseProvider, rankByUsagePace, usagePace } from "./matterUsagePace.ts";
 
 const now = Date.parse("2026-11-27T12:00:00.000Z");
 const HOUR = 3_600_000;
@@ -114,9 +114,36 @@ describe("usage pace", () => {
     });
   });
 
-  it("ranks accounts with no usage reported after those with a known pace", () => {
+  it("ranks accounts with no usage reported after those with a known pace, even near a limit", () => {
     const unknown = account("unknown", []);
+    const nearlyOut = account("nearly-out", [session(96, 0.5), weekly(10, 100)]);
     expect(usagePace(unknown, now).leftPercentPerHour).toBeNull();
     expect(ids([unknown, main])).toEqual(["claudeAgent", "unknown"]);
+    expect(ids([unknown, nearlyOut])).toEqual(["nearly-out", "unknown"]);
+  });
+
+  it("identifies pay-per-use API key and custom endpoint providers", () => {
+    expect(isPayPerUseProvider(main)).toBe(false);
+    expect(
+      isPayPerUseProvider({
+        ...main,
+        auth: { status: "authenticated", type: "apiKey", label: "OpenAI API key" },
+        usageLimits: undefined,
+      }),
+    ).toBe(true);
+    expect(
+      isPayPerUseProvider({
+        ...main,
+        auth: { status: "authenticated", type: "gemini-api-key" },
+        usageLimits: undefined,
+      }),
+    ).toBe(true);
+    expect(
+      isPayPerUseProvider({
+        ...main,
+        auth: { status: "authenticated", endpoint: "https://openrouter.ai/api/v1" },
+        usageLimits: undefined,
+      }),
+    ).toBe(true);
   });
 });

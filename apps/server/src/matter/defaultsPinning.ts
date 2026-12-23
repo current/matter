@@ -44,6 +44,16 @@ export const SERVER_DEFAULT_PINS: readonly ObjectDefaultPin[] = [
     path: ["fallbackToAvailableAccounts"],
     legacyDefault: true,
   },
+  {
+    id: "delegation-max-per-account-v1",
+    path: ["mattrDelegationMaxPerAccount"],
+    legacyDefault: 0,
+  },
+  {
+    id: "delegation-allow-pay-per-use-v1",
+    path: ["mattrDelegationAllowPayPerUse"],
+    legacyDefault: true,
+  },
 ];
 
 // Files created only by prior user activity or Matter state (never during clean server startup
