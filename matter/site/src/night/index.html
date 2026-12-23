@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {{head}}
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="{{asset:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="{{asset:../src/night/imbue.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{asset:night/page.js}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    {{include:night/sprite.html}}
+
+    <header class="bar">
+      <div class="wrap">
+        <a class="home" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+        <p class="clock" aria-hidden="true"><b data-clock>11:38</b> <span data-half>PM</span></p>
+        <nav aria-label="Site">
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="{{repo}}">GitHub</a>
+          <a class="get" href="#install">Install</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" data-time="-2" data-shade="18">
+        <div class="room">
+          <picture>
+            <source
+              srcset="{{asset:night/desk-night-narrow.avif}}"
+              media="(max-width: 760px)"
+              type="image/avif"
+            />
+            <img
+              src="{{asset:night/desk-night.avif}}"
+              width="2160"
+              height="1215"
+              alt="A small desk by a tall window at night, its chair pushed back. The laptop is closed and the phone beside it shows one small amber light."
+              fetchpriority="high"
+            />
+          </picture>
+        </div>
+        <div class="wrap">
+          <div class="say">
+            <h1>Run your coding agents side by side. <span class="turn">Then go to bed.</span></h1>
+            <p>
+              Matter is a free Mac app for Claude Code, Codex, Cursor and the other agents you
+              already pay for. They work through the night. What needs you waits until morning.
+            </p>
+            {{install}}
+            <p class="note">For Apple silicon and macOS 13 or later.</p>
+          </div>
+
+          <div class="leaving" role="group" aria-label="What is running as you leave the desk">
+            <p class="head"><span>As you leave</span><time>11:38 PM</time></p>
+            <ul>
+              <li>
+                <svg class="who"><use href="#claude" /></svg>
+                <p><b>Review the 2.4 release</b><span>harbor</span></p>
+                <p class="step">Reading the changelog</p>
+                <time>1m</time><svg class="spin"><use href="#spin" /></svg>
+              </li>
+              <li>
+                <svg class="who"><use href="#cursor" /></svg>
+                <p><b>Fix the flaky upload test</b><span>mugshot</span></p>
+                <p class="step">Running the tests</p>
+                <time>9m</time><svg class="spin"><use href="#spin" /></svg>
+              </li>
+              <li>
+                <svg class="who"><use href="#codex" /></svg>
+                <p><b>Deploy the new search cache</b><span>harbor</span></p>
+                <p class="step">Building the index</p>
+                <time>14m</time><svg class="spin"><use href="#spin" /></svg>
+              </li>
+              <li>
+                <svg class="who"><use href="#claude" /></svg>
+                <p><b>Persist sign-in sessions</b><span>ledger</span></p>
+                <p class="step">Opening session.ts</p>
+                <time>2m</time><svg class="spin"><use href="#spin" /></svg>
+              </li>
+              <li class="later">
+                <svg class="who"><use href="#rex" /></svg>
+                <p><b>Rex</b><span>bot</span></p>
+                <p class="step">Next round at 3:00 AM</p>
+              </li>
+            </ul>
+            <p class="foot">Nothing needs you</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="split" data-time="0" data-shade="19">
+        <div class="wrap">
+          <h2 class="hour"><span class="big">11:40</span> <span class="half">PM</span></h2>
+          <div class="say">
+            <h3>One agent splits the job four&nbsp;ways.</h3>
+            <p>
+              Ask for subagents and Matter spreads them over every account you’re signed in to,
+              starting with the one that has the most usage to spend before its limit resets. You
+              can leave an account out.
+            </p>
+            <p class="aside">
+              Matter keeps the Mac awake while an agent works. Unlike the one in the picture, yours
+              should have its lid open.
+            </p>
+          </div>
+        </div>
+        <div class="lanes" data-show>
+          <p class="asked">
+            Split the 2.4 review across four agents and tell me what blocks the release.
+          </p>
+          <div class="axis" aria-hidden="true">
+            <i class="h0">12 AM</i><i class="h1">1</i><i class="h2">2</i><i class="h3">3</i
+            ><i class="h4">4</i><i class="h5">5</i><i class="h6">6</i><i class="h7">7</i>
+          </div>
+          <ol>
+            <li class="lead">
+              <p>
+                <svg class="who"><use href="#claude" /></svg><b>Review the 2.4 release</b
+                ><span>Claude · Work</span>
+              </p>
+              <div class="line">
+                {{include:night/lane-lead.svg.html}}<em class="tag at-431"
+                  >4:31<span class="more"> · All four read, nothing blocks</span></em
+                >
+              </div>
+            </li>
+            <li>
+              <p>
+                <svg class="who"><use href="#codex" /></svg><b>Check the booking API</b
+                ><span>Codex</span>
+              </p>
+              <div class="line">
+                {{include:night/lane-api.svg.html}}<em class="tag at-202">2:02 · Done</em>
+              </div>
+            </li>
+            <li>
+              <p>
+                <svg class="who"><use href="#cursor" /></svg><b>Find the slow tests</b
+                ><span>Cursor</span>
+              </p>
+              <div class="line">
+                {{include:night/lane-tests.svg.html}}<em class="tag at-312">3:12 · Done</em>
+              </div>
+            </li>
+            <li>
+              <p>
+                <svg class="who"><use href="#claude" /></svg><b>Go through the calendar code</b
+                ><span>Claude · Work</span>
+              </p>
+              <div class="line">
+                {{include:night/lane-calendar.svg.html}}<em class="tag at-418">4:18 · Done</em>
+              </div>
+            </li>
+            <li class="cut">
+              <p>
+                <svg class="who"><use href="#claude" /></svg><b>Draft the release notes</b
+                ><span>Claude · Personal</span>
+              </p>
+              <div class="line">
+                {{include:night/lane-notes.svg.html}}<em class="tag at-115"
+                  >1:15 · Limit reached</em
+                >
+              </div>
+            </li>
+            <li class="kept">
+              <p>
+                <svg class="who"><use href="#claude" /></svg><b>Draft the release notes</b
+                ><span>Claude · Work</span>
+              </p>
+              <div class="line">
+                {{include:night/lane-notes-2.svg.html}}<em class="tag at-250">2:50 · Done</em>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="limit" data-time="95" data-shade="26">
+        <div class="wrap">
+          <div class="say">
+            <h3>One account hits its limit. The&nbsp;next one takes the&nbsp;work.</h3>
+            <p>
+              Press Always switch once and Matter carries on with an account that still has usage
+              left. Until you do, it stops and asks.
+            </p>
+          </div>
+          <h2 class="hour"><span class="big">1:15</span> <span class="half">AM</span></h2>
+        </div>
+        <div class="crop" data-limit>
+          <div class="band">
+            <span class="dot"></span>
+            <p><b>Personal 5-hour limit reached</b> <span>resets 4:00 AM</span></p>
+            <button type="button" data-switch aria-pressed="true">Always switch</button>
+          </div>
+          <ul class="accounts">
+            <li>
+              <p>
+                <svg class="who"><use href="#claude" /></svg><b>Personal</b><span>5-hour</span>
+              </p>
+              <div class="meter"><i class="m0"></i></div>
+              <p class="left">0% left</p>
+            </li>
+            <li>
+              <p>
+                <svg class="who"><use href="#claude" /></svg><b>Work</b><span>5-hour</span>
+              </p>
+              <div class="meter"><i class="m1"></i></div>
+              <p class="left">69% left</p>
+            </li>
+            <li>
+              <p>
+                <svg class="who"><use href="#codex" /></svg><b>Codex</b><span>5-hour</span>
+              </p>
+              <div class="meter"><i class="m2"></i></div>
+              <p class="left">41% left</p>
+            </li>
+            <li class="job" aria-label="Draft the release notes now runs on Work">
+              <svg class="spin"><use href="#spin" /></svg><b>Draft the release notes</b>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <figure class="hall" data-time="160" data-shade="30">
+        <img
+          src="{{asset:night/hall.avif}}"
+          width="2000"
+          height="1125"
+          loading="lazy"
+          decoding="async"
+          alt="A rowing eight from high above on black water, oars in time, with one amber blade."
+        />
+        <figcaption>
+          <time>2:20 AM</time> Eight at work, nobody shouting. The one in amber is about to ask you
+          something.
+        </figcaption>
+      </figure>
+
+      <section class="log" data-time="200" data-shade="33">
+        <div
+          class="wrap"
+          role="group"
+          aria-label="Everything that ran between 11:40 PM and 5:30 AM"
+        >
+          <h2 class="hour"><span class="big">3:00</span> <span class="half">AM</span></h2>
+          <div class="say">
+            <h3>A bot does its&nbsp;rounds.</h3>
+            <p>
+              This one is called Rex. It keeps its own memory and reads the open pull requests while
+              nobody is adding any. Bots work on a schedule, or when a page, an inbox or a webhook
+              changes. They’re an add-on, off until you turn them on.
+            </p>
+          </div>
+          <ol class="entries one">
+            {{include:night/log-1.html}}
+          </ol>
+          <ol class="entries two" start="21">
+            {{include:night/log-2.html}}
+          </ol>
+          <ol class="entries three" start="31">
+            {{include:night/log-3.html}}
+          </ol>
+        </div>
+      </section>
+
+      <section class="ask" data-time="350" data-shade="45">
+        <div class="wrap">
+          <h2 class="hour"><span class="big">5:30</span> <span class="half">AM</span></h2>
+          <div class="say">
+            <h3>A question comes&nbsp;in. It&nbsp;waits.</h3>
+            <p>
+              Where the sessions live is your decision, so the agent asks and its thread turns
+              amber. The others carry on. On this page, as in Matter, amber is for whatever is
+              waiting on you.
+            </p>
+          </div>
+          <figure class="real">
+            <img
+              class="card"
+              src="{{asset:night/question.avif}}"
+              width="1870"
+              height="1166"
+              loading="lazy"
+              decoding="async"
+              alt="Matter, close up. An agent asks where sign-in sessions should live, with Postgres, Redis and signed cookies as lettered answers."
+            />
+            <img
+              class="rows"
+              src="{{asset:night/needs.avif}}"
+              width="770"
+              height="480"
+              loading="lazy"
+              decoding="async"
+              alt="Matter’s sidebar, close up. Under Needs you are two threads, one with a question and one with an approval, each with an amber dot."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="dawn" data-time="450" data-shade="56">
+        <figure>
+          <picture>
+            <source
+              srcset="{{asset:night/desk-morning-narrow.avif}}"
+              media="(max-width: 760px)"
+              type="image/avif"
+            />
+            <img
+              src="{{asset:night/desk-morning.avif}}"
+              width="2160"
+              height="1215"
+              loading="lazy"
+              decoding="async"
+              alt="The same desk in the morning. There is a mug on it now, and the phone’s amber light is still on."
+            />
+          </picture>
+        </figure>
+        <div class="wrap">
+          <h2 class="hour"><span class="big">7:10</span> <span class="half">AM</span></h2>
+          <div class="say">
+            <h3 aria-live="polite" data-count>Two things need&nbsp;you.</h3>
+            <p data-after="That was the whole night. The agents are already back at work.">
+              The list is the same on the Mac and in your phone’s browser. Go on, answer them.
+            </p>
+          </div>
+
+          <div class="mac card" data-ask>
+            <p class="where">
+              <span class="dot"></span>Deploy the new search cache <span>harbor · on the Mac</span>
+            </p>
+            <p class="body">
+              The new cache is built and its tests pass. Staging is next, and that needs your OK.
+            </p>
+            <div class="approve">
+              <p>
+                <svg><use href="#shield" /></svg><b>Command approval</b>
+              </p>
+              <code>scripts/deploy.sh staging</code>
+              <div class="buttons">
+                <button
+                  type="button"
+                  data-answer="Declined. The agent will ask what you want instead."
+                >
+                  Decline
+                </button>
+                <button type="button" class="main" data-answer="Approved. It’s deploying.">
+                  Approve
+                </button>
+              </div>
+              <p class="done" hidden></p>
+            </div>
+          </div>
+          <div class="phone" data-ask>
+            <div class="screen">
+              <p class="where"><span class="dot"></span>Persist sign-in sessions</p>
+              <p class="mine">Move sign-in sessions out of memory so they survive deploys.</p>
+              <p class="body">
+                Every deploy signs people out. I can move the sessions, and one choice is yours.
+              </p>
+              <div class="question">
+                <p><b>Where should sign-in sessions live?</b></p>
+                <button type="button" data-answer="Postgres it is. Back to work.">
+                  <kbd>A</kbd><span><b>Postgres</b>The database you already run.</span>
+                </button>
+                <button type="button" data-answer="Redis it is. Back to work.">
+                  <kbd>B</kbd><span><b>Redis</b>Fastest. One more service.</span>
+                </button>
+                <button type="button" data-answer="Signed cookies it is. Back to work.">
+                  <kbd>C</kbd><span><b>Signed cookies</b>Nothing to store.</span>
+                </button>
+                <p class="done" hidden></p>
+                <p class="rest-of">Choose an option above</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="day" data-time="451" data-shade="247">
+        <div class="wrap">
+          <div class="say">
+            <h2>It works in daylight&nbsp;too.</h2>
+            <p>
+              The short list. The <a href="{{repo}}/blob/main/docs/README.md">guides</a> have the
+              rest.
+            </p>
+          </div>
+          <dl>
+            <div>
+              <dt>Plans</dt>
+              <dd>An agent can plan first. You read the to-dos and press Approve.</dd>
+            </div>
+            <div>
+              <dt>Tasks</dt>
+              <dd>A board where starting a task starts an agent on it.</dd>
+            </div>
+            <div>
+              <dt>The notch</dt>
+              <dd>Your Mac’s notch shows what is running, and you can allow a command from it.</dd>
+            </div>
+            <div>
+              <dt>Voice</dt>
+              <dd>
+                Talk to the open chat, or hold Right Option in any app. You bring the voice service
+                keys.
+              </dd>
+            </div>
+            <div>
+              <dt>Design</dt>
+              <dd>A local canvas where agents draw screens you can edit. An add-on, in beta.</dd>
+            </div>
+            <div>
+              <dt>Other machines</dt>
+              <dd>Run agents on another Mac or a Linux server and see them in one list.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="tonight" id="install" data-time="452" data-shade="252">
+        <div class="wire">
+          <img
+            src="{{asset:night/birds.avif}}"
+            width="2000"
+            height="405"
+            loading="lazy"
+            decoding="async"
+            alt="Eleven small birds on a wire against a pale sky. One of them is amber."
+          />
+        </div>
+        <div class="wrap">
+          <h2>
+            <span>Give them something</span> <span>to do <span class="turn">tonight.</span></span>
+          </h2>
+          {{install}}
+          <dl>
+            <div>
+              <dt>You need</dt>
+              <dd>
+                A Mac with Apple silicon on macOS 13 or later, and at least one coding agent
+                installed and signed in.
+              </dd>
+            </div>
+            <div>
+              <dt>It runs</dt>
+              <dd>
+                Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code,
+                fx and any <a href="{{repo}}/blob/main/docs/user/providers-acp.md">ACP agent</a>,
+                through their own sign-ins.
+              </dd>
+            </div>
+            <div>
+              <dt>It sends</dt>
+              <dd>No analytics and no crash reports. This page has no trackers or cookies.</dd>
+            </div>
+            <div>
+              <dt>By hand</dt>
+              <dd>
+                Matter isn’t notarized by Apple. Homebrew clears the quarantine flag for you. With
+                the DMG from <a href="{{repo}}/releases">releases</a>, run
+                <code>xattr -dr com.apple.quarantine /Applications/Matter.app</code> first.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p class="made">
+          {{mark}}<span
+            >Made by <a href="https://christopherdahl.com/about">Christopher Dahl</a></span
+          >
+        </p>
+        <nav aria-label="More">
+          <a href="{{repo}}">GitHub</a>
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="{{repo}}/issues">Issues</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+        </nav>
+        <p class="small">
+          The night on this page is made up. The app isn’t. Matter is MIT licensed and an unofficial
+          fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>, not affiliated with or
+          endorsed by its makers.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

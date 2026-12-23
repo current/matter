@@ -9,6 +9,7 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 | `src/cube.js`    | The cube: one shader, drawn only while something moves                           |
 | `src/text.html`  | `/privacy` and `/terms`, from the Markdown in `legal/`                           |
 | `images/`        | Real pictures of the app, light and dark                                         |
+| `src/night/`     | Front page `night`: one night by the clock, from a dark room to daylight         |
 | `drafts/`        | Front pages B and C; `FRONT` in `build.mjs` picks which is at `/`                |
 | `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture       |
 | `build.mjs`      | Writes `dist/`                                                                   |
@@ -21,7 +22,7 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 node matter/site/build.mjs --serve
 ```
 
-It serves <http://127.0.0.1:4173> until you press Ctrl+C. All three front pages open at `/?v=a`, `/?v=b` and `/?v=c`, whichever one is at `/`.
+It serves <http://127.0.0.1:4173> until you press Ctrl+C. The first three front pages open at `/?v=a`, `/?v=b` and `/?v=c`, whichever one is at `/`. `/?v=night` opens the night page, and `--single night` also writes it as one file, `dist/night-single.html`.
 
 ## Take the pictures again
 

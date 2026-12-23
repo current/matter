@@ -109,6 +109,7 @@ const FRONTS = {
   a: ["index.html", "site.css"],
   b: ["../drafts/b.html", "../drafts/b.css"],
   c: ["../drafts/c.html", "../drafts/c.css"],
+  night: ["night/index.html", "night/page.css"],
 };
 for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   const html = page(read("src", file).toString(), stylesheet);
@@ -120,6 +121,39 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
     ),
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
+}
+/** `--single <page>` also writes that page as one file that opens from a disk. */
+if (process.argv.includes("--single")) {
+  const single = process.argv[process.argv.indexOf("--single") + 1];
+  const types = {
+    avif: "image/avif",
+    png: "image/png",
+    svg: "image/svg+xml",
+    webp: "image/webp",
+    woff2: "font/woff2",
+  };
+  const file = (url) => NodeFS.readFileSync(NodePath.join(dist, url));
+  const inline = (text) =>
+    text.replaceAll(
+      /\/(?:assets\/[\w.-]+|favicon|apple-touch-icon)\.(avif|png|svg|webp|woff2)/g,
+      (url, type) => `data:${types[type]};base64,${file(url).toString("base64")}`,
+    );
+  const module = (url) =>
+    file(url)
+      .toString()
+      .replaceAll(/import "(\/assets\/[^"]+)";/g, (_, next) => module(next));
+  write(
+    `${single}-single`,
+    inline(
+      file(`drafts/${single}.html`)
+        .toString()
+        .replaceAll(/<link\s+rel="preload"[^>]*>/g, "")
+        .replaceAll(
+          /<script type="module" src="([^"]+)"><\/script>/g,
+          (_, url) => `<script type="module">${module(url)}</script>`,
+        ),
+    ),
+  );
 }
 write("404", page(read("src/404.html").toString(), "site.css"));
 
@@ -158,6 +192,7 @@ if (process.argv.includes("--serve")) {
     ".js": "text/javascript",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".avif": "image/avif",
     ".webp": "image/webp",
     ".woff2": "font/woff2",
     ".txt": "text/plain; charset=utf-8",

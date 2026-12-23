@@ -1,6 +1,6 @@
-// /?v=a, b or c opens that front page, whichever one is at /.
+// /?v=a, b, c or night opens that front page, whichever one is at /.
 const wanted = new URLSearchParams(location.search).get("v");
-if (location.pathname === "/" && /^[abc]$/.test(wanted ?? ""))
+if (location.pathname === "/" && /^([abc]|night)$/.test(wanted ?? ""))
   location.replace(`/drafts/${wanted}`);
 
 /** The install command is a button that copies itself. */
