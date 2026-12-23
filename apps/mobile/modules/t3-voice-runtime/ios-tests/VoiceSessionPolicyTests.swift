@@ -1,5 +1,9 @@
 import Foundation
 
+// Not part of any build. From this module's folder, on macOS:
+//   swiftc -swift-version 5 -O ios-tests/VoiceSessionPolicyTests.swift \
+//     ios/Voice{SessionPolicy,Capture,Playback,Rings,Clock}.swift -o <tmp>/voice-policy && <tmp>/voice-policy
+
 private var passed = 0
 private var failed = 0
 
@@ -88,87 +92,21 @@ private func testRouteRecovery() {
   }
 }
 
-private func testRoutePolicyAlignmentWithSliceA() {
-  // P1 #2: `live` requires both `processingActive` and `bargeIn` even on headphones/Bluetooth.
-  check(
-    VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: "live", routeClass: "speaker", processingActive: true, bargeIn: true) == "live",
-    "speaker with active AEC + bargeIn stays live")
-  check(
-    VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: "live", routeClass: "speaker", processingActive: false, bargeIn: true) == "takeTurns",
-    "speaker with inactive AEC enters takeTurns")
-  check(
-    VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: "live", routeClass: "headphones", processingActive: false, bargeIn: true) == "takeTurns",
-    "headphones with inactive AEC must enter takeTurns to match Slice A")
-  check(
-    VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: "live", routeClass: "bluetooth", processingActive: false, bargeIn: true) == "takeTurns",
-    "bluetooth with inactive AEC must enter takeTurns to match Slice A")
-  check(
-    VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: "live", routeClass: "headphones", processingActive: true, bargeIn: false) == "takeTurns",
-    "bargeIn=false enters takeTurns")
-  check(
-    VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: "takeTurns", routeClass: "headphones", processingActive: true, bargeIn: true) == "takeTurns",
-    "requested takeTurns stays takeTurns")
+private func testEffectiveMode() {
+  let mode = VoiceRoutePolicy.resolveEffectiveMode
+  check(mode("live", true, true) == "live", "echo cancellation and barge-in stay live")
+  check(mode("live", false, true) == "takeTurns", "no echo cancellation takes turns on any route")
+  check(mode("live", true, false) == "takeTurns", "no barge-in takes turns")
+  check(mode("takeTurns", true, true) == "takeTurns", "requested takeTurns stays takeTurns")
 
-  // Mid-session route renegotiation detection (hardware/route policy changes only; never loops
-  // when the server enforces a stricter `ready.voice.mode` such as `takeTurns`).
-  let speakerLivePolicy = VoicePolicySnapshot(processingActive: true, routeClass: "speaker")
-  let speakerNoAecPolicy = VoicePolicySnapshot(processingActive: false, routeClass: "speaker")
-  let btLivePolicy = VoicePolicySnapshot(processingActive: true, routeClass: "bluetooth")
-
-  check(
-    !VoiceRoutePolicy.requiresRenegotiation(
-      handshakePolicy: nil,
-      localPolicy: speakerNoAecPolicy),
-    "no renegotiation before handshake sent")
-  check(
-    !VoiceRoutePolicy.requiresRenegotiation(
-      handshakePolicy: speakerLivePolicy,
-      localPolicy: speakerLivePolicy),
-    "no renegotiation when hardware/route policy unchanged even if server enforced stricter takeTurns")
-  check(
-    VoiceRoutePolicy.requiresRenegotiation(
-      handshakePolicy: speakerLivePolicy,
-      localPolicy: speakerNoAecPolicy),
-    "renegotiates when processingActive drops mid-session")
-  check(
-    VoiceRoutePolicy.requiresRenegotiation(
-      handshakePolicy: speakerNoAecPolicy,
-      localPolicy: speakerLivePolicy),
-    "renegotiates when processingActive recovers mid-session")
-  check(
-    VoiceRoutePolicy.requiresRenegotiation(
-      handshakePolicy: speakerLivePolicy,
-      localPolicy: btLivePolicy),
-    "renegotiates when routeClass changes mid-session")
-  check(
-    !VoiceRoutePolicy.requiresRenegotiation(
-      handshakePolicy: btLivePolicy,
-      localPolicy: btLivePolicy),
-    "renegotiation guard is idempotent after handshake snapshots updated routeClass")
-
-  // Capture readiness merge: local verified capture must never be overwritten by stale startup false.
-  check(
-    VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: true, serverCaptureReady: false),
-    "verified local captureReady stays true despite stale server false echo")
-  check(
-    VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: true, serverCaptureReady: nil),
-    "verified local captureReady stays true when server omits captureReady")
-  check(
-    VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: false, serverCaptureReady: true),
-    "server captureReady true lifts unverified local state")
-  check(
-    !VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: false, serverCaptureReady: false),
-    "both false remains false")
+  let ready = VoiceRoutePolicy.resolveCaptureReady
+  check(ready(true, false), "a verified microphone outranks the server's stale startup false")
+  check(ready(false, true), "the server's true counts before local verification")
+  check(!ready(false, nil), "neither side ready stays not ready")
 }
 
 private func testDisconnectDuringUnfinishedPlaybackRecovery() {
-  // P1 #3: Disconnect during unfinished playback must clear orphaned playback so mic flows immediately.
+  // Disconnect during unfinished playback must clear orphaned playback so mic flows immediately.
   let playback = PlaybackCore(epoch: 7)
   playback.virtualStartMs = 1_000.0
   playback.prebufferFrames.store(480, ordering: .relaxed)
@@ -213,16 +151,20 @@ private func testDisconnectDuringUnfinishedPlaybackRecovery() {
   check(playback.playingTurn.load(ordering: .relaxed) == -1, "render keeps playingTurn == -1 after reset")
   check(playback.targetGain.load() == 1.0, "render keeps gain == 1.0 after reset")
 
-  // Mic frames flow immediately on reconnect (zero starvation lock).
+  // The words the reset cut are still in the room for the echo tail, then the mic flows.
+  speechFrame.withUnsafeBufferPointer { sink.handle($0.baseAddress!, capturedAt: 1_100) }
+  check(spy.frameCount == 0, "the cut reply's echo tail stays gated")
   for idx in 0..<3 {
-    speechFrame.withUnsafeBufferPointer { sink.handle($0.baseAddress!, capturedAt: 1_100 + Double(idx) * 20) }
+    speechFrame.withUnsafeBufferPointer {
+      sink.handle($0.baseAddress!, capturedAt: 1_100 + Double(CaptureSink.echoTailMs) + Double(idx) * 20)
+    }
   }
-  check(spy.frameCount == 3, "mic frames flow immediately after disconnect-during-playback recovery")
+  check(spy.frameCount == 3, "mic frames flow once the echo tail of a disconnected reply has passed")
   check(spy.bargeInCount == 0, "no bogus barge-in for dead generation")
 }
 
 private func testReconnectStatusSettlementBypass() {
-  // P1 #4: After reconnect, status must settle back to listening even if pre-disconnect was listening.
+  // After reconnect, status must settle back to listening even if pre-disconnect was listening.
   var tracker = VoiceStatusTracker()
   check(tracker.current == "connecting", "starts connecting")
   check(tracker.transition(to: "listening"), "transitions connecting -> listening")
@@ -234,7 +176,7 @@ private func testReconnectStatusSettlementBypass() {
 }
 
 private func testUnackedMicBufferBoundaries() {
-  // P1 #6 boundary 1: (captured=401, acked=400) -> replays [401], 0 ms gap.
+  // (captured=401, acked=400) -> replays [401], 0 ms gap.
   do {
     var buf = UnackedMicBuffer(maxFrames: 400)
     for seq in UInt16(1)...UInt16(401) {
@@ -242,17 +184,16 @@ private func testUnackedMicBufferBoundaries() {
     }
     let replay = buf.prepareReplay(serverMicSeq: 400)
     check(replay.droppedMs == 0, "captured=401 acked=400 reports 0 ms gap (got \(replay.droppedMs))")
-    check(replay.shiftedBy == 0, "captured=401 acked=400 has zero shift")
     check(replay.frames.count == 1, "captured=401 acked=400 replays exactly frame 401")
-    check(replay.frames.first?.seq == 401, "replayed frame seq is 401")
-    if let data = replay.frames.first?.data {
+    check(replay.frames.first.map(readV2FrameSeq) == 401, "replayed frame seq is 401")
+    if let data = replay.frames.first {
       check(readV2FrameSeq(data) == 401, "encoded v2 header seq is 401")
       check(readV2FrameTag(data) == 401, "replayed payload is frame 401")
     }
     check(buf.nextSeq == 401, "nextSeq remains 401")
   }
 
-  // P1 #6 boundary 2: (captured=401, acked=401) -> replays empty, 0 ms gap.
+  // (captured=401, acked=401) -> replays empty, 0 ms gap.
   do {
     var buf = UnackedMicBuffer(maxFrames: 400)
     for seq in UInt16(1)...UInt16(401) {
@@ -260,12 +201,11 @@ private func testUnackedMicBufferBoundaries() {
     }
     let replay = buf.prepareReplay(serverMicSeq: 401)
     check(replay.droppedMs == 0, "captured=401 acked=401 reports 0 ms gap (got \(replay.droppedMs))")
-    check(replay.shiftedBy == 0, "captured=401 acked=401 has zero shift")
     check(replay.frames.isEmpty, "captured=401 acked=401 replays empty")
     check(buf.nextSeq == 401, "nextSeq remains 401")
   }
 
-  // P1 #6 boundary 3: true overflow (captured=450, acked=10) -> 800 ms lost (frames 11..50),
+  // true overflow (captured=450, acked=10) -> 800 ms lost (frames 11..50),
   // replays all 400 contiguous tail frames (original 51..450) re-sequenced to 11..410.
   do {
     var buf = UnackedMicBuffer(maxFrames: 400)
@@ -274,11 +214,10 @@ private func testUnackedMicBufferBoundaries() {
     }
     let replay = buf.prepareReplay(serverMicSeq: 10)
     check(replay.droppedMs == 800.0, "captured=450 acked=10 reports exact 800 ms gap (got \(replay.droppedMs))")
-    check(replay.shiftedBy == 40, "captured=450 acked=10 shiftedBy == 40")
     check(replay.frames.count == 400, "replays full 400-frame contiguous buffered tail")
-    check(replay.frames.first?.seq == 11, "first replayed seq is serverMicSeq+1 (11)")
-    check(replay.frames.last?.seq == 410, "last replayed seq is 410")
-    if let first = replay.frames.first?.data, let last = replay.frames.last?.data {
+    check(replay.frames.first.map(readV2FrameSeq) == 11, "first replayed seq is serverMicSeq+1 (11)")
+    check(replay.frames.last.map(readV2FrameSeq) == 410, "last replayed seq is 410")
+    if let first = replay.frames.first, let last = replay.frames.last {
       check(readV2FrameSeq(first) == 11 && readV2FrameTag(first) == 51, "first tail frame carries PCM #51 at seq 11")
       check(readV2FrameSeq(last) == 410 && readV2FrameTag(last) == 450, "last tail frame carries PCM #450 at seq 410")
     }
@@ -286,8 +225,8 @@ private func testUnackedMicBufferBoundaries() {
     var prevSeq: UInt32 = 10
     var contiguous = true
     for item in replay.frames {
-      if item.seq != prevSeq + 1 { contiguous = false; break }
-      prevSeq = item.seq
+      if readV2FrameSeq(item) != prevSeq + 1 { contiguous = false; break }
+      prevSeq = readV2FrameSeq(item)
     }
     check(contiguous, "replayed overflow tail is strictly contiguous for Slice A server")
     let live = buf.append(pcm: makePcmFrame(tag: 451))
@@ -296,7 +235,7 @@ private func testUnackedMicBufferBoundaries() {
 }
 
 private func testLiveActivityTeardownPolicy() {
-  // P1 #8: Dismiss Live Activities on every terminal teardown/failure/expiry path.
+  // Dismiss Live Activities on every terminal teardown/failure/expiry path.
   check(VoiceTeardownPolicy.shouldDismissLiveActivity(reason: "request"), "request dismisses activity")
   check(VoiceTeardownPolicy.shouldDismissLiveActivity(reason: "error"), "error dismisses activity")
   check(VoiceTeardownPolicy.shouldDismissLiveActivity(reason: "expired"), "expired dismisses activity")
@@ -305,102 +244,8 @@ private func testLiveActivityTeardownPolicy() {
   check(!VoiceTeardownPolicy.shouldDismissLiveActivity(reason: "interrupted"), "interruption keeps paused activity")
 }
 
-private func testQueuedPttReleaseBoundaries() {
-  // P2 #9: Ordered PTT releases preserve captured `throughMicSeq` across delayed readiness.
-  var buf = UnackedMicBuffer(maxFrames: 400)
-  var ptt = PendingPttReleaseQueue()
-
-  for seq in UInt16(1)...UInt16(10) {
-    _ = buf.append(pcm: makePcmFrame(tag: seq))
-  }
-  ptt.enqueue(throughMicSeq: buf.nextSeq, at: 1_000)
-
-  // Additional frames arrive before `ready`, plus a second PTT release at 14.
-  for seq in UInt16(11)...UInt16(14) {
-    _ = buf.append(pcm: makePcmFrame(tag: seq))
-  }
-  ptt.enqueue(throughMicSeq: buf.nextSeq, at: 2_000)
-  _ = buf.append(pcm: makePcmFrame(tag: 15))
-
-  let replay = buf.prepareReplay(serverMicSeq: 0)
-  let actions = ptt.planReplay(frames: replay.frames, serverMicSeq: 0, shiftedBy: replay.shiftedBy)
-  check(actions.count == 17, "15 audio frames + 2 interleaved ptt-end boundaries")
-  check(actions[9] == .audio(seq: 10, data: replay.frames[9].data), "frame 10 immediately precedes first ptt-end")
-  check(actions[10] == .pttEnd(throughMicSeq: 10, at: 1_000), "first ptt-end keeps captured throughMicSeq=10")
-  check(actions[14] == .audio(seq: 14, data: replay.frames[13].data), "frame 14 immediately precedes second ptt-end")
-  check(actions[15] == .pttEnd(throughMicSeq: 14, at: 2_000), "second ptt-end keeps captured throughMicSeq=14")
-  check(actions[16] == .audio(seq: 15, data: replay.frames[14].data), "trailing frame 15 follows second ptt-end")
-  check(ptt.isEmpty, "queue drained after planning replay")
-
-  // Overflow shift mapping: captured=450, acked=10 (shiftedBy=40), release at 420 -> mapped to 380.
-  var overflowBuf = UnackedMicBuffer(maxFrames: 400)
-  var overflowPtt = PendingPttReleaseQueue()
-  for seq in UInt16(1)...UInt16(420) {
-    _ = overflowBuf.append(pcm: makePcmFrame(tag: seq))
-  }
-  overflowPtt.enqueue(throughMicSeq: overflowBuf.nextSeq, at: 3_000)
-  for seq in UInt16(421)...UInt16(450) {
-    _ = overflowBuf.append(pcm: makePcmFrame(tag: seq))
-  }
-  let overflowReplay = overflowBuf.prepareReplay(serverMicSeq: 10)
-  let overflowActions = overflowPtt.planReplay(
-    frames: overflowReplay.frames, serverMicSeq: 10, shiftedBy: overflowReplay.shiftedBy)
-  let pttIndex = overflowActions.firstIndex {
-    if case .pttEnd(let seq, _) = $0 { return seq == 380 }
-    return false
-  }
-  check(pttIndex != nil, "overflow release remaps captured boundary 420 -> 380")
-  if let pttIndex, pttIndex > 0 {
-    if case .audio(let prevSeq, _) = overflowActions[pttIndex - 1] {
-      check(prevSeq == 380, "remapped ptt-end immediately follows re-sequenced frame 380")
-    } else {
-      check(false, "expected audio frame before remapped ptt-end")
-    }
-  }
-
-  // Failed reconnect -> second retry still preserves queued PTT boundary paired with retained
-  // UnackedMicBuffer frames until replayed on `ready`, evicted past `serverMicSeq`, or muted.
-  do {
-    var retryBuf = UnackedMicBuffer(maxFrames: 400)
-    var retryPtt = PendingPttReleaseQueue()
-    for seq in UInt16(1)...UInt16(10) {
-      _ = retryBuf.append(pcm: makePcmFrame(tag: seq))
-    }
-    retryBuf.acknowledge(through: 10)
-
-    // Disconnect #1: capture frames 11..15 and queue PTT release at 15.
-    for seq in UInt16(11)...UInt16(15) {
-      _ = retryBuf.append(pcm: makePcmFrame(tag: seq))
-    }
-    retryPtt.enqueue(throughMicSeq: retryBuf.nextSeq, at: 5_000)
-
-    // Failed reconnect attempt #1 (not muted): neither unacked frames nor PTT boundary are cleared.
-    check(retryBuf.count == 5, "unacked frames 11..15 retained across failed reconnect")
-    check(!retryPtt.isEmpty, "queued PTT boundary preserved across failed reconnect")
-
-    // Frame 16 captured before reconnect retry #2 succeeds.
-    _ = retryBuf.append(pcm: makePcmFrame(tag: 16))
-
-    // Second retry `ready` arrives with serverMicSeq=10: replays 11..15, then pttEnd(15), then 16.
-    let retryReplay = retryBuf.prepareReplay(serverMicSeq: 10)
-    let retryActions = retryPtt.planReplay(
-      frames: retryReplay.frames, serverMicSeq: 10, shiftedBy: retryReplay.shiftedBy)
-    check(retryActions.count == 7, "6 replayed audio frames + 1 preserved ptt-end boundary")
-    check(retryActions[4] == .audio(seq: 15, data: retryReplay.frames[4].data), "frame 15 precedes ptt-end")
-    check(retryActions[5] == .pttEnd(throughMicSeq: 15, at: 5_000), "PTT boundary survives failed reconnect onto retry #2")
-    check(retryActions[6] == .audio(seq: 16, data: retryReplay.frames[5].data), "frame 16 follows preserved ptt-end")
-    check(retryPtt.isEmpty, "queue drained after replay on ready")
-
-    // Boundary evicted when serverMicSeq advances past it.
-    var evictedPtt = PendingPttReleaseQueue()
-    evictedPtt.enqueue(throughMicSeq: 15, at: 6_000)
-    let evictedActions = evictedPtt.planReplay(frames: [], serverMicSeq: 16, shiftedBy: 0)
-    check(evictedActions.isEmpty, "PTT boundary evicted when serverMicSeq advances past it")
-  }
-}
-
 private func testRouteValidationRetryExhaustion() {
-  // P2 #10: Route validation surfaces recoverable error when retries exhaust instead of failing silently.
+  // Route validation surfaces recoverable error when retries exhaust instead of failing silently.
   check(
     VoiceRouteValidator.evaluate(
       inputFrameArrived: true, playbackClockAlive: true, usingTap: false, hasMic: true, rebuildCount: 0, maxRebuilds: 2)
@@ -438,7 +283,7 @@ private func testRouteValidationRetryExhaustion() {
 }
 
 private func testNonFatalErrorRestoresDuckedGain() {
-  // P2 #12: Ducked gain restores cleanly to 1.0.
+  // Ducked gain restores cleanly to 1.0.
   let playback = PlaybackCore(epoch: 3)
   playback.virtualStartMs = 5_000
   playback.prebufferFrames.store(240, ordering: .relaxed)
@@ -462,12 +307,11 @@ private func testNonFatalErrorRestoresDuckedGain() {
 struct VoiceSessionPolicyTestRunner {
   static func main() {
     testRouteRecovery()
-    testRoutePolicyAlignmentWithSliceA()
+    testEffectiveMode()
     testDisconnectDuringUnfinishedPlaybackRecovery()
     testReconnectStatusSettlementBypass()
     testUnackedMicBufferBoundaries()
     testLiveActivityTeardownPolicy()
-    testQueuedPttReleaseBoundaries()
     testRouteValidationRetryExhaustion()
     testNonFatalErrorRestoresDuckedGain()
 

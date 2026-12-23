@@ -1,6 +1,7 @@
 import ActivityKit
 import AppIntents
 import Foundation
+import UIKit
 import os
 internal import T3VoiceRuntime
 
@@ -12,6 +13,10 @@ let liveActivityLog = Logger(
 /// build that embeds the widget extension.
 @objc(MatterVoiceActivityBridge)
 final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
+  /// A session changes something or ends within 10 minutes. An activity with nothing new for longer
+  /// is a call that never came back, or an app that died; the widget then stops its clock.
+  private static let staleAfter: TimeInterval = 15 * 60
+
   private var activity: Activity<MatterVoiceAttributes>?
   /// Every ActivityKit call suspends, so each operation waits for the one before it.
   @MainActor private var tail: Task<Void, Never>?
@@ -26,6 +31,19 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
           await stale.end(nil, dismissalPolicy: .immediate)
         }
       }
+    }
+    // Swiping the app away ends the session; its activity has to go in the same moment.
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.willTerminateNotification, object: nil, queue: nil
+    ) { _ in
+      let ended = DispatchSemaphore(value: 0)
+      Task.detached {
+        for activity in Activity<MatterVoiceAttributes>.activities {
+          await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        ended.signal()
+      }
+      _ = ended.wait(timeout: .now() + 2)
     }
   }
 
@@ -50,12 +68,13 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
       muted: content["muted"] as? Bool ?? false)
     let startedAt = (content["startedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
     let preserveIfActive = content["preserveIfActive"] as? Bool == true
+    let content = ActivityContent(state: state, staleDate: .now + Self.staleAfter)
     DispatchQueue.main.async {
       self.enqueue {
         defer { completion() }
         if let activity = self.activity, activity.activityState == .active {
           if preserveIfActive { return }
-          await activity.update(ActivityContent(state: state, staleDate: nil))
+          await activity.update(content)
           return
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -65,7 +84,7 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
         do {
           self.activity = try Activity.request(
             attributes: MatterVoiceAttributes(startedAt: startedAt ?? .now),
-            content: ActivityContent(state: state, staleDate: nil),
+            content: content,
             pushType: nil)
         } catch {
           self.activity = nil
@@ -112,7 +131,7 @@ enum VoiceIntentHandler {
       "startedAt": Date.now.timeIntervalSince1970 * 1000,
       "preserveIfActive": true,
     ])
-    VoiceIntentInbox.post("start")
+    await VoiceIntentInbox.startAndWait()
   }
 }
 

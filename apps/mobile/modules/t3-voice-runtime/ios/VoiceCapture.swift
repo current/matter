@@ -243,19 +243,19 @@ final class LiveInjector: @unchecked Sendable {
 final class MicCapture: @unchecked Sendable {
   private struct Chunk {
     var hostTime: UInt64
+    /// Absolute index of the first sample, so audio the queue could not announce is skipped.
+    var start: Int
     var frames: Int
   }
 
   let inputRate: Double
   private let sink: CaptureSink
   private let ring = SampleRing(capacity: 1 << 17)
-  private let chunks = SPSCRing<Chunk>(capacity: 512, empty: Chunk(hostTime: 0, frames: 0))
+  private let chunks = SPSCRing<Chunk>(capacity: 512, empty: Chunk(hostTime: 0, start: 0, frames: 0))
   private let wake = WakeSignal()
   private let exited = WakeSignal()
   private let stopRequested = Atomic<Bool>(false)
   private let overflowed = Atomic<Bool>(false)
-  /// Whether any buffer has arrived, for the sink node's fallback to a tap.
-  let heard = Atomic<Bool>(false)
   /// Count of input buffers delivered on the audio thread, for post-route fresh-frame verification.
   let frameCount = Atomic<Int>(0)
 
@@ -268,22 +268,20 @@ final class MicCapture: @unchecked Sendable {
   func receive(_ list: UnsafePointer<AudioBufferList>, frames: Int, hostTime: UInt64) {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
     guard frames > 0, let first = buffers.first, let data = first.mData else { return }
-    heard.store(true, ordering: .relaxed)
     let count = frameCount.load(ordering: .relaxed)
     frameCount.store(count &+ 1, ordering: .relaxed)
     let channels = Int(max(1, first.mNumberChannels))
     let source = data.assumingMemoryBound(to: Float.self)
-    if ring.free() < frames || !chunks.push(Chunk(hostTime: hostTime, frames: frames)) {
+    guard ring.free() >= frames else {
       overflowed.store(true, ordering: .relaxed)
       return
     }
-    if channels == 1 {
-      _ = ring.write(source, count: frames)
-    } else {
-      // Interleaved: take channel 0.
-      let w = ring.writeIndex.load(ordering: .relaxed)
-      for i in 0..<frames { ring.set(w + i, source[i * channels]) }
-      ring.writeIndex.store(w + frames, ordering: .releasing)
+    // The samples go in before the chunk that announces them: the worker may already be draining.
+    let start = ring.writeIndex.load(ordering: .relaxed)
+    for i in 0..<frames { ring.set(start + i, source[i * channels]) }
+    ring.writeIndex.store(start + frames, ordering: .releasing)
+    if !chunks.push(Chunk(hostTime: hostTime, start: start, frames: frames)) {
+      overflowed.store(true, ordering: .relaxed)
     }
     wake.signal()
   }
@@ -328,10 +326,9 @@ final class MicCapture: @unchecked Sendable {
       while let chunk = chunks.pop() {
         guard let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(chunk.frames))
         else { continue }
-        let r = ring.readIndex.load(ordering: .relaxed)
         let dst = input.floatChannelData![0]
-        for i in 0..<chunk.frames { dst[i] = ring.at(r + i) }
-        ring.readIndex.store(r + chunk.frames, ordering: .releasing)
+        for i in 0..<chunk.frames { dst[i] = ring.at(chunk.start + i) }
+        ring.readIndex.store(chunk.start + chunk.frames, ordering: .releasing)
         input.frameLength = AVAudioFrameCount(chunk.frames)
 
         let capacity = AVAudioFrameCount(Double(chunk.frames) * CaptureSink.sampleRate / inputRate) + 64
