@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import type {
   MatterBot,
@@ -9,6 +10,7 @@ import type {
   MatterBotEmailDraftInput,
   MatterBotEmailInbox,
 } from "@t3tools/contracts";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -131,6 +133,7 @@ export const make = Effect.gen(function* () {
   const keyFile = NodePath.join((yield* ServerConfig.ServerConfig).stateDir, KEY_FILE);
   const deliverLock = yield* Semaphore.make(1);
   const inboxLock = yield* Semaphore.make(1);
+  const keyLock = yield* Semaphore.make(1);
 
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_email_inboxes (bot_id TEXT PRIMARY KEY, inbox_id TEXT NOT NULL UNIQUE, address TEXT NOT NULL, attached_at TEXT NOT NULL, last_seen_at TEXT)`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_email_delivered (message_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, delivered_at TEXT NOT NULL)`;
@@ -147,17 +150,27 @@ export const make = Effect.gen(function* () {
 
   const readKey = Effect.tryPromise({
     try: async () => {
+      let text: string;
       try {
-        const raw = JSON.parse(await NodeFSP.readFile(keyFile, "utf8")) as {
-          agentmailApiKey?: unknown;
-        };
-        return typeof raw.agentmailApiKey === "string" && raw.agentmailApiKey.trim()
-          ? raw.agentmailApiKey.trim()
-          : null;
+        text = await NodeFSP.readFile(keyFile, "utf8");
       } catch (error) {
         if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
+        throw error;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          throw new Error("Expected JSON object");
+        }
+      } catch {
+        await NodeFSP.rename(keyFile, `${keyFile}.corrupt-${NodeCrypto.randomUUID()}`);
         return null;
       }
+      const raw = parsed as { agentmailApiKey?: unknown };
+      return typeof raw.agentmailApiKey === "string" && raw.agentmailApiKey.trim()
+        ? raw.agentmailApiKey.trim()
+        : null;
     },
     catch: storage,
   });
@@ -167,27 +180,25 @@ export const make = Effect.gen(function* () {
       () => new MatterBotEmailError({ reason: "unconfigured" }),
     ),
   );
-  const setKey = Effect.fn("MatterBotEmail.setKey")(function* (apiKey: string) {
-    const key = apiKey.trim();
-    if (key) yield* api.listInboxes(key); // A wrong key fails here, before it is saved.
-    yield* Effect.tryPromise({
-      try: async () => {
-        if (!key) return void (await NodeFSP.rm(keyFile, { force: true }));
-        const temp = `${keyFile}.${NodeCrypto.randomUUID()}`;
-        try {
-          await NodeFSP.writeFile(temp, JSON.stringify({ agentmailApiKey: key }) + "\n", {
-            flag: "wx",
-            mode: 0o600,
-          });
-          await NodeFSP.rename(temp, keyFile);
-        } finally {
-          await NodeFSP.rm(temp, { force: true });
-        }
-      },
-      catch: storage,
-    });
-    return { configured: key !== "" };
-  });
+  const setKey = Effect.fn("MatterBotEmail.setKey")(
+    function* (apiKey: string) {
+      const key = apiKey.trim();
+      if (key) yield* api.listInboxes(key); // A wrong key fails here, before it is saved.
+      if (!key) {
+        yield* Effect.tryPromise({
+          try: () => NodeFSP.rm(keyFile, { force: true }),
+          catch: storage,
+        });
+      } else {
+        yield* writeFileStringAtomically({
+          filePath: keyFile,
+          contents: JSON.stringify({ agentmailApiKey: key }) + "\n",
+        }).pipe(Effect.provide(NodeServices.layer), Effect.mapError(storage));
+      }
+      return { configured: key !== "" };
+    },
+    (effect) => keyLock.withPermit(effect),
+  );
 
   interface InboxRow {
     bot_id: string;
