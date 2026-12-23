@@ -447,8 +447,19 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         })
         .pipe(Effect.result);
       if (launched._tag === "Failure") return yield* failLaunch(launched.failure, offered);
-      binding = { ...binding, sessionId: launched.success };
+      const { sessionId, note } = launched.success;
+      binding = { ...binding, sessionId };
       yield* save;
+      if (note !== null) {
+        yield* Queue.offer(messages, {
+          type: "system",
+          subtype: "informational",
+          level: "warning",
+          content: note,
+          uuid: yield* uuid,
+          session_id: nativeThreadId,
+        } as unknown as SDKMessage);
+      }
       if (prompt.attachments.length > 0) {
         const id = yield* uuid;
         turns.posted(id, offered);

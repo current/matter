@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 
+import { claudeCloudDelegationRefusal } from "../../../cloud/threads/claudeCloudThreadBackend.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
@@ -39,6 +40,10 @@ const handlers = {
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const refusal = yield* claudeCloudDelegationRefusal(input.target?.providerInstanceId);
+      if (refusal !== null) {
+        return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: refusal });
+      }
       return yield* service.delegateTask(scope, input);
     }),
   ),

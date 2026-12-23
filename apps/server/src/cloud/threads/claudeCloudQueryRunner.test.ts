@@ -55,7 +55,7 @@ const makeCloud = () => {
           client_platform: "claude_code_cli",
           message: { role: "user", content: prompt },
         });
-        return Effect.succeed("session_1");
+        return Effect.succeed({ sessionId: "session_1", note: null });
       }),
     listEventsAfter: ({ afterId }) =>
       Effect.sync(() => log.slice(log.findIndex((event) => event.uuid === afterId) + 1)),
@@ -64,6 +64,7 @@ const makeCloud = () => {
         posted.push(...events);
         add(...events.filter((event) => event.type === "user"));
       }),
+    delegationRefusal: () => Effect.succeed(null),
     rename: () => Effect.void,
     ownBranch: () => Effect.succeed("claude/work"),
     answersPrompts: Effect.succeed(true),

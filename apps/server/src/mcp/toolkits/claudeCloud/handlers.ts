@@ -1,4 +1,6 @@
 import {
+  claudeCloudInstanceId,
+  isRuntimeModeAbove,
   OrchestratorMcpFailure,
   type ProjectId,
   parseClaudeCloudSessionRef,
@@ -10,6 +12,7 @@ import * as ClaudeCloudService from "../../../cloud/ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../../../cloud/ClaudeCloudSessionsApi.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import { loadCaller, unavailable } from "../../threadAccess.ts";
 import { ClaudeCloudToolkit } from "./tools.ts";
 
@@ -61,11 +64,12 @@ const callerWorkspace = Effect.gen(function* () {
   const context = yield* loadCaller().pipe(Effect.mapError(() => unavailable()));
   const caller = context.caller;
   return caller === undefined
-    ? { projectId: undefined, cwd: undefined, threadId: undefined }
+    ? { projectId: undefined, cwd: undefined, threadId: undefined, runtimeMode: undefined }
     : {
         projectId: caller.projectId,
         cwd: caller.worktreePath ?? undefined,
         threadId: caller.id,
+        runtimeMode: caller.runtimeMode,
       };
 });
 
@@ -187,34 +191,34 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
       };
     }),
   ),
-  claude_cloud_launch: McpToolAccess.writes((params) =>
+  claude_cloud_launch: McpToolAccess.actsAsCaller((params) =>
     Effect.gen(function* () {
       const cloud = yield* requireDelegation;
       const caller = yield* callerWorkspace;
-      const projectId = yield* requireProject(params.projectId ?? caller.projectId);
       const sameProject = params.projectId === undefined || params.projectId === caller.projectId;
-      const result = yield* cloud
-        .launchSession({
-          prompt: params.prompt,
-          projectId,
-          createdBy: "agent",
-          ...(params.title === undefined ? {} : { title: params.title }),
-          ...(params.instanceId === undefined ? {} : { instanceId: params.instanceId }),
-          ...(params.pushFirst === undefined ? {} : { pushFirst: params.pushFirst }),
-          ...(params.userApproved === undefined ? {} : { userApproved: params.userApproved }),
-          ...(params.reason === undefined ? {} : { reason: params.reason }),
-          ...(sameProject && caller.cwd !== undefined ? { cwd: caller.cwd } : {}),
-          ...(caller.threadId === undefined ? {} : { sourceThreadId: caller.threadId }),
+      const { instanceId, runtimeMode } = yield* cloud
+        .prepareAgentLaunch({
+          projectId: params.projectId ?? caller.projectId,
+          ...(sameProject ? { cwd: caller.cwd } : {}),
+          instanceId: params.instanceId,
+          pushFirst: params.pushFirst,
+          userApproved: params.userApproved,
+          reason: params.reason,
         })
         .pipe(Effect.mapError(toFailure));
-      return {
-        sessionId: result.session.id,
-        url: result.session.url,
-        title: result.session.title,
-        branch: result.session.branch,
-        pushed: result.pushed,
-        warnings: result.warnings,
-      };
+      const orchestrator = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      return yield* orchestrator.delegateTask(scope, {
+        task: params.prompt,
+        title: params.title,
+        clientRequestId: params.clientRequestId,
+        // The add-on's own level, unless the caller's thread is narrower.
+        runtimeMode: isRuntimeModeAbove(runtimeMode, caller.runtimeMode) ? "inherit" : runtimeMode,
+        target: {
+          providerInstanceId: claudeCloudInstanceId(instanceId),
+          ...(sameProject ? {} : { projectId: params.projectId }),
+        },
+      });
     }),
   ),
   claude_cloud_send: McpToolAccess.writes(({ sessionId, prompt }) =>

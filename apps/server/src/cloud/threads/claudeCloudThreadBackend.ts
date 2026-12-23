@@ -1,8 +1,8 @@
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { claudeCloudAccountInstanceId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ClaudeCloudError } from "../ClaudeCloudService.ts";
+import { ClaudeCloudError, type ClaudeCloudThreadLaunch } from "../ClaudeCloudService.ts";
 
 /** Which remote session a Claude Cloud thread runs in, and how much of it the thread has read. */
 export const ClaudeCloudThreadBinding = Schema.Struct({
@@ -51,7 +51,7 @@ export interface ClaudeCloudThreadBackend {
     readonly permissionMode: string;
     readonly model?: string | undefined;
     readonly effort?: string | undefined;
-  }) => Effect.Effect<string, ClaudeCloudError>;
+  }) => Effect.Effect<ClaudeCloudThreadLaunch, ClaudeCloudError>;
   readonly listEventsAfter: (input: {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
@@ -72,6 +72,8 @@ export interface ClaudeCloudThreadBackend {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
   }) => Effect.Effect<string | null, ClaudeCloudError>;
+  /** Why the user's rules keep agents from sending work to this account, or null. */
+  readonly delegationRefusal: (instanceId: ProviderInstanceId) => Effect.Effect<string | null>;
   /** Whether Matter answers prompts that stay inside the session's sandbox. */
   readonly answersPrompts: Effect.Effect<boolean>;
   readonly readBinding: (nativeThreadId: string) => Effect.Effect<ClaudeCloudThreadBinding | null>;
@@ -94,6 +96,16 @@ let registered: ClaudeCloudThreadBackend | null = null;
 export function registerClaudeCloudThreadBackend(backend: ClaudeCloudThreadBackend | null): void {
   registered = backend;
 }
+
+/** `delegate_task` follows the user's Claude Cloud rules, as `claude_cloud_launch` does. */
+export const claudeCloudDelegationRefusal = (
+  target: ProviderInstanceId | undefined,
+): Effect.Effect<string | null> => {
+  const account = target === undefined ? undefined : claudeCloudAccountInstanceId(target);
+  return account === undefined || registered === null
+    ? Effect.succeed(null)
+    : registered.delegationRefusal(account);
+};
 
 /** Providers can open before the add-on's layer has started, so this waits a moment for it. */
 export const claudeCloudThreadBackend = Effect.gen(function* () {

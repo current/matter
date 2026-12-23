@@ -4,6 +4,8 @@ import {
   type ClaudeCloudAddonSettings,
   type ClaudeCloudStatus,
   EnvironmentId,
+  NodeId,
+  type OrchestratorMcpDelegateTaskResult,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
@@ -17,6 +19,7 @@ import * as ClaudeCloudSessionsApi from "../../../cloud/ClaudeCloudSessionsApi.t
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as ClaudeCloudHandlers from "./handlers.ts";
 import { ClaudeCloudToolkit } from "./tools.ts";
@@ -39,6 +42,35 @@ const statusWith = (
   sessions: [],
 });
 
+const DELEGATED: OrchestratorMcpDelegateTaskResult = {
+  taskId: NodeId.make("node:cloud-child"),
+  childThreadId: ThreadId.make("thread:cloud-child"),
+  childRunId: null,
+  childNodeId: NodeId.make("node:cloud-child"),
+  status: "starting",
+  workState: "working",
+  hasPendingChildRuns: true,
+  latestTerminalRunId: null,
+  latestTerminalStatus: null,
+  latestTerminalSummary: null,
+  latestTerminalResultContextTransferId: null,
+  providerInstanceId: ProviderInstanceId.make("claudeCloud"),
+  model: null,
+  summary: null,
+  resultContextTransferId: null,
+  hasPendingQuestion: false,
+  pendingApproval: null,
+  waitTimedOut: false,
+};
+
+type Launch =
+  | { readonly prepared: ClaudeCloudService.ClaudeCloudAgentLaunch }
+  | {
+      readonly delegated: Parameters<
+        OrchestratorMcpService.OrchestratorMcpService["Service"]["delegateTask"]
+      >[1];
+    };
+
 const statusRequests: Array<unknown> = [];
 const writes: Array<unknown> = [];
 
@@ -46,11 +78,11 @@ const run = (
   status: ClaudeCloudStatus,
   body: (
     call: (name: string, params: Record<string, unknown>) => Effect.Effect<unknown>,
-    launches: Array<ClaudeCloudService.ClaudeCloudLaunchInput>,
+    launches: Array<Launch>,
   ) => Effect.Effect<void>,
 ) =>
   Effect.gen(function* () {
-    const launches: Array<ClaudeCloudService.ClaudeCloudLaunchInput> = [];
+    const launches: Array<Launch> = [];
     const layerDependencies = Layer.mergeAll(
       Layer.succeed(McpInvocationContext.McpInvocationContext, {
         environmentId,
@@ -80,6 +112,13 @@ const run = (
             requestId: "req-q",
           }),
         setArchived: (input) => Effect.sync(() => void writes.push({ archive: input })),
+      }),
+      Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({
+        delegateTask: (_scope, input) =>
+          Effect.sync(() => {
+            launches.push({ delegated: input });
+            return DELEGATED;
+          }),
       }),
       Layer.mock(ClaudeCloudService.ClaudeCloudService)({
         listSessions: () =>
@@ -126,30 +165,12 @@ const run = (
             statusRequests.push(options);
             return status;
           }),
-        launchSession: (input) =>
+        prepareAgentLaunch: (input) =>
           Effect.sync(() => {
-            launches.push(input);
+            launches.push({ prepared: input });
             return {
-              session: {
-                id: CLOUD_ID,
-                url: `https://claude.ai/code/${CLOUD_ID}`,
-                title: "Run e2e",
-                promptPreview: input.prompt,
-                instanceId: ProviderInstanceId.make("claudeAgent"),
-                projectId: input.projectId ?? null,
-                cwd: input.cwd ?? null,
-                branch: "feature",
-                createdBy: input.createdBy,
-                sourceThreadId: input.sourceThreadId ?? null,
-                reason: input.reason ?? null,
-                createdAt: "2026-11-25T00:00:00.000Z",
-                lastMessageAt: null,
-                lastReplyPreview: null,
-                teleportedThreadId: null,
-                teleportedWorktreePath: null,
-              },
-              pushed: false,
-              warnings: [],
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              runtimeMode: "auto" as const,
             };
           }),
         sendFollowUp: (input) =>
@@ -169,6 +190,7 @@ const run = (
         | McpInvocationContext.McpInvocationContext
         | ThreadManagement.ThreadManagementService
         | ClaudeCloudService.ClaudeCloudService
+        | OrchestratorMcpService.OrchestratorMcpService
         | ClaudeCloudSessionsApi.ClaudeCloudSessionsApi
       >();
       const call = (name: string, params: Record<string, unknown>) =>
@@ -239,22 +261,26 @@ it.effect("launches as the calling agent from its own worktree and project", () 
           prompt: "Run the e2e suite",
           reason: "e2e takes 20 minutes locally",
         });
-        assert.deepStrictEqual(result, {
-          sessionId: CLOUD_ID,
-          url: `https://claude.ai/code/${CLOUD_ID}`,
-          title: "Run e2e",
-          branch: "feature",
-          pushed: false,
-          warnings: [],
+        assert.deepStrictEqual(result, DELEGATED);
+        const [checked, started] = launches;
+        assert.deepInclude(checked, {
+          prepared: {
+            cwd: WORKTREE,
+            projectId: ProjectId.make("project:mcp-test"),
+            instanceId: undefined,
+            pushFirst: undefined,
+            userApproved: undefined,
+            reason: "e2e takes 20 minutes locally",
+          },
         });
-        assert.strictEqual(launches.length, 1);
-        assert.deepInclude(launches[0], {
-          createdBy: "agent",
-          cwd: WORKTREE,
-          projectId: ProjectId.make("project:mcp-test"),
-          sourceThreadId: threadId,
-          reason: "e2e takes 20 minutes locally",
-        });
+        // The same call as `delegate_task`, so the run is an ordinary child of the caller.
+        assert.isTrue(started !== undefined && "delegated" in started);
+        if (started !== undefined && "delegated" in started) {
+          assert.strictEqual(started.delegated.task, "Run the e2e suite");
+          assert.deepStrictEqual(started.delegated.target, {
+            providerInstanceId: ProviderInstanceId.make("claudeCloud"),
+          });
+        }
 
         statusRequests.length = 0;
         const status = (yield* call("claude_cloud_status", {})) as {

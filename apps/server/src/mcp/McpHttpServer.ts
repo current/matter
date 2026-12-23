@@ -2250,6 +2250,7 @@ const layerClaudeCloudToolkit = toolkitRegistration(
   ClaudeCloudToolkit,
   ClaudeCloudHandlers.layer,
 ).pipe(
+  Layer.provide(OrchestratorMcpService.layer),
   Layer.provide(
     McpServer.visibility(
       Effect.gen(function* () {

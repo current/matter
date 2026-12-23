@@ -7,19 +7,23 @@ import {
   ClaudeCloudPendingRequest,
   ClaudeCloudPermissionLevel,
   ClaudeCloudRespondDecision,
+  OrchestratorMcpClientRequestId,
+  OrchestratorMcpDelegateTaskResult,
   OrchestratorMcpFailure,
+  OrchestratorMcpTitle,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as ClaudeCloudService from "../../../cloud/ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 
 // Matter fork: listed only while the claude-cloud add-on is on and delegation is not off.
 
@@ -73,10 +77,11 @@ const StatusTool = Tool.make("claude_cloud_status", {
 const LaunchTool = Tool.make("claude_cloud_launch", {
   ...shared,
   description:
-    "Start a Claude Cloud session on this thread's pushed branch with `prompt` as its task. Runs on the user's claude.ai plan while this machine is free. `pushFirst` pushes unpushed commits; uncommitted changes never reach it. Follow the user's delegation rules and say why in `reason`. You own the run like a subagent: Matter messages this thread with its reply when it finishes, asks or fails (don't poll); answer it yourself, land or bring back its work, then archive it.",
+    "Start a subagent on Claude Cloud: `delegate_task` to the user's claude.ai plan, on a cloud clone of this thread's branch, while this machine stays free. It wakes this thread when it finishes; don't poll. Work with it as with any `delegate_task` child. Uncommitted changes never reach it, and unpushed commits only with `pushFirst`. Follow the user's delegation rules and say why in `reason`.",
+  dependencies: [...shared.dependencies, OrchestratorMcpService.OrchestratorMcpService],
   parameters: Schema.Struct({
     prompt: Prompt,
-    title: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+    title: Schema.optionalKey(OrchestratorMcpTitle),
     projectId: Schema.optionalKey(ProjectId),
     instanceId: Schema.optionalKey(ProviderInstanceId),
     pushFirst: Schema.optionalKey(Schema.Boolean),
@@ -84,19 +89,14 @@ const LaunchTool = Tool.make("claude_cloud_launch", {
       Schema.Boolean.annotate({ description: "Ask-first mode: true only after the user agreed." }),
     ),
     reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
+    clientRequestId: Schema.optionalKey(OrchestratorMcpClientRequestId),
   }),
-  success: Schema.Struct({
-    sessionId: Schema.String,
-    url: Schema.String,
-    title: Schema.String,
-    branch: Schema.NullOr(Schema.String),
-    pushed: Schema.Boolean,
-    warnings: Schema.Array(Schema.String),
-  }),
+  success: OrchestratorMcpDelegateTaskResult,
 })
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
-  .annotate(Tool.OpenWorld, true);
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const SendTool = Tool.make("claude_cloud_send", {
   ...shared,

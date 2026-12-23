@@ -476,6 +476,11 @@ function toolSummary(item: Item, m: M): LiveActivitySummary | null {
       return dynamicPhrase(item, m);
     case "subagent":
       return delegation(item.progress, item.title, m);
+    // A warning the provider opens a turn with, until the first real step.
+    case "system_notice":
+      return item.level === "warning"
+        ? { phrase: item.message.split(/(?<=\.)\s/u)[0]!.replace(/\.$/u, ""), quality: "tool" }
+        : null;
     default:
       return null;
   }

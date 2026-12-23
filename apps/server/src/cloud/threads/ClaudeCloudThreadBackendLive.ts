@@ -85,6 +85,13 @@ const make = Effect.gen(function* () {
         postEvents: sessions.postSessionEvents,
         rename: sessions.renameSession,
         ownBranch: (input) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch)),
+        delegationRefusal: (instanceId) =>
+          cloud.prepareAgentLaunch({ instanceId }).pipe(
+            Effect.as(null),
+            Effect.catch((error) =>
+              Effect.succeed(`${error.message} claude_cloud_launch takes userApproved and reason.`),
+            ),
+          ),
         answersPrompts: cloud.currentSettings.pipe(
           Effect.map(({ settings }) => settings.promptAnswering !== "ask"),
           Effect.orElseSucceed(() => false),

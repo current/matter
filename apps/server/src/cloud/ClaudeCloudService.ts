@@ -30,6 +30,7 @@ import {
   claudeCloudSessionUrl,
   claudeCloudSettingsFromConfig,
   parseClaudeCloudSessionRef,
+  type RuntimeMode,
 } from "@t3tools/contracts";
 import { setAddonRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -57,6 +58,10 @@ import * as StateFile from "../matter/stateFile.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import {
+  claudeCloudLeftOutNote,
+  prepareClaudeCloudBranch,
+} from "./threads/claudeCloudLaunchBranch.ts";
 import {
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
@@ -128,6 +133,21 @@ export interface ClaudeCloudThreadLaunchInput {
   readonly permissionMode: string;
   readonly model?: string | undefined;
   readonly effort?: string | undefined;
+}
+
+export interface ClaudeCloudThreadLaunch {
+  readonly sessionId: string;
+  /** What the session started without, for the thread to say. */
+  readonly note: string | null;
+}
+
+export interface ClaudeCloudAgentLaunch {
+  readonly projectId?: ProjectId | undefined;
+  readonly cwd?: string | undefined;
+  readonly instanceId?: ProviderInstanceId | undefined;
+  readonly pushFirst?: boolean | undefined;
+  readonly userApproved?: boolean | undefined;
+  readonly reason?: string | undefined;
 }
 
 const StoredSessionsFile = Schema.Struct({
@@ -297,7 +317,17 @@ export class ClaudeCloudService extends Context.Service<
     /** Starts the session a Claude Cloud thread runs in; the thread, not the tracked list, owns it. */
     readonly launchForThread: (
       input: ClaudeCloudThreadLaunchInput,
-    ) => Effect.Effect<string, ClaudeCloudError>;
+    ) => Effect.Effect<ClaudeCloudThreadLaunch, ClaudeCloudError>;
+    /**
+     * Checks the user's rules for work agents send here and pushes when asked. Returns the account
+     * and runtime mode for the subagent that then runs in the cloud.
+     */
+    readonly prepareAgentLaunch: (
+      input: ClaudeCloudAgentLaunch,
+    ) => Effect.Effect<
+      { readonly instanceId: ProviderInstanceId; readonly runtimeMode: RuntimeMode },
+      ClaudeCloudError
+    >;
     readonly sendFollowUp: (input: {
       readonly sessionId: string;
       readonly prompt: string;
@@ -964,8 +994,7 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  /** Pushes if asked, then starts a remote session with the CLI and returns its id. */
-  const launchRemote = Effect.fn("ClaudeCloudService.launchRemote")(function* (input: {
+  interface RemoteLaunchInput {
     readonly instance: ClaudeInstance;
     readonly cwd: string;
     readonly title: string;
@@ -974,8 +1003,12 @@ export const make = Effect.gen(function* () {
     readonly permissionMode: string;
     readonly model?: string | undefined;
     readonly effort?: string | undefined;
-    readonly push: boolean;
-  }) {
+  }
+
+  /** Pushes if asked, then starts a remote session with the CLI and returns its id. */
+  const launchRemote = Effect.fn("ClaudeCloudService.launchRemote")(function* (
+    input: RemoteLaunchInput & { readonly push: boolean },
+  ) {
     const repository = yield* repositoryState(input.cwd);
     const blockers = blockersFor(repository);
     if (blockers.includes("no_github_remote")) {
@@ -1016,6 +1049,13 @@ export const make = Effect.gen(function* () {
       }
       pushed = true;
     }
+    return { sessionId: yield* startRemote(input), repository, pushed };
+  });
+
+  /** Starts a remote session on the checkout's branch with the CLI and returns its id. */
+  const startRemote = Effect.fn("ClaudeCloudService.startRemote")(function* (
+    input: RemoteLaunchInput,
+  ) {
     const launch = yield* instanceLaunch(input.instance);
     const run = yield* runner
       .runPty({
@@ -1050,7 +1090,7 @@ export const make = Effect.gen(function* () {
         `claude --cloud did not report a session${run.timedOut ? " in time" : ""}. Last output: ${tail(run.output) || "(none)"}`,
       );
     }
-    return { sessionId: run.match, repository, pushed };
+    return run.match;
   });
 
   const launchForThread = Effect.fn("ClaudeCloudService.launchForThread")(function* (
@@ -1059,51 +1099,116 @@ export const make = Effect.gen(function* () {
     const settings = yield* requireEnabled;
     const { instance, account } = yield* resolveInstance(input.instanceId, settings);
     yield* requireReadyAccount(account);
-    const { sessionId } = yield* launchRemote({
+    const prepared = yield* prepareBranch(input.cwd, settings.autoPushBeforeLaunch);
+    const sessionId = yield* startRemote({
       ...input,
       instance,
       title: input.title ?? defaultTitle(input.prompt),
-      push: settings.autoPushBeforeLaunch,
     });
-    return sessionId;
+    return { sessionId, note: claudeCloudLeftOutNote(prepared) };
+  });
+
+  const prepareBranch = Effect.fn("ClaudeCloudService.prepareBranch")(function* (
+    cwd: string,
+    mayPush: boolean,
+  ) {
+    const { githubRemote, branch, dirty } = yield* repositoryState(cwd);
+    if (githubRemote === null) {
+      return yield* fail(
+        "not_eligible",
+        "This repository has no GitHub `origin` remote, which Claude Cloud clones from.",
+      );
+    }
+    if (branch === null) {
+      return yield* fail(
+        "not_eligible",
+        "Check out a branch first; Claude Cloud starts from a pushed branch.",
+      );
+    }
+    const { leftOut } = yield* prepareClaudeCloudBranch({
+      branch,
+      mayPush,
+      git: (args) =>
+        runner.exec({ command: "git", args, cwd, env: process.env, timeoutMs: PUSH_TIMEOUT_MS }),
+    }).pipe(
+      Effect.mapError(
+        (error) =>
+          new ClaudeCloudError({
+            code: "code" in error ? error.code : "cli_failed",
+            message: error.message,
+          }),
+      ),
+    );
+    return { branch, dirty, leftOut };
+  });
+
+  const prepareAgentLaunch = Effect.fn("ClaudeCloudService.prepareAgentLaunch")(function* (
+    input: ClaudeCloudAgentLaunch,
+  ) {
+    const settings = yield* requireEnabled;
+    yield* requireAgentConsent(input, settings);
+    const { instance, account } = yield* resolveInstance(input.instanceId, settings);
+    yield* requireReadyAccount(account);
+    yield* requireAgentUsage(input, instance.instanceId);
+    const cwd = yield* resolveCwd(input);
+    if (cwd !== null && input.pushFirst === true) yield* prepareBranch(cwd, true);
+    return {
+      instanceId: instance.instanceId,
+      runtimeMode:
+        settings.permissionLevel === "auto" && settings.fullAccess === true
+          ? ("full-access" as const)
+          : settings.permissionLevel,
+    };
+  });
+
+  /** The user's own rules for agents: delegation off, ask first, or give a reason. */
+  const requireAgentConsent = Effect.fn("ClaudeCloudService.requireAgentConsent")(function* (
+    input: { readonly userApproved?: boolean | undefined; readonly reason?: string | undefined },
+    settings: ClaudeCloudAddonSettings,
+  ) {
+    if (settings.agentDelegationMode === "off") {
+      return yield* fail(
+        "delegation_off",
+        "The user turned off agent delegation to Claude Cloud. Run the work locally, or ask the user to launch it.",
+      );
+    }
+    if (settings.agentDelegationMode === "ask" && input.userApproved !== true) {
+      return yield* fail(
+        "approval_required",
+        "The user wants to be asked before work goes to Claude Cloud. Ask them, then call again with userApproved: true.",
+      );
+    }
+    if (settings.delegationRules.trim() !== "" && (input.reason?.trim() ?? "") === "") {
+      return yield* fail(
+        "reason_required",
+        `Give a reason that fits the user's delegation rules: ${settings.delegationRules.trim()}`,
+      );
+    }
+  });
+
+  const requireAgentUsage = Effect.fn("ClaudeCloudService.requireAgentUsage")(function* (
+    input: { readonly userApproved?: boolean | undefined },
+    instanceId: ProviderInstanceId,
+  ) {
+    if (input.userApproved === true) return;
+    const limits = usageLimitReasons(yield* usageWindowsFor(instanceId));
+    if (limits.length > 0) {
+      return yield* fail(
+        "usage_limit",
+        `${limits.join("; ")}. Run the work locally, or ask the user and call again with userApproved: true.`,
+      );
+    }
   });
 
   const launchSession = Effect.fn("ClaudeCloudService.launchSession")(function* (
     input: ClaudeCloudLaunchInput,
   ) {
     const settings = yield* requireEnabled;
-    if (input.createdBy === "agent") {
-      if (settings.agentDelegationMode === "off") {
-        return yield* fail(
-          "delegation_off",
-          "The user turned off agent delegation to Claude Cloud. Run the work locally, or ask the user to launch it.",
-        );
-      }
-      if (settings.agentDelegationMode === "ask" && input.userApproved !== true) {
-        return yield* fail(
-          "approval_required",
-          "The user wants to be asked before work goes to Claude Cloud. Ask them, then call again with userApproved: true.",
-        );
-      }
-      if (settings.delegationRules.trim() !== "" && (input.reason?.trim() ?? "") === "") {
-        return yield* fail(
-          "reason_required",
-          `Give a reason that fits the user's delegation rules: ${settings.delegationRules.trim()}`,
-        );
-      }
-    }
+    if (input.createdBy === "agent") yield* requireAgentConsent(input, settings);
     const source = yield* launchSource(input);
     const { instance, account } = yield* resolveInstance(input.instanceId, settings);
     yield* requireReadyAccount(account);
-    if (input.createdBy === "agent" && input.userApproved !== true) {
-      const limits = usageLimitReasons(yield* usageWindowsFor(instance.instanceId));
-      if (limits.length > 0) {
-        return yield* fail(
-          "usage_limit",
-          `${limits.join("; ")}. Run the work locally, or ask the user and call again with userApproved: true.`,
-        );
-      }
-    }
+    if (input.createdBy === "agent") yield* requireAgentUsage(input, instance.instanceId);
     const cwd = yield* resolveCwd(source);
     if (cwd === null) {
       return yield* fail(
@@ -1421,6 +1526,7 @@ export const make = Effect.gen(function* () {
     checkEligibility,
     launchSession,
     launchForThread,
+    prepareAgentLaunch,
     sendFollowUp,
     teleportToWorktree,
     listSessions,
