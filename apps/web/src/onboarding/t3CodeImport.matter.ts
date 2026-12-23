@@ -19,5 +19,5 @@ export function t3CodeImportOffer(): T3CodeImportOffer | null {
 const SAMPLE_OFFER: T3CodeImportOffer = {
   projectCount: 14,
   chatCount: 212,
-  projectNames: ["storefront", "api", "docs"],
+  projectNames: ["harbor", "field-notes", "tidepool"],
 };

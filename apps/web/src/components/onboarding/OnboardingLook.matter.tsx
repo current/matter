@@ -2,7 +2,7 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
 import { useGT } from "gt-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useTheme } from "../../hooks/useTheme";
 import {
@@ -16,6 +16,7 @@ import { getThemeDefinition } from "../../themePalette";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
 import { getThemeCardDefinition, STANDARD_THEME_CARDS } from "../settings/ThemePreviewCircles";
 import { RadioGroup } from "../ui/radio-group";
+import { changeLook } from "./onboardingMotion.matter";
 
 const FONT_CHOICES: ReadonlyArray<MatterUiFont> = ["geist", "inter", "ibm-plex-sans", "system"];
 const FONT_SAMPLE = "Ag";
@@ -27,6 +28,8 @@ export function OnboardingLook() {
   const gt = useGT();
   const { theme, setTheme, appearanceMode, setAppearanceMode, resolvedTheme } = useTheme();
   const [font, setFont] = useMatterUiFont();
+  const themesRef = useRef<HTMLDivElement | null>(null);
+  const fontsRef = useRef<HTMLDivElement | null>(null);
   const themeId = getThemeDefinition(theme)?.id ?? DEFAULT_THEME_ID;
   // A font picked earlier in Settings stays on the list, so reopening setup never hides it.
   const fonts = FONT_CHOICES.includes(font) ? FONT_CHOICES : [...FONT_CHOICES, font];
@@ -48,21 +51,26 @@ export function OnboardingLook() {
               { value: "light", label: gt`Light` },
               { value: "dark", label: gt`Dark` },
             ]}
-            onChange={setAppearanceMode}
+            onChange={(mode) => changeLook(null, () => setAppearanceMode(mode))}
           />
         </div>
       </LookField>
       <LookField label={gt`Theme`}>
         <RadioGroup
+          ref={themesRef}
           aria-label={gt`Theme`}
           data-mob-tiles="theme"
           value={themeId}
           onValueChange={(value) => {
-            if (value !== DEFAULT_THEME_ID) {
-              setTheme(String(value));
-              return;
-            }
-            setTheme(appearanceMode === "system" ? "system" : appearanceMode);
+            changeLook(themesRef.current, () =>
+              setTheme(
+                value === DEFAULT_THEME_ID
+                  ? appearanceMode === "system"
+                    ? "system"
+                    : appearanceMode
+                  : String(value),
+              ),
+            );
           }}
         >
           {THEME_CARDS.map((card) => {
@@ -85,6 +93,7 @@ export function OnboardingLook() {
                     <i style={{ background: colors.messageAction }} />
                   </span>
                 </span>
+                <RadioPrimitive.Indicator className="mob-ring" />
                 <span className="mob-tile-name">{card.label}</span>
               </RadioPrimitive.Root>
             );
@@ -93,14 +102,17 @@ export function OnboardingLook() {
       </LookField>
       <LookField label={gt`Typeface`}>
         <RadioGroup
+          ref={fontsRef}
           aria-label={gt`Typeface`}
           data-mob-tiles="font"
           value={font}
           onValueChange={(value) => {
             const picked = fonts.find((id) => id === value);
             if (picked === undefined) return;
-            applyMatterUiFont(document.documentElement, picked);
-            setFont(picked);
+            changeLook(fontsRef.current, () => {
+              applyMatterUiFont(document.documentElement, picked);
+              setFont(picked);
+            });
           }}
         >
           {fonts.map((id) => {
@@ -111,6 +123,7 @@ export function OnboardingLook() {
                 <span className="mob-letters" style={{ fontFamily: definition.stack }} aria-hidden>
                   {FONT_SAMPLE}
                 </span>
+                <RadioPrimitive.Indicator className="mob-ring" />
                 <span className="mob-tile-name">{name}</span>
               </RadioPrimitive.Root>
             );

@@ -5,6 +5,7 @@ import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 
+import { observeResize } from "../../lib/observeResize";
 import { MatterBotAvatar } from "../bots/matter/MatterBotAvatar";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProjectMonogram } from "../ProjectMonogram";
@@ -36,6 +37,27 @@ const PREVIEW_BOTS: ReadonlyArray<{
   { id: "preview-ada", name: "Ada", avatar: { kind: "mascot", shape: 1, color: "violet" } },
   { id: "preview-otto", name: "Otto", avatar: { kind: "mascot", shape: 4, color: "orange" } },
 ];
+
+/** The width the preview is drawn at, before it is scaled into the stage. */
+const DRAWN_WIDTH = 880;
+
+/** Gives the preview the window's own shape, so it can grow into it, and the scale that fits. */
+function fitPreview(screen: HTMLElement | null) {
+  if (screen === null) return;
+  const fit = () => {
+    const shape = window.innerHeight / window.innerWidth;
+    const height = Math.min(660, Math.max(540, DRAWN_WIDTH * shape));
+    const scale = Math.min(
+      1.1,
+      (screen.clientWidth - 72) / DRAWN_WIDTH,
+      (screen.clientHeight - 112) / height,
+    );
+    screen.style.setProperty("--mob-h", `${height}px`);
+    screen.style.setProperty("--mob-fit", String(Math.max(0.3, scale)));
+  };
+  fit();
+  return observeResize(screen, fit);
+}
 
 /**
  * A still of the app beside the setup steps. It reads the app's own theme and font tokens and the
@@ -91,7 +113,7 @@ export function OnboardingPreview({
       role="img"
       aria-label={gt`Preview of Matter with example chats. It follows your choices.`}
     >
-      <div className="mob-screen" inert>
+      <div ref={fitPreview} className="mob-screen" inert>
         <div className="mob-island" data-on={island || undefined}>
           <span className="mob-island-dot" />
           <span>
@@ -133,35 +155,37 @@ export function OnboardingPreview({
               </span>
             </div>
             <div className="mob-bots" data-on={bots || undefined}>
-              <div>
-                <p className="mts-sec mlf-sec">
-                  <T>Bots</T>
-                </p>
-                {PREVIEW_BOTS.map((bot) => (
-                  <div key={bot.id} className="mob-bot">
-                    <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={22} still />
-                    <span>{bot.name}</span>
-                  </div>
-                ))}
-              </div>
+              <p className="mts-sec mlf-sec">
+                <T>Bots</T>
+              </p>
+              {PREVIEW_BOTS.map((bot) => (
+                <div key={bot.id} className="mob-bot">
+                  <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={22} still />
+                  <span>{bot.name}</span>
+                </div>
+              ))}
             </div>
-            <p className="mts-sec mlf-sec" data-kind="needs">
-              <T>Needs you</T>
-            </p>
-            {row(1, gt`Add search to orders`, gt`Needs you`, "needs")}
-            <p className="mts-sec mlf-sec">
-              <T>Active</T>
-            </p>
-            {row(2, gt`Speed up the test run`, gt`Working`, "running")}
-            <p className="mts-sec mlf-sec">
-              <T>Today</T>
-            </p>
-            {row(0, gt`Fix the checkout total`, gt`2m`, "open")}
-            {row(1, gt`Rewrite the setup guide`, gt`3h`)}
+            <div className="mob-rows">
+              <p className="mts-sec mlf-sec" data-kind="needs">
+                <T>Needs you</T>
+              </p>
+              {row(1, gt`Add search to orders`, gt`Needs you`, "needs")}
+              <p className="mts-sec mlf-sec">
+                <T>Active</T>
+              </p>
+              {row(2, gt`Speed up the test run`, gt`Working`, "running")}
+              <p className="mts-sec mlf-sec">
+                <T>Today</T>
+              </p>
+              {row(0, gt`Fix the checkout total`, gt`2m`, "open")}
+              {row(1, gt`Rewrite the setup guide`, gt`3h`)}
+            </div>
           </div>
           <div className="mob-page">
             <p className="mob-page-title">
-              <span>{projectAt(0).name}</span>
+              <span key={projectAt(0).name} className="mob-new">
+                {projectAt(0).name}
+              </span>
               <span>
                 <T>Fix the checkout total</T>
               </span>
@@ -243,7 +267,7 @@ function PreviewRow({
   return (
     <div className="mts-row mlf-row mob-row" data-active={tone === "open" || undefined}>
       <span className="mts-l1">
-        <span className="mts-pi">
+        <span key={project.name} className="mts-pi mob-new">
           <ProjectMonogram
             text={project.name.slice(0, 1).toUpperCase()}
             color={project.color}
@@ -262,7 +286,9 @@ function PreviewRow({
             iconClassName="size-3"
           />
         </span>
-        <span className="mts-proj">{project.name}</span>
+        <span key={project.name} className="mts-proj mob-new">
+          {project.name}
+        </span>
         <span className="mob-status" data-tone={tone}>
           {status}
         </span>

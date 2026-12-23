@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { MatterOnboarding } from "../components/onboarding/MatterOnboarding.matter";
+import { openFromPreview } from "../components/onboarding/onboardingMotion.matter";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import {
@@ -75,7 +76,17 @@ function WelcomeRouteView() {
   };
   // A shortcut into one part of setup keeps the single page: a project import, or one agent.
   if (!reviewProjects && setupInstanceId === undefined) {
-    return <MatterOnboarding key={environmentId} environmentId={environmentId} onDone={onDone} />;
+    return (
+      <MatterOnboarding
+        key={environmentId}
+        environmentId={environmentId}
+        onDone={async (projectRef) => {
+          const showApp = openFromPreview();
+          await onDone(projectRef);
+          showApp();
+        }}
+      />
+    );
   }
   return (
     <WelcomePage

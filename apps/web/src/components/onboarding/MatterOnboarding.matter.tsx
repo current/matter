@@ -20,6 +20,7 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { OnboardingExtras, useOnboardingExtras } from "./OnboardingExtras.matter";
 import { OnboardingLook } from "./OnboardingLook.matter";
 import { OnboardingPreview } from "./OnboardingPreview.matter";
+import { OnboardingScene } from "./onboardingMotion.matter";
 import { OpenFolderRow, T3CodeImportCard } from "./OnboardingProjects.matter";
 import {
   AgentsSection,
@@ -50,8 +51,8 @@ export function MatterOnboarding({
   // Read once: finishing sets it, and the labels must not change on the way out.
   const [reopened] = useState(completedAt !== null);
   const [step, setStep] = useState<Step>("agents");
-  const [direction, setDirection] = useState<"forward" | "back" | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [scene] = useState(() => new OnboardingScene());
+  const stackRef = useRef<HTMLDivElement | null>(null);
   const [addedProject, setAddedProject] = useState<ScopedProjectRef | null>(null);
   const [t3Choice, setT3Choice] = useState<"copy" | "fresh" | null>(null);
   const t3Offer = t3CodeImportOffer();
@@ -84,15 +85,12 @@ export function MatterOnboarding({
   const index = STEPS.indexOf(step);
   const go = (next: Step) => {
     if (next === step) return;
-    flushSync(() => {
-      setDirection(STEPS.indexOf(next) > index ? "forward" : "back");
-      setStep(next);
+    const panel = stackRef.current?.querySelector<HTMLElement>(`[data-step="${next}"]`);
+    scene.change(() => {
+      panel?.scrollTo({ top: 0 });
+      flushSync(() => setStep(next));
     });
-    const scroller = scrollRef.current;
-    scroller?.scrollTo({ top: 0 });
-    scroller
-      ?.querySelector<HTMLElement>(`[data-step="${next}"] h1`)
-      ?.focus({ preventScroll: true });
+    panel?.querySelector("h1")?.focus({ preventScroll: true });
   };
   const previous = STEPS[index - 1];
   const next = STEPS[index + 1];
@@ -105,21 +103,22 @@ export function MatterOnboarding({
   // Several accounts of one agent share its name.
   const readyNames = [...new Set(readyAgents.map((provider) => agentName(provider)))];
   const readyList = new Intl.ListFormat(locale, { type: "conjunction" }).format(readyNames);
-  const finishLabel = isImporting
-    ? gt`Importing…`
-    : newCount > 0
-      ? gt`${plural(
-          { count: newCount },
-          {
-            one: part`Import ${{ count: newCount }} project and open`,
-            other: part`Import ${{ count: newCount }} projects and open`,
-          },
-        )}`
-      : selected.length > 0
-        ? gt`Import threads and open`
-        : reopened
-          ? gt`Done`
-          : gt`Open Matter`;
+  const finishLabel =
+    isImporting && selected.length > 0
+      ? gt`Importing…`
+      : newCount > 0
+        ? gt`${plural(
+            { count: newCount },
+            {
+              one: part`Import ${{ count: newCount }} project and open`,
+              other: part`Import ${{ count: newCount }} projects and open`,
+            },
+          )}`
+        : selected.length > 0
+          ? gt`Import threads and open`
+          : reopened
+            ? gt`Done`
+            : gt`Open Matter`;
 
   return (
     <SidebarInset
@@ -130,7 +129,7 @@ export function MatterOnboarding({
     >
       {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
       {isElectron ? <WorkspacePageHeader electron /> : null}
-      <div className="mob" data-step={step}>
+      <div ref={scene.attach} className="mob" data-step={step}>
         <div className="mob-column">
           <div className="mob-top">
             <nav aria-label={gt`Setup steps`}>
@@ -142,7 +141,8 @@ export function MatterOnboarding({
                   disabled={isImporting}
                   onClick={() => go(id)}
                 >
-                  {stepNames[id]}
+                  {id === step ? <i className="mob-pill" /> : null}
+                  <span>{stepNames[id]}</span>
                 </button>
               ))}
             </nav>
@@ -154,7 +154,8 @@ export function MatterOnboarding({
               {reopened ? gt`Close` : gt`Skip setup`}
             </InlineButton>
           </div>
-          <div ref={scrollRef} className="mob-scroll" data-direction={direction ?? undefined}>
+          <div ref={stackRef} className="mob-stack">
+            <div className="mob-plates" aria-hidden />
             {/* Every step stays mounted: leaving Agents would stop an install or a sign-in. */}
             <StepPanel id="agents" current={step}>
               <AgentsSection
@@ -196,7 +197,11 @@ export function MatterOnboarding({
               lead={gt`A project is a folder your agents work in. Its chats stay together.`}
             >
               {t3Offer === null ? null : (
-                <T3CodeImportCard offer={t3Offer} choice={t3Choice} onChoose={setT3Choice} />
+                <T3CodeImportCard
+                  offer={t3Offer}
+                  choice={t3Choice}
+                  onChoose={(choice) => scene.change(() => flushSync(() => setT3Choice(choice)))}
+                />
               )}
               <div className="mob-group mob-sources">
                 <OpenFolderRow
@@ -239,13 +244,15 @@ export function MatterOnboarding({
             </StepPanel>
           </div>
           <div className="mob-foot">
-            {previous === undefined ? (
-              <span />
-            ) : (
-              <Button variant="outline" disabled={isImporting} onClick={() => go(previous)}>
+            <div className="mob-back" data-on={previous !== undefined || undefined}>
+              <Button
+                variant="outline"
+                disabled={isImporting}
+                onClick={() => go(previous ?? "agents")}
+              >
                 <T context="verb, goes to the previous step">Back</T>
               </Button>
-            )}
+            </div>
             {next === undefined ? (
               <Button disabled={isImporting} onClick={welcomeImport.start}>
                 {finishLabel}
@@ -268,6 +275,7 @@ export function MatterOnboarding({
           suggestions={extras.suggestions.on}
           island={extras.island?.on ?? false}
         />
+        <T3Wordmark aria-hidden className="mob-flyer" />
       </div>
     </SidebarInset>
   );
@@ -288,7 +296,12 @@ function StepPanel({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="mob-step" data-step={id} hidden={id !== current}>
+    <div
+      className="mob-step"
+      data-step={id}
+      data-current={id === current || undefined}
+      inert={id !== current}
+    >
       {title === undefined ? null : <h1 tabIndex={-1}>{title}</h1>}
       {lead === undefined ? null : <p className="mob-lead">{lead}</p>}
       {children}

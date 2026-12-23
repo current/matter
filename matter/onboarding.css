@@ -7,6 +7,7 @@
   --mob-ink-2: var(--mla-ink-2, var(--muted-foreground));
   --mob-line: var(--mla-line, var(--border));
   --mob-pad: 40px;
+  position: relative;
   display: grid;
   min-height: 0;
   flex: 1;
@@ -46,6 +47,7 @@
 }
 
 .mob-top nav button {
+  position: relative;
   height: 26px;
   padding: 0 9px;
   border-radius: 7px;
@@ -58,8 +60,19 @@
 }
 
 .mob-top nav button[aria-current] {
-  background: var(--mk-fill);
   color: var(--mob-ink);
+}
+
+.mob-top nav span {
+  position: relative;
+}
+
+.mob-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--mk-fill);
+  transform-origin: 0 0;
 }
 
 .mob-top nav button:focus-visible {
@@ -76,15 +89,34 @@
 
 /* ---------- Step ---------- */
 
-.mob-scroll {
+.mob-back {
+  opacity: 0;
+  transition: opacity 160ms var(--mk-ease);
+  visibility: hidden;
+}
+
+.mob-back[data-on] {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Every step lies in one place, so two can cross-fade and each one's places can be read. */
+.mob-stack {
+  position: relative;
   min-height: 0;
   flex: 1;
-  overflow-y: auto;
-  padding: 0 var(--mob-pad);
 }
 
 .mob-step {
-  padding: clamp(32px, 9vh, 88px) 0 24px;
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: clamp(32px, 9vh, 88px) var(--mob-pad) 24px;
+  visibility: hidden;
+}
+
+.mob-step[data-current] {
+  visibility: visible;
 }
 
 @media (max-height: 760px) {
@@ -93,8 +125,26 @@
   }
 }
 
-.mob-step[hidden] {
-  display: none;
+/* The cards' surfaces while they travel between steps; their contents ride above. */
+.mob-plates {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.mob-plates i {
+  position: absolute;
+  border-radius: 12px;
+  background: var(--mla-card, var(--card));
+  box-shadow:
+    0 0 0 0.5px var(--mla-card-line, var(--border)),
+    var(--mla-card-shadow, 0 0 transparent);
+  transform-origin: 0 0;
+}
+
+.mob [data-mob-flying][data-mob-flying] {
+  background: transparent;
+  box-shadow: none;
 }
 
 .mob-step h1 {
@@ -132,23 +182,41 @@
   font-size: 12px;
 }
 
-@keyframes mob-step-in {
+/* The mark on its way between the headline and the preview's title. */
+.mob-flyer {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.mob[data-mob-mark] .mob-flyer {
+  visibility: visible;
+}
+
+.mob[data-mob-mark] .mob-mark {
+  visibility: hidden;
+}
+
+/* The preview has its own mark on Agents too: it fades as one leaves for it, and once one is home. */
+.mob[data-step="agents"]:not([data-mob-mark]) .mob-window .mfs-logo,
+.mob[data-mob-mark="out"] .mob-window .mfs-logo {
+  transition: opacity 160ms var(--mk-ease);
+}
+
+.mob[data-mob-mark] .mob-window .mfs-logo {
+  opacity: 0;
+}
+
+@keyframes mob-new {
   from {
     opacity: 0;
-    transform: translateX(var(--mob-from));
   }
 }
 
-.mob-scroll[data-direction] {
-  --mob-from: 8px;
-}
-
-.mob-scroll[data-direction="back"] {
-  --mob-from: -8px;
-}
-
-.mob-scroll[data-direction] > .mob-step {
-  animation: mob-step-in 220ms var(--mk-ease);
+.mob-new {
+  animation: mob-new 240ms var(--mk-ease);
 }
 
 /* ---------- Groups: one raised card, rows on hairlines ---------- */
@@ -324,6 +392,7 @@
 }
 
 .mob-tile {
+  position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -392,15 +461,41 @@
   color: var(--mob-ink);
 }
 
-.mob-tile[data-checked] > :first-child {
+.mob-ring {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 100%;
+  height: 62px;
+  border-radius: 9px;
   box-shadow:
     0 0 0 2px var(--background),
     0 0 0 4px var(--mk-accent);
+  pointer-events: none;
+}
+
+.mob-letters + .mob-ring {
+  height: 52px;
+}
+
+/* Base UI keeps the last tile's ring until its fade ends; here one ring travels. */
+.mob-tile[data-unchecked] > .mob-ring {
+  display: none;
 }
 
 .mob-tile:focus-visible > :first-child {
   outline: 2px solid var(--ring);
   outline-offset: 5px;
+}
+
+/* A new theme or typeface fades in over the old one; the page under the fade takes clicks. */
+html[data-mob-blend]::view-transition {
+  pointer-events: none;
+}
+
+html[data-mob-blend]::view-transition-old(root),
+html[data-mob-blend]::view-transition-new(root) {
+  animation-duration: 220ms;
 }
 
 /* ---------- Extras ---------- */
@@ -449,20 +544,25 @@
   background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
+/* Each step frames the preview its own way; the scene carries it from one to the next. */
 .mob-screen {
   position: relative;
-  display: grid;
   min-width: 0;
-  align-items: center;
-  padding: 56px 0 40px 40px;
+  container-type: size;
   user-select: none;
 }
 
 .mob-window {
-  position: relative;
+  --mob-w: 880px;
+  --mob-s: var(--mob-fit);
+  --mob-x: calc(50cqw - var(--mob-w) * var(--mob-s) / 2);
+  --mob-y: calc(50cqh - var(--mob-h) * var(--mob-s) / 2);
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
-  width: max(660px, calc(100% - 40px));
-  height: min(600px, 100%);
+  width: var(--mob-w);
+  height: var(--mob-h);
   overflow: hidden;
   grid-template-columns: 224px minmax(0, 1fr);
   border-radius: 14px;
@@ -472,6 +572,20 @@
     0 24px 60px -24px rgb(0 0 0 / 34%),
     0 4px 14px rgb(0 0 0 / 6%);
   color: var(--foreground);
+  scale: var(--mob-s);
+  transform-origin: 0 0;
+  translate: var(--mob-x) var(--mob-y);
+}
+
+/* Projects: up close on the sidebar, where they will be. */
+.mob[data-step="projects"] .mob-window {
+  --mob-s: calc(var(--mob-fit) * 1.55);
+  --mob-x: 48px;
+}
+
+/* Extras: room at the top for the Island. */
+.mob[data-step="extras"] .mob-window {
+  --mob-y: calc(50cqh - var(--mob-h) * var(--mob-s) / 2 + 14px);
 }
 
 /* A shadow can't lift a dark window off a dark stage, so its edges do. */
@@ -520,10 +634,8 @@
 .mob-agent,
 .mob-model svg {
   filter: grayscale(1);
-  opacity: 0.55;
-  transition:
-    filter 260ms var(--mk-ease),
-    opacity 260ms var(--mk-ease);
+  opacity: 0.45;
+  transition: opacity 260ms var(--mk-ease);
 }
 
 .mob-agent[data-ready],
@@ -550,23 +662,24 @@
   color: var(--mlf-running-ink);
 }
 
+/* The bots' place opens as the rows under it glide down by its height. */
 .mob-bots {
-  display: grid;
-  grid-template-rows: 0fr;
+  height: 0;
   opacity: 0;
-  transition:
-    grid-template-rows 260ms var(--mk-ease),
-    opacity 260ms var(--mk-ease);
+  transition: opacity 160ms var(--mk-ease);
 }
 
 .mob-bots[data-on] {
-  grid-template-rows: 1fr;
   opacity: 1;
+  transition-delay: 120ms;
 }
 
-.mob-bots > div {
-  min-height: 0;
-  overflow: hidden;
+.mob-rows {
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mob-bots[data-on] + .mob-rows {
+  transform: translateY(92px);
 }
 
 .mob-bot {
@@ -788,15 +901,10 @@
     display: none;
   }
 
-  .mob-screen {
-    align-items: start;
-    padding: 28px 0 0 24px;
-  }
-
-  .mob-window {
-    width: 760px;
-    height: 520px;
-    zoom: 0.62;
+  .mob .mob-window.mob-window {
+    --mob-s: 0.62;
+    --mob-x: 24px;
+    --mob-y: 28px;
   }
 
   .mob-top {
@@ -830,13 +938,42 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mob-scroll[data-direction] {
-    --mob-from: 0;
-  }
+/* ---------- Opening the app: the preview grows into it (openFromPreview) ---------- */
 
+[data-mob-leaving] {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: clip;
+}
+
+[data-mob-leaving] :is([data-slot="sidebar-inset"][data-mob-page], .mob-stage, .mob-screen) {
+  overflow: visible;
+}
+
+[data-mob-leaving] .mob-stage {
+  z-index: 2;
+}
+
+[data-mob-opening] {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 14px;
+  opacity: 0;
+  transform-origin: 0 0;
+}
+
+[data-mob-opening="shown"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
   .mob-island,
-  .mob-bots {
+  .mob-bots,
+  .mob-rows,
+  .mob-new {
+    animation: none;
     transition-duration: 1ms;
   }
 }
