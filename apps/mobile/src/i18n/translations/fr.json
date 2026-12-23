@@ -12257,7 +12257,7 @@
   "2ba0f280f63fb82d": ["Rechercher des modèles ", ["provider"]],
   "37f9b68c26ad0411": ["Référence de la clé d’API ", ["provider"]],
   "3f8f50ccfe32de0f": "Clé enregistrée · saisissez-en une nouvelle pour la remplacer",
-  "b42f1e77c4462130": "Toutes les personnes qui l’utilisent pour la dictée perdront l’accès.",
+  "2650a22e2cce2b8d": "Toutes les personnes qui l’utilisent pour la dictée, la lecture à voix haute ou le mode vocal perdront l’accès.",
   "ecfde332cd778baf": "Supprimer la clé",
   "a2f4d7c36423bbe5": "Aucun modèle de transcription ne correspond.",
   "13ae98076a9970ef": ["Supprimer ", ["route"], " ?"],
@@ -14039,6 +14039,7 @@
   "929573e3cfc82ae9": "Un seul modèle peut être téléchargé ou modifié à la fois. Attendez la fin de l’opération en cours, puis réessayez.",
   "d36051f565e7adbe": "Impossible de télécharger le modèle. Vérifiez la connexion et l’espace disque de l’environnement.",
   "0a75e07822f0a9dc": "Impossible de modifier le modèle. Réessayez.",
+  "ed163e340497f064": "Voix de Matter",
   "60558c23fb38674e": [
     ["environment"],
     " n’a pas de clé d’API ",
@@ -14052,12 +14053,12 @@
     ". Demandez à un administrateur de cet environnement d’en ajouter une."
   ],
   "06b1ecea7b15828d": ["Lire les réponses à voix haute avec ", ["name"], " ?"],
-  "df21c22cb39ef294": [
-    "Les réponses que vous lisez sont envoyées à ",
+  "39e4065e95909e73": [
+    "Les réponses que vous écoutez sont envoyées à ",
     ["company"],
     " via ",
     ["environment"],
-    ", qui facture sa clé d’API. La clé est partagée avec la dictée."
+    ", qui facture sa clé API. La clé est partagée avec la dictée et le mode vocal."
   ],
   "2c4482a559531ded": "Impossible de supprimer la clé d’API.",
   "086ef2384b10a2f5": "Les fournisseurs hébergés reçoivent le texte via l’environnement sélectionné, utilisent la facturation d’API et partagent leurs clés avec la dictée. Un modèle local s’exécute sur cet environnement. La lecture s’arrête lorsque vous quittez le fil.",
@@ -14092,12 +14093,12 @@
   "c15ce71d3ff93003": "Impossible d’enregistrer la clé d’API.",
   "0f1e41a02b11074e": "Supprimer la clé d’API partagée",
   "822380c2ff0a8309": ["Supprimer la clé ", ["company"], " ?"],
-  "2f23198e53411826": [
+  "da7c3e88f3089aea": [
     "Toutes les personnes qui utilisent ",
     ["company"],
-    " pour la dictée ou la lecture à voix haute sur ",
+    " sur ",
     ["environment"],
-    " perdront l’accès."
+    " pour la dictée, la lecture à voix haute ou le mode vocal perdront l’accès."
   ],
   "3676d2dcea905d5c": "Sur un environnement",
   "b41f90384de12038": ["Cloud via ", ["environment"]],
@@ -18146,15 +18147,15 @@
     ["machine"],
     " pour écouter les voix."
   ],
-  "ae818fadd19aec59": [
-    "Le mode vocal parle avec cette voix sur ",
+  "6116f3dd0306ecaa": [
+    "Le mode vocal et la lecture à voix haute avec ElevenLabs utilisent cette voix sur ",
     ["machine"],
-    " et sur tous les appareils qui l’utilisent. Choisir une autre voix remplace la voix personnalisée définie là-bas."
+    " et sur chaque appareil qui l’utilise. Choisir une autre voix remplace la voix personnalisée définie là-bas."
   ],
-  "3097d20c0342858e": [
-    "Le mode vocal parle avec cette voix sur ",
+  "1c80e6b4781d0527": [
+    "Le mode vocal et la lecture à voix haute avec ElevenLabs utilisent cette voix sur ",
     ["machine"],
-    " et sur tous les appareils qui l’utilisent."
+    " et sur chaque appareil qui l’utilise."
   ],
   "e3d2f343cef41e14": "Voix personnalisée",
   "884ebd91499df1c4": "Choisit cette voix et lit un extrait.",

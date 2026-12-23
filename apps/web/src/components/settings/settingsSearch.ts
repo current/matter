@@ -446,21 +446,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("talk to general assistant primary bot global voice mode")],
   },
   {
-    id: "matter-voice-assistant",
-    title: msg("Voice Assistant & Voice Mode"),
-    to: "/settings/voice",
-    targetId: "matter-voice-assistant",
-    searchTerms: [
-      msg(
-        "voice mode hands free road trip driving assistant tts speech spoken briefings barge in smart routing",
-      ),
-    ],
-  },
-  {
     id: "matter-voice-hands-free",
-    title: msg("Hands-Free Voice Mode"),
+    title: msg("Voice Mode"),
     to: "/settings/voice",
-    searchTerms: [msg("open voice mode conversational co-pilot barge in")],
+    searchTerms: [
+      msg("voice assistant hands free talk speak conversation call driving set up open voice mode"),
+    ],
   },
   {
     id: "matter-voice-orb-style",
@@ -484,7 +475,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-tts-provider",
-    title: msg("Spoken voice (TTS)"),
+    title: msg("Speech engine"),
     to: "/settings/voice",
     searchTerms: [
       msg("tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker"),
@@ -499,10 +490,11 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-elevenlabs-voice",
-    targetId: "matter-voice-tts-provider",
-    title: msg("ElevenLabs voice"),
+    title: msg("Matter’s voice"),
     to: "/settings/voice",
-    searchTerms: [msg("elevenlabs voice library preset custom voice id")],
+    searchTerms: [
+      msg("elevenlabs voice speaker sound voice library preset custom voice id read aloud"),
+    ],
   },
   {
     id: "matter-voice-elevenlabs-stability",
@@ -541,19 +533,25 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-elevenlabs-key",
-    title: msg("ElevenLabs API key"),
+    title: msg("ElevenLabs key"),
     to: "/settings/voice",
     searchTerms: [msg("elevenlabs key secret api token voice")],
   },
   {
     id: "matter-voice-deepgram-key",
-    title: msg("Deepgram API key"),
+    title: msg("Deepgram key"),
     to: "/settings/voice",
     searchTerms: [msg("deepgram key secret api token flux nova voice")],
   },
   {
+    id: "matter-voice-openrouter-key",
+    title: msg("OpenRouter key"),
+    to: "/settings/voice",
+    searchTerms: [msg("openrouter key secret api token voice mode model")],
+  },
+  {
     id: "matter-voice-sound-cues",
-    title: msg("Voice & dictation sound cues"),
+    title: msg("Voice and dictation sounds"),
     to: "/settings/voice",
     searchTerms: [msg("audio cues dictation sound voice mode")],
   },
@@ -578,27 +576,27 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-barge-in",
-    title: msg("Interrupt on speech (barge-in)"),
+    title: msg("Interrupt by speaking"),
     to: "/settings/voice",
     searchTerms: [msg("barge in interrupt stop speaking voice mode")],
   },
   {
     id: "matter-voice-proactive-briefings",
-    title: msg("Proactive spoken briefings"),
+    title: msg("Speak updates about your chats"),
     to: "/settings/voice",
     searchTerms: [msg("spoken updates briefings voice mode")],
   },
   {
     id: "matter-voice-announce-approvals",
     targetId: "matter-voice-proactive-briefings",
-    title: msg("Announce approvals & questions"),
+    title: msg("Announce approvals and questions"),
     to: "/settings/voice",
     searchTerms: [msg("spoken updates tool approval agent questions voice mode")],
   },
   {
     id: "matter-voice-announce-completions",
     targetId: "matter-voice-proactive-briefings",
-    title: msg("Announce thread completions & errors"),
+    title: msg("Announce finished and failed chats"),
     to: "/settings/voice",
     searchTerms: [msg("spoken updates completed failed threads voice mode")],
   },

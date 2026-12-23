@@ -13,11 +13,13 @@ import {
   speechModelDownloadErrorDetail,
 } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { startingReadAloudVoice } from "@t3tools/client-runtime/matter/read-aloud-voice";
 import {
   CloudSpeechSynthesisProvider,
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   CLOUD_SPEECH_PROVIDER_NAMES,
+  MATTER_READ_ALOUD_VOICE,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
   type EnvironmentId,
@@ -665,7 +667,10 @@ export function ReadAloudSettingsSection() {
       ? systemVoices.map((voice) => ({ id: voice.voiceURI, name: voice.name }))
       : (modelEntry?.voices ?? []).map((voice) => ({
           id: voice,
-          name: modelEntry?.voiceNames?.[voice] ?? voice,
+          name:
+            voice === MATTER_READ_ALOUD_VOICE
+              ? gt`Matter’s voice`
+              : (modelEntry?.voiceNames?.[voice] ?? voice),
         }));
   const source = remote ? `${settings.provider}:${settings.environmentId}` : settings.provider;
   const cloudProvider =
@@ -873,7 +878,7 @@ export function ReadAloudSettingsSection() {
               provider: pendingCloud.provider,
               environmentId: pendingCloud.environmentId,
               model: "",
-              voice: "",
+              voice: startingReadAloudVoice(pendingCloud.provider, pendingEnvironment.serverConfig),
             })
           }
           close={() => {
@@ -906,7 +911,14 @@ export function ReadAloudSettingsSection() {
                     items={catalog.models}
                     value={model}
                     onChange={(next) => {
-                      if (next && next !== model) change({ model: next, voice: "" });
+                      if (next && next !== model)
+                        change({
+                          model: next,
+                          voice: startingReadAloudVoice(
+                            cloudProvider,
+                            selectedEnvironment?.serverConfig,
+                          ),
+                        });
                     }}
                     label={gt`Read-aloud model`}
                     placeholder={gt`Search speech models`}

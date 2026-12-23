@@ -322,6 +322,7 @@ export const make = Effect.gen(function* () {
       linkFence: true,
       linkThreadStream: true,
       linkRequestReports: true,
+      matterSharedVoice: true,
       linkClientPairing: true,
       linkPairingForLink: true,
       threadImport: true,

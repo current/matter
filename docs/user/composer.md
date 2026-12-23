@@ -127,7 +127,8 @@ reply to continue reading from it. You can also select text in a reply and choos
 here**.
 
 System voices run on your device. Grok TTS, OpenRouter, and ElevenLabs send the reply text
-through your selected environment and use API billing. They share the API keys saved for dictation. Choose a model and
+through your selected environment and use API billing. They share the API keys saved for dictation
+and Voice Mode. On ElevenLabs, read aloud starts with Matter's voice, the one Voice Mode uses. Choose a model and
 voice, then use the preview to try it. For OpenRouter, you can choose **Sign in with OpenRouter**
 instead of pasting a key: OpenRouter creates a key for your environment after you approve it. If
 your environment isn't reachable over HTTPS or on this computer, OpenRouter shows a code to paste

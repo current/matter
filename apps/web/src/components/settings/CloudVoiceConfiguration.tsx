@@ -345,7 +345,7 @@ export function CloudVoiceConfiguration({
           </DialogTitle>
           <DialogDescription>
             {remove
-              ? gt`Everyone using ${{ name }} for dictation on ${{ environment: environment.label }} will lose access.`
+              ? gt`Everyone using ${{ name }} for dictation, read aloud or Voice Mode on ${{ environment: environment.label }} will lose access.`
               : active && !routed
                 ? gt`Anyone with dictation access to ${{ environment: environment.label }} can use this API key.`
                 : cloudSpeechDisclosure(provider, environment.label, messages)}

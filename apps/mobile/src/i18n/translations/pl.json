@@ -13217,7 +13217,7 @@
   "2ba0f280f63fb82d": ["Szukaj modeli ", ["provider"]],
   "37f9b68c26ad0411": ["Nazwa klucza API ", ["provider"]],
   "3f8f50ccfe32de0f": "Zapisany klucz · wprowadź nowy, aby zastąpić",
-  "b42f1e77c4462130": "Wszyscy, którzy używają go do dyktowania, stracą dostęp.",
+  "2650a22e2cce2b8d": "Każdy, kto używa go do dyktowania, czytania na głos lub trybu głosowego, straci dostęp.",
   "ecfde332cd778baf": "Usuń klucz",
   "a2f4d7c36423bbe5": "Żaden model transkrypcji nie pasuje.",
   "13ae98076a9970ef": ["Usunąć ", ["route"], "?"],
@@ -15056,6 +15056,7 @@
   "929573e3cfc82ae9": "Jednocześnie można pobierać lub zmieniać tylko jeden model. Poczekaj na zakończenie bieżącej operacji i spróbuj ponownie.",
   "d36051f565e7adbe": "Nie udało się pobrać modelu. Sprawdź połączenie środowiska i wolne miejsce na dysku.",
   "0a75e07822f0a9dc": "Nie udało się zmienić modelu. Spróbuj ponownie.",
+  "ed163e340497f064": "Głos Matter",
   "60558c23fb38674e": [
     ["environment"],
     " nie ma klucza API ",
@@ -15069,12 +15070,12 @@
     ". Poproś administratora tego środowiska o jego dodanie."
   ],
   "06b1ecea7b15828d": ["Czytać odpowiedzi na głos za pomocą ", ["name"], "?"],
-  "df21c22cb39ef294": [
+  "39e4065e95909e73": [
     "Odtwarzane odpowiedzi są wysyłane do ",
     ["company"],
     " przez ",
     ["environment"],
-    ", które płaci za nie swoim kluczem API. Klucz jest współdzielony z dyktowaniem."
+    ", co obciąża jego klucz API. Klucz jest wspólny z dyktowaniem i trybem głosowym."
   ],
   "2c4482a559531ded": "Nie udało się usunąć klucza API.",
   "086ef2384b10a2f5": "Dostawcy hostowani otrzymują tekst odpowiedzi przez wybrane środowisko, korzystają z rozliczeń API i współdzielą klucze z dyktowaniem. Model lokalny działa w tym środowisku. Odtwarzanie zatrzymuje się po opuszczeniu wątku.",
@@ -15109,12 +15110,12 @@
   "c15ce71d3ff93003": "Nie udało się zapisać klucza API.",
   "0f1e41a02b11074e": "Usuń współdzielony klucz API",
   "822380c2ff0a8309": ["Usunąć klucz ", ["company"], "?"],
-  "2f23198e53411826": [
-    "Wszyscy, którzy używają ",
+  "da7c3e88f3089aea": [
+    "Każdy, kto używa ",
     ["company"],
-    " do dyktowania lub czytania na głos w ",
+    " na ",
     ["environment"],
-    ", stracą dostęp."
+    " do dyktowania, czytania na głos lub trybu głosowego, straci dostęp."
   ],
   "3676d2dcea905d5c": "W środowisku",
   "b41f90384de12038": ["Chmura przez ", ["environment"]],
@@ -19200,15 +19201,15 @@
     ["machine"],
     ", aby posłuchać głosów."
   ],
-  "ae818fadd19aec59": [
-    "Tryb głosowy mówi tym głosem na ",
+  "6116f3dd0306ecaa": [
+    "Tryb głosowy i czytanie na głos przez ElevenLabs mówią tym głosem na ",
     ["machine"],
-    " i każdym urządzeniu, które z niego korzysta. Wybranie innego głosu zastąpi ustawiony tam głos własny."
+    " i na każdym urządzeniu, które z niego korzysta. Wybranie innego głosu zastępuje ustawiony tam własny głos."
   ],
-  "3097d20c0342858e": [
-    "Tryb głosowy mówi tym głosem na ",
+  "1c80e6b4781d0527": [
+    "Tryb głosowy i czytanie na głos przez ElevenLabs mówią tym głosem na ",
     ["machine"],
-    " i każdym urządzeniu, które z niego korzysta."
+    " i na każdym urządzeniu, które z niego korzysta."
   ],
   "e3d2f343cef41e14": "Własny głos",
   "884ebd91499df1c4": "Wybiera ten głos i odtwarza próbkę.",

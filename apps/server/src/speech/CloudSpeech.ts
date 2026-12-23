@@ -7,6 +7,7 @@ import {
   type SpeechSynthesisWord,
 } from "@t3tools/contracts";
 import {
+  MATTER_READ_ALOUD_VOICE,
   CloudSpeechApiKey,
   CloudSpeechError,
   CloudSpeechModel,
@@ -14,7 +15,7 @@ import {
   SettingsSecretValue,
   isSecretReference,
   type SecretReference,
-  type ServerSettingsError,
+  ServerSettingsError,
   type CloudSpeechKeys,
   type CloudSpeechProvider,
   EnvironmentSpeechTranscriptionResult,
@@ -39,6 +40,7 @@ import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { isEncodableFormat, MAX_SYNTHESIS_BYTES, streamingMp3Encoder } from "./synthesisAudio.ts";
+import { SharedElevenLabs } from "../matter/voice/sharedElevenLabs.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { applySpeechAliases, speechRecognitionWords } from "./customWords.ts";
@@ -315,9 +317,12 @@ export const layer = Layer.effect(
     const resolver = yield* SecretResolver.SecretResolver;
     const http = yield* HttpClient.HttpClient;
     const scope = yield* Effect.scope;
-    const credentials = settings.getSettings.pipe(
-      Effect.map((value) => value.cloudSpeechCredentials),
-    );
+    const shared = yield* SharedElevenLabs;
+    const credentials = Effect.gen(function* () {
+      const { cloudSpeechCredentials: saved } = yield* settings.getSettings;
+      const key = saved.elevenlabs || !shared ? null : yield* shared.voiceModeKey;
+      return key ? { ...saved, elevenlabs: key } : saved;
+    });
     const resolveKey = Effect.fn("CloudSpeech.resolveKey")(function* <E>(
       source: SettingsSecretValue | undefined,
       failure: (reason: "missing-key" | "unreadable-key", cause?: unknown) => E,
@@ -425,8 +430,10 @@ export const layer = Layer.effect(
                 .map((model) => ({
                   id: model.model_id,
                   name: model.name || model.model_id,
-                  voices: voiceIds,
-                  voiceNames,
+                  voices: shared ? [MATTER_READ_ALOUD_VOICE, ...voiceIds] : voiceIds,
+                  voiceNames: shared
+                    ? { ...voiceNames, [MATTER_READ_ALOUD_VOICE]: "Matter’s voice" }
+                    : voiceNames,
                 })),
             };
           }
@@ -562,17 +569,21 @@ export const layer = Layer.effect(
         },
         models: loadSynthesisModels("elevenlabs"),
         request: (input) =>
-          Effect.succeed(
-            HttpClientRequest.post(
-              `${ELEVENLABS_API}/v1/text-to-speech/${encodeURIComponent(
-                input.voice || ELEVENLABS_DEFAULT_VOICE,
-              )}/stream/with-timestamps?output_format=mp3_44100_64`,
-            ).pipe(
-              HttpClientRequest.bodyJsonUnsafe({
-                text: input.text,
-                model_id: input.model || ELEVENLABS_DEFAULT_MODEL,
-              }),
-            ),
+          Effect.map(
+            input.voice === MATTER_READ_ALOUD_VOICE
+              ? (shared?.voiceId ?? Effect.succeed(""))
+              : Effect.succeed(input.voice),
+            (voice) =>
+              HttpClientRequest.post(
+                `${ELEVENLABS_API}/v1/text-to-speech/${encodeURIComponent(
+                  voice || ELEVENLABS_DEFAULT_VOICE,
+                )}/stream/with-timestamps?output_format=mp3_44100_64`,
+              ).pipe(
+                HttpClientRequest.bodyJsonUnsafe({
+                  text: input.text,
+                  model_id: input.model || ELEVENLABS_DEFAULT_MODEL,
+                }),
+              ),
           ),
         errorReason: synthesisErrorReason,
         // One JSON object per line; the alignment of a chunk arrives with or before its audio.
@@ -791,6 +802,13 @@ export const layer = Layer.effect(
           [provider]: Redacted.isRedacted(key) ? Redacted.value(key) : (key ?? ""),
         },
       });
+      if (provider === "elevenlabs" && shared)
+        yield* shared.clearVoiceModeKey.pipe(
+          Effect.mapError(
+            (cause) =>
+              new ServerSettingsError({ settingsPath: cause.file, operation: "write-file", cause }),
+          ),
+        );
     });
     const transcribe = Effect.fn("CloudSpeech.transcribe")(
       function* (

@@ -83,6 +83,7 @@ import * as MatterComposerPredictions from "./matter/composerPredictions/MatterC
 import * as MatterDesign from "./matter/design/MatterDesignService.ts";
 import * as MatterDelegationInstructions from "./matter/delegation/MatterDelegationInstructions.ts";
 import * as MatterDelegationQueue from "./matter/delegation/MatterDelegationQueue.ts";
+import * as SharedElevenLabs from "./matter/voice/sharedElevenLabs.ts";
 import * as VoiceTtsService from "./voiceAssistant/VoiceTtsService.ts";
 import { layerMatterAddonsAndBots } from "./bots/botsHttp.ts";
 import * as BotComputer from "./matter/bots/computer/BotComputer.ts";
@@ -1208,7 +1209,12 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   Layer.provide(
     OpenRouterSignIn.layer.pipe(
-      Layer.provideMerge(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
+      Layer.provideMerge(
+        CloudSpeech.layer.pipe(
+          Layer.provide(SharedElevenLabs.layer.pipe(Layer.provide(VoiceTtsService.layer))),
+          Layer.provide(SecretResolver.layer),
+        ),
+      ),
     ),
   ),
   Layer.provide(layerServerSettings),

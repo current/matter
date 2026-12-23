@@ -284,6 +284,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/read-aloud-voice": {
+      "types": "./src/matter/readAloudVoice.ts",
+      "default": "./src/matter/readAloudVoice.ts"
+    },
     "./matter/turn-summary": {
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"

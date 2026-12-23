@@ -340,7 +340,6 @@
   "02c340f8d0bb7649": "Current",
   "02c77a172072fe25": "Public",
   "02cbc2cf1c49a7a2": "Lock",
-  "02d2e23ef7180e8c": "Could not reach the Matter server.",
   "02da35530eecabd3": "Still sending your previous message.",
   "02dca8418710b194": "Regular glass frosts what's behind it; Clear keeps it sharp.",
   "02dfe6c63fd0b8a1": "Add a reason",
@@ -807,6 +806,9 @@
   "07375ea8a17c0de9": "1 line from memory upkeep",
   "07376fb60aafbb40": ["Declined · ", ["path"]],
   "0737f5fb1d1aea45": "Spoken voice",
+  "ab1fabeda0b7f55d": "Set by the speech engine under More Voice Mode settings.",
+  "8793d021a9d9b54b": "Voice Mode and read aloud each have their own key saved. A new key replaces both.",
+  "8639601e5577ff1f": "One key for read aloud, dictation and Voice Mode, kept on this machine.",
   "0739a81c1e02a6b3": "Signed in.",
   "073ad21690501dcf": "Update the desktop app to use snapshots.",
   "0740fa0ebeca2fce": "Still frame",
@@ -2042,6 +2044,8 @@
   "12e0b17270235916": "Open a project to search its files.",
   "12e3af154119250d": "Enter project path (e.g. ~/projects/my-app)",
   "12e3b8a04f515fad": "Announce completions and errors",
+  "8f212fd4e086c50d": "Speech engine",
+  "ea126b163819b72b": "What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key, else your Mac’s own voice.",
   "12e72bb6c7bdd471": "Letter spacing",
   "12ea720683d50ab9": "Cover",
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
@@ -2309,13 +2313,6 @@
   "15702aacc3aa624e": "An archive entry is too large or damaged.",
   "1576bfe35ed8608e": "Choose a Matter bot template ending in .json.",
   "1576ca9943828f5c": "Yes",
-  "157d15b1d1012d1b": [
-    "Everyone using ",
-    ["name"],
-    " for dictation on ",
-    ["environment"],
-    " will lose access."
-  ],
   "157f65eb61ba8724": [
     [
       "count",
@@ -2427,6 +2424,7 @@
   "167b8cebbfe25923": "This workbook contains duplicate stylesheet blocks.",
   "167cf684e9d85641": "It opens as a draft. Nothing runs until you press Send.",
   "1682eaef20f197fe": "Spoken updates",
+  "2788de5923a081be": "Voice Mode tells you when a chat finishes, fails or needs you.",
   "16863ed7a47418bc": "Retry couldn’t start",
   "1692f005d2a22fd0": [
     "The ",
@@ -2602,6 +2600,13 @@
   "17f2ec69966453ad": ["Delete column ", ["column"], "…"],
   "17fa2f20e4ca5c3f": "Some tasks are waiting for disk reads or writes.",
   "1802ae99e5708939": ["Use ", ["name"], " for dictation?"],
+  "49d5035c5baf4022": [
+    "Everyone using ",
+    ["name"],
+    " for dictation, read aloud or Voice Mode on ",
+    ["environment"],
+    " will lose access."
+  ],
   "180302de76128ce4": [
     [
       "status",
@@ -2663,8 +2668,6 @@
   "cdf7da8453321528": "Google",
   "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Browser element, ", ["label"]],
-  "185914dc0e22dbfb": "Immediately stop Matter from speaking when you start talking in Voice Mode.",
-  "66c4714016614907": "Reset interrupt on speech to default",
   "18592efd7024bc8e": [
     "Commit, push & create ",
     [
@@ -3439,6 +3442,8 @@
   "1fa14cc049b3d8bc": ["Could not update ", ["environments"], "."],
   "1fa210e5459dfcd1": "Parked",
   "1fa5e9ce7a3b99b2": ["Custom voice (", ["voiceId"], ")"],
+  "7a2bdf08e78730be": "Hears what you say in Voice Mode.",
+  "f961ad2f4b56bf6a": "Voice Mode stops working until you add another key.",
   "1fa5fc7da32a345d": "Open VSX returned malformed theme details.",
   "1fa6718f54a57470": "Awaiting Input",
   "1fa714c0c7855545": "Your agents run on your computer.",
@@ -4787,7 +4792,6 @@
   "2ba9d34961bf8a86": "Composer: Previous Worktree",
   "2baafdd458681dbe": "Git actions",
   "2bc15e77eb0c700f": "Outdated",
-  "2bc3819674e31891": "Configured",
   "2bc67b34d9688e42": "Done",
   "2bc8def7786c3d46": "Routines",
   "2bccae03f036416f": "Simulator",
@@ -5078,6 +5082,7 @@
   "2e4d899c7a15ee7e": "Bot Slack",
   "2e5bc6ed57b6d15a": "Certificate is expired or not yet valid",
   "2e5bf938a03f6303": "Voice Mode over other apps",
+  "adb2247bc6de0d74": "Where your words go: to the right chat, always to the assistant, or straight into the open chat.",
   "2e6574ee1fa81515": "Save plan to workspace",
   "2e694fc04d46f45a": "Open VSX returned an unreadable response.",
   "2e6b284aee404f34": "The font is unavailable.",
@@ -5554,7 +5559,6 @@
   "322059d6f238fa35": "Signed in, but the token saved below is used while it can be read.",
   "32225698b860a9e7": "Position",
   "322ac4ef68a717f0": "Mixed across selected machines",
-  "322e36ff9e6f80e1": "Toggle Hands-Free Voice Mode",
   "3237699bd13dd4bb": "Stop subagent",
   "323bdbdaf97a473b": "No matching tools",
   "323f1084062c25e2": [
@@ -7429,7 +7433,6 @@
   "404360ffb0eebd36": "Assignments",
   "4043881923cc621c": ["When: ", ["event"]],
   "40444c5493b45927": "The agent needs this sign-in to use the server. You'll finish it in your browser.",
-  "404bb2d5b20ef65e": "Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.",
   "f0ccb9260d270700": "Reset voice sound cues to default",
   "4050e5eae632fe5e": ["There were no cookies to import for ", ["environment"], "."],
   "4051af9bdf152942": "Save icon",
@@ -7600,7 +7603,6 @@
   "41b6d988e2415a3f": "Preview limited to the first 1 MB. Save the file to read it in full.",
   "41b82d9f231f59a1": "Use letters, digits, - and _, starting with a letter: --brand.",
   "41b924ec70b70db7": "Folders",
-  "41bca7e36fa979c3": "Interrupt on speech",
   "41c31c6ea26aba37": "Organize",
   "41c978af6006ea19": "More agents in the ACP Registry",
   "41cbf56aa8822332": "Matter can't read Aside's chats yet. Open Aside once, then check again.",
@@ -7927,7 +7929,6 @@
       }
     ]
   ],
-  "44728f60570f0f1c": "Powers low-latency Deepgram Aura-2 voices and Nova-3 speech recognition on desktop and mobile. Stored locally with owner-only permissions.",
   "44754d9641d0b561": [["title"], ", cloud run"],
   "4480ed17d49271bf": "Replaced",
   "4484635e6409b504": "Could not register relay mobile device:",
@@ -8445,6 +8446,7 @@
   "485fd17cd27650aa": "Stays local",
   "4860e9b88fcd75ec": [["kind"], " token"],
   "486221a3046dd87c": "Speech",
+  "38742c2a3d6c62be": "Speaks in Voice Mode, and reads replies aloud when read aloud uses ElevenLabs.",
   "486501baacfef344": "Send this message to Muse.",
   "486d0cee0fb48dda": "The message is still queued.",
   "4875506ed308b0d1": "Connecting your terminal",
@@ -8523,6 +8525,7 @@
   "48d07cf868d5d835": "Recording interrupted",
   "48d13bc9ce37be5e": "Thread actions",
   "48d5c383998f7a73": "Announce approvals and questions",
+  "72f0107cef6dc6cf": "Sum up a finished or failed chat in a sentence or two, never its code.",
   "48d82f4386068679": "Pull requests in this project start with this method.",
   "48dbf3495c1f4fb6": [
     [
@@ -8770,6 +8773,7 @@
   "4b4347a583a51a97": "Needs you",
   "4b45e056cfaefaf6": "Dismiss from thread",
   "4b472e937725e413": "Proactive spoken briefings",
+  "aa3e111b1fb12d75": "Say what an agent asks or wants to do, so you can answer by voice.",
   "4b4c48806ae15ad2": "Component",
   "4b4cc60fd331faa9": "Enter the code the provider sent to that number.",
   "4b4e3f89847aaaef": [
@@ -9175,7 +9179,6 @@
   "4ebd03db87affb20": ["Choose a folder with at most ", ["count"], " files, including subfolders."],
   "4ec0de91eee41e29": ["Using this machine's agent-device token (", ["signedInAs"], ")."],
   "4ec45d8f95fdcfe2": "Could not copy plan",
-  "4ec869843d9f0315": "Deepgram API key removed.",
   "4ece402ab42212cd": [["seconds"], "s"],
   "4ed1be4d0997cc31": ["Make ", ["name"], " the default"],
   "4ed27bf946e504db": "Set up",
@@ -9190,7 +9193,6 @@
   "4ef14ea53a1ee0ae": "monitor",
   "4ef8c1f4b5da8785": "Take control here",
   "4f02b26b1582d828": ["Remove ", ["server"], " from ", ["name"], "?"],
-  "4f113bb0bc732b3d": "Clear",
   "4f22714726648d59": [
     "Apps like Poke and Claude run in the cloud. They need a public address to reach ",
     ["environment"],
@@ -9576,10 +9578,9 @@
     ]
   ],
   "51dba0dc3fafe4af": "Organize a thread",
-  "51dd6ffe40946c8f": "Spoken voice (TTS)",
   "fb39f045cb2cc4fe": "tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker",
   "3d01d47cfddfe989": "elevenlabs tts turbo flash model voice",
-  "e919f3b966374fc3": "elevenlabs voice library preset custom voice id",
+  "1ade2601e3ae529a": "elevenlabs voice speaker sound voice library preset custom voice id read aloud",
   "51e0f242bd644054": "Expanded video preview",
   "51e79e5becf69bbd": "Amenities",
   "51ea846864fce77a": "Could not change WSL backend",
@@ -10743,6 +10744,7 @@
   ],
   "5bf4e4a7d3901fc7": ["Updating ", ["count"], " providers…"],
   "5bfaa9eb54eeee1a": "Open Voice Mode",
+  "e543a86ed68726d8": "Toggle Voice Mode",
   "5bfbd8914c1139f8": ["Download failed for ", ["version"], ". Click to retry."],
   "5bfd2fec5d870931": "Approving...",
   "5bff70a6466d1937": [
@@ -10847,6 +10849,7 @@
   "5d32a2f2dc3fa825": "Use default",
   "5d33c99fd54012f5": "This document contains invalid repeated content.",
   "5d342cbc0a787874": "ElevenLabs speaker boost",
+  "8a38f645ddd67d89": "Keys",
   "5d381e48fec89417": "Could not check this environment's npm registry. Check the connection and registry settings.",
   "5d389cb6fccc8743": "Increase reading size",
   "5d3d77350b09e739": "Terminal font size",
@@ -10927,6 +10930,10 @@
   "5dcc608130058a91": "You can read this question but not answer it here.",
   "5dcd1920bf4390e5": "Sign in to T3 Connect before deregistering an environment.",
   "5dcd21216184be8a": "Chris (down-to-earth)",
+  "02d7a3239fc28956": ["Change ", ["company"], " key"],
+  "b99f7ee8ea2b84b6": ["Add ", ["company"], " key"],
+  "0339c613be90ed3a": "Paste a new key to replace it",
+  "46c87d388718625b": "Paste your key",
   "5dd232f61ab522d2": "Automatically pull",
   "5ddb7a524b64a923": "Turn diffs are unavailable because this project is not a git repository.",
   "5ddd22b70b76ed3e": "Open in side panel",
@@ -11067,7 +11074,6 @@
   "5f79535897f4d9ba": [["step"], " before agents can place calls."],
   "5f7ad6e14cd8e78b": "Flower",
   "5f81bd52fafe64f3": "Browser storage is unavailable, so the change was not kept.",
-  "5f872adf192cd11d": "ElevenLabs API key",
   "5f8a3e7eb86b1879": "Close search",
   "5f9284ed52ff7256": [
     "It may be an issue rather than a ",
@@ -11166,7 +11172,6 @@
   "6005e860dc0e55ca": "Asleep",
   "600af0916cb5b73a": "Server",
   "6017236e639518e9": [["label"], ": Not ready. ", ["message"]],
-  "601a55a64f9d169c": "Read pending tool approvals and agent questions aloud so you can answer hands-free.",
   "c0724998935c12e4": "Reset announce approvals and questions to default",
   "6024e04e757bf64a": [
     "Protect “",
@@ -12337,24 +12342,6 @@
   "6a2627f2d443b9d1": "Request",
   "6a26df4f54560de3": ["You picked ", ["choice"]],
   "6a2831d3d401ca76": "Top right radius",
-  "6a2aa7285096e11d": [
-    "Replies you play are sent to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " through",
-    " ",
-    {
-      "t": "strong",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    ", which bills its API key. The key is shared with dictation."
-  ],
   "6a2ffa44596f88ca": "Personal",
   "6a30d127ea3fcb8d": ["Copied ", ["name"], " to Documents"],
   "6a328224de0502b9": "default",
@@ -12587,7 +12574,6 @@
   "6c14f01f5493a9d3": ["Use at most ", ["max"], " filters."],
   "6c153c606975ca7d": "Changing assignees needs triage access on this tracker.",
   "6c259b0d84925fb1": "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.",
-  "6c283013f99f7d5a": "ElevenLabs API key removed.",
   "6c2d0fc2a693a5d9": "Composer mode",
   "6c350cb3d31f0b1f": "Could not read environment cloud link state.",
   "6c373bba6ca49e44": "No video received from the device. Reconnect to try again.",
@@ -13283,8 +13269,8 @@
       }
     ]
   ],
-  "71fdbb65c256df9b": "Interrupt on speech (barge-in)",
   "df6508f384452ed3": "barge in interrupt stop speaking voice mode",
+  "428baa4e64a02389": "Speak updates about your chats",
   "8122a40992a66079": "spoken updates briefings voice mode",
   "71febee04a1042bb": "Paused. Turn on Active to resume.",
   "720d140facdddcfa": "Decrease duration",
@@ -14449,7 +14435,6 @@
     ]
   ],
   "7a14fd27fb7d2023": "Workflow",
-  "7a17fe76755b42a0": "Enter new key to replace saved key",
   "7a223883fd320bba": ["Disk I/O waits on ", ["name"]],
   "7a2b539828c691b0": "could not install",
   "7a2d510eac9e4587": "Guest link expired",
@@ -15530,7 +15515,6 @@
   "83ec9f1533017c8b": "Locked by a parent layer",
   "83f1507db48c66df": "resets now",
   "83fbe41c0347da19": "Align top",
-  "84084afc14d9f433": "ElevenLabs API key saved locally.",
   "8417bc38c7691b87": "Connected to your phone",
   "84199764cdbd6a72": "Study coach",
   "841db489c561230e": "Move to right",
@@ -16013,6 +15997,7 @@
   "885c3f0f158e54e3": "System monospace",
   "b0cdbf85fcd405d5": "Reset text size to default",
   "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
+  "ed163e340497f064": "Matter’s voice",
   "8863b8ff85b21afd": "Voice transcription is not available.",
   "8865068d6b188880": "Share file…",
   "88653aa29a96807d": "Turned off in your MCP servers",
@@ -16242,6 +16227,7 @@
   "8a51da6d48b38844": "Cache write",
   "8a52f98a7c002b34": "Line comments are written from the whole change",
   "8a630a7b74af33d2": "Voice Mode",
+  "d3f6311276ed68b8": "Talk with Matter hands-free. It hears when you finish, and you can interrupt it.",
   "72ddf95584eb7f6b": "Global Voice Mode",
   "8a63f26157d11a06": ["Context window ", ["percent"], "% full"],
   "8f9fffc1bb483d73": [["count"], " machines"],
@@ -16455,6 +16441,7 @@
   "8c80d344438840fa": "Yellow",
   "8c85453c08a87672": ["Copy as ", ["format"]],
   "8c8843af6898d5c5": "Speak assistant replies",
+  "a3c1758c24613cd7": "A short sound when dictation or Voice Mode starts and stops.",
   "fd935314719c42cb": "Reset pause before replying to default",
   "8c89dbfbc9cd6138": "Check goal",
   "8c92f29a2b29adb5": "Uncommitted changes",
@@ -17023,7 +17010,6 @@
   "916cac37cfe13e64": "This cannot be undone.",
   "916d94493a523a44": "Cancel editing queued message",
   "916f0018be7d6c9e": "Reply to Claude Cloud",
-  "9175461ca466124c": "voice mode hands free road trip driving assistant tts speech spoken briefings barge in smart routing",
   "9181e0b92158db7d": ["Every ", ["count"], " minutes"],
   "918229b38ab2c831": "Preview tunnel",
   "918479c7d18e76ea": "OpenAI TTS",
@@ -17374,7 +17360,6 @@
   "95379b7aea5e3958": "Manage access",
   "95392c8b9041ca83": "Default voice",
   "953c4ea38392ee7f": "Already installed",
-  "953c8584cc82768e": "Paste ElevenLabs API key",
   "953fecf515dce580": "Decrease the font size",
   "9540ac14fc2ed0ee": "Custom (OpenAI-compatible)",
   "9549028c19657d3b": "Workflow",
@@ -19318,11 +19303,14 @@
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "a4e595301b3341ed": "Microphone",
   "a4ec28193a956093": "Send to a T3 thread",
-  "a4ed8f21157b51a8": "Automatically speak Matter Assistant replies aloud.",
   "63551c2d3ee1665d": "Reset speak assistant replies to default",
   "f960bafdf68b61b9": "Pause before replying",
   "da4e78032b204bb5": "Fast · 1.2 s",
   "8e4909214aa444c8": "Balanced · 1.7 s",
+  "8fae0f1e6ef80c58": "Matter stops speaking when you start talking.",
+  "307c47cd0b64868f": "Reset interrupt by speaking to default",
+  "d7c5b92f59d57f72": "Interrupt by speaking",
+  "29dc31d5a9a33942": "Say the assistant’s answers in Voice Mode out loud.",
   "c9f848e32d9b7711": "Patient · 2.5 s",
   "a4eda188f4f06e36": "Load more pull requests",
   "a4f13dad16d66ee3": "X",
@@ -19762,7 +19750,6 @@
   "a844a27ea5562bea": "Coalescing runs the latest payload once when the window from the first delivery closes. Empty keys run normally.",
   "a84769172b08cbb8": "First ready account",
   "a84968b2e0b44ae9": "Accent",
-  "a84a5b9fc598e500": "In Voice Mode, speak concise updates when threads finish, hit errors, ask questions, or need tool approval.",
   "94784586ee757a91": "Reset proactive spoken briefings to default",
   "a8522353343a1b62": "Forget a linked environment",
   "a853534920366893": ["View at ", ["seller"]],
@@ -19969,7 +19956,6 @@
   "a9c5a29a6061e654": "Page select options",
   "a9c9ac8d192e9ac8": "Connecting video…",
   "a9c9b92f663fa340": "Importing from this browser isn't possible on this platform.",
-  "a9cc74cc339d46f5": "Voice Assistant & Voice Mode",
   "a9d12fc831bed0a8": "Amount",
   "a9d175e987c826db": "Link pull request to thread",
   "a9d4380a5bd24f74": "Speed: update server for this benchmark",
@@ -20114,7 +20100,6 @@
   "aaaf9d1c347e7d96": "Failed to pin thread",
   "aaafb6a4f3355d07": "Split Terminal Horizontally",
   "aab8bd5f084d7e7c": [["terminalLabel"], " line ", ["lineStart"]],
-  "aab8f2f0f6ceb022": "Cleared saved key (using environment variable).",
   "aabc7679b1936396": "Update T3 thread metadata",
   "aabca63ff16b7016": [["count"], " banked · expires in ", ["expires"]],
   "aabd9c9f4b98dfe1": "Fit to width",
@@ -20212,7 +20197,6 @@
     " with dictation access to continue."
   ],
   "abc8f888a85445b0": "Copied as React",
-  "abca20137a26e847": "Announce thread completions & errors",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "91fa19ca3500c238": "appearance theme light dark night system mode",
   "abd263217b93c3fc": "Reveal in Files",
@@ -21985,7 +21969,6 @@
   "baee9cb9a8a0b76c": "iPhone Duo stands",
   "baef74dfde58150f": "Nobody else has access to this repository.",
   "baeff3aad0343559": "Show command",
-  "baf33c8f9c01c4bb": "Could not save ElevenLabs API key.",
   "baf64071cc2e04c5": "Sending a message keeps it here instead.",
   "bb01141792e41958": "Could not load the cited response",
   "bb07d11abf370eed": "Background policy details",
@@ -22174,7 +22157,6 @@
   "bc6f486ec0d07be1": "Bearer token (optional)",
   "bc7298119088f26f": "Obsidian Amber",
   "bc73d7a0c9ccc021": "Fix the expression above to continue editing visually.",
-  "bc7588f4ce025a3f": "Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.",
   "bc79dae3683f1329": "Already in Documents",
   "bc7a91e980bb3f7e": "This environment expects a trusted pairing credential before the app can connect.",
   "bc7f37aa902e403d": "Cannot archive while the provider is active.",
@@ -22368,7 +22350,6 @@
     ["providerName"],
     "."
   ],
-  "be51766b60baa7de": "Summarize completed or failed threads in 1 to 2 spoken sentences without reading raw code.",
   "923283014597ca1b": "Reset announce completions and errors to default",
   "be53fcb88a74fd09": "Edit",
   "297f415036fbc412": "History",
@@ -22472,6 +22453,43 @@
   ],
   "beda20172c27fcda": [["label"], ": Off"],
   "bee4ec4cd3cfddf7": "Updating the key keeps read aloud on.",
+  "d72b53fa9a8b4356": [
+    "Everyone using ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for dictation, read aloud or Voice Mode on",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " ",
+    "will lose access."
+  ],
+  "e9411806e8ea60ba": [
+    "Replies you play are sent to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " through",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ", which bills its API key. The key is shared with dictation and Voice Mode."
+  ],
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
   "beeafdc8aeca7fba": "Review approval",
   "beec6937fad7528a": "Show full message",
@@ -22586,7 +22604,6 @@
     ]
   ],
   "c04fb5fe630921bd": "Only UTF-8 text and images can be opened inside an archive.",
-  "c0515b0212969ae5": "Pick a preset or one of your ElevenLabs voices, browse the Voice Library, or paste a voice ID.",
   "1bd82ea13a3ae431": "Reset ElevenLabs voice to default",
   "c058cbab7f260701": "Close Terminal",
   "c05ccb338ab7c6a5": "Remove worktrees with no commits beyond the default branch.",
@@ -22892,7 +22909,6 @@
   "c3b322e041dd88da": "Create a token",
   "c3b53d05717c10dd": "Source control",
   "c3b9d0afcb711282": "In-memory process samples retained by the server. The server samples only while diagnostics is open, and this resets when the server restarts.",
-  "c3c28d3d785601ea": "Deepgram API key saved locally.",
   "c3c361654e12af03": "What it does and how. It reads this at the start of every run.",
   "c3c3ab27089186ab": ["You chose ", ["choice"]],
   "c3c6e99d979a1d9b": "Review paused routine",
@@ -23009,6 +23025,7 @@
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
+  "68f2833e8f62ec27": "voice assistant hands free talk speak conversation call driving set up open voice mode",
   "c48f2bf0d17a0dce": "Subtle surface",
   "c491de1edb2de01a": "Sign in to T3 Connect to connect this environment.",
   "c493ea5a292e5646": "Review connection",
@@ -23140,7 +23157,6 @@
   "c56b618d212bf018": "Restart and reclaim",
   "c56f3a08b145b57d": "Device hub is ready.",
   "c57000855c418316": "The page is not open in this window's preview.",
-  "c571258f3dad4f3d": "Choose whether voice input routes smartly across chats & Matter Assistant, always asks Matter, or dictates directly.",
   "287b5595ab2c3c4f": "Reset default voice routing to default",
   "c573ccba67602823": "Sign-in needed to list tools",
   "c5748a023751272e": "Sales and support",
@@ -25384,25 +25400,6 @@
   "d709f5b9ca38b7d9": "Sending…",
   "d70c1b3716e8c98f": ["Forward localhost:", ["port"]],
   "d713a16db5371d65": "Body",
-  "d714166664a03cf0": [
-    "Everyone using ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " for dictation or read aloud on",
-    " ",
-    {
-      "t": "strong",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    " ",
-    "will lose access."
-  ],
   "d714369829c86fd6": "Dismiss notification",
   "d714ff16813afa89": "That Open VSX theme has an invalid checksum.",
   "d71a78d5a0b8045d": "Get help",
@@ -25762,8 +25759,13 @@
   "da0bbcbc9e959289": "This link returned a web page instead of media. Open the original URL.",
   "da0d42d3ae8ec5cd": "Speaker boost",
   "9d0fb92970046bef": "elevenlabs speaker boost clarity voice",
+  "d2314554f04a0fd5": "ElevenLabs key",
   "470610548f8afc5f": "elevenlabs key secret api token voice",
+  "1a2f170dbae11045": "Deepgram key",
   "d5cf8cf900a7989f": "deepgram key secret api token flux nova voice",
+  "40b045a33de468f3": "OpenRouter key",
+  "13d010eb6e100d75": "openrouter key secret api token voice mode model",
+  "f14589e376f46104": "Voice and dictation sounds",
   "da0d7255b1612f27": "Practice an interview",
   "da15b6249d6f5e8c": ["Unarchive ", ["title"]],
   "da1b3bc9635dcdc8": "Actions are project-scoped commands you can run from the top bar or keybindings.",
@@ -25839,7 +25841,6 @@
   "daae1a69ba3adf0d": "Propose new bots. You approve each one before it exists.",
   "daaf231245542f3e": "Open a page in the preview browser",
   "daafb41c2b3c066f": "In workspace file",
-  "dab1607c14cbd7c4": "Not set",
   "dab257ad3b7ffba6": "Google Calendar · MCP",
   "dabb89229d3981c7": "Xcode is installed, but no iOS Simulator is available. Install a runtime in Xcode Settings → Components.",
   "dabd13e188044e64": [
@@ -26729,7 +26730,6 @@
   "e2c145d54ad3df58": "Remove agent credits when merging",
   "e2c568e32501dd8e": "Saved and running",
   "e2c861ad176aadec": "Normal",
-  "e2cfd43752770724": "Deepgram API key",
   "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
   "e2d3c1a41b610b55": ["Default · ", ["model"]],
   "e2d530b6975f1016": "Dismiss provider update notice",
@@ -26937,7 +26937,6 @@
   "e52ff92016010426": "Could not receive the device stream. Reconnect to try again.",
   "e5303c69b96c06dc": "Review changes",
   "e530a38cd545894f": "Backup and copies",
-  "e5353ee431ae4b8c": "Custom voice ID (overrides preset)",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "e53a08b8508be90d": "Select a machine to manage it.",
   "e53f04e0866e0e29": "Topics",
@@ -28040,7 +28039,6 @@
   "ed563ada609c0b4a": "logs traces processes resource history failures spans cpu memory",
   "ed5a32eddd489a9d": "Waiting for the machine to connect",
   "ed5c578b721bb839": "Use dark mode",
-  "ed604f47ba2bd9a1": "Voice & dictation sound cues",
   "acaf4642000fb84c": "audio cues dictation sound voice mode",
   "318e4e92ea42dbb0": "thinking sound cue pulse voice mode",
   "5cb6a9015c59ee74": "read aloud speak replies voice assistant",
@@ -28091,7 +28089,6 @@
   "edb75d060a9d1e01": "This server's host is missing libraries its browser needs. Run this once on the host, then try again:",
   "edbafab8ec56a0fe": "Subagent asks",
   "edbb6302eec8dfd6": ["Map ", ["model"], " to model"],
-  "edbf2e2b90063096": "Could not save Deepgram API key.",
   "edc383735f7efaa6": "Plan actions",
   "edc549cc4889ea3a": "Unlock viewport aspect ratio",
   "edc61db5a86061b3": "Auto-compact after",
@@ -28447,6 +28444,7 @@
   "f08afb1daf7281d0": "Page not found",
   "f08b0edca3adb547": "This connection cannot browse folders. Enter an absolute path.",
   "f08f50f15e5fb4d4": "Manage key",
+  "3c9f50268d209da2": "Dictation",
   "f091758caebc7c68": [
     [
       "count",
@@ -28838,7 +28836,6 @@
   "f3d8f81de0f3f663": "Thread: Settle",
   "f3de0e2fedbaace6": "Could not load this thread",
   "f3de9c05fc1bcd6e": "Show in the sidebar",
-  "f3dedb4e23c8a045": "Paste Deepgram API key",
   "f3dee9f6c1472bb5": ["Give ", ["name"], " a browser"],
   "f3df412f1662e110": [["percent"], "% downloaded"],
   "f3e316ff9ac84c8f": ["Or run `t3 auth connect-device approve ", ["code"], "` on ", ["host"], "."],
@@ -28905,7 +28902,6 @@
     ]
   ],
   "f44a122983fb1952": "Update ready to install",
-  "f45324abe0b1b895": "Powers ElevenLabs voices for spoken replies on desktop and mobile. Stored locally with owner-only permissions.",
   "f4595aabc7a61377": "Copying image…",
   "f463760dbdf1e4fa": ["Update T3 Code to ", ["version"], " manually on this machine."],
   "f469f0583c117c1a": "Keep all",
@@ -28925,7 +28921,6 @@
   "f47b4c06aeb77c1c": "Loading the workflow files…",
   "f4837d40caf91ef1": "Ready",
   "f484d07028f10b3b": "still loading",
-  "f48607f0cd00eb41": "Transcription",
   "f4863adc6ba72b82": "Setup script",
   "f492cfab416b79b0": "Reset glass style to default",
   "f498622283676a30": "Required",
@@ -29401,8 +29396,6 @@
   "f8117eec5bb99dd1": "Browser appearance",
   "f812675493d85e09": "Loading people",
   "f81a46ae2bdf1781": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "f81bc5929a9e818f": "Hands-Free Voice Mode",
-  "73698e789e70c813": "open voice mode conversational co-pilot barge in",
   "7a9df60227a443af": "orb style cloud marble glow voice mode appearance",
   "ab1f7a3822743939": "floating card notch overlay voice mode",
   "495e8ce1f71fc819": "smart assistant dictation voice routing",
@@ -29747,8 +29740,8 @@
     ]
   ],
   "fb3e47fd490abb12": "Clear thread search",
-  "fb41e924d6153761": "Announce approvals & questions",
   "1a723cc4797c9bde": "spoken updates tool approval agent questions voice mode",
+  "eb21e34abc0c0e20": "Announce finished and failed chats",
   "fb4516dffeebe159": "Done",
   "fb451f7b6ea0f82a": ["Restore ", ["title"]],
   "fb581dbaf544ca9c": [
@@ -30123,6 +30116,9 @@
   "fe961d14ba651869": "Opened in Aside",
   "feafb761eec99045": "Still working on it.",
   "feb514c124a3fcc3": "ElevenLabs model",
+  "c27f58d49cae7fc8": "Custom voice ID",
+  "26a847f3f2e3bf5d": "An ElevenLabs voice by its ID, in place of the one picked above.",
+  "ada0ca128ea2b10b": "Paste a voice ID",
   "feb51d2aa0bc4416": "New project",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "feb9638ba741aede": "A working timer above the reply",
@@ -30217,7 +30213,6 @@
   "ff6edf13509031be": "Setting up worktree…",
   "ff740b9a85183f7a": "Runs as part of other workflows",
   "ff7663ee792d6d29": "Eleven v4 (studio quality)",
-  "ff7762557df8a550": "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.",
   "8f5f000f5366150f": "Reset spoken voice provider to default",
   "ff794e5813a2d13e": "Could not export DPoP private key.",
   "ff7c7195a201eb9d": "Add files…",
@@ -30274,7 +30269,6 @@
     ]
   ],
   "fff4e0dabbb7668d": "New thread in group",
-  "fff9a71717eec000": "Speech-to-text stays on Deepgram Flux and Nova-3 to save your ElevenLabs credits for voice output.",
   "fffa67d9ee13e2cd": "Dictate",
   "fffe0c4762768026": "Reset all",
   "d6064ab3de2ceb9b": "Forget this send attempt?",
@@ -30362,16 +30356,18 @@
   "6cdef3b4c73db1ce": "Reset dictation glow to default",
   "20195442b4e5b9fe": "Dictation glow",
   "c29443cf02d905d6": "Get a key",
-  "0805e6fab52a8d1a": "OpenRouter API key saved.",
-  "859478d8890b142d": "OpenRouter API key removed.",
-  "ce77f51a08b02324": "Could not save the OpenRouter API key.",
+  "19d4b890532a5103": "Added",
+  "facfa23082bc2bd2": "Change…",
+  "0aa6a0e03473f66e": "Add…",
+  "dfdaa6bc9bbdd528": "Keep key",
   "6948e839a1186f23": "Needs three keys: ElevenLabs, Deepgram and OpenRouter. Takes about 5 minutes. The button appears in your chats after setup.",
   "2235bbaee4fe7e4d": "Set up",
+  "7c9b3dd497084a01": "More Voice Mode settings",
+  "418b319790539d66": "Look",
   "4cf91bdd80cd933e": "Voice Mode is missing a key.",
   "d8575865b8df11ea": "Set up",
-  "13f12e324c9924b2": "OpenRouter API key",
   "306821feca68a826": "Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.",
-  "fd64372b861751da": "Paste OpenRouter API key",
+  "4049490f6c35ade4": "Dictation, read aloud and Voice Mode stop using it.",
   "f9308caf4cafaded": "Matter Island shows these at the notch instead of a banner. The Dock badge still counts them.",
   "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "f39cda35a7fa61c3": [

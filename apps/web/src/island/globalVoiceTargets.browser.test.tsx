@@ -50,6 +50,7 @@ it.each(["light", "dark"])(
         </SettingsScopeProvider>
       </div>,
     );
+    await screen.getByRole("button", { name: "More Voice Mode settings" }).click();
     await expect.element(screen.getByText("Global Voice Mode (Mac)")).toBeVisible();
     const section = document.querySelector("#global-voice-mode")!;
     const rows = Array.from(section.querySelectorAll('[data-slot="settings-row"]'));

@@ -100,7 +100,7 @@ The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-
 
 Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it. Turn it on from the welcome page or Settings → Notifications.
 
-Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
+Voice mode lets you talk about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. The voice and ElevenLabs key you set there also read replies aloud. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
 
 ## Bots
 

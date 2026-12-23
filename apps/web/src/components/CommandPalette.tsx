@@ -2221,7 +2221,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:voice-mode-toggle",
       searchTerms: ["voice", "hands free", "toggle", "assistant", "road trip", "listen"],
-      title: gt`Toggle Hands-Free Voice Mode`,
+      title: gt`Toggle Voice Mode`,
       icon: <RadioIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         toggleVoiceAssistantHandsFree();

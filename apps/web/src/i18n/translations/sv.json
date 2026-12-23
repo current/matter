@@ -343,7 +343,6 @@
   "02c340f8d0bb7649": "Aktuellt",
   "02c77a172072fe25": "Offentligt",
   "02cbc2cf1c49a7a2": "Lås",
-  "02d2e23ef7180e8c": "Kunde inte nå Matter-servern.",
   "02da35530eecabd3": "Skickar fortfarande ditt förra meddelande.",
   "02dca8418710b194": "Vanligt glas frostar innehållet bakom. Klart glas behåller skärpan.",
   "02dfe6c63fd0b8a1": "Lägg till ett skäl",
@@ -798,6 +797,9 @@
   "07375ea8a17c0de9": "1 rad från minnesunderhållet",
   "07376fb60aafbb40": ["Nekad · ", ["path"]],
   "0737f5fb1d1aea45": "Talsyntes",
+  "ab1fabeda0b7f55d": "Styrs av talmotorn under Fler inställningar för röstläget.",
+  "8793d021a9d9b54b": "Röstläget och uppläsningen har var sin sparad nyckel. En ny nyckel ersätter båda.",
+  "8639601e5577ff1f": "En nyckel för uppläsning, diktering och röstläget, sparad på den här datorn.",
   "0739a81c1e02a6b3": "Inloggad.",
   "073ad21690501dcf": "Uppdatera skrivbordsappen för att använda ögonblicksbilder.",
   "0740fa0ebeca2fce": "Stillbild",
@@ -2044,6 +2046,8 @@
   "12e0b17270235916": "Öppna ett projekt för att söka i dess filer.",
   "12e3af154119250d": "Ange projektsökväg (t.ex. ~/projects/my-app)",
   "12e3b8a04f515fad": "Läs upp när arbete slutförs eller misslyckas",
+  "8f212fd4e086c50d": "Talmotor",
+  "ea126b163819b72b": "Vad röstläget talar med, här och på din iPhone. Auto tar den första som har en nyckel, annars Macens egen röst.",
   "12e72bb6c7bdd471": "Teckenavstånd",
   "12ea720683d50ab9": "Täck",
   "12ebc88b678d7a97": "Det går inte att bläddra bland ärenden för den här värden än.",
@@ -2311,13 +2315,6 @@
   "15702aacc3aa624e": "En post i arkivet är för stor eller skadad.",
   "1576bfe35ed8608e": "Välj en Matter-botmall som slutar på .json.",
   "1576ca9943828f5c": "Ja",
-  "157d15b1d1012d1b": [
-    "Alla som använder ",
-    ["name"],
-    " för diktering på ",
-    ["environment"],
-    " förlorar åtkomsten."
-  ],
   "157f65eb61ba8724": [
     [
       "count",
@@ -2429,6 +2426,7 @@
   "167b8cebbfe25923": "Den här arbetsboken innehåller dubblerade formatmallsblock.",
   "167cf684e9d85641": "Den öppnas som ett utkast. Ingenting körs förrän du trycker på Skicka.",
   "1682eaef20f197fe": "Röstaviseringar",
+  "2788de5923a081be": "Röstläget säger till när en chatt blir klar, misslyckas eller behöver dig.",
   "16863ed7a47418bc": "Det gick inte att starta ett nytt försök",
   "1692f005d2a22fd0": [
     [
@@ -2603,6 +2601,13 @@
   "17f2ec69966453ad": ["Ta bort kolumn ", ["column"], "…"],
   "17fa2f20e4ca5c3f": "Vissa uppgifter väntar på att läsning eller skrivning till disken ska bli klar.",
   "1802ae99e5708939": ["Använda ", ["name"], " för diktering?"],
+  "49d5035c5baf4022": [
+    "Alla som använder ",
+    ["name"],
+    " på ",
+    ["environment"],
+    " för diktering, uppläsning eller röstläget förlorar åtkomsten."
+  ],
   "180302de76128ce4": [
     [
       "status",
@@ -2667,8 +2672,6 @@
   "cdf7da8453321528": "Google",
   "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Webbläsarelement, ", ["label"]],
-  "185914dc0e22dbfb": "Avbryt Matter direkt när du börjar tala i röstläget.",
-  "66c4714016614907": "Återställ ”Avbryt när du börjar tala” till standard",
   "18592efd7024bc8e": [
     "Committa, pusha och skapa ",
     [
@@ -3456,6 +3459,8 @@
   "1fa14cc049b3d8bc": ["Kunde inte uppdatera ", ["environments"], "."],
   "1fa210e5459dfcd1": "Parkerat",
   "1fa5e9ce7a3b99b2": ["Egen röst (", ["voiceId"], ")"],
+  "7a2bdf08e78730be": "Hör vad du säger i röstläget.",
+  "f961ad2f4b56bf6a": "Röstläget slutar fungera tills du lägger till en annan nyckel.",
   "1fa5fc7da32a345d": "Open VSX returnerade felformaterad temainformation.",
   "1fa6718f54a57470": "Väntar på input",
   "1fa714c0c7855545": "Dina agenter körs på din dator.",
@@ -4812,7 +4817,6 @@
   "2ba9d34961bf8a86": "Inmatningsfält: föregående worktree",
   "2baafdd458681dbe": "Git-åtgärder",
   "2bc15e77eb0c700f": "Inaktuell",
-  "2bc3819674e31891": "Konfigurerad",
   "2bc67b34d9688e42": "Klart",
   "2bc8def7786c3d46": "Rutiner",
   "2bccae03f036416f": "Simulator",
@@ -5106,6 +5110,7 @@
   "2e4d899c7a15ee7e": "Slack för bottar",
   "2e5bc6ed57b6d15a": "Certifikatet har gått ut eller är inte giltigt än",
   "2e5bf938a03f6303": "Röstläge över andra appar",
+  "adb2247bc6de0d74": "Vart dina ord går: till rätt chatt, alltid till assistenten eller rakt in i den öppna chatten.",
   "2e6574ee1fa81515": "Spara planen i arbetsytan",
   "2e694fc04d46f45a": "Open VSX returnerade ett oläsbart svar.",
   "2e6b284aee404f34": "Teckensnittet är inte tillgängligt.",
@@ -5589,7 +5594,6 @@
   "322059d6f238fa35": "Inloggad, men token som sparats nedan används så länge den kan läsas.",
   "32225698b860a9e7": "Position",
   "322ac4ef68a717f0": "Blandat bland valda datorer",
-  "322e36ff9e6f80e1": "Växla röstläge med handsfree",
   "3237699bd13dd4bb": "Stoppa subagent",
   "323bdbdaf97a473b": "Inga matchande verktyg",
   "323f1084062c25e2": [
@@ -7474,7 +7478,6 @@
   "404360ffb0eebd36": "Uppdrag",
   "4043881923cc621c": ["När: ", ["event"]],
   "40444c5493b45927": "Agenten behöver den här inloggningen för att använda servern. Du slutför den i webbläsaren.",
-  "404bb2d5b20ef65e": "Spela upp ljudsignaler i Lilt-stil när diktering startas eller stoppas och när röstläget öppnas eller stängs.",
   "f0ccb9260d270700": "Återställ ”Ljudsignaler för röstläge och diktering” till standard",
   "4050e5eae632fe5e": ["Det fanns inga cookies att importera för ", ["environment"], "."],
   "4051af9bdf152942": "Spara ikon",
@@ -7645,7 +7648,6 @@
   "41b6d988e2415a3f": "Förhandsvisningen är begränsad till den första 1 MB. Spara filen för att läsa hela.",
   "41b82d9f231f59a1": "Använd bokstäver, siffror, - och _. Börja med en bokstav: --brand.",
   "41b924ec70b70db7": "Mappar",
-  "41bca7e36fa979c3": "Avbryt när du börjar tala",
   "41c31c6ea26aba37": "Organisera",
   "41c978af6006ea19": "Fler agenter i ACP Registry",
   "41cbf56aa8822332": "Matter can't read Aside's chats yet. Open Aside once, then check again.",
@@ -7975,7 +7977,6 @@
       }
     ]
   ],
-  "44728f60570f0f1c": "Aktiverar Deepgram Aura-2-röster med låg latens och taligenkänning med Nova-3 på dator och mobil. Sparas lokalt med åtkomst endast för ägaren.",
   "44754d9641d0b561": [["title"], ", molnkörning"],
   "4480ed17d49271bf": "Ersatt",
   "4484635e6409b504": "Kunde inte registrera mobil enhet hos reläet:",
@@ -8499,6 +8500,7 @@
   "485fd17cd27650aa": "Stannar lokalt",
   "4860e9b88fcd75ec": ["Token för ", ["kind"]],
   "486221a3046dd87c": "Tal",
+  "38742c2a3d6c62be": "Talar i röstläget och läser upp svar när uppläsningen använder ElevenLabs.",
   "486501baacfef344": "Skicka det här meddelandet till Muse.",
   "486d0cee0fb48dda": "Meddelandet ligger fortfarande i kön.",
   "4875506ed308b0d1": "Ansluter din terminal",
@@ -8577,6 +8579,7 @@
   "48d07cf868d5d835": "Inspelningen avbröts",
   "48d13bc9ce37be5e": "Trådåtgärder",
   "48d5c383998f7a73": "Läs upp godkännanden och frågor",
+  "72f0107cef6dc6cf": "Sammanfattar en klar eller misslyckad chatt i en eller två meningar, aldrig koden.",
   "48d82f4386068679": "Pull requests i det här projektet börjar med den här metoden.",
   "48dbf3495c1f4fb6": [
     [
@@ -8824,6 +8827,7 @@
   "4b4347a583a51a97": "Behöver dig",
   "4b45e056cfaefaf6": "Avfärda från tråden",
   "4b472e937725e413": "Automatiska upplästa uppdateringar",
+  "aa3e111b1fb12d75": "Säger vad en agent frågar eller vill göra, så att du kan svara med rösten.",
   "4b4c48806ae15ad2": "Komponent",
   "4b4cc60fd331faa9": "Ange koden som leverantören skickade till det numret.",
   "4b4e3f89847aaaef": [
@@ -9233,7 +9237,6 @@
   ],
   "4ec0de91eee41e29": ["Använder den här datorns agent-device-token (", ["signedInAs"], ")."],
   "4ec45d8f95fdcfe2": "Kunde inte kopiera planen",
-  "4ec869843d9f0315": "API-nyckeln för Deepgram togs bort.",
   "4ece402ab42212cd": [["seconds"], " s"],
   "4ed1be4d0997cc31": ["Gör ", ["name"], " till standard"],
   "4ed27bf946e504db": "Konfigurera",
@@ -9248,7 +9251,6 @@
   "4ef14ea53a1ee0ae": "övervakare",
   "4ef8c1f4b5da8785": "Ta kontrollen här",
   "4f02b26b1582d828": ["Ta bort ", ["server"], " från ", ["name"], "?"],
-  "4f113bb0bc732b3d": "Rensa",
   "4f22714726648d59": [
     "Appar som Poke och Claude körs i molnet. De behöver en publik adress för att nå ",
     ["environment"],
@@ -9634,10 +9636,9 @@
     ]
   ],
   "51dba0dc3fafe4af": "Organisera en tråd",
-  "51dd6ffe40946c8f": "Talsyntes (TTS)",
   "fb39f045cb2cc4fe": "tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker",
   "3d01d47cfddfe989": "elevenlabs tts turbo flash model voice",
-  "e919f3b966374fc3": "elevenlabs voice library preset custom voice id",
+  "1ade2601e3ae529a": "elevenlabs röst talare ljud röstbibliotek förval eget röst-id läs upp",
   "51e0f242bd644054": "Expanderad videoförhandsvisning",
   "51e79e5becf69bbd": "Bekvämligheter",
   "51ea846864fce77a": "Kunde inte ändra WSL-backenden",
@@ -10813,6 +10814,7 @@
   ],
   "5bf4e4a7d3901fc7": ["Uppdaterar ", ["count"], " leverantörer…"],
   "5bfaa9eb54eeee1a": "Öppna röstläget",
+  "e543a86ed68726d8": "Växla röstläget",
   "5bfbd8914c1139f8": [
     "Nedladdningen av ",
     ["version"],
@@ -10921,6 +10923,7 @@
   "5d32a2f2dc3fa825": "Använd standard",
   "5d33c99fd54012f5": "Det här dokumentet innehåller ogiltigt upprepat innehåll.",
   "5d342cbc0a787874": "Röstförstärkning för ElevenLabs",
+  "8a38f645ddd67d89": "Nycklar",
   "5d381e48fec89417": "Kunde inte kontrollera den här miljöns npm-register. Kontrollera anslutningen och registerinställningarna.",
   "5d389cb6fccc8743": "Öka textstorleken för läsning",
   "5d3d77350b09e739": "Teckenstorlek i terminalen",
@@ -11001,6 +11004,10 @@
   "5dcc608130058a91": "Du kan läsa frågan men inte besvara den här.",
   "5dcd1920bf4390e5": "Logga in på T3 Connect innan du avregistrerar en miljö.",
   "5dcd21216184be8a": "Chris (jordnära)",
+  "02d7a3239fc28956": ["Ändra ", ["company"], "-nyckel"],
+  "b99f7ee8ea2b84b6": ["Lägg till ", ["company"], "-nyckel"],
+  "0339c613be90ed3a": "Klistra in en ny nyckel för att ersätta den",
+  "46c87d388718625b": "Klistra in din nyckel",
   "5dd232f61ab522d2": "Pulla automatiskt",
   "5ddb7a524b64a923": "Omgångsdiffar är inte tillgängliga eftersom projektet inte är ett git-repo.",
   "5ddd22b70b76ed3e": "Öppna i sidopanelen",
@@ -11141,7 +11148,6 @@
   "5f79535897f4d9ba": [["step"], " innan agenter kan ringa."],
   "5f7ad6e14cd8e78b": "Blomma",
   "5f81bd52fafe64f3": "Webbläsarlagringen är inte tillgänglig, så ändringen behölls inte.",
-  "5f872adf192cd11d": "API-nyckel för ElevenLabs",
   "5f8a3e7eb86b1879": "Stäng sökning",
   "5f9284ed52ff7256": [
     "Det kan vara ett ärende och inte en ",
@@ -11244,7 +11250,6 @@
   "6005e860dc0e55ca": "Sover",
   "600af0916cb5b73a": "Server",
   "6017236e639518e9": [["label"], ": Inte redo. ", ["message"]],
-  "601a55a64f9d169c": "Läs upp väntande verktygsgodkännanden och agentfrågor så att du kan svara med handsfree.",
   "c0724998935c12e4": "Återställ ”Läs upp godkännanden och frågor” till standard",
   "6024e04e757bf64a": [
     "Skydda ”",
@@ -12418,23 +12423,6 @@
   "6a2627f2d443b9d1": "Förfrågan",
   "6a26df4f54560de3": ["Du valde ", ["choice"]],
   "6a2831d3d401ca76": "Radie uppe till höger",
-  "6a2aa7285096e11d": [
-    "Svar som du spelar upp skickas till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " via ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", som debiterar sin API-nyckel. Nyckeln delas med dikteringen."
-  ],
   "6a2ffa44596f88ca": "Personligt",
   "6a30d127ea3fcb8d": ["Kopierade ", ["name"], " till Dokument"],
   "6a328224de0502b9": "standard",
@@ -12679,7 +12667,6 @@
   "6c14f01f5493a9d3": ["Använd högst ", ["max"], " filter."],
   "6c153c606975ca7d": "Att ändra tilldelade kräver triageåtkomst i den här ärendehanteraren.",
   "6c259b0d84925fb1": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. T3 Code öppnade den inte.",
-  "6c283013f99f7d5a": "API-nyckeln för ElevenLabs togs bort.",
   "6c2d0fc2a693a5d9": "Läge för inmatningsfältet",
   "6c350cb3d31f0b1f": "Kunde inte läsa miljöns molnlänkstatus.",
   "6c373bba6ca49e44": "Ingen video togs emot från enheten. Återanslut för att försöka igen.",
@@ -13381,8 +13368,8 @@
       }
     ]
   ],
-  "71fdbb65c256df9b": "Avbryt när du börjar tala",
   "df6508f384452ed3": "barge in interrupt stop speaking voice mode",
+  "428baa4e64a02389": "Säg nyheter om dina chattar",
   "8122a40992a66079": "spoken updates briefings voice mode",
   "71febee04a1042bb": "Botten är pausad. Slå på Aktiv för att återuppta den.",
   "720d140facdddcfa": "Minska varaktigheten",
@@ -14556,7 +14543,6 @@
     ]
   ],
   "7a14fd27fb7d2023": "Arbetsflöde",
-  "7a17fe76755b42a0": "Ange en ny nyckel för att ersätta den sparade",
   "7a223883fd320bba": ["Väntan på disk-I/O på ", ["name"]],
   "7a2b539828c691b0": "kunde inte installeras",
   "7a2d510eac9e4587": "Gästlänken har gått ut",
@@ -15653,7 +15639,6 @@
   "83ec9f1533017c8b": "Låst av ett överordnat lager",
   "83f1507db48c66df": "återställs nu",
   "83fbe41c0347da19": "Justera mot överkanten",
-  "84084afc14d9f433": "API-nyckeln för ElevenLabs sparades lokalt.",
   "8417bc38c7691b87": "Ansluten till din telefon",
   "84199764cdbd6a72": "Studiecoach",
   "841db489c561230e": "Flytta åt höger",
@@ -16139,6 +16124,7 @@
   "885c3f0f158e54e3": "Systemets teckensnitt med fast bredd",
   "b0cdbf85fcd405d5": "Återställ textstorleken till standard",
   "885e0aee8c35a656": "Det gick inte att läsa in talmodeller. Kontrollera den valda miljön och leverantörens konfiguration.",
+  "ed163e340497f064": "Matters röst",
   "8863b8ff85b21afd": "Rösttranskribering är inte tillgänglig.",
   "8865068d6b188880": "Dela fil…",
   "88653aa29a96807d": "Avstängd i dina MCP-servrar",
@@ -16368,6 +16354,7 @@
   "8a51da6d48b38844": "Cacheskrivning",
   "8a52f98a7c002b34": "Radkommentarer skrivs utifrån hela ändringen",
   "8a630a7b74af33d2": "Röstläge",
+  "d3f6311276ed68b8": "Prata med Matter utan händerna. Det hör när du är klar, och du kan avbryta det.",
   "72ddf95584eb7f6b": "Global Voice Mode",
   "8a63f26157d11a06": ["Kontextfönstret är ", ["percent"], "% fullt"],
   "8f9fffc1bb483d73": [["count"], " datorer"],
@@ -16587,6 +16574,7 @@
   "8c80d344438840fa": "Gul",
   "8c85453c08a87672": ["Kopiera som ", ["format"]],
   "8c8843af6898d5c5": "Läs upp assistentens svar",
+  "a3c1758c24613cd7": "Ett kort ljud när diktering eller röstläget startar och slutar.",
   "fd935314719c42cb": "Återställ ”Paus före svar” till standard",
   "8c89dbfbc9cd6138": "Kontrollera uppdrag",
   "8c92f29a2b29adb5": "Ej committade ändringar",
@@ -17161,7 +17149,6 @@
   "916cac37cfe13e64": "Det går inte att ångra.",
   "916d94493a523a44": "Avbryt redigering av köat meddelande",
   "916f0018be7d6c9e": "Svara Claude Cloud",
-  "9175461ca466124c": "röstläge handsfree bilresa bilkörning assistent TTS tal upplästa sammanfattningar avbryt automatisk styrning",
   "9181e0b92158db7d": ["Var ", ["count"], ":e minut"],
   "918229b38ab2c831": "Förhandsgranskningstunnel",
   "918479c7d18e76ea": "OpenAI TTS",
@@ -17512,7 +17499,6 @@
   "95379b7aea5e3958": "Hantera åtkomst",
   "95392c8b9041ca83": "Standardröst",
   "953c4ea38392ee7f": "Redan installerat",
-  "953c8584cc82768e": "Klistra in API-nyckeln för ElevenLabs",
   "953fecf515dce580": "Minska teckenstorleken",
   "9540ac14fc2ed0ee": "Anpassad (OpenAI-kompatibel)",
   "9549028c19657d3b": "Arbetsflöde",
@@ -19470,11 +19456,14 @@
   "a4e0e1e0bad3dcd8": "Inga länkade pull requests",
   "a4e595301b3341ed": "Mikrofon",
   "a4ec28193a956093": "Skicka till en T3-tråd",
-  "a4ed8f21157b51a8": "Läs automatiskt upp Matter-assistentens svar.",
   "63551c2d3ee1665d": "Återställ ”Läs upp assistentens svar” till standard",
   "f960bafdf68b61b9": "Paus före svar",
   "da4e78032b204bb5": "Kort · 1,2 s",
   "8e4909214aa444c8": "Balanserad · 1,7 s",
+  "8fae0f1e6ef80c58": "Matter slutar prata när du börjar prata.",
+  "307c47cd0b64868f": "Återställ avbryt genom att prata till standard",
+  "d7c5b92f59d57f72": "Avbryt genom att prata",
+  "29dc31d5a9a33942": "Läs upp assistentens svar i röstläget.",
   "c9f848e32d9b7711": "Lång · 2,5 s",
   "a4eda188f4f06e36": "Läs in fler pull requests",
   "a4f13dad16d66ee3": "X",
@@ -19917,7 +19906,6 @@
   "a844a27ea5562bea": "Sammanslagning kör den senaste nyttolasten en gång när fönstret från den första leveransen stängs. Tomma nycklar körs som vanligt.",
   "a84769172b08cbb8": "Första tillgängliga konto",
   "a84968b2e0b44ae9": "Accent",
-  "a84a5b9fc598e500": "Läs upp korta uppdateringar i röstläget när trådar blir klara, stöter på fel, ställer frågor eller behöver godkännande för ett verktyg.",
   "94784586ee757a91": "Återställ ”Automatiska upplästa uppdateringar” till standard",
   "a8522353343a1b62": "Glöm en länkad miljö",
   "a853534920366893": ["Visa hos ", ["seller"]],
@@ -20127,7 +20115,6 @@
   "a9c5a29a6061e654": "Sidans valalternativ",
   "a9c9ac8d192e9ac8": "Ansluter video…",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
-  "a9cc74cc339d46f5": "Röstassistent och röstläge",
   "a9d12fc831bed0a8": "Antal",
   "a9d175e987c826db": "Länka pull request till tråd",
   "a9d4380a5bd24f74": "Hastighet: uppdatera servern för den här benchmarken",
@@ -20259,7 +20246,6 @@
   "aaaf9d1c347e7d96": "Det gick inte att fästa tråden",
   "aaafb6a4f3355d07": "Dela terminalen horisontellt",
   "aab8bd5f084d7e7c": [["terminalLabel"], " rad ", ["lineStart"]],
-  "aab8f2f0f6ceb022": "Den sparade nyckeln togs bort (använder miljövariabeln).",
   "aabc7679b1936396": "Uppdatera T3-trådens metadata",
   "aabca63ff16b7016": [["count"], " sparade · går ut om ", ["expires"]],
   "aabd9c9f4b98dfe1": "Anpassa till bredd",
@@ -20348,7 +20334,6 @@
     " med dikteringsåtkomst för att fortsätta."
   ],
   "abc8f888a85445b0": "Kopierade som React",
-  "abca20137a26e847": "Meddela när trådar blir klara eller misslyckas",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "91fa19ca3500c238": "utseende tema ljust mörkt natt system läge",
   "abd263217b93c3fc": "Visa i Filer",
@@ -22157,7 +22142,6 @@
   "baee9cb9a8a0b76c": "Ställ för iPhone Duo",
   "baef74dfde58150f": "Ingen annan har åtkomst till det här repot.",
   "baeff3aad0343559": "Visa kommando",
-  "baf33c8f9c01c4bb": "Kunde inte spara API-nyckeln för ElevenLabs.",
   "baf64071cc2e04c5": "Om du skickar ett meddelande stannar den här i stället.",
   "bb01141792e41958": "Kunde inte läsa in det citerade svaret",
   "bb07d11abf370eed": "Detaljer om bakgrundspolicy",
@@ -22352,7 +22336,6 @@
   "bc6f486ec0d07be1": "Bearer-token (valfritt)",
   "bc7298119088f26f": "Obsidian och bärnsten",
   "bc73d7a0c9ccc021": "Rätta uttrycket ovan för att fortsätta redigera visuellt.",
-  "bc7588f4ce025a3f": "Röstassistent för löpande samtal med automatiska turer, avbrott när du börjar tala och upplästa uppdateringar från arbetsytan.",
   "bc79dae3683f1329": "Finns redan i Dokument",
   "bc7a91e980bb3f7e": "Den här miljön kräver en betrodd parkopplingsuppgift innan appen kan ansluta.",
   "bc7f37aa902e403d": "Kan inte arkivera medan leverantören är aktiv.",
@@ -22546,7 +22529,6 @@
     ["providerName"],
     "."
   ],
-  "be51766b60baa7de": "Sammanfatta slutförda eller misslyckade trådar i 1 till 2 upplästa meningar utan att läsa upp koden.",
   "923283014597ca1b": "Återställ ”Läs upp när arbete slutförs eller misslyckas” till standard",
   "be53fcb88a74fd09": "Redigera",
   "297f415036fbc412": "Historik",
@@ -22650,6 +22632,40 @@
   ],
   "beda20172c27fcda": [["label"], ": Av"],
   "bee4ec4cd3cfddf7": "Uppläsningen förblir på när du uppdaterar nyckeln.",
+  "d72b53fa9a8b4356": [
+    "Alla som använder ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " på ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " för diktering, uppläsning eller röstläget förlorar åtkomsten."
+  ],
+  "e9411806e8ea60ba": [
+    "Svar du spelar upp skickas till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " via ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ", som debiterar sin API-nyckel. Nyckeln delas med diktering och röstläget."
+  ],
   "bee6095ec0820dd2": "Inte ansluten. Lägg till din personliga API-nyckel för att lista dess ärenden.",
   "beeafdc8aeca7fba": "Granska begäran",
   "beec6937fad7528a": "Visa hela meddelandet",
@@ -22768,7 +22784,6 @@
     ]
   ],
   "c04fb5fe630921bd": "Bara UTF-8-text och bilder kan öppnas i ett arkiv.",
-  "c0515b0212969ae5": "Välj en förinställd röst eller en av dina ElevenLabs-röster, bläddra i Voice Library eller klistra in ett röst-ID.",
   "1bd82ea13a3ae431": "Återställ ”ElevenLabs-röst” till standard",
   "c058cbab7f260701": "Stäng terminal",
   "c05ccb338ab7c6a5": "Ta bort worktrees utan commits utöver standardgrenen.",
@@ -23074,7 +23089,6 @@
   "c3b322e041dd88da": "Skapa en token",
   "c3b53d05717c10dd": "Versionshantering",
   "c3b9d0afcb711282": "Processampel som servern håller i minnet. Servern samplar bara medan diagnostiken är öppen, och detta nollställs när servern startar om.",
-  "c3c28d3d785601ea": "API-nyckeln för Deepgram sparades lokalt.",
   "c3c361654e12af03": "Vad den gör och hur. Den läser detta i början av varje körning.",
   "c3c3ab27089186ab": ["Du valde ", ["choice"]],
   "c3c6e99d979a1d9b": "Granska den pausade rutinen",
@@ -23191,6 +23205,7 @@
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
+  "68f2833e8f62ec27": "röstassistent handsfree prata tala samtal ringa bilkörning konfigurera öppna röstläge",
   "c48f2bf0d17a0dce": "Diskret yta",
   "c491de1edb2de01a": "Logga in på T3 Connect för att ansluta den här miljön.",
   "c493ea5a292e5646": "Granska anslutningen",
@@ -23322,7 +23337,6 @@
   "c56b618d212bf018": "Starta om och återta",
   "c56f3a08b145b57d": "Enhetshubben är redo.",
   "c57000855c418316": "Sidan är inte öppen i det här fönstrets förhandsvisning.",
-  "c571258f3dad4f3d": "Välj om talet ska styras automatiskt till chattar eller Matter-assistenten, alltid gå till Matter eller skrivas in direkt som diktamen.",
   "287b5595ab2c3c4f": "Återställ ”Standard för röstinmatning” till standard",
   "c573ccba67602823": "Inloggning krävs för att lista verktyg",
   "c5748a023751272e": "Försäljning och support",
@@ -25576,23 +25590,6 @@
   "d709f5b9ca38b7d9": "Skickar…",
   "d70c1b3716e8c98f": ["Vidarebefordra localhost:", ["port"]],
   "d713a16db5371d65": "Brödtext",
-  "d714166664a03cf0": [
-    "Alla som använder ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " för diktering eller uppläsning på ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    " förlorar åtkomsten."
-  ],
   "d714369829c86fd6": "Stäng aviseringen",
   "d714ff16813afa89": "Open VSX-temat har en ogiltig kontrollsumma.",
   "d71a78d5a0b8045d": "Få hjälp",
@@ -25957,8 +25954,13 @@
   "da0bbcbc9e959289": "Den här länken returnerade en webbsida i stället för media. Öppna den ursprungliga URL:en.",
   "da0d42d3ae8ec5cd": "Förstärk rösten",
   "9d0fb92970046bef": "elevenlabs speaker boost clarity voice",
+  "d2314554f04a0fd5": "ElevenLabs-nyckel",
   "470610548f8afc5f": "elevenlabs key secret api token voice",
+  "1a2f170dbae11045": "Deepgram-nyckel",
   "d5cf8cf900a7989f": "deepgram key secret api token flux nova voice",
+  "40b045a33de468f3": "OpenRouter-nyckel",
+  "13d010eb6e100d75": "openrouter nyckel hemlighet api token röstläge modell",
+  "f14589e376f46104": "Ljud för röst och diktering",
   "da0d7255b1612f27": "Öva inför en intervju",
   "da15b6249d6f5e8c": ["Avarkivera ", ["title"]],
   "da1b3bc9635dcdc8": "Åtgärder är projektspecifika kommandon som du kan köra från det övre fältet eller med kortkommandon.",
@@ -26034,7 +26036,6 @@
   "daae1a69ba3adf0d": "Föreslå nya bottar. Du godkänner var och en innan den skapas.",
   "daaf231245542f3e": "Öppna en sida i förhandsvisningswebbläsaren",
   "daafb41c2b3c066f": "I arbetsytefilen",
-  "dab1607c14cbd7c4": "Inte angiven",
   "dab257ad3b7ffba6": "Google Kalender · MCP",
   "dabb89229d3981c7": "Xcode är installerat, men ingen iOS-simulator är tillgänglig. Installera en körmiljö i Xcode-inställningarna → Components.",
   "dabd13e188044e64": [
@@ -26936,7 +26937,6 @@
   "e2c145d54ad3df58": "Ta bort agentmedförfattare vid merge",
   "e2c568e32501dd8e": "Sparad och körs",
   "e2c861ad176aadec": "Normal",
-  "e2cfd43752770724": "API-nyckel för Deepgram",
   "e2d0451ba6d5d4b9": ["Temats ”", ["name"], "” måste vara en literal CSS-färg."],
   "e2d3c1a41b610b55": ["Standard · ", ["model"]],
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
@@ -27150,7 +27150,6 @@
   "e52ff92016010426": "Kunde inte ta emot enhetens ström. Återanslut för att försöka igen.",
   "e5303c69b96c06dc": "Granska ändringar",
   "e530a38cd545894f": "Säkerhetskopiering och kopior",
-  "e5353ee431ae4b8c": "Eget röst-ID (åsidosätter förvalet)",
   "e53926e46882fb86": "avisering toast popup slutförd indata godkännande fel",
   "e53a08b8508be90d": "Välj en maskin för att hantera den.",
   "e53f04e0866e0e29": "Ämnen",
@@ -28247,7 +28246,6 @@
   "ed563ada609c0b4a": "loggar spår processer resurshistorik fel spans cpu minne",
   "ed5a32eddd489a9d": "Väntar på att datorn ansluter",
   "ed5c578b721bb839": "Använd mörkt läge",
-  "ed604f47ba2bd9a1": "Ljudsignaler för röstläge och diktering",
   "acaf4642000fb84c": "audio cues dictation sound voice mode",
   "318e4e92ea42dbb0": "thinking sound cue pulse voice mode",
   "5cb6a9015c59ee74": "read aloud speak replies voice assistant",
@@ -28298,7 +28296,6 @@
   "edb75d060a9d1e01": "Värden för den här servern saknar bibliotek som dess webbläsare behöver. Kör det här en gång på värden och försök sedan igen:",
   "edbafab8ec56a0fe": "Fråga från en underagent",
   "edbb6302eec8dfd6": ["Mappa ", ["model"], " till modell"],
-  "edbf2e2b90063096": "Kunde inte spara API-nyckeln för Deepgram.",
   "edc383735f7efaa6": "Planåtgärder",
   "edc549cc4889ea3a": "Lås upp visningsytans proportioner",
   "edc61db5a86061b3": "Komprimera automatiskt efter",
@@ -28654,6 +28651,7 @@
   "f08afb1daf7281d0": "Sidan hittades inte",
   "f08b0edca3adb547": "Den här anslutningen kan inte bläddra bland mappar. Ange en absolut sökväg.",
   "f08f50f15e5fb4d4": "Hantera nyckel",
+  "3c9f50268d209da2": "Diktering",
   "f091758caebc7c68": [
     [
       "count",
@@ -29052,7 +29050,6 @@
   "f3d8f81de0f3f663": "Tråd: markera som klar",
   "f3de0e2fedbaace6": "Det gick inte att läsa in den här tråden",
   "f3de9c05fc1bcd6e": "Visa i sidofältet",
-  "f3dedb4e23c8a045": "Klistra in API-nyckeln för Deepgram",
   "f3dee9f6c1472bb5": ["Ge ", ["name"], " en webbläsare"],
   "f3df412f1662e110": [["percent"], " % nedladdat"],
   "f3e316ff9ac84c8f": [
@@ -29125,7 +29122,6 @@
     ]
   ],
   "f44a122983fb1952": "Uppdatering redo att installeras",
-  "f45324abe0b1b895": "Aktiverar ElevenLabs-röster för upplästa svar på dator och mobil. Sparas lokalt med åtkomst endast för ägaren.",
   "f4595aabc7a61377": "Kopierar bild…",
   "f463760dbdf1e4fa": ["Uppdatera T3 Code till ", ["version"], " manuellt på den här datorn."],
   "f469f0583c117c1a": "Behåll alla",
@@ -29145,7 +29141,6 @@
   "f47b4c06aeb77c1c": "Läser in arbetsflödesfilerna…",
   "f4837d40caf91ef1": "Markera som redo",
   "f484d07028f10b3b": "läses fortfarande in",
-  "f48607f0cd00eb41": "Transkribering",
   "f4863adc6ba72b82": "Konfigurationsskript",
   "f492cfab416b79b0": "Återställ glasstilen till standard",
   "f498622283676a30": "Krävs",
@@ -29626,8 +29621,6 @@
   "f8117eec5bb99dd1": "Webbläsarens utseende",
   "f812675493d85e09": "Läser in personer",
   "f81a46ae2bdf1781": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "f81bc5929a9e818f": "Röstläge med handsfree",
-  "73698e789e70c813": "open voice mode conversational co-pilot barge in",
   "7a9df60227a443af": "orb style cloud marble glow voice mode appearance",
   "ab1f7a3822743939": "floating card notch overlay voice mode",
   "495e8ce1f71fc819": "smart assistant dictation voice routing",
@@ -29973,8 +29966,8 @@
     ]
   ],
   "fb3e47fd490abb12": "Rensa trådsökningen",
-  "fb41e924d6153761": "Läs upp godkännanden och frågor",
   "1a723cc4797c9bde": "spoken updates tool approval agent questions voice mode",
+  "eb21e34abc0c0e20": "Meddela klara och misslyckade chattar",
   "fb4516dffeebe159": "Klar",
   "fb451f7b6ea0f82a": ["Återställ ", ["title"]],
   "fb581dbaf544ca9c": [
@@ -30354,6 +30347,9 @@
   "fe961d14ba651869": "Opened in Aside",
   "feafb761eec99045": "Jag arbetar fortfarande med det.",
   "feb514c124a3fcc3": "Modell för ElevenLabs",
+  "c27f58d49cae7fc8": "Eget röst-ID",
+  "26a847f3f2e3bf5d": "En ElevenLabs-röst via dess ID i stället för den som valts ovan.",
+  "ada0ca128ea2b10b": "Klistra in ett röst-ID",
   "feb51d2aa0bc4416": "Nytt projekt",
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
   "feb9638ba741aede": "En timer ovanför svaret",
@@ -30448,7 +30444,6 @@
   "ff6edf13509031be": "Konfigurerar worktree…",
   "ff740b9a85183f7a": "Körs som en del av andra arbetsflöden",
   "ff7663ee792d6d29": "Eleven v4 (studiokvalitet)",
-  "ff7762557df8a550": "Motor för upplästa assistentsvar och trådsammanfattningar på den här enheten och i Matter för iPhone. Automatiskt väljer ElevenLabs om det är konfigurerat, därefter Deepgram Aura-2, OpenAI TTS och systemrösten i macOS.",
   "8f5f000f5366150f": "Återställ ”Leverantör av talsyntes” till standard",
   "ff794e5813a2d13e": "Kunde inte exportera den privata DPoP-nyckeln.",
   "ff7c7195a201eb9d": "Lägg till filer…",
@@ -30505,7 +30500,6 @@
     ]
   ],
   "fff4e0dabbb7668d": "Ny tråd i gruppen",
-  "fff9a71717eec000": "Taligenkänning använder fortfarande Deepgram Flux och Nova-3 så att dina ElevenLabs-krediter räcker till uppläsning.",
   "fffa67d9ee13e2cd": "Diktera",
   "fffe0c4762768026": "Återställ alla",
   "d6064ab3de2ceb9b": "Glöm det här sändningsförsöket?",
@@ -30592,16 +30586,18 @@
   "6cdef3b4c73db1ce": "Återställ dikteringsglöden till standard",
   "20195442b4e5b9fe": "Dikteringsglöd",
   "c29443cf02d905d6": "Skaffa en nyckel",
-  "0805e6fab52a8d1a": "API-nyckeln för OpenRouter sparades.",
-  "859478d8890b142d": "API-nyckeln för OpenRouter togs bort.",
-  "ce77f51a08b02324": "Det gick inte att spara API-nyckeln för OpenRouter.",
+  "19d4b890532a5103": "Tillagd",
+  "facfa23082bc2bd2": "Ändra…",
+  "0aa6a0e03473f66e": "Lägg till…",
+  "dfdaa6bc9bbdd528": "Behåll nyckeln",
   "6948e839a1186f23": "Kräver tre nycklar: ElevenLabs, Deepgram och OpenRouter. Tar ungefär 5 minuter. Knappen visas i dina chattar efter konfigurationen.",
   "2235bbaee4fe7e4d": "Konfigurera",
+  "7c9b3dd497084a01": "Fler inställningar för röstläget",
+  "418b319790539d66": "Utseende",
   "4cf91bdd80cd933e": "Röstläget saknar en nyckel.",
   "d8575865b8df11ea": "Konfigurera",
-  "13f12e324c9924b2": "API-nyckel för OpenRouter",
   "306821feca68a826": "Kör modellen som svarar dig i röstläget. Diktering och uppläsning på den här datorn använder samma nyckel.",
-  "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter",
+  "4049490f6c35ade4": "Diktering, uppläsning och röstläget slutar använda den.",
   "f9308caf4cafaded": "Matter Island visar dem vid notchen i stället för som banner. Dock-märket räknar dem fortfarande.",
   "10c07c94093a4d82": "Det gick inte att skapa en kopia. Försök igen.",
   "f39cda35a7fa61c3": [

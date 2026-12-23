@@ -357,7 +357,6 @@
   "02c340f8d0bb7649": "Bieżący",
   "02c77a172072fe25": "Publiczne",
   "02cbc2cf1c49a7a2": "Kłódka",
-  "02d2e23ef7180e8c": "Nie można dotrzeć do serwera Matter.",
   "02da35530eecabd3": "Trwa jeszcze wysyłanie Twojej poprzedniej wiadomości.",
   "02dca8418710b194": "To, co za nim stoi, jest czyste, trzyma ostre.",
   "02dfe6c63fd0b8a1": "Dodaj powód",
@@ -852,6 +851,9 @@
   "07375ea8a17c0de9": "1 wiersz z porządkowania pamięci",
   "07376fb60aafbb40": ["Odrzucono · ", ["path"]],
   "0737f5fb1d1aea45": "Głos",
+  "ab1fabeda0b7f55d": "Zależy od silnika mowy w sekcji Więcej ustawień trybu głosowego.",
+  "8793d021a9d9b54b": "Tryb głosowy i czytanie na głos mają zapisane osobne klucze. Nowy klucz zastąpi oba.",
+  "8639601e5577ff1f": "Jeden klucz do czytania na głos, dyktowania i trybu głosowego, przechowywany na tym komputerze.",
   "0739a81c1e02a6b3": "Zalogowano.",
   "073ad21690501dcf": "Zaktualizuj aplikację na pulpit, aby używać snapshotów.",
   "0740fa0ebeca2fce": "Rama",
@@ -2173,6 +2175,8 @@
   "12e0b17270235916": "Otwórz projekt, aby przeszukać jego pliki.",
   "12e3af154119250d": "Podaj ścieżkę projektu (np. ~/projects/my-app)",
   "12e3b8a04f515fad": "Ogłaszanie uzupełnień i błędów",
+  "8f212fd4e086c50d": "Silnik mowy",
+  "ea126b163819b72b": "Czym mówi tryb głosowy, tutaj i na iPhonie. Automatycznie wybiera pierwszy z kluczem, a w innym razie głos Maca.",
   "12e72bb6c7bdd471": "Rozstaw liter",
   "12ea720683d50ab9": "Okładka",
   "12ebc88b678d7a97": "Zgłoszeń tego hosta nie można jeszcze przeglądać.",
@@ -2452,13 +2456,6 @@
   "15702aacc3aa624e": "Wpis archiwum jest zbyt duży lub uszkodzony.",
   "1576bfe35ed8608e": "Wybierz szablon bota Matter z rozszerzeniem .json.",
   "1576ca9943828f5c": "Tak",
-  "157d15b1d1012d1b": [
-    "Wszyscy, którzy używają ",
-    ["name"],
-    " do dyktowania w ",
-    ["environment"],
-    ", stracą dostęp."
-  ],
   "157f65eb61ba8724": [
     [
       "count",
@@ -2574,6 +2571,7 @@
   "167b8cebbfe25923": "Ten skoroszyt zawiera zduplikowane bloki arkusza stylów.",
   "167cf684e9d85641": "Otwiera się jako wersja robocza. Nic nie zostanie uruchomione, dopóki nie naciśniesz Wyślij.",
   "1682eaef20f197fe": "Komunikaty głosowe",
+  "2788de5923a081be": "Tryb głosowy mówi, gdy czat się kończy, nie udaje się lub Cię potrzebuje.",
   "16863ed7a47418bc": "Nie udało się rozpocząć ponownej próby",
   "1692f005d2a22fd0": [
     [
@@ -2759,6 +2757,13 @@
   "17f2ec69966453ad": ["Usuń kolumnę ", ["column"], "…"],
   "17fa2f20e4ca5c3f": "Niektóre zadania czekają na odczyt lub zapis danych na dysku.",
   "1802ae99e5708939": ["Użyć ", ["name"], " do dyktowania?"],
+  "49d5035c5baf4022": [
+    "Każdy, kto używa ",
+    ["name"],
+    " na ",
+    ["environment"],
+    " do dyktowania, czytania na głos lub trybu głosowego, straci dostęp."
+  ],
   "180302de76128ce4": [
     [
       "status",
@@ -2823,8 +2828,6 @@
   "cdf7da8453321528": "Google",
   "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Element przeglądarki, ", ["label"]],
-  "185914dc0e22dbfb": "Przerywaj wypowiedź Matter natychmiast, gdy zaczniesz mówić w Voice Mode.",
-  "66c4714016614907": "Przywróć domyślne: Przerwanie mowy",
   "18592efd7024bc8e": [
     "Commit, push i utwórz ",
     [
@@ -3637,6 +3640,8 @@
   "1fa14cc049b3d8bc": ["Nie udało się zaktualizować ", ["environments"], "."],
   "1fa210e5459dfcd1": "Parkowany",
   "1fa5e9ce7a3b99b2": ["Własny głos (", ["voiceId"], ")"],
+  "7a2bdf08e78730be": "Słucha, co mówisz w trybie głosowym.",
+  "f961ad2f4b56bf6a": "Tryb głosowy nie będzie działać, dopóki nie dodasz innego klucza.",
   "1fa5fc7da32a345d": "Open VSX zwróciło nieprawidłowe szczegóły motywu.",
   "1fa6718f54a57470": "Oczekuje na dane",
   "1fa714c0c7855545": "Twoi agenci działają na Twoim komputerze.",
@@ -5072,7 +5077,6 @@
   "2ba9d34961bf8a86": "Composer: Poprzedni worktree",
   "2baafdd458681dbe": "Działania git",
   "2bc15e77eb0c700f": "Nieaktualne",
-  "2bc3819674e31891": "Skonfigurowane",
   "2bc67b34d9688e42": "Gotowe",
   "2bc8def7786c3d46": "Rutyny",
   "2bccae03f036416f": "Symulator",
@@ -5364,6 +5368,7 @@
   "2e4d899c7a15ee7e": "Slack bota",
   "2e5bc6ed57b6d15a": "Certyfikat wygasł lub nie jest jeszcze ważny",
   "2e5bf938a03f6303": "Voice Mode nad innymi aplikacjami",
+  "adb2247bc6de0d74": "Dokąd trafiają Twoje słowa: do właściwego czatu, zawsze do asystenta albo prosto do otwartego czatu.",
   "2e6574ee1fa81515": "Zapisz plan w obszarze roboczym",
   "2e694fc04d46f45a": "Open VSX zwróciło nieczytelną odpowiedź.",
   "2e6b284aee404f34": "Czcionka jest niedostępna.",
@@ -5865,7 +5870,6 @@
   "322059d6f238fa35": "Zalogowano, ale poniżej zapisany token jest używany, dopóki można go odczytać.",
   "32225698b860a9e7": "Pozycja",
   "322ac4ef68a717f0": "Mieszane na wybranych komputerach",
-  "322e36ff9e6f80e1": "Przełącz tryb głośnomówiący",
   "3237699bd13dd4bb": "Zatrzymaj subagenta",
   "323bdbdaf97a473b": "Brak pasujących narzędzi",
   "323f1084062c25e2": [
@@ -7891,7 +7895,6 @@
   "404360ffb0eebd36": "Przydzielone zadania",
   "4043881923cc621c": ["Kiedy: ", ["event"]],
   "40444c5493b45927": "Agent potrzebuje tego logowania, aby korzystać z serwera. Dokończysz je w przeglądarce.",
-  "404bb2d5b20ef65e": "Odtwarzaj sygnały dźwiękowe w stylu Lilt przy uruchamianiu i zatrzymywaniu dyktowania oraz otwieraniu i zamykaniu Voice Mode.",
   "f0ccb9260d270700": "Przywróć domyślne: Sygnały dźwiękowe głosu i dyktowania",
   "4050e5eae632fe5e": ["Nie było plików cookie do zaimportowania dla ", ["environment"], "."],
   "4051af9bdf152942": "Zapisz ikonę",
@@ -8062,7 +8065,6 @@
   "41b6d988e2415a3f": "Podgląd ograniczony do pierwszego 1 MB. Zapisz plik, aby przeczytać go w całości.",
   "41b82d9f231f59a1": "Użyj liter, cyfr, - i _, zaczynając od litery: --brand.",
   "41b924ec70b70db7": "Katalogi",
-  "41bca7e36fa979c3": "Przerwanie mowy",
   "41c31c6ea26aba37": "Organizuj",
   "41c978af6006ea19": "Więcej agentów w rejestrze ACP",
   "41cbf56aa8822332": "Matter can't read Aside's chats yet. Open Aside once, then check again.",
@@ -8434,7 +8436,6 @@
       }
     ]
   ],
-  "44728f60570f0f1c": "Powoduje niską łatwą interpretację głosów i rozpoznawania mowy na pulpicie i telefonie komórkowym. Przechowuje lokalnie tylko dla właścicieli.",
   "44754d9641d0b561": [["title"], ", bieg w chmurze"],
   "4480ed17d49271bf": "Zastąpiony",
   "4484635e6409b504": "Nie udało się zarejestrować urządzenia mobilnego w relay:",
@@ -8986,6 +8987,7 @@
   "485fd17cd27650aa": "Pozostaje lokalnie",
   "4860e9b88fcd75ec": ["Token ", ["kind"]],
   "486221a3046dd87c": "Mowa",
+  "38742c2a3d6c62be": "Mówi w trybie głosowym i czyta odpowiedzi, gdy czytanie na głos korzysta z ElevenLabs.",
   "486501baacfef344": "Wyślij tę wiadomość do Muse.",
   "486d0cee0fb48dda": "Wiadomość nadal jest w kolejce.",
   "4875506ed308b0d1": "Łączenie Twojego terminala",
@@ -9068,6 +9070,7 @@
   "48d07cf868d5d835": "Nagrywanie przerwane",
   "48d13bc9ce37be5e": "Działania wątku",
   "48d5c383998f7a73": "Powiadamiaj o zatwierdzeniach i pytaniach",
+  "72f0107cef6dc6cf": "Podsumowuje ukończony lub nieudany czat w jednym lub dwóch zdaniach, nigdy nie czyta kodu.",
   "48d82f4386068679": "Pull requesty w tym projekcie zaczynają od tej metody.",
   "48dbf3495c1f4fb6": [
     [
@@ -9329,6 +9332,7 @@
   "4b4347a583a51a97": "Czeka na ciebie",
   "4b45e056cfaefaf6": "Odrzuć z wątku",
   "4b472e937725e413": "Proaktywne odprawy głosowe",
+  "aa3e111b1fb12d75": "Mówi, o co pyta agent lub co chce zrobić, aby można było odpowiedzieć głosem.",
   "4b4c48806ae15ad2": "Komponent",
   "4b4cc60fd331faa9": "Podaj kod, który dostawca wysłał na ten numer.",
   "4b4e3f89847aaaef": [
@@ -9754,7 +9758,6 @@
   ],
   "4ec0de91eee41e29": ["Użycie tokenu agent-urządzenia tego komputera (", ["signedInAs"], ")."],
   "4ec45d8f95fdcfe2": "Nie udało się skopiować planu",
-  "4ec869843d9f0315": "Deepgram API klucz usunięty.",
   "4ece402ab42212cd": [["seconds"], "s"],
   "4ed1be4d0997cc31": ["Zrób domyślną wartość ", ["name"]],
   "4ed27bf946e504db": "Skonfiguruj",
@@ -9769,7 +9772,6 @@
   "4ef14ea53a1ee0ae": "monitor",
   "4ef8c1f4b5da8785": "Przejmij sterowanie tutaj",
   "4f02b26b1582d828": ["Usunąć ", ["server"], " z ", ["name"], "?"],
-  "4f113bb0bc732b3d": "Wyczyść",
   "4f22714726648d59": [
     "Aplikacje takie jak Poke i Claude działają w chmurze. Potrzebują publicznego adresu, aby dotrzeć do ",
     ["environment"],
@@ -10199,10 +10201,9 @@
     ]
   ],
   "51dba0dc3fafe4af": "Zorganizuj wątek",
-  "51dd6ffe40946c8f": "Głos mówiony (TTS)",
   "fb39f045cb2cc4fe": "tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker",
   "3d01d47cfddfe989": "elevenlabs tts turbo flash model voice",
-  "e919f3b966374fc3": "elevenlabs voice library preset custom voice id",
+  "1ade2601e3ae529a": "elevenlabs głos lektor dźwięk biblioteka głosów własny identyfikator głosu czytaj na głos",
   "51e0f242bd644054": "Rozwinięty podgląd wideo",
   "51e79e5becf69bbd": "Udogodnienia",
   "51ea846864fce77a": "Nie udało się zmienić backendu WSL",
@@ -11439,6 +11440,7 @@
   ],
   "5bf4e4a7d3901fc7": ["Aktualizowanie ", ["count"], " dostawców…"],
   "5bfaa9eb54eeee1a": "Tryb Otwórz głos",
+  "e543a86ed68726d8": "Przełącz tryb głosowy",
   "5bfbd8914c1139f8": ["Pobieranie ", ["version"], " nie powiodło się. Kliknij, aby ponowić."],
   "5bfd2fec5d870931": "Zatwierdzanie...",
   "5bff70a6466d1937": [
@@ -11545,6 +11547,7 @@
   "5d32a2f2dc3fa825": "Użyj domyślnej",
   "5d33c99fd54012f5": "Ten dokument zawiera nieprawidłową powtórzoną treść.",
   "5d342cbc0a787874": "ElevenLabs wzmocnienie głośnika",
+  "8a38f645ddd67d89": "Klucze",
   "5d381e48fec89417": "Nie udało się sprawdzić rejestru npm tego środowiska. Sprawdź połączenie i ustawienia rejestru.",
   "5d389cb6fccc8743": "Zwiększ rozmiar czytania",
   "5d3d77350b09e739": "Rozmiar czcionki terminala",
@@ -11625,6 +11628,10 @@
   "5dcc608130058a91": "Możesz przeczytać to pytanie, ale nie możesz tu na nie odpowiedzieć.",
   "5dcd1920bf4390e5": "Zaloguj się do T3 Connect przed wyrejestrowaniem środowiska.",
   "5dcd21216184be8a": "Chris (w dół do ziemi)",
+  "02d7a3239fc28956": ["Zmień klucz ", ["company"]],
+  "b99f7ee8ea2b84b6": ["Dodaj klucz ", ["company"]],
+  "0339c613be90ed3a": "Wklej nowy klucz, aby go zastąpić",
+  "46c87d388718625b": "Wklej klucz",
   "5dd232f61ab522d2": "Automatyczny pull",
   "5ddb7a524b64a923": "Diffy tur są niedostępne, ponieważ ten projekt nie jest repozytorium git.",
   "5ddd22b70b76ed3e": "Otwórz w panelu bocznym",
@@ -11769,7 +11776,6 @@
   "5f79535897f4d9ba": [["step"], ", zanim agenci będą mogli nawiązywać połączenia."],
   "5f7ad6e14cd8e78b": "Kwiat",
   "5f81bd52fafe64f3": "Pamięć przeglądarki jest niedostępna, więc zmiana nie została zachowana.",
-  "5f872adf192cd11d": "ElevenLabs API klucz",
   "5f8a3e7eb86b1879": "Zamknij wyszukiwanie",
   "5f9284ed52ff7256": [
     "Może to być zgłoszenie, a nie ",
@@ -11886,7 +11892,6 @@
   "6005e860dc0e55ca": "Uśpiony",
   "600af0916cb5b73a": "Serwer",
   "6017236e639518e9": [["label"], ": Nie gotowe. ", ["message"]],
-  "601a55a64f9d169c": "Czytaj na głos oczekujące zatwierdzenia narzędzi i pytania agentów, abyś mógł odpowiadać bez użycia rąk.",
   "c0724998935c12e4": "Przywróć domyślne: Powiadamiaj o zatwierdzeniach i pytaniach",
   "6024e04e757bf64a": [
     "Zabezpieczyć „",
@@ -13151,23 +13156,6 @@
   "6a2627f2d443b9d1": "Żądanie",
   "6a26df4f54560de3": ["Wybrano ", ["choice"]],
   "6a2831d3d401ca76": "Górny prawy promień",
-  "6a2aa7285096e11d": [
-    "Odtwarzane odpowiedzi są wysyłane do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " przez ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", które płaci za nie swoim kluczem API. Klucz jest współdzielony z dyktowaniem."
-  ],
   "6a2ffa44596f88ca": "Osobiste",
   "6a30d127ea3fcb8d": ["Skopiowano plik „", ["name"], "” do folderu Dokumenty"],
   "6a328224de0502b9": "domyślna",
@@ -13463,7 +13451,6 @@
   "6c14f01f5493a9d3": ["Użyj maksymalnie ", ["max"], " filtrów."],
   "6c153c606975ca7d": "Zmiana przypisanych wymaga dostępu do triage w tym trackerze.",
   "6c259b0d84925fb1": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. T3 Code go nie otworzył.",
-  "6c283013f99f7d5a": "ElevenLabs API klucz usunięty.",
   "6c2d0fc2a693a5d9": "Tryb edytora",
   "6c350cb3d31f0b1f": "Nie udało się odczytać stanu linku chmury środowiska.",
   "6c373bba6ca49e44": "Nie odebrano wideo z urządzenia. Połącz się ponownie, aby spróbować jeszcze raz.",
@@ -14196,8 +14183,8 @@
       }
     ]
   ],
-  "71fdbb65c256df9b": "Przerwanie mowy (przemówienie)",
   "df6508f384452ed3": "barge in interrupt stop speaking voice mode",
+  "428baa4e64a02389": "Mów o zmianach w czatach",
   "8122a40992a66079": "spoken updates briefings voice mode",
   "71febee04a1042bb": "Bot jest wstrzymany. Aby wznowić jego pracę, włącz opcję „Aktywny”.",
   "720d140facdddcfa": "Skróć czas",
@@ -15440,7 +15427,6 @@
     ]
   ],
   "7a14fd27fb7d2023": "Workflow",
-  "7a17fe76755b42a0": "Podaj nowy klucz do zastąpienia zapisanego klucza",
   "7a223883fd320bba": ["Oczekiwanie na operacje dyskowe na ", ["name"]],
   "7a2b539828c691b0": "nie udało się zainstalować",
   "7a2d510eac9e4587": "Link gościa wygasł",
@@ -16611,7 +16597,6 @@
   "83ec9f1533017c8b": "Zablokowany przez warstwę rodzica",
   "83f1507db48c66df": "resetuje się teraz",
   "83fbe41c0347da19": "Wyrównaj górną część",
-  "84084afc14d9f433": "ElevenLabs API klucz zapisany lokalnie.",
   "8417bc38c7691b87": "Połączono z Twoim telefonem",
   "84199764cdbd6a72": "Trener nauki",
   "841db489c561230e": "Przenieś w prawo",
@@ -17120,6 +17105,7 @@
   "885c3f0f158e54e3": "Systemowy monospace",
   "b0cdbf85fcd405d5": "Przywróć domyślny rozmiar tekstu",
   "885e0aee8c35a656": "Nie udało się wczytać modeli mowy. Sprawdź wybrane środowisko i konfigurację dostawcy.",
+  "ed163e340497f064": "Głos Matter",
   "8863b8ff85b21afd": "Transkrypcja głosowa jest niedostępna.",
   "8865068d6b188880": "Udostępnij plik…",
   "88653aa29a96807d": "Wyłączony w Twoich serwerach MCP",
@@ -17361,6 +17347,7 @@
   "8a51da6d48b38844": "Zapis cache",
   "8a52f98a7c002b34": "Komentarze do wierszy są zapisywane z całej zmiany",
   "8a630a7b74af33d2": "Tryb głosowy",
+  "d3f6311276ed68b8": "Rozmawiaj z Matter bez użycia rąk. Słyszy, kiedy kończysz, i możesz mu przerwać.",
   "72ddf95584eb7f6b": "Global Voice Mode",
   "8a63f26157d11a06": ["Okno kontekstowe ", ["percent"], "% pełne"],
   "8f9fffc1bb483d73": [
@@ -17603,6 +17590,7 @@
   "8c80d344438840fa": "Żółty",
   "8c85453c08a87672": ["Kopiuj jako ", ["format"]],
   "8c8843af6898d5c5": "Mów asystentem odpowiedzi",
+  "a3c1758c24613cd7": "Krótki dźwięk, gdy dyktowanie lub tryb głosowy zaczyna się i kończy.",
   "fd935314719c42cb": "Przywróć domyślne: Przerwa przed odpowiedzią",
   "8c89dbfbc9cd6138": "Sprawdź zadanie",
   "8c92f29a2b29adb5": "Niezacommitowane zmiany",
@@ -18193,7 +18181,6 @@
   "916cac37cfe13e64": "Tego nie można cofnąć.",
   "916d94493a523a44": "Anuluj edycję wiadomości w kolejce",
   "916f0018be7d6c9e": "Odpowiedz na Claude Cloud",
-  "9175461ca466124c": "głos tryb ręce darmo podróż jazdy asystent TTS mowa mówi odprawy barka w inteligentne routing",
   "9181e0b92158db7d": ["Co ", ["count"], " min"],
   "918229b38ab2c831": "Tunel podglądu",
   "918479c7d18e76ea": "OpenAI TTS",
@@ -18580,7 +18567,6 @@
   "95379b7aea5e3958": "Zarządzanie dostępem",
   "95392c8b9041ca83": "Domyślny głos",
   "953c4ea38392ee7f": "Już zainstalowane",
-  "953c8584cc82768e": "Wklej klawisz ElevenLabs API",
   "953fecf515dce580": "Zmniejsz rozmiar czcionki",
   "9540ac14fc2ed0ee": "Niestandardowy (zgodny z OpenAI)",
   "9549028c19657d3b": "Przepływ pracy",
@@ -20637,11 +20623,14 @@
   "a4e0e1e0bad3dcd8": "Brak powiązanych pull requestów",
   "a4e595301b3341ed": "Mikrofon",
   "a4ec28193a956093": "Wyślij do wątku T3",
-  "a4ed8f21157b51a8": "Automatycznie mów na głos.",
   "63551c2d3ee1665d": "Przywróć domyślne: Mów asystentem odpowiedzi",
   "f960bafdf68b61b9": "Przerwa przed odpowiedzią",
   "da4e78032b204bb5": "Krótka · 1,2 s",
   "8e4909214aa444c8": "Średnia · 1,7 s",
+  "8fae0f1e6ef80c58": "Matter milknie, gdy zaczynasz mówić.",
+  "307c47cd0b64868f": "Przywróć domyślne przerywanie mówieniem",
+  "d7c5b92f59d57f72": "Przerywaj mówieniem",
+  "29dc31d5a9a33942": "Wypowiada na głos odpowiedzi asystenta w trybie głosowym.",
   "c9f848e32d9b7711": "Długa · 2,5 s",
   "a4eda188f4f06e36": "Wczytaj więcej pull requestów",
   "a4f13dad16d66ee3": "X",
@@ -21124,7 +21113,6 @@
   "a844a27ea5562bea": "Scalanie uruchamia najnowszy ładunek raz, po zamknięciu okna liczonym od pierwszej dostawy. Puste klucze działają normalnie.",
   "a84769172b08cbb8": "Pierwsze konto gotowe",
   "a84968b2e0b44ae9": "Akcent",
-  "a84a5b9fc598e500": "W Voice Mode mów zwięzłe aktualizacje, gdy wątki się kończą, napotykają błędy, zadają pytania albo potrzebują zatwierdzenia narzędzia.",
   "94784586ee757a91": "Przywróć domyślne: Proaktywne odprawy głosowe",
   "a8522353343a1b62": "Zapomnij powiązane środowisko",
   "a853534920366893": ["Zobacz w ", ["seller"]],
@@ -21358,7 +21346,6 @@
   "a9c5a29a6061e654": "Opcje wyboru strony",
   "a9c9ac8d192e9ac8": "Łączenie wideo…",
   "a9c9b92f663fa340": "Import z tej przeglądarki nie jest możliwy na tej platformie.",
-  "a9cc74cc339d46f5": "Tryb & asystenta głosu",
   "a9d12fc831bed0a8": "Ilość",
   "a9d175e987c826db": "Powiąż pull request z wątkiem",
   "a9d4380a5bd24f74": "Szybkość: zaktualizuj serwer dla tego benchmarku",
@@ -21509,7 +21496,6 @@
   "aaaf9d1c347e7d96": "Nie udało się przypiąć wątku",
   "aaafb6a4f3355d07": "Podziel terminal w poziomie",
   "aab8bd5f084d7e7c": [["terminalLabel"], " wiersz ", ["lineStart"]],
-  "aab8f2f0f6ceb022": "Wyczyść zapisany klucz (używając zmiennej środowiskowej).",
   "aabc7679b1936396": "Zaktualizuj metadane wątku T3",
   "aabca63ff16b7016": [["count"], " zgromadzone · wygasa za ", ["expires"]],
   "aabd9c9f4b98dfe1": "Dopasuj do szerokości",
@@ -21600,7 +21586,6 @@
     " z dostępem do dyktowania, aby kontynuować."
   ],
   "abc8f888a85445b0": "Skopiowany jako React",
-  "abca20137a26e847": "Ogłoś & błędy wątku",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "91fa19ca3500c238": "wygląd motyw jasny ciemny noc system tryb",
   "abd263217b93c3fc": "Pokaż w Plikach",
@@ -23541,7 +23526,6 @@
   "baee9cb9a8a0b76c": "Podstawki iPhone Duo",
   "baef74dfde58150f": "Nikt inny nie ma dostępu do tego repozytorium.",
   "baeff3aad0343559": "Pokaż polecenie",
-  "baf33c8f9c01c4bb": "Nie można zapisać klucza ElevenLabs API.",
   "baf64071cc2e04c5": "Wysłanie wiadomości zostawi go tutaj.",
   "bb01141792e41958": "Nie udało się wczytać cytowanej odpowiedzi",
   "bb07d11abf370eed": "Szczegóły zasad w tle",
@@ -23747,7 +23731,6 @@
   "bc6f486ec0d07be1": "Token Bearer (opcjonalnie)",
   "bc7298119088f26f": "Obsydiana Amber",
   "bc73d7a0c9ccc021": "Popraw powyższe wyrażenie, aby dalej edytować wizualnie.",
-  "bc7588f4ce025a3f": "Ciągły, konwersacyjny drugi pilot z automatycznym włączaniem, barką i mówieniem workspace aktualizacje.",
   "bc79dae3683f1329": "Już w folderze Dokumenty",
   "bc7a91e980bb3f7e": "To środowisko oczekuje zaufanego poświadczenia parowania, zanim aplikacja będzie mogła się połączyć.",
   "bc7f37aa902e403d": "Nie można archiwizować, gdy dostawca jest aktywny.",
@@ -23952,7 +23935,6 @@
     ["providerName"],
     "."
   ],
-  "be51766b60baa7de": "Summaryzuj zakończone lub nieudane wątki w 1-2 zdaniach mówionych bez odczytywania kodu surowego.",
   "923283014597ca1b": "Przywróć domyślne: Ogłaszanie uzupełnień i błędów",
   "be53fcb88a74fd09": "Edytuj",
   "297f415036fbc412": "Historia",
@@ -24090,6 +24072,40 @@
   ],
   "beda20172c27fcda": [["label"], ": Wył."],
   "bee4ec4cd3cfddf7": "Po zaktualizowaniu klucza czytanie na głos pozostanie włączone.",
+  "d72b53fa9a8b4356": [
+    "Każdy, kto używa ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " na ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " do dyktowania, czytania na głos lub trybu głosowego, straci dostęp."
+  ],
+  "e9411806e8ea60ba": [
+    "Odtwarzane odpowiedzi są wysyłane do ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " przez ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ", co obciąża jego klucz API. Klucz jest wspólny z dyktowaniem i trybem głosowym."
+  ],
   "bee6095ec0820dd2": "Nie połączono. Dodaj swój osobisty klucz API, aby wyświetlić jego zgłoszenia.",
   "beeafdc8aeca7fba": "Sprawdź prośbę",
   "beec6937fad7528a": "Pokaż pełną wiadomość",
@@ -24213,7 +24229,6 @@
     ]
   ],
   "c04fb5fe630921bd": "Wewnątrz archiwum można otwierać tylko tekst UTF-8 i obrazy.",
-  "c0515b0212969ae5": "Wybierz gotowy głos lub jeden ze swoich głosów ElevenLabs, przejrzyj Voice Library albo wklej identyfikator głosu.",
   "1bd82ea13a3ae431": "Przywróć domyślne: ElevenLabs głos",
   "c058cbab7f260701": "Zamknij terminal",
   "c05ccb338ab7c6a5": "Usuwaj worktree bez commitów poza domyślną gałęzią.",
@@ -24552,7 +24567,6 @@
   "c3b322e041dd88da": "Utwórz token",
   "c3b53d05717c10dd": "Kontrola wersji",
   "c3b9d0afcb711282": "Próbki procesów trzymane w pamięci przez serwer. Serwer zbiera próbki tylko podczas otwartej diagnostyki, a dane resetują się po ponownym uruchomieniu serwera.",
-  "c3c28d3d785601ea": "Deepgram API klucz zapisany lokalnie.",
   "c3c361654e12af03": "Co robi i jak. Czyta to na początku każdego uruchomienia.",
   "c3c3ab27089186ab": ["Wybrano: ", ["choice"]],
   "c3c6e99d979a1d9b": "Przejrzyj wstrzymaną rutynę",
@@ -24707,6 +24721,7 @@
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
+  "68f2833e8f62ec27": "asystent głosowy bez użycia rąk rozmowa mówić połączenie jazda konfiguracja otwórz tryb głosowy",
   "c48f2bf0d17a0dce": "Subtelna powierzchnia",
   "c491de1edb2de01a": "Zaloguj się do T3 Connect, aby połączyć to środowisko.",
   "c493ea5a292e5646": "Sprawdź połączenie",
@@ -24850,7 +24865,6 @@
   "c56b618d212bf018": "Uruchom ponownie i odzyskaj",
   "c56f3a08b145b57d": "Centrum urządzeń jest gotowe.",
   "c57000855c418316": "Strona nie jest otwarta w podglądzie tego okna.",
-  "c571258f3dad4f3d": "Wybierz, czy ścieżki wejścia głosu są inteligentne przez czaty i asystent Matter, zawsze pyta Matter, lub dyktuje bezpośrednio.",
   "287b5595ab2c3c4f": "Przywróć domyślne: Domyślny routing głosu",
   "c573ccba67602823": "Lista narzędzi wymaga logowania",
   "c5748a023751272e": "Sprzedaż i wsparcie",
@@ -27260,23 +27274,6 @@
   "d709f5b9ca38b7d9": "Wysyłanie…",
   "d70c1b3716e8c98f": ["Przekieruj localhost:", ["port"]],
   "d713a16db5371d65": "Treść",
-  "d714166664a03cf0": [
-    "Wszyscy, którzy używają ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " do dyktowania lub czytania na głos w ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    ", stracą dostęp."
-  ],
   "d714369829c86fd6": "Ukryj powiadomienie",
   "d714ff16813afa89": "Ten motyw Open VSX ma nieprawidłową sumę kontrolną.",
   "d71a78d5a0b8045d": "Uzyskaj pomoc",
@@ -27647,8 +27644,13 @@
   "da0bbcbc9e959289": "Ten link zwrócił stronę internetową zamiast multimediów. Otwórz oryginalny adres URL.",
   "da0d42d3ae8ec5cd": "Głośnik doładowany",
   "9d0fb92970046bef": "elevenlabs speaker boost clarity voice",
+  "d2314554f04a0fd5": "Klucz ElevenLabs",
   "470610548f8afc5f": "elevenlabs key secret api token voice",
+  "1a2f170dbae11045": "Klucz Deepgram",
   "d5cf8cf900a7989f": "deepgram key secret api token flux nova voice",
+  "40b045a33de468f3": "Klucz OpenRouter",
+  "13d010eb6e100d75": "openrouter klucz sekret api token tryb głosowy model",
+  "f14589e376f46104": "Dźwięki głosu i dyktowania",
   "da0d7255b1612f27": "Przećwicz ze mną rozmowę kwalifikacyjną",
   "da15b6249d6f5e8c": ["Przywróć ", ["title"], " z archiwum"],
   "da1b3bc9635dcdc8": "Działania to polecenia o zasięgu projektu, które możesz uruchamiać z górnego paska lub skrótów klawiszowych.",
@@ -27728,7 +27730,6 @@
   "daae1a69ba3adf0d": "Proponowanie nowych botów. Zatwierdzasz każdego, zanim powstanie.",
   "daaf231245542f3e": "Otwórz stronę w przeglądarce podglądu",
   "daafb41c2b3c066f": "W pliku workspace",
-  "dab1607c14cbd7c4": "Nie ustawiono",
   "dab257ad3b7ffba6": "Kalendarz Google · MCP",
   "dabb89229d3981c7": "Xcode jest zainstalowany, ale brak dostępnego symulatora iOS. Zainstaluj środowisko uruchomieniowe w Xcode Settings → Components.",
   "dabd13e188044e64": [
@@ -28692,7 +28693,6 @@
   "e2c145d54ad3df58": "Usuń wkład agentów przy scalaniu",
   "e2c568e32501dd8e": "Zapisane i uruchomione",
   "e2c861ad176aadec": "Normalny",
-  "e2cfd43752770724": "Deepgram API klucz",
   "e2d0451ba6d5d4b9": ["Wartość \"", ["name"], "\" motywu musi być dosłownym kolorem CSS."],
   "e2d3c1a41b610b55": ["Domyślnie · ", ["model"]],
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
@@ -28912,7 +28912,6 @@
   "e52ff92016010426": "Nie udało się odebrać strumienia urządzenia. Połącz się ponownie, aby spróbować ponownie.",
   "e5303c69b96c06dc": "Przejrzyj zmiany",
   "e530a38cd545894f": "Kopia zapasowa i duplikaty",
-  "e5353ee431ae4b8c": "Własny identyfikator głosu (przekroczy ustawienia)",
   "e53926e46882fb86": "powiadomienie toast wyskakujące zakończenie wejście zatwierdzenie niepowodzenie",
   "e53a08b8508be90d": "Wybierz komputer, aby nim zarządzać.",
   "e53f04e0866e0e29": "Tematy",
@@ -30064,7 +30063,6 @@
   "ed563ada609c0b4a": "logi trace'y procesy historia zasobów awarie spany cpu pamięć",
   "ed5a32eddd489a9d": "Oczekiwanie na połączenie komputera",
   "ed5c578b721bb839": "Użyj trybu ciemnego",
-  "ed604f47ba2bd9a1": "Sygnały dźwiękowe głosu i dyktowania",
   "acaf4642000fb84c": "audio cues dictation sound voice mode",
   "318e4e92ea42dbb0": "thinking sound cue pulse voice mode",
   "5cb6a9015c59ee74": "read aloud speak replies voice assistant",
@@ -30119,7 +30117,6 @@
   "edb75d060a9d1e01": "Hostowi tego serwera brakuje bibliotek potrzebnych jego przeglądarce. Uruchom to raz na hoście, a następnie spróbuj ponownie:",
   "edbafab8ec56a0fe": "Subagent pyta",
   "edbb6302eec8dfd6": ["Mapuj ", ["model"], " na model"],
-  "edbf2e2b90063096": "Nie można zapisać klucza Deepgram API.",
   "edc383735f7efaa6": "Akcje planu",
   "edc549cc4889ea3a": "Odblokuj proporcje viewportu",
   "edc61db5a86061b3": "Automatyczne kompaktowanie po",
@@ -30489,6 +30486,7 @@
   "f08afb1daf7281d0": "Nie znaleziono strony",
   "f08b0edca3adb547": "To połączenie nie może przeglądać folderów. Podaj ścieżkę bezwzględną.",
   "f08f50f15e5fb4d4": "Zarządzaj kluczem",
+  "3c9f50268d209da2": "Dyktowanie",
   "f091758caebc7c68": [
     [
       "count",
@@ -30909,7 +30907,6 @@
   "f3d8f81de0f3f663": "Wątek: Dokończ",
   "f3de0e2fedbaace6": "Nie udało się wczytać tego wątku",
   "f3de9c05fc1bcd6e": "Pokaż pasek boczny",
-  "f3dedb4e23c8a045": "Wklej klawisz Deepgram API",
   "f3dee9f6c1472bb5": ["Udostępnij przeglądarkę botowi ", ["name"]],
   "f3df412f1662e110": ["Pobrano ", ["percent"], "%"],
   "f3e316ff9ac84c8f": [
@@ -30984,7 +30981,6 @@
     ]
   ],
   "f44a122983fb1952": "Aktualizacja gotowa do instalacji",
-  "f45324abe0b1b895": "Uprawnienia ElevenLabs głosy dla odpowiedzi mówionych na pulpicie i telefonie komórkowym. Przechowane lokalnie z uprawnieniami tylko właściciela.",
   "f4595aabc7a61377": "Kopiowanie obrazu…",
   "f463760dbdf1e4fa": [
     "Zaktualizuj ręcznie T3 Code do wersji ",
@@ -31008,7 +31004,6 @@
   "f47b4c06aeb77c1c": "Wczytywanie plików workflowów…",
   "f4837d40caf91ef1": "Gotowe",
   "f484d07028f10b3b": "wciąż się wczytuje",
-  "f48607f0cd00eb41": "Transkrypcja",
   "f4863adc6ba72b82": "Skrypt konfiguracji",
   "f492cfab416b79b0": "Przywróć domyślne style szkła",
   "f498622283676a30": "Wymagane",
@@ -31532,8 +31527,6 @@
   "f8117eec5bb99dd1": "Wygląd przeglądarki",
   "f812675493d85e09": "Wczytywanie osób",
   "f81a46ae2bdf1781": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko ostateczne odpowiedzi. Zatwierdzenia, pytania i błędy są widoczne zawsze.",
-  "f81bc5929a9e818f": "Tryb głośnomówiący",
-  "73698e789e70c813": "open voice mode conversational co-pilot barge in",
   "7a9df60227a443af": "orb style cloud marble glow voice mode appearance",
   "ab1f7a3822743939": "floating card notch overlay voice mode",
   "495e8ce1f71fc819": "smart assistant dictation voice routing",
@@ -31888,8 +31881,8 @@
     ]
   ],
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
-  "fb41e924d6153761": "Ogłoś & pytania",
   "1a723cc4797c9bde": "spoken updates tool approval agent questions voice mode",
+  "eb21e34abc0c0e20": "Ogłaszaj ukończone i nieudane czaty",
   "fb4516dffeebe159": "Gotowe",
   "fb451f7b6ea0f82a": ["Przywróć ", ["title"]],
   "fb581dbaf544ca9c": [
@@ -32318,6 +32311,9 @@
   "fe961d14ba651869": "Opened in Aside",
   "feafb761eec99045": "Wciąż nad tym pracuję.",
   "feb514c124a3fcc3": "Model ElevenLabs",
+  "c27f58d49cae7fc8": "Własny identyfikator głosu",
+  "26a847f3f2e3bf5d": "Głos ElevenLabs podany przez ID zamiast wybranego powyżej.",
+  "ada0ca128ea2b10b": "Wklej identyfikator głosu",
   "feb51d2aa0bc4416": "Nowy projekt",
   "feb74aaaa671c005": "Ten czas uśpienia już minął. Wybierz inny czas.",
   "feb9638ba741aede": "Czas pracy powyżej odpowiedzi",
@@ -32416,7 +32412,6 @@
   "ff6edf13509031be": "Konfigurowanie worktree…",
   "ff740b9a85183f7a": "Uruchamia się w ramach innych przepływów pracy",
   "ff7663ee792d6d29": "Jedenaście v4 (jakość studio)",
-  "ff7762557df8a550": "Silnik używany do odpowiedzi asystenta i odprawy wątków mówionych, na tym urządzeniu i aplikacji Matter iPhone. Auto używa ElevenLabs jeśli jest skonfigurowany, następnie Deepgram Aura-2, OpenAI TTS, a następnie macOS głosu.",
   "8f5f000f5366150f": "Przywróć domyślne: Mówca głosowy",
   "ff794e5813a2d13e": "Nie udało się wyeksportować klucza prywatnego DPoP.",
   "ff7c7195a201eb9d": "Dodaj pliki…",
@@ -32475,7 +32470,6 @@
     ]
   ],
   "fff4e0dabbb7668d": "Nowy wątek w grupie",
-  "fff9a71717eec000": "Mowa na tekst pozostaje na Deepgram Flux i Nova-3 aby zapisać swoje ElevenLabs kredyty na wyjście głosowe.",
   "fffa67d9ee13e2cd": "Dyktat",
   "fffe0c4762768026": "Zresetuj wszystkie",
   "d6064ab3de2ceb9b": "Zapomnieć tę próbę wysłania?",
@@ -32565,16 +32559,18 @@
   "6cdef3b4c73db1ce": "Przywróć domyślną poświatę dyktowania",
   "20195442b4e5b9fe": "Poświata dyktowania",
   "c29443cf02d905d6": "Pobierz klucz",
-  "0805e6fab52a8d1a": "Zapisano klucz API OpenRouter.",
-  "859478d8890b142d": "Usunięto klucz API OpenRouter.",
-  "ce77f51a08b02324": "Nie udało się zapisać klucza API OpenRouter.",
+  "19d4b890532a5103": "Dodano",
+  "facfa23082bc2bd2": "Zmień…",
+  "0aa6a0e03473f66e": "Dodaj…",
+  "dfdaa6bc9bbdd528": "Zachowaj klucz",
   "6948e839a1186f23": "Wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Zajmuje około 5 minut. Po konfiguracji przycisk pojawi się w Twoich czatach.",
   "2235bbaee4fe7e4d": "Skonfiguruj",
+  "7c9b3dd497084a01": "Więcej ustawień trybu głosowego",
+  "418b319790539d66": "Wygląd",
   "4cf91bdd80cd933e": "Trybowi głosowemu brakuje klucza.",
   "d8575865b8df11ea": "Skonfiguruj",
-  "13f12e324c9924b2": "Klucz API OpenRouter",
   "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
-  "fd64372b861751da": "Wklej klucz API OpenRouter",
+  "4049490f6c35ade4": "Dyktowanie, czytanie na głos i tryb głosowy przestaną go używać.",
   "f9308caf4cafaded": "Matter Island pokazuje je przy notchu zamiast banera. Plakietka w Docku nadal je zlicza.",
   "10c07c94093a4d82": "Nie udało się przygotować kopii. Spróbuj ponownie.",
   "f39cda35a7fa61c3": [
