@@ -13,15 +13,18 @@
   "vars": {
     "SHARE_ORIGIN": "https://share.matter.pm",
     "ABUSE_EMAIL": "abuse@matter.pm",
+    // Of the free plan's 5 GB. The rest is for ending pages, reports and everything else stored.
+    "SPACE_BYTES": "4000000000",
   },
   "durable_objects": {
     "bindings": [
       { "name": "ACCOUNTS", "class_name": "Account" },
       { "name": "PAGES", "class_name": "Page" },
       { "name": "DESK", "class_name": "Desk" },
+      { "name": "SPACE", "class_name": "Space" },
     ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account", "Page", "Desk"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account", "Page", "Desk", "Space"] }],
   "ratelimits": [
     { "name": "VISITS", "namespace_id": "7101", "simple": { "limit": 120, "period": 60 } },
     { "name": "WRITES", "namespace_id": "7102", "simple": { "limit": 240, "period": 60 } },

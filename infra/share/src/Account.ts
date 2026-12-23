@@ -1,24 +1,22 @@
 import { decodeHostedPage, type HostedPageUpload } from "@t3tools/shared/matterHostedPage";
-import {
-  type HostedPage,
-  type HostedPageRefusal,
-  isHostedPageId,
-} from "@t3tools/shared/matterShareHost";
+import type { HostedPage, HostedPageRefusal } from "@t3tools/shared/matterShareHost";
 import { DurableObject } from "cloudflare:workers";
 import { type Env, LIMITS } from "./env.ts";
-import { json, readBody, refuse } from "./http.ts";
-import {
-  type Caller,
-  checkProof,
-  PROOF_MEMORY_MS,
-  sha256,
-  SHARE_PROOF_HEADER,
-} from "./identity.ts";
+import { type Caller, checkProof, PROOF_MEMORY_MS, sha256 } from "./identity.ts";
 import { servedPage } from "./servedPage.ts";
 
-/** Set by the Worker after it verified the relay's token; whatever a client sent there is replaced. */
-export const CALLER_HEADER = "x-matter-caller";
 export const PAGES_PATH = "/v1/pages";
+/** A request the Worker has read whole, from a caller whose token it verified. */
+export interface AccountRequest {
+  readonly method: string;
+  /** Null for every page of the account. */
+  readonly id: string | null;
+  readonly proof: string | null;
+  readonly body: Uint8Array<ArrayBuffer>;
+}
+type Answer =
+  | { readonly refusal: HostedPageRefusal }
+  | { readonly said: { id: string; version?: number } | { pages: HostedPage[] } };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -32,8 +30,17 @@ interface State {
   readonly published: readonly number[];
   /** Requests that changed something, until their signature is too old to work again. */
   readonly used: ReadonlyArray<readonly [proof: string, until: number]>;
+  /** What `Space` keeps free for this account, in steps, so that few publishes have to ask. */
+  readonly space: number;
+  /** Pages that ended. Each address keeps its marker for good, and that takes space too. */
+  readonly ended: number;
 }
-const EMPTY: State = { pages: [], published: [], used: [] };
+const EMPTY: State = { pages: [], published: [], used: [], space: 0, ended: 0 };
+
+const SMALLEST_SPACE = 64 * 1024;
+const spaceFor = (bytes: number) =>
+  bytes && Math.max(SMALLEST_SPACE, 2 ** Math.ceil(Math.log2(bytes)));
+const markerBytes = (ended: number) => ended * LIMITS.markerBytes;
 
 /**
  * One Matter account: what it shares, its limits, and which signed requests it has already used.
@@ -46,7 +53,6 @@ export class Account extends DurableObject<Env> {
   #used = new Map(this.#state.used);
   #minute = { from: 0, requests: 0 };
   #turn: Promise<unknown> = Promise.resolve();
-  #upload: Promise<unknown> = Promise.resolve();
 
   #save(state: State) {
     this.ctx.storage.kv.put("state", state);
@@ -66,14 +72,9 @@ export class Account extends DurableObject<Env> {
   }
 
   /** The proof, spent, or null when the request isn't signed for this or was made before. */
-  async #spendProof(
-    { method, headers }: Request,
-    caller: Caller,
-    path: string,
-    body: Uint8Array<ArrayBuffer>,
-  ) {
-    const signature = headers.get(SHARE_PROOF_HEADER);
-    const proof = await checkProof(this.env, caller, { method, path, body, proof: signature });
+  async #spendProof(caller: Caller, { id, ...request }: AccountRequest) {
+    const path = id === null ? PAGES_PATH : `${PAGES_PATH}/${id}`;
+    const proof = await checkProof(this.env, caller, { ...request, path });
     if (!proof || this.#used.has(proof) || this.ctx.storage.kv.get("closed")) return null;
     const now = Date.now();
     for (const [old, until] of this.#used) if (until < now) this.#used.delete(old);
@@ -97,45 +98,48 @@ export class Account extends DurableObject<Env> {
     );
   }
 
-  override async fetch(request: Request) {
-    const caller = JSON.parse(request.headers.get(CALLER_HEADER)!) as Caller;
-    if (!this.#isAllowed()) return refuse("too_often");
-    const { method } = request;
-    const path = new URL(request.url).pathname;
-    const id = path === PAGES_PATH ? null : path.slice(PAGES_PATH.length + 1);
-    if (id !== null && !isHostedPageId(id)) return refuse("invalid");
+  /** Ours to answer at once: nothing here waits for whoever is asking. */
+  async answer(caller: Caller, request: AccountRequest): Promise<Answer> {
+    if (!this.#isAllowed()) return { refusal: "too_often" };
+    const proof = await this.#spendProof(caller, request);
+    if (!proof) return { refusal: "sign_in" };
+    const { method, id, body } = request;
     if (id && method === "PUT") {
-      // Held in memory one at a time, and apart from the rest so that a slow one can't hold up Stop.
-      const result = this.#upload.then(() => this.#receive(request, caller, id));
-      this.#upload = result.catch(() => undefined);
-      return result;
+      const upload = decodeHostedPage(body);
+      if (!upload || (upload.expiresAt && Date.parse(upload.expiresAt) <= Date.now()))
+        return { refusal: "invalid" };
+      const refusal = await this.#inTurn(() => this.#publish(id, caller, upload, proof));
+      return refusal ? { refusal } : { said: { id, version: upload.page.version } };
     }
-    const body = await readBody(request, 0);
-    if (!body) return refuse("too_large");
-    const proof = await this.#spendProof(request, caller, path, body);
-    if (!proof) return refuse("sign_in");
     if (id && method === "DELETE") {
       const refusal = await this.#inTurn(() => this.#end(id, caller.account, proof));
-      return refusal ? refuse(refusal) : json({ id });
+      return refusal ? { refusal } : { said: { id } };
     }
-    if (!id && method === "GET") return json({ pages: this.#list() });
+    if (!id && method === "GET") return { said: { pages: this.#list() } };
     if (!id && method === "DELETE") {
       await this.#inTurn(() => this.#endAll(caller.account, proof));
-      return json({ pages: [] });
+      return { said: { pages: [] } };
     }
-    return refuse("invalid");
+    return { refusal: "invalid" };
   }
 
-  async #receive(request: Request, caller: Caller, id: string) {
-    const body = await readBody(request, LIMITS.requestBytes);
-    if (!body) return refuse("too_large");
-    const proof = await this.#spendProof(request, caller, `${PAGES_PATH}/${id}`, body);
-    if (!proof) return refuse("sign_in");
-    const upload = decodeHostedPage(body);
-    if (!upload || (upload.expiresAt && Date.parse(upload.expiresAt) <= Date.now()))
-      return refuse("invalid");
-    const refusal = await this.#inTurn(() => this.#publish(id, caller, upload, proof));
-    return refusal ? refuse(refusal) : json({ id, version: upload.page.version });
+  /**
+   * Asks for more of the service's space when `bytes` don't fit in what this account has, and gives
+   * back what it no longer needs. False when the service has none left for a new page.
+   */
+  async #hold(account: string, bytes: number) {
+    const { space } = this.#state;
+    const needed = spaceFor(bytes);
+    if (needed === space || (needed < space && needed > space / 4)) return true;
+    const isGranted = await this.env.SPACE.getByName("space").hold(account, needed);
+    if (isGranted) this.#save({ ...this.#state, space: needed });
+    return isGranted;
+  }
+
+  /** After pages ended. What is left over is given back later when this fails. */
+  async #release(account: string) {
+    const live = this.#state.pages.reduce((sum, { bytes }) => sum + bytes, 0);
+    await this.#hold(account, live + markerBytes(this.#state.ended)).catch(() => undefined);
   }
 
   async #publish(
@@ -183,28 +187,34 @@ export class Account extends DurableObject<Env> {
 
     const updatedAt = new Date(now).toISOString();
     const next = { id, name, title, environmentId, version, updatedAt, expiresAt, bytes };
-    // Counted before the page goes up. If this stops halfway, the page is still listed and can be ended.
     const most = Math.max(bytes, saved?.bytes ?? 0);
+    if (!(await this.#hold(account, taken + most + markerBytes(this.#state.ended + 1))))
+      return "full";
+    // Counted before the page goes up. If this stops halfway, the page is still listed and can be ended.
     this.#save({
+      ...this.#state,
       pages: [...others, { ...next, bytes: most }],
       published: [...today, now],
       used: this.#usedWith(proof),
     });
     // Another account can only have come first at an address both were told.
     const late = await stub.publish(page, body);
-    if (late) this.forget(id);
+    if (late) this.#save({ ...this.#state, pages: others });
     else if (most !== bytes) this.#save({ ...this.#state, pages: [...others, next] });
     return late;
   }
 
   async #end(id: string, account: string, proof: string) {
     const refusal = await this.env.PAGES.getByName(id).endFor(account);
-    if (!refusal && this.#state.pages.some((page) => page.id === id))
+    if (!refusal && this.#state.pages.some((page) => page.id === id)) {
       this.#save({
         ...this.#state,
         pages: this.#state.pages.filter((page) => page.id !== id),
         used: this.#usedWith(proof),
+        ended: this.#state.ended + 1,
       });
+      await this.#release(account);
+    }
     return refusal;
   }
 
@@ -220,7 +230,9 @@ export class Account extends DurableObject<Env> {
       ...this.#state,
       pages: this.#state.pages.filter(({ id }) => left.has(id)),
       used: proof ? this.#usedWith(proof) : this.#state.used,
+      ended: this.#state.ended + this.#state.pages.length - left.size,
     });
+    await this.#release(account);
     if (left.size) throw new Error("Some pages could not be ended.");
   }
 
@@ -230,9 +242,14 @@ export class Account extends DurableObject<Env> {
       .map(({ bytes: _bytes, ...page }) => page);
   }
 
-  forget(id: string) {
-    const pages = this.#state.pages.filter((page) => page.id !== id);
-    if (pages.length < this.#state.pages.length) this.#save({ ...this.#state, pages });
+  /** A page ended by itself or with its key. */
+  forget(account: string, id: string) {
+    return this.#inTurn(async () => {
+      const pages = this.#state.pages.filter((page) => page.id !== id);
+      if (pages.length === this.#state.pages.length) return;
+      this.#save({ ...this.#state, pages, ended: this.#state.ended + 1 });
+      await this.#release(account);
+    });
   }
 
   describe() {
@@ -253,6 +270,8 @@ export class Account extends DurableObject<Env> {
   async erase(account: string) {
     this.ctx.storage.kv.put("closed", true);
     await this.#inTurn(() => this.#endAll(account));
+    await this.env.SPACE.getByName("space").leave(account, markerBytes(this.#state.ended));
+    this.#save({ ...this.#state, space: 0, ended: 0 });
     await this.ctx.storage.setAlarm(Date.now() + HOUR);
   }
 

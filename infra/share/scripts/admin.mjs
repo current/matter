@@ -6,6 +6,7 @@ const usage = `Usage: MATTER_SHARE_ADMIN_TOKEN=... pnpm --filter @t3tools/share 
   page <page>                 who shared a page and when it ends
   disable-page <page>         turn a page off now (enable-page turns it on again)
   account <account>           what an account shares
+  space                       how much of the service's space is given out
   disable-account <account>   turn off all its pages and refuse new ones (enable-account undoes it)
   delete-account <account>    delete everything an account shared, for good (one that is off stays off)
 
@@ -25,6 +26,7 @@ const commands = {
   page: () => page() && ["GET", `pages/${page()}`],
   "disable-page": () => page() && ["POST", `pages/${page()}/disable`],
   "enable-page": () => page() && ["POST", `pages/${page()}/enable`],
+  space: () => ["GET", "space"],
   account: () => account() && ["GET", `accounts/${account()}`],
   "disable-account": () => account() && ["POST", `accounts/${account()}/disable`],
   "enable-account": () => account() && ["POST", `accounts/${account()}/enable`],

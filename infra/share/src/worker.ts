@@ -3,10 +3,10 @@ import {
   parseHostedPagePath,
   SHARE_PAGE_KEY_HEADER,
 } from "@t3tools/shared/matterShareHost";
-import { CALLER_HEADER, PAGES_PATH } from "./Account.ts";
+import { PAGES_PATH } from "./Account.ts";
 import { type Env, LIMITS } from "./env.ts";
-import { json, readBody, refuse } from "./http.ts";
-import { bearer, identify, identifyErasure, sameSecret } from "./identity.ts";
+import { html, json, readBody, refuse } from "./http.ts";
+import { bearer, identify, identifyErasure, sameSecret, SHARE_PROOF_HEADER } from "./identity.ts";
 import {
   LEGAL,
   homePage,
@@ -19,6 +19,7 @@ import {
 export { Account } from "./Account.ts";
 export { Desk } from "./Desk.ts";
 export { Page } from "./Page.ts";
+export { Space } from "./Space.ts";
 
 const isAllowed = async (limiter: RateLimit | undefined, request: Request) =>
   !limiter ||
@@ -37,9 +38,43 @@ async function pages(request: Request, env: Env, path: string) {
   const token = bearer(request);
   const caller = token ? await identify(env, token) : null;
   if (!caller) return refuse("sign_in");
-  const headers = new Headers(request.headers);
-  headers.set(CALLER_HEADER, JSON.stringify(caller));
-  return env.ACCOUNTS.getByName(caller.account).fetch(new Request(request, { headers }));
+  const { method, headers } = request;
+  const body = await readBody(
+    request,
+    method === "PUT" && id
+      ? { max: LIMITS.requestBytes, milliseconds: LIMITS.uploadMilliseconds, from: caller.account }
+      : { max: 0, from: caller.account },
+  );
+  if (typeof body === "string") return refuse(body);
+  const proof = headers.get(SHARE_PROOF_HEADER);
+  const account = env.ACCOUNTS.getByName(caller.account);
+  const answer = await account.answer(caller, { method, id, proof, body });
+  return "refusal" in answer ? refuse(answer.refusal) : json(answer.said);
+}
+
+type Copy = { readonly tag: string; readonly body: WeakRef<Uint8Array<ArrayBuffer>[]> };
+/** Everyone reading a page at the same time shares one copy of it. Each view still asks the page. */
+const copies = new Map<string, Copy>();
+
+async function open(env: Env, id: string, name: string | null) {
+  const copy = copies.get(id);
+  const known = copy?.body.deref();
+  const page = await env.PAGES.getByName(id).open(name, copy && known ? copy.tag : null);
+  const body = page?.body ?? known;
+  if (!page || !body) return missingPage(env);
+  if (page.body) {
+    for (const [other, { body }] of copies) if (!body.deref()) copies.delete(other);
+    copies.set(id, { tag: page.tag, body: new WeakRef(page.body) });
+  }
+  const parts = body.values();
+  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller) {
+      const { value, done } = parts.next();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+  });
+  return html(stream, page.csp);
 }
 
 async function admin(request: Request, env: Env, path: string) {
@@ -57,6 +92,8 @@ async function admin(request: Request, env: Env, path: string) {
       return json({ pages: await env.DESK.getByName("desk").list() });
     case "DELETE reports":
       return json({ cleared: await env.DESK.getByName("desk").clear(id) });
+    case "GET space":
+      return json(await env.SPACE.getByName("space").describe());
     case "GET pages":
       return json({ page: await page().describe() });
     case "POST pages disable":
@@ -80,8 +117,9 @@ async function report(request: Request, env: Env, id: string) {
   if (request.method === "GET") return reportPage(env, id);
   if (request.method !== "POST") return missingPage(env);
   if (!(await isAllowed(env.REPORTS, request))) return reportedPage(env, "too_often");
-  const body = await readBody(request, LIMITS.reportBytes);
-  if (!body) return reportedPage(env, "too_long");
+  const body = await readBody(request, { max: LIMITS.reportBytes, from: "reports" });
+  if (typeof body === "string")
+    return reportedPage(env, body === "too_large" ? "too_long" : "too_often");
   const form = new URLSearchParams(new TextDecoder().decode(body));
   const field = (name: string, max: number) => (form.get(name) ?? "").trim().slice(0, max);
   const reason = field("reason", 40);
@@ -119,8 +157,7 @@ async function route(request: Request, env: Env) {
   const target = parseHostedPagePath(path);
   if (!target) return missingPage(env);
   if (!(await isAllowed(env.VISITS, request))) return missingPage(env, 429);
-  const query = target.name ? `?name=${target.name}` : "";
-  return env.PAGES.getByName(target.id).fetch(`https://page/${query}`);
+  return open(env, target.id, target.name);
 }
 
 export default {

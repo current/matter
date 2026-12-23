@@ -70,7 +70,7 @@ export async function bundleWorker(minify = false) {
 }
 
 /** The Worker as Cloudflare runs it, with a stand-in for the relay's sign-in. */
-export async function startShareService() {
+export async function startShareService({ spaceBytes = 4_000_000_000 } = {}) {
   const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-share-"));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -84,8 +84,9 @@ export async function startShareService() {
     RELAY_MINT_PUBLIC_KEYS: keyPair().pem + relay.pem,
     ADMIN_TOKEN: adminToken,
     ABUSE_EMAIL: "abuse@example.test",
+    SPACE_BYTES: String(spaceBytes),
   };
-  const objects = { ACCOUNTS: "Account", PAGES: "Page", DESK: "Desk" };
+  const objects = { ACCOUNTS: "Account", PAGES: "Page", DESK: "Desk", SPACE: "Space" };
   NodeFS.writeFileSync(
     NodePath.join(directory, "config.capnp"),
     `using Workerd = import "/workerd/workerd.capnp";

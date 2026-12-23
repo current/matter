@@ -10,6 +10,7 @@ import {
   uploadOf,
 } from "../testkit/shareService.ts";
 import { LIMITS } from "./env.ts";
+import { readBody } from "./http.ts";
 
 let service: ShareService;
 beforeAll(async () => {
@@ -258,6 +259,55 @@ it("takes nothing that could leave the place it is put in", async () => {
   expect(before).toContain(`<a href="/report/${open}">Report</a></footer>`);
 });
 
+it("waits only so long, and holds only so much, for what someone sends", async () => {
+  const arriving = (bytes: number) =>
+    new Request("https://share.example.test", {
+      method: "POST",
+      headers: { "content-length": String(bytes) },
+      body: new ReadableStream({ start: (controller) => controller.enqueue(new Uint8Array(1)) }),
+      duplex: "half",
+    } as RequestInit);
+  const max = 16 * 1024 * 1024;
+  const held = readBody(arriving(max), { max, milliseconds: 200, from: "greedy" });
+  const others = { max, milliseconds: 20 };
+  expect(await readBody(arriving(2), { ...others, from: "greedy" })).toBe("too_often");
+  await expect(readBody(arriving(2), { ...others, from: "someone" })).rejects.toThrow("too long");
+  expect(await readBody(arriving(max + 1), { ...others, from: "someone" })).toBe("too_large");
+  await expect(held).rejects.toThrow("too long");
+  await expect(readBody(arriving(2), { ...others, from: "greedy" })).rejects.toThrow("too long");
+});
+
+it("takes no new pages once its space is given out, and still ends the ones it has", async () => {
+  const full = await startShareService({ spaceBytes: 4 * 64 * 1024 });
+  try {
+    const accounts = ["a", "b", "c", "d", "late"].map((name) => full.computer(name));
+    const ids = accounts.map(full.newId);
+    const publish = async (at: number, version = 1) =>
+      (await accounts[at]!.publish(ids[at]!, { version })).status;
+    expect(await Promise.all(accounts.slice(0, 4).map((_, at) => publish(at)))).toEqual(
+      Array.from({ length: 4 }, () => 200),
+    );
+    await full.restart();
+    expect(await refusal(await accounts[4]!.publish(ids[4]!))).toEqual({
+      status: 507,
+      error: "full",
+    });
+    expect(await publish(0, 2)).toBe(200);
+    expect((await accounts[0]!.send("DELETE", `/v1/pages/${ids[0]}`)).status).toBe(200);
+    expect((await full.open(`/${ids[0]}`)).status).toBe(404);
+    // An account that goes leaves only its marker behind.
+    expect((await full.erase("b")).status).toBe(200);
+    expect(await (await full.admin("GET", "space")).json()).toEqual({
+      used: 3 * 64 * 1024 + LIMITS.markerBytes,
+      of: 4 * 64 * 1024,
+    });
+    expect((await full.erase("c")).status).toBe(200);
+    expect(await publish(4)).toBe(200);
+  } finally {
+    await full.close();
+  }
+});
+
 it("refuses a publish that isn't signed for exactly this request, or was used before", async () => {
   const computer = service.computer("signing");
   const id = service.newId();
@@ -347,16 +397,13 @@ it("counts what it stores against an account's space", async () => {
   expect(opened.endsWith("</html>")).toBe(true);
   const room = Math.floor(LIMITS.bytes / new TextEncoder().encode(opened).length);
   const upload = uploadOf({ kind: "html", content });
-  const others = await Promise.all(
-    Array.from(
-      { length: room + 1 },
-      async () => (await heavy.send("PUT", `/v1/pages/${service.newId()}`, upload)).status,
-    ),
-  );
+  const others: number[] = [];
+  for (let time = 0; time <= room; time++)
+    others.push((await heavy.send("PUT", `/v1/pages/${service.newId()}`, upload)).status);
   expect(others.filter((status) => status === 200)).toHaveLength(room - 1);
   expect(others.filter((status) => status === 507)).toHaveLength(2);
-  const flood = new Uint8Array(LIMITS.requestBytes + 1);
-  expect((await heavy.send("PUT", `/v1/pages/${service.newId()}`, flood)).status).toBe(413);
+  // Only an upload has anything to send.
+  expect((await heavy.send("DELETE", `/v1/pages/${id}`, "x")).status).toBe(413);
 });
 
 it("writes nothing for reading, or for what it refuses", async () => {

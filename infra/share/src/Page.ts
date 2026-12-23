@@ -3,9 +3,7 @@ import type { HostedPageRefusal } from "@t3tools/shared/matterShareHost";
 import { DurableObject } from "cloudflare:workers";
 import type { Report } from "./Desk.ts";
 import type { Env } from "./env.ts";
-import { html } from "./http.ts";
 import { sha256 } from "./identity.ts";
-import { missingPage } from "./sitePages.ts";
 
 type Owner = { readonly account: string; readonly environmentId: string };
 export type Hold = "page" | "account";
@@ -23,6 +21,8 @@ export interface NewPage extends Owner, Omit<HostedPageMeta, "key"> {
 }
 interface Meta extends NewPage {
   readonly parts: number;
+  /** Different after every publish, so the Worker knows whether the copy it has is still the page. */
+  readonly tag: string;
   readonly updatedAt: string;
   /** Turned off by the service owner, for this page alone or with its whole account. */
   readonly holds: readonly Hold[];
@@ -45,9 +45,6 @@ const isOver = ({ expiresAt }: { readonly expiresAt: string | null }) =>
  * nobody can publish there again, not even who made it.
  */
 export class Page extends DurableObject<Env> {
-  // Everyone reading at the same time shares one copy.
-  #body: WeakRef<Bytes[]> | null = null;
-
   #meta() {
     return this.ctx.storage.kv.get<Meta>("meta");
   }
@@ -73,7 +70,6 @@ export class Page extends DurableObject<Env> {
     const { kv } = this.ctx.storage;
     const saved = this.#meta();
     const parts = Math.ceil(body.byteLength / PART_BYTES);
-    this.#body = null;
     this.ctx.storage.transactionSync(() => {
       for (let part = 0; part < parts; part++)
         kv.put(`body:${part}`, body.slice(part * PART_BYTES, (part + 1) * PART_BYTES));
@@ -81,6 +77,7 @@ export class Page extends DurableObject<Env> {
       kv.put<Meta>("meta", {
         ...page,
         parts,
+        tag: crypto.randomUUID(),
         updatedAt: new Date().toISOString(),
         holds: [],
         reported: saved?.reported ?? false,
@@ -93,34 +90,26 @@ export class Page extends DurableObject<Env> {
     return null;
   }
 
-  override async fetch(request: Request) {
+  /**
+   * What a visitor gets, or null. Handed over whole and at once: while an object is sending to a slow
+   * visitor, it spends the day's running time of the whole service. `known` is the copy the Worker has.
+   */
+  open(name: string | null, known: string | null) {
     const meta = this.#meta();
-    const name = new URL(request.url).searchParams.get("name");
-    if (!meta || isOver(meta) || meta.holds.length || (name && name !== meta.name))
-      return missingPage(this.env);
-    let body = this.#body?.deref();
-    if (!body) {
-      body = Array.from({ length: meta.parts }, (_, part) =>
-        this.ctx.storage.kv.get<Bytes>(`body:${part}`)!,
-      );
-      this.#body = new WeakRef(body);
-    }
-    const parts = body.values();
-    const stream = new ReadableStream<Bytes>({
-      pull(controller) {
-        const { value, done } = parts.next();
-        if (done) controller.close();
-        else controller.enqueue(value);
-      },
-    });
-    return html(stream, meta.csp);
+    if (!meta || isOver(meta) || meta.holds.length || (name && name !== meta.name)) return null;
+    const { csp, tag, parts } = meta;
+    if (tag === known) return { csp, tag, body: null };
+    const body = Array.from({ length: parts }, (_, part) =>
+      this.ctx.storage.kv.get<Bytes>(`body:${part}`),
+    );
+    return body.every((part) => part !== undefined) ? { csp, tag, body } : null;
   }
 
   /** What the service owner sees. Never the content. */
   describe() {
     const meta = this.#meta();
     if (!meta) return null;
-    const { keyHash: _key, digest: _digest, csp: _csp, parts: _parts, ...shown } = meta;
+    const { keyHash: _key, digest: _digest, csp: _csp, parts: _parts, tag: _tag, ...shown } = meta;
     return { ...shown, over: isOver(meta) };
   }
 
@@ -170,7 +159,10 @@ export class Page extends DurableObject<Env> {
 
   async #end({ id, account, reported }: NonNullable<Ended["tell"]>) {
     const { kv } = this.ctx.storage;
-    this.#body = null;
+    // Nothing can be written once the storage is full, so the page itself goes first and by itself.
+    // From here on it no longer opens, also when the rest fails and has to be asked for again.
+    for (const key of Array.from(kv.list({ prefix: "body:" }), ([key]) => key)) kv.delete(key);
+    await this.ctx.storage.sync();
     this.ctx.storage.transactionSync(() => {
       for (const key of Array.from(kv.list(), ([key]) => key)) kv.delete(key);
       kv.put<Ended>("ended", { tell: { id, account, reported } });
@@ -182,7 +174,8 @@ export class Page extends DurableObject<Env> {
   async #tell() {
     const tell = this.ctx.storage.kv.get<Ended>("ended")?.tell;
     try {
-      if (tell?.account) await this.env.ACCOUNTS.getByName(tell.account).forget(tell.id);
+      if (tell?.account)
+        await this.env.ACCOUNTS.getByName(tell.account).forget(tell.account, tell.id);
       if (tell?.reported) await this.env.DESK.getByName("desk").clear(tell.id);
     } catch {
       await this.ctx.storage.setAlarm(Date.now() + RETRY_MS);
