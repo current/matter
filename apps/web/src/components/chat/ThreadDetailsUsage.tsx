@@ -6,6 +6,7 @@ import {
   type ServerProvider,
   type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import {
   type LimitPace,
@@ -136,7 +137,7 @@ export function ThreadDetailsUsage({
       ({ reading }) =>
         reading.window.kind === "weekly" &&
         (accountLabel !== undefined ||
-          driver !== "claudeAgent" ||
+          !isClaudeCodeDriver(driver) ||
           reading.window.id === "seven_day"),
     );
     return { key, group, limits, weeklyLimits };

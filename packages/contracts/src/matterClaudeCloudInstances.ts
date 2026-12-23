@@ -3,6 +3,10 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 /** The provider that runs a thread in a Claude Cloud session. */
 export const CLAUDE_CLOUD_DRIVER_KIND = ProviderDriverKind.make("claudeCloud");
 
+/** Claude Code runs the thread, on this machine or in the cloud, so its turns can do the same. */
+export const isClaudeCodeDriver = (driver: string | null | undefined): boolean =>
+  driver === "claudeAgent" || driver === CLAUDE_CLOUD_DRIVER_KIND;
+
 const DEFAULT_ACCOUNT = "claudeAgent";
 const PREFIX = "claudeCloud";
 

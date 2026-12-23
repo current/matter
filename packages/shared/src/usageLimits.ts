@@ -17,6 +17,7 @@ import {
   type UsageLimitSourceAccount,
   type UsageLimitSourceSnapshot,
   type UsageLimitSourceSnapshots,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 
 import * as DateTime from "effect/DateTime";
@@ -59,6 +60,7 @@ export function modelUsageWindows(provider: ServerProvider | undefined, model: s
     if (window.providerIds && !window.providerIds.includes(model.split("/")[0] ?? "")) return false;
     switch (provider?.driver) {
       case "claudeAgent":
+      case CLAUDE_CLOUD_DRIVER_KIND:
         return windowLimitsModel(window, model);
       case "cursor":
         return (
@@ -98,7 +100,7 @@ export function exhaustedUsageWindow(
   const windows = model == null ? accountWindows : modelUsageWindows(provider, model);
   // Claude's monthly spend cap covers extra usage when the account has plan windows.
   const hasClaudePlanWindows =
-    provider?.driver === "claudeAgent" &&
+    isClaudeCodeDriver(provider?.driver) &&
     accountWindows.some((window) => window.id === "five_hour" || window.id === "seven_day");
   const exhausted = windows.filter(
     (window) =>
@@ -117,6 +119,7 @@ export function exhaustedUsageWindow(
       .sort((a, b) => (Date.parse(b.resetsAt ?? "") || 0) - (Date.parse(a.resetsAt ?? "") || 0));
     switch (provider?.driver) {
       case "claudeAgent":
+      case CLAUDE_CLOUD_DRIVER_KIND:
         return limits.find(({ id }) => !id.startsWith(SCOPED_WINDOW_PREFIX));
       case "cursor":
         if (

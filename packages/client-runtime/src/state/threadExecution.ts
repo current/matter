@@ -30,6 +30,7 @@ import {
   WORKSPACE_MISSING_ERROR_CODE,
   type RunId,
   type ThreadId,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import {
   backgroundWorkHoldsCompletion,
@@ -677,8 +678,8 @@ export function deriveUsageLimitNoticeRows(
         item.type === "system_notice" &&
         item.nodeId === run.rootNodeId &&
         item.parentItemId === null &&
-        item.nativeItemRef?.driver === "claudeAgent" &&
-        item.nativeItemRef.nativeId?.startsWith(`usage-limit:${failedProviderTurnId}:`) === true
+        isClaudeCodeDriver(item.nativeItemRef?.driver) &&
+        item.nativeItemRef?.nativeId?.startsWith(`usage-limit:${failedProviderTurnId}:`) === true
       ) {
         itemIds.add(item.id);
       }
@@ -1178,7 +1179,7 @@ export function providerGoalControls(input: {
     canClear,
     canResume:
       canClear &&
-      driver !== "claudeAgent" &&
+      !isClaudeCodeDriver(driver) &&
       !input.busy &&
       goal.status !== "active" &&
       goal.status !== "complete",

@@ -142,6 +142,7 @@ export function matterSubagentDriver(
     case "codex":
     case "antigravity":
     case "claudeAgent":
+    case "claudeCloud":
       return ProviderDriverKind.make(family);
     case "claude":
       return ProviderDriverKind.make("claudeAgent");

@@ -1,4 +1,5 @@
 import {
+  claudeCloudAccountInstanceId,
   CommandId,
   IDLE_COMPACTION_TEXT,
   MessageId,
@@ -67,18 +68,16 @@ export const make = Effect.gen(function* () {
       while (true) {
         const current = yield* settings.getSettings;
         const thread = yield* projections.getThread(threadId);
-        const claudeInstance = Object.hasOwn(current.providerInstances, thread.providerInstanceId)
-          ? current.providerInstances[thread.providerInstanceId]?.driver === "claudeAgent"
-          : thread.providerInstanceId === "claudeAgent";
-        const mode = resolveIdleCompaction(current, thread.providerInstanceId);
+        const instanceId =
+          claudeCloudAccountInstanceId(thread.providerInstanceId) ?? thread.providerInstanceId;
+        const claudeInstance = Object.hasOwn(current.providerInstances, instanceId)
+          ? current.providerInstances[instanceId]?.driver === "claudeAgent"
+          : instanceId === "claudeAgent";
+        const mode = resolveIdleCompaction(current, instanceId);
         if (
           !claudeInstance ||
           mode === "off" ||
-          !resolveProjectProviderInstanceEnabled(
-            current,
-            thread.projectId,
-            thread.providerInstanceId,
-          )
+          !resolveProjectProviderInstanceEnabled(current, thread.projectId, instanceId)
         )
           return;
         const nextRunMs = yield* nextScheduledRunMs(threadId, run.userMessageId);

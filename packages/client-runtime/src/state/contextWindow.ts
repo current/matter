@@ -7,6 +7,7 @@ import {
   type ServerProvider,
   type ServerSettings,
   type ThreadTokenUsageSnapshot,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import {
   CLAUDE_RESUME_COMPACTION_NEVER_ANSWER,
@@ -284,7 +285,7 @@ export function resumeCompactionAvailableAtMs(input: {
   readonly promptCacheTtlMs?: number | undefined;
 }): number | null {
   if (
-    input.provider !== "claudeAgent" ||
+    !isClaudeCodeDriver(input.provider) ||
     (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS
   ) {
     return null;

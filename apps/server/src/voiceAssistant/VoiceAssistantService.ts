@@ -23,6 +23,7 @@ import {
   type ServerProvider,
   type ServerSettings as ServerSettingsContract,
   type TextGeneratorConfig,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -3218,7 +3219,7 @@ const make = Effect.gen(function* () {
   });
 
   const providerLabel = (driver: string | undefined) =>
-    driver === "codex" ? "Codex" : driver === "claudeAgent" ? "Claude" : (driver ?? "agent");
+    driver === "codex" ? "Codex" : isClaudeCodeDriver(driver) ? "Claude" : (driver ?? "agent");
 
   const botStore = Option.getOrUndefined(
     yield* Effect.serviceOption(MatterBotStore.MatterBotStore),

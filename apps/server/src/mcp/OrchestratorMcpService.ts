@@ -78,6 +78,7 @@ import {
   SECRET_REQUEST_UNSAVED_NOTE,
   interactionModeRank,
   claudeCloudAccountInstanceId,
+  CLAUDE_CLOUD_DRIVER_KIND,
 } from "@t3tools/contracts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
@@ -378,7 +379,12 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
  * get a short list by default and search for the rest. These providers have
  * small official catalogs, so all their current models are listed.
  */
-const FULL_CATALOG_DRIVERS: ReadonlySet<string> = new Set(["codex", "claudeAgent", "muse"]);
+const FULL_CATALOG_DRIVERS: ReadonlySet<string> = new Set([
+  "codex",
+  "claudeAgent",
+  CLAUDE_CLOUD_DRIVER_KIND,
+  "muse",
+]);
 const LISTED_MODEL_LIMIT = 8;
 
 type ModelPreferences =

@@ -33,6 +33,7 @@ import {
   RunAttemptId,
   NodeId,
   ThreadId,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -2048,7 +2049,7 @@ export const layer: Layer.Layer<
       const slashCommand = isSlashCommandMessage(providerMessage);
       const goalDriver =
         session.driver === "codex" ||
-        session.driver === "claudeAgent" ||
+        isClaudeCodeDriver(session.driver) ||
         session.providerSession.capabilities.turns.supportsNativeGoals === true;
       const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
       const followUp = resumeSource ?? run;

@@ -1,3 +1,4 @@
+import { isClaudeCodeDriver } from "@t3tools/contracts";
 import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2RemoteTaskChild,
@@ -57,7 +58,7 @@ export function canStopMatterSubagent(agent: MatterWhisperSubagent): boolean {
   if (agent.startedAt === null || !ACTIVE_STATUSES.has(agent.status)) return false;
   if (agent.origin === "app_owned") return true;
   return (
-    agent.driver === "claudeAgent" &&
+    isClaudeCodeDriver(agent.driver) &&
     agent.runId !== null &&
     agent.nativeTaskRef?.strength === "strong" &&
     agent.nativeTaskRef.nativeId !== null

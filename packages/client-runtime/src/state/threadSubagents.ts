@@ -8,6 +8,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
   type ThreadId,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import { copySorted } from "@t3tools/shared/Array";
 
@@ -248,7 +249,7 @@ export function resolveSubagentStopTarget(
   if (subagent.workflow !== undefined) {
     return subagent.status === "running" &&
       subagent.origin === "provider_native" &&
-      subagent.driver === "claudeAgent" &&
+      isClaudeCodeDriver(subagent.driver) &&
       Boolean(subagent.nativeTaskRef?.nativeId)
       ? {
           kind: "workflow" as const,
@@ -264,7 +265,7 @@ export function resolveSubagentStopTarget(
   }
   if (
     subagent.origin === "provider_native" &&
-    subagent.driver === "claudeAgent" &&
+    isClaudeCodeDriver(subagent.driver) &&
     subagent.runId !== null &&
     subagent.nativeTaskRef?.strength === "strong" &&
     subagent.nativeTaskRef.nativeId !== null
