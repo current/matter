@@ -265,6 +265,21 @@ function publishGlobal(patch: Partial<typeof globalState>) {
 export function globalSettingsError(error: string) {
   publishGlobal({ error });
 }
+export function resetGlobalVoiceSettings() {
+  publishGlobal({ settings: DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS, error: null });
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(GLOBAL_KEY);
+    } catch {}
+    void nativeVoiceRuntime()
+      ?.command({
+        type: "global-configure",
+        settings: DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS,
+        microphoneBusy: micBusy,
+      })
+      .catch(() => undefined);
+  }
+}
 export function useGlobalSettings() {
   return useSyncExternalStore(
     subscribeIslandSettings,

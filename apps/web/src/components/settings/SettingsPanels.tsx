@@ -90,6 +90,7 @@ import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { MatterClaudeSideAnswersSetting } from "./MatterClaudeSideAnswersSetting";
 import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSetting";
+import { useMatterSettingsRestore } from "./useMatterSettingsRestore";
 import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
 import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -499,6 +500,7 @@ export function useSettingsRestore(onRestored?: () => void) {
   } = useTheme();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const { changedMatterLabels, restoreMatterDefaults } = useMatterSettingsRestore();
 
   const isTextGenerationModelDirty = !Equal.equals(
     settings.textGenerationModelSelection ?? null,
@@ -603,7 +605,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Shared panel width`]
       : []),
     ...getChangedTypographySettingLabels(settings, messages),
-    ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
+    ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout)) &&
+    !isMatterHiddenSetting("sidebar-row-layout")
       ? [gt`Sidebar thread rows`]
       : []),
     ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
@@ -697,6 +700,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.enableAgentBrowserAccess !== DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess
       ? [gt`Agent browser access`]
       : []),
+    ...changedMatterLabels,
   ];
 
   const restoreDefaults = async () => {
@@ -844,6 +848,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     });
     setHiddenNavigationEntries([]);
     setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS);
+    restoreMatterDefaults();
     onRestored?.();
   };
 
