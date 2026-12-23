@@ -33,7 +33,7 @@ export type MatterComposerShape = (typeof MATTER_COMPOSER_SHAPES)[number];
 export const MATTER_SCROLL_EDGES = ["fade", "shadow", "blur", "frost", "off"] as const;
 export type MatterScrollEdge = (typeof MATTER_SCROLL_EDGES)[number];
 
-/** `null` is the theme's own composer; `"shell"` follows the Shell color; else a `#rrggbb` seed. */
+/** `null` is the theme's own composer; `"shell"` follows the Window color; else a `#rrggbb` seed. */
 export type MatterComposerColor = null | "shell" | string;
 
 export interface MatterComposerAppearance {
@@ -166,7 +166,7 @@ export function adaptComposerTint(
   });
 }
 
-/** Tinted with no color of its own follows the Shell color. */
+/** Tinted with no color of its own follows the Window color. */
 export function effectiveComposerColor(appearance: MatterComposerAppearance): MatterComposerColor {
   if (appearance.material === "minimal") return null;
   if (appearance.material === "tinted" && appearance.color === null) return "shell";

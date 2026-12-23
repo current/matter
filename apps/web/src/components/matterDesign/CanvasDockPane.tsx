@@ -136,7 +136,7 @@ function MatterDesignOff() {
   return (
     <div className="m-auto flex flex-col items-center gap-2 p-6 text-center text-xs text-muted-foreground">
       <p>
-        <T>Matter Design is off. Turn it on in Settings → Add-ons.</T>
+        <T>Matter Design is off. Turn it on in Settings → Bots and add-ons.</T>
       </p>
       <Button variant="outline" size="xs" render={<Link to="/settings/addons" />}>
         <T>Open Add-ons</T>

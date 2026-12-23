@@ -3,7 +3,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { createContext, type ReactNode, use, useState } from "react";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { useSettingsSearchTargetId } from "./settingsLayout";
+import { SettingsSearchTarget, useSettingsSearchTargetId } from "./settingsLayout";
 
 const AdvancedSettingsOpenContext = createContext(true);
 
@@ -16,10 +16,13 @@ export const useAdvancedSettingsOpen = () => use(AdvancedSettingsOpenContext);
  */
 export function AdvancedSettings({
   targetIds,
+  label,
   keepsState = false,
   children,
 }: {
   readonly targetIds: ReadonlyArray<string>;
+  /** Names the fold where a page has more than one; "Advanced" otherwise. */
+  readonly label?: string;
   /** Keeps the rows mounted once opened, for a fold holding work in progress such as a recording. */
   readonly keepsState?: boolean;
   readonly children: ReactNode;
@@ -41,7 +44,7 @@ export function AdvancedSettings({
           aria-hidden
           className="size-3.5 shrink-0 transition-transform duration-150 group-data-panel-open:rotate-90 motion-reduce:transition-none"
         />
-        <T>Advanced</T>
+        {label ?? <T>Advanced</T>}
       </CollapsibleTrigger>
       <CollapsiblePanel keepMounted={keepsState && opened}>
         <div className="border-t border-border/50 *:not-first:border-t *:not-first:border-border/50 [&_[data-slot=settings-row]]:rounded-none">
@@ -49,5 +52,17 @@ export function AdvancedSettings({
         </div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+}
+
+/** A titled run of rows inside Advanced; `id` keeps an older section anchor working. */
+export function AdvancedGroup(props: { title: string; id?: string; children: ReactNode }) {
+  return (
+    <SettingsSearchTarget id={props.id} role="group" aria-label={props.title}>
+      <h3 className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground sm:px-4">
+        {props.title}
+      </h3>
+      <div className="*:not-first:border-t *:not-first:border-border/50">{props.children}</div>
+    </SettingsSearchTarget>
   );
 }

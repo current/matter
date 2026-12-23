@@ -482,7 +482,7 @@ function ProviderEditor(props: {
               onPress={() =>
                 Dialog.confirm({
                   title: gt`Remove the ${{ provider: label }} key from ${{ environment: environment.label }}?`,
-                  message: gt`Everyone using it for dictation will lose access.`,
+                  message: gt`Everyone using it for dictation, read aloud or Voice Mode will lose access.`,
                   confirmText: gt`Remove Key`,
                   destructive: true,
                   onConfirm: () => void changeKey(null),

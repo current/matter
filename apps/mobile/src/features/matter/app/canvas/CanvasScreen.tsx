@@ -135,7 +135,7 @@ export function CanvasScreen() {
       page
       symbol="square.on.square.dashed"
       title={gt`Matter Design Is Off`}
-      description={gt`Turn on Matter Design in Settings → Add-ons on your machine, then come back to browse and comment on its designs here.`}
+      description={gt`Turn on Matter Design in Settings → Bots and add-ons on your machine, then come back to browse and comment on its designs here.`}
     />
   ) : (
     <MEmptyState

@@ -227,7 +227,7 @@ export function BotConnectionsGmail(props: {
           {found?.alreadyBound ? (
             <MRow
               title={gt`Already Connected`}
-              subtitle={gt`To switch sources, disconnect the account in Settings → Add-ons → Matter Bots on ${{ host }} first. This removes access for all bots.`}
+              subtitle={gt`To switch sources, disconnect the account in Settings → Bots and add-ons → Matter Bots on ${{ host }} first. This removes access for all bots.`}
             />
           ) : null}
           {picker.phase !== "looking" ? (

@@ -113,7 +113,7 @@ function Field({
 }
 
 /**
- * Phone Calls' card in Settings → Add-ons: the provider account and number, the voice engine and
+ * Phone Calls' card in Settings → Bots and add-ons: the provider account and number, the voice engine and
  * its key, how the provider reaches this Mac, the numbers calls may show and ring, and the
  * one-time terms. Secrets are write-only; the server only says whether each is set.
  */

@@ -1,4 +1,3 @@
-import { withMatterAccountSwitchable } from "@t3tools/client-runtime/matter/delegation-settings";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -31,7 +30,6 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import { MatterDelegationSettings } from "./MatterDelegationSettings";
-import { MatterSwitchableAccounts } from "./MatterSwitchableAccounts";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { ProjectSourceControlAccountRow } from "./SourceControlAccountSettings";
@@ -117,7 +115,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
-  const mixedAvailableAccounts = useScopedSettingsMixed(["fallbackToAvailableAccounts"]);
   const mixedMergeMethod = useScopedSettingsMixed(["pullRequestMergeMethod"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
@@ -363,49 +360,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
     />
   ) : null;
-  const availableAccountsRow = !isProjectScope ? (
-    <SettingsRow
-      serverScoped
-      settingKeys={["fallbackToAvailableAccounts"]}
-      mixed={mixedAvailableAccounts}
-      {...searchableSetting("fallback-available-accounts")}
-      description={gt`When usage runs out, continue on another account with the same model, then another provider. New threads try the fallback model first.`}
-      resetAction={
-        settings.fallbackToAvailableAccounts ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset switching to available accounts to default`}
-            onClick={() => updateSettings({ fallbackToAvailableAccounts: false })}
-          />
-        ) : null
-      }
-      control={
-        <Switch
-          aria-label={gt`Switch to an account with usage left`}
-          mixed={mixedAvailableAccounts}
-          checked={mixedAvailableAccounts ? false : settings.fallbackToAvailableAccounts}
-          onCheckedChange={(enabled) => updateSettings({ fallbackToAvailableAccounts: enabled })}
-        />
-      }
-    >
-      {settings.fallbackToAvailableAccounts && !mixedAvailableAccounts ? (
-        <MatterSwitchableAccounts
-          entries={entries}
-          isTicked={(entry) => !settings.fallbackExcludedInstanceIds.includes(entry.instanceId)}
-          disabled={unavailable}
-          onToggle={(entry, ticked) =>
-            updateSettings({
-              fallbackExcludedInstanceIds: withMatterAccountSwitchable(
-                settings.fallbackExcludedInstanceIds,
-                entry.instanceId,
-                ticked,
-              ),
-            })
-          }
-        />
-      ) : null}
-    </SettingsRow>
-  ) : null;
-
   return (
     <SettingsSection
       id={category === "source-control" ? "source-control-defaults" : "project-defaults"}
@@ -415,7 +369,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         <>
           {modelRow}
           {fallbackRow}
-          {availableAccountsRow}
           <MatterDelegationSettings entries={entries} disabled={unavailable} />
           {workspaceRow}
         </>
@@ -423,7 +376,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         <>
           {modelRow}
           {fallbackRow}
-          {availableAccountsRow}
           <MatterDelegationSettings entries={entries} disabled={unavailable} />
           <SettingsRow
             serverScoped

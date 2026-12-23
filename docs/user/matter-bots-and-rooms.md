@@ -4,7 +4,7 @@ A bot is an agent you keep. It has its own chat, instructions and memory, and it
 
 ## Make a bot
 
-1. Turn on **Matter Bots** in **Settings → Bots & add-ons**.
+1. Turn on **Matter Bots** in **Settings → Bots and add-ons**.
 2. In the sidebar's **Bots** section, click **+** and choose **New bot**.
 3. Give it a name, pick a job and choose the computer it runs on. Pick **Custom** to write your own instructions.
 4. Everything else is under **More options** and can stay as it is: its face, instructions, model and project, whether it checks in on unfinished work once a day, and starting from a template or a backup. A bot's project can't change later, so set it here if you want one.

@@ -75,7 +75,7 @@ function useAccessCopy(): Record<MatterBotCalendarAccess, { label: string; descr
 function calendarErrorText(gt: ReturnType<typeof useGT>, error: unknown, action: CalendarAction) {
   switch (calendarErrorCode(error)) {
     case "disabled":
-      return gt`Matter Bots is off on this computer. Turn it on in Settings → Add-ons.`;
+      return gt`Matter Bots is off on this computer. Turn it on in Settings → Bots and add-ons.`;
     case "forbidden":
       return action === "access"
         ? gt`That calendar doesn't allow this access.`

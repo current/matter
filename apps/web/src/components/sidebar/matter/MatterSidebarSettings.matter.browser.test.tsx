@@ -36,7 +36,7 @@ vi.mock(import("../../../state/environments"), async (original) => ({
     ]),
 }));
 
-import { MatterSidebarSettings } from "./MatterSidebarSettings";
+import { MatterSidebarSettings, MatterUsageMetersSetting } from "./MatterSidebarSettings";
 
 function HiddenMeters() {
   const [hidden] = useMatterHiddenUsageMeters();
@@ -48,7 +48,7 @@ describe("Sidebar settings", () => {
     window.localStorage.clear();
     await using _screen = await render(
       <>
-        <MatterSidebarSettings />
+        <MatterUsageMetersSetting />
         <HiddenMeters />
       </>,
     );

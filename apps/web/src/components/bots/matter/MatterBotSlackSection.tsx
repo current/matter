@@ -87,7 +87,7 @@ export function MatterBotSlackSection({
     <SettingsSection title={gt`Slack`}>
       <SettingsRow
         title={gt`Listens in`}
-        description={gt`It answers mentions of the app and DMs to it that start with ${{ handle: bot.handle }}:. DMs that name no bot go to the bot chosen in Settings → Add-ons → Bot Slack. In channels you pick here, it also reads new top-level messages.`}
+        description={gt`It answers mentions of the app and DMs to it that start with ${{ handle: bot.handle }}:. DMs that name no bot go to the bot chosen in Settings → Bots and add-ons → Bot Slack. In channels you pick here, it also reads new top-level messages.`}
         control={
           <Menu
             open={open}

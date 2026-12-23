@@ -270,7 +270,7 @@ export function describeCallError(error: unknown, gt: ReturnType<typeof useGT>):
       case "not_found":
         return gt`The machine no longer has this call.`;
       case "not_configured":
-        return gt`To take over calls, verify your own number in Settings → Add-ons → Phone Calls on that machine.`;
+        return gt`To take over calls, verify your own number in Settings → Bots and add-ons → Phone Calls on that machine.`;
       case "provider":
         return gt`The phone service didn’t accept that. Try again.`;
       case "disabled":

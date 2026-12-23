@@ -22,7 +22,9 @@ const FORBIDDEN = msg("This device isn't allowed to do that on this computer.");
 const SIGN_IN = msg("Your sign-in to this computer has ended. Connect to it again.");
 const OLDER_SERVER = msg("Update Matter on that computer to use this.");
 const NOT_FOUND = msg("This is no longer there. Reload to see what changed.");
-const TURNED_OFF = msg("This is turned off on that computer. Turn it on in Settings > Add-ons.");
+const TURNED_OFF = msg(
+  "This is turned off on that computer. Turn it on in Settings → Bots and add-ons.",
+);
 const CONFLICT = msg("Something changed before this was saved. Reload and try again.");
 const TOO_LARGE = msg("That is too large to send.");
 const TOO_MANY = msg("Too many requests. Wait a moment and try again.");
@@ -39,7 +41,7 @@ const CODE_TEXT: Readonly<Record<string, string>> = {
   cli_failed: msg("The tool this needs stopped before it finished. Try again."),
   cli_missing: msg("The tool this needs isn't installed on that computer."),
   conflict: CONFLICT,
-  consent_required: msg("Accept the terms in Settings > Add-ons first."),
+  consent_required: msg("Accept the terms in Settings → Bots and add-ons first."),
   disabled: TURNED_OFF,
   forbidden: FORBIDDEN,
   limit: msg("You have reached the limit. Remove something, then try again."),

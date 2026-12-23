@@ -164,7 +164,7 @@ export function NewAsideChatSheet() {
         <MEmptyState
           symbol="globe"
           title={gt`Aside Is Off`}
-          description={gt`Turn on Aside in Settings → Add-ons on a connected machine to start a chat there.`}
+          description={gt`Turn on Aside in Settings → Bots and add-ons on a connected machine to start a chat there.`}
         />
       </MGroupedScreen>
     );

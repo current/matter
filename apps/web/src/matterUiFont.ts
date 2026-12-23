@@ -37,7 +37,6 @@ export const SYSTEM_STAND_IN = "system-ui";
 export interface MatterUiFontDefinition {
   readonly id: MatterUiFont;
   readonly name: string;
-  readonly usedBy: string;
   readonly stack: string;
   /** The licensed face, used first when it is installed on this machine. */
   readonly localFamily?: string;
@@ -52,13 +51,11 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
   {
     id: "system",
     name: "SF Pro / system-ui",
-    usedBy: "Matter, Cursor, Warp, Codex",
     stack: DEFAULT_SANS_FONT_STACK,
   },
   {
     id: "sf-pro-text",
     name: "SF Pro Text",
-    usedBy: "Apple's text optical size",
     localFamily: "SF Pro Text",
     // macOS doesn't expose its system face by name, so without Apple's SF Pro download this is
     // the system font.
@@ -68,25 +65,21 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
   {
     id: "geist",
     name: "Geist",
-    usedBy: "Orca, Factory, Conductor, Cmux",
     stack: `"Geist", "Geist Variable", ${DEFAULT_SANS_FONT_STACK}`,
   },
   {
     id: "inter",
     name: "Inter",
-    usedBy: "OpenCode desktop, HB Code",
     stack: `"Inter Variable", "Inter", ${DEFAULT_SANS_FONT_STACK}`,
   },
   {
     id: "ibm-plex-sans",
     name: "IBM Plex Sans",
-    usedBy: "Zed Delta, Vibe Kanban",
     stack: `"IBM Plex Sans", ${DEFAULT_SANS_FONT_STACK}`,
   },
   {
     id: "allo",
     name: "Allo",
-    usedBy: "Threadbear",
     localFamily: "Allo",
     standIn: "Figtree",
     stack: `"Allo", "Figtree Variable", ${DEFAULT_SANS_FONT_STACK}`,
@@ -94,7 +87,6 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
   {
     id: "anthropic-sans",
     name: "Anthropic Sans",
-    usedBy: "Claude Code Desktop",
     localFamily: "Anthropic Sans",
     standIn: "Source Sans 3",
     stack: `"Anthropic Sans", "Source Sans 3 Variable", ${DEFAULT_SANS_FONT_STACK}`,
@@ -102,7 +94,6 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
   {
     id: "jetbrains-sans",
     name: "JetBrains Sans",
-    usedBy: "JetBrains Air",
     localFamily: "JetBrains Sans",
     standIn: "Inter Tight",
     stack: `"JetBrains Sans", "Inter Tight Variable", ${DEFAULT_SANS_FONT_STACK}`,
@@ -110,13 +101,11 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
   {
     id: "google-sans-flex",
     name: "Google Sans Flex",
-    usedBy: "Antigravity",
     stack: `"Google Sans Flex", "Google Sans Flex Variable", ${DEFAULT_SANS_FONT_STACK}`,
   },
   {
     id: "berkeley-mono",
     name: "Berkeley Mono as UI",
-    usedBy: "Amp",
     localFamily: "Berkeley Mono",
     alternateLocalFamilies: ["TX-02"],
     standIn: "Commit Mono",

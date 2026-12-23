@@ -158,8 +158,8 @@ export function VoicePickerSection() {
     : !list.available
       ? gt`Add an ElevenLabs key in Matter's Voice settings on ${{ machine: machine.label }} to hear the voices.`
       : extras.length > 0
-        ? gt`Voice Mode speaks in this voice on ${{ machine: machine.label }} and every device that uses it. Choosing another voice replaces the custom voice set there.`
-        : gt`Voice Mode speaks in this voice on ${{ machine: machine.label }} and every device that uses it.`;
+        ? gt`Voice Mode and read aloud on ElevenLabs speak in this voice on ${{ machine: machine.label }} and every device that uses it. Choosing another voice replaces the custom voice set there.`
+        : gt`Voice Mode and read aloud on ElevenLabs speak in this voice on ${{ machine: machine.label }} and every device that uses it.`;
 
   const row = (voice: MatterVoiceOption) => {
     const playing = preview.playingId === voice.id;

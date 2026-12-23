@@ -307,6 +307,8 @@ export class VoiceTtsService extends Context.Service<
     ) => Effect.Effect<VoiceServerTtsPreferences, StateFile.StateFileError>;
     readonly resolveDeepgramApiKey: () => Effect.Effect<string | null>;
     readonly resolveElevenLabsApiKey: () => Effect.Effect<string | null>;
+    /** The ElevenLabs key saved for Voice Mode alone, or the one in the server's environment. */
+    readonly voiceModeElevenLabsKey: Effect.Effect<string | null>;
     /** Direct LLM host keys for Voice Mode, from the voice secrets file or the environment. */
     readonly resolveDirectLlmApiKey: (host: "together" | "groq") => Effect.Effect<string | null>;
   }
@@ -579,11 +581,29 @@ const make = Effect.gen(function* () {
   });
 
   const resolveElevenLabsKey = Effect.fn("VoiceTtsService.resolveElevenLabsKey")(function* () {
+    // One saved for Voice Mode alone, before the key was shared, keeps serving it until it changes.
     const stored = yield* readStoredVoiceSecrets();
     if (stored.elevenlabsApiKey) return stored.elevenlabsApiKey;
+    const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+    const shared = settings?.cloudSpeechCredentials.elevenlabs;
+    if (shared) {
+      const resolved = yield* requireSettingsSecret(secretResolver, shared).pipe(
+        Effect.orElseSucceed(() => ""),
+      );
+      if (resolved.trim().length > 0) return resolved.trim();
+    }
     const envKey = yield* readEnvElevenLabsKey;
     return envKey.length > 0 ? envKey : null;
   });
+
+  const voiceModeElevenLabsKey: VoiceTtsService["Service"]["voiceModeElevenLabsKey"] =
+    readStoredVoiceSecrets().pipe(
+      Effect.flatMap((stored) =>
+        stored.elevenlabsApiKey
+          ? Effect.succeed(stored.elevenlabsApiKey)
+          : readEnvElevenLabsKey.pipe(Effect.map((envKey) => envKey || null)),
+      ),
+    );
 
   const getTtsPreferences: VoiceTtsService["Service"]["getTtsPreferences"] = configFile.read.pipe(
     Effect.catch((error) =>
@@ -613,7 +633,19 @@ const make = Effect.gen(function* () {
 
   const hasElevenLabsConfigured = Effect.fn("VoiceTtsService.hasElevenLabsConfigured")(
     function* () {
-      return (yield* resolveElevenLabsKey()) !== null;
+      const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+      if (settings?.cloudSpeechCredentials.elevenlabs) return true;
+      return (yield* voiceModeElevenLabsKey) !== null;
+    },
+  );
+
+  /** Two different keys are saved, one for Voice Mode and one for dictation and read aloud. */
+  const hasSeparateElevenLabsKeys = Effect.fn("VoiceTtsService.hasSeparateElevenLabsKeys")(
+    function* () {
+      const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+      const shared = settings?.cloudSpeechCredentials.elevenlabs;
+      const { elevenlabsApiKey } = yield* readStoredVoiceSecrets();
+      return Boolean(shared && elevenlabsApiKey && shared !== elevenlabsApiKey);
     },
   );
 
@@ -809,6 +841,7 @@ const make = Effect.gen(function* () {
     function* () {
       const [
         elevenlabsAvailable,
+        elevenlabsKeysDiffer,
         deepgramAvailable,
         openaiAvailable,
         llmAvailable,
@@ -818,6 +851,7 @@ const make = Effect.gen(function* () {
       ] = yield* Effect.all(
         [
           hasElevenLabsConfigured(),
+          hasSeparateElevenLabsKeys(),
           hasDeepgramConfigured(),
           hasOpenAiConfigured(),
           hasVoiceLlmConfigured(),
@@ -839,6 +873,7 @@ const make = Effect.gen(function* () {
           : (autoProviderOrder(preferences).find((provider) => available[provider]) ?? "browser");
       return {
         elevenlabsAvailable,
+        elevenlabsKeysDiffer,
         deepgramAvailable,
         openaiAvailable,
         llmAvailable,
@@ -1208,6 +1243,7 @@ const make = Effect.gen(function* () {
     saveTtsPreferences,
     resolveDeepgramApiKey: resolveDeepgramKey,
     resolveElevenLabsApiKey: resolveElevenLabsKey,
+    voiceModeElevenLabsKey,
     resolveDirectLlmApiKey: resolveDirectLlmKey,
   });
 });

@@ -69,7 +69,7 @@ export class AsideError extends Schema.TaggedError<AsideError>()("AsideError", {
 const fail = (code: AsideErrorCode, message: string) =>
   Effect.fail(new AsideError({ code, message }));
 
-const DISABLED_MESSAGE = "The Aside add-on is off. Turn it on in Settings → Add-ons.";
+const DISABLED_MESSAGE = "The Aside add-on is off. Turn it on in Settings → Bots and add-ons.";
 const CLI_MISSING_MESSAGE =
   "The aside command was not found. Install it from Aside's Settings, or check ~/.local/bin/aside.";
 
@@ -678,13 +678,13 @@ const make = Effect.gen(function* () {
       if (saving === false) {
         return yield* fail(
           "saving_disabled",
-          "Turn on “Show Matter's chats in Aside's chat list” in Settings → Add-ons → Aside to keep this chat.",
+          "Turn on “Show Matter's chats in Aside's chat list” in Settings → Bots and add-ons → Aside to keep this chat.",
         );
       }
       if (saving === null) {
         return yield* fail(
           "cli_failed",
-          "Couldn't check whether Aside saves chats. Check Aside's command line in Settings → Add-ons and try again.",
+          "Couldn't check whether Aside saves chats. Check Aside's command line in Settings → Bots and add-ons and try again.",
         );
       }
     }

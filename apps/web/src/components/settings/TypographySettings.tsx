@@ -27,7 +27,6 @@ import {
   resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
-import { AdvancedSettings } from "./AdvancedSettings";
 import { MatterUiFontSetting } from "./MatterUiFontSetting";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
 import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
@@ -109,37 +108,43 @@ function FontSizeSelect({
   );
 }
 
-function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
+/** Settings → Appearance: the interface face and its size, always in view. */
+export function InterfaceTextSection() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const defaultSize = DEFAULT_UNIFIED_SETTINGS.fontSizeInterface;
   return (
-    <MatterUiFontSetting
-      {...searchableSetting("interface-font")}
-      resetLabel={gt`Reset interface font to default`}
-      hasExtraChanges={settings.fontSizeInterface !== DEFAULT_UNIFIED_SETTINGS.fontSizeInterface}
-      onResetExtra={() =>
-        updateSettings({
-          fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
-          fontSizeInterface: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
-        })
-      }
-      control={
-        <FontSizeSelect
-          size={{
-            label: gt`Interface font size`,
-            min: MIN_INTERFACE_FONT_SIZE,
-            max: MAX_INTERFACE_FONT_SIZE,
-            value: settings.fontSizeInterface,
-            defaultValue: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
-            onChange: (fontSizeInterface) => updateSettings({ fontSizeInterface }),
-          }}
-        />
-      }
-    >
-      {preview}
-    </MatterUiFontSetting>
+    <SettingsSection id="typography" title={gt`Text`} hideTitle>
+      <MatterUiFontSetting
+        {...searchableSetting("interface-font")}
+        onReset={() => updateSettings({ fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans })}
+      />
+      <SettingsRow
+        {...searchableSetting("text-size")}
+        resetAction={
+          settings.fontSizeInterface !== defaultSize ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset text size to default`}
+              onClick={() => updateSettings({ fontSizeInterface: defaultSize })}
+            />
+          ) : null
+        }
+        control={
+          <FontSizeSelect
+            size={{
+              label: gt`Text size`,
+              min: MIN_INTERFACE_FONT_SIZE,
+              max: MAX_INTERFACE_FONT_SIZE,
+              value: settings.fontSizeInterface,
+              defaultValue: defaultSize,
+              onChange: (fontSizeInterface) => updateSettings({ fontSizeInterface }),
+            }}
+          />
+        }
+      />
+    </SettingsSection>
   );
 }
 
@@ -329,7 +334,6 @@ function WordWrapRow() {
 function FontSettingsGroup() {
   return (
     <>
-      <InterfaceFontRow />
       <PromptFontRow />
       <CodeFontRow />
       <TerminalFontRow />
@@ -366,7 +370,6 @@ function SimpleFontRows() {
   const settings = useScopedSettings();
   return (
     <>
-      <InterfaceFontRow preview={<PromptFontPreview />} />
       <CodeFontRow
         title={gt`Monospace font`}
         resetLabel={gt`Reset monospace font to default`}
@@ -393,9 +396,8 @@ function SimpleFontRows() {
   );
 }
 
-export function TypographySection() {
+export function FontDetailsSection() {
   const gt = useGT();
-  const searchableSetting = useSearchableSetting();
   const [advanced, setAdvanced] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
     false,
@@ -412,15 +414,11 @@ export function TypographySection() {
   const showAdvanced =
     advanced || (searchTargetId !== null && isAdvancedTypographyTarget(searchTargetId));
   return (
-    <SettingsSection id="typography" title={gt`Typography`}>
+    <SettingsSection title={gt`Fonts`}>
       {showAdvanced ? <FontSettingsGroup /> : <SimpleFontRows />}
       <WordWrapRow />
-      <AdvancedSettings
-        targetIds={[searchableSetting("separate-fonts").id, searchableSetting("font-smoothing").id]}
-      >
-        <SeparateFontsRow checked={showAdvanced} onCheckedChange={setAdvanced} />
-        <FontSmoothingRow />
-      </AdvancedSettings>
+      <SeparateFontsRow checked={showAdvanced} onCheckedChange={setAdvanced} />
+      <FontSmoothingRow />
     </SettingsSection>
   );
 }

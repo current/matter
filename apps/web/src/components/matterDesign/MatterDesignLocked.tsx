@@ -28,7 +28,7 @@ export function MatterDesignLocked({ locked }: { locked: boolean }) {
             <T>
               Matter Design is off. Turn it on in{" "}
               <Link to="/settings/addons" className="text-foreground underline underline-offset-2">
-                Settings → Add-ons
+                Settings → Bots and add-ons
               </Link>
               .
             </T>

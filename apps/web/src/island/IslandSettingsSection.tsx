@@ -1,12 +1,14 @@
 import { voiceModeKeys, type VoiceModeKeys } from "@t3tools/client-runtime/matter/voice-runtime";
 import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { AuthSettingsWriteScope, MATTER_READ_ALOUD_VOICE } from "@t3tools/contracts";
 import { isMacPlatform } from "../lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { ExternalLinkIcon, RadioIcon, Volume2Icon } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AdvancedGroup, AdvancedSettings } from "../components/settings/AdvancedSettings";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import {
@@ -32,6 +34,7 @@ import {
   SettingsSection,
 } from "../components/settings/settingsLayout";
 import { useSearchableSetting } from "../components/settings/settingsSearch";
+import { getClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { ensureLocalApi } from "../localApi";
 import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
@@ -235,15 +238,191 @@ function GetKeyButton({ provider }: { readonly provider: CredentialProvider }) {
   );
 }
 
-function CredentialStatusBadge({ configured }: { readonly configured: boolean }) {
-  return configured ? (
-    <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-success">
-      <T>Configured</T>
-    </span>
-  ) : (
-    <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">
-      <T>Not set</T>
-    </span>
+const KEY_NAMES: Record<CredentialProvider, string> = {
+  elevenlabs: "ElevenLabs",
+  deepgram: "Deepgram",
+  openrouter: "OpenRouter",
+};
+
+/** The first key Voice Mode still needs, in the order Settings shows them. */
+const firstMissingKey = (keys: VoiceModeKeys): CredentialProvider | null =>
+  !keys.elevenlabs ? "elevenlabs" : !keys.deepgram ? "deepgram" : !keys.llm ? "openrouter" : null;
+
+/** Saves or, when empty, removes a key, then says which keys Voice Mode has. */
+async function storeVoiceKey(
+  prepared: PreparedConnection,
+  provider: CredentialProvider,
+  key: string,
+  sharesVoice: boolean,
+) {
+  const api = buildVoiceApiConfig(prepared, window.location.origin);
+  // Deepgram's key is Voice Mode's alone, as ElevenLabs' was on servers from before it was shared.
+  if (provider === "deepgram" || (provider === "elevenlabs" && !sharesVoice)) {
+    const result = await postVoiceCredentials(
+      api,
+      provider === "elevenlabs" ? { elevenlabsApiKey: key } : { deepgramApiKey: key },
+    );
+    if (!result.ok) throw new Error(result.reason);
+  } else {
+    await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, key || null));
+  }
+  return { info: await fetchVoiceTtsInfo(api) };
+}
+
+/** One saved key: whether it is there, and a field to add, change or remove it. Never shows it. */
+function VoiceKeyRow({
+  provider,
+  added,
+  editable,
+  open,
+  onOpenChange,
+  saving,
+  error,
+  removeWarning,
+  onSave,
+  ...row
+}: {
+  readonly provider: CredentialProvider;
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  /** Null until the machine answers. */
+  readonly added: boolean | null;
+  readonly editable: boolean;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly saving: boolean;
+  readonly error: string;
+  readonly removeWarning: string;
+  readonly onSave: (key: string) => void;
+}) {
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...row}
+      control={
+        <div className="flex items-center gap-2">
+          {added ? (
+            <span className="text-xs text-muted-foreground">
+              <T>Added</T>
+            </span>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!editable || added === null || saving}
+            aria-expanded={open}
+            aria-label={
+              open
+                ? undefined
+                : added
+                  ? gt`Change ${{ company: KEY_NAMES[provider] }} key`
+                  : gt`Add ${{ company: KEY_NAMES[provider] }} key`
+            }
+            onClick={() => onOpenChange(!open)}
+          >
+            {open ? <T>Cancel</T> : added ? <T>Change…</T> : <T>Add…</T>}
+          </Button>
+        </div>
+      }
+    >
+      {open ? (
+        <VoiceKeyForm
+          provider={provider}
+          added={added === true}
+          saving={saving}
+          removeWarning={removeWarning}
+          onSave={onSave}
+        />
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-1.5 text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+function VoiceKeyForm({
+  provider,
+  added,
+  saving,
+  removeWarning,
+  onSave,
+}: {
+  readonly provider: CredentialProvider;
+  readonly added: boolean;
+  readonly saving: boolean;
+  readonly removeWarning: string;
+  readonly onSave: (key: string) => void;
+}) {
+  const gt = useGT();
+  const [draft, setDraft] = useState("");
+  const [removing, setRemoving] = useState(false);
+  if (removing)
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-sm">{removeWarning}</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={saving}
+          onClick={() => setRemoving(false)}
+        >
+          <T>Keep key</T>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive-outline"
+          disabled={saving}
+          onClick={() => onSave("")}
+        >
+          <T>Remove key</T>
+        </Button>
+      </div>
+    );
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (draft.trim()) onSave(draft.trim());
+      }}
+    >
+      <div className="min-w-full flex-1 sm:min-w-48">
+        <Input
+          type="password"
+          size="sm"
+          autoFocus
+          value={draft}
+          disabled={saving}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder={added ? gt`Paste a new key to replace it` : gt`Paste your key`}
+          autoComplete="off"
+          aria-label={gt`${{ company: KEY_NAMES[provider] }} API key`}
+        />
+      </div>
+      {added ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive-outline"
+          disabled={saving}
+          onClick={() => setRemoving(true)}
+        >
+          <T>Remove key…</T>
+        </Button>
+      ) : (
+        <GetKeyButton provider={provider} />
+      )}
+      <Button type="submit" size="sm" disabled={saving || !draft.trim()}>
+        {saving ? <T>Saving...</T> : <T>Save</T>}
+      </Button>
+    </form>
   );
 }
 
@@ -343,7 +522,7 @@ export function IslandSettingsSection() {
                   if (value) updateIslandSettings({ shortcut: value as IslandShortcutMode });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt`Island global shortcut`}>
+                <SelectTrigger size="sm" aria-label={gt`Island shortcut`}>
                   <SelectValue>{messages(activeShortcut.label)}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -434,8 +613,36 @@ export function IslandSettingsSection() {
   );
 }
 
-/** Settings → Voice: Voice Assistant, Voice Mode and spoken replies. */
-export function VoiceAssistantSettingsSections() {
+/** The search targets inside More Voice Mode settings, which opens for them. */
+const FOLDED_VOICE_SETTINGS = [
+  "global-voice-mode",
+  "matter-global-voice-shortcut",
+  "matter-global-voice-target",
+  "matter-voice-orb-style",
+  "matter-voice-overlay",
+  "matter-voice-default-mode",
+  "matter-voice-silence-timeout",
+  "matter-voice-barge-in",
+  "matter-voice-speak-replies",
+  "matter-voice-sound-cues",
+  "matter-voice-proactive-briefings",
+  "matter-voice-tts-provider",
+  "matter-voice-deepgram-key",
+  "matter-voice-openrouter-key",
+];
+
+/**
+ * Settings → Voice: the one voice and ElevenLabs key that read aloud (`children`) and Voice Mode
+ * share, then Voice Mode.
+ */
+export function VoiceAssistantSettingsSections({
+  globalVoice,
+  children,
+}: {
+  /** The Mac's shortcut for Voice Mode in any app. */
+  readonly globalVoice?: ReactNode;
+  readonly children?: ReactNode;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const searchableSetting = useSearchableSetting();
@@ -444,17 +651,17 @@ export function VoiceAssistantSettingsSections() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environmentIds = useAtomValue(environmentSummaries.environmentIdsAtom);
   const targetEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
-  const targetEnvironment = useEnvironment(targetEnvironmentId);
-  const hostIsMac = targetEnvironment?.serverConfig?.environment.platform.os === "darwin";
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
   const matterConfig = useMatterApiConfig(targetEnvironmentId);
 
   const [serverMacosAvailable, setServerMacosAvailable] = useState<boolean | null>(null);
-  const macosAvailable = serverMacosAvailable ?? hostIsMac;
-  const canManageOpenRouter = useEnvironmentScope(targetEnvironmentId, AuthSettingsWriteScope);
-  const hasOpenRouterKey = Boolean(
-    useEnvironment(targetEnvironmentId)?.serverConfig?.settings?.cloudSpeechCredentials?.openrouter,
-  );
+  const canManageSharedKeys = useEnvironmentScope(targetEnvironmentId, AuthSettingsWriteScope);
+  const serverConfig = useEnvironment(targetEnvironmentId)?.serverConfig;
+  const sharesVoice = serverConfig?.environment.capabilities.matterSharedVoice === true;
+  const speechKeys = serverConfig?.settings?.cloudSpeechCredentials;
+  const hasOpenRouterKey = Boolean(speechKeys?.openrouter);
+  const hasElevenLabsKey = Boolean(speechKeys?.elevenlabs);
+  const macosAvailable = serverMacosAvailable ?? serverConfig?.environment.platform.os === "darwin";
   const voiceModeReady = useVoiceModeReady();
 
   // Null until the server answers, so a machine that has its keys never flashes as unset.
@@ -466,21 +673,25 @@ export function VoiceAssistantSettingsSections() {
   } = savedKeys ?? NO_VOICE_KEYS;
   const canOpenVoiceMode =
     voiceModeReady || (deepgramAvailable && elevenlabsAvailable && llmAvailable);
-  const keyInputs = useRef<Partial<Record<CredentialProvider, HTMLInputElement | null>>>({});
+  const [elevenlabsKeysDiffer, setElevenlabsKeysDiffer] = useState(false);
+  // Setting up walks through the missing keys, one open at a time.
+  const [settingUp, setSettingUp] = useState(false);
+  const [openKey, setOpenKey] = useState<CredentialProvider | null>(null);
+  // Read aloud checks for its key as it mounts, so a key saved here mounts it again.
+  const [sharedKeyRevision, setSharedKeyRevision] = useState(0);
   const voiceList = useMatterVoiceList(
     matterConfig,
     va.elevenlabsCustomVoiceId || null,
     String(elevenlabsAvailable),
   );
   const [voiceLibraryOpen, setVoiceLibraryOpen] = useState(false);
-  const [deepgramKeyInput, setDeepgramKeyInput] = useState("");
-  const [elevenlabsKeyInput, setElevenlabsKeyInput] = useState("");
-  const [openRouterKeyInput, setOpenRouterKeyInput] = useState("");
   const [customVoiceInput, setCustomVoiceInput] = useState("");
+  const [customVoiceError, setCustomVoiceError] = useState("");
   const [savingKey, setSavingKey] = useState<CredentialProvider | null>(null);
   const [testingVoice, setTestingVoice] = useState(false);
-  const [credentialFeedback, setCredentialFeedback] = useState<{
-    readonly kind: "ok" | "error";
+  const [voiceError, setVoiceError] = useState("");
+  const [keyError, setKeyError] = useState<{
+    readonly provider: CredentialProvider;
     readonly text: string;
   } | null>(null);
   const testAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -493,7 +704,13 @@ export function VoiceAssistantSettingsSections() {
     void fetchVoiceTtsInfo(api)
       .then((info) => {
         if (!info || disposed) return;
-        setSavedKeys(voiceModeKeys(info));
+        const keys = voiceModeKeys(info);
+        setSavedKeys({
+          deepgram: keys.deepgram,
+          elevenlabs: keys.elevenlabs || hasElevenLabsKey,
+          llm: keys.llm || hasOpenRouterKey,
+        });
+        setElevenlabsKeysDiffer(info.elevenlabsKeysDiffer === true);
         if (typeof info.macosAvailable === "boolean") {
           setServerMacosAvailable(info.macosAvailable);
         }
@@ -518,7 +735,7 @@ export function VoiceAssistantSettingsSections() {
     return () => {
       disposed = true;
     };
-  }, [prepared]);
+  }, [prepared, hasElevenLabsKey, hasOpenRouterKey]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases temporary audio playback object URL on unmount
   useEffect(() => {
@@ -542,106 +759,72 @@ export function VoiceAssistantSettingsSections() {
     );
   };
 
-  const handleSaveKey = async (provider: "deepgram" | "elevenlabs", nextKey: string) => {
+  /** Picks Matter's voice, which read aloud on ElevenLabs then follows on this device too. */
+  const chooseVoice = (patch: Partial<VoiceAssistantSettings>) => {
+    updateTtsSettings(patch);
+    const { readAloud } = getClientSettings();
+    if (
+      sharesVoice &&
+      readAloud.provider === "elevenlabs" &&
+      readAloud.environmentId === targetEnvironmentId &&
+      readAloud.voice !== MATTER_READ_ALOUD_VOICE
+    )
+      void updateClientSettings({ readAloud: { ...readAloud, voice: MATTER_READ_ALOUD_VOICE } });
+  };
+
+  const saveKey = async (provider: CredentialProvider, nextKey: string) => {
+    if (!prepared) return;
     setSavingKey(provider);
-    setCredentialFeedback(null);
-    const result = await postVoiceCredentials(
-      buildVoiceApiConfig(prepared, window.location.origin),
-      provider === "elevenlabs" ? { elevenlabsApiKey: nextKey } : { deepgramApiKey: nextKey },
-    );
+    setKeyError(null);
+    const saved = await storeVoiceKey(prepared, provider, nextKey, sharesVoice).catch(() => null);
     setSavingKey(null);
-    if (!result.ok) {
-      setCredentialFeedback({
-        kind: "error",
-        text:
-          result.reason === "network"
-            ? gt`Could not reach the Matter server.`
-            : provider === "elevenlabs"
-              ? gt`Could not save ElevenLabs API key.`
-              : gt`Could not save Deepgram API key.`,
+    if (saved === null) {
+      setKeyError({
+        provider,
+        text: gt`Couldn’t save this change. Check your connection and try again.`,
       });
       return;
     }
-    setSavedKeys({
-      deepgram: result.status.deepgramAvailable,
-      elevenlabs: result.status.elevenlabsConfigured === true,
-      llm: llmAvailable,
-    });
-    if (provider === "elevenlabs") {
-      setElevenlabsKeyInput("");
-    } else {
-      setDeepgramKeyInput("");
-    }
+    const keys = saved.info && voiceModeKeys(saved.info);
+    if (keys) setSavedKeys(keys);
+    if (saved.info) setElevenlabsKeysDiffer(saved.info.elevenlabsKeysDiffer === true);
+    setSharedKeyRevision((revision) => revision + 1);
+    setOpenKey(settingUp && nextKey && keys ? firstMissingKey(keys) : null);
     window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
-    const stillConfigured =
-      provider === "elevenlabs"
-        ? result.status.elevenlabsConfigured === true
-        : result.status.deepgramAvailable;
-    setCredentialFeedback({
-      kind: "ok",
-      text: nextKey.trim()
-        ? provider === "elevenlabs"
-          ? gt`ElevenLabs API key saved locally.`
-          : gt`Deepgram API key saved locally.`
-        : stillConfigured
-          ? gt`Cleared saved key (using environment variable).`
-          : provider === "elevenlabs"
-            ? gt`ElevenLabs API key removed.`
-            : gt`Deepgram API key removed.`,
-    });
   };
 
-  // OpenRouter's key is the machine's own cloud speech key, so dictation and read aloud share it.
-  const handleSaveOpenRouterKey = async (nextKey: string) => {
-    if (!prepared) return;
-    setSavingKey("openrouter");
-    setCredentialFeedback(null);
-    const key = nextKey.trim() || null;
-    try {
-      await runEnvironmentSpeech(setCloudSpeechKey(prepared, "openrouter", key));
-      const info = await fetchVoiceTtsInfo(buildVoiceApiConfig(prepared, window.location.origin));
-      if (info) setSavedKeys(voiceModeKeys(info));
-      setOpenRouterKeyInput("");
-      window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
-      setCredentialFeedback({
-        kind: "ok",
-        text: key ? gt`OpenRouter API key saved.` : gt`OpenRouter API key removed.`,
-      });
-    } catch {
-      setCredentialFeedback({ kind: "error", text: gt`Could not save the OpenRouter API key.` });
-    }
-    setSavingKey(null);
-  };
-
-  const showFirstMissingKey = () => {
-    const missing = !elevenlabsAvailable
-      ? "elevenlabs"
-      : !deepgramAvailable
-        ? "deepgram"
-        : "openrouter";
-    const input = keyInputs.current[missing];
-    input?.scrollIntoView({ block: "center" });
-    input?.focus({ preventScroll: true });
-  };
+  const keyRowProps = (provider: CredentialProvider) => ({
+    provider,
+    added:
+      savedKeys === null
+        ? null
+        : savedKeys[provider === "openrouter" ? ("llm" as const) : provider],
+    editable: prepared !== null && (provider === "deepgram" || canManageSharedKeys),
+    open: openKey === provider,
+    onOpenChange: (open: boolean) => {
+      setKeyError(null);
+      setOpenKey(open ? provider : null);
+    },
+    saving: savingKey === provider,
+    error: keyError?.provider === provider ? keyError.text : "",
+    onSave: (key: string) => void saveKey(provider, key),
+  });
 
   const handleUseCustomVoice = () => {
     const voiceId = customVoiceInput.trim();
     if (!ELEVENLABS_VOICE_ID_PATTERN.test(voiceId)) {
-      setCredentialFeedback({
-        kind: "error",
-        text: gt`That does not look like an ElevenLabs voice ID.`,
-      });
+      setCustomVoiceError(gt`That does not look like an ElevenLabs voice ID.`);
       return;
     }
-    setCredentialFeedback(null);
+    setCustomVoiceError("");
     setCustomVoiceInput("");
-    updateTtsSettings({ elevenlabsCustomVoiceId: voiceId, elevenlabsCustomVoiceName: "" });
+    chooseVoice({ elevenlabsCustomVoiceId: voiceId, elevenlabsCustomVoiceName: "" });
   };
 
   const handleClearCustomVoice = () => {
-    setCredentialFeedback(null);
+    setCustomVoiceError("");
     setCustomVoiceInput("");
-    updateTtsSettings({ elevenlabsCustomVoiceId: "", elevenlabsCustomVoiceName: "" });
+    chooseVoice({ elevenlabsCustomVoiceId: "", elevenlabsCustomVoiceName: "" });
   };
 
   const sliderStyle = (value: number, min: number, max: number): CSSProperties => {
@@ -654,7 +837,7 @@ export function VoiceAssistantSettingsSections() {
 
   const handleTestVoice = async () => {
     setTestingVoice(true);
-    setCredentialFeedback(null);
+    setVoiceError("");
     const outcome = await fetchAndPlayVoicePreview(
       buildVoiceApiConfig(prepared, window.location.origin),
       {
@@ -669,15 +852,9 @@ export function VoiceAssistantSettingsSections() {
     );
     setTestingVoice(false);
     if (outcome === "http_error") {
-      setCredentialFeedback({
-        kind: "error",
-        text: gt`Voice preview failed. Check your API key or selected provider.`,
-      });
+      setVoiceError(gt`Voice preview failed. Check your API key or selected provider.`);
     } else if (outcome === "play_error") {
-      setCredentialFeedback({
-        kind: "error",
-        text: gt`Could not play voice preview.`,
-      });
+      setVoiceError(gt`Could not play voice preview.`);
     }
   };
 
@@ -721,13 +898,13 @@ export function VoiceAssistantSettingsSections() {
     const preset = ELEVENLABS_VOICE_OPTIONS.some((option) => option.value === value);
     const account = accountVoices.find((voice) => voice.id === value);
     if (preset || (!account && value === va.elevenlabsVoice)) {
-      updateTtsSettings({
+      chooseVoice({
         elevenlabsVoice: value,
         elevenlabsCustomVoiceId: "",
         elevenlabsCustomVoiceName: "",
       });
     } else if (account) {
-      updateTtsSettings({
+      chooseVoice({
         elevenlabsCustomVoiceId: account.id,
         elevenlabsCustomVoiceName: account.name,
       });
@@ -737,9 +914,9 @@ export function VoiceAssistantSettingsSections() {
   const testVoiceButton = (
     <Button
       type="button"
-      size="xs"
+      size="sm"
       variant="outline"
-      disabled={testingVoice}
+      disabled={testingVoice || !(elevenlabsAvailable || !showElevenLabsPickers)}
       onClick={() => void handleTestVoice()}
     >
       <Volume2Icon className="size-3.5" />
@@ -747,280 +924,45 @@ export function VoiceAssistantSettingsSections() {
     </Button>
   );
 
-  const credentialFeedbackLine = credentialFeedback ? (
-    <p
-      className={`mt-1.5 text-xs ${
-        credentialFeedback.kind === "error" ? "text-destructive" : "text-muted-foreground"
-      }`}
-    >
-      {credentialFeedback.text}
+  const feedbackLine = voiceError ? (
+    <p role="alert" className="mt-1.5 text-xs text-destructive">
+      {voiceError}
     </p>
   ) : null;
 
+  const mac = Boolean(window.desktopBridge?.island) && isMacPlatform(navigator.platform);
+  const deepgramKeyRow = (
+    <VoiceKeyRow
+      {...keyRowProps("deepgram")}
+      {...searchableSetting("matter-voice-deepgram-key")}
+      description={gt`Hears what you say in Voice Mode.`}
+      removeWarning={gt`Voice Mode stops working until you add another key.`}
+    />
+  );
+  const openRouterKeyRow = (
+    <VoiceKeyRow
+      {...keyRowProps("openrouter")}
+      {...searchableSetting("matter-voice-openrouter-key")}
+      description={gt`Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.`}
+      removeWarning={gt`Dictation, read aloud and Voice Mode stop using it.`}
+    />
+  );
+
   return (
     <>
-      <SettingsSection id="matter-voice-assistant" title={gt`Voice Assistant & Voice Mode`}>
-        {canOpenVoiceMode || savedKeys === null ? (
-          <SettingsRow
-            {...searchableSetting("matter-voice-hands-free")}
-            description={gt`Continuous conversational co-pilot with automatic turn-taking, barge-in, and spoken workspace updates.`}
-            control={
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={!canOpenVoiceMode}
-                onClick={() => setVoiceModeOpen(true)}
-              >
-                <RadioIcon className="size-3.5" />
-                <T>Open Voice Mode</T>
-              </Button>
-            }
-          />
-        ) : (
-          <SettingsRow
-            {...searchableSetting("matter-voice-hands-free")}
-            title={gt`Voice Mode`}
-            description={gt`Needs three keys: ElevenLabs, Deepgram and OpenRouter. Takes about 5 minutes. The button appears in your chats after setup.`}
-            control={
-              <Button type="button" size="xs" variant="outline" onClick={showFirstMissingKey}>
-                {gt({ context: "verb, goes to the first missing Voice Mode key" })`Set up`}
-              </Button>
-            }
-          />
-        )}
-
-        <SettingsRow
-          {...searchableSetting("matter-voice-orb-style")}
-          devicePreference
-          description={gt`What Voice Mode draws above the composer and on its floating card.`}
-          resetAction={
-            settings.voiceOrbStyle !== ISLAND_DEFAULTS.voiceOrbStyle ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset Voice Mode visual to default`}
-                onClick={() =>
-                  updateIslandSettings({ voiceOrbStyle: ISLAND_DEFAULTS.voiceOrbStyle })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={settings.voiceOrbStyle}
-              onValueChange={(value) => {
-                if (isVoiceOrbStyle(value)) updateIslandSettings({ voiceOrbStyle: value });
-              }}
-            >
-              <SelectTrigger size="sm" aria-label={gt`Voice Mode visual`}>
-                <SelectValue>
-                  {messages(VOICE_ORB_VISUALS[settings.voiceOrbStyle].label)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {VOICE_ORB_STYLES.map((style) => (
-                  <SelectItem key={style} value={style}>
-                    {messages(VOICE_ORB_VISUALS[style].label)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
-
-        {window.desktopBridge?.island && isMacPlatform(navigator.platform) ? (
-          <SettingsRow
-            {...searchableSetting("matter-voice-overlay")}
-            devicePreference
-            description={
-              settings.enabled
-                ? gt`While you work in another app, Voice Mode floats as a card, or stays in the notch.`
-                : gt`Matter Island is off, so Voice Mode floats as a card over other apps.`
-            }
-            resetAction={
-              settings.enabled && settings.voiceOverlay !== ISLAND_DEFAULTS.voiceOverlay ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset Voice Mode over other apps to default`}
-                  onClick={() =>
-                    updateIslandSettings({ voiceOverlay: ISLAND_DEFAULTS.voiceOverlay })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Select
-                value={settings.enabled ? settings.voiceOverlay : "orb"}
-                disabled={!settings.enabled}
-                onValueChange={(value) => {
-                  if (value === "orb" || value === "island") {
-                    updateIslandSettings({ voiceOverlay: value });
-                  }
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={gt`Voice Mode over other apps`}>
-                  <SelectValue>
-                    {messages(
-                      (
-                        VOICE_OVERLAY_OPTIONS.find(
-                          (option) =>
-                            option.value === (settings.enabled ? settings.voiceOverlay : "orb"),
-                        ) ?? VOICE_OVERLAY_OPTIONS[0]!
-                      ).label,
-                    )}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {VOICE_OVERLAY_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      <span className="flex flex-col">
-                        <span>{messages(option.label)}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {messages(option.hint)}
-                        </span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            }
-          />
-        ) : null}
-
-        <SettingsRow
-          {...searchableSetting("matter-voice-default-mode")}
-          devicePreference
-          description={gt`Choose whether voice input routes smartly across chats & Matter Assistant, always asks Matter, or dictates directly.`}
-          resetAction={
-            va.defaultMode !== DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset default voice routing to default`}
-                onClick={() =>
-                  updateVoiceAssistantSettings({
-                    defaultMode: DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={va.defaultMode}
-              onValueChange={(value) => {
-                if (value === "smart" || value === "assistant" || value === "dictation") {
-                  updateVoiceAssistantSettings({ defaultMode: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label={gt`Default voice routing`}>
-                <SelectValue>{messages(activeDefaultMode.label)}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {DEFAULT_MODE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <span className="flex flex-col">
-                      <span>{messages(option.label)}</span>
-                      <span className="text-xs text-muted-foreground">{messages(option.hint)}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
-      </SettingsSection>
-      <SettingsSection title={gt`Speech`}>
-        <SettingsRow
-          {...searchableSetting("matter-voice-tts-provider")}
-          description={
-            macosAvailable
-              ? gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.`
-              : gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.`
-          }
-          resetAction={
-            va.ttsProvider !== DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset spoken voice provider to default`}
-                onClick={() =>
-                  updateTtsSettings({ ttsProvider: DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex items-center gap-2">
-              {testVoiceButton}
-              <Select
-                value={va.ttsProvider}
-                onValueChange={(value) => {
-                  if (value) {
-                    updateTtsSettings({ ttsProvider: value as VoiceTtsProvider });
-                  }
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={gt`Spoken voice provider`}>
-                  <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {visibleTtsProviderOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {messages(option.label)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        >
-          {credentialFeedbackLine}
-        </SettingsRow>
-
+      <SettingsSection id="matter-voice" title={gt`Speech`}>
         {showElevenLabsPickers ? (
           <>
             <SettingsRow
-              {...searchableSetting("matter-voice-elevenlabs-model")}
-              description={gt`Eleven v4 Turbo balances latency, cost, and natural prosody.`}
-              resetAction={
-                va.elevenlabsModel !== DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsModel ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset ElevenLabs model to default`}
-                    onClick={() =>
-                      updateTtsSettings({
-                        elevenlabsModel: DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsModel,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={activeElevenLabsModel.value}
-                  onValueChange={(value) => {
-                    const option = ELEVENLABS_MODEL_OPTIONS.find((item) => item.value === value);
-                    if (option) updateTtsSettings({ elevenlabsModel: option.value });
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label={gt`ElevenLabs model`}>
-                    <SelectValue>{messages(activeElevenLabsModel.label)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    {ELEVENLABS_MODEL_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {messages(option.label)}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              }
-            />
-            <SettingsRow
               {...searchableSetting("matter-voice-elevenlabs-voice")}
-              description={gt`Pick a preset or one of your ElevenLabs voices, browse the Voice Library, or paste a voice ID.`}
+              description={gt`Speaks in Voice Mode, and reads replies aloud when read aloud uses ElevenLabs.`}
               resetAction={
                 va.elevenlabsVoice !== DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsVoice ||
                 va.elevenlabsCustomVoiceId !== "" ? (
                   <SettingResetButton
                     ariaLabel={gt`Reset ElevenLabs voice to default`}
                     onClick={() =>
-                      updateTtsSettings({
+                      chooseVoice({
                         elevenlabsVoice: DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsVoice,
                         elevenlabsCustomVoiceId: "",
                         elevenlabsCustomVoiceName: "",
@@ -1030,57 +972,63 @@ export function VoiceAssistantSettingsSections() {
                 ) : null
               }
               control={
-                <Select
-                  value={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
-                  onValueChange={(value) => {
-                    if (value) chooseElevenLabsVoice(value);
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label={gt`ElevenLabs voice`}>
-                    <SelectValue>
-                      {customVoiceName
-                        ? customVoiceName
-                        : matchedElevenLabsVoice
-                          ? messages(matchedElevenLabsVoice.label)
-                          : gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    {customVoiceName &&
-                    !accountVoices.some((voice) => voice.id === va.elevenlabsCustomVoiceId) ? (
-                      <SelectItem value={va.elevenlabsCustomVoiceId}>{customVoiceName}</SelectItem>
-                    ) : null}
-                    {matchedElevenLabsVoice ? null : (
-                      <SelectItem value={va.elevenlabsVoice}>
-                        {gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
-                      </SelectItem>
-                    )}
-                    {ELEVENLABS_VOICE_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {messages(option.label)}
-                      </SelectItem>
-                    ))}
-                    {accountVoices.length > 0 ? (
-                      <>
-                        <SelectSeparator />
-                        <SelectGroup>
-                          <SelectGroupLabel>
-                            <T>Your voices</T>
-                          </SelectGroupLabel>
-                          {accountVoices.map((voice) => (
-                            <SelectItem key={voice.id} value={voice.id}>
-                              {voice.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </>
-                    ) : null}
-                  </SelectPopup>
-                </Select>
+                <div className="flex items-center gap-2">
+                  {testVoiceButton}
+                  <Select
+                    value={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
+                    onValueChange={(value) => {
+                      if (value) chooseElevenLabsVoice(value);
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={gt`ElevenLabs voice`}>
+                      <SelectValue>
+                        {customVoiceName
+                          ? customVoiceName
+                          : matchedElevenLabsVoice
+                            ? messages(matchedElevenLabsVoice.label)
+                            : gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end" alignItemWithTrigger={false}>
+                      {customVoiceName &&
+                      !accountVoices.some((voice) => voice.id === va.elevenlabsCustomVoiceId) ? (
+                        <SelectItem value={va.elevenlabsCustomVoiceId}>
+                          {customVoiceName}
+                        </SelectItem>
+                      ) : null}
+                      {matchedElevenLabsVoice ? null : (
+                        <SelectItem value={va.elevenlabsVoice}>
+                          {gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
+                        </SelectItem>
+                      )}
+                      {ELEVENLABS_VOICE_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {messages(option.label)}
+                        </SelectItem>
+                      ))}
+                      {accountVoices.length > 0 ? (
+                        <>
+                          <SelectSeparator />
+                          <SelectGroup>
+                            <SelectGroupLabel>
+                              <T>Your voices</T>
+                            </SelectGroupLabel>
+                            {accountVoices.map((voice) => (
+                              <SelectItem key={voice.id} value={voice.id}>
+                                {voice.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </>
+                      ) : null}
+                    </SelectPopup>
+                  </Select>
+                </div>
               }
             >
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {voiceList?.library ? (
+              {voiceList?.library ? (
+                <div className="mt-3">
+                  {" "}
                   <Button
                     type="button"
                     size="xs"
@@ -1089,252 +1037,26 @@ export function VoiceAssistantSettingsSections() {
                   >
                     <T>Browse Voice Library…</T>
                   </Button>
-                ) : null}
-                <MatterVoiceLibraryDialog
-                  open={voiceLibraryOpen}
-                  onOpenChange={setVoiceLibraryOpen}
-                  config={matterConfig}
-                  selectedVoiceId={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
-                  onUse={(voice) =>
-                    updateTtsSettings({
-                      elevenlabsCustomVoiceId: voice.id,
-                      elevenlabsCustomVoiceName: libraryVoiceLabel(voice),
-                    })
-                  }
-                />
-                <Input
-                  size="sm"
-                  className="min-w-0 flex-1"
-                  value={customVoiceInput}
-                  onChange={(event) => setCustomVoiceInput(event.target.value)}
-                  placeholder={gt`Custom voice ID (overrides preset)`}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label={gt`Custom ElevenLabs voice ID`}
-                />
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={customVoiceInput.trim().length === 0}
-                  onClick={handleUseCustomVoice}
-                >
-                  <T>Use voice</T>
-                </Button>
-                {va.elevenlabsCustomVoiceId ? (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    onClick={handleClearCustomVoice}
-                  >
-                    <T>Use preset</T>
-                  </Button>
-                ) : null}
-              </div>
+                  <MatterVoiceLibraryDialog
+                    open={voiceLibraryOpen}
+                    onOpenChange={setVoiceLibraryOpen}
+                    config={matterConfig}
+                    selectedVoiceId={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
+                    onUse={(voice) =>
+                      chooseVoice({
+                        elevenlabsCustomVoiceId: voice.id,
+                        elevenlabsCustomVoiceName: libraryVoiceLabel(voice),
+                      })
+                    }
+                  />
+                </div>
+              ) : null}
+              {feedbackLine}
             </SettingsRow>
-
-            <SettingsRow
-              {...searchableSetting("matter-voice-elevenlabs-stability")}
-              description={gt`Lower values sound more expressive; higher values sound steadier.`}
-              resetAction={
-                va.elevenlabsStability !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset voice stability to default`}
-                    onClick={() =>
-                      updateTtsSettings({
-                        elevenlabsStability: DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex w-full items-center gap-3 sm:w-52">
-                  <output
-                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="elevenlabs-stability"
-                  >
-                    {va.elevenlabsStability.toFixed(2)}
-                  </output>
-                  <input
-                    id="elevenlabs-stability"
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={va.elevenlabsStability}
-                    style={sliderStyle(va.elevenlabsStability, 0, 1)}
-                    className="settings-slider min-w-0 flex-1"
-                    aria-label={gt`ElevenLabs voice stability`}
-                    onChange={(event) =>
-                      updateTtsSettings({ elevenlabsStability: Number(event.currentTarget.value) })
-                    }
-                  />
-                </div>
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("matter-voice-elevenlabs-similarity")}
-              description={gt`Controls how closely the output matches the original voice.`}
-              resetAction={
-                va.elevenlabsSimilarityBoost !==
-                DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset similarity boost to default`}
-                    onClick={() =>
-                      updateTtsSettings({
-                        elevenlabsSimilarityBoost:
-                          DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex w-full items-center gap-3 sm:w-52">
-                  <output
-                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="elevenlabs-similarity"
-                  >
-                    {va.elevenlabsSimilarityBoost.toFixed(2)}
-                  </output>
-                  <input
-                    id="elevenlabs-similarity"
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={va.elevenlabsSimilarityBoost}
-                    style={sliderStyle(va.elevenlabsSimilarityBoost, 0, 1)}
-                    className="settings-slider min-w-0 flex-1"
-                    aria-label={gt`ElevenLabs similarity boost`}
-                    onChange={(event) =>
-                      updateTtsSettings({
-                        elevenlabsSimilarityBoost: Number(event.currentTarget.value),
-                      })
-                    }
-                  />
-                </div>
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("matter-voice-elevenlabs-style")}
-              description={gt`Amplifies vocal expressiveness and cadence.`}
-              resetAction={
-                va.elevenlabsStyle !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.style ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset voice style to default`}
-                    onClick={() =>
-                      updateTtsSettings({
-                        elevenlabsStyle: DEFAULT_ELEVENLABS_VOICE_SETTINGS.style,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex w-full items-center gap-3 sm:w-52">
-                  <output
-                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="elevenlabs-style"
-                  >
-                    {va.elevenlabsStyle.toFixed(2)}
-                  </output>
-                  <input
-                    id="elevenlabs-style"
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={va.elevenlabsStyle}
-                    style={sliderStyle(va.elevenlabsStyle, 0, 1)}
-                    className="settings-slider min-w-0 flex-1"
-                    aria-label={gt`ElevenLabs style and emotion`}
-                    onChange={(event) =>
-                      updateTtsSettings({ elevenlabsStyle: Number(event.currentTarget.value) })
-                    }
-                  />
-                </div>
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("matter-voice-elevenlabs-speed")}
-              description={gt`Adjust speaking pace for ElevenLabs on Mac and iPhone.`}
-              resetAction={
-                va.elevenlabsSpeed !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset voice speed to default`}
-                    onClick={() =>
-                      updateTtsSettings({
-                        elevenlabsSpeed: DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex w-full items-center gap-3 sm:w-52">
-                  <output
-                    className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="elevenlabs-speed"
-                  >
-                    {`${va.elevenlabsSpeed.toFixed(2)}×`}
-                  </output>
-                  <input
-                    id="elevenlabs-speed"
-                    type="range"
-                    min={0.7}
-                    max={1.2}
-                    step={0.05}
-                    value={va.elevenlabsSpeed}
-                    style={sliderStyle(va.elevenlabsSpeed, 0.7, 1.2)}
-                    className="settings-slider min-w-0 flex-1"
-                    aria-label={gt`ElevenLabs voice speed`}
-                    onChange={(event) =>
-                      updateTtsSettings({ elevenlabsSpeed: Number(event.currentTarget.value) })
-                    }
-                  />
-                </div>
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("matter-voice-elevenlabs-speaker-boost")}
-              description={gt`Enhances vocal clarity and presence over speakers or headphones.`}
-              resetAction={
-                va.elevenlabsUseSpeakerBoost !==
-                DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsUseSpeakerBoost ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset speaker boost to default`}
-                    onClick={() =>
-                      updateTtsSettings({
-                        elevenlabsUseSpeakerBoost:
-                          DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsUseSpeakerBoost,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={va.elevenlabsUseSpeakerBoost}
-                  onCheckedChange={(checked) =>
-                    updateTtsSettings({ elevenlabsUseSpeakerBoost: checked })
-                  }
-                  aria-label={gt`ElevenLabs speaker boost`}
-                />
-              }
-            />
           </>
-        ) : null}
-
-        {showVoicePicker ? (
+        ) : showVoicePicker ? (
           <SettingsRow
-            title={gt`Voice`}
+            {...searchableSetting("matter-voice-elevenlabs-voice")}
             description={
               va.ttsProvider === "openai"
                 ? gt`Choose the OpenAI voice used for spoken replies.`
@@ -1351,449 +1073,821 @@ export function VoiceAssistantSettingsSections() {
               ) : null
             }
             control={
-              <Select
-                value={selectedVoiceValue}
-                onValueChange={(value) => {
-                  if (value === DEFAULT_VOICE_SENTINEL) {
-                    updateTtsSettings({ ttsVoice: "" });
-                  } else if (value) {
-                    updateTtsSettings({ ttsVoice: value });
-                  }
+              <div className="flex items-center gap-2">
+                {testVoiceButton}
+                <Select
+                  value={selectedVoiceValue}
+                  onValueChange={(value) => {
+                    if (value === DEFAULT_VOICE_SENTINEL) {
+                      updateTtsSettings({ ttsVoice: "" });
+                    } else if (value) {
+                      updateTtsSettings({ ttsVoice: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Spoken voice`}>
+                    <SelectValue>{messages(selectedVoiceLabel)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value={DEFAULT_VOICE_SENTINEL}>
+                      {messages(defaultVoiceLabel)}
+                    </SelectItem>
+                    {voiceOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {messages(option.label)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+        ) : (
+          <SettingsRow
+            {...searchableSetting("matter-voice-elevenlabs-voice")}
+            description={gt`Set by the speech engine under More Voice Mode settings.`}
+            control={
+              <span className="text-xs text-muted-foreground">
+                {messages(activeTtsProvider.label)}
+              </span>
+            }
+          />
+        )}
+        <VoiceKeyRow
+          {...keyRowProps("elevenlabs")}
+          {...searchableSetting("matter-voice-elevenlabs-key")}
+          description={
+            elevenlabsKeysDiffer
+              ? gt`Voice Mode and read aloud each have their own key saved. A new key replaces both.`
+              : gt`One key for read aloud, dictation and Voice Mode, kept on this machine.`
+          }
+          removeWarning={gt`Dictation, read aloud and Voice Mode stop using it.`}
+        />
+      </SettingsSection>
+      <Fragment key={sharedKeyRevision}>{children}</Fragment>
+      <SettingsSection id="matter-voice-assistant" title={gt`Voice Mode`}>
+        {canOpenVoiceMode || savedKeys === null ? (
+          <SettingsRow
+            {...searchableSetting("matter-voice-hands-free")}
+            description={gt`Talk with Matter hands-free. It hears when you finish, and you can interrupt it.`}
+            control={
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canOpenVoiceMode}
+                onClick={() => setVoiceModeOpen(true)}
+              >
+                <RadioIcon className="size-3.5" />
+                <T>Open Voice Mode</T>
+              </Button>
+            }
+          />
+        ) : (
+          <SettingsRow
+            {...searchableSetting("matter-voice-hands-free")}
+            description={gt`Needs three keys: ElevenLabs, Deepgram and OpenRouter. Takes about 5 minutes. The button appears in your chats after setup.`}
+            control={
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSettingUp(true);
+                  setOpenKey(firstMissingKey(savedKeys));
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt`Spoken voice`}>
-                  <SelectValue>{messages(selectedVoiceLabel)}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value={DEFAULT_VOICE_SENTINEL}>
-                    {messages(defaultVoiceLabel)}
-                  </SelectItem>
-                  {voiceOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {messages(option.label)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
+                {gt({ context: "verb, goes to the first missing Voice Mode key" })`Set up`}
+              </Button>
             }
           />
-        ) : null}
-
-        <SettingsRow
-          {...searchableSetting("matter-voice-elevenlabs-key")}
-          title={
-            <span className="inline-flex items-center gap-2">
-              <span>{gt`ElevenLabs API key`}</span>
-              <CredentialStatusBadge configured={elevenlabsAvailable} />
-            </span>
-          }
-          description={gt`Powers ElevenLabs voices for spoken replies on desktop and mobile. Stored locally with owner-only permissions.`}
-        >
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Input
-              type="password"
-              size="sm"
-              className="max-w-xs flex-1"
-              ref={(input) => {
-                keyInputs.current.elevenlabs = input;
-              }}
-              value={elevenlabsKeyInput}
-              onChange={(event) => setElevenlabsKeyInput(event.target.value)}
-              placeholder={
-                elevenlabsAvailable
-                  ? gt`Enter new key to replace saved key`
-                  : gt`Paste ElevenLabs API key`
-              }
-              autoComplete="off"
-              aria-label={gt`ElevenLabs API key`}
-            />
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={savingKey !== null || elevenlabsKeyInput.trim().length === 0}
-              onClick={() => void handleSaveKey("elevenlabs", elevenlabsKeyInput)}
-            >
-              {savingKey === "elevenlabs" ? <T>Saving...</T> : <T>Save</T>}
-            </Button>
-            {elevenlabsAvailable ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                disabled={savingKey !== null}
-                onClick={() => void handleSaveKey("elevenlabs", "")}
-              >
-                <T>Clear</T>
-              </Button>
-            ) : savedKeys ? (
-              <GetKeyButton provider="elevenlabs" />
-            ) : null}
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            <T>
-              Speech-to-text stays on Deepgram Flux and Nova-3 to save your ElevenLabs credits for
-              voice output.
-            </T>
-          </p>
-        </SettingsRow>
-
-        <SettingsRow
-          {...searchableSetting("matter-voice-deepgram-key")}
-          title={
-            <span className="inline-flex items-center gap-2">
-              <span>{gt`Deepgram API key`}</span>
-              <CredentialStatusBadge configured={deepgramAvailable} />
-            </span>
-          }
-          description={gt`Powers low-latency Deepgram Aura-2 voices and Nova-3 speech recognition on desktop and mobile. Stored locally with owner-only permissions.`}
-        >
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Input
-              type="password"
-              size="sm"
-              className="max-w-xs flex-1"
-              ref={(input) => {
-                keyInputs.current.deepgram = input;
-              }}
-              value={deepgramKeyInput}
-              onChange={(event) => setDeepgramKeyInput(event.target.value)}
-              placeholder={
-                deepgramAvailable
-                  ? gt`Enter new key to replace saved key`
-                  : gt`Paste Deepgram API key`
-              }
-              autoComplete="off"
-              aria-label={gt`Deepgram API key`}
-            />
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={savingKey !== null || deepgramKeyInput.trim().length === 0}
-              onClick={() => void handleSaveKey("deepgram", deepgramKeyInput)}
-            >
-              {savingKey === "deepgram" ? <T>Saving...</T> : <T>Save</T>}
-            </Button>
-            {deepgramAvailable ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                disabled={savingKey !== null}
-                onClick={() => void handleSaveKey("deepgram", "")}
-              >
-                <T>Clear</T>
-              </Button>
-            ) : savedKeys ? (
-              <GetKeyButton provider="deepgram" />
-            ) : null}
-          </div>
-        </SettingsRow>
-
-        <SettingsRow
-          title={
-            <span className="inline-flex items-center gap-2">
-              <span>{gt`OpenRouter API key`}</span>
-              <CredentialStatusBadge configured={llmAvailable} />
-            </span>
-          }
-          description={gt`Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.`}
-        >
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Input
-              type="password"
-              size="sm"
-              className="max-w-xs flex-1"
-              ref={(input) => {
-                keyInputs.current.openrouter = input;
-              }}
-              value={openRouterKeyInput}
-              disabled={!canManageOpenRouter}
-              onChange={(event) => setOpenRouterKeyInput(event.target.value)}
-              placeholder={
-                hasOpenRouterKey
-                  ? gt`Enter new key to replace saved key`
-                  : gt`Paste OpenRouter API key`
-              }
-              autoComplete="off"
-              aria-label={gt`OpenRouter API key`}
-            />
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={
-                !canManageOpenRouter || savingKey !== null || openRouterKeyInput.trim().length === 0
-              }
-              onClick={() => void handleSaveOpenRouterKey(openRouterKeyInput)}
-            >
-              {savingKey === "openrouter" ? <T>Saving...</T> : <T>Save</T>}
-            </Button>
-            {hasOpenRouterKey ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                disabled={!canManageOpenRouter || savingKey !== null}
-                onClick={() => void handleSaveOpenRouterKey("")}
-              >
-                <T>Clear</T>
-              </Button>
-            ) : savedKeys && !llmAvailable ? (
-              <GetKeyButton provider="openrouter" />
-            ) : null}
-          </div>
-        </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title={gt`Conversation`}>
-        <SettingsRow
-          {...searchableSetting("matter-voice-sound-cues")}
-          devicePreference
-          description={gt`Play Lilt-style audio cues when starting or stopping dictation and opening or closing Voice Mode.`}
-          resetAction={
-            va.soundCuesEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.soundCuesEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset voice sound cues to default`}
-                onClick={() =>
-                  updateVoiceAssistantSettings({
-                    soundCuesEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.soundCuesEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={va.soundCuesEnabled}
-              onCheckedChange={(checked) =>
-                updateVoiceAssistantSettings({ soundCuesEnabled: checked })
-              }
-              aria-label={gt`Voice and dictation sound cues`}
-            />
-          }
-        />
-
-        {va.soundCuesEnabled ? (
-          <SettingsRow
-            {...searchableSetting("matter-voice-thinking-pulse")}
-            devicePreference
-            description={gt`Play a single subtle muted pulse when your turn finishes and Matter starts thinking.`}
-            resetAction={
-              va.thinkingCueEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.thinkingCueEnabled ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset Voice Mode thinking pulse to default`}
-                  onClick={() =>
-                    updateVoiceAssistantSettings({
-                      thinkingCueEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.thinkingCueEnabled,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={va.thinkingCueEnabled}
-                onCheckedChange={(checked) =>
-                  updateVoiceAssistantSettings({ thinkingCueEnabled: checked })
-                }
-                aria-label={gt`Voice Mode thinking pulse`}
-              />
-            }
-          />
-        ) : null}
-
-        <SettingsRow
-          {...searchableSetting("matter-voice-speak-replies")}
-          devicePreference
-          description={gt`Automatically speak Matter Assistant replies aloud.`}
-          resetAction={
-            va.speakReplies !== DEFAULT_VOICE_ASSISTANT_SETTINGS.speakReplies ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset speak assistant replies to default`}
-                onClick={() =>
-                  updateVoiceAssistantSettings({
-                    speakReplies: DEFAULT_VOICE_ASSISTANT_SETTINGS.speakReplies,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={va.speakReplies}
-              onCheckedChange={(checked) => updateVoiceAssistantSettings({ speakReplies: checked })}
-              aria-label={gt`Speak assistant replies`}
-            />
-          }
-        />
-
-        <SettingsRow
-          {...searchableSetting("matter-voice-silence-timeout")}
-          devicePreference
-          resetAction={
-            va.silenceTimeoutMs !== DEFAULT_VOICE_ASSISTANT_SETTINGS.silenceTimeoutMs ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset pause before replying to default`}
-                onClick={() =>
-                  updateVoiceAssistantSettings({
-                    silenceTimeoutMs: DEFAULT_VOICE_ASSISTANT_SETTINGS.silenceTimeoutMs,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={
-                va.silenceTimeoutMs === 1200
-                  ? "1200"
-                  : va.silenceTimeoutMs >= 2500
-                    ? "2500"
-                    : "1700"
-              }
-              onValueChange={(value) => {
-                if (value) updateVoiceAssistantSettings({ silenceTimeoutMs: Number(value) });
-              }}
-            >
-              <SelectTrigger size="sm" aria-label={gt`Pause before replying`}>
-                <SelectValue>
-                  {va.silenceTimeoutMs === 1200
-                    ? gt`Fast · 1.2 s`
-                    : va.silenceTimeoutMs >= 2500
-                      ? gt`Patient · 2.5 s`
-                      : gt`Balanced · 1.7 s`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end">
-                <SelectItem value="1200">{gt`Fast · 1.2 s`}</SelectItem>
-                <SelectItem value="1700">{gt`Balanced · 1.7 s`}</SelectItem>
-                <SelectItem value="2500">{gt`Patient · 2.5 s`}</SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("matter-voice-barge-in")}
-          devicePreference
-          description={gt`Immediately stop Matter from speaking when you start talking in Voice Mode.`}
-          resetAction={
-            va.bargeInEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.bargeInEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset interrupt on speech to default`}
-                onClick={() =>
-                  updateVoiceAssistantSettings({
-                    bargeInEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.bargeInEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={va.bargeInEnabled}
-              onCheckedChange={(checked) =>
-                updateVoiceAssistantSettings({ bargeInEnabled: checked })
-              }
-              aria-label={gt`Interrupt on speech`}
-            />
-          }
-        />
-      </SettingsSection>
-      <SettingsSection title={gt`Spoken updates`}>
-        <SettingsRow
-          {...searchableSetting("matter-voice-proactive-briefings")}
-          devicePreference
-          description={gt`In Voice Mode, speak concise updates when threads finish, hit errors, ask questions, or need tool approval.`}
-          resetAction={
-            va.proactiveBriefings !== DEFAULT_VOICE_ASSISTANT_SETTINGS.proactiveBriefings ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset proactive spoken briefings to default`}
-                onClick={() =>
-                  updateVoiceAssistantSettings({
-                    proactiveBriefings: DEFAULT_VOICE_ASSISTANT_SETTINGS.proactiveBriefings,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={va.proactiveBriefings}
-              onCheckedChange={(checked) =>
-                updateVoiceAssistantSettings({ proactiveBriefings: checked })
-              }
-              aria-label={gt`Proactive spoken briefings`}
-            />
-          }
-        />
-
-        {va.proactiveBriefings ? (
+        )}
+        {settingUp ? (
           <>
-            <SettingsRow
-              {...searchableSetting("matter-voice-announce-approvals")}
-              devicePreference
-              description={gt`Read pending tool approvals and agent questions aloud so you can answer hands-free.`}
-              resetAction={
-                va.announceApprovals !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals ||
-                va.announceQuestions !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset announce approvals and questions to default`}
-                    onClick={() =>
-                      updateVoiceAssistantSettings({
-                        announceApprovals: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals,
-                        announceQuestions: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={va.announceApprovals && va.announceQuestions}
-                  onCheckedChange={(checked) =>
-                    updateVoiceAssistantSettings({
-                      announceApprovals: checked,
-                      announceQuestions: checked,
-                    })
-                  }
-                  aria-label={gt`Announce approvals and questions`}
-                />
-              }
-            />
-            <SettingsRow
-              {...searchableSetting("matter-voice-announce-completions")}
-              devicePreference
-              description={gt`Summarize completed or failed threads in 1 to 2 spoken sentences without reading raw code.`}
-              resetAction={
-                va.announceCompletions !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceCompletions ||
-                va.announceFailures !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceFailures ? (
-                  <SettingResetButton
-                    ariaLabel={gt`Reset announce completions and errors to default`}
-                    onClick={() =>
-                      updateVoiceAssistantSettings({
-                        announceCompletions: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceCompletions,
-                        announceFailures: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceFailures,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={va.announceCompletions && va.announceFailures}
-                  onCheckedChange={(checked) =>
-                    updateVoiceAssistantSettings({
-                      announceCompletions: checked,
-                      announceFailures: checked,
-                    })
-                  }
-                  aria-label={gt`Announce completions and errors`}
-                />
-              }
-            />
+            {deepgramKeyRow}
+            {openRouterKeyRow}
           </>
         ) : null}
+        <AdvancedSettings label={gt`More Voice Mode settings`} targetIds={FOLDED_VOICE_SETTINGS}>
+          {globalVoice}
+          <AdvancedGroup title={gt`Look`}>
+            <SettingsRow
+              {...searchableSetting("matter-voice-orb-style")}
+              devicePreference
+              description={gt`What Voice Mode draws above the composer and on its floating card.`}
+              resetAction={
+                settings.voiceOrbStyle !== ISLAND_DEFAULTS.voiceOrbStyle ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset Voice Mode visual to default`}
+                    onClick={() =>
+                      updateIslandSettings({ voiceOrbStyle: ISLAND_DEFAULTS.voiceOrbStyle })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Select
+                  value={settings.voiceOrbStyle}
+                  onValueChange={(value) => {
+                    if (isVoiceOrbStyle(value)) updateIslandSettings({ voiceOrbStyle: value });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Voice Mode visual`}>
+                    <SelectValue>
+                      {messages(VOICE_ORB_VISUALS[settings.voiceOrbStyle].label)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {VOICE_ORB_STYLES.map((style) => (
+                      <SelectItem key={style} value={style}>
+                        {messages(VOICE_ORB_VISUALS[style].label)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              }
+            />
+            {mac ? (
+              <SettingsRow
+                {...searchableSetting("matter-voice-overlay")}
+                devicePreference
+                description={
+                  settings.enabled
+                    ? gt`While you work in another app, Voice Mode floats as a card, or stays in the notch.`
+                    : gt`Matter Island is off, so Voice Mode floats as a card over other apps.`
+                }
+                resetAction={
+                  settings.enabled && settings.voiceOverlay !== ISLAND_DEFAULTS.voiceOverlay ? (
+                    <SettingResetButton
+                      ariaLabel={gt`Reset Voice Mode over other apps to default`}
+                      onClick={() =>
+                        updateIslandSettings({ voiceOverlay: ISLAND_DEFAULTS.voiceOverlay })
+                      }
+                    />
+                  ) : null
+                }
+                control={
+                  <Select
+                    value={settings.enabled ? settings.voiceOverlay : "orb"}
+                    disabled={!settings.enabled}
+                    onValueChange={(value) => {
+                      if (value === "orb" || value === "island") {
+                        updateIslandSettings({ voiceOverlay: value });
+                      }
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={gt`Voice Mode over other apps`}>
+                      <SelectValue>
+                        {messages(
+                          (
+                            VOICE_OVERLAY_OPTIONS.find(
+                              (option) =>
+                                option.value === (settings.enabled ? settings.voiceOverlay : "orb"),
+                            ) ?? VOICE_OVERLAY_OPTIONS[0]!
+                          ).label,
+                        )}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end" alignItemWithTrigger={false}>
+                      {VOICE_OVERLAY_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          <span className="flex flex-col">
+                            <span>{messages(option.label)}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {messages(option.hint)}
+                            </span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                }
+              />
+            ) : null}
+          </AdvancedGroup>
+          <AdvancedGroup title={gt`Conversation`}>
+            <SettingsRow
+              {...searchableSetting("matter-voice-default-mode")}
+              devicePreference
+              description={gt`Where your words go: to the right chat, always to the assistant, or straight into the open chat.`}
+              resetAction={
+                va.defaultMode !== DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset default voice routing to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        defaultMode: DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Select
+                  value={va.defaultMode}
+                  onValueChange={(value) => {
+                    if (value === "smart" || value === "assistant" || value === "dictation") {
+                      updateVoiceAssistantSettings({ defaultMode: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Default voice routing`}>
+                    <SelectValue>{messages(activeDefaultMode.label)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {DEFAULT_MODE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        <span className="flex flex-col">
+                          <span>{messages(option.label)}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {messages(option.hint)}
+                          </span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              }
+            />{" "}
+            <SettingsRow
+              {...searchableSetting("matter-voice-silence-timeout")}
+              devicePreference
+              resetAction={
+                va.silenceTimeoutMs !== DEFAULT_VOICE_ASSISTANT_SETTINGS.silenceTimeoutMs ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset pause before replying to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        silenceTimeoutMs: DEFAULT_VOICE_ASSISTANT_SETTINGS.silenceTimeoutMs,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Select
+                  value={
+                    va.silenceTimeoutMs === 1200
+                      ? "1200"
+                      : va.silenceTimeoutMs >= 2500
+                        ? "2500"
+                        : "1700"
+                  }
+                  onValueChange={(value) => {
+                    if (value) updateVoiceAssistantSettings({ silenceTimeoutMs: Number(value) });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Pause before replying`}>
+                    <SelectValue>
+                      {va.silenceTimeoutMs === 1200
+                        ? gt`Fast · 1.2 s`
+                        : va.silenceTimeoutMs >= 2500
+                          ? gt`Patient · 2.5 s`
+                          : gt`Balanced · 1.7 s`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end">
+                    <SelectItem value="1200">{gt`Fast · 1.2 s`}</SelectItem>
+                    <SelectItem value="1700">{gt`Balanced · 1.7 s`}</SelectItem>
+                    <SelectItem value="2500">{gt`Patient · 2.5 s`}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              }
+            />{" "}
+            <SettingsRow
+              {...searchableSetting("matter-voice-barge-in")}
+              devicePreference
+              description={gt`Matter stops speaking when you start talking.`}
+              resetAction={
+                va.bargeInEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.bargeInEnabled ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset interrupt by speaking to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        bargeInEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.bargeInEnabled,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={va.bargeInEnabled}
+                  onCheckedChange={(checked) =>
+                    updateVoiceAssistantSettings({ bargeInEnabled: checked })
+                  }
+                  aria-label={gt`Interrupt by speaking`}
+                />
+              }
+            />{" "}
+            <SettingsRow
+              {...searchableSetting("matter-voice-speak-replies")}
+              devicePreference
+              description={gt`Say the assistant’s answers in Voice Mode out loud.`}
+              resetAction={
+                va.speakReplies !== DEFAULT_VOICE_ASSISTANT_SETTINGS.speakReplies ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset speak assistant replies to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        speakReplies: DEFAULT_VOICE_ASSISTANT_SETTINGS.speakReplies,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={va.speakReplies}
+                  onCheckedChange={(checked) =>
+                    updateVoiceAssistantSettings({ speakReplies: checked })
+                  }
+                  aria-label={gt`Speak assistant replies`}
+                />
+              }
+            />{" "}
+            <SettingsRow
+              {...searchableSetting("matter-voice-sound-cues")}
+              devicePreference
+              description={gt`A short sound when dictation or Voice Mode starts and stops.`}
+              resetAction={
+                va.soundCuesEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.soundCuesEnabled ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset voice sound cues to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        soundCuesEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.soundCuesEnabled,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={va.soundCuesEnabled}
+                  onCheckedChange={(checked) =>
+                    updateVoiceAssistantSettings({ soundCuesEnabled: checked })
+                  }
+                  aria-label={gt`Voice and dictation sound cues`}
+                />
+              }
+            />
+            {va.soundCuesEnabled ? (
+              <SettingsRow
+                {...searchableSetting("matter-voice-thinking-pulse")}
+                devicePreference
+                description={gt`Play a single subtle muted pulse when your turn finishes and Matter starts thinking.`}
+                resetAction={
+                  va.thinkingCueEnabled !== DEFAULT_VOICE_ASSISTANT_SETTINGS.thinkingCueEnabled ? (
+                    <SettingResetButton
+                      ariaLabel={gt`Reset Voice Mode thinking pulse to default`}
+                      onClick={() =>
+                        updateVoiceAssistantSettings({
+                          thinkingCueEnabled: DEFAULT_VOICE_ASSISTANT_SETTINGS.thinkingCueEnabled,
+                        })
+                      }
+                    />
+                  ) : null
+                }
+                control={
+                  <Switch
+                    checked={va.thinkingCueEnabled}
+                    onCheckedChange={(checked) =>
+                      updateVoiceAssistantSettings({ thinkingCueEnabled: checked })
+                    }
+                    aria-label={gt`Voice Mode thinking pulse`}
+                  />
+                }
+              />
+            ) : null}
+          </AdvancedGroup>
+          <AdvancedGroup title={gt`Spoken updates`}>
+            <SettingsRow
+              {...searchableSetting("matter-voice-proactive-briefings")}
+              devicePreference
+              description={gt`Voice Mode tells you when a chat finishes, fails or needs you.`}
+              resetAction={
+                va.proactiveBriefings !== DEFAULT_VOICE_ASSISTANT_SETTINGS.proactiveBriefings ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset proactive spoken briefings to default`}
+                    onClick={() =>
+                      updateVoiceAssistantSettings({
+                        proactiveBriefings: DEFAULT_VOICE_ASSISTANT_SETTINGS.proactiveBriefings,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={va.proactiveBriefings}
+                  onCheckedChange={(checked) =>
+                    updateVoiceAssistantSettings({ proactiveBriefings: checked })
+                  }
+                  aria-label={gt`Proactive spoken briefings`}
+                />
+              }
+            />
+            {va.proactiveBriefings ? (
+              <>
+                <SettingsRow
+                  {...searchableSetting("matter-voice-announce-approvals")}
+                  devicePreference
+                  description={gt`Say what an agent asks or wants to do, so you can answer by voice.`}
+                  resetAction={
+                    va.announceApprovals !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals ||
+                    va.announceQuestions !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset announce approvals and questions to default`}
+                        onClick={() =>
+                          updateVoiceAssistantSettings({
+                            announceApprovals: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceApprovals,
+                            announceQuestions: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceQuestions,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <Switch
+                      checked={va.announceApprovals && va.announceQuestions}
+                      onCheckedChange={(checked) =>
+                        updateVoiceAssistantSettings({
+                          announceApprovals: checked,
+                          announceQuestions: checked,
+                        })
+                      }
+                      aria-label={gt`Announce approvals and questions`}
+                    />
+                  }
+                />{" "}
+                <SettingsRow
+                  {...searchableSetting("matter-voice-announce-completions")}
+                  devicePreference
+                  description={gt`Sum up a finished or failed chat in a sentence or two, never its code.`}
+                  resetAction={
+                    va.announceCompletions !==
+                      DEFAULT_VOICE_ASSISTANT_SETTINGS.announceCompletions ||
+                    va.announceFailures !== DEFAULT_VOICE_ASSISTANT_SETTINGS.announceFailures ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset announce completions and errors to default`}
+                        onClick={() =>
+                          updateVoiceAssistantSettings({
+                            announceCompletions:
+                              DEFAULT_VOICE_ASSISTANT_SETTINGS.announceCompletions,
+                            announceFailures: DEFAULT_VOICE_ASSISTANT_SETTINGS.announceFailures,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <Switch
+                      checked={va.announceCompletions && va.announceFailures}
+                      onCheckedChange={(checked) =>
+                        updateVoiceAssistantSettings({
+                          announceCompletions: checked,
+                          announceFailures: checked,
+                        })
+                      }
+                      aria-label={gt`Announce completions and errors`}
+                    />
+                  }
+                />
+              </>
+            ) : null}
+          </AdvancedGroup>
+          <AdvancedGroup
+            title={gt({ context: "the speaker voice used to read text aloud" })`Voice`}
+          >
+            <SettingsRow
+              {...searchableSetting("matter-voice-tts-provider")}
+              description={
+                macosAvailable
+                  ? gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key, else your Mac’s own voice.`
+                  : gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key.`
+              }
+              resetAction={
+                va.ttsProvider !== DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset spoken voice provider to default`}
+                    onClick={() =>
+                      updateTtsSettings({
+                        ttsProvider: DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={va.ttsProvider}
+                    onValueChange={(value) => {
+                      if (value) {
+                        updateTtsSettings({ ttsProvider: value as VoiceTtsProvider });
+                      }
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={gt`Spoken voice provider`}>
+                      <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end" alignItemWithTrigger={false}>
+                      {visibleTtsProviderOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {messages(option.label)}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                </div>
+              }
+            />
+            {showElevenLabsPickers ? (
+              <>
+                <SettingsRow
+                  {...searchableSetting("matter-voice-elevenlabs-model")}
+                  description={gt`Eleven v4 Turbo balances latency, cost, and natural prosody.`}
+                  resetAction={
+                    va.elevenlabsModel !== DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsModel ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset ElevenLabs model to default`}
+                        onClick={() =>
+                          updateTtsSettings({
+                            elevenlabsModel: DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsModel,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <Select
+                      value={activeElevenLabsModel.value}
+                      onValueChange={(value) => {
+                        const option = ELEVENLABS_MODEL_OPTIONS.find(
+                          (item) => item.value === value,
+                        );
+                        if (option) updateTtsSettings({ elevenlabsModel: option.value });
+                      }}
+                    >
+                      <SelectTrigger size="sm" aria-label={gt`ElevenLabs model`}>
+                        <SelectValue>{messages(activeElevenLabsModel.label)}</SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup align="end" alignItemWithTrigger={false}>
+                        {ELEVENLABS_MODEL_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {messages(option.label)}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                  }
+                />
+                <SettingsRow
+                  {...searchableSetting("matter-voice-custom-id")}
+                  description={gt`An ElevenLabs voice by its ID, in place of the one picked above.`}
+                >
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {" "}
+                    <Input
+                      size="sm"
+                      className="min-w-0 flex-1"
+                      value={customVoiceInput}
+                      onChange={(event) => setCustomVoiceInput(event.target.value)}
+                      placeholder={gt`Paste a voice ID`}
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-label={gt`Custom ElevenLabs voice ID`}
+                    />
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={customVoiceInput.trim().length === 0}
+                      onClick={handleUseCustomVoice}
+                    >
+                      <T>Use voice</T>
+                    </Button>
+                    {va.elevenlabsCustomVoiceId ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={handleClearCustomVoice}
+                      >
+                        <T>Use preset</T>
+                      </Button>
+                    ) : null}
+                  </div>
+                  {customVoiceError ? (
+                    <p role="alert" className="mt-1.5 text-xs text-destructive">
+                      {customVoiceError}
+                    </p>
+                  ) : null}
+                </SettingsRow>{" "}
+                <SettingsRow
+                  {...searchableSetting("matter-voice-elevenlabs-stability")}
+                  description={gt`Lower values sound more expressive; higher values sound steadier.`}
+                  resetAction={
+                    va.elevenlabsStability !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset voice stability to default`}
+                        onClick={() =>
+                          updateTtsSettings({
+                            elevenlabsStability: DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <div className="flex w-full items-center gap-3 sm:w-52">
+                      <output
+                        className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                        htmlFor="elevenlabs-stability"
+                      >
+                        {va.elevenlabsStability.toFixed(2)}
+                      </output>
+                      <input
+                        id="elevenlabs-stability"
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={va.elevenlabsStability}
+                        style={sliderStyle(va.elevenlabsStability, 0, 1)}
+                        className="settings-slider min-w-0 flex-1"
+                        aria-label={gt`ElevenLabs voice stability`}
+                        onChange={(event) =>
+                          updateTtsSettings({
+                            elevenlabsStability: Number(event.currentTarget.value),
+                          })
+                        }
+                      />
+                    </div>
+                  }
+                />{" "}
+                <SettingsRow
+                  {...searchableSetting("matter-voice-elevenlabs-similarity")}
+                  description={gt`Controls how closely the output matches the original voice.`}
+                  resetAction={
+                    va.elevenlabsSimilarityBoost !==
+                    DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset similarity boost to default`}
+                        onClick={() =>
+                          updateTtsSettings({
+                            elevenlabsSimilarityBoost:
+                              DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <div className="flex w-full items-center gap-3 sm:w-52">
+                      <output
+                        className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                        htmlFor="elevenlabs-similarity"
+                      >
+                        {va.elevenlabsSimilarityBoost.toFixed(2)}
+                      </output>
+                      <input
+                        id="elevenlabs-similarity"
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={va.elevenlabsSimilarityBoost}
+                        style={sliderStyle(va.elevenlabsSimilarityBoost, 0, 1)}
+                        className="settings-slider min-w-0 flex-1"
+                        aria-label={gt`ElevenLabs similarity boost`}
+                        onChange={(event) =>
+                          updateTtsSettings({
+                            elevenlabsSimilarityBoost: Number(event.currentTarget.value),
+                          })
+                        }
+                      />
+                    </div>
+                  }
+                />{" "}
+                <SettingsRow
+                  {...searchableSetting("matter-voice-elevenlabs-style")}
+                  description={gt`Amplifies vocal expressiveness and cadence.`}
+                  resetAction={
+                    va.elevenlabsStyle !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.style ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset voice style to default`}
+                        onClick={() =>
+                          updateTtsSettings({
+                            elevenlabsStyle: DEFAULT_ELEVENLABS_VOICE_SETTINGS.style,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <div className="flex w-full items-center gap-3 sm:w-52">
+                      <output
+                        className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                        htmlFor="elevenlabs-style"
+                      >
+                        {va.elevenlabsStyle.toFixed(2)}
+                      </output>
+                      <input
+                        id="elevenlabs-style"
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={va.elevenlabsStyle}
+                        style={sliderStyle(va.elevenlabsStyle, 0, 1)}
+                        className="settings-slider min-w-0 flex-1"
+                        aria-label={gt`ElevenLabs style and emotion`}
+                        onChange={(event) =>
+                          updateTtsSettings({ elevenlabsStyle: Number(event.currentTarget.value) })
+                        }
+                      />
+                    </div>
+                  }
+                />{" "}
+                <SettingsRow
+                  {...searchableSetting("matter-voice-elevenlabs-speed")}
+                  description={gt`Adjust speaking pace for ElevenLabs on Mac and iPhone.`}
+                  resetAction={
+                    va.elevenlabsSpeed !== DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset voice speed to default`}
+                        onClick={() =>
+                          updateTtsSettings({
+                            elevenlabsSpeed: DEFAULT_ELEVENLABS_VOICE_SETTINGS.speed,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <div className="flex w-full items-center gap-3 sm:w-52">
+                      <output
+                        className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                        htmlFor="elevenlabs-speed"
+                      >
+                        {`${va.elevenlabsSpeed.toFixed(2)}×`}
+                      </output>
+                      <input
+                        id="elevenlabs-speed"
+                        type="range"
+                        min={0.7}
+                        max={1.2}
+                        step={0.05}
+                        value={va.elevenlabsSpeed}
+                        style={sliderStyle(va.elevenlabsSpeed, 0.7, 1.2)}
+                        className="settings-slider min-w-0 flex-1"
+                        aria-label={gt`ElevenLabs voice speed`}
+                        onChange={(event) =>
+                          updateTtsSettings({ elevenlabsSpeed: Number(event.currentTarget.value) })
+                        }
+                      />
+                    </div>
+                  }
+                />{" "}
+                <SettingsRow
+                  {...searchableSetting("matter-voice-elevenlabs-speaker-boost")}
+                  description={gt`Enhances vocal clarity and presence over speakers or headphones.`}
+                  resetAction={
+                    va.elevenlabsUseSpeakerBoost !==
+                    DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsUseSpeakerBoost ? (
+                      <SettingResetButton
+                        ariaLabel={gt`Reset speaker boost to default`}
+                        onClick={() =>
+                          updateTtsSettings({
+                            elevenlabsUseSpeakerBoost:
+                              DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsUseSpeakerBoost,
+                          })
+                        }
+                      />
+                    ) : null
+                  }
+                  control={
+                    <Switch
+                      checked={va.elevenlabsUseSpeakerBoost}
+                      onCheckedChange={(checked) =>
+                        updateTtsSettings({ elevenlabsUseSpeakerBoost: checked })
+                      }
+                      aria-label={gt`ElevenLabs speaker boost`}
+                    />
+                  }
+                />
+              </>
+            ) : null}
+          </AdvancedGroup>
+          {settingUp ? null : (
+            <AdvancedGroup title={gt`Keys`}>
+              {deepgramKeyRow}
+              {openRouterKeyRow}
+            </AdvancedGroup>
+          )}
+        </AdvancedSettings>
       </SettingsSection>
     </>
   );

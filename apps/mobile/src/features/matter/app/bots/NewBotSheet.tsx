@@ -117,7 +117,7 @@ export function NewBotSheet() {
         <MEmptyState
           symbol="person.2"
           title={gt`Matter Bots Is Off`}
-          description={gt`Turn on Matter Bots in Settings → Add-ons on a connected machine to add a bot there.`}
+          description={gt`Turn on Matter Bots in Settings → Bots and add-ons on a connected machine to add a bot there.`}
         />
       </MGroupedScreen>
     );

@@ -115,7 +115,7 @@ describe("MatterStreamAnimationSetting", () => {
       "Soft Fade",
       "Rise & Settle",
       "Smooth Pace",
-      "RareUI",
+      "Bursts",
     ]) {
       await expect.element(page.getByRole("radio", { name: new RegExp(`^${name}`) })).toBeVisible();
     }
@@ -146,7 +146,7 @@ describe("MatterStreamAnimationSetting", () => {
   it("saves RareUI and previews it in bursts with no dot or caret, then rests plain", async () => {
     using _mode = streamMode("instant");
     await using screen = await render(<MatterStreamAnimationSetting />, { router: false });
-    const rareui = page.getByRole("radio", { name: /^RareUI/ });
+    const rareui = page.getByRole("radio", { name: /^Bursts/ });
     await userEvent.click(rareui);
     await expect.element(rareui).toBeChecked();
     expect(localStorage.getItem(MATTER_STREAM_ANIMATION_STORAGE_KEY)).toBe(

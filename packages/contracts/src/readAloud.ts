@@ -21,6 +21,9 @@ export const READ_ALOUD_LABELS = {
   elevenlabs: "ElevenLabs",
 } as const;
 
+/** ElevenLabs' read-aloud voice that follows the one picked as Matter's on the environment. */
+export const MATTER_READ_ALOUD_VOICE = "matter";
+
 export const ReadAloudSettings = Schema.Struct({
   provider: Schema.Literals([
     "off",

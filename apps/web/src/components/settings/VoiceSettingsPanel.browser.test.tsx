@@ -624,6 +624,7 @@ it("keeps punctuation in a saved dictionary term and its alias", async () => {
       <VoiceSettingsPanel />
     </SettingsScopeProvider>,
   );
+  await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
   await userEvent.type(
     screen.getByRole("textbox", { name: "Add a word or phrase to the dictionary" }),
     "O'Reilly{Enter}",
@@ -697,6 +698,7 @@ it("keeps device-only voice preferences read-only while a project is selected", 
       <VoiceSettingsPanel />
     </SettingsScopeProvider>,
   );
+  await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
   for (const locator of [
     screen.getByRole("switch", { name: "Clean up transcripts" }),
     screen.getByRole("textbox", { name: "Add a word or phrase to the dictionary" }),

@@ -17,7 +17,7 @@ import {
   useMatterTimelineSubagents,
 } from "./matterSidebarStore";
 
-/** Settings → Appearance rows for the Timeline sidebar; saved on this device. */
+/** Settings → Sidebar rows for the Timeline sidebar; saved on this device. */
 export function MatterSidebarSettings() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -70,13 +70,12 @@ export function MatterSidebarSettings() {
           }
         />
       ) : null}
-      <MatterUsageMetersSetting />
     </>
   );
 }
 
 /** Which providers' limits the Timeline footer and the status bar show; saved on this device. */
-function MatterUsageMetersSetting() {
+export function MatterUsageMetersSetting() {
   const gt = useGT();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const searchableSetting = useSearchableSetting();

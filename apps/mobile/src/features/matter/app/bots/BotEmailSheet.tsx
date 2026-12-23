@@ -65,7 +65,7 @@ export function BotEmailSheet() {
           title={off ? gt`Bot Email Is Off` : gt`Couldn’t Load Email`}
           description={
             off
-              ? gt`Turn on Bot Email in Settings → Add-ons on the machine that runs ${{ name }}.`
+              ? gt`Turn on Bot Email in Settings → Bots and add-ons on the machine that runs ${{ name }}.`
               : describeBotError(mail.error, gt)
           }
         />

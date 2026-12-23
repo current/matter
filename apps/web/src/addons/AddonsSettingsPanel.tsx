@@ -10,6 +10,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
+import { SettingsDestinations } from "../components/settings/SettingsDestinations";
 import { offeredAddonEntries } from "./addonStore";
 import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
 import { AsideAddonSettings } from "./AsideAddonSettings";
@@ -36,7 +37,7 @@ const GROUP_OF_CATEGORY: Record<AddonCategory, keyof typeof GROUP_TITLES> = {
 const ADDONS_PAGE = "/settings/addons";
 
 /**
- * Settings → Add-ons: turn optional features on or off, grouped as Bots, Cloud and Tools.
+ * Settings → Bots and add-ons: turn optional features on or off, grouped as Bots, Cloud and Tools.
  * Off means no UI and no background work; an add-on's own settings open under its row.
  */
 export function AddonsSettingsPanel() {
@@ -54,6 +55,7 @@ export function AddonsSettingsPanel() {
     .filter((group) => group.entries.length > 0);
   return (
     <SettingsPageContainer>
+      <SettingsDestinations pages={["/settings/scheduled-tasks"]} />
       {groups.map((group, index) => (
         <SettingsSection
           key={group.id}

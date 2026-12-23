@@ -25,7 +25,7 @@ const keysByEnvironment = new Map<EnvironmentId, VoiceModeKeys>();
 /** What each machine was last asked under, so switching chats never asks it again. */
 const askedUnder = new Map<
   EnvironmentId,
-  { readonly prepared: PreparedConnection; readonly hasOpenRouterKey: boolean }
+  { readonly prepared: PreparedConnection; readonly sharedKeys: string }
 >();
 const NO_PRESENTATION = Atom.make(null);
 const listeners = new Set<() => void>();
@@ -50,13 +50,15 @@ function publishKeys(environmentId: EnvironmentId, keys: VoiceModeKeys): void {
 
 function useVoiceModeKeys(environmentId: EnvironmentId | null): VoiceModeKeys | null {
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
-  // Adding or removing the OpenRouter key on any device reaches here through the server's settings.
-  const hasOpenRouterKey = useAtomValue(
+  // Adding or removing a shared key on any device reaches here through the server's settings.
+  const sharedKeys = useAtomValue(
     environmentId === null
       ? NO_PRESENTATION
       : environmentPresentations.presentationAtom(environmentId),
-    (presentation) =>
-      Boolean(presentation?.serverConfig?.settings?.cloudSpeechCredentials?.openrouter),
+    (presentation) => {
+      const keys = presentation?.serverConfig?.settings?.cloudSpeechCredentials;
+      return `${Boolean(keys?.openrouter)} ${Boolean(keys?.elevenlabs)}`;
+    },
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the machine which voice keys it has, once per connection and again when a key changes
@@ -71,13 +73,13 @@ function useVoiceModeKeys(environmentId: EnvironmentId | null): VoiceModeKeys | 
         .catch(() => askedUnder.delete(environmentId));
     };
     const asked = askedUnder.get(environmentId);
-    if (asked?.prepared !== prepared || asked.hasOpenRouterKey !== hasOpenRouterKey) {
-      askedUnder.set(environmentId, { prepared, hasOpenRouterKey });
+    if (asked?.prepared !== prepared || asked.sharedKeys !== sharedKeys) {
+      askedUnder.set(environmentId, { prepared, sharedKeys });
       ask();
     }
     window.addEventListener(VOICE_CREDENTIALS_CHANGED_EVENT, ask);
     return () => window.removeEventListener(VOICE_CREDENTIALS_CHANGED_EVENT, ask);
-  }, [environmentId, prepared, hasOpenRouterKey]);
+  }, [environmentId, prepared, sharedKeys]);
 
   return useSyncExternalStore(
     subscribe,

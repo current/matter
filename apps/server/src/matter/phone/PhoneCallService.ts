@@ -793,7 +793,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!(yield* enabled))
       return yield* fail(
         "disabled",
-        "The Phone Calls add-on is off. Turn it on in Settings → Add-ons.",
+        "The Phone Calls add-on is off. Turn it on in Settings → Bots and add-ons.",
       );
   });
   const loadSettings = addons.getConfig(MATTER_PHONE_ADDON_ID).pipe(
@@ -863,7 +863,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!token || !settings.accountId || (settings.provider === "signalwire" && !settings.space))
       return yield* fail(
         "not_configured",
-        "Phone Calls isn't set up: add the provider account and token in Settings → Add-ons → Phone Calls.",
+        "Phone Calls isn't set up: add the provider account and token in Settings → Bots and add-ons → Phone Calls.",
       );
     return {
       settings,
@@ -2097,7 +2097,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       return yield* fail(
         "not_configured",
         funnel.detail ??
-          "Set a public URL or turn on Tailscale Funnel in Settings → Add-ons → Phone Calls.",
+          "Set a public URL or turn on Tailscale Funnel in Settings → Bots and add-ons → Phone Calls.",
       );
     if (!funnel.on) {
       funnel = yield* setFunnel(true);
@@ -2112,7 +2112,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!settings.consentAcceptedAt)
       return yield* fail(
         "consent_required",
-        "Accept the phone call terms once in Settings → Add-ons → Phone Calls before the first call.",
+        "Accept the phone call terms once in Settings → Bots and add-ons → Phone Calls before the first call.",
       );
     const checked = checkPhoneNumber(input.to);
     if (!checked.ok) return yield* fail("blocked", PHONE_BLOCKED_REASON[checked.reason]);
@@ -2123,7 +2123,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!callerId)
       return yield* fail(
         "not_configured",
-        "Set the number calls come from in Settings → Add-ons → Phone Calls.",
+        "Set the number calls come from in Settings → Bots and add-ons → Phone Calls.",
       );
     const allowed = [settings.fromNumber, ...settings.callerIds.map((entry) => entry.number)];
     if (!allowed.includes(callerId))
@@ -2140,7 +2140,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       return yield* fail(
         "not_configured",
         settings.engine === "gemini"
-          ? "Add a Google AI key for Gemini Live in Settings → Add-ons → Phone Calls."
+          ? "Add a Google AI key for Gemini Live in Settings → Bots and add-ons → Phone Calls."
           : "Add a Deepgram key in Settings → Voice to place calls.",
       );
     return { to: checked.e164, callerId, callerName: settings.callerName.trim() || "the user" };
@@ -2348,7 +2348,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!target)
       return yield* fail(
         "not_configured",
-        "Verify your own number in Settings → Add-ons → Phone Calls to take over calls.",
+        "Verify your own number in Settings → Bots and add-ons → Phone Calls to take over calls.",
       );
     if (!entry.callSid || entry.call.answeredAt === null)
       return yield* fail("not_live", "The call hasn't been answered yet.");

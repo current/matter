@@ -182,8 +182,11 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
+  // Tests keep upstream's layout, like the rest of the fork's look.
+  const NativeShell = import.meta.env.MODE === "test" ? null : MatterNativeSettingsShell;
   const actions =
-    pathname === "/settings/general" ? (
+    // Matter: a row of its own on Advanced (MatterRestoreDefaults) instead.
+    pathname === "/settings/general" && NativeShell === null ? (
       <RestoreDeviceDefaultsButton onRestored={() => setRestoreSignal((value) => value + 1)} />
     ) : review ? (
       <Button size="xs" variant="outline" render={<Link {...review} />}>
@@ -191,8 +194,6 @@ function SettingsContentLayout() {
         <span className="max-w-[min(35vw,16rem)] truncate">{gt`Back to ${{ name: review.state.matterBotConnections.name }}'s connections`}</span>
       </Button>
     ) : null;
-  // Tests keep upstream's layout, like the rest of the fork's look.
-  const NativeShell = import.meta.env.MODE === "test" ? null : MatterNativeSettingsShell;
 
   if (NativeShell) {
     return (

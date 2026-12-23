@@ -45,7 +45,7 @@ const REFRESH_MS: Record<MatterBotSlackStatus["state"], number | null> = {
 type Tokens = { botToken?: string; appToken?: string };
 
 /**
- * Bot Slack's card in Settings → Add-ons: the Slack app to create (a manifest to paste), its two
+ * Bot Slack's card in Settings → Bots and add-ons: the Slack app to create (a manifest to paste), its two
  * tokens (write-only; the server never returns them), the Socket Mode link, and which bot
  * answers DMs.
  */
