@@ -64,12 +64,13 @@ function WelcomeRouteView() {
   const openNewThread = useNewThreadHandler();
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
-  const onDone = async (projectRef?: ScopedProjectRef) => {
+  const onDone = async (projectRef?: ScopedProjectRef, prompt?: string) => {
     setDismissed(true);
     if (projectRef !== undefined) {
-      await openNewThread(projectRef, { replace: true }).catch(() =>
-        navigate({ to: "/", replace: true }),
-      );
+      await openNewThread(projectRef, {
+        replace: true,
+        ...(prompt === undefined ? {} : { prompt }),
+      }).catch(() => navigate({ to: "/", replace: true }));
       return;
     }
     await navigate({ to: "/", replace: true });
@@ -80,9 +81,9 @@ function WelcomeRouteView() {
       <MatterOnboarding
         key={environmentId}
         environmentId={environmentId}
-        onDone={async (projectRef) => {
+        onDone={async (projectRef, firstPrompt) => {
           const showApp = openFromPreview();
-          await onDone(projectRef);
+          await onDone(projectRef, firstPrompt);
           showApp();
         }}
       />

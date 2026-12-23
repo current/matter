@@ -43,7 +43,8 @@ export function MatterOnboarding({
   onDone,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
+  /** `firstPrompt` goes in the new chat's composer, unsent. */
+  readonly onDone: (projectRef?: ScopedProjectRef, firstPrompt?: string) => void | Promise<void>;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -68,7 +69,13 @@ export function MatterOnboarding({
   const welcomeImport = useWelcomeImport({
     environmentId,
     projectsOpen: true,
-    onDone: (projectRef) => onDone(projectRef ?? addedProject ?? undefined),
+    onDone: (projectRef) =>
+      onDone(
+        projectRef ?? addedProject ?? undefined,
+        reopened || readyCount === 0
+          ? undefined
+          : gt`What does this project do, and how do I run it?`,
+      ),
   });
   const { isImporting, newCount, selected } = welcomeImport;
   const openProjects = useProjects().filter(
