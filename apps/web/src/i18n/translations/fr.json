@@ -528,6 +528,7 @@
   "04a8f96f32105e6a": "avant",
   "04abeda4a56d909d": "Autres dépôts...",
   "04b1e9e3f46c385d": "Copier le code source",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "04c52ecff8426705": "Enregistrez un fichier à partir duquel d’autres peuvent créer leur propre bot. Vous choisissez ce qu’il contient.",
   "04c843c8b869cb4d": "Impossible de charger la dernière exécution.",
   "04c97ae61f290b83": "Les discussions annexes sont disponibles après le premier message.",
@@ -1382,6 +1383,7 @@
   "0c2cc4340b5bdab1": "Commentaire résolu",
   "0c2ec130fcde3ee4": [["host"], " a envoyé une configuration de serveur incompatible."],
   "0c3266cbb8ae6978": "Impossible d’envoyer une copie. Essayez d’exporter le fichier.",
+  "2fe9726f9ca5a167": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "0c3df6a672267e1c": "Les outils se mettent à jour automatiquement sur cet hôte si nécessaire.",
   "0c46d104588a93ed": "télémétrie analytique données d’utilisation suivi mentions légales refuser",
   "0c48e9d021669ff5": [
@@ -3629,7 +3631,6 @@
   "208b09bf47d09af2": "HEAD détachée : basculez sur une branche avant de pousser.",
   "208c11b4d2ec5097": "Œuf",
   "208cd56005579019": "Routines suggérées",
-  "2090bb974ae2d254": "Cette adresse fonctionne uniquement sur cet appareil. Envoyez plutôt une copie.",
   "2095109f28cf40e5": "Aperçu vidéo indisponible",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "20b614f675f533d3": ["Archivé le ", ["date"]],
@@ -7683,6 +7684,11 @@
   "4103b6b8e0ff3f46": "Il existe plus de personnes que celles listées ici.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
   "410b646fa4ee1d9b": ["Version ", ["version"], " · Lecture seule pendant 7 jours"],
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
   "410ca2b79a82f31f": [
     "Impossible de charger la sortie : ",
     {
@@ -8723,6 +8729,7 @@
   "4951ced799fd3053": "Ajouter une action de projet…",
   "4955a4f82baa0102": "Partager l’artefact",
   "6a46665bf291e113": "Partager",
+  "edbcc263f35d904f": "Send a copy",
   "4959f93cc44b0b17": "Les chemins de style Windows ne sont pris en charge que dans les environnements Windows.",
   "495adccdce09ec07": "Impossible de révoquer l’appareil",
   "4963c6955bddfb92": "Chargement du fil…",
@@ -17860,6 +17867,9 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "9665db9756ab802e": ["Expire le ", ["date"]],
   "ab95754868c76804": "N’expire jamais",
+  "2dffba95edf87ab2": "Share needs a public address before others can open this link.",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "52b34558e069e1f3": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "e4c171adeb140d77": "Toute personne disposant du lien peut voir cet artefact et ses modifications futures jusqu’à ce que le lien expire ou que vous le révoquiez.",
   "24fe24ec261e98ca": "Les lecteurs voient le code source. L’application ne s’exécute pas.",
   "e3d2dd045b3c88f2": "Expiration",
@@ -23365,6 +23375,11 @@
   "c3d067503b300cdb": "Suggestions",
   "c3d6c8494c7d4b8f": "Le raccourci du compte, l’adresse de connexion sans https://, ou l’ID affiché par op account list.",
   "c3d8d2c3bec5635f": "Configurer",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ],
   "c3d8eeb0eb52e4da": "Disponible",
   "c3dd9706be366db1": "Aucun résultat.",
   "c3e67c8230a47a12": "Réactiver le backend Windows ?",

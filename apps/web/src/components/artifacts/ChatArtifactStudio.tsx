@@ -161,7 +161,7 @@ export default function ChatArtifactStudio({
             >
               <Trash2Icon />
             </Button>
-            <ChatArtifactShare {...workspace} item={current} />
+            <ChatArtifactShare {...workspace} item={current} content={current.content} />
           </>
         ) : null}
         <Button

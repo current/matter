@@ -518,6 +518,7 @@
   "04a8f96f32105e6a": "antes",
   "04abeda4a56d909d": "Outros repositórios...",
   "04b1e9e3f46c385d": "Copiar código-fonte",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "04c52ecff8426705": "Salve um arquivo a partir do qual outras pessoas podem criar o próprio bot. Você escolhe o que incluir.",
   "04c843c8b869cb4d": "Não foi possível carregar a última execução.",
   "04c97ae61f290b83": "Os chats paralelos começam após a primeira mensagem.",
@@ -1358,6 +1359,7 @@
   "0c2cc4340b5bdab1": "Comentário resolvido",
   "0c2ec130fcde3ee4": [["host"], " enviou uma configuração de servidor incompatível."],
   "0c3266cbb8ae6978": "Não foi possível enviar uma cópia. Tente exportar o arquivo.",
+  "2fe9726f9ca5a167": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "0c3df6a672267e1c": "As ferramentas são atualizadas automaticamente neste host quando necessário.",
   "0c46d104588a93ed": "telemetria analytics dados de uso rastreamento legal desativar",
   "0c48e9d021669ff5": [
@@ -3593,7 +3595,6 @@
   "208b09bf47d09af2": "HEAD desanexado: faça checkout de um branch antes de fazer push.",
   "208c11b4d2ec5097": "Ovo",
   "208cd56005579019": "Rotinas sugeridas",
-  "2090bb974ae2d254": "Este endereço só funciona neste dispositivo. Envie uma cópia em vez de usar o link.",
   "2095109f28cf40e5": "Pré-visualização do vídeo indisponível",
   "209af684ae725118": "Erro desconhecido de cursor do IndexedDB",
   "20b614f675f533d3": ["Arquivado em ", ["date"]],
@@ -7642,6 +7643,11 @@
   "4103b6b8e0ff3f46": "Há mais pessoas do que as listadas aqui.",
   "4105164e21ea3baf": "Monitor de energia do host",
   "410b646fa4ee1d9b": ["Versão ", ["version"], " · Somente leitura por 7 dias"],
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
   "410ca2b79a82f31f": [
     "Não foi possível carregar a saída: ",
     {
@@ -8681,6 +8687,7 @@
   "4951ced799fd3053": "Adicionar ação do projeto…",
   "4955a4f82baa0102": "Compartilhar artefato",
   "6a46665bf291e113": "Compartilhar",
+  "edbcc263f35d904f": "Send a copy",
   "4959f93cc44b0b17": "Caminhos no estilo Windows só são compatíveis com ambientes Windows.",
   "495adccdce09ec07": "Não foi possível revogar o dispositivo",
   "4963c6955bddfb92": "Carregando a thread…",
@@ -17785,6 +17792,9 @@
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Expira em ", ["date"]],
   "ab95754868c76804": "Nunca expira",
+  "2dffba95edf87ab2": "Share needs a public address before others can open this link.",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "52b34558e069e1f3": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "e4c171adeb140d77": "Qualquer pessoa com o link pode ver este artefato e as edições futuras até que o link expire ou você o revogue.",
   "24fe24ec261e98ca": "Os leitores veem o código-fonte. O aplicativo não será executado.",
   "e3d2dd045b3c88f2": "Expira",
@@ -23254,6 +23264,11 @@
   "c3d067503b300cdb": "Sugestões",
   "c3d6c8494c7d4b8f": "O atalho da conta, o endereço de login sem https:// ou o ID que op account list mostra.",
   "c3d8d2c3bec5635f": "Configurar",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ],
   "c3d8eeb0eb52e4da": "Disponível",
   "c3dd9706be366db1": "Nenhum resultado.",
   "c3e67c8230a47a12": "Reativar o backend do Windows?",

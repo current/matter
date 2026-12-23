@@ -82,4 +82,42 @@ describe("ChatArtifactShare", () => {
     await expect.element(page.getByRole("button", { name: "Replace link" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Revoke link" })).toBeVisible();
   });
+
+  it("blocks link creation on loopback and offers Send a copy instead", async () => {
+    const api = makeApi({
+      config: { baseUrl: "http://127.0.0.1:3773", headers: {} },
+    });
+    await using _screen = await render(
+      <ChatArtifactShare
+        api={api}
+        item={SAMPLE_ITEM}
+        content="# Hello"
+        domain={null}
+        canShare={true}
+      />,
+    );
+
+    await page.getByRole("button", { name: "Share artifact" }).click();
+
+    await expect.element(page.getByText("Share needs a public address")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Create link" })).not.toBeInTheDocument();
+    await expect.element(page.getByText("Send a copy")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Download" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Copy Markdown" })).toBeVisible();
+  });
+
+  it("warns when sharing from a private network host", async () => {
+    const api = makeApi({
+      config: { baseUrl: "https://matter.local", headers: {} },
+    });
+    await using _screen = await render(
+      <ChatArtifactShare api={api} item={SAMPLE_ITEM} domain={null} canShare={true} />,
+    );
+
+    await page.getByRole("button", { name: "Share artifact" }).click();
+
+    await expect
+      .element(page.getByText(/Only people who can reach matter\.local can open this link\./))
+      .toBeVisible();
+  });
 });

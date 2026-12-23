@@ -1,12 +1,20 @@
 import type { MatterChatArtifact } from "@t3tools/contracts";
+import {
+  artifactShareOrigin,
+  isPrivateArtifactShareOrigin,
+} from "@t3tools/shared/matterArtifactLinks";
+import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { Link2Icon, ShareIcon, UnlinkIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, DownloadIcon, Link2Icon, ShareIcon, UnlinkIcon } from "lucide-react";
 import { useState } from "react";
-import { isArtifactApiError } from "../bots/matter/matterBotArtifactsApi";
+import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
+import { artifactFile } from "../bots/matter/MatterBotArtifactShare";
+import { isArtifactApiError } from "../bots/matter/matterBotArtifactsApi";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
+import { downloadBlob } from "../matterDesign/lib/downloadBlob";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
@@ -17,6 +25,7 @@ import type { ChatArtifactsApi } from "./chatArtifactsApi";
 interface Props {
   api: ChatArtifactsApi;
   item: MatterChatArtifact;
+  content?: string | undefined;
   domain: string | null;
   canShare: boolean;
 }
@@ -47,14 +56,79 @@ export function ChatArtifactShare(props: Props & { compact?: boolean }) {
             key={JSON.stringify([props.item.id, props.item.version, props.domain, props.canShare])}
             {...props}
           />
+          <SendChatArtifactCopy api={props.api} item={props.item} content={props.content} />
         </div>
       </PopoverPopup>
     </Popover>
   );
 }
 
+function SendChatArtifactCopy({ api, item, content }: Pick<Props, "api" | "item" | "content">) {
+  const gt = useGT();
+  const [busy, setBusy] = useState<"download" | "copy" | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState(false);
+  const loadContent = async () => {
+    if (content !== undefined) return content;
+    const detail = await api.read(item.id, AbortSignal.timeout(30_000), item.version);
+    return detail.content;
+  };
+  const download = async () => {
+    setBusy("download");
+    setError(false);
+    try {
+      const text = await loadContent();
+      const file = artifactFile({ kind: item.kind, title: item.title, content: text });
+      downloadBlob(file, file.name);
+    } catch {
+      setError(true);
+    }
+    setBusy(null);
+  };
+  const copy = async () => {
+    setBusy("copy");
+    setError(false);
+    try {
+      const text = await loadContent();
+      setCopied(await writeTextToClipboard(text));
+    } catch {
+      setError(true);
+    }
+    setBusy(null);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+      <p className="w-full font-medium text-foreground">{gt`Send a copy`}</p>
+      <Button
+        size="compact"
+        variant="outline"
+        disabled={busy !== null}
+        onClick={() => void download()}
+      >
+        <DownloadIcon />
+        {gt`Download`}
+      </Button>
+      <Button
+        size="compact"
+        variant="ghost"
+        disabled={busy !== null || content === ""}
+        onClick={() => void copy()}
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+        {copied ? gt`Copied` : item.kind === "doc" ? gt`Copy Markdown` : gt`Copy source`}
+      </Button>
+      {error ? (
+        <p role="alert" className="w-full text-destructive-foreground">
+          {gt`Couldn’t prepare a copy. Try again.`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function LinkForm({ api, item, domain, canShare }: Props) {
   const gt = useGT();
+  const router = useRouter({ warn: false });
   const format = useClientSettings((settings) => settings.timestampFormat);
   const [reload, setReload] = useState(0);
   const status = useMatterBotsQuery(canShare ? String(reload) : null, (signal) =>
@@ -66,8 +140,17 @@ function LinkForm({ api, item, domain, canShare }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const share = status.data?.share;
+  const origin = domain
+    ? (artifactShareOrigin(domain) ?? artifactShareOrigin(api.config.baseUrl))
+    : artifactShareOrigin(api.config.baseUrl);
+  const privateOrigin = origin ? isPrivateArtifactShareOrigin(origin) : false;
+  const shareHost = origin ? new URL(origin).host : null;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
+  const openDomainSettings =
+    router && typeof router.navigate === "function"
+      ? () => void router.navigate({ to: "/settings/connections" })
+      : null;
   const change = async (action: "create" | "refresh" | "revoke") => {
     setPending(true);
     setError(null);
@@ -79,6 +162,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
         await api.revoke(item.id);
         status.setData({ share: null });
       } else {
+        if (!origin) return;
         const created = await api.share(item.id, {
           expectedVersion: item.version,
           followLatest: true,
@@ -122,16 +206,36 @@ function LinkForm({ api, item, domain, canShare }: Props) {
               ? gt`Expires ${{ date: formatDateTimeTimestamp(share.expiresAt, format) }}`
               : gt`Never expires`}
           </div>
-          <CopyArtifactLink key={share.url} url={share.url} />
+          {artifactShareOrigin(share.url) ? (
+            <CopyArtifactLink key={share.url} url={share.url} />
+          ) : (
+            <p>{gt`Share needs a public address before others can open this link.`}</p>
+          )}
         </>
+      ) : !origin ? (
+        <div className="grid gap-2">
+          <p className="font-medium text-foreground">{gt`Share needs a public address`}</p>
+          <p>{gt`Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.`}</p>
+          {openDomainSettings ? (
+            <div>
+              <Button size="compact" variant="outline" onClick={openDomainSettings}>
+                {gt`Set up`}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : (
         <>
-          <p>{gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}</p>
+          <p>
+            {privateOrigin && shareHost
+              ? gt`Only people who can reach ${{ host: shareHost }} can open this link. It includes future edits until it expires or you revoke it.`
+              : gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}
+          </p>
           {item.kind !== "doc" && item.kind !== "ui" ? (
             <p>{gt`Readers see the source code. The app won’t run.`}</p>
           ) : null}
           <SlugField
-            origin={api.config.baseUrl}
+            origin={origin}
             domain={domain}
             value={value}
             onChange={(next) => {
@@ -167,21 +271,27 @@ function LinkForm({ api, item, domain, canShare }: Props) {
           {error}
         </p>
       ) : null}
-      {canShare ? (
+      {canShare && (share || origin) ? (
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {share && draft === null ? (
             <>
-              {share.version < item.version ? (
+              {origin && share.version < item.version ? (
                 <Button size="compact" disabled={pending} onClick={() => void change("refresh")}>
                   {gt`Update link`}
                 </Button>
               ) : null}
-              <Button
-                size="compact"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setDraft(value)}
-              >{gt`Replace link`}</Button>
+              {origin ? (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setDraft(value)}
+                >{gt`Replace link`}</Button>
+              ) : openDomainSettings ? (
+                <Button size="compact" variant="outline" onClick={openDomainSettings}>
+                  {gt`Set up`}
+                </Button>
+              ) : null}
               <Button
                 size="compact"
                 variant="ghost-destructive"
@@ -192,7 +302,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
                 {gt`Revoke link`}
               </Button>
             </>
-          ) : (
+          ) : origin ? (
             <>
               {share ? (
                 <Button
@@ -214,7 +324,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
                 {share ? gt`Confirm replacement` : gt`Create link`}
               </Button>
             </>
-          )}
+          ) : null}
         </div>
       ) : null}
     </>

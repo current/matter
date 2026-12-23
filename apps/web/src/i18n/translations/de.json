@@ -520,6 +520,7 @@
   "04a8f96f32105e6a": "vorher",
   "04abeda4a56d909d": "Weitere Repositorys...",
   "04b1e9e3f46c385d": "Quellcode kopieren",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "04c52ecff8426705": "Speichere eine Datei, aus der andere einen eigenen Bot erstellen können. Du wählst, was sie enthält.",
   "04c843c8b869cb4d": "Die letzte Ausführung konnte nicht geladen werden.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
@@ -1366,6 +1367,7 @@
   "0c2cc4340b5bdab1": "Kommentar erledigt",
   "0c2ec130fcde3ee4": [["host"], " hat eine inkompatible Serverkonfiguration gesendet."],
   "0c3266cbb8ae6978": "Eine Kopie konnte nicht gesendet werden. Versuche, die Datei zu exportieren.",
+  "2fe9726f9ca5a167": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "0c3df6a672267e1c": "Tools werden auf diesem Host bei Bedarf automatisch aktualisiert.",
   "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
   "0c48e9d021669ff5": [
@@ -3591,7 +3593,6 @@
   "208b09bf47d09af2": "Detached HEAD: Checke vor dem Pushen einen Branch aus.",
   "208c11b4d2ec5097": "Ei",
   "208cd56005579019": "Vorgeschlagene Routinen",
-  "2090bb974ae2d254": "Diese Adresse funktioniert nur auf diesem Gerät. Sende stattdessen eine Kopie.",
   "2095109f28cf40e5": "Videovorschau nicht verfügbar",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "20b614f675f533d3": ["", ["date"], " archiviert"],
@@ -7663,6 +7664,11 @@
   "4103b6b8e0ff3f46": "Es gibt mehr Personen, als hier aufgeführt sind.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
   "410b646fa4ee1d9b": ["Version ", ["version"], " · 7 Tage lang nur Lesezugriff"],
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
     {
@@ -8704,6 +8710,7 @@
   "4951ced799fd3053": "Projektaktion hinzufügen…",
   "4955a4f82baa0102": "Artefakt teilen",
   "6a46665bf291e113": "Teilen",
+  "edbcc263f35d904f": "Send a copy",
   "4959f93cc44b0b17": "Windows-Pfade werden nur in Windows-Umgebungen unterstützt.",
   "495adccdce09ec07": "Das Gerät konnte nicht widerrufen werden",
   "4963c6955bddfb92": "Thread wird geladen…",
@@ -17800,6 +17807,9 @@
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "9665db9756ab802e": ["Gültig bis ", ["date"]],
   "ab95754868c76804": "Läuft nie ab",
+  "2dffba95edf87ab2": "Share needs a public address before others can open this link.",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "52b34558e069e1f3": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "e4c171adeb140d77": "Alle mit dem Link können dieses Artefakt und künftige Änderungen sehen, bis der Link abläuft oder du ihn widerrufst.",
   "24fe24ec261e98ca": "Leser sehen den Quellcode. Die App wird nicht ausgeführt.",
   "e3d2dd045b3c88f2": "Läuft ab",
@@ -23323,6 +23333,11 @@
   "c3d067503b300cdb": "Vorschläge",
   "c3d6c8494c7d4b8f": "Das Konto-Kürzel, die Anmeldeadresse ohne https:// oder die ID, die op account list anzeigt.",
   "c3d8d2c3bec5635f": "Einrichten",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ],
   "c3d8eeb0eb52e4da": "Verfügbar",
   "c3dd9706be366db1": "Keine Treffer.",
   "c3e67c8230a47a12": "Windows-Backend wieder aktivieren?",

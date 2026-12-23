@@ -561,6 +561,7 @@
   "04a8f96f32105e6a": "wcześniej",
   "04abeda4a56d909d": "Inne repozytoria...",
   "04b1e9e3f46c385d": "Kopiuj kod źródłowy",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "04c52ecff8426705": "Zapisz plik, z którego inni mogą utworzyć własnego bota. Ty decydujesz, co zawiera.",
   "04c843c8b869cb4d": "Nie udało się wczytać ostatniego uruchomienia.",
   "04c97ae61f290b83": "Czaty boczne uruchamiają się po pierwszej wiadomości.",
@@ -1425,6 +1426,7 @@
   "0c2cc4340b5bdab1": "Komentarz rozwiązany",
   "0c2ec130fcde3ee4": [["host"], " wysłał niezgodną konfigurację serwera."],
   "0c3266cbb8ae6978": "Nie udało się wysłać kopii. Spróbuj wyeksportować plik.",
+  "2fe9726f9ca5a167": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "0c3df6a672267e1c": "Narzędzia aktualizują się automatycznie na tym hoście, gdy jest to potrzebne.",
   "0c46d104588a93ed": "telemetria analityka dane użycia śledzenie kwestie prawne rezygnacja",
   "0c48e9d021669ff5": [
@@ -3765,7 +3767,6 @@
   "208b09bf47d09af2": "Detached HEAD: przełącz się na gałąź przed pushem.",
   "208c11b4d2ec5097": "Jajko",
   "208cd56005579019": "Proponowane rutyny",
-  "2090bb974ae2d254": "Ten adres działa tylko na tym urządzeniu. Wyślij kopię.",
   "2095109f28cf40e5": "Podgląd wideo niedostępny",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "20b614f675f533d3": ["Zarchiwizowane ", ["date"]],
@@ -8019,6 +8020,11 @@
   "4103b6b8e0ff3f46": "Istnieje więcej osób niż wymieniono tutaj.",
   "4105164e21ea3baf": "Monitor zasilania hosta",
   "410b646fa4ee1d9b": ["Wersja ", ["version"], " · Tylko do odczytu przez 7 dni"],
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
     {
@@ -9130,6 +9136,7 @@
   "4951ced799fd3053": "Dodaj działanie projektu…",
   "4955a4f82baa0102": "Udostępnij artefakt",
   "6a46665bf291e113": "Udostępnij",
+  "edbcc263f35d904f": "Send a copy",
   "4959f93cc44b0b17": "Ścieżki w stylu Windows są obsługiwane tylko w środowiskach Windows.",
   "495adccdce09ec07": "Nie udało się unieważnić urządzenia",
   "4963c6955bddfb92": "Wczytywanie wątku…",
@@ -18736,6 +18743,9 @@
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "9665db9756ab802e": ["Wygasa ", ["date"]],
   "ab95754868c76804": "Nie wygasa",
+  "2dffba95edf87ab2": "Share needs a public address before others can open this link.",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "52b34558e069e1f3": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "e4c171adeb140d77": "Każdy, kto ma link, może zobaczyć ten artefakt i przyszłe zmiany, dopóki link nie wygaśnie lub go nie unieważnisz.",
   "24fe24ec261e98ca": "Czytelnicy widzą kod źródłowy. Aplikacja się nie uruchomi.",
   "e3d2dd045b3c88f2": "Wygasa",
@@ -24584,6 +24594,11 @@
   "c3d067503b300cdb": "Sugestie",
   "c3d6c8494c7d4b8f": "Skrót konta, adres logowania bez https:// lub identyfikator pokazywany przez op account list.",
   "c3d8d2c3bec5635f": "Skonfiguruj",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ],
   "c3d8eeb0eb52e4da": "Dostępne",
   "c3dd9706be366db1": "Brak dopasowań.",
   "c3e67c8230a47a12": "Włączyć ponownie backend Windows?",

@@ -518,6 +518,7 @@
   "04a8f96f32105e6a": "元の価格",
   "04abeda4a56d909d": "その他のリポジトリ...",
   "04b1e9e3f46c385d": "ソースをコピー",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "04c52ecff8426705": "他の人が自分のボットを作成できるファイルを保存します。含める内容はあなたが選びます。",
   "04c843c8b869cb4d": "前回の実行を読み込めませんでした。",
   "04c97ae61f290b83": "サイドチャットは最初のメッセージの後に開始できます。",
@@ -1339,6 +1340,7 @@
   "0c2cc4340b5bdab1": "コメントを解決済みにしました",
   "0c2ec130fcde3ee4": [["host"], " から互換性のないサーバー設定が送信されました。"],
   "0c3266cbb8ae6978": "コピーを送信できませんでした。ファイルの書き出しをお試しください。",
+  "2fe9726f9ca5a167": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "0c3df6a672267e1c": "このホストでは、必要に応じてツールが自動的に更新されます。",
   "0c46d104588a93ed": "テレメトリー 分析 使用状況データ トラッキング 法的事項 オプトアウト telemetry",
   "0c48e9d021669ff5": [
@@ -3494,7 +3496,6 @@
   "208b09bf47d09af2": "デタッチされた HEAD: プッシュする前にブランチをチェックアウトしてください。",
   "208c11b4d2ec5097": "卵",
   "208cd56005579019": "おすすめのルーティン",
-  "2090bb974ae2d254": "このアドレスはこのデバイスでしか使えません。代わりにコピーを送信してください。",
   "2095109f28cf40e5": "動画のプレビューを利用できません",
   "209af684ae725118": "不明な IndexedDB カーソルエラー",
   "20b614f675f533d3": ["アーカイブ済み： ", ["date"]],
@@ -7376,6 +7377,11 @@
   "4103b6b8e0ff3f46": "ここに表示されている以外にもユーザーがいます。",
   "4105164e21ea3baf": "ホストの電源モニター",
   "410b646fa4ee1d9b": ["バージョン ", ["version"], " · 7日間読み取り専用"],
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
   "410ca2b79a82f31f": [
     "出力を読み込めませんでした: ",
     {
@@ -8354,6 +8360,7 @@
   "4951ced799fd3053": "プロジェクトアクションを追加…",
   "4955a4f82baa0102": "成果物を共有",
   "6a46665bf291e113": "共有",
+  "edbcc263f35d904f": "Send a copy",
   "4959f93cc44b0b17": "Windows 形式のパスは Windows 環境でのみサポートされます。",
   "495adccdce09ec07": "デバイスを取り消せませんでした",
   "4963c6955bddfb92": "スレッドを読み込んでいます…",
@@ -17092,6 +17099,9 @@
   "9664d6196205ab00": "公開 バックエンド リモート ペアリング ローカルマシン インターフェイス ホスト 再起動 expose",
   "9665db9756ab802e": ["有効期限：", ["date"]],
   "ab95754868c76804": "無期限",
+  "2dffba95edf87ab2": "Share needs a public address before others can open this link.",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "52b34558e069e1f3": "Links made on this device won’t open for anyone else. Set a custom domain in Sharing & access, or send a copy instead.",
   "e4c171adeb140d77": "リンクの有効期限が切れるか、リンクを無効にするまで、リンクを知っている人は誰でもこのアーティファクトと今後の変更を閲覧できます。",
   "24fe24ec261e98ca": "閲覧者にはソースコードが表示されます。アプリは実行されません。",
   "e3d2dd045b3c88f2": "有効期限",
@@ -22360,6 +22370,11 @@
   "c3d067503b300cdb": "候補",
   "c3d6c8494c7d4b8f": "op account list に表示されるアカウントの短縮名、https:// を除いたサインインアドレス、または ID。",
   "c3d8d2c3bec5635f": "セットアップ",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ],
   "c3d8eeb0eb52e4da": "利用可能",
   "c3dd9706be366db1": "一致するものはありません。",
   "c3e67c8230a47a12": "Windows バックエンドを再度有効にしますか？",

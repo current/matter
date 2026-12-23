@@ -5,6 +5,7 @@ import {
   type MatterBotArtifact,
   type MatterBotArtifactDetail,
 } from "@t3tools/contracts";
+import { isPrivateArtifactShareOrigin } from "@t3tools/shared/matterArtifactLinks";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
@@ -269,6 +270,7 @@ interface ShareProps {
 
 function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps) {
   const gt = useGT();
+  const router = useRouter({ warn: false });
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [reload, setReload] = useState(0);
   const status = useMatterBotsQuery(
@@ -294,6 +296,11 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const share = status.data?.share;
   const canFollowLatest = status.data?.canFollowLatest === true;
   const origin = domain ?? artifactShareOrigin(config.baseUrl);
+  const privateOrigin = origin ? isPrivateArtifactShareOrigin(origin) : false;
+  const openDomainSettings =
+    router && typeof router.navigate === "function"
+      ? () => void router.navigate({ to: "/settings/connections" })
+      : null;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
   const activeUrl = share?.slug && origin ? artifactLink(origin, domain, share.slug) : url;
@@ -384,9 +391,22 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         </div>
       ) : null}
       {!origin ? (
-        <p>
-          <T>This address only works on this device. Send a copy instead.</T>
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="font-medium text-foreground">{gt`Share needs a public address`}</p>
+          <p>
+            <T>
+              Links made on this device won’t open for anyone else. Set a custom domain in Sharing
+              &amp; access, or send a copy instead.
+            </T>
+          </p>
+          {openDomainSettings ? (
+            <div>
+              <Button size="compact" variant="outline" onClick={openDomainSettings}>
+                {gt`Set up`}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : denied || (bound && lacksAccess) ? (
         <p role="alert">
           <T>You don’t have permission to create links on this host.</T>
@@ -430,10 +450,14 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             ) : null}
             {canFollowLatest ? (
               <p>
-                <T>
-                  Anyone with the link sees every version as it’s saved, including edits by bots and
-                  routines. Access ends in 7 days or when you stop sharing.
-                </T>
+                {privateOrigin ? (
+                  gt`Only people who can reach ${{ host: new URL(origin).host }} can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing.`
+                ) : (
+                  <T>
+                    Anyone with the link sees every version as it’s saved, including edits by bots
+                    and routines. Access ends in 7 days or when you stop sharing.
+                  </T>
+                )}
               </p>
             ) : share ? (
               <p>{gt`Anyone with the new link can view only version ${{ version: current.version }} for 7 days.`}</p>
