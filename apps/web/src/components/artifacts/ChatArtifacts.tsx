@@ -257,6 +257,7 @@ export function useChatArtifacts({
             onPressedChange={togglePane}
           >
             <FolderOpenIcon className="size-4" aria-hidden="true" />
+            {panelOpen ? null : <span className="@max-[900px]/workspace:hidden">{label}</span>}
             {items.length > 0 ? (
               <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-medium tabular-nums text-foreground">
                 {items.length}

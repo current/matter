@@ -5,7 +5,7 @@ import { type DesktopBridge, type DesktopUpdateState } from "@t3tools/contracts"
 import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import * as Schema from "effect/Schema";
 import { ArrowUpCircleIcon, TriangleAlertIcon } from "lucide-react";
-import { getMessages, msg, T, useGT, useMessages } from "gt-react";
+import { getMessages, msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -360,6 +360,19 @@ function SidebarUpdateControl() {
       : showCheckIcon
         ? gt`Checking for updates…`
         : (idleTooltip?.title ?? gt`Check for updates`);
+  // The words beside the glyph; the tooltip says the rest. A running check or download draws itself.
+  const updateLabel =
+    !showUpdateIconState || isDownloading
+      ? null
+      : runsEverything && !everything.version && everything.providerCount > 0
+        ? gt`Update ${plural(
+            { count: everything.providerCount },
+            {
+              one: part`${{ count: everything.providerCount }} agent`,
+              other: part`${{ count: everything.providerCount }} agents`,
+            },
+          )}`
+        : gt`Update`;
   const disabled = showCheckIcon
     ? true
     : runsEverything
@@ -579,7 +592,7 @@ function SidebarUpdateControl() {
           }
           aria-disabled={isInteractionDisabled || undefined}
           className={cn(
-            "inline-flex size-8 items-center justify-center rounded-full outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+            "inline-flex h-8 min-w-8 items-center justify-center rounded-full outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
             isInteractionDisabled ? "cursor-not-allowed" : "cursor-pointer",
             showUpdateIconState
               ? cn(
@@ -592,6 +605,7 @@ function SidebarUpdateControl() {
                     "hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
                 ),
             disabled && !showUpdateIconState && "opacity-60",
+            updateLabel !== null && "gap-1.5 ps-2.5 pe-3 font-medium text-xs whitespace-nowrap",
           )}
           onClick={handleAction}
           onBlur={() => {
@@ -618,6 +632,7 @@ function SidebarUpdateControl() {
           }}
         >
           {statusIcon}
+          {updateLabel}
         </button>
       );
 

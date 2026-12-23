@@ -73,30 +73,12 @@
     display: none;
   }
 
-  /* With Settings in the bar, the footer holds only the update button, which floats over the
-     list's bottom trailing corner rather than keeping a row; the list scrolls clear of it. */
-  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts {
-    position: relative;
-  }
-
+  /* With Settings in the bar, the footer is a row for the update button alone, under the list so
+     its label never covers a chat. */
   [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts .mts-foot {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    z-index: 2;
-    min-height: 0;
-    padding: 0;
-    box-shadow: none;
-  }
-
-  [data-slot="sidebar-wrapper"][data-matter-statusbar-host] .mts .mts-foot .mlf-foot-update {
-    flex: none;
-    margin: 0;
-  }
-
-  [data-slot="sidebar-wrapper"][data-matter-statusbar-host]
-    .mts-list:has(~ .mts-foot .mlf-foot-update > *) {
-    padding-bottom: 52px;
+    justify-content: flex-end;
+    min-height: 40px;
+    padding-inline: 10px;
   }
 
   .msb-lead .msb-i {

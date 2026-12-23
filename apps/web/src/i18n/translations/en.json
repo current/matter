@@ -996,6 +996,17 @@
   "09015c1f17899798": "T3 Code also reads any files included by this file.",
   "0904dcf924daa4a7": ["Could not retire ", ["name"]],
   "090e7070ddac5217": "Checking for updates…",
+  "4153df151740c23d": [
+    "Update ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent"],
+        "other": [["count"], " agents"]
+      }
+    ]
+  ],
   "0917ba52475693ba": "Device host not removed everywhere",
   "0922aa905447181f": "Component",
   "09239b357ef4f844": ["Filter by language: ", ["languagesLabel"]],

@@ -988,6 +988,18 @@
   "09015c1f17899798": "O T3 Code também lê os arquivos incluídos por este arquivo.",
   "0904dcf924daa4a7": ["Não foi possível aposentar ", ["name"]],
   "090e7070ddac5217": "Verificando atualizações…",
+  "4153df151740c23d": [
+    "Atualizar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente"],
+        "many": [["count"], " agentes"],
+        "other": [["count"], " agentes"]
+      }
+    ]
+  ],
   "0917ba52475693ba": "Host de dispositivos não removido de todos os ambientes",
   "0922aa905447181f": "Componente",
   "09239b357ef4f844": ["Filtrar por idioma: ", ["languagesLabel"]],

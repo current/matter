@@ -985,6 +985,17 @@
   "09015c1f17899798": "T3 Code läser också alla filer som den här filen inkluderar.",
   "0904dcf924daa4a7": ["Det gick inte att pensionera ", ["name"]],
   "090e7070ddac5217": "Söker efter uppdateringar…",
+  "4153df151740c23d": [
+    "Uppdatera ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent"],
+        "other": [["count"], " agenter"]
+      }
+    ]
+  ],
   "0917ba52475693ba": "Enhetsvärden togs inte bort överallt",
   "0922aa905447181f": "Komponent",
   "09239b357ef4f844": ["Filtrera efter språk: ", ["languagesLabel"]],
