@@ -629,7 +629,8 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
       await verifySource();
     }
     const scheduleProject = projectId ?? scratchId;
-    const scheduled = scheduleProject ? portableRoutines(routines, bot, artifacts) : [];
+    const scheduled = portableRoutines(routines, bot, artifacts);
+    check(!scheduled.length || !!scheduleProject);
     const profile = {
       name: bot.name,
       handle,

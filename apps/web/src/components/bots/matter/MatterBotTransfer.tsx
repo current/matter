@@ -22,6 +22,7 @@ import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import { useProjects } from "../../../state/entities";
 import { ChevronRightIcon } from "lucide-react";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
+import { projectEnvironment } from "../../../state/projects";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
@@ -234,7 +235,7 @@ function MoveForm({
     title: task.title,
     id: task.id,
     enabled: task.enabled,
-    omitted: routineOmission(task, bot, !!(projectId || scratchId), inventory.data?.artifacts),
+    omitted: routineOmission(task, bot, !!(projectId || scratch), inventory.data?.artifacts),
   }));
   const [result, setResult] = useState<{
     id: string;
@@ -248,6 +249,7 @@ function MoveForm({
   const upsert = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "move bot routine",
   });
+  const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const [handle, setHandle] = useState(partial?.handle ?? bot.handle);
   const [forgetting, setForgetting] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
@@ -295,6 +297,14 @@ function MoveForm({
       search: { environmentId: selected, tab: "settings" },
     });
   }
+  // A computer that has never had a chat without a project has no Scratch project yet.
+  async function routineProject(destinationId: EnvironmentId) {
+    const known = projectId ?? scratchId;
+    if (known || plan.every((item) => item.omitted)) return known;
+    const opened = await openScratch({ environmentId: destinationId, input: {} });
+    if (opened._tag === "Failure") throw new Error("Scratch project unavailable");
+    return opened.value.id;
+  }
   async function move() {
     if (
       !selected ||
@@ -330,7 +340,7 @@ function MoveForm({
         selection,
         projectId,
         routines: all,
-        scratchId,
+        scratchId: await routineProject(selected),
         reviewed: inventory.data,
         includeHistory,
         documents: documents.files,
