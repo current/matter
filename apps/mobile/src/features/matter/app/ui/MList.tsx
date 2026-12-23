@@ -332,8 +332,12 @@ export function MSwitchRow(props: {
       accessibilityLabel={props.title}
       accessibilityHint={props.subtitle ?? undefined}
       accessibilityState={{ checked: props.value, disabled: props.disabled === true }}
-      accessibilityActions={[{ name: "activate" }]}
-      onAccessibilityAction={() => props.onValueChange(!props.value)}
+      accessibilityActions={props.disabled ? undefined : [{ name: "activate" }]}
+      onAccessibilityAction={(event) => {
+        if (!props.disabled && event.nativeEvent.actionName === "activate") {
+          props.onValueChange(!props.value);
+        }
+      }}
       style={styles.row}
     >
       {props.icon ? (
