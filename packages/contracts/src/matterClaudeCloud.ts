@@ -56,7 +56,7 @@ export const ClaudeCloudPermissionLevel = Schema.Literals([
 ]);
 export type ClaudeCloudPermissionLevel = typeof ClaudeCloudPermissionLevel.Type;
 
-export const CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL: ClaudeCloudPermissionLevel = "auto";
+const CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL: ClaudeCloudPermissionLevel = "auto";
 
 /**
  * How Matter answers a tracked session's permission prompts: allow in-sandbox work itself (file

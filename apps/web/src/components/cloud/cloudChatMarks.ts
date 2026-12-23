@@ -76,9 +76,3 @@ export async function carryCloudChatMarks(
   }
   refreshClaudeCloudSessions();
 }
-
-/** Tests only: reads the marks and tries every session again. */
-export function resetCloudChatMarksForTests(): void {
-  marks = null;
-  tried.clear();
-}

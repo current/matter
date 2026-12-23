@@ -25,9 +25,6 @@ vi.mock(import("~/state/environments"), async (importOriginal) => ({
     id === "remote" && state.connected
       ? { label: "Matter Cloud 2", connection: { phase: "connected" } }
       : null) as never,
-  useEnvironmentConnected: ((id: string) => id === "remote" && state.connected) as never,
-  useEnvironmentLabel: ((id: string) =>
-    id === "remote" && state.connected ? "Matter Cloud 2" : null) as never,
   useEnvironmentProviders: (() =>
     new Map([
       ["environment", state.providers],

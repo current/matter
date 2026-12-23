@@ -202,29 +202,23 @@ const defaultTitle = (prompt: string) => {
   return firstLine.length > 60 ? `${firstLine.slice(0, 59)}…` : firstLine || "Matter task";
 };
 
-/** Ids of the messages that report a session to its chat start with this. */
-export const claudeCloudReportIdPrefix = (sessionId: string) => `claude-cloud-report:${sessionId}:`;
+/** An older Matter gave the messages that report a session to its chat ids that start with this. */
+const claudeCloudReportIdPrefix = (sessionId: string) => `claude-cloud-report:${sessionId}:`;
 
 /**
- * Cancels this session's reports still queued in the chat. A busy chat reads queued messages only
- * once its turn ends, so a newer report, a follow-up or an archive would otherwise leave it
- * reading stale ones, one turn each.
+ * Cancels such reports still queued in the chat, which would otherwise read each of them in a turn
+ * of its own.
  */
-export const withdrawQueuedReports = Effect.fn("ClaudeCloudService.withdrawQueuedReports")(
+const withdrawQueuedReports = Effect.fn("ClaudeCloudService.withdrawQueuedReports")(
   function* (
     threads: ThreadManagementService.ThreadManagementServiceShape,
     threadId: ThreadId,
     sessionId: string,
-    /** The report about to be sent: a retry of it must find it still queued. */
-    keepMessageId?: string,
   ) {
     const prefix = claudeCloudReportIdPrefix(sessionId);
     const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
     const stale = runs.filter(
-      (run) =>
-        run.status === "queued" &&
-        run.userMessageId.startsWith(prefix) &&
-        run.userMessageId !== keepMessageId,
+      (run) => run.status === "queued" && run.userMessageId.startsWith(prefix),
     );
     yield* Effect.forEach(
       stale,

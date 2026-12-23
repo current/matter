@@ -114,7 +114,7 @@ export interface MatterCloudChatProject extends MatterProjectRef {
 }
 
 /** The session's project: the one Matter launched it from, else the one on its repository. */
-export function cloudChatProject<P extends MatterCloudChatProject>(
+function cloudChatProject<P extends MatterCloudChatProject>(
   session: Pick<MatterCloudChatSession, "repository" | "tracked">,
   projects: ReadonlyArray<P>,
 ): P | null {
