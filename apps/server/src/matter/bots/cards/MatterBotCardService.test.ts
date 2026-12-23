@@ -930,6 +930,34 @@ it.effect(
         "gmail_send_email",
         "calendar_create_event",
       ]);
+
+      // A draft can only be saved: Send is refused before anything leaves, so nothing is in doubt.
+      const saveOnly = yield* decodeApproval(
+        yield* accounts.call(
+          bot,
+          threadId,
+          { op: "gmail_create_draft", email, to, subject: "Later", text },
+          {
+            title: null,
+            reviewOnly: true,
+            content: {
+              kind: "email_draft",
+              payload: { from: { kind: "gmail", email }, to: [to], cc: [], subject: "Later", text },
+            },
+          },
+        ),
+      );
+      const refused = yield* cards.act(
+        botId,
+        saveOnly.matterCard.cardId,
+        { ...request("send", 1), actionId: "act-send-save-only" },
+        "owner",
+      );
+      expect(refused.card).toMatchObject({
+        state: "failed",
+        result: { error: { uncertain: false } },
+      });
+      expect(calls).toHaveLength(4);
     }).pipe(Effect.provide(h.layer));
   },
 );
