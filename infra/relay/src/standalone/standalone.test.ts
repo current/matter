@@ -27,12 +27,14 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as PGliteRelayDb from "../../testkit/PGliteRelayDb.ts";
 import * as Crypto from "../../testkit/story/Crypto.ts";
+import * as AccountEmails from "../accounts/AccountEmails.ts";
 import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as Provider from "../environments/ManagedEndpointProvider.ts";
 import { makeHttpEffect, maxTunnelsPerUser, withPublicOrigin } from "../standalone.ts";
 import * as CloudflareDirect from "./cloudflareDirect.ts";
 import * as LocalHookInbox from "./localHookInbox.ts";
+import * as StandaloneEmails from "./standaloneEmails.ts";
 import * as StandaloneKeys from "./standaloneKeys.ts";
 
 const cloudflare = CloudflareDirect.layer({
@@ -235,6 +237,47 @@ describe("Standalone Matter Connect", () => {
         ["PATCH", `${base}/t`, { tunnel_secret: expect.stringMatching(/^[A-Za-z0-9+/]{43}=$/u) }],
         ["DELETE", `${base}/t/connections`, null],
         ["DELETE", `${base}/t`, null],
+      ]);
+    }),
+  );
+
+  it.effect("mails the deletion notice through Cloudflare's REST API", () =>
+    Effect.gen(function* () {
+      const calls: Array<unknown> = [];
+      const mock: typeof fetch = async (input, init) => {
+        const request = new Request(input, init);
+        calls.push([request.url, request.headers.get("authorization"), await request.json()]);
+        return Response.json(
+          { success: calls.length === 1 },
+          { status: calls.length === 1 ? 200 : 429 },
+        );
+      };
+      yield* Effect.gen(function* () {
+        const emails = yield* AccountEmails.AccountEmails;
+        yield* emails.sendDeletionNotice({ to: "person@example.com" });
+        expect(
+          yield* Effect.isFailure(emails.sendDeletionNotice({ to: "person@example.com" })),
+        ).toBe(true);
+      }).pipe(
+        Effect.provide(StandaloneEmails.layer.pipe(Layer.provide(FetchHttpClient.layer))),
+        Effect.provideService(FetchHttpClient.Fetch, mock),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({
+            CLOUDFLARE_MAIL_TOKEN: "mail-token",
+            CLOUDFLARE_ACCOUNT_ID: "account",
+            RELAY_TUNNEL_ZONE_NAME: "example.com",
+          }),
+        ),
+      );
+      expect(calls[0]).toEqual([
+        "https://api.cloudflare.com/client/v4/accounts/account/email/sending/send",
+        "Bearer mail-token",
+        expect.objectContaining({
+          from: { address: "noreply@mail.example.com", name: "Matter" },
+          to: "person@example.com",
+          reply_to: "support@matter.pm",
+        }),
       ]);
     }),
   );
