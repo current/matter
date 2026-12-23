@@ -20,7 +20,14 @@ interface KeptSetting {
  * missing from settings.json keeps meaning `legacy`, on every load. Never remove an entry: it is
  * what an existing install still runs on.
  */
-const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [];
+const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [
+  { id: "worktreeAfterDays", path: ["storageCleanup", "worktreeAfterDays"], legacy: 14 },
+  {
+    id: "worktreeSettledAfterDays",
+    path: ["storageCleanup", "worktreeSettledAfterDays"],
+    legacy: 2,
+  },
+];
 
 const NEW_INSTALL_IDS: ReadonlyArray<string> = KEPT_SETTINGS.map(({ id }) => id);
 
