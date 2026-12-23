@@ -55,6 +55,7 @@ import {
 } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useIsClaudeCloudThread } from "../../lib/claudeCloudThread.matter";
 import { OpenInPicker } from "./OpenInPicker";
 import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
@@ -418,6 +419,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
     }
   }, [showAgents, lineagePopover.threadKey, lineagePopover.anchor, lineage.threadKey]);
   const claudeCloudEnabled = useIsAddonEnabled(CLAUDE_CLOUD_ADDON_ID);
+  const inCloud = useIsClaudeCloudThread(threadRef);
   const newThread = useNewThreadHandler();
   const openCloudDraft = async () => {
     const draft = await newThread(scopeProjectRef(props.environmentId, props.projectId));
@@ -425,6 +427,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
   };
   const showNewCloudChat =
     claudeCloudEnabled &&
+    !inCloud &&
     props.isServerThread &&
     !props.draftId &&
     project !== null &&

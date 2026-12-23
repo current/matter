@@ -96,6 +96,7 @@ import {
 } from "lucide-react";
 import { useVoiceModeReady } from "../island/useVoiceModeReady";
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
+import { isClaudeCloudThread } from "../lib/claudeCloudThread.matter";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
 import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
 import { useAsidePaletteItems } from "./aside/useAsidePaletteItems";
@@ -2258,7 +2259,8 @@ function OpenCommandPaletteDialog(props: {
   if (claudeCloudEnabled) {
     if (
       currentProject !== undefined &&
-      !isScratchProject(currentProject, activeThreadServerConfig?.scratchWorkspaceRoot)
+      !isScratchProject(currentProject, activeThreadServerConfig?.scratchWorkspaceRoot) &&
+      !(activeThread && isClaudeCloudThread(activeThread))
     ) {
       actionItems.push({
         kind: "action",

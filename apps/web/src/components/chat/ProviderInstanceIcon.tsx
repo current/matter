@@ -8,7 +8,7 @@ import {
   providerInstanceTabMetrics,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { CLAUDE_CLOUD_DRIVER_KIND, ProviderDriverKind } from "@t3tools/contracts";
 import {
   AnthropicIcon,
   AntigravityIcon,
@@ -21,6 +21,7 @@ import {
 
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
+import { ClaudeCloudMark } from "./ClaudeCloudMark.matter";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import {
   AcpRegistryAgentIcon,
@@ -232,6 +233,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           {props.badgeText ?? providerInstanceInitials(props.displayName)}
         </span>
       )}
+      {props.driverKind === CLAUDE_CLOUD_DRIVER_KIND ? (
+        <ClaudeCloudMark ring={indicatorBackground} />
+      ) : null}
       {initialsTab}
       {!isCustomEndpoint && props.showBadge && badgeContent === "none" ? (
         <span
