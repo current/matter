@@ -1,0 +1,118 @@
+@font-face {
+  font-family: Geist;
+  src: url("{{asset:geist.woff2}}") format("woff2");
+  font-weight: 100 900;
+}
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f4f4f3, #111111);
+  --ink: light-dark(#141414, #efefed);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    500 clamp(30px, min(4.6vw, 6.4svh), 84px) / 1.06 Geist,
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+a {
+  color: inherit;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 4.4vw 8px;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+header svg {
+  width: 30px;
+  height: 33px;
+}
+main {
+  display: grid;
+  justify-items: start;
+  padding: 0 4.4vw 12vw;
+}
+.ask {
+  position: relative;
+  justify-self: end;
+  max-width: 9.4em;
+  margin-bottom: 0.55em;
+  padding: 0.36em 0.55em 0.42em;
+  border-radius: 0.34em;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  text-wrap: balance;
+}
+/* The logo's own tail. */
+.ask::after {
+  content: "";
+  position: absolute;
+  right: 0.16em;
+  top: calc(100% - 0.3em);
+  width: 0.72em;
+  height: 0.72em;
+  background: inherit;
+  clip-path: polygon(0 34%, 86% 100%, 100% 92%, 100% 0);
+}
+.tell {
+  max-width: 13.2em;
+  margin-bottom: 0.6em;
+  text-wrap: balance;
+}
+.command {
+  display: flex;
+  margin-top: 20px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font:
+    500 15px/1.4 ui-monospace,
+    Menlo,
+    monospace;
+  text-align: left;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.command code {
+  padding: 15px 0 15px 18px;
+  font: inherit;
+}
+.command span {
+  align-self: center;
+  padding: 0 18px;
+  font:
+    560 15px Geist,
+    sans-serif;
+}
+h2.ask {
+  margin-top: 14vh;
+}
+.command i {
+  font-style: normal;
+  white-space: nowrap;
+}
+figure {
+  width: 100%;
+}
+figure img {
+  display: block;
+  width: min(100%, 1040px);
+  height: auto;
+  border-radius: 14px;
+  outline: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}

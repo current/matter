@@ -1,7 +1,7 @@
 // What the agents in `ui-shot.mjs`'s scenes say and do: recordings for the dev replay agent
 // (apps/server/scripts/dev-replay-agent.ts, `--recordings`), built here so no transcript is kept.
 
-const frame = (update, sessionId = "<session-id>", afterMs) => ({
+export const frame = (update, sessionId = "<session-id>", afterMs) => ({
   type: "emit_inbound",
   frame: { kind: "notification", method: "session/update", params: { sessionId, update } },
   ...(afterMs === undefined ? {} : { afterMs }),
@@ -24,19 +24,19 @@ const recordingEndingAfter = (endMs, ...turns) =>
     ])
     .map((entry) => JSON.stringify(entry))
     .join("\n");
-const recording = (...turns) =>
+export const recording = (...turns) =>
   turns
     .flatMap((turn) => [PROMPT, ...turn.flat(), DONE])
     .map((entry) => JSON.stringify(entry))
     .join("\n");
 
 let toolId = 0;
-const say = (text) =>
+export const say = (text) =>
   frame({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
-const think = (text) =>
+export const think = (text) =>
   frame({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text } });
 /** One tool call; `runMs` is how long it shows as running. */
-const tool = (
+export const tool = (
   kind,
   title,
   output = "",
@@ -101,7 +101,7 @@ const LIVE_STEPS = [
 const LIVE_MS = 25 * 60_000;
 const STEP_MS = 2_500;
 
-const live = (opening) => [
+export const live = (opening) => [
   think("Checking what changed since the last release before I answer."),
   say(opening),
   ...Array.from({ length: LIVE_MS / STEP_MS }, (_, index) => {
@@ -494,7 +494,7 @@ const subagent = (name, title, state) =>
     state,
   });
 // Subagents exist only on ACP v2, which wants message ids and `tool_call_update` alone.
-const review = (agents, opening) =>
+export const review = (agents, opening) =>
   recording([
     root("root-1", opening),
     ...agents.flatMap(([name, title]) => [

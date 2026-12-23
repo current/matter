@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /assets/drafts/
+Sitemap: https://matter.pm/sitemap.xml

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Matter, direction B: the conversation</title>
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{asset:copy.js}}"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" aria-label="Matter">{{mark}}</a>
+      <a href="{{repo}}">GitHub</a>
+    </header>
+    <main>
+      <h1 class="ask">What’s Matter?</h1>
+      <p class="tell">
+        A Mac app that runs Claude Code, Codex, Cursor and your other coding agents side by side.
+      </p>
+      <p class="ask">Do I pay again?</p>
+      <div class="tell">
+        <p>No. It uses the subscriptions you already pay for.</p>
+        {{install}}
+      </div>
+
+      <h2 class="ask">Which one is waiting for me?</h2>
+      <p class="tell">
+        The one at the top. Questions, approvals and failed runs always come first.
+      </p>
+      <figure>
+        {{picture:needs-you|Matter with a chat open. Its agent asks where sign-in sessions should
+        live, and the sidebar lists that chat under Needs you.}}
+      </figure>
+    </main>
+  </body>
+</html>

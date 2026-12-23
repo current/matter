@@ -24,6 +24,7 @@ import {
   LIVE_RUN_MS,
   RECORDINGS,
 } from "./ui-shot-recordings.mjs";
+import { prepareSite, relabelSite, seedSite, SITE_ADDONS, SITE_AGENTS } from "./ui-shot-site.mjs";
 
 const CHECKOUT = NodePath.dirname(import.meta.dirname);
 const SERVER_DIR = NodePath.join(CHECKOUT, "apps/server");
@@ -34,10 +35,13 @@ const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
         status-rows-running, failed-step, side-answers, bot, bot-running, bot-landing, bot-room,
         bot-room-live, settings, pins (pinned chats from two projects; start the app with this scene)
+        site-question, site-approval, site-agents, site-chat, site-plan, site-bot, site-design
+        (matter.pm's pictures: four made-up projects; start the app with one of these)
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
   --width <px>          Window width (default 1280); --height <px> (default 860)
+  --scale <n>           Device pixels per CSS pixel (default 1; set when the app starts)
   --selector <css>      Crop to the first visible match
   --do <script.mjs>     Runs its default export (page, { theme, startFrames }) before the capture
   --frames <ms>         Records that long from the start of --do (or from its startFrames() call)
@@ -103,7 +107,8 @@ function chromiumPath() {
 }
 
 /** Starts the app on throwaway data and signs a browser in. `close` ends all it started. */
-async function startApp({ scene }) {
+async function startApp({ scene, scale }) {
+  const site = scene?.startsWith("site-");
   const home = NodeFS.realpathSync(
     NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-ui-shot-")),
   );
@@ -132,7 +137,8 @@ async function startApp({ scene }) {
     const credential = NodeCrypto.randomBytes(32).toString("hex");
     const baseDir = NodePath.join(home, "t3");
     const project = NodePath.join(home, "aurora");
-    prepareHome({ home, baseDir, project });
+    prepareHome({ home, baseDir, project, site });
+    const siteProjects = site ? prepareSite(home) : undefined;
     const pinsProject = scene === "pins" ? NodePath.join(home, "borealis") : undefined;
     if (pinsProject !== undefined) {
       NodeFS.mkdirSync(pinsProject);
@@ -202,9 +208,14 @@ async function startApp({ scene }) {
       handleSIGTERM: false,
       handleSIGHUP: false,
     });
-    const context = await browser.newContext({ baseURL: origin, reducedMotion: "no-preference" });
+    const context = await browser.newContext({
+      baseURL: origin,
+      reducedMotion: "no-preference",
+      deviceScaleFactor: scale,
+    });
     context.setDefaultNavigationTimeout(90_000);
     const page = await context.newPage();
+    if (site) await relabelSite(page);
     const up = (url) =>
       Promise.race([
         until(url, async () => (await fetch(url)).ok),
@@ -224,11 +235,12 @@ async function startApp({ scene }) {
     const { request } = context;
     await request.post(`${server}/api/auth/browser-session`, { data: { credential } });
     const [seeded] = await Promise.all([
-      seed({
+      (site ? seedSiteScenes : seed)({
         request,
         server,
         project,
         pinsProject,
+        siteProjects,
         database: NodePath.join(baseDir, "userdata/statev2.sqlite"),
       }).finally(() => log("seeded")),
       compiling.then(async () => {
@@ -250,13 +262,13 @@ async function startApp({ scene }) {
   }
 }
 
-function prepareHome({ home, baseDir, project }) {
+function prepareHome({ home, baseDir, project, site }) {
   const replay = NodePath.join(SERVER_DIR, "scripts/dev-replay-agent.ts");
   const providerInstances = {};
   // Off by hand as well as signed out, so nothing falls back to a real model, titles included.
   for (const driver of ["codex", "claudeAgent", "cursor", "muse", "pi", "opencode", "antigravity"])
     providerInstances[driver] = { driver, enabled: false };
-  for (const [protocol, recordings] of Object.entries(RECORDINGS)) {
+  for (const [protocol, recordings] of Object.entries(site ? SITE_AGENTS : RECORDINGS)) {
     const directory = NodePath.join(home, `recordings-${protocol}`);
     NodeFS.mkdirSync(directory);
     for (const [name, ndjson] of Object.entries(recordings))
@@ -271,7 +283,7 @@ function prepareHome({ home, baseDir, project }) {
           replay,
           "--recordings",
           directory,
-          ...(protocol === "v2" ? ["--acp-v2"] : []),
+          ...(protocol.endsWith("v2") ? ["--acp-v2"] : []),
         ],
       },
     };
@@ -280,13 +292,18 @@ function prepareHome({ home, baseDir, project }) {
   NodeFS.writeFileSync(
     NodePath.join(baseDir, "userdata/settings.json"),
     JSON.stringify({
-      defaultModelSelection: { instanceId: "replay-v1", model: "chat" },
+      defaultModelSelection: site
+        ? { instanceId: "replay-claude", model: "question" }
+        : { instanceId: "replay-v1", model: "chat" },
       providerInstances,
     }),
   );
   NodeFS.writeFileSync(
     NodePath.join(baseDir, "userdata/mattr-addons.json"),
-    JSON.stringify({ version: 1, addons: { "matter-bots": { enabled: true } } }),
+    JSON.stringify({
+      version: 1,
+      addons: site ? SITE_ADDONS : { "matter-bots": { enabled: true } },
+    }),
   );
   NodeFS.mkdirSync(project);
   NodeFS.writeFileSync(NodePath.join(project, "README.md"), "# Aurora\n");
@@ -522,8 +539,8 @@ function addAskingAgent(db, parentThreadId, at) {
   );
 }
 
-/** Chats, bots and a room, made through the app's own API. */
-async function seed({ request, server, project, pinsProject, database }) {
+/** The app's own API, as the seeds below use it. */
+async function openSeeder({ request, server }) {
   const call = async (method, path, data) => {
     const response = await request.fetch(`${server}${path}`, { method, data });
     if (!response.ok())
@@ -544,8 +561,6 @@ async function seed({ request, server, project, pinsProject, database }) {
     });
     return id;
   };
-  const projectId = await createProject("Aurora", project);
-
   // Until its first probe ends, a provider advertises only a placeholder model.
   const advertised = (run) => until("the replay provider's models", run, 60_000, 250);
   const launch = async (options, title, instanceId, model, ...messages) => {
@@ -555,7 +570,6 @@ async function seed({ request, server, project, pinsProject, database }) {
       rpc("orchestration.launchThread", {
         commandId: NodeCrypto.randomUUID(),
         threadId,
-        projectId,
         title,
         modelSelection: { instanceId, model },
         runtimeMode: "full-access",
@@ -581,7 +595,23 @@ async function seed({ request, server, project, pinsProject, database }) {
     }
     return threadId;
   };
-  const thread = (...args) => launch({}, ...args);
+  return { post, rpc, environmentId, createProject, advertised, launch };
+}
+
+/** The scenes for matter.pm: a believable week across four projects. */
+const seedSiteScenes = async ({ siteProjects, database, ...connection }) => ({
+  scenes: await seedSite({ ...(await openSeeder(connection)), siteProjects, database }),
+  liveUntil: Date.now() + LIVE_RUN_MS - 60_000,
+});
+
+/** Chats, bots and a room, made through the app's own API. */
+async function seed({ request, server, project, pinsProject, database }) {
+  const { post, rpc, environmentId, createProject, advertised, launch } = await openSeeder({
+    request,
+    server,
+  });
+  const projectId = await createProject("Aurora", project);
+  const thread = (...args) => launch({ projectId }, ...args);
   const bot = async (name, shape, color, rolePrompt) =>
     (
       await advertised(() =>
@@ -918,6 +948,7 @@ async function main() {
       selector: { type: "string" },
       do: { type: "string" },
       frames: { type: "string" },
+      scale: { type: "string", default: "1" },
       out: { type: "string", default: NodePath.join(CHECKOUT, ".t3/ui-shot") },
       serve: { type: "boolean", default: false },
       stop: { type: "boolean", default: false },
@@ -934,6 +965,7 @@ async function main() {
     scene: values.scene ?? (values.path === undefined ? "chat" : ""),
     width: Number(values.width),
     height: Number(values.height),
+    scale: Number(values.scale),
     frames: values.frames === undefined ? undefined : Number(values.frames),
     out: NodePath.resolve(values.out),
     do: values.do === undefined ? undefined : NodePath.resolve(values.do),
