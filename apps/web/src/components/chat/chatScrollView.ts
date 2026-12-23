@@ -825,6 +825,8 @@ export function createChatScrollView(pane = "main") {
       return () => void settled.delete(listener);
     },
     rowIds: (): readonly string[] => model?.rows.map((row) => row.id) ?? [],
+    /** The row the reader just opened or closed something in, held still on screen. */
+    toggledRow: () => header?.rowId ?? null,
     readPill: () => pill.label,
     readShownPill: () => pill,
     readState: () => state,

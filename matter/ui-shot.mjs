@@ -330,6 +330,8 @@ async function openRpc(server, ticket) {
     });
 }
 
+const OPEN_STATUSES = new Set(["running", "waiting"]);
+
 /**
  * Turns a status row scene's placeholder steps into the rows only a real provider sends (finished agents
  * and commands, a compaction), in the throwaway database, before any page has opened the chat.
@@ -351,7 +353,7 @@ async function addStatusRows(database, scene, threadId) {
     if (saved.length < turns.length) return false;
     return scene !== "status-rows-running"
       ? saved.every(({ payload }) => payload.status === "completed")
-      : rowsOf(items).some(({ payload }) => String(payload.input).includes("knip"));
+      : rowsOf(items).some(({ payload }) => payload.input === "row:command-failed");
   });
   // The last run's checkpoint follows its end.
   await NodeTimersPromises.setTimeout(1_500);
@@ -375,7 +377,7 @@ async function addStatusRows(database, scene, threadId) {
       const next = {
         ...(row ? { ...base, title: null, ...row } : payload),
         startedAt: at,
-        completedAt: payload.completedAt && at,
+        completedAt: OPEN_STATUSES.has(row?.status) ? null : payload.completedAt && at,
         updatedAt: at,
       };
       db.prepare(
@@ -415,7 +417,7 @@ async function addStatusRows(database, scene, threadId) {
         status,
         result,
         startedAt: iso(start),
-        completedAt: status === "waiting" ? null : iso(end),
+        completedAt: OPEN_STATUSES.has(status) ? null : iso(end),
         updatedAt: iso(end),
       };
       db.prepare(

@@ -2948,6 +2948,61 @@ describe("linked timeline resources", () => {
     });
   });
 
+  it("folds only the steps since the last message under the live line", () => {
+    const agent = (id: string): TimelineEntry => ({
+      id,
+      kind: "event",
+      createdAt: "2026-09-08T10:00:02Z",
+      projectedItem: {
+        item: {
+          id,
+          type: "subagent",
+          runId,
+          status: "running",
+          origin: "app_owned",
+          subagentId: id,
+          prompt: id,
+          childThreadId: null,
+        },
+      } as OrchestrationV2ProjectedTurnItem,
+    });
+    const reply: TimelineEntry = {
+      kind: "message",
+      id: "reply",
+      createdAt: "2026-09-08T10:00:03Z",
+      message: {
+        id: MessageId.make("reply"),
+        role: "assistant",
+        text: "One agent is on it.",
+        runId,
+        streaming: false,
+        createdAt: "2026-09-08T10:00:03Z",
+        updatedAt: "2026-09-08T10:00:03Z",
+      },
+    };
+    const live = {
+      ...common,
+      isWorking: true,
+      runningRunId: runId,
+      expandedWorkGroupIds: new Set([`collapsed-work:${runId}`]),
+    };
+    const rows = deriveMessagesTimelineRows({
+      ...live,
+      timelineEntries: [agent("earlier"), reply, agent("current")],
+    });
+    const ids = rows.map((row) => row.id);
+    expect(ids).toContain("earlier");
+    expect(ids).not.toContain("current");
+    expect(rows.find((row) => row.kind === "working")).toMatchObject({
+      agents: { running: 1, expanded: false },
+    });
+    const replied = deriveMessagesTimelineRows({
+      ...live,
+      timelineEntries: [agent("earlier"), reply],
+    });
+    expect(replied.map((row) => row.id)).toContain("earlier");
+  });
+
   it("keeps created-chat summaries after the final answer and folds only their timeline rows", () => {
     const timelineEntries = [
       {

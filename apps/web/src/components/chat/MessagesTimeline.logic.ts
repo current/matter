@@ -2152,6 +2152,13 @@ export function deriveMessagesTimelineRows(
   const agentDisclosures = new Map<string, AgentDisclosure>();
   const agentsByRun = new Map<RunId, TurnAgents>();
   let workingAgents: Extract<MessagesTimelineRow, { kind: "working" }>["agents"];
+  // The live line folds only the steps since the last message; earlier ones are settled between
+  // replies, where their own rows count them.
+  const liveStretchIds = new Set(
+    timelineEntries
+      .slice(timelineEntries.findLastIndex((entry) => entry.kind === "message") + 1)
+      .map((entry) => entry.id),
+  );
   for (const [runId, group] of turnGroups?.groupsByRunId ?? []) {
     const active =
       input.isWorking &&
@@ -2184,14 +2191,17 @@ export function deriveMessagesTimelineRows(
     }
     if (agentIds.length === 0) continue;
     const groupId = `collapsed-work:${runId}`;
-    const collapsed = active && input.expandedWorkGroupIds?.has(groupId);
-    if (active) {
+    const inLiveStretch = active && agentIds.some((id) => liveStretchIds.has(id));
+    const collapsed = inLiveStretch && input.expandedWorkGroupIds?.has(groupId);
+    if (inLiveStretch) {
       workingAgents = {
-        running: countLiveSubagentTurnItems(items),
+        running: countLiveSubagentTurnItems(
+          items.filter((_, index) => liveStretchIds.has(agentIds[index]!)),
+        ),
         groupId,
         expanded: !collapsed,
       };
-    } else {
+    } else if (!active) {
       // Only report active agents that the settled turn fold actually hides; visible subagent
       // rows right below the fold already represent themselves.
       const hiddenRunning = countLiveSubagentTurnItems(hiddenItems);
@@ -2202,7 +2212,10 @@ export function deriveMessagesTimelineRows(
     const listId = `agents:${runId}`;
     const expanded = input.expandedWorkGroupIds?.has(listId) ?? false;
     if (collapsed || (count > 0 && !expanded)) {
-      for (const id of [...running, ...settled].slice(collapsed ? 0 : INLINE_AGENT_LIMIT)) {
+      const agents = [...running, ...settled];
+      for (const id of collapsed
+        ? agents.filter((agent) => liveStretchIds.has(agent))
+        : agents.slice(INLINE_AGENT_LIMIT)) {
         collapsedEntryIds.add(id);
       }
     }
@@ -2216,6 +2229,7 @@ export function deriveMessagesTimelineRows(
       for (const entry of group.entries) {
         if (
           entry.kind === "work" &&
+          liveStretchIds.has(entry.id) &&
           !workShownAsFinalAnswerOnly(entry, input.pendingApprovalRequestIds) &&
           !workEntryDisplayIndicatesToolFailure(entry.entry)
         )

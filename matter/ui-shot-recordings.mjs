@@ -36,7 +36,12 @@ const say = (text) =>
 const think = (text) =>
   frame({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text } });
 /** One tool call; `runMs` is how long it shows as running. */
-const tool = (kind, title, output = "", { runMs = 60, afterMs = 60 } = {}) => {
+const tool = (
+  kind,
+  title,
+  output = "",
+  { runMs = 60, afterMs = 60, status = "completed" } = {},
+) => {
   const toolCallId = `tool-${++toolId}`;
   const path = `<workspace>/${title.split(" ").at(-1)}`;
   const rawInput =
@@ -51,7 +56,7 @@ const tool = (kind, title, output = "", { runMs = 60, afterMs = 60 } = {}) => {
       {
         sessionUpdate: "tool_call_update",
         toolCallId,
-        status: "completed",
+        status,
         content: [{ type: "content", content: { type: "text", text: output } }],
       },
       undefined,
@@ -205,13 +210,22 @@ const LIVE_COMMAND = {
     description: "Run the replay agent tests and unused-code check together",
   },
 };
+// Ends on a notice, so the live row stands under its steps.
 const statusRowsRunning = recording(statusOpening, [
   tool("read", "Read src/chat/MessagesTimeline.tsx"),
   tool("search", "Search for data-scroll-anchor", "8 results"),
   tool("execute", "vp run check src/chat", "Found 0 warnings and 0 errors."),
+  statusStep("compaction"),
+  statusStep("capture"),
+  say("The captures take one command now. Checking what the pill work left over."),
   think(
     "Everything checks out: the types pass across the full range on Mac for the first two commits, and the added files pass too. What is left is the replay agent tests and the unused-code check.",
   ),
+  say(
+    "The pill work is clean on the Mac. I'm running the replay agent tests here while another agent checks every scene.",
+  ),
+  tool("execute", "vp test run src/replay", "1 failed", { status: "failed" }),
+  statusStep("active"),
   // Replay cuts long pauses short, so a step that stays running keeps reporting that it does.
   frame({
     sessionUpdate: "tool_call",
@@ -219,6 +233,7 @@ const statusRowsRunning = recording(statusOpening, [
     status: "in_progress",
     ...LIVE_COMMAND,
   }),
+  statusStep("command-failed"),
   ...Array.from({ length: LIVE_MS / STEP_MS }, () =>
     frame(
       { sessionUpdate: "tool_call_update", toolCallId: "live-command", status: "in_progress" },
@@ -262,8 +277,20 @@ export const STATUS_ROW_AGENTS = {
     { ...LONG_AGENT, status: "failed", result: null },
     { ...ASKING_AGENT, status: "waiting", result: null },
   ],
-  "status-rows-running": [],
+  "status-rows-running": [CAPTURE_AGENT, { ...LONG_AGENT, status: "running", result: null }],
 };
+const openAgent = (scene, { childThreadId, title }, status) => ({
+  type: "subagent",
+  status,
+  subagentId: `node:${scene}:${childThreadId}`,
+  origin: "provider_native",
+  driver: "claudeAgent",
+  providerInstanceId: "claudeAgent",
+  childThreadId,
+  prompt: title,
+  title,
+  result: null,
+});
 const agentNotice = ({ childThreadId, title }) =>
   notice({ kind: "background_task", work: "subagent", childThreadId }, `${title} finished`);
 export const STATUS_ROW_ITEMS = {
@@ -287,18 +314,8 @@ Object.assign(STATUS_ROW_ITEMS, {
     outcome: "failed",
     summary: 'Command "Run the web tests that did not start on the Mac" failed (exit 1)',
   },
-  "row:waiting": {
-    type: "subagent",
-    status: "waiting",
-    subagentId: `node:status-rows-mixed:${ASKING_AGENT.childThreadId}`,
-    origin: "provider_native",
-    driver: "claudeAgent",
-    providerInstanceId: "claudeAgent",
-    childThreadId: ASKING_AGENT.childThreadId,
-    prompt: ASKING_AGENT.title,
-    title: ASKING_AGENT.title,
-    result: null,
-  },
+  "row:waiting": openAgent("status-rows-mixed", ASKING_AGENT, "waiting"),
+  "row:active": openAgent("status-rows-running", LONG_AGENT, "running"),
 });
 /** When each turn began, in seconds before now, and how long it ran. */
 export const STATUS_ROW_TURNS = {
