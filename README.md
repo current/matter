@@ -64,7 +64,7 @@ you also need at least one coding agent installed and signed in. to run Matter f
 
 ## more
 
-- [user docs](./docs/README.md), inherited from t3 code. they still use its name, and their install steps are for t3 code.
+- [guides](./docs/README.md): getting started, accounts, bots, artifacts and using Matter from your phone. below them are the docs inherited from t3 code, which still use its name.
 - [contributing](./CONTRIBUTING.md) and [issues](https://github.com/current/matter/issues)
 - [reporting a security problem](./.github/SECURITY.md)
 

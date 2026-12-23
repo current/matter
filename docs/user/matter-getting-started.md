@@ -1,0 +1,38 @@
+# Get started with Matter
+
+Matter runs the coding agents installed on your machine, such as Claude Code, Codex and Cursor, side by side in one window. You use the subscriptions or API keys you already have, and your code and prompts go from your machine to the agent's own provider. Matter collects no usage data.
+
+## Install and set up
+
+1. On an Apple Silicon Mac with macOS 13 or later, run:
+
+   ```bash
+   brew install --cask current/tap/matter
+   ```
+
+   You can also take the DMG from [releases](https://github.com/current/matter/releases). Matter isn't notarized by Apple, so clear the quarantine flag before you open that copy:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Matter.app
+   ```
+
+2. Open Matter. The welcome page lists the agents it found. Click **Set up** or **Sign in** next to one. You need at least one before you can start a chat.
+3. Under **Projects**, pick the earlier sessions you want to bring in and click **Import threads and start**, or start with nothing imported.
+4. Click **New thread** in the sidebar. Under the composer, pick the project and branch, and choose whether the agent works in your checkout (**Local**) or in a copy of its own (**Worktree**).
+
+Matter doesn't come as an app for Windows, Linux, Intel Macs or Android yet. [Building from source](../build-from-source.md) lists what works where.
+
+## Find your way around
+
+- The sidebar starts with **Needs you**: questions, approvals, plans to review and failed runs you haven't opened. Then come **Pinned**, **Active** and older threads by date. `Cmd+Shift+U` opens the next thread that needs you.
+- **Archive** puts a finished thread in the folded **Archived** section at the bottom of the sidebar. **Hide** takes it out of the sidebar altogether. Hidden threads are in **Settings → Threads → Hidden**.
+- `Shift+Tab` switches between the default, plan and goal modes. So do `/plan`, `/goal` and `/default`.
+- `Cmd+,` opens Settings, and `/` or `Cmd+F` searches it.
+- Bots, Matter Design, voice and the other extras are off until you turn them on in **Settings → Bots & add-ons**.
+
+## Next
+
+- [Use several accounts and subagents](./matter-subagents-and-accounts.md)
+- [Use Matter from your phone](./matter-phone.md)
+- [Connect more machines](./matter-machines.md)
+- [Set up a bot](./matter-bots-and-rooms.md)
