@@ -80,12 +80,15 @@ export const b = msg\`Automations\`;`;
     expect(compile(upstream, true)).toBe(compile(shown("task"), false));
   });
 
-  it("keeps Archive for bot rooms, which restore, unlike a hidden thread", () => {
+  it("keeps Archive for rooms, projects and ZIP files, unlike a hidden thread", () => {
     const source = `${header}export const a = msg\`Archive Room\`;\nexport const b = msg\`Archived Rooms\`;\n`;
     for (const file of [
       "src/features/matter/app/bots/BotsScreen.tsx",
       "src/features/matter/app/bots/routes.tsx",
       "src/features/matter/app/bots/rooms/ArchivedRoomsSheet.tsx",
+      "src/features/matter/app/botmode/BotModeRooms.tsx",
+      "src/features/projects/AddProjectScreen.tsx",
+      "../../packages/client-runtime/src/zip/zipErrorMessages.ts",
     ])
       expect(compile(source, true, file)).toBe(compile(source, false, file));
     expect(compile(source, true)).toBe(

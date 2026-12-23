@@ -648,6 +648,29 @@ describe("matter/rebrand desktop copy", () => {
     expect(projectFileCode).not.toMatch(/\bT3 Code\b/);
   });
 
+  it.each(["web", "mobile"])("tells Hide from Archive in every language of the %s app", (app) => {
+    const directory = NodePath.join(REPO_ROOT, `apps/${app}/src/i18n/translations`);
+    for (const name of NodeFS.readdirSync(directory)) {
+      if (name === "en.json") continue;
+      const path = NodePath.join(directory, name);
+      const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(path, "utf8"), path)) as Record<
+        string,
+        unknown
+      >;
+      const shown = (source: string) =>
+        catalog[gtHashCatalogEntry({ source, dataFormat: "MESSAGE_TREE" })];
+      for (const [hide, archive] of [
+        ["Hide", "Archive"],
+        ["Hidden", "Archived"],
+        ["Hidden threads", "Archived threads"],
+      ] as const) {
+        expect(shown(hide), `${name}: ${hide}`).toBeTypeOf("string");
+        expect(shown(archive), `${name}: ${archive}`).toBeTypeOf("string");
+        expect(shown(hide), `${name}: ${hide}`).not.toBe(shown(archive));
+      }
+    }
+  });
+
   it("keeps German translations resolvable and T3-free across web, desktop, and mobile catalogs", () => {
     expect(rebrandCatalogText("Der T3-Code-Server und das T3-Team (T3 Code for GitHub)")).toBe(
       "Der Matter-Server und das Matter-Team (T3 Code for GitHub)",
@@ -664,6 +687,14 @@ describe("matter/rebrand desktop copy", () => {
     });
     expect(webDe[cliKey]).toBe("Die CLI von Matter als `t3` in jedem Terminal ausführen.");
 
+    // T3 Code -> Matter in a context changes the key of text that never named the product.
+    const environmentKey = gtHashCatalogEntry({
+      source: "Environment",
+      context: "a Matter server to pick",
+      dataFormat: "MESSAGE_TREE",
+    });
+    expect(webDe[environmentKey]).toBe("Umgebung");
+
     // T3 Code -> Matter (JSX <T>)
     const phoneKey = gtHashCatalogEntry({
       source: "Use Matter on your phone",
@@ -678,14 +709,14 @@ describe("matter/rebrand desktop copy", () => {
       source: "Auto-archive behavior",
       dataFormat: "MESSAGE_TREE",
     });
-    expect(webDe[autoArchiveKey]).toBe("Verhalten beim automatischen Erledigen");
+    expect(webDe[autoArchiveKey]).toMatch(/archivier/i);
 
     const settleActionKey = gtHashCatalogEntry({
       source: "Archive",
       context: "verb, settle the thread",
       dataFormat: "MESSAGE_TREE",
     });
-    expect(webDe[settleActionKey]).toBe("Erledigen");
+    expect(webDe[settleActionKey]).toBe("Archivieren");
 
     // Non-English catalogs leave zero standalone T3 brand leaks in values.
     for (const catalogPath of [
