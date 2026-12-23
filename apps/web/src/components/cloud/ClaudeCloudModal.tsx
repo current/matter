@@ -468,7 +468,8 @@ function EligibilityNotes({
       {eligibility.warnings.length > 0 ? (
         <p className="text-muted-foreground" data-matter-eligibility="">
           <T>
-            Uncommitted changes stay on this Mac; the cloud session starts from the pushed branch.
+            Uncommitted changes stay on this computer; the cloud session starts from the pushed
+            branch.
           </T>
         </p>
       ) : null}

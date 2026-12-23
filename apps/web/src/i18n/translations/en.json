@@ -1461,7 +1461,6 @@
   "0cdb1b187c008928": ["To: ", ["names"]],
   "0cded91bcc813e54": "Checking...",
   "0cdfdb48de0802ea": "Floating card",
-  "0ce18047d5e43578": "Uncommitted changes stay on this Mac; the cloud session starts from the pushed branch.",
   "0cea10482d460bc6": "Reset automatic pull to off",
   "0cee0cefb270b3f9": "Confirm replacement",
   "0cf0be5f9640aeb9": "Displays the mobile sidebar.",
@@ -1755,6 +1754,7 @@
   "0f9de8001f153304": "Automatic (mixed)",
   "0faf99576edf98ea": "Add a text generator",
   "0fb3ec7b1900cc02": "Push first",
+  "faa3fde0258edf2b": "Uncommitted changes stay on this computer; the cloud session starts from the pushed branch.",
   "0fcb991d175718b3": "Delete page",
   "0fcc836b691057f8": [
     [
@@ -4849,7 +4849,6 @@
   "2c9f15303f6643dd": "Provider",
   "2ca15ba9ec14d00b": "Copy trace ID",
   "2ca22ce96f00d9a1": [["count"], "h ago"],
-  "2ca3bc53a9b85601": "Tailscale isn't running on this Mac.",
   "2ca3de6595dfc9f1": [
     ["provider"],
     " is unavailable in this thread. Start a new thread to switch providers."
@@ -16060,6 +16059,7 @@
   "889c35cc22f62748": "MCP gateway",
   "889dc706634b035f": "Unable to load folder.",
   "889fc2ead84f8221": "Rotate 90° clockwise (⌥ for counterclockwise)",
+  "3192ef91b1ad79c9": "Rotate 90° clockwise (Alt for counterclockwise)",
   "88a050751d858e0e": "Ran command",
   "88a0f175a2ee5030": "beta share guest invite link teammate watch t3 connect tunnel",
   "88a5d3cf229b209b": "Smart routing",
@@ -16878,7 +16878,6 @@
     "."
   ],
   "9026f76bd6864dd6": [["name"], " was not saved with this draft. Attach it again to send it."],
-  "90376f4649c7c229": "Reaching this Mac",
   "903d91cbbe864b52": "No saved remote environments",
   "90487122b9954f87": "Location preset",
   "904ba7dd648e09c0": "All",
@@ -20882,6 +20881,7 @@
   "b1d47cb8da547ee1": "Threads stay in their current lists.",
   "b1d7c1ea891b7db5": "Expanded",
   "b1de01d1eb5ce803": "Liquid Glass",
+  "db5462ecac506685": "Mica",
   "b1de69bce7710b21": "This bot already has 32 pending reminders.",
   "b1e02c83134b018e": "Current page as PNG",
   "b1e11250dc044737": "Rotate to landscape",
@@ -22795,6 +22795,7 @@
   ],
   "c25af012d8b60677": "Open",
   "c25b98fd3388c429": "1 to 60",
+  "92b270a61bbcf932": "Reaching this computer",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24074,6 +24075,8 @@
   "ccc54880bde652d9": "Sage (calm)",
   "ccc7745df83851fb": "Use preset",
   "cccbe641ce64b059": ["Enter 1 to 60. Kept ", ["minutes"], "."],
+  "0bd56271bf881147": "Reaching this computer",
+  "f67b6b84e6d02377": "Tailscale isn't running on this computer.",
   "cccc94379e723aa9": [
     [
       "count",
@@ -24751,7 +24754,6 @@
   "d1b5a967cc832eee": "Archive this room while bots are working?",
   "d1b5c41e3c9938a1": "Top padding",
   "d1be1ccc03646cd9": "SnapShots",
-  "d1c0243af5b818e2": "Reaching this Mac",
   "d1cf7dd9755f8f83": "Saved · Whole server left out of new sessions",
   "d1d1a52cef61e4ec": "Standard",
   "d1d5cdab2a13c3de": "Grant",
@@ -30193,6 +30195,7 @@
   "ff740b9a85183f7a": "Runs as part of other workflows",
   "ff7663ee792d6d29": "Eleven v4 (studio quality)",
   "ff7762557df8a550": "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.",
+  "6bbb894bd70b0f55": "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.",
   "ff794e5813a2d13e": "Could not export DPoP private key.",
   "ff7c7195a201eb9d": "Add files…",
   "ff7dd3aab2eb7853": ["Tunnel works, but T3 Code on ", ["host"], " did not answer"],

@@ -633,46 +633,52 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         ipcRenderer.removeListener(IpcChannels.PREVIEW_FIND_RESULT_CHANNEL, wrappedListener);
     },
   },
-  island: {
-    syncSnapshot: (snapshot) => ipcRenderer.invoke("desktop:island-sync-snapshot", snapshot),
-    updateSettings: (settings) => ipcRenderer.invoke("desktop:island-update-settings", settings),
-    openPanel: (options) => ipcRenderer.invoke("desktop:island-open-panel", options),
-    closePanel: () => ipcRenderer.invoke("desktop:island-close-panel"),
-    onAction: (listener) => {
-      const wrappedListener = (_event: Electron.IpcRendererEvent, action: unknown) => {
-        if (typeof action !== "object" || action === null) return;
-        listener(action);
-      };
-      ipcRenderer.on("desktop:island-action", wrappedListener);
-      return () => ipcRenderer.removeListener("desktop:island-action", wrappedListener);
-    },
-  },
-  voiceOrbPanel: {
-    sync: (snapshot) =>
-      ipcRenderer.invoke(
-        "desktop:voice-orb-panel-sync",
-        globalSession ||
-          (snapshot &&
-            typeof snapshot === "object" &&
-            "origin" in snapshot &&
-            snapshot.origin === "global")
-          ? null
-          : snapshot,
-      ),
-    onAction: (listener) => {
-      const wrapped = (_event: Electron.IpcRendererEvent, action: unknown) => listener(action);
-      ipcRenderer.on("desktop:voice-orb-panel-action", wrapped);
-      return () => ipcRenderer.removeListener("desktop:voice-orb-panel-action", wrapped);
-    },
-  },
-  voiceRuntime: {
-    command: (command) => ipcRenderer.invoke("desktop:voice-runtime-command", command),
-    onEvent: (listener) => {
-      const wrappedListener = (_event: Electron.IpcRendererEvent, event: unknown) => {
-        if (typeof event === "object" && event !== null) listener(event);
-      };
-      ipcRenderer.on("desktop:voice-runtime-event", wrappedListener);
-      return () => ipcRenderer.removeListener("desktop:voice-runtime-event", wrappedListener);
-    },
-  },
+  ...(clientPlatform === "darwin"
+    ? {
+        island: {
+          syncSnapshot: (snapshot) => ipcRenderer.invoke("desktop:island-sync-snapshot", snapshot),
+          updateSettings: (settings) =>
+            ipcRenderer.invoke("desktop:island-update-settings", settings),
+          openPanel: (options) => ipcRenderer.invoke("desktop:island-open-panel", options),
+          closePanel: () => ipcRenderer.invoke("desktop:island-close-panel"),
+          onAction: (listener) => {
+            const wrappedListener = (_event: Electron.IpcRendererEvent, action: unknown) => {
+              if (typeof action !== "object" || action === null) return;
+              listener(action);
+            };
+            ipcRenderer.on("desktop:island-action", wrappedListener);
+            return () => ipcRenderer.removeListener("desktop:island-action", wrappedListener);
+          },
+        },
+        voiceOrbPanel: {
+          sync: (snapshot) =>
+            ipcRenderer.invoke(
+              "desktop:voice-orb-panel-sync",
+              globalSession ||
+                (snapshot &&
+                  typeof snapshot === "object" &&
+                  "origin" in snapshot &&
+                  snapshot.origin === "global")
+                ? null
+                : snapshot,
+            ),
+          onAction: (listener) => {
+            const wrapped = (_event: Electron.IpcRendererEvent, action: unknown) =>
+              listener(action);
+            ipcRenderer.on("desktop:voice-orb-panel-action", wrapped);
+            return () => ipcRenderer.removeListener("desktop:voice-orb-panel-action", wrapped);
+          },
+        },
+        voiceRuntime: {
+          command: (command) => ipcRenderer.invoke("desktop:voice-runtime-command", command),
+          onEvent: (listener) => {
+            const wrappedListener = (_event: Electron.IpcRendererEvent, event: unknown) => {
+              if (typeof event === "object" && event !== null) listener(event);
+            };
+            ipcRenderer.on("desktop:voice-runtime-event", wrappedListener);
+            return () => ipcRenderer.removeListener("desktop:voice-runtime-event", wrappedListener);
+          },
+        },
+      }
+    : {}),
 } satisfies DesktopBridge);

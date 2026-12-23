@@ -280,6 +280,7 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     category: "bots",
     platformRequirements: {
       surfaces: ["desktop", "web", "mobile"],
+      hostOs: ["darwin"],
       requiresLocalApp: "Grok Bot",
     },
     dependencies: [],
@@ -426,6 +427,14 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
 
 export function findAddonManifest(id: string): AddonManifest | undefined {
   return MATTER_ADDON_MANIFESTS.find((manifest) => manifest.id === id);
+}
+
+/** Whether an add-on can run on a host with this `process.platform`. */
+export function isAddonSupportedOnHostOs(
+  manifest: Pick<AddonManifest, "platformRequirements">,
+  platform: string,
+): boolean {
+  return manifest.platformRequirements.hostOs?.some((os) => os === platform) ?? true;
 }
 
 /** Grok Bot's loopback debug port lives in its non-secret add-on config under this key. */
