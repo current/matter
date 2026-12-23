@@ -263,13 +263,46 @@
   margin-top: 12px;
 }
 
-.mob-sources > * + * {
-  border-top: 0.5px solid var(--mob-line);
-}
-
 .mob-sources [data-welcome-section] {
   border-top: 0.5px solid var(--mob-line);
-  padding: 8px 0;
+  padding: 10px 0;
+}
+
+/* Glyph, words, button: both rows share the columns, so the widest button sets them for each. */
+.mob-sources {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) max-content;
+  column-gap: 12px;
+}
+
+.mob-sources > *,
+.mob-sources [data-welcome-section]:has([data-welcome-find]) > :last-child,
+.mob-folder > *,
+.mob-sources [data-welcome-find] ~ * {
+  grid-column: 1 / -1;
+}
+
+.mob-folder,
+.mob-folder-row,
+.mob-sources [data-welcome-section]:has([data-welcome-find]),
+.mob-sources [data-welcome-section]:has([data-welcome-find]) > :last-child,
+.mob-sources [data-welcome-find] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.mob-sources [data-welcome-find] {
+  min-height: 0;
+  padding: 0;
+}
+
+.mob-sources [data-welcome-find] + label {
+  margin-top: 6px;
+  padding-block: 2px;
+  /* The box, not its 20px cell, starts on the words' edge. */
+  padding-inline-start: 30px;
+  gap: 6px;
 }
 
 /* ---------- Projects ---------- */
@@ -308,25 +341,20 @@
 }
 
 .mob-folder-row {
-  display: flex;
   align-items: center;
-  gap: 12px;
 }
 
-.mob-folder-row > div {
-  min-width: 0;
-  flex: 1;
-}
-
-.mob-folder-row p:first-child {
+:is(.mob-folder-row > div, [data-welcome-find] > :nth-child(2)) > :first-child {
   font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
 }
 
-.mob-folder-row p + p {
+:is(.mob-folder-row > div, [data-welcome-find] > :nth-child(2)) > :last-child,
+.mob-sources [data-welcome-find] + label > :last-child {
   color: var(--mob-ink-2);
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 12.5px;
+  line-height: 18px;
 }
 
 .mob-folder form {
@@ -439,6 +467,7 @@
   gap: 7px;
   padding: 9px 9px 0;
   border-radius: 6px 0 0;
+  box-shadow: 0 0 0 0.5px var(--border);
 }
 
 .mob-swatch i {
@@ -519,7 +548,11 @@ html[data-mob-blend]::view-transition-new(root) {
   border-top: 0.5px solid var(--mob-line);
 }
 
-.mob-extra-title,
+.mob-extra > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
 .mob-extra-text {
   display: block;
 }
@@ -544,7 +577,6 @@ html[data-mob-blend]::view-transition-new(root) {
   margin-top: 2px;
   font-size: 12.5px;
   line-height: 18px;
-  text-wrap: pretty;
 }
 
 .mob-extra-text > span {
@@ -589,13 +621,10 @@ html[data-mob-blend]::view-transition-new(root) {
 }
 
 .mob-permission p {
-  /* The same two lines beside "Allow" and "Allowed". */
-  max-width: 280px;
   margin-top: 2px;
   color: var(--mob-ink-2);
   font-size: 12.5px;
   line-height: 18px;
-  text-wrap: pretty;
 }
 
 /* Stays in the tree so the answer is announced; only its gap goes. */

@@ -72,7 +72,7 @@ export function T3CodeImportCard({
         <>
           <div>
             <h2>{gt`Coming from ${{ app }}?`}</h2>
-            <p>{gt`Bring over ${{ projects }} and ${{ chats }}. ${{ app }} keeps its own copy.`}</p>
+            <p>{gt`Bring over ${{ projects }} and ${{ chats }}. ${{ app }} keeps its copy.`}</p>
           </div>
           <div className="mob-offer-actions">
             <Button size="sm" variant="outline" onClick={() => onChoose("fresh")}>
@@ -170,7 +170,7 @@ export function OpenFolderRow({
             <T>Open a folder</T>
           </p>
           <p>
-            <T>Any folder with code in it. You can add more later.</T>
+            <T>Any folder with code.</T>
           </p>
         </div>
         {typing ? null : (

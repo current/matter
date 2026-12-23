@@ -1007,7 +1007,7 @@ export function FindProjectsSection({
     useImportSourcesLabel(environmentId);
   const { providers, serverConfig } = useWelcomeAgents(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
-  const [includeUsage, setIncludeUsage] = useState(true);
+  const [includeUsage, setIncludeUsage] = useState(false);
   const usageCheckboxId = `welcome-usage-access-${environmentId}`;
   const find = async () => {
     onFind();
@@ -1034,7 +1034,10 @@ export function FindProjectsSection({
   if (importSourceCount === 0) return null;
   return (
     <WelcomeSection title={gt`Projects`}>
-      <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1">
+      <div
+        data-welcome-find=""
+        className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1"
+      >
         <RowIcon>
           <FolderSearchIcon className="size-4" />
         </RowIcon>
@@ -1044,8 +1047,7 @@ export function FindProjectsSection({
           </span>
           <span className="block text-xs text-muted-foreground">
             <T>
-              T3 Code can read your <Var>{importSourcesLabel}</Var> session history to find the
-              folders you worked in, and their git remotes.
+              T3 Code reads your <Var>{importSourcesLabel}</Var> history to find them.
             </T>
           </span>
         </span>
@@ -1063,9 +1065,7 @@ export function FindProjectsSection({
           />
         </RowIcon>
         <span className="text-muted-foreground">
-          <T>
-            Also show my usage stats from these agents, which can read their sign-in to check limits
-          </T>
+          <T>Read each agent's sign-in to show usage limits</T>
         </span>
       </label>
     </WelcomeSection>
