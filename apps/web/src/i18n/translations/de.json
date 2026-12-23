@@ -22485,6 +22485,8 @@
   "bbd1f0ff713dfe01": "Entsperren",
   "bbdde7f1e9922194": "Erledigte ausblenden",
   "bbe34284050132a0": "Erstellten Thread öffnen",
+  "4858ec16d99b6a65": ["exit ", ["code"]],
+  "c613d31cb53cde80": "fehlgeschlagen",
   "bbe74fb72b580e54": "Ordner kann nicht hinzugefügt werden",
   "bbf04c5214fca9bb": "Zustellung",
   "bbf692be592c65d3": [
@@ -29581,6 +29583,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Schritt fehlgeschlagen"],
+        "other": [["count"], " Schritte fehlgeschlagen"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29598,16 +29610,6 @@
       {
         "one": [["count"], " Befehl gestoppt"],
         "other": [["count"], " Befehle gestoppt"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Schritt, fehlgeschlagen"],
-        "other": [["count"], " Schritte, einige fehlgeschlagen"]
       }
     ]
   ],

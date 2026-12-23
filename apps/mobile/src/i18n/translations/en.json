@@ -13055,6 +13055,7 @@
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "Long press to copy.",
   "8657b4fbc05cc08e": "Verify Google account",
+  "c613d31cb53cde80": "failed",
   "5bc8a1e94c73fec7": [["preview"], ", tool call failed"],
   "8c619cae0c6c6a08": [["preview"], ", signed in"],
   "366f45c9a43941f7": "Opens this agent's thread. Long press to copy.",

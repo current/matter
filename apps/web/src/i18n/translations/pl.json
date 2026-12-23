@@ -23679,6 +23679,8 @@
   "bbd1f0ff713dfe01": "Odblokuj",
   "bbdde7f1e9922194": "Ukryj ukończone",
   "bbe34284050132a0": "Otwórz utworzony wątek",
+  "4858ec16d99b6a65": ["wyjście ", ["code"]],
+  "c613d31cb53cde80": "niepowodzenie",
   "bbe74fb72b580e54": "Nie udało się dodać folderu",
   "bbf04c5214fca9bb": "Dostarczanie",
   "bbf692be592c65d3": [
@@ -31161,6 +31163,18 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nieudany krok"],
+        "few": [["count"], " nieudane kroki"],
+        "many": [["count"], " nieudanych kroków"],
+        "other": [["count"], " nieudanego kroku"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -31182,18 +31196,6 @@
         "many": [["count"], " poleceń zatrzymanych"],
         "one": [["count"], " polecenie zatrzymane"],
         "other": [["count"], " polecenia zatrzymanego"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " kroki, niektóre nieudane"],
-        "many": [["count"], " kroków, niektóre nieudane"],
-        "one": [["count"], " krok, nieudany"],
-        "other": [["count"], " kroku, niektóre nieudane"]
       }
     ]
   ],

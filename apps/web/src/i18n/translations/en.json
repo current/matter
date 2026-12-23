@@ -22114,6 +22114,8 @@
   "bbd1f0ff713dfe01": "Unlock",
   "bbdde7f1e9922194": "Hide completed",
   "bbe34284050132a0": "Open created thread",
+  "4858ec16d99b6a65": ["exit ", ["code"]],
+  "c613d31cb53cde80": "failed",
   "bbe74fb72b580e54": "Unable to add folder",
   "bbf04c5214fca9bb": "Delivery",
   "bbf692be592c65d3": ["Source control action '", ["action"], "' failed during ", ["phase"], "."],
@@ -29064,6 +29066,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " step failed"],
+        "other": [["count"], " steps failed"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29081,16 +29093,6 @@
       {
         "one": [["count"], " command stopped"],
         "other": [["count"], " commands stopped"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " step, failed"],
-        "other": [["count"], " steps, some failed"]
       }
     ]
   ],

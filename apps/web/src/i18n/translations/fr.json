@@ -22535,6 +22535,8 @@
   "bbd1f0ff713dfe01": "Déverrouiller",
   "bbdde7f1e9922194": "Masquer les éléments terminés",
   "bbe34284050132a0": "Ouvrir le fil créé",
+  "4858ec16d99b6a65": ["code de sortie ", ["code"]],
+  "c613d31cb53cde80": "échec",
   "bbe74fb72b580e54": "Impossible d’ajouter le dossier",
   "bbf04c5214fca9bb": "Envoi",
   "bbf692be592c65d3": [
@@ -29624,6 +29626,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " étape en échec"],
+        "other": [["count"], " étapes en échec"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29641,16 +29653,6 @@
       {
         "one": [["count"], " commande arrêtée"],
         "other": [["count"], " commandes arrêtées"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " étape, en échec"],
-        "other": [["count"], " étapes, dont certaines en échec"]
       }
     ]
   ],

@@ -22286,6 +22286,8 @@
   "bbd1f0ff713dfe01": "Lås upp",
   "bbdde7f1e9922194": "Dölj slutförda",
   "bbe34284050132a0": "Öppna skapad tråd",
+  "4858ec16d99b6a65": ["avslutskod ", ["code"]],
+  "c613d31cb53cde80": "misslyckades",
   "bbe74fb72b580e54": "Det gick inte att lägga till mappen",
   "bbf04c5214fca9bb": "Leverans",
   "bbf692be592c65d3": [
@@ -29284,6 +29286,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steg misslyckades"],
+        "other": [["count"], " steg misslyckades"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29301,16 +29313,6 @@
       {
         "one": [["count"], " kommando stoppat"],
         "other": [["count"], " kommandon stoppade"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " steg, misslyckades"],
-        "other": [["count"], " steg, några misslyckades"]
       }
     ]
   ],

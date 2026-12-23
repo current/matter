@@ -22475,6 +22475,8 @@
   "bbd1f0ff713dfe01": "Desbloquear",
   "bbdde7f1e9922194": "Ocultar completados",
   "bbe34284050132a0": "Abrir el hilo creado",
+  "4858ec16d99b6a65": ["código de salida ", ["code"]],
+  "c613d31cb53cde80": "falló",
   "bbe74fb72b580e54": "No se puede añadir la carpeta",
   "bbf04c5214fca9bb": "Entrega",
   "bbf692be592c65d3": [
@@ -29526,6 +29528,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " paso falló"],
+        "other": [["count"], " pasos fallaron"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29543,16 +29555,6 @@
       {
         "one": [["count"], " comando detenido"],
         "other": [["count"], " comandos detenidos"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " paso, falló"],
-        "other": [["count"], " pasos, algunos fallaron"]
       }
     ]
   ],

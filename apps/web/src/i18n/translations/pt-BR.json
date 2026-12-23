@@ -22433,6 +22433,8 @@
   "bbd1f0ff713dfe01": "Desbloquear",
   "bbdde7f1e9922194": "Esconder concluído",
   "bbe34284050132a0": "Abrir a thread criada",
+  "4858ec16d99b6a65": ["saída ", ["code"]],
+  "c613d31cb53cde80": "falhou",
   "bbe74fb72b580e54": "Não foi possível adicionar a pasta",
   "bbf04c5214fca9bb": "Entrega",
   "bbf692be592c65d3": [
@@ -29498,6 +29500,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " etapa falhou"],
+        "other": [["count"], " etapas falharam"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29515,16 +29527,6 @@
       {
         "one": [["count"], " comando parado"],
         "other": [["count"], " comandos parados"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " etapa, falhou"],
-        "other": [["count"], " etapas, algumas falharam"]
       }
     ]
   ],
