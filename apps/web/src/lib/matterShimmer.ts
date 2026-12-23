@@ -20,11 +20,10 @@ export function measureShimmer(element: HTMLElement | null) {
   const style = getComputedStyle(element);
   const fontSize = Number.parseFloat(style.fontSize);
   if (!(fontSize > 0)) return;
+  // Read before the lift adds its copies, which would have the page's styles worked out again.
+  const phase = style.getPropertyValue("--matter-shimmer-phase").trim() || "0";
   liftMatterShimmer(element);
-  element.style.setProperty(
-    "--matter-shimmer-phase",
-    style.getPropertyValue("--matter-shimmer-phase").trim() || "0",
-  );
+  element.style.setProperty("--matter-shimmer-phase", phase);
   const stop = observeResize(element, (entries) => {
     const entry = entries.at(-1);
     const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
