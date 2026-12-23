@@ -43,6 +43,13 @@ if (NodeFS.existsSync(evalsEnv) && !NodeFS.existsSync(worktreeEnv)) {
   }
 }
 
+// The maintainer's own Claude Code settings (accounts, skills, MCP servers) stay out of the repo.
+const claudeSettings = NodePath.join(process.env.HOME ?? "", ".antimatter", "claude-settings.json");
+const worktreeClaudeSettings = NodePath.join(worktree, ".claude", "settings.local.json");
+if (NodeFS.existsSync(claudeSettings) && !NodeFS.existsSync(worktreeClaudeSettings)) {
+  NodeFS.copyFileSync(claudeSettings, worktreeClaudeSettings);
+}
+
 const cloned = cloneNodeModules(projectRoot, worktree);
 
 // Upstream's setup runs `vp`, which a terminal without a global vite-plus lacks; the clone
