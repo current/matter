@@ -46,6 +46,7 @@ export function NeedsYouApproval({
   const gt = useGT();
   const respond = useOrchestrationCommand(threadEnvironment.respondToApproval);
   const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
   const live = canOperate && approval.responseCapability === "live";
   const options =
     approval.options && approval.options.length > 0
@@ -56,11 +57,14 @@ export function NeedsYouApproval({
         ] satisfies ReadonlyArray<{ decision: ProviderApprovalDecision; label: string }>);
   const decide = async (decision: ProviderApprovalDecision) => {
     setSending(true);
+    setFailed(false);
     const result = await respond({
       environmentId,
       input: { threadId, requestId: RuntimeRequestId.make(approval.requestId), decision },
     });
-    if (AsyncResult.isFailure(result)) setSending(false);
+    if (AsyncResult.isSuccess(result)) return;
+    setSending(false);
+    setFailed(true);
   };
   const [first, ...rest] = options;
   return (
@@ -70,6 +74,12 @@ export function NeedsYouApproval({
         {approval.reason ? <p data-mbi-reason="">{approval.reason}</p> : null}
         {approval.detail ? <pre data-mbi-well="">{approval.detail}</pre> : null}
         {note ? <p data-mbi-note="">{note}</p> : null}
+        {failed ? (
+          <p
+            role="alert"
+            className="text-xs text-destructive-foreground"
+          >{gt`Could not send your answer. Try again.`}</p>
+        ) : null}
       </div>
       <NeedsYouActions>
         {utilities}
@@ -119,6 +129,7 @@ export function NeedsYouQuestion({
   const dismiss = useAtomCommand(threadEnvironment.dismissUserInput);
   const [pick, setPick] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { questions } = input;
   const only = questions.length === 1 ? questions[0] : undefined;
   const requestId = RuntimeRequestId.make(input.requestId);
@@ -158,6 +169,12 @@ export function NeedsYouQuestion({
           </p>
         )}
         {note ? <p data-mbi-note="">{note}</p> : null}
+        {failed ? (
+          <p
+            role="alert"
+            className="text-xs text-destructive-foreground"
+          >{gt`Could not send your answer. Try again.`}</p>
+        ) : null}
       </div>
       <NeedsYouActions
         leading={
@@ -168,9 +185,11 @@ export function NeedsYouQuestion({
               disabled={sending}
               onClick={() => {
                 setSending(true);
-                void dismiss({ environmentId, input: { threadId, requestId } }).finally(() =>
-                  setSending(false),
-                );
+                setFailed(false);
+                void dismiss({ environmentId, input: { threadId, requestId } }).then((result) => {
+                  setSending(false);
+                  setFailed(AsyncResult.isFailure(result));
+                });
               }}
             >
               {gt`Skip`}
@@ -188,11 +207,14 @@ export function NeedsYouQuestion({
             onClick={() => {
               if (pick === null) return;
               setSending(true);
+              setFailed(false);
               void respond({
                 environmentId,
                 input: { threadId, requestId, answers: { [only.id]: pick } },
               }).then((result) => {
-                if (AsyncResult.isFailure(result)) setSending(false);
+                if (AsyncResult.isSuccess(result)) return;
+                setSending(false);
+                setFailed(true);
               });
             }}
           >

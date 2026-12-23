@@ -121,7 +121,12 @@ function QuestionDetail({
               : gt`You can read this but not answer it from this device.`}
           </p>
         )}
-        {failed ? <p role="alert">{gt`Could not answer the question`}</p> : null}
+        {failed ? (
+          <p
+            role="alert"
+            className="text-xs text-destructive-foreground"
+          >{gt`Could not answer the question`}</p>
+        ) : null}
       </div>
       <NeedsYouActions>
         <OpenRun primary={!answerable} onOpen={onOpen} />
@@ -179,7 +184,12 @@ function PausedDetail({
             ? gt`It can't go on until its workflow version is registered again.`
             : gt`It waits for you to resume it.`}
         </p>
-        {failed ? <p role="alert">{gt`Could not resume the run`}</p> : null}
+        {failed ? (
+          <p
+            role="alert"
+            className="text-xs text-destructive-foreground"
+          >{gt`Could not resume the run`}</p>
+        ) : null}
       </div>
       <NeedsYouActions>
         <OpenRun primary={run.retired || !canResume} onOpen={onOpen} />

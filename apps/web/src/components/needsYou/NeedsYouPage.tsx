@@ -128,7 +128,9 @@ export function NeedsYouPage({ focusKey }: { readonly focusKey?: string | undefi
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       if (isTyping(event.target) || layerOpen() || !selected) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && target !== document.body && !rootRef.current?.contains(target)) return;
+      // The page's own frame takes focus as it opens; a control outside the list keeps its keys.
+      const root = rootRef.current;
+      if (!root || (target && !root.contains(target) && !target.contains(root))) return;
       const press = (part: string) => {
         const button = rowOf(selected.key, `[data-mbi-detail] ${part}`);
         button?.click();
@@ -480,7 +482,7 @@ function OptionalSection({
         </div>
       ) : null}
       {failed ? (
-        <p role="alert" className="px-4 text-xs text-destructive">
+        <p role="alert" className="px-4 text-xs text-destructive-foreground">
           {gt`Already handled or unavailable. Refresh and try again.`}
         </p>
       ) : null}

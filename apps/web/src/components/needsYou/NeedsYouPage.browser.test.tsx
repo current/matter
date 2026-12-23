@@ -308,7 +308,9 @@ it("lists a chat question and, only while the inbox is on, its decisions", async
     <AppAtomRegistryProvider>
       <SidebarProvider>
         <MatterAttentionCycling />
-        <NeedsYouPage />
+        <section aria-label="Frame" tabIndex={-1}>
+          <NeedsYouPage />
+        </section>
       </SidebarProvider>
     </AppAtomRegistryProvider>,
   );
@@ -331,6 +333,8 @@ it("lists a chat question and, only while the inbox is on, its decisions", async
   await row(/Approval$/).click();
   await expect.element(page.getByText("vp test run sidebar")).toBeVisible();
   await expect.element(page.getByText("Elevated access")).toBeVisible();
+  // The page's frame has focus when it opens, and the keys work from there.
+  page.getByRole("region", { name: "Frame" }).element().focus();
   await userEvent.keyboard("j");
   await expect.element(page.getByText("Check keyboard navigation")).toBeVisible();
   await expect.element(page.getByText("+2 more")).toBeVisible();
