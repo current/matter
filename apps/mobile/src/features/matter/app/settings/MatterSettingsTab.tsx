@@ -74,11 +74,13 @@ export function MatterSettingsTab() {
           component={MatterConnectScreen}
           options={pageOptions("Matter Connect")}
         />
-        <SettingsStack.Screen
-          name="Developer"
-          component={DeveloperScreen}
-          options={pageOptions(gt`Developer`)}
-        />
+        {typeof __DEV__ !== "undefined" && __DEV__ ? (
+          <SettingsStack.Screen
+            name="Developer"
+            component={DeveloperScreen}
+            options={pageOptions(gt`Developer`)}
+          />
+        ) : null}
         <SettingsStack.Screen
           name="PullRequests"
           component={PullRequestsScreen}

@@ -44,7 +44,9 @@ const config: NonNullable<LinkingOptions<MatterRootParamList>["config"]> = {
             MachinePermissions: "settings/environments/:environmentId/permissions",
             Maintenance: "settings/maintenance",
             MatterConnect: "settings/matter-connect",
-            Developer: "settings/developer",
+            ...(typeof __DEV__ !== "undefined" && __DEV__
+              ? { Developer: "settings/developer" }
+              : {}),
             Usage: "settings/usage",
             Appearance: "settings/appearance",
             Language: "settings/language",

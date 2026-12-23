@@ -250,13 +250,17 @@ export function SettingsScreen() {
           tile: MatterColors.indigo,
           needsMachine: true,
         },
-        {
-          id: "SettingsDeveloper",
-          label: gt`Developer`,
-          route: "Developer",
-          icon: "hammer.fill",
-          tile: MatterColors.gray,
-        },
+        ...(typeof __DEV__ !== "undefined" && __DEV__
+          ? [
+              {
+                id: "SettingsDeveloper",
+                label: gt`Developer`,
+                route: "Developer" as const,
+                icon: "hammer.fill" as const,
+                tile: MatterColors.gray,
+              },
+            ]
+          : []),
         {
           id: "SettingsAbout",
           label: gt`About`,
