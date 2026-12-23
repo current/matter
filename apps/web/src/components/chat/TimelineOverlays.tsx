@@ -147,6 +147,7 @@ export function ChatScrollPill(props: {
           <div
             key={key}
             ref={leaving ? holdPlace : undefined}
+            data-leaving={leaving ? "" : undefined}
             className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
             style={{ bottom: props.bottom }}
           >

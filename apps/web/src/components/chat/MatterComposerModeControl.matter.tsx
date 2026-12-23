@@ -24,6 +24,7 @@ import {
 } from "../ui/menu";
 import { cn } from "~/lib/utils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { matterOpenComposerTipAnchor } from "./matterComposerTip";
 import { HiddenThreadContext } from "./backgroundThread";
 import { ComposerControl } from "./ComposerControl";
 import { composerFloatingLayerProps, useComposerMenuProps } from "./composerEventScope";
@@ -207,7 +208,7 @@ export function MatterComposerModeControl(props: {
               </span>
             ) : null}
           </TooltipTrigger>
-          <TooltipPopup side="top">
+          <TooltipPopup side="top" anchor={matterOpenComposerTipAnchor}>
             {tooltip} · {MATTER_MODE_SHORTCUT_LABEL}
           </TooltipPopup>
         </Tooltip>
@@ -290,7 +291,7 @@ export function MatterOrchestratePill(props: {
               <T context="composer: thread orchestrator toggle">Orchestrate</T>
             </span>
           </TooltipTrigger>
-          <TooltipPopup side="top">
+          <TooltipPopup side="top" anchor={matterOpenComposerTipAnchor}>
             {gt`Orchestrate: the agent plans and delegates to subagents, and brings decisions back to you`}
           </TooltipPopup>
         </Tooltip>
@@ -357,7 +358,7 @@ export function MatterComposerModePickerMenu(props: {
           {label}
           <ChevronUpIcon aria-hidden="true" className="size-3" />
         </TooltipTrigger>
-        <TooltipPopup side="top">
+        <TooltipPopup side="top" anchor={matterOpenComposerTipAnchor}>
           {gt`Interaction mode`} · {MATTER_MODE_SHORTCUT_LABEL}
         </TooltipPopup>
       </Tooltip>
