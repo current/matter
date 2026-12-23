@@ -2055,18 +2055,3 @@ it.live(
     );
   },
 );
-
-it.live("addonStatus reports enabled_unconfigured until setup is complete", () =>
-  Effect.gen(function* () {
-    const port = yield* Effect.promise(freePort);
-    return yield* Effect.gen(function* () {
-      const phone = yield* Phone.PhoneCallService;
-      const addons = yield* AddonConfigService.AddonConfigService;
-      expect(yield* phone.addonStatus).toEqual({ kind: "enabled_unconfigured" });
-      yield* configure(port);
-      expect(yield* phone.addonStatus).toEqual({ kind: "connected" });
-      yield* addons.updateConfig(MATTER_PHONE_ADDON_ID, { consentAcceptedAt: null });
-      expect(yield* phone.addonStatus).toEqual({ kind: "enabled_unconfigured" });
-    }).pipe(Effect.scoped, Effect.provide(service(port)));
-  }).pipe(Effect.provide(home())),
-);

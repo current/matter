@@ -1,7 +1,6 @@
 import {
   ASIDE_ADDON_ID,
   ASIDE_HTTP_ROUTES,
-  type AddonRuntimeStatus,
   type AsideChild,
   AsideEffort,
   type AsideOptionsResponse,
@@ -138,7 +137,6 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$/;
 export class AsideService extends Context.Service<
   AsideService,
   {
-    readonly addonStatus: Effect.Effect<AddonRuntimeStatus>;
     readonly getStatus: () => Effect.Effect<AsideStatusResponse>;
     readonly updateSettings: (
       patch: AsideSettingsPatch,
@@ -355,13 +353,6 @@ const make = Effect.gen(function* () {
       return typeof value === "boolean" ? value : null;
     }),
   );
-
-  const addonStatus = Effect.gen(function* () {
-    const binary = yield* resolveBinary;
-    if (binary === null) return { kind: "app_unavailable" } satisfies AddonRuntimeStatus;
-    if (!store.available()) return { kind: "enabled_unconfigured" } satisfies AddonRuntimeStatus;
-    return { kind: "connected" } satisfies AddonRuntimeStatus;
-  });
 
   const getStatus = Effect.fn("AsideService.getStatus")(function* () {
     const enabled = yield* addons.isEnabled(ASIDE_ADDON_ID);
@@ -784,7 +775,6 @@ const make = Effect.gen(function* () {
   });
 
   return AsideService.of({
-    addonStatus,
     getStatus,
     updateSettings,
     listSessions,
