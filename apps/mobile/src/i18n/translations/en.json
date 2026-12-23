@@ -16367,18 +16367,22 @@
   "8241200f5c4b2a64": "Unavailable for ZIP",
   "6dddf11a4e37a71c": "Bot Email Is Off",
   "99ceaa130fccaae7": "Couldn’t Load Email",
-  "b902b7c2a3352958": [
-    "Turn on Bot Email in Settings → Add-ons on the Mac that runs ",
+  "b36f25fae430ffc8": [
+    "Turn on Bot Email in Settings → Add-ons on the machine that runs ",
     ["name"],
     "."
   ],
   "d2a72b43384939f9": "No Inbox",
-  "26b238bb768ddd99": ["Give ", ["name"], " an inbox from its Email tab on the Mac."],
+  "d167c829b9d95d35": [
+    "Give ",
+    ["name"],
+    " an inbox from its Email tab in Matter on your computer."
+  ],
   "87b9a691320a0874": "Mail",
-  "b2ab03a24384f88d": [
+  "2a7f74a3c5e228fc": [
     "Mail to this address arrives in ",
     ["name"],
-    "’s chat. Replies are approved on the Mac."
+    "’s chat. Replies wait there for your approval."
   ],
   "4826961d56f2f9a1": "No mail yet",
   "f85d1855651c0ba7": ["To ", ["name"]],
@@ -17164,7 +17168,7 @@
   "d6b4422eeb3c3d4d": "Snoozed chat",
   "57f005024ad4d92f": "Unpinned chat",
   "b5f07ff1fcdda6b7": "No Chats Yet",
-  "ee2a919bca69f4c3": "Chats you start in Matter on your Mac show up here.",
+  "b7f3433e190cc1f8": "Chats you start on your machines show up here.",
   "a529ef7cfe7736ce": ["No Chats in ", ["name"]],
   "c2557a9017ea18c3": "Chats from other projects and machines are filtered out.",
   "8da19a786fd57dc4": "Showing saved chats. Check your machines.",
@@ -17205,6 +17209,8 @@
   "6aa072225888c8e5": "No matching files or chats",
   "fd5cf83856cff053": "No skills",
   "c5deaa061c2043fd": "No matching commands",
+  "db5f79e37a6ec6a0": ["New chat in ", ["context"]],
+  "2eb5dd34800cdab2": "Changes the project, workspace and permissions",
   "033e794fdf106be1": "Research and propose a plan before editing",
   "07e14a22177b1e3a": "Work on its own until the task is verified",
   "f04218308bb77951": "Model",
@@ -17410,7 +17416,6 @@
   "15c2e53ae2cd5f39": "Point at the QR code",
   "638a5d79c1747b1a": "Code scanned",
   "047fcc45f8fc06ac": "Scan QR Code",
-  "95d4310a122bd114": "On your Mac: Matter → Settings → Sharing & access",
   "1a58a7ca91035e39": "Enter Manually",
   "162b68010b1f0e82": "Add Route",
   "88113a791c427d45": "Available",
@@ -17435,7 +17440,7 @@
   "9c8c170e1861f95e": "Welcome to Matter",
   "11870da3b65ce081": "Run and steer your coding agents from your phone.",
   "155fb12b023cfdbb": "Your machines, anywhere",
-  "3eeef9f03f3ab482": "Pair with Matter on your Mac over your network, tailnet or Matter Connect.",
+  "de0d500168361e71": "Pair with Matter on your computer over your network, tailnet or Matter Connect.",
   "9aad7b64a3dd1652": "Every chat in sync",
   "9c8e8eba16dd5ed1": "Pick up any thread, answer questions and approve work as it happens.",
   "6f5520b17094f145": "Your code stays home",
@@ -17720,7 +17725,7 @@
     " isn’t connected. Its tasks show as it last reported them and can’t be changed until it reconnects."
   ],
   "e24b17db544db34d": [["machine"], ": ", ["message"]],
-  "71158f3b8017c426": "Tasks live on your Mac. Connect to one to see them.",
+  "2bc7f99394a23cbf": "Tasks live on your machines. Connect to one to see them.",
   "f98fb78a316a9f8c": "Tasks Aren’t Available",
   "4c493393b6500e3d": "Your connected machines don’t keep tasks yet. Update Matter on your computer.",
   "556db7a5f058d24b": "Loading Tasks…",
@@ -17941,7 +17946,7 @@
   "1850a96d3a2c5bf4": "Check Delivery",
   "37fbcda584dca560": "Retry Original",
   "71112c82cdcc5fd4": "Copy Text",
-  "9895e89b82a0223c": "the Mac",
+  "eb9eb07b4eb02934": "that machine",
   "a21ffebba8db60b6": "Couldn’t Open Discussion",
   "3f5fe7949ea2caa6": "Wait for the current attachment or message to finish.",
   "054a5ea3fe822081": "This discussion is archived",
@@ -19133,6 +19138,7 @@
   "2fdcce3d4c0d5d92": "Connect to this chat's machine to use Voice Mode.",
   "4f1803d4447c125d": "This build can show Live Activities without push notifications. Updates may pause while Matter is in the background.",
   "19b4c0a75cb79bac": "Tap to scan again",
+  "14e024b1f33966ff": "On your computer: Matter → Settings → Sharing & access",
   "af96352737147d90": "Could not start task",
   "7c8c085be1ced60d": ["Created ", ["created"], ", updated ", ["updated"], " frames"],
   "f0d40f28f84fd83d": [

@@ -16691,23 +16691,15 @@
   "8241200f5c4b2a64": "Ajout au ZIP impossible",
   "6dddf11a4e37a71c": "Bot Email est désactivé",
   "99ceaa130fccaae7": "Impossible de charger l’e-mail",
-  "b902b7c2a3352958": [
-    "Activez Bot Email dans Paramètres → Modules complémentaires sur le Mac qui exécute ",
+  "b36f25fae430ffc8": [
+    "Activez Bot Email dans Paramètres → Modules complémentaires sur la machine qui exécute ",
     ["name"],
     "."
   ],
   "d2a72b43384939f9": "Aucune boîte de réception",
-  "26b238bb768ddd99": [
-    "Créez une boîte de réception pour ",
-    ["name"],
-    " depuis son onglet E-mail sur le Mac."
-  ],
+  "d167c829b9d95d35": "[\"Donnez une boîte de réception à \", [\"name\"], \" depuis son onglet E-mail dans Matter sur votre ordinateur.\"]",
   "87b9a691320a0874": "Courrier",
-  "b2ab03a24384f88d": [
-    "Les e-mails à cette adresse arrivent dans la discussion de ",
-    ["name"],
-    ". Les réponses sont approuvées sur le Mac."
-  ],
+  "2a7f74a3c5e228fc": "[\"Les e-mails envoyés à cette adresse arrivent dans la discussion de \", [\"name\"], \". Les réponses y attendent votre approbation.\"]",
   "4826961d56f2f9a1": "Aucun e-mail pour le moment",
   "f85d1855651c0ba7": ["À ", ["name"]],
   "30452016a248782a": "(sans objet)",
@@ -17515,7 +17507,7 @@
   "d6b4422eeb3c3d4d": "Discussion en pause",
   "57f005024ad4d92f": "Discussion désépinglée",
   "b5f07ff1fcdda6b7": "Aucune discussion pour le moment",
-  "ee2a919bca69f4c3": "Les discussions lancées dans Matter sur votre Mac s’affichent ici.",
+  "b7f3433e190cc1f8": "Les discussions que vous lancez sur vos machines apparaissent ici.",
   "a529ef7cfe7736ce": ["Aucune discussion dans ", ["name"]],
   "c2557a9017ea18c3": "Les discussions des autres projets et machines sont masquées.",
   "8da19a786fd57dc4": "Les discussions enregistrées sont affichées. Vérifiez vos machines.",
@@ -17556,6 +17548,8 @@
   "6aa072225888c8e5": "Aucun fichier ni discussion correspondants",
   "fd5cf83856cff053": "Aucune compétence",
   "c5deaa061c2043fd": "Aucune commande correspondante",
+  "db5f79e37a6ec6a0": "[\"Nouvelle discussion dans \", [\"context\"]]",
+  "2eb5dd34800cdab2": "Modifie le projet, l’espace de travail et les autorisations",
   "033e794fdf106be1": "Faire des recherches et proposer un plan avant de modifier quoi que ce soit",
   "07e14a22177b1e3a": "Travaille de façon autonome jusqu’à la vérification de la tâche",
   "f04218308bb77951": "Modèle",
@@ -17761,7 +17755,6 @@
   "15c2e53ae2cd5f39": "Pointez vers le code QR",
   "638a5d79c1747b1a": "Code scanné",
   "047fcc45f8fc06ac": "Scanner le code QR",
-  "95d4310a122bd114": "Sur votre Mac : Matter → Paramètres → Partage et accès",
   "1a58a7ca91035e39": "Saisir manuellement",
   "162b68010b1f0e82": "Ajouter une route",
   "88113a791c427d45": "Disponible",
@@ -17786,7 +17779,7 @@
   "9c8c170e1861f95e": "Bienvenue dans Matter",
   "11870da3b65ce081": "Lancez et pilotez vos agents de programmation depuis votre téléphone.",
   "155fb12b023cfdbb": "Vos machines, où que vous soyez",
-  "3eeef9f03f3ab482": "Jumelez cet appareil avec Matter sur votre Mac via le réseau, le tailnet ou Matter Connect.",
+  "de0d500168361e71": "Associez-vous à Matter sur votre ordinateur via votre réseau, votre tailnet ou Matter Connect.",
   "9aad7b64a3dd1652": "Toutes vos discussions synchronisées",
   "9c8e8eba16dd5ed1": "Reprenez n’importe quel fil, répondez aux questions et approuvez le travail au fur et à mesure.",
   "6f5520b17094f145": "Votre code reste chez vous",
@@ -18081,7 +18074,7 @@
     " n’est pas connecté. Ses tâches s’affichent telles qu’il les a signalées et restent non modifiables jusqu’à sa reconnexion."
   ],
   "e24b17db544db34d": [["machine"], ": ", ["message"]],
-  "71158f3b8017c426": "Les tâches sont sur votre Mac. Connectez-vous à un Mac pour les voir.",
+  "2bc7f99394a23cbf": "Les tâches se trouvent sur vos machines. Connectez-vous à l’une d’elles pour les voir.",
   "f98fb78a316a9f8c": "Tâches indisponibles",
   "4c493393b6500e3d": "Vos machines connectées ne conservent pas encore de tâches. Mettez Matter à jour sur votre ordinateur.",
   "556db7a5f058d24b": "Chargement des tâches…",
@@ -18275,7 +18268,7 @@
   "1850a96d3a2c5bf4": "Vérifier la distribution",
   "37fbcda584dca560": "Renvoyer l’original",
   "71112c82cdcc5fd4": "Copier le texte",
-  "9895e89b82a0223c": "le Mac",
+  "eb9eb07b4eb02934": "cette machine",
   "a21ffebba8db60b6": "Impossible d’ouvrir la discussion",
   "3f5fe7949ea2caa6": "Attendez la fin de l’envoi de la pièce jointe ou du message en cours.",
   "054a5ea3fe822081": "Cette discussion est archivée",
@@ -19502,6 +19495,7 @@
   "2fdcce3d4c0d5d92": "Connectez-vous à l’ordinateur de cette conversation pour utiliser le mode vocal.",
   "4f1803d4447c125d": "Cette version peut afficher les activités en direct sans notifications push. Les mises à jour peuvent s’interrompre quand Matter est en arrière-plan.",
   "19b4c0a75cb79bac": "Touchez pour scanner à nouveau",
+  "14e024b1f33966ff": "Sur votre ordinateur : Matter → Paramètres → Partage et accès",
   "af96352737147d90": "Impossible de démarrer la tâche",
   "7c8c085be1ced60d": [
     "Création de ",
