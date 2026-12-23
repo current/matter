@@ -1615,8 +1615,9 @@ export const ServerSettings = Schema.Struct({
   fallbackModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Matter: off for new installs; matterInstallDefaults keeps it on for older ones. */
   fallbackToAvailableAccounts: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
+    Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   /** Matter: instances automatic account switching never moves work onto. */
   fallbackExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
