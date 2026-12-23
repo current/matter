@@ -273,8 +273,9 @@ function managedTunnelCap(t3Chat: RelayT3ChatLinkResponse): {
       return { limit: T3CHAT_PLAN_TUNNEL_LIMITS.pro, upgrade: "premier" };
     case "free":
       return { limit: DEFAULT_MANAGED_TUNNEL_LIMIT, upgrade: "pro" };
+    // Matter has no chat subscription to link, so an unlinked account has nothing to upgrade.
     case undefined:
-      return { limit: DEFAULT_MANAGED_TUNNEL_LIMIT, upgrade: "link" };
+      return { limit: DEFAULT_MANAGED_TUNNEL_LIMIT, upgrade: null };
   }
 }
 
