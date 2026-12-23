@@ -199,6 +199,7 @@ function ConfiguredConnectOnboardingDialog() {
 
   const applyPublishSelection = async () => {
     if (isApplying) return;
+    if (linkStateData === null || controller.linkState.error !== null) return;
     // Onboarding only turns approval on; turning it off stays in Settings. Publishing waits
     // for the save, so a failed save cannot leave the machine reachable without approval.
     if (requireDeviceApproval && !deviceApprovalRequired) {
@@ -216,7 +217,6 @@ function ConfiguredConnectOnboardingDialog() {
       setStep("devices");
       return;
     }
-    if (linkStateData === null || controller.linkState.error !== null) return;
     // Onboarding only enables links; both toggles off must preserve existing links.
     if (!exposeEnvironment && !publishAgentActivity) {
       setStep("devices");
@@ -320,7 +320,12 @@ function ConfiguredConnectOnboardingDialog() {
                 <T>Not now</T>
               </Button>
               <Button
-                disabled={isApplying || !canManageRelay || linkStateData === null}
+                disabled={
+                  isApplying ||
+                  !canManageRelay ||
+                  linkStateData === null ||
+                  controller.linkState.error !== null
+                }
                 onClick={() => void applyPublishSelection()}
               >
                 {isApplying ? gt`Enabling…` : gt`Continue`}
