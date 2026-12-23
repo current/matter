@@ -86,7 +86,11 @@ export const makeStepRetention = (sql: SqlClient.SqlClient) => {
   const unread = sql`status IN ('completed', 'interrupted', 'cancelled')
     AND inline_work_output = 0
     AND NOT (type = 'dynamic_tool'
-      AND COALESCE(json_extract(payload_json, '$.toolName'), '') LIKE '%preview_recording_stop')`;
+      AND COALESCE(json_extract(payload_json, '$.toolName'), '') LIKE '%preview_recording_stop')
+    -- Matter draws its bot and artifact cards from these calls.
+    AND NOT (type = 'dynamic_tool'
+      AND (COALESCE(json_extract(payload_json, '$.toolName'), '') LIKE '%matter_bot_%'
+        OR COALESCE(json_extract(payload_json, '$.toolName'), '') LIKE '%matter_artifact_%'))`;
 
   const deleteIdleSteps = Effect.fnUntraced(function* (
     now: DateTime.Utc,

@@ -304,6 +304,8 @@ export function TimelineMinimap({
             "hidden transition-opacity duration-150 [@media(pointer:fine)]:block",
           !hasPersistentGutter && hoveredControl === null && focus === null && "opacity-0",
         )}
+        data-matter-minimap-paint={hasPersistentGutter ? "gutter" : "text"}
+        data-matter-minimap-active={hoveredControl !== null || focus !== null ? "" : undefined}
       >
         <div
           className="absolute top-1/2 -translate-y-1/2"
