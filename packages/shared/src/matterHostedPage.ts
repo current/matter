@@ -1,15 +1,16 @@
+import { exceedsMatterArtifactLimit } from "@t3tools/contracts/matterBotArtifacts";
 import {
   ARTIFACT_HTML_TAGS,
   ARTIFACT_SVG_TAGS,
   isArtifactFrameScript,
 } from "./matterArtifactFrame.ts";
-import type { ReaderParts, ReaderView } from "./matterArtifactReaderPage.ts";
+import { foldArtifactMedia } from "./matterArtifactMedia.ts";
+import { escapeHtml, type ReaderParts, type ReaderView } from "./matterArtifactReaderPage.ts";
 
 /**
- * A page on its way to Matter's page host: one line of JSON, then its parts, prepared on the
- * computer that shares it. The host never parses what someone wrote and never trusts it either. It
- * builds the page around the parts itself, with its own scripts and policy, and takes a part only
- * when it can't leave the place it is put in.
+ * A page on its way to Matter's page host: one line of JSON, then its parts. The host trusts none of
+ * it. It builds the page around the parts with its own scripts and policy, takes a part only when it
+ * can't leave its place, and makes the source view from what Copy and Download hold.
  */
 
 export interface HostedPageMeta {
@@ -23,7 +24,7 @@ export interface HostedPageUpload extends HostedPageMeta {
   readonly page: ReaderParts<Bytes>;
 }
 
-/** Three times over, a page of the largest size holds what its author wrote. */
+/** A page of the largest size holds what its author wrote as its source and as its preview. */
 export const HOSTED_PAGE_MAX_BYTES = 12 * 1024 * 1024;
 const HEAD_BYTES = 4_096;
 const KINDS = new Set(["doc", "html", "react", "ui"]);
@@ -41,7 +42,6 @@ const NOT_A_TAG = new RegExp(`&lt;(?!${FRAME_TAG})`, "gi");
 const NOT_FRAMED = new RegExp(`["<]|&(?!(?:amp|gt|quot);|lt;${FRAME_TAG})`, "i");
 const NOT_STYLE = /["<]|&(?!(?:amp|gt|quot);)/;
 
-const QUOTE = 0x22;
 const LESS_THAN = 0x3c;
 const text = (bytes: Bytes) => new TextDecoder().decode(bytes);
 
@@ -50,11 +50,11 @@ const partsOf = <T>({ data, view }: ReaderParts<T>): ReadonlyArray<T> => {
     case "doc":
       return [data, view.body];
     case "source":
-      return [data, view.source];
+      return [data];
     case "ui":
-      return [data, view.source, view.spec];
+      return [data, view.spec];
     case "frame":
-      return [data, view.source, view.css, view.markup];
+      return [data, view.css, view.markup];
   }
 };
 
@@ -114,38 +114,56 @@ function readHead(line: Bytes): Head | null {
   }
 }
 
+/** What its author wrote, or null when Matter would not have saved it. */
+function readWritten(data: Bytes): string | null {
+  try {
+    const binary = atob(text(data));
+    const bytes = new Uint8Array(binary.length);
+    for (let at = 0; at < bytes.length; at++) bytes[at] = binary.charCodeAt(at);
+    const written = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true }).decode(bytes);
+    return exceedsMatterArtifactLimit(written) ? null : written;
+  } catch {
+    return null;
+  }
+}
+/** The source as `prepareReaderPage` shows it. */
+const sourceOf = (written: string) =>
+  new TextEncoder().encode(escapeHtml(foldArtifactMedia(written).text)) as Bytes;
+
 function readView(view: Head["view"], parts: ReadonlyArray<Bytes>): ReaderView<Bytes> | null {
-  const [, first, second, third] = parts;
-  if (!view || !first) return null;
+  const [data, first, second] = parts;
+  const written = data ? readWritten(data) : null;
+  if (!view || written === null) return null;
   const { type, styleHash, scripts, answer } = view;
   if (type === "doc")
-    return parts.length === 2 && !NOT_DOCUMENT.test(text(first)) ? { type, body: first } : null;
-  if (first.includes(LESS_THAN)) return null;
-  if (type === "source") return parts.length === 2 ? { type, source: first } : null;
+    return first && parts.length === 2 && !NOT_DOCUMENT.test(text(first))
+      ? { type, body: first }
+      : null;
+  if (type === "source") return parts.length === 1 ? { type, source: sourceOf(written) } : null;
   if (type === "ui")
-    return second && parts.length === 3 && !second.includes(LESS_THAN)
-      ? { type, source: first, spec: second }
+    return first && parts.length === 2 && !first.includes(LESS_THAN)
+      ? { type, source: sourceOf(written), spec: first }
       : null;
   if (
     type !== "frame" ||
+    !first ||
     !second ||
-    !third ||
-    parts.length !== 4 ||
+    parts.length !== 3 ||
     !Array.isArray(scripts) ||
     !scripts.every(isArtifactFrameScript) ||
     new Set(scripts).size !== scripts.length ||
     (styleHash === null
-      ? second.byteLength > 0
+      ? first.byteLength > 0
       : typeof styleHash !== "string" || !STYLE_HASH.test(styleHash)) ||
-    NOT_STYLE.test(text(second)) ||
-    NOT_FRAMED.test(text(third))
+    NOT_STYLE.test(text(first)) ||
+    NOT_FRAMED.test(text(second))
   )
     return null;
   return {
     type,
-    source: first,
-    css: second,
-    markup: third,
+    source: sourceOf(written),
+    css: first,
+    markup: second,
     styleHash: styleHash as string | null,
     scripts,
     answer: answer === true,
@@ -169,7 +187,6 @@ export function decodeHostedPage(body: Bytes): HostedPageUpload | null {
   if (
     at !== body.byteLength ||
     !data ||
-    data.includes(QUOTE) ||
     typeof kind !== "string" ||
     !KINDS.has(kind) ||
     typeof title !== "string" ||

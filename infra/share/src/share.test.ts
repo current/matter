@@ -215,13 +215,19 @@ it("takes nothing that could leave the place it is put in", async () => {
     doc(`<meta http-equiv="refresh" content="0;url=${remote}">`),
     doc("<!-- "),
     doc("</main><p>x</p>"),
+    doc("<details open>"),
+    doc("<select>"),
+    doc("<svg>"),
+    doc(`<p style="position:fixed">x</p>`),
+    doc(`<div class="ribbon">`),
     framed({ css: "&lt;/style&gt;" }),
     framed({ styleHash: "'unsafe-inline' https:" }),
     framed({ styleHash: null }),
     framed({ scripts: ["toString" as "page"] }),
-    { ...page, view: { type: "source" as const, source: "<script>" } },
     { ...page, view: { type: "ui" as const, source: "x", spec: "</script><script>" } },
     { ...page, data: `"><script>` },
+    // More than Matter would have saved.
+    { ...page, data: btoa("x".repeat(300_000)) },
   ];
   expect(await Promise.all(forged.map(send))).toEqual(forged.map(() => 400));
   const markups = [
@@ -236,6 +242,20 @@ it("takes nothing that could leave the place it is put in", async () => {
   expect(await Promise.all(markups.map(sendMarkup))).toEqual(markups.map(() => 400));
   for (const body of ["", "{}\n", `${JSON.stringify({ parts: [4] })}\nabc`, "null\n"])
     expect((await computer.send("PUT", `/v1/pages/${service.newId()}`, body)).status).toBe(400);
+
+  // What Copy and Download hold is what the source view shows, whatever the computer says it is.
+  const id = service.newId();
+  const lie = framed({ source: "Something else" });
+  await computer.send("PUT", `/v1/pages/${id}`, encodeHostedPage(lie, meta));
+  const shown = await (await service.open(`/${id}`)).text();
+  expect(shown).not.toContain("Something else");
+  expect(shown).toContain("&lt;p title=&quot;1 &lt; 2&quot;&gt;Hello&lt;/p&gt;");
+  // Tags left open swallow what follows them, so the footer is there first.
+  const open = service.newId();
+  const unclosed = doc(`<div class="scroll"><table><tbody><tr>${"<td>word</td>".repeat(300)}<td>`);
+  await computer.send("PUT", `/v1/pages/${open}`, encodeHostedPage(unclosed, meta));
+  const [before] = (await (await service.open(`/${open}`)).text()).split("<main");
+  expect(before).toContain(`<a href="/report/${open}">Report</a></footer>`);
 });
 
 it("refuses a publish that isn't signed for exactly this request, or was used before", async () => {

@@ -119,7 +119,7 @@ button.addEventListener('click', async () => {
     field.remove();
     button.focus();
   }
-  label.textContent = copied ? 'Copied' : 'Copy failed';
+  label.textContent = copied ? button.dataset.said : 'Copy failed';
   clearTimeout(reset);
   reset = setTimeout(() => { label.textContent = name; }, 2200);
 });
@@ -168,18 +168,20 @@ const icon = (path: string) =>
   `<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 const brackets = icon("m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16");
 
+// Written before the page and shown after it: what someone wrote can leave tags open, and whatever
+// follows would end up inside them. Matched by its place, which nothing in the page can have.
 const footerStyles = `
 :root{--foot-h:30px}
-.foot{display:flex;align-items:center;justify-content:center;gap:7px;height:var(--foot-h);padding:0 12px;background:var(--bar);border-top:1px solid var(--line);color:var(--muted);font:450 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-body:not(.is-preview){display:flex;flex-direction:column;min-height:100dvh}
-body:not(.is-preview)>main{width:100%}
-body:not(.is-preview) .foot{flex:none;margin-top:auto}
-.foot a{color:inherit;padding:8px 2px;text-underline-offset:2px}
-.foot a:hover{color:var(--ink)}
-body.is-preview .foot{position:fixed;right:0;bottom:0;left:0;z-index:10}
+body>footer{display:flex;position:relative;z-index:1;align-items:center;justify-content:center;gap:7px;height:var(--foot-h);padding:0 12px;background:var(--bar);border-top:1px solid var(--line);color:var(--muted);font:450 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body:not(.is-preview){display:flex;flex-direction:column;min-height:100dvh;reading-flow:flex-visual}
+body:not(.is-preview)>main{width:100%;isolation:isolate}
+body:not(.is-preview)>footer{flex:none;order:1;margin-top:auto}
+body>footer a{color:inherit;padding:8px 2px;text-underline-offset:2px}
+body>footer a:hover{color:var(--ink)}
+body.is-preview>footer{position:fixed;right:0;bottom:0;left:0;z-index:10}
 body.is-preview #stage{bottom:var(--foot-h)}
-@media(pointer:coarse){:root{--foot-h:40px}.foot a{padding:12px 6px}}
-@media print{.foot{display:none}}
+@media(pointer:coarse){:root{--foot-h:40px}body>footer a{padding:12px 6px}}
+@media print{body>footer{display:none}}
 `;
 
 /** A page Matter hosts for its users: it says who made it and how to report it, and opens nothing. */
@@ -203,6 +205,8 @@ const fixedHashes = () =>
     footer: cspHash(footerStyles),
   });
 
+/** What Copy and Download hold: the source, which for a document isn't the text on screen. */
+const LANGUAGE = { doc: "Markdown", html: "HTML", ui: "JSON", react: "JSX" };
 const SUFFIX = { doc: "md", html: "html.txt", ui: "json", react: "jsx.txt" };
 const UNAVAILABLE = {
   react: "Only simple JSX with local data and built-in controls can run offline.",
@@ -278,7 +282,7 @@ export function assembleReaderPage<T>(parts: ReaderParts<T>, hosted?: HostedRead
   const stem = parts.title.replace(/[^\p{L}\p{M}\p{N}_ ()-]+/gu, " ").trim();
   const filename = Array.from(stem).slice(0, 55).join("").trimEnd() || "Artifact";
   const footer = hosted
-    ? `\n<footer class="foot"><a href="${escapeHtml(hosted.madeWithHref)}">Made with Matter</a><span aria-hidden="true">·</span><a href="${escapeHtml(hosted.reportHref)}">Report</a></footer>`
+    ? `<footer><a href="${escapeHtml(hosted.madeWithHref)}">Made with Matter</a><span aria-hidden="true">·</span><a href="${escapeHtml(hosted.reportHref)}">Report</a></footer>\n`
     : "";
   const pieces: Array<string | T> = [
     `<!doctype html>
@@ -286,13 +290,13 @@ export function assembleReaderPage<T>(parts: ReaderParts<T>, hosted?: HostedRead
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>${title} · Matter</title><style>${styles}</style>${isUi ? `<style>${uiShareStyles}</style>` : ""}${hosted ? `<style>${footerStyles}</style>` : ""}</head>
 <body${frame ? ' class="is-preview"' : ""}><header class="ribbon"><div class="brand" title="${meta}"><svg aria-hidden="true" width="14" height="16" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg><span class="wordmark">Matter</span><span class="sep" aria-hidden="true">/</span><span class="title" dir="auto">${title}</span></div>
-<nav aria-label="Artifact actions">${frame || isUi ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}${frame?.answer ? `<button type="button" data-copy-answer disabled>${icon("M4 12l5 5L20 6")}<span role="status">Copy answer</span></button>` : ""}<button type="button" data-copy>${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
+<nav aria-label="Artifact actions">${frame || isUi ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}${frame?.answer ? `<button type="button" data-copy-answer data-said="Answer copied" disabled>${icon("M4 12l5 5L20 6")}<span role="status">Copy answer</span></button>` : ""}<button type="button" data-copy data-said="${LANGUAGE[kind]} copied">${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
 <a download="${filename} v${version}.${SUFFIX[kind]}" href="data:text/plain;charset=utf-8;base64,`,
     data,
     `">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}<span>Download</span></a></nav></header>
-`,
+${footer}`,
     ...viewPieces(parts, title),
-    `${footer}
+    `
 <script>${copyScript}</script>${frame ? `<script>${previewScript}</script>` : ""}${isUi ? `<script>${hosted ? hostedUiShareScript : uiShareScript}</script>` : ""}</body></html>`,
   ];
   return { pieces, csp };
