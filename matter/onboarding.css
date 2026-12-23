@@ -142,6 +142,11 @@
   transform-origin: 0 0;
 }
 
+.mob-plates > .mob-group {
+  position: absolute;
+  margin: 0;
+}
+
 .mob [data-mob-flying][data-mob-flying] {
   background: transparent;
   box-shadow: none;
@@ -532,6 +537,68 @@ html[data-mob-blend]::view-transition-new(root) {
 
 .mob-extra-text > span {
   display: block;
+}
+
+.mob-permission {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+}
+
+.mob-permission > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.mob-permission h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.mob-permission p {
+  /* The same two lines beside "Allow" and "Allowed". */
+  max-width: 280px;
+  margin-top: 2px;
+  color: var(--mob-ink-2);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+/* Stays in the tree so the answer is announced; only its gap goes. */
+.mob-permission > [role="status"]:empty {
+  margin-left: -12px;
+}
+
+.mob-allowed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--success-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    opacity 200ms ease-out,
+    scale 200ms ease-out;
+}
+
+.mob-allowed svg {
+  width: 16px;
+  height: 16px;
+}
+
+@starting-style {
+  .mob-allowed {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mob-allowed {
+    transition: opacity 140ms ease-out;
+  }
 }
 
 /* ---------- The still ---------- */

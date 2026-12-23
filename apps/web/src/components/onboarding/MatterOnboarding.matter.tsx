@@ -240,7 +240,10 @@ export function MatterOnboarding({
               title={gt`Choose your extras`}
               lead={gt`Chats that need you always move to the top of the sidebar. The rest is up to you, and you can change it later in Settings.`}
             >
-              <OnboardingExtras extras={extras} />
+              <OnboardingExtras
+                extras={extras}
+                change={(apply) => scene.change(() => flushSync(apply))}
+              />
             </StepPanel>
           </div>
           <div className="mob-foot">

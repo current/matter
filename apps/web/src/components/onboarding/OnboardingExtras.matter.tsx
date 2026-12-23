@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mob-*` classes come from the fork stylesheet matter/onboarding.css, which loads outside Tailwind. */
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
+import { CircleCheckIcon } from "lucide-react";
 import { useEffect, useId } from "react";
 
 import { loadAddons, setAddonEnabled, useAddonStore } from "../../addons/addonStore";
@@ -8,7 +9,9 @@ import { useMatterApiConfig } from "../../addons/matterApi";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { updateIslandSettings, useIslandSettings } from "../../island/islandSettingsStore";
 import { isMacPlatform } from "../../lib/utils";
+import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
+import { useOnboardingPermission } from "./onboardingPermission.matter";
 
 const BOTS_ADDON = "matter-bots";
 
@@ -56,30 +59,95 @@ export function useOnboardingExtras(environmentId: EnvironmentId) {
 
 type Extras = ReturnType<typeof useOnboardingExtras>;
 
-export function OnboardingExtras({ extras }: { readonly extras: Extras }) {
+export function OnboardingExtras({
+  extras,
+  change,
+}: {
+  readonly extras: Extras;
+  /** Carries the page across a choice that brings a card out or puts one away. */
+  readonly change: (apply: () => void) => void;
+}) {
   const gt = useGT();
+  const { island } = extras;
+  // Held here, so an answer outlasts the card it was given on.
+  const microphone = useOnboardingPermission("microphone");
   return (
-    <div className="mob-group">
-      {extras.island === null ? null : (
+    <>
+      <div className="mob-group">
         <ExtraRow
-          title={gt`Matter Island`}
-          description={gt`See your agents at the top of your screen, and answer them without leaving the app you're in.`}
-          cost={gt`Listens for the Control key in every app.`}
-          extra={extras.island}
+          title={gt`Matter Bots`}
+          description={gt`Assistants with a name, a memory and a chat of their own.`}
+          cost={gt`Uses nothing until you message one.`}
+          extra={extras.bots}
         />
+        <ExtraRow
+          title={gt`Suggested replies`}
+          description={gt`When an agent finishes, Matter suggests what to say next.`}
+          cost={gt`Uses a little of your plan after each answer.`}
+          extra={extras.suggestions}
+        />
+        {island === null ? null : (
+          <ExtraRow
+            title={gt`Matter Island`}
+            description={gt`See your agents at the top of your screen, and answer them without leaving the app you're in.`}
+            cost={gt`Listens for the Control key in every app.`}
+            extra={{ ...island, set: (on) => change(() => island.set(on)) }}
+          />
+        )}
+      </div>
+      {island?.on ? (
+        <PermissionCard
+          permission={microphone}
+          title={gt`Microphone`}
+          reason={gt`Lets you hold Control in the Island and speak instead of typing.`}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** One macOS permission a choice above it can use. Nothing waits for it. */
+function PermissionCard({
+  permission: { state, ask, openSettings },
+  title,
+  reason,
+}: {
+  readonly permission: ReturnType<typeof useOnboardingPermission>;
+  readonly title: string;
+  readonly reason: string;
+}) {
+  const id = useId();
+  return (
+    <div className="mob-group mob-permission" role="group" aria-labelledby={id}>
+      <div>
+        <h2 id={id}>{title}</h2>
+        <p>
+          {state === "refused" ? <T>Off for now. You can allow it in System Settings.</T> : reason}
+        </p>
+      </div>
+      <div role="status">
+        {state === "granted" ? (
+          <span className="mob-allowed">
+            <CircleCheckIcon aria-hidden />
+            <T context="permission status">Allowed</T>
+          </span>
+        ) : null}
+      </div>
+      {state === "granted" ? null : state === "refused" ? (
+        <Button size="sm" variant="outline" aria-describedby={id} onClick={openSettings}>
+          <T>Open Settings</T>
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-describedby={id}
+          disabled={state === "asking"}
+          onClick={ask}
+        >
+          <T context="verb, grant a permission">Allow</T>
+        </Button>
       )}
-      <ExtraRow
-        title={gt`Matter Bots`}
-        description={gt`Assistants with a name, a memory and a chat of their own.`}
-        cost={gt`Uses nothing until you message one.`}
-        extra={extras.bots}
-      />
-      <ExtraRow
-        title={gt`Suggested replies`}
-        description={gt`When an agent finishes, Matter suggests what to say next.`}
-        cost={gt`Uses a little of your plan after each answer.`}
-        extra={extras.suggestions}
-      />
     </div>
   );
 }

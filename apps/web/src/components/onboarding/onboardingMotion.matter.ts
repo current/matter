@@ -15,6 +15,9 @@ const PACE = 1.15;
 const FADE_OUT_MS = 90;
 const FADE_IN_MS = 240;
 const REDUCED_FADE_MS = 140;
+/** A card a choice brings out starts this far up, tucked under the one above. */
+const TUCK_PX = 20;
+const EDGE_PX = 12;
 /** Each block under the cards starts this much further down, so a step settles from the top. */
 const TRAIL_PX = 8;
 const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
@@ -59,6 +62,22 @@ function place(element: HTMLElement, box: Box, within: Element) {
 const currentStep = (root: HTMLElement) =>
   root.querySelector<HTMLElement>(".mob-step[data-current]");
 
+const cardsIn = (step: HTMLElement | null) => [
+  ...(step?.querySelectorAll<HTMLElement>(CARDS) ?? []),
+];
+
+/** Scrolls a step just far enough to show the cards a choice brought out, and returns them. */
+function showAdded(step: HTMLElement | null, known: readonly HTMLElement[]) {
+  const added = cardsIn(step).filter((card) => !known.includes(card));
+  const last = added.at(-1);
+  if (step !== null && last !== undefined) {
+    const hidden =
+      last.getBoundingClientRect().bottom + EDGE_PX - step.getBoundingClientRect().bottom;
+    if (hidden > 0) step.scrollTop += hidden;
+  }
+  return added;
+}
+
 /** Where everything shared rests, read with no motion running. */
 function placesIn(root: HTMLElement) {
   const step = currentStep(root);
@@ -69,7 +88,7 @@ function placesIn(root: HTMLElement) {
   return {
     step,
     title: boxOf(step?.querySelector("h1")),
-    cards: [...(step?.querySelectorAll<HTMLElement>(CARDS) ?? [])].map((element) => ({
+    cards: cardsIn(step).map((element) => ({
       element,
       box: boxOf(element)!,
       raised: !element.matches(".mk-seg"),
@@ -96,9 +115,15 @@ export class OnboardingScene {
     if (root === null) return apply();
     if (prefersReducedMotion()) {
       const from = currentStep(root);
+      const cards = cardsIn(from);
       apply();
-      const fading = [currentStep(root)];
-      if (fading[0] !== from) fading.push(root.querySelector(".mob-window"));
+      const step = currentStep(root);
+      let fading: (Element | null)[] = [step, root.querySelector(".mob-window")];
+      if (step === from) {
+        const added = showAdded(step, cards);
+        const removed = cards.some((card) => !card.isConnected);
+        fading = added.length > 0 || removed ? added : [step];
+      }
       for (const element of fading) {
         element?.animate({ opacity: [0, 1] }, { duration: REDUCED_FADE_MS });
       }
@@ -116,6 +141,10 @@ export class OnboardingScene {
     for (const { played } of was.values()) played.animation.cancel();
     const before = placesIn(root);
     apply();
+    if (currentStep(root) === before.step) {
+      const known = before.cards.map((card) => card.element);
+      showAdded(before.step, known);
+    }
     const after = placesIn(root);
     const { step } = after;
     if (step === null) return;
@@ -191,11 +220,21 @@ export class OnboardingScene {
     for (const element of root.querySelectorAll<HTMLElement>("[data-mob-flying]")) {
       delete element.dataset.mobFlying;
     }
+    if (!changesStep) {
+      for (const { element, box } of before.cards) {
+        if (!element.isConnected) putAway(element, box, plates);
+      }
+    }
     const cardsBefore = [...was.keys()].filter((key) => key.startsWith("card")).length;
+    // How far the step scrolled to show a new card, which starts from under its neighbour as it was.
+    const scrolled = (before.cards[0]?.box.y ?? 0) - (cards[0]?.box.y ?? 0);
     let last: Start | null = null;
     for (const [index, card] of cards.entries()) {
       // One card opens into several, and several gather into one.
-      const source = before.cards[Math.min(index, before.cards.length - 1)] ?? card;
+      const comesOut = !changesStep && index >= before.cards.length;
+      const source = comesOut
+        ? { ...card, box: { ...card.box, y: card.box.y + scrolled - TUCK_PX } }
+        : (before.cards[Math.min(index, before.cards.length - 1)] ?? card);
       const plate = document.createElement("i");
       plates.append(plate);
       place(plate, card.box, plates);
@@ -210,14 +249,14 @@ export class OnboardingScene {
         values(source.box),
         fromBox(card.box),
         land,
-        was.get(`card${Math.min(index, Math.max(0, cardsBefore - 1))}`),
+        comesOut ? undefined : was.get(`card${Math.min(index, Math.max(0, cardsBefore - 1))}`),
       );
       if (last === null) {
         plate.remove();
         continue;
       }
       if (card.raised) card.element.dataset.mobFlying = "";
-      if (card.raised !== source.raised) {
+      if (comesOut || card.raised !== source.raised) {
         plate.animate(
           { opacity: card.raised ? [0, 1] : [1, 0] },
           { duration: FADE_IN_MS, easing: EASE, fill: "forwards" },
@@ -225,7 +264,7 @@ export class OnboardingScene {
       }
       const field = card.element.closest(".mob-field") ?? card.element;
       ride(field, last, ([, y = 0]) => shift(y));
-      if (!changesStep && source.box.h !== card.box.h) {
+      if (comesOut || (!changesStep && source.box.h !== card.box.h)) {
         for (const child of card.element.children) {
           child.animate({ opacity: [0, 1] }, { duration: FADE_IN_MS, easing: EASE });
         }
@@ -247,6 +286,20 @@ export class OnboardingScene {
       );
     }
   }
+}
+
+/** Fades out what a choice took off the page, from where it was. */
+function putAway(card: HTMLElement, box: Box, plates: Element) {
+  const copy = card.cloneNode(true) as HTMLElement;
+  copy.inert = true;
+  delete copy.dataset.mobFlying;
+  plates.append(copy);
+  place(copy, box, plates);
+  const fade = copy.animate(
+    { opacity: [1, 0] },
+    { duration: FADE_OUT_MS * 1.5, easing: "ease-out" },
+  );
+  fade.addEventListener("finish", () => copy.remove());
 }
 
 function crossFade(shown: ReadonlyMap<HTMLElement, number>, current: HTMLElement) {
