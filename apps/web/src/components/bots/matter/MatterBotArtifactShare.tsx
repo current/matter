@@ -18,7 +18,16 @@ import {
   ShareIcon,
   UnlinkIcon,
 } from "lucide-react";
-import { useContext, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
@@ -43,6 +52,7 @@ import {
   artifactErrorCode,
   artifactShareOrigin,
   isArtifactApiError,
+  isArtifactDetail,
   matterBotArtifactsApi,
 } from "./matterBotArtifactsApi";
 import { isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
@@ -447,11 +457,6 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
           </div>
         </div>
       ) : null}
-      {current.kind !== "doc" && current.kind !== "ui" && (share || canCreate) ? (
-        <p>
-          <T>Readers see the source code. The app won’t run.</T>
-        </p>
-      ) : null}
       {message ? (
         <p className="text-destructive-foreground" role="alert">
           {message}
@@ -512,28 +517,35 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   );
 }
 
-export function MatterBotArtifactShare(props: ShareProps) {
-  const gt = useGT();
-  const requestRef = useRef<AbortController | null>(null);
+function ShareSections(props: ShareProps & { requestRef: ExportProps["requestRef"] }) {
+  return (
+    <>
+      <LinkSharing key={artifactShareOrigin(props.config.baseUrl)} {...props} />
+      <SendCopy source={props.source} hasDraft={props.hasDraft} />
+      {props.revision.kind === "doc" ? <DocumentExport {...props} /> : null}
+    </>
+  );
+}
+
+function SharePopover({
+  requestRef,
+  trigger,
+  onOpen,
+  children,
+}: {
+  requestRef: ExportProps["requestRef"];
+  trigger: ReactElement;
+  onOpen?: () => void;
+  children: ReactNode;
+}) {
   return (
     <Popover
       onOpenChange={(open) => {
-        if (!open) requestRef.current?.abort();
+        if (open) onOpen?.();
+        else requestRef.current?.abort();
       }}
     >
-      <PopoverTrigger
-        render={
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            disabled={props.disabled}
-            aria-label={gt`Share artifact`}
-            title={gt`Share artifact`}
-          />
-        }
-      >
-        <ShareIcon />
-      </PopoverTrigger>
+      <PopoverTrigger render={trigger} />
       <PopoverPopup align="end" width="md" touchBackdrop>
         <div className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
           <div className="text-foreground">
@@ -541,19 +553,83 @@ export function MatterBotArtifactShare(props: ShareProps) {
               <T>Share artifact</T>
             </PopoverTitle>
           </div>
-          <LinkSharing key={artifactShareOrigin(props.config.baseUrl)} {...props} />
-          <SendCopy source={props.source} hasDraft={props.hasDraft} />
-          {props.revision.kind === "doc" ? (
-            <DocumentExport
-              config={props.config}
-              botId={props.botId}
-              current={props.current}
-              revision={props.revision}
-              requestRef={requestRef}
-            />
-          ) : null}
+          {children}
         </div>
       </PopoverPopup>
     </Popover>
+  );
+}
+
+export function MatterBotArtifactShare(props: ShareProps) {
+  const gt = useGT();
+  const requestRef = useRef<AbortController | null>(null);
+  return (
+    <SharePopover
+      requestRef={requestRef}
+      trigger={
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          disabled={props.disabled}
+          aria-label={gt`Share artifact`}
+          title={gt`Share artifact`}
+        >
+          <ShareIcon />
+        </Button>
+      }
+    >
+      <ShareSections {...props} requestRef={requestRef} />
+    </SharePopover>
+  );
+}
+
+/** Share on an artifact's card in the chat. It reads the saved version once opened. */
+export function MatterBotArtifactCardShare({
+  config,
+  botId,
+  item,
+  onChanged,
+}: Pick<ShareProps, "config" | "botId"> & { item: MatterBotArtifact; onChanged: () => void }) {
+  const gt = useGT();
+  const requestRef = useRef<AbortController | null>(null);
+  const [opened, setOpened] = useState(false);
+  const detail = useMatterBotsQuery(
+    opened ? JSON.stringify([item.id, item.version]) : null,
+    async (signal) => {
+      const { artifact } = await matterBotArtifactsApi.detail(config, botId, item.id, signal);
+      if (!isArtifactDetail(artifact)) throw new SyntaxError("Unexpected artifact");
+      return artifact;
+    },
+  );
+  return (
+    <SharePopover
+      requestRef={requestRef}
+      onOpen={() => setOpened(true)}
+      trigger={
+        <Button size="sm" variant="outline" aria-label={gt`Share artifact`}>
+          <ShareIcon />
+          {gt`Share`}
+        </Button>
+      }
+    >
+      {detail.data ? (
+        <ShareSections
+          config={config}
+          botId={botId}
+          current={detail.data}
+          revision={detail.data}
+          source={detail.data}
+          hasDraft={false}
+          blocked={null}
+          disabled={false}
+          onConflict={onChanged}
+          requestRef={requestRef}
+        />
+      ) : detail.error ? (
+        <p role="alert">{gt`Couldn’t load artifact.`}</p>
+      ) : (
+        <Spinner />
+      )}
+    </SharePopover>
   );
 }

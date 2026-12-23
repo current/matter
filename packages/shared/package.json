@@ -162,6 +162,14 @@
       "types": "./src/matterArtifactDocument.ts",
       "import": "./src/matterArtifactDocument.ts"
     },
+    "./matterArtifactPage": {
+      "types": "./src/matterArtifactPage.ts",
+      "import": "./src/matterArtifactPage.ts"
+    },
+    "./matterArtifactMedia": {
+      "types": "./src/matterArtifactMedia.ts",
+      "import": "./src/matterArtifactMedia.ts"
+    },
     "./matterArtifactDocx": {
       "types": "./src/matterArtifactDocx.ts",
       "import": "./src/matterArtifactDocx.ts"
@@ -173,6 +181,10 @@
     "./matterDocumentArchive": {
       "types": "./src/matterDocumentArchive.ts",
       "import": "./src/matterDocumentArchive.ts"
+    },
+    "./matterArtifactExcerpt": {
+      "types": "./src/matterArtifactExcerpt.ts",
+      "import": "./src/matterArtifactExcerpt.ts"
     },
     "./matterArtifactFile": {
       "types": "./src/matterArtifactFile.ts",

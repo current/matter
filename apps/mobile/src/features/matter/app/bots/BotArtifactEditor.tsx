@@ -16,6 +16,7 @@ import {
 } from "../api/artifactClient";
 import { chatArtifacts } from "../api/chatArtifacts";
 import * as Option from "effect/Option";
+import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";
 import { useGT } from "gt-react-native";
 import {
   type ComponentRef,
@@ -73,10 +74,14 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
-import { prepareArtifactPreview } from "./artifactPreview";
 import { BotArtifactComparison } from "./BotArtifactComparison";
 import { BotArtifactOutline } from "./BotArtifactOutline";
-import { BotArtifactPreview, BotUiArtifactPreview } from "./BotArtifactPreview";
+import {
+  type ArtifactPreview,
+  BotArtifactPreview,
+  BotUiArtifactPreview,
+  openArtifactPreview,
+} from "./BotArtifactPreview";
 import { BotArtifactTable } from "./BotArtifactTable";
 import { exceedsArtifactLimit, tableAttachment } from "./BotArtifactTable.logic";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
@@ -476,6 +481,7 @@ function Editor(
       ? current
       : null;
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [sourceView] = useState(artifactSourceView);
   const kind = current?.kind ?? props.kind;
   const dirty =
     draft !== null &&
@@ -1037,7 +1043,7 @@ function Editor(
     )
       replace({ ...active, draft: { ...active.draft, ...patch } }, inputKey);
   };
-  const updateContent = (content: string) => patchDraft({ content });
+  const updateContent = (text: string) => patchDraft({ content: sourceView.edited(text) });
   const source = draft ?? shown;
   const tables =
     kind === "doc" && source && (editing || source.content.includes("|")) ? (
@@ -1170,7 +1176,7 @@ function Editor(
           header={[
             protection,
             tooLong
-              ? gt`Keep the content under 256 KB.`
+              ? gt`Keep the text under 256 KB, and under 3 MB with pictures and sound.`
               : version !== null
                 ? gt`Saving version ${{ version }} creates a new version.`
                 : null,
@@ -1207,7 +1213,7 @@ function Editor(
               spellCheck={kind === "doc"}
               selectionColor={tint}
               scrollEnabled={false}
-              value={draft.content}
+              value={sourceView.show(draft.content)}
               onChangeText={updateContent}
               style={[styles.input, code]}
             />
@@ -1225,6 +1231,7 @@ function Editor(
     <SavedRevision
       key={`${shown.id}:${shown.version}`}
       shown={shown}
+      owner={owner}
       protection={protection}
       latestVersion={version !== null && current ? current.version : null}
       operate={operate}
@@ -1243,7 +1250,7 @@ function Editor(
         />
       ) : (
         <MText selectable style={code}>
-          {shown.content}
+          {sourceView.show(shown.content)}
         </MText>
       )}
     </SavedRevision>
@@ -1252,6 +1259,7 @@ function Editor(
 
 function SavedRevision(props: {
   readonly shown: ArtifactDetail;
+  readonly owner: ArtifactOwner;
   readonly protection: string | null;
   readonly latestVersion: number | null;
   readonly operate: boolean;
@@ -1264,7 +1272,12 @@ function SavedRevision(props: {
 }) {
   const gt = useGT();
   const { shown, latestVersion } = props;
-  const [preview, setPreview] = useState<ReturnType<typeof prepareArtifactPreview> | null>(null);
+  const [preview, setPreview] = useState<ArtifactPreview | "failed" | "unsupported" | null>(null);
+  // A new page gets a new web view, so nothing of the last one can still answer for it.
+  const [opening, setOpening] = useState(0);
+  const { environmentId, botId, threadId } = props.owner;
+  const chatId = useMachineBot(environmentId, botId ?? "")?.bot.mainThreadId;
+  const chatThreadId = threadId ?? chatId;
   const [showSource, setShowSource] = useState(false);
   const versionLabel = [
     latestVersion !== null
@@ -1274,10 +1287,19 @@ function SavedRevision(props: {
   ]
     .filter(Boolean)
     .join(" · ");
+  const open = async () => {
+    if (shown.kind !== "html" && shown.kind !== "react") return;
+    setPreview(await openArtifactPreview(shown.kind, shown.content, shown.id));
+    setOpening((n) => n + 1);
+  };
   if (preview && typeof preview === "object") {
     return (
       <BotArtifactPreview
+        key={opening}
         document={preview}
+        id={shown.id}
+        onStartOver={() => void open()}
+        chat={chatThreadId ? { environmentId, threadId: chatThreadId } : null}
         versionLabel={versionLabel}
         onStop={() => {
           setPreview(null);
@@ -1353,11 +1375,11 @@ function SavedRevision(props: {
               subtitle={
                 preview === "failed"
                   ? gt`Couldn’t load the preview. You can read the source below.`
-                  : gt`App scripts and network requests are blocked. Changes disappear when you stop.`
+                  : gt`App scripts and network requests are blocked. What you pick and type stays on this device.`
               }
               detailColor="secondaryInk"
               accessory="none"
-              onPress={() => setPreview(prepareArtifactPreview(kind, content))}
+              onPress={() => void open()}
             />
           ))}
         {kind !== "doc" && preview === null ? (

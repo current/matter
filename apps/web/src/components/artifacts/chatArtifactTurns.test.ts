@@ -2,6 +2,8 @@ import { RunId, ThreadId, TurnItemId, type MatterChatArtifact } from "@t3tools/c
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { MessagesTimelineRow } from "../chat/MessagesTimeline.logic";
+import { strayArtifactRows } from "./artifactCardRows";
 import {
   chatArtifactCardsByRun,
   extractArtifactExcerpt,
@@ -189,6 +191,35 @@ describe("chatArtifactCardsByRun", () => {
     const byRun = chatArtifactCardsByRun(rows, THREAD_ID, items);
     expect(byRun.size).toBe(0);
   });
+});
+
+it("keeps the host's record of a save when no tool call names it", () => {
+  const runId = RunId.make("run-1");
+  const items = [
+    makeArtifact({ turns: [{ runId, version: 1, title: "First title", excerpt: "Hello" }] }),
+  ];
+  expect(chatArtifactCardsByRun([], THREAD_ID, items).get(runId)).toMatchObject([
+    { id: ART_1_ID, version: 1, title: "First title", excerpt: "Hello" },
+  ]);
+});
+
+it("puts the cards of a run that ended without a reply on its last row, once it has ended", () => {
+  const row = (id: string, runId: string, role: "user" | "assistant") =>
+    ({
+      kind: "message",
+      id,
+      message: { runId, role },
+      showAssistantMeta: role === "assistant",
+    }) as unknown as MessagesTimelineRow;
+  const rows = [
+    row("ask-1", "run-1", "user"),
+    row("reply-1", "run-1", "assistant"),
+    row("ask-2", "run-2", "user"),
+    { kind: "turn-fold", id: "fold-2", runId: "run-2" } as MessagesTimelineRow,
+  ];
+  const runs = new Set(["run-1", "run-2"]);
+  expect([...strayArtifactRows(rows, runs, null)]).toEqual([["fold-2", "run-2"]]);
+  expect([...strayArtifactRows(rows, runs, "run-2")]).toEqual([]);
 });
 
 describe("extractArtifactExcerpt", () => {

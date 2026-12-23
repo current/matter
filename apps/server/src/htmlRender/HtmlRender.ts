@@ -277,13 +277,32 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   bmp: "image/bmp",
   ico: "image/x-icon",
 };
-const IMAGE_EXTENSIONS = Object.keys(IMAGE_MIME_TYPES).join("|");
+const MEDIA_MIME_TYPES: Record<string, string> = {
+  ...IMAGE_MIME_TYPES,
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
 const ABSOLUTE_PATH = String.raw`(?:file:\/\/(?=\/(?![\\/]))|file:\/\/\/(?=[a-z]:[\\/]))?(?:/(?![\\/])|[a-z]:[\\/])`;
-const LOCAL_IMAGE_PATTERN = new RegExp(
-  String.raw`(["'\x60])(${ABSOLUTE_PATH}(?:(?!\1)[^\r\n]){0,2048}?\.(?:${IMAGE_EXTENSIONS}))(?:(?<=\.svg)#(?:(?!\1)[^\r\n]){0,2048})?\1` +
-    String.raw`|url\(\s*(${ABSOLUTE_PATH}[^\r\n"'\x60()]{0,2048}?\.(?:${IMAGE_EXTENSIONS}))(?:(?<=\.svg)#[^\s"'\x60()]{0,2048})?\s*\)`,
-  "gid",
-);
+const localFilePattern = (extensions: string) =>
+  new RegExp(
+    String.raw`(["'\x60])(${ABSOLUTE_PATH}(?:(?!\1)[^\r\n]){0,2048}?\.(?:${extensions}))(?:(?<=\.svg)#(?:(?!\1)[^\r\n]){0,2048})?\1` +
+      String.raw`|url\(\s*(${ABSOLUTE_PATH}[^\r\n"'\x60()]{0,2048}?\.(?:${extensions}))(?:(?<=\.svg)#[^\s"'\x60()]{0,2048})?\s*\)`,
+    "gid",
+  );
+const LOCAL_IMAGE_PATTERN = localFilePattern(Object.keys(IMAGE_MIME_TYPES).join("|"));
+
+/** Which local files a page may have inlined. */
+export interface LocalFileRules {
+  readonly pattern: RegExp;
+  readonly accepts: (bytes: Uint8Array) => boolean;
+  /** The file to read for a path, or undefined when the caller may not have it. */
+  readonly resolve: (path: string) => Effect.Effect<string | undefined>;
+}
 const HTML_TAG_END = String.raw`(?:[^"'<>]|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)`;
 // The lookahead-and-backreference makes the tag name atomic, so an unterminated tag cannot backtrack quadratically.
 const HTML_TOKEN = new RegExp(
@@ -304,10 +323,10 @@ const blankPlainTextAttrs = (tag: string) =>
   );
 
 // Text content, comments and text attributes like `title` are visible text, never image references.
-const findLocalImages = (html: string) => {
+const findLocalImages = (html: string, pattern: RegExp) => {
   const images: Array<{ readonly start: number; readonly end: number; readonly path: string }> = [];
   const scan = (offset: number, source: string, inTag: boolean) => {
-    for (const match of source.matchAll(LOCAL_IMAGE_PATTERN)) {
+    for (const match of source.matchAll(pattern)) {
       const span = match.indices?.[2] ?? match.indices?.[3];
       if (!span) continue;
       const start = offset + span[0];
@@ -384,7 +403,7 @@ const filePathCandidatesFor = (reference: string) => {
 };
 
 const dataUriPrefix = (path: string) =>
-  `data:${IMAGE_MIME_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream"};base64,`;
+  `data:${MEDIA_MIME_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream"};base64,`;
 
 const latin1 = (bytes: Uint8Array, start: number, end: number) =>
   String.fromCharCode(...bytes.subarray(start, end));
@@ -442,12 +461,39 @@ const afterDoctype = (text: string, from: number) => {
   return -1;
 };
 
-const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
+const IMAGE_RULES: LocalFileRules = {
+  pattern: LOCAL_IMAGE_PATTERN,
+  accepts: isImageBytes,
+  resolve: Effect.succeed,
+};
+
+/** Bytes a page can show or play, whatever the file is called. */
+const isMediaBytes = (bytes: Uint8Array) => {
+  const head = latin1(bytes, 0, 12);
+  const [first = 0, second = 0] = bytes;
+  return (
+    isImageBytes(bytes) ||
+    head.startsWith("ID3") ||
+    // An MPEG layer III or ADTS frame header. The masks leave out a UTF-16 text file's FF FE.
+    (first === 0xff && ((second & 0xe6) === 0xe2 || (second & 0xf6) === 0xf0)) ||
+    (head.startsWith("RIFF") && head.slice(8, 12) === "WAVE") ||
+    head.startsWith("OggS") ||
+    head.slice(4, 8) === "ftyp" ||
+    head.startsWith("\x1a\x45\xdf\xa3")
+  );
+};
+export const MEDIA_RULES: Omit<LocalFileRules, "resolve"> = {
+  pattern: localFilePattern(Object.keys(MEDIA_MIME_TYPES).join("|")),
+  accepts: isMediaBytes,
+};
+
+export const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
   html: string,
   localImages: boolean,
+  rules: LocalFileRules = IMAGE_RULES,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const references = findLocalImages(html);
+  const references = findLocalImages(html, rules.pattern);
   // Decided on the exact references read below, before any file is touched.
   if (!localImages && references.length > 0) {
     return yield* new HtmlRenderLocalImagesDeniedError({
@@ -458,7 +504,9 @@ const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
     [...new Set(references.map((reference) => reference.path))],
     (path) =>
       Effect.gen(function* () {
-        for (const candidate of filePathCandidatesFor(path)) {
+        for (const named of filePathCandidatesFor(path)) {
+          const candidate = yield* rules.resolve(named);
+          if (candidate === undefined) continue;
           const info = yield* fileSystem.stat(candidate).pipe(Effect.option);
           if (Option.isSome(info) && info.value.type === "File") {
             return { path, filePath: candidate, size: Number(info.value.size) };
@@ -498,7 +546,7 @@ const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
         const read = yield* fileSystem
           .stream(file.filePath, { bytesToRead: MAX_IMAGE_BYTES + 1 })
           .pipe(Stream.mkUint8Array, Effect.option);
-        if (Option.isNone(read) || !isImageBytes(read.value)) return [];
+        if (Option.isNone(read) || !rules.accepts(read.value)) return [];
         const bytes = read.value;
         if (bytes.byteLength > MAX_IMAGE_BYTES) {
           return yield* new HtmlRenderImageTooLargeError({
@@ -543,6 +591,77 @@ const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
   };
 });
 
+/** `allowed` narrows which resolved paths the caller may name. */
+export const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (
+  filePath: string,
+  allowed?: (realPath: string) => boolean,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const isServerInternalPath = yield* makeIsServerInternalPath;
+  const unreadable = new HtmlRenderFileError({ path: filePath });
+  const [primary, fallback] = filePathCandidatesFor(filePath).filter((candidate) =>
+    path.isAbsolute(candidate),
+  );
+  if (primary === undefined) return yield* unreadable;
+  // Check the resolved file, so a symlink named .html cannot reach another file.
+  const realPath = yield* fileSystem.realPath(primary).pipe(
+    Effect.catchIf(
+      (cause) =>
+        fallback !== undefined &&
+        (cause.reason._tag === "NotFound" ||
+          (cause.reason._tag === "Unknown" &&
+            Predicate.hasProperty(cause.reason.cause, "code") &&
+            cause.reason.cause.code === "ENAMETOOLONG")),
+      () => fileSystem.realPath(fallback!),
+    ),
+    Effect.mapError((cause) =>
+      cause.reason._tag === "NotFound"
+        ? new HtmlRenderFileNotFoundError({ path: filePath, cause })
+        : new HtmlRenderFileError({ path: filePath, cause }),
+    ),
+  );
+  if (
+    !HTML_FILE_EXTENSION.test(realPath) ||
+    allowed?.(realPath) === false ||
+    (yield* isServerInternalPath(realPath))
+  ) {
+    return yield* unreadable;
+  }
+  // Open without following links and recheck the path, so a link or FIFO swapped in is refused.
+  const html = yield* Effect.scoped(
+    Effect.gen(function* () {
+      const file = yield* openMediaFile(realPath).pipe(
+        Effect.mapError((cause) => new HtmlRenderFileError({ path: filePath, cause })),
+      );
+      // Unlike client reads, the caller may be sandboxed: a second hard link could give any
+      // file an .html name.
+      if (file === null || file.info.nlink !== 1n) return yield* unreadable;
+      if (file.info.size > BigInt(MAX_PAGE_BYTES)) {
+        return yield* new HtmlRenderFileTooLargeError({
+          path: filePath,
+          sizeBytes: Number(file.info.size),
+        });
+      }
+      // One read may return fewer bytes, so fill up to the checked size; growth past it is ignored.
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const buffer = Buffer.alloc(Number(file.info.size));
+          let filled = 0;
+          while (filled < buffer.length) {
+            const { bytesRead } = await file.handle.read(buffer, filled, buffer.length - filled);
+            if (bytesRead === 0) break;
+            filled += bytesRead;
+          }
+          return buffer.toString("utf8", 0, filled);
+        },
+        catch: (cause) => new HtmlRenderFileError({ path: filePath, cause }),
+      });
+    }),
+  );
+  return HTML_DOCUMENT_START.test(html) ? html : yield* unreadable;
+});
+
 const MIN_PREVIEW_WIDTH = 240;
 const MAX_PREVIEW_WIDTH = 1_600;
 const MAX_CONCURRENT_BROWSERS = 2;
@@ -554,9 +673,7 @@ const MEASURE_FRAGMENT = htmlRenderThemeFragment(
 
 const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
-  const isServerInternalPath = yield* makeIsServerInternalPath;
   const previewBrowser = yield* PreviewBrowser.PreviewBrowser;
   const threadViewers = yield* ThreadViewers.ThreadViewers;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
@@ -626,68 +743,13 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const readPageFile = Effect.fn("HtmlRender.readPageFile")(function* (filePath: string) {
-    const unreadable = new HtmlRenderFileError({ path: filePath });
-    const [primary, fallback] = filePathCandidatesFor(filePath).filter((candidate) =>
-      path.isAbsolute(candidate),
-    );
-    if (primary === undefined) return yield* unreadable;
-    // Check the resolved file, so a symlink named .html cannot reach another file.
-    const realPath = yield* fileSystem.realPath(primary).pipe(
-      Effect.catchIf(
-        (cause) =>
-          fallback !== undefined &&
-          (cause.reason._tag === "NotFound" ||
-            (cause.reason._tag === "Unknown" &&
-              Predicate.hasProperty(cause.reason.cause, "code") &&
-              cause.reason.cause.code === "ENAMETOOLONG")),
-        () => fileSystem.realPath(fallback!),
-      ),
-      Effect.mapError((cause) =>
-        cause.reason._tag === "NotFound"
-          ? new HtmlRenderFileNotFoundError({ path: filePath, cause })
-          : new HtmlRenderFileError({ path: filePath, cause }),
-      ),
-    );
-    if (!HTML_FILE_EXTENSION.test(realPath) || (yield* isServerInternalPath(realPath))) {
-      return yield* unreadable;
-    }
-    // Open without following links and recheck the path, so a link or FIFO swapped in is refused.
-    const html = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const file = yield* openMediaFile(realPath).pipe(
-          Effect.mapError((cause) => new HtmlRenderFileError({ path: filePath, cause })),
-        );
-        // Unlike client reads, the caller may be sandboxed: a second hard link could give any
-        // file an .html name.
-        if (file === null || file.info.nlink !== 1n) return yield* unreadable;
-        if (file.info.size > BigInt(MAX_PAGE_BYTES)) {
-          return yield* new HtmlRenderFileTooLargeError({
-            path: filePath,
-            sizeBytes: Number(file.info.size),
-          });
-        }
-        // One read may return fewer bytes, so fill up to the checked size; growth past it is ignored.
-        return yield* Effect.tryPromise({
-          try: async () => {
-            const buffer = Buffer.alloc(Number(file.info.size));
-            let filled = 0;
-            while (filled < buffer.length) {
-              const { bytesRead } = await file.handle.read(buffer, filled, buffer.length - filled);
-              if (bytesRead === 0) break;
-              filled += bytesRead;
-            }
-            return buffer.toString("utf8", 0, filled);
-          },
-          catch: (cause) => new HtmlRenderFileError({ path: filePath, cause }),
-        });
-      }),
-    );
-    return HTML_DOCUMENT_START.test(html) ? html : yield* unreadable;
-  });
-
   const readSource = (input: HtmlRenderSource) =>
-    "path" in input ? readPageFile(input.path) : Effect.succeed(input.html);
+    "path" in input
+      ? readPageFile(input.path).pipe(
+          Effect.provideContext(services),
+          Effect.provideService(ServerConfig.ServerConfig, config),
+        )
+      : Effect.succeed(input.html);
 
   // The bootstrap goes in first so its head scan never runs over inlined image data.
   const inline = (html: string, localImages: boolean) =>

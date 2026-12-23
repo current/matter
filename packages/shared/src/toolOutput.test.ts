@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  chatArtifactFromToolItem,
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
@@ -11,6 +12,24 @@ import {
   toolOutputImages,
   toolOutputIndicatesFailure,
 } from "./toolOutput.ts";
+
+it("reads a saved artifact from its tool or a Code Mode script, for its own chat only", () => {
+  const artifact = {
+    id: "11111111-1111-4111-8111-111111111111",
+    threadId: "thread-1",
+    version: 1,
+    title: "Plan",
+    kind: "html",
+  };
+  const output = JSON.stringify({ artifact });
+  for (const toolName of ["t3-code.matter_artifact_create", "execute"]) {
+    expect(chatArtifactFromToolItem({ toolName, output }, "thread-1")).toEqual(artifact);
+    expect(chatArtifactFromToolItem({ toolName, output }, "thread-2")).toBeUndefined();
+  }
+  expect(chatArtifactFromToolItem({ toolName: "execute", output: "{}" }, "thread-1")).toBe(
+    undefined,
+  );
+});
 
 describe("compactDynamicToolOutput", () => {
   it("extracts IDs through the MCP result envelopes used by T3 summaries", () => {

@@ -1,5 +1,7 @@
 import type { MatterChatArtifact, MatterChatArtifactDetail } from "@t3tools/contracts";
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";
 import { useGT } from "gt-react";
 import { ChevronLeftIcon, DownloadIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
@@ -69,6 +71,7 @@ export default function ChatArtifactStudio({
   const [conflict, setConflict] = useState<MatterChatArtifactDetail | null>(null);
   // The version whose preview is running. A newer one waits until the user opens it.
   const [running, setRunning] = useState<MatterChatArtifactDetail | null>(null);
+  const [sourceView] = useState(artifactSourceView);
   const latest = detail.data;
   const current = running ?? latest;
   const confirmDiscard = async () => {
@@ -309,8 +312,8 @@ export default function ChatArtifactStudio({
                 aria-label={gt`Source`}
                 disabled={pending}
                 className="min-h-40 flex-1 resize-none rounded-lg border bg-transparent p-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                value={draft.content}
-                onChange={(e) => setDraft({ ...draft, content: e.target.value })}
+                value={sourceView.show(draft.content)}
+                onChange={(e) => setDraft({ ...draft, content: sourceView.edited(e.target.value) })}
               />
               {conflict ? (
                 <>
@@ -351,6 +354,12 @@ export default function ChatArtifactStudio({
             <MatterArtifactPreview
               kind={current.kind}
               content={current.content}
+              id={current.id}
+              chat={
+                workspace.environmentId
+                  ? { threadRef: scopeThreadRef(workspace.environmentId, current.threadId) }
+                  : undefined
+              }
               onHold={(hold) => setRunning(hold ? current : null)}
               newer={
                 running && latest && latest.version > running.version
