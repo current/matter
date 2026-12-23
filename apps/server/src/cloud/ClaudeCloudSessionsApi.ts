@@ -41,6 +41,7 @@ import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -591,6 +592,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
   const hostEnv = yield* HostProcess.Environment;
   const hostUsername = yield* HostProcess.Username;
   const fsServices = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const serviceScope = yield* Effect.serviceOption(Scope.Scope);
   const mapEvents = options?.mapEvents ?? mapClaudeCloudEvents;
 
   const tokenCache = yield* Ref.make<ReadonlyMap<ProviderInstanceId, CachedCredentials>>(new Map());
@@ -1259,7 +1261,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     >();
     inFlightFetches.set(id, deferred);
 
-    return yield* refreshTranscriptEntry(id, existing, instanceId).pipe(
+    const run = refreshTranscriptEntry(id, existing, instanceId).pipe(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
           if (inFlightFetches.get(id) === deferred) {
@@ -1269,6 +1271,10 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         }),
       ),
     );
+    yield* (Option.isSome(serviceScope)
+      ? Effect.forkIn(run, serviceScope.value)
+      : Effect.forkDetach(run));
+    return yield* Deferred.await(deferred);
   });
 
   const getTranscript = Effect.fn("ClaudeCloudSessionsApi.getTranscript")(function* (input: {
