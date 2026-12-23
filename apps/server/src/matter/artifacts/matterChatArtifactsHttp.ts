@@ -149,12 +149,13 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (path === share && method !== "DELETE")
+          if (path === share)
             yield* authenticate(
               AuthOrchestrationOperateScope,
               AuthOrchestrationReadScope,
               AuthAccessWriteScope,
             );
+          else if (method === "GET") yield* authenticate(AuthOrchestrationReadScope);
           else yield* authenticate(AuthOrchestrationOperateScope, AuthOrchestrationReadScope);
           const { threadId, artifactId } = yield* HttpRouter.params;
           if (!isThreadId(threadId)) return INVALID_REQUEST;
