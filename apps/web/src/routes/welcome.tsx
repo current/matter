@@ -10,6 +10,7 @@ import { MatterOnboarding } from "../components/onboarding/MatterOnboarding.matt
 import { openFromPreview } from "../components/onboarding/onboardingMotion.matter";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { takeSetupReturn } from "../onboarding/setupReturn.matter";
 import { useProjects } from "../state/entities";
 import {
   useEnvironmentCatalogReady,
@@ -77,6 +78,12 @@ function WelcomeRouteView() {
   }
   const onDone = async (projectRef?: ScopedProjectRef, prompt?: string) => {
     setDismissed(true);
+    // A refused send opened setup: its message is still in that chat, so end there.
+    const returnTo = resumeAgents ? takeSetupReturn() : null;
+    if (returnTo !== null) {
+      await navigate({ href: returnTo, replace: true });
+      return;
+    }
     if (projectRef !== undefined) {
       await openNewThread(projectRef, {
         replace: true,
