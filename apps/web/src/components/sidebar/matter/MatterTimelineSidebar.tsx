@@ -574,7 +574,13 @@ function TimelineRow({
               ? "unread"
               : null;
   const liveStep = useMatterLiveActivity(
-    !leaving && density === "full" && state.tone === "running" && quietFor === null && !preparing
+    // A cloud session nobody has opened has no thread to read a step from.
+    !leaving &&
+      !cloud &&
+      density === "full" &&
+      state.tone === "running" &&
+      quietFor === null &&
+      !preparing
       ? item.ref
       : null,
     item.title,
