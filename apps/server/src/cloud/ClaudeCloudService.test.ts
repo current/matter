@@ -4,8 +4,10 @@ import { afterEach, assert, beforeEach, describe, it } from "@effect/vitest";
 import {
   CLAUDE_CLOUD_ADDON_ID,
   type HostPowerSnapshot,
+  type ManagedPolicySummary,
   type Project,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
   type TrackedClaudeCloudSession,
@@ -119,25 +121,29 @@ const layerRunner = Layer.succeed(ClaudeCloudRunner.ClaudeCloudRunner, {
 
 const makeDependencies = (
   settings: { readonly fallbackExcludedInstanceIds?: Array<string> } = {},
+  managedPolicy?: ManagedPolicySummary,
 ) =>
   Layer.mergeAll(
     layerRunner,
-    ServerSettings.layerTest({
-      providerInstances: {
-        [ProviderInstanceId.make("claude-alt")]: {
-          driver: "claudeAgent",
-          displayName: "Claude Alt",
-          config: { homePath: "/Users/test/.claude-alt" },
+    ServerSettings.layerTest(
+      {
+        providerInstances: {
+          [ProviderInstanceId.make("claude-alt")]: {
+            driver: "claudeAgent",
+            displayName: "Claude Alt",
+            config: { homePath: "/Users/test/.claude-alt" },
+          },
         },
+        ...(settings.fallbackExcludedInstanceIds === undefined
+          ? {}
+          : {
+              fallbackExcludedInstanceIds: settings.fallbackExcludedInstanceIds.map((id) =>
+                ProviderInstanceId.make(id),
+              ),
+            }),
       },
-      ...(settings.fallbackExcludedInstanceIds === undefined
-        ? {}
-        : {
-            fallbackExcludedInstanceIds: settings.fallbackExcludedInstanceIds.map((id) =>
-              ProviderInstanceId.make(id),
-            ),
-          }),
-    }),
+      managedPolicy,
+    ),
     Layer.mock(ProjectService.ProjectService)({
       getById: (projectId) =>
         Effect.succeed(
@@ -272,6 +278,33 @@ describe("ClaudeCloudService", () => {
       );
       assert.deepStrictEqual(scenario.calls, []);
     }).pipe(Effect.scoped, Effect.provide(layerDependencies)),
+  );
+
+  it.effect("stays off under a policy that never allowed it, and says why", () =>
+    Effect.gen(function* () {
+      yield* configure(true);
+      const cloud = yield* ClaudeCloudService.make;
+      const detail = "Example Corp's policy does not allow the Claude Cloud provider.";
+      assert.deepStrictEqual(yield* cloud.addonStatus, { kind: "error", detail });
+      const launch = yield* failureOf(cloud.launchForThread(threadLaunch));
+      assert.strictEqual(launch.message, detail);
+      assert.isFalse((yield* cloud.getStatus({ refresh: true })).enabled);
+      assert.isFalse(yield* cloud.agentToolsListed);
+      assert.notInclude(buildRuntimeInstructions({ harness: "Claude Code" }), "claude_cloud");
+      assert.deepStrictEqual(scenario.calls, []);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        makeDependencies(
+          {},
+          {
+            organization: "Example Corp",
+            lockedSettings: [],
+            limits: { providers: { allowedDrivers: [ProviderDriverKind.make("claudeAgent")] } },
+          },
+        ),
+      ),
+    ),
   );
 
   it.effect("adds the delegation note with the user's rules only while agents may delegate", () =>

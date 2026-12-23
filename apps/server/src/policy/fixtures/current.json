@@ -181,6 +181,7 @@
       "allowedDrivers": [
         "codex",
         "claudeAgent",
+        "claudeCloud",
         "cursor",
         "fx",
         "opencode",
