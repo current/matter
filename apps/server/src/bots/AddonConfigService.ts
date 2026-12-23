@@ -7,6 +7,7 @@ import {
   type AddonEnablementSource as AddonEnablementSourceType,
   type AddonManifest,
 } from "@t3tools/contracts";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -105,17 +106,34 @@ export const make = Effect.gen(function* () {
   // Read lazily so a server with no add-on traffic never touches the file.
   const cache = yield* Ref.make<StoredAddonsFile | null>(null);
 
+  const preserveCorruptFile = Effect.fn("AddonConfigService.preserveCorruptFile")(function* (
+    cause: unknown,
+  ) {
+    const stamp = DateTime.formatIso(yield* DateTime.now).replaceAll(":", "-");
+    const backupPath = `${filePath}.corrupt-${stamp}`;
+    yield* fileSystem
+      .rename(filePath, backupPath)
+      .pipe(
+        Effect.mapError(
+          (error) => new AddonConfigError({ reason: "write_failed", detail: error.message }),
+        ),
+      );
+    yield* Effect.logWarning(`${ADDONS_CONFIG_FILENAME} is unreadable; moved it to ${backupPath}.`, cause);
+  });
+
   // The file is read once; cache hits are untraced so pollers checking enablement add no spans.
   const readFile = Effect.fn("AddonConfigService.load")(function* () {
-    const raw = yield* fileSystem.readFileString(filePath).pipe(Effect.orElseSucceed(() => null));
+    const raw = yield* fileSystem.readFileString(filePath).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
+      Effect.mapError(
+        (error) => new AddonConfigError({ reason: "write_failed", detail: error.message }),
+      ),
+    );
     const decoded =
       raw === null
         ? EMPTY_FILE
         : yield* decodeStoredAddons(raw).pipe(
-            Effect.tapError((error) =>
-              Effect.logWarning("mattr-addons.json is unreadable; using defaults.", error),
-            ),
-            Effect.orElseSucceed(() => EMPTY_FILE),
+            Effect.catch((error) => preserveCorruptFile(error).pipe(Effect.as(EMPTY_FILE))),
           );
     yield* Ref.set(cache, decoded);
     return decoded;
@@ -134,16 +152,13 @@ export const make = Effect.gen(function* () {
         (error) => new AddonConfigError({ reason: "write_failed", detail: String(error) }),
       ),
     );
-    yield* fileSystem
-      .makeDirectory(serverConfig.stateDir, { recursive: true })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem
-      .writeFileString(filePath, `${encoded}\n`, { mode: 0o600 })
-      .pipe(
-        Effect.mapError(
-          (error) => new AddonConfigError({ reason: "write_failed", detail: error.message }),
-        ),
-      );
+    yield* writeFileStringAtomically({ filePath, contents: `${encoded}\n` }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.mapError(
+        (error) => new AddonConfigError({ reason: "write_failed", detail: error.message }),
+      ),
+    );
     yield* fileSystem.chmod(filePath, 0o600).pipe(Effect.orElseSucceed(() => undefined));
     yield* Ref.set(cache, next);
   });
@@ -171,7 +186,10 @@ export const make = Effect.gen(function* () {
   });
 
   const listEnablement = Effect.gen(function* () {
-    const file = yield* load();
+    const file = yield* load().pipe(
+      Effect.tapError((error) => Effect.logWarning("Could not read mattr-addons.json.", error)),
+      Effect.orElseSucceed(() => EMPTY_FILE),
+    );
     return manifests.map((manifest) => toEnablement(manifest, file.addons[manifest.id]));
   });
 
