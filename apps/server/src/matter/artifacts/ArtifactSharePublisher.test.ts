@@ -424,5 +424,14 @@ it.effect("takes a deleted chat's pages down, including a page its subagent shar
     yield* shares.revokeDeletedChats();
     expect(calls()).toHaveLength(sent);
     expect(new Set(yield* shares.linkedChats())).toEqual(new Set(["kept", "guest"]));
+
+    expect(yield* shares.purgeDeletedChats()).toEqual(new Set(["chat"]));
+    expect((yield* artifacts.list()).map((artifact) => artifact.threadId).toSorted()).toEqual([
+      "child",
+      "kept",
+    ]);
+    expect(yield* sql`SELECT DISTINCT artifact_id FROM matter_chat_artifact_versions`).toHaveLength(
+      2,
+    );
   }).pipe(Effect.provide(services)),
 );

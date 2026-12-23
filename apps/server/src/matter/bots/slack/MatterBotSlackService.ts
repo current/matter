@@ -14,6 +14,7 @@ import type {
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -151,6 +152,10 @@ export const make = Effect.gen(function* () {
     yield* sql`ALTER TABLE matter_bot_slack_events ADD COLUMN is_group INTEGER NOT NULL DEFAULT 1`;
   yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_slack_events_by_message ON matter_bot_slack_events(message_id)`;
   yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_slack_events_by_state ON matter_bot_slack_events(state)`;
+  // Handled long ago: the message is in the bot's chat, and Slack stops resending within the hour.
+  yield* sql`DELETE FROM matter_bot_slack_events WHERE state<>'pending' AND received_at<${DateTime.formatIso(
+    DateTime.subtract(yield* DateTime.now, { days: 90 }),
+  )}`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_slack_threads (channel TEXT NOT NULL, thread_ts TEXT NOT NULL, bot_id TEXT NOT NULL, PRIMARY KEY(channel,thread_ts))`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_slack_bots (bot_id TEXT PRIMARY KEY, channels TEXT NOT NULL)`;
   yield* createRuleTables(sql);
