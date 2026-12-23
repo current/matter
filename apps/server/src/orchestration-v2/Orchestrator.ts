@@ -123,6 +123,7 @@ import {
   roomSteerRetry,
   validBotTopicTarget,
 } from "./matterRoomThreads.ts";
+import { PreparesStoppedWorktree } from "./matterStoppedSetup.ts";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
@@ -8915,6 +8916,176 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return runs.toSorted((a, b) => b.ordinal - a.ordinal)[0] ?? source;
   });
 
+  /**
+   * After worktree setup stopped or failed, a message the user sends is the run that prepares
+   * the worktree again. Answers false, changing nothing, where only Retry can do that.
+   */
+  const prepareStoppedWorktreeFor = Effect.fn("Orchestrator.prepareStoppedWorktreeFor")(function* (
+    command: Extract<
+      OrchestrationV2Command,
+      { readonly type: "message.dispatch" | "queued-run.start" | "queue.resume" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    runId: RunId | undefined,
+  ) {
+    if (runId === undefined || !(yield* PreparesStoppedWorktree)) return false;
+    const projection = yield* getProjectionWithPendingEvents(command.threadId, events);
+    const run = projection.runs.find((candidate) => candidate.id === runId);
+    const stopped = latestExecutedRun(projection.runs);
+    const message = projection.messages.find((candidate) => candidate.id === run?.userMessageId);
+    const providerThread = projection.providerThreads.find(
+      (candidate) => candidate.id === run?.providerThreadId,
+    );
+    if (
+      run?.status !== "queued" ||
+      run.voiceHold === true ||
+      run.rootNodeId === null ||
+      message === undefined ||
+      message.delegatedCompletion !== undefined ||
+      message.notification !== undefined ||
+      providerThread === undefined ||
+      projection.thread.worktreePath !== null ||
+      (stopped?.status !== "failed" && stopped?.status !== "interrupted") ||
+      stopped.workspacePreparation?.type !== "worktree" ||
+      // Earlier work or a fork's history needs the handoff only an ordinary start prepares.
+      projection.runs.some((candidate) => candidate.startedAt !== null) ||
+      projection.contextTransfers.length > 0
+    ) {
+      return false;
+    }
+    if (changesProviderThread(projection.thread, providerThread)) {
+      yield* ensureProviderCanChange(command, projection.thread);
+    }
+    const now = yield* DateTime.now;
+    const emitEvent = emit(events, command);
+    const adapter = yield* providerAdapters
+      .get(run.providerInstanceId)
+      .pipe(mapDispatchError(command));
+    const scope = {
+      threadId: command.threadId,
+      runId: run.id,
+      nodeId: run.rootNodeId,
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+    };
+    if (!modelSelectionsEqual(projection.thread.modelSelection, run.modelSelection)) {
+      yield* emitEvent({
+        type:
+          projection.thread.providerInstanceId === run.providerInstanceId
+            ? "thread.model-selection-updated"
+            : "thread.provider-switched",
+        threadId: command.threadId,
+        providerInstanceId: run.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          ...projection.thread,
+          providerInstanceId: run.providerInstanceId,
+          modelSelection: run.modelSelection,
+          updatedAt: now,
+        },
+      });
+    }
+    yield* emitEvent({
+      type: "provider-thread.updated",
+      threadId: command.threadId,
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+      payload: {
+        ...providerThread,
+        providerSessionId:
+          providerThread.providerSessionId ??
+          (yield* providerSessionIdFor({
+            adapter,
+            providerInstanceId: run.providerInstanceId,
+            threadId: command.threadId,
+          }).pipe(mapDispatchError(command))),
+        firstRunOrdinal: providerThread.firstRunOrdinal ?? run.ordinal,
+        lastRunOrdinal: run.ordinal,
+        updatedAt: now,
+      },
+    });
+    const ordinal = yield* nextTurnItemOrdinal(projection);
+    const item = {
+      threadId: command.threadId,
+      runId: run.id,
+      nodeId: run.rootNodeId,
+      providerThreadId: providerThread.id,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      startedAt: now,
+      updatedAt: now,
+    };
+    yield* emitEvent({
+      ...scope,
+      type: "turn-item.updated",
+      payload: {
+        ...item,
+        id: idAllocator.derive.userTurnItem({ messageId: message.id }),
+        ordinal,
+        type: "user_message",
+        status: "completed",
+        title: null,
+        completedAt: now,
+        messageId: message.id,
+        inputIntent: "turn_start",
+        text: message.text,
+        attachments: message.attachments,
+        createdBy: message.createdBy,
+        creationSource: message.creationSource,
+        ...(message.context ? { context: message.context } : {}),
+        ...(run.hiddenPrompt ? { hidden: true } : {}),
+        ...(run.freshContext ? { freshContext: true } : {}),
+        ...(message.scheduledTaskId === undefined
+          ? {}
+          : { scheduledTaskId: message.scheduledTaskId }),
+        ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
+        ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
+      },
+    });
+    yield* emitEvent({
+      ...scope,
+      type: "turn-item.updated",
+      payload: {
+        ...item,
+        id: idAllocator.derive.turnItemFromProviderItem({
+          driver: adapter.driver,
+          nativeItemId: `workspace-preparation:${run.id}`,
+        }),
+        ordinal: ordinal + 1,
+        type: "command_execution",
+        status: "running",
+        title: WORKSPACE_PREPARATION_INPUT,
+        completedAt: null,
+        input: WORKSPACE_PREPARATION_INPUT,
+      },
+    });
+    const { queueHeld: _held, ...released } = run;
+    yield* emitEvent({
+      ...scope,
+      type: "run.updated",
+      payload: {
+        ...released,
+        status: "preparing",
+        queuePosition: null,
+        workspacePreparation: stopped.workspacePreparation,
+      },
+    });
+    for (const waiting of projection.runs) {
+      if (waiting.id === run.id || waiting.status !== "queued") continue;
+      if (waiting.queueHeld !== true || waiting.voiceHold === true) continue;
+      yield* emitEvent({
+        type: "run.updated",
+        threadId: command.threadId,
+        runId: waiting.id,
+        providerInstanceId: waiting.providerInstanceId,
+        occurredAt: now,
+        payload: { ...waiting, queueHeld: false },
+      });
+    }
+    return true;
+  });
+
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -10478,6 +10649,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           reason: queuedRunStop.reason,
           now,
         });
+      }
+      if (worktreeMissingRun !== undefined && sentByUserFromClient && !options?.preserveQueueHold) {
+        yield* prepareStoppedWorktreeFor(command, events, runId);
       }
       return;
     }
@@ -19922,6 +20096,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
           )
         ) {
+          if (yield* prepareStoppedWorktreeFor(command, events, nextRun?.id)) break;
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,
