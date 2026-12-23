@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { getClientSettings } from "../../../../hooks/useSettings";
-import { getIslandSettings } from "../../../../island/islandSettingsStore";
+import { islandHandlesThreadBanners } from "../../../../island/islandNotifications";
 import { usePrimaryEnvironmentId } from "../../../../state/environments";
 import {
   hasDesktopNotifications,
@@ -113,6 +113,8 @@ function BotNotifier() {
   const present = (input: {
     readonly key: string;
     readonly kind: "input" | "completion";
+    /** Matter Island announces it too: it shows a chat's requests and replies, never a bot's card. */
+    readonly onIsland: boolean;
     readonly title: string;
     readonly body: string;
     readonly open: () => void;
@@ -147,10 +149,9 @@ function BotNotifier() {
       });
       return;
     }
-    const island = getIslandSettings();
     if (
       !hasDesktopNotifications(mode) ||
-      (window.desktopBridge?.island && island.enabled && island.showNotifications) ||
+      (input.onIsland && islandHandlesThreadBanners()) ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
@@ -196,6 +197,7 @@ function BotNotifier() {
       present({
         key: item.id,
         kind: "input",
+        onIsland: item.kind === "approval" || item.kind === "question",
         title: gt`${{ name: item.bot.name }} needs you`,
         body: botInboxItemTitle(item, gt),
         open: () => void router.navigate({ to: "/bots/inbox", search: { item: item.id } }),
@@ -223,6 +225,7 @@ function BotNotifier() {
         present({
           key: `reply:${key}`,
           kind: "completion",
+          onIsland: true,
           title: bot.name,
           body: reply.excerpt ?? gt`Replied`,
           open: () => void router.navigate(botInboxChatLink(chat)),
