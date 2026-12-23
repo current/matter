@@ -25,6 +25,7 @@ import { isElectron } from "../env";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
+import { MatterContentUnavailableGlyph } from "./matter/nativeMac/MatterContentUnavailableGlyph";
 import { environmentUnreachableAtom } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
@@ -301,8 +302,9 @@ export function ThreadRouteView({
 function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
   const messages = useMessages();
   return (
-    <Empty className="flex-1">
+    <Empty className="flex-1" data-matter-content-unavailable="warning">
       <EmptyHeader>
+        <MatterContentUnavailableGlyph kind="warning" />
         <EmptyTitle>
           <T>Could not load this thread</T>
         </EmptyTitle>
@@ -314,8 +316,9 @@ function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
 
 function UnreachableEnvironmentState() {
   return (
-    <Empty className="flex-1">
+    <Empty className="flex-1" data-matter-content-unavailable="">
       <EmptyHeader>
+        <MatterContentUnavailableGlyph kind="computer" />
         <EmptyTitle>
           <T>Thread unavailable</T>
         </EmptyTitle>

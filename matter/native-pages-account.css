@@ -567,3 +567,87 @@ html[data-matter-native] [data-matter-tunnel-limit] [data-slot="alert-icon"] {
   align-self: flex-start;
   height: 1lh;
 }
+
+/* ======================================================================================
+   Standalone pages (pair, connect, agent sign-in, guest, a crash): no shell around them
+   ====================================================================================== */
+
+/* They sit on the page card's own ground, so signing in doesn't open on true black. */
+html.dark[data-matter-native]:is(:not([data-theme-id]), [data-theme-id=""])
+  [data-matter-standalone] {
+  --background: #141414;
+  --card: #1c1c1c;
+  --popover: #1c1c1c;
+}
+html[data-matter-native] [data-matter-standalone=""] > section {
+  max-width: 480px;
+  padding: 28px;
+  border-color: var(--mla-card-line);
+  border-radius: var(--mk-radius-dialog);
+  background: var(--card);
+  box-shadow: var(--mla-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* The mark is a signature over the title, so the title is the one loud line. */
+html[data-matter-native] [data-matter-standalone] > section > :first-child {
+  align-items: center;
+}
+html[data-matter-native] [data-matter-standalone] > section > :first-child [role="img"] > span {
+  font-size: 14px;
+  line-height: 20px;
+}
+html[data-matter-native] [data-matter-standalone] > section > :first-child > span:last-child {
+  font-size: 13px;
+  line-height: 20px;
+}
+html[data-matter-native] [data-matter-standalone] > section > h1 {
+  font-size: 20px;
+  letter-spacing: -0.015em;
+  line-height: 26px;
+}
+html[data-matter-native] [data-matter-standalone] > section > h1 + p {
+  margin-top: 6px;
+  color: var(--mla-ink-2);
+  line-height: 20px;
+}
+html[data-matter-native] [data-matter-standalone] > section label {
+  display: block;
+}
+/* What failed, for a bug report: a recessed well, as code is everywhere else. */
+html[data-matter-native] [data-matter-error-report] {
+  border: 0;
+  border-radius: 10px;
+  background: var(--mnp-well);
+  box-shadow: var(--mla-well-shadow);
+}
+html[data-matter-native] [data-matter-error-report] > * {
+  padding: 8px 12px 0;
+  border: 0;
+  background: none;
+}
+html[data-matter-native] [data-matter-error-report] > pre {
+  padding: 4px 12px 10px;
+}
+/* On a phone the page is the card: no frame inside the screen's own edges, and the actions span
+   the thumb's width. */
+@media (max-width: 639px) {
+  html[data-matter-native] [data-matter-standalone=""] {
+    padding-inline: 20px;
+  }
+  html[data-matter-native] [data-matter-standalone=""] > section {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  html[data-matter-native]
+    [data-matter-standalone=""]
+    > section
+    :is(form > :last-child, section > div.flex-wrap:not([data-matter-text-actions]))
+    > [data-slot="button"]:not([data-mk-button="link"]) {
+    height: 44px;
+    flex: 1 1 calc(50% - 4px);
+    border-radius: var(--mk-btn-r-lg);
+  }
+}
