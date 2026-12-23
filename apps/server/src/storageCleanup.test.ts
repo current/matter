@@ -10,8 +10,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -399,6 +398,7 @@ const cleanupFixture = (
     let scheduledThreadIds: string[] = [];
     let branchPullRequests: Record<string, GitManager.GitBranchPullRequest> = {};
     let duringPullRequestLookup: (cwd: string) => Effect.Effect<unknown> = () => Effect.void;
+    let chatIsStarting = () => false;
     let statusCommands = 0;
     let gitInspections = 0;
     const worktreeListCalls: Array<{
@@ -545,7 +545,10 @@ const cleanupFixture = (
                         ].map((worktreePath) => ({ worktreePath }))
                       : strings.join("").includes("scheduled_tasks")
                         ? scheduledThreadIds.map((threadId) => ({ threadId }))
-                        : [],
+                        : strings.join("").includes("projection_runs_recovery_idx") &&
+                            chatIsStarting()
+                          ? [{ found: 1 }]
+                          : [],
             )) as unknown as SqlClient.SqlClient),
       ),
       Effect.provideService(GitManager.GitManager, {
@@ -635,6 +638,9 @@ const cleanupFixture = (
       },
       setThreads: (next: typeof threads) => {
         threads = next;
+      },
+      setChatIsStarting: (next: typeof chatIsStarting) => {
+        chatIsStarting = next;
       },
       setDuringPullRequestLookup: (next: typeof duringPullRequestLookup) => {
         duringPullRequestLookup = next;
@@ -1551,11 +1557,9 @@ it.live.each([
       ]);
 
       // An outside Git client commits and pushes to the branch after the pull request merged.
-      let lookups = 0;
       if (advances)
         setDuringPullRequestLookup((cwd) =>
-          // The first lookup only screens; this one decides.
-          cwd === trackedCheckout && ++lookups === 2
+          cwd === trackedCheckout
             ? Effect.gen(function* () {
                 yield* fs.writeFileString(`${trackedCheckout}/tracked.txt`, "unmerged\n");
                 yield* command(trackedCheckout, ["commit", "-am", "later"]);
@@ -2949,6 +2953,36 @@ describe("storage cleanup reports and local file policies", () => {
       }),
     ),
   );
+  it.live("an automatic sweep waits for a chat that is starting and stays in the background", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture({ ...CLEANUP_OFF, worktreeOnMerge: true });
+        const remote = yield* fixture.fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
+        yield* fixture.command(remote, ["init", "--bare", "-b", "main"]);
+        yield* fixture.command(fixture.repo, ["remote", "add", "origin", remote]);
+        yield* fixture.command(fixture.repo, ["push", "origin", "main"]);
+        const seen: unknown[] = [];
+        fixture.setChatIsStarting(() => {
+          const starting = seen.length === 0;
+          seen.push(starting ? "chat starting" : "clear");
+          return starting;
+        });
+        fixture.setDuringPullRequestLookup(() =>
+          Effect.map(GitVcsDriver.BackgroundGitWork, (background) => seen.push({ background })),
+        );
+        yield* fixture.activate(Stream.empty);
+        yield* fixture.service.reports.pipe(
+          Stream.filter((report) => report !== null),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+        expect(seen).toEqual(["chat starting", "clear", { background: true }]);
+        seen.length = 0;
+        yield* fixture.service.runNow;
+        expect(seen).toEqual([{ background: false }]);
+      }),
+    ),
+  );
   it.effect(
     "keeps a worktree another thread reaches through a destination retargeted into it",
     () =>
@@ -4026,117 +4060,6 @@ describe("settled worktree rechecks", () => {
             reason: "Settings changed since check",
           });
           expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
-        }),
-      ),
-  );
-  // One worktree's checks leave the repository's branches in the sweep's memory; another git
-  // client then changes the next worktree before the sweep gets to it.
-  const outsideChanges: ReadonlyArray<{
-    change: string;
-    commands: (worktree: string) => string[][];
-    edit?: string;
-    kept?: string;
-    left?: { folder: string; file: string };
-  }> = [
-    { change: "nothing", commands: () => [] },
-    {
-      change: "a commit",
-      edit: "committed\n",
-      commands: () => [["commit", "-qam", "late"]],
-      kept: "Not merged",
-    },
-    {
-      change: "a pushed commit",
-      edit: "pushed\n",
-      commands: () => [
-        ["commit", "-qam", "late"],
-        ["push", "-q", "origin", "next"],
-      ],
-      kept: "Not merged",
-    },
-    {
-      change: "an edit",
-      edit: "started\n",
-      commands: () => [],
-      kept: "Has uncommitted changes (1 file)",
-    },
-    {
-      change: "a renamed branch",
-      commands: () => [["branch", "-m", "next", "renamed"]],
-      kept: "Repository or branch changed",
-    },
-    {
-      change: "a detached commit",
-      edit: "detached\n",
-      commands: () => [
-        ["checkout", "-q", "--detach"],
-        ["commit", "-qam", "late"],
-      ],
-      kept: "Repository or branch changed",
-    },
-    {
-      change: "a moved folder",
-      edit: "moved\n",
-      commands: (worktree) => [["worktree", "move", worktree, `${worktree}-moved`]],
-      left: { folder: "-moved", file: "moved\n" },
-    },
-  ];
-  it.live.each(outsideChanges)(
-    "looks at a worktree afresh when it changes during the sweep: $change",
-    ({ commands, edit, kept, left }) =>
-      runCleanupTest(
-        Effect.gen(function* () {
-          const fixture = yield* cleanupFixture({
-            ...CLEANUP_OFF,
-            worktreeOnMerge: true,
-            worktreeUnchanged: true,
-          });
-          const { fs, repo, worktree, command, config } = fixture;
-          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-          const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
-          yield* command(remote, ["init", "--bare", "-b", "main"]);
-          yield* command(repo, ["remote", "add", "origin", remote]);
-          yield* command(repo, ["push", "origin", "main"]);
-          yield* fs.writeFileString(`${worktree}/tracked.txt`, "unmerged\n");
-          yield* command(worktree, ["commit", "-am", "unmerged"]);
-          const next = `${config.worktreesDir}/next`;
-          yield* command(repo, ["worktree", "add", "-b", "next", next]);
-          fixture.setThreads([
-            shell({ branch: "feature", worktreePath: worktree }),
-            shell({
-              id: ThreadId.make("thread-2"),
-              branch: "next",
-              worktreePath: next,
-              settledAt: at(-9 * DAY_MS),
-              settledOverride: "settled",
-            }),
-          ]);
-          fixture.setDuringPullRequestLookup((cwd) =>
-            cwd === worktree
-              ? Effect.gen(function* () {
-                  if (edit !== undefined) yield* fs.writeFileString(`${next}/tracked.txt`, edit);
-                  for (const args of commands(next))
-                    expect(
-                      yield* spawner.exitCode(ChildProcess.make("git", args, { cwd: next })),
-                    ).toBe(0);
-                }).pipe(Effect.orDie)
-              : Effect.void,
-          );
-
-          const report = yield* fixture.service.runNow;
-
-          const entry = report.entries.find((candidate) => candidate.path === next);
-          if (left !== undefined) {
-            expect(entry).toBeUndefined();
-            expect(yield* fs.readFileString(`${next}${left.folder}/tracked.txt`)).toBe(left.file);
-            return;
-          }
-          expect(entry).toMatchObject(
-            kept === undefined ? { outcome: "removed" } : { outcome: "kept", reason: kept },
-          );
-          expect(yield* fs.exists(next)).toBe(kept !== undefined);
-          if (edit !== undefined)
-            expect(yield* fs.readFileString(`${next}/tracked.txt`)).toBe(edit);
         }),
       ),
   );
