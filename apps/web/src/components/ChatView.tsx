@@ -420,6 +420,8 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
+import { editInNewChatTurnCounts } from "./chat/editInNewChat.matter";
+import { isClaudeCloudThread } from "../lib/claudeCloudThread.matter";
 import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
 import { MatterWorkspaceControlsRoom } from "./chat/MatterWorkspaceControlsRoom.matter";
 import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
@@ -2071,7 +2073,14 @@ export default function ChatView(props: ChatViewProps) {
   // The revert dialog reads only checkpoints, which keep their identity through tool updates.
   const checkpoints = serverProjection?.checkpoints;
   const checkpointScopes = serverProjection?.checkpointScopes;
-  const availableRevertTurnCounts = deriveAvailableRevertTurnCounts(serverProjection);
+  const editsInNewChat =
+    canOperateThread &&
+    !roomHistory &&
+    activeThread !== undefined &&
+    isClaudeCloudThread(activeThread);
+  const availableRevertTurnCounts = editsInNewChat
+    ? editInNewChatTurnCounts(serverProjection)
+    : deriveAvailableRevertTurnCounts(serverProjection);
   const threadStartCheckpointAvailable = hasThreadStartCheckpoint(
     serverProjection,
     serverThreadHistory.hasMoreHistory,
@@ -3716,6 +3725,7 @@ export default function ChatView(props: ChatViewProps) {
       isSendBusy,
       isRevertingCheckpoint,
       supportsConversationRollback,
+      editsInNewChat,
       activeEnvironmentUnavailable,
       activeEnvironmentUnavailableLabel,
       promptRef,
@@ -4651,7 +4661,9 @@ export default function ChatView(props: ChatViewProps) {
                     subagentRequests={subagentRequests}
                     parentThreadLink={timelineOriginLink}
                     workflowOpening={workflowOpening}
-                    supportsConversationRollback={supportsConversationRollback}
+                    supportsConversationRollback={
+                      supportsConversationRollback || (editsInNewChat && canForkInView)
+                    }
                     threadStartCheckpointAvailable={threadStartCheckpointAvailable}
                     availableRevertTurnCounts={availableRevertTurnCounts}
                     onRevertToTurnCount={onRevertTimelineTurnStable}
