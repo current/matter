@@ -327,7 +327,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
           footer={gt`Applies the values above to every machine in scope.`}
         >
           <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
-            {gt`Auto-archive settings differ on ${{ machines: mismatches.map((mismatch) => mismatch.label).join(", ") }}.`}
+            {gt`Auto-settle settings differ on ${{ machines: mismatches.map((mismatch) => mismatch.label).join(", ") }}.`}
           </MNoteRow>
           <MRow
             title={gt`Apply Auto-Settle Settings`}

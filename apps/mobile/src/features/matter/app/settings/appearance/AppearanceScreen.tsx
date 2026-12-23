@@ -1,4 +1,3 @@
-import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useWindowDimensions, View } from "react-native";
 
@@ -11,12 +10,9 @@ import {
   CODE_FONT_SIZE_STEP,
   MAX_BASE_FONT_SIZE,
   MAX_CODE_FONT_SIZE,
-  MAX_TERMINAL_FONT_SIZE,
   MIN_BASE_FONT_SIZE,
   MIN_CODE_FONT_SIZE,
-  MIN_TERMINAL_FONT_SIZE,
   resolveMarkdownFontSizes,
-  TERMINAL_FONT_SIZE_STEP,
 } from "../../../../../lib/appearancePreferences";
 import type { MobileMonoFontId } from "../../../../../lib/fontFamilies";
 import {
@@ -25,10 +21,7 @@ import {
   type MobileThemeMode,
 } from "../../../../../lib/mobileTheme";
 import { useAppearancePreferences } from "../../../../settings/appearance/AppearancePreferencesProvider";
-import {
-  CodeAppearancePreview,
-  TerminalAppearancePreview,
-} from "../../../../settings/appearance/components/AppearancePreviews";
+import { CodeAppearancePreview } from "../../../../settings/appearance/components/AppearancePreviews";
 import {
   setSidebarButtonStyle,
   useSidebarButtonStyle,
@@ -45,7 +38,6 @@ import { InterfaceFontSection } from "./InterfaceFontSection";
 import { SentBubbleColorSection } from "./SentBubbleColorSection";
 import { StreamingTextSection } from "./StreamingTextSection";
 import { ThemeSwatch } from "./ThemeSwatch";
-import { useDevicePreferences } from "./useDevicePreferences";
 
 const THEME_NAMES: Readonly<Record<string, string | Msg>> = {
   grove: msg({ context: "color theme name" })`Grove`,
@@ -70,9 +62,7 @@ export function AppearanceScreen() {
       <TextSection />
       <InterfaceFontSection />
       <SentBubbleColorSection />
-      <TerminalSection />
       <CodeSection />
-      <ToolCallsSection />
       <StreamingTextSection />
     </MGroupedScreen>
   );
@@ -247,7 +237,7 @@ function TextSection() {
   return (
     <MSection
       header={gt({ context: "settings section for text size" })`Text`}
-      footer={gt`The monospace font sets code, diffs, and the terminal.`}
+      footer={gt`The monospace font sets code and diffs.`}
     >
       <TextPreview fontSize={appearance.baseFontSize} />
       <MSliderRow
@@ -277,39 +267,6 @@ function TextSection() {
         disabled={!isReady}
         onValueChange={setMathRenderingEnabled}
       />
-    </MSection>
-  );
-}
-
-function TerminalSection() {
-  const gt = useGT();
-  const { isReady, appearance, setTerminalFontSize } = useAppearancePreferences();
-  const custom = appearance.isTerminalFontSizeCustom;
-  return (
-    <MSection header={gt({ context: "settings section for the terminal" })`Terminal`}>
-      <TerminalAppearancePreview fontSize={appearance.terminalFontSize} />
-      <MSwitchRow
-        title={gt`Custom Font Size`}
-        value={custom}
-        disabled={!isReady}
-        onValueChange={(enabled) =>
-          setTerminalFontSize(enabled ? appearance.terminalFontSize : null)
-        }
-      />
-      {custom ? (
-        <MSliderRow
-          title={gt`Font Size`}
-          value={appearance.terminalFontSize}
-          min={MIN_TERMINAL_FONT_SIZE}
-          max={MAX_TERMINAL_FONT_SIZE}
-          step={TERMINAL_FONT_SIZE_STEP}
-          valueLabel={gt`${{ size: appearance.terminalFontSize.toFixed(1) }} pt`}
-          {...FONT_SIZE_SYMBOLS}
-          disabled={!isReady}
-          accessibilityLabel={gt`Terminal font size`}
-          onCommit={setTerminalFontSize}
-        />
-      ) : null}
     </MSection>
   );
 }
@@ -353,37 +310,6 @@ function CodeSection() {
         disabled={!isReady}
         onValueChange={setCodeWordBreak}
       />
-    </MSection>
-  );
-}
-
-function ToolCallsSection() {
-  const gt = useGT();
-  const { preferences, ready, save } = useDevicePreferences();
-  const selected = preferences === null ? null : (preferences.toolCallVisibility ?? "showAll");
-  const options: { readonly value: ToolCallVisibility; readonly label: string }[] = [
-    { value: "showAll", label: gt`Show All` },
-    { value: "hideSuccessful", label: gt`Hide Successful` },
-    { value: "hideAll", label: gt`Hide All` },
-    {
-      value: "zen",
-      label: gt({ context: "tool call visibility: only final answers" })`Final Answers Only`,
-    },
-  ];
-  return (
-    <MSection
-      header={gt`Tool Calls in Chat`}
-      footer={gt`Hide the commands, edits, and searches agents run. Hide Successful keeps failures. Final Answers Only also hides intermediate messages. Approvals, questions, and errors always show.`}
-    >
-      {options.map((option) => (
-        <MCheckRow
-          key={option.value}
-          title={option.label}
-          checked={selected === option.value}
-          disabled={!ready}
-          onPress={() => save({ toolCallVisibility: option.value })}
-        />
-      ))}
     </MSection>
   );
 }
