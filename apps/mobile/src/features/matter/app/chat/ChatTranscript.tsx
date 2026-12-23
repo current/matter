@@ -7,6 +7,7 @@ import { ACCESSIBILITY_FONT_SCALE, BOT_BUBBLE, BotGroupTailContext } from "./bot
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import {
   ChatScrollRefContext,
+  EndAnchor,
   NativeAnchorContext,
   CHAT_SCROLL_VIEW,
   MeasuredRow,
@@ -1366,6 +1367,7 @@ export function ChatTranscript({
                             </View>
                           </ChatSlideRow>
                         </ChatRowPage>
+                        <EndAnchor />
                         <View
                           ref={markerRef}
                           collapsable={false}

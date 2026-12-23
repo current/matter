@@ -57,7 +57,7 @@ export const NativeAnchorContext = createContext<{
   readonly place: SharedValue<NativeAnchorPlace>;
   /** Whether the list holds its end by now: `place` reaches it through React. */
   readonly holdsEnd: SharedValue<boolean>;
-  /** The end marker's index among the list's children. */
+  /** The index of `EndAnchor` among the list's children. */
   readonly end: number;
   /** The newest message, unless it steered the running turn: the lift carries it up from the composer. */
   readonly sent: string | null;
@@ -67,9 +67,20 @@ export const NativeAnchorContext = createContext<{
 const NATIVE_ANCHOR_LEAD = 4;
 
 /**
+ * The child UIKit holds while the chat rests at its end. A message about to rise joins behind the
+ * composer, so the commit that brings one replaces this view: React Native then moves nothing.
+ * Dropping the prop for that commit would leave it the old view's place to correct from later.
+ */
+export function EndAnchor() {
+  const sent = use(NativeAnchorContext)?.sent ?? null;
+  const [risen, setRisen] = useState(sent);
+  if (sent !== null && sent !== risen) setRisen(sent);
+  return <View key={risen} collapsable={false} style={{ height: 0 }} />;
+}
+
+/**
  * The scroll controller hears of a commit a frame after it shows, so a chat resting at its end
- * would hop by whatever the rows above it lost in that frame. A message about to rise joins behind
- * the composer, so nothing holds the end in the commit that brings it.
+ * would hop by whatever the rows above it lost in that frame.
  */
 function useNativeAnchor() {
   const anchor = use(NativeAnchorContext);
@@ -102,9 +113,7 @@ function useNativeAnchor() {
   useLayoutEffect(() => {
     holdsEnd?.set(atEnd);
   }, [holdsEnd, atEnd]);
-  if (!anchor) return undefined;
-  if (atEnd) return { minIndexForVisible: anchor.end };
-  return held.place === "first" ? { minIndexForVisible: 1 } : undefined;
+  return anchor ? { minIndexForVisible: atEnd ? anchor.end : 1 } : undefined;
 }
 
 // UIKit takes a tap on the chat's title for one on the status bar, and the top of the loaded history
@@ -230,6 +239,7 @@ export function useChatScroll(options: {
   const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
   const nativeAnchor = useSharedValue<NativeAnchorPlace>("first");
   const holdsEnd = useSharedValue(false);
+  const doubted = useSharedValue(false);
   const unread = useSharedValue<string | null>(null);
   const tick = useSharedValue(0);
   const resume = useSharedValue(0);
@@ -301,6 +311,21 @@ export function useChatScroll(options: {
         : undefined;
     const held = anchor.get();
     const old = held && box(held.key);
+    const moved = old && held && !input ? old.top - held.top : 0;
+    // A commit can measure rows at heights UIKit never shows, right again a frame later. A jump no
+    // spring explains, and UIKit's own anchor hasn't answered, is measured twice before it counts.
+    const doubtful =
+      anchored &&
+      before.mode !== "FOLLOW" &&
+      Math.abs(moved) >= 1 &&
+      end.shrinking.get() === 0 &&
+      Math.abs(end.scrollY.get() - before.top - moved) >= 1;
+    if (doubtful && !doubted.get()) {
+      doubted.set(true);
+      wake();
+      return;
+    }
+    doubted.set(false);
     const readingTarget = end.slide.readingTarget.get();
     if (readingTarget !== null) end.slide.readingTarget.set(null);
     const frame = {
