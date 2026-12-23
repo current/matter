@@ -32,7 +32,7 @@ import {
   readVoiceWorkspaceContext,
   watchVoiceWorkspace,
 } from "./mobileVoiceContext";
-import { SiriWaveMobile, type SiriWaveMobileMode } from "./SiriWaveMobile";
+import { VoiceWaveMobile, type VoiceWaveMobileMode } from "./VoiceWaveMobile";
 import { createVoiceAssistantApi } from "./voiceAssistantApi";
 import type { VoiceThreadScope, VoiceTurnEntry } from "./voiceContextLogic";
 import { VoiceModeSession, type VoicePhase } from "./voiceModeSession";
@@ -48,7 +48,7 @@ const BACKGROUND = "#05060A";
 
 const WAVE_HEIGHT = 220;
 
-const WAVE_MODE: Record<VoicePhase, SiriWaveMobileMode> = {
+const WAVE_MODE: Record<VoicePhase, VoiceWaveMobileMode> = {
   starting: "thinking",
   listening: "listening",
   hearing: "hearing",
@@ -77,7 +77,7 @@ function VoiceWave(props: {
       className="items-center justify-center"
       style={{ width: waveWidth, height: WAVE_HEIGHT + 40 }}
     >
-      <SiriWaveMobile
+      <VoiceWaveMobile
         level={props.level}
         active={props.phase !== "paused" && props.phase !== "muted"}
         mode={WAVE_MODE[props.phase]}

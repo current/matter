@@ -12,7 +12,7 @@ enum VoiceOrbStyle: String, CaseIterable, Sendable {
   case siriGlassDrop = "siri-glass-drop"
   case liveOrb = "live-orb"
   case edgeGlow = "edge-glow"
-  case siriWave = "siri-wave"
+  case wave = "siri-wave"
 
   init(id: String) { self = VoiceOrbStyle(rawValue: id) ?? .cloud }
 
@@ -21,7 +21,7 @@ enum VoiceOrbStyle: String, CaseIterable, Sendable {
     switch self {
     case .cloud, .glassMarble: 0.75
     case .liveOrb: 0.7
-    case .siriGlassDrop, .edgeGlow, .siriWave: nil
+    case .siriGlassDrop, .edgeGlow, .wave: nil
     }
   }
 }
@@ -80,7 +80,7 @@ func makeVoiceOrbVisual(_ style: VoiceOrbStyle, state: VoiceOrbState) -> any Voi
   case .siriGlassDrop: VoiceOrbSiriGlassDrop()
   case .liveOrb: VoiceOrbLive(state: state)
   case .edgeGlow: VoiceOrbEdgeGlow()
-  case .siriWave: VoiceOrbSiriWave()
+  case .wave: VoiceOrbWave()
   }
 }
 

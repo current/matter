@@ -8,7 +8,7 @@ import {
   ISLAND_SPRINGS,
   islandMotionCssVariables,
 } from "./islandMotion.ts";
-import { SIRI_FLUID_DOTS_FRAG, SIRI_WAVE_FRAG, SIRI_WAVE_VERT } from "./siriWaveShaders.ts";
+import { VOICE_WAVE_FRAG, VOICE_WAVE_VERT, voiceWaveRuntime } from "./voiceWave.ts";
 
 /**
  * The notch renderer: a self-contained data: URL document. The outline is Alcove's notch path,
@@ -17,11 +17,7 @@ import { SIRI_FLUID_DOTS_FRAG, SIRI_WAVE_FRAG, SIRI_WAVE_VERT } from "./siriWave
  * embedded by source.
  */
 export function buildIslandHtml(botFaces: readonly string[] = []): string {
-  const shadersJson = JSON.stringify({
-    vert: SIRI_WAVE_VERT,
-    wave: SIRI_WAVE_FRAG,
-    fluidDots: SIRI_FLUID_DOTS_FRAG,
-  });
+  const shadersJson = JSON.stringify([VOICE_WAVE_VERT, VOICE_WAVE_FRAG]);
   const glyphsJson = JSON.stringify({
     botFaces,
     marks: ISLAND_PROVIDER_GLYPHS,
@@ -67,7 +63,6 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   @media (prefers-reduced-motion: reduce) {
     :root { ${reducedMotionVars} }
     .swap-in, .content-in, .content-out, .tick, .v-grow, .v-swap { animation: none !important; }
-    .v-wave { transition: none; }
   }
   * { box-sizing: border-box; }
   html, body {
@@ -274,7 +269,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   #island:not(.mode-open):not(.mode-hud) .wing .phase svg { width: 16px; height: 16px; }
   #island:not(.mode-open):not(.mode-hud) .wing .phase svg.stack { width: 18px; height: 18px; stroke-width: 1.8; }
   .phase.input i { width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--amber); }
-  #wave { width: 56px; height: 24px; display: block; }
+  #wave { width: 64px; height: 24px; display: block; }
 
   /* Open panel */
   #panel { position: absolute; left: 0; right: 0; top: var(--bar-h, 32px); padding: 4px 12px 12px; }
@@ -468,7 +463,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .zone.is-over { background: rgba(255,255,255,0.12); border-style: solid; border-color: rgba(255,255,255,0.35); color: var(--fg); }
   .zone.is-disabled { opacity: 0.35; }
 
-  /* Voice Mode: the state label at the leading top, the Siri wave, captions or a state row, then
+  /* Voice Mode: the state label at the leading top, the wave, captions or a state row, then
      labelled actions with their keys on the trailing edge. Everything else is leading-aligned. */
   /* The notch stays black in both schemes (it joins the camera housing); a pill on a Mac without one follows the theme. */
   #island.voice-light {
@@ -491,10 +486,9 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .v-label .red { color: var(--red-ink); }
   .v-muted { width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--red-ink); }
   .v-muted svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .v-wave-slot { grid-column: 2; width: 56px; height: 24px; }
+  .v-wave-slot { grid-column: 2; width: 64px; height: 24px; }
   .mode-voice-open .v-wave-slot { grid-column: 1 / -1; width: auto; height: 40px; margin-top: 6px; }
-  .v-wave { display: block; width: 100%; height: 100%; transition: opacity 200ms ease-out; }
-  .v-wave.is-still { opacity: 0.4; }
+  .v-wave { display: block; width: 100%; height: 100%; }
   .v-body, .v-controls { grid-column: 1 / -1; min-width: 0; }
   .v-body:empty, .v-controls:empty { display: none; }
   .v-caps { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
@@ -593,7 +587,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
 <script>
 (() => {
   const M = (${islandModelRuntime.toString()})();
-  const SHADERS = ${shadersJson};
+  const WAVE = (${voiceWaveRuntime.toString()})(...${shadersJson});
   const GLYPHS = ${glyphsJson};
   const bridge = window.matterIsland;
   const root = document.documentElement;
@@ -759,119 +753,22 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return (snapshot && snapshot.threads.find((thread) => thread.key === key)) || null;
   }
 
-  // ---- Siri wave (mounted only while listening or in a Voice Mode session) ----
-  let gl = null, progs = null, glBuf = null, waveCanvas = null, waveRaf = 0, waveStart = 0, waveTime = 0, waveTimer = 0;
-  let waveStillKey = "";
-
-  function compile(fragSrc) {
-    const make = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
-    const prog = gl.createProgram();
-    const vs = make(gl.VERTEX_SHADER, SHADERS.vert);
-    const fs = make(gl.FRAGMENT_SHADER, fragSrc);
-    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-    gl.deleteShader(vs); gl.deleteShader(fs);
-    return { prog, aPos: gl.getAttribLocation(prog, "aPos"), uRes: gl.getUniformLocation(prog, "iResolution"), uTime: gl.getUniformLocation(prog, "iTime") };
-  }
-
-  function stopWaveLoop() {
-    if (waveRaf) cancelAnimationFrame(waveRaf);
-    clearTimeout(waveTimer);
-    waveRaf = 0;
-    waveTimer = 0;
-  }
-
-  function destroyWave() {
-    stopWaveLoop();
-    waveStillKey = "";
-    if (gl) {
-      try {
-        if (progs) { gl.deleteProgram(progs.wave.prog); gl.deleteProgram(progs.fluidDots.prog); }
-        if (glBuf) gl.deleteBuffer(glBuf);
-        const lose = gl.getExtension("WEBGL_lose_context");
-        if (lose) lose.loseContext();
-      } catch {}
-    }
-    gl = null; progs = null; glBuf = null; waveCanvas = null;
-  }
-
-  // What the wave draws and whether it moves. A Voice Mode session moves it only while someone talks.
-  function waveVisual() {
-    const view = voiceHold ? voiceHold.session.view : null;
-    if(view?.origin==="global")return {variant:"wave",level:view.level,live:M.voiceWaveLive(view,reducedMotion.matches),still:!view.level};
-    if (view) {
-      const live = view.state === "speaking" || ((view.state === "listening" || view.state === "user-speaking") && !view.muted);
-      const level = view.state === "speaking" ? Math.max(0.18, view.level || 0)
-        : view.state === "user-speaking" && !view.muted ? Math.max(0.12, view.level || 0)
-        : live ? 0.12 : 0;
-      return { variant: "wave", level, live: M.voiceWaveLive(view, reducedMotion.matches), still: !live };
-    }
-    const voice = snapshot ? snapshot.voice : null;
-    const a = snapshot ? snapshot.assistant : null;
-    const live = !reducedMotion.matches;
-    if (a && (a.phase === "speaking" || a.speaking)) return { variant: "wave", level: Math.max(0.18, a.outputLevel || 0), live, still: false };
-    if (a && (a.phase === "thinking" || a.phase === "acting" || a.phase === "transcribing")) return { variant: "fluidDots", level: 0.4, live, still: false };
-    if (voice && (voice.phase === "preparing" || voice.phase === "transcribing")) return { variant: "fluidDots", level: 0.2, live, still: false };
-    return { variant: "wave", level: Math.max(voice ? voice.level : 0, a ? 0.12 : 0), live, still: false };
-  }
-
-  function drawWave(visual, time) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round((waveCanvas.clientWidth || 56) * dpr));
-    const h = Math.max(1, Math.round((waveCanvas.clientHeight || 24) * dpr));
-    if (waveCanvas.width !== w || waveCanvas.height !== h) { waveCanvas.width = w; waveCanvas.height = h; }
-    gl.viewport(0, 0, w, h);
-    const p = visual.variant === "fluidDots" ? progs.fluidDots : progs.wave;
-    gl.useProgram(p.prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, glBuf);
-    gl.enableVertexAttribArray(p.aPos);
-    gl.vertexAttribPointer(p.aPos, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(p.uRes, w, h);
-    gl.uniform1f(p.uTime, time);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const scale = reducedMotion.matches ? 0.8 : 0.55 + 0.9 * Math.min(1, visual.level);
-    waveCanvas.style.transform = "scaleY(" + scale.toFixed(3) + ")";
-    waveCanvas.classList.toggle("is-still", visual.still);
-  }
+  // ---- Voice wave (mounted only while listening or in a Voice Mode session) ----
+  let waveCanvas = null, wavePlayer = null;
 
   function mountWave() {
     const canvas = document.querySelector("canvas[data-wave]");
-    if (!canvas) { destroyWave(); return; }
-    if (canvas !== waveCanvas) {
-      destroyWave();
-      waveCanvas = canvas;
-      gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true });
-      if (!gl) return;
-      progs = { wave: compile(SHADERS.wave), fluidDots: compile(SHADERS.fluidDots) };
-      glBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, glBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      waveStart = performance.now();
-      waveTime = 1.2;
+    if (canvas === waveCanvas) { if (wavePlayer) wavePlayer.wake(); return; }
+    if (wavePlayer) {
+      wavePlayer.dispose();
+      const lose = waveCanvas.getContext("webgl").getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
     }
-    if (!gl) return;
-    const visual = waveVisual();
-    if (visual.live) {
-      waveStillKey = "";
-      if (waveRaf || waveTimer) return;
-      const frame = (now) => {
-        waveRaf = 0;
-        if (!gl || !waveCanvas || !waveCanvas.isConnected) { destroyWave(); return; }
-        const next = waveVisual();
-        if (!next.live) { mountWave(); return; }
-        waveTime = (now - waveStart) / 1000;
-        drawWave(next, waveTime);
-        // ~30 fps, waking once per drawn frame rather than on every display refresh.
-        waveTimer = setTimeout(() => { waveTimer = 0; waveRaf = requestAnimationFrame(frame); }, 34);
-      };
-      waveRaf = requestAnimationFrame(frame);
-      return;
-    }
-    // At rest: one frame, held where the motion stopped, redrawn only when its size or look changes.
-    stopWaveLoop();
-    const key = [visual.variant, visual.still, reducedMotion.matches ? 0 : visual.level.toFixed(2), waveCanvas.clientWidth, waveCanvas.clientHeight].join(":");
-    if (key === waveStillKey) return;
-    waveStillKey = key;
-    drawWave(visual, waveTime);
+    waveCanvas = canvas;
+    wavePlayer = canvas && WAVE.play(canvas, () => ({
+      ...M.voiceWave(snapshot, voiceHold ? voiceHold.session.view : null, reducedMotion.matches),
+      dark: !island.classList.contains("voice-light"),
+    }));
   }
 
   // ---- Live text & shimmer ----

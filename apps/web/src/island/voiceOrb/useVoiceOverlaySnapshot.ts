@@ -369,6 +369,7 @@ export function useVoiceOverlaySnapshot(): {
       orbStyle,
       orbState,
       paused: presence === "paused",
+      connecting: presence === "starting",
       level: view.level,
       label,
       threadTitle: state.scopedThread?.title ?? null,

@@ -1,14 +1,24 @@
 import { memo, type ReactNode } from "react";
-import { SiriWaveVisual } from "../../island/SiriWave";
+import { VoiceWave } from "../../island/VoiceWave";
 import { cn } from "~/lib/utils";
 
-export const VoiceWaveform = memo(function VoiceWaveform(props: { level: number }) {
+export const VoiceWaveform = memo(function VoiceWaveform(props: {
+  level: number;
+  /** Matter reads aloud, rather than hears you. */
+  speaking?: boolean;
+  width?: number;
+}) {
   return (
     <div
       aria-hidden
       className="flex h-6 min-w-0 flex-1 items-center justify-center overflow-hidden"
     >
-      <SiriWaveVisual state="listening" level={props.level} width={76} height={24} />
+      <VoiceWave
+        state={props.speaking ? "speaking" : "listening"}
+        level={props.level}
+        width={props.width ?? 76}
+        height={24}
+      />
     </div>
   );
 });

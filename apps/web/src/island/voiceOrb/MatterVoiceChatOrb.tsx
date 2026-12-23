@@ -7,7 +7,6 @@ import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { ComposerBanner } from "~/components/chat/ComposerBanner";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
@@ -139,7 +138,7 @@ export function MatterVoiceChatOrb(props: {
 }
 
 const ORB_SIZE = 84;
-const DOCKED_ORB_SIZE = 28;
+const DOCKED_ORB_SIZE = 24;
 
 /**
  * True while chat content runs into the room `root` (the orb) stands in: the chat is scrolled
@@ -242,11 +241,9 @@ function VoiceChatOrb(props: {
   const presenceLabel = useVoicePresenceLabel(presence, stateLabel);
   const label = useVoiceRelayLabel(view, presenceLabel);
   useVoiceTabTitle(props.leaving ? null : label);
-  // The orb says most states by itself; these need words. Under Reduce Motion, or docked small,
-  // every one does.
+  // The orb says most states by itself; these need words. Under Reduce Motion every one does.
   // A bot's Talk always says whose turn it is (Listening, Speaking): its answers take a while.
-  const showLabel =
-    state.speaking ||
+  const needsWords =
     reducedMotion ||
     voiceThreadRelay(state.sessionOpen ? scoped : null) !== null ||
     label !== presenceLabel ||
@@ -268,7 +265,7 @@ function VoiceChatOrb(props: {
   const leaving = props.leaving;
   const [root, setRoot] = useState<HTMLElement | null>(null);
   // Scrolled away from the chat's end, the orb steps out of the turns' way: it docks, small, into
-  // its line, as a tab on the composer's top edge. Its room stays, so nothing you read moves.
+  // a capsule that stands where Jump to latest does. Its room stays, so nothing you read moves.
   const docked = useChatRunsUnderOrb(props.inFlow && !leaving ? root : null);
   // The orb and its line's button are drawn anew as they dock and undock. Whichever held the
   // keyboard focus keeps it; the orb takes it from Scroll to end, which goes away.
@@ -320,6 +317,7 @@ function VoiceChatOrb(props: {
           state={voiceOrbState(view)}
           level={view.level}
           still={leaving || presence === "paused"}
+          connecting={presence === "starting"}
           size={size}
         />
       </span>
@@ -336,7 +334,7 @@ function VoiceChatOrb(props: {
           className={cn(
             "pointer-events-auto min-h-7 py-0.5",
             docked
-              ? "min-w-0"
+              ? "min-w-0 ps-1"
               : "max-w-[min(30rem,calc(100%-2rem))] rounded-2xl border border-border bg-popover ps-3 shadow-sm",
             !docked && (exception.action ? "pe-0.5" : "pe-3"),
           )}
@@ -348,8 +346,8 @@ function VoiceChatOrb(props: {
         aria-live="polite"
         className={cn(
           "text-center text-xs text-muted-foreground",
-          docked && "pe-2",
-          ((!showLabel && !docked) || exception) && "sr-only",
+          docked && "ps-1",
+          (exception || !(needsWords || (state.speaking && !docked))) && "sr-only",
         )}
       >
         {leaving ? null : state.speaking ? gt({ context: "Voice Mode status" })`Speaking` : label}
@@ -364,7 +362,7 @@ function VoiceChatOrb(props: {
             const scroller = canvas?.querySelector(".messages-timeline-scroll");
             if (scroller) chatScrollViewAt(scroller)?.latest();
           }}
-          className="pointer-events-auto -me-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="pointer-events-auto flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <ChevronDownIcon className="size-3.5" aria-hidden />
         </button>
@@ -400,25 +398,13 @@ function VoiceChatOrb(props: {
           data-voice-orb-line
           className={cn(
             "relative flex h-11 w-full shrink-0 justify-center gap-2",
-            // Docked, the tab stands on a strip of the page's own colour, faded in from above: the
-            // timeline ends over the tab, so no line of a turn runs beside or under it, and
-            // nothing hidden there takes a click.
-            docked
-              ? "pointer-events-auto items-end bg-background before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-b before:from-transparent before:to-background"
-              : "items-center",
+            docked ? "items-end pb-1.5" : "items-center",
           )}
         >
           {docked ? (
-            // Docked, the line is part of the composer, a tab tucked under its top edge like Stash,
-            // rather than something floating over the chat.
-            <ComposerBanner.Root
-              width="content"
-              density="comfortable"
-              variant={exception && exception.tone !== "neutral" ? "warning" : "default"}
-              className="pointer-events-auto max-w-[min(32rem,100%)] translate-y-[calc(1rem+1px)]"
-            >
-              <div className="flex min-w-0 items-center gap-2 pe-0.5">{line}</div>
-            </ComposerBanner.Root>
+            <div data-voice-capsule className="pointer-events-auto flex min-w-0 items-center gap-1">
+              {line}
+            </div>
           ) : (
             line
           )}
