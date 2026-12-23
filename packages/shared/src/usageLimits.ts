@@ -339,6 +339,13 @@ export function providersWithLimits(
   );
 }
 
+/** Providers with a limit of their own. A cloud instance spends its Claude account's limits. */
+export function accountsWithLimits(providers: readonly ServerProvider[]) {
+  return providersWithLimits(providers).filter(
+    (provider) => provider.driver !== CLAUDE_CLOUD_DRIVER_KIND,
+  );
+}
+
 export type LimitPresentations = ReadonlyMap<
   EnvironmentId,
   {
@@ -365,7 +372,7 @@ export function collectExternalUsageLinks(
     }
   >();
   for (const presentation of presentations.values()) {
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       const external = provider.usageLimits?.externalUsage;
       if (external && provider.auth.status === "authenticated") {
         const account = accountLabel(
@@ -603,7 +610,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   const resolveKey = limitAccountKeyResolver(presentations);
   for (const [environmentId, presentation] of presentations) {
     const label = presentation.entry.target.label;
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
       merge(nativeRowKey(resolveKey, environmentId, provider), {
         key: `${environmentId}:${provider.instanceId}`,
@@ -666,7 +673,7 @@ export function unshownFailedHubAccounts(
   const resolveKey = limitAccountKeyResolver(presentations);
   const shownRows = new Set<string>();
   for (const [environmentId, presentation] of presentations) {
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (provider.usageLimits && limitsNotice(provider.usageLimits) === null) {
         shownRows.add(nativeRowKey(resolveKey, environmentId, provider));
       }

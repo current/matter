@@ -7,7 +7,7 @@ import {
   type LimitAccount,
   type LimitPool,
   type LimitPresentations,
-  providersWithLimits,
+  accountsWithLimits,
   remainingPercent,
   unshownFailedHubAccounts,
 } from "@t3tools/shared/usageLimits";
@@ -112,7 +112,7 @@ function collectNotices(presentations: LimitPresentations, resolve: MessageResol
   const failedAccounts = unshownFailedHubAccounts(presentations);
   for (const [environmentId, presentation] of presentations) {
     const machine = multiMachine ? presentation.entry.target.label : null;
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       const limits = provider.usageLimits;
       // A bare unsupported means the account has no limits; an external usage link shows its message.
       if (
