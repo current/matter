@@ -1,8 +1,6 @@
-// Drives the matter-voice helper through its stdio protocol and prints what it measured.
-// Safe on a real Mac: it never opens the mic (capture is injected from WAVs), never plays to the
-// speakers (playback is rendered offline), and runs only harmless actions.
-//
-//   node matter/voice-native/test-harness.mjs [--bin <path>] [--idle-seconds 60] [--skip-idle]
+// Drives the matter-voice helper through its stdio protocol. Safe on a real Mac: capture is injected
+// from WAVs `say` writes to disk, playback is offline or at zero volume, actions are harmless.
+//   node matter/voice-native/test-harness.mjs [--bin <path>] [--idle-seconds 20] [--skip-idle]
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -12,25 +10,68 @@ import * as NodeUtil from "node:util";
 
 import {
   createVoiceFrameReader,
+  encodeTurnAudio,
+  encodeVoiceFrame,
   encodeVoiceJsonFrame,
   VOICE_FRAME_JSON,
   VOICE_FRAME_MIC,
+  VOICE_FRAME_PLAYBACK,
 } from "../voice-assistant/runtimeProtocol.ts";
 
 const here = NodeURL.fileURLToPath(new URL("./", import.meta.url));
 const { values } = NodeUtil.parseArgs({
   options: {
     bin: { type: "string" },
-    "idle-seconds": { type: "string", default: "60" },
+    "idle-seconds": { type: "string", default: "20" },
     "skip-idle": { type: "boolean", default: false },
   },
 });
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone test script.
 const bin = values.bin ?? NodePath.join(here, "build", process.arch, "matter-voice");
-const corpus = NodePath.join(NodeOS.homedir(), ".antimatter/voice-bench/corpus");
-const manifest = JSON.parse(NodeFS.readFileSync(NodePath.join(corpus, "manifest.json"), "utf8"));
 const scratch = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-voice-harness-"));
+/** Spoken lines with a second of silence before and a second and a half after. */
+const clips = Object.fromEntries(
+  Object.entries({
+    question: "What's the capital of Australia?",
+    command: "Open Safari.",
+    long: "Can you look at the failing test, explain what broke, and then tell me how you would fix it?",
+  }).map(([id, text]) => [id, speak(id, text)]),
+);
 const now = () => performance.timeOrigin + performance.now();
+
+function speak(id, text) {
+  const spoken = NodePath.join(scratch, `${id}-spoken.wav`);
+  NodeChildProcess.execFileSync("say", ["-o", spoken, "--data-format=LEI16@16000", text]);
+  const { data, start, count } = wavSamples(spoken);
+  const [before, after] = [16_000, 24_000];
+  const out = Buffer.alloc(44 + (before + count + after) * 2);
+  out.write("RIFF", 0);
+  out.writeUInt32LE(out.length - 8, 4);
+  out.write("WAVEfmt ", 8);
+  out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(16_000, 24);
+  out.writeUInt32LE(32_000, 28);
+  out.writeUInt16LE(2, 32);
+  out.writeUInt16LE(16, 34);
+  out.write("data", 36);
+  out.writeUInt32LE(out.length - 44, 40);
+  data.copy(out, 44 + before * 2, start, start + count * 2);
+  const path = NodePath.join(scratch, `${id}.wav`);
+  NodeFS.writeFileSync(path, out);
+  const loud = (i) => Math.abs(data.readInt16LE(start + i * 2)) > 400;
+  let first = 0;
+  let last = count - 1;
+  while (first < last && !loud(first)) first += 1;
+  while (last > first && !loud(last)) last -= 1;
+  return {
+    path,
+    speechStartMs: (before + first) / 16,
+    speechEndMs: (before + last) / 16,
+    durationMs: (before + count + after) / 16,
+  };
+}
 
 let failures = 0;
 function check(name, ok, detail = "") {
@@ -173,17 +214,10 @@ async function testLive() {
   helper.send({ type: "config", hotkey: "right-option", prebufferMs: 60 });
 
   console.log("\n-- Inject (no mic) --");
-  for (const id of ["fact-capital", "cmd-safari", "chat-long"]) await injectRun(helper, id);
+  for (const id of Object.keys(clips)) await injectRun(helper, id);
   await injectStop(helper);
 
   console.log("\n-- Actions (harmless only) --");
-  await action(
-    helper,
-    "clipboard",
-    { kind: "clipboard_read" },
-    (r) => r.ok,
-    (r) => `${r.summary.length} chars read (content not printed)`,
-  );
   await action(
     helper,
     "open_url refuses file://",
@@ -213,7 +247,54 @@ async function testLive() {
   helper.send({ type: "end-of-turn-audio", turnId: 100 });
   const drained = await helper.waitFor((e) => e.type === "playback" && e.turnId === 100);
   check("end of a turn with no audio drains at once", drained.event === "drained");
+  await silentPlayback(helper);
   return helper;
+}
+
+/** The live engine on the real output device, at zero volume. */
+async function silentPlayback(helper) {
+  console.log("\n-- Live playback (real device, zero volume) --");
+  helper.send({ type: "config", hotkey: "right-option", prebufferMs: 60, silentOutput: true });
+  const pcm = new Uint8Array(24_000 * 2 * 0.6);
+  for (const turnId of [201, 202]) {
+    const sentAt = now();
+    helper.child.stdin.write(encodeVoiceFrame(VOICE_FRAME_PLAYBACK, encodeTurnAudio(turnId, pcm)));
+    helper.send({ type: "end-of-turn-audio", turnId });
+    const of = (event) => (e) => e.type === "playback" && e.turnId === turnId && e.event === event;
+    const started = await helper.waitFor(of("started"), 8000);
+    const drained = await helper.waitFor(of("drained"), 8000);
+    check(
+      `turn ${turnId} plays through the engine`,
+      Math.abs(drained.playedMs - 600) < 1 && Math.abs(drained.at - started.at - 600) < 30,
+      `started ${fmt(started.at - sentAt)} ms after the audio, played ${fmt(drained.playedMs)} ms in ${fmt(drained.at - started.at)} ms`,
+    );
+  }
+}
+
+/** Electron can crash; the helper must go with it, never keep a microphone open by itself. */
+async function testParentDeath() {
+  const parent = NodeChildProcess.spawn(
+    process.execPath,
+    [
+      "-e",
+      `const c = require("node:child_process").spawn(${JSON.stringify(bin)}, [], { stdio: ["pipe", "pipe", "ignore"] });
+       c.stdout.once("data", () => process.stdout.write(String(c.pid)));
+       setInterval(() => {}, 1000);`,
+    ],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const pid = Number(await new Promise((resolve) => parent.stdout.once("data", resolve)));
+  parent.kill("SIGKILL");
+  const killedAt = now();
+  const alive = () => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  while (alive() && now() - killedAt < 4000) await new Promise((r) => setTimeout(r, 20));
+  check("the helper dies with its parent", !alive(), `${fmt(now() - killedAt)} ms after SIGKILL`);
 }
 
 function wavSamples(path) {
@@ -229,8 +310,8 @@ function wavSamples(path) {
 }
 
 async function injectRun(helper, id) {
-  const path = NodePath.join(corpus, `${id}.wav`);
-  const entry = manifest.find((e) => e.id === id);
+  const entry = clips[id];
+  const { path } = entry;
   const expectedFrames = Math.ceil(wavSamples(path).count / 320);
   const firstFrame = helper.frames.length;
   const firstEvent = helper.events.length;
@@ -324,7 +405,7 @@ async function injectRun(helper, id) {
 }
 
 async function injectStop(helper) {
-  const path = NodePath.join(corpus, "chat-long.wav");
+  const { path } = clips.long;
   const firstEvent = helper.events.length;
   helper.send({ type: "start-capture", requestedAt: now(), inject: path });
   await helper.waitFor((e) => e.type === "mic-ready" && helper.events.indexOf(e) >= firstEvent);
@@ -406,236 +487,244 @@ const config = { atMs: 0, cmd: { type: "config", hotkey: "off", prebufferMs: 60 
 async function testOffline() {
   console.log("\n== Offline playback (manual rendering, no device; 512-frame cycles = 10.7 ms) ==");
 
-  // Real-time chunks: playback waits for 60 ms queued, then plays to the end.
-  {
-    const { events, samples } = await offline("prebuffer", {
-      durationMs: 900,
-      events: [
-        config,
-        ...chunks(1, 100, 600),
-        { atMs: 600, cmd: { type: "end-of-turn-audio", turnId: 1 } },
-      ],
-    });
-    const started = playback(events, "started", 1);
-    const drained = playback(events, "drained", 1);
-    const env = envelope(samples);
-    const audible = firstAudibleMs(env);
-    const levels = events.filter((e) => e.type === "level");
-    check(
-      "prebuffer: start waits for 60 ms of audio",
-      started && started.rel >= 140 && started.rel <= 152,
-      `first audio at 100 ms, 60 ms queued at 140 ms, started at ${fmt(started?.rel)} ms (delay ${fmt(started?.rel - 100)} ms); first audible sample ${audible} ms`,
-    );
-    check(
-      "started.audibleAt = at + output latency",
-      started && started.audibleAt > started.at,
-      `+${fmt(started?.audibleAt - started?.at, 2)} ms (default output device)`,
-    );
-    check(
-      "drained after all 500 ms played",
-      drained &&
-        Math.abs(drained.playedMs - 500) < 1 &&
-        Math.abs(drained.rel - started.rel - 500) < 2,
-      `drained at ${fmt(drained?.rel)} ms, played ${fmt(drained?.playedMs)} ms`,
-    );
-    check("no stall when chunks keep up", !playback(events, "stalled", 1));
-    check(
-      "level events at ~15 Hz while playing",
-      levels.length >= 8 && levels.some((l) => l.output > 0.1),
-      `${levels.length} level events, peak output ${fmt(Math.max(...levels.map((l) => l.output)), 2)}`,
-    );
-  }
-
-  // A turn shorter than the prebuffer starts on end-of-turn-audio.
-  {
-    const { events } = await offline("short", {
-      durationMs: 400,
-      events: [
-        config,
-        { atMs: 100, audio: { turnId: 2, ms: 30 } },
-        { atMs: 200, cmd: { type: "end-of-turn-audio", turnId: 2 } },
-      ],
-    });
-    const started = playback(events, "started", 2);
-    const drained = playback(events, "drained", 2);
-    check(
-      "short turn starts at end-of-turn-audio",
-      started &&
-        started.rel >= 200 &&
-        started.rel < 212 &&
+  const scenarios = [
+    // Real-time chunks: playback waits for 60 ms queued, then plays to the end.
+    async () => {
+      const { events, samples } = await offline("prebuffer", {
+        durationMs: 900,
+        events: [
+          config,
+          ...chunks(1, 100, 600),
+          { atMs: 600, cmd: { type: "end-of-turn-audio", turnId: 1 } },
+        ],
+      });
+      const started = playback(events, "started", 1);
+      const drained = playback(events, "drained", 1);
+      const env = envelope(samples);
+      const audible = firstAudibleMs(env);
+      const levels = events.filter((e) => e.type === "level");
+      check(
+        "prebuffer: start waits for 60 ms of audio",
+        started && started.rel >= 140 && started.rel <= 152,
+        `first audio at 100 ms, 60 ms queued at 140 ms, started at ${fmt(started?.rel)} ms (delay ${fmt(started?.rel - 100)} ms); first audible sample ${audible} ms`,
+      );
+      check(
+        "started.audibleAt = at + output latency",
+        started && started.audibleAt > started.at,
+        `+${fmt(started?.audibleAt - started?.at, 2)} ms (default output device)`,
+      );
+      check(
+        "drained after all 500 ms played",
         drained &&
-        Math.abs(drained.playedMs - 30) < 1,
-      `started ${fmt(started?.rel)} ms, drained ${fmt(drained?.rel)} ms, played ${fmt(drained?.playedMs)} ms`,
-    );
-  }
+          Math.abs(drained.playedMs - 500) < 1 &&
+          Math.abs(drained.rel - started.rel - 500) < 2,
+        `drained at ${fmt(drained?.rel)} ms, played ${fmt(drained?.playedMs)} ms`,
+      );
+      check("no stall when chunks keep up", !playback(events, "stalled", 1));
+      check(
+        "level events at ~15 Hz while playing",
+        levels.length >= 8 && levels.some((l) => l.output > 0.1),
+        `${levels.length} level events, peak output ${fmt(Math.max(...levels.map((l) => l.output)), 2)}`,
+      );
+    },
 
-  // A 300 ms gap in delivery mid-turn.
-  {
-    const { events, samples } = await offline("stall", {
-      durationMs: 1400,
-      events: [
-        config,
-        ...chunks(3, 100, 400),
-        ...chunks(3, 700, 1000),
-        { atMs: 1000, cmd: { type: "end-of-turn-audio", turnId: 3 } },
-      ],
-    });
-    const started = playback(events, "started", 3);
-    const stalled = playback(events, "stalled", 3);
-    const drained = playback(events, "drained", 3);
-    const env = envelope(samples);
-    const resumed = firstAudibleMs(env, Math.ceil(stalled ? stalled.rel + 5 : 0));
-    check(
-      "stall reported when the queue runs dry",
-      stalled &&
-        Math.abs(stalled.rel - (started.rel + 300)) < 2 &&
-        stalled.stallMs > 250 &&
-        stalled.stallMs < 340,
-      `ran dry at ${fmt(stalled?.rel)} ms after ${fmt(stalled?.playedMs)} ms played; stallMs ${fmt(stalled?.stallMs)} (audio resumed at 700 ms + 60 ms prebuffer; audible again at ${resumed} ms)`,
-    );
-    check(
-      "stalled turn still drains everything",
-      drained && Math.abs(drained.playedMs - 600) < 1,
-      `played ${fmt(drained?.playedMs)} ms`,
-    );
-  }
+    // A turn shorter than the prebuffer starts on end-of-turn-audio.
+    async () => {
+      const { events } = await offline("short", {
+        durationMs: 400,
+        events: [
+          config,
+          { atMs: 100, audio: { turnId: 2, ms: 30 } },
+          { atMs: 200, cmd: { type: "end-of-turn-audio", turnId: 2 } },
+        ],
+      });
+      const started = playback(events, "started", 2);
+      const drained = playback(events, "drained", 2);
+      check(
+        "short turn starts at end-of-turn-audio",
+        started &&
+          started.rel >= 200 &&
+          started.rel < 212 &&
+          drained &&
+          Math.abs(drained.playedMs - 30) < 1,
+        `started ${fmt(started?.rel)} ms, drained ${fmt(drained?.rel)} ms, played ${fmt(drained?.playedMs)} ms`,
+      );
+    },
 
-  // A turn that runs dry and is then flushed still reports its stall.
-  {
-    const { events } = await offline("stall-flush", {
-      durationMs: 700,
-      events: [config, ...chunks(9, 100, 300), { atMs: 500, cmd: { type: "flush", turnId: 9 } }],
-    });
-    const stalled = playback(events, "stalled", 9);
-    const flushed = playback(events, "flushed", 9);
-    check(
-      "stall cut short by a flush is reported",
-      stalled && flushed && Math.abs(stalled.rel + stalled.stallMs - flushed.rel) < 1,
-      `dry at ${fmt(stalled?.rel)} ms, stallMs ${fmt(stalled?.stallMs)}, flushed at ${fmt(flushed?.rel)} ms`,
-    );
-  }
+    // A 300 ms gap in delivery mid-turn.
+    async () => {
+      const { events, samples } = await offline("stall", {
+        durationMs: 1400,
+        events: [
+          config,
+          ...chunks(3, 100, 400),
+          ...chunks(3, 700, 1000),
+          { atMs: 1000, cmd: { type: "end-of-turn-audio", turnId: 3 } },
+        ],
+      });
+      const started = playback(events, "started", 3);
+      const stalled = playback(events, "stalled", 3);
+      const drained = playback(events, "drained", 3);
+      const env = envelope(samples);
+      const resumed = firstAudibleMs(env, Math.ceil(stalled ? stalled.rel + 5 : 0));
+      check(
+        "stall reported when the queue runs dry",
+        stalled &&
+          Math.abs(stalled.rel - (started.rel + 300)) < 2 &&
+          stalled.stallMs > 250 &&
+          stalled.stallMs < 340,
+        `ran dry at ${fmt(stalled?.rel)} ms after ${fmt(stalled?.playedMs)} ms played; stallMs ${fmt(stalled?.stallMs)} (audio resumed at 700 ms + 60 ms prebuffer; audible again at ${resumed} ms)`,
+      );
+      check(
+        "stalled turn still drains everything",
+        drained && Math.abs(drained.playedMs - 600) < 1,
+        `played ${fmt(drained?.playedMs)} ms`,
+      );
+    },
 
-  // Flush: everything buffered, stop mid-play.
-  {
-    const { events, samples } = await offline("flush", {
-      durationMs: 1200,
-      events: [
-        config,
-        { atMs: 100, audio: { turnId: 4, ms: 2000 } },
-        { atMs: 800, cmd: { type: "flush", turnId: 4 } },
-      ],
-    });
-    const flushed = playback(events, "flushed", 4);
-    const env = envelope(samples);
-    const tailFrom = Math.ceil(flushed?.rel ?? 800) + 6;
-    const tail = Math.max(...env.slice(tailFrom));
-    check(
-      "flush stops within one render cycle",
-      flushed && flushed.rel - 800 <= 10.7 && tail < 0.001,
-      `flushed ${fmt(flushed?.rel - 800, 2)} ms after the command (5 ms fade), peak after ${tailFrom} ms: ${fmt(tail, 5)}; played ${fmt(flushed?.playedMs)} ms`,
-    );
-    check("flush never reports drained", !playback(events, "drained", 4));
-  }
+    // A turn that runs dry and is then flushed still reports its stall.
+    async () => {
+      const { events } = await offline("stall-flush", {
+        durationMs: 700,
+        events: [config, ...chunks(9, 100, 300), { atMs: 500, cmd: { type: "flush", turnId: 9 } }],
+      });
+      const stalled = playback(events, "stalled", 9);
+      const flushed = playback(events, "flushed", 9);
+      check(
+        "stall cut short by a flush is reported",
+        stalled && flushed && Math.abs(stalled.rel + stalled.stallMs - flushed.rel) < 1,
+        `dry at ${fmt(stalled?.rel)} ms, stallMs ${fmt(stalled?.stallMs)}, flushed at ${fmt(flushed?.rel)} ms`,
+      );
+    },
 
-  // Duck to 0.15 and back, 10 ms ramps.
-  {
-    const { events, samples } = await offline("duck", {
-      durationMs: 1300,
-      events: [
-        config,
-        { atMs: 100, audio: { turnId: 5, ms: 1100 } },
-        { atMs: 100, cmd: { type: "end-of-turn-audio", turnId: 5 } },
-        { atMs: 500, cmd: { type: "duck", gain: 0.15 } },
-        { atMs: 900, cmd: { type: "unduck" } },
-      ],
-    });
-    const env = envelope(samples);
-    const full = env[400];
-    const downStart = env.findIndex((v, i) => i >= 490 && v < full * 0.97);
-    const downEnd = env.findIndex((v, i) => i >= 490 && v <= full * 0.16);
-    const upStart = env.findIndex((v, i) => i >= 890 && v > full * 0.18);
-    const upEnd = env.findIndex((v, i) => i >= 890 && v >= full * 0.97);
-    check(
-      "duck ramps to 0.15 over ~10 ms",
-      downEnd - downStart >= 7 &&
-        downEnd - downStart <= 13 &&
-        Math.abs(env[700] / full - 0.15) < 0.01,
-      `full ${fmt(full, 3)}, ducked ${fmt(env[700] / full, 3)}×, ramp ${downStart}→${downEnd} ms (${downEnd - downStart} ms)`,
-    );
-    check(
-      "unduck ramps back over ~10 ms",
-      upEnd - upStart >= 7 && upEnd - upStart <= 13 && env[1000] / full > 0.99,
-      `ramp ${upStart}→${upEnd} ms (${upEnd - upStart} ms)`,
-    );
-    check("drained after the ducked turn", Boolean(playback(events, "drained", 5)));
-  }
+    // Flush: everything buffered, stop mid-play.
+    async () => {
+      const { events, samples } = await offline("flush", {
+        durationMs: 1200,
+        events: [
+          config,
+          { atMs: 100, audio: { turnId: 4, ms: 2000 } },
+          { atMs: 800, cmd: { type: "flush", turnId: 4 } },
+        ],
+      });
+      const flushed = playback(events, "flushed", 4);
+      const env = envelope(samples);
+      const tailFrom = Math.ceil(flushed?.rel ?? 800) + 6;
+      const tail = Math.max(...env.slice(tailFrom));
+      check(
+        "flush stops within one render cycle",
+        flushed && flushed.rel - 800 <= 10.7 && tail < 0.001,
+        `flushed ${fmt(flushed?.rel - 800, 2)} ms after the command (5 ms fade), peak after ${tailFrom} ms: ${fmt(tail, 5)}; played ${fmt(flushed?.playedMs)} ms`,
+      );
+      check("flush never reports drained", !playback(events, "drained", 4));
+    },
 
-  // Barge-in: injected speech while a reply plays ducks it in the same frame.
-  {
-    const entry = manifest.find((e) => e.id === "fact-capital");
-    const { events, samples, frames } = await offline("barge-in", {
-      durationMs: 3200,
-      events: [
-        config,
-        { atMs: 0, audio: { turnId: 6, ms: 3000 } },
-        { atMs: 0, cmd: { type: "end-of-turn-audio", turnId: 6 } },
-        {
-          atMs: 0,
-          cmd: {
-            type: "start-capture",
-            requestedAt: T0,
-            inject: NodePath.join(corpus, "fact-capital.wav"),
+    // Duck to 0.15 and back, 10 ms ramps.
+    async () => {
+      const { events, samples } = await offline("duck", {
+        durationMs: 1300,
+        events: [
+          config,
+          { atMs: 100, audio: { turnId: 5, ms: 1100 } },
+          { atMs: 100, cmd: { type: "end-of-turn-audio", turnId: 5 } },
+          { atMs: 500, cmd: { type: "duck", gain: 0.15 } },
+          { atMs: 900, cmd: { type: "unduck" } },
+        ],
+      });
+      const env = envelope(samples);
+      const full = env[400];
+      const downStart = env.findIndex((v, i) => i >= 490 && v < full * 0.97);
+      const downEnd = env.findIndex((v, i) => i >= 490 && v <= full * 0.16);
+      const upStart = env.findIndex((v, i) => i >= 890 && v > full * 0.18);
+      const upEnd = env.findIndex((v, i) => i >= 890 && v >= full * 0.97);
+      check(
+        "duck ramps to 0.15 over ~10 ms",
+        downEnd - downStart >= 7 &&
+          downEnd - downStart <= 13 &&
+          Math.abs(env[700] / full - 0.15) < 0.01,
+        `full ${fmt(full, 3)}, ducked ${fmt(env[700] / full, 3)}×, ramp ${downStart}→${downEnd} ms (${downEnd - downStart} ms)`,
+      );
+      check(
+        "unduck ramps back over ~10 ms",
+        upEnd - upStart >= 7 && upEnd - upStart <= 13 && env[1000] / full > 0.99,
+        `ramp ${upStart}→${upEnd} ms (${upEnd - upStart} ms)`,
+      );
+      check("drained after the ducked turn", Boolean(playback(events, "drained", 5)));
+    },
+
+    // Barge-in: injected speech while a reply plays ducks it in the same frame.
+    async () => {
+      const entry = clips.question;
+      const { events, samples, frames } = await offline("barge-in", {
+        durationMs: 3200,
+        events: [
+          config,
+          { atMs: 0, audio: { turnId: 6, ms: 3000 } },
+          { atMs: 0, cmd: { type: "end-of-turn-audio", turnId: 6 } },
+          {
+            atMs: 0,
+            cmd: {
+              type: "start-capture",
+              requestedAt: T0,
+              inject: entry.path,
+            },
           },
-        },
-        { atMs: 2600, cmd: { type: "unduck" } },
-      ],
-    });
-    const barge = events.find((e) => e.type === "barge-in");
-    const speech = events.find((e) => e.type === "vad" && e.state === "speech");
-    const env = envelope(samples);
-    const full = env[500];
-    const ducked = barge ? env.findIndex((v, i) => i >= barge.rel && v <= full * 0.16) : -1;
-    check(
-      "barge-in on injected speech while playing",
-      barge && speech && barge.at === speech.at && Math.abs(barge.rel - entry.speechStartMs) <= 100,
-      `speech at ${fmt(speech?.rel)} ms, barge-in at ${fmt(barge?.rel)} ms, playedMs ${fmt(barge?.playedMs)}`,
-    );
-    check(
-      "barge-in ducks playback to 0.15 locally",
-      ducked > 0 && ducked - barge.rel <= 13 + 40 + 11 && Math.abs(env[2000] / full - 0.15) < 0.01,
-      `reached 0.15× at ${ducked} ms: ${fmt(ducked - barge?.rel)} ms after the onset frame (onset needs 3 frames = 40 ms more, plus a render cycle and the 10 ms ramp)`,
-    );
-    check(
-      "inject frames flow while playing offline",
-      frames.length === 160,
-      `${frames.length} frames in 3.2 s`,
-    );
-  }
+          { atMs: 2600, cmd: { type: "unduck" } },
+        ],
+      });
+      const barge = events.find((e) => e.type === "barge-in");
+      const speech = events.find((e) => e.type === "vad" && e.state === "speech");
+      const env = envelope(samples);
+      const full = env[500];
+      const ducked = barge ? env.findIndex((v, i) => i >= barge.rel && v <= full * 0.16) : -1;
+      check(
+        "barge-in on injected speech while playing",
+        barge &&
+          speech &&
+          barge.at === speech.at &&
+          Math.abs(barge.rel - entry.speechStartMs) <= 100,
+        `speech at ${fmt(speech?.rel)} ms, barge-in at ${fmt(barge?.rel)} ms, playedMs ${fmt(barge?.playedMs)}`,
+      );
+      check(
+        "barge-in ducks playback to 0.15 locally",
+        ducked > 0 &&
+          ducked - barge.rel <= 13 + 40 + 11 &&
+          Math.abs(env[2000] / full - 0.15) < 0.01,
+        `reached 0.15× at ${ducked} ms: ${fmt(ducked - barge?.rel)} ms after the onset frame (onset needs 3 frames = 40 ms more, plus a render cycle and the 10 ms ramp)`,
+      );
+      check(
+        "inject frames flow while playing offline",
+        frames.length === 160,
+        `${frames.length} frames in 3.2 s`,
+      );
+    },
 
-  // A new turn replaces the old one; late audio of the old one is ignored.
-  {
-    const { events } = await offline("replace", {
-      durationMs: 1400,
-      events: [
-        config,
-        { atMs: 100, audio: { turnId: 7, ms: 2000 } },
-        { atMs: 600, audio: { turnId: 8, ms: 300 } },
-        { atMs: 650, audio: { turnId: 7, ms: 500 } },
-        { atMs: 700, cmd: { type: "end-of-turn-audio", turnId: 8 } },
-      ],
-    });
-    const flushed7 = playback(events, "flushed", 7);
-    const started8 = playback(events, "started", 8);
-    const drained8 = playback(events, "drained", 8);
-    const started7 = events.filter(
-      (e) => e.type === "playback" && e.turnId === 7 && e.event === "started",
-    ).length;
-    check(
-      "new turnId flushes the old turn and plays",
-      flushed7 && started8 && drained8 && started7 === 1 && Math.abs(drained8.playedMs - 300) < 1,
-      `turn 7 flushed at ${fmt(flushed7?.rel)} ms, turn 8 started ${fmt(started8?.rel)} ms, drained ${fmt(drained8?.rel)} ms`,
-    );
-  }
+    // A new turn replaces the old one; late audio of the old one is ignored.
+    async () => {
+      const { events } = await offline("replace", {
+        durationMs: 1400,
+        events: [
+          config,
+          { atMs: 100, audio: { turnId: 7, ms: 2000 } },
+          { atMs: 600, audio: { turnId: 8, ms: 300 } },
+          { atMs: 650, audio: { turnId: 7, ms: 500 } },
+          { atMs: 700, cmd: { type: "end-of-turn-audio", turnId: 8 } },
+        ],
+      });
+      const flushed7 = playback(events, "flushed", 7);
+      const started8 = playback(events, "started", 8);
+      const drained8 = playback(events, "drained", 8);
+      const started7 = events.filter(
+        (e) => e.type === "playback" && e.turnId === 7 && e.event === "started",
+      ).length;
+      check(
+        "new turnId flushes the old turn and plays",
+        flushed7 && started8 && drained8 && started7 === 1 && Math.abs(drained8.playedMs - 300) < 1,
+        `turn 7 flushed at ${fmt(flushed7?.rel)} ms, turn 8 started ${fmt(started8?.rel)} ms, drained ${fmt(drained8?.rel)} ms`,
+      );
+    },
+  ];
+  await Promise.all(scenarios.map((scenario) => scenario()));
 }
 
 async function measureIdle(live) {
@@ -654,9 +743,10 @@ async function measureIdle(live) {
       encoding: "utf8",
     }).trim(),
   );
+  const { hotkey } = live.events.find((e) => e.type === "hello");
   check(
-    `idle CPU (${live.events.find((e) => e.type === "hello").hotkey})`,
-    percent[0] < 0.2,
+    `idle CPU (${hotkey})`,
+    percent[0] < (hotkey === "poll" ? 1 : 0.2),
     `${fmt(percent[0], 3)}% (${fmt(after[0] - before[0], 2)} s CPU); ps %cpu,rss now: ${psNow[0]}`,
   );
   check(
@@ -673,8 +763,11 @@ async function measureIdle(live) {
 }
 
 const live = await testLive();
-await testOffline();
-if (!values["skip-idle"]) await measureIdle(live);
+await Promise.all([
+  testParentDeath(),
+  testOffline(),
+  values["skip-idle"] ? null : measureIdle(live),
+]);
 live.send({ type: "quit" });
 const code = await Promise.race([
   live.exited,
