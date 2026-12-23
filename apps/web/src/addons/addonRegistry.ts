@@ -63,7 +63,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
   "matter-telegram": {
     title: msg("Bot Telegram"),
     description: msg(
-      "Talk to Matter Bots from Telegram: on this machine, open one of its bots in Crew → Settings → Telegram, connect its token, and choose the senders it may answer.",
+      "Talk to Matter Bots from Telegram: on this machine, open one of its bots, then Settings → Telegram, connect its token, and choose the senders it may answer.",
     ),
     Icon: SendIcon,
     statusLabels: { connected: msg("On") },
@@ -71,7 +71,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
   "matter-discord": {
     title: msg("Bot Discord"),
     description: msg(
-      "Talk to Matter Bots from Discord: on this machine, open one of its bots in Crew → Settings → Discord, connect its token, and choose the senders it may answer.",
+      "Talk to Matter Bots from Discord: on this machine, open one of its bots, then Settings → Discord, connect its token, and choose the senders it may answer.",
     ),
     Icon: MessageCircleIcon,
     statusLabels: { connected: msg("On") },

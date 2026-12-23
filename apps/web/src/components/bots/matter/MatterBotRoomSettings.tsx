@@ -221,7 +221,7 @@ function NewRoomForm({ initialHost, onDone }: { initialHost: EnvironmentId; onDo
                       .filter((b) => members.includes(b.id))
                       .map((b) => b.name)
                       .join(", ")
-                  : gt`Launch crew`
+                  : gt`Launch team`
               }
               onChange={(event) => setTitle(event.target.value)}
             />

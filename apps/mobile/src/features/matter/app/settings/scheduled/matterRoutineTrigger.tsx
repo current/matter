@@ -34,7 +34,7 @@ const EVENT_HINTS: Record<MatterRoutineEventType, string> = {
   "thread.completed": msg("Any chat's turn completes."),
   "thread.failed": msg("A chat's turn errors out."),
   "thread.needs_input": msg("A chat waits on an approval or a question."),
-  "bot.message": msg("Crew members talking to each other."),
+  "bot.message": msg("Bots talking to each other."),
   "pull_request.changed": msg("Checks, review, draft or merge state of a tracked pull request."),
   "email.received": msg("Mail reaches this bot's own inbox."),
 };

@@ -509,7 +509,7 @@ function RoomPage({
       const id = toastManager.add({
         type: "success",
         title: gt`Archived ${{ title }}`,
-        description: gt`Restore it from the archive in Crew.`,
+        description: gt`Restore it from Archived rooms in the Bots menu.`,
         actionProps: {
           children: gt`Undo`,
           // Undo restores in place: the user may be somewhere else by now.
@@ -957,7 +957,7 @@ function RoomPage({
                     working
                       ? gt`Archiving stops that work and drops those replies.`
                       : gt`Archiving drops those replies.`,
-                    gt`The transcript stays. You can restore it from the archive in Crew.`,
+                    gt`The transcript stays. You can restore it from Archived rooms in the Bots menu.`,
                   ]
                     .filter((line) => line !== null)
                     .join(" ")}
