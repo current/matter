@@ -3,11 +3,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  matterBotMainThreadId,
   NodeId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
@@ -18,6 +20,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 
 import {
   setMatterDelegationQueueHooks,
@@ -34,8 +37,14 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as McpInvocationContext from "./McpInvocationContext.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
+import * as McpToolAccess from "./McpToolAccess.ts";
+import { liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
+import * as ThreadHandlers from "./toolkits/thread/handlers.ts";
+import { ThreadToolkit } from "./toolkits/thread/tools.ts";
+import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 
 const parentThreadId = ThreadId.make("thread:matter-delegation-parent");
 const projectId = ProjectId.make("project:matter-delegation");
@@ -432,5 +441,119 @@ describe("OrchestratorMcpService Matter delegation", () => {
         Effect.ensuring(Effect.sync(() => setMatterDelegationQueueHooks(null))),
       );
     }),
+  );
+
+  it.effect(
+    "refuses general scheduled-task mutations for bot main threads and threads rooted at a bot",
+    () =>
+      Effect.gen(function* () {
+        const botMainId = matterBotMainThreadId("11111111-1111-4111-8111-111111111111");
+        const subagentId = ThreadId.make("thread:delegated-task:bot-child");
+        const taskId = ScheduledTaskId.make("task-1");
+        const mutations: string[] = [];
+        const schedule = { type: "interval" as const, everyMs: 3_600_000 };
+        const scopeFor = (threadId: ThreadId): McpInvocationScope => ({
+          ...scope,
+          thread: { ...scope.thread!, threadId },
+        });
+        const projectionFor = (threadId: ThreadId, rootThreadId: ThreadId) =>
+          ({
+            ...parentProjection,
+            thread: {
+              ...parentProjection.thread,
+              id: threadId,
+              lineage: { rootThreadId, parentThreadId: null, relationshipToParent: null },
+            },
+          }) as unknown as OrchestrationV2ThreadProjection;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(
+            serviceLayer(
+              {},
+              unpacedProviders,
+              {
+                getThreadRecords: (threadId) =>
+                  Effect.succeed(
+                    threadId === botMainId
+                      ? projectionFor(botMainId, botMainId)
+                      : projectionFor(subagentId, botMainId),
+                  ),
+              },
+            ),
+          ),
+        );
+        for (const threadId of [botMainId, subagentId]) {
+          const caller = scopeFor(threadId);
+          for (const op of [
+            service.scheduleTask(caller, { prompt: "Check inbox", schedule }),
+            service.updateScheduledTask(caller, { scheduledTaskId: taskId, enabled: false }),
+            service.deleteScheduledTask(caller, { scheduledTaskId: taskId }),
+          ]) {
+            const failure = yield* op.pipe(Effect.flip);
+            assert.equal(failure.code, "capability_denied");
+            assert.include(failure.message, "matter_bot_routine_create");
+          }
+        }
+        const runNowLayer = McpToolAccess.HandlersLayer.layer(ThreadHandlers.layer).pipe(
+          Layer.provideMerge(
+            Layer.mergeAll(
+              Layer.mock(ThreadManagementService.ThreadManagementService)({
+                getThreadShell: (id) =>
+                  Effect.succeed(
+                    liveThreadShell(id, {
+                      providerInstanceId: claudeMain,
+                      runtimeMode: "full-access",
+                      interactionMode: "default",
+                      lineage: {
+                        rootThreadId: id === parentThreadId ? parentThreadId : botMainId,
+                        parentThreadId: null,
+                        relationshipToParent: null,
+                      },
+                    }),
+                  ),
+              }),
+              Layer.mock(ScheduledTaskService.ScheduledTaskService)({
+                list: () => Effect.succeed({ tasks: [{ id: taskId } as never] }),
+                runNow: () =>
+                  Effect.sync(() => {
+                    mutations.push("runNow");
+                    return {
+                      task: {
+                        id: taskId,
+                        lastRunStatus: "succeeded",
+                        lastRunError: null,
+                        runCount: 1,
+                        nextRunAt: null,
+                      } as never,
+                      threadId: parentThreadId,
+                    };
+                  }),
+              }),
+              Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+              Layer.mock(ThreadSearch.ThreadSearch)({}),
+            ),
+          ),
+        );
+        yield* Effect.gen(function* () {
+          const toolkit = yield* ThreadToolkit;
+          const runNow = (threadId: ThreadId) =>
+            toolkit.handle("run_scheduled_task_now", { taskId }).pipe(
+              Stream.unwrap,
+              Stream.runCollect,
+              Effect.map((parts) => parts.at(-1)?.result),
+              Effect.provideService(
+                McpInvocationContext.McpInvocationContext,
+                scopeFor(threadId),
+              ),
+            );
+          for (const threadId of [botMainId, subagentId]) {
+            const refused = yield* runNow(threadId);
+            assert.deepInclude(refused, { code: "capability_denied" });
+          }
+          assert.deepEqual(mutations, []);
+          const coding = yield* runNow(parentThreadId);
+          assert.deepInclude(coding, { taskId });
+          assert.deepEqual(mutations, ["runNow"]);
+        }).pipe(Effect.provide(runNowLayer));
+      }),
   );
 });

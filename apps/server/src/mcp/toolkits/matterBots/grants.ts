@@ -1,8 +1,10 @@
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import {
+  BOT_BLOCKED_SCHEDULE_TOOLS,
   channelAllowsCall,
   channelReplyTool,
   discussionTools,
+  isBotRootedThread,
   restrictedBotTools,
 } from "../../../orchestration-v2/BotProviderToolPolicy.ts";
 import {
@@ -66,6 +68,7 @@ export function botSessionAllowsTool(
   target: string,
 ): boolean {
   if (scope?.thread?.sessionProfile !== "bot") return true;
+  if (BOT_BLOCKED_SCHEDULE_TOOLS.has(target)) return false;
   if (
     target.startsWith("claude_cloud_") ||
     target.startsWith("design_") ||
@@ -144,6 +147,8 @@ export const check = Effect.gen(function* () {
       name = args.name.trim();
     }
     if (!botSessionAllowsTool(scope, name)) return false;
+    if (BOT_BLOCKED_SCHEDULE_TOOLS.has(name) && isBotRootedThread({ id: thread.threadId }))
+      return false;
     if (thread.sessionProfile === "bot" && Option.isSome(sessions)) {
       const session = yield* sessions.value.read(thread.threadId);
       if (

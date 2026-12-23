@@ -1,8 +1,55 @@
-import type { MatterBot, MatterBotChannelOrigin } from "@t3tools/contracts";
+import {
+  isMatterBotFamilyThread,
+  OrchestratorMcpFailure,
+  type MatterBot,
+  type MatterBotChannelOrigin,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { botStateTools, type BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 
 import { MATTER_BOT_MAC_APP_TOOLS } from "../mcp/toolkits/matterBotMacApps/names.ts";
+
+export const BOT_BLOCKED_SCHEDULE_TOOLS: ReadonlySet<string> = new Set([
+  "schedule_task",
+  "update_scheduled_task",
+  "delete_scheduled_task",
+  "run_scheduled_task_now",
+]);
+
+export function isBotRootedThread(
+  thread:
+    | {
+        readonly id: string;
+        readonly lineage?: { readonly rootThreadId: string } | undefined;
+      }
+    | undefined,
+): boolean {
+  if (!thread) return false;
+  return isMatterBotFamilyThread({
+    id: thread.id,
+    lineage: { rootThreadId: thread.lineage?.rootThreadId ?? thread.id },
+  });
+}
+
+export function refuseBotScheduledTask(
+  thread:
+    | {
+        readonly id: string;
+        readonly lineage?: { readonly rootThreadId: string } | undefined;
+      }
+    | undefined,
+) {
+  return isBotRootedThread(thread)
+    ? Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message:
+            "Matter Bots must propose routines with matter_bot_routine_create so the user can confirm them on a card.",
+        }),
+      )
+    : Effect.void;
+}
 
 type Profile = Pick<MatterBot, "grants" | "projectId">;
 
@@ -138,11 +185,7 @@ export function resolveBotProviderToolPolicy(
         "matter_bot_card_update",
         "matter_bot_secret_request",
         "request_secret",
-        "schedule_task",
         "list_scheduled_tasks",
-        "update_scheduled_task",
-        "delete_scheduled_task",
-        "run_scheduled_task_now",
         ...(bot.grants.messageBots
           ? [
               "matter_bot_message",

@@ -92,6 +92,10 @@ it("hides coding-only MCP toolkits from companion bot sessions while respecting 
     "t3_theme_set",
     "preview_open",
     "device_list",
+    "schedule_task",
+    "update_scheduled_task",
+    "delete_scheduled_task",
+    "run_scheduled_task_now",
   ]) {
     expect(botSessionAllowsTool(companionBot, hidden)).toBe(false);
   }
@@ -105,8 +109,9 @@ it("hides coding-only MCP toolkits from companion bot sessions while respecting 
     "matter_bot_gmail_accounts",
     "matter_bot_gmail_draft_email",
     "matter_bot_calendar_list",
+    "matter_bot_routine_create",
     "matter_room_post",
-    "schedule_task",
+    "list_scheduled_tasks",
     "tool_search",
     "tool_call",
   ]) {
@@ -117,12 +122,18 @@ it("hides coding-only MCP toolkits from companion bot sessions while respecting 
   expect(botSessionAllowsTool(projectBot, "link_pull_request")).toBe(true);
   expect(botSessionAllowsTool(projectBot, "t3_worktree_list")).toBe(true);
   expect(botSessionAllowsTool(projectBot, "delegate_task")).toBe(true);
+  expect(botSessionAllowsTool(projectBot, "schedule_task")).toBe(false);
+  expect(botSessionAllowsTool(projectBot, "delete_scheduled_task")).toBe(false);
+  expect(botSessionAllowsTool(projectBot, "run_scheduled_task_now")).toBe(false);
   expect(botSessionAllowsTool(projectBot, "design_guide")).toBe(false);
   expect(botSessionAllowsTool(projectBot, "claude_cloud_launch")).toBe(false);
   expect(botSessionAllowsTool(projectBot, "matter_task_create")).toBe(false);
 
   const coding = makeScope("coding", []);
   expect(botSessionAllowsTool(coding, "link_pull_request")).toBe(true);
+  expect(botSessionAllowsTool(coding, "schedule_task")).toBe(true);
+  expect(botSessionAllowsTool(coding, "delete_scheduled_task")).toBe(true);
+  expect(botSessionAllowsTool(coding, "run_scheduled_task_now")).toBe(true);
   expect(botSessionAllowsTool(coding, "design_guide")).toBe(true);
   expect(botSessionAllowsTool(coding, "matter_task_create")).toBe(true);
 });

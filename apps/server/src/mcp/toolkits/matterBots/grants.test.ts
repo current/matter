@@ -238,3 +238,76 @@ it.effect("limits check-ins at discovery, direct calls and deferred calls", () =
     expect(yield* allowed("matter_bot_ask")).toBe(false);
   }).pipe(Effect.provide(McpProviderSessions.layer)),
 );
+
+it.effect("blocks general scheduled-task mutations for bot sessions and bot-rooted threads", () =>
+  Effect.gen(function* () {
+    const gate = yield* Grants.check.pipe(
+      Effect.provide(
+        Layer.mock(Service.MatterBotService)({
+          botTurnRestriction: () => Effect.succeed(undefined),
+        }),
+      ),
+    );
+    const makeScope = (threadId: ThreadId, sessionProfile?: "bot" | "coding") =>
+      Invocation.McpInvocationContext.of({
+        environmentId: EnvironmentId.make("host"),
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 0,
+        requestNamespace: "test",
+        client: undefined,
+        thread: {
+          threadId,
+          ...(sessionProfile ? { sessionProfile } : {}),
+          providerSessionId: "session",
+          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        },
+      });
+    const botId = "11111111-1111-4111-8111-111111111111";
+    const botSession = makeScope(matterBotMainThreadId(botId), "bot");
+    const unprofiledBot = makeScope(matterBotMainThreadId(botId));
+    const coding = makeScope(ThreadId.make("thread:coding"), "coding");
+    for (const tool of [
+      "schedule_task",
+      "update_scheduled_task",
+      "delete_scheduled_task",
+      "run_scheduled_task_now",
+    ]) {
+      for (const scope of [botSession, unprofiledBot]) {
+        expect(
+          yield* gate({ target: tool, method: "tools/list" }).pipe(
+            Effect.provideService(Invocation.McpInvocationContext, scope),
+          ),
+          tool,
+        ).toBe(false);
+        expect(
+          yield* gate({ target: tool, method: "tools/call" }).pipe(
+            Effect.provideService(Invocation.McpInvocationContext, scope),
+          ),
+          tool,
+        ).toBe(false);
+        expect(
+          yield* gate({
+            target: "tool_call",
+            method: "tools/call",
+            payload: { arguments: { name: tool } },
+          }).pipe(Effect.provideService(Invocation.McpInvocationContext, scope)),
+          tool,
+        ).toBe(false);
+      }
+      expect(
+        yield* gate({ target: tool, method: "tools/call" }).pipe(
+          Effect.provideService(Invocation.McpInvocationContext, coding),
+        ),
+        tool,
+      ).toBe(true);
+    }
+    for (const allowed of ["matter_bot_routine_create", "list_scheduled_tasks"]) {
+      expect(
+        yield* gate({ target: allowed, method: "tools/call" }).pipe(
+          Effect.provideService(Invocation.McpInvocationContext, botSession),
+        ),
+        allowed,
+      ).toBe(true);
+    }
+  }),
+);

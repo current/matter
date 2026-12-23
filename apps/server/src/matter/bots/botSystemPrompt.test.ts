@@ -1,5 +1,5 @@
 import { MATTER_BOT_MAC_APP_TOOLS } from "../../mcp/toolkits/matterBotMacApps/names.ts";
-import { botToolDisposition } from "@t3tools/provider-core/server/botPolicy";
+import { botToolDisposition, hostManagedBotTool } from "@t3tools/provider-core/server/botPolicy";
 import { resolveBotProviderToolPolicy } from "../../orchestration-v2/BotProviderToolPolicy.ts";
 import { ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -101,7 +101,6 @@ describe("botSystemPrompt", () => {
         "matter_bot_imessage_send",
         "matter_bot_routine_create",
         "matter_room_list",
-        "schedule_task",
         "preview_open",
         "matter_bot_desktop",
         "matter_bot_secret_request",
@@ -116,6 +115,19 @@ describe("botSystemPrompt", () => {
       ]) {
         expect(botToolDisposition({ sessionProfile: "bot", botToolPolicy: normal }, tool)).toBe(
           "allow",
+        );
+      }
+      expect(normal.matterTools).toContain("list_scheduled_tasks");
+      expect(hostManagedBotTool("schedule_task")).toBe(false);
+      for (const tool of [
+        "schedule_task",
+        "update_scheduled_task",
+        "delete_scheduled_task",
+        "run_scheduled_task_now",
+      ]) {
+        expect(normal.matterTools).not.toContain(tool);
+        expect(botToolDisposition({ sessionProfile: "bot", botToolPolicy: normal }, tool)).toBe(
+          "deny",
         );
       }
       const room = resolveBotProviderToolPolicy(bot, "discussion", ["matter_bot_connector_read"]);
