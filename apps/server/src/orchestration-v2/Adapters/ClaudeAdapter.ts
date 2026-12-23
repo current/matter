@@ -6,6 +6,10 @@ import {
 } from "@t3tools/provider-core/server/botPolicy";
 import { routineSpan } from "@t3tools/shared/observability";
 import { claudeMcpStartupEnvironment, claudeToolSearchOff } from "../../matter/claudeMcpStartup.ts";
+import {
+  claudeSideQuestionPrompt,
+  claudeSideReply,
+} from "../../matter/sideAnswers/claudeSideQuestion.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
 import * as Layer from "effect/Layer";
@@ -529,22 +533,6 @@ function claudeSideAnswerNote(answers: ReadonlyArray<string>): string {
 }
 
 const claudeSideAnswerItemId = (messageId: string) => `side-answer:${messageId}`;
-
-// The side model sees the conversation but cannot act; the steer or the queued turn carries any request.
-function claudeSideQuestionPrompt(text: string, delivery: "steer" | "queued"): string {
-  return [
-    delivery === "steer"
-      ? "The user sent the message below while your current task is still running. The main run will receive the same message as a steer."
-      : "The user sent the message below while your current task is still running. The same message is queued for the main run after the current task.",
-    "Reply now, in at most three short sentences, from what you can already see. Do not restate the message or the request back to the user. If the conversation already answers or settles it, say so in one line instead of answering it again.",
-    "Say only what the conversation so far already establishes. You cannot see what the main run will decide, so never predict or promise what it will do, how, or when. If the message asks for something to be done or changed, do not say you will do it, are doing it or have done it, and do none of it here.",
-    'End with: "The full answer follows."',
-    "",
-    "<message>",
-    text,
-    "</message>",
-  ].join("\n");
-}
 
 // A wake turn waits at most this long for the CLI to apply a changed model selection.
 const CLAUDE_LIVE_SELECTION_TIMEOUT_MS = 10_000;
@@ -1076,11 +1064,8 @@ async function askClaudeSideQuestion(
   }
   const reply: unknown = await Reflect.apply(ask, queryRuntime, [question, { signal }]);
   // A synthetic reply is Claude Code's placeholder for "no answer", not the model's.
-  return Predicate.isObject(reply) &&
-    typeof reply.response === "string" &&
-    reply.synthetic !== true &&
-    reply.response.trim().length > 0
-    ? reply.response.trim()
+  return Predicate.isObject(reply) && typeof reply.response === "string" && reply.synthetic !== true
+    ? claudeSideReply(reply.response)
     : null;
 }
 

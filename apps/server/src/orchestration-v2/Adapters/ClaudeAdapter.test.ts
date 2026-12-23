@@ -1395,7 +1395,10 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
                     ? { added: [], removed: [], errors: {} }
                     : frame.request.subtype === "side_question"
                       ? {
-                          response: "Still building.",
+                          response:
+                            frame.request.question === "Rename it."
+                              ? "NOTHING_TO_SAY"
+                              : "Still building.",
                           synthetic: frame.request.question === "No answer?",
                         }
                       : {},
@@ -1435,6 +1438,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       });
       assert.equal(yield* session.askSideQuestion("Status?"), "Still building.");
       assert.isNull(yield* session.askSideQuestion("No answer?"));
+      assert.isNull(yield* session.askSideQuestion("Rename it."));
       yield* session.close;
       assert.deepInclude(controlRequests, { subtype: "side_question", question: "Status?" });
       assert.deepInclude(controlRequests, {
@@ -4397,7 +4401,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
           onAskSideQuestion: (question) =>
             Effect.sync(() => {
               questions.push(question);
-              return "Still building. The full answer follows.";
+              return "Still building.";
             }),
         },
       });
@@ -4423,7 +4427,6 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         "<message>\nhow's it going? also run the linter after\n</message>",
       );
       assert.include(questions[0], "never predict or promise what it will do");
-      assert.include(questions[0], 'End with: "The full answer follows."');
       assert.include(
         side.turnItem.type === "assistant_message" ? side.turnItem.text : "",
         "Still building.",
