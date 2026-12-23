@@ -11,6 +11,8 @@ import {
   BotSendMessageRequest,
   MAX_BOT_MESSAGES_PAGE,
   CLAUDE_CLOUD_ADDON_ID,
+  findAddonManifest,
+  isAddonSupportedOnHostOs,
   type AddonEntry,
   type AddonListResponse,
   type AddonRuntimeStatus,
@@ -40,6 +42,7 @@ import {
 } from "./matterHttp.ts";
 import { layerRegisteredBotProviders } from "./registeredProviders.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as TurnItemPositionStore from "../orchestration-v2/TurnItemPositionStore.ts";
 
 const decodeSetEnabled = Schema.decodeUnknownEffect(AddonSetEnabledRequest);
@@ -82,6 +85,7 @@ const layerBotsRoutes = Layer.unwrap(
     const addonConfig = yield* AddonConfigService.AddonConfigService;
     const platform = yield* BotsPlatformService.BotsPlatformService;
     const claudeCloud = yield* ClaudeCloudService.ClaudeCloudService;
+    const hostPlatform = yield* HostProcess.Platform;
 
     const statusFor = Effect.fn("botsHttp.statusFor")(function* (id: string, enabled: boolean) {
       if (!enabled) return { kind: "disabled" } satisfies AddonRuntimeStatus;
@@ -97,7 +101,11 @@ const layerBotsRoutes = Layer.unwrap(
 
     const listAddons = Effect.gen(function* () {
       const enablement = yield* addonConfig.listEnablement;
-      const addons = yield* Effect.forEach(addonConfig.manifests, (manifest) =>
+      const supportedManifests = addonConfig.manifests.filter((manifest) => {
+        const state = enablement.find((entry) => entry.id === manifest.id);
+        return state?.enabled === true || isAddonSupportedOnHostOs(manifest, hostPlatform);
+      });
+      const addons = yield* Effect.forEach(supportedManifests, (manifest) =>
         Effect.gen(function* () {
           const state = enablement.find((entry) => entry.id === manifest.id);
           const enabled = state?.enabled ?? manifest.defaultEnabled;
@@ -132,6 +140,18 @@ const layerBotsRoutes = Layer.unwrap(
         yield* authenticate(AuthSettingsWriteScope);
         const body = yield* readJson(decodeSetEnabled);
         if (!body) return INVALID_REQUEST;
+        if (body.enabled) {
+          const manifest = findAddonManifest(body.id);
+          if (manifest && !isAddonSupportedOnHostOs(manifest, hostPlatform)) {
+            return json(
+              {
+                error: "unsupported_host_os",
+                detail: `${manifest.displayName} is not supported on this operating system.`,
+              },
+              400,
+            );
+          }
+        }
         return yield* addonConfig
           .setEnabled({ id: body.id, enabled: body.enabled, source: body.source ?? "user" })
           .pipe(

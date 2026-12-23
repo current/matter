@@ -28,7 +28,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
-import { usePrimaryEnvironmentId } from "../state/environments";
+import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
 import { usePreparedConnection } from "../state/session";
 import { SiriWaveVisual } from "./SiriWave";
@@ -263,7 +263,7 @@ export function IslandSettingsSection() {
   const settings = useIslandSettings();
   const globalVoice = useGlobalSettings();
   const [previewListening, setPreviewListening] = useState(false);
-  if (!islandBridge) return null;
+  if (!islandBridge || !isMacPlatform(navigator.platform)) return null;
   const activeShortcut =
     SHORTCUT_OPTIONS.find((item) => item.value === settings.shortcut) ?? SHORTCUT_OPTIONS[0]!;
 
@@ -380,11 +380,15 @@ export function VoiceAssistantSettingsSections() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environmentIds = useAtomValue(environmentSummaries.environmentIdsAtom);
   const targetEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
+  const targetEnvironment = useEnvironment(targetEnvironmentId);
+  const hostIsMac = targetEnvironment?.serverConfig?.environment.platform.os === "darwin";
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
   const matterConfig = useMatterApiConfig(targetEnvironmentId);
 
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
   const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
+  const [serverMacosAvailable, setServerMacosAvailable] = useState<boolean | null>(null);
+  const macosAvailable = serverMacosAvailable ?? hostIsMac;
   const voiceList = useMatterVoiceList(
     matterConfig,
     va.elevenlabsCustomVoiceId || null,
@@ -412,6 +416,9 @@ export function VoiceAssistantSettingsSections() {
         if (!info || disposed) return;
         setDeepgramAvailable(info.deepgramAvailable === true);
         setElevenlabsAvailable(info.elevenlabsAvailable === true);
+        if (typeof info.macosAvailable === "boolean") {
+          setServerMacosAvailable(info.macosAvailable);
+        }
         // The phone may have picked the voice on the server; adopt it so the next sync from
         // here doesn't put back the old one.
         const server = info.preferences;
@@ -562,8 +569,12 @@ export function VoiceAssistantSettingsSections() {
 
   const activeDefaultMode =
     DEFAULT_MODE_OPTIONS.find((item) => item.value === va.defaultMode) ?? DEFAULT_MODE_OPTIONS[0]!;
+  const visibleTtsProviderOptions = TTS_PROVIDER_OPTIONS.filter(
+    (option) => option.value !== "macos" || macosAvailable || va.ttsProvider === "macos",
+  );
   const activeTtsProvider =
-    TTS_PROVIDER_OPTIONS.find((item) => item.value === va.ttsProvider) ?? TTS_PROVIDER_OPTIONS[0]!;
+    visibleTtsProviderOptions.find((item) => item.value === va.ttsProvider) ??
+    visibleTtsProviderOptions[0]!;
 
   const showVoicePicker =
     va.ttsProvider === "auto" || va.ttsProvider === "deepgram" || va.ttsProvider === "openai";
@@ -677,7 +688,7 @@ export function VoiceAssistantSettingsSections() {
           }
         />
 
-        {window.desktopBridge?.island ? (
+        {window.desktopBridge?.island && isMacPlatform(navigator.platform) ? (
           <SettingsRow
             title={gt`Voice Mode over other apps`}
             description={
@@ -756,7 +767,11 @@ export function VoiceAssistantSettingsSections() {
       <SettingsSection title={gt`Speech`}>
         <SettingsRow
           title={gt`Spoken voice (TTS)`}
-          description={gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.`}
+          description={
+            macosAvailable
+              ? gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, OpenAI TTS, then macOS voice.`
+              : gt`Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.`
+          }
           control={
             <div className="flex items-center gap-2">
               {testVoiceButton}
@@ -772,7 +787,7 @@ export function VoiceAssistantSettingsSections() {
                   <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {TTS_PROVIDER_OPTIONS.map((option) => (
+                  {visibleTtsProviderOptions.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {messages(option.label)}
                     </SelectItem>

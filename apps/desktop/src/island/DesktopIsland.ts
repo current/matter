@@ -469,6 +469,20 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const isMac = environment.platform === "darwin";
+    if (!isMac) {
+      return DesktopIsland.of({
+        globalVoice: Effect.succeed({
+          settings: () => DEFAULT_ISLAND_SETTINGS,
+          attachGlobalVoice: () => {},
+          openVoiceThread: () => {},
+          setGlobalVoice: () => {},
+        }),
+        syncSnapshot: Effect.fn("desktop.island.syncSnapshot")(function* () {}),
+        updateSettings: Effect.fn("desktop.island.updateSettings")(function* () {}),
+        openPanel: Effect.fn("desktop.island.openPanel")(function* () {}),
+        closePanel: Effect.fn("desktop.island.closePanel")(function* () {}),
+      });
+    }
 
     let islandWindow: Electron.BrowserWindow | null = null;
     let islandReady = false;

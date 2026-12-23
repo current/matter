@@ -1,6 +1,8 @@
-import type { AddonCategory, AddonEntry } from "@t3tools/contracts";
+import { isAddonSupportedOnHostOs, type AddonCategory, type AddonEntry } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, msg, useGT, useMessages } from "gt-react";
+
+import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
@@ -41,13 +43,16 @@ export function AddonsSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
   const registry = useAddonRegistry();
+  const primaryEnvironment = useEnvironment(usePrimaryEnvironmentId());
+  const hostOs = primaryEnvironment?.serverConfig?.environment.platform.os;
+  const visibleEntries = registry.entries.filter(
+    (entry) => entry.state.enabled || isAddonSupportedOnHostOs(entry.manifest, hostOs),
+  );
   const groups = Object.entries(GROUP_TITLES)
     .map(([id, title]) => ({
       id,
       title,
-      entries: registry.entries.filter(
-        (entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id,
-      ),
+      entries: visibleEntries.filter((entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id),
     }))
     .filter((group) => group.entries.length > 0);
   return (

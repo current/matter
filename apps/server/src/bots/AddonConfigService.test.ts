@@ -6,7 +6,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
-import { MATTER_ADDON_MANIFESTS } from "@t3tools/contracts";
+import {
+  findAddonManifest,
+  isAddonSupportedOnHostOs,
+  MATTER_ADDON_MANIFESTS,
+} from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
 import * as AddonConfigService from "./AddonConfigService.ts";
@@ -109,6 +113,19 @@ describe("AddonConfigService", () => {
       assert.isFalse(yield* service.isEnabled("nope"));
     }).pipe(Effect.provide(layer)),
   );
+
+  it("gates macOS-only add-ons by host OS while keeping cross-platform add-ons everywhere", () => {
+    for (const id of ["grok-bot", "devin-bot", "aside"] as const) {
+      const manifest = findAddonManifest(id)!;
+      assert.isTrue(isAddonSupportedOnHostOs(manifest, "darwin"));
+      assert.isFalse(isAddonSupportedOnHostOs(manifest, "linux"));
+      assert.isFalse(isAddonSupportedOnHostOs(manifest, "win32"));
+      assert.isFalse(isAddonSupportedOnHostOs(manifest, "windows"));
+    }
+    const bots = findAddonManifest("matter-bots")!;
+    assert.isTrue(isAddonSupportedOnHostOs(bots, "linux"));
+    assert.isTrue(isAddonSupportedOnHostOs(bots, "windows"));
+  });
 
   it.effect("publishes a change only when enablement actually flips", () =>
     Effect.gen(function* () {

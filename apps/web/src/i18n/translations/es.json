@@ -4911,7 +4911,6 @@
   "2c9f15303f6643dd": "Proveedor",
   "2ca15ba9ec14d00b": "Copiar ID de traza",
   "2ca22ce96f00d9a1": ["hace ", ["count"], " h"],
-  "2ca3bc53a9b85601": "Tailscale no se está ejecutando en este Mac.",
   "2ca3de6595dfc9f1": [
     ["provider"],
     " no está disponible en este hilo. Inicia un hilo nuevo para cambiar de proveedor."
@@ -11352,6 +11351,7 @@
   "5ff891d376a6312e": "Completada",
   "5ffd64820b848813": "Productos anteriores",
   "5ffee2271b6c2570": "Mantén pulsada la tecla Option derecha para hablar",
+  "c1d9590a23cb90b9": "Hold to talk",
   "5fff69737b24d87d": "Borrador",
   "6000c9d9d237a5f1": "Introduce una ruta del espacio de trabajo",
   "6005e860dc0e55ca": "Dormido",
@@ -16332,6 +16332,7 @@
   "889c35cc22f62748": "Pasarela MCP",
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "889fc2ead84f8221": "Girar 90° en sentido horario (⌥ para el antihorario)",
+  "3192ef91b1ad79c9": "Rotate 90° clockwise (Alt for counterclockwise)",
   "88a050751d858e0e": "Comando ejecutado",
   "88a0f175a2ee5030": "beta compartir invitado invitar enlace compañero ver t3 connect túnel",
   "88a5d3cf229b209b": "Enrutamiento inteligente",
@@ -17170,7 +17171,6 @@
     ["name"],
     " no se guardó con este borrador. Vuelve a adjuntarlo para enviarlo."
   ],
-  "90376f4649c7c229": "Conectando con este Mac",
   "903d91cbbe864b52": "No hay entornos remotos guardados",
   "90487122b9954f87": "Ubicación predefinida",
   "904ba7dd648e09c0": "Todas",
@@ -21242,6 +21242,7 @@
   "b1d47cb8da547ee1": "Los hilos se quedan en sus listas actuales.",
   "b1d7c1ea891b7db5": "Expandidos",
   "b1de01d1eb5ce803": "Liquid Glass",
+  "db5462ecac506685": "Mica",
   "b1de69bce7710b21": "Este bot ya tiene 32 recordatorios pendientes.",
   "b1e02c83134b018e": "Página actual como PNG",
   "b1e11250dc044737": "Girar a horizontal",
@@ -23196,6 +23197,7 @@
   ],
   "c25af012d8b60677": "Abierta",
   "c25b98fd3388c429": "1 a 60",
+  "92b270a61bbcf932": "Reaching this computer",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24476,6 +24478,8 @@
   "ccc54880bde652d9": "Sage (tranquila)",
   "ccc7745df83851fb": "Usar el preajuste",
   "cccbe641ce64b059": ["Introduce un valor del 1 al 60. Se mantiene ", ["minutes"], "."],
+  "0bd56271bf881147": "Reaching this computer",
+  "f67b6b84e6d02377": "Tailscale isn't running on this computer.",
   "cccc94379e723aa9": [
     [
       "count",
@@ -25160,7 +25164,6 @@
   "d1b5a967cc832eee": "¿Archivar esta sala mientras los bots trabajan?",
   "d1b5c41e3c9938a1": "Relleno superior",
   "d1be1ccc03646cd9": "SnapShots",
-  "d1c0243af5b818e2": "Conectando con este Mac",
   "d1cf7dd9755f8f83": "Guardado · Servidor completo excluido de las sesiones nuevas",
   "d1d1a52cef61e4ec": "Estándar",
   "d1d5cdab2a13c3de": "Conceder",
@@ -30686,6 +30689,7 @@
   "ff740b9a85183f7a": "Se ejecuta como parte de otros flujos de trabajo",
   "ff7663ee792d6d29": "Eleven v4 (calidad de estudio)",
   "ff7762557df8a550": "Motor de respuestas y resúmenes de hilos hablados en este dispositivo y en Matter para iPhone. Automático usa ElevenLabs si está configurado, luego Deepgram Aura-2, OpenAI TTS y la voz de macOS.",
+  "6bbb894bd70b0f55": "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.",
   "ff794e5813a2d13e": "No se pudo exportar la clave privada DPoP.",
   "ff7c7195a201eb9d": "Añadir archivos…",
   "ff7dd3aab2eb7853": ["El túnel funciona, pero T3 Code en ", ["host"], " no respondió"],

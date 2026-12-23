@@ -393,4 +393,24 @@ describe("DesktopIsland crash recovery and did-finish-load cancellation", () => 
         }),
       ),
   );
+
+  it.effect("is a no-op on non-macOS platforms without creating windows or IPC listeners", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const linuxEnvLayer = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+          platform: "linux",
+          isDevelopment: true,
+          dirname: "/repo/dist",
+          path: { join: (...parts: string[]) => parts.join("/") },
+        } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
+        const island = yield* DesktopIsland.DesktopIsland.pipe(
+          Effect.provide(DesktopIsland.layer.pipe(Layer.provide(linuxEnvLayer))),
+        );
+        yield* island.syncSnapshot(makeIslandSnapshot(), 1);
+        yield* island.openPanel();
+        assert.lengthOf(createdWindows, 0);
+        assert.strictEqual(ipcListeners.size, 0);
+      }),
+    ),
+  );
 });

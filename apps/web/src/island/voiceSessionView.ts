@@ -6,6 +6,7 @@ import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react";
 
 import { environmentThreadDetails } from "~/state/threads";
+import { isMacPlatform } from "../lib/utils";
 import {
   deriveVoiceSessionView,
   type VoiceSessionApproval,
@@ -73,7 +74,9 @@ export function useVoiceSessionLabel(view: VoiceSessionView): string {
   switch (view.state) {
     case "listening":
       return view.mode === "ptt"
-        ? gt({ context: "Voice Mode status, push to talk" })`Hold Right Option to talk`
+        ? isMacPlatform(navigator.platform)
+          ? gt({ context: "Voice Mode status, push to talk" })`Hold Right Option to talk`
+          : gt({ context: "Voice Mode status, push to talk" })`Hold to talk`
         : gt({ context: "Voice Mode status" })`Listening`;
     case "user-speaking":
       return gt({ context: "Voice Mode status" })`Hearing you`;

@@ -71,9 +71,10 @@ function buildVoiceOrbPanelWindowOptions(
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const isMac = environment.platform === "darwin";
+    if (!isMac) return;
     const windows = yield* ElectronWindow;
     const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
-    const isMac = environment.platform === "darwin";
     const pageUrl = `${getDesktopOrigin(environment.isDevelopment)}/voice-overlay.html`;
     const preloadPath = environment.path.join(environment.dirname, "voice-orb-panel-preload.cjs");
 

@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts/settings";
 import { SHELL_COLOR_PRESETS } from "../../../../../matter/shellTint";
 import { isElectron } from "../../env";
-import { isMacPlatform } from "../../lib/utils";
+import { isMacPlatform, isWindowsPlatform } from "../../lib/utils";
 import { MatterSidebarSettings } from "../sidebar/matter/MatterSidebarSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -49,6 +49,8 @@ const SHELL_MATERIAL_LABELS: Record<ShellMaterial, string | Msg> = {
   "liquid-glass": msg({ context: "window shell material" })`Liquid Glass`,
 };
 
+const WINDOWS_MICA_LABEL = msg({ context: "window shell material on Windows" })`Mica`;
+
 const SHELL_GLASS_STYLE_LABELS: Record<ShellGlassStyle, string | Msg> = {
   regular: msg({ context: "Liquid Glass style" })`Regular`,
   clear: msg({ context: "Liquid Glass style" })`Clear`,
@@ -75,8 +77,14 @@ export function MatterShellAppearanceSettings() {
   const [statusBar, setStatusBar] = useMatterStatusBarSetting();
   const material = settings.shellMaterial;
   // Blur amount and glass style drive macOS-only native calls; Windows maps materials to
-  // acrylic and mica, which have no such knobs.
+  // acrylic and mica, which have no such knobs; Linux desktop paints a solid background.
   const isMacDesktop = isElectron && isMacPlatform(navigator.platform);
+  const isWindowsDesktop = isElectron && isWindowsPlatform(navigator.platform);
+  const supportsShellMaterial = isMacDesktop || isWindowsDesktop;
+  const materialLabel = (value: ShellMaterial) =>
+    isWindowsDesktop && value === "liquid-glass"
+      ? WINDOWS_MICA_LABEL
+      : SHELL_MATERIAL_LABELS[value];
   const shellColor = settings.shellColor;
   const isCustomColor =
     shellColor !== null && !SHELL_COLOR_PRESETS.some((preset) => preset.color === shellColor);
@@ -87,7 +95,7 @@ export function MatterShellAppearanceSettings() {
         {isMacDesktop && window.desktopBridge?.dockIcon ? (
           <MatterAppIconSetting dockIcon={window.desktopBridge.dockIcon} />
         ) : null}
-        {isElectron ? (
+        {supportsShellMaterial ? (
           <SettingsRow
             {...searchableSetting("shell-material")}
             description={gt`Choose how the outer window frame and sidebar blend with your desktop.`}
@@ -116,17 +124,13 @@ export function MatterShellAppearanceSettings() {
                     className="w-full min-w-0"
                     aria-label={gt`Shell material`}
                   >
-                    <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
+                    <SelectValue>{m(materialLabel(material))}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
                     <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
-                    <SelectItem value="transparent">
-                      {m(SHELL_MATERIAL_LABELS.transparent)}
-                    </SelectItem>
-                    <SelectItem value="blur">{m(SHELL_MATERIAL_LABELS.blur)}</SelectItem>
-                    <SelectItem value="liquid-glass">
-                      {m(SHELL_MATERIAL_LABELS["liquid-glass"])}
-                    </SelectItem>
+                    <SelectItem value="transparent">{m(materialLabel("transparent"))}</SelectItem>
+                    <SelectItem value="blur">{m(materialLabel("blur"))}</SelectItem>
+                    <SelectItem value="liquid-glass">{m(materialLabel("liquid-glass"))}</SelectItem>
                   </SelectPopup>
                 </Select>
               </div>
@@ -134,7 +138,7 @@ export function MatterShellAppearanceSettings() {
           />
         ) : null}
 
-        {isElectron && material !== "solid" ? (
+        {supportsShellMaterial && material !== "solid" ? (
           <SettingsRow
             {...searchableSetting("setting-shell-transparency")}
             description={gt`How much of your desktop shows through the frame and sidebar.`}

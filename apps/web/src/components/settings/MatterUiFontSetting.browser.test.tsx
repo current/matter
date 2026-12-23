@@ -2,6 +2,19 @@ import { render } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+const ORIGINAL_PLATFORM = navigator.platform;
+function useNavigatorPlatform(platform: string): Disposable {
+  Object.defineProperty(navigator, "platform", { value: platform, configurable: true });
+  return {
+    [Symbol.dispose]: () => {
+      Object.defineProperty(navigator, "platform", {
+        value: ORIGINAL_PLATFORM,
+        configurable: true,
+      });
+    },
+  };
+}
+
 import "../../index.css";
 import { applyAppearanceFontVariables, isFontFamilyAvailable } from "../../appearanceFonts";
 import {
@@ -40,6 +53,7 @@ const BUNDLED_UI_FONT_CASES = [
 
 describe("MatterUiFontSetting", () => {
   it("previews each face in itself and applies a pick across the app at once", async () => {
+    using _platform = useNavigatorPlatform("MacIntel");
     const stop = startMatterUiFont();
     using _font = {
       [Symbol.dispose]: () => {
@@ -74,6 +88,7 @@ describe("MatterUiFontSetting", () => {
   // Regression: every bundled UI font loads cleanly, updates real UI surfaces, survives
   // appearance variable updates without being clobbered, and restores cleanly across reload.
   it("switches through every bundled Matter UI font cleanly and restores system without clobbering", async () => {
+    using _platform = useNavigatorPlatform("MacIntel");
     using _font = {
       [Symbol.dispose]: () => {
         localStorage.removeItem(MATTER_UI_FONT_STORAGE_KEY);
@@ -200,6 +215,7 @@ describe("MatterUiFontSetting", () => {
   );
 
   it("can't pick SF Pro Text while it isn't installed, since it would render as the default", async () => {
+    using _platform = useNavigatorPlatform("MacIntel");
     await using _screen = await render(<MatterUiFontSetting />, { router: false });
     const sfPro = page.getByRole("radio", { name: /^SF Pro Text/ });
     await expect.element(sfPro).toBeVisible();
@@ -209,5 +225,12 @@ describe("MatterUiFontSetting", () => {
       await expect.element(sfPro).toBeDisabled();
       expect(sfPro.element().textContent).toContain("Not installed");
     }
+  });
+
+  it("hides SF Pro Text and labels the system font System on non-Mac platforms", async () => {
+    using _platform = useNavigatorPlatform("Win32");
+    await using _screen = await render(<MatterUiFontSetting />, { router: false });
+    await expect.element(page.getByRole("radio", { name: /^System\b/ })).toBeChecked();
+    expect(document.querySelector('[data-matter-ui-font-option="sf-pro-text"]')).toBeNull();
   });
 });

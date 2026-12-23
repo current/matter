@@ -8,6 +8,7 @@ import {
   forecastTemperatureBound,
   isNewerBotCard,
   contactVCard,
+  placeDirectionsUrl,
   recipeIngredientsText,
   reservationIcs,
   shipmentSteps,
@@ -102,6 +103,22 @@ describe("reservationIcs", () => {
     expect(ics).toContain("DTSTART:20261218T013000Z");
     expect(ics).not.toContain("DTEND");
     expect(ics).toContain("DESCRIPTION:Confirmation: A1\\;B2\\nParty: 4");
+  });
+});
+
+describe("placeDirectionsUrl", () => {
+  it("uses Apple Maps on Apple clients and Google Maps elsewhere", () => {
+    const place = {
+      name: "Owamni",
+      address: "420 S 1st St",
+      coordinates: { lat: 44.98, lon: -93.26 },
+    };
+    expect(placeDirectionsUrl(place, { appleMaps: true })).toBe(
+      "https://maps.apple.com/?daddr=44.98%2C-93.26&q=Owamni",
+    );
+    expect(placeDirectionsUrl(place, { appleMaps: false })).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=44.98%2C-93.26",
+    );
   });
 });
 
