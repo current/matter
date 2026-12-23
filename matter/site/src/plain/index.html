@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Matter: run your coding agents side by side</title>
+    <meta name="robots" content="noindex" />
+    <meta
+      name="description"
+      content="Matter is a free Mac app for running Claude Code, Codex, Cursor and your other coding agents side by side, on the plans you already have."
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="{{font:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="{{font:geist-mono.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{script}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <div class="frame">
+      <header class="top">
+        <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+        <nav aria-label="Site">
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="{{repo}}">GitHub</a>
+        </nav>
+        <a class="button solid" href="#install">Install</a>
+      </header>
+
+      <main id="main">
+        <section class="hero">
+          <h1>Run your coding agents side&nbsp;by&nbsp;side</h1>
+          <div class="lead">
+            <p>
+              Matter is a free, open-source Mac app for Claude Code, Codex, Cursor and the other
+              agents you already pay for. The one that needs you turns amber.
+            </p>
+            {{copy}}
+          </div>
+          <ol class="work" data-work aria-label="Seven agents at work">
+            <li class="asks">
+              <p class="task">{{mark:claude}}<b>Persist sign-in sessions</b></p>
+              <p class="now">{{arc}}<span>Keep sessions in Postgres or Redis?</span></p>
+              <div class="end">
+                <button class="button" type="button">Postgres</button
+                ><button class="button" type="button">Redis</button>
+              </div>
+            </li>
+            <li>
+              <p class="task">{{mark:codex}}<b>Check the booking API</b></p>
+              <p class="now">
+                {{arc}}<span>Reading <code>routes.ts</code></span>
+              </p>
+              <p class="end"><span>harbor</span><time>3m</time></p>
+            </li>
+            <li>
+              <p class="task">{{mark:cursor}}<b>Find the slow tests</b></p>
+              <p class="now">
+                {{arc}}<span>Running <code>pnpm test</code></span>
+              </p>
+              <p class="end"><span>mugshot</span><time>12m</time></p>
+            </li>
+            <li>
+              <p class="task">{{mark:claude}}<b>Draft the release notes</b></p>
+              <p class="now">{{arc}}<span>Reading merged pull requests</span></p>
+              <p class="end"><span>harbor</span><time>1m</time></p>
+            </li>
+            <li>
+              <p class="task">{{mark:grok}}<b>Trim the bundle</b></p>
+              <p class="now">{{arc}}<span>Comparing chunk sizes</span></p>
+              <p class="end"><span>storefront</span><time>6m</time></p>
+            </li>
+            <li>
+              <p class="task">{{mark:codex}}<b>Fix the calendar in Safari</b></p>
+              <p class="now">
+                {{arc}}<span>Editing <code>week.css</code></span>
+              </p>
+              <p class="end"><span>ledger</span><time>4m</time></p>
+            </li>
+            <li>
+              <p class="task">{{mark:opencode}}<b>Move the docs</b></p>
+              <p class="now">
+                {{arc}}<span>Writing <code>guides.md</code></span>
+              </p>
+              <p class="end"><span>mugshot</span><time>9m</time></p>
+            </li>
+          </ol>
+        </section>
+
+        <section class="feature agents">
+          <div class="say">
+            <h2>Your agents, your own <span class="nowrap">sign-ins</span></h2>
+            <p>Matter runs the agents installed on your Mac, on the plans you already have.</p>
+          </div>
+          <ul aria-label="Agents Matter runs">
+            <li>{{mark:claude}}Claude Code</li>
+            <li>{{mark:codex}}Codex</li>
+            <li>{{mark:cursor}}Cursor</li>
+            <li>{{mark:opencode}}OpenCode</li>
+            <li>{{mark:grok}}Grok Build</li>
+            <li>{{antigravity}}Antigravity</li>
+            <li>{{mark:kiro}}Kiro</li>
+            <li>{{mark:pi}}Pi</li>
+            <li>{{mark:muse}}Muse Code</li>
+            <li>{{mark:fx}}fx</li>
+            <li class="any">
+              <a href="{{repo}}/blob/main/docs/user/providers-acp.md"
+                >Any other ACP agent <i aria-hidden="true">→</i></a
+              >
+            </li>
+          </ul>
+        </section>
+
+        <section class="feature" id="needs-you">
+          <div class="say">
+            <h2>What needs you<br />comes first</h2>
+            <p>
+              Questions, approvals and failed runs from every computer you connect wait in one
+              place. You can answer most of them right there.
+            </p>
+          </div>
+          <div class="panel">
+            <div class="card inbox" data-inbox>
+              <div class="first">
+                <div class="question">
+                  <p class="line">
+                    <i class="dot"></i><b>Shorten the booking links</b><time>1m</time>
+                  </p>
+                  <p class="ask" id="ask">What should happen to the old links?</p>
+                  <div class="options" role="group" aria-labelledby="ask">
+                    <button type="button" data-say="Redirect them">
+                      <kbd>A</kbd><b>Redirect them</b><span>They open the new page.</span>
+                    </button>
+                    <button type="button" data-say="Let them expire">
+                      <kbd>B</kbd><b>Let them expire</b><span>They work until the month ends.</span>
+                    </button>
+                    <button type="button" data-say="Remove them now">
+                      <kbd>C</kbd><b>Remove them now</b
+                      ><span>Old emails will have dead links.</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="clear" role="status" hidden>
+                  <p>Nothing needs you</p>
+                  <button class="button" type="button">Ask me again</button>
+                </div>
+              </div>
+              <p class="line back" hidden>
+                {{arc}}<b>Shorten the booking links</b><span data-said></span>
+              </p>
+              <p class="line">
+                {{arc}}<b>Check the booking API</b><span>Reading <code>routes.ts</code></span>
+              </p>
+              <p class="line">
+                {{arc}}<b>Find the slow tests</b><span>Running <code>pnpm test</code></span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="feature">
+          <div class="say">
+            <h2>One agent hands out the work</h2>
+            <p>
+              Ask for subagents and the work spreads over your accounts, starting with the one that
+              has the most usage to spend. You stay in one chat.
+            </p>
+          </div>
+          <div class="panel">
+            <div class="crew" data-crew>
+              <p class="card line">
+                {{mark:claude}}<b>Review the 2.4 release</b
+                ><span data-lead data-done="Nothing blocks it">Waiting for 3</span>
+              </p>
+              <ul>
+                <li class="card line">
+                  {{mark:codex}}<b>Check the booking API</b><span>Codex</span>{{arc}}
+                </li>
+                <li class="card line">
+                  {{mark:cursor}}<b>Find the slow tests</b><span>Cursor</span>{{arc}}
+                </li>
+                <li class="card line">
+                  {{mark:claude}}<b>Draft the release notes</b><span>Claude work</span>{{arc}}
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="feature">
+          <div class="say">
+            <h2>One account runs out, another takes over</h2>
+            <p>
+              Turn on switching and Matter carries on with an account that has usage left. Until you
+              do, it stops and asks.
+            </p>
+          </div>
+          <div class="panel">
+            <div class="card limit" data-limit>
+              <p class="line band">
+                <i class="dot"></i><b data-band data-on="Running on Claude work">Limit reached</b
+                ><button class="button" type="button" aria-pressed="false">Always switch</button>
+              </p>
+              <div class="account spent">
+                <p>{{mark:claude}}<b>Claude personal</b><span>0% left</span></p>
+                <i class="meter"></i>
+              </div>
+              <p class="job" data-job>
+                {{arc}}Draft the release notes<span data-job-state>Stopped</span>
+              </p>
+              <div class="account">
+                <p>{{mark:claude}}<b>Claude work</b><span>69% left</span></p>
+                <i class="meter"></i>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pair">
+          <div>
+            <div class="panel">
+              <div class="phone">
+                <p class="line">{{mark:claude}}<b>Deploy the search cache</b></p>
+                <p class="says">The cache is built and the tests pass.</p>
+                <div class="card approve" data-approve>
+                  <p>Run this command?</p>
+                  <code>scripts/deploy.sh staging</code>
+                  <div>
+                    <button
+                      class="button"
+                      type="button"
+                      data-say="Declined"
+                      data-then="The agent looks for another way"
+                    >
+                      Decline</button
+                    ><button
+                      class="button solid"
+                      type="button"
+                      data-say="Approved"
+                      data-then="Running on your Mac"
+                    >
+                      Approve
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="say">
+              <h2>Answer from your phone</h2>
+              <p>
+                Scan a code to pair any phone’s browser with your Mac. The agents keep running
+                there.
+              </p>
+            </div>
+          </div>
+          <div>
+            <div class="panel">
+              <div class="bot">
+                <p class="line">{{face}}<b>Rex</b><time>7:02 AM</time></p>
+                <div class="card">
+                  <p>Two of the three open pull requests are ready to merge.</p>
+                  <p>The calendar one still fails in Safari. I left a comment on it.</p>
+                </div>
+                <p class="next">Next round tomorrow at 7:00</p>
+              </div>
+            </div>
+            <div class="say">
+              <h2>Bots work on a schedule</h2>
+              <p>
+                A bot keeps its own job and memory. Bots are an <span class="nowrap">add-on</span>,
+                off until you turn them on.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="feature install" id="install">
+          <div class="say">
+            <h2>Install it with one line</h2>
+          </div>
+          <div class="get">
+            {{copy}}
+            <p>You need Apple silicon, macOS 13 or later, and one coding agent that’s signed in.</p>
+            <p class="small">
+              Matter isn’t notarized by Apple. Homebrew handles that; the DMG needs
+              <a href="{{repo}}/blob/main/docs/user/matter-getting-started.md">one more step</a>.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <div>
+          <a class="brand" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+          <p>Made by <a href="https://christopherdahl.com/about">Christopher Dahl</a></p>
+        </div>
+        <nav aria-label="More">
+          <a href="{{repo}}">GitHub</a>
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+        </nav>
+        <p class="small">
+          Matter is an unofficial fork of
+          <a href="https://github.com/pingdotgg/t3code">T3 Code</a> and is not affiliated with or
+          endorsed by its makers.
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "../../packages/shared/src/matterMark.ts";
+import { buildPlain } from "./src/plain/page.mjs";
 
 // The page at matter.pm: "a" the cube, "b" the conversation, "c" one sentence.
 const FRONT = "a";
@@ -121,6 +122,20 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
 }
+buildPlain({
+  file: (name, bytes) => {
+    const { name: stem, ext } = NodePath.parse(name);
+    const url = `/assets/${stem}.${hash(bytes).digest("hex").slice(0, 10)}${ext}`;
+    NodeFS.writeFileSync(NodePath.join(dist, url), bytes);
+    return url;
+  },
+  fill,
+  write,
+  allow: (css) => styles.add(`'sha256-${hash(css).digest("base64")}'`),
+  geist: NodeFS.readFileSync(NodePath.join(root, geist)),
+  favicon: read("public/favicon.svg"),
+  oneFile: process.argv.includes("--one-file"),
+});
 write("404", page(read("src/404.html").toString(), "site.css"));
 
 const [marked] = NodeFS.globSync(

@@ -36,6 +36,10 @@ node matter/ui-shot.mjs --stop
 
 The desktop pictures use a 780-point window, so the cube shows the app at about its real size. `shoot.mjs agents` takes only that picture. `shoot.mjs --reuse` converts the last ones again.
 
+## The plain page
+
+`src/plain/` is a front page of its own, at `/?v=plain`: no pictures, only type, hairlines and small working demos. `node matter/site/build.mjs --one-file` also writes it as one file, `.t3/site-plain/matter-plain.html`.
+
 ## Put it online
 
 It runs as static assets on Cloudflare Workers, which is free for a site like this. `matter.pm` has to be a zone in the Cloudflare account you sign in to.
