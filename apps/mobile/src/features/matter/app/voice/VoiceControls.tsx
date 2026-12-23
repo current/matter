@@ -1,5 +1,6 @@
 import {
   effectiveVoiceWorkStatus,
+  voiceRuntimeSessionInput,
   selectVisibleVoiceWorkItems,
   type VoiceRuntimeWorkItem,
 } from "@t3tools/client-runtime/matter/voice-runtime";
@@ -18,7 +19,10 @@ import {
 } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
 
-import type { VoiceSessionView } from "../../../../../../../matter/voice-assistant/voiceSessionView";
+import {
+  deriveVoiceSessionView,
+  type VoiceSessionView,
+} from "../../../../../../../matter/voice-assistant/voiceSessionView";
 import { useChatGround } from "../chat/chatColors";
 import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import { usePressScale } from "../ui/motion";
@@ -166,10 +170,24 @@ export function useVoiceStateLabel(snapshot: VoiceModeSnapshot): string {
 export function useVoicePillLabel(snapshot: VoiceModeSnapshot): string {
   const gt = useGT();
   const label = useVoiceStateLabel(snapshot);
-  if (snapshot.view.state === "error") return gt`Voice Mode stopped`;
+  if (snapshot.view.state === "error") return gt`Stopped`;
   if (snapshot.view.state === "no-permission")
     return gt({ context: "Voice Mode status" })`Microphone blocked`;
   return label;
+}
+
+/**
+ * The session as it stands apart from a task waiting on you, for a screen that lists that task: its
+ * row asks, so the words and the button beside the orb don't ask again.
+ */
+export function withoutListedAsk(snapshot: VoiceModeSnapshot): VoiceModeSnapshot {
+  if (snapshot.view.state !== "approval") return snapshot;
+  const runtime = { ...snapshot.runtime, pendingApproval: null };
+  return {
+    ...snapshot,
+    runtime,
+    view: deriveVoiceSessionView(voiceRuntimeSessionInput(runtime)),
+  };
 }
 
 /** Whether the label shows when motion is on: only for what the orb can't say by itself. */
@@ -212,50 +230,56 @@ export function voiceOrbStill(snapshot: VoiceModeSnapshot): boolean {
   return runtime.paused || view.state === "error" || view.state === "no-permission";
 }
 
+interface VoiceAsk {
+  readonly label: string;
+  readonly name?: string;
+  readonly run: () => void;
+}
+
 /**
- * The one thing a state asks of you (Resume, Try Again, Open Settings, Open chat, Cancel, Stop
- * speaking), as a capsule. Stop speaking never cancels background work or ends the call.
+ * The one thing a state asks of you: Resume, Try Again, Open Settings, Open chat, Cancel, Stop
+ * speaking. Stop speaking never cancels background work or ends the call.
  */
-export function VoiceStateAction(props: {
-  readonly snapshot: VoiceModeSnapshot;
-  /** Beside the buttons in a chat's bar, whose height and words stay a bar's at any text size. */
+export function useVoiceAsk(snapshot: VoiceModeSnapshot): VoiceAsk | null {
+  const gt = useGT();
+  const { view, runtime } = snapshot;
+  const approval = runtime.pendingApproval;
+  if (runtime.paused) return { label: gt`Resume`, run: resumeVoiceMode };
+  if (view.state === "no-permission")
+    return { label: gt`Open Settings`, run: () => void Linking.openSettings() };
+  if (view.state === "error") return { label: gt`Try Again`, run: resumeVoiceMode };
+  if (view.state === "approval" && approval)
+    return { label: gt`Open chat`, run: () => openVoiceApprovalChat(approval) };
+  if (view.pendingLaunch) return { label: gt`Cancel`, run: cancelVoiceLaunch };
+  return voiceSpeechStoppable(snapshot) ? { label: gt`Stop speaking`, run: stopVoiceSpeech } : null;
+}
+
+/** What a state asks of you, as a capsule. */
+export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }) {
+  const ask = useVoiceAsk(props.snapshot);
+  return ask ? <VoiceAskButton ask={ask} /> : null;
+}
+
+export function VoiceAskButton(props: {
+  readonly ask: VoiceAsk;
+  /** Beside the buttons in a chat's pill, whose height and words stay a bar's at any text size. */
   readonly bar?: boolean;
 }) {
-  const gt = useGT();
-  const { view, runtime } = props.snapshot;
-  const approval = runtime.pendingApproval;
-  const action: {
-    readonly label: string;
-    readonly name?: string;
-    readonly run: () => void;
-  } | null = runtime.paused
-    ? { label: gt`Resume`, run: resumeVoiceMode }
-    : view.state === "no-permission"
-      ? { label: gt`Open Settings`, run: () => void Linking.openSettings() }
-      : view.state === "error"
-        ? { label: gt`Try Again`, run: resumeVoiceMode }
-        : view.state === "approval" && approval
-          ? { label: gt`Open chat`, run: () => openVoiceApprovalChat(approval) }
-          : view.pendingLaunch
-            ? { label: gt`Cancel`, run: cancelVoiceLaunch }
-            : voiceSpeechStoppable(props.snapshot)
-              ? {
-                  label: props.bar ? gt`Stop` : gt`Stop speaking`,
-                  name: gt`Stop speaking`,
-                  run: stopVoiceSpeech,
-                }
-              : null;
-  if (!action) return null;
+  const { ask } = props;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={action.name ?? action.label}
+      accessibilityLabel={ask.name ?? ask.label}
       onPress={() => {
         tapHaptic();
-        action.run();
+        ask.run();
       }}
       hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-      style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [
+        styles.action,
+        props.bar ? styles.barAction : null,
+        { opacity: pressed ? 0.6 : 1 },
+      ]}
     >
       <MText
         variant="subheadline"
@@ -264,7 +288,7 @@ export function VoiceStateAction(props: {
         numberOfLines={1}
         maxFontSizeMultiplier={props.bar ? VOICE_BAR_TEXT_SCALE : undefined}
       >
-        {action.label}
+        {ask.label}
       </MText>
     </Pressable>
   );
@@ -272,6 +296,7 @@ export function VoiceStateAction(props: {
 
 /** How far words in a chat's Voice Mode bar and on its tasks' buttons grow, as a system bar's do. */
 export const VOICE_BAR_TEXT_SCALE = 1.5;
+export const VOICE_BAR_ACTION_PADDING = 14;
 
 /** How long a task that ended well stays listed, long enough to read that it did. */
 const WORK_DONE_MS = 6_000;
@@ -325,6 +350,17 @@ export function voiceWorkTrayHeight(count: number, room: number, row: number): n
   return rows === 1 && room < step + row * 0.4 ? row : Math.round(rows * step + row * 0.4);
 }
 
+/** The tasks the tray lists, those that wait on you first, so a short tray never hides one. */
+function voiceWorkRows(
+  items: ReadonlyArray<VoiceRuntimeWorkItem>,
+): ReadonlyArray<VoiceRuntimeWorkItem> {
+  const waits = (item: VoiceRuntimeWorkItem) => item.status === "needsInput";
+  const waiting = items.filter(waits);
+  const rest = items.filter((item) => !waits(item));
+  const shown = selectVisibleVoiceWorkItems([...rest, ...waiting], 4);
+  return [...shown.filter(waits), ...shown.filter((item) => !waits(item))];
+}
+
 /**
  * The session's background tasks, each with its own Cancel, or Open chat while it waits on you.
  * `room` is all the height the screen can give it.
@@ -336,9 +372,10 @@ export function VoiceWorkTray(props: {
 }) {
   const gt = useGT();
   const { fontScale } = useWindowDimensions();
+  const dark = useColorScheme() === "dark";
   const [measured, setMeasured] = useState<{ scale: number; height: number } | null>(null);
   const cancellingTaskIds = props.cancellingTaskIds ?? [];
-  const visible = selectVisibleVoiceWorkItems(props.items, 4);
+  const visible = voiceWorkRows(props.items);
   const rowHeight = measured?.scale === fontScale ? measured.height : voiceWorkRowHeight(fontScale);
   const height = voiceWorkTrayHeight(visible.length, props.room, rowHeight);
   if (height === 0) return null;
@@ -435,7 +472,11 @@ export function VoiceWorkTray(props: {
               action.run();
             }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [
+              styles.workChip,
+              dark ? styles.workChipDark : null,
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <MText
               variant="footnote"
@@ -721,6 +762,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: MatterColors.fill,
   },
+  barAction: { flexShrink: 0, paddingHorizontal: VOICE_BAR_ACTION_PADDING },
   workTrayScroll: { alignSelf: "stretch", flexGrow: 0 },
   workTray: { alignSelf: "stretch", gap: WORK_GAP },
   workRow: {
@@ -740,6 +782,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: MatterColors.groupedCell,
   },
+  // The cell's own grey is the row's in dark, so the button is a step lighter there.
+  workChipDark: { backgroundColor: "rgba(255, 255, 255, 0.16)" },
   stateLine: { alignItems: "center", justifyContent: "flex-start", gap: 2, overflow: "hidden" },
   fill: { flex: 1, alignSelf: "stretch" },
   toEnd: { flexGrow: 1, justifyContent: "flex-end" },

@@ -1,4 +1,5 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
+import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, StyleSheet, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -23,22 +24,26 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace } from "../ui/tokens";
 import {
+  VOICE_BAR_ACTION_PADDING,
   VOICE_BAR_TEXT_SCALE,
   VoiceCaption,
   VoiceEndButton,
   VoiceMuteButton,
+  VoiceAskButton,
   VoiceStateAction,
   VoiceStateLine,
   VoiceWorkTray,
   useLinesHeight,
   useShownVoiceWork,
   useVoiceAnnouncements,
+  useVoiceAsk,
   useVoicePillLabel,
   voiceOrbStill,
   voiceSpeechStoppable,
   voiceStateNeedsWords,
   voiceStateNeedsYou,
   voiceWorkRowHeight,
+  withoutListedAsk,
 } from "./VoiceControls";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
@@ -61,9 +66,18 @@ const ACTION_ROOM = 44;
 const STAGE_FOOT = 8;
 /** The words end in this much of the stage's own top, clear of the orb. */
 const EDGE_FADE = 18;
-/** The pill that stands where Jump to latest does: the orb small, then Mute and End at 44pt. */
+/**
+ * The pill that stands where Jump to latest does: the orb small, then Mute and End at 44pt. Words
+ * that don't fit beside them take a line of their own above, with the orb.
+ */
 const PILL = 52;
 const PILL_INSET = 4;
+const PILL_GAP = 4;
+const PILL_WORDS_PADDING = 4;
+/** Its share of the page's width. */
+const PILL_SHARE = 0.94;
+/** The chevron's width in it. */
+const PILL_LATEST = MatterSpace.hit - 8;
 const PILL_ORB = 1 / 3;
 const PILL_ORB_SLOT = 40;
 const PILL_WAVE_SLOT = 68;
@@ -137,15 +151,15 @@ function Stage(props: VoiceChatStageProps) {
 
 function StageBody(props: VoiceChatStageProps) {
   const snapshot = useVoiceMode();
-  const { runtime, view } = snapshot;
+  const { runtime } = snapshot;
+  const gt = useGT();
   const style = useVoiceOrbStyle();
   const bot = useVoiceBotForChat(props.environmentId, props.threadId);
   const reduced = useReducedMotion();
   const ground = useChatGround();
-  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth, fontScale } = useWindowDimensions();
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const dark = useColorScheme() === "dark";
-  const label = useVoicePillLabel(snapshot);
   const jumpLabel = useJumpLabel(props.pill);
   useVoiceAnnouncements(snapshot);
   const scale = Math.max(fontScale, 1);
@@ -164,10 +178,14 @@ function StageBody(props: VoiceChatStageProps) {
   const row = voiceWorkRowHeight(fontScale);
   // Mute and End come first: where the whole stage and a task don't fit, both shrink to the pill.
   const small = room < whole + (work.length > 0 ? row : 0);
+  // The room under a short stage's tasks is the pill's own height at the chat's end.
+  const [pillRoom, setPillRoom] = useState(PILL);
   const trayRoom = Math.min(
-    room + (small ? TRANSCRIPT_LEAST - PILL - STAGE_FOOT - EDGE_FADE : -whole),
+    room + (small ? TRANSCRIPT_LEAST - pillRoom - STAGE_FOOT - EDGE_FADE : -whole),
     3.4 * (row + 6),
   );
+  const listed = work.length > 0 && trayRoom >= row;
+  const quiet = listed ? withoutListedAsk(snapshot) : snapshot;
   const docks = !props.pad;
   // A chat resting on its last answer stays put as the dock grows. When it is the stage's own growth
   // that covers the end, the reader hasn't left it: the chat follows, and the stage stays whole.
@@ -198,7 +216,7 @@ function StageBody(props: VoiceChatStageProps) {
         ground="chat"
       />
     ) : (
-      <VoiceOrb style={style} state={voiceOrbState(view)} size={size} still={still} />
+      <VoiceOrb style={style} state={voiceOrbState(quiet.view)} size={size} still={still} />
     );
 
   const docked = small || away;
@@ -227,13 +245,49 @@ function StageBody(props: VoiceChatStageProps) {
   const trayStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, lowered.get() * 2) }));
   const mascot = bot !== null && bot.bot.avatar.kind === "mascot";
   const slot = !mascot && style === "siri-wave" ? PILL_WAVE_SLOT : PILL_ORB_SLOT;
+
+  // The tasks are out of sight while the chat is scrolled up, so there the pill asks for them.
+  const said = away ? snapshot : quiet;
+  const waits = said.view.state === "approval";
+  const label = useVoicePillLabel(said);
+  const ask = useVoiceAsk(said);
+  // Scrolled up you can still talk over a reply; with no room for the stage, Stop is here.
+  const asked = ask && (voiceStateNeedsYou(said) || !away) ? ask : null;
+  const stop = asked !== null && voiceSpeechStoppable(said);
+  // With the microphone shut there is nothing to mute, and the words need its room.
+  const closed = said.view.state === "error" || said.view.state === "no-permission";
+  // The orb says most states by itself; under Reduce Motion every one needs its words.
+  const worded = reduced || voiceStateNeedsWords(said);
+  // On one line, a waiting task's button says what it waits for instead of repeating it.
+  const lineWords = worded && !(waits && asked) ? label : "";
+  const lineAsk = asked && (waits ? label : stop ? gt`Stop` : asked.label);
+  const [pageWidth, setPageWidth] = useState(windowWidth);
+  const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
+  const barScale = Math.min(scale, VOICE_BAR_TEXT_SCALE);
+  const widthOf = (text: string) =>
+    widths[`${fontScale} ${text}`] ?? Math.ceil(text.length * 8 * barScale);
+  const measured = (text: string) => (width: number) =>
+    setWidths((last) => {
+      const key = `${fontScale} ${text}`;
+      return last[key] === width ? last : { ...last, [key]: width };
+    });
+  const line =
+    2 * PILL_INSET +
+    slot +
+    (lineWords ? PILL_GAP + 2 * PILL_WORDS_PADDING + widthOf(lineWords) : 0) +
+    (lineAsk ? PILL_GAP + 2 * VOICE_BAR_ACTION_PADDING + widthOf(lineAsk) : 0) +
+    (away ? PILL_GAP + PILL_LATEST : 0) +
+    (closed ? 1 : 2) * (PILL_GAP + MatterSpace.hit);
+  const stacked = Boolean(lineWords || lineAsk) && line > Math.floor(pageWidth * PILL_SHARE) - 1;
+  const [leadHeight, setLeadHeight] = useState(0);
+  const orbRise = stacked ? PILL_INSET + MatterSpace.hit + PILL_GAP + leadHeight / 2 : PILL / 2;
   // One orb travels between its two places, so its light never restarts.
   const orbStyle = useAnimatedStyle(() => {
     const at = progress.get();
     const { width, height } = box.get();
     const from = (width - ORB_BOX) / 2;
     const to = pillLeft.get() + PILL_INSET + (slot - ORB_BOX) / 2;
-    const low = height - STAGE_FOOT - PILL / 2 - ORB_BOX / 2;
+    const low = height - STAGE_FOOT - orbRise - ORB_BOX / 2;
     return {
       opacity: width === 0 ? 0 : reduced ? Math.abs(2 * at - 1) : 1,
       transform: [
@@ -244,12 +298,8 @@ function StageBody(props: VoiceChatStageProps) {
     };
   });
 
-  const needsYou = voiceStateNeedsYou(snapshot);
-  const asks = needsYou || voiceSpeechStoppable(snapshot);
-  // With the microphone shut there is nothing to mute, and the words need its room.
-  const closed = view.state === "error" || view.state === "no-permission";
-  // The orb says most states by itself; under Reduce Motion every one needs its words.
-  const worded = reduced || voiceStateNeedsWords(snapshot);
+  const needsYou = voiceStateNeedsYou(quiet);
+  const asks = needsYou || voiceSpeechStoppable(quiet);
   const tray = (
     <VoiceWorkTray items={work} cancellingTaskIds={runtime.cancellingTaskIds} room={trayRoom} />
   );
@@ -261,6 +311,7 @@ function StageBody(props: VoiceChatStageProps) {
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         box.set({ width, height });
+        setPageWidth(width);
         if (height > stageHeight.current && props.pill === null) setGrowing(true);
         stageHeight.current = height;
       }}
@@ -283,8 +334,8 @@ function StageBody(props: VoiceChatStageProps) {
           accessibilityElementsHidden={away}
           style={[styles.small, trayStyle]}
         >
-          {work.length > 0 && trayRoom >= row ? <View style={styles.trayLead}>{tray}</View> : null}
-          <View style={{ height: PILL }} />
+          {listed ? <View style={styles.trayLead}>{tray}</View> : null}
+          <View style={{ height: pillRoom }} />
         </Animated.View>
       ) : (
         <Animated.View
@@ -298,14 +349,14 @@ function StageBody(props: VoiceChatStageProps) {
           </View>
           {/* Fixed rooms, so a state's words or its action never move Mute and End under a finger. */}
           <View style={[styles.words, { height: words }]}>
-            {captioned && !needsYou && !voiceStateNeedsWords(snapshot) ? (
-              <VoiceCaption view={view} lines={2} variant="callout" ground="chat" />
+            {captioned && !needsYou && !voiceStateNeedsWords(quiet) ? (
+              <VoiceCaption view={quiet.view} lines={2} variant="callout" ground="chat" />
             ) : (
-              <VoiceStateLine snapshot={snapshot} room={0} withAction={false} />
+              <VoiceStateLine snapshot={quiet} room={0} withAction={false} />
             )}
           </View>
           <View style={[styles.action, { height: action }]}>
-            {asks ? <VoiceStateAction snapshot={snapshot} /> : null}
+            {asks ? <VoiceStateAction snapshot={quiet} /> : null}
           </View>
           {tray}
         </Animated.View>
@@ -313,41 +364,110 @@ function StageBody(props: VoiceChatStageProps) {
       <Animated.View
         pointerEvents={docked ? "auto" : "none"}
         accessibilityElementsHidden={!docked}
-        onLayout={(event) => pillLeft.set(event.nativeEvent.layout.x)}
+        onLayout={(event) => {
+          const { x, height } = event.nativeEvent.layout;
+          pillLeft.set(x);
+          if (!away) setPillRoom(height);
+        }}
         style={[styles.pill, dark ? styles.pillDark : null, pillStyle]}
       >
-        <View style={{ width: slot }} />
-        <MText
-          variant="footnote"
-          weight="600"
-          numberOfLines={2}
-          maxFontSizeMultiplier={VOICE_BAR_TEXT_SCALE}
-          style={worded ? styles.pillWords : styles.unseen}
-        >
-          {label}
-        </MText>
-        {/* Scrolled up you can still talk over a reply; with no room for the stage, Stop is here. */}
-        {needsYou || (!away && asks) ? <VoiceStateAction snapshot={snapshot} bar /> : null}
-        {away ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={jumpLabel}
-            onPress={() => {
-              tapHaptic();
-              props.onJumpToLatest();
-            }}
-            style={({ pressed }) => [styles.latest, pressed ? styles.pressed : null]}
-          >
-            <MSymbol name="chevron.down" size={15} weight="semibold" color="secondaryInk" />
-          </Pressable>
+        {lineWords ? (
+          <PillMeasure text={lineWords} variant="footnote" onWidth={measured(lineWords)} />
         ) : null}
-        {closed ? null : <VoiceMuteButton muted={runtime.muted} size={MatterSpace.hit} />}
-        <VoiceEndButton size={MatterSpace.hit} />
+        {lineAsk ? (
+          <PillMeasure text={lineAsk} variant="subheadline" onWidth={measured(lineAsk)} />
+        ) : null}
+        {stacked ? (
+          <View
+            onLayout={(event) => setLeadHeight(event.nativeEvent.layout.height)}
+            style={styles.lead}
+          >
+            <View style={{ width: slot }} />
+            <PillWords text={label} lines={3} />
+          </View>
+        ) : null}
+        <View style={styles.controls}>
+          {stacked ? null : <View style={{ width: slot }} />}
+          {stacked || !lineWords ? null : <PillWords text={lineWords} lines={1} />}
+          {stacked || lineWords || lineAsk ? null : (
+            <MText variant="footnote" style={styles.unseen}>
+              {label}
+            </MText>
+          )}
+          {asked && lineAsk ? (
+            <VoiceAskButton
+              ask={{
+                ...asked,
+                label: stacked ? asked.label : lineAsk,
+                name: waits && !stacked ? `${label}, ${asked.label}` : asked.label,
+              }}
+              bar
+            />
+          ) : null}
+          {stacked ? <View style={styles.fill} /> : null}
+          {away ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={jumpLabel}
+              onPress={() => {
+                tapHaptic();
+                props.onJumpToLatest();
+              }}
+              style={({ pressed }) => [styles.latest, pressed ? styles.pressed : null]}
+            >
+              <MSymbol name="chevron.down" size={15} weight="semibold" color="secondaryInk" />
+            </Pressable>
+          ) : null}
+          {closed ? null : <VoiceMuteButton muted={runtime.muted} size={MatterSpace.hit} />}
+          <VoiceEndButton size={MatterSpace.hit} />
+        </View>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.orb, orbStyle]}>
         {face(ORB_BOX)}
       </Animated.View>
     </Animated.View>
+  );
+}
+
+function PillWords(props: { readonly text: string; readonly lines: number }) {
+  return (
+    <MText
+      variant="footnote"
+      weight="600"
+      numberOfLines={props.lines}
+      maxFontSizeMultiplier={VOICE_BAR_TEXT_SCALE}
+      style={styles.pillWords}
+    >
+      {props.text}
+    </MText>
+  );
+}
+
+/** Reads how wide words stand on one line, unseen, to choose between the pill's two shapes. */
+function PillMeasure(props: {
+  readonly text: string;
+  readonly variant: "footnote" | "subheadline";
+  readonly onWidth: (width: number) => void;
+}) {
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={styles.measure}
+    >
+      <View style={styles.measureLine}>
+        <MText
+          variant={props.variant}
+          weight="600"
+          numberOfLines={1}
+          maxFontSizeMultiplier={VOICE_BAR_TEXT_SCALE}
+          onLayout={(event) => props.onWidth(Math.ceil(event.nativeEvent.layout.width))}
+        >
+          {props.text}
+        </MText>
+      </View>
+    </View>
   );
 }
 
@@ -377,12 +497,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignSelf: "center",
     bottom: STAGE_FOOT,
-    maxWidth: "94%",
-    height: PILL,
+    maxWidth: `${PILL_SHARE * 100}%`,
     padding: PILL_INSET,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+    gap: PILL_GAP,
     borderRadius: PILL / 2,
     borderCurve: "continuous",
     borderWidth: StyleSheet.hairlineWidth,
@@ -391,10 +508,25 @@ const styles = StyleSheet.create({
     boxShadow: "0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 20px rgba(0, 0, 0, 0.12)",
   },
   pillDark: { borderColor: "rgba(255, 255, 255, 0.14)" },
-  pillWords: { flexShrink: 1, paddingHorizontal: 4 },
+  controls: {
+    height: MatterSpace.hit,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: PILL_GAP,
+  },
+  lead: {
+    minHeight: 32,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: PILL_GAP,
+    paddingRight: 12,
+  },
+  measure: { position: "absolute", width: 0, height: 0, overflow: "hidden" },
+  measureLine: { position: "absolute", width: 2000, flexDirection: "row" },
+  pillWords: { flexShrink: 1, paddingHorizontal: PILL_WORDS_PADDING },
   unseen: { position: "absolute", width: 1, height: 1, opacity: 0.01 },
   latest: {
-    width: MatterSpace.hit - 8,
+    width: PILL_LATEST,
     height: MatterSpace.hit,
     alignItems: "center",
     justifyContent: "center",

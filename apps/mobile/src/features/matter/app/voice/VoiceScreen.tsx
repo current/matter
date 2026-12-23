@@ -26,6 +26,7 @@ import {
   voiceStateNeedsYou,
   voiceWorkRowHeight,
   voiceWorkTrayHeight,
+  withoutListedAsk,
 } from "./VoiceControls";
 import { opticalTop, voiceLayout, voiceOrbSize } from "./voiceLayout";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
@@ -149,7 +150,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
           start: layout.fold.start - (layout.fold.axis === "vertical" ? frame.x : frame.y),
           end: layout.fold.end - (layout.fold.axis === "vertical" ? frame.x : frame.y),
         };
-  const orbState = voiceOrbState(snapshot.view);
+  const orbState = voiceOrbState(withoutListedAsk(snapshot).view);
   const still = voiceOrbStill(snapshot);
   const scale = Math.max(window.fontScale, 1);
   const captionHeight = CAPTION_LINES * 25 * scale;
@@ -158,6 +159,9 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const work = useShownVoiceWork(snapshot.runtime.workItems);
   const workCount = Math.min(work.length, 4);
   const workRow = voiceWorkRowHeight(window.fontScale);
+  // With the waiting task listed, the rest of the screen goes on as if it weren't there.
+  const quietIn = (room: number) =>
+    voiceWorkTrayHeight(workCount, room, workRow) > 0 ? withoutListedAsk(snapshot) : snapshot;
   const tray = (room: number) => (
     <VoiceWorkTray
       items={work}
@@ -203,6 +207,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     );
     const group = size + stateRoom + lines * line;
     const lowerHeight = Math.max(0, frame.height - fold.end - inset.bottom);
+    const trayRoom = lowerHeight - pairRoom - 28;
+    const quiet = quietIn(trayRoom);
     return (
       <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
         {backdrop}
@@ -217,9 +223,9 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
           ]}
         >
           {orb(size)}
-          <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
+          <VoiceStateLine snapshot={quiet} room={STATE_ROOM} withAction={false} />
           <View style={styles.caption}>
-            <VoiceCaption view={snapshot.view} lines={lines} />
+            <VoiceCaption view={quiet.view} lines={lines} />
           </View>
         </View>
         <View
@@ -228,10 +234,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
             { top: fold.end, bottom: inset.bottom, left: inset.left, right: inset.right },
           ]}
         >
-          {workCount > 0 ? (
-            <View style={styles.tabletopTray}>{tray(lowerHeight - pairRoom - 28)}</View>
-          ) : null}
-          <PairedControls snapshot={snapshot} />
+          {workCount > 0 ? <View style={styles.tabletopTray}>{tray(trayRoom)}</View> : null}
+          <PairedControls snapshot={quiet} />
         </View>
       </View>
     );
@@ -254,6 +258,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     const pairFoot = top + size + stateRoom + CONTROL;
     const pageBottom = Math.max(inset.bottom, frame.height - pairFoot - FOOT_DESCENT);
     const trailingHeight = Math.max(0, frame.height - inset.top - pageBottom);
+    const quiet = quietIn(trailingHeight * 0.5);
     return (
       <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
         {backdrop}
@@ -268,8 +273,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
           ]}
         >
           {orb(size)}
-          <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
-          <PairedControls snapshot={snapshot} />
+          <VoiceStateLine snapshot={quiet} room={STATE_ROOM} withAction={false} />
+          <PairedControls snapshot={quiet} />
         </View>
         <View
           style={[
@@ -300,6 +305,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const baseBelow = stateRoom + captionHeight + PAIR_GAP + pairRoom;
   const trayRoom = Math.max(workRow, Math.min(middle - 120 - baseBelow, middle * 0.3));
   const trayHeight = voiceWorkTrayHeight(workCount, trayRoom, workRow);
+  const quiet = quietIn(trayRoom);
   const workRoom = trayHeight > 0 ? trayHeight + WORK_TRAY_MARGIN : 0;
   const below = baseBelow + workRoom;
   // A little under the pages' share of the width, so the sphere leaves the words room to lead.
@@ -322,16 +328,16 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         }}
       >
         {orb(size)}
-        <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
+        <VoiceStateLine snapshot={quiet} room={STATE_ROOM} withAction={false} />
         <View style={styles.caption}>
-          <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
+          <VoiceCaption view={quiet.view} lines={CAPTION_LINES} />
         </View>
         {workCount > 0 ? (
           <View style={[styles.caption, styles.phoneTray]}>{tray(trayRoom)}</View>
         ) : null}
       </ScrollView>
       <View style={{ paddingTop: PAIR_GAP, paddingBottom: inset.bottom }}>
-        <PairedControls snapshot={snapshot} />
+        <PairedControls snapshot={quiet} />
       </View>
     </View>
   );
