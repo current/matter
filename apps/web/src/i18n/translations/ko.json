@@ -8203,6 +8203,9 @@
   "4842a70a611cde2a": "현재",
   "4843d5cc4fb4882e": "텍스트 조정",
   "4844a59da6fcbdae": "AI 실시간 상태 설명",
+  "1f1ce04cd6b821db": "Serve the interface from a local server on this computer after you reload.",
+  "25a0dd6a1144cad8": "Load the interface from a local copy",
+  "798c8a9345d41a3a": "Live UI",
   "4845d80ee1fe19a3": "해소될 때까지",
   "4851fe12e61ec84b": "깨어남 알림 닫기",
   "485d8d60c22f0aaa": [
@@ -9526,6 +9529,7 @@
   "53893f6abff70b43": "베타 빠른 워크트리 체크아웃 복제 apfs copy-on-write 캐시 macOS 속도",
   "53943fffe1a49f5a": "숨기려면 항목을 여기에 놓으세요.",
   "53950e7deed2d40e": "CLI 터미널 셸 경로 설치 명령줄",
+  "330d1bac3ec7f018": "live ui local frontend developer vite",
   "539e84a4afe67123": [
     [
       "count",
