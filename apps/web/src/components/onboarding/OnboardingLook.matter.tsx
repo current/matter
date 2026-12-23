@@ -1,0 +1,131 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mob-*` classes come from the fork stylesheet matter/onboarding.css, which loads outside Tailwind. */
+import { Radio as RadioPrimitive } from "@base-ui/react/radio";
+import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
+import { useGT } from "gt-react";
+import { useEffect, type ReactNode } from "react";
+
+import { useTheme } from "../../hooks/useTheme";
+import {
+  applyMatterUiFont,
+  loadMatterUiFont,
+  type MatterUiFont,
+  matterUiFontDefinition,
+  useMatterUiFont,
+} from "../../matterUiFont";
+import { getThemeDefinition } from "../../themePalette";
+import { MatterSegmented } from "../matter/kit/MatterSegmented";
+import { getThemeCardDefinition, STANDARD_THEME_CARDS } from "../settings/ThemePreviewCircles";
+import { RadioGroup } from "../ui/radio-group";
+
+const FONT_CHOICES: ReadonlyArray<MatterUiFont> = ["geist", "inter", "ibm-plex-sans", "system"];
+const FONT_SAMPLE = "Ag";
+const DEFAULT_THEME_ID = "default";
+const THEME_CARDS = [...STANDARD_THEME_CARDS, ...BUILT_IN_THEMES.map(getThemeCardDefinition)];
+
+/** Appearance, theme and typeface: the three choices that change how the whole app looks. */
+export function OnboardingLook() {
+  const gt = useGT();
+  const { theme, setTheme, appearanceMode, setAppearanceMode, resolvedTheme } = useTheme();
+  const [font, setFont] = useMatterUiFont();
+  const themeId = getThemeDefinition(theme)?.id ?? DEFAULT_THEME_ID;
+  // A font picked earlier in Settings stays on the list, so reopening setup never hides it.
+  const fonts = FONT_CHOICES.includes(font) ? FONT_CHOICES : [...FONT_CHOICES, font];
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches each bundled face so every tile previews in its own font
+  useEffect(() => {
+    for (const id of FONT_CHOICES) void loadMatterUiFont(id);
+  }, []);
+
+  return (
+    <>
+      <LookField label={gt`Appearance`}>
+        <div className="mob-appearance">
+          <MatterSegmented
+            label={gt`Appearance`}
+            value={appearanceMode}
+            options={[
+              { value: "system", label: gt`Match system` },
+              { value: "light", label: gt`Light` },
+              { value: "dark", label: gt`Dark` },
+            ]}
+            onChange={setAppearanceMode}
+          />
+        </div>
+      </LookField>
+      <LookField label={gt`Theme`}>
+        <RadioGroup
+          aria-label={gt`Theme`}
+          data-mob-tiles="theme"
+          value={themeId}
+          onValueChange={(value) => {
+            if (value !== DEFAULT_THEME_ID) {
+              setTheme(String(value));
+              return;
+            }
+            setTheme(appearanceMode === "system" ? "system" : appearanceMode);
+          }}
+        >
+          {THEME_CARDS.map((card) => {
+            const { colors } =
+              card.previews.find((preview) => preview.mode === resolvedTheme) ?? card.previews[0]!;
+            // Every theme's dark frame and page are the shell's own near-black.
+            const dark = resolvedTheme === "dark";
+            const frame = dark ? "var(--matter-frame-base)" : colors.sidebar;
+            const canvas = dark ? "var(--matter-canvas)" : colors.canvas;
+            return (
+              <RadioPrimitive.Root
+                key={card.id}
+                value={card.id}
+                aria-label={card.label}
+                className="mob-tile"
+              >
+                <span className="mob-swatch" style={{ background: frame }}>
+                  <span style={{ background: canvas }}>
+                    <i style={{ background: colors.messageSurface }} />
+                    <i style={{ background: colors.messageAction }} />
+                  </span>
+                </span>
+                <span className="mob-tile-name">{card.label}</span>
+              </RadioPrimitive.Root>
+            );
+          })}
+        </RadioGroup>
+      </LookField>
+      <LookField label={gt`Typeface`}>
+        <RadioGroup
+          aria-label={gt`Typeface`}
+          data-mob-tiles="font"
+          value={font}
+          onValueChange={(value) => {
+            const picked = fonts.find((id) => id === value);
+            if (picked === undefined) return;
+            applyMatterUiFont(document.documentElement, picked);
+            setFont(picked);
+          }}
+        >
+          {fonts.map((id) => {
+            const definition = matterUiFontDefinition(id);
+            const name = id === "system" ? gt`System` : definition.name;
+            return (
+              <RadioPrimitive.Root key={id} value={id} aria-label={name} className="mob-tile">
+                <span className="mob-letters" style={{ fontFamily: definition.stack }} aria-hidden>
+                  {FONT_SAMPLE}
+                </span>
+                <span className="mob-tile-name">{name}</span>
+              </RadioPrimitive.Root>
+            );
+          })}
+        </RadioGroup>
+      </LookField>
+    </>
+  );
+}
+
+function LookField({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <section className="mob-field">
+      <h2>{label}</h2>
+      {children}
+    </section>
+  );
+}

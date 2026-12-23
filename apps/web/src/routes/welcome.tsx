@@ -1,11 +1,11 @@
 import { createFileRoute, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId, type ScopedProjectRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
-import { DesktopSignInStep } from "../components/onboarding/DesktopSignInStep";
+import { MatterOnboarding } from "../components/onboarding/MatterOnboarding.matter";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import {
@@ -63,30 +63,32 @@ function WelcomeRouteView() {
   const openNewThread = useNewThreadHandler();
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
+  const onDone = async (projectRef?: ScopedProjectRef) => {
+    setDismissed(true);
+    if (projectRef !== undefined) {
+      await openNewThread(projectRef, { replace: true }).catch(() =>
+        navigate({ to: "/", replace: true }),
+      );
+      return;
+    }
+    await navigate({ to: "/", replace: true });
+  };
+  // A shortcut into one part of setup keeps the single page: a project import, or one agent.
+  if (!reviewProjects && setupInstanceId === undefined) {
+    return <MatterOnboarding key={environmentId} environmentId={environmentId} onDone={onDone} />;
+  }
   return (
-    // Plain first-run setup only: a shortcut into one part of setup goes straight there.
-    <DesktopSignInStep enabled={!reviewProjects && !resumeAgents && setupInstanceId === undefined}>
-      <WelcomePage
-        key={environmentId}
-        environmentId={environmentId}
-        reviewProjects={reviewProjects}
-        setupInstanceId={setupForEnvironment}
-        onCancel={
-          reviewProjects
-            ? () => void navigate({ to: "/settings/projects", replace: true })
-            : undefined
-        }
-        onDone={async (projectRef) => {
-          setDismissed(true);
-          if (projectRef !== undefined) {
-            await openNewThread(projectRef, { replace: true }).catch(() =>
-              navigate({ to: "/", replace: true }),
-            );
-            return;
-          }
-          await navigate({ to: "/", replace: true });
-        }}
-      />
-    </DesktopSignInStep>
+    <WelcomePage
+      key={environmentId}
+      environmentId={environmentId}
+      reviewProjects={reviewProjects}
+      setupInstanceId={setupForEnvironment}
+      onCancel={
+        reviewProjects
+          ? () => void navigate({ to: "/settings/projects", replace: true })
+          : undefined
+      }
+      onDone={onDone}
+    />
   );
 }
