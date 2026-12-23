@@ -432,13 +432,20 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     });
     child.on("close", (code, signal) => {
       log("voice helper exited", { code, signal });
-      if (helper === child) helper = null;
+      // One stopped on purpose must not end a session its replacement already serves.
+      if (helper !== null && helper !== child) return;
+      helper = null;
       if (session) {
         emit({ type: "error", message: "The voice service quit. Retry, or end and start again." });
         stop();
       }
       // A crash restarts the helper once a second at most; an exit we asked for doesn't.
-      if (!disposed) setTimeout(() => !disposed && !helper && spawnHelper(), 1_000);
+      if (!disposed && (hotkey !== "off" || session !== null)) {
+        setTimeout(
+          () => !disposed && !helper && (hotkey !== "off" || session !== null) && spawnHelper(),
+          1_000,
+        );
+      }
     });
     sendHelper({
       type: "config",
@@ -446,6 +453,14 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       prebufferMs,
       silentOutput: options.silentOutput === true,
     });
+  };
+
+  const stopHelper = () => {
+    const child = helper;
+    if (!child) return;
+    helper = null;
+    if (child.stdin.writable) child.stdin.write(encodeVoiceJsonFrame({ type: "quit" }));
+    setTimeout(() => child.kill(), 500);
   };
 
   const emitSession = () => {
@@ -742,6 +757,7 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       preroll: [],
     };
     session = current;
+    if (!helper && !disposed) spawnHelper();
     status("connecting");
     if (input.global) sendHelper({ type: "escape-session", sessionId: input.global.sessionId });
     const begin = (allowed: boolean) => {
@@ -934,8 +950,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     else sendServer({ ...end, throughMicSeq: session?.micSeq ?? 0 });
   };
 
-  // Callers create the bridge on macOS only, where the helper exists.
-  spawnHelper();
+  // Spawn eagerly only when a global hotkey needs to listen; otherwise start on first session.
+  if (hotkey !== "off") spawnHelper();
 
   return {
     ready,
@@ -1009,6 +1025,23 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     },
     setHotkey(next) {
       hotkey = next;
+      if (hotkey === "off") {
+        if (session) {
+          sendHelper({
+            type: "config",
+            hotkey,
+            prebufferMs,
+            silentOutput: options.silentOutput === true,
+          });
+        } else {
+          stopHelper();
+        }
+        return;
+      }
+      if (!helper && !disposed) {
+        spawnHelper();
+        return;
+      }
       sendHelper({
         type: "config",
         hotkey,
@@ -1019,8 +1052,7 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     dispose() {
       disposed = true;
       stop();
-      sendHelper({ type: "quit" });
-      setTimeout(() => helper?.kill(), 500);
+      stopHelper();
     },
   };
 }

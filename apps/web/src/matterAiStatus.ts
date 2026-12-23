@@ -121,6 +121,16 @@ const DEFAULT_THINKING_COORDINATION: MatterThinkingCoordination = {
   thinkingRowOwnsStatus: false,
 };
 
+const SUPPRESSED_THINKING_COORDINATION: MatterThinkingCoordination = {
+  suppressPlainThinkingRow: true,
+  thinkingRowOwnsStatus: false,
+};
+
+const OWNED_THINKING_COORDINATION: MatterThinkingCoordination = {
+  suppressPlainThinkingRow: false,
+  thinkingRowOwnsStatus: true,
+};
+
 /**
  * Coordinates the top working row and bottom thinking row in RareUI mode so a turn never shows
  * duplicate "Thinking" indicators (at turn start, or above and below a reply / steer).
@@ -163,9 +173,9 @@ export function deriveMatterThinkingCoordination(
     thinkingIndex === workingIndex + 1;
 
   if (isPlainThinking && immediatelyFollowsWorking) {
-    return { suppressPlainThinkingRow: true, thinkingRowOwnsStatus: false };
+    return SUPPRESSED_THINKING_COORDINATION;
   }
-  return { suppressPlainThinkingRow: false, thinkingRowOwnsStatus: true };
+  return OWNED_THINKING_COORDINATION;
 }
 
 export const MatterThinkingCoordinationCtx = createContext<MatterThinkingCoordination>(

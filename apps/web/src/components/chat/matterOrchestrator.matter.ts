@@ -163,8 +163,8 @@ const LIST_POLL_MS = 60_000;
 
 /**
  * The thread's Orchestrate state and ask ledger. It reads again whenever `refreshKey` changes
- * (pass the latest run and its status) and every few seconds while `live`, since the lead
- * updates its asks mid-turn.
+ * (pass the latest run and its status) and every few seconds while an Orchestrate thread is `live`
+ * on screen, since the lead updates its asks mid-turn.
  */
 export function useMatterOrchestratorThread(
   ref: ScopedThreadRef | null,
@@ -174,21 +174,42 @@ export function useMatterOrchestratorThread(
   const environmentId = ref?.environmentId ?? null;
   const threadId = ref?.threadId ?? null;
   const live = options.live === true;
+  const state = useSyncExternalStore(subscribe, () =>
+    ref === null ? null : (threads.get(keyOf(ref)) ?? null),
+  );
+  // The minute's list read counts too, so Orchestrate turned on elsewhere mid-turn is picked up.
+  const listed = useSyncExternalStore(
+    subscribe,
+    () =>
+      environmentId !== null &&
+      threadId !== null &&
+      summariesByEnvironment.get(environmentId)?.has(threadId) === true,
+  );
+  const enabled = state?.enabled === true || listed;
   // A new run (or a run's new status) reads the ledger again.
   const loadKey =
     environmentId === null || threadId === null ? null : `${threadId}:${options.refreshKey ?? ""}`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the ledger from the thread's server, again on each run change and while a turn runs
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the ledger from the thread's server on each run change
   useEffect(() => {
     if (config === null || environmentId === null || threadId === null || loadKey === null) return;
+    void loadThread(config, { environmentId, threadId });
+  }, [config, environmentId, threadId, loadKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the ask ledger while an Orchestrate turn is live and visible
+  useEffect(() => {
+    if (config === null || environmentId === null || threadId === null || !live || !enabled) return;
     const target = { environmentId, threadId };
-    void loadThread(config, target);
-    if (!live) return;
-    const timer = setInterval(() => void loadThread(config, target), LIVE_POLL_MS);
-    return () => clearInterval(timer);
-  }, [config, environmentId, threadId, live, loadKey]);
-  return useSyncExternalStore(subscribe, () =>
-    ref === null ? null : (threads.get(keyOf(ref)) ?? null),
-  );
+    const poll = () => {
+      if (document.visibilityState !== "hidden") void loadThread(config, target);
+    };
+    poll();
+    const timer = setInterval(poll, LIVE_POLL_MS);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [config, environmentId, threadId, live, enabled]);
+  return state;
 }
 
 /**

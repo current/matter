@@ -499,8 +499,9 @@ it.each([true, false])(
       apps: [],
       reportsProcessing: true,
     } as const;
-    h.stdout.emit("data", encodeVoiceJsonFrame(hello));
+    // The helper starts with the first session, so its hello follows the start.
     h.bridge.start({ mode: "handsfree" });
+    h.stdout.emit("data", encodeVoiceJsonFrame(hello));
     await Promise.resolve();
     const socket = h.sockets[0]!;
     socket.dispatchEvent(new Event("open"));
