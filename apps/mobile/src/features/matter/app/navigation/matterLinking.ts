@@ -22,6 +22,7 @@ import { withLinkedChatPlacement } from "./chatPlacement";
 import { settleLastChatRestore } from "./lastChatStore";
 import type { ChatParams, MatterRootParamList, PairMachineParams } from "./matterRoutes";
 import { chatOpensInPageNow } from "./regularShell";
+import { openWithRows } from "./useOpenChat";
 
 export const matterNavigationRef = createNavigationContainerRef<MatterRootParamList>();
 
@@ -157,6 +158,19 @@ export function matterStateFromPath(path: string): LinkState | undefined {
   return state ? withLinkedChatPlacement(withStackRoots(state), chatOpensInPageNow()) : state;
 }
 
+/** Follows a link; one to a chat waits for its rows. */
+function followLink(href: string, follow: (href: string) => void): void {
+  const [, environmentId, threadId] = /threads\/([^/?#]+)\/([^/?#]+)/.exec(href) ?? [];
+  if (!environmentId || !threadId) return follow(href);
+  openWithRows(
+    {
+      environmentId: decodeURIComponent(environmentId),
+      threadId: decodeURIComponent(threadId),
+    } as ChatParams,
+    () => follow(href),
+  );
+}
+
 let launchLinkRead = false;
 
 export const matterLinking: LinkingOptions<MatterRootParamList> = {
@@ -175,6 +189,10 @@ export const matterLinking: LinkingOptions<MatterRootParamList> = {
     if (launchLinkRead || launchedMatterInterface() !== "matter") return null;
     launchLinkRead = true;
     return Linking.getInitialURL();
+  },
+  subscribe: (listener) => {
+    const links = Linking.addEventListener("url", ({ url }) => followLink(url, listener));
+    return () => links.remove();
   },
   getStateFromPath: (path) => {
     const state = matterStateFromPath(path);
@@ -200,10 +218,12 @@ export function linkToMatterPath(href: string): void {
     pendingLinks.push(href);
     return;
   }
-  const state = matterStateFromPath(href.replace(/^\//, ""));
-  if (!state) return;
-  const action = getActionFromState(state, config);
-  matterNavigationRef.dispatch(action ?? CommonActions.reset(state));
+  followLink(href, () => {
+    const state = matterStateFromPath(href.replace(/^\//, ""));
+    if (!state) return;
+    const action = getActionFromState(state, config);
+    matterNavigationRef.dispatch(action ?? CommonActions.reset(state));
+  });
 }
 
 /**

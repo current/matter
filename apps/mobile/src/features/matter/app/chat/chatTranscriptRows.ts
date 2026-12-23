@@ -621,7 +621,7 @@ function markSentRows(rows: ChatRow[]): ReadonlyArray<ChatRow> {
   return rows;
 }
 
-function isSteerUserItem(item: ChatUserItem): boolean {
+export function isSteerUserItem(item: ChatUserItem): boolean {
   return item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer";
 }
 

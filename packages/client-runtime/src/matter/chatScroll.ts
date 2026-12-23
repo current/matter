@@ -36,6 +36,8 @@ export type ChatScrollFrame = {
   viewport: number;
   /** Native views commit the spacer asynchronously. Omit when the adapter writes it synchronously. */
   mountedRoom?: number | undefined;
+  /** How long a sent message takes to rise, on `chatLiftEase`; the shared 200 ms ease-out when absent. */
+  liftMs?: number | undefined;
   /** Reserve space during synchronous layout, then start the clock on the first paint. */
   deferLift?: boolean | undefined;
   queuedIds?: readonly string[] | undefined;
@@ -44,6 +46,8 @@ export type ChatScrollFrame = {
   message?: (Box & { id: string }) | undefined;
   answerTop?: number | undefined;
   kind?: "work" | "answer" | "prose" | undefined;
+  /** The message joined the running turn, so its work goes on below it and nothing starts over. */
+  steered?: boolean | undefined;
   working?: boolean | undefined;
   selected?: boolean | undefined;
   needsInput?: boolean | undefined;
@@ -109,6 +113,13 @@ export function initialChatScroll(): ChatScrollState {
     cardVisible: false,
     lift: null,
   };
+}
+
+/** A critically damped spring over 0..1: it starts from rest, so the first frame of a rise is no hop. */
+export function chatLiftEase(progress: number): number {
+  "worklet";
+  const spring = (at: number) => 1 - (1 + 6.6 * at) * Math.exp(-6.6 * at);
+  return spring(progress) / spring(1);
 }
 
 function present(s: ChatScrollState, f: ChatScrollFrame) {
@@ -220,6 +231,12 @@ export function chatScroll(
     state.unread = true;
     return present(state, frame);
   }
+  if (event === "dequeue" && frame.steered && message && state.mode === "FOLLOW") {
+    state.messageId = message.id;
+    state.explicitFollow = false;
+    state.top = bottom;
+    return present(state, frame);
+  }
   const repeat = event === "send" && message?.id === previous.messageId;
   if ((own || remote || event === "unread") && message && !repeat) {
     const visible =
@@ -287,8 +304,9 @@ export function chatScroll(
       ? 1
       : start === null
         ? 0
-        : Math.max(0, Math.min(1, (frame.now - start) / tuning.duration));
-    const current = from + (nextTarget - from) * (1 - (1 - progress) ** 3);
+        : Math.max(0, Math.min(1, (frame.now - start) / (frame.liftMs ?? tuning.duration)));
+    const eased = frame.liftMs === undefined ? 1 - (1 - progress) ** 3 : chatLiftEase(progress);
+    const current = from + (nextTarget - from) * eased;
     const limit = lift === previous.lift ? state.top : from;
     state.top = Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
     state.room = Math.max(0, Math.max(state.top, nextTarget) + viewport - frame.end);
@@ -334,13 +352,16 @@ export function chatScroll(
         previous.end - previous.top - previous.viewport > tuning.proseOverflow ? "FREE" : "HOLD";
     }
     if (state.mode === "HOLD" && words) state.mode = "ANSWER_HOLD";
+    // The composer growing over a live line (a queued message, the keyboard) counts as it growing.
+    const covered =
+      viewport < previous.viewport && previous.end - previous.top <= previous.viewport;
     if (
       state.mode === "HOLD" &&
       frame.kind === "work" &&
       frame.working !== false &&
       bottom > state.top &&
       spare >= 0 &&
-      frame.end > previous.end + delta
+      (frame.end > previous.end + delta || covered)
     )
       state.mode = "FOLLOW";
     if (state.mode === "FOLLOW" && bottom >= answerRest) {

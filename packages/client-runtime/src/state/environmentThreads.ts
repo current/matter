@@ -328,6 +328,7 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
     readonly snapshotLoader: ThreadSnapshotLoader.ThreadSnapshotLoader["Service"];
     readonly historyGap: boolean;
   },
+  onlyMissing = false,
 ) {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   // Rows loaded over HTTP can report a finished thread before the socket is ready.
@@ -342,6 +343,12 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
   const config = yield* Effect.option(session.value.initialConfig);
   // A server that does not page snapshots would answer with the whole thread.
   if (!Option.exists(config, (value) => value.threadSnapshotPagination === true)) return;
+  if (onlyMissing) {
+    const saved = yield* Effect.option(
+      services.cache.loadThread(supervisor.target.environmentId, threadId),
+    );
+    if (Option.isSome(Option.flatten(saved)) || !unheld()) return;
+  }
   const result = yield* services.snapshotLoader.load(
     prepared.value,
     threadId,
@@ -1990,12 +1997,14 @@ export class EnvironmentThreads extends Context.Service<
     /** Asks the server about the open thread's pending background items and settles them. */
     readonly reconcilePendingWork: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /**
-     * Saves the latest page of a thread this client holds no state for, so opening it paints
-     * from the saved copy. A thread someone reads, or left within the resume TTL, is skipped:
-     * its resume snapshot seeds the next open, not the saved copy, and that reader saves
-     * without a sequence check when it leaves. Failures are logged.
+     * Saves the latest page of a thread this client holds no state for, so opening it paints from
+     * that copy. A thread read now or within the resume TTL is skipped: its reader saves it on
+     * leaving, without a sequence check. Failures are logged. `onlyMissing` keeps any saved copy.
      */
-    readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
+    readonly saveLatestPage: (
+      ref: ScopedThreadRef,
+      options?: { readonly onlyMissing: boolean },
+    ) => Effect.Effect<void>;
   }
 >()("@t3tools/client-runtime/state/environmentThreads") {}
 
@@ -2116,7 +2125,7 @@ const make = Effect.gen(function* () {
       if (Option.isNone(historyController)) return;
       yield* historyController.value.reconcilePendingWork(ref.environmentId, ref.threadId);
     }),
-    saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")(function* (ref) {
+    saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")(function* (ref, options) {
       const key = threadKey(ref);
       // A resume entry outlives its readers by the idle TTL, so it covers both.
       const unheld = () =>
@@ -2127,7 +2136,12 @@ const make = Effect.gen(function* () {
       yield* registry
         .run(
           ref.environmentId,
-          saveLatestThreadPage(ref.threadId, unheld, { cache, snapshotLoader, historyGap }),
+          saveLatestThreadPage(
+            ref.threadId,
+            unheld,
+            { cache, snapshotLoader, historyGap },
+            options?.onlyMissing,
+          ),
         )
         .pipe(
           Effect.catch((error) =>

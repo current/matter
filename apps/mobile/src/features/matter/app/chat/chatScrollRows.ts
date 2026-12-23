@@ -4,12 +4,14 @@ import {
   type ChatScrollFrame,
   type ChatScrollReadRow,
 } from "@t3tools/client-runtime/matter/chat-scroll";
-import type { ChatRow } from "./chatTranscriptRows";
+import { isSteerUserItem, type ChatRow } from "./chatTranscriptRows";
 
 export interface ScrollRows {
   user: string | null;
   rows: readonly ChatScrollReadRow[];
   local: boolean;
+  /** The newest message steered the turn already running. */
+  steered?: boolean;
   queued: readonly string[];
   answer: string | null;
   kind: ChatScrollFrame["kind"];
@@ -41,6 +43,7 @@ export function transcriptScrollRows(
   return {
     user: user?.key ?? null,
     local: user?.kind === "pending",
+    steered: user?.kind === "user" && isSteerUserItem(user.item),
     queued,
     answer: reply ? tail!.key : null,
     rows: rows.map((row) => ({
@@ -58,6 +61,9 @@ export function rememberSendingPane(messageId: string, paneKey: string) {
   senders.set(messageId, paneKey);
   if (senders.size > 256) senders.delete(senders.keys().next().value!);
 }
+
+/** Whether this app sent the message since it launched. */
+export const sentHere = (messageId: string) => senders.has(messageId);
 
 /** The row a restored chat opens at, "end" when all it showed is gone, null for nothing to read. */
 export function unreadRow(before: ScrollRows, next: ScrollRows): string | null {

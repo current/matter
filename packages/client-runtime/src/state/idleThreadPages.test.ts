@@ -1,7 +1,7 @@
 import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { threadsThatWentIdle } from "./idleThreadPages.ts";
+import { firstListedThreads, threadsThatWentIdle } from "./idleThreadPages.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 const now = "2026-06-01T01:00:00.000Z";
@@ -126,5 +126,19 @@ describe("threadsThatWentIdle", () => {
     );
     expect(ids(stillPaused)).toEqual([]);
     expect(ids(threadsThatWentIdle(stillPaused.seen, [thread("a", "idle")], now))).toEqual(["a"]);
+  });
+});
+
+describe("firstListedThreads", () => {
+  it("returns a new environment's newest idle threads, and nothing once it is listed", () => {
+    const rows = Array.from({ length: 10 }, (_, index) => ({
+      ...thread(`t${index}`, index === 9 ? "working" : "idle", { settled: index === 8 }),
+      updatedAt: `2026-06-01T00:0${index}:00.000Z`,
+    }));
+    const first = firstListedThreads(new Map(), rows, now).map((ref) => ref.threadId);
+    expect(first).toEqual(["t7", "t6", "t5", "t4", "t3", "t2", "t1", "t0"]);
+    expect(firstListedThreads(threadsThatWentIdle(new Map(), rows, now).seen, rows, now)).toEqual(
+      [],
+    );
   });
 });
