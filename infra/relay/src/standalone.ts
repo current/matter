@@ -31,6 +31,7 @@ import * as RelayRuntime from "./runtime.ts";
 import * as CloudflareDirect from "./standalone/cloudflareDirect.ts";
 import * as InProcessQueues from "./standalone/inProcessQueues.ts";
 import * as LocalHookInbox from "./standalone/localHookInbox.ts";
+import * as StandaloneEmails from "./standalone/standaloneEmails.ts";
 import * as StandaloneKeys from "./standalone/standaloneKeys.ts";
 import * as StandaloneTelemetry from "./standalone/standaloneTelemetry.ts";
 import * as TunnelDns from "./standalone/tunnelDns.ts";
@@ -134,6 +135,7 @@ export const makeHttpEffect = Effect.fn("Standalone.makeHttpEffect")(function* (
         Layer.mergeAll(
           queues.layer,
           LocalHookInbox.layer(directory),
+          StandaloneEmails.layer,
           StandaloneTelemetry.layer,
           layerRateLimiters,
         ),
