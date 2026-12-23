@@ -686,7 +686,7 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
               if (!details.isCanceled) setReleaseNotesOpen(open);
             }}
           >
-            <Tooltip disabled={showReleaseNotesPopover}>
+            <Tooltip disabled={showReleaseNotesPopover || waitsForChats}>
               <TooltipTrigger
                 id={releaseNotesTriggerId}
                 render={

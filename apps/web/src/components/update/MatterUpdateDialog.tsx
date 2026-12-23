@@ -308,8 +308,20 @@ function Update({
                 </p>
                 <p className="mud-quiet">
                   {continues
-                    ? gt`Updating now stops them. They can go on after the restart.`
-                    : gt`Updating now stops them. You can continue each one afterwards.`}
+                    ? gt`${plural(
+                        { count: running },
+                        {
+                          one: "Updating now stops it. It can go on after the restart.",
+                          other: "Updating now stops them. They can go on after the restart.",
+                        },
+                      )}`
+                    : gt`${plural(
+                        { count: running },
+                        {
+                          one: "Updating now stops it. You can continue it afterwards.",
+                          other: "Updating now stops them. You can continue each one afterwards.",
+                        },
+                      )}`}
                 </p>
               </>
             ) : (

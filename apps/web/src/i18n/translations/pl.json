@@ -12648,8 +12648,21 @@
   "33897558eb6f1c8e": "Nowa wersja Matter jest gotowa",
   "d202a2fd258c72d7": [["count", "plural", { "one": ["Na tym Macu działa ", ["count"], " czat."], "few": ["Na tym Macu działają ", ["count"], " czaty."], "many": ["Na tym Macu działa ", ["count"], " czatów."], "other": ["Na tym Macu działa ", ["count"], " czatu."] }]],
   "167b3cea88158928": [["count", "plural", { "one": ["Na tym komputerze działa ", ["count"], " czat."], "few": ["Na tym komputerze działają ", ["count"], " czaty."], "many": ["Na tym komputerze działa ", ["count"], " czatów."], "other": ["Na tym komputerze działa ", ["count"], " czatu."] }]],
-  "88b5bd82ea3abdd4": "Aktualizacja teraz je zatrzyma. Po ponownym uruchomieniu mogą działać dalej.",
-  "8ba9c4cf93cc5641": "Aktualizacja teraz je zatrzyma. Każdy możesz potem wznowić.",
+  "e4fa29479671102e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Aktualizacja teraz go zatrzyma. Po ponownym uruchomieniu może działać dalej.",
+        "few": "Aktualizacja teraz je zatrzyma. Po ponownym uruchomieniu mogą działać dalej.",
+        "many": "Aktualizacja teraz je zatrzyma. Po ponownym uruchomieniu mogą działać dalej.",
+        "other": "Aktualizacja teraz je zatrzyma. Po ponownym uruchomieniu mogą działać dalej."
+      }
+    ]
+  ],
+  "04ecb3fffff0d712": [
+    ["count", "plural", { "one": "Aktualizacja teraz go zatrzyma. Możesz go potem wznowić.", "few": "Aktualizacja teraz je zatrzyma. Każdy możesz potem wznowić.", "many": "Aktualizacja teraz je zatrzyma. Każdy możesz potem wznowić.", "other": "Aktualizacja teraz je zatrzyma. Każdy możesz potem wznowić." }]
+  ],
   "6d6b72a4d8c3eac4": ["agenci (", ["count"], ")"],
   "4cbc84bc844a38a7": "O tej aktualizacji",
   "5f6c48f838cd6823": ["Aktualizuje też: ", ["agents"]],

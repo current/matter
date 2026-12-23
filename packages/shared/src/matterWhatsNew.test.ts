@@ -85,7 +85,7 @@ describe("matterWhatsNew", () => {
     const merged = mergeMatterWhatsNew(
       [
         { items: ["Pin a chat", "Brings in T3 Code 0.1.18-nightly.1."] },
-        { items: ["Pin a chat", "**Faster** lists"] },
+        { items: ["Pin a chat", "**Faster** lists", "Chats on iPhone stay put"] },
       ],
       "mac",
     );

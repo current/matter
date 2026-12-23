@@ -126,7 +126,8 @@ export function mergeMatterWhatsNew(
       .map((item) => item.replaceAll("**", "").trim())
       // What came from upstream names builds, not changes. The word stays out of this source,
       // since copy rewriting would turn it into Matter's own name.
-      .filter((item) => item !== "" && !/^(?:Brings in|Small changes under the hood)\b/.test(item)),
+      .filter((item) => item !== "" && !/^(?:Brings in|Small changes under the hood)\b/.test(item))
+      .filter((item) => place === "iphone" || !/\biP(?:hone|ad)\b/.test(item)),
   );
   return {
     main: null,
