@@ -56,12 +56,13 @@ static float4 orbVisual(float2 pt, constant OrbFrame& f){
   float4 slope = (amp*waveShape(t + 0.5/reach)*waveLobes(t + 0.5/reach, phase, f) - crest)*2.0;
   float4 tilt = sqrt(1.0 + slope*slope);
   // Every lobe rises from one gently swinging thread, so colours meet along a curve, not a flat seam.
-  float thread = 0.36*env*sin(t*3.4 - phase + 0.9*sin(f.p[0].z*0.43));
-  float4 up = sign(crest - thread);
-  float4 deep = abs(crest - thread);
+  // (`cord` here is `thread` on the web, a reserved word in Metal.)
+  float cord = 0.36*env*sin(t*3.4 - phase + 0.9*sin(f.p[0].z*0.43));
+  float4 up = sign(crest - cord);
+  float4 deep = abs(crest - cord);
   // Distance past the crest and below the foot.
   float4 past = (p.y - crest)*up/tilt;
-  float4 under = (thread - p.y)*up;
+  float4 under = (cord - p.y)*up;
   float4 inside = saturate(0.5 - past*f.view.z)*saturate(0.5 - under*f.view.z);
   float4 rise = saturate(1.0 + (p.y - crest)*up/max(deep, float4(0.5)));
   float4 there = smoothstep(float4(0.0), float4(2.5), deep);
@@ -86,7 +87,7 @@ static float4 orbVisual(float2 pt, constant OrbFrame& f){
 
   // The line they swing about, thinning out to nothing.
   float ends = max(1.0 - t*t, 0.0);
-  light += float3(0.75, 0.78, 0.95)*exp(-(p.y - thread)*(p.y - thread)/(0.10*soft*soft))*0.75*ends*ends*(1.0 - f.p[1].w);
+  light += float3(0.75, 0.78, 0.95)*exp(-(p.y - cord)*(p.y - cord)/(0.10*soft*soft))*0.75*ends*ends*(1.0 - f.p[1].w);
   light = mix(light, float3(dot(light, float3(0.33))), 0.6*f.p[1].x);
   if (f.p[1].w > 0.002) {
     float3 d = waveDots(p, 0.5*f.p[0].y, f);
