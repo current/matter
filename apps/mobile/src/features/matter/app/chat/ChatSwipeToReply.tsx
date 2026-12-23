@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { I18nManager, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   ReduceMotion,
@@ -36,18 +36,20 @@ function makeSwipeReplyPan(params: {
   readonly onReply: () => void;
 }) {
   const { enabled, reduced, dragX, armed, badgePop, releaseVelocity, onReply } = params;
+  const dir = I18nManager.isRTL ? -1 : 1;
   return Gesture.Pan()
     .enabled(enabled)
-    .activeOffsetX(14)
-    .failOffsetX(-10)
+    .activeOffsetX(dir > 0 ? 14 : -14)
+    .failOffsetX(dir > 0 ? -10 : 10)
     .failOffsetY([-12, 12])
     .onBegin(() => {
       releaseVelocity.set(0);
     })
     .onUpdate((event) => {
-      dragX.set(event.translationX);
+      const travel = event.translationX * dir;
+      dragX.set(travel);
       const wasArmed = armed.get();
-      const nextArmed = swipeReplyNextArmed(event.translationX, wasArmed);
+      const nextArmed = swipeReplyNextArmed(travel, wasArmed);
       if (nextArmed && !wasArmed) {
         armed.set(true);
         if (!reduced) badgePop.set(withSpring(1.12, BADGE_POP_SPRING));
@@ -58,7 +60,7 @@ function makeSwipeReplyPan(params: {
       }
     })
     .onEnd((event) => {
-      releaseVelocity.set(event.velocityX);
+      releaseVelocity.set(event.velocityX * dir);
       if (armed.get()) {
         runOnJS(onReply)();
       }
@@ -111,8 +113,9 @@ export function ChatSwipeToReply(props: {
     [enabled, reduced, dragX, armed, badgePop, releaseVelocity, handleReply],
   );
 
+  const dir = I18nManager.isRTL ? -1 : 1;
   const contentStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: swipeReplyOffset(dragX.get()) }],
+    transform: [{ translateX: dir * swipeReplyOffset(dragX.get()) }],
   }));
 
   const badgeStyle = useAnimatedStyle(() => {
@@ -122,7 +125,7 @@ export function ChatSwipeToReply(props: {
     return {
       opacity: progress,
       // The badge rides in the message's own view, so it takes the message's travel back off.
-      transform: [{ translateX: Math.min(8, offset * 0.2) - offset }, { scale }],
+      transform: [{ translateX: dir * (Math.min(8, offset * 0.2) - offset) }, { scale }],
     };
   });
 
