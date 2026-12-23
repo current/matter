@@ -54,7 +54,7 @@ function readDone(environmentId: EnvironmentId): Phase | null {
 }
 
 /** What the computer says about T3 Code's data on it, and the one copy it can make. */
-function useT3Import(environmentId: EnvironmentId) {
+export function useT3Import(environmentId: EnvironmentId) {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const environmentConfig = useMatterApiConfig(environmentId);
@@ -96,9 +96,9 @@ function useT3Import(environmentId: EnvironmentId) {
   };
 }
 
-type T3Import = ReturnType<typeof useT3Import>;
+export type T3Import = ReturnType<typeof useT3Import>;
 
-function T3ImportDescription({ phase }: { readonly phase: Phase }) {
+export function T3ImportDescription({ phase }: { readonly phase: Phase }) {
   const gt = useGT();
   const app = T3_CODE_NAME;
   if (phase.kind === "importing") {
@@ -135,11 +135,11 @@ function T3ImportDescription({ phase }: { readonly phase: Phase }) {
     case "update-matter":
       return gt`Your ${{ app }} is newer than this version of Matter. Update Matter, then check again.`;
     case "unreadable":
-      return gt`Matter can't read the ${{ app }} data on this computer.`;
+      return gt`Matter can't read the ${{ app }} data on this machine.`;
   }
 }
 
-function useT3ImportTitle(phase: Phase | null) {
+export function useT3ImportTitle(phase: Phase | null) {
   const gt = useGT();
   const app = T3_CODE_NAME;
   if (phase?.kind === "done") return gt`Imported from ${{ app }}`;
@@ -150,7 +150,7 @@ function useT3ImportTitle(phase: Phase | null) {
     : gt`${plural({ count: projectCount }, { one: part`${{ count: projectCount }} project`, other: part`${{ count: projectCount }} projects` })} in ${{ app }}`;
 }
 
-function T3ImportButton({ phase, start, checkAgain }: T3Import) {
+export function T3ImportButton({ phase, start, checkAgain }: T3Import) {
   if (phase === null || phase.kind === "done") return null;
   if (phase.kind === "offer" && phase.offer.kind === "too-late") return null;
   if (phase.kind === "offer" && phase.offer.kind === "wait") {
