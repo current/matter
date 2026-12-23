@@ -11,6 +11,11 @@ import {
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
+import {
+  DEFAULT_ELEVENLABS_VOICE,
+  DEFAULT_VOICE_ASSISTANT_SETTINGS,
+  type VoiceAssistantSettings,
+} from "../../../../matter/voice-assistant/types";
 import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
 import { matterApiRequest, type MatterApiConfig } from "./matterApi";
 
@@ -53,19 +58,44 @@ const writeCache = (entries: ReadonlyArray<AddonEntry>) => {
   }
 };
 
-/** The voice assistant shipped before add-ons; saved Island settings mean the user set it up. */
+const DEFAULT_LEGACY_ELEVENLABS_VOICES = new Set<string>([
+  DEFAULT_VOICE_ASSISTANT_SETTINGS.elevenlabsVoice,
+  DEFAULT_ELEVENLABS_VOICE,
+]);
+
+function hasNonDefaultVoiceAssistantPreference(raw: Record<string, unknown>): boolean {
+  for (const [key, value] of Object.entries(raw)) {
+    if (!(key in DEFAULT_VOICE_ASSISTANT_SETTINGS)) continue;
+    if (key === "elevenlabsVoice") {
+      if (typeof value === "string" && !DEFAULT_LEGACY_ELEVENLABS_VOICES.has(value)) return true;
+      continue;
+    }
+    if (value !== DEFAULT_VOICE_ASSISTANT_SETTINGS[key as keyof VoiceAssistantSettings]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The voice assistant shipped before add-ons; only non-default voice preferences count as legacy
+ * opt-in so passive reads or Island-only edits never turn the add-on on by themselves.
+ */
 export function hasLegacyVoiceAssistantPreference(): boolean {
   try {
     const raw = window.localStorage.getItem(LEGACY_ISLAND_SETTINGS_KEY);
     if (!raw) return false;
     const parsed: unknown = JSON.parse(raw);
-    return (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "voiceAssistant" in parsed &&
-      typeof parsed.voiceAssistant === "object" &&
-      parsed.voiceAssistant !== null
-    );
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("voiceAssistant" in parsed) ||
+      typeof parsed.voiceAssistant !== "object" ||
+      parsed.voiceAssistant === null
+    ) {
+      return false;
+    }
+    return hasNonDefaultVoiceAssistantPreference(parsed.voiceAssistant as Record<string, unknown>);
   } catch {
     return false;
   }

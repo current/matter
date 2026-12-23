@@ -385,9 +385,18 @@ export function VoiceAssistantSettingsSections() {
 
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
   const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
+  const [serverVoice, setServerVoice] = useState<{
+    readonly elevenlabsVoice: string;
+    readonly elevenlabsCustomVoiceId: string;
+    readonly elevenlabsCustomVoiceName: string;
+  } | null>(null);
+  const effectiveElevenLabsVoice = serverVoice?.elevenlabsVoice ?? va.elevenlabsVoice;
+  const effectiveCustomVoiceId = serverVoice?.elevenlabsCustomVoiceId ?? va.elevenlabsCustomVoiceId;
+  const effectiveCustomVoiceName =
+    serverVoice?.elevenlabsCustomVoiceName ?? va.elevenlabsCustomVoiceName;
   const voiceList = useMatterVoiceList(
     matterConfig,
-    va.elevenlabsCustomVoiceId || null,
+    effectiveCustomVoiceId || null,
     String(elevenlabsAvailable),
   );
   const [voiceLibraryOpen, setVoiceLibraryOpen] = useState(false);
@@ -403,17 +412,18 @@ export function VoiceAssistantSettingsSections() {
   const testAudioRef = useRef<HTMLAudioElement | null>(null);
   const testAudioUrlRef = useRef<string | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads TTS credential status from the connected server
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads TTS credential status from the connected server without mutating local settings on read
   useEffect(() => {
     let disposed = false;
+    setServerVoice(null);
     const api = buildVoiceApiConfig(prepared, window.location.origin);
     void fetchVoiceTtsInfo(api)
       .then((info) => {
         if (!info || disposed) return;
         setDeepgramAvailable(info.deepgramAvailable === true);
         setElevenlabsAvailable(info.elevenlabsAvailable === true);
-        // The phone may have picked the voice on the server; adopt it so the next sync from
-        // here doesn't put back the old one.
+        // The phone may have picked the voice on the server; keep it in view state so the next
+        // user edit carries it forward without writing localStorage on a passive page open.
         const server = info.preferences;
         const local = getIslandSettings().voiceAssistant;
         if (
@@ -422,11 +432,13 @@ export function VoiceAssistantSettingsSections() {
             (server.customVoiceId ?? "") !== local.elevenlabsCustomVoiceId ||
             (server.customVoiceName ?? "") !== local.elevenlabsCustomVoiceName)
         ) {
-          updateVoiceAssistantSettings({
+          setServerVoice({
             elevenlabsVoice: server.elevenlabsVoice,
             elevenlabsCustomVoiceId: server.customVoiceId ?? "",
             elevenlabsCustomVoiceName: server.customVoiceName ?? "",
           });
+        } else {
+          setServerVoice(null);
         }
       })
       .catch(() => undefined);
@@ -450,7 +462,9 @@ export function VoiceAssistantSettingsSections() {
   }, []);
 
   const updateTtsSettings = (patch: Partial<VoiceAssistantSettings>) => {
-    const next = updateVoiceAssistantSettings(patch);
+    const mergedPatch = serverVoice ? { ...serverVoice, ...patch } : patch;
+    setServerVoice(null);
+    const next = updateVoiceAssistantSettings(mergedPatch);
     void syncVoiceTtsPreferencesToServer(
       buildVoiceApiConfig(prepared, window.location.origin),
       next.voiceAssistant,
@@ -540,6 +554,9 @@ export function VoiceAssistantSettingsSections() {
         text: gt`Hey! Voice Mode is ready whenever you want to talk through your threads.`,
         ...buildVoiceSpeakOptions({
           ...va,
+          elevenlabsVoice: effectiveElevenLabsVoice,
+          elevenlabsCustomVoiceId: effectiveCustomVoiceId,
+          elevenlabsCustomVoiceName: effectiveCustomVoiceName,
           ttsProvider: va.ttsProvider === "off" ? "auto" : va.ttsProvider,
         }),
       },
@@ -583,19 +600,19 @@ export function VoiceAssistantSettingsSections() {
     ELEVENLABS_MODEL_OPTIONS.find((item) => item.value === va.elevenlabsModel) ??
     ELEVENLABS_MODEL_OPTIONS[0]!;
   const matchedElevenLabsVoice = ELEVENLABS_VOICE_OPTIONS.find(
-    (item) => item.value === va.elevenlabsVoice,
+    (item) => item.value === effectiveElevenLabsVoice,
   );
   const accountVoices = (voiceList?.voices ?? []).filter((voice) => voice.source === "account");
   // A voice from the account or the Voice Library speaks in place of the preset.
-  const customVoiceName = va.elevenlabsCustomVoiceId
-    ? va.elevenlabsCustomVoiceName ||
-      voiceList?.voices.find((voice) => voice.id === va.elevenlabsCustomVoiceId)?.name ||
-      gt`Custom voice (${{ voiceId: va.elevenlabsCustomVoiceId }})`
+  const customVoiceName = effectiveCustomVoiceId
+    ? effectiveCustomVoiceName ||
+      voiceList?.voices.find((voice) => voice.id === effectiveCustomVoiceId)?.name ||
+      gt`Custom voice (${{ voiceId: effectiveCustomVoiceId }})`
     : null;
   const chooseElevenLabsVoice = (value: string) => {
     const preset = ELEVENLABS_VOICE_OPTIONS.some((option) => option.value === value);
     const account = accountVoices.find((voice) => voice.id === value);
-    if (preset || (!account && value === va.elevenlabsVoice)) {
+    if (preset || (!account && value === effectiveElevenLabsVoice)) {
       updateTtsSettings({
         elevenlabsVoice: value,
         elevenlabsCustomVoiceId: "",
@@ -816,7 +833,7 @@ export function VoiceAssistantSettingsSections() {
               description={gt`Pick a preset or one of your ElevenLabs voices, browse the Voice Library, or paste a voice ID.`}
               control={
                 <Select
-                  value={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
+                  value={effectiveCustomVoiceId || effectiveElevenLabsVoice}
                   onValueChange={(value) => {
                     if (value) chooseElevenLabsVoice(value);
                   }}
@@ -827,17 +844,17 @@ export function VoiceAssistantSettingsSections() {
                         ? customVoiceName
                         : matchedElevenLabsVoice
                           ? messages(matchedElevenLabsVoice.label)
-                          : gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
+                          : gt`Custom voice (${{ voiceId: effectiveElevenLabsVoice }})`}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
                     {customVoiceName &&
-                    !accountVoices.some((voice) => voice.id === va.elevenlabsCustomVoiceId) ? (
-                      <SelectItem value={va.elevenlabsCustomVoiceId}>{customVoiceName}</SelectItem>
+                    !accountVoices.some((voice) => voice.id === effectiveCustomVoiceId) ? (
+                      <SelectItem value={effectiveCustomVoiceId}>{customVoiceName}</SelectItem>
                     ) : null}
                     {matchedElevenLabsVoice ? null : (
-                      <SelectItem value={va.elevenlabsVoice}>
-                        {gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
+                      <SelectItem value={effectiveElevenLabsVoice}>
+                        {gt`Custom voice (${{ voiceId: effectiveElevenLabsVoice }})`}
                       </SelectItem>
                     )}
                     {ELEVENLABS_VOICE_OPTIONS.map((option) => (
@@ -879,7 +896,7 @@ export function VoiceAssistantSettingsSections() {
                   open={voiceLibraryOpen}
                   onOpenChange={setVoiceLibraryOpen}
                   config={matterConfig}
-                  selectedVoiceId={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
+                  selectedVoiceId={effectiveCustomVoiceId || effectiveElevenLabsVoice}
                   onUse={(voice) =>
                     updateTtsSettings({
                       elevenlabsCustomVoiceId: voice.id,
@@ -906,7 +923,7 @@ export function VoiceAssistantSettingsSections() {
                 >
                   <T>Use voice</T>
                 </Button>
-                {va.elevenlabsCustomVoiceId ? (
+                {effectiveCustomVoiceId ? (
                   <Button
                     type="button"
                     size="xs"

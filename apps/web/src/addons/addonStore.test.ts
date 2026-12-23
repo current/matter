@@ -3,6 +3,10 @@ import { MATTER_ADDON_MANIFESTS } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  DEFAULT_ELEVENLABS_VOICE,
+  DEFAULT_VOICE_ASSISTANT_SETTINGS,
+} from "../../../../matter/voice-assistant/types";
+import {
   enabledBotProviderAddonIds,
   getAddonStoreState,
   hasLegacyVoiceAssistantPreference,
@@ -72,9 +76,24 @@ describe("addonStore", () => {
     expect(enabledBotProviderAddonIds()).toEqual([]);
   });
 
-  it("detects saved Island voice settings as a legacy voice assistant preference", () => {
+  it("detects only non-default saved voice settings as a legacy voice assistant preference", () => {
     expect(hasLegacyVoiceAssistantPreference()).toBe(false);
     storage.setItem("mattr:island:settings:v1", JSON.stringify({ enabled: true }));
+    expect(hasLegacyVoiceAssistantPreference()).toBe(false);
+    storage.setItem(
+      "mattr:island:settings:v1",
+      JSON.stringify({ enabled: false, voiceAssistant: DEFAULT_VOICE_ASSISTANT_SETTINGS }),
+    );
+    expect(hasLegacyVoiceAssistantPreference()).toBe(false);
+    storage.setItem(
+      "mattr:island:settings:v1",
+      JSON.stringify({
+        voiceAssistant: {
+          ...DEFAULT_VOICE_ASSISTANT_SETTINGS,
+          elevenlabsVoice: DEFAULT_ELEVENLABS_VOICE,
+        },
+      }),
+    );
     expect(hasLegacyVoiceAssistantPreference()).toBe(false);
     storage.setItem(
       "mattr:island:settings:v1",
