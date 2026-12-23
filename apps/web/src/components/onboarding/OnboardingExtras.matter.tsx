@@ -76,8 +76,8 @@ export function OnboardingExtras({
       <div className="mob-group">
         <ExtraRow
           title={gt`Matter Bots`}
-          description={gt`Assistants with a name, a memory and a chat of their own.`}
-          cost={gt`Uses nothing until you message one.`}
+          description={gt`Assistants with their own name, memory and chat.`}
+          cost={gt`Uses none of your plan until you message one.`}
           extra={extras.bots}
         />
         <ExtraRow

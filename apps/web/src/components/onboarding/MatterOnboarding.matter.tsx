@@ -201,7 +201,7 @@ export function MatterOnboarding({
               id="projects"
               current={step}
               title={gt`Open a project`}
-              lead={gt`A project is a folder your agents work in. Its chats stay together.`}
+              lead={gt`A project is a folder your agents work in. Matter keeps its chats together.`}
             >
               {t3Offer === null ? null : (
                 <T3CodeImportCard
@@ -237,7 +237,7 @@ export function MatterOnboarding({
               id="look"
               current={step}
               title={gt`Choose a look`}
-              lead={gt`You can fine-tune all of this later in Settings.`}
+              lead={gt`You can change any of this later in Settings.`}
             >
               <OnboardingLook />
             </StepPanel>
@@ -245,7 +245,7 @@ export function MatterOnboarding({
               id="extras"
               current={step}
               title={gt`Choose your extras`}
-              lead={gt`Chats that need you always move to the top of the sidebar. The rest is up to you, and you can change it later in Settings.`}
+              lead={gt`Chats that need you always move to the top of the sidebar. Everything here is optional and can be changed in Settings.`}
             >
               <OnboardingExtras
                 extras={extras}
