@@ -303,10 +303,7 @@ const make = Effect.gen(function* () {
       WHERE thread_id=${threadId} AND state='open' AND seen=1 AND reminded_at IS NULL
       ORDER BY created_at`).map(toAsk);
     if (untouched.length === 0) return;
-    const now = yield* nowIso;
     const id = `${MATTER_ORCHESTRATOR_REMINDER_PREFIX}${runId}`;
-    yield* sql`UPDATE matter_orchestrator_asks SET reminded_at=${now}
-      WHERE message_id IN ${sql.in(untouched.map((ask) => ask.messageId))}`;
     yield* threads.sendToThread({
       projectId: shell.projectId,
       commandId: CommandId.make(id),
@@ -318,6 +315,9 @@ const make = Effect.gen(function* () {
       createdBy: "system",
       creationSource: "server",
     });
+    const now = yield* nowIso;
+    yield* sql`UPDATE matter_orchestrator_asks SET reminded_at=${now}
+      WHERE message_id IN ${sql.in(untouched.map((ask) => ask.messageId))}`;
   });
 
   const reminders = Effect.gen(function* () {
