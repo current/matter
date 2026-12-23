@@ -47,6 +47,11 @@ const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [
     path: ["promptSuggestionsEnabled"],
     legacy: true,
   },
+  {
+    id: "matterArtifactLinkHost",
+    path: ["matterArtifactLinkHost"],
+    legacy: "computer",
+  },
 ];
 
 /** Bots keep their own check-in choice, so only bots created without one read this. */

@@ -448,6 +448,21 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("share domain custom url reverse proxy cloudflare tunnel artifacts slug")],
   },
   {
+    id: "matter-artifact-link-host",
+    title: msg("New links open from"),
+    to: "/settings/access",
+    environmentOnly: true,
+    cloudOnly: true,
+    searchTerms: [msg("share artifact link matter.pm hosted page account computer")],
+  },
+  {
+    id: "matter-shared-links",
+    title: msg("Shared now"),
+    to: "/settings/access",
+    environmentOnly: true,
+    searchTerms: [msg("shared artifacts list links stop sharing revoke public")],
+  },
+  {
     id: "matter-global-voice-shortcut",
     title: msg("Voice Mode shortcut"),
     to: "/settings/voice",

@@ -44,12 +44,14 @@ function shareDetails({
   slug,
   url,
   fallbackUrl,
+  hosted,
 }: MatterBotArtifactShare) {
   return {
     version,
     expiresAt,
     slug,
     ...(url ? { url } : {}),
+    ...(hosted ? { hosted } : {}),
     ...(fallbackUrl ? { fallbackUrl } : {}),
     followLatest: followLatest === true,
   };
@@ -205,6 +207,7 @@ export const matterBotArtifactsApi = {
     return {
       share: result.share && shareDetails(result.share),
       canFollowLatest: result.canFollowLatest === true,
+      hosting: result.hosting,
     };
   },
   async createShare(
@@ -214,8 +217,9 @@ export const matterBotArtifactsApi = {
     followLatest: boolean,
     slug?: string,
     domain: string | null = null,
+    hostedOrigin: string | null = null,
   ) {
-    const origin = domain ?? artifactShareOrigin(config.baseUrl);
+    const origin = hostedOrigin ?? domain ?? artifactShareOrigin(config.baseUrl);
     if (!origin) throw new Error("No remote artifact origin");
     const result = await matterApiRequest<unknown>(config, `${path(botId, current.id)}/share`, {
       method: "POST",
@@ -223,6 +227,7 @@ export const matterBotArtifactsApi = {
         expectedVersion: current.version,
         ...(slug ? { slug } : {}),
         ...(followLatest ? { followLatest: true } : {}),
+        ...(hostedOrigin ? { host: "matter" as const } : {}),
       } satisfies MatterBotArtifactShareRequest,
     });
     if (
@@ -231,12 +236,16 @@ export const matterBotArtifactsApi = {
       (result.followLatest ?? false) !== followLatest ||
       !Number.isFinite(Date.parse(result.expiresAt)) ||
       result.slug !== slug ||
-      (slug
-        ? result.path !== "/a/" + slug
-        : !/^\/api\/mattr\/shared-artifact\?token=[A-Za-z0-9_-]+$/.test(result.path))
+      (result.hosted === true) !== (hostedOrigin !== null) ||
+      (hostedOrigin
+        ? !result.url || URL.parse(result.url)?.origin !== hostedOrigin
+        : slug
+          ? result.path !== "/a/" + slug
+          : !/^\/api\/mattr\/shared-artifact\?token=[A-Za-z0-9_-]+$/.test(result.path))
     ) {
       throw new Error("Invalid artifact share");
     }
+    if (hostedOrigin && result.url) return { share: shareDetails(result), url: result.url };
     const canonical =
       resolveCanonicalArtifactShareUrl({
         url: result.url,

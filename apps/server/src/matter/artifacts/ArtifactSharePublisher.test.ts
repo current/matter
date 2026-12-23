@@ -17,8 +17,8 @@ import * as Settings from "../../serverSettings.ts";
 import * as Bots from "../bots/MatterBotService.ts";
 import * as BotArtifacts from "../bots/artifacts/MatterBotArtifacts.ts";
 import * as BotShares from "../bots/artifacts/MatterBotArtifactShares.ts";
-import { renderReaderPage } from "../bots/artifacts/artifactReader.ts";
 import * as Publisher from "./ArtifactSharePublisher.ts";
+import { renderReaderPage } from "./readerPage.ts";
 import * as ChatShares from "./MatterChatArtifactShares.ts";
 import * as ChatArtifacts from "./MatterChatArtifacts.ts";
 
@@ -117,7 +117,7 @@ it.effect("discovers file secrets at runtime and prefers the environment", () =>
       body: {
         keys: snapshot.keys,
         expiresAt: null,
-        ...(yield* renderReaderPage)(snapshot.revision),
+        ...(yield* renderReaderPage(snapshot.revision)),
       },
     });
     expect(post?.body.html).toContain(

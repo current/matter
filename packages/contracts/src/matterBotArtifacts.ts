@@ -1,4 +1,8 @@
-import { MatterArtifactSlug } from "./matterArtifactLinks.ts";
+import {
+  MatterArtifactHosting,
+  MatterArtifactLinkHost,
+  MatterArtifactSlug,
+} from "./matterArtifactLinks.ts";
 import * as Schema from "effect/Schema";
 import { IsoDateTime, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
@@ -141,6 +145,11 @@ export const MatterBotArtifactShareRequest = Schema.Struct({
   slug: Schema.optionalKey(MatterArtifactSlug),
   expectedVersion: PositiveInt,
   followLatest: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Where the link should open. Only "matter" stores a copy on Matter's servers, so a client sends it
+   * only after telling the person so. Absent, it opens as before: the host's own domain, else the host.
+   */
+  host: Schema.optionalKey(MatterArtifactLinkHost),
 });
 export type MatterBotArtifactShareRequest = typeof MatterBotArtifactShareRequest.Type;
 
@@ -151,12 +160,15 @@ export const MatterBotArtifactShare = Schema.Struct({
   version: PositiveInt,
   expiresAt: Schema.String,
   followLatest: Schema.optionalKey(Schema.Boolean),
+  /** A copy is up on Matter's page host. Its address can be copied any time. */
+  hosted: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotArtifactShare = typeof MatterBotArtifactShare.Type;
 
 export const MatterBotArtifactShareStatus = Schema.Struct({
   share: Schema.NullOr(MatterBotArtifactShare),
   canFollowLatest: Schema.optionalKey(Schema.Literal(true)),
+  hosting: Schema.optionalKey(MatterArtifactHosting),
 });
 export type MatterBotArtifactShareStatus = typeof MatterBotArtifactShareStatus.Type;
 

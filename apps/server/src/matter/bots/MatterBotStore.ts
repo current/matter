@@ -52,6 +52,14 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
      * whether it waits on a request is unknown: kept back rather than sent past one.
      */
     "request_unknown",
+    /** Matter's page host: no signed-in account, its limits, a page it turned off, or no answer. */
+    "share_sign_in",
+    "share_full",
+    "share_too_often",
+    "share_disabled",
+    "share_unreachable",
+    /** The page was ended from elsewhere. The link here goes with it. */
+    "share_ended",
   ]),
   /** With `request_waiting`: what waits. */
   waitingOn: Schema.optional(Schema.Literals(["approval", "question"])),
@@ -59,6 +67,15 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
   request: Schema.optional(MatterBotVoiceRefusalRequest),
   cause: Schema.optional(Schema.Defect()),
 }) {}
+
+export const SHARE_FAILURE_STATUS = {
+  share_sign_in: 422,
+  share_full: 422,
+  share_too_often: 429,
+  share_disabled: 422,
+  share_unreachable: 503,
+  share_ended: 410,
+} as const;
 
 export const isBotError = Schema.is(MatterBotError);
 const disk = <A>(operation: () => Promise<A>) =>

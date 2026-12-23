@@ -2,6 +2,7 @@ import {
   MatterChatArtifact,
   MatterChatArtifactDetail,
   MatterChatArtifactShare,
+  MatterChatArtifactShareStatus,
   MatterChatArtifactVersion,
   type MatterChatArtifactUpdateRequest,
   type MatterChatArtifactShareRequest,
@@ -18,9 +19,7 @@ const detailSchema = Schema.decodeUnknownSync(
 const versionsSchema = Schema.decodeUnknownSync(
   Schema.Struct({ versions: Schema.Array(MatterChatArtifactVersion) }),
 );
-const statusSchema = Schema.decodeUnknownSync(
-  Schema.Struct({ share: Schema.NullOr(MatterChatArtifactShare) }),
-);
+const statusSchema = Schema.decodeUnknownSync(MatterChatArtifactShareStatus);
 const createdSchema = Schema.decodeUnknownSync(MatterChatArtifactShare);
 
 export function chatArtifactsApi(config: MatterApiConfig, threadId: string) {
@@ -76,7 +75,8 @@ export function chatArtifactsApi(config: MatterApiConfig, threadId: string) {
       if (
         share.version !== body.expectedVersion ||
         share.followLatest !== (body.followLatest ?? true) ||
-        share.slug !== (body.slug ?? null)
+        share.slug !== (body.slug ?? null) ||
+        (body.host === "matter") !== (share.hosted === true)
       )
         throw new Error("Unexpected share");
       return share;

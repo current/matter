@@ -1,4 +1,3 @@
-import { sha256 } from "@noble/hashes/sha2";
 import {
   defaultTreeAdapter as tree,
   html,
@@ -7,10 +6,20 @@ import {
   type DefaultTreeAdapterTypes,
 } from "parse5";
 import { find, svg } from "property-information";
-import { DESIGN_HTML_TAGS, isDesignAttributeAllowed } from "./matterDesign/designCanvasLayers.ts";
-import { DESIGN_SVG_TAGS } from "./matterDesign/designCanvasSvg.ts";
-import { artifactControls, artifactJsx } from "./matterArtifactJsx.ts";
-import { artifactPageScript, type ArtifactPageValues } from "./matterArtifactPage.ts";
+import { isDesignAttributeAllowed } from "./matterDesign/designCanvasLayers.ts";
+import {
+  ARTIFACT_HTML_TAGS,
+  ARTIFACT_MEDIA_POLICY,
+  ARTIFACT_SVG_TAGS,
+  type ArtifactFrameScript,
+  cspHash,
+  frameScriptHashes,
+  frameShell,
+  readerFramePolicy,
+  UNPLAYABLE,
+} from "./matterArtifactFrame.ts";
+import { artifactJsx } from "./matterArtifactJsx.ts";
+import type { ArtifactPageValues } from "./matterArtifactPage.ts";
 import {
   isArtifactPlayer,
   isPlayableArtifactMedia,
@@ -26,14 +35,6 @@ export type ArtifactDocument = {
   answer: boolean;
 };
 
-const htmlTags = new Set([
-  ...DESIGN_HTML_TAGS,
-  ...(
-    "html head body style form fieldset legend output dialog datalist time kbd abbr address cite q " +
-    "bdi bdo del ins samp var ruby rt rp audio video"
-  ).split(" "),
-]);
-const svgTags = new Set([...DESIGN_SVG_TAGS, "text", "tspan"]);
 const svgTextAttributes = new Set(
   "text-anchor dominant-baseline font-size font-family font-weight letter-spacing dx dy".split(" "),
 );
@@ -78,22 +79,6 @@ function preparePlayer(node: DefaultTreeAdapterTypes.Element, restore: (value: s
   tree.insertText(node, UNPLAYABLE[tag]);
 }
 
-const UNPLAYABLE = {
-  audio: "This sound can’t be played here.",
-  video: "This video can’t be played here.",
-};
-
-/** A browser that can't decode a file says so in words, as the sanitizer does for other formats. */
-const artifactPlayers = `
-document.addEventListener("error", event => {
-  const node = event.target;
-  if (!(node instanceof HTMLMediaElement)) return;
-  const note = document.createElement("p");
-  note.textContent = node instanceof HTMLVideoElement ? ${JSON.stringify(UNPLAYABLE.video)} : ${JSON.stringify(UNPLAYABLE.audio)};
-  node.replaceWith(note);
-}, true);
-`;
-
 /** What the app around a page adds so it can remember its fields and copy its answer. */
 export interface ArtifactPageOptions {
   /** What this device kept from the last visit. Leave out where nothing can be kept. */
@@ -102,6 +87,45 @@ export interface ArtifactPageOptions {
 
 const pageFields = /^(?:input|select|textarea)$/;
 const MAX_PAGE_LENGTH = 8_388_608;
+const MAX_NODES = 20_000;
+const MAX_DEPTH = 96;
+// While parsing, what the page leaves out counts too. HTML can repeat its open formatting tags in
+// every new block, so a small file can ask for more elements than fit in memory.
+const MAX_PARSED_NODES = 2 * MAX_NODES;
+const MAX_PARSED_DEPTH = 512;
+
+function parseWithin(markup: string) {
+  let nodes = 0;
+  let depth = 0;
+  const tooMuch = new Error("Too many elements");
+  const add = () => {
+    if (++nodes > MAX_PARSED_NODES) throw tooMuch;
+  };
+  try {
+    return parse(markup, {
+      treeAdapter: {
+        ...tree,
+        createElement(...element) {
+          add();
+          return tree.createElement(...element);
+        },
+        createCommentNode(data) {
+          add();
+          return tree.createCommentNode(data);
+        },
+        onItemPush() {
+          if (++depth > MAX_PARSED_DEPTH) throw tooMuch;
+        },
+        onItemPop() {
+          depth--;
+        },
+      },
+    });
+  } catch (error) {
+    if (error === tooMuch) return null;
+    throw error;
+  }
+}
 const reactStyles =
   ":where(html){font-family:system-ui,sans-serif}:where(button,input,select,textarea){font:inherit}";
 
@@ -112,7 +136,8 @@ function prepareArtifact(kind: "html" | "react", content: string, mode: "editor"
   if (!source || source.markup.length > 524_288) return null;
 
   // A DOM parser can start subresource requests before filtering. parse5 never touches the browser.
-  const page = parse(source.markup);
+  const page = parseWithin(source.markup);
+  if (!page) return null;
   const styles = kind === "react" ? [reactStyles] : [];
   const inline: string[] = [];
   let visible = false;
@@ -125,7 +150,7 @@ function prepareArtifact(kind: "html" | "react", content: string, mode: "editor"
   let answer = false;
   let count = 0;
   function keep(node: DefaultTreeAdapterTypes.ChildNode, depth: number): boolean {
-    if (depth > 96 || ++count > 20_000) {
+    if (depth > MAX_DEPTH || ++count > MAX_NODES) {
       exceeded = true;
       return false;
     }
@@ -141,7 +166,7 @@ function prepareArtifact(kind: "html" | "react", content: string, mode: "editor"
     if (node.namespaceURI === html.NS.HTML) preparePlayer(node, restore);
     const tag = node.tagName;
     if (isArtifactPlayer(tag)) players = true;
-    const allowed = node.namespaceURI === html.NS.HTML ? htmlTags : svgTags;
+    const allowed = node.namespaceURI === html.NS.HTML ? ARTIFACT_HTML_TAGS : ARTIFACT_SVG_TAGS;
     if (pageFields.test(tag)) fields = true;
     if (tag === "script") hasScript = true;
     if (!allowed.has(tag)) return false;
@@ -203,9 +228,9 @@ function prepareArtifact(kind: "html" | "react", content: string, mode: "editor"
   page.childNodes = page.childNodes.filter((node) => keep(node, 0));
   if (exceeded || !(visible || (styled && hasBodyContent && !hasScript))) return null;
   const css = styles.concat(inline).join("\n").replaceAll("<", "\\3c ").replaceAll(/\r\n?/g, "\n");
-  const scripts = [
-    ...(source.interactive ? [artifactControls] : []),
-    ...(players ? [artifactPlayers] : []),
+  const scripts: ArtifactFrameScript[] = [
+    ...(source.interactive ? (["controls"] as const) : []),
+    ...(players ? (["players"] as const) : []),
   ];
   const markup = serialize(page);
   if (restoredLength(markup) + restoredLength(css) > MAX_PAGE_LENGTH) return null;
@@ -218,35 +243,24 @@ function frameDocument(
   permissions: string,
   { nonce, page }: { nonce?: string | undefined; page?: ArtifactPageOptions | undefined },
 ): ArtifactDocument {
-  const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; ${permissions}`;
-  const sheet = source.css ? `<style>${source.css}</style>` : "";
-  const saved = page
-    ? `<script type="application/json">${JSON.stringify(page.values ?? {}).replaceAll("<", "\\u003c")}</script>`
-    : "";
-  const open = `<script${nonce ? ` nonce="${nonce}"` : ""}>`;
+  const { css, scripts, markup } = source;
+  const saved = JSON.stringify(page?.values ?? {}).replaceAll("<", "\\u003c");
+  const shell = frameShell({ policy: permissions, styled: css !== "", scripts, saved, nonce });
   return {
-    sandbox: source.scripts.length ? "allow-scripts" : "",
+    sandbox: scripts.length ? "allow-scripts" : "",
     remembers: page?.values !== undefined && source.interactive,
     answer: page !== undefined && source.answer,
-    srcDoc: `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">${sheet}${source.scripts.map((script) => `${script === artifactPageScript ? saved : ""}${open}${script}</script>`).join("")}${source.markup}`,
+    srcDoc: shell.head + css + shell.scripts + markup,
   };
 }
 
 function withScripts(
   source: ReturnType<typeof prepareArtifact>,
   page: ArtifactPageOptions | undefined,
-  bridge?: string,
 ) {
   if (!source) return null;
   const watch = page && (source.answer || (page.values !== undefined && source.interactive));
-  return {
-    ...source,
-    scripts: [
-      ...source.scripts,
-      ...(watch ? [artifactPageScript] : []),
-      ...(bridge ? [bridge] : []),
-    ],
-  };
+  return watch ? { ...source, scripts: [...source.scripts, "page" as const] } : source;
 }
 
 export function buildArtifactDocument(
@@ -267,24 +281,27 @@ export function buildArtifactDocument(
   );
 }
 
-/** Pictures, sound and video a page may show: inline ones only. The page around a frame needs it too. */
-export const ARTIFACT_MEDIA_POLICY = "img-src data:; media-src data:";
-
-export const cspHash = (value: string) => `'sha256-${btoa(String.fromCharCode(...sha256(value)))}'`;
-
 // srcdoc inherits the reader's hash-only CSP. Fold style attributes and blocks into one
 // stylesheet so the header stays bounded without allowing arbitrary inline styles.
 export function buildReaderArtifactDocument(
   kind: "html" | "react",
   content: string,
-  options?: { readonly bridge?: string; readonly page?: ArtifactPageOptions },
+  options?: { readonly page?: ArtifactPageOptions },
 ) {
   const page = options?.page;
-  const source = withScripts(prepareArtifact(kind, content, "reader"), page, options?.bridge);
+  const source = withScripts(prepareArtifact(kind, content, "reader"), page);
   if (!source) return null;
   const styleHash = source.css ? cspHash(source.css) : null;
-  const scriptHashes = source.scripts.map(cspHash);
-  const scriptHash = scriptHashes.length ? scriptHashes.join(" ") : null;
-  const policy = `style-src ${styleHash ?? "'none'"}; ${ARTIFACT_MEDIA_POLICY}; script-src ${scriptHash ?? "'none'"}`;
+  const scriptHash = frameScriptHashes(source.scripts).join(" ") || null;
+  const policy = readerFramePolicy(styleHash, source.scripts);
   return { ...frameDocument(source, policy, { page }), styleHash, scriptHash };
+}
+
+/** The same frame in parts, for the page around it to put together. */
+export function prepareReaderFrame(kind: "html" | "react", content: string) {
+  const source = withScripts(prepareArtifact(kind, content, "reader"), {});
+  if (!source) return null;
+  const { css, markup, answer } = source;
+  const scripts: ArtifactFrameScript[] = [...source.scripts, "scroll"];
+  return { css, markup, answer, scripts, styleHash: css ? cspHash(css) : null };
 }

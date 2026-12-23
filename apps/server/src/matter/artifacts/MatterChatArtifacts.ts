@@ -241,12 +241,19 @@ const make = Effect.gen(function* () {
   ) {
     const share = yield* activeShare(revision.id);
     if (!share) return false;
-    if (share.key)
-      yield* publisher.publish({
+    if (share.key) {
+      const isUp = yield* Publisher.republish(publisher, {
         keys: [share.key],
         revision: { ...revision, followLatest: true },
         expiresAt: share.expiresAt,
       });
+      if (!isUp) {
+        yield* sql`DELETE FROM matter_chat_artifact_shares WHERE artifact_id=${revision.id}`.pipe(
+          Effect.mapError(storage),
+        );
+        return false;
+      }
+    }
     // Only advance the live version once the remote accepted it, or the host serves it locally.
     yield* sql`UPDATE matter_chat_artifact_shares SET version=${revision.version},follow_latest=1
       WHERE artifact_id=${revision.id}`.pipe(Effect.mapError(storage));

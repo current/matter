@@ -228,10 +228,12 @@ export const botArtifacts = {
     if (active && !Number.isFinite(Date.parse(active.expiresAt))) throw new ArtifactsUnavailable();
     return {
       canFollowLatest: reply.canFollowLatest === true,
+      ...(reply.hosting ? { hosting: reply.hosting } : {}),
       share: active && {
         version: active.version,
         expiresAt: active.expiresAt,
         followLatest: active.followLatest === true,
+        ...(active.hosted ? { hosted: true } : {}),
         ...(active.slug ? { slug: active.slug } : {}),
         ...(active.url ? { url: active.url } : {}),
         ...(active.fallbackUrl ? { fallbackUrl: active.fallbackUrl } : {}),
@@ -244,14 +246,23 @@ export const botArtifacts = {
     expectedVersion: number,
     origin: string | null,
     followLatest = false,
-    options?: { readonly slug?: string | undefined; readonly customDomain?: string | null },
+    options?: {
+      readonly slug?: string | undefined;
+      readonly customDomain?: string | null;
+      readonly hosted?: boolean;
+    },
   ) {
+    const hosted = options?.hosted === true;
     const customDomain = options?.customDomain ?? null;
     const effectiveOrigin = customDomain ?? origin;
-    if (!effectiveOrigin) {
+    if (!hosted && !effectiveOrigin) {
       throw new Error("Artifact host changed");
     }
-    if (!customDomain && artifactShareOrigin(botComputerOrigin(owner.environmentId)) !== origin) {
+    if (
+      !hosted &&
+      !customDomain &&
+      artifactShareOrigin(botComputerOrigin(owner.environmentId)) !== origin
+    ) {
       throw new Error("Artifact host changed");
     }
     const slug = options?.slug;
@@ -259,6 +270,7 @@ export const botArtifacts = {
       expectedVersion,
       ...(followLatest ? { followLatest } : {}),
       ...(slug ? { slug } : {}),
+      ...(hosted ? { host: "matter" as const } : {}),
     };
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "POST",
@@ -270,17 +282,20 @@ export const botArtifacts = {
       !Number.isFinite(Date.parse(reply.expiresAt)) ||
       reply.version !== expectedVersion ||
       (reply.followLatest ?? false) !== followLatest ||
-      reply.slug !== slug
+      reply.slug !== slug ||
+      (reply.hosted === true) !== hosted
     ) {
       throw new ArtifactsUnavailable();
     }
-    const url = resolveCanonicalArtifactShareUrl({
-      url: reply.url,
-      path: reply.path,
-      slug: reply.slug,
-      origin,
-      customDomain,
-    });
+    const url = hosted
+      ? reply.url
+      : resolveCanonicalArtifactShareUrl({
+          url: reply.url,
+          path: reply.path,
+          slug: reply.slug,
+          origin,
+          customDomain,
+        });
     if (!url) throw new ArtifactsUnavailable();
     return {
       url,

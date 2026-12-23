@@ -221,7 +221,12 @@ const CLOUD_LINK_REQUEST_TIMEOUT_MS = 60_000;
 /** Links the supervised environment, signing its requests with this device's own credential. */
 export const linkEnvironmentToCloudWithPreference = Effect.fn(
   "linkEnvironment.linkEnvironmentToCloudWithPreference",
-)(function* (input: { readonly clerkToken: string; readonly liveActivitiesEnabled: boolean }) {
+)(function* (input: {
+  readonly clerkToken: string;
+  readonly liveActivitiesEnabled: boolean;
+  /** Signs the computer in and leaves its activity publishing as it is. */
+  readonly keepsActivityPublishing?: boolean;
+}) {
   const m = yield* Effect.promise(() => getMessages());
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
@@ -237,20 +242,22 @@ export const linkEnvironmentToCloudWithPreference = Effect.fn(
       : httpBaseUrl.replace(/^http/, "ws");
   const relayUrl = yield* requireRelayUrl(m);
   // Publishing is a host-local setting, so enable it before committing a link a retry would skip.
-  yield* executeConnectedEnvironmentHttpRequest({
-    group: "connect",
-    method: "POST",
-    url: (urls) => urls.preferences(),
-    timeoutMs: CLOUD_LINK_REQUEST_TIMEOUT_MS,
-    request: ({ client, headers }) =>
-      client.preferences({ headers, payload: { publishAgentActivity: true } }),
-  }).pipe(
-    Effect.mapError(
-      cloudEnvironmentLinkError(m(msg("Could not turn on agent activity publishing.")), (detail) =>
-        m(msg`Could not turn on agent activity publishing: ${{ detail }}`),
+  if (!input.keepsActivityPublishing)
+    yield* executeConnectedEnvironmentHttpRequest({
+      group: "connect",
+      method: "POST",
+      url: (urls) => urls.preferences(),
+      timeoutMs: CLOUD_LINK_REQUEST_TIMEOUT_MS,
+      request: ({ client, headers }) =>
+        client.preferences({ headers, payload: { publishAgentActivity: true } }),
+    }).pipe(
+      Effect.mapError(
+        cloudEnvironmentLinkError(
+          m(msg("Could not turn on agent activity publishing.")),
+          (detail) => m(msg`Could not turn on agent activity publishing: ${{ detail }}`),
+        ),
       ),
-    ),
-  );
+    );
   const relayClient = yield* ManagedRelay.ManagedRelayClient;
   const storage = yield* MobileStorage.MobileStorage;
   const deviceId = yield* storage.loadOrCreateAgentAwarenessDeviceId.pipe(

@@ -77,6 +77,7 @@ import * as HookInbox from "../hooks/HookInbox.ts";
 import * as LiveActivities from "../agentActivity/LiveActivities.ts";
 import * as CloudMintSigner from "../auth/CloudMintSigner.ts";
 import * as RelayConfiguration from "../Config.ts";
+import * as SharePages from "../matter/SharePages.ts";
 import * as AgentActivityPublisher from "../agentActivity/AgentActivityPublisher.ts";
 import * as EnvironmentConnector from "../environments/EnvironmentConnector.ts";
 import * as EnvironmentLinker from "../environments/EnvironmentLinker.ts";
@@ -1610,6 +1611,27 @@ export const layerServerApi = HttpApiBuilder.group(
     );
 
     return activityHandlers
+      .handle(
+        "shareToken",
+        Effect.fn("relay.api.server.shareToken")(function* ({ params, payload }) {
+          yield* requireOwnEnvironment(params.environmentId);
+          const { environmentPublicKey } = yield* RelayEnvironmentPrincipal;
+          const links = yield* EnvironmentLinks.EnvironmentLinks;
+          const link = yield* links.getForUser({
+            userId: payload.cloudUserId,
+            environmentId: params.environmentId,
+          });
+          if (link?.environmentPublicKey !== environmentPublicKey) {
+            return yield* new HttpApiError.Unauthorized({});
+          }
+          yield* appendRelayCredentialResponseHeaders;
+          return yield* SharePages.mintToken({
+            userId: payload.cloudUserId,
+            environmentId: params.environmentId,
+            environmentPublicKey,
+          }).pipe(Effect.catch(() => relayInternalErrorResponse("upstream_unavailable")));
+        }, mapRelayCommonApiErrors("not_authorized")),
+      )
       .handle(
         "registerManagedEndpointRecovery",
         Effect.fn("relay.api.server.registerManagedEndpointRecovery")(

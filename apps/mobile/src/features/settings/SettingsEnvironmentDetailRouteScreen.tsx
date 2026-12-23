@@ -33,6 +33,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
 import { ArtifactDomainSection } from "../matter/app/settings/ArtifactDomainSection";
+import { SharedLinksSection } from "../matter/app/settings/SharedLinksSection";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
@@ -251,6 +252,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               }
             />
             <ArtifactDomainSection environmentId={environmentId} connected={connected} />
+            <SharedLinksSection environmentId={environmentId} connected={connected} />
             {outdated ? (
               <OutdatedServerUpdateSection
                 environmentId={environmentId}
