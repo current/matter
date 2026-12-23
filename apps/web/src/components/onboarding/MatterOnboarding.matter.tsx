@@ -2,8 +2,9 @@
 import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { useRouter } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { isElectron } from "../../env";
@@ -78,6 +79,11 @@ export function MatterOnboarding({
       ),
   });
   const { isImporting, newCount, selected } = welcomeImport;
+  const router = useRouter();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fills the router's chunk cache with the chat page, so the preview turns into the app without waiting for its code
+  useEffect(() => {
+    void router.loadRouteChunk(router.routesById["/_chat"])?.catch(() => undefined);
+  }, [router]);
   const openProjects = useProjects().filter(
     (project) => project.environmentId === environmentId && !isScratchProject(project, null),
   );

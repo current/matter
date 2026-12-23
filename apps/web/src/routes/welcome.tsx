@@ -82,7 +82,7 @@ function WelcomeRouteView() {
         key={environmentId}
         environmentId={environmentId}
         onDone={async (projectRef, firstPrompt) => {
-          const showApp = openFromPreview();
+          const showApp = await openFromPreview();
           await onDone(projectRef, firstPrompt);
           showApp();
         }}

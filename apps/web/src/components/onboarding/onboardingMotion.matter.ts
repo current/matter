@@ -356,18 +356,20 @@ function glideRing(tiles: Element | null, pick: () => void) {
   );
 }
 
-const OPEN_FADE_MS = 200;
-const STILL_CONTENT =
-  ".mob-lights, .mob-sidebar, .mob-page-title, .mob-chat, .mob-composer, .mob-island";
+const OPEN_FADE = { duration: 200, easing: "ease-out", fill: "both" } as const;
+/** Words behind the app's frame, which can be see-through. Its card covers the rest. */
+const FRAME_WORDS =
+  ".mob-column, .mob-lights, .mob-sidebar :is(.mts-brand, .mts-ni, .mob-bots, .mob-rows), .mob-page-title, .mob-island";
 /** The app shows by now even if its page never reports in. */
 const OPEN_LIMIT_MS = 1_500;
 
 /**
  * Turns the preview into the app. The page stays behind as an inert copy whose window grows to fill
- * the screen, while the real app grows in the same frame and fades in over it. The returned call
- * says the app has its page; nothing waits for it, and the app takes input throughout.
+ * the screen, while the real app grows in the same frame and fades in over it. It resolves once the
+ * growth is on screen, and the call it gives says the app has its page. The app takes input
+ * throughout.
  */
-export function openFromPreview(): () => void {
+export async function openFromPreview(): Promise<() => void> {
   // Leaving first run mounts a new shell, so what moves is the root around it.
   const app = document.getElementById("root");
   const shell = app?.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]');
@@ -387,15 +389,14 @@ export function openFromPreview(): () => void {
     if (shown) return;
     shown = true;
     app.dataset.mobOpening = "shown";
-    const timing = { duration: OPEN_FADE_MS, easing: "ease-out", fill: "both" } as const;
-    // The still's own words leave first, so the app's never cross them; its empty window stays.
-    for (const words of copy.querySelectorAll(STILL_CONTENT)) {
-      words.animate({ opacity: 0 }, { duration: FADE_OUT_MS, fill: "forwards" });
+    // The still stays solid behind the app, so only the words change over and nothing dims.
+    const fades = [app.animate({ opacity: [0, 1] }, OPEN_FADE)];
+    for (const words of copy.querySelectorAll(FRAME_WORDS)) {
+      fades.push(words.animate({ opacity: 0 }, OPEN_FADE));
     }
-    const appears = app.animate({ opacity: [0, 1] }, { ...timing, delay: FADE_OUT_MS / 2 });
-    await Promise.allSettled([appears.finished, growth]);
-    // The frame can be see-through, so the copy fades from under it rather than vanishing.
-    await Promise.allSettled([copy.animate({ opacity: [1, 0] }, timing).finished]);
+    await Promise.allSettled([growth, ...fades.map((fade) => fade.finished)]);
+    // Two see-through frames are denser than one, so the copy fades from under the app.
+    await copy.animate({ opacity: 0 }, { ...OPEN_FADE, duration: 100 }).finished.catch(() => {});
     copy.remove();
     for (const animation of app.getAnimations()) animation.cancel();
     delete app.dataset.mobOpening;
@@ -431,6 +432,14 @@ export function openFromPreview(): () => void {
     growth = grown.animation.finished;
   }
   setTimeout(() => void reveal(growth), OPEN_LIMIT_MS);
-  // Two frames: the page's first paint, then this.
-  return () => requestAnimationFrame(() => requestAnimationFrame(() => void reveal(growth)));
+  // Mounting the app holds the main thread, so the growth gets on screen first and runs through it.
+  await painted();
+  return () => void painted().then(() => reveal(growth));
 }
+
+/** After the next frame is on screen. A hidden window draws none, so it also gives up waiting. */
+const painted = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    setTimeout(resolve, 100);
+  });
