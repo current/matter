@@ -6,6 +6,7 @@ import dark from "../../../../../assets/matter/dark-192.png";
 import darkQuartz from "../../../../../assets/matter/dark-quartz-192.png";
 import lightInk from "../../../../../assets/matter/light-ink-192.png";
 import light from "../../../../../assets/matter/light-192.png";
+import { showMatterAppIcon } from "../../lib/matterAppIcon";
 import { cn } from "../../lib/utils";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -47,7 +48,13 @@ export function MatterAppIconSetting({
     setBusy(true);
     setFailed(false);
     void dockIcon(icon)
-      .then(setSelected, () => setFailed(true))
+      .then(
+        (chosen) => {
+          setSelected(chosen);
+          showMatterAppIcon(chosen);
+        },
+        () => setFailed(true),
+      )
       .finally(() => setBusy(false));
   };
 

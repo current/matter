@@ -53,6 +53,16 @@ const runShell = (command, cwd) =>
       );
   });
 
+/** Says once that people will not hear of a change to the apps. Most fixes need nothing. */
+export function whatsNewReminder(subjects, files) {
+  const news = subjects.some((subject) => /^(feat|fix)(\([^)]*\))?!?: /.test(subject));
+  const inApps = files.some((file) => file.startsWith("apps/"));
+  const told = files.some((file) => /^matter\/whats-new\/[^/]+\.md$/.test(file));
+  return news && inApps && !told
+    ? "Will people notice this change? Then add matter/whats-new/<name>.md, so the update dialog tells them."
+    : null;
+}
+
 const errorText = (error) => (error instanceof Error ? error.message : String(error));
 
 export async function runLand(options = {}) {
@@ -300,6 +310,7 @@ export async function runLand(options = {}) {
     return result;
   };
 
+  let reminder = null;
   try {
     if (!dryRun) {
       for (const dir of inMain ? [topLevel] : [topLevel, mainCheckout]) {
@@ -333,6 +344,12 @@ export async function runLand(options = {}) {
         }
       }
     }
+
+    const lines = (args) => read("git", args, { cwd: topLevel }).split("\n").filter(Boolean);
+    reminder = whatsNewReminder(
+      lines(["log", "--format=%s", "main..HEAD"]),
+      lines(["diff", "--name-only", "main...HEAD"]),
+    );
 
     if (!skipChecks) {
       const checkCmd = checkCmdOverride ?? defaultCheckCommand(topLevel);
@@ -382,6 +399,7 @@ export async function runLand(options = {}) {
   }
 
   step("Landed cleanly");
+  if (reminder) console.log(reminder);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

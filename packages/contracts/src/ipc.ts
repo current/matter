@@ -15,6 +15,7 @@ import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
+import { MatterWhatsNewEntry } from "./matterWhatsNew.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 
 import type {
@@ -323,6 +324,8 @@ export interface DesktopUpdateReleaseNote {
   /** Generated summaries only, for example "275 changes from 22 contributors". */
   stats?: string;
   footer?: string;
+  /** What this release says people will notice; releases from before Matter wrote it have none. */
+  whatsNew?: ReadonlyArray<MatterWhatsNewEntry>;
 }
 
 export const DesktopUpdateReleaseNoteSchema = Schema.Struct({
@@ -333,6 +336,7 @@ export const DesktopUpdateReleaseNoteSchema = Schema.Struct({
   intro: Schema.optionalKey(Schema.String),
   stats: Schema.optionalKey(Schema.String),
   footer: Schema.optionalKey(Schema.String),
+  whatsNew: Schema.optionalKey(Schema.Array(MatterWhatsNewEntry)),
 });
 
 export const DesktopUpdateStateSchema = Schema.Struct({
@@ -1181,6 +1185,8 @@ export interface DesktopBridge {
     readonly relayUrl: string;
   } | null;
   getAppBranding: () => DesktopAppBranding | null;
+  /** Differs on every start of the app, so the page can tell a reload from a quit. */
+  matterLaunchId?: string | undefined;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */
   getRelayTelemetryEnabled: () => boolean | null;

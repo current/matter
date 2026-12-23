@@ -66,6 +66,7 @@ import {
   type ShellAppearanceSettings,
   shellMaterialOptions,
 } from "./MatterShellMaterial.ts";
+import { matterLaunchWebPreferences } from "../matter/launchId.ts";
 import { matterDesignCaptureWebPreferences } from "./MatterDesignCapture.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
@@ -707,6 +708,7 @@ export const make = Effect.gen(function* () {
         // The app's own fullscreen elements reach OS fullscreen through syncHtmlFullscreen.
         disableHtmlFullscreenWindowResize: true,
         ...matterDesignCaptureWebPreferences,
+        ...matterLaunchWebPreferences(),
       },
     });
     if (yield* Ref.get(desktopState.quitting)) {

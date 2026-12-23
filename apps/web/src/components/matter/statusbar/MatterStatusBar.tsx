@@ -67,6 +67,7 @@ import {
 } from "../../sidebar/SidebarHostPressureWarning";
 import { MatterProviderMark, useMatterUpdateApplies } from "../../sidebar/matter/MatterRailParts";
 import { SidebarUpdatePill } from "../../sidebar/SidebarUpdatePill";
+import { useMatterUpdateWait } from "../../update/matterUpdate";
 import { useSidebar } from "../../ui/sidebar";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
 import { GearGlyph } from "../../sidebar/matter/MatterTimelineIcons";
@@ -126,6 +127,8 @@ export function StatusBarLead() {
       location.pathname !== "/settings/scheduled-tasks",
   });
   const { isMobile, state } = useSidebar();
+  // The button then says when, which needs the word's room.
+  const [waitsForChats] = useMatterUpdateWait();
   const updateApplies = useMatterUpdateApplies() && !isMobile;
   return (
     <div className="msb msb-lead" data-matter-statusbar="">
@@ -139,7 +142,7 @@ export function StatusBarLead() {
         onClick={() => void navigate({ to: "/settings" })}
       >
         <GearGlyph />
-        <span className="msb-t">{gt`Settings`}</span>
+        {waitsForChats ? null : <span className="msb-t">{gt`Settings`}</span>}
         {updateApplies ? <span className="msb-up-mark" aria-hidden /> : null}
       </Item>
       {updateApplies ? (

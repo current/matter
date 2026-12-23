@@ -180,11 +180,12 @@ const configureMenu = (
 
 const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
   Effect.gen(function* () {
+    const selectedAction = yield* Deferred.make<string>();
     const applicationMenuTemplate =
       yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
     const shownMessageBox = yield* Deferred.make<Electron.MessageBoxOptions>();
     yield* configureMenu(
-      yield* Deferred.make<string>(),
+      selectedAction,
       applicationMenuTemplate,
       { platform: "darwin" },
       {
@@ -219,11 +220,7 @@ const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
       {} as Electron.BrowserWindow,
       {} as KeyboardEvent,
     );
-    const dialog = yield* Deferred.poll(shownMessageBox);
-    if (Option.isNone(dialog)) {
-      throw new Error("Check for Updates... finished without showing any dialog.");
-    }
-    return yield* dialog.value;
+    return { action: selectedAction, dialog: shownMessageBox };
   });
 
 const pressPasteAsText = (
@@ -421,13 +418,14 @@ describe("DesktopApplicationMenu", () => {
     }),
   );
 
-  it.effect("tells the user which update the menu check found", () =>
+  it.effect("opens the update dialog for the update the menu check found", () =>
     Effect.gen(function* () {
-      const dialog = yield* checkForUpdatesFromMacMenu({
+      const { action, dialog } = yield* checkForUpdatesFromMacMenu({
         status: "available",
         availableVersion: "0.1.7",
       });
-      assert.include(`${dialog.title ?? ""} ${dialog.message} ${dialog.detail ?? ""}`, "0.1.7");
+      assert.equal(yield* Deferred.await(action), "matter-update");
+      assert.isTrue(Option.isNone(yield* Deferred.poll(dialog)));
     }),
   );
 });

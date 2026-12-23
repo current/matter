@@ -26,7 +26,7 @@ import {
   retryFailedUpdateRunServers,
 } from "./updateEverythingRun";
 
-function useNow(intervalMs: number | null): number {
+export function useNow(intervalMs: number | null): number {
   const step = intervalMs ?? 60_000;
   const subscribe = (onChange: () => void) => {
     if (intervalMs === null) return () => {};
@@ -36,7 +36,7 @@ function useNow(intervalMs: number | null): number {
   return useSyncExternalStore(subscribe, () => Math.floor(Date.now() / step) * step);
 }
 
-function useUpdateRunMachineViews(
+export function useUpdateRunMachineViews(
   run: UpdateEverythingRun,
   current: ReadonlyArray<UpdateEverythingMachine>,
 ): ReadonlyArray<UpdateRunMachineView> {
@@ -59,7 +59,7 @@ function restartSecondsLeft(run: UpdateEverythingRun, now: number): number | nul
     : null;
 }
 
-function localStatusLabel(
+export function localStatusLabel(
   run: UpdateEverythingRun,
   local: UpdateRunLocalState,
   now: number,

@@ -7,7 +7,7 @@ html[data-matter-native] {
   --mno-well: 28px;
   --mno-inset: 14px;
   --mno-rail: calc(var(--mno-inset) + var(--mno-well) + 11px);
-  --mno-app-icon: url("/apple-touch-icon.png");
+  --mno-app-icon: var(--matter-app-icon);
 }
 
 /* ======================================================================================

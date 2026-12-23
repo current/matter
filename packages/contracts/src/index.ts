@@ -113,6 +113,7 @@ export * from "./matterLiveStatus.ts";
 export * from "./matterSharedMcp.ts";
 export * from "./matterSessionPrewarm.ts";
 export * from "./matterVoice.ts";
+export * from "./matterWhatsNew.ts";
 export * from "./matterBotIMessage.ts";
 export * from "./matterBotCards.ts";
 export * from "./matterBotInbox.ts";

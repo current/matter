@@ -64,6 +64,8 @@
 @import "./native-sharing.css";
 @import "./native-composer-extras.css";
 @import "./onboarding.css";
+@import "./app-icon.css";
+@import "./update-dialog.css";
 @import "./native-contrast.css";
 @import "./status-rows.css";
 @import "./dictation-glow.css";

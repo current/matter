@@ -10,9 +10,10 @@ On a machine that is always on (up about 22 hours a day for two of the last thre
 
 Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
 
-- Hover to preview what will update; click while running to view per-machine progress or retry failures.
-- Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
-- Choose **Later** on the desktop restart countdown to restart when ready.
+- The dialog shows what is new and how many chats are running on this computer. Open the line above the buttons to see each machine, what it gets, and why one is skipped.
+- **Update when they finish** (desktop app) updates once no chat runs, waits on background work or needs you. Chats you start meanwhile count too. While you use Matter it waits for two quiet minutes first. The button then reads **Updates when chats finish**; click it to see what it waits for, or to change your mind. Quitting Matter cancels it. A sleeping Mac doesn't update; it starts the wait again when it wakes.
+- **Update now** stops the chats that are running. They go on after the restart when [Continue threads after restarts](#continue-threads-after-restarts) is on; otherwise you continue each one yourself.
+- **Don't restart yet** stops the countdown before the restart. Click the button again when you are ready.
 
 ## Switch between Stable and Nightly
 

@@ -193,6 +193,10 @@
       "types": "./src/matter/needsYou.ts",
       "default": "./src/matter/needsYou.ts"
     },
+    "./matter/update-wait": {
+      "types": "./src/matter/updateWait.ts",
+      "default": "./src/matter/updateWait.ts"
+    },
     "./matter/timeline-feed": {
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"

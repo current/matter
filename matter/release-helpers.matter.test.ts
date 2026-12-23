@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { normalizeDesktopUpdateReleaseNotes } from "../apps/desktop/src/updates/releaseNotes.ts";
-import { newerBase, nextNightlyVersion, releaseNotes } from "./release-helpers.mjs";
+import { newerBase, nextNightlyVersion, parseWhatsNew, releaseNotes } from "./release-helpers.mjs";
 
 const SHA = "abcdef1234567890abcdef1234567890abcdef12";
 
@@ -60,10 +60,28 @@ describe("matter/release-helpers", () => {
       conflict: "v0.1.18-nightly.20261223.6656",
       upstreamNotes:
         "- Something upstream\n<details>\n<summary>Full changelog</summary>\n* more\n</details>",
+      whatsNew: [
+        parseWhatsNew(
+          "pin-chats",
+          "---\ntitle: Pin a chat with `P`\nwhere: mac, iphone\nmain: true\n---\n\nIt stays on top.\n",
+          true,
+        ),
+      ],
       migration: 172,
     });
     const read = normalizeDesktopUpdateReleaseNotes(notes, version, "nightly");
     expect(read.releaseNotes[0]?.items).toEqual(["Pin a chat", "New threads open at once"]);
+    expect(read.releaseNotes[0]?.whatsNew).toEqual([
+      {
+        slug: "pin-chats",
+        version,
+        title: "Pin a chat with `P`",
+        line: "It stays on top.",
+        where: ["mac", "iphone"],
+        main: true,
+        picture: true,
+      },
+    ]);
     expect(notes.match(/<details>/g)).toHaveLength(1);
     expect(notes).toContain(`<!-- antimatter-build: v0.1.18-nightly.20261220.6533 ${SHA} -->`);
   });

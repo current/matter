@@ -81,6 +81,65 @@ export function databaseMigration() {
   );
 }
 
+const WHATS_NEW = "matter/whats-new";
+const WHATS_NEW_NAME = /^matter\/whats-new\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
+
+/**
+ * One `matter/whats-new/<slug>.md`: `title`, `where` (mac, iphone) and `main` between `---` lines,
+ * then an optional second line. The app applies the same limits (matterWhatsNew.ts in shared).
+ */
+export function parseWhatsNew(slug, source, hasPicture) {
+  const [, head, body] = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(source) ?? [];
+  if (head === undefined) throw new Error(`${slug}: starts without a --- block.`);
+  const fields = Object.fromEntries(
+    head.split("\n").map((line) => {
+      const at = line.indexOf(":");
+      return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+    }),
+  );
+  const line = body.trim().replace(/\s+/g, " ");
+  const where = (fields.where ?? "").split(",").map((place) => place.trim());
+  if (!fields.title || fields.title.length > 90) throw new Error(`${slug}: needs a short title.`);
+  if (line.length > 200) throw new Error(`${slug}: its second line is over 200 characters.`);
+  if (where.some((place) => place !== "mac" && place !== "iphone")) {
+    throw new Error(`${slug}: where is mac, iphone or both.`);
+  }
+  return {
+    slug,
+    title: fields.title,
+    ...(line ? { line } : {}),
+    where,
+    ...(fields.main === "true" ? { main: true } : {}),
+    ...(hasPicture ? { picture: true } : {}),
+  };
+}
+
+/** The entries added after `since`, newest first. A bad one is left out: it never stops a release. */
+function whatsNewSince(since, head) {
+  if (!since || !tryGit(["merge-base", "--is-ancestor", since, head]).ok) return [];
+  const range = `${since}..${head}`;
+  const { ok, out } = tryGit(
+    ["log", "--first-parent", "-m", "--diff-filter=A", "--name-only", "--format=", range].concat(
+      "--",
+      WHATS_NEW,
+    ),
+  );
+  if (!ok) throw new Error(`Could not read what is new up to ${head}.`);
+  const has = (path) => tryGit(["cat-file", "-e", `${head}:${path}`]).ok;
+  return [...new Set(out.split("\n"))].flatMap((path) => {
+    const slug = WHATS_NEW_NAME.exec(path)?.[1];
+    if (slug === undefined || !has(path)) return [];
+    try {
+      const source = tryGit(["show", `${head}:${path}`]).out;
+      const picture = ["light", "dark"].every((theme) => has(`${WHATS_NEW}/${slug}-${theme}.webp`));
+      return [parseWhatsNew(slug, source, picture)];
+    } catch (error) {
+      console.error(`::warning::${error.message}`);
+      return [];
+    }
+  });
+}
+
 /** Main's own commits after `since`; none when nothing was released before `head`. */
 function commitsSince(since, head) {
   if (!since || !tryGit(["merge-base", "--is-ancestor", since, head]).ok) return [];
@@ -106,7 +165,7 @@ const plainSubject = (subject) => {
  * Notes that lead with what Matter changed, which the desktop app shows (releaseNotes.ts). The
  * workflow and matterRelease.ts read the comments at the end back.
  */
-/** @param {{ version: string, sha: string, commits: { sha: string, subject: string }[], base: string, previousBase?: string, conflict?: string, upstreamNotes?: string, written?: string, migration: number }} release */
+/** @param {{ version: string, sha: string, commits: { sha: string, subject: string }[], base: string, previousBase?: string, conflict?: string, upstreamNotes?: string, written?: string, whatsNew?: object[], migration: number }} release */
 export function releaseNotes({
   version,
   sha,
@@ -116,6 +175,7 @@ export function releaseNotes({
   conflict,
   upstreamNotes,
   written,
+  whatsNew = [],
   migration,
 }) {
   const link = (tag) => `[${tag}](https://github.com/pingdotgg/t3code/releases/tag/${tag})`;
@@ -147,6 +207,11 @@ export function releaseNotes({
     "<details>",
     "<summary>Full changelog</summary>",
     "",
+    // For the app. Inside the fold, where older apps stop reading, and a code block rather than a
+    // comment, which GitHub's release feed drops.
+    ...(whatsNew.length > 0
+      ? ["```matter-whats-new", JSON.stringify(whatsNew).replaceAll("`", "\\u0060"), "```", ""]
+      : []),
     ...commits.map((commit) => `- ${commit.subject} (${commit.sha})`),
     ...(commits.length > 0 ? [""] : []),
     `[Every commit](https://github.com/current/matter/commits/${sha})`,
@@ -200,6 +265,7 @@ function run([command, ...args]) {
         conflict: values.conflict,
         upstreamNotes: readIfPresent(values["upstream-notes"]),
         written: readIfPresent(NodePath.join(ROOT, `matter/release-notes/${values.version}.md`)),
+        whatsNew: whatsNewSince(values.since, values.sha),
         migration: databaseMigration(),
       });
     default:

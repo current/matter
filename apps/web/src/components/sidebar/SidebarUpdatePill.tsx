@@ -61,6 +61,7 @@ import {
   useUpdateEverythingRun,
 } from "./updateEverythingRun";
 import { type ReportLocalUpdateError, useUpdateEverything } from "./useUpdateEverything";
+import { HAS_MATTER_UPDATE, openMatterUpdate, useMatterUpdateWait } from "../update/matterUpdate";
 
 type SidebarUpdatePopoverChangeDetails = Parameters<
   NonNullable<ComponentProps<typeof Popover>["onOpenChange"]>
@@ -335,6 +336,7 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
       !isDownloading &&
       everything.rows.some((row) => row.skipped !== null));
   const run = useUpdateEverythingRun();
+  const [waitsForChats] = useMatterUpdateWait();
   const isRunningEverything = run !== null;
   const showCheckIcon = shouldShowDesktopUpdateCheckIcon({
     isAnimationLatched: isCheckAnimationLatched,
@@ -352,49 +354,55 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
     !showUpdateDetails && !showCheckIcon
       ? getDesktopUpdateIdleTooltip(state, updatesDenial, messages)
       : null;
-  const tooltip = runsEverything
-    ? everything.summary
-    : showUpdateDetails
-      ? state
-        ? getDesktopUpdateButtonTooltip(state, messages)
-        : gt`Update available`
-      : showCheckIcon
-        ? gt`Checking for updates…`
-        : (idleTooltip?.title ?? gt`Check for updates`);
+  const tooltip = waitsForChats
+    ? gt`Updates when chats finish`
+    : runsEverything
+      ? everything.summary
+      : showUpdateDetails
+        ? state
+          ? getDesktopUpdateButtonTooltip(state, messages)
+          : gt`Update available`
+        : showCheckIcon
+          ? gt`Checking for updates…`
+          : (idleTooltip?.title ?? gt`Check for updates`);
   // The words beside the glyph; the tooltip says the rest. A running check or download draws itself.
   const failedInStatusBar =
     inStatusBar &&
     action !== "none" &&
     (state?.errorContext === "download" || state?.errorContext === "install");
-  const updateLabel = !showUpdateIconState
-    ? null
-    : isDownloading
-      ? !inStatusBar
-        ? null
-        : state.downloadPercent === null
-          ? gt`Downloading`
-          : gt`Downloading ${{ percent: Math.floor(state.downloadPercent) }}%`
-      : failedInStatusBar
-        ? gt`Update failed`
-        : runsEverything && !everything.version && everything.providerCount > 0
-          ? gt`Update ${plural(
-              { count: everything.providerCount },
-              {
-                one: part`${{ count: everything.providerCount }} agent`,
-                other: part`${{ count: everything.providerCount }} agents`,
-              },
-            )}`
-          : gt`Update`;
+  const updateLabel = waitsForChats
+    ? gt`Updates when chats finish`
+    : !showUpdateIconState
+      ? null
+      : isDownloading
+        ? !inStatusBar
+          ? null
+          : state.downloadPercent === null
+            ? gt`Downloading`
+            : gt`Downloading ${{ percent: Math.floor(state.downloadPercent) }}%`
+        : failedInStatusBar
+          ? gt`Update failed`
+          : runsEverything && !everything.version && everything.providerCount > 0
+            ? gt`Update ${plural(
+                { count: everything.providerCount },
+                {
+                  one: part`${{ count: everything.providerCount }} agent`,
+                  other: part`${{ count: everything.providerCount }} agents`,
+                },
+              )}`
+            : gt`Update`;
   const disabled = showCheckIcon
     ? true
-    : runsEverything
+    : runsEverything || waitsForChats
       ? false
       : showUpdateDetails
         ? isDesktopUpdateButtonDisabled(state)
         : !canCheckForUpdate(state);
   const isInteractionDisabled = disabled || isActionPending || isRunningEverything;
   const showReleaseNotesPopover =
-    !isRunningEverything && shouldUseSidebarUpdateReleaseNotesPopover(showUpdateDetails, state);
+    !HAS_MATTER_UPDATE &&
+    !isRunningEverything &&
+    shouldUseSidebarUpdateReleaseNotesPopover(showUpdateDetails, state);
 
   const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
   const [releaseNotesTriggerFocusVisible, setReleaseNotesTriggerFocusVisible] = useState(false);
@@ -409,6 +417,7 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
   const handleAction = async () => {
     const bridge = window.desktopBridge;
     if (isInteractionDisabled) return;
+    if ((waitsForChats || confirmsEverything || action !== "none") && openMatterUpdate()) return;
 
     if (confirmsEverything) {
       setIsConfirmingEverything(true);
@@ -649,7 +658,8 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
             );
           }}
         >
-          {statusIcon}
+          {/* The status bar's cell fits these words or the glyph, not both. */}
+          {waitsForChats && inStatusBar ? null : statusIcon}
           {inStatusBar && updateLabel !== null ? (
             <span className="truncate">{updateLabel}</span>
           ) : (
