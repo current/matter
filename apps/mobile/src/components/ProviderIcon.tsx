@@ -96,7 +96,7 @@ export function ProviderIcon(props: ProviderIconProps) {
     return <AcpRegistryProviderIcon color={mono} iconUrl={props.iconUrl} size={size} />;
   }
 
-  if (props.provider === "claudeAgent") {
+  if (props.provider === "claudeAgent" || props.provider === "claudeCloud") {
     return (
       <Svg width={size} height={size} viewBox="0 0 256 257" fill="none">
         <Path

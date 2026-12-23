@@ -120,6 +120,16 @@ const fail = (code: ClaudeCloudErrorCode, message: string) =>
 const DISABLED_MESSAGE =
   "The claude-cloud add-on is disabled. The user can turn it on in Settings → Bots and add-ons.";
 
+export interface ClaudeCloudThreadLaunchInput {
+  readonly instanceId: ProviderInstanceId;
+  readonly cwd: string;
+  readonly title?: string | undefined;
+  readonly prompt: string;
+  readonly permissionMode: string;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+}
+
 const StoredSessionsFile = Schema.Struct({
   version: Schema.Literal(1),
   sessions: Schema.Array(TrackedClaudeCloudSession),
@@ -284,6 +294,10 @@ export class ClaudeCloudService extends Context.Service<
     readonly launchSession: (
       input: ClaudeCloudLaunchInput,
     ) => Effect.Effect<ClaudeCloudLaunchResult, ClaudeCloudError>;
+    /** Starts the session a Claude Cloud thread runs in; the thread, not the tracked list, owns it. */
+    readonly launchForThread: (
+      input: ClaudeCloudThreadLaunchInput,
+    ) => Effect.Effect<string, ClaudeCloudError>;
     readonly sendFollowUp: (input: {
       readonly sessionId: string;
       readonly prompt: string;
@@ -950,6 +964,110 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  /** Pushes if asked, then starts a remote session with the CLI and returns its id. */
+  const launchRemote = Effect.fn("ClaudeCloudService.launchRemote")(function* (input: {
+    readonly instance: ClaudeInstance;
+    readonly cwd: string;
+    readonly title: string;
+    readonly prompt: string;
+    /** The CLI's own `--permission-mode` value. */
+    readonly permissionMode: string;
+    readonly model?: string | undefined;
+    readonly effort?: string | undefined;
+    readonly push: boolean;
+  }) {
+    const repository = yield* repositoryState(input.cwd);
+    const blockers = blockersFor(repository);
+    if (blockers.includes("no_github_remote")) {
+      return yield* fail(
+        "not_eligible",
+        "This repository has no GitHub `origin` remote, which Claude Cloud clones from.",
+      );
+    }
+    if (blockers.includes("detached_head")) {
+      return yield* fail(
+        "not_eligible",
+        "Check out a branch first; Claude Cloud starts from a pushed branch.",
+      );
+    }
+    let pushed = false;
+    if (blockers.includes("unpushed_commits")) {
+      if (!input.push) {
+        return yield* fail(
+          "not_eligible",
+          `Branch ${repository.branch} has ${repository.hasUpstream ? `${repository.aheadCount} unpushed commit(s)` : "never been pushed"}. Push it, or launch with pushFirst.`,
+        );
+      }
+      const push = yield* runner
+        .exec({
+          command: "git",
+          args: ["push", "-u", "origin", "HEAD"],
+          cwd: input.cwd,
+          env: process.env,
+          timeoutMs: PUSH_TIMEOUT_MS,
+        })
+        .pipe(
+          Effect.mapError(
+            (error) => new ClaudeCloudError({ code: "cli_failed", message: error.message }),
+          ),
+        );
+      if (push.exitCode !== 0) {
+        return yield* fail("cli_failed", `git push failed: ${tail(push.stderr || push.stdout)}`);
+      }
+      pushed = true;
+    }
+    const launch = yield* instanceLaunch(input.instance);
+    const run = yield* runner
+      .runPty({
+        command: launch.command,
+        // `--cloud` takes the task as its own value; a positional prompt is rejected. The mode only
+        // reaches the session here: follow-ups through `-p --cloud <id>` ignore it.
+        args: [
+          "-n",
+          input.title,
+          "--permission-mode",
+          input.permissionMode,
+          ...(input.model === undefined ? [] : ["--model", input.model]),
+          ...(input.effort === undefined ? [] : ["--effort", input.effort]),
+          "--cloud",
+          input.prompt,
+        ],
+        cwd: input.cwd,
+        env: launch.env,
+        timeoutMs: LAUNCH_TIMEOUT_MS,
+        match: findLaunchedSessionId,
+        // Matter already runs Claude in this project; the folder-trust prompt defaults to yes.
+        answers: CLAUDE_CLOUD_TRUST_ANSWERS,
+      })
+      .pipe(
+        Effect.mapError(
+          (error) => new ClaudeCloudError({ code: "cli_failed", message: error.message }),
+        ),
+      );
+    if (run.match === null) {
+      return yield* fail(
+        run.timedOut ? "launch_timeout" : "cli_failed",
+        `claude --cloud did not report a session${run.timedOut ? " in time" : ""}. Last output: ${tail(run.output) || "(none)"}`,
+      );
+    }
+    return { sessionId: run.match, repository, pushed };
+  });
+
+  const launchForThread = Effect.fn("ClaudeCloudService.launchForThread")(function* (
+    input: ClaudeCloudThreadLaunchInput,
+  ) {
+    const settings = yield* requireEnabled;
+    const { instance, account } = yield* resolveInstance(input.instanceId, settings);
+    yield* requireReadyAccount(account);
+    const { sessionId } = yield* launchRemote({
+      ...input,
+      instance,
+      title: input.title ?? defaultTitle(input.prompt),
+      push: settings.autoPushBeforeLaunch,
+    });
+    return sessionId;
+  });
+
   const launchSession = Effect.fn("ClaudeCloudService.launchSession")(function* (
     input: ClaudeCloudLaunchInput,
   ) {
@@ -993,88 +1111,24 @@ export const make = Effect.gen(function* () {
         "Pass a projectId: cloud sessions start from a GitHub repository.",
       );
     }
-    const repository = yield* repositoryState(cwd);
-    const blockers = blockersFor(repository);
-    if (blockers.includes("no_github_remote")) {
-      return yield* fail(
-        "not_eligible",
-        "This repository has no GitHub `origin` remote, which Claude Cloud clones from.",
-      );
-    }
-    if (blockers.includes("detached_head")) {
-      return yield* fail(
-        "not_eligible",
-        "Check out a branch first; Claude Cloud starts from a pushed branch.",
-      );
-    }
-    let pushed = false;
-    if (blockers.includes("unpushed_commits")) {
-      if (input.pushFirst !== true && !settings.autoPushBeforeLaunch) {
-        return yield* fail(
-          "not_eligible",
-          `Branch ${repository.branch} has ${repository.hasUpstream ? `${repository.aheadCount} unpushed commit(s)` : "never been pushed"}. Push it, or launch with pushFirst.`,
-        );
-      }
-      const push = yield* runner
-        .exec({
-          command: "git",
-          args: ["push", "-u", "origin", "HEAD"],
-          cwd,
-          env: process.env,
-          timeoutMs: PUSH_TIMEOUT_MS,
-        })
-        .pipe(
-          Effect.mapError(
-            (error) => new ClaudeCloudError({ code: "cli_failed", message: error.message }),
-          ),
-        );
-      if (push.exitCode !== 0) {
-        return yield* fail("cli_failed", `git push failed: ${tail(push.stderr || push.stdout)}`);
-      }
-      pushed = true;
-    }
     const title = input.title ?? defaultTitle(input.prompt);
     const permissionLevel = input.permissionLevel ?? settings.permissionLevel;
     const fullAccess =
       permissionLevel === "auto" &&
       (input.fullAccess ?? (input.permissionLevel === undefined && settings.fullAccess === true));
-    const launch = yield* instanceLaunch(instance);
-    const run = yield* runner
-      .runPty({
-        command: launch.command,
-        // `--cloud` takes the task as its own value; a positional prompt is rejected. The mode only
-        // reaches the session here: follow-ups through `-p --cloud <id>` ignore it.
-        args: [
-          "-n",
-          title,
-          "--permission-mode",
-          CLAUDE_CLOUD_CLI_PERMISSION_MODE[permissionLevel],
-          ...(input.model === undefined ? [] : ["--model", input.model]),
-          ...(input.effort === undefined ? [] : ["--effort", input.effort]),
-          "--cloud",
-          input.prompt,
-        ],
-        cwd,
-        env: launch.env,
-        timeoutMs: LAUNCH_TIMEOUT_MS,
-        match: findLaunchedSessionId,
-        // Matter already runs Claude in this project; the folder-trust prompt defaults to yes.
-        answers: CLAUDE_CLOUD_TRUST_ANSWERS,
-      })
-      .pipe(
-        Effect.mapError(
-          (error) => new ClaudeCloudError({ code: "cli_failed", message: error.message }),
-        ),
-      );
-    if (run.match === null) {
-      return yield* fail(
-        run.timedOut ? "launch_timeout" : "cli_failed",
-        `claude --cloud did not report a session${run.timedOut ? " in time" : ""}. Last output: ${tail(run.output) || "(none)"}`,
-      );
-    }
+    const { sessionId, repository, pushed } = yield* launchRemote({
+      instance,
+      cwd,
+      title,
+      prompt: input.prompt,
+      permissionMode: CLAUDE_CLOUD_CLI_PERMISSION_MODE[permissionLevel],
+      model: input.model,
+      effort: input.effort,
+      push: input.pushFirst === true || settings.autoPushBeforeLaunch,
+    });
     const session: TrackedClaudeCloudSession = {
-      id: run.match,
-      url: claudeCloudSessionUrl(run.match),
+      id: sessionId,
+      url: claudeCloudSessionUrl(sessionId),
       title,
       promptPreview: preview(input.prompt),
       instanceId: instance.instanceId,
@@ -1366,6 +1420,7 @@ export const make = Effect.gen(function* () {
     updateSettings,
     checkEligibility,
     launchSession,
+    launchForThread,
     sendFollowUp,
     teleportToWorktree,
     listSessions,

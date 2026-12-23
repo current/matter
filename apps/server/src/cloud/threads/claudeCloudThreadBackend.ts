@@ -1,0 +1,89 @@
+import { ProviderInstanceId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import { ClaudeCloudError } from "../ClaudeCloudService.ts";
+
+/** Which remote session a Claude Cloud thread runs in, and how much of it the thread has read. */
+export const ClaudeCloudThreadBinding = Schema.Struct({
+  version: Schema.Literal(1),
+  nativeThreadId: Schema.String,
+  /** Null until the CLI reports the session: a launch that failed is tried again. */
+  sessionId: Schema.NullOr(Schema.String),
+  /** The signed-in Claude account that owns the session. */
+  instanceId: ProviderInstanceId,
+  threadId: Schema.String,
+  /** The newest event old enough that nothing can still land before it. */
+  cursor: Schema.NullOr(Schema.String),
+  /** Events already delivered after the cursor. */
+  seen: Schema.Array(Schema.String),
+  permissionMode: Schema.String,
+  model: Schema.NullOr(Schema.String),
+  effort: Schema.NullOr(Schema.String),
+  /** The uuid the CLI gave the launch prompt, and the one the thread knows it by. */
+  launchPrompt: Schema.NullOr(
+    Schema.Struct({ offered: Schema.String, remote: Schema.NullOr(Schema.String) }),
+  ),
+  /** A Stop whose turn had not ended when the thread let go; its leftovers are skipped. */
+  skipToResult: Schema.Boolean,
+});
+export type ClaudeCloudThreadBinding = typeof ClaudeCloudThreadBinding.Type;
+
+export type ClaudeCloudEvent = Readonly<Record<string, unknown>>;
+
+export interface ClaudeCloudThreadBackend {
+  readonly launch: (input: {
+    readonly instanceId: ProviderInstanceId;
+    readonly cwd: string;
+    readonly title?: string | undefined;
+    readonly prompt: string;
+    readonly permissionMode: string;
+    readonly model?: string | undefined;
+    readonly effort?: string | undefined;
+  }) => Effect.Effect<string, ClaudeCloudError>;
+  readonly listEventsAfter: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+    readonly afterId: string | null;
+  }) => Effect.Effect<ReadonlyArray<ClaudeCloudEvent>, ClaudeCloudError>;
+  readonly postEvents: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+    readonly events: ReadonlyArray<Record<string, unknown>>;
+  }) => Effect.Effect<void, ClaudeCloudError>;
+  readonly rename: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+    readonly title: string;
+  }) => Effect.Effect<void, ClaudeCloudError>;
+  /** The branch the session works on, the only one it may push without asking. */
+  readonly ownBranch: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => Effect.Effect<string | null, ClaudeCloudError>;
+  /** Whether Matter answers prompts that stay inside the session's sandbox. */
+  readonly answersPrompts: Effect.Effect<boolean>;
+  readonly readBinding: (nativeThreadId: string) => Effect.Effect<ClaudeCloudThreadBinding | null>;
+  readonly writeBinding: (binding: ClaudeCloudThreadBinding) => Effect.Effect<void>;
+}
+
+let registered: ClaudeCloudThreadBackend | null = null;
+
+/** The add-on's layer registers itself while it runs, so provider drivers need no dependency. */
+export function registerClaudeCloudThreadBackend(backend: ClaudeCloudThreadBackend | null): void {
+  registered = backend;
+}
+
+/** Providers can open before the add-on's layer has started, so this waits a moment for it. */
+export const claudeCloudThreadBackend = Effect.gen(function* () {
+  for (let attempt = 0; registered === null && attempt < 50; attempt += 1) {
+    yield* Effect.sleep("200 millis");
+  }
+  return (
+    registered ??
+    (yield* new ClaudeCloudError({
+      code: "addon_disabled",
+      message: "Claude Cloud isn't running on this machine.",
+    }))
+  );
+});

@@ -28,6 +28,7 @@ import antigravity from "./antigravity.png";
 export const providerIcons: Record<string, { light: ImageLoader; dark: ImageLoader }> = {
   acpRegistry: { light: acpRegistryLight, dark: acpRegistryDark },
   claudeAgent: { light: claudeAgentLight, dark: claudeAgentDark },
+  claudeCloud: { light: claudeAgentLight, dark: claudeAgentDark },
   codex: { light: codexLight, dark: codexDark },
   cursor: { light: cursorLight, dark: cursorDark },
   fx: { light: fxLight, dark: fxDark },
