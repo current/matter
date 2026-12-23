@@ -452,6 +452,10 @@
       "types": "./src/matter/orchestratorAsks.ts",
       "default": "./src/matter/orchestratorAsks.ts"
     },
+    "./matter/plain-error": {
+      "types": "./src/matter/plainError.ts",
+      "default": "./src/matter/plainError.ts"
+    },
     "./t3ToolSummary": {
       "types": "./src/t3ToolSummary.ts",
       "default": "./src/t3ToolSummary.ts"
