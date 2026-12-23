@@ -577,7 +577,7 @@ html[data-matter-native]
 [data-matter-settings-host] .mla-nav [data-destination$="/voice"] {
   --tile: #00afaf;
 }
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   html[data-matter-native]
     [data-mla-settings]
     [data-slot="settings-row"]
@@ -588,6 +588,8 @@ html[data-matter-native]
     display: flex;
     justify-self: end;
     margin-inline-start: auto;
+    /* No box is drawn at rest, so the chevron itself ends where the switches do. */
+    margin-inline-end: -6px;
   }
 }
 html[data-matter-native]
@@ -861,6 +863,7 @@ html[data-matter-native] [data-matter-settings-host] [data-settings-destination]
 /* A row that opens in place: the same text edge and weight as the rows around it. */
 html[data-matter-native] [data-matter-settings-host] [data-matter-settings-fold] {
   min-height: 40px;
+  gap: 10px;
   padding: 9px 14px;
   font-size: 13px;
   font-weight: 400;
@@ -895,6 +898,10 @@ html[data-matter-native] [data-matter-settings-host] [data-settings-mode-picker]
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
+}
+/* The chosen mode's ring ends on the text edge, not past it. */
+html[data-matter-native] [data-matter-settings-host] [data-settings-mode-picker] > [role="group"] {
+  padding-inline-end: 5.5px;
 }
 html[data-matter-native]
   [data-matter-settings-host]

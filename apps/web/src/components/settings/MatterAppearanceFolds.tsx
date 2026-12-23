@@ -74,7 +74,13 @@ export function MatterAppearanceAdvanced({ children }: { readonly children: Reac
     <Collapsible open={open} onOpenChange={setOpen} data-matter-appearance-advanced="">
       <SettingsGroup>
         <CollapsibleTrigger className={TRIGGER_CLASS} data-matter-settings-fold="">
-          <SlidersHorizontalIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span
+            aria-hidden
+            data-settings-destination-icon=""
+            className="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground/5 text-foreground/65"
+          >
+            <SlidersHorizontalIcon className="size-5" />
+          </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span>{gt`Advanced`}</span>
             <span className="text-xs font-normal text-muted-foreground">

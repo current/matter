@@ -1134,7 +1134,7 @@ export function SidebarSettingsPanel() {
         <MatterSidebarSettings />
         <SettingsRow
           {...setting("project-grouping")}
-          description={<T>Combine matching repositories across environments.</T>}
+          description={<T>Combine matching repositories across machines.</T>}
           resetAction={
             settings.sidebarProjectGroupingMode !==
             DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
@@ -1192,11 +1192,7 @@ export function SidebarSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-auto sm:min-w-44!"
-                aria-label={gt`Project order`}
-              >
+              <SelectTrigger size="sm" className="w-full sm:w-auto" aria-label={gt`Project order`}>
                 <SelectValue>
                   {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
                 </SelectValue>
@@ -2617,7 +2613,7 @@ export function MaintenanceSettingsPanel() {
           {...setting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
-          description={gt`Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.`}
+          description={gt`Automatically resume interrupted threads after an update, crash, or computer restart on the selected machines.`}
           status={
             !configPending && !hasServerTargets
               ? gt`All selected connected environments must support restart continuation.`
@@ -2694,8 +2690,8 @@ export function MaintenanceSettingsPanel() {
           {...setting("diagnostics")}
           description={
             isEnvironmentScope
-              ? gt`Inspect processes, resource use, and logs on this environment.`
-              : gt`Inspect processes, resource use, and logs on one environment at a time.`
+              ? gt`Inspect processes, resource use, and logs on this machine.`
+              : gt`Inspect processes, resource use, and logs on one machine at a time.`
           }
           control={
             <Button

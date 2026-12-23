@@ -2291,11 +2291,11 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "remote-environments",
-    title: msg("Environments"),
+    title: msg("Your machines"),
     to: "/settings/connections",
     searchTerms: [
       msg("add pair backend host code ssh config agent tunnel saved t3 connect"),
-      "connections computers machines remote matter connect",
+      "environments connections computers machines remote matter connect",
     ],
   },
   {

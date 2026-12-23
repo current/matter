@@ -1352,7 +1352,7 @@ function foldGroupLabel(group: FleetFoldGroup, gt: GT): string {
 
 const COLUMN_TITLES = (gt: GT): Record<FleetColumn, string> => ({
   client: gt`This app`,
-  environments: gt`Environments`,
+  environments: gt`Your machines`,
   targets: gt`Linked machines`,
 });
 

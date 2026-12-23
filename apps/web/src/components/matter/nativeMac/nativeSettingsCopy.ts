@@ -85,7 +85,7 @@ export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = 
   "/settings/sidebar": msg("Sidebar"),
   "/settings/confirmations": msg("Confirmations"),
   "/settings/general": msg("Display"),
-  "/settings/diagnostics": msg("Logs, traces, and health checks for this environment."),
+  "/settings/diagnostics": msg("Logs, traces, and health checks for this machine."),
   "/settings/voice": msg("Dictation, spoken replies, and Voice Mode."),
   "/settings/addons": msg("Optional features you can turn on and off."),
   "/settings/appearance": msg("Theme, window material, type, and the shape of the chat."),

@@ -1505,6 +1505,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 to="/settings/labs"
                 hash="guest-links"
                 search={{ machine: accessEnvironmentId }}
+                data-settings-destination=""
                 className="flex min-h-14 items-center gap-2 rounded-t-2xl px-4 text-base hover:bg-foreground/4"
               >
                 <span className="flex-1">
@@ -1887,8 +1888,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       ) : (
         <SettingsSection {...searchableSetting("connections-environment")}>
           <SettingsRow
-            title={gt`No environment selected`}
-            description={gt`Connect an environment to view its settings and access.`}
+            title={gt`No machine selected`}
+            description={gt`Connect a machine to view its settings and access.`}
           />
         </SettingsSection>
       )}
@@ -1909,11 +1910,10 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       ) : null}
       <SettingsSection
         {...searchableSetting("remote-environments")}
-        title={gt`Environments`}
         titleAction={
           roomForMap ? (
             <ToggleGroup
-              aria-label={gt`Show environments as`}
+              aria-label={gt`Show machines as`}
               value={[environmentsView]}
               onValueChange={(next) => {
                 const value = next[0];

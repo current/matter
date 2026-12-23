@@ -11,7 +11,6 @@ import {
   ArrowRightIcon,
   CalendarClockIcon,
   ChevronDownIcon,
-  Clock3Icon,
   CopyIcon,
   FlaskConicalIcon,
   InboxIcon,
@@ -129,7 +128,6 @@ import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
-import { environmentCatalog } from "../../connection/catalog";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -193,12 +191,12 @@ import {
 } from "../bots/matter/matterRoutineTriggerDraft";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuSeparator } from "../ui/menu";
 import { ToggleGroup, Toggle } from "../ui/toggle-group";
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "../ui/empty";
 import { Skeleton } from "../ui/skeleton";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { createModelSelection } from "@t3tools/shared/model";
 import { Badge } from "../ui/badge";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { Button } from "../ui/button";
 import {
   Combobox,
@@ -256,8 +254,6 @@ const SCOPE_SUMMARY_TEMPLATES: Record<string, (values: { environments: string })
       msg`Not connected: ${{ environments }}`,
     "Loading scheduled tasks on": ({ environments }: { environments: string }) =>
       msg`Loading scheduled tasks on ${{ environments }}`,
-    "Could not load scheduled tasks:": ({ environments }: { environments: string }) =>
-      msg`Could not load scheduled tasks: ${{ environments }}`,
     "No tasks on": ({ environments }: { environments: string }) =>
       msg`No tasks on ${{ environments }}`,
   };
@@ -565,19 +561,10 @@ export function ScheduledTasksSettings(target: {
             <SettingsRow title={scope.message} />
           </SettingsSection>
         ) : environments.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Clock3Icon />
-              </EmptyMedia>
-              <EmptyTitle>
-                <T>No environments available</T>
-              </EmptyTitle>
-              <EmptyDescription>
-                <T>Connect an environment to manage scheduled tasks.</T>
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <ComputerUnavailable
+            environment={null}
+            none={gt`Connect one to see its scheduled tasks.`}
+          />
         ) : environments.length > 1 ? (
           <div className="space-y-8">
             <ScheduledTaskEnvironmentList
@@ -672,7 +659,6 @@ function ScheduledTaskEnvironmentList({
   const summaries: Record<string, string[]> = {
     "Not connected:": [],
     "Loading scheduled tasks on": [],
-    "Could not load scheduled tasks:": [],
     "No tasks on": [],
   };
   for (const { environment, connected, pending, tasks, error } of states) {
@@ -682,7 +668,7 @@ function ScheduledTaskEnvironmentList({
         `${label} (${connectionStatusTitle(environment.connection, messages)})`,
       );
     } else if (error !== null) {
-      summaries["Could not load scheduled tasks:"]!.push(`${label}: ${error}`);
+      continue;
     } else if (!tasks) {
       if (!placeholder) summaries["Loading scheduled tasks on"]!.push(label);
     } else if (tasks.length === 0 && populated.length > 0) {
@@ -690,6 +676,8 @@ function ScheduledTaskEnvironmentList({
     }
   }
 
+  const failed = states.filter((state) => state.error !== null);
+  const unreachable = loaded.length === 0 && failed.length === 0 && !loading;
   const empty = populated.length === 0 && loaded.length > 0 && !loading;
   const hiddenBySelection = loaded.some((state) => state.hasAnyTask);
   return (
@@ -738,10 +726,23 @@ function ScheduledTaskEnvironmentList({
           />
         ) : null}
         {placeholder ? <ScheduledTaskRowsSkeleton /> : null}
+        {unreachable ? (
+          <ComputerUnavailable
+            environment={environments.find((entry) => entry.connection.phase === "offline") ?? null}
+            none={gt`The scheduled tasks of these machines show here once one is back.`}
+          />
+        ) : null}
+        {failed.map(({ environment }) => (
+          <ScheduledTasksReadError
+            key={environment.environmentId}
+            environmentId={environment.environmentId}
+            label={settingsScopeEnvironmentLabel(environment, environments)}
+          />
+        ))}
         {empty ? (
           <SettingsRow
             title={gt`No scheduled tasks`}
-            description={gt`No tasks match this environment and project selection.`}
+            description={gt`No tasks match this machine and project selection.`}
           />
         ) : null}
         {Object.entries(summaries).map(([label, entries]) => {
@@ -770,6 +771,37 @@ function ScheduledTaskEnvironmentList({
       ) : null}
       {empty && !hiddenBySelection ? <ScheduledTaskRunTiles /> : null}
     </>
+  );
+}
+
+/** A read that failed on a connected machine, named when the list covers several. */
+function ScheduledTasksReadError({
+  environmentId,
+  label,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly label?: string;
+}) {
+  const gt = useGT();
+  const { error, isPending, refresh } = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+    useMessages(),
+  );
+  return (
+    <SettingsRow
+      role="status"
+      title={
+        label === undefined
+          ? gt`Could not load scheduled tasks`
+          : gt`Could not load scheduled tasks on ${{ label }}`
+      }
+      description={error}
+      control={
+        <Button size="xs" variant="outline" disabled={isPending} onClick={refresh}>
+          <T>Try again</T>
+        </Button>
+      }
+    />
   );
 }
 
@@ -806,7 +838,6 @@ function ScheduledTaskEnvironmentSection({
   const { scope } = useSettingsScope();
   const connected =
     environment.connection.phase === "connected" && environment.serverConfig !== null;
-  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const tasksQuery = useEnvironmentQuery(
     connected
       ? serverEnvironment.scheduledTasksLive({
@@ -833,25 +864,14 @@ function ScheduledTaskEnvironmentSection({
           />
         }
       >
-        {isServerConfigPending(environment) ? (
-          <ScheduledTaskRowsSkeleton />
-        ) : !connected ? (
-          <SettingsRow
-            title={gt`${{ label: environment.label }} is offline`}
-            description={gt`Reconnect ${{ label: environment.label }} to view its scheduled tasks.`}
-            control={
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={environment.connection.phase === "connecting"}
-                onClick={() => void retryNow(environment.environmentId)}
-              >
-                {gt`Reconnect`}
-              </Button>
-            }
+        {!connected ? (
+          <ComputerUnavailable
+            environment={environment}
+            offline={gt`Its scheduled tasks show here again once it is back.`}
+            loading={<ScheduledTaskRowsSkeleton />}
           />
         ) : tasksQuery.error ? (
-          <SettingsRow title={gt`Could not load scheduled tasks`} description={tasksQuery.error} />
+          <ScheduledTasksReadError environmentId={environment.environmentId} />
         ) : !tasks ? (
           <ScheduledTaskRowsSkeleton />
         ) : (
@@ -866,7 +886,7 @@ function ScheduledTaskEnvironmentSection({
             {tasks.length === 0 && hasAnyTask ? (
               <SettingsRow
                 title={gt`No scheduled tasks`}
-                description={gt`No tasks match this environment and project selection.`}
+                description={gt`No tasks match this machine and project selection.`}
               />
             ) : tasks.length === 0 ? (
               <PageEmptyState
@@ -944,7 +964,7 @@ function ScheduledTaskRunTiles() {
       <PageEmptyTile
         icon={<AlarmClockIcon />}
         title={gt`On schedule`}
-        description={gt`The task starts at its time as long as the environment is running.`}
+        description={gt`The task starts at its time as long as its machine is on.`}
       />
       <PageEmptyTile
         icon={<GitBranchIcon />}

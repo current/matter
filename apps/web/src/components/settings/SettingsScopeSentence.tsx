@@ -517,7 +517,7 @@ function EnvironmentScopeMenu({
     : environments;
   return (
     <ScopeMenu
-      ariaLabel={gt`Environment scope`}
+      ariaLabel={gt`Machine scope`}
       icon={
         selected ? (
           <EnvironmentMachineIcon
@@ -531,20 +531,20 @@ function EnvironmentScopeMenu({
         selected
           ? settingsScopeEnvironmentLabel(selected, environments)
           : environmentValue !== ALL_ENVIRONMENTS_VALUE
-            ? gt`Unavailable environment`
+            ? gt`Unavailable machine`
             : singleEnvironment
-              ? gt`No environments`
-              : gt`All environments`
+              ? gt`No machines`
+              : gt`All machines`
       }
       value={environmentValue}
       onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
-      searchLabel={gt`Search environments`}
+      searchLabel={gt`Search machines`}
       allOption={
         singleEnvironment
           ? null
           : {
               value: ALL_ENVIRONMENTS_VALUE,
-              label: gt`All environments`,
+              label: gt`All machines`,
               icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
             }
       }

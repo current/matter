@@ -5,7 +5,7 @@ import { contextMenuSourceOf } from "../../contextMenuSource";
 
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { Spinner } from "~/components/ui/spinner";
-import { ArchiveIcon, EyeIcon, EyeOffIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadSearchSubject } from "@t3tools/client-runtime/state/thread-search";
@@ -407,11 +407,6 @@ export function ArchivedThreadsPanel() {
                 icon={<EyeOffIcon />}
                 title={gt`Archive a thread`}
                 description={gt`From its menu in the sidebar.`}
-              />
-              <PageEmptyTile
-                icon={<ArchiveIcon />}
-                title={gt`Settled threads`}
-                description={gt`Cleared from Settled.`}
               />
             </PageEmptyTiles>
           </PageEmptyState>
