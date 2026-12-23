@@ -38,6 +38,10 @@ import { stageSleepReason, type StageSleepReason } from "./matterBotStage.logic"
 import { matterBotStageApi, usePoll } from "./matterBotStageData";
 import { useMatterBotComputerSession } from "./useMatterBotComputerSession";
 
+import { requestMatterBotTakeOver, type MatterBotTakeOverRequest } from "./matterBotTakeOver";
+
+export { requestMatterBotTakeOver, type MatterBotTakeOverRequest };
+
 const STAGE_LAYOUT: ComputerLayout = {
   floating: false,
   float: null,
@@ -47,14 +51,8 @@ const STAGE_LAYOUT: ComputerLayout = {
 };
 const TAKE_OVER_WINDOW_MS = 30_000;
 
-export type MatterBotTakeOverRequest = { readonly requestedAt: number };
 // Module-wide so a stage that remounts with the same request never takes control again.
 const usedTakeOvers = new WeakSet<MatterBotTakeOverRequest>();
-
-/** @public One click's request to take control in the stage. Expires unused after 30 seconds. */
-export function requestMatterBotTakeOver(): MatterBotTakeOverRequest {
-  return Object.freeze({ requestedAt: Date.now() });
-}
 
 export type MatterBotStageComputerProps = {
   prepared: PreparedConnection;

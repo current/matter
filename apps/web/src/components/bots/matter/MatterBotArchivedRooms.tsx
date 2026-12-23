@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
+import "../../../../../../matter/bots.css";
 import {
   roomArchiveKind,
   roomDisplayTitle,
@@ -20,28 +21,13 @@ import {
   DialogTitle,
 } from "../../ui/dialog";
 import { toastManager } from "../../ui/toast";
-import {
-  bumpMatterBotRooms,
-  matterBotRoomsApi,
-  useMatterBotRoomsRevision,
-  usePolled,
-} from "./matterBotRoomsApi";
+import { bumpMatterBotRooms, matterBotRoomsApi } from "./matterBotRoomsApi";
 import { matterBotErrorMessage } from "./matterBotsApi";
+import { useMatterArchivedRooms } from "./useMatterArchivedRooms";
+
+export { useMatterArchivedRooms };
 
 const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-
-/** Archived rooms, read while Crew is shown so its row can count them. */
-export function useMatterArchivedRooms(environmentId: EnvironmentId, open: boolean) {
-  const config = useMatterApiConfig(environmentId);
-  const revision = useMatterBotRoomsRevision();
-  // A room write reads again at once and keeps the list shown meanwhile.
-  return usePolled(
-    config ? `archived-rooms:${environmentId}` : null,
-    () => matterBotRoomsApi.archived(config!),
-    () => (open ? 12_000 : 60_000),
-    `${revision}:${open}`,
-  );
-}
 
 /** Archived rooms with Restore; a room's name opens it read-only. Mounted by Crew. */
 export function MatterArchivedRoomsSheet({

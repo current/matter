@@ -29,6 +29,7 @@ import {
 } from "../../panelAnimations";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Spinner } from "../ui/spinner";
 import { Toggle } from "../ui/toggle";
 import { ChatArtifactShare } from "./ChatArtifactShare";
 import {
@@ -297,7 +298,13 @@ export function useChatArtifacts({
               "motion-safe:@max-[800px]/workspace:transition-[translate] motion-safe:duration-(--artifact-duration) motion-safe:ease-(--artifact-ease)",
           )}
         >
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div className="grid flex-1 place-items-center" role="status">
+                <Spinner />
+              </div>
+            }
+          >
             <Studio
               key={JSON.stringify([threadId, renderedSelection.id])}
               canLeave={canLeave}

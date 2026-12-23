@@ -1,34 +1,20 @@
 import { type EnvironmentId, type ScopedThreadRef } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../../state/shell";
-import { linkedThreadRouteParams, linkedThreadSurface } from "../../linkedThreadSurface";
+import { linkedThreadSurface } from "../../linkedThreadSurface";
 import { useThreadPopout } from "../../threadPopoutStore";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatView from "../ChatView";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { LinkedThread } from "../chat/LinkedThreadPane";
+import { useOpenThreadPage } from "./useOpenThreadPage";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
-/** Opens the thread as a full thread view; `linked` reads it through `viaEnvironmentId`. */
-export function useOpenThreadPage(): (
-  threadRef: ScopedThreadRef,
-  viaEnvironmentId?: EnvironmentId,
-) => void {
-  const navigate = useNavigate();
-  return (threadRef, viaEnvironmentId) =>
-    void (viaEnvironmentId === undefined
-      ? navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) })
-      : navigate({
-          to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-          params: linkedThreadRouteParams({ viaEnvironmentId, ...threadRef }),
-        }));
-}
+export { useOpenThreadPage };
 
 /**
  * An agent step's thread beside its run: the same chat as anywhere, composer included, so a

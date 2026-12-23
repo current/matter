@@ -38,7 +38,7 @@ import { Button } from "../../ui/button";
 import { DialogDescription, DialogHeader, DialogPanel, DialogTitle } from "../../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { useSidebarMobile } from "../../ui/sidebar";
-import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../workflows/useOpenThreadPage";
 import { botWatchOutcome, routineReviewKey } from "./botWatchOutcome";
 import { useRoutineReviewKeys } from "./MatterBotRoutineReview";
 import { matterBotsApi, useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";

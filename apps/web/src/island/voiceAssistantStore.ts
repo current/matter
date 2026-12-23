@@ -1,6 +1,7 @@
 import { msg, getMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
 import { mSource as m } from "gt-react";
+import { wakeVoiceAssistantHost } from "./voiceAssistantWake";
 import type {
   IslandVoiceAssistantState,
   IslandVoiceAssistantTurn,
@@ -769,6 +770,7 @@ function emit(patch: Partial<VoiceAssistantStoreState>): void {
     releaseLease = undefined;
   }
   state = { ...state, ...patch };
+  if (state.sessionOpen || state.handsFreeActive) wakeVoiceAssistantHost();
   if (patch.sessionOpen !== undefined || patch.recentTurns || patch.liveTranscript) armIdleEnd();
   if (patch.sessionOpen !== undefined || patch.scopedThread !== undefined) syncTalkWatch();
   else if (patch.relayStatus !== undefined) syncTalkWaiting();

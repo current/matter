@@ -28,7 +28,7 @@ import { enabledBotProviderAddonIds, isAddonEnabled, useAddonStore } from "../ad
 import { matterApiConfigFor } from "../addons/matterApi";
 import { BOT_ACTIVITY_LABELS } from "../components/bots/botActivity";
 import { useBotsState } from "../components/bots/botsStore";
-import { matterBotIdentityFace } from "../components/bots/matter/MatterBotIdentityAvatar";
+import { matterBotIdentityFace } from "../components/bots/matter/matterBotIdentityFace";
 import { matterBotLink, useMatterBotRoster } from "../components/bots/matter/matterBotHosts";
 import { useMatterBotRoomsRevision } from "../components/bots/matter/matterBotRoomsApi";
 import { matterBotsApi } from "../components/bots/matter/matterBotsApi";

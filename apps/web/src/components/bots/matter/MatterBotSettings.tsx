@@ -1,3 +1,5 @@
+import "../../../../../../matter/bots.css";
+import "../../../../../../matter/bot-connections.css";
 import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
 import { botModelSelectionAction } from "@t3tools/client-runtime/matter/new-bot-models";
 import { toServerClock } from "@t3tools/client-runtime/clock";

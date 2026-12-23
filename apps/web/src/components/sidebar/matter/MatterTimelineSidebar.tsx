@@ -51,7 +51,7 @@ import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
 import { SidebarUpdateArchitectureWarning } from "../SidebarUpdatePill";
 import { useNavigateToMainApp } from "../mainAppLocation";
 import { useActiveRowReveal, type SidebarRouteReveal } from "../routeReveal";
-import { MatterAsideFoot } from "./MatterAsideCrew";
+import { MatterAsideFoot } from "./MatterAsideFoot";
 import {
   MatterBrandMenu,
   MatterCrew,

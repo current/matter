@@ -18,7 +18,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useBotInbox } from "../bots/matter/inbox/botInbox";
-import { botInboxItemTitle } from "../bots/matter/inbox/MatterBotInbox";
+import { botInboxItemTitle } from "../bots/matter/inbox/botInboxMeta";
 import { requestMatterMessageReveal } from "../chat/matterMessageReply.matter";
 import {
   parentsWithNeedsChild,

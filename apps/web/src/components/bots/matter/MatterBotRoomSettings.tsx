@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
+import "../../../../../../matter/bots.css";
 import {
   roomMachineLabels,
   roomRoot,
@@ -17,7 +18,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
@@ -56,36 +57,22 @@ import {
   matterBotsApi,
   useMatterBotsQuery,
 } from "./matterBotsApi";
+import {
+  openMatterNewRoom,
+  setMatterNewRoomOpen,
+  useMatterNewRoomOpen,
+} from "./matterNewRoomStore";
 
-let open: EnvironmentId | null = null;
-const listeners = new Set<() => void>();
-function setNewRoomOpen(next: EnvironmentId | null) {
-  open = next;
-  for (const listener of listeners) listener();
-}
-/** Opens the New room sheet from anywhere (palette, Crew). */
-export function openMatterNewRoom(host: EnvironmentId) {
-  setNewRoomOpen(host);
-}
-function useNewRoomOpen() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => open,
-    () => null,
-  );
-}
+export { openMatterNewRoom };
 
 /** Mounted once in the chat layout beside the New bot sheet. */
 export function MatterNewRoomHost() {
-  const initialHost = useNewRoomOpen();
+  const initialHost = useMatterNewRoomOpen();
   return (
     <Dialog
       open={initialHost !== null}
       onOpenChange={(next) => {
-        if (!next) setNewRoomOpen(null);
+        if (!next) setMatterNewRoomOpen(null);
       }}
     >
       <DialogPopup className="max-w-md" data-matter-new-room="">
@@ -93,7 +80,7 @@ export function MatterNewRoomHost() {
           <NewRoomForm
             key={initialHost}
             initialHost={initialHost}
-            onDone={() => setNewRoomOpen(null)}
+            onDone={() => setMatterNewRoomOpen(null)}
           />
         ) : null}
       </DialogPopup>

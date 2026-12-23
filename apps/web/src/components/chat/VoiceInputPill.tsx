@@ -1,6 +1,9 @@
-import { memo, type ReactNode } from "react";
-import { SiriWaveVisual } from "../../island/SiriWave";
+import { lazy, memo, Suspense, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
+
+const LazySiriWaveVisual = lazy(() =>
+  import("../../island/SiriWave").then((module) => ({ default: module.SiriWaveVisual })),
+);
 
 export const VoiceWaveform = memo(function VoiceWaveform(props: { level: number }) {
   return (
@@ -8,7 +11,9 @@ export const VoiceWaveform = memo(function VoiceWaveform(props: { level: number 
       aria-hidden
       className="flex h-6 min-w-0 flex-1 items-center justify-center overflow-hidden"
     >
-      <SiriWaveVisual state="listening" level={props.level} width={76} height={24} />
+      <Suspense fallback={<div style={{ width: 76, height: 24 }} />}>
+        <LazySiriWaveVisual state="listening" level={props.level} width={76} height={24} />
+      </Suspense>
     </div>
   );
 });

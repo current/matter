@@ -13,7 +13,7 @@ import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { useOpenThreadPage } from "../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../workflows/useOpenThreadPage";
 import { openCanvasPane } from "./canvasPaneOpen";
 import { useCanvasCache } from "./canvasWorkCache";
 

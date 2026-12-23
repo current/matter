@@ -126,7 +126,9 @@ it("keeps tracked work independent of speech and reveals the matching approval i
     </div>,
   );
   await emit({ type: "status", status: "speaking", mode: "handsfree" });
-  expect(screen.container.querySelector("[data-voice-label]")).toHaveTextContent("Speaking");
+  await expect
+    .poll(() => screen.container.querySelector("[data-voice-label]"))
+    .toHaveTextContent("Speaking");
   const job = {
     type: "work",
     environmentId: "mac",

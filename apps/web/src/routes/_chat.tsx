@@ -2,12 +2,12 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
-import { MatterIslandHost } from "../island/MatterIslandHost";
-import { ClaudeCloudModalHost } from "../components/cloud/ClaudeCloudModal";
-import { MatterDesignEventBridge } from "../components/matterDesign/useCanvasLibrary";
-import { MatterThreadRecapHost } from "../components/chat/MatterThreadRecap.matter";
-import { MatterNewBotHost } from "../components/bots/matter/MatterNewBotDialog";
-import { MatterNewRoomHost } from "../components/bots/matter/MatterBotRoomSettings";
+import { MatterIslandHost } from "../island/MatterIslandHostGate";
+import { ClaudeCloudModalHost } from "../components/cloud/ClaudeCloudModalHost";
+import { MatterDesignEventBridge } from "../components/matterDesign/MatterDesignEventBridgeHost";
+import { MatterThreadRecapHost } from "../components/chat/MatterThreadRecapHost.matter";
+import { MatterNewBotHost } from "../components/bots/matter/MatterNewBotHost";
+import { MatterNewRoomHost } from "../components/bots/matter/MatterNewRoomHost";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";

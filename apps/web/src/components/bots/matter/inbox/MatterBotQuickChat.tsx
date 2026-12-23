@@ -3,7 +3,7 @@ import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { matterBotMainThreadId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { composerRequiresModifier } from "../../../../composer-logic";
@@ -28,33 +28,17 @@ import { useBotsState } from "../../botsStore";
 import { matterBotLink, type NativeCrewBot, useMatterBotRoster } from "../matterBotHosts";
 import { matterBotErrorMessage, matterBotsApi } from "../matterBotsApi";
 import { readBotTalkBaseline, waitForBotTalkReply } from "../matterBotTalkReply";
+import {
+  isMatterBotQuickChatOpen,
+  openMatterBotQuickChat,
+  setMatterBotQuickChatOpenKey,
+  useMatterBotQuickChatOpenKey,
+} from "./matterBotQuickChatStore";
 
-// The bot (by its pin key) whose quick chat is open; one at a time, app-wide.
-let openKey: string | null = null;
-const listeners = new Set<() => void>();
-const setOpenKey = (key: string | null) => {
-  openKey = key;
-  for (const listener of listeners) listener();
-};
-
-/** Opens a small composer to message a bot's Main without leaving the page. */
-export function openMatterBotQuickChat(bot: Pick<NativeCrewBot, "environmentId" | "remoteBotId">) {
-  setOpenKey(botPinKey(bot.environmentId, bot.remoteBotId));
-}
-
-/** The quick chat shows this bot's replies itself. */
-export const isMatterBotQuickChatOpen = (
-  bot: Pick<NativeCrewBot, "environmentId" | "remoteBotId">,
-) => openKey === botPinKey(bot.environmentId, bot.remoteBotId);
+export { isMatterBotQuickChatOpen, openMatterBotQuickChat };
 
 export function MatterBotQuickChat() {
-  const key = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => openKey,
-  );
+  const key = useMatterBotQuickChatOpenKey();
   const { bots } = useMatterBotRoster(useBotsState());
   const bot =
     key === null
@@ -64,7 +48,10 @@ export function MatterBotQuickChat() {
             !entry.disconnected && botPinKey(entry.environmentId, entry.remoteBotId) === key,
         );
   return (
-    <Dialog open={bot !== undefined} onOpenChange={(open) => !open && setOpenKey(null)}>
+    <Dialog
+      open={bot !== undefined}
+      onOpenChange={(open) => !open && setMatterBotQuickChatOpenKey(null)}
+    >
       {bot ? (
         <DialogPopup className="max-w-md" data-matter-quick-chat="">
           <QuickChat key={key} bot={bot} />
@@ -218,7 +205,9 @@ function QuickChat({ bot }: { readonly bot: NativeCrewBot }) {
         <Button
           variant="outline"
           data-mns-cancel=""
-          render={<Link {...matterBotLink(bot)} onClick={() => setOpenKey(null)} />}
+          render={
+            <Link {...matterBotLink(bot)} onClick={() => setMatterBotQuickChatOpenKey(null)} />
+          }
         >
           {gt`Open chat`}
         </Button>

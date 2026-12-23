@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import {
   createContext,
+  lazy,
+  Suspense,
   useLayoutEffect,
   useRef,
   useState,
@@ -30,17 +32,23 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty
 import { Spinner } from "../../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { ArtifactChatContext, artifactCardsByRun } from "./MatterArtifactTurnCards";
-import { MatterBotArtifactEditor, type ArtifactSelection } from "./MatterBotArtifactEditor";
+import type { ArtifactSelection } from "./MatterBotArtifactEditor";
 import {
   type ArtifactChoice,
   ArtifactRow,
   MatterBotArtifactLibrary,
   NewArtifactMenu,
 } from "./MatterBotArtifactLibrary";
-import { MatterBotArtifactTrash } from "./MatterBotArtifactTrash";
 import { useArtifactDraft } from "./matterArtifactDraft";
 import { artifactErrorCode, matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { isMatterBotRouteMissing, useMatterBotsQuery } from "./matterBotsApi";
+
+const LazyMatterBotArtifactEditor = lazy(() =>
+  import("./MatterBotArtifactEditor").then((m) => ({ default: m.MatterBotArtifactEditor })),
+);
+const LazyMatterBotArtifactTrash = lazy(() =>
+  import("./MatterBotArtifactTrash").then((m) => ({ default: m.MatterBotArtifactTrash })),
+);
 
 interface PanelControl {
   open: boolean;
@@ -310,7 +318,9 @@ function ArtifactWorkspace({
           ) : null}
           <div className="flex-1" />
           {canManageLibrary && list.data?.canTrash ? (
-            <MatterBotArtifactTrash config={config} botId={botId} onChanged={refresh} />
+            <Suspense fallback={null}>
+              <LazyMatterBotArtifactTrash config={config} botId={botId} onChanged={refresh} />
+            </Suspense>
           ) : null}
           {canManageLibrary ? <NewArtifactMenu onSelect={create} /> : null}
           {controls}
@@ -335,32 +345,40 @@ function ArtifactWorkspace({
         </div>
       ) : null}
       {selection ? (
-        <MatterBotArtifactEditor
-          key={JSON.stringify(selection)}
-          config={config}
-          botId={botId}
-          items={items}
-          busy={busy}
-          setBusy={setBusy}
-          draft={draft}
-          canResume={canResume}
-          setDraft={setDraft}
-          canEdit={editable}
-          canTrash={list.data?.canTrash}
-          canRemove={!!scope && !!items}
-          selection={selection}
-          visible={open}
-          fromFiles={fromFiles}
-          onBack={() => {
-            if (fromFiles) onOpenChange(false);
-            setSelection(null);
-            setBusy(false);
-            setDraft(null);
-            refresh();
-          }}
-          controls={controls}
-          onSaved={refresh}
-        />
+        <Suspense
+          fallback={
+            <div className="grid flex-1 place-items-center" role="status">
+              <Spinner />
+            </div>
+          }
+        >
+          <LazyMatterBotArtifactEditor
+            key={JSON.stringify(selection)}
+            config={config}
+            botId={botId}
+            items={items}
+            busy={busy}
+            setBusy={setBusy}
+            draft={draft}
+            canResume={canResume}
+            setDraft={setDraft}
+            canEdit={editable}
+            canTrash={list.data?.canTrash}
+            canRemove={!!scope && !!items}
+            selection={selection}
+            visible={open}
+            fromFiles={fromFiles}
+            onBack={() => {
+              if (fromFiles) onOpenChange(false);
+              setSelection(null);
+              setBusy(false);
+              setDraft(null);
+              refresh();
+            }}
+            controls={controls}
+            onSaved={refresh}
+          />
+        </Suspense>
       ) : null}
       {unavailable ? null : items && !list.error ? (
         <div className={cn("flex min-h-0 flex-1 flex-col", selection && "hidden")}>

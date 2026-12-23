@@ -5,13 +5,12 @@ import { ActivityIcon, BotIcon, InboxIcon, UsersIcon } from "lucide-react";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { crewRows } from "../../sidebar/matter/matterBots.logic";
+import { BotAvatar } from "../BotAvatarRenderer";
 import { useBotsState } from "../botsStore";
-import { MatterBotAvatar } from "./MatterBotAvatar";
-import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
-import { openMatterNewRoom } from "./MatterBotRoomSettings";
+import { openMatterNewRoom } from "./matterNewRoomStore";
 import { matterBotLink, useMatterBotRoster } from "./matterBotHosts";
 import { useBotInbox } from "./inbox/botInbox";
-import { openMatterBotQuickChat } from "./inbox/MatterBotQuickChat";
+import { openMatterBotQuickChat } from "./inbox/matterBotQuickChatStore";
 import { useBotPins } from "./useBotPins";
 
 /** "New bot", the bots' inbox, Fleet health and "Message <bot>" for each Matter Bot, while the add-on is on. */
@@ -98,13 +97,7 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       },
       description: [bot.hostLabel, status].filter(Boolean).join(" · ") || null,
       icon: (
-        <MatterBotAvatar
-          avatar={matterBotIdentityFace(bot).avatar}
-          identity={bot.remoteBotId}
-          size={16}
-          still
-          className={ITEM_ICON_CLASS}
-        />
+        <BotAvatar bot={bot} size={16} activity={bot.status} still className={ITEM_ICON_CLASS} />
       ),
       run: async () => {
         // A paused or unreachable bot opens on its page, which says why it can't answer.

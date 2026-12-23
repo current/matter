@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- The mk-pill primitive comes from matter/kit.css. */
+import "../../../../../../matter/bots.css";
 import { ScheduledTaskId, type MatterRetiredBot } from "@t3tools/contracts";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { toastManager } from "../../ui/toast";

@@ -1,3 +1,7 @@
+import "../../../../../../matter/bots.css";
+import "../../../../../../matter/bot-chat.css";
+import "../../../../../../matter/bot-composer.css";
+import "../../../../../../matter/bot-chat-page.css";
 import {
   computeGroupSlots,
   matterBotAvatarState,

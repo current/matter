@@ -54,7 +54,7 @@ import {
   type MatterPresencePhase,
 } from "../../../lib/matterPresence";
 import { AgentElapsed } from "../../chat/AgentElapsed";
-import { usePhoneCallStatusText } from "../../chat/MatterPhoneCallRow.matter";
+import { usePhoneCallStatusText } from "../../chat/matterPhoneStatusText.matter";
 import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
 import { MatterLiveText } from "../MatterLiveText";
 import {

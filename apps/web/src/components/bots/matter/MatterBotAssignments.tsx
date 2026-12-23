@@ -12,7 +12,7 @@ import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { requestMatterMessageReveal } from "../../chat/matterMessageReply.matter";
 import { Button } from "../../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
-import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../workflows/useOpenThreadPage";
 import {
   assignmentPending,
   assignmentsForChat,

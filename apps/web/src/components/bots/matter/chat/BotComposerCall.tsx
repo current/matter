@@ -1,7 +1,6 @@
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
 
-import { openThreadVoiceMode, setVoiceModeOpen } from "../../../../island/voiceAssistantStore";
 import { MatterVoiceModeIcon } from "../../../chat/MatterComposerParts.matter";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import type { MatterBotTalk } from "../MatterBotTalk";
@@ -10,16 +9,18 @@ import { MatterBotChatPresentationCtx } from "./botChatPresentation";
 /** Starts Talk, or ends it while it runs: the header's Talk and the composer's call circle. */
 export function toggleMatterBotTalk(talk: MatterBotTalk, onStart: () => void) {
   if (talk.active) {
-    setVoiceModeOpen(false);
+    void import("../../../../island/voiceAssistantStore").then((m) => m.setVoiceModeOpen(false));
     return;
   }
   if (talk.blocked !== null) return;
   onStart();
-  openThreadVoiceMode({
-    environmentId: talk.environmentId,
-    threadId: talk.threadId,
-    title: talk.name,
-  });
+  void import("../../../../island/voiceAssistantStore").then((m) =>
+    m.openThreadVoiceMode({
+      environmentId: talk.environmentId,
+      threadId: talk.threadId,
+      title: talk.name,
+    }),
+  );
 }
 
 /**

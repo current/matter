@@ -97,7 +97,6 @@ import {
   UserPlusIcon,
   WorkflowIcon,
 } from "lucide-react";
-import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
 import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
 import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
@@ -107,7 +106,7 @@ import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycl
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { useChatArtifactCommands } from "./artifacts/chatArtifactCommand";
 import { openThreadFind } from "./chat/threadFindStore";
-import { openMatterThreadRecap } from "./chat/MatterThreadRecap.matter";
+import { openMatterThreadRecap } from "./chat/matterThreadRecapStore";
 import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -2268,6 +2267,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Open Voice Mode`,
     icon: <RadioIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
+      const { setVoiceModeOpen } = await import("../island/voiceAssistantStore");
       setVoiceModeOpen(true);
     },
   });
@@ -2279,6 +2279,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Toggle Hands-Free Voice Mode`,
     icon: <RadioIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
+      const { toggleVoiceAssistantHandsFree } = await import("../island/voiceAssistantStore");
       toggleVoiceAssistantHandsFree();
     },
   });

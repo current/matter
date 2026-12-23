@@ -1,6 +1,6 @@
 import type { MatterBotMemoryOwnerScope, MatterBotRecallHit } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
-import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../workflows/useOpenThreadPage";
 import { useGT } from "gt-react";
 import { EraserIcon, SearchIcon, XIcon } from "lucide-react";
 import { useDebouncedValue } from "../../../state/queries";

@@ -1,33 +1,15 @@
-/* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import {
-  formatPhoneNumber,
-  phoneResultCallId,
-  type EnvironmentId,
-  type PhoneCall,
-} from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react";
+import { phoneResultCallId, type EnvironmentId, type PhoneCall } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { PhoneIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../addons/matterApi";
 import { fetchPhoneCall, usePhoneCallSync, usePhoneCalls } from "../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import {
-  callDuration,
-  outcomePill,
-  PhoneCallRecording,
-  PhoneCallTranscript,
-} from "../bots/matter/MatterBotCalls";
 import { Button } from "../ui/button";
-import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
+
+const LazyPhoneCallRecordDialog = lazy(() => import("./MatterPhoneCallRecordDialog.matter"));
 
 /**
  * Under the message a finished call leaves in its thread: a way back to the call's record
@@ -74,7 +56,9 @@ function PhoneResultLink(props: {
         <T context="link under a finished phone call's message in a thread">View call</T>
       </Button>
       {open ? (
-        <PhoneCallRecordDialog config={config} call={call} onClose={() => setOpen(false)} />
+        <Suspense fallback={null}>
+          <LazyPhoneCallRecordDialog config={config} call={call} onClose={() => setOpen(false)} />
+        </Suspense>
       ) : null}
     </div>
   );
@@ -103,49 +87,4 @@ function useLinkedMachineCall(config: MatterApiConfig | null, callId: string) {
     );
   };
   return { call: config === null ? null : call, reread };
-}
-
-function PhoneCallRecordDialog(props: {
-  readonly config: MatterApiConfig;
-  readonly call: PhoneCall;
-  readonly onClose: () => void;
-}) {
-  const m = useMessages();
-  const { call } = props;
-  const pill = call.outcome === null ? null : outcomePill({ ...call, outcome: call.outcome });
-  const when = new Date(call.createdAt).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  return (
-    <Dialog open onOpenChange={(next) => !next && props.onClose()}>
-      <DialogPopup className="max-w-lg" data-matter-phone-record="">
-        <DialogHeader>
-          <DialogTitle>{call.recipientName}</DialogTitle>
-          <DialogDescription>
-            {[formatPhoneNumber(call.to), when, callDuration(call)].filter(Boolean).join(" · ")}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <div className="flex flex-col gap-3">
-            {pill ? (
-              <span className="mk-pill self-start" data-dot="" data-tone={pill.tone}>
-                {m(pill.label)}
-              </span>
-            ) : null}
-            {call.summary ? <p className="text-sm">{call.summary}</p> : null}
-            {call.error ? (
-              <p className="text-destructive-foreground text-xs">{call.error}</p>
-            ) : null}
-            {call.hasRecording ? (
-              <PhoneCallRecording config={props.config} callId={call.id} />
-            ) : null}
-            {call.transcript.length > 0 ? <PhoneCallTranscript call={call} /> : null}
-          </div>
-        </DialogPanel>
-      </DialogPopup>
-    </Dialog>
-  );
 }

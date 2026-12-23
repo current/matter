@@ -1,3 +1,4 @@
+import "../../../../../../matter/bots.css";
 import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { botTemplateExtras } from "@t3tools/client-runtime/matter/bot-templates";

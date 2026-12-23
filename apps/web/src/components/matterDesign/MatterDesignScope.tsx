@@ -1,3 +1,6 @@
+import "../../../../../matter/design.css";
+import "../../../../../matter/design-editor.css";
+import "../../../../../matter/design-inspector.css";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, type ReactNode } from "react";
 

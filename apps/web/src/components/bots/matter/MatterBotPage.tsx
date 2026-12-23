@@ -1,3 +1,8 @@
+import "../../../../../../matter/bots.css";
+import "../../../../../../matter/bot-chat.css";
+import "../../../../../../matter/bot-composer.css";
+import "../../../../../../matter/bot-chat-page.css";
+import "../../../../../../matter/bot-stage.css";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import {
@@ -13,7 +18,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react";
 import { MonitorIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
@@ -35,7 +40,7 @@ import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterCont
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { Spinner } from "../../ui/spinner";
-import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../workflows/useOpenThreadPage";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
 import {
   BotChatHeaderLead,
@@ -57,26 +62,14 @@ import { MatterBotArtifacts } from "./MatterBotArtifacts";
 import { ArtifactOwnerContext } from "./MatterArtifactRoutine";
 import { MatterBotAssignments } from "./MatterBotAssignments";
 import { MatterBotChatView } from "./chat/MatterBotChatView";
-import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
+import { matterBotIdentityFace } from "./matterBotIdentityFace";
 import { useBotChats } from "./MatterBotChats";
-import { MatterBotExportDialog } from "./MatterBotTranscript";
 import { botTopicActivity } from "./matterBotTopics.logic";
-import { MatterBotComputer } from "./MatterBotComputer";
 import { BotComputerChatContext } from "./useBotDocuments";
-import { MatterBotFiles } from "./MatterBotFiles";
 import { botArtifactOrigin, type BotArtifactPanel } from "./matterBotFiles.logic";
-import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { continueBotFirstDraft } from "./matterNewBot";
-import { MatterBotCalls } from "./MatterBotCalls";
-import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
-import { MatterBotIntegrationsDialog } from "./MatterBotIntegrationsDialog";
-import { MatterBotMemory } from "./MatterBotMemory";
-import { MatterBotKnowledge } from "./stage/MatterBotKnowledge";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
-import { MatterBotOverview } from "./MatterBotOverview";
-import { MatterBotRoutines } from "./MatterBotRoutines";
-import { MatterBotSettings } from "./MatterBotSettings";
 import { MatterBotTalkButton, useMatterBotTalk } from "./MatterBotTalk";
 import { botChatActivity } from "./matterBotTalkReply";
 import {
@@ -86,16 +79,65 @@ import {
   useMatterBotsQuery,
   useMatterBotsRevision,
 } from "./matterBotsApi";
-import { MatterBotActivityTrail } from "./stage/MatterBotActivityTrail";
 import { MatterBotRunComputerThumbnail } from "./stage/MatterBotComputerThumbnail";
 import { MatterBotSignInCard } from "./stage/MatterBotSignInCard";
 import { useMatterBotComputerHold } from "./stage/matterBotStageData";
-import {
-  MatterBotStageComputer,
-  requestMatterBotTakeOver,
-  type MatterBotTakeOverRequest,
-} from "./stage/MatterBotStageComputer";
+import { requestMatterBotTakeOver, type MatterBotTakeOverRequest } from "./stage/matterBotTakeOver";
 import { toastManager } from "../../ui/toast";
+
+const LazyMatterBotExportDialog = lazy(() =>
+  import("./MatterBotTranscript").then((m) => ({ default: m.MatterBotExportDialog })),
+);
+const LazyMatterBotComputer = lazy(() =>
+  import("./MatterBotComputer").then((m) => ({ default: m.MatterBotComputer })),
+);
+const LazyMatterBotStageComputer = lazy(() =>
+  import("./stage/MatterBotStageComputer").then((m) => ({ default: m.MatterBotStageComputer })),
+);
+const LazyMatterBotFiles = lazy(() =>
+  import("./MatterBotFiles").then((m) => ({ default: m.MatterBotFiles })),
+);
+const LazyMatterBotEmail = lazy(() =>
+  import("./MatterBotEmail").then((m) => ({ default: m.MatterBotEmail })),
+);
+const LazyMatterBotCalls = lazy(() =>
+  import("./MatterBotCalls").then((m) => ({ default: m.MatterBotCalls })),
+);
+const LazyMatterBotFleetHealth = lazy(() =>
+  import("./MatterBotFleetHealth").then((m) => ({ default: m.MatterBotFleetHealth })),
+);
+const LazyMatterBotIntegrationsDialog = lazy(() =>
+  import("./MatterBotIntegrationsDialog").then((m) => ({
+    default: m.MatterBotIntegrationsDialog,
+  })),
+);
+const LazyMatterBotMemory = lazy(() =>
+  import("./MatterBotMemory").then((m) => ({ default: m.MatterBotMemory })),
+);
+const LazyMatterBotKnowledge = lazy(() =>
+  import("./stage/MatterBotKnowledge").then((m) => ({ default: m.MatterBotKnowledge })),
+);
+const LazyMatterBotOverview = lazy(() =>
+  import("./MatterBotOverview").then((m) => ({ default: m.MatterBotOverview })),
+);
+const LazyMatterBotRoutines = lazy(() =>
+  import("./MatterBotRoutines").then((m) => ({ default: m.MatterBotRoutines })),
+);
+const LazyMatterBotSettings = lazy(() =>
+  import("./MatterBotSettings").then((m) => ({ default: m.MatterBotSettings })),
+);
+const LazyMatterBotActivityTrail = lazy(() =>
+  import("./stage/MatterBotActivityTrail").then((m) => ({ default: m.MatterBotActivityTrail })),
+);
+
+function BotPanelLoading() {
+  const gt = useGT();
+  return (
+    <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
+      <Spinner />
+    </div>
+  );
+}
 
 /**
  * The page's `tab` search value. The chat always shows: every non-chat value opens in the
@@ -464,57 +506,67 @@ export function MatterBotPage({
       replace: true,
     });
 
-  const renderSection = (activeSection: BotPageSection, onReveal: (messageId: MessageId) => void) =>
-    activeSection === "overview" ? (
-      <MatterBotOverview
-        host={host}
-        bot={
-          bot && !unavailable
-            ? { ...bot, enabled: !paused, mainThreadId, activity: mainActivity }
-            : null
-        }
-        signInSite={signInSite}
-        error={query.loading ? null : query.error}
-        shell={chats.mainReady ? mainShell : null}
-        onTab={(next) => {
-          if (next === "chat") {
-            setStage({ open: false });
-            setArtifactPanel(null);
-            go("chat", undefined);
-          } else if (next === "computer") {
-            openStage("computer");
-          } else {
-            setTab(next);
+  const renderSection = (
+    activeSection: BotPageSection,
+    onReveal: (messageId: MessageId) => void,
+  ) => (
+    <Suspense fallback={<BotPanelLoading />}>
+      {activeSection === "overview" ? (
+        <LazyMatterBotOverview
+          host={host}
+          bot={
+            bot && !unavailable
+              ? { ...bot, enabled: !paused, mainThreadId, activity: mainActivity }
+              : null
           }
-        }}
-      />
-    ) : activeSection === "health" ? (
-      <MatterBotFleetHealth />
-    ) : !ready ? null : activeSection === "memory" ? (
-      <MatterBotMemory
-        key={JSON.stringify([memoryScope, memoryFile, memoryLine])}
-        initialFile={memoryFile}
-        initialLine={memoryLine}
-        initialScope={memoryScope}
-        config={ready.config}
-        bot={ready.bot}
-      />
-    ) : activeSection === "email" ? (
-      <MatterBotEmail config={ready.config} bot={ready.bot} />
-    ) : activeSection === "routines" ? (
-      <MatterBotRoutines environmentId={ready.hostId} bot={ready.bot} mainThreadId={mainThreadId} />
-    ) : activeSection === "calls" ? (
-      <MatterBotCalls config={ready.config} botId={ready.bot.id} />
-    ) : activeSection === "settings" ? (
-      <MatterBotSettings
-        computerLabel={computer?.label}
-        config={ready.config}
-        environmentId={ready.hostId}
-        bot={ready.bot}
-      />
-    ) : activeSection === "files" && threadRef ? (
-      <MatterBotFiles threadRef={threadRef} botId={ready.bot.id} onReveal={onReveal} />
-    ) : null;
+          signInSite={signInSite}
+          error={query.loading ? null : query.error}
+          shell={chats.mainReady ? mainShell : null}
+          onTab={(next) => {
+            if (next === "chat") {
+              setStage({ open: false });
+              setArtifactPanel(null);
+              go("chat", undefined);
+            } else if (next === "computer") {
+              openStage("computer");
+            } else {
+              setTab(next);
+            }
+          }}
+        />
+      ) : activeSection === "health" ? (
+        <LazyMatterBotFleetHealth />
+      ) : !ready ? null : activeSection === "memory" ? (
+        <LazyMatterBotMemory
+          key={JSON.stringify([memoryScope, memoryFile, memoryLine])}
+          initialFile={memoryFile}
+          initialLine={memoryLine}
+          initialScope={memoryScope}
+          config={ready.config}
+          bot={ready.bot}
+        />
+      ) : activeSection === "email" ? (
+        <LazyMatterBotEmail config={ready.config} bot={ready.bot} />
+      ) : activeSection === "routines" ? (
+        <LazyMatterBotRoutines
+          environmentId={ready.hostId}
+          bot={ready.bot}
+          mainThreadId={mainThreadId}
+        />
+      ) : activeSection === "calls" ? (
+        <LazyMatterBotCalls config={ready.config} botId={ready.bot.id} />
+      ) : activeSection === "settings" ? (
+        <LazyMatterBotSettings
+          computerLabel={computer?.label}
+          config={ready.config}
+          environmentId={ready.hostId}
+          bot={ready.bot}
+        />
+      ) : activeSection === "files" && threadRef ? (
+        <LazyMatterBotFiles threadRef={threadRef} botId={ready.bot.id} onReveal={onReveal} />
+      ) : null}
+    </Suspense>
+  );
 
   const mainContent = !ready ? (
     !config || !hostId || !connected ? (
@@ -639,30 +691,44 @@ export function MatterBotPage({
         !ready ? null : canEdit && prepared && (computerAvailable || paused) ? (
           // A paused bot still mounts the stage, whose sleep splash says why and offers Resume.
           <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
-            {layout.floating ? (
-              <MatterBotComputer
-                key={JSON.stringify([hostId, sessionId, ready.config.baseUrl, ready.bot.id, topic])}
-                prepared={prepared}
-                sessionId={sessionId}
-                layout={layout}
-                controls={controls}
-                config={ready.config}
-                bot={ready.bot}
-                onSettings={() => setTab("settings")}
-              />
-            ) : (
-              <MatterBotStageComputer
-                key={JSON.stringify([hostId, sessionId, ready.config.baseUrl, ready.bot.id, topic])}
-                prepared={prepared}
-                sessionId={sessionId}
-                config={ready.config}
-                bot={ready.bot}
-                takeOverRequest={takeOverRequest}
-                onGiveBackWithNote={(note) => void sendNote(ready.config, ready.bot.id, note)}
-                onSettings={() => setTab("settings")}
-                onResume={resumeBot}
-              />
-            )}
+            <Suspense fallback={<BotPanelLoading />}>
+              {layout.floating ? (
+                <LazyMatterBotComputer
+                  key={JSON.stringify([
+                    hostId,
+                    sessionId,
+                    ready.config.baseUrl,
+                    ready.bot.id,
+                    topic,
+                  ])}
+                  prepared={prepared}
+                  sessionId={sessionId}
+                  layout={layout}
+                  controls={controls}
+                  config={ready.config}
+                  bot={ready.bot}
+                  onSettings={() => setTab("settings")}
+                />
+              ) : (
+                <LazyMatterBotStageComputer
+                  key={JSON.stringify([
+                    hostId,
+                    sessionId,
+                    ready.config.baseUrl,
+                    ready.bot.id,
+                    topic,
+                  ])}
+                  prepared={prepared}
+                  sessionId={sessionId}
+                  config={ready.config}
+                  bot={ready.bot}
+                  takeOverRequest={takeOverRequest}
+                  onGiveBackWithNote={(note) => void sendNote(ready.config, ready.bot.id, note)}
+                  onSettings={() => setTab("settings")}
+                  onResume={resumeBot}
+                />
+              )}
+            </Suspense>
           </BotComputerChatContext>
         ) : (
           <BotStageNote
@@ -680,25 +746,33 @@ export function MatterBotPage({
       }
       activity={
         ready ? (
-          <MatterBotActivityTrail
-            key={JSON.stringify([sessionId, threadRef?.threadId])}
-            config={ready.config}
-            botId={ready.bot.id}
-            botName={name}
-            canOperate={canEdit}
-            paused={paused}
-            browser={ready.bot.grants.browser}
-            onSettings={() => setTab("settings")}
-            threadId={threadRef?.threadId}
-            live={activity === "working"}
-          />
+          <Suspense fallback={<BotPanelLoading />}>
+            <LazyMatterBotActivityTrail
+              key={JSON.stringify([sessionId, threadRef?.threadId])}
+              config={ready.config}
+              botId={ready.bot.id}
+              botName={name}
+              canOperate={canEdit}
+              paused={paused}
+              browser={ready.bot.grants.browser}
+              onSettings={() => setTab("settings")}
+              threadId={threadRef?.threadId}
+              live={activity === "working"}
+            />
+          </Suspense>
         ) : null
       }
       libraryView={library}
       librarySwitch={librarySwitch}
       knowledge={{
         body: ready ? (
-          <MatterBotKnowledge config={ready.config} botId={ready.bot.id} onOpen={openMemory} />
+          <Suspense fallback={<BotPanelLoading />}>
+            <LazyMatterBotKnowledge
+              config={ready.config}
+              botId={ready.bot.id}
+              onOpen={openMemory}
+            />
+          </Suspense>
         ) : null,
         actions: ready ? (
           <Button size="sm" variant="outline" onClick={() => openMemory()}>
@@ -709,7 +783,13 @@ export function MatterBotPage({
       renderFiles={
         ready && filesAvailable && threadRef
           ? (onReveal) => (
-              <MatterBotFiles threadRef={threadRef} botId={ready.bot.id} onReveal={onReveal} />
+              <Suspense fallback={<BotPanelLoading />}>
+                <LazyMatterBotFiles
+                  threadRef={threadRef}
+                  botId={ready.bot.id}
+                  onReveal={onReveal}
+                />
+              </Suspense>
             )
           : null
       }
@@ -724,26 +804,30 @@ export function MatterBotPage({
       <MatterInsetPage label={name} breadcrumb={null} actions={actions}>
         {body}
       </MatterInsetPage>
-      {canExportChat && main && threadRef && mainShell ? (
-        <MatterBotExportDialog
-          open={exportOpen}
-          onOpenChange={setExportOpen}
-          main={main}
-          thread={threadRef}
-          projectId={mainShell.projectId}
-          title={chats.shell?.title || name}
-        />
+      {exportOpen && canExportChat && main && threadRef && mainShell ? (
+        <Suspense fallback={null}>
+          <LazyMatterBotExportDialog
+            open={exportOpen}
+            onOpenChange={setExportOpen}
+            main={main}
+            thread={threadRef}
+            projectId={mainShell.projectId}
+            title={chats.shell?.title || name}
+          />
+        </Suspense>
       ) : null}
-      {ready && host ? (
-        <MatterBotIntegrationsDialog
-          open={integrationsOpen}
-          onOpenChange={setIntegrationsOpen}
-          config={ready.config}
-          bot={ready.bot}
-          host={host}
-          topic={topic}
-          onOpenSettings={() => setTab("settings")}
-        />
+      {integrationsOpen && ready && host ? (
+        <Suspense fallback={null}>
+          <LazyMatterBotIntegrationsDialog
+            open={integrationsOpen}
+            onOpenChange={setIntegrationsOpen}
+            config={ready.config}
+            bot={ready.bot}
+            host={host}
+            topic={topic}
+            onOpenSettings={() => setTab("settings")}
+          />
+        </Suspense>
       ) : null}
     </>
   );

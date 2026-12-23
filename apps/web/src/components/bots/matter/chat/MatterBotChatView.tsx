@@ -5,7 +5,7 @@ import { Children, useState, type CSSProperties, type ReactNode } from "react";
 import { ComposerHandleContext } from "../../../../composerHandleContext";
 import ChatView from "../../../ChatView";
 import { BackgroundThreadContext } from "../../../chat/backgroundThread";
-import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../../workflows/useOpenThreadPage";
 import type { MatterBotTalk } from "../MatterBotTalk";
 import {
   MatterBotChatPresentationCtx,

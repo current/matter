@@ -25,7 +25,6 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
 import { useNowMinute } from "../../../hooks/useNowMinute";
-import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { attachPresenceMotion, useMatterPresence } from "../../../lib/matterPresence";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
@@ -34,7 +33,7 @@ import { type NativeCrewBot, useMatterBotRoster } from "../../bots/matter/matter
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
 import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
-import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
 import { ClaudeAI } from "../../Icons";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
@@ -220,7 +219,13 @@ export function MatterBrandMenu({
           <MatterMenuItem
             icon={<RadioIcon aria-hidden />}
             label={gt`Voice Mode`}
-            onClick={() => go(() => setVoiceModeOpen(true))}
+            onClick={() =>
+              go(() => {
+                void import("../../../island/voiceAssistantStore").then((m) =>
+                  m.setVoiceModeOpen(true),
+                );
+              })
+            }
           />
         ) : null}
         <div className="mk-menu-sep" />

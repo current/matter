@@ -9,21 +9,25 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArchiveIcon, ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { lazy, Suspense } from "react";
 
 import { useMatterPresence, type MatterPresencePhase } from "../../../lib/matterPresence";
 import { useEnvironments } from "../../../state/environments";
 import type { useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useMatterApiConfig } from "../../../addons/matterApi";
-import {
-  MatterArchivedRoomsSheet,
-  useMatterArchivedRooms,
-} from "../../bots/matter/MatterBotArchivedRooms";
+import { useMatterArchivedRooms } from "../../bots/matter/useMatterArchivedRooms";
+
+const LazyMatterArchivedRoomsSheet = lazy(() =>
+  import("../../bots/matter/MatterBotArchivedRooms").then((m) => ({
+    default: m.MatterArchivedRoomsSheet,
+  })),
+);
 import {
   matterBotRoomsApi,
   useMatterBotRoomsRevision,
   usePolled,
 } from "../../bots/matter/matterBotRoomsApi";
-import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
 import { compactAge } from "./matterFinalSidebar.logic";
@@ -266,15 +270,17 @@ function HostRoomsMenu({
 export function MatterCrewArchivedRooms({ host, close }: { host: RoomHost; close: () => void }) {
   const archived = useMatterArchivedRooms(host.environmentId, true).data ?? [];
   return (
-    <MatterArchivedRoomsSheet
-      rooms={archived}
-      isOpen
-      setOpen={(open) => {
-        if (!open) close();
-      }}
-      environmentId={host.environmentId}
-      writable={host.writable}
-    />
+    <Suspense fallback={null}>
+      <LazyMatterArchivedRoomsSheet
+        rooms={archived}
+        isOpen
+        setOpen={(open) => {
+          if (!open) close();
+        }}
+        environmentId={host.environmentId}
+        writable={host.writable}
+      />
+    </Suspense>
   );
 }
 

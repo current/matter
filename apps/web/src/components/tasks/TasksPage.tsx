@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mtk-*` classes come from the fork stylesheet matter/tasks.css, which loads outside Tailwind. */
+import "../../../../../matter/tasks.css";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   MATTER_TASK_STATUSES,

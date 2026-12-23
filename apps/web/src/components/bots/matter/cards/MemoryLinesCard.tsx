@@ -5,7 +5,7 @@ import { useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";
 
-import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../../workflows/useOpenThreadPage";
 import { memoryFileTitle, memoryLineText } from "../matterBotMemoryLines.logic";
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
 

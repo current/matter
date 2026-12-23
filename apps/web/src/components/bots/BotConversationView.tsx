@@ -1,3 +1,6 @@
+import "../../../../../matter/bots.css";
+import "../../../../../matter/bot-chat.css";
+import "../../../../../matter/bot-composer.css";
 import type {
   AddonRuntimeStatus,
   BotAttachment,

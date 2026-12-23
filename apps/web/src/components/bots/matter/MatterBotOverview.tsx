@@ -36,7 +36,7 @@ import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
-import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../workflows/useOpenThreadPage";
 import type { MatterBotTab } from "./MatterBotPage";
 import { MatterBotUsage } from "./MatterBotUsage";
 import { useMatterRoutineLabel } from "./MatterRoutineTriggerFields";

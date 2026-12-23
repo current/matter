@@ -22,7 +22,7 @@ import { useRef, useState } from "react";
 import type { MatterApiConfig } from "../../../../addons/matterApi";
 import { useDebouncedValue } from "../../../../state/queries";
 import { formatRelativeTimeLabel } from "../../../../timestampFormat";
-import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../../workflows/useOpenThreadPage";
 import { Button } from "../../../ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "../../../ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../../ui/input-group";

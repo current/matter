@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { useEnvironmentScope } from "../../../state/session";
 import { requestMatterMessageReveal } from "../../chat/matterMessageReply.matter";
-import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
+import { useOpenThreadPage } from "../../workflows/useOpenThreadPage";
 import type { botWatchOutcome } from "./botWatchOutcome";
 
 export type WatchChat = ReturnType<ReturnType<typeof useOpenWatchChat>>;

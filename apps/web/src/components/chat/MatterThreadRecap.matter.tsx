@@ -10,7 +10,7 @@ import {
 } from "@t3tools/client-runtime/matter/thread-recap";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   MatterApiError,
@@ -32,41 +32,19 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Skeleton } from "../ui/skeleton";
+import {
+  closeMatterThreadRecap,
+  openMatterThreadRecap,
+  useMatterThreadRecapOpen,
+} from "./matterThreadRecapStore";
 
-let openRef: ScopedThreadRef | null = null;
-// Chats the shell doesn't hold (cloud chats) pass their title in.
-let openTitle: string | null = null;
-const listeners = new Set<() => void>();
-const emit = () => {
-  for (const listener of listeners) listener();
-};
-
-/** Opens the recap dialog for a thread; opening it is the request that makes a recap. */
-export function openMatterThreadRecap(ref: ScopedThreadRef, title: string | null = null): void {
-  openRef = ref;
-  openTitle = title;
-  emit();
-}
-
-function closeMatterThreadRecap(): void {
-  openRef = null;
-  emit();
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
+export { openMatterThreadRecap };
 
 /** Mounted once beside the chat routes, like the Claude Cloud dialog. */
 export function MatterThreadRecapHost() {
-  const ref = useSyncExternalStore(
-    subscribe,
-    () => openRef,
-    () => null,
-  );
+  const { ref, title } = useMatterThreadRecapOpen();
   if (ref === null) return null;
-  return <MatterThreadRecapDialog key={scopedThreadKey(ref)} threadRef={ref} title={openTitle} />;
+  return <MatterThreadRecapDialog key={scopedThreadKey(ref)} threadRef={ref} title={title} />;
 }
 
 type RecapView = MatterRecapView;
