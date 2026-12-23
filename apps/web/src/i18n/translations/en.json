@@ -30407,5 +30407,16 @@
   "b338e289c884d4af": "Off",
   "fe60c53f4648c9c4": "Light that rises in the composer with your voice while you dictate. Off shows the small waveform above it instead.",
   "6cdef3b4c73db1ce": "Reset dictation glow to default",
-  "20195442b4e5b9fe": "Dictation glow"
+  "20195442b4e5b9fe": "Dictation glow",
+  "c29443cf02d905d6": "Get a key",
+  "0805e6fab52a8d1a": "OpenRouter API key saved.",
+  "859478d8890b142d": "OpenRouter API key removed.",
+  "ce77f51a08b02324": "Could not save the OpenRouter API key.",
+  "6948e839a1186f23": "Needs three keys: ElevenLabs, Deepgram and OpenRouter. Takes about 5 minutes. The button appears in your chats after setup.",
+  "2235bbaee4fe7e4d": "Set up",
+  "4cf91bdd80cd933e": "Voice Mode is missing a key.",
+  "d8575865b8df11ea": "Set up",
+  "13f12e324c9924b2": "OpenRouter API key",
+  "306821feca68a826": "Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.",
+  "fd64372b861751da": "Paste OpenRouter API key"
 }

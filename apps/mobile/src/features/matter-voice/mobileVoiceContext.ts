@@ -24,6 +24,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects } from "../../state/projects";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
+import { voiceModeReadyOn } from "../matter/app/voice/voiceReadiness";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -206,8 +207,9 @@ export function watchVoiceWorkspace(
 }
 
 /**
- * The environment that answers voice turns: the scoped thread's environment when set, else the one
- * holding the newest thread when connected with operate rights, else the first connected one.
+ * The environment that answers voice turns: the scoped thread's environment when set, else a
+ * connected one with operate rights, those with their voice keys first and then the one holding
+ * the newest thread.
  */
 export function pickVoiceConnection(
   preferredEnvironmentId: string | null = null,
@@ -219,7 +221,9 @@ export function pickVoiceConnection(
       .filter((shell) => shell.archivedAt === null)
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
     ordered.sort(
-      (a, b) => Number(b === newest?.environmentId) - Number(a === newest?.environmentId),
+      (a, b) =>
+        Number(voiceModeReadyOn(b)) - Number(voiceModeReadyOn(a)) ||
+        Number(b === newest?.environmentId) - Number(a === newest?.environmentId),
     );
   }
   for (const environmentId of ordered) {

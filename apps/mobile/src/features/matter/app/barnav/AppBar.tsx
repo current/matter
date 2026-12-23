@@ -37,6 +37,7 @@ import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { useGlassStyle } from "../ui/glassStyleStore";
 import { useLayoutMargin } from "../ui/tokens";
 import { startVoiceMode, voiceModeSupported } from "../voice/voiceModeStore";
+import { useAnyVoiceModeReady, useVoiceModeReadyForMachine } from "../voice/voiceReadiness";
 import { agentChats, matchesQuery, mergeNewest } from "./barChats";
 
 interface BarRow {
@@ -253,12 +254,17 @@ export function AppBar() {
   // With a bot picked, Voice Mode is that bot's: it runs in the bot's main chat, on its machine.
   // A bot whose chat isn't set up yet offers none, rather than a session with no bot behind it.
   const botVoiceChat = bot?.chat ?? null;
+  const anyVoiceReady = useAnyVoiceModeReady();
+  const botMachineVoiceReady = useVoiceModeReadyForMachine(
+    botVoiceChat ? String(botVoiceChat.environmentId) : null,
+  );
+  const voiceReady = bot === null ? anyVoiceReady : botVoiceChat !== null && botMachineVoiceReady;
   const actions: BarRow[] = [
-    ...(bot === null
-      ? [{ id: "voice", title: gt`Voice Mode`, symbol: "waveform" }]
-      : botVoiceChat !== null
-        ? [{ id: "voice", title: gt`Voice Mode`, subtitle: bot.name, symbol: "waveform" }]
-        : []),
+    ...(voiceReady
+      ? bot === null
+        ? [{ id: "voice", title: gt`Voice Mode`, symbol: "waveform" }]
+        : [{ id: "voice", title: gt`Voice Mode`, subtitle: bot.name, symbol: "waveform" }]
+      : []),
     ...(bots.canAddBot ? [{ id: "new-bot", title: gt`New Bot`, symbol: "plus" }] : []),
   ];
 

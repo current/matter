@@ -19436,5 +19436,6 @@
   "91d32b11bf145cf1": "Inte tillgängligt för den här agenten",
   "13523a9282cd9ed6": "orkestrera",
   "20ffac5fe7e8c896": "Orchestrate",
-  "fd3eae570e86a997": "Lägger till Orchestrate i en chatts +-meny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Chattar som redan orkestrerar fortsätter när detta är av."
+  "fd3eae570e86a997": "Lägger till Orchestrate i en chatts +-meny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Chattar som redan orkestrerar fortsätter när detta är av.",
+  "95d1fefd952cec4a": "Röstläget kräver tre nycklar: ElevenLabs, Deepgram och OpenRouter. Lägg till dem i Matter på datorn under Inställningar, Röst. Det tar ungefär 5 minuter. Knappen visas här efter konfigurationen."
 }

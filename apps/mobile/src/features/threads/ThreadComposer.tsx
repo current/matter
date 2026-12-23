@@ -166,6 +166,7 @@ import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import { ComposerVoiceModeButton } from "../matter-voice/ComposerVoiceModeButton";
+import { useVoiceModeReadyForMachine } from "../matter/app/voice/voiceReadiness";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import { prewarmThreadSession } from "../matter/sessionPrewarm/prewarmThreadSession";
 import { perfProbe } from "../development/perf-probe-hooks";
@@ -326,6 +327,9 @@ function SendActionButton(props: {
 export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps) {
   const gt = useGT();
   const messages = useMessages();
+  const voiceModeReady = useVoiceModeReadyForMachine(
+    props.isDraft ? null : String(props.environmentId),
+  );
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
   const projects = useProjects();
   const { themeVariables: materialTheme } = useAppearancePreferences();
@@ -1421,7 +1425,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onStop={voiceInput.stop}
                   onCancel={voiceInput.cancel}
                 />
-                {!props.isDraft && queuedEdit === null ? (
+                {!props.isDraft && queuedEdit === null && voiceModeReady ? (
                   <ComposerVoiceModeButton
                     size={usesLargeControls ? "large" : "regular"}
                     compact

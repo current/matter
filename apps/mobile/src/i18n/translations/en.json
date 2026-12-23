@@ -19304,5 +19304,6 @@
   "91d32b11bf145cf1": "Not available for this agent",
   "13523a9282cd9ed6": "orchestrate",
   "20ffac5fe7e8c896": "Orchestrate",
-  "fd3eae570e86a997": "Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off."
+  "fd3eae570e86a997": "Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off.",
+  "95d1fefd952cec4a": "Voice Mode needs three keys: ElevenLabs, Deepgram and OpenRouter. Add them in Matter on your computer, under Settings, Voice. It takes about 5 minutes. The button appears here after setup."
 }

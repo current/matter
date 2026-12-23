@@ -19592,5 +19592,6 @@
   "91d32b11bf145cf1": "No disponible para este agente",
   "13523a9282cd9ed6": "orquestar",
   "20ffac5fe7e8c896": "Orchestrate",
-  "fd3eae570e86a997": "Añade Orchestrate al menú + de un chat. El agente planifica, reparte el trabajo entre subagentes y vuelve a ti con las decisiones. Los chats que ya orquestan siguen igual cuando esto está desactivado."
+  "fd3eae570e86a997": "Añade Orchestrate al menú + de un chat. El agente planifica, reparte el trabajo entre subagentes y vuelve a ti con las decisiones. Los chats que ya orquestan siguen igual cuando esto está desactivado.",
+  "95d1fefd952cec4a": "El modo de voz necesita tres claves: ElevenLabs, Deepgram y OpenRouter. Añádelas en Matter en tu ordenador, en Configuración, Voz. Tarda unos 5 minutos. El botón aparece aquí tras la configuración."
 }

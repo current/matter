@@ -30946,5 +30946,16 @@
   "b338e289c884d4af": "Aus",
   "fe60c53f4648c9c4": "Licht, das beim Diktieren mit deiner Stimme im Eingabefeld aufsteigt. „Aus“ zeigt stattdessen die kleine Wellenform darüber.",
   "6cdef3b4c73db1ce": "Diktierleuchten auf Standard zurücksetzen",
-  "20195442b4e5b9fe": "Diktierleuchten"
+  "20195442b4e5b9fe": "Diktierleuchten",
+  "c29443cf02d905d6": "Schlüssel holen",
+  "0805e6fab52a8d1a": "OpenRouter-API-Schlüssel gespeichert.",
+  "859478d8890b142d": "OpenRouter-API-Schlüssel entfernt.",
+  "ce77f51a08b02324": "Der OpenRouter-API-Schlüssel konnte nicht gespeichert werden.",
+  "6948e839a1186f23": "Benötigt drei Schlüssel: ElevenLabs, Deepgram und OpenRouter. Dauert etwa 5 Minuten. Die Schaltfläche erscheint nach der Einrichtung in deinen Chats.",
+  "2235bbaee4fe7e4d": "Einrichten",
+  "4cf91bdd80cd933e": "Dem Sprachmodus fehlt ein Schlüssel.",
+  "d8575865b8df11ea": "Einrichten",
+  "13f12e324c9924b2": "OpenRouter-API-Schlüssel",
+  "306821feca68a826": "Betreibt das Modell, das dir im Sprachmodus antwortet. Diktat und Vorlesen auf diesem Gerät nutzen denselben Schlüssel.",
+  "fd64372b861751da": "OpenRouter-API-Schlüssel einfügen"
 }

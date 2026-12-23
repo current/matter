@@ -30895,5 +30895,16 @@
   "b338e289c884d4af": "Desactivado",
   "fe60c53f4648c9c4": "Luz que sube en el cuadro de mensaje con tu voz mientras dictas. Desactivado muestra en su lugar la pequeña forma de onda encima.",
   "6cdef3b4c73db1ce": "Restablecer el resplandor del dictado",
-  "20195442b4e5b9fe": "Resplandor del dictado"
+  "20195442b4e5b9fe": "Resplandor del dictado",
+  "c29443cf02d905d6": "Obtener una clave",
+  "0805e6fab52a8d1a": "Se ha guardado la clave de API de OpenRouter.",
+  "859478d8890b142d": "Se ha eliminado la clave de API de OpenRouter.",
+  "ce77f51a08b02324": "No se pudo guardar la clave de API de OpenRouter.",
+  "6948e839a1186f23": "Necesita tres claves: ElevenLabs, Deepgram y OpenRouter. Tarda unos 5 minutos. El botón aparece en tus chats tras la configuración.",
+  "2235bbaee4fe7e4d": "Configurar",
+  "4cf91bdd80cd933e": "Al modo de voz le falta una clave.",
+  "d8575865b8df11ea": "Configurar",
+  "13f12e324c9924b2": "Clave de API de OpenRouter",
+  "306821feca68a826": "Ejecuta el modelo que te responde en el modo de voz. El dictado y la lectura en voz alta de esta máquina comparten la clave.",
+  "fd64372b861751da": "Pegar clave de API de OpenRouter"
 }

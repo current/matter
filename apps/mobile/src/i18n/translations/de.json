@@ -19675,5 +19675,6 @@
   "91d32b11bf145cf1": "Für diesen Agenten nicht verfügbar",
   "13523a9282cd9ed6": "orchestrieren",
   "20ffac5fe7e8c896": "Orchestrate",
-  "fd3eae570e86a997": "Fügt Orchestrate zum +-Menü eines Chats hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Chats, die bereits orchestrieren, laufen weiter, wenn dies aus ist."
+  "fd3eae570e86a997": "Fügt Orchestrate zum +-Menü eines Chats hinzu. Der Agent plant dann, gibt die Arbeit an Subagenten weiter und meldet sich bei dir mit Entscheidungen. Chats, die bereits orchestrieren, laufen weiter, wenn dies aus ist.",
+  "95d1fefd952cec4a": "Der Sprachmodus benötigt drei Schlüssel: ElevenLabs, Deepgram und OpenRouter. Füge sie in Matter auf deinem Computer unter Einstellungen, Sprache hinzu. Das dauert etwa 5 Minuten. Die Schaltfläche erscheint nach der Einrichtung hier."
 }

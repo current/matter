@@ -30637,5 +30637,16 @@
   "b338e289c884d4af": "Av",
   "fe60c53f4648c9c4": "Ljus som stiger i meddelandefältet med din röst när du dikterar. Av visar i stället den lilla vågformen ovanför.",
   "6cdef3b4c73db1ce": "Återställ dikteringsglöden till standard",
-  "20195442b4e5b9fe": "Dikteringsglöd"
+  "20195442b4e5b9fe": "Dikteringsglöd",
+  "c29443cf02d905d6": "Skaffa en nyckel",
+  "0805e6fab52a8d1a": "API-nyckeln för OpenRouter sparades.",
+  "859478d8890b142d": "API-nyckeln för OpenRouter togs bort.",
+  "ce77f51a08b02324": "Det gick inte att spara API-nyckeln för OpenRouter.",
+  "6948e839a1186f23": "Kräver tre nycklar: ElevenLabs, Deepgram och OpenRouter. Tar ungefär 5 minuter. Knappen visas i dina chattar efter konfigurationen.",
+  "2235bbaee4fe7e4d": "Konfigurera",
+  "4cf91bdd80cd933e": "Röstläget saknar en nyckel.",
+  "d8575865b8df11ea": "Konfigurera",
+  "13f12e324c9924b2": "API-nyckel för OpenRouter",
+  "306821feca68a826": "Kör modellen som svarar dig i röstläget. Diktering och uppläsning på den här datorn använder samma nyckel.",
+  "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter"
 }

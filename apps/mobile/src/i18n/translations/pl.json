@@ -20714,5 +20714,6 @@
   "91d32b11bf145cf1": "Niedostępne dla tego agenta",
   "13523a9282cd9ed6": "orkiestracja",
   "20ffac5fe7e8c896": "Orchestrate",
-  "fd3eae570e86a997": "Dodaje Orchestrate do menu + czatu. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Czaty, które już go używają, działają dalej po wyłączeniu."
+  "fd3eae570e86a997": "Dodaje Orchestrate do menu + czatu. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Czaty, które już go używają, działają dalej po wyłączeniu.",
+  "95d1fefd952cec4a": "Tryb głosowy wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Dodaj je w Matter na komputerze, w Ustawieniach, w sekcji Głos. Zajmuje to około 5 minut. Po konfiguracji przycisk pojawi się tutaj."
 }

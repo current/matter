@@ -30992,5 +30992,16 @@
   "b338e289c884d4af": "Désactivée",
   "fe60c53f4648c9c4": "Une lumière qui monte dans le champ de saisie avec votre voix pendant la dictée. Désactivée affiche à la place la petite forme d’onde au-dessus.",
   "6cdef3b4c73db1ce": "Rétablir la lueur de dictée par défaut",
-  "20195442b4e5b9fe": "Lueur de dictée"
+  "20195442b4e5b9fe": "Lueur de dictée",
+  "c29443cf02d905d6": "Obtenir une clé",
+  "0805e6fab52a8d1a": "Clé API OpenRouter enregistrée.",
+  "859478d8890b142d": "Clé API OpenRouter supprimée.",
+  "ce77f51a08b02324": "Impossible d’enregistrer la clé API OpenRouter.",
+  "6948e839a1186f23": "Nécessite trois clés : ElevenLabs, Deepgram et OpenRouter. Prend environ 5 minutes. Le bouton apparaît dans vos discussions après la configuration.",
+  "2235bbaee4fe7e4d": "Configurer",
+  "4cf91bdd80cd933e": "Il manque une clé au mode vocal.",
+  "d8575865b8df11ea": "Configurer",
+  "13f12e324c9924b2": "Clé API OpenRouter",
+  "306821feca68a826": "Fait fonctionner le modèle qui vous répond en mode vocal. La dictée et la lecture à voix haute sur cette machine utilisent la même clé.",
+  "fd64372b861751da": "Coller la clé API OpenRouter"
 }

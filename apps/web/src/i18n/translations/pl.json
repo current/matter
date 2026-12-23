@@ -32614,5 +32614,16 @@
   "b338e289c884d4af": "Wyłączona",
   "fe60c53f4648c9c4": "Światło, które podczas dyktowania unosi się w polu wiadomości wraz z głosem. Po wyłączeniu nad polem widać mały wykres fali.",
   "6cdef3b4c73db1ce": "Przywróć domyślną poświatę dyktowania",
-  "20195442b4e5b9fe": "Poświata dyktowania"
+  "20195442b4e5b9fe": "Poświata dyktowania",
+  "c29443cf02d905d6": "Pobierz klucz",
+  "0805e6fab52a8d1a": "Zapisano klucz API OpenRouter.",
+  "859478d8890b142d": "Usunięto klucz API OpenRouter.",
+  "ce77f51a08b02324": "Nie udało się zapisać klucza API OpenRouter.",
+  "6948e839a1186f23": "Wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Zajmuje około 5 minut. Po konfiguracji przycisk pojawi się w Twoich czatach.",
+  "2235bbaee4fe7e4d": "Skonfiguruj",
+  "4cf91bdd80cd933e": "Trybowi głosowemu brakuje klucza.",
+  "d8575865b8df11ea": "Skonfiguruj",
+  "13f12e324c9924b2": "Klucz API OpenRouter",
+  "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
+  "fd64372b861751da": "Wklej klucz API OpenRouter"
 }

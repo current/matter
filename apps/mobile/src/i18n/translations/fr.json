@@ -19667,5 +19667,6 @@
   "91d32b11bf145cf1": "Non disponible pour cet agent",
   "13523a9282cd9ed6": "orchestrer",
   "20ffac5fe7e8c896": "Orchestrate",
-  "fd3eae570e86a997": "Ajoute Orchestrate au menu + d’un chat. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les chats qui orchestrent déjà continuent quand cette option est désactivée."
+  "fd3eae570e86a997": "Ajoute Orchestrate au menu + d’un chat. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les chats qui orchestrent déjà continuent quand cette option est désactivée.",
+  "95d1fefd952cec4a": "Le mode vocal nécessite trois clés : ElevenLabs, Deepgram et OpenRouter. Ajoutez-les dans Matter sur votre ordinateur, sous Réglages, Voix. Cela prend environ 5 minutes. Le bouton apparaît ici après la configuration."
 }
