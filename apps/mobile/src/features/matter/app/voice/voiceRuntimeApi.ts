@@ -1,6 +1,10 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import {
+  VOICE_TRANSCRIPT_PATH,
+  type VoiceTranscriptMessage,
+} from "@t3tools/client-runtime/matter/voice-transcript";
+import {
   MATTER_VOICE_CONFIG_PATH,
   MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
@@ -19,7 +23,6 @@ import { appAtomRegistry } from "../../../../state/atom-registry";
 
 const RUNTIME_PATH = "/api/mattr/voice-assistant/runtime";
 const MEDIA_TICKET_PATH = "/api/auth/websocket-ticket/media";
-const TRANSCRIPT_PATH = "/api/mattr/voice-assistant/thread-transcript";
 const TIMEOUT_MS = 15_000;
 
 class VoiceRuntimeRequestError extends Schema.TaggedError<VoiceRuntimeRequestError>()(
@@ -123,14 +126,6 @@ export function voiceRuntimeSocketUrl(prepared: PreparedConnection, signal?: Abo
   );
 }
 
-export interface VoiceTranscriptMessage {
-  readonly id: string;
-  readonly role: "user" | "assistant";
-  readonly text: string;
-  readonly at: string;
-  readonly cut?: true;
-}
-
 /** Keeps a voice turn with its chat on the server, so every device's timeline shows it. */
 export function saveVoiceTranscript(
   prepared: PreparedConnection,
@@ -139,9 +134,23 @@ export function saveVoiceTranscript(
 ) {
   return request(prepared, {
     method: "POST",
-    path: TRANSCRIPT_PATH,
+    path: VOICE_TRANSCRIPT_PATH,
     body: JSON.stringify({ threadId, message }),
     read: async () => undefined,
+  });
+}
+
+/** The voice turns said in a chat, on this device or any other. */
+export function readVoiceTranscript(prepared: PreparedConnection, threadId: string) {
+  return request(prepared, {
+    method: "GET",
+    path: `${VOICE_TRANSCRIPT_PATH}?threadId=${encodeURIComponent(threadId)}`,
+    read: async (response) => {
+      const body = (await response.json()) as {
+        readonly messages?: ReadonlyArray<VoiceTranscriptMessage>;
+      };
+      return body.messages ?? [];
+    },
   });
 }
 

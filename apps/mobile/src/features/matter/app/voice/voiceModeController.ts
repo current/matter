@@ -20,6 +20,7 @@ import {
   type VoiceRuntimeState,
   type VoiceRuntimeTurn,
 } from "@t3tools/client-runtime/matter/voice-runtime";
+import type { VoiceTranscriptMessage } from "@t3tools/client-runtime/matter/voice-transcript";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 import {
@@ -103,14 +104,6 @@ export interface VoiceApprovalChatTarget {
   readonly requestId?: string | null;
 }
 
-export interface VoiceTranscriptSaveMessage {
-  readonly id: string;
-  readonly role: "user" | "assistant";
-  readonly text: string;
-  readonly at: string;
-  readonly cut?: true;
-}
-
 export interface VoiceModeControllerDeps<TConn extends { readonly environmentId: string }> {
   readonly native: VoiceRuntimeNativeModule | null;
   readonly pickConnection: (preferredEnvironmentId: string | null) => TConn | null;
@@ -118,8 +111,10 @@ export interface VoiceModeControllerDeps<TConn extends { readonly environmentId:
   readonly saveTranscript: (
     prepared: TConn,
     threadId: string,
-    message: VoiceTranscriptSaveMessage,
+    message: VoiceTranscriptMessage,
   ) => Promise<void>;
+  /** A cut reply as the chat shows it: only what had been said. */
+  readonly saidText?: (threadId: string, messageId: string) => string | null;
   readonly currentOrbStyle: () => string;
   readonly playHaptic: (haptic: VoiceHaptic) => void;
   readonly linkToPath: (href: string) => void;
@@ -195,7 +190,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
   interface DirtyTurn {
     readonly scope: VoiceModeScope;
     readonly threadId: string;
-    message: VoiceTranscriptSaveMessage;
+    message: VoiceTranscriptMessage;
     timer: ReturnType<typeof setTimeout> | null;
     sending: boolean;
     retry: boolean;
@@ -480,9 +475,14 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     }
   }
 
-  function transcriptMessage(turn: VoiceRuntimeTurn): VoiceTranscriptSaveMessage {
+  /** The id a turn's message is saved and shown under. */
+  function transcriptId(turn: VoiceRuntimeTurn): string {
+    return `voice-ios-${sessionId}-${turn.id}`;
+  }
+
+  function transcriptMessage(turn: VoiceRuntimeTurn): VoiceTranscriptMessage {
     return {
-      id: `voice-ios-${sessionId}-${turn.id}`,
+      id: transcriptId(turn),
       role: turn.role,
       text: turn.text,
       at: new Date(turn.at).toISOString(),
@@ -500,9 +500,14 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     const prepared = voiceConnectionForScope(entry.scope, deps.pickConnection);
     if (!prepared) return;
     const message = entry.message;
+    const said = message.cut ? deps.saidText?.(entry.threadId, message.id) : null;
     entry.sending = true;
     try {
-      await deps.saveTranscript(prepared, entry.threadId, message);
+      await deps.saveTranscript(
+        prepared,
+        entry.threadId,
+        said ? { ...message, text: said } : message,
+      );
       if (message === entry.message) dirtyTurns.delete(message.id);
     } catch {
       // Keep this revision for the next ready event or End.
@@ -517,7 +522,8 @@ export function createVoiceModeController<TConn extends { readonly environmentId
 
   function scheduleTranscriptSaves(previous: readonly VoiceRuntimeTurn[]) {
     const scope = snapshot.scope;
-    if (!scope?.threadId) return;
+    // What is said to a bot is sent to it, so its chat holds the real messages already.
+    if (!scope?.threadId || scope.expectedBotId) return;
     for (const turn of snapshot.runtime.turns.slice(-3)) {
       if (previous.includes(turn) || !turn.text.trim()) continue;
       const message = transcriptMessage(turn);
@@ -736,6 +742,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     openVoiceApprovalChat,
     subscribe,
     getSnapshot,
+    transcriptId,
     onRuntimeEvent,
   };
 }

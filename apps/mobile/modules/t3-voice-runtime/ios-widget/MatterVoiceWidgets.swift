@@ -172,11 +172,15 @@ private struct VoiceCompactTrailing: View {
   let startedAt: Date
 
   var body: some View {
+    // A system timer takes all the width it is offered. The Duo's pill is 37pt wide, and a wider
+    // column there also pulls the glyph above it off centre.
     VoiceElapsed(startedAt: startedAt)
-      .font(.caption.weight(.semibold))
+      .font(.system(size: 11, weight: .semibold))
       .foregroundStyle(VoicePalette.quiet(state) ? Color.secondary : VoicePalette.accent)
-      .minimumScaleFactor(0.7)
-      .frame(maxWidth: 44)
+      .multilineTextAlignment(.center)
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      .frame(width: 29)
   }
 }
 

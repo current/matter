@@ -172,6 +172,8 @@ import {
   ShellChromeContext,
   ShellSideInsetsContext,
 } from "../navigation/shellChrome";
+import { withVoiceEntries } from "../voice/voiceChatEntries";
+import { useVoiceChatEntries } from "../voice/voiceTranscriptStore";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
@@ -374,7 +376,7 @@ export function ChatTranscript({
   // server) reads none of the thread's detail atoms: an early subscribe would hit 404, flash
   // "deleted", and sleep in retry backoff while the host creates the thread.
   const { failedCreation, detailRef } = useChatCreationDetail(source === null ? thread : null);
-  const entries = useAtomValue(
+  const threadEntries = useAtomValue(
     source?.entries ??
       (detailRef === null
         ? NO_ENTRIES_ATOM
@@ -399,6 +401,10 @@ export function ChatTranscript({
       ? environmentThreadDetails.historyAtom(detailRef)
       : NO_HISTORY_ATOM,
   );
+  // A bot is sent what you say to it, so its chat already holds the real messages.
+  const botChat = useBotChat();
+  const voiceEntries = useVoiceChatEntries(source === null && botChat === null ? thread : null);
+  const entries = withVoiceEntries(threadEntries, voiceEntries, history.hasMoreHistory);
   const shell = useQuietThreadShell(thread);
   const working = source?.working ?? threadRuntimeIsActive(shell?.runtime ?? null);
   const outbox = useThreadOutboxMessages()[threadKey] ?? NO_OUTBOX;
@@ -432,7 +438,6 @@ export function ChatTranscript({
     ...outbox.map((message) => pendingMessage(message, false, waits(message))),
   ];
   const { zen } = useMatterNavigationMode();
-  const botChat = useBotChat();
   const hideWorkSetting = useHideWorkSetting().value || zen;
   // Every bot conversation hides its work; a reply's menu shows its tool calls.
   const hideWork = botChat !== null || hideWorkSetting;

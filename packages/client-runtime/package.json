@@ -245,6 +245,10 @@
       "types": "./src/matter/voiceRuntime.ts",
       "default": "./src/matter/voiceRuntime.ts"
     },
+    "./matter/voice-transcript": {
+      "types": "./src/matter/voiceTranscript.ts",
+      "default": "./src/matter/voiceTranscript.ts"
+    },
     "./matter/whisper": {
       "types": "./src/matter/whisper.ts",
       "default": "./src/matter/whisper.ts"

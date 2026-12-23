@@ -66,6 +66,7 @@ import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
 import { LiveCallLane } from "../phone/LiveCallLane";
 import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
+import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useChatGround } from "./chatColors";
 import { useBotChat } from "./bot/BotChatContext";
@@ -220,6 +221,7 @@ export function ChatComposerDock(props: {
   }));
   // The deck's bar holds the jump button while the keyboard is down.
   const keyboardShown = useKeyboardState((state) => state.isVisible);
+  const voiceHere = useVoiceModeInChat(thread.environmentId, thread.threadId);
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
@@ -265,9 +267,14 @@ export function ChatComposerDock(props: {
   };
 
   const workRoom = stage !== null && !composerHidden;
+  const pill = !replyActive && (pad === 0 || keyboardShown) ? props.pill : null;
+  // Voice Mode's stage holds the jump button while it runs here, clear of the orb.
+  const voiceJump = voiceHere && !composerHidden && !workRoom && pad === 0;
+  // Over a chat scrolled up the stage is a bar, and the messages above it take their own touches.
+  const passes = voiceJump ? "box-none" : "auto";
   const jump = (
     <JumpToLatestButton
-      pill={!replyActive && (pad === 0 || keyboardShown) ? props.pill : null}
+      pill={voiceJump ? null : pill}
       onPress={props.onJumpToLatest}
       compact={stage !== null}
       style={workRoom ? undefined : styles.jump}
@@ -297,7 +304,11 @@ export function ChatComposerDock(props: {
     >
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame, padStyle]}>
         <ChatFocusedReplyStage threadKey={threadKey} style={[composerColumn, styles.centred]} />
-        <View onLayout={measureOverlay} style={[styles.overlay, pad > 0 ? styles.grow : null]}>
+        <View
+          pointerEvents={passes}
+          onLayout={measureOverlay}
+          style={[styles.overlay, pad > 0 ? styles.grow : null]}
+        >
           {workRoom ? null : jump}
           <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
             <ThreadHandoffCard thread={shell} />
@@ -394,6 +405,7 @@ export function ChatComposerDock(props: {
             </View>
           ) : null}
           <View
+            pointerEvents={passes}
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
               if (!composerHidden && !subagent && pad === 0 && !bot?.direct)
@@ -401,7 +413,10 @@ export function ChatComposerDock(props: {
             }}
           >
             {workRoom ? <StageComposerFade /> : <KeyboardGapFade progress={keyboard.progress} />}
-            <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
+            <View
+              pointerEvents={passes}
+              style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}
+            >
               {subagent ? (
                 <SubagentBar thread={thread} shell={shell} providers={serverConfig?.providers} />
               ) : (
@@ -412,6 +427,7 @@ export function ChatComposerDock(props: {
                   readOnly={!canOperateThread}
                   hidden={composerHidden}
                   grow={pad > 0}
+                  jump={voiceJump ? { pill, onPress: props.onJumpToLatest } : undefined}
                 />
               )}
             </View>

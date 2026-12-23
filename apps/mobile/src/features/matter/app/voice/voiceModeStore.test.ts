@@ -4,6 +4,7 @@ import {
   type VoiceRuntimeEvent,
   type VoiceRuntimeWorkItem,
 } from "@t3tools/client-runtime/matter/voice-runtime";
+import type { VoiceTranscriptMessage } from "@t3tools/client-runtime/matter/voice-transcript";
 import { EnvironmentId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -18,7 +19,6 @@ import {
   buildVoiceApprovalChatHref,
   createVoiceModeController,
   type VoiceRuntimeNativeModule,
-  type VoiceTranscriptSaveMessage,
 } from "./voiceModeController";
 
 const ENV = EnvironmentId.make("env-mac");
@@ -93,7 +93,7 @@ function makeHarness() {
     async (
       _host: { environmentId: string },
       _thread: string,
-      _message: VoiceTranscriptSaveMessage,
+      _message: VoiceTranscriptMessage,
     ) => {},
   );
   const activityLabel = vi.fn(({ phase }: { phase: string }): string | Promise<string> => phase);

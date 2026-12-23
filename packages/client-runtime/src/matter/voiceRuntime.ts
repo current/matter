@@ -464,11 +464,20 @@ export function muteVoiceRuntime(state: VoiceRuntimeState, muted: boolean): Voic
   return muted ? { ...state, muted, liveTranscript: "", audioGapMs: 0 } : { ...state, muted };
 }
 
+/** Marks the reply being spoken as cut off where the voice stopped. */
+function withReplyCut(state: VoiceRuntimeState): VoiceRuntimeState["turns"] {
+  const id = state.replyTurnId;
+  return id === null
+    ? state.turns
+    : state.turns.map((turn) => (turn.id === id ? { ...turn, cut: true as const } : turn));
+}
+
 /** Stops local spoken output state without cancelling background work or ending the call. */
 export function stopVoiceSpeechState(state: VoiceRuntimeState): VoiceRuntimeState {
   if (!state.open) return state;
   return {
     ...state,
+    turns: state.status === "speaking" ? withReplyCut(state) : state.turns,
     status: state.status === "speaking" ? "listening" : state.status,
     interrupted: false,
   };
@@ -698,17 +707,8 @@ export function reduceVoiceRuntime(
         turns: state.turns.map((turn) => (turn.id === id ? { ...turn, text: event.text } : turn)),
       };
     }
-    case "interrupted": {
-      const id = state.replyTurnId;
-      return {
-        ...state,
-        interrupted: true,
-        turns:
-          id === null
-            ? state.turns
-            : state.turns.map((turn) => (turn.id === id ? { ...turn, cut: true as const } : turn)),
-      };
-    }
+    case "interrupted":
+      return { ...state, interrupted: true, turns: withReplyCut(state) };
     case "mic-permission":
       return event.permission === "granted"
         ? { ...state, micBlocked: false }

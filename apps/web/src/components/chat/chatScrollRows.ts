@@ -1,4 +1,4 @@
-import { VOICE_LIVE_ID } from "../../island/voiceThreadTranscript";
+import { VOICE_LIVE_ID } from "@t3tools/client-runtime/matter/voice-transcript";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type { ChatScrollRow } from "./chatScrollView";
 
