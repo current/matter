@@ -65,6 +65,8 @@ const bot = {
 } as unknown as MatterBot;
 
 const harness = (options: {
+  bot?: () => MatterBot;
+  inbox?: string;
   routine?: boolean;
   offline?: () => boolean;
   post?: () => Effect.Effect<unknown, MatterBotSlackError>;
@@ -84,7 +86,7 @@ const harness = (options: {
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.mock(Bots.MatterBotService)({
-          get: () => Effect.succeed(bot),
+          get: () => Effect.sync(() => options.bot?.() ?? bot),
           botForThread: () => Effect.succeed(bot),
           forgetMemoryLine: (_, item) =>
             Effect.sync(() => {
@@ -127,7 +129,8 @@ const harness = (options: {
             ),
         }),
         Layer.mock(Email.MatterBotEmailService)({
-          status: () => Effect.succeed({ inbox: { address: "teal@agentmail.to" } } as never),
+          status: () =>
+            Effect.succeed({ inbox: { address: options.inbox ?? "teal@agentmail.to" } } as never),
           createPreparedDraft: (_, fields) =>
             Effect.sync(() => {
               posts.push(`email to ${[...(fields.to ?? []), ...(fields.bcc ?? [])].join(", ")}`);
@@ -1482,3 +1485,39 @@ it.effect("a send or an add cut off by its client reads as unsure, never as stil
     );
   }).pipe(Effect.provide(h.layer));
 });
+
+it.effect("saves no email draft for a paused bot, a revoked grant or a changed inbox", () =>
+  Effect.gen(function* () {
+    for (const [current, inbox] of [
+      [{ ...bot, enabled: false }, undefined],
+      [{ ...bot, grants: { ...bot.grants, email: false } }, undefined],
+      [bot, "other@agentmail.to"],
+    ] as const) {
+      const h = harness({ bot: () => current, ...(inbox ? { inbox } : {}) });
+      yield* Effect.gen(function* () {
+        const cards = yield* Cards.MatterBotCardService;
+        const card = yield* cards.create({
+          bot,
+          threadId,
+          title: null,
+          content: {
+            kind: "email_draft",
+            payload: {
+              from: { kind: "agentmail", address: "teal@agentmail.to" },
+              to: ["ada@example.org"],
+              cc: [],
+              subject: "Hi",
+              text: "Body",
+            },
+          },
+        });
+        const tried = yield* Effect.result(
+          cards.act(botId, card.id, request("save_draft", 1), "viewer"),
+        );
+        expect(tried._tag).toBe("Failure");
+        expect.soft(h.posts).toEqual([]);
+        expect.soft((yield* cards.get(botId, card.id)).state).toBe("open");
+      }).pipe(Effect.provide(h.layer));
+    }
+  }),
+);
