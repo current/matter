@@ -1985,8 +1985,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
               groupedEntries={row.groupedEntries}
               isExpandedToolGroup={row.isExpandedToolGroup}
               headerThoughtId={row.headerThoughtId}
-              displayLabel={row.failedStep ? undefined : row.displayLabel}
-              failedStep={row.failedStep}
+              displayLabel={row.displayLabel}
             />
           ) : null}
           {row.kind === "work-live" ? <LiveWorkEntryTimelineRow row={row} /> : null}

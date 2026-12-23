@@ -102,7 +102,6 @@ import {
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
 import { isHostPath } from "@t3tools/shared/path";
-import { deriveFailedSteps, type FailedSteps } from "@t3tools/client-runtime/matter/failed-steps";
 import { MATTER_SUBAGENT_ROWS } from "./matterSubagentRowsMode.matter";
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
@@ -585,34 +584,13 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly openFoldId?: string | undefined;
   /** Matter: a fold row with no other status row beside it. */
   readonly alone?: boolean | undefined;
-  /** Matter: the failed steps this row stands for or holds. */
-  readonly failures?: RowFailures | undefined;
-  /** Matter: a failed step kept in view while the steps around it are folded. */
-  readonly failedStep?: boolean | undefined;
 };
-
-export interface RowFailures {
-  readonly count: number;
-  /** The ones that stay in view while the row is closed. */
-  readonly shown: ReadonlyArray<WorkLogEntry>;
-}
-
-function rowFailures(
-  { failed, shown }: FailedSteps,
-  entries: ReadonlyArray<WorkLogEntry>,
-): { readonly failures?: RowFailures } {
-  if (failed.size === 0) return {};
-  const count = entries.filter((entry) => failed.has(entry)).length;
-  return count === 0 ? {} : { failures: { count, shown: entries.filter((e) => shown.has(e)) } };
-}
 
 /** Matter: settled status rows drawn as one line (matterStatusRows.matter.ts). */
 export interface StatusLine {
   readonly id: string;
   readonly members: ReadonlyArray<MessagesTimelineRow>;
   readonly expanded: boolean;
-  /** Failed steps drawn under the closed line, so its words leave them out. */
-  readonly shownFailures?: number;
 }
 
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
@@ -623,9 +601,6 @@ export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number |
     case "event":
       return row.subagents?.at(-1)?.item.ordinal ?? row.projectedItem.item.ordinal;
     case "work":
-      // A failed step drawn under its fold is out of its place in history.
-      if (row.failedStep && row.id !== row.groupedEntries[0]?.id) return undefined;
-    // falls through
     case "work-live":
       return row.groupedEntries.findLast((entry) => entry.projectedItem)?.projectedItem?.item
         .ordinal;
@@ -2082,11 +2057,6 @@ export function deriveMessagesTimelineRows(
         availableRevertTurnCounts: input.availableRevertTurnCounts,
       })
     : new Map<MessageId, number>();
-  const failedSteps = deriveFailedSteps(
-    input.timelineEntries.flatMap((entry) =>
-      entry.kind === "work" ? [{ runId: entry.entry.runId ?? null, entry: entry.entry }] : [],
-    ),
-  );
   const nextRows: MessagesTimelineRow[] = [];
   const pendingSecrets: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
@@ -2376,10 +2346,6 @@ export function deriveMessagesTimelineRows(
             groupId,
             expanded: input.expandedWorkGroupIds?.has(groupId) ?? false,
             active: latestToolKeepsActivityLive,
-            ...rowFailures(
-              failedSteps,
-              visibleActiveToolEntries.map((entry) => entry.entry),
-            ),
             ...(latestThoughtEntry ? { thought: latestThoughtEntry.entry } : {}),
           };
         })()
@@ -2556,13 +2522,6 @@ export function deriveMessagesTimelineRows(
         label: turnFold.label,
         agents: agentsByRun.get(turnFold.runId),
         expanded,
-        ...rowFailures(
-          failedSteps,
-          [...turnFold.hiddenEntryIds].flatMap((id) => {
-            const entry = collapsedEntryIds.has(id) ? timelineEntryById.get(id) : undefined;
-            return entry?.kind === "work" ? [entry.entry] : [];
-          }),
-        ),
       });
     }
 
@@ -2760,7 +2719,6 @@ export function deriveMessagesTimelineRows(
             groupId,
             expanded,
             active: true,
-            ...rowFailures(failedSteps, visibleGroupedEntries),
           });
           hasActivityRow = true;
           if (expanded) {
@@ -2785,7 +2743,6 @@ export function deriveMessagesTimelineRows(
             groupedEntries: visibleGroupedEntries,
             isExpandedToolGroup: false,
             ...(displayLabel === undefined ? {} : { displayLabel }),
-            ...rowFailures(failedSteps, visibleGroupedEntries),
           });
         } else {
           const groupId = workGroupId(timelineEntry.id);
@@ -2831,7 +2788,6 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
-            ...rowFailures(failedSteps, visibleGroupedEntries),
           });
           if (expanded) {
             nextRows.push(
@@ -3104,7 +3060,6 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         groupId,
         expanded,
-        ...rowFailures(failedSteps, groupedEntries),
       });
       if (expanded) {
         nextRows.push(expandedWorkGroupRow(groupId, failedGroupAnchor.createdAt, groupedEntries));
@@ -3545,7 +3500,6 @@ function sameStatusLine(a: StatusLine | undefined, b: StatusLine | undefined): b
   return (
     a.id === b.id &&
     a.expanded === b.expanded &&
-    a.shownFailures === b.shownFailures &&
     a.members.length === b.members.length &&
     a.members.every((member, index) => member === b.members[index])
   );
@@ -3560,8 +3514,6 @@ function sameWorkEntries(a: ReadonlyArray<WorkLogEntry>, b: ReadonlyArray<WorkLo
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
   if (a.kind !== b.kind || a.id !== b.id || a.gapClass !== b.gapClass) return false;
   if (a.openFoldId !== b.openFoldId || a.alone !== b.alone) return false;
-  if (a.failedStep !== b.failedStep || a.failures?.count !== b.failures?.count) return false;
-  if (!shallow(a.failures?.shown, b.failures?.shown)) return false;
 
   switch (a.kind) {
     case "status-line":

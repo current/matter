@@ -289,10 +289,6 @@
       "types": "./src/matter/threadMenu.ts",
       "default": "./src/matter/threadMenu.ts"
     },
-    "./matter/failed-steps": {
-      "types": "./src/matter/failedSteps.ts",
-      "default": "./src/matter/failedSteps.ts"
-    },
     "./matter/pairing-error": {
       "types": "./src/matter/pairingError.ts",
       "default": "./src/matter/pairingError.ts"
