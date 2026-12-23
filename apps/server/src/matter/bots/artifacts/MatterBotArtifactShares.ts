@@ -128,16 +128,16 @@ const make = Effect.gen(function* () {
       const tokenHash = yield* hash(token);
       const expiresAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: 7 }));
       const previous = yield* artifacts.activeShare(id);
-      const key = isHosted
+      const claimed = isHosted
         ? yield* publisher.claimHosted(input.slug ?? null, previous?.key ?? null)
         : Publisher.botKey(input.slug, token);
-      yield* Publisher.replace(
+      const { key } = yield* Publisher.replace(
         publisher,
         previous?.key ?? null,
-        key,
+        claimed,
         { ...head, followLatest: true },
         expiresAt,
-        (published) => sql`INSERT INTO matter_bot_artifact_shares(
+        (key, published) => sql`INSERT INTO matter_bot_artifact_shares(
           artifact_id,version,token_hash,expires_at,addon_stamp,follow_latest_hash,slug,slug_hash,publish_key
         )
         VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${tokenHash},${ownSlug ?? null},${ownSlug ? tokenHash : null},${published ? key : null})

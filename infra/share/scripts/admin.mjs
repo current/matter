@@ -1,13 +1,13 @@
 // The service owner's commands. The token is read from the environment, so it never lands in a shell history.
 const usage = `Usage: MATTER_SHARE_ADMIN_TOKEN=... pnpm --filter @t3tools/share admin <command>
 
-  reports                     what people reported, newest first
+  reports                     the pages people reported, the last reported first
   clear-reports <page>        drop a page's reports once they are dealt with
   page <page>                 who shared a page and when it ends
   disable-page <page>         turn a page off now (enable-page turns it on again)
   account <account>           what an account shares
   disable-account <account>   turn off all its pages and refuse new ones (enable-account undoes it)
-  delete-account <account>    delete everything an account shared, for good
+  delete-account <account>    delete everything an account shared, for good (one that is off stays off)
 
 <page> is the page's address or its ID.`;
 

@@ -41,7 +41,7 @@ A build of Matter without Matter accounts has no share.matter.pm. Links then ope
 
 ### See what is shared
 
-**Shared now**, in the same place, lists every link from this machine, and the ones your account made on share.matter.pm from other machines. **Stop sharing** ends one, and **Stop all** ends them all.
+**Shared now**, in the same place, lists every link from this machine, and the ones your account made on share.matter.pm from other machines. A device sees the ones from other machines only if it may manage access. **Stop sharing** ends one, and **Stop all** ends every link in the list. An address that ended never works again.
 
 ### Use your own domain
 

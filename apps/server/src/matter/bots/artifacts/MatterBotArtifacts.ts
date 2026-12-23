@@ -343,11 +343,18 @@ const make = Effect.gen(function* () {
       if (stamp !== share.stamp) return false;
     }
     if (share.key) {
-      yield* publisher.publish({
+      const isUp = yield* Publisher.republish(publisher, {
         keys: [share.key],
         revision: { ...artifact, followLatest: true },
         expiresAt: share.expiresAt,
       });
+      if (!isUp) {
+        yield* sql`DELETE FROM matter_bot_artifact_shares
+          WHERE artifact_id=${artifact.id} AND token_hash=${share.tokenHash}`.pipe(
+          Effect.mapError(storage),
+        );
+        return false;
+      }
     }
     yield* sql`UPDATE matter_bot_artifact_shares SET version=${artifact.version},follow_latest_hash=token_hash
       WHERE artifact_id=${artifact.id} AND token_hash=${share.tokenHash}`.pipe(

@@ -1,4 +1,4 @@
-import { renderReaderPage, type ArtifactRevision } from "@t3tools/shared/matterArtifactReader";
+import type { ArtifactRevision } from "@t3tools/shared/matterArtifactReader";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FileSystem from "effect/FileSystem";
 import { identity } from "effect/Function";
@@ -11,6 +11,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../../config.ts";
 import { MatterBotError } from "../bots/MatterBotStore.ts";
 import * as HostedPages from "./HostedPages.ts";
+import { renderReaderPage } from "./readerPage.ts";
 import { makeShareOrigin } from "./shareUrls.ts";
 
 type Snapshot = {
@@ -151,20 +152,44 @@ export const optional = Effect.map(
 export const replace = Effect.fn("ArtifactSharePublisher.replace")(function* <A, E, R>(
   publisher: ArtifactSharePublisher["Service"],
   previous: string | null,
-  key: string,
+  claimed: string,
   revision: ArtifactRevision,
   expiresAt: string | null,
-  commit: (published: boolean) => Effect.Effect<A, E, R>,
+  commit: (key: string, published: boolean) => Effect.Effect<A, E, R>,
 ) {
-  const published = yield* publisher.publish({ keys: [key], revision, expiresAt });
+  const put = (key: string) =>
+    Effect.map(publisher.publish({ keys: [key], revision, expiresAt }), (published) => ({
+      key,
+      published,
+    }));
+  const { key, published } = yield* put(claimed).pipe(
+    // The address was ended from another computer and is spent, so the link moves to a new one.
+    Effect.catchIf(
+      ({ reason }) => reason === "share_ended",
+      () => {
+        const name = HostedPages.decodeHostedKey(claimed)?.name ?? null;
+        return Effect.flatMap(publisher.claimHosted(name, null), put);
+      },
+    ),
+  );
   const cleanup = (obsolete: string) =>
     publisher
       .unpublish([obsolete])
       .pipe(Effect.catch(() => Effect.logWarning("Failed to remove an obsolete artifact share")));
-  const result = yield* commit(published).pipe(
+  const result = yield* commit(key, published).pipe(
     Effect.onError(() => (published && previous !== key ? cleanup(key) : Effect.void)),
   );
   if (previous && previous !== key && (published || HostedPages.isHostedKey(previous)))
     yield* cleanup(previous);
-  return result;
+  return { key, result };
 });
+
+/** Uploads an edit. False when the page was ended from elsewhere, so there is no link any more. */
+export const republish = (publisher: ArtifactSharePublisher["Service"], snapshot: Snapshot) =>
+  publisher.publish(snapshot).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      ({ reason }) => reason === "share_ended",
+      () => Effect.succeed(false),
+    ),
+  );

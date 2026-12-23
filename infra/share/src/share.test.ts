@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
+import { prepareReaderPage } from "@t3tools/shared/matterArtifactReader";
+import type { ReaderView } from "@t3tools/shared/matterArtifactReaderPage";
+import { encodeHostedPage } from "@t3tools/shared/matterHostedPage";
 import { SHARE_PAGE_KEY_HEADER, SHARE_PROOF_HEADER } from "@t3tools/shared/matterShareHost";
-import { pageKey, type ShareService, startShareService } from "../testkit/shareService.ts";
+import {
+  pageKey,
+  type ShareService,
+  startShareService,
+  uploadOf,
+} from "../testkit/shareService.ts";
 import { LIMITS } from "./env.ts";
 
 let service: ShareService;
@@ -88,10 +96,16 @@ it("stops serving a page once it is ended or its time is up, and says no more th
   expect((await service.open(`/report-${live}`)).status).toBe(200);
   await vi.waitFor(async () => expect(await listed(computer)).toEqual([live]), 5_000);
 
-  // A publish that was still on its way when the page ended does not bring it back.
-  for (const id of [ended, keyed])
-    expect((await computer.publish(id, { version: 5 })).status).toBe(410);
+  // Neither its own account, with an edit made since, nor anyone else who had the link.
+  const other = service.computer("had-the-link");
+  const refuseAll = async () => {
+    for (const id of [ended, keyed, timed])
+      for (const from of [computer, other])
+        expect((await from.publish(id, { version: 5 })).status).toBe(410);
+  };
+  await refuseAll();
   await service.restart();
+  await refuseAll();
   expect((await service.open(`/${ended}`)).status).toBe(404);
   expect((await service.open(`/${live}`)).status).toBe(200);
 });
@@ -122,18 +136,9 @@ it("renders what it is sent under its own rules, whatever the page tries", async
   } as const;
   for (const [kind, content] of Object.entries(pages)) {
     const id = service.newId();
-    const sent = JSON.stringify({
-      kind,
-      content,
-      title: `</title><script>alert("${kind}")</script>`,
-      version: 1,
-      name: null,
-      expiresAt: null,
-      key: pageKey(),
-      html: "<script>alert(1)</script>",
-      csp: "default-src *",
-    });
-    expect((await computer.send("PUT", `/v1/pages/${id}`, sent)).status).toBe(200);
+    const title = `</title><script>alert("${kind}")</script>`;
+    const page = { kind: kind as keyof typeof pages, content, title };
+    expect((await computer.publish(id, page)).status).toBe(200);
     const response = await service.open(`/${id}`);
     const policy = Object.fromEntries(
       response.headers
@@ -175,25 +180,75 @@ it("renders what it is sent under its own rules, whatever the page tries", async
   }
 });
 
+it("takes nothing that could leave the place it is put in", async () => {
+  const computer = service.computer("forger");
+  const honest = {
+    kind: "html" as const,
+    title: "Report",
+    content: `<style>p{color:red}</style><p title="1 < 2">Hello</p><img alt="1 <b 2" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+    version: 1,
+    followLatest: true,
+  };
+  const meta = { name: null, expiresAt: null, key: pageKey() };
+  const send = async (parts: ReturnType<typeof prepareReaderPage>) =>
+    (await computer.send("PUT", `/v1/pages/${service.newId()}`, encodeHostedPage(parts, meta)))
+      .status;
+  const page = prepareReaderPage(honest);
+  const frame = page.view as Extract<ReaderView<string>, { type: "frame" }>;
+  expect(frame.type).toBe("frame");
+  expect(await send(page)).toBe(200);
+
+  const doc = (body: string) => ({ ...page, view: { type: "doc" as const, body } });
+  const framed = (change: Partial<typeof frame>) => ({ ...page, view: { ...frame, ...change } });
+  // Written over a sent page's bytes, since encoding one makes its markup safe.
+  const sendMarkup = async (markup: string) => {
+    const blank = "x".repeat(markup.length);
+    const sent = new TextDecoder().decode(encodeHostedPage(framed({ markup: blank }), meta));
+    const body = sent.replace(blank, markup);
+    return (await computer.send("PUT", `/v1/pages/${service.newId()}`, body)).status;
+  };
+  const remote = "https://evil.example.test";
+  const forged = [
+    doc("<script>alert(1)</script>"),
+    doc(`<p onclick="alert(1)">x</p>`),
+    doc(`<a href="${remote}">x</a>`),
+    doc(`<meta http-equiv="refresh" content="0;url=${remote}">`),
+    doc("<!-- "),
+    doc("</main><p>x</p>"),
+    framed({ css: "&lt;/style&gt;" }),
+    framed({ styleHash: "'unsafe-inline' https:" }),
+    framed({ styleHash: null }),
+    framed({ scripts: ["toString" as "page"] }),
+    { ...page, view: { type: "source" as const, source: "<script>" } },
+    { ...page, view: { type: "ui" as const, source: "x", spec: "</script><script>" } },
+    { ...page, data: `"><script>` },
+  ];
+  expect(await Promise.all(forged.map(send))).toEqual(forged.map(() => 400));
+  const markups = [
+    `"></iframe><script>alert(1)</script>`,
+    `&lt;link rel=preconnect href=${remote}&gt;`,
+    "&lt;meta http-equiv=refresh content=0&gt;",
+    "&lt;script&gt;alert(1)&lt;/script&gt;",
+    "&lt;p&gt;&lt;!-- &lt;/p&gt;",
+    "&#60;script&#62;",
+  ];
+  expect(await sendMarkup("&lt;p&gt;Hello&lt;/p&gt;")).toBe(200);
+  expect(await Promise.all(markups.map(sendMarkup))).toEqual(markups.map(() => 400));
+  for (const body of ["", "{}\n", `${JSON.stringify({ parts: [4] })}\nabc`, "null\n"])
+    expect((await computer.send("PUT", `/v1/pages/${service.newId()}`, body)).status).toBe(400);
+});
+
 it("refuses a publish that isn't signed for exactly this request, or was used before", async () => {
   const computer = service.computer("signing");
   const id = service.newId();
   const path = `/v1/pages/${id}`;
-  const good = JSON.stringify({
-    kind: "doc",
-    title: "Report",
-    content: "Signed",
-    version: 1,
-    name: null,
-    expiresAt: null,
-    key: pageKey(),
-  });
+  const good = uploadOf({ content: "Signed" });
   const past = Math.floor(service.fromNow(-3_600_000).getTime() / 1000);
   const stranger = service.computer("someone-else");
   const attempts: RequestInit[] = [
     { method: "PUT", body: good },
     { method: "PUT", body: good, headers: { authorization: `Bearer ${await computer.token()}` } },
-    { ...(await computer.signed("PUT", path, good)), body: good.replace("Signed", "Forged") },
+    { ...(await computer.signed("PUT", path, good)), body: uploadOf({ content: "Forged" }) },
     await computer.signed("PUT", `/v1/pages/${service.newId()}`, good),
     await computer.signed("PUT", path, good, { proof: { htm: "DELETE" } }),
     await computer.signed("PUT", path, good, { proof: { aud: "https://other.example.test" } }),
@@ -240,34 +295,124 @@ it("keeps the newest version and takes the same one twice", async () => {
 
 it("holds an account to its limits when everything arrives at once", async () => {
   const many = service.computer("many");
-  const sent = LIMITS.requestsPerMinute + 10;
+  const token = await many.token();
+  const requests = await Promise.all(
+    Array.from({ length: LIMITS.requestsPerMinute + 10 }, async () => {
+      const path = `/v1/pages/${service.newId()}`;
+      return [
+        service.origin + path,
+        await many.signed("PUT", path, uploadOf(), { token }),
+      ] as const;
+    }),
+  );
   const statuses = await Promise.all(
-    Array.from({ length: sent }, async () => (await many.publish(service.newId())).status),
+    requests.map(async ([url, request]) => (await fetch(url, request)).status),
   );
   const count = (status: number) => statuses.filter((other) => other === status).length;
   expect(count(200)).toBe(LIMITS.pages);
   expect(count(507)).toBe(LIMITS.requestsPerMinute - LIMITS.pages);
-  expect(count(429)).toBe(sent - LIMITS.requestsPerMinute);
+  expect(count(429)).toBe(10);
+});
 
+it("counts what it stores against an account's space", async () => {
   const heavy = service.computer("heavy");
-  const file = `<p>Photo</p><img alt="" src="data:image/png;base64,${"A".repeat(2_900_000)}">`;
-  const big = await Promise.all(
+  const image = "A".repeat(2_900_000);
+  const content = `<p>Фото</p><img alt="" src="data:image/png;base64,${image}">`;
+  const id = service.newId();
+  expect((await heavy.publish(id, { kind: "html", content })).status).toBe(200);
+  // More than fits in one stored value, and all there again.
+  const opened = await (await service.open(`/${id}`)).text();
+  expect(opened).toContain(image);
+  expect(opened).toContain("Фото");
+  expect(opened.endsWith("</html>")).toBe(true);
+  const room = Math.floor(LIMITS.bytes / new TextEncoder().encode(opened).length);
+  const upload = uploadOf({ kind: "html", content });
+  const others = await Promise.all(
     Array.from(
-      { length: 13 },
-      async () => (await heavy.publish(service.newId(), { kind: "html", content: file })).status,
+      { length: room + 1 },
+      async () => (await heavy.send("PUT", `/v1/pages/${service.newId()}`, upload)).status,
     ),
   );
-  expect(big.filter((status) => status === 200)).toHaveLength(
-    Math.floor(LIMITS.bytes / file.length),
+  expect(others.filter((status) => status === 200)).toHaveLength(room - 1);
+  expect(others.filter((status) => status === 507)).toHaveLength(2);
+  const flood = new Uint8Array(LIMITS.requestBytes + 1);
+  expect((await heavy.send("PUT", `/v1/pages/${service.newId()}`, flood)).status).toBe(413);
+});
+
+it("writes nothing for reading, or for what it refuses", async () => {
+  const computer = service.computer("quiet");
+  const stranger = service.computer("noisy");
+  const id = service.newId();
+  await computer.publish(id, { version: 2 });
+  await stranger.publish(service.newId());
+  const before = service.written();
+  for (let time = 0; time < 5; time++) {
+    expect(await listed(computer)).toEqual([id]);
+    expect((await service.open(`/${id}`)).status).toBe(200);
+    expect((await service.open(`/${service.newId()}`)).status).toBe(404);
+    expect((await stranger.publish(id)).status).toBe(403);
+    expect((await stranger.send("DELETE", `/v1/pages/${id}`)).status).toBe(403);
+    expect((await computer.publish(id)).status).toBe(409);
+  }
+  expect(service.written()).toEqual(before);
+});
+
+it("ends every page only when asked for exactly that", async () => {
+  const computer = service.computer("exact");
+  const id = service.newId();
+  await computer.publish(id);
+  for (const path of ["/v1/pages/", "/v1/pages/x", `/v1/pages/${id}x`, `/v1/pages/${id}/`])
+    expect(await refusal(await computer.send("DELETE", path))).toEqual({
+      status: 400,
+      error: "invalid",
+    });
+  expect(await listed(computer)).toEqual([id]);
+  expect((await computer.send("DELETE", "/v1/pages")).status).toBe(200);
+  expect(await listed(computer)).toEqual([]);
+});
+
+const report = (id: string, fields: Record<string, string>) =>
+  fetch(`${service.origin}/report/${id}`, { method: "POST", body: new URLSearchParams(fields) });
+const reported = async () =>
+  (
+    (await (await service.admin("GET", "reports")).json()) as {
+      pages: { page: string; account: string; count: number; reports: { details: string }[] }[];
+    }
+  ).pages;
+
+it("keeps every reported page in sight however many reports others get", async () => {
+  const victim = service.computer("victim");
+  const real = service.newId();
+  await victim.publish(real);
+  await report(real, { reason: "scam", details: "The real one" });
+  const spammer = service.computer("spammer");
+  const junk = Array.from({ length: 13 }, service.newId);
+  for (const id of junk) await spammer.publish(id);
+  const perPage = LIMITS.reportsPerPage;
+  await Promise.all(
+    junk.map(async (id) => {
+      for (let time = 0; time < perPage; time++) {
+        const answer = await report(id, { reason: "other", details: "junk" });
+        expect(answer.status).toBe(200);
+      }
+    }),
   );
-  const words = service.computer("words");
-  expect((await words.publish(service.newId(), { content: "a".repeat(300_000) })).status).toBe(413);
-  const flood = await words.send(
-    "PUT",
-    `/v1/pages/${service.newId()}`,
-    "a".repeat(LIMITS.requestBytes + 1),
-  );
-  expect(flood.status).toBe(413);
+  const pages = await reported();
+  expect(pages.find(({ page }) => page === real)).toMatchObject({
+    account: "victim",
+    count: 1,
+    reports: [{ details: "The real one" }],
+  });
+  const spam = pages.filter(({ account }) => account === "spammer");
+  expect(spam.map(({ page }) => page).toSorted()).toEqual(junk.toSorted());
+  expect(spam.reduce((sum, { count }) => sum + count, 0)).toBe(LIMITS.reportsPerAccount);
+
+  // What was said about a page goes with it.
+  await spammer.send("DELETE", "/v1/pages");
+  expect((await reported()).map(({ page }) => page)).toEqual([real]);
+  expect((await report(junk[0]!, { reason: "other" })).status).toBe(410);
+  await victim.send("DELETE", `/v1/pages/${real}`);
+  expect(await reported()).toEqual([]);
 });
 
 it("lets the service owner read reports and turn off a page or an account at once", async () => {
@@ -277,18 +422,12 @@ it("lets the service owner read reports and turn off a page or an account at onc
   await computer.publish(second);
   const form = await (await service.open(`/report/${first}`)).text();
   expect(form).toContain('method="post"');
-  const sent = await fetch(`${service.origin}/report/${first}`, {
-    method: "POST",
-    body: new URLSearchParams({ reason: "scam", details: "Looks like my bank" }),
-  });
+  const sent = await report(first, { reason: "scam", details: "Looks like my bank" });
   expect(await sent.text()).toContain("Your report is in");
 
   expect((await service.admin("GET", "reports", "guess")).status).toBe(404);
-  const { reports } = (await (await service.admin("GET", "reports")).json()) as {
-    reports: { page: string; account: string; details: string }[];
-  };
-  expect(reports).toMatchObject([
-    { page: first, account: "reported", details: "Looks like my bank" },
+  expect(await reported()).toMatchObject([
+    { page: first, account: "reported", reports: [{ details: "Looks like my bank" }] },
   ]);
 
   await service.admin("POST", `pages/${first}/disable`);
@@ -318,4 +457,27 @@ it("deletes everything when the relay says the account is gone", async () => {
   expect((await service.open(`/${id}`)).status).toBe(404);
   // A token handed out just before that can't start again.
   expect((await computer.publish(service.newId())).status).toBe(401);
+});
+
+it("keeps an account that was turned off out, also once everything of it is deleted", async () => {
+  const banned = service.computer("banned");
+  const left = service.computer("left");
+  const id = service.newId();
+  for (const computer of [banned, left]) await computer.publish(service.newId());
+  await banned.publish(id);
+  await service.admin("POST", "accounts/banned/disable");
+  for (const account of ["banned", "left"])
+    expect((await service.admin("DELETE", `accounts/${account}`)).status).toBe(200);
+  await service.restart({ alarmsDue: true });
+  // Deleted accounts answer again once their time is up. This one still says no.
+  await vi.waitFor(async () => expect((await left.publish(service.newId())).status).toBe(200));
+  await vi.waitFor(async () =>
+    expect(await refusal(await banned.publish(service.newId()))).toEqual({
+      status: 403,
+      error: "disabled",
+    }),
+  );
+  expect((await service.open(`/${id}`)).status).toBe(404);
+  // Nor does another account get the address of a page that was turned off.
+  expect((await left.publish(id, { version: 9 })).status).toBe(410);
 });

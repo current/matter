@@ -1,8 +1,8 @@
-import type { ArtifactRevision } from "@t3tools/shared/matterArtifactReader";
+import { type ArtifactRevision, prepareSourcePage } from "@t3tools/shared/matterArtifactReader";
+import { encodeHostedPage, HOSTED_PAGE_MAX_BYTES } from "@t3tools/shared/matterHostedPage";
 import {
   type HostedPage,
   type HostedPageRefusal,
-  type HostedPageRequest,
   hostedPagePath,
   makeHostedPageId,
   SHARE_PAGE_KEY_HEADER,
@@ -36,6 +36,7 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { makeRelayEnvironmentClient } from "../../relay/relayEnvironmentClient.ts";
 import { MatterBotError } from "../bots/MatterBotStore.ts";
 import * as StateFile from "../stateFile.ts";
+import { prepareWithin } from "./readerPage.ts";
 import { shareHostOrigin } from "./shareHostOrigin.ts";
 
 /**
@@ -64,6 +65,8 @@ export function decodeHostedKey(key: string | null | undefined): HostedKey | nul
 export const hostedUrl = ({ origin, id, name }: HostedKey) => origin + hostedPagePath(id, name);
 
 const TIMEOUT = "20 seconds";
+// A page with sound or video is several megabytes, and home connections send slowly.
+const UPLOAD_TIMEOUT = "1 minute";
 // A publish that timed out may still arrive. Its page is only taken down once that is over.
 const UNSURE = { minutes: 5 } as const;
 
@@ -74,7 +77,6 @@ const Upload = Schema.Struct({
 });
 const decodeUpload = Schema.decodeUnknownSync(Upload);
 const decodeUploads = Schema.decodeUnknownSync(Schema.Array(Upload));
-const encodeBody = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const Refused = Schema.Struct({ error: Schema.String });
 const Pages = Schema.Struct({
   pages: Schema.Array(
@@ -97,6 +99,7 @@ const refusals: Partial<Record<HostedPageRefusal, MatterBotError["reason"]>> = {
   too_often: "share_too_often",
   too_large: "limit",
   stale: "conflict",
+  ended: "share_ended",
   disabled: "share_disabled",
 };
 const refusedAs = (error: string) =>
@@ -104,7 +107,9 @@ const refusedAs = (error: string) =>
 const failure = (reason: MatterBotError["reason"], cause?: unknown) =>
   new MatterBotError({ reason, cause });
 const storage = (cause: unknown) => failure("storage", cause);
-const unreachable = (cause: unknown) => failure("share_unreachable", cause);
+// Whoever has a page's address can open it, and a failed request carries it. Traces and logs keep
+// what a failure was caused by, so that only ever says what kind it was.
+const unreachable = (kind: string) => failure("share_unreachable", kind);
 
 /** Replaced in tests, which run a page host of their own. */
 export const ShareHostOrigin = Context.Reference<string | null>("t3/matter/ShareHostOrigin", {
@@ -180,7 +185,7 @@ const make = Effect.gen(function* () {
         Effect.mapError((cause) =>
           "_tag" in cause && cause._tag === "RelayAuthInvalidError"
             ? failure("share_sign_in", cause)
-            : unreachable(cause),
+            : unreachable("no token from the relay"),
         ),
       );
     token = {
@@ -193,6 +198,7 @@ const make = Effect.gen(function* () {
   });
 
   const send = Effect.fnUntraced(function* (request: HttpClientRequest.HttpClientRequest) {
+    const isUpload = request.method === "PUT";
     const response = yield* httpClient.execute(request).pipe(
       Effect.filterOrElse(
         ({ status }) => status < 300,
@@ -202,12 +208,13 @@ const make = Effect.gen(function* () {
           ),
       ),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-      Effect.timeout(TIMEOUT),
+      Effect.timeout(isUpload ? UPLOAD_TIMEOUT : TIMEOUT),
+      Effect.withTracerEnabled(false),
       Effect.catch((cause) => {
-        if (!("refusal" in cause)) return Effect.fail(unreachable(cause));
+        if (!("refusal" in cause)) return Effect.fail(unreachable(cause._tag));
         if (cause.refusal === "sign_in") token = null;
         const reason = refusedAs(cause.refusal);
-        return Effect.fail(reason ? failure(reason) : unreachable(cause.refusal));
+        return Effect.fail(reason ? failure(reason) : unreachable("refused"));
       }),
     );
     return response;
@@ -218,15 +225,14 @@ const make = Effect.gen(function* () {
     method: "GET" | "PUT" | "DELETE",
     target: string,
     owner: string | null,
-    body?: HostedPageRequest,
+    body = new Uint8Array(),
   ) {
     const caller = yield* currentToken;
     if (!origin || (owner !== null && caller.account !== owner))
       return yield* failure("share_sign_in");
-    const text = body ? yield* encodeBody(body).pipe(Effect.mapError(storage)) : "";
-    const hash = (value: string) =>
+    const hash = (value: Uint8Array) =>
       digest
-        .digest(Digest.sha256, Buffer.from(value))
+        .digest(Digest.sha256, value)
         .pipe(Effect.map(base64UrlEncode), Effect.mapError(storage));
     const iat = Math.floor((yield* DateTime.now).epochMilliseconds / 1_000);
     const proof = yield* signingKey
@@ -237,8 +243,8 @@ const make = Effect.gen(function* () {
           aud: origin,
           htm: method,
           htu: target,
-          ath: yield* hash(caller.value),
-          bdh: yield* hash(text),
+          ath: yield* hash(Buffer.from(caller.value)),
+          bdh: yield* hash(body),
           iat,
           exp: iat + SHARE_PROOF_SECONDS,
           jti: base64UrlEncode(yield* random.randomBytes(16)),
@@ -248,7 +254,7 @@ const make = Effect.gen(function* () {
     const request = HttpClientRequest.make(method)(origin + target).pipe(
       HttpClientRequest.bearerToken(caller.value),
       HttpClientRequest.setHeader(SHARE_PROOF_HEADER, proof),
-      body ? HttpClientRequest.bodyText(text, "application/json") : (same) => same,
+      body.length ? HttpClientRequest.bodyUint8Array(body) : (same) => same,
     );
     return yield* send(request);
   }, Effect.scoped);
@@ -275,11 +281,11 @@ const make = Effect.gen(function* () {
 
   const publish = Effect.fn("HostedPages.publish")(function* (
     encoded: string,
-    { kind, title, content, version, followLatest }: ArtifactRevision,
+    revision: ArtifactRevision,
     expiresAt: string | null,
   ) {
     const key = decodeHostedKey(encoded);
-    if (!key || key.origin !== origin) return yield* unreachable("other page host");
+    if (!key || key.origin !== origin) return yield* unreachable("another page host");
     const { id, account: owner, secret, name } = key;
     const saved = yield* uploads;
     const isNew = !saved.some((upload) => upload.key === encoded);
@@ -289,42 +295,56 @@ const make = Effect.gen(function* () {
       const since = DateTime.formatIso(yield* DateTime.now);
       yield* saveUploads([...saved, { key: encoded, since }]);
     }
-    const target = `/v1/pages/${id}`;
-    yield* signed("PUT", target, owner, {
-      kind,
-      title,
-      content,
-      version,
-      followLatest,
-      name,
-      expiresAt,
-      key: secret,
-    }).pipe(
-      // Only an answer from the host says that no new page is up.
-      Effect.tapError((error) =>
-        isNew && error.reason !== "share_unreachable" ? forget(encoded) : Effect.void,
+    const meta = { name, expiresAt, key: secret };
+    const whole = encodeHostedPage(prepareWithin(revision), meta);
+    const body =
+      whole.length > HOSTED_PAGE_MAX_BYTES
+        ? encodeHostedPage(prepareSourcePage(revision), meta)
+        : whole;
+    yield* signed("PUT", `/v1/pages/${id}`, owner, body).pipe(
+      // Only an answer from the host says that no page is up.
+      Effect.tapError(({ reason }) =>
+        reason === "share_ended" || (isNew && reason !== "share_unreachable")
+          ? forget(encoded)
+          : Effect.void,
       ),
     );
     if (isNew) yield* saveUploads([...saved, { key: encoded, since: null }]);
   });
 
+  const takeDown = ({ origin, id, secret }: HostedKey) =>
+    HttpClientRequest.delete(`${origin}/v1/pages/${id}`).pipe(
+      HttpClientRequest.setHeader(SHARE_PAGE_KEY_HEADER, secret),
+      send,
+      Effect.scoped,
+    );
   /** Ends a page for good. Works signed out, and again on one that is already gone. */
   const end = Effect.fn("HostedPages.end")(function* (encoded: string) {
     const key = decodeHostedKey(encoded);
     if (!key) return;
-    yield* HttpClientRequest.delete(`${key.origin}/v1/pages/${key.id}`).pipe(
-      HttpClientRequest.setHeader(SHARE_PAGE_KEY_HEADER, key.secret),
-      send,
-      Effect.scoped,
-    );
+    yield* takeDown(key);
     yield* forget(encoded);
   });
 
-  /** Ends every page no live link names any more. Stops at the first failure and is asked again. */
+  /** Ends every page no live link names any more. Fails when any is left, and is asked again. */
   const endUnlinked = Effect.fn("HostedPages.endUnlinked")(function* (linked: ReadonlySet<string>) {
     const settled = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, UNSURE));
-    for (const { key, since } of yield* uploads)
-      if (!linked.has(key) && (since === null || since < settled)) yield* end(key);
+    const saved = yield* uploads;
+    const due = saved.filter(
+      ({ key, since }) => !linked.has(key) && (since === null || since < settled),
+    );
+    if (!due.length) return;
+    const [ended, failures] = yield* Effect.partition(
+      due,
+      (upload) => {
+        const key = decodeHostedKey(upload.key);
+        return Effect.as(key ? takeDown(key) : Effect.void, upload);
+      },
+      { concurrency: 8 },
+    );
+    const gone = new Set(ended);
+    if (gone.size) yield* saveUploads(saved.filter((upload) => !gone.has(upload)));
+    if (failures[0]) return yield* failures[0];
   });
 
   const isSignedIn = Effect.map(account, (linked) => linked !== null);
@@ -334,7 +354,7 @@ const make = Effect.gen(function* () {
     if (!origin || !(yield* account)) return null;
     const response = yield* signed("GET", "/v1/pages", null);
     const { pages } = yield* HttpClientResponse.schemaBodyJson(Pages)(response).pipe(
-      Effect.mapError(unreachable),
+      Effect.mapError(() => unreachable("not a list of pages")),
     );
     const here = yield* environment.getEnvironmentId;
     return pages.map((page: HostedPage) => ({

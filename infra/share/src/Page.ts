@@ -1,6 +1,7 @@
-import { renderReaderPage } from "@t3tools/shared/matterArtifactReader";
-import type { HostedPageRefusal, HostedPageRequest } from "@t3tools/shared/matterShareHost";
+import type { HostedPageMeta } from "@t3tools/shared/matterHostedPage";
+import type { HostedPageRefusal } from "@t3tools/shared/matterShareHost";
 import { DurableObject } from "cloudflare:workers";
+import type { Report } from "./Desk.ts";
 import type { Env } from "./env.ts";
 import { html } from "./http.ts";
 import { sha256 } from "./identity.ts";
@@ -8,71 +9,87 @@ import { missingPage } from "./sitePages.ts";
 
 type Owner = { readonly account: string; readonly environmentId: string };
 export type Hold = "page" | "account";
-type Meta = Owner &
-  Omit<HostedPageRequest, "content" | "key"> & {
-    readonly id: string;
-    readonly keyHash: string;
-    readonly digest: string;
-    readonly updatedAt: string;
-    /** Turned off by the service owner, for this page alone or with its whole account. */
-    readonly holds: readonly Hold[];
-  };
+type Bytes = Uint8Array<ArrayBuffer>;
+export interface NewPage extends Owner, Omit<HostedPageMeta, "key"> {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly version: number;
+  readonly followLatest: boolean;
+  readonly keyHash: string;
+  /** Of what its author wrote, so the same version sent twice is told from a different one. */
+  readonly digest: string;
+  readonly csp: string;
+}
+interface Meta extends NewPage {
+  readonly parts: number;
+  readonly updatedAt: string;
+  /** Turned off by the service owner, for this page alone or with its whole account. */
+  readonly holds: readonly Hold[];
+  readonly reported: boolean;
+}
+/** All that is left of a page, for good. `tell` is who still has to hear that it ended. */
+interface Ended {
+  readonly tell: { readonly id: string; account: string | null; reported: boolean } | null;
+}
 
-// What a fresh render must always say, checked here as well so a change to the reader can't drop it.
-const REQUIRED_POLICY = [
-  "default-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-  "sandbox allow-scripts allow-downloads;",
-];
+// Cloudflare stores up to 8 MB in one value.
+const PART_BYTES = 4_000_000;
 const RETRY_MS = 60 * 60 * 1000;
 
 const isOver = ({ expiresAt }: { readonly expiresAt: string | null }) =>
   expiresAt !== null && Date.parse(expiresAt) <= Date.now();
 
-/** One shared page. It holds the source and renders it here, so nothing sent in is ever served as is. */
+/**
+ * One shared page, kept as the bytes visitors get. Its address is used once: after the page ends
+ * nobody can publish there again, not even who made it.
+ */
 export class Page extends DurableObject<Env> {
-  #rendered: ReturnType<typeof renderReaderPage> | null = null;
+  // Everyone reading at the same time shares one copy.
+  #body: WeakRef<Bytes[]> | null = null;
 
   #meta() {
     return this.ctx.storage.kv.get<Meta>("meta");
   }
 
-  async publish(
-    id: string,
-    owner: Owner,
-    { content, key, ...page }: HostedPageRequest,
-  ): Promise<HostedPageRefusal | null> {
-    const [keyHash, digest] = await Promise.all([
-      sha256(key),
-      sha256(JSON.stringify([page.kind, page.title, content])),
-    ]);
+  /** Why `page` can't go up here, or null. Writes nothing. */
+  refusal(
+    page: Pick<NewPage, "account" | "environmentId" | "version" | "digest">,
+  ): HostedPageRefusal | null {
+    if (this.ctx.storage.kv.get("ended")) return "ended";
     const saved = this.#meta();
-    if (saved) {
-      if (saved.account !== owner.account || saved.environmentId !== owner.environmentId)
-        return "not_yours";
-      if (isOver(saved)) return "ended";
-      if (saved.holds.length) return "disabled";
-      if (page.version < saved.version) return "stale";
-      if (page.version === saved.version && digest !== saved.digest) return "stale";
-    }
-    this.#rendered = null;
+    if (!saved) return null;
+    if (saved.account !== page.account || saved.environmentId !== page.environmentId)
+      return "not_yours";
+    if (isOver(saved)) return "ended";
+    if (saved.holds.length) return "disabled";
+    const isSame = page.version === saved.version && page.digest === saved.digest;
+    return page.version > saved.version || isSame ? null : "stale";
+  }
+
+  async publish(page: NewPage, body: Bytes): Promise<HostedPageRefusal | null> {
+    const refusal = this.refusal(page);
+    if (refusal) return refusal;
+    const { kv } = this.ctx.storage;
+    const saved = this.#meta();
+    const parts = Math.ceil(body.byteLength / PART_BYTES);
+    this.#body = null;
     this.ctx.storage.transactionSync(() => {
-      this.ctx.storage.kv.put("source", content);
-      this.ctx.storage.kv.put<Meta>("meta", {
+      for (let part = 0; part < parts; part++)
+        kv.put(`body:${part}`, body.slice(part * PART_BYTES, (part + 1) * PART_BYTES));
+      for (let part = parts; part < (saved?.parts ?? 0); part++) kv.delete(`body:${part}`);
+      kv.put<Meta>("meta", {
         ...page,
-        id,
-        account: owner.account,
-        environmentId: owner.environmentId,
-        keyHash,
-        digest,
+        parts,
         updatedAt: new Date().toISOString(),
         holds: [],
+        reported: saved?.reported ?? false,
       });
     });
-    if (page.expiresAt) await this.ctx.storage.setAlarm(Date.parse(page.expiresAt));
-    else await this.ctx.storage.deleteAlarm();
+    if (page.expiresAt !== (saved?.expiresAt ?? null))
+      await (page.expiresAt
+        ? this.ctx.storage.setAlarm(Date.parse(page.expiresAt))
+        : this.ctx.storage.deleteAlarm());
     return null;
   }
 
@@ -81,25 +98,29 @@ export class Page extends DurableObject<Env> {
     const name = new URL(request.url).searchParams.get("name");
     if (!meta || isOver(meta) || meta.holds.length || (name && name !== meta.name))
       return missingPage(this.env);
-    if (!this.#rendered) {
-      const content = this.ctx.storage.kv.get<string>("source");
-      if (content === undefined) return missingPage(this.env);
-      const page = renderReaderPage(
-        { ...meta, content },
-        { madeWithHref: "/", reportHref: `/report/${meta.id}` },
+    let body = this.#body?.deref();
+    if (!body) {
+      body = Array.from({ length: meta.parts }, (_, part) =>
+        this.ctx.storage.kv.get<Bytes>(`body:${part}`)!,
       );
-      if (REQUIRED_POLICY.some((directive) => !page.csp.includes(directive)))
-        throw new Error("The reader's policy is missing a directive.");
-      this.#rendered = page;
+      this.#body = new WeakRef(body);
     }
-    return html(this.#rendered.html, this.#rendered.csp);
+    const parts = body.values();
+    const stream = new ReadableStream<Bytes>({
+      pull(controller) {
+        const { value, done } = parts.next();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+    });
+    return html(stream, meta.csp);
   }
 
   /** What the service owner sees. Never the content. */
   describe() {
     const meta = this.#meta();
     if (!meta) return null;
-    const { keyHash: _keyHash, digest: _digest, ...shown } = meta;
+    const { keyHash: _key, digest: _digest, csp: _csp, parts: _parts, ...shown } = meta;
     return { ...shown, over: isOver(meta) };
   }
 
@@ -108,8 +129,19 @@ export class Page extends DurableObject<Env> {
     if (!meta) return false;
     const others = meta.holds.filter((other) => other !== hold);
     this.ctx.storage.kv.put<Meta>("meta", { ...meta, holds: on ? [...others, hold] : others });
-    if (on) this.#rendered = null;
     return true;
+  }
+
+  async report(words: Pick<Report, "reason" | "details" | "contact">) {
+    const meta = this.#meta();
+    if (!meta || isOver(meta)) return "ended";
+    const { id, account, title } = meta;
+    if (!meta.reported) this.ctx.storage.kv.put<Meta>("meta", { ...meta, reported: true });
+    const desk = this.env.DESK.getByName("desk");
+    const saved = await desk.report({ page: id, account, title, ...words });
+    // It may have ended while its report was on the way.
+    if (!this.#meta()) await desk.clear(id);
+    return saved ? "saved" : "full";
   }
 
   /** Ends the page for its own account. A page that is already gone counts as ended. */
@@ -117,7 +149,7 @@ export class Page extends DurableObject<Env> {
     const meta = this.#meta();
     if (!meta) return null;
     if (meta.account !== account) return "not_yours";
-    await this.#erase();
+    await this.#end({ ...meta, account: null });
     return null;
   }
 
@@ -126,29 +158,37 @@ export class Page extends DurableObject<Env> {
     const meta = this.#meta();
     if (!meta) return null;
     if (meta.keyHash !== keyHash) return "not_yours";
-    // Forgotten first: if the rest fails, the caller still holds the key and asks again.
-    await this.env.ACCOUNTS.getByName(meta.account).forget(meta.id);
-    await this.#erase();
+    await this.#end(meta);
     return null;
   }
 
   override async alarm() {
     const meta = this.#meta();
-    if (!meta || !isOver(meta)) return;
-    this.ctx.storage.kv.delete("source");
-    this.#rendered = null;
+    if (!meta) return this.#tell();
+    if (isOver(meta)) await this.#end(meta);
+  }
+
+  async #end({ id, account, reported }: NonNullable<Ended["tell"]>) {
+    const { kv } = this.ctx.storage;
+    this.#body = null;
+    this.ctx.storage.transactionSync(() => {
+      for (const key of Array.from(kv.list(), ([key]) => key)) kv.delete(key);
+      kv.put<Ended>("ended", { tell: { id, account, reported } });
+    });
+    await this.#tell();
+  }
+
+  /** The page is down whatever happens here, so a failure is only tried again later. */
+  async #tell() {
+    const tell = this.ctx.storage.kv.get<Ended>("ended")?.tell;
     try {
-      await this.env.ACCOUNTS.getByName(meta.account).forget(meta.id);
+      if (tell?.account) await this.env.ACCOUNTS.getByName(tell.account).forget(tell.id);
+      if (tell?.reported) await this.env.DESK.getByName("desk").clear(tell.id);
     } catch {
       await this.ctx.storage.setAlarm(Date.now() + RETRY_MS);
       return;
     }
-    await this.#erase();
-  }
-
-  async #erase() {
-    this.#rendered = null;
+    if (tell) this.ctx.storage.kv.put<Ended>("ended", { tell: null });
     await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
   }
 }

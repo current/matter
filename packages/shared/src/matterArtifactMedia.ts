@@ -30,8 +30,8 @@ function replaceFiles(content: string, name: (file: string, type: string) => str
  */
 export function liftArtifactMedia(content: string) {
   const files: string[] = [];
-  let mark = "matter-media-";
-  while (content.includes(mark)) mark += "x-";
+  // Nothing written before now can hold it.
+  const mark = `matter-media-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, "0")).join("")}-`;
   const text = replaceFiles(content, (file) => `${mark}${files.push(file) - 1};`);
   const marks = new RegExp(`${mark}(\\d+);`, "g");
   return {

@@ -1,5 +1,3 @@
-import { parseAndValidateMatterUiSpec, type Spec } from "./matterJsonRenderCatalog.ts";
-
 export const uiShareStyles = `
 :root{
   --ui-bg:#ffffff;--ui-surface:#ffffff;--ui-subtle:#f6f6f8;--ui-line:rgba(24,24,27,.10);
@@ -726,7 +724,6 @@ export const uiShareScript = `
         return el('p', 'jr-text' + (p.variant && p.variant !== 'body' ? ' jr-text-' + p.variant : ''), p.text);
       case 'Link': {
         if (!isSafeUrl(p.href)) return el('span', 'jr-text jr-text-muted', p.label);
-        if (document.body.hasAttribute('data-plain-links')) return el('span', 'jr-text', p.label === p.href ? p.href : p.label + ' (' + p.href + ')');
         const a = el('a', 'jr-link', p.label);
         a.href = p.href;
         a.target = '_blank';
@@ -791,14 +788,9 @@ export const uiShareScript = `
 })();
 `;
 
-export function parseUiShareSpec(content: string): Spec | null {
-  const result = parseAndValidateMatterUiSpec(content);
-  return result.ok ? result.spec : null;
-}
-
-export function serializeUiSpecForScriptTag(spec: Spec): string {
-  return JSON.stringify(spec)
-    .replaceAll("<", "\\u003c")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
-}
+const LINK = "        const a = el('a', 'jr-link', p.label);\n";
+/** For a page Matter hosts, which opens nothing: a link is its words and its address. */
+export const hostedUiShareScript = uiShareScript.replace(
+  LINK,
+  `        return el('span', 'jr-text', p.label === p.href ? p.href : p.label + ' (' + p.href + ')');\n${LINK}`,
+);

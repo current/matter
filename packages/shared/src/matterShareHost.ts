@@ -1,5 +1,3 @@
-import type { ArtifactRevision } from "./matterArtifactReader.ts";
-
 /** What Matter's page host (infra/share), the relay and a computer that publishes agree on. */
 
 /** Minted by the relay: which account and computer this is. Good for a few minutes. */
@@ -36,13 +34,6 @@ export const hostedPagePath = (id: string, name: string | null) =>
 export function parseHostedPagePath(path: string) {
   const [, name, id] = PAGE_PATH.exec(path) ?? [];
   return id ? { id, name: name ?? null } : null;
-}
-
-export interface HostedPageRequest extends ArtifactRevision {
-  readonly name: string | null;
-  readonly expiresAt: string | null;
-  /** Ends the page later without signing in. The host keeps only its hash. */
-  readonly key: string;
 }
 
 export interface HostedPage {

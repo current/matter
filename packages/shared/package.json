@@ -166,6 +166,18 @@
       "types": "./src/matterArtifactReader.ts",
       "import": "./src/matterArtifactReader.ts"
     },
+    "./matterArtifactReaderPage": {
+      "types": "./src/matterArtifactReaderPage.ts",
+      "import": "./src/matterArtifactReaderPage.ts"
+    },
+    "./matterArtifactFrame": {
+      "types": "./src/matterArtifactFrame.ts",
+      "import": "./src/matterArtifactFrame.ts"
+    },
+    "./matterHostedPage": {
+      "types": "./src/matterHostedPage.ts",
+      "import": "./src/matterHostedPage.ts"
+    },
     "./matterShareHost": {
       "types": "./src/matterShareHost.ts",
       "import": "./src/matterShareHost.ts"

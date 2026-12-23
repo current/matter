@@ -7,7 +7,6 @@
     "admin": "node scripts/admin.mjs"
   },
   "dependencies": {
-    "@t3tools/contracts": "workspace:*",
     "@t3tools/shared": "workspace:*",
     "jose": "catalog:"
   },

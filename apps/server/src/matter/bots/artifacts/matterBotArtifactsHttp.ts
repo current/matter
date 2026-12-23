@@ -33,7 +33,7 @@ import { type MatterBotError, SHARE_FAILURE_STATUS } from "../MatterBotStore.ts"
 import * as Artifacts from "./MatterBotArtifacts.ts";
 import * as Shares from "./MatterBotArtifactShares.ts";
 import { readArtifactPdf } from "./artifactPdfFile.ts";
-import { readerResponse } from "../../artifacts/readerResponse.ts";
+import { readerResponse } from "../../artifacts/readerPage.ts";
 
 const base = "/api/mattr/native-bots/:id/artifacts";
 const item = `${base}/:artifactId` as const;

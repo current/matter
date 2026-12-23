@@ -72,20 +72,21 @@ const make = Effect.gen(function* () {
       const previous = yield* artifacts.activeShare(id);
       const token = base64UrlEncode(yield* random.randomBytes(32));
       const tokenHash = yield* hash(token);
-      const key = isHosted
+      const claimed = isHosted
         ? yield* publisher.claimHosted(slug, previous?.key ?? null)
         : Publisher.chatKey({ slug, token });
       const expiresAt =
         expiresInDays === null
           ? null
           : DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: expiresInDays }));
-      yield* Publisher.replace(
+      const { key } = yield* Publisher.replace(
         publisher,
         previous?.key ?? null,
-        key,
+        claimed,
         { ...head, followLatest: true },
         expiresAt,
         (
+          key,
           published,
         ) => sql`INSERT INTO matter_chat_artifact_shares(artifact_id,version,token,slug,expires_at,follow_latest,publish_key)
  VALUES(${id},${expectedVersion},${tokenHash},${isHosted ? null : slug},${expiresAt},1,${isHosted || (published && !slug) ? key : null})
@@ -171,11 +172,22 @@ const make = Effect.gen(function* () {
     );
     const live = rows.filter(({ key }) => isHostedKey(key));
     const botLinks = yield* bots.hostedLinks();
-    yield* publisher.hosted.endUnlinked(new Set([...live, ...botLinks].map(({ key }) => key)));
-    if (!(yield* publisher.hosted.isSignedIn)) return;
-    for (const { id, threadId, stale } of live)
-      if (stale) yield* artifacts.refreshShare(yield* artifacts.read(threadId, id));
-    for (const { stale, refresh } of botLinks) if (stale) yield* refresh;
+    const linked = new Set([...live, ...botLinks].map(({ key }) => key));
+    const refreshes = (yield* publisher.hosted.isSignedIn)
+      ? [
+          ...live.map(({ id, threadId, stale }) => ({
+            stale,
+            refresh: Effect.flatMap(artifacts.read(threadId, id), artifacts.refreshShare),
+          })),
+          ...botLinks,
+        ].flatMap(({ stale, refresh }) => (stale ? [refresh] : []))
+      : [];
+    // One page the host won't take must not leave another one up, or out of date.
+    const [, failures] = yield* Effect.partition(
+      [publisher.hosted.endUnlinked(linked), ...refreshes],
+      (step) => Effect.asVoid(step),
+    );
+    if (failures[0]) return yield* failures[0];
   }, publisher.serialize);
   /**
    * An artifact opens only in its own chat, so a deleted chat's go once their links are down.
@@ -236,7 +248,7 @@ export const layerDeletedChats = Layer.effectDiscard(
       Stream.runForEach(() =>
         shares.revokeDeletedChats().pipe(
           Effect.catch((cause) =>
-            Effect.logWarning("Failed to take down a deleted chat's share links", cause),
+            Effect.logWarning("Failed to take down a deleted chat's share links", cause.reason),
           ),
           Effect.andThen(shares.reconcileHosted()),
           Effect.catch((cause) =>
@@ -250,7 +262,7 @@ export const layerDeletedChats = Layer.effectDiscard(
             }),
           ),
           Effect.catch((cause) =>
-            Effect.logWarning("Failed to remove a deleted chat's artifacts", cause),
+            Effect.logWarning("Failed to remove a deleted chat's artifacts", cause.reason),
           ),
         ),
       ),

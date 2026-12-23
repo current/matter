@@ -1,16 +1,25 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, type MatterBot } from "@t3tools/contracts";
+import {
+  AuthSessionId,
+  EnvironmentId,
+  MATTER_ARTIFACT_SHARES_PATH,
+  type MatterBot,
+} from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import { HttpRouter } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Tracer from "effect/Tracer";
 import { afterAll, beforeAll } from "vite-plus/test";
 import {
   type ShareService,
   startShareService,
 } from "../../../../../infra/share/testkit/shareService.ts";
+import * as Auth from "../../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Cloud from "../../cloud/config.ts";
@@ -24,9 +33,11 @@ import { MatterBotError } from "../bots/MatterBotStore.ts";
 import * as BotArtifacts from "../bots/artifacts/MatterBotArtifacts.ts";
 import * as BotShares from "../bots/artifacts/MatterBotArtifactShares.ts";
 import * as Publisher from "./ArtifactSharePublisher.ts";
+import * as SharesHttp from "./artifactSharesHttp.ts";
 import * as HostedPages from "./HostedPages.ts";
 import * as ChatArtifacts from "./MatterChatArtifacts.ts";
 import * as ChatShares from "./MatterChatArtifactShares.ts";
+import { prepareWithin } from "./readerPage.ts";
 
 const relay = "https://relay.example.test";
 const environmentId = EnvironmentId.make("env-hosted");
@@ -42,6 +53,8 @@ afterAll(() => service.close());
 class Network {
   down = false;
   uploads = 0;
+  /** Pages the host refuses to end. */
+  readonly refused = new Set<string>();
   readonly retired = new Set<string>();
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -51,6 +64,8 @@ class Network {
     }
     if (this.down) throw new TypeError("network is down");
     if (init?.method === "PUT") this.uploads++;
+    if (init?.method === "DELETE" && [...this.refused].some((id) => url.pathname.endsWith(id)))
+      return Response.json({ error: "not_yours" }, { status: 403 });
     // oxlint-disable-next-line effecttsgo/global-fetch -- this is the fetch the HTTP client is given
     return fetch(input, init);
   };
@@ -106,6 +121,21 @@ async function open(url: string) {
   return { status: response.status, text: await response.text() };
 }
 const page = (url: string | null) => Effect.promise(() => open(url!));
+const idOf = (url: string | null | undefined) => url!.slice(-26);
+
+it("reads a big table whole, and shows what can't be read in time as its source", () => {
+  const read = (kind: "doc" | "html", content: string, limit?: number) =>
+    prepareWithin({ kind, title: "Report", content, version: 1, followLatest: true }, limit).view;
+  const row = "| Item | 12 | open | 2026-01-01 | some words |\n";
+  const table = `| a | b | c | d | e |\n|---|---|---|---|---|\n${row.repeat(5_500)}`;
+  const view = read("doc", table);
+  expect(view.type === "doc" && view.body.split("<tr>").length).toBe(5_502);
+  const slow = read("doc", "*a_ ".repeat(60_000), 50);
+  expect(slow.type === "doc" && slow.body.startsWith("<pre><code>*a_ ")).toBe(true);
+  // Each paragraph opens every tag left open before it, which is more than fits in memory.
+  const nested = Array.from({ length: 5_000 }, (_, id) => `<p><b id=${id}>`).join("");
+  expect(read("html", nested).type).toBe("source");
+});
 
 it.live("uploads a chat's page only when asked, and keeps its address through edits", () => {
   const network = new Network();
@@ -209,4 +239,180 @@ it.live("takes down pages whose link is gone here: a retired bot's, or a lost ro
     expect((yield* page(botUrl)).status).toBe(404);
     expect((yield* page(keptUrl)).status).toBe(200);
   }).pipe(Effect.provide(setup(network)));
+});
+
+it.live(
+  "lets go of a link that was stopped from another computer, whatever is edited later",
+  () => {
+    const network = new Network();
+    return Effect.gen(function* () {
+      yield* signIn("two-computers", network);
+      const laptop = service.computer("two-computers", "laptop");
+      const stopThere = (url: string | null) =>
+        Effect.promise(async () =>
+          expect((await laptop.send("DELETE", `/v1/pages/${idOf(url)}`)).status).toBe(200),
+        );
+      const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+      const shares = yield* ChatShares.MatterChatArtifactShares;
+      const botArtifacts = yield* BotArtifacts.MatterBotArtifacts;
+      const botShares = yield* BotShares.MatterBotArtifactShares;
+      const ask = { host: "matter", slug: "report" } as const;
+      const edit = { title: doc.title, content: "Later words" };
+
+      const { id } = yield* artifacts.create("thread", doc);
+      const own = yield* botArtifacts.writeAsOperator("bot", doc);
+      const { hostedUrl } = yield* shares.create("thread", id, { ...ask, expectedVersion: 1 });
+      const botUrl = (yield* botShares.create("bot", own.id, { ...ask, expectedVersion: 1 })).url!;
+      yield* stopThere(hostedUrl);
+      yield* stopThere(botUrl);
+      yield* artifacts.update("thread", id, { ...edit, expectedVersion: 1 });
+      yield* botArtifacts.writeAsOperator("bot", {
+        ...edit,
+        artifactId: own.id,
+        expectedVersion: 1,
+      });
+      yield* shares.reconcileHosted();
+      for (const url of [hostedUrl, botUrl]) expect((yield* page(url)).status).toBe(404);
+      expect(yield* shares.status("thread", id)).toBeNull();
+      expect(yield* botShares.status("bot", own.id)).toBeNull();
+
+      // Shared again under the same name, before this computer heard that the link was stopped.
+      const again = yield* shares.create("thread", id, { ...ask, expectedVersion: 2 });
+      yield* stopThere(again.hostedUrl);
+      const last = yield* shares.create("thread", id, { ...ask, expectedVersion: 2 });
+      expect((yield* page(last.hostedUrl)).text).toContain("Later words");
+      expect((yield* page(again.hostedUrl)).status).toBe(404);
+    }).pipe(Effect.provide(setup(network)));
+  },
+);
+
+it.live("takes down and updates the other pages when the host refuses one", () => {
+  const network = new Network();
+  return Effect.gen(function* () {
+    yield* signIn("one-refused", network);
+    const sql = yield* SqlClient.SqlClient;
+    const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+    const shares = yield* ChatShares.MatterChatArtifactShares;
+    const ask = { expectedVersion: 1, host: "matter" } as const;
+    const made = [];
+    for (let count = 0; count < 3; count++) {
+      const { id } = yield* artifacts.create("thread", doc);
+      made.push({ id, url: (yield* shares.create("thread", id, ask)).hostedUrl });
+    }
+    const [refused, other, edited] = made as [(typeof made)[0], (typeof made)[0], (typeof made)[0]];
+    network.down = true;
+    yield* artifacts.update("thread", edited.id, {
+      title: doc.title,
+      content: "Edited",
+      expectedVersion: 1,
+    });
+    network.down = false;
+    network.refused.add(idOf(refused.url));
+    yield* sql`DELETE FROM matter_chat_artifact_shares WHERE artifact_id!=${edited.id}`;
+    expect((yield* Effect.flip(shares.reconcileHosted())).reason).toBe("share_sign_in");
+    expect((yield* page(other.url)).status).toBe(404);
+    expect((yield* page(edited.url)).text).toContain("Edited");
+    network.refused.clear();
+    yield* shares.reconcileHosted();
+    expect((yield* page(refused.url)).status).toBe(404);
+  }).pipe(Effect.provide(setup(network)));
+});
+
+it.live("shows and stops the account's other pages only for whoever manages access", () => {
+  const network = new Network();
+  return Effect.gen(function* () {
+    yield* signIn("scoped", network);
+    const shares = yield* ChatShares.MatterChatArtifactShares;
+    const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+    const { id } = yield* artifacts.create("thread", doc);
+    const { hostedUrl } = yield* shares.create("thread", id, {
+      expectedVersion: 1,
+      host: "matter",
+    });
+    const elsewhere = service.newId();
+    yield* Effect.promise(() => service.computer("scoped", "laptop").publish(elsewhere));
+
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      SharesHttp.layer.pipe(
+        Layer.provideMerge(
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- two principals without an auth server
+          Layer.mock(Auth.EnvironmentAuth)({
+            authenticateHttpRequest: ({ headers }) =>
+              Effect.succeed({
+                sessionId: AuthSessionId.make("test"),
+                subject: "test",
+                method: "bearer-access-token" as const,
+                scopes: [
+                  "orchestration:operate" as const,
+                  "orchestration:read" as const,
+                  ...(headers.authorization === "manager" ? ["access:write" as const] : []),
+                ],
+              }),
+          }),
+        ),
+        Layer.provide(
+          Layer.succeedContext(yield* Effect.context<Layer.Success<ReturnType<typeof setup>>>()),
+        ),
+      ),
+      { disableLogger: true },
+    );
+    yield* Effect.addFinalizer(() => Effect.promise(dispose));
+    const send = (method: string, query: string, authorization: string) =>
+      Effect.promise(async () => {
+        const url = `https://app.example.test${MATTER_ARTIFACT_SHARES_PATH}${query}`;
+        const response = await handler(new Request(url, { method, headers: { authorization } }));
+        return { status: response.status, text: await response.text() };
+      });
+    const other = `page:${elsewhere}`;
+    expect((yield* send("GET", "", "manager")).text).toContain(other);
+    const seen = yield* send("GET", "", "operator");
+    expect(seen.text).toContain(`chat:${id}`);
+    expect(seen.text).not.toContain(elsewhere);
+    expect((yield* send("DELETE", `?key=${other}`, "operator")).status).toBe(403);
+    // Stops what the list showed them, which is this computer's.
+    expect((yield* send("DELETE", "?all=true", "operator")).status).toBe(200);
+    expect((yield* page(hostedUrl)).status).toBe(404);
+    expect((yield* Effect.promise(() => service.open(`/${elsewhere}`))).status).toBe(200);
+    expect((yield* send("DELETE", "?all=true", "manager")).status).toBe(200);
+    expect((yield* Effect.promise(() => service.open(`/${elsewhere}`))).status).toBe(404);
+  }).pipe(Effect.scoped, Effect.provide(setup(network)));
+});
+
+it.live("keeps page addresses out of traces, also when a request fails", () => {
+  const network = new Network();
+  const spans: Tracer.NativeSpan[] = [];
+  const tracer = Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options);
+      spans.push(span);
+      return span;
+    },
+  });
+  return Effect.gen(function* () {
+    yield* signIn("traced", network);
+    const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+    const shares = yield* ChatShares.MatterChatArtifactShares;
+    const { id } = yield* artifacts.create("thread", doc);
+    const { hostedUrl } = yield* shares.create("thread", id, {
+      expectedVersion: 1,
+      host: "matter",
+    });
+    network.down = true;
+    const failure = yield* Effect.flip(shares.revoke("thread", id));
+    network.down = false;
+    yield* shares.revoke("thread", id);
+    const written = spans.map(({ name, attributes, events, status }) =>
+      [
+        name,
+        ...attributes.values(),
+        JSON.stringify(events, (_, value) => (typeof value === "bigint" ? "" : value)),
+        status._tag === "Ended" && status.exit._tag === "Failure"
+          ? Cause.pretty(status.exit.cause)
+          : "",
+      ].join(" "),
+    );
+    written.push(Cause.pretty(Cause.fail(failure)));
+    expect(spans.map(({ name }) => name)).toContain("HostedPages.end");
+    for (const text of written) expect(text).not.toContain(idOf(hostedUrl));
+  }).pipe(Effect.withTracer(tracer), Effect.provide(setup(network)));
 });

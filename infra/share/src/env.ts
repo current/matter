@@ -1,3 +1,4 @@
+import { HOSTED_PAGE_MAX_BYTES } from "@t3tools/shared/matterHostedPage";
 import type { Account } from "./Account.ts";
 import type { Desk } from "./Desk.ts";
 import type { Page } from "./Page.ts";
@@ -21,12 +22,14 @@ export interface Env {
 /** Sized for Cloudflare's free plan; docs/operations/matter-share.md has the arithmetic. */
 export const LIMITS = {
   pages: 100,
-  bytes: 30 * 1024 * 1024,
+  /** As stored: the page, its source and its download. */
+  bytes: 50 * 1024 * 1024,
   publishesPerHour: 120,
   publishesPerDay: 600,
   requestsPerMinute: 120,
-  requestBytes: 6 * 1024 * 1024,
+  requestBytes: HOSTED_PAGE_MAX_BYTES,
   reportBytes: 16 * 1024,
   reportsPerPage: 20,
+  reportsPerAccount: 200,
   reports: 2_000,
 } as const;

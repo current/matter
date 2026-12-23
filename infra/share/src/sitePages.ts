@@ -1,4 +1,4 @@
-import { cspHash } from "@t3tools/shared/matterArtifactDocument";
+import { cspHash } from "@t3tools/shared/matterArtifactFrame";
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMark";
 import type { Env } from "./env.ts";
 import { html } from "./http.ts";

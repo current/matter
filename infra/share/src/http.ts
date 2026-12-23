@@ -13,7 +13,7 @@ const HEADERS = {
   "strict-transport-security": "max-age=31536000",
 } as const;
 
-export const html = (body: string, csp: string, status = 200) =>
+export const html = (body: string | ReadableStream<Uint8Array>, csp: string, status = 200) =>
   new Response(body, {
     status,
     headers: {

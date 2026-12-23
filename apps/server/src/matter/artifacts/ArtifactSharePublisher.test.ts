@@ -1,7 +1,6 @@
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Path from "effect/Path";
-import { renderReaderPage } from "@t3tools/shared/matterArtifactReader";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -19,6 +18,7 @@ import * as Bots from "../bots/MatterBotService.ts";
 import * as BotArtifacts from "../bots/artifacts/MatterBotArtifacts.ts";
 import * as BotShares from "../bots/artifacts/MatterBotArtifactShares.ts";
 import * as Publisher from "./ArtifactSharePublisher.ts";
+import { renderReaderPage } from "./readerPage.ts";
 import * as ChatShares from "./MatterChatArtifactShares.ts";
 import * as ChatArtifacts from "./MatterChatArtifacts.ts";
 

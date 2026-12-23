@@ -3,7 +3,7 @@ import {
   parseHostedPagePath,
   SHARE_PAGE_KEY_HEADER,
 } from "@t3tools/shared/matterShareHost";
-import { CALLER_HEADER } from "./Account.ts";
+import { CALLER_HEADER, PAGES_PATH } from "./Account.ts";
 import { type Env, LIMITS } from "./env.ts";
 import { json, readBody, refuse } from "./http.ts";
 import { bearer, identify, identifyErasure, sameSecret } from "./identity.ts";
@@ -25,10 +25,12 @@ const isAllowed = async (limiter: RateLimit | undefined, request: Request) =>
   (await limiter.limit({ key: request.headers.get("cf-connecting-ip") ?? "none" })).success;
 
 async function pages(request: Request, env: Env, path: string) {
+  const id = path === PAGES_PATH ? null : path.slice(PAGES_PATH.length + 1);
+  // Never read as the whole list: a damaged address must not end every page.
+  if (id !== null && !isHostedPageId(id)) return refuse("invalid");
   if (!(await isAllowed(env.WRITES, request))) return refuse("too_often");
-  const id = path.slice("/v1/pages/".length);
   const key = request.headers.get(SHARE_PAGE_KEY_HEADER);
-  if (request.method === "DELETE" && key && isHostedPageId(id)) {
+  if (request.method === "DELETE" && key && id) {
     const refusal = await env.PAGES.getByName(id).endWithKey(key);
     return refusal ? refuse(refusal) : json({ id });
   }
@@ -52,7 +54,7 @@ async function admin(request: Request, env: Env, path: string) {
   const account = () => env.ACCOUNTS.getByName(id);
   switch (route) {
     case "GET reports":
-      return json({ reports: await env.DESK.getByName("desk").list() });
+      return json({ pages: await env.DESK.getByName("desk").list() });
     case "DELETE reports":
       return json({ cleared: await env.DESK.getByName("desk").clear(id) });
     case "GET pages":
@@ -84,17 +86,12 @@ async function report(request: Request, env: Env, id: string) {
   const field = (name: string, max: number) => (form.get(name) ?? "").trim().slice(0, max);
   const reason = field("reason", 40);
   if (!(reason in REPORT_REASONS)) return reportPage(env, id);
-  const page = await env.PAGES.getByName(id).describe();
-  if (!page || page.over) return reportedPage(env, "ended");
-  const saved = await env.DESK.getByName("desk").report({
-    page: id,
-    account: page.account,
-    title: page.title,
+  const outcome = await env.PAGES.getByName(id).report({
     reason,
     details: field("details", 2_000),
     contact: field("contact", 200),
   });
-  return reportedPage(env, saved ? "saved" : "full");
+  return reportedPage(env, outcome);
 }
 
 async function route(request: Request, env: Env) {
@@ -104,7 +101,7 @@ async function route(request: Request, env: Env) {
     return url.host === new URL(env.SHARE_ORIGIN).host
       ? Response.redirect(`${env.SHARE_ORIGIN}${path}`, 308)
       : missingPage(env);
-  if (path === "/v1/pages" || path.startsWith("/v1/pages/")) return pages(request, env, path);
+  if (path === PAGES_PATH || path.startsWith(`${PAGES_PATH}/`)) return pages(request, env, path);
   if (path === "/v1/account" && request.method === "DELETE") {
     const token = bearer(request);
     const account = token ? await identifyErasure(env, token) : null;

@@ -54,6 +54,8 @@ pnpm --filter @t3tools/share run deploy --dry-run   # builds only, needs no Clou
 pnpm --filter @t3tools/share run deploy
 ```
 
+Matter prepares a page on the computer that shares it, and the service checks the parts and stores the finished page. The format is `packages/shared/src/matterHostedPage.ts`. When it changes, deploy the service before you release the Matter that sends the new one.
+
 Then share a page from Matter, open it in a private window, stop sharing it and check that it is gone.
 
 To go back, run `pnpm dlx wrangler@4.177.0 rollback` in `infra/share`. Stored pages stay.
@@ -67,16 +69,34 @@ pnpm --filter @t3tools/share admin disable-page <page>
 pnpm --filter @t3tools/share admin disable-account <account>
 ```
 
+`reports` lists each reported page once, with how many reports it has and the newest five. A page keeps up to 20 and an account 200, and past that the page with the most gives one up, so junk about some pages never hides another. Reports go when their page ends.
+
 Run `admin` alone for every command. A page that is turned off stops opening at once and can't be published again. Its owner still sees it as shared in Matter until the next edit, which says why it failed.
 
 ## Limits
 
-One account can have 100 pages and 30 MB, publish 120 times an hour and 600 times a day. They are in `LIMITS` in `infra/share/src/env.ts`.
+One account can have 100 pages and 50 MB, publish 120 times an hour and 600 times a day. Space counts the page as stored, which is about three times what its author wrote, because it also holds the source and the download. They are in `LIMITS` in `infra/share/src/env.ts`.
 
-On the Workers free plan a visit costs one Worker request and one Durable Object request, and each has 100,000 a day. A publish writes about ten rows out of 100,000 a day. All pages together have 5 GB. Past a limit Cloudflare refuses requests until midnight UTC: pages don't open, publishing fails and Matter says so. Nothing is billed. Move to Workers Paid, 5 dollars a month, when visits pass about 70,000 a day or stored pages pass 4 GB. Check Cloudflare's current prices first.
+On the Workers free plan a visit costs one Worker request and one Durable Object request, and each has 100,000 a day. A visit reads the stored page back and renders nothing. Publishing or ending a page writes about five rows out of 100,000 a day. Visits, lists and refused requests write none. All pages together have 5 GB. An address that ended keeps an 8 KB marker for good, so nobody can publish there again. Past a limit Cloudflare refuses requests until midnight UTC: pages don't open, publishing fails and Matter says so. Nothing is billed. Move to Workers Paid, 5 dollars a month, when visits pass about 70,000 a day or stored pages pass 4 GB. Check Cloudflare's current prices first.
+
+### Floods
+
+The free plan has no way to give one account less than the whole day's requests, so someone determined can use them up until midnight UTC, and Stop sharing fails for everyone until then. The per-address limits in `wrangler.jsonc` refuse floods, but only after Cloudflare has counted each request. The zone's one free rate limiting rule blocks them before that. Set it under **Security → Security rules** for `matter.pm`:
+
+- **If** the URI path starts with `/v1/pages`
+- **When** one IP address makes more than 20 requests in 10 seconds
+- **Then** block for 10 seconds
+
+The free rule can match the path only, not the host, so it covers every host of the zone. Check first that nothing else there serves `/v1/pages`. A computer that is blocked tries again within 15 minutes. The rule slows one address down and does nothing against many. Workers Paid is what removes the daily ceiling.
 
 ## Backups and deletion
 
 Cloudflare keeps 30 days of recovery points for each page and account, and there is no other copy. They exist for repairing the service. The original of every page is on its owner's computer, which publishes it again on the next edit.
 
-`admin delete-account <account>` deletes everything an account shared. To close the service, first ship a build without `MATTER_SHARE_URL`, tell people, then delete the Worker together with its Durable Objects.
+`admin delete-account <account>` deletes everything an account shared. An account that was turned off stays off.
+
+To close the service:
+
+1. Ship a build without `MATTER_SHARE_URL` and tell people.
+2. Delete the Worker together with its Durable Objects.
+3. Unset `RELAY_SHARE_ORIGIN` on the relay and restart it. The relay asks the service to erase the pages of every account that is deleted. With the origin still set and nobody answering, it deletes the rest of the account but retries that step for good, and never sends the message that says the account is gone.

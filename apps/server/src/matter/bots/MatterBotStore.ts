@@ -58,6 +58,8 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
     "share_too_often",
     "share_disabled",
     "share_unreachable",
+    /** The page was ended from elsewhere. The link here goes with it. */
+    "share_ended",
   ]),
   /** With `request_waiting`: what waits. */
   waitingOn: Schema.optional(Schema.Literals(["approval", "question"])),
@@ -72,6 +74,7 @@ export const SHARE_FAILURE_STATUS = {
   share_too_often: 429,
   share_disabled: 422,
   share_unreachable: 503,
+  share_ended: 410,
 } as const;
 
 export const isBotError = Schema.is(MatterBotError);

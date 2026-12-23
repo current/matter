@@ -5,8 +5,10 @@ import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
+import { type ArtifactRevision, prepareReaderPage } from "@t3tools/shared/matterArtifactReader";
+import { encodeHostedPage, type HostedPageMeta } from "@t3tools/shared/matterHostedPage";
 import {
-  type HostedPageRequest,
   makeHostedPageId,
   SHARE_ERASE_TYP,
   SHARE_PROOF_HEADER,
@@ -28,6 +30,22 @@ const keyPair = () => {
   return { privateKey, pem: publicKey.export({ type: "spki", format: "pem" }).toString() };
 };
 export const pageKey = () => NodeCrypto.randomBytes(32).toString("base64url");
+
+const samplePage: ArtifactRevision & HostedPageMeta = {
+  kind: "doc",
+  title: "Report",
+  content: "# Report\n\nFirst words",
+  version: 1,
+  followLatest: false,
+  name: null,
+  expiresAt: null,
+  key: pageKey(),
+};
+/** What a computer uploads for a page, prepared as Matter does. */
+export function uploadOf(changes: Partial<typeof samplePage> = {}) {
+  const page = { ...samplePage, ...changes };
+  return encodeHostedPage(prepareReaderPage(page), page);
+}
 
 async function freePort() {
   const server = NodeNet.createServer();
@@ -120,6 +138,12 @@ const share :Workerd.Worker = (
   };
   await start();
 
+  const data = NodePath.join(directory, "data");
+  const databases = (extension: string) =>
+    NodeFS.readdirSync(data, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(extension))
+      .map((file) => NodePath.join(data, file));
+
   const relayToken = (typ: string, claims: Record<string, unknown>) => {
     const now = Math.floor(Date.now() / 1000);
     return new SignJWT({ iss: ISSUER, aud: origin, iat: now, exp: now + 300, ...claims })
@@ -135,7 +159,7 @@ const share :Workerd.Worker = (
     async function signed(
       method: string,
       path: string,
-      body = "",
+      body: string | Uint8Array<ArrayBuffer> = "",
       { proof = {}, ...changes }: { token?: string; proof?: Record<string, unknown> } = {},
     ) {
       const bearer = changes.token ?? (await token());
@@ -159,13 +183,13 @@ const share :Workerd.Worker = (
             .setProtectedHeader({ alg: "EdDSA", typ: SHARE_PROOF_TYP })
             .sign(own.privateKey),
         },
-        ...(body ? { body } : {}),
+        ...(body.length ? { body } : {}),
       } satisfies RequestInit;
     }
     const send = async (...request: Parameters<typeof signed>) =>
       fetch(origin + request[1], await signed(...request));
-    const publish = (id: string, page: Partial<HostedPageRequest> = {}) =>
-      send("PUT", `/v1/pages/${id}`, JSON.stringify({ ...samplePage, ...page }));
+    const publish = (id: string, page?: Parameters<typeof uploadOf>[0]) =>
+      send("PUT", `/v1/pages/${id}`, uploadOf(page));
     return { token, signed, send, publish };
   }
 
@@ -180,8 +204,19 @@ const share :Workerd.Worker = (
       }),
     admin: (method: string, path: string, token = adminToken) =>
       fetch(`${origin}/admin/${path}`, { method, headers: { authorization: `Bearer ${token}` } }),
-    restart: async () => {
+    /** `alarmsDue` brings what every object planned for later to now. */
+    restart: async ({ alarmsDue = false } = {}) => {
       await stop();
+      if (alarmsDue)
+        for (const file of databases(".sqlite")) {
+          const database = new NodeSqlite.DatabaseSync(file);
+          const table = database.prepare("SELECT 1 FROM sqlite_master WHERE name=?");
+          const now = `${Date.now()}000000`;
+          if (table.get("_cf_ALARM")) database.exec(`UPDATE _cf_ALARM SET scheduled_time=${now}`);
+          if (table.get("_cf_METADATA"))
+            database.exec(`UPDATE _cf_METADATA SET value=${now} WHERE key=1`);
+          database.close();
+        }
       await start();
     },
     close: async () => {
@@ -193,19 +228,15 @@ const share :Workerd.Worker = (
       token: await relayToken(SHARE_TOKEN_TYP, { sub: account, env: environmentId, key }),
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
     }),
+    /** What every database here has written since the start, by the length of its write log. */
+    written: () =>
+      databases(".sqlite-wal")
+        .map((file) => [NodePath.basename(file), NodeFS.statSync(file).size] as const)
+        .filter(([, size]) => size > 0)
+        .toSorted(),
     newId: makeHostedPageId,
     fromNow: (milliseconds: number) => new Date(Date.now() + milliseconds),
   };
 }
 
-const samplePage: HostedPageRequest = {
-  kind: "doc",
-  title: "Report",
-  content: "# Report\n\nFirst words",
-  version: 1,
-  followLatest: false,
-  name: null,
-  expiresAt: null,
-  key: pageKey(),
-};
 export type ShareService = Awaited<ReturnType<typeof startShareService>>;

@@ -31,7 +31,7 @@ import {
   readQuery,
 } from "../../bots/matterHttp.ts";
 import { PreviewBrowser } from "../../preview/PreviewBrowser.ts";
-import { readerResponse } from "./readerResponse.ts";
+import { readerResponse } from "./readerPage.ts";
 import { printArtifactPdf } from "../bots/artifacts/artifactPdfFile.ts";
 import { type MatterBotError, SHARE_FAILURE_STATUS } from "../bots/MatterBotStore.ts";
 import * as Artifacts from "./MatterChatArtifacts.ts";
