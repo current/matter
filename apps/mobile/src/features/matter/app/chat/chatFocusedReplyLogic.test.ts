@@ -1,5 +1,3 @@
-import { buildMatterReplyRecord } from "@t3tools/client-runtime/matter/message-reply";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -7,12 +5,12 @@ import {
   SWIPE_REPLY_DISARM,
   SWIPE_REPLY_MAX_OFFSET,
   SWIPE_REPLY_THRESHOLD,
-  focusedReplyText,
   swipeReplyArmed,
   swipeReplyNextArmed,
   swipeReplyOffset,
   swipeReplyProgress,
 } from "./chatFocusedReplyLogic";
+import { replyQuoteBlocks } from "./chatReplyQuote";
 
 describe("chatFocusedReply", () => {
   it("clamps leftward drags to zero and rubber-bands rightward drags", () => {
@@ -50,15 +48,18 @@ describe("chatFocusedReply", () => {
     expect(swipeReplyNextArmed(SWIPE_REPLY_DISARM + 4, false)).toBe(false);
   });
 
-  it("extracts readable plain text for the isolated reply bubble", () => {
-    const record = buildMatterReplyRecord({
-      role: "assistant",
-      environmentId: EnvironmentId.make("env-1"),
-      threadId: ThreadId.make("thread-1"),
-      messageId: MessageId.make("msg-1"),
-      text: "**Hello** from [Matter](https://example.com)\nSecond line",
-    });
-    expect(record).not.toBeNull();
-    expect(focusedReplyText(record!)).toBe("Hello from Matter Second line");
+  it("quotes words plainly and code as written, cut between words or lines", () => {
+    expect(
+      replyQuoteBlocks(
+        "**Hello** from [Matter](https://example.com):\n\n```ts\nif (a) {\n  b();\n}\n```\nDone.",
+      ),
+    ).toEqual([
+      { kind: "text", text: "Hello from Matter:" },
+      { kind: "code", text: "if (a) {\n  b();\n}" },
+      { kind: "text", text: "Done." },
+    ]);
+    expect(replyQuoteBlocks("words ".repeat(200))[0]!.text.endsWith("words…")).toBe(true);
+    const code = replyQuoteBlocks("```\n" + "const value = 1;\n".repeat(80) + "```")[0]!.text;
+    expect(code.endsWith("const value = 1;\n…")).toBe(true);
   });
 });

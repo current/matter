@@ -1,4 +1,5 @@
 import { useMatterAgentMarks, useMatterWork, useOpenMatterWork } from "../../ribbon/useMatterWork";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import {
   oldestMatterWhisperStart,
@@ -38,7 +39,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
-import { useSideChats } from "../../../../state/entities";
+import { useQuietThreadShell, useSideChats } from "../../../../state/entities";
 import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
@@ -307,7 +308,10 @@ function PillCapsule(
   const resize = reduced ? RESIZE_REDUCED : RESIZE;
   const { summary, serverPorts, canStop } = props.content;
   const open = useOpenMatterWork(props);
-  const oldestAgent = useBotChat()?.direct ? null : oldestMatterWhisperStart(summary.agents);
+  // While the turn runs its status line keeps the time; a second clock here would differ from it.
+  const turnRuns = threadRuntimeIsActive(useQuietThreadShell(props)?.runtime ?? null);
+  const direct = useBotChat()?.direct === true;
+  const oldestAgent = direct || turnRuns ? null : oldestMatterWhisperStart(summary.agents);
   const solo = summary.segments.length === 1;
   const stopLook = composerCircleLook({
     kind: "stop",

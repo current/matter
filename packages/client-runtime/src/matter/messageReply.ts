@@ -225,6 +225,11 @@ export function buildMatterReplyRecord(input: {
   const rawStart = source.length - source.trimStart().length;
   let rawEnd = Math.min(source.trimEnd().length, rawStart + REPLY_OPENING_LENGTH);
   if (splitsSurrogatePair(source, rawEnd)) rawEnd -= 1;
+  // An opening cut inside a word ends before it, unless the word is most of it.
+  if (/\S\S/.test(source.slice(rawEnd - 1, rawEnd + 1))) {
+    const wordStart = source.slice(rawStart, rawEnd).search(/\s\S*$/);
+    if (wordStart > REPLY_OPENING_LENGTH / 2) rawEnd = rawStart + wordStart;
+  }
   const opening = createAssistantTextSelector(source, rawStart, rawEnd);
   if (!opening) return null;
   const citation = {

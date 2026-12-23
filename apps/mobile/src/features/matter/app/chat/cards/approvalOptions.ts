@@ -41,7 +41,7 @@ export type ApprovalLayout =
       readonly deny: ProviderApprovalOption;
       readonly allow: ProviderApprovalOption;
     }
-  /** Three or more, stacked and numbered, the accepting ones first and the refusals last. */
+  /** Three or more, stacked, the accepting ones first and the refusals last. */
   | { readonly kind: "stack"; readonly options: ReadonlyArray<ProviderApprovalOption> };
 
 export function isRefusalDecision(decision: ProviderApprovalDecision): boolean {

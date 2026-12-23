@@ -26,6 +26,8 @@ import { requestThreadMessageJump } from "../../threads/threadMessageJump";
 const MATTER_REPLY_HIGHLIGHT_MS = 1_600;
 
 let replies: Readonly<Record<string, ResponseContextRecord>> = {};
+// The last quoted message as it was written: the record holds only its opening, on one line.
+let quoted: { readonly messageId: MessageId; readonly text: string } | null = null;
 const replyListeners = new Set<() => void>();
 const focusListeners = new Set<(draftKey: string) => void>();
 
@@ -63,6 +65,11 @@ export function clearMatterReply(draftKey: string): void {
   notifyReplies();
 }
 
+/** What a pending reply quotes, with its Markdown while this session has it. */
+export function matterReplySource(record: ResponseContextRecord): string {
+  return quoted?.messageId === record.citation.messageId ? quoted.text : record.citation.text;
+}
+
 /** Calls `listener` each time a Reply targets `draftKey`, so its composer can take focus. */
 export function subscribeMatterReplyRequests(draftKey: string, listener: () => void): () => void {
   const onRequest = (key: string) => {
@@ -85,6 +92,7 @@ export function replyToMatterMessage(input: {
 }): boolean {
   const record = buildMatterReplyRecord(input);
   if (!record) return false;
+  quoted = { messageId: input.messageId, text: input.text };
   setMatterReply(scopedThreadKey(input.environmentId, input.threadId), record);
   return true;
 }
@@ -158,6 +166,7 @@ export function jumpToMatterReplyTarget(record: ResponseContextRecord): void {
 
 export function resetMatterRepliesForTests(): void {
   replies = {};
+  quoted = null;
   highlight = null;
   if (highlightTimer !== null) clearTimeout(highlightTimer);
   highlightTimer = null;
