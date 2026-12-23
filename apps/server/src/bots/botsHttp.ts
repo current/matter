@@ -4,6 +4,7 @@ import {
   AddonUpdateConfigRequest,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   BotCancelRequest,
   BotEvent,
@@ -162,9 +163,16 @@ const layerBotsRoutes = Layer.unwrap(
       "POST",
       "/api/mattr/addons/config",
       Effect.gen(function* () {
-        yield* authenticate(AuthSettingsWriteScope);
+        yield* authenticate(AuthSettingsWriteScope, AuthProvidersManageScope);
         const body = yield* readJson(decodeUpdateConfig);
         if (!body) return INVALID_REQUEST;
+        if (
+          body.id === "matter-phone" ||
+          body.id === "matter-slack" ||
+          body.id === CLAUDE_CLOUD_ADDON_ID
+        ) {
+          return INVALID_REQUEST;
+        }
         return yield* addonConfig.updateConfig(body.id, body.config).pipe(
           Effect.map((config) => json({ id: body.id, config })),
           Effect.catchTags({ AddonConfigError: addonErrorResponse }),
