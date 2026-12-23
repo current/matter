@@ -44,6 +44,8 @@ import {
 import { T3Wordmark } from "../../T3Wordmark";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
+import { useMatterStatusBarEnabled } from "../../matter/statusbar/matterStatusBarStore";
+import { useSidebar } from "../../ui/sidebar";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
@@ -733,15 +735,26 @@ export function MatterCrew({
   );
 }
 
-/** Upstream's pill doubles as an always-on "Check for updates" button; the rail shows it only while an update applies. */
-export function MatterUpdateNotice() {
+/** Upstream's pill doubles as an always-on "Check for updates" button; Matter shows it only while an update applies. */
+export function useMatterUpdateApplies(): boolean {
   const state = useDesktopUpdateState();
   const action = state ? resolveDesktopUpdateButtonAction(state) : "none";
   const everything = useUpdateEverything(
     state && action !== "none" ? getDesktopUpdateDownloadedVersion(state) : null,
   );
   const run = useUpdateEverythingRun();
-  const applies =
-    run !== null || everything.hasUpdates || action !== "none" || state?.status === "downloading";
-  return applies ? <SidebarUpdatePill /> : null;
+  return (
+    run !== null || everything.hasUpdates || action !== "none" || state?.status === "downloading"
+  );
+}
+
+/** The footer's update button. The status bar holds it instead while it shows, so only one mounts. */
+export function MatterUpdateNotice() {
+  const statusBarEnabled = useMatterStatusBarEnabled();
+  const { isMobile } = useSidebar();
+  return statusBarEnabled && !isMobile ? null : <FooterUpdateNotice />;
+}
+
+function FooterUpdateNotice() {
+  return useMatterUpdateApplies() ? <SidebarUpdatePill /> : null;
 }
