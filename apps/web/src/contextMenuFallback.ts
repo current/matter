@@ -84,6 +84,11 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "path", attrs: { d: "M3 6v4c0 1.1.9 2 2 2h3" } },
     { tag: "path", attrs: { d: "M3 10v6c0 1.1.9 2 2 2h3" } },
   ],
+  ellipsis: [
+    { tag: "circle", attrs: { cx: "12", cy: "12", r: "1" } },
+    { tag: "circle", attrs: { cx: "19", cy: "12", r: "1" } },
+    { tag: "circle", attrs: { cx: "5", cy: "12", r: "1" } },
+  ],
   mail: [
     { tag: "path", attrs: { d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" } },
     { tag: "rect", attrs: { x: "2", y: "4", width: "20", height: "16", rx: "2" } },

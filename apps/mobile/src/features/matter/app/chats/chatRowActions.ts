@@ -5,7 +5,10 @@ import { copyThreadReference } from "../../../../lib/copyThreadReference";
 import { useDevicePreferences } from "../settings/appearance/useDevicePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { MATTER_MARK_READ_MENU_ID } from "@t3tools/client-runtime/matter/thread-menu";
+import {
+  MATTER_MARK_READ_MENU_ID,
+  MATTER_MORE_MENU_ID,
+} from "@t3tools/client-runtime/matter/thread-menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -208,6 +211,7 @@ export function useChatRowActions() {
       title: menuTitle(action),
       image: action.symbol,
       imageColor: menuTint(dark),
+      ...(action.id === "settle" ? { subtitle: gt`Done, keep in list` } : {}),
       ...(action.menu ? { subactions: [...action.menu] } : {}),
     });
     const triage = only([pin, read, snooze, settles ? archive : null]).map(item);
@@ -251,10 +255,19 @@ export function useChatRowActions() {
     const remove: MenuAction[] = allowed.canOperateThread
       ? [
           {
-            id: "archive",
-            title: gt({ context: "verb, thread action" })`Archive`,
-            image: "eye.slash",
+            id: MATTER_MORE_MENU_ID,
+            title: gt({ context: "submenu of rarer thread actions" })`More`,
+            image: "ellipsis",
             imageColor: menuTint(dark),
+            subactions: [
+              {
+                id: "archive",
+                title: gt({ context: "verb, thread action" })`Archive`,
+                subtitle: gt`Out of the list, kept in Hidden Chats`,
+                image: "eye.slash",
+                imageColor: menuTint(dark),
+              },
+            ],
           },
           {
             id: "delete",

@@ -204,6 +204,7 @@ it("asks before deleting and before hiding when the setting asks for it", async 
   expect(commandsOf("thread.delete")).toEqual([]);
 
   await openMenu(thread);
+  await page.getByRole("menuitem", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Archive thread" }).click();
   await expect
     .element(page.getByRole("alertdialog").getByText(`Archive thread "${thread.title}"?`))

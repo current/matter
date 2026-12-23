@@ -1,4 +1,8 @@
 import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import {
+  MATTER_MORE_MENU_ID,
+  withMatterHideUnderMore,
+} from "@t3tools/client-runtime/matter/thread-menu";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -709,4 +713,25 @@ export function buildThreadActionMenuItems(
   ];
   const items = withShortcutDetails(menuItems, state.shortcutLabel);
   return state.canOperate ? items : lockForReadOnly(items, state.canTriage === true);
+}
+
+/** The thread's menu as Matter draws it: Archive says what it does and Hide sits under More. */
+export function withMatterHideMenu(
+  items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
+  resolve: MessageResolver,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId | typeof MATTER_MORE_MENU_ID>> {
+  return withMatterHideUnderMore<ContextMenuItem<ThreadActionMenuId | typeof MATTER_MORE_MENU_ID>>(
+    items,
+    (item) => {
+      const hint = resolve(msg("Done, keep in list"));
+      return { ...item, detail: item.detail ? `${hint} · ${item.detail}` : hint };
+    },
+    ({ separatorBefore, ...hide }) => ({
+      id: MATTER_MORE_MENU_ID,
+      label: resolve(msg({ context: "submenu of rarer thread actions" })`More`),
+      icon: "ellipsis",
+      ...(separatorBefore ? { separatorBefore } : {}),
+      children: [{ ...hide, detail: resolve(msg("Out of the list, kept in Settings")) }],
+    }),
+  );
 }
