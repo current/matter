@@ -336,6 +336,9 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   // EventSource closes for good only on a non-200 response, which the guest routes send for a
   // missing, invalid, or ended session. Network drops reconnect on their own.
   const [rejected, setRejected] = useState(false);
+  // A minute early, so a guest whose clock runs behind still reads why the server ended it.
+  const expiresAt = stream.view?.expiresAt ?? null;
+  const expired = useDeadlinePassed(expiresAt === null ? null : Date.parse(expiresAt) - 60_000);
 
   const [historyLoad, setHistoryLoad] = useState<{
     readonly cursor: string;
@@ -421,7 +424,14 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
   if (stream.ended || (rejected && stream.view !== null)) {
     return (
-      <Notice title={gt`This link has ended`} detail={gt`The owner stopped sharing this thread.`} />
+      <Notice
+        title={gt`This link has ended`}
+        detail={
+          expired
+            ? gt`It reached its end date. Ask the owner for a new link.`
+            : gt`The owner stopped sharing this thread.`
+        }
+      />
     );
   }
   if (stream.view !== null) {

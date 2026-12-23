@@ -2,6 +2,7 @@ import {
   type ChatAttachment,
   ChatAttachmentId,
   CommandId,
+  GUEST_SHARE_DEFAULT_DAYS,
   GuestMessageId,
   type GuestRespondRequest,
   GuestShareCreateError,
@@ -438,6 +439,7 @@ const make = Effect.gen(function* () {
       return yield* new GuestShareCreateError({ reason: "connect_unavailable" });
     }
     const shareId = GuestShareId.make(base64UrlEncode(yield* random.randomBytes(SHARE_ID_BYTES)));
+    const { expiresInDays = GUEST_SHARE_DEFAULT_DAYS } = input;
     yield* orchestrator
       .dispatch({
         type: "thread.guest-share.open",
@@ -445,7 +447,10 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         shareId,
         host,
-        expiresAt: null,
+        expiresAt:
+          expiresInDays === null
+            ? null
+            : DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: expiresInDays })),
         ...(input.access === undefined ? {} : { access: input.access }),
       })
       .pipe(
