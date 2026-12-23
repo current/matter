@@ -459,6 +459,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     resolveInteractionModeSend({
       prompt: draftMessage,
       nativeGoals: modeState.nativeGoals,
+      planSupported: modeState.planSupported,
       attachmentCount: draftAttachments.length,
     })?.kind === "switch";
   const draftRunsLocally =
@@ -574,6 +575,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     offersSideChat: props.offersSideChat === true,
     offersInteractionModes: queuedEdit === null,
     nativeGoalProvider: modeState.nativeGoals,
+    planModeSupported: modeState.planSupported,
     ...(props.onChangeInteractionMode === undefined
       ? {}
       : { onSelectInteractionMode: props.onChangeInteractionMode }),
@@ -1397,6 +1399,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 {queuedEdit === null ? (
                   <MatterComposerModeControl
                     mode={modeState.mode}
+                    planSupported={modeState.planSupported}
+                    providerName={selectedProviderStatus?.displayName}
                     disabled={!canChangeInteractionMode}
                     onModeChange={(next) => props.onChangeInteractionMode?.(next)}
                     onClear={() => props.onChangeInteractionMode?.("default")}

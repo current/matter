@@ -43,26 +43,34 @@ export function matterOrchestrateSlashItems(resolve: MessageResolver, enabled: b
 }
 
 /** `/plan`, `/goal` and `/default` for the composer's slash menu. */
-export function matterInteractionModeSlashItems(resolve: MessageResolver, nativeGoals: boolean) {
+export function matterInteractionModeSlashItems(
+  resolve: MessageResolver,
+  nativeGoals: boolean,
+  planSupported = true,
+) {
   return [
-    {
-      id: "slash:plan",
-      type: "slash-command",
-      command: "plan",
-      label: "/plan",
-      description: resolve(MODE_SLASH_COPY.plan),
-    },
+    ...(planSupported
+      ? [
+          {
+            id: "slash:plan",
+            type: "slash-command" as const,
+            command: "plan" as const,
+            label: "/plan",
+            description: resolve(MODE_SLASH_COPY.plan),
+          },
+        ]
+      : []),
     {
       id: "slash:goal",
-      type: "slash-command",
-      command: "goal",
+      type: "slash-command" as const,
+      command: "goal" as const,
       label: "/goal",
       description: resolve(nativeGoals ? MODE_SLASH_COPY.nativeGoal : MODE_SLASH_COPY.goal),
     },
     {
       id: "slash:default",
-      type: "slash-command",
-      command: "default",
+      type: "slash-command" as const,
+      command: "default" as const,
       label: "/default",
       description: resolve(MODE_SLASH_COPY.default),
     },
@@ -111,6 +119,7 @@ export function deriveMatterComposerInteractionMode(input: {
   readonly selectedProvider: ProviderDriverKind | null;
   readonly providerSlashCommands: ServerProvider["slashCommands"] | undefined;
   readonly providerVersion: string | null | undefined;
+  readonly planSupported?: boolean;
   readonly pendingUserInputCount: number;
   readonly latestProposedPlanId: PlanId | null | undefined;
   readonly latestProposedPlanMarkdown: string | null | undefined;
@@ -121,7 +130,10 @@ export function deriveMatterComposerInteractionMode(input: {
   /** Clears the provider's goal and saves `next` as the thread's mode. */
   readonly onClearNativeGoal: ((next: ProviderInteractionMode) => void) | undefined;
 }) {
-  const mode = resolveComposerInteractionMode(input.composerMode, input.thread?.interactionMode);
+  const planSupported = input.planSupported ?? true;
+  const mode = resolveComposerInteractionMode(input.composerMode, input.thread?.interactionMode, {
+    planSupported,
+  });
   const nativeGoals = providerHasNativeGoals(
     input.selectedProvider,
     input.providerSlashCommands,
@@ -148,16 +160,18 @@ export function deriveMatterComposerInteractionMode(input: {
   // Every way out of a running native goal (×, the menu, Shift+Tab, `/default`) clears it.
   const setMode = (next: ProviderInteractionMode) => {
     if (next === mode || !input.canChangeMode) return;
+    if (next === "plan" && !planSupported) return;
     setComposerInteractionMode(input.composerDraftTarget, next);
     if (clearsNativeGoalOnExit && input.canClearNativeGoal) input.onClearNativeGoal?.(next);
   };
   return {
     mode,
+    planSupported,
     nativeGoals,
     nativeGoalStarted,
     clearsNativeGoalOnExit,
     planImplementation,
     setMode,
-    cycleMode: () => setMode(nextInteractionMode(mode)),
+    cycleMode: () => setMode(nextInteractionMode(mode, { planSupported })),
   };
 }

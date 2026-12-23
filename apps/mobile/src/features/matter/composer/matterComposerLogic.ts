@@ -2,6 +2,7 @@ import {
   isGoalClearCommand,
   nativeGoalCommand,
   providerHasNativeGoals,
+  providerSupportsPlanMode,
   resolveComposerInteractionMode,
   resolveMatterModeSend,
   shouldClearNativeGoalOnExit,
@@ -72,16 +73,21 @@ export function matterMobileInteractionModeSlashItems(
   query: string,
   nativeGoals: boolean,
   resolve: MessageResolver = m,
+  planSupported = true,
 ): ReadonlyArray<Extract<ComposerCommandItem, { readonly type: "slash-command" }>> {
   const normalized = query.toLowerCase();
   const items: Array<Extract<ComposerCommandItem, { readonly type: "slash-command" }>> = [
-    {
-      id: "cmd:plan",
-      type: "slash-command",
-      command: "plan",
-      label: "/plan",
-      description: resolve(MODE_SLASH_COPY.plan),
-    },
+    ...(planSupported
+      ? [
+          {
+            id: "cmd:plan",
+            type: "slash-command" as const,
+            command: "plan",
+            label: "/plan",
+            description: resolve(MODE_SLASH_COPY.plan),
+          },
+        ]
+      : []),
     {
       id: "cmd:goal",
       type: "slash-command",
@@ -102,6 +108,7 @@ export function matterMobileInteractionModeSlashItems(
 
 export interface MatterMobileInteractionModeState {
   readonly mode: ProviderInteractionMode;
+  readonly planSupported: boolean;
   readonly nativeGoals: boolean;
   readonly nativeGoalStarted: boolean;
   readonly clearsNativeGoalOnExit: boolean;
@@ -112,11 +119,16 @@ export function deriveMatterMobileInteractionMode(input: {
   readonly thread: Pick<EnvironmentThreadShell, "interactionMode" | "goal"> | undefined;
   /** An unsent draft has no provider goal yet, whatever mode its draft carries. */
   readonly isServerThread: boolean;
-  readonly provider: Pick<ServerProvider, "driver" | "slashCommands" | "version"> | null;
+  readonly provider: Pick<
+    ServerProvider,
+    "driver" | "slashCommands" | "version" | "showInteractionModeToggle"
+  > | null;
 }): MatterMobileInteractionModeState {
+  const planSupported = providerSupportsPlanMode(input.provider);
   const mode = resolveComposerInteractionMode(
     input.draftInteractionMode,
     input.thread?.interactionMode,
+    { planSupported },
   );
   const driver: ProviderDriverKind | null = input.provider?.driver ?? null;
   const nativeGoals = providerHasNativeGoals(
@@ -133,6 +145,7 @@ export function deriveMatterMobileInteractionMode(input: {
   });
   return {
     mode,
+    planSupported,
     nativeGoals,
     nativeGoalStarted,
     clearsNativeGoalOnExit,
@@ -171,6 +184,7 @@ export function resolveMatterMobileModeSend(input: {
     bypass: input.bypass,
     editingQueuedMessage: input.editingQueuedMessage,
     interactionMode: input.modeState.mode,
+    planSupported: input.modeState.planSupported,
     nativeGoals: input.modeState.nativeGoals,
     nativeGoalStarted: input.modeState.nativeGoalStarted,
     planImplementation: input.planImplementation ?? null,

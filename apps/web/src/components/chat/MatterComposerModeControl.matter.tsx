@@ -50,6 +50,7 @@ const MODE_COPY = {
 } as const;
 
 function modeShortcutLabel(): string {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- keyboard shortcut key name
   return isMacPlatform(navigator.platform) ? "⇧Tab" : "Shift+Tab";
 }
 
@@ -62,10 +63,13 @@ export interface MatterOrchestrateControl {
 function MatterModeMenuItems(props: {
   readonly mode: ProviderInteractionMode;
   readonly onModeChange: (mode: ProviderInteractionMode) => void;
+  readonly planSupported?: boolean | undefined;
+  readonly providerName?: string | undefined;
   readonly orchestrate?: MatterOrchestrateControl | undefined;
 }) {
+  const gt = useGT();
   const messages = useMessages();
-  const { mode, onModeChange, orchestrate } = props;
+  const { mode, onModeChange, planSupported = true, providerName, orchestrate } = props;
   return (
     <div className="w-80" data-matter-mode-menu="">
       <MenuGroup>
@@ -75,20 +79,27 @@ function MatterModeMenuItems(props: {
         <MenuRadioGroup
           value={mode}
           onValueChange={(value: ProviderInteractionMode) => {
+            if (value === "plan" && !planSupported) return;
             if (value !== mode) onModeChange(value);
           }}
         >
           {MATTER_INTERACTION_MODES.map((option) => {
             const copy = MODE_COPY[option];
             const OptionIcon = copy.icon;
+            const disabled = option === "plan" && !planSupported;
+            const description = disabled
+              ? providerName
+                ? gt`Not available in ${{ provider: providerName }}`
+                : gt`Not available for this agent`
+              : messages(copy.description);
             return (
-              <MenuRadioItem key={option} value={option} closeOnClick>
+              <MenuRadioItem key={option} value={option} disabled={disabled} closeOnClick>
                 <span className="flex w-full items-start gap-2">
                   <OptionIcon aria-hidden="true" className="mt-0.5 size-4" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span>{messages(copy.label)}</span>
                     <span className="text-muted-foreground text-xs leading-snug">
-                      {messages(copy.description)}
+                      {description}
                     </span>
                   </span>
                   <MenuRadioItemIndicator className="mt-0.5 ms-auto" />
@@ -143,6 +154,8 @@ export function MatterComposerModeControl(props: {
   readonly onClear: () => void;
   /** Read-only or offline threads show their mode but can't change it. */
   readonly disabled?: boolean;
+  readonly planSupported?: boolean | undefined;
+  readonly providerName?: string | undefined;
   readonly orchestrate?: MatterOrchestrateControl | undefined;
 }) {
   const gt = useGT();
@@ -221,6 +234,8 @@ export function MatterComposerModeControl(props: {
           <MatterModeMenuItems
             mode={mode}
             onModeChange={onModeChange}
+            planSupported={props.planSupported}
+            providerName={props.providerName}
             orchestrate={props.orchestrate}
           />
         </MenuPopup>
@@ -262,6 +277,8 @@ export function MatterOrchestratePill(props: {
   readonly mode: ProviderInteractionMode;
   readonly onModeChange: (mode: ProviderInteractionMode) => void;
   readonly orchestrate: MatterOrchestrateControl;
+  readonly planSupported?: boolean | undefined;
+  readonly providerName?: string | undefined;
   readonly disabled?: boolean;
 }) {
   const gt = useGT();
@@ -304,6 +321,8 @@ export function MatterOrchestratePill(props: {
           <MatterModeMenuItems
             mode={props.mode}
             onModeChange={props.onModeChange}
+            planSupported={props.planSupported}
+            providerName={props.providerName}
             orchestrate={orchestrate}
           />
         </MenuPopup>
@@ -325,6 +344,8 @@ export function MatterOrchestratePill(props: {
 export function MatterComposerModePickerMenu(props: {
   readonly mode: ProviderInteractionMode;
   readonly onModeChange: (mode: ProviderInteractionMode) => void;
+  readonly planSupported?: boolean | undefined;
+  readonly providerName?: string | undefined;
   readonly disabled?: boolean;
   readonly orchestrate?: MatterOrchestrateControl | undefined;
 }) {
@@ -371,6 +392,8 @@ export function MatterComposerModePickerMenu(props: {
         <MatterModeMenuItems
           mode={props.mode}
           onModeChange={props.onModeChange}
+          planSupported={props.planSupported}
+          providerName={props.providerName}
           orchestrate={props.orchestrate}
         />
       </MenuPopup>

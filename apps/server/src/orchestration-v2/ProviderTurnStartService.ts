@@ -2014,15 +2014,19 @@ export const layer: Layer.Layer<
         session,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
-      // Commands reach the provider bare; native-goal providers run Goal through `/goal` instead.
+      // Commands reach the provider bare; native-goal providers skip fallback only once a native
+      // goal is active (an attachment-first Goal turn skips `/goal`, so it still gets the block).
       const commandText = goalCommand || isProviderCommand(providerMessage);
+      const hasActiveNativeGoal =
+        goalDriver &&
+        (goalCommand || (providerThread.goal != null && providerThread.goal.status !== "complete"));
       const modeText =
         commandText || promptText.trimStart().startsWith("/")
           ? promptText
           : withMatterGoalModeInstructions(
               promptText,
               resolvedRuntimePolicy.interactionMode,
-              goalDriver,
+              hasActiveNativeGoal,
             );
       const userText =
         run.outputSchema === undefined || commandText

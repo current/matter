@@ -414,6 +414,26 @@ describe("deriveMatterComposerInteractionMode", () => {
       null,
     );
   });
+
+  it("hides Plan mode, clamps stale Plan to Default, and skips Plan when cycling unsupported providers", () => {
+    const target = DraftId.make("matter-derive-no-plan");
+    const pi = derive({
+      composerDraftTarget: target,
+      composerMode: "plan",
+      planSupported: false,
+    });
+    expect(pi.mode).toBe("default");
+    expect(pi.planSupported).toBe(false);
+    pi.setMode("plan");
+    expect(useComposerDraftStore.getState().getComposerDraft(target)?.interactionMode ?? null).toBe(
+      null,
+    );
+    pi.cycleMode();
+    expect(useComposerDraftStore.getState().getComposerDraft(target)?.interactionMode).toBe("goal");
+    expect(
+      matterInteractionModeSlashItems(english as never, false, false).map((item) => item.label),
+    ).toEqual(["/goal", "/default"]);
+  });
 });
 
 describe("resolveMultipleModelTargets", () => {

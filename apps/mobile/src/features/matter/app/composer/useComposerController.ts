@@ -251,6 +251,7 @@ export function useComposerController(input: {
     resolveInteractionModeSend({
       prompt: draft.text,
       nativeGoals: modeState.nativeGoals,
+      planSupported: modeState.planSupported,
       attachmentCount: draft.attachments.length,
     })?.kind === "switch";
   const handlesFork =
@@ -371,6 +372,7 @@ export function useComposerController(input: {
     offersSideChat: thread?.offersSideChat === true,
     offersInteractionModes: queuedEdit === null,
     nativeGoalProvider: modeState.nativeGoals,
+    planModeSupported: modeState.planSupported,
     onSelectInteractionMode: source.mode.set,
     ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
   });
@@ -905,7 +907,12 @@ export function useComposerController(input: {
       : null;
   const modeMenu =
     queuedEdit === null
-      ? { current: modeState.mode, canChange: source.mode.canChange && !locked }
+      ? {
+          current: modeState.mode,
+          canChange: source.mode.canChange && !locked,
+          planSupported: modeState.planSupported,
+          providerName: provider?.displayName,
+        }
       : null;
   const pickModel = (actionId: string) => {
     if (!plusModel?.canChange) return;
@@ -935,7 +942,7 @@ export function useComposerController(input: {
     }
     pickModel(actionId);
     const mode = modeForAction(actionId, modeState.mode);
-    if (mode !== null) source.mode.set(mode);
+    if (mode !== null && (mode !== "plan" || modeState.planSupported)) source.mode.set(mode);
     const runtimeMode = permissionsForAction(actionId, permissions);
     if (runtimeMode !== null) source.permissions.set(runtimeMode);
   };
@@ -1138,11 +1145,16 @@ export function useComposerController(input: {
           ? null
           : {
               mode: modeState.mode,
-              actions: buildModeMenuActions(modeState.mode, messages),
+              actions: buildModeMenuActions(modeState.mode, messages, {
+                planSupported: modeState.planSupported,
+                providerName: provider?.displayName,
+              }),
               canChange: modeMenu.canChange,
               onPick: (id: string) => {
                 const mode = modeForAction(id, modeState.mode);
-                if (mode !== null) source.mode.set(mode);
+                if (mode !== null && (mode !== "plan" || modeState.planSupported)) {
+                  source.mode.set(mode);
+                }
               },
             },
       model:
