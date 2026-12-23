@@ -326,7 +326,8 @@ export function validateManagedEndpoint(input: {
   if (
     allocation.readyAt === null ||
     allocation.tunnelId === null ||
-    allocation.dnsRecordId === null
+    // An idle computer's record is freed after its tunnel; it is offline, not unauthorized.
+    (allocation.dnsRecordId === null && allocation.tunnelReleasedAt === null)
   ) {
     return Result.fail({
       reason: "managed_endpoint_allocation_not_ready",

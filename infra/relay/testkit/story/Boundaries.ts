@@ -128,6 +128,7 @@ export interface SlowTunnelOp {
 export interface FakeCloudflareState {
   readonly tunnels: Map<string, FakeCloudflareTunnel>;
   readonly dnsRecords: Map<string, FakeDnsRecord>;
+  dnsQuota: number;
   readonly calls: Array<{ readonly op: string; readonly target?: string }>;
   slowTunnelOp?: SlowTunnelOp | undefined;
   onTunnelOp?:
@@ -150,6 +151,7 @@ const makeFakeCloudflare = (logBoundaryCall: (line: string) => void) => {
   const state: FakeCloudflareState = {
     tunnels: new Map(),
     dnsRecords: new Map(),
+    dnsQuota: 200,
     calls: [],
   };
   let nextTunnelNum = 1;
@@ -427,6 +429,11 @@ const makeFakeCloudflare = (logBoundaryCall: (line: string) => void) => {
             });
           }
           return {};
+        }),
+      usage: Effect.sync(() => ({ used: state.dnsRecords.size, limit: state.dnsQuota })),
+      published: (hostname) =>
+        Effect.sync(() => {
+          state.calls.push({ op: "dns.published", target: hostname });
         }),
     };
 

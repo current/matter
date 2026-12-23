@@ -737,6 +737,7 @@
   "d97bd3895f42af39": "El relay rechazó una prueba de vinculación de entorno caducada.",
   "ef1c3cc4ca798ef0": ["El relay rechazó la prueba de vinculación del entorno (", ["reason"], ")."],
   "f1d9007e232392b0": "El relay no tiene ningún vínculo activo para este entorno. Si se dio de baja de T3 Connect, vuelve a vincularlo en esa máquina.",
+  "5f31d071cb879738": "T3 Connect no tiene sitio para otro ordenador en este momento, así que este no se ha vinculado. Inténtalo más tarde o desvincula un ordenador que ya no uses.",
   "8589743dd6d95593": "El túnel de T3 Connect del entorno aún se está configurando.",
   "7ce2293d65777d54": "Este entorno solo está vinculado para publicar la actividad de los agentes, así que no puede aceptar conexiones. En ese ordenador, abre Ajustes > Compartir y acceso y activa T3 Connect.",
   "0185144978496216": ["El relay rechazó la solicitud de conexión al entorno (", ["reason"], ")."],

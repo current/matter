@@ -3682,6 +3682,7 @@
   "d97bd3895f42af39": "Le relais a rejeté une preuve d’association d’environnement expirée.",
   "ef1c3cc4ca798ef0": ["Le relais a rejeté la preuve d’association d’environnement (", ["reason"], ")."],
   "f1d9007e232392b0": "Le relais n’a aucune association active pour cet environnement. S’il a été désinscrit de T3 Connect, associez-le à nouveau sur cette machine.",
+  "5f31d071cb879738": "T3 Connect n’a plus de place pour un autre ordinateur pour le moment, celui-ci n’a donc pas été associé. Réessayez plus tard ou dissociez un ordinateur que vous n’utilisez plus.",
   "8589743dd6d95593": "Le tunnel T3 Connect de l’environnement est encore en cours de configuration.",
   "7ce2293d65777d54": "Cet environnement est associé uniquement pour publier l’activité des agents ; il ne peut donc pas accepter de connexions. Sur cet ordinateur, ouvrez Paramètres > Partage et accès et activez T3 Connect.",
   "0185144978496216": ["Le relais a rejeté la demande de connexion à l’environnement (", ["reason"], ")."],
