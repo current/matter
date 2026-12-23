@@ -145,6 +145,19 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .matter-live { display: inline-grid; min-width: 0; max-width: 100%; }
   .matter-live[hidden] { display: none; }
   .matter-live > * { min-width: 0; overflow: hidden; grid-area: 1 / 1; justify-self: start; text-overflow: ellipsis; white-space: nowrap; }
+  .matter-glint { position: absolute; inset: 0; display: none; overflow: clip; container-type: inline-size; pointer-events: none; text-overflow: inherit; }
+  .matter-glint-band { position: absolute; top: 0; bottom: 0; left: 0; width: 4.6em; overflow: clip; text-overflow: inherit;
+    mask-image: linear-gradient(90deg, transparent 0, rgb(0 0 0 / 15%) 0.85em, rgb(0 0 0 / 50%) 1.6em, rgb(0 0 0 / 85%) 2.1em, #000 2.65em, rgb(0 0 0 / 85%) 3.15em, rgb(0 0 0 / 50%) 3.55em, rgb(0 0 0 / 15%) 4.05em, transparent 4.6em);
+    transform: translateX(-4.6em);
+    animation: matter-glint-band var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear infinite;
+    animation-delay: calc(var(--matter-shimmer-wait, 0ms) - var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0)); }
+  .matter-glint-words { position: absolute; top: 0; bottom: 0; left: 0; width: 100cqi; overflow: hidden; text-overflow: inherit;
+    background: linear-gradient(currentColor, currentColor); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .matter-glint-band > .matter-glint-words { background: var(--matter-shimmer-ink); -webkit-background-clip: text; background-clip: text;
+    transform: translateX(4.6em); animation: inherit; animation-name: matter-glint-words; }
+  .matter-glint-words::before { content: attr(data-text); }
+  @keyframes matter-glint-band { from { transform: translateX(-4.6em); } to { transform: translateX(calc(100cqi + ${sh.extraTravelEm - 4.6}em)); } }
+  @keyframes matter-glint-words { from { transform: translateX(4.6em); } to { transform: translateX(calc(-100cqi - ${sh.extraTravelEm - 4.6}em)); } }
   @media (prefers-reduced-motion: no-preference) {
     .mode-open [data-matter-shimmer],
     .mode-hud [data-matter-shimmer] {
@@ -170,15 +183,23 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      animation: matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear infinite;
+      animation: var(--matter-shimmer-name, matter-shimmer) var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear infinite;
       animation-delay: calc(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0) * -1);
     }
+    /* The band without the painting (matter/shimmer.css's .matter-glint). */
+    :is(.mode-open, .mode-hud) [data-matter-shimmer][data-matter-glint] {
+      --matter-shimmer-name: none;
+      position: relative;
+      background: none;
+    }
+    :where(.mode-open, .mode-hud) :where([data-matter-shimmer]) > .matter-glint { display: block; }
     .matter-live-in { animation: matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards; }
     .mode-open .matter-live-in[data-matter-shimmer],
     .mode-hud .matter-live-in[data-matter-shimmer] {
+      --matter-shimmer-wait: ${lt.shimmerDelayMs}ms;
       animation:
         matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards,
-        matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear calc(${lt.shimmerDelayMs}ms - var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0)) infinite;
+        var(--matter-shimmer-name, matter-shimmer) var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear calc(${lt.shimmerDelayMs}ms - var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0)) infinite;
     }
     .matter-live-out { animation: matter-live-out ${lt.outMs}ms linear forwards; }
     .mode-open .content-out [data-matter-shimmer],
@@ -187,6 +208,8 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       -webkit-text-fill-color: currentColor;
       animation: none;
     }
+    .mode-open .content-out .matter-glint,
+    .mode-open .row[data-presence="exit"] .matter-glint { display: none; }
     .mode-open .row:nth-child(3n + 2) [data-matter-shimmer] {
       --matter-shimmer-phase: 0.44;
     }
@@ -199,6 +222,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     .matter-live-in { animation: matter-live-in 1ms; }
   }
   @media (forced-colors: active) {
+    .matter-glint.matter-glint { display: none; }
     [data-matter-shimmer] { background-image: none; -webkit-text-fill-color: currentColor; animation: none; }
   }
   @keyframes matter-shimmer {
@@ -868,7 +892,26 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return true;
   }
 
+  /** Copies of the words for the compositor to move the band over. */
+  function liftShimmer(el) {
+    if (el.lastElementChild) return;
+    const glint = document.createElement("span");
+    const band = document.createElement("span");
+    const words = document.createElement("span");
+    glint.className = "matter-glint";
+    band.className = "matter-glint-band";
+    words.className = "matter-glint-words";
+    glint.setAttribute("aria-hidden", "true");
+    words.dataset.text = el.textContent;
+    glint.appendChild(words);
+    band.appendChild(words.cloneNode());
+    glint.appendChild(band);
+    el.appendChild(glint);
+    el.setAttribute("data-matter-glint", "");
+  }
+
   function measureShimmer(el) {
+    if (el) liftShimmer(el);
     if (!el || el.dataset.shimmerMeasured === "1") return;
     stopShimmerMeasure(el);
     if (applyShimmerPeriod(el, el.getBoundingClientRect().width)) return;

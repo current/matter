@@ -45,8 +45,8 @@
     --matter-shimmer-delay: calc(
       var(--matter-shimmer-time, 1.51s) * var(--matter-shimmer-phase, 0) * -1
     );
-    animation: matter-shimmer var(--matter-shimmer-time, 1.51s) linear var(--matter-shimmer-delay)
-      infinite;
+    animation: var(--matter-shimmer-name, matter-shimmer) var(--matter-shimmer-time, 1.51s) linear
+      var(--matter-shimmer-delay) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
@@ -61,6 +61,117 @@
     background-position:
       calc(100% + 12.3em) 0,
       0 0;
+  }
+}
+
+/* The glint without the painting (lib/matterGlint.ts): a still copy of the words, and a window with
+   the band's shape that crosses a copy in the glint's ink, which moves back by as much. The words
+   themselves paint nothing meanwhile: a `background-clip: text` that held the moving window would
+   repaint with it. Three small layers per label, so they exist only while it glints in view. Their
+   layout must stay the label's. */
+.matter-glint {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: clip;
+  container-type: inline-size;
+  pointer-events: none;
+  text-overflow: inherit;
+  user-select: none;
+}
+
+.matter-glint-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4.6em;
+  overflow: clip;
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    rgb(0 0 0 / 15%) 0.85em,
+    rgb(0 0 0 / 50%) 1.6em,
+    rgb(0 0 0 / 85%) 2.1em,
+    #000 2.65em,
+    rgb(0 0 0 / 85%) 3.15em,
+    rgb(0 0 0 / 50%) 3.55em,
+    rgb(0 0 0 / 15%) 4.05em,
+    transparent 4.6em
+  );
+  text-overflow: inherit;
+  transform: translateX(-4.6em);
+  animation: matter-glint-band var(--matter-shimmer-time, 1.51s) linear
+    calc(var(--matter-shimmer-wait, 0ms) + var(--matter-shimmer-delay, 0ms)) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+.matter-glint-words {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100cqi;
+  overflow: hidden;
+  background: linear-gradient(currentColor, currentColor);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-overflow: inherit;
+}
+
+.matter-glint-band > .matter-glint-words {
+  background: var(--matter-shimmer-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  transform: translateX(4.6em);
+  animation: inherit;
+  animation-name: matter-glint-words;
+}
+
+.matter-glint-words > span::before {
+  content: attr(data-text);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  [data-matter-shimmer][data-matter-glint]:where(:not([data-animation-idle] *)) {
+    --matter-shimmer-name: none;
+    position: relative;
+    background: none;
+  }
+
+  /* The clock inside a label stays solid: over the glint, whose copy holds it for its edges. */
+  [data-matter-glint] > [data-matter-shimmer-static] {
+    position: relative;
+    z-index: 1;
+  }
+
+  .matter-glint [data-matter-shimmer-static] {
+    -webkit-text-fill-color: transparent;
+  }
+
+  :where([data-matter-shimmer][data-matter-glint]:not([data-animation-idle] *)) > .matter-glint {
+    display: block;
+  }
+}
+
+/* Both ends spelled out: with either left to the element, Chrome ticks the animation on the page's
+   main thread as well. */
+@keyframes matter-glint-band {
+  from {
+    transform: translateX(-4.6em);
+  }
+  to {
+    transform: translateX(calc(100cqi + 7.7em));
+  }
+}
+
+@keyframes matter-glint-words {
+  from {
+    transform: translateX(4.6em);
+  }
+  to {
+    transform: translateX(calc(-100cqi - 7.7em));
   }
 }
 
@@ -99,9 +210,10 @@
   }
 
   .matter-live-in[data-matter-shimmer] {
+    --matter-shimmer-wait: 190ms;
     animation:
       matter-live-in 150ms ease-out 40ms backwards,
-      matter-shimmer var(--matter-shimmer-time, 1.51s) linear
+      var(--matter-shimmer-name, matter-shimmer) var(--matter-shimmer-time, 1.51s) linear
         calc(190ms + var(--matter-shimmer-delay)) infinite;
     animation-play-state: running, var(--visible-animation-state, paused);
   }

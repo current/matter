@@ -1,3 +1,4 @@
+import { liftMatterShimmer } from "./matterGlint";
 import { observeResize } from "./observeResize";
 
 // shimmer.css: the band travels the text plus a 4.6em glint and 7.7em rest.
@@ -19,6 +20,7 @@ export function measureShimmer(element: HTMLElement | null) {
   const style = getComputedStyle(element);
   const fontSize = Number.parseFloat(style.fontSize);
   if (!(fontSize > 0)) return;
+  liftMatterShimmer(element);
   element.style.setProperty(
     "--matter-shimmer-phase",
     style.getPropertyValue("--matter-shimmer-phase").trim() || "0",

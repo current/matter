@@ -43,9 +43,11 @@ html[data-matter-native] .matter-ais-icon svg {
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .matter-ais[data-active] [data-slot="matter-ai-status-label"].matter-ais-text-in {
+    --matter-shimmer-wait: 190ms;
     animation:
       matter-ais-text-in 150ms linear 40ms backwards,
-      matter-shimmer var(--matter-shimmer-time, 1.51s) linear 190ms infinite;
+      var(--matter-shimmer-name, matter-shimmer) var(--matter-shimmer-time, 1.51s) linear 190ms
+        infinite;
     animation-play-state: running, var(--visible-animation-state, paused);
   }
 }

@@ -19,6 +19,7 @@ export function matterShellPlugin(): Plugin[] {
         if (!path.endsWith("/apps/web/src/main.tsx")) return null;
         return {
           code:
+            `import { silenceAnimationLaps } from "./lib/matterAnimationLaps";\nsilenceAnimationLaps();\n` +
             `import { startMatterUiFont } from "./matterUiFont";\nstartMatterUiFont();\n` +
             `import { startMatterComposerAppearance } from "./matterComposerAppearance";\nstartMatterComposerAppearance();\n` +
             `import { startMatterPanelAnimations } from "./matterPanelAnimations";\nstartMatterPanelAnimations();\n` +
