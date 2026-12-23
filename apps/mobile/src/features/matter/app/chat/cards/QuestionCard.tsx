@@ -38,6 +38,7 @@ import {
   MatterColors,
   MatterSpace,
   useAccessibilityTextSize,
+  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTint,
   useMatterTintFill,
@@ -207,7 +208,6 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
     <CardSurface style={highlighted ? { borderWidth: 2, borderColor: tint } : undefined}>
       <CardHeader
         symbol="questionmark"
-        tint={tint}
         title={title}
         caption={topic}
         trailing={
@@ -451,6 +451,7 @@ export function OptionKey(props: {
 }) {
   const scale = Math.min(useMatterGlyphScale(), 1.6);
   const fill = useMatterTintFill();
+  const ink = useMatterFillInk();
   const size = 26 * scale;
   return (
     <View
@@ -471,7 +472,7 @@ export function OptionKey(props: {
         weight="600"
         tabular
         maxFontSizeMultiplier={1.6}
-        style={{ color: props.selected ? MatterColors.white : MatterColors.secondaryLabel }}
+        style={{ color: props.selected ? ink : MatterColors.secondaryLabel }}
       >
         {props.label}
       </MText>
@@ -546,14 +547,13 @@ export function SubmitButton(props: {
 }) {
   const scale = useMatterGlyphScale();
   const fill = useMatterTintFill();
+  const ink = useMatterFillInk();
   const check = 15 * Math.min(scale, 1.6);
   const content = (title: string, loading: boolean, sent: boolean) => (
     <>
-      {loading ? <ActivityIndicator color={MatterColors.white} /> : null}
-      {sent ? (
-        <MSymbol name="checkmark" size={check} weight="semibold" tintColor={MatterColors.white} />
-      ) : null}
-      <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
+      {loading ? <ActivityIndicator color={ink} /> : null}
+      {sent ? <MSymbol name="checkmark" size={check} weight="semibold" tintColor={ink} /> : null}
+      <MText variant="body" weight="600" style={{ color: ink }}>
         {title}
       </MText>
     </>

@@ -18,6 +18,7 @@ import { MText } from "../../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTintFill,
   useMatterTintOnFill,
@@ -230,9 +231,10 @@ function ApprovalButton(props: {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   const fill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const tintOnFill = useMatterTintOnFill();
   const filled = props.role === "allow";
-  const ink = filled ? MatterColors.white : props.role === "deny" ? MatterColors.red : tintOnFill;
+  const ink = filled ? fillInk : props.role === "deny" ? MatterColors.red : tintOnFill;
   return (
     <Pressable
       accessibilityRole="button"

@@ -482,7 +482,7 @@ export function draftContextRows(actions: ReadonlyArray<MenuAction>): MenuAction
 export type ComposerCircleKind = "stop" | "resume" | "send" | "voice";
 
 /**
- * What the blue circle at the row's end does: Stop or Resume while the draft is empty and the
+ * What the ink circle at the row's end does: Stop or Resume while the draft is empty and the
  * thread can, Send once there is something to send, else Voice Mode. Without Voice Mode an empty
  * draft shows Send, disabled.
  */
@@ -521,8 +521,8 @@ export function composerCircleLook(input: {
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly dark: boolean;
-  /** Voice Mode's fill: the accent white reads on (`useMatterTintBubble`). */
-  readonly voiceFill?: string;
+  /** Voice Mode's fill and the ink on it: the accent's pair. */
+  readonly voice?: { readonly fill: string; readonly ink: string };
   /** Use the pill's accent for Voice Mode. */
   readonly pill?: boolean;
   /** Per-bot avatar accent for 1:1 bot chat pills (fill + WCAG-safe glyph ink). */
@@ -538,8 +538,8 @@ export function composerCircleLook(input: {
         : { fill: pillFill, ink: pillInk, glyph: "wave" };
     }
     return {
-      fill: input.disabled ? CIRCLE_IDLE_FILL[scheme] : (input.voiceFill ?? CIRCLE_INK[scheme]),
-      ink: input.disabled ? CIRCLE_IDLE_INK[scheme] : "#FFFFFF",
+      fill: input.disabled ? CIRCLE_IDLE_FILL[scheme] : (input.voice?.fill ?? CIRCLE_INK[scheme]),
+      ink: input.disabled ? CIRCLE_IDLE_INK[scheme] : (input.voice?.ink ?? CIRCLE_ON_INK[scheme]),
       glyph: "wave",
     };
   }

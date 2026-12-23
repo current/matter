@@ -417,7 +417,10 @@ function PlaceDetail({
             label={gt({ context: "a phone number" })`Phone`}
             onPress={call ? () => void openCardUrl(call) : undefined}
           >
-            <MText variant="subheadline" style={call ? { color: tint } : undefined}>
+            <MText
+              variant="subheadline"
+              style={call ? { color: tint, textDecorationLine: "underline" } : undefined}
+            >
               {place.phone}
             </MText>
           </CardField>

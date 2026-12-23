@@ -18,7 +18,7 @@ describe("readableTint", () => {
   const darkCards = ["#000000", "#1c1c1e", "#2c2c2e"];
   const lightCards = ["#ffffff", "#f2f2f7"];
 
-  it("lifts the default dark accent to 4.5:1 on every dark grouped surface", () => {
+  it("lifts a dark blue accent to 4.5:1 on every dark grouped surface", () => {
     const tint = readableTint("#346bf1", "dark");
     expect(themeColorContrastRatio("#346bf1", "#1c1c1e")).toBeLessThan(4.5);
     for (const surface of darkCards) {

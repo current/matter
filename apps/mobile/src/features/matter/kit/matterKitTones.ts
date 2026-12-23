@@ -3,14 +3,13 @@ import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 export type MatterKitTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 // Class names stay literal so the uniwind scanner generates them. The tiles reuse each tone's own
-// tint (the Questions and Plan cards' blue and green tiles) or its glyph colour at 15%, as desktop's
+// tint (the Plan card's green tile) or its glyph colour at 15%, as desktop's
 // `--mla-tone-tint` does.
 export const MATTER_KIT_TONES = {
   neutral: { glyph: "accent-icon-muted", tile: "bg-icon-muted/15", dot: "bg-icon-muted" },
   info: {
-    glyph: "accent-adaptive-blue-600-400",
-    tile: "bg-adaptive-blue-500-a20-blue-400-a15",
-    // Pills say `info` in `text-update-foreground`; the dot takes the words' colour.
+    glyph: "accent-update-foreground",
+    tile: "bg-update-foreground/15",
     dot: "bg-update-foreground",
   },
   success: {
