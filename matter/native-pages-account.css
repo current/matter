@@ -324,7 +324,7 @@ html.dark[data-matter-native] [data-matter-app-other][aria-pressed="true"] {
 /* White on the accent, as the approvals' Allow button (native-mac.css). */
 html[data-matter-native] [data-matter-app-tile][aria-pressed="true"] > span {
   background: var(--mk-accent);
-  color: #fff;
+  color: var(--mk-accent-ink);
 }
 
 /* ======================================================================================
@@ -566,21 +566,4 @@ html[data-matter-native] [data-matter-pair-note="field"] {
 html[data-matter-native] [data-matter-tunnel-limit] [data-slot="alert-icon"] {
   align-self: flex-start;
   height: 1lh;
-}
-
-/* ======================================================================================
-   Push buttons: a row's action in these lists is native-mac.css's push button
-   ====================================================================================== */
-
-html[data-matter-native]
-  :is(
-    [data-matter-device-list] [data-variant="outline"],
-    [data-matter-permission-checklist] [data-slot="button"]
-  ) {
-  gap: 5px;
-  padding-inline: 11px;
-}
-html[data-matter-native] [data-matter-device-list] [data-variant="outline"][data-size^="icon"] {
-  width: 24px;
-  padding-inline: 0;
 }

@@ -924,9 +924,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           {onFixFinding && finding ? (
             <Button
               size="xs"
-              variant="ghost"
+              variant="outline"
               className="shrink-0"
-              data-matter-pr-push=""
               disabled={pendingFinding !== null && pendingFinding !== undefined}
               onClick={() => onFixFinding(finding)}
             >
@@ -1239,9 +1238,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                     {onFixFinding && failing ? (
                       <Button
                         size="xs"
-                        variant="ghost"
+                        variant="outline"
                         className="shrink-0"
-                        data-matter-pr-push=""
                         disabled={pendingFinding !== null && pendingFinding !== undefined}
                         onClick={() => onFixFinding(finding)}
                       >

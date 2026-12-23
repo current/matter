@@ -686,16 +686,6 @@ a.mbr-who:hover {
   flex: 1;
 }
 
-/* The kit's destructive fill carries white text at 3.8:1; the archive confirm darkens it past 4.5:1. */
-[data-matter-room-archive-confirm] [data-variant="destructive"] {
-  border-color: color-mix(in srgb, var(--destructive) 84%, black);
-  background: color-mix(in srgb, var(--destructive) 84%, black);
-}
-
-[data-matter-room-archive-confirm] [data-variant="destructive"]:hover {
-  background: color-mix(in srgb, var(--destructive) 76%, black);
-}
-
 /* Archived rooms sheet: a room's name opens it read-only; Restore sits on the row's edge. */
 .mbr-archive-list {
   display: flex;

@@ -85,11 +85,7 @@ export function LocalEnvironmentSetting() {
           </AlertDialogHeader>
           {error ? <p className="px-6 pb-4 text-sm text-destructive">{error}</p> : null}
           <AlertDialogFooter>
-            <AlertDialogClose
-              data-mns-cancel=""
-              disabled={isUpdating}
-              render={<Button variant="outline" />}
-            >
+            <AlertDialogClose disabled={isUpdating} render={<Button variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

@@ -212,7 +212,7 @@ function QuitStep({
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button data-mns-cancel="" variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           <T>Cancel</T>
         </Button>
         <DialogAction onClick={onRechecked}>
@@ -334,7 +334,7 @@ function FullDiskAccessStep({
         ) : null}
       </DialogPanel>
       <DialogFooter>
-        <Button data-mns-cancel="" variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           <T>Cancel</T>
         </Button>
         <PermissionContinueButton
@@ -448,7 +448,7 @@ function ConfigureStep({
         ) : null}
       </DialogPanel>
       <DialogFooter>
-        <Button data-mns-cancel="" variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           <T>Cancel</T>
         </Button>
         <Button
@@ -676,7 +676,7 @@ function BlockedStep({
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button data-mns-cancel="" variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           <T>Close</T>
         </Button>
         {onRetry ? (

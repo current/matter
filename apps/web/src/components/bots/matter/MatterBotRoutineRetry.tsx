@@ -137,13 +137,7 @@ function RetryAction({ host, bot, task, problem }: RetryProps & { host: BotDayHo
 
   return (
     <>
-      <Button
-        size="xs"
-        variant="outline"
-        data-mns-push=""
-        disabled={busy || !!draft}
-        onClick={() => void request()}
-      >
+      <Button size="xs" variant="outline" disabled={busy || !!draft} onClick={() => void request()}>
         {busy && !draft ? gt`Checking…` : gt`Review retry…`}
       </Button>
       {typeof result === "string" ? (

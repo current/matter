@@ -526,7 +526,7 @@ function ProjectIconPickerBody({
         />
       </DialogPanel>
       <DialogFooter>
-        <Button data-mns-cancel="" variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button onClick={save} disabled={!icon}>

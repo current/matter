@@ -123,12 +123,7 @@ export function MatterWorktreeSpaceDialog({
           )}
         </DialogPanel>
         <DialogFooter variant="bare">
-          <Button
-            data-mns-cancel=""
-            variant="outline"
-            disabled={deleting !== null}
-            onClick={() => setClosing(true)}
-          >
+          <Button variant="outline" disabled={deleting !== null} onClick={() => setClosing(true)}>
             {gt`Close`}
           </Button>
           {worktrees.length > 0 ? (
@@ -170,7 +165,7 @@ export function MatterWorktreeSpaceDialog({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogClose data-mns-cancel="" render={<Button variant="outline" />}>
+              <AlertDialogClose render={<Button variant="outline" />}>
                 {gt`Cancel`}
               </AlertDialogClose>
               <Button variant="destructive" onClick={() => void deleteChosen()}>

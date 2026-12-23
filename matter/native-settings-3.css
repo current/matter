@@ -2016,20 +2016,3 @@ html[data-matter-native] [data-mns-account-email] {
 html[data-matter-native] [data-mns-account-email] > * {
   min-width: 0;
 }
-
-/* A Settings dialog's Cancel and other secondary actions (data-mns-cancel) are the shared push
-   button (native-mac.css); in the footer they keep upstream's size, so the primary stays level with
-   them. The slot list outranks kit-overlays.css's outline for the button beside the primary. */
-html[data-matter-native]
-  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
-  :is([data-mns-cancel], [data-mns-cancel] ~ [data-variant="outline"]):is(
-    [data-slot="button"],
-    [data-slot="dialog-close"],
-    [data-slot="alert-dialog-close"]
-  ) {
-  border-color: transparent;
-  height: revert-layer;
-  padding-inline: revert-layer;
-  border-radius: revert-layer;
-  font-size: revert-layer;
-}

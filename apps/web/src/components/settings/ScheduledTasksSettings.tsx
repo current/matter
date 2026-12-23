@@ -542,9 +542,8 @@ export function ScheduledTasksSettings(target: {
         variant="plain"
         headerAction={
           <Button
-            data-mns-push=""
             size="xs"
-            variant="ghost-muted"
+            variant="outline"
             disabled={!creationEnvironment}
             onClick={() =>
               creationEnvironment &&
@@ -1496,17 +1495,11 @@ function WebhookDeliveriesDialog({
         </DialogPanel>
         <DialogFooter>
           {selectedId !== null ? (
-            <Button
-              data-mns-cancel=""
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedId(null)}
-            >
+            <Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>
               <T>Back</T>
             </Button>
           ) : (
             <Button
-              data-mns-cancel=""
               variant="outline"
               size="sm"
               disabled={deliveriesQuery.isPending}
@@ -3197,10 +3190,7 @@ function ScheduledTaskEditorForm({
         </p>
       ) : null}
       <DialogFooter>
-        <DialogClose
-          data-mns-cancel=""
-          render={<Button variant="outline" size="sm" disabled={saving} />}
-        >
+        <DialogClose render={<Button variant="outline" size="sm" disabled={saving} />}>
           <T>Cancel</T>
         </DialogClose>
         <Button size="sm" disabled={!canSave} onClick={() => void submit()}>

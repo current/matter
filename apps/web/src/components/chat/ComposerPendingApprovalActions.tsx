@@ -95,7 +95,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           <Button
             key={option.decision}
             {...buttonProps}
-            size="sm-multiline"
+            size="xs-multiline"
             variant={option.decision === "accept" ? "default" : "outline"}
           >
             {content}
@@ -114,7 +114,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
             render={
               <Button
                 data-matter-approval-action=""
-                size="icon-sm"
+                size="icon-xs"
                 variant="outline"
                 aria-label={gt`More approval options`}
               />

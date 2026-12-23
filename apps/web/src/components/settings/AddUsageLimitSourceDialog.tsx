@@ -159,7 +159,6 @@ export function AddUsageLimitSourceDialog({
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button
-            data-mns-cancel=""
             variant="outline"
             onClick={() => {
               reset();

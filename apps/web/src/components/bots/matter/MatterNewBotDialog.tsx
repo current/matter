@@ -900,10 +900,7 @@ function NewBotForm({
         </fieldset>
       </DialogPanel>
       <DialogFooter>
-        <DialogClose
-          data-mns-cancel=""
-          render={<Button type="button" variant="outline" disabled={saving} />}
-        >
+        <DialogClose render={<Button type="button" variant="outline" disabled={saving} />}>
           <T>Cancel</T>
         </DialogClose>
         <Button type="submit" disabled={!canSave}>

@@ -151,7 +151,7 @@ export function SecretProviderDialog({
           </form>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <Button data-mns-cancel="" variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             <T>Cancel</T>
           </Button>
           <Button

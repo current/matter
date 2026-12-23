@@ -756,9 +756,8 @@ function ManagedCodexSetup({
                   <T>Change account</T>
                 </Button>
                 <Button
-                  data-mns-push=""
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   disabled={unavailable || busy}
                   onClick={() => void run(() => logoutAuth(target))}
                 >

@@ -95,13 +95,16 @@ const STROKE_SCREEN_WIDTH = 4;
 const LABEL_SCREEN_SIZE = 20;
 const LABEL_FONT_FAMILY = "system-ui, sans-serif";
 const LABEL_FONT_WEIGHT = 600;
-const PRIMARY_COLOR = "var(--primary)";
+const PRIMARY_COLOR = "var(--matter-markup, var(--primary))";
 const STROKE_COLORS = [PRIMARY_COLOR, "#ef4444", "#f59e0b", "#22c55e", "#ffffff", "#000000"];
 
 function resolveColor(color: string): string {
   if (color !== PRIMARY_COLOR) return color;
+  const styles = getComputedStyle(document.documentElement);
   return (
-    getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#2563eb"
+    styles.getPropertyValue("--matter-markup").trim() ||
+    styles.getPropertyValue("--primary").trim() ||
+    "#2563eb"
   );
 }
 

@@ -204,7 +204,7 @@ html[data-matter-native]
   [data-slot="kbd"] {
   border-color: transparent;
   background: var(--mla-accent-fill);
-  color: #fff;
+  color: var(--mk-accent-ink);
 }
 html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed]:focus-visible {
   outline: 3px solid var(--mla-focus);
@@ -317,10 +317,6 @@ html[data-matter-native]
     font-size: 13px;
     line-height: 26px;
   }
-  html[data-matter-native] [data-matter-workflow-problem] [data-slot="button"] {
-    height: 24px;
-    font-size: 12px;
-  }
   html[data-matter-native] [data-matter-workflow-decision] textarea {
     font-size: 13px;
   }
@@ -372,12 +368,6 @@ html[data-matter-native] [data-matter-status="input"] {
 html[data-matter-native] :is([data-matter-status="working"], [data-matter-status="done"]) > * {
   display: none;
 }
-/* Stop is the shared push button (native-mac.css) with red words, as a destructive row action is. */
-html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
-  gap: 6px;
-  padding-inline: 10px;
-  color: var(--destructive-foreground);
-}
 
 /* A step's name keeps its room: the verb gives way first, then the name, and the note beside the
    name only fills what is left. The name and note start from the name's own width (at most 60% of
@@ -411,7 +401,7 @@ html[data-matter-native] [data-matter-feed-card="ask"] {
   box-shadow: var(--mla-card-shadow);
 }
 /* Why a run paused leads with the banners' tinted glyph well, every line after the title on the
-   title's edge as a toast's are, and Resume is the accent push button (native-mac.css). */
+   title's edge as a toast's are, and Resume is the primary push button (kit-buttons.css). */
 html[data-matter-native]
   [data-matter-feed-card="failed"]
   > :first-child
@@ -619,7 +609,7 @@ html[data-matter-native] [data-matter-file-unavailable="error"] > div:first-chil
 html[data-matter-native] [data-matter-file-unavailable] code {
   color: var(--mla-ink-2);
 }
-/* Try again (or Load anyway) is native-mac.css's push button. */
+/* Try again (or Load anyway) is kit-buttons.css's push button. */
 html[data-matter-native]
   [data-matter-file-unavailable]
   > :is(button, div:last-child:has(> button)) {

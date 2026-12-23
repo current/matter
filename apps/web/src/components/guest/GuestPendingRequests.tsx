@@ -104,7 +104,7 @@ function GuestApprovalCard({
           ) : null}
           <Button
             size="xs"
-            variant="ghost-muted"
+            variant="outline"
             disabled={busy}
             onClick={() => void answer("decline")}
           >

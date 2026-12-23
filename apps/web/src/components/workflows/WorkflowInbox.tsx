@@ -1861,7 +1861,7 @@ function InboxPreview({
                         : "Ctrl Enter"
                       : "Enter"}
                   </Kbd>
-                  <Button size="xs" variant="ghost" onClick={() => onArm(null)}>
+                  <Button size="xs" variant="outline" onClick={() => onArm(null)}>
                     <T>Cancel</T>
                     <Kbd>Esc</Kbd>
                   </Button>

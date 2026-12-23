@@ -411,9 +411,8 @@ export function ReviewThreadCard({
         {onFix ? (
           <Button
             size="compact"
-            variant="ghost"
+            variant="outline"
             className="ml-auto"
-            data-matter-pr-push=""
             disabled={pending || fixPending}
             onClick={onFix}
           >
@@ -435,9 +434,8 @@ export function ReviewThreadCard({
         {canResolve ? (
           <Button
             size="compact"
-            variant="ghost"
+            variant="outline"
             className={onFix || onAddToChat ? undefined : "ml-auto"}
-            data-matter-pr-push=""
             disabled={pending}
             onClick={onToggleResolved}
           >

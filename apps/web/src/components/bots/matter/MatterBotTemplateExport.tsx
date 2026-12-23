@@ -131,10 +131,7 @@ function ExportReview({ config, bot, onDone }: ExportProps & { onDone: () => voi
         </div>
       </DialogPanel>
       <DialogFooter>
-        <DialogClose
-          data-mns-cancel=""
-          render={<Button type="button" variant="outline" />}
-        >{gt`Cancel`}</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{gt`Cancel`}</DialogClose>
         <Button
           type="button"
           disabled={!template}
