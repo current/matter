@@ -39,6 +39,7 @@ import {
 import * as VoiceAssistantService from "./VoiceAssistantService.ts";
 import { makeVoiceAssistantFluxRoute } from "./voiceAssistantFluxWs.ts";
 import { makeVoiceRuntimeRoute } from "../matter/voiceRuntime/voiceRuntimeWs.ts";
+import { isStateFileError, type StateFileError } from "../matter/stateFile.ts";
 import { decodeVoiceTranscriptMessage } from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
 import { encodeVoiceTurnStream, makeVoiceTurnStream } from "./voiceTurnStream.ts";
 import * as VoiceTtsService from "./VoiceTtsService.ts";
@@ -237,6 +238,18 @@ const catchAuthErrors = <A, R>(
       EnvironmentInternalError: HttpServerRespondable.toResponse,
       EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
     }),
+  );
+
+const catchStorageError = <A, E, R>(effect: Effect.Effect<A, E | StateFileError, R>) =>
+  effect.pipe(
+    Effect.catchIf(isStateFileError, (error) =>
+      Effect.succeed(
+        HttpServerResponse.jsonUnsafe(
+          { error: "storage_failed", message: error.message },
+          { status: 500, headers: NO_STORE_HEADERS },
+        ),
+      ),
+    ),
   );
 
 export const layerVoiceAssistantRoutes = Layer.unwrap(
@@ -511,7 +524,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
         }
         const status: VoiceCredentialsStatus = yield* tts.saveCredentials(decoded.value);
         return HttpServerResponse.jsonUnsafe(status, { headers: NO_STORE_HEADERS });
-      }).pipe(catchAuthErrors),
+      }).pipe(catchStorageError, catchAuthErrors),
     );
 
     const credentialsStatusRoute = HttpRouter.add(
@@ -596,7 +609,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       }
       const preferences: VoiceServerTtsPreferences = yield* tts.saveTtsPreferences(decoded.value);
       return HttpServerResponse.jsonUnsafe(preferences, { headers: NO_STORE_HEADERS });
-    }).pipe(catchAuthErrors);
+    }).pipe(catchStorageError, catchAuthErrors);
 
     const configSaveRoute = HttpRouter.add(
       "POST",

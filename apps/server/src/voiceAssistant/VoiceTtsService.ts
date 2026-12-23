@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import {
@@ -34,6 +35,7 @@ import {
   type VoiceTtsProvider,
 } from "../../../../matter/voice-assistant/types.ts";
 import * as ServerConfig from "../config.ts";
+import * as StateFile from "../matter/stateFile.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -206,7 +208,7 @@ const VoiceSecretsFileSchema = Schema.Struct({
 });
 
 const VoiceSecretsJsonSchema = Schema.fromJsonString(VoiceSecretsFileSchema);
-const decodeVoiceSecretsJson = Schema.decodeUnknownEffect(VoiceSecretsJsonSchema);
+const decodeVoiceSecrets = Schema.decodeUnknownSync(VoiceSecretsFileSchema);
 const encodeVoiceSecretsJson = Schema.encodeEffect(VoiceSecretsJsonSchema);
 
 interface VoiceSecretsFile {
@@ -236,22 +238,21 @@ export interface VoiceServerTtsPreferencesPatch {
   readonly useSpeakerBoost?: boolean | undefined;
 }
 
-const VoiceConfigJsonSchema = Schema.fromJsonString(
-  Schema.Struct({
-    ttsProvider: Schema.optional(Schema.String),
-    elevenlabsModel: Schema.optional(Schema.String),
-    elevenlabsVoice: Schema.optional(Schema.String),
-    deepgramVoice: Schema.optional(Schema.String),
-    customVoiceId: Schema.optional(Schema.String),
-    customVoiceName: Schema.optional(Schema.String),
-    stability: Schema.optional(Schema.Number),
-    similarityBoost: Schema.optional(Schema.Number),
-    style: Schema.optional(Schema.Number),
-    speed: Schema.optional(Schema.Number),
-    useSpeakerBoost: Schema.optional(Schema.Boolean),
-  }),
-);
-const decodeVoiceConfigJson = Schema.decodeUnknownEffect(VoiceConfigJsonSchema);
+const VoiceConfigFileSchema = Schema.Struct({
+  ttsProvider: Schema.optional(Schema.String),
+  elevenlabsModel: Schema.optional(Schema.String),
+  elevenlabsVoice: Schema.optional(Schema.String),
+  deepgramVoice: Schema.optional(Schema.String),
+  customVoiceId: Schema.optional(Schema.String),
+  customVoiceName: Schema.optional(Schema.String),
+  stability: Schema.optional(Schema.Number),
+  similarityBoost: Schema.optional(Schema.Number),
+  style: Schema.optional(Schema.Number),
+  speed: Schema.optional(Schema.Number),
+  useSpeakerBoost: Schema.optional(Schema.Boolean),
+});
+const VoiceConfigJsonSchema = Schema.fromJsonString(VoiceConfigFileSchema);
+const decodeVoiceConfig = Schema.decodeUnknownSync(VoiceConfigFileSchema);
 const encodeVoiceConfigJson = Schema.encodeEffect(VoiceConfigJsonSchema);
 
 const VALID_PREFERENCE_PROVIDERS: ReadonlyArray<VoiceTtsProvider> = [
@@ -282,10 +283,12 @@ export class VoiceTtsService extends Context.Service<
       wavBytes: Uint8Array,
       language?: string,
     ) => Effect.Effect<VoiceTranscribeResponse, VoiceTtsUnavailableError | VoiceTtsSynthesisError>;
-    readonly saveDeepgramApiKey: (apiKey: string) => Effect.Effect<VoiceCredentialsStatus>;
+    readonly saveDeepgramApiKey: (
+      apiKey: string,
+    ) => Effect.Effect<VoiceCredentialsStatus, StateFile.StateFileError>;
     readonly saveCredentials: (
       patch: VoiceCredentialsPatch,
-    ) => Effect.Effect<VoiceCredentialsStatus>;
+    ) => Effect.Effect<VoiceCredentialsStatus, StateFile.StateFileError>;
     readonly getCredentialsStatus: Effect.Effect<VoiceCredentialsStatus>;
     readonly getTtsPreferences: Effect.Effect<VoiceServerTtsPreferences>;
     /**
@@ -301,7 +304,7 @@ export class VoiceTtsService extends Context.Service<
     ) => Effect.Effect<MatterVoiceLibraryPage, VoiceLibraryRequestError>;
     readonly saveTtsPreferences: (
       patch: VoiceServerTtsPreferencesPatch,
-    ) => Effect.Effect<VoiceServerTtsPreferences>;
+    ) => Effect.Effect<VoiceServerTtsPreferences, StateFile.StateFileError>;
     readonly resolveDeepgramApiKey: () => Effect.Effect<string | null>;
     readonly resolveElevenLabsApiKey: () => Effect.Effect<string | null>;
     /** Direct LLM host keys for Voice Mode, from the voice secrets file or the environment. */
@@ -530,8 +533,18 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const processRunner = yield* ProcessRunner.ProcessRunner;
 
-  const secretsPath = path.join(serverConfig.stateDir, VOICE_SECRETS_FILENAME);
-  const configPath = path.join(serverConfig.stateDir, VOICE_CONFIG_FILENAME);
+  const secretsFile = yield* StateFile.make<VoiceSecretsFile>({
+    filePath: path.join(serverConfig.stateDir, VOICE_SECRETS_FILENAME),
+    empty: {},
+    decode: (json) => compactSecrets(decodeVoiceSecrets(json)),
+  });
+  const configFile = yield* StateFile.make({
+    filePath: path.join(serverConfig.stateDir, VOICE_CONFIG_FILENAME),
+    empty: DEFAULT_VOICE_SERVER_TTS_PREFERENCES,
+    decode: (json) => normalizeTtsPreferences(decodeVoiceConfig(json)),
+  });
+  // Each save reads the rest of its file first, so two at once could drop one.
+  const saveLock = yield* Semaphore.make(1);
 
   const platform = yield* HostProcess.Platform;
   const isMacosSayAvailable =
@@ -558,30 +571,11 @@ const make = Effect.gen(function* () {
   );
 
   const readStoredVoiceSecrets = Effect.fn("VoiceTtsService.readStoredVoiceSecrets")(function* () {
-    const raw = yield* fileSystem
-      .readFileString(secretsPath)
-      .pipe(Effect.orElseSucceed(() => null));
-    if (!raw) return {} as VoiceSecretsFile;
-    const decoded = yield* decodeVoiceSecretsJson(raw).pipe(Effect.orElseSucceed(() => null));
-    return compactSecrets({
-      deepgramApiKey: decoded?.deepgramApiKey,
-      elevenlabsApiKey: decoded?.elevenlabsApiKey,
-      togetherApiKey: decoded?.togetherApiKey,
-      groqApiKey: decoded?.groqApiKey,
-    });
-  });
-
-  const writeOwnerOnlyFile = Effect.fn("VoiceTtsService.writeOwnerOnlyFile")(function* (
-    filePath: string,
-    contents: string,
-  ) {
-    yield* fileSystem
-      .makeDirectory(serverConfig.stateDir, { recursive: true })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem
-      .writeFileString(filePath, `${contents}\n`, { mode: 0o600 })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem.chmod(filePath, 0o600).pipe(Effect.orElseSucceed(() => undefined));
+    return yield* secretsFile.read.pipe(
+      Effect.catch((error) =>
+        Effect.logWarning(error.message).pipe(Effect.as<VoiceSecretsFile>({})),
+      ),
+    );
   });
 
   const resolveElevenLabsKey = Effect.fn("VoiceTtsService.resolveElevenLabsKey")(function* () {
@@ -591,25 +585,20 @@ const make = Effect.gen(function* () {
     return envKey.length > 0 ? envKey : null;
   });
 
-  const getTtsPreferences: VoiceTtsService["Service"]["getTtsPreferences"] = Effect.gen(
-    function* () {
-      const raw = yield* fileSystem
-        .readFileString(configPath)
-        .pipe(Effect.orElseSucceed(() => null));
-      if (!raw) return DEFAULT_VOICE_SERVER_TTS_PREFERENCES;
-      const decoded = yield* decodeVoiceConfigJson(raw).pipe(Effect.orElseSucceed(() => null));
-      return decoded ? normalizeTtsPreferences(decoded) : DEFAULT_VOICE_SERVER_TTS_PREFERENCES;
-    },
+  const getTtsPreferences: VoiceTtsService["Service"]["getTtsPreferences"] = configFile.read.pipe(
+    Effect.catch((error) =>
+      Effect.logWarning(error.message).pipe(Effect.as(DEFAULT_VOICE_SERVER_TTS_PREFERENCES)),
+    ),
   );
 
   const saveTtsPreferences: VoiceTtsService["Service"]["saveTtsPreferences"] = Effect.fn(
     "VoiceTtsService.saveTtsPreferences",
   )(function* (patch) {
-    const next = normalizeTtsPreferences(patch, yield* getTtsPreferences);
-    const encoded = yield* encodeVoiceConfigJson(next).pipe(Effect.orElseSucceed(() => "{}"));
-    yield* writeOwnerOnlyFile(configPath, encoded);
+    const next = normalizeTtsPreferences(patch, yield* configFile.read);
+    const encoded = yield* encodeVoiceConfigJson(next).pipe(Effect.orDie);
+    yield* configFile.write(`${encoded}\n`);
     return next;
-  });
+  }, saveLock.withPermit);
 
   const resolveDeepgramKey = Effect.fn("VoiceTtsService.resolveDeepgramKey")(function* () {
     const stored = yield* readStoredVoiceSecrets();
@@ -665,17 +654,17 @@ const make = Effect.gen(function* () {
   const saveCredentials: VoiceTtsService["Service"]["saveCredentials"] = Effect.fn(
     "VoiceTtsService.saveCredentials",
   )(function* (patch) {
-    const stored = yield* readStoredVoiceSecrets();
+    const stored = yield* secretsFile.read;
     const next = compactSecrets({
       deepgramApiKey: patch.deepgramApiKey ?? stored.deepgramApiKey,
       elevenlabsApiKey: patch.elevenlabsApiKey ?? stored.elevenlabsApiKey,
       togetherApiKey: stored.togetherApiKey,
       groqApiKey: stored.groqApiKey,
     });
-    const encoded = yield* encodeVoiceSecretsJson(next).pipe(Effect.orElseSucceed(() => "{}"));
-    yield* writeOwnerOnlyFile(secretsPath, encoded);
+    const encoded = yield* encodeVoiceSecretsJson(next).pipe(Effect.orDie);
+    yield* secretsFile.write(`${encoded}\n`);
     return yield* getCredentialsStatus;
-  });
+  }, saveLock.withPermit);
 
   const saveDeepgramApiKey: VoiceTtsService["Service"]["saveDeepgramApiKey"] = (apiKey) =>
     saveCredentials({ deepgramApiKey: apiKey });
