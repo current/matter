@@ -115,9 +115,7 @@ export function MatterSharedLinks({
       <SettingsRow
         {...searchableSetting("matter-shared-links")}
         description={
-          shares.length
-            ? gt`Artifacts anyone with the link can open.`
-            : gt`No artifact is shared.`
+          shares.length ? gt`Artifacts anyone with the link can open.` : gt`No artifact is shared.`
         }
         control={
           shares.length > 1 ? (
