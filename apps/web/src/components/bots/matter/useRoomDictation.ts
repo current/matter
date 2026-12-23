@@ -44,21 +44,30 @@ export function roomDictationDraft(
       text: field.value,
       selection: { start: field.selectionStart, end: field.selectionEnd },
     }),
-    commitDraft: (text: string, selection: Selection) => {
+    commitDraft: (text: string) => {
+      const value = field.value;
       // A store edit can precede the render that updates the field the controller just read.
-      if (!current() || readComposerDraftPrompt(target) !== field.value) return;
-      // The voice controller inserts without replacing a selection after a concurrent edit.
-      const end = field.value.length - (text.length - selection.start);
-      const start = field.value === initial.text && end === initial.end ? initial.start : end;
-      if (
-        start < 0 ||
-        start > selection.start ||
-        field.value.slice(0, start) !== text.slice(0, start)
-      )
-        return;
+      if (!current() || readComposerDraftPrompt(target) !== value) return;
+      // Where the speech went is read from the texts: the selection the controller returns is the
+      // user's own caret, which moves while they talk.
+      const spliced = (from: number, to: number) =>
+        text.length >= from + value.length - to &&
+        text.startsWith(value.slice(0, from)) &&
+        text.endsWith(value.slice(to));
+      let start = initial.end;
+      let end = start;
+      if (!spliced(start, end)) {
+        start = 0;
+        while (start < value.length && value[start] === text[start]) start += 1;
+        end = start;
+      }
+      if (!spliced(start, end)) {
+        if (value !== initial.text || !spliced(initial.start, initial.end)) return;
+        ({ start, end } = initial);
+      }
       const next = insertMatterRoomDictation(
-        field.value,
-        text.slice(start, selection.start),
+        value,
+        text.slice(start, text.length - (value.length - end)),
         start,
         end,
       );
@@ -106,7 +115,7 @@ export function useRoomDictation({
     disabled,
     offerSetup: false,
     readDraft: () => active.current?.readDraft() ?? { text: "", selection: { start: 0, end: 0 } },
-    commitDraft: (text, range) => active.current?.commitDraft(text, range),
+    commitDraft: (text) => active.current?.commitDraft(text),
   });
   const enabled = !disabled && speech.available;
   const cancel = useStableCallback(() => {

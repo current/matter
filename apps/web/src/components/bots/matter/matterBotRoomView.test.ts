@@ -215,11 +215,11 @@ describe("matterBotRoomDraftRef", () => {
     const inserted = vi.fn();
     const draft = roomDictationDraft(ref, field, () => current, inserted);
     useComposerDraftStore.getState().setPrompt(ref, "a newer draft");
-    draft.commitDraft("stop", { start: 4, end: 4 });
+    draft.commitDraft("stop");
     expect(readComposerDraftPrompt(ref)).toBe("a newer draft");
     field.value = "a newer draft";
     current = false;
-    draft.commitDraft("a newer draft stop", { start: 18, end: 18 });
+    draft.commitDraft("a newer draft stop");
     expect(readComposerDraftPrompt(ref)).toBe("a newer draft");
     expect(inserted).not.toHaveBeenCalled();
   });
