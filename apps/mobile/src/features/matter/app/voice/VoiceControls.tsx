@@ -129,12 +129,7 @@ export function VoiceEndButton(props: { readonly size: number }) {
 export function useVoiceStateLabel(snapshot: VoiceModeSnapshot): string {
   const gt = useGT();
   const { view, runtime } = snapshot;
-  if (runtime.paused) {
-    if (runtime.pausedBy === "interruption") {
-      return runtime.resumable ? gt`Call ended · Tap Resume` : gt`Paused for a call`;
-    }
-    return gt`Paused`;
-  }
+  if (runtime.paused) return gt`Paused`;
   if (runtime.reconnecting) return gt`Reconnecting…`;
   if (runtime.status === "connecting" && view.state !== "error") return gt`Connecting…`;
   if (runtime.idleWarning && view.state === "listening") return gt`Ending soon due to inactivity`;
@@ -184,17 +179,21 @@ function labelNeeded(snapshot: VoiceModeSnapshot): boolean {
   );
 }
 
-/** Whether the state asks something of you, so the screen shows its capsule. */
-export function voiceStateHasAction(snapshot: VoiceModeSnapshot): boolean {
+/** Whether the state waits on you, so its capsule matters more than the words. */
+export function voiceStateNeedsYou(snapshot: VoiceModeSnapshot): boolean {
   const { view, runtime } = snapshot;
   return (
     runtime.paused ||
     view.state === "no-permission" ||
     view.state === "error" ||
     view.state === "approval" ||
-    view.pendingLaunch ||
-    (!runtime.reconnecting && view.state === "speaking")
+    view.pendingLaunch
   );
+}
+
+/** Whether a reply is playing that Stop speaking would cut. */
+export function voiceSpeechStoppable({ runtime, view }: VoiceModeSnapshot): boolean {
+  return !runtime.reconnecting && view.state === "speaking";
 }
 
 /** The orb holds one still frame while nothing runs: paused, or stopped on an error. */
@@ -207,7 +206,11 @@ export function voiceOrbStill(snapshot: VoiceModeSnapshot): boolean {
  * The one thing a state asks of you (Resume, Try Again, Open Settings, Open chat, Cancel, Stop
  * speaking), as a capsule. Stop speaking never cancels background work or ends the call.
  */
-export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }) {
+export function VoiceStateAction(props: {
+  readonly snapshot: VoiceModeSnapshot;
+  /** Words alone, for a row as tall as its text. */
+  readonly plain?: boolean;
+}) {
   const gt = useGT();
   const { view, runtime } = props.snapshot;
   const approval = runtime.pendingApproval;
@@ -221,7 +224,7 @@ export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }
           ? { label: gt`Open chat`, run: () => openVoiceApprovalChat(approval) }
           : view.pendingLaunch
             ? { label: gt`Cancel`, run: cancelVoiceLaunch }
-            : !runtime.reconnecting && view.state === "speaking"
+            : voiceSpeechStoppable(props.snapshot)
               ? { label: gt`Stop speaking`, run: stopVoiceSpeech }
               : null;
   if (!action) return null;
@@ -232,8 +235,8 @@ export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }
         tapHaptic();
         action.run();
       }}
-      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-      style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
+      hitSlop={props.plain ? 12 : { top: 8, bottom: 8, left: 6, right: 6 }}
+      style={({ pressed }) => [props.plain ? null : styles.action, { opacity: pressed ? 0.6 : 1 }]}
     >
       <MText variant="subheadline" weight="600" color="label" numberOfLines={1}>
         {action.label}
@@ -383,7 +386,7 @@ export function VoiceStateLine(props: {
   const shown = reduced || reader || needed;
   const { view } = props.snapshot;
   const tone = view.state === "error" || view.state === "no-permission" ? "red" : "secondaryLabel";
-  const asks = voiceStateHasAction(props.snapshot);
+  const asks = voiceStateNeedsYou(props.snapshot);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- VoiceOver hears a state that needs you (paused, an error, a launch) once, as it comes; iOS has no live regions
   useEffect(() => {
     if (reader && asks) AccessibilityInfo.announceForAccessibility(label);

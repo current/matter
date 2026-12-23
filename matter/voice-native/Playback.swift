@@ -178,6 +178,9 @@ final class PlaybackCore: @unchecked Sendable {
           rebuffering = false
           posted = post(.stalled, turn, stalledAt, stallMs: startMs - stalledAt) || posted
           stalledAt = -1
+          // It stopped mid-word: ramp back in rather than click.
+          gain = 0
+          rampTarget = 0
         }
       } else {
         fill(out, from: 0, to: frames, level: 0)
@@ -201,6 +204,11 @@ final class PlaybackCore: @unchecked Sendable {
       let sample = ring.at(r + i) * gain
       out[i] = sample
       energy += sample * sample
+    }
+    if n < frames && !ended {
+      // Running dry mid-word: fade the last samples out rather than cut them off.
+      let fade = min(n, PlaybackCore.flushFadeFrames)
+      for i in 0..<fade { out[n - 1 - i] *= Float(i) / Float(fade) }
     }
     r += n
     played += n

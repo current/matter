@@ -11,6 +11,7 @@ import {
   type VoiceWorkspaceApprovalSummary,
   type VoiceWorkspaceContext,
 } from "../../../../../matter/voice-assistant/types";
+import { isVoiceAssent } from "../../../../../matter/voice-assistant/voiceAssent";
 import type { ActiveStreamingListening, StreamingListenOptions } from "./fluxListening";
 import { createInterruptionGuard, type InterruptionGuard } from "./interruptionGuard";
 import type {
@@ -102,6 +103,8 @@ const ERROR_RETRY_DELAY_MS = 2_000;
 const MAX_STREAMING_FAILURES = 2;
 // How often a paused reply checks whether its possible interruption timed out.
 const INTERRUPTION_TICK_MS = 100;
+/** After a launch line, how long "stop" still keeps the thread from starting (as on desktop). */
+const LAUNCH_CANCEL_MS = 2_000;
 
 type CycleOutcome = "continue" | "pause";
 
@@ -161,6 +164,8 @@ export class VoiceModeSession {
   private replyWatch: Promise<() => Promise<void>> | null = null;
   private turnAbort: AbortController | null = null;
   private stopWorkspaceWatch: (() => void) | null = null;
+  /** A launch whose line was said. It starts unless other words come first; dropping it cancels. */
+  private launch: { due: boolean; readonly start: () => Promise<void> } | null = null;
   private entrySequence = 0;
   private consecutiveErrors = 0;
 
@@ -234,6 +239,7 @@ export class VoiceModeSession {
 
   /** Cancels whatever is recording, playing or in flight, without ending the session. */
   private interruptAll() {
+    this.launch = null;
     this.turnAbort?.abort();
     this.turnAbort = null;
     const listening = this.listening;
@@ -272,6 +278,7 @@ export class VoiceModeSession {
         this.consecutiveErrors = 0;
       } catch (error) {
         if (!this.current(generation)) return;
+        this.launch = null;
         if (isVoiceCancelled(error)) continue;
         this.consecutiveErrors += 1;
         this.setPhase("error", messageOf(error));
@@ -305,8 +312,13 @@ export class VoiceModeSession {
     this.pendingText = null;
     if (text === null) {
       const heard = await this.listenForUtterance(generation, api);
+      const launch = this.launch;
+      if (heard === null || (launch !== null && isVoiceAssent(heard))) {
+        if (launch !== null && (heard !== null || launch.due)) void launch.start();
+        return "continue";
+      }
+      this.launch = null;
       if (heard === "pause") return "pause";
-      if (heard === null) return "continue";
       text = heard;
     }
     const abort = new AbortController();
@@ -498,10 +510,12 @@ export class VoiceModeSession {
       mode: "voice-mode",
       history,
       context: this.deps.readContext(),
+      confirmLaunches: true,
     };
     if (!this.turnStreamUnsupported) {
       try {
-        await this.runStreamedTurn(generation, api, request, signal);
+        const response = await this.runStreamedTurn(generation, api, request, signal);
+        this.holdLaunch(generation, api, request, response, signal);
         return;
       } catch (error) {
         if (!isRouteMissing(error)) throw error;
@@ -517,6 +531,43 @@ export class VoiceModeSession {
     if (this.settings.speakReplies && response.spokenReply.trim().length > 0) {
       await this.speak(generation, api, response.spokenReply, signal);
     }
+    this.holdLaunch(generation, api, request, response, signal);
+  }
+
+  /** Leaves a moment for "stop" after a launch line, then asks for the thread. */
+  private holdLaunch(
+    generation: number,
+    api: VoiceAssistantApi,
+    request: VoiceAssistantTurnRequest,
+    response: VoiceAssistantTurnResponse,
+    signal: AbortSignal,
+  ) {
+    const action = response.clientActions.find((candidate) => candidate.type === "launch-thread");
+    if (!action || signal.aborted || !this.current(generation)) return;
+    const launch = {
+      due: false,
+      start: async () => {
+        this.launch = null;
+        try {
+          const started = await api.turn({ ...request, launches: action.launches });
+          if (!this.current(generation)) return;
+          this.finishAssistantTurn(
+            started.displayReply,
+            started.toolResults.map((result) => this.badge(result.summary, result.ok)),
+          );
+        } catch (error) {
+          if (this.current(generation)) this.update({ error: messageOf(error) });
+        }
+      },
+    };
+    this.launch = launch;
+    setTimeout(() => {
+      if (this.launch !== launch) return;
+      launch.due = true;
+      // Words still being heard decide it instead.
+      const { phase } = this.snapshot;
+      if (phase !== "hearing" && phase !== "transcribing") void launch.start();
+    }, LAUNCH_CANCEL_MS);
   }
 
   private badge(label: string, ok: boolean) {
@@ -529,6 +580,8 @@ export class VoiceModeSession {
   ) {
     const badges = toolResults.map((result) => this.badge(result.summary, result.ok));
     for (const action of actions) {
+      // Older servers still let spoken words decide an approval; only a tap does.
+      if (action.type === "respond-approval" || action.type === "launch-thread") continue;
       try {
         await this.deps.executeAction(action);
       } catch (error) {
@@ -560,7 +613,7 @@ export class VoiceModeSession {
     api: VoiceAssistantApi,
     request: VoiceAssistantTurnRequest,
     signal: AbortSignal,
-  ) {
+  ): Promise<VoiceAssistantTurnResponse> {
     const turn: {
       reply: PlaybackQueue | null;
       spoken: string;
@@ -611,9 +664,10 @@ export class VoiceModeSession {
     const badges =
       turn.badges ?? (await this.applyActions(response.clientActions, response.toolResults));
     this.finishAssistantTurn(response.displayReply || response.spokenReply, badges);
-    if (turn.reply === null) return;
+    if (turn.reply === null) return response;
     turn.reply.end();
     await this.awaitReply(generation, turn.reply);
+    return response;
   }
 
   /** `/speak` for servers without `/turn-stream`. */
