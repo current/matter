@@ -9,18 +9,15 @@ import {
   type MatterDecision,
 } from "@t3tools/contracts";
 import { minuteTick } from "@t3tools/client-runtime/clock";
-import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { appAtomRegistry as registry, AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 import { Atom } from "effect/reactivity";
 import { act, render, stubGlobal } from "../../../test/render";
 import "../../index.css";
-import { MatterDecisionRow, type DecisionInput } from "./MatterDecisionRow";
-import { useDecisionKeys } from "./MatterDecisionInbox";
-
-import { DecisionHosts } from "./decisionHosts";
-import { Route } from "../../routes/_chat.needs-you";
+import { MatterDecisionRow, type DecisionInput } from "../decisions/MatterDecisionRow";
+import { MatterAttentionCycling } from "../sidebar/matter/MatterAttentionCycling.matter";
+import { NeedsYouPage } from "./NeedsYouPage";
 import { SidebarProvider } from "../ui/sidebar";
 import { serverEnvironment } from "../../state/server";
 import type * as Context from "effect/Context";
@@ -29,6 +26,7 @@ import {
   answerRpc,
   installFakeEnvironment,
   threadWithHistory,
+  threadWithQuestion,
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
 
@@ -77,18 +75,14 @@ function setup() {
   const onOpen = vi.fn();
   const onArchive = vi.fn(async () => true);
   function List({ rows, dark = false }: { rows: readonly MatterDecision[]; dark?: boolean }) {
-    const [selected, setSelected] = useState(0);
-    const root = useDecisionKeys();
     return (
-      <div ref={root} className={dark ? "dark" : ""} style={{ width: 410 }}>
-        {rows.map((row, i) => (
+      <div className={dark ? "dark" : ""} style={{ width: 410 }}>
+        {rows.map((row) => (
           <MatterDecisionRow
             key={row.id}
             environmentId={EnvironmentId.make("local")}
             item={row}
             thread="Matter · Side questions"
-            selected={i === selected}
-            onSelect={() => setSelected(i)}
             onArchive={onArchive}
             onAct={onAct}
             onAnswer={onAnswer}
@@ -100,16 +94,13 @@ function setup() {
   }
   return { List, onAct, onAnswer, onOpen, onArchive };
 }
-it("previews the exact reply, expands the source and exposes Undo only for a pending send", async () => {
+it("previews the exact reply and exposes Undo only for a pending send", async () => {
   const { List, onAct } = setup();
   await using screen = await render(<List rows={[item]} />);
   const pick = page.getByRole("button", { name: "Delegate port" });
   expect(pick.element().querySelector("kbd")?.textContent).toBe("1");
-  const height = screen.container.querySelector("article")!.clientHeight;
   await pick.hover();
   await expect.element(page.getByRole("tooltip")).toHaveTextContent("Delegate the #59890 port.");
-  expect(screen.container.querySelector("article")!.clientHeight).toBe(height);
-  await page.getByRole("button", { name: item.headline }).click();
   await expect.element(page.getByText(item.sourceExcerpt)).toBeVisible();
   await pick.click();
   expect(onAct).toHaveBeenCalledWith({ action: "reply", optionIds: ["one"] });
@@ -144,14 +135,14 @@ it("keeps the fifth choice and submits selected phases without overflowing in ei
   await page.getByRole("checkbox", { name: "Phase 2" }).click();
   for (const dark of [true, false]) {
     await screen.rerender(<List rows={[phases]} dark={dark} />);
-    const row = screen.container.querySelector("article")!;
+    const row = screen.container.querySelector("[data-decision-row]")!;
     expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
   }
   await page.getByRole("button", { name: "Send", exact: true }).click();
   expect(onAct).toHaveBeenCalledWith({ action: "reply", optionIds: ["4", "1"] });
 });
-it("navigates safely, sends native provider values only by click, and restores snoozed or dismissed rows", async () => {
-  const { List, onAct, onAnswer, onOpen } = setup();
+it("sends native provider values and restores snoozed or dismissed rows", async () => {
+  const { List, onAct, onAnswer } = setup();
   const native: MatterDecision = {
     ...item,
     id: "native",
@@ -160,21 +151,8 @@ it("navigates safely, sends native provider values only by click, and restores s
     options: [{ id: "native", label: "Default", replyText: "provider_value" }],
   };
   await using screen = await render(<List rows={[item, native]} />);
-  const menu = document.createElement("div");
-  menu.setAttribute("role", "menu");
-  screen.container.append(menu);
-  await userEvent.keyboard("e");
-  expect(onOpen).not.toHaveBeenCalled();
-  menu.hidden = true;
-  await userEvent.keyboard("j1e");
-  menu.remove();
-  expect(onAnswer).not.toHaveBeenCalled();
-  expect(onOpen).toHaveBeenCalledOnce();
   await page.getByRole("button", { name: "Default" }).click();
   expect(onAnswer).toHaveBeenCalledWith("provider_value");
-  await userEvent.keyboard("k2s");
-  expect(onAct).toHaveBeenCalledWith({ action: "reply", optionIds: ["two"] });
-  expect(onAct).toHaveBeenCalledWith({ action: "snooze" });
   await screen.rerender(
     <List
       rows={[
@@ -217,21 +195,17 @@ it("keeps live blockers visible and offers archive or keep open for a merged PR"
   expect(onAct).toHaveBeenCalledWith({ action: "dismiss" });
 });
 
-it("keeps the disabled route offline, connects only while enabled, filters reviews and restores optional choices", async () => {
+it("lists a chat question and, only while the inbox is on, its decisions", async () => {
   const settings = Atom.make({
     ...DEFAULT_SERVER_SETTINGS,
     decisionInboxProseExtractionEnabled: true,
   });
-  using _environment = installFakeEnvironment([threadWithHistory("thread", 1)]);
+  using _environment = installFakeEnvironment([
+    threadWithHistory("thread", 1),
+    threadWithQuestion("ask", "Ship it now?"),
+  ]);
   using _assets = answerRpc(WS_METHODS.assetsCreateUrl, () =>
     Effect.succeed({ relativeUrl: "/favicon.ico", expiresAt: 0 }),
-  );
-  using _update = answerRpc(
-    WS_METHODS.serverUpdateSettings,
-    ({ patch }: { patch: Partial<typeof DEFAULT_SERVER_SETTINGS> }) => {
-      registry.set(settings, { ...registry.get(settings), ...patch });
-      return Effect.succeed(registry.get(settings));
-    },
   );
   using _settings = vi.spyOn(serverEnvironment, "settingsValueAtom").mockReturnValue(settings);
   const meta = {
@@ -312,87 +286,82 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
         );
       }
       if (init?.method === "POST") {
-        const dismiss = JSON.parse(String(init.body)).action === "dismiss";
+        const { action } = JSON.parse(String(init.body)) as DecisionInput;
         decisions = decisions.map((d) =>
-          path.endsWith("/" + d.id + "/actions")
-            ? {
-                ...d,
-                dismissed: dismiss,
-                allowedActions: dismiss ? ["open", "restore"] : item.allowedActions,
-              }
-            : d,
+          !path.endsWith("/" + d.id + "/actions")
+            ? d
+            : action === "snooze"
+              ? { ...d, snoozedUntil: "2099-01-01T00:00:00Z", allowedActions: ["open", "unsnooze"] }
+              : {
+                  ...d,
+                  dismissed: action === "dismiss",
+                  allowedActions: action === "dismiss" ? ["open", "restore"] : item.allowedActions,
+                },
         );
         return Response.json({ ok: true });
       }
       return Response.json({ revision: 1, decisions });
     }),
   );
-  const NeedsYou = Route.options.component!;
   await page.viewport(900, 900);
   await using screen = await render(
     <AppAtomRegistryProvider>
       <SidebarProvider>
-        <DecisionHosts />
-        <NeedsYou />
+        <MatterAttentionCycling />
+        <NeedsYouPage />
       </SidebarProvider>
     </AppAtomRegistryProvider>,
   );
-  await expect.element(page.getByText("Decision inbox is off")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Enable" })).toBeVisible();
+  const row = (name: string | RegExp) => page.getByRole("button", { name });
+  const waiting = () => page.getByRole("list", { name: "Needs you" }).getByRole("listitem");
+  await expect.element(page.getByText("1 waiting")).toBeVisible();
+  await row(/^Continue/).click();
+  await expect.element(row("Submit")).toBeEnabled();
   expect(paths).toEqual([]);
-  await page.getByRole("button", { name: "Enable" }).click();
-  await expect.element(page.getByText("Check keyboard navigation")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Approve plan" })).not.toBeInTheDocument();
+
+  await act(() =>
+    registry.set(settings, { ...registry.get(settings), decisionInboxEnabled: true }),
+  );
+  await expect.element(page.getByText("3 waiting")).toBeVisible();
   expect(paths.slice(0, 2)).toEqual(["/api/mattr/decisions/events", "/api/mattr/decisions"]);
-  expect(screen.container.querySelector("code")?.textContent).toBe("vp test run sidebar");
-  const click = (name: string | RegExp) => page.getByRole("button", { name }).click();
+  // What arrived never takes the place of the row being answered.
+  await expect.element(row("Submit")).toBeEnabled();
+  expect(waiting().elements()).toHaveLength(3);
+
+  await row(/Approval$/).click();
+  await expect.element(page.getByText("vp test run sidebar")).toBeVisible();
   await expect.element(page.getByText("Elevated access")).toBeVisible();
-  await expect.element(page.getByText("+2 more")).toBeVisible();
-  await expect.element(page.getByText(old.headline)).not.toBeInTheDocument();
-  await click(/Older decisions/);
-  await expect.element(page.getByText(old.headline)).toBeVisible();
-  await click(/Older decisions/);
-  for (const dark of [true, false]) {
-    document.documentElement.classList.toggle("dark", dark);
-    for (const row of screen.container.querySelectorAll("article"))
-      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
-  }
-  await click(/Reviews/);
-  await expect.element(page.getByText(view.headline)).not.toBeInTheDocument();
-  await click(/Blocking/);
+  await userEvent.keyboard("j");
   await expect.element(page.getByText("Check keyboard navigation")).toBeVisible();
-  await click(/Optional/);
-  await expect.element(page.getByText("Check keyboard navigation")).not.toBeInTheDocument();
-  await click(/^All/);
-  await click("screen.png");
+  await expect.element(page.getByText("+2 more")).toBeVisible();
+  await userEvent.keyboard("s");
+  await expect.element(page.getByText("2 waiting")).toBeVisible();
+
+  await row(new RegExp(view.headline)).click();
+  await row("screen.png").click();
   await expect.element(page.getByRole("dialog")).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  const card = page
-    .getByRole("article")
-    .filter({ has: page.getByRole("button", { name: "screen.png" }) });
-  await card.getByRole("button", { name: "Sidebar.tsx" }).click();
-  await expect.element(page.getByText("src/Sidebar.tsx")).toBeVisible();
-  await card.getByRole("button", { name: "Diff" }).click();
+  await row("Diff").click();
   await expect.element(page.getByText("+const gap = 8")).toBeVisible();
-  const image = card.getByRole("img", { name: "screen.png" }).element();
+  const image = page.getByRole("img", { name: "screen.png" }).element();
   await act(() => {
     image.dispatchEvent(new Event("error"));
   });
   await expect.element(page.getByRole("img", { name: "Image unavailable" })).toBeVisible();
-  await click("Clear optional");
-  await expect.element(page.getByText(view.headline)).not.toBeInTheDocument();
+
+  await row("Clear optional").click();
+  await expect.element(page.getByText("Optional decisions cleared")).toBeVisible();
   expect(decisions.filter((d) => d.dismissed).map((d) => d.id)).toEqual(["port", "old"]);
-  await click("Undo");
-  await expect.element(page.getByText(view.headline)).toBeVisible();
+  await row("Undo").click();
+  await expect.element(row("Clear optional")).toBeVisible();
   expect(decisions.some((d) => d.dismissed)).toBe(false);
-  await click("Clear optional");
-  await click("Snoozed and dismissed");
-  await page.getByRole("button", { name: "Restore" }).first().click();
-  await expect.element(page.getByRole("button", { name: "Restore" })).toHaveLength(1);
+  await expect.element(page.getByText("2 waiting")).toBeVisible();
+
   await act(() =>
     registry.set(settings, { ...registry.get(settings), decisionInboxEnabled: false }),
   );
-  await expect.element(page.getByText("Decision inbox is off")).toBeVisible();
+  await expect.element(page.getByText("1 waiting")).toBeVisible();
+  expect(screen.container.querySelector("[data-decision-row]")).toBeNull();
   expect(streamSignal?.aborted).toBe(true);
   const count = paths.length;
   window.dispatchEvent(new Event("focus"));

@@ -7134,7 +7134,6 @@
   "3d5a80b3632103bb": "Ein Community-Farbdesign für deinen Editor.",
   "3d5b9f9cfd475dd8": "Beenden per Tastenkürzel",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
-  "3d6756395a01fcab": "Entwürfe, Freigaben und Fragen deiner Bots erscheinen hier.",
   "3d6868c98d7d9bc1": "eingeklappt ausgeklappt einklappen ausklappen dateien pull request pr code tab",
   "3d6d8e586fa21d85": "Rahmen der Werkzeugleiste",
   "3d7a303d3e2151e2": "Wird gestartet…",
@@ -7994,16 +7993,6 @@
     ["host"],
     "; wer sie kennt, kann den Kalender lesen. Neue Kalender sind für jeden Bot zunächst aus."
   ],
-  "43a4a9b827236f28": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Karte"],
-        "other": [["count"], " Karten"]
-      }
-    ]
-  ],
   "43a4f3d9d06615c9": "Der Status der Relay-Umgebung konnte nicht abgerufen werden:",
   "43ac7280b74a86c8": ", benötigt ein Bild",
   "43b2cc794c88d40b": "Dieses TIFF hat kein lesbares Bild.",
@@ -8820,6 +8809,9 @@
   "4a28b56ab348075e": "Aktivieren",
   "b02ef35271ffc93d": "Er ist vielleicht im Ruhezustand. Was dich braucht, erscheint, sobald er wieder da ist.",
   "0296b926588b5939": "Verbinde einen Computer, um zu sehen, was dich braucht.",
+  "59142a08c0bdee08": "Deine Computer werden geprüft…",
+  "54c58f190bcf7c17": "Nicht alle Computer konnten geprüft werden",
+  "9c0425517bc3c1b0": "Chats, Bots, Entscheidungen und Workflows, die auf dich warten, erscheinen hier.",
   "4a2910e1cc245da8": "Kein Anbieter verfügbar",
   "4a293e5eccd4847d": "Keine Refs gefunden.",
   "4a29bb29589a92c0": "Die Browserverbindung wurde abgelehnt.",
@@ -9276,6 +9268,7 @@
   "4de003568e8815a2": "Rechnerressourcen werden geprüft",
   "4de11659532e840c": "Fehlgeschlagen",
   "4de13821c4acb181": "Wie viele gleichzeitig pro Konto laufen. Weitere warten in einer Warteschlange.",
+  "bc5f7fc069e7bea2": "Entscheidungen unter „Braucht dich“ mit Screenshots, Diffs und Plänen anzeigen.",
   "4de86ef104523c56": ["bisher ", ["duration"]],
   "4df657378c7749b3": ["Computer von ", ["name"]],
   "4dfc93b251d96745": "Entwurf",
@@ -9792,7 +9785,6 @@
   "52143d4a7ccb1bad": [["name"], " möchte eine Datei bearbeiten"],
   "521642b9445bb6f1": "Verknüpfte Elemente anzeigen",
   "52174c81d384c1b8": "Browser kann nicht geöffnet werden",
-  "52198d4c903f1a6e": [["name"], " braucht ein neueres Matter, um seine Bots hier zu zeigen."],
   "5219be43d0958715": "Keine bearbeitbaren Tabellen",
   "5225ad17156cd5c7": "Eingabe getrennt, verbinde neu…",
   "5225dbce031c356d": "ACP-Sitzungen konnten nicht aufgelistet werden",
@@ -10230,16 +10222,6 @@
     " ist der Hauptbot auf diesem Computer. Wenn du dies einschaltest, wird er ersetzt."
   ],
   "554ccefc5f65dd9d": "Orange",
-  "554ec22894c2945f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Freigabe"],
-        "other": [["count"], " Freigaben"]
-      }
-    ]
-  ],
   "555bc7814e684f24": "Doppelt drücken",
   "555e4395693d7abe": "Vorschau kommentieren",
   "5562b950268e9d66": "Der Host hat es abgelehnt. Prüfe, ob du Schreibzugriff für Actions hast und diese Workflow-Läufe noch auf Genehmigung warten.",
@@ -10614,6 +10596,8 @@
   "591d0c71e4717e80": "Merge bestätigen?",
   "592397da9be96acd": "Starte zuerst einen Codex-Thread",
   "59242bf7656eda70": "Pausiert",
+  "6f95cfff914a50a5": "Workflow öffnen",
+  "3c4a56b6a38ba336": "Beantworte das im Workflow.",
   "5925b078f4b29d31": "Zum ersten Mal? Aktiviere die Anmeldung per Gerätecode in den ChatGPT-Sicherheitseinstellungen.",
   "592e5c4f63b6fbc1": "Als Entwurf im Postfach speichern",
   "592fa6b64e637926": "Automatische Updates sind in diesem Build nicht verfügbar.",
@@ -11274,7 +11258,6 @@
   "5f4280344b1853ea": "Anbieterstatus aktualisieren",
   "5f452876d6f22e93": "Der DPoP-Nachweis für das Relay-Token konnte nicht erstellt werden.",
   "5f4980dd0a7a9aaf": "In die Standard-Ref pushen?",
-  "5f4aeea24778b9d3": "Der Computer deiner Bots ist nicht erreichbar, daher werden seine Bots nicht angezeigt.",
   "5f4b5c713e83e97f": "Laufende Terminals",
   "5f51a8d065816bd0": "Pull Request wird gesucht...",
   "5f5669d347691db4": "CSS leeren",
@@ -11814,7 +11797,6 @@
   "63f75ec36920cae5": "Die Zwischenablage-API ist beim Kopieren des Gast-Links nicht verfügbar.",
   "6402ef271989506f": "Rotieren",
   "6406dacecc1569d7": "Klon-Protokoll",
-  "6407f3fba1f9c9c7": "Nur anzeigen, was dich braucht",
   "640914bc91985c4c": "Repository",
   "640b9366afb96c33": "Englisch",
   "641b628eee739c41": "Genehmigung erforderlich",
@@ -12038,7 +12020,6 @@
   "65c0e1f3e7dcdb5e": [["source"], " klonen ", ["hint"]],
   "65c6ae1b8c479bd9": "T3-Threads erstellen",
   "65c8a5ecb362f4c0": "Simulator-Unterstützung prüfen",
-  "65c9b93b965cfaf9": "Der Computer deiner Bots braucht ein neueres Matter, um sie hier zu zeigen.",
   "65cef200492b607e": [
     [
       "term",
@@ -12951,7 +12932,6 @@
     },
     ")"
   ],
-  "6d1a214e163c2b88": "Der Entscheidungseingang ist deaktiviert",
   "6d1ddb14a32cd331": "T3-Code-Umgebung",
   "6d1f6c29e79f0bac": ["Wird auf ", ["machine"], " verschoben..."],
   "6d2070ac55ff3b5b": "Kopieren als PNG fehlgeschlagen",
@@ -15625,7 +15605,6 @@
   "81af34b9e2bb4ed7": "Thread: Anheften",
   "81af3d2f7e49ea5b": "Datum",
   "81afb4e119ef782b": "Erstellen & hinzufügen",
-  "81b37a862ae4aba8": "Deine Bots konnten nicht geprüft werden",
   "81c1f92a33fcdda4": [
     [
       "count",
@@ -18292,7 +18271,6 @@
   "9a471246c0b75e69": "Subagenten",
   "9a4b206f464e2a69": "Auf der Seite suchen",
   "9a616cd9d84b98d3": "Dieser Bot hat ein Speicherlimit für Artefakte erreicht. Exportiere deine Arbeit, bevor du diese Ansicht verlässt.",
-  "9a6712f830b49d1e": "Blockierend",
   "9a7160012020a576": "Arbeitsspeicher",
   "9a726dafca1759f6": "Antworten",
   "9a7cb3d9e9a25bc3": "Anfrage läuft…",
@@ -18643,7 +18621,6 @@
   "9d83fb77b1a5ede1": "Wie eingegeben",
   "9d8419ae066f8832": "Neu anordnen",
   "9d853fd8bf0cc584": "Rechter Bereich: Umschalten",
-  "9d86aa16167ae06e": "Alle Chats anzeigen",
   "9d870d19f23c6721": "Nur integrierte Designs zeigen Artwork, daher zeigt dieses Design das Versions-Badge.",
   "9d8cb9dccddedf93": ["Quellcode für ", ["name"], " (", ["id"], ") öffnen"],
   "9d8ceefbe758be27": [["description"], " ist zu groß."],
@@ -18716,7 +18693,6 @@
       }
     ]
   ],
-  "9e0a9e1ab1cbdceb": "Zurück zu offenen Fragen",
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "9e0cd35c981506c2": "Verschieben fortsetzen…",
   "9e0cde6ba449c59f": "Bereit",
@@ -19545,16 +19521,6 @@
   ],
   "a426f93bb3ac6699": "Gescrollt",
   "a427eb7a1cd7cc69": "Unterschiedliche Ebenenfilter · zum Vereinheitlichen klicken",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Frage"],
-        "other": [["count"], " Fragen"]
-      }
-    ]
-  ],
   "a42c3f8ae084f3f5": "Vergleichen",
   "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
   "a431afada3e32d25": "Nach der ersten Nachricht verfügbar.",
@@ -20416,16 +20382,6 @@
   "aa24dd138649e8a9": "Kalender auswählen",
   "91c27faba03abed1": "Google Calendar verbinden",
   "baac030c9501b352": "API-Connector hinzufügen",
-  "aa29c71edce83e21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Anmeldung"],
-        "other": [["count"], " Anmeldungen"]
-      }
-    ]
-  ],
   "aa2bccb8210fafaa": "Zeitüberschreitung der Verbindung",
   "aa2f2488fa2af339": "Host-Status",
   "7ea38134882616f8": "Matter Bots ist auf diesem Computer ausgeschaltet.",
@@ -22002,7 +21958,6 @@
       }
     ]
   ],
-  "b76ae9da13502b1b": "Ältere Reviews",
   "b76bd86598f18228": "Erreichbar",
   "b76e95e75c30fa43": "Individuelle Ecken",
   "b778b8b4c489242e": "Text linksbündig ausrichten",
@@ -22654,7 +22609,6 @@
   "bcd0a1dea396c37e": "Erlauben Sie dieser Website im Browser den Zugriff auf das Mikrofon und versuchen Sie es erneut.",
   "bcd4c57b2180e2f8": ["Wartet: ", ["names"], "."],
   "bcd5f29dfb6bc3d2": ["Die Aktivität von ", ["name"], " konnte nicht geladen werden."],
-  "bcd8df74b6b2080b": "Deine Bots werden geprüft…",
   "bcdbd67c1aa33eca": "Geschlossen",
   "bce2fc5cb332bb18": ["Anhang '", ["name"], "' konnte nicht hochgeladen werden."],
   "bce781677dec6069": "Thread konnte nicht archiviert werden",
@@ -23664,7 +23618,6 @@
   "c60e1bdea6022614": "Dieser Commit ist nicht im Arbeitsbereich des Threads",
   "c612d1f884129d5d": "Gmail-Auslöser",
   "c613b9c5d54f3c91": "Mikrofone aktualisieren",
-  "c6174cdeaffb2b18": "Keine zurückgestellten oder ausgeblendeten Entscheidungen",
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
   "c6287747d6866166": [
     [
@@ -24169,7 +24122,6 @@
     " sind nicht im geladenen Diff."
   ],
   "c975ce28d8203def": "Männlich",
-  "c97e1c6ebd40a93f": [["name"], " ist nicht erreichbar, daher werden seine Bots nicht angezeigt."],
   "c97e21dd6897fa79": [
     "Angemeldet als",
     {
@@ -24637,6 +24589,8 @@
   "cd358c393d027b01": "Keine Skills gefunden. Mit / kannst du Anbieterbefehle durchsuchen.",
   "cd3933c4d1740135": "Worktree",
   "cd3a5d96dda4cc72": "Die Frage konnte nicht beantwortet werden",
+  "135ad2f07fc5b020": "Er kann erst weiterlaufen, wenn seine Workflow-Version wieder registriert ist.",
+  "3c1a42111c032ddc": "Er wartet darauf, dass du ihn fortsetzt.",
   "cd3bbca43f9ed096": "Die ausgewählten Ziele verwenden unterschiedliche Streaming-Modi.",
   "cd47d1c21cf0e7be": "Klicken, um zuerst zu komprimieren",
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
@@ -24720,7 +24674,6 @@
   "ce10c93218c1a0df": "Eine Thread-Gruppe und ihre Threads in der Farbe des Gruppensymbols einfärben.",
   "ce17a92b1d567fa6": "Seiten",
   "ce1b005dfc83db03": "Zu einer Uhrzeit",
-  "ce1b5bbd4fb7b003": "Zur Prüfung",
   "ce1beeedeb1b46a6": "Der Design-Pfad verlässt das Erweiterungspaket.",
   "ce1c7cc8780d4a14": "SSH-Hosts konnten nicht erkannt werden.",
   "ce21d6065dbda714": "Stoppen fehlgeschlagen.",
@@ -24804,6 +24757,11 @@
   "ce81a3fa832af18f": "Eigene Anweisungen für alle schreiben",
   "ce84e0c74d921247": "Verwendet dein installiertes Codex.",
   "ce928caa2f1e462e": "Optionale Entscheidungen ausgeblendet",
+  "ab2dae52f0f604ff": [
+    ["name"],
+    " braucht ein neueres Matter, um alles zu zeigen, was dort wartet."
+  ],
+  "da950f5c731af924": [["name"], " konnte nicht geprüft werden, dort könnte also etwas warten."],
   "ce96b983f10b7034": "Bestätigung beim Schließen von Terminals",
   "cea6169a06d7fac8": "Pfad zur fx-Binärdatei. Alle fx-Instanzen auf diesem Rechner teilen sich die fx-Anmeldung.",
   "ceadee7225c4cd7f": ["VCS-Refs konnten nicht geleert werden: ", ["cause"]],
@@ -24910,8 +24868,6 @@
   "cf150e6c044e17b2": ["Chat ", ["title"], " öffnen"],
   "cf1deab87ce46a07": "Subagent wartet",
   "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
-  "cf2996a69cdbb072": "Ältere Entscheidungen",
-  "473a12642246b701": "Es wird geprüft, was dich braucht…",
   "cf29d70fe35f9529": "Auch Repositorys zurücksetzen",
   "cf2d0f7908e7e145": "Das Relay hat den DPoP-Nachweis abgelehnt.",
   "cf351d5d12aa11e4": "Bot",
@@ -27121,7 +27077,6 @@
   "e1ec26c1fbe666a7": "Das Teilen per Link ist deaktiviert.",
   "e1ee7933d7e81c9e": "Fehlerbericht",
   "e1f48e1e3fde408a": "Die Zeichnung konnte nicht gespeichert werden. Versuche es erneut oder brich ab.",
-  "e1f7793a952bc95b": "Unter „Braucht dich“ Fragen und Prüfaufträge öffnen, statt nach wartenden Chats zu filtern.",
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "e1fd2948276c18e3": "Thread: Rückgängig",
   "e201f553d62bbf4f": [["name"], " loslösen"],
@@ -28321,6 +28276,7 @@
   "eb7afc7a2ce7c6c0": "Wählen Sie, welche Anbieterlimits unten in der Seitenleiste erscheinen.",
   "eb7bc66b7b9b37bf": "Datenbank",
   "eb84517c95dccad2": "Submit",
+  "76761b7ac7ebd970": "Entscheidungen",
   "eb8a04a7e7446253": "Gedrückte Tasten und Tastenkürzel in neuen Aufnahmen anzeigen. Passwortfelder sind ausgenommen.",
   "eb8ec851b8c14d3b": "„Dokumente“ wird geprüft…",
   "eb94b23fe20192fe": "Anbieter-Update wurde nicht abgeschlossen.",
@@ -28719,6 +28675,8 @@
   ],
   "ee6c5844f9bfa854": "Mit Gast teilen",
   "ee6f1dfdfeb2db43": "Ein Tool verwenden",
+  "5f805045631dce35": "Der letzte Lauf ist fehlgeschlagen. Öffne den Chat, um den Grund zu sehen.",
+  "f0bb133200984b56": "Öffne den Chat, um zu antworten.",
   "ee7d53813ea9aa39": "Kommentar auf dem Host öffnen",
   "ee817488b5716bc0": "Gib das 1Password-Konto ein.",
   "ee856ecaee625d1e": [["label"], ": An"],
@@ -28797,11 +28755,6 @@
     "Das Relay hat den Nachweis für die Umgebungsverknüpfung abgelehnt (",
     ["reason"],
     ")."
-  ],
-  "ef1f1dd0f6ecc488": [
-    "Entscheidungseingang auf ",
-    ["host"],
-    " nicht verfügbar. Wartende Chats werden angezeigt."
   ],
   "ef20582ba8216c2d": "Von diesem Gerät entfernen…",
   "ef237bd6b17dbad7": ["Noch ", ["minutes"], " Min."],
@@ -30293,7 +30246,6 @@
     ]
   ],
   "fb0ed973eddc882d": "Zum Abbrechen bearbeiten oder Esc drücken",
-  "fb14ba309c3b9548": "Bot-Posteingang",
   "fb1ff2118d12cba6": "Stile",
   "fb2031b884497e78": "Routinen werden geladen…",
   "fb297f2e39e7f83f": "In jeder ausgewählten Umgebung verbunden oder lokal bereits verfügbar.",
@@ -30669,7 +30621,6 @@
   "fe4c94ce32695531": "Noch kein Bot hat Zugriff.",
   "fe4d961437e66da1": "Status",
   "fe4e834cd36123fe": "Keine mobilen Clients",
-  "fe50b273069d5d9e": ["Zurückgestellt bis ", ["time"]],
   "fe5152e353840f46": "Sehr groß",
   "fe59e54fa5b0097d": "Du hast abgebrochen",
   "fe5dae7423558ddf": ["T3 Code verwendet das bereits für „", ["command"], "“."],

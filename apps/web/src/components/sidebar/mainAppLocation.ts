@@ -6,11 +6,7 @@ import { isMatterDesignPage } from "../matterDesign/matterDesignRoutes";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
 function isCrewPage(pathname: string) {
-  return (
-    pathname.startsWith("/bots/matter/") ||
-    pathname === "/bots/inbox" ||
-    /^\/(cloud|aside)\/?$/.test(pathname)
-  );
+  return pathname.startsWith("/bots/matter/") || /^\/(cloud|aside|needs-you)\/?$/.test(pathname);
 }
 
 /** Settings, Usage, Tasks, Matter Design and Matter Bots open as modals over the last main-app view. */
@@ -21,7 +17,6 @@ export function isAppModalPage(pathname: string) {
     pathname === "/usage" ||
     pathname === "/usage/" ||
     pathname === "/tasks" ||
-    pathname === "/needs-you" ||
     isCrewPage(pathname) ||
     isMatterDesignPage(pathname)
   );

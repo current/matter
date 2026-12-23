@@ -25,6 +25,7 @@ Matter doesn't come as an app for Windows, Linux, Intel Macs or Android yet. [Bu
 ## Find your way around
 
 - The sidebar starts with **Needs you**: questions, approvals, plans to review and failed runs you haven't opened. Then come **Pinned**, **Active** and older threads by date. `Cmd+Shift+U` opens the next thread that needs you.
+- The tray button beside search opens the **Needs you** page, which lists everything waiting on you on all your computers: chats, bots, decisions and workflows. Answer there, or press `E` to open the chat. `J` and `K` move, and `S` snoozes a bot's request or a decision.
 - **Archive** puts a finished thread in the folded **Archived** section at the bottom of the sidebar. **Hide** takes it out of the sidebar altogether. Hidden threads are in **Settings → Threads → Hidden**.
 - `Shift+Tab` switches between the default, plan and goal modes. So do `/plan`, `/goal` and `/default`.
 - `Cmd+,` opens Settings, and `/` or `Cmd+F` searches it.

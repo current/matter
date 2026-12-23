@@ -7150,7 +7150,6 @@
   "3d5a80b3632103bb": "Un tema de colores de la comunidad para tu editor.",
   "3d5b9f9cfd475dd8": "Comportamiento del atajo para salir",
   "3d6039f3e56f6448": "Esperando el estado del host",
-  "3d6756395a01fcab": "Aquí aparecen los borradores, aprobaciones y preguntas de tus bots.",
   "3d6868c98d7d9bc1": "contraído expandido contraer expandir archivos pull request pr código pestaña",
   "3d6d8e586fa21d85": "Borde de la barra de herramientas",
   "3d7a303d3e2151e2": "Iniciando…",
@@ -7996,16 +7995,6 @@
     ["host"],
     "; cualquiera que la tenga puede leer el calendario. Los calendarios nuevos empiezan desactivados para todos los bots."
   ],
-  "43a4a9b827236f28": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tarjeta"],
-        "other": [["count"], " tarjetas"]
-      }
-    ]
-  ],
   "43a4f3d9d06615c9": "No se pudo obtener el estado del entorno del relay:",
   "43ac7280b74a86c8": ", necesita una imagen",
   "43b2cc794c88d40b": "Este TIFF no tiene una imagen legible.",
@@ -8819,6 +8808,9 @@
   "4a28b56ab348075e": "Activar",
   "b02ef35271ffc93d": "Puede que esté en reposo. Lo que te necesita aparecerá cuando vuelva.",
   "0296b926588b5939": "Conecta un ordenador para ver lo que te necesita.",
+  "59142a08c0bdee08": "Comprobando tus ordenadores…",
+  "54c58f190bcf7c17": "No se pudieron comprobar todos los ordenadores",
+  "9c0425517bc3c1b0": "Aquí aparecen los chats, bots, decisiones y flujos de trabajo que te esperan.",
   "4a2910e1cc245da8": "No hay ningún proveedor disponible",
   "4a293e5eccd4847d": "No se encontraron refs.",
   "4a29bb29589a92c0": "Se rechazó la conexión con el navegador.",
@@ -9279,6 +9271,7 @@
   "4de003568e8815a2": "Comprobando los recursos de las máquinas",
   "4de11659532e840c": "Falló",
   "4de13821c4acb181": "Cuántos se ejecutan a la vez en cada cuenta. Los demás esperan en una cola.",
+  "bc5f7fc069e7bea2": "Muestra las decisiones en «Te necesita», con sus capturas, diffs y planes.",
   "4de86ef104523c56": [["duration"], " hasta ahora"],
   "4df657378c7749b3": [["name"], " — ordenador"],
   "4dfc93b251d96745": "Borrador",
@@ -9790,10 +9783,6 @@
   "52143d4a7ccb1bad": [["name"], " quiere editar un archivo"],
   "521642b9445bb6f1": "Mostrar elementos vinculados",
   "52174c81d384c1b8": "No se puede abrir el navegador",
-  "52198d4c903f1a6e": [
-    ["name"],
-    " necesita una versión más reciente de Matter para mostrar aquí sus bots."
-  ],
   "5219be43d0958715": "No hay tablas editables",
   "5225ad17156cd5c7": "Entrada desconectada, reconectando…",
   "5225dbce031c356d": "No se pudieron listar las sesiones ACP",
@@ -10239,16 +10228,6 @@
     " es el bot principal de este ordenador. Si activas esto, lo reemplaza."
   ],
   "554ccefc5f65dd9d": "Naranja",
-  "554ec22894c2945f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aprobación"],
-        "other": [["count"], " aprobaciones"]
-      }
-    ]
-  ],
   "555bc7814e684f24": "Doble pulsación",
   "555e4395693d7abe": "Anotar la vista previa",
   "5562b950268e9d66": "El host lo rechazó. Comprueba que tienes acceso de escritura a Actions y que estas ejecuciones de flujos de trabajo siguen esperando aprobación.",
@@ -10627,6 +10606,8 @@
   "591d0c71e4717e80": "¿Confirmar la fusión?",
   "592397da9be96acd": "Inicia primero un hilo de Codex",
   "59242bf7656eda70": "En pausa",
+  "6f95cfff914a50a5": "Abrir flujo de trabajo",
+  "3c4a56b6a38ba336": "Responde a esto en el flujo de trabajo.",
   "5925b078f4b29d31": "¿Primera vez? Activa el inicio de sesión con código de dispositivo en los ajustes de seguridad de ChatGPT.",
   "592e5c4f63b6fbc1": "Guardar como borrador en el buzón",
   "592fa6b64e637926": "Las actualizaciones automáticas no están disponibles en esta compilación.",
@@ -11285,7 +11266,6 @@
   "5f4280344b1853ea": "Actualizar estado del proveedor",
   "5f452876d6f22e93": "No se pudo crear la prueba DPoP del token del relay.",
   "5f4980dd0a7a9aaf": "¿Hacer push a la ref predeterminada?",
-  "5f4aeea24778b9d3": "No se pudo conectar con el ordenador de tus bots, así que sus bots no se muestran.",
   "5f4b5c713e83e97f": "Terminales en ejecución",
   "5f51a8d065816bd0": "Buscando la pull request...",
   "5f5669d347691db4": "Borrar CSS",
@@ -11830,7 +11810,6 @@
   "63f75ec36920cae5": "La API del portapapeles no está disponible al copiar el enlace de invitado.",
   "6402ef271989506f": "Rotar",
   "6406dacecc1569d7": "Protocolo de clonación",
-  "6407f3fba1f9c9c7": "Mostrar solo lo que requiere tu atención",
   "640914bc91985c4c": "Repositorio",
   "640b9366afb96c33": "Inglés",
   "641b628eee739c41": "Se necesita aprobación",
@@ -12058,7 +12037,6 @@
   "65c0e1f3e7dcdb5e": ["Clonar ", ["source"], " ", ["hint"]],
   "65c6ae1b8c479bd9": "Crear hilos de T3",
   "65c8a5ecb362f4c0": "Comprueba la compatibilidad con simuladores",
-  "65c9b93b965cfaf9": "El ordenador de tus bots necesita una versión más reciente de Matter para mostrarlos aquí.",
   "65cef200492b607e": [
     "No hay commits locales que incluir en una ",
     [
@@ -12956,7 +12934,6 @@
     },
     ")"
   ],
-  "6d1a214e163c2b88": "La bandeja de decisiones está desactivada",
   "6d1ddb14a32cd331": "Entorno de T3 Code",
   "6d1f6c29e79f0bac": ["Moviendo a ", ["machine"], "..."],
   "6d2070ac55ff3b5b": "No se ha podido copiar como PNG",
@@ -15634,7 +15611,6 @@
   "81af34b9e2bb4ed7": "Hilo: fijar",
   "81af3d2f7e49ea5b": "Fecha",
   "81afb4e119ef782b": "Crear y añadir",
-  "81b37a862ae4aba8": "No se pudieron comprobar tus bots",
   "81c1f92a33fcdda4": [
     [
       "count",
@@ -18309,7 +18285,6 @@
   "9a471246c0b75e69": "Subagentes",
   "9a4b206f464e2a69": "Buscar en la página",
   "9a616cd9d84b98d3": "Este bot ha alcanzado un límite de almacenamiento de artefactos. Exporta tu trabajo antes de salir.",
-  "9a6712f830b49d1e": "Bloqueante",
   "9a7160012020a576": "Memoria",
   "9a726dafca1759f6": "Responder",
   "9a7cb3d9e9a25bc3": "Enviando solicitud…",
@@ -18661,7 +18636,6 @@
   "9d83fb77b1a5ede1": "Tal como se escribió",
   "9d8419ae066f8832": "Reordenar",
   "9d853fd8bf0cc584": "Panel derecho: alternar",
-  "9d86aa16167ae06e": "Mostrar todos los hilos",
   "9d870d19f23c6721": "Solo los temas integrados muestran ilustración, así que este tema muestra la etiqueta de versión.",
   "9d8cb9dccddedf93": ["Abrir el código fuente de ", ["name"], " (", ["id"], ")"],
   "9d8ceefbe758be27": [["description"], " es demasiado grande."],
@@ -18734,7 +18708,6 @@
       }
     ]
   ],
-  "9e0a9e1ab1cbdceb": "Volver a pendientes",
   "9e0bfb0117e752dd": "La URL del entorno no es válida.",
   "9e0cd35c981506c2": "Continuar el traslado…",
   "9e0cde6ba449c59f": "Listo",
@@ -19564,16 +19537,6 @@
   ],
   "a426f93bb3ac6699": "Se desplazó",
   "a427eb7a1cd7cc69": "Filtros de capa distintos · haz clic para unificarlos",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " pregunta"],
-        "other": [["count"], " preguntas"]
-      }
-    ]
-  ],
   "a42c3f8ae084f3f5": "Comparar",
   "a43197fc01c3931b": "No se pudo mover el hilo.",
   "a431afada3e32d25": "Disponible después del primer mensaje.",
@@ -20431,16 +20394,6 @@
   "aa24dd138649e8a9": "Elegir calendarios",
   "91c27faba03abed1": "Conectar Google Calendar",
   "baac030c9501b352": "Añadir conector de API",
-  "aa29c71edce83e21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " inicio de sesión"],
-        "other": [["count"], " inicios de sesión"]
-      }
-    ]
-  ],
   "aa2bccb8210fafaa": "Se agotó el tiempo de conexión",
   "aa2f2488fa2af339": "Estado del host",
   "7ea38134882616f8": "Matter Bots está desactivado en este ordenador.",
@@ -21998,7 +21951,6 @@
       }
     ]
   ],
-  "b76ae9da13502b1b": "Revisiones anteriores",
   "b76bd86598f18228": "Accesible",
   "b76e95e75c30fa43": "Esquinas individuales",
   "b778b8b4c489242e": "Alinear texto a la izquierda",
@@ -22642,7 +22594,6 @@
   "bcd0a1dea396c37e": "Permite que este sitio use el micrófono en tu navegador y vuelve a intentarlo.",
   "bcd4c57b2180e2f8": ["En espera: ", ["names"], "."],
   "bcd5f29dfb6bc3d2": ["No se pudo cargar la actividad de ", ["name"], "."],
-  "bcd8df74b6b2080b": "Revisando tus bots…",
   "bcdbd67c1aa33eca": "Cerrada",
   "bce2fc5cb332bb18": ["No se pudo subir el adjunto '", ["name"], "'."],
   "bce781677dec6069": "No se pudo archivar el hilo",
@@ -23641,7 +23592,6 @@
   "c60e1bdea6022614": "Este commit no está en el espacio de trabajo del hilo",
   "c612d1f884129d5d": "Activador de Gmail",
   "c613b9c5d54f3c91": "Actualizar micrófonos",
-  "c6174cdeaffb2b18": "No hay decisiones aplazadas ni descartadas",
   "c626556267b04869": "No se envió el dictado. Guarda de forma segura o elimina las claves del borrador original y vuelve a enviarlo.",
   "c6287747d6866166": [
     [
@@ -24144,7 +24094,6 @@
     " no están en el diff cargado."
   ],
   "c975ce28d8203def": "Masculina",
-  "c97e1c6ebd40a93f": ["No se pudo conectar con ", ["name"], ", así que sus bots no se muestran."],
   "c97e21dd6897fa79": [
     "Sesión iniciada como",
     {
@@ -24582,6 +24531,8 @@
   "cd358c393d027b01": "No se encontraron skills. Prueba con / para explorar los comandos del proveedor.",
   "cd3933c4d1740135": "Worktree",
   "cd3a5d96dda4cc72": "No se pudo responder a la pregunta",
+  "135ad2f07fc5b020": "No puede continuar hasta que se vuelva a registrar su versión del flujo de trabajo.",
+  "3c1a42111c032ddc": "Espera a que lo reanudes.",
   "cd3bbca43f9ed096": "Los destinos seleccionados usan modos de streaming distintos.",
   "cd47d1c21cf0e7be": "Clic para compactar primero",
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
@@ -24665,7 +24616,6 @@
   "ce10c93218c1a0df": "Tiñe un grupo de hilos y sus hilos con el color del icono del grupo.",
   "ce17a92b1d567fa6": "Lados",
   "ce1b005dfc83db03": "A una hora",
-  "ce1b5bbd4fb7b003": "Revisiones",
   "ce1beeedeb1b46a6": "La ruta del tema sale del paquete de la extensión.",
   "ce1c7cc8780d4a14": "No se pudieron detectar hosts SSH.",
   "ce21d6065dbda714": "No se ha podido detener.",
@@ -24750,6 +24700,15 @@
   "ce81a3fa832af18f": "Escribir instrucciones personalizadas para todos",
   "ce84e0c74d921247": "Usando tu Codex instalado.",
   "ce928caa2f1e462e": "Se descartaron las decisiones opcionales",
+  "ab2dae52f0f604ff": [
+    ["name"],
+    " necesita una versión más reciente de Matter para mostrar todo lo que espera allí."
+  ],
+  "da950f5c731af924": [
+    "No se pudo comprobar ",
+    ["name"],
+    ", así que puede haber algo esperando allí."
+  ],
   "ce96b983f10b7034": "Confirmación al cerrar terminales",
   "cea6169a06d7fac8": "Ruta al binario de fx. Todas las instancias de fx de esta máquina comparten su inicio de sesión de fx.",
   "ceadee7225c4cd7f": ["No se pudieron borrar las refs de VCS: ", ["cause"]],
@@ -24856,8 +24815,6 @@
   "cf150e6c044e17b2": ["Abrir el chat de ", ["title"]],
   "cf1deab87ce46a07": "Subagente en espera",
   "cf24fc99165c6b36": "Introduce un endpoint HTTP o HTTPS, o déjalo vacío para desactivar la exportación.",
-  "cf2996a69cdbb072": "Decisiones anteriores",
-  "473a12642246b701": "Comprobando qué te necesita…",
   "cf29d70fe35f9529": "Revertir también los repositorios",
   "cf2d0f7908e7e145": "El relay rechazó la prueba DPoP.",
   "cf351d5d12aa11e4": "Bot",
@@ -27053,7 +27010,6 @@
   "e1ec26c1fbe666a7": "La opción de compartir mediante enlaces está desactivada.",
   "e1ee7933d7e81c9e": "Informe de error",
   "e1f48e1e3fde408a": "No se pudo guardar el dibujo. Inténtalo de nuevo o cancela.",
-  "e1f7793a952bc95b": "Abre preguntas y revisiones en «Te necesita» en vez de filtrar los hilos pendientes.",
   "e1fcc4b74faaae02": "Quitar atajo…",
   "e1fd2948276c18e3": "Hilo: deshacer",
   "e201f553d62bbf4f": ["Desfijar ", ["name"]],
@@ -28251,6 +28207,7 @@
   "eb7afc7a2ce7c6c0": "Elige los límites de proveedores que se muestran al pie de la barra lateral.",
   "eb7bc66b7b9b37bf": "Base de datos",
   "eb84517c95dccad2": "Submit",
+  "76761b7ac7ebd970": "Decisiones",
   "eb8a04a7e7446253": "Muestra las teclas y atajos pulsados en las nuevas grabaciones. Se excluyen los campos de contraseña.",
   "eb8ec851b8c14d3b": "Comprobando Documentos…",
   "eb94b23fe20192fe": "La actualización del proveedor no terminó.",
@@ -28666,6 +28623,8 @@
   ],
   "ee6c5844f9bfa854": "Compartir con un invitado",
   "ee6f1dfdfeb2db43": "Usar una herramienta",
+  "5f805045631dce35": "Su última ejecución falló. Abre el chat para ver por qué.",
+  "f0bb133200984b56": "Abre el chat para responder.",
   "ee7d53813ea9aa39": "Abrir el comentario en el host",
   "ee817488b5716bc0": "Introduce la cuenta de 1Password.",
   "ee856ecaee625d1e": [["label"], ": activado"],
@@ -28741,11 +28700,6 @@
   "ef19249a613ef67f": "Cónico",
   "ef19ce3a31623053": ["Reinicia T3 Code allí. Estará sin conexión unos ", ["minutes"], " min."],
   "ef1c3cc4ca798ef0": ["El relay rechazó la prueba de vinculación del entorno (", ["reason"], ")."],
-  "ef1f1dd0f6ecc488": [
-    "Bandeja de decisiones no disponible en ",
-    ["host"],
-    ". Se muestran los hilos pendientes."
-  ],
   "ef20582ba8216c2d": "Quitar de este dispositivo…",
   "ef237bd6b17dbad7": ["Quedan ", ["minutes"], " min"],
   "ef28651b439c7ef2": "Guardado en este dispositivo. Selecciona Todos los proyectos para cambiarlo.",
@@ -30239,7 +30193,6 @@
     ]
   ],
   "fb0ed973eddc882d": "Edita o pulsa Esc para cancelar",
-  "fb14ba309c3b9548": "Bandeja de los bots",
   "fb1ff2118d12cba6": "Estilos",
   "fb2031b884497e78": "Cargando rutinas…",
   "fb297f2e39e7f83f": "Conectado o ya disponible localmente en cada entorno seleccionado.",
@@ -30612,7 +30565,6 @@
   "fe4c94ce32695531": "Ningún bot tiene acceso todavía.",
   "fe4d961437e66da1": "Estado",
   "fe4e834cd36123fe": "No hay clientes móviles",
-  "fe50b273069d5d9e": ["Pospuesto hasta ", ["time"]],
   "fe5152e353840f46": "Muy grande",
   "fe59e54fa5b0097d": "Cancelaste",
   "fe5dae7423558ddf": ["T3 Code ya usa esto para \"", ["command"], "\"."],

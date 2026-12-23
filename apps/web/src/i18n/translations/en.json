@@ -7059,7 +7059,6 @@
   "3d5a80b3632103bb": "A community color theme for your editor.",
   "3d5b9f9cfd475dd8": "Quit shortcut behavior",
   "3d6039f3e56f6448": "Waiting for host state",
-  "3d6756395a01fcab": "Drafts, approvals and questions from your bots show up here.",
   "3d6868c98d7d9bc1": "collapsed expanded collapse expand files pull request pr code tab",
   "3d6d8e586fa21d85": "Toolbar border",
   "3d7a303d3e2151e2": "Starting…",
@@ -7878,16 +7877,6 @@
     ["host"],
     "; anyone who has it can read the calendar. New calendars start Off for every bot."
   ],
-  "43a4a9b827236f28": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " card"],
-        "other": [["count"], " cards"]
-      }
-    ]
-  ],
   "43a4f3d9d06615c9": "Could not get relay environment status:",
   "43ac7280b74a86c8": ", needs an image",
   "43b2cc794c88d40b": "This TIFF has no readable image.",
@@ -8689,6 +8678,9 @@
   "4a28b56ab348075e": "Enable",
   "b02ef35271ffc93d": "It may be asleep. What needs you shows once it is back.",
   "0296b926588b5939": "Connect a computer to see what needs you.",
+  "59142a08c0bdee08": "Checking your computers…",
+  "54c58f190bcf7c17": "Couldn't check every computer",
+  "9c0425517bc3c1b0": "Chats, bots, decisions and workflows that wait for you show up here.",
   "4a2910e1cc245da8": "No provider available",
   "4a293e5eccd4847d": "No refs found.",
   "4a29bb29589a92c0": "Browser connection was refused.",
@@ -9149,6 +9141,7 @@
   "4de003568e8815a2": "Checking machine resources",
   "4de11659532e840c": "Failed",
   "4de13821c4acb181": "How many run at once on each account. More wait in a queue.",
+  "bc5f7fc069e7bea2": "Show decisions in Needs you, with their screenshots, diffs and plans.",
   "4de86ef104523c56": [["duration"], " so far"],
   "4df657378c7749b3": [["name"], "’s computer"],
   "4dfc93b251d96745": "Draft",
@@ -9656,7 +9649,6 @@
   "52143d4a7ccb1bad": [["name"], " wants to edit a file"],
   "521642b9445bb6f1": "Show linked items",
   "52174c81d384c1b8": "Unable to open browser",
-  "52198d4c903f1a6e": [["name"], " needs a newer Matter to show its bots here."],
   "5219be43d0958715": "No editable tables",
   "5225ad17156cd5c7": "Input disconnected, reconnecting…",
   "5225dbce031c356d": "Could not list ACP sessions",
@@ -10092,16 +10084,6 @@
     " is the primary bot on this computer. Turning this on replaces it."
   ],
   "554ccefc5f65dd9d": "Orange",
-  "554ec22894c2945f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " approval"],
-        "other": [["count"], " approvals"]
-      }
-    ]
-  ],
   "555bc7814e684f24": "Double press",
   "555e4395693d7abe": "Annotate preview",
   "5562b950268e9d66": "The host refused it. Check that you have Actions write access and that these workflow runs are still awaiting approval.",
@@ -10459,6 +10441,8 @@
   "591d0c71e4717e80": "Confirm merge?",
   "592397da9be96acd": "Start a Codex thread first",
   "59242bf7656eda70": "Paused",
+  "6f95cfff914a50a5": "Open workflow",
+  "3c4a56b6a38ba336": "Answer this in the workflow.",
   "5925b078f4b29d31": "First time? Turn on device code sign-in in ChatGPT security settings.",
   "592e5c4f63b6fbc1": "Save as draft in the mailbox",
   "592fa6b64e637926": "Automatic updates are not available in this build.",
@@ -11114,7 +11098,6 @@
   "5f4280344b1853ea": "Refresh provider status",
   "5f452876d6f22e93": "Could not create relay token DPoP proof.",
   "5f4980dd0a7a9aaf": "Push to default ref?",
-  "5f4aeea24778b9d3": "Couldn't reach your bots' computer, so its bots aren't shown.",
   "5f4b5c713e83e97f": "Running terminals",
   "5f51a8d065816bd0": "Finding pull request...",
   "5f5669d347691db4": "Clear CSS",
@@ -11644,7 +11627,6 @@
   "63f75ec36920cae5": "Clipboard API is unavailable while copying guest link.",
   "6402ef271989506f": "Rotate",
   "6406dacecc1569d7": "Clone protocol",
-  "6407f3fba1f9c9c7": "Show only what needs you",
   "640914bc91985c4c": "Repository",
   "640b9366afb96c33": "English",
   "641b628eee739c41": "Approval needed",
@@ -11872,7 +11854,6 @@
   "65c0e1f3e7dcdb5e": ["Clone ", ["source"], " ", ["hint"]],
   "65c6ae1b8c479bd9": "Create T3 threads",
   "65c8a5ecb362f4c0": "Check simulator support",
-  "65c9b93b965cfaf9": "Your bots' computer needs a newer Matter to show them here.",
   "65cef200492b607e": [
     "No local commits to include in a ",
     [
@@ -12756,7 +12737,6 @@
     },
     ")"
   ],
-  "6d1a214e163c2b88": "Decision inbox is off",
   "6d1ddb14a32cd331": "T3 Code environment",
   "6d1f6c29e79f0bac": ["Moving to ", ["machine"], "..."],
   "6d2070ac55ff3b5b": "Copy as PNG failed",
@@ -15379,7 +15359,6 @@
   "81af34b9e2bb4ed7": "Thread: Pin",
   "81af3d2f7e49ea5b": "Date",
   "81afb4e119ef782b": "Create & Add",
-  "81b37a862ae4aba8": "Couldn't check your bots",
   "81c1f92a33fcdda4": [
     [
       "count",
@@ -18015,7 +17994,6 @@
   "9a471246c0b75e69": "Subagents",
   "9a4b206f464e2a69": "Find on page",
   "9a616cd9d84b98d3": "This bot has reached an artifact storage limit. Export your work before leaving.",
-  "9a6712f830b49d1e": "Blocking",
   "9a7160012020a576": "Memory",
   "9a726dafca1759f6": "Reply",
   "9a7cb3d9e9a25bc3": "Requesting…",
@@ -18366,7 +18344,6 @@
   "9d83fb77b1a5ede1": "As typed",
   "9d8419ae066f8832": "Reorder",
   "9d853fd8bf0cc584": "Right Panel: Toggle",
-  "9d86aa16167ae06e": "Show all threads",
   "9d870d19f23c6721": "Only built-in themes show artwork, so this theme shows the version pill.",
   "9d8cb9dccddedf93": ["Open source for ", ["name"], " (", ["id"], ")"],
   "9d8ceefbe758be27": [["description"], " is too large."],
@@ -18439,7 +18416,6 @@
       }
     ]
   ],
-  "9e0a9e1ab1cbdceb": "Back to waiting",
   "9e0bfb0117e752dd": "The environment URL is invalid.",
   "9e0cd35c981506c2": "Continue move…",
   "9e0cde6ba449c59f": "Ready",
@@ -19255,16 +19231,6 @@
   ],
   "a426f93bb3ac6699": "Scrolled",
   "a427eb7a1cd7cc69": "Mixed layer filters · click to unify",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " question"],
-        "other": [["count"], " questions"]
-      }
-    ]
-  ],
   "a42c3f8ae084f3f5": "Compare",
   "a43197fc01c3931b": "The thread could not be moved.",
   "a431afada3e32d25": "Available after the first message.",
@@ -20108,16 +20074,6 @@
   "aa24dd138649e8a9": "Choose calendars",
   "91c27faba03abed1": "Connect Google Calendar",
   "baac030c9501b352": "Add API connector",
-  "aa29c71edce83e21": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sign-in"],
-        "other": [["count"], " sign-ins"]
-      }
-    ]
-  ],
   "aa2bccb8210fafaa": "Connection timed out",
   "aa2f2488fa2af339": "Host status",
   "7ea38134882616f8": "Matter Bots is turned off on this computer.",
@@ -21642,7 +21598,6 @@
       }
     ]
   ],
-  "b76ae9da13502b1b": "Older reviews",
   "b76bd86598f18228": "Reachable",
   "b76e95e75c30fa43": "Individual corners",
   "b778b8b4c489242e": "Align text left",
@@ -22276,7 +22231,6 @@
   "bcd0a1dea396c37e": "Allow the microphone for this site in your browser, then try again.",
   "bcd4c57b2180e2f8": ["Waiting: ", ["names"], "."],
   "bcd5f29dfb6bc3d2": ["Couldn’t load ", ["name"], "’s activity."],
-  "bcd8df74b6b2080b": "Checking your bots…",
   "bcdbd67c1aa33eca": "Closed",
   "bce2fc5cb332bb18": ["Attachment '", ["name"], "' failed to upload."],
   "bce781677dec6069": "Failed to archive thread",
@@ -23255,7 +23209,6 @@
   "c60e1bdea6022614": "This commit is not in the thread's workspace",
   "c612d1f884129d5d": "Gmail trigger",
   "c613b9c5d54f3c91": "Refresh microphones",
-  "c6174cdeaffb2b18": "No snoozed or dismissed decisions",
   "c626556267b04869": "Dictation wasn’t sent. Secure or remove the keys in the original draft, then send again.",
   "c6287747d6866166": [
     [
@@ -23757,7 +23710,6 @@
     " are not in the loaded diff."
   ],
   "c975ce28d8203def": "Male",
-  "c97e1c6ebd40a93f": ["Couldn't reach ", ["name"], ", so its bots aren't shown."],
   "c97e21dd6897fa79": [
     "Signed in as",
     {
@@ -24195,6 +24147,8 @@
   "cd358c393d027b01": "No skills found. Try / to browse provider commands.",
   "cd3933c4d1740135": "Worktree",
   "cd3a5d96dda4cc72": "Could not answer the question",
+  "135ad2f07fc5b020": "It can't go on until its workflow version is registered again.",
+  "3c1a42111c032ddc": "It waits for you to resume it.",
   "cd3bbca43f9ed096": "The selected targets use different streaming modes.",
   "cd47d1c21cf0e7be": "Click to compact first",
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
@@ -24278,7 +24232,6 @@
   "ce10c93218c1a0df": "Tint a thread group and its threads with the group's icon color.",
   "ce17a92b1d567fa6": "Sides",
   "ce1b005dfc83db03": "At a time",
-  "ce1b5bbd4fb7b003": "Reviews",
   "ce1beeedeb1b46a6": "Theme path escapes the extension package.",
   "ce1c7cc8780d4a14": "Failed to discover SSH hosts.",
   "ce21d6065dbda714": "Failed to stop.",
@@ -24363,6 +24316,8 @@
   "ce81a3fa832af18f": "Write custom instructions for all",
   "ce84e0c74d921247": "Using your installed Codex.",
   "ce928caa2f1e462e": "Optional decisions cleared",
+  "ab2dae52f0f604ff": [["name"], " needs a newer Matter to show everything that waits there."],
+  "da950f5c731af924": ["Couldn't check ", ["name"], ", so something there may be waiting."],
   "ce96b983f10b7034": "Terminal close confirmation",
   "cea6169a06d7fac8": "Path to the fx binary. All fx instances on this machine share its fx login.",
   "ceadee7225c4cd7f": ["Could not clear vcs refs: ", ["cause"]],
@@ -24465,8 +24420,6 @@
   "cf150e6c044e17b2": ["Open ", ["title"], " chat"],
   "cf1deab87ce46a07": "Subagent waiting",
   "cf24fc99165c6b36": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
-  "cf2996a69cdbb072": "Older decisions",
-  "473a12642246b701": "Checking what needs you…",
   "cf29d70fe35f9529": "Revert repositories too",
   "cf2d0f7908e7e145": "Relay rejected the DPoP proof.",
   "cf351d5d12aa11e4": "Bot",
@@ -26648,7 +26601,6 @@
   "e1ec26c1fbe666a7": "Link sharing is disabled.",
   "e1ee7933d7e81c9e": "Error report",
   "e1f48e1e3fde408a": "The drawing could not be saved. Try again or cancel.",
-  "e1f7793a952bc95b": "Open questions and reviews in Needs you instead of filtering waiting threads.",
   "e1fcc4b74faaae02": "Remove shortcut…",
   "e1fd2948276c18e3": "Thread: Undo",
   "e201f553d62bbf4f": ["Unpin ", ["name"]],
@@ -27819,6 +27771,7 @@
   "eb7afc7a2ce7c6c0": "Choose which providers' limits show at the bottom of the sidebar.",
   "eb7bc66b7b9b37bf": "Database",
   "eb84517c95dccad2": "Submit",
+  "76761b7ac7ebd970": "Decisions",
   "eb8a04a7e7446253": "Show pressed keys and shortcuts in new recordings. Password fields are excluded.",
   "eb8ec851b8c14d3b": "Checking Documents…",
   "eb94b23fe20192fe": "Provider update did not finish.",
@@ -28230,6 +28183,8 @@
   ],
   "ee6c5844f9bfa854": "Share with guest",
   "ee6f1dfdfeb2db43": "Use a tool",
+  "5f805045631dce35": "Its last run failed. Open the chat to see why.",
+  "f0bb133200984b56": "Open the chat to answer it.",
   "ee7d53813ea9aa39": "Open comment on host",
   "ee817488b5716bc0": "Enter the 1Password account.",
   "ee856ecaee625d1e": [["label"], ": On"],
@@ -28309,7 +28264,6 @@
     " min."
   ],
   "ef1c3cc4ca798ef0": ["Relay rejected the environment link proof (", ["reason"], ")."],
-  "ef1f1dd0f6ecc488": ["Decision inbox unavailable on ", ["host"], ". Showing waiting threads."],
   "ef20582ba8216c2d": "Remove from this device…",
   "ef237bd6b17dbad7": [["minutes"], "m left"],
   "ef28651b439c7ef2": "Saved on this device. Select All projects to change it.",
@@ -29760,7 +29714,6 @@
     ]
   ],
   "fb0ed973eddc882d": "Edit or press Esc to cancel",
-  "fb14ba309c3b9548": "Bot inbox",
   "fb1ff2118d12cba6": "Styles",
   "fb2031b884497e78": "Loading routines…",
   "fb297f2e39e7f83f": "Connected or already available locally on each selected environment.",
@@ -30129,7 +30082,6 @@
   "fe4c94ce32695531": "No bot has access yet.",
   "fe4d961437e66da1": "State",
   "fe4e834cd36123fe": "No mobile clients",
-  "fe50b273069d5d9e": ["Snoozed until ", ["time"]],
   "fe5152e353840f46": "Extra large",
   "fe59e54fa5b0097d": "You cancelled",
   "fe5dae7423558ddf": ["T3 Code already uses this for \"", ["command"], "\"."],

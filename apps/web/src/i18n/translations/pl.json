@@ -7458,7 +7458,6 @@
   "3d5a80b3632103bb": "Motyw kolorów od społeczności dla Twojego edytora.",
   "3d5b9f9cfd475dd8": "Zachowanie skrótu wyjścia",
   "3d6039f3e56f6448": "Oczekiwanie na stan hosta",
-  "3d6756395a01fcab": "Tu pojawiają się szkice, zatwierdzenia i pytania od botów.",
   "3d6868c98d7d9bc1": "zwinięty rozwinięty zwiń rozwiń pliki pull request pr zakładka kodu",
   "3d6d8e586fa21d85": "Obramowanie paska narzędzi",
   "3d7a303d3e2151e2": "Uruchamianie…",
@@ -8347,18 +8346,6 @@
     ["host"],
     "; każdy, kto go zna, może czytać kalendarz. Nowe kalendarze są domyślnie wyłączone dla każdego bota."
   ],
-  "43a4a9b827236f28": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " karty"],
-        "many": [["count"], " kart"],
-        "one": [["count"], " karta"],
-        "other": [["count"], " karty"]
-      }
-    ]
-  ],
   "43a4f3d9d06615c9": "Nie udało się pobrać statusu środowiska relay:",
   "43ac7280b74a86c8": ", potrzebuje obrazu",
   "43b2cc794c88d40b": "Ten plik TIFF nie ma czytelnego obrazu.",
@@ -9241,6 +9228,9 @@
   "4a28b56ab348075e": "Włącz",
   "b02ef35271ffc93d": "Może być uśpiony. To, co czeka na Ciebie, pojawi się, gdy wróci.",
   "0296b926588b5939": "Połącz komputer, aby zobaczyć, co czeka na Ciebie.",
+  "59142a08c0bdee08": "Sprawdzanie twoich komputerów…",
+  "54c58f190bcf7c17": "Nie udało się sprawdzić wszystkich komputerów",
+  "9c0425517bc3c1b0": "Tutaj pojawiają się czaty, boty, decyzje i przepływy pracy, które na ciebie czekają.",
   "4a2910e1cc245da8": "Brak dostępnego dostawcy",
   "4a293e5eccd4847d": "Nie znaleziono referencji.",
   "4a29bb29589a92c0": "Połączenie z przeglądarką zostało odrzucone.",
@@ -9719,6 +9709,7 @@
   "4de003568e8815a2": "Sprawdzanie zasobów komputera",
   "4de11659532e840c": "Niepowodzenie",
   "4de13821c4acb181": "Ile działa jednocześnie na każdym koncie. Pozostałe czekają w kolejce.",
+  "bc5f7fc069e7bea2": "Pokazuj decyzje w sekcji „Czeka na ciebie” wraz ze zrzutami ekranu, diffami i planami.",
   "4de86ef104523c56": [["duration"], " do tej pory"],
   "4df657378c7749b3": ["Komputer użytkownika ", ["name"]],
   "4dfc93b251d96745": "Wersje robocze",
@@ -10278,7 +10269,6 @@
   "52143d4a7ccb1bad": [["name"], " chce edytować plik"],
   "521642b9445bb6f1": "Pokaż powiązane elementy",
   "52174c81d384c1b8": "Nie można otworzyć przeglądarki",
-  "52198d4c903f1a6e": [["name"], " potrzebuje nowszej wersji Matter, aby pokazać tu swoje boty."],
   "5219be43d0958715": "Brak tabel do edycji",
   "5225ad17156cd5c7": "Wejście rozłączone, ponowne łączenie…",
   "5225dbce031c356d": "Nie udało się wyświetlić listy sesji ACP",
@@ -10756,18 +10746,6 @@
     " jest głównym botem na tym komputerze. Włączenie tej opcji go zastąpi."
   ],
   "554ccefc5f65dd9d": "Pomarańczowy",
-  "554ec22894c2945f": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " zatwierdzenia"],
-        "many": [["count"], " zatwierdzeń"],
-        "one": [["count"], " zatwierdzenie"],
-        "other": [["count"], " zatwierdzenia"]
-      }
-    ]
-  ],
   "555bc7814e684f24": "Podwójne naciśnięcie",
   "555e4395693d7abe": "Dodaj adnotacje do podglądu",
   "5562b950268e9d66": "Host go odrzucił. Sprawdź, czy masz dostęp do zapisu dla Actions i czy te uruchomienia przepływów pracy nadal oczekują na zatwierdzenie.",
@@ -11141,6 +11119,8 @@
   "591d0c71e4717e80": "Potwierdzić scalenie?",
   "592397da9be96acd": "Najpierw uruchom wątek Codex",
   "59242bf7656eda70": "Wstrzymane",
+  "6f95cfff914a50a5": "Otwórz przepływ pracy",
+  "3c4a56b6a38ba336": "Odpowiedz na to w przepływie pracy.",
   "5925b078f4b29d31": "Pierwszy raz? Włącz logowanie kodem urządzenia w ustawieniach zabezpieczeń ChatGPT.",
   "592e5c4f63b6fbc1": "Zapisz jako szkic w skrzynce",
   "592fa6b64e637926": "Automatyczne aktualizacje nie są dostępne w tej wersji.",
@@ -11815,7 +11795,6 @@
   "5f4280344b1853ea": "Odśwież status dostawcy",
   "5f452876d6f22e93": "Nie udało się utworzyć dowodu DPoP tokena relay.",
   "5f4980dd0a7a9aaf": "Push na domyślny ref?",
-  "5f4aeea24778b9d3": "Nie udało się połączyć z komputerem twoich botów, więc jego boty nie są pokazane.",
   "5f4b5c713e83e97f": "Uruchomione terminale",
   "5f51a8d065816bd0": "Znajdowanie pull requesta...",
   "5f5669d347691db4": "Wyczyść CSS",
@@ -12416,7 +12395,6 @@
   "63f75ec36920cae5": "Clipboard API jest niedostępne podczas kopiowania linku gościa.",
   "6402ef271989506f": "Zmień",
   "6406dacecc1569d7": "Protokół klonowania",
-  "6407f3fba1f9c9c7": "Pokaż tylko te, które wymagają Twojej uwagi",
   "640914bc91985c4c": "Repozytorium",
   "640b9366afb96c33": "Angielski",
   "641b628eee739c41": "Wymagane zatwierdzenie",
@@ -12652,7 +12630,6 @@
   "65c0e1f3e7dcdb5e": ["Klonuj ", ["source"], " ", ["hint"]],
   "65c6ae1b8c479bd9": "Utwórz wątki T3",
   "65c8a5ecb362f4c0": "Sprawdź obsługę symulatorów",
-  "65c9b93b965cfaf9": "Komputer twoich botów potrzebuje nowszej wersji Matter, aby je tu pokazać.",
   "65cef200492b607e": [
     "Brak lokalnych commitów do umieszczenia w ",
     [
@@ -13641,7 +13618,6 @@
     },
     ")"
   ],
-  "6d1a214e163c2b88": "Skrzynka decyzji jest wyłączona",
   "6d1ddb14a32cd331": "Środowisko T3 Code",
   "6d1f6c29e79f0bac": ["Przenoszenie na ", ["machine"], "..."],
   "6d2070ac55ff3b5b": "Kopiowanie jako PNG nie powiodło się",
@@ -16441,7 +16417,6 @@
   "81af34b9e2bb4ed7": "Wątek: Przypnij",
   "81af3d2f7e49ea5b": "Data",
   "81afb4e119ef782b": "Utwórz i dodaj",
-  "81b37a862ae4aba8": "Nie udało się sprawdzić botów",
   "81c1f92a33fcdda4": [
     [
       "count",
@@ -19234,7 +19209,6 @@
   "9a471246c0b75e69": "Subagenci",
   "9a4b206f464e2a69": "Znajdź na stronie",
   "9a616cd9d84b98d3": "Ten bot osiągnął limit miejsca na artefakty. Przed wyjściem wyeksportuj swoją pracę.",
-  "9a6712f830b49d1e": "Blokuje dalszą pracę",
   "9a7160012020a576": "Pamięć",
   "9a726dafca1759f6": "Odpowiedz",
   "9a7cb3d9e9a25bc3": "Wysyłanie prośby…",
@@ -19593,7 +19567,6 @@
   "9d83fb77b1a5ede1": "Wpisane",
   "9d8419ae066f8832": "Zmień kolejność",
   "9d853fd8bf0cc584": "Prawy panel: Przełącz",
-  "9d86aa16167ae06e": "Pokaż wszystkie wątki",
   "9d870d19f23c6721": "Tylko wbudowane motywy wyświetlają grafikę, więc ten motyw pokazuje plakietkę wersji.",
   "9d8cb9dccddedf93": ["Otwórz kod źródłowy ", ["name"], " (", ["id"], ")"],
   "9d8ceefbe758be27": [["description"], " jest za duże."],
@@ -19670,7 +19643,6 @@
       }
     ]
   ],
-  "9e0a9e1ab1cbdceb": "Wróć do oczekujących",
   "9e0bfb0117e752dd": "Adres URL środowiska jest nieprawidłowy.",
   "9e0cd35c981506c2": "Kontynuuj przenoszenie…",
   "9e0cde6ba449c59f": "Gotowe",
@@ -20569,18 +20541,6 @@
   ],
   "a426f93bb3ac6699": "Przewinięto",
   "a427eb7a1cd7cc69": "Filtry wielowarstwowe · kliknij, aby ujednolicić",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " pytania"],
-        "many": [["count"], " pytań"],
-        "one": [["count"], " pytanie"],
-        "other": [["count"], " pytania"]
-      }
-    ]
-  ],
   "a42c3f8ae084f3f5": "Porównaj",
   "a43197fc01c3931b": "Nie udało się przenieść wątku.",
   "a431afada3e32d25": "Dostępne po pierwszej wiadomości.",
@@ -21498,18 +21458,6 @@
   "aa24dd138649e8a9": "Wybierz kalendarze",
   "91c27faba03abed1": "Połącz z Google Calendar",
   "baac030c9501b352": "Dodaj łącznik API",
-  "aa29c71edce83e21": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " logowania"],
-        "many": [["count"], " logowań"],
-        "one": [["count"], " logowanie"],
-        "other": [["count"], " logowania"]
-      }
-    ]
-  ],
   "aa2bccb8210fafaa": "Przekroczono limit czasu połączenia",
   "aa2f2488fa2af339": "Stan hosta",
   "7ea38134882616f8": "Matter Bots jest wyłączone na tym komputerze.",
@@ -23175,7 +23123,6 @@
       }
     ]
   ],
-  "b76ae9da13502b1b": "Starsze przeglądy",
   "b76bd86598f18228": "Osiągalny",
   "b76e95e75c30fa43": "Poszczególne narożniki",
   "b778b8b4c489242e": "Wyrównaj tekst w lewo",
@@ -23851,7 +23798,6 @@
   "bcd0a1dea396c37e": "Pozwól mikrofonowi na tę stronę w przeglądarce, a następnie spróbuj ponownie.",
   "bcd4c57b2180e2f8": ["Czekamy: ", ["names"], "."],
   "bcd5f29dfb6bc3d2": ["Nie udało się wczytać aktywności bota ", ["name"], "."],
-  "bcd8df74b6b2080b": "Sprawdzanie botów…",
   "bcdbd67c1aa33eca": "Zamknięte",
   "bce2fc5cb332bb18": ["Nie udało się przesłać załącznika '", ["name"], "'."],
   "bce781677dec6069": "Nie udało się zarchiwizować wątku",
@@ -24970,7 +24916,6 @@
   "c60e1bdea6022614": "Ten commit nie znajduje się w obszarze roboczym wątku",
   "c612d1f884129d5d": "Wyzwalacz Gmaila",
   "c613b9c5d54f3c91": "Odśwież mikrofony",
-  "c6174cdeaffb2b18": "Brak odłożonych lub odrzuconych decyzji",
   "c626556267b04869": "Nie wysłano podyktowanej wiadomości. Zabezpiecz lub usuń klucze w pierwotnej wersji roboczej i wyślij ponownie.",
   "c6287747d6866166": [
     [
@@ -25510,7 +25455,6 @@
     " nie ma we wczytanym diffie."
   ],
   "c975ce28d8203def": "Męski",
-  "c97e1c6ebd40a93f": ["Nie udało się połączyć z ", ["name"], ", więc jego boty nie są pokazane."],
   "c97e21dd6897fa79": [
     "Zalogowano jako",
     {
@@ -25958,6 +25902,8 @@
   "cd358c393d027b01": "Nie znaleziono umiejętności. Wpisz /, aby przeglądać polecenia dostawcy.",
   "cd3933c4d1740135": "Worktree",
   "cd3a5d96dda4cc72": "Nie udało się odpowiedzieć na pytanie",
+  "135ad2f07fc5b020": "Nie może iść dalej, dopóki jego wersja przepływu pracy nie zostanie ponownie zarejestrowana.",
+  "3c1a42111c032ddc": "Czeka, aż go wznowisz.",
   "cd3bbca43f9ed096": "Wybrane cele używają różnych trybów streamowania.",
   "cd47d1c21cf0e7be": "Kliknij, aby najpierw skompaktować",
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
@@ -26041,7 +25987,6 @@
   "ce10c93218c1a0df": "Zabarwia grupę wątków i jej wątki kolorem ikony grupy.",
   "ce17a92b1d567fa6": "Boki",
   "ce1b005dfc83db03": "O stałej godzinie",
-  "ce1b5bbd4fb7b003": "Do sprawdzenia",
   "ce1beeedeb1b46a6": "Ścieżka motywu wykracza poza pakiet rozszerzenia.",
   "ce1c7cc8780d4a14": "Nie udało się wykryć hostów SSH.",
   "ce21d6065dbda714": "Nie udało się zatrzymać.",
@@ -26132,6 +26077,11 @@
   "ce81a3fa832af18f": "Napisz niestandardowe instrukcje dla wszystkich",
   "ce84e0c74d921247": "Używa zainstalowanego przez Ciebie Codex.",
   "ce928caa2f1e462e": "Ukryto opcjonalne decyzje",
+  "ab2dae52f0f604ff": [
+    ["name"],
+    " wymaga nowszej wersji Matter, aby pokazać wszystko, co tam czeka."
+  ],
+  "da950f5c731af924": ["Nie udało się sprawdzić ", ["name"], ", więc coś może tam czekać."],
   "ce96b983f10b7034": "Potwierdzenie zamknięcia terminala",
   "cea6169a06d7fac8": "Ścieżka do pliku binarnego fx. Wszystkie instancje fx na tym komputerze współdzielą jego logowanie fx.",
   "ceadee7225c4cd7f": ["Nie udało się wyczyścić refów vcs: ", ["cause"]],
@@ -26238,8 +26188,6 @@
   "cf150e6c044e17b2": ["Otwórz czat ", ["title"]],
   "cf1deab87ce46a07": "Subagent czeka",
   "cf24fc99165c6b36": "Podaj punkt końcowy HTTP lub HTTPS albo zostaw puste, aby wyłączyć eksport.",
-  "cf2996a69cdbb072": "Starsze decyzje",
-  "473a12642246b701": "Sprawdzanie, co czeka na Ciebie…",
   "cf29d70fe35f9529": "Przywróć też repozytoria",
   "cf2d0f7908e7e145": "Relay odrzuciło dowód DPoP.",
   "cf351d5d12aa11e4": "Bot",
@@ -28599,7 +28547,6 @@
   "e1ec26c1fbe666a7": "Udostępnianie za pomocą linków jest wyłączone.",
   "e1ee7933d7e81c9e": "Raport o błędach",
   "e1f48e1e3fde408a": "Nie udało się zapisać rysunku. Spróbuj ponownie lub anuluj.",
-  "e1f7793a952bc95b": "Otwieraj pytania i prośby o sprawdzenie w sekcji „Potrzebuje Ciebie” zamiast filtrować oczekujące wątki.",
   "e1fcc4b74faaae02": "Usuń skrót…",
   "e1fd2948276c18e3": "Wątek: Cofnij",
   "e201f553d62bbf4f": ["Odepnij ", ["name"]],
@@ -29833,6 +29780,7 @@
   "eb7afc7a2ce7c6c0": "Wybierz, które limity dostawców są widoczne na dole paska bocznego.",
   "eb7bc66b7b9b37bf": "Baza danych",
   "eb84517c95dccad2": "Submit",
+  "76761b7ac7ebd970": "Decyzje",
   "eb8a04a7e7446253": "Pokazuj naciśnięte klawisze i skróty w nowych nagraniach. Pola haseł są wykluczone.",
   "eb8ec851b8c14d3b": "Sprawdzanie folderu Dokumenty…",
   "eb94b23fe20192fe": "Aktualizacja dostawcy nie zakończyła się.",
@@ -30259,6 +30207,8 @@
   ],
   "ee6c5844f9bfa854": "Udostępnij gościowi",
   "ee6f1dfdfeb2db43": "Użyj narzędzia",
+  "5f805045631dce35": "Ostatnie uruchomienie się nie powiodło. Otwórz czat, aby zobaczyć dlaczego.",
+  "f0bb133200984b56": "Otwórz czat, aby odpowiedzieć.",
   "ee7d53813ea9aa39": "Otwórz komentarz na hoście",
   "ee817488b5716bc0": "Podaj konto 1Password.",
   "ee856ecaee625d1e": [["label"], ": Wł."],
@@ -30342,11 +30292,6 @@
     " min."
   ],
   "ef1c3cc4ca798ef0": ["Relay odrzuciło dowód powiązania środowiska (", ["reason"], ")."],
-  "ef1f1dd0f6ecc488": [
-    "Skrzynka decyzji jest niedostępna na ",
-    ["host"],
-    ". Wyświetlono oczekujące wątki."
-  ],
   "ef20582ba8216c2d": "Usuń z tego urządzenia…",
   "ef237bd6b17dbad7": ["Pozostało ", ["minutes"], " min"],
   "ef28651b439c7ef2": "Zapisane na tym urządzeniu. Wybierz Wszystkie projekty, aby to zmienić.",
@@ -31900,7 +31845,6 @@
     ]
   ],
   "fb0ed973eddc882d": "Edytuj albo naciśnij Esc, aby anulować",
-  "fb14ba309c3b9548": "Skrzynka botów",
   "fb1ff2118d12cba6": "Style",
   "fb2031b884497e78": "Wczytywanie rutyn…",
   "fb297f2e39e7f83f": "Połączono lub już dostępne lokalnie na każdym wybranym środowisku.",
@@ -32319,7 +32263,6 @@
   "fe4c94ce32695531": "Żaden bot nie ma jeszcze dostępu.",
   "fe4d961437e66da1": "Stan",
   "fe4e834cd36123fe": "Brak klientów mobilnych",
-  "fe50b273069d5d9e": ["Odłożono do ", ["time"]],
   "fe5152e353840f46": "Bardzo duży",
   "fe59e54fa5b0097d": "Anulowano",
   "fe5dae7423558ddf": ["T3 Code używa już tego dla \"", ["command"], "\"."],
