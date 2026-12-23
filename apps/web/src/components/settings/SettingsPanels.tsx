@@ -514,7 +514,10 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast
       ? [gt`Contrast`]
       : []),
-    ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? [gt`Glass opacity`] : []),
+    ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity &&
+    !isMatterHiddenSetting("setting-glass-opacity")
+      ? [gt`Glass opacity`]
+      : []),
     ...(settings.shellMaterial !== DEFAULT_UNIFIED_SETTINGS.shellMaterial
       ? [gt`Shell material`]
       : []),
@@ -540,7 +543,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
       ? [gt`Render math`]
       : []),
-    ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs
+    ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs &&
+    !isMatterHiddenSetting("panel-animations")
       ? [gt`Panel animations`]
       : []),
     ...(settings.environmentIdentificationMode !==

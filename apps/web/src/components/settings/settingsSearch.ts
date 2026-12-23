@@ -698,6 +698,12 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "matter-panel-animations",
+    title: msg("Animate panels"),
+    to: "/settings/appearance",
+    searchTerms: [msg("panel animations slide instant off sidebar motion duration transition")],
+  },
+  {
     id: "environment-identification",
     title: msg("Environment identification"),
     to: "/settings/appearance",

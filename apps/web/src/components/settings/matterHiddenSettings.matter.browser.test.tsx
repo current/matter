@@ -22,12 +22,21 @@ const restoreList = (screen: { container: HTMLElement }) =>
 it("leaves settings Matter hides out of Restore defaults' list of what it resets", async () => {
   await ensureClientSettingsHydrated();
   await persistClientSettingsPatch(
-    { sidebarWorkingShelfEnabled: false, wordWrap: false },
+    {
+      sidebarWorkingShelfEnabled: false,
+      glassOpacity: 60,
+      panelAnimationDurationMs: 200,
+      wordWrap: false,
+    },
     async () => {},
   );
   {
     await using screen = await render(<RestoreCopy />);
-    await vi.waitFor(() => expect(restoreList(screen)).toBe("Working section, Word wrap"));
+    await vi.waitFor(() =>
+      expect(restoreList(screen)).toBe(
+        "Glass opacity, Panel animations, Working section, Word wrap",
+      ),
+    );
   }
   vi.stubEnv("MODE", "production");
   using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
