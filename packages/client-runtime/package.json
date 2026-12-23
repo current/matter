@@ -284,6 +284,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/worktree-space": {
+      "types": "./src/matter/worktreeSpace.ts",
+      "default": "./src/matter/worktreeSpace.ts"
+    },
     "./matter/turn-summary": {
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"

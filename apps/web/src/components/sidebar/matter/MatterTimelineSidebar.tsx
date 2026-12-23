@@ -49,6 +49,7 @@ import { MenuSearchInput } from "../../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { SidebarEnvironmentFilter } from "../SidebarEnvironmentFilter";
+import { MatterWorktreeSpaceNotice } from "../../matter/worktreeSpace/MatterWorktreeSpaceNotice";
 import { SidebarHostPressureWarning } from "../SidebarHostPressureWarning";
 import { SidebarThreadHostPressureIcon } from "../SidebarThreadHostPressure";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
@@ -2068,6 +2069,7 @@ export function MatterTimelineSidebar({
 
       <div className="mfs-notices">
         <SidebarProviderUpdatePill />
+        <MatterWorktreeSpaceNotice />
         <SidebarUpdateArchitectureWarning />
         <SidebarThreadUndoNotice />
       </div>

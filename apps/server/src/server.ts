@@ -109,6 +109,8 @@ import * as MatterBotStore from "./matter/bots/MatterBotStore.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
 import { layerMatterOrchestrator } from "./matter/orchestrator/matterOrchestratorHttp.ts";
 import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
+import * as WorktreeSpace from "./matter/worktreeSpace/WorktreeSpace.ts";
+import * as WorktreeSpaceHttp from "./matter/worktreeSpace/worktreeSpaceHttp.ts";
 import { layerMatterLiveStatus } from "./matter/liveStatus/matterLiveStatusHttp.ts";
 import * as SpeechSynthesisStreams from "./speech/synthesisStreams.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
@@ -844,7 +846,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   HeldHooksWaker.layer,
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
-  StorageCleanup.layer.pipe(
+  WorktreeSpace.layer.pipe(
+    Layer.provideMerge(StorageCleanup.layer),
     Layer.provide(Layer.merge(ProjectionStoreV2.layer, ThreadCommandExecutor.layer)),
   ),
   DatabaseStorage.layer.pipe(
@@ -1121,6 +1124,7 @@ const layerMakeRoutes = Layer.mergeAll(
     layerMatterDecisions.pipe(Layer.provide(ProjectionStoreV2.layer)),
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     layerMatterLiveStatus.pipe(Layer.provide(ProjectionStoreV2.layer)),
+    WorktreeSpaceHttp.layer,
     MatterDelegationInstructions.layer,
     MatterDesign.layerTurnEnds.pipe(Layer.provideMerge(MatterDesign.layer)),
     MatterDelegationQueue.layer,

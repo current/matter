@@ -338,6 +338,7 @@
   "02b46c0369b573ca": "Sign in with a passkey",
   "02b82ec3605c17f1": "Asteria (bright)",
   "02c2801b9dccd002": "any local files uncommitted changes edited tracked files ignored env build output cleanup",
+  "16e2d2bf6ec0df74": "disk space storage size old worktrees delete review",
   "02c340f8d0bb7649": "Current",
   "02c77a172072fe25": "Public",
   "02cbc2cf1c49a7a2": "Lock",
@@ -10700,6 +10701,26 @@
   "5b56b7c5d024d2f2": "Loading output…",
   "5b5e1f0f58bc6344": "running",
   "5b5e3e8f824540d0": "Ship the agent.",
+  "d9c60e670b9e3cc4": "Unused worktrees",
+  "0ebab06c729e82ac": "Review unused worktrees",
+  "44d7dedc9ca00884": "Not measured yet. Matter looks about once a day, in the background.",
+  "6cfa93f0e8913a2f": "No unused worktrees.",
+  "c9b06ca0eb259ecb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " worktree holds ", ["size"], ". Nothing is deleted until you pick it."],
+        "other": [
+          ["count"],
+          " worktrees hold ",
+          ["size"],
+          ". Nothing is deleted until you pick it."
+        ]
+      }
+    ]
+  ],
+  "efa2212b5af6a4fc": ["Review unused worktrees on ", ["machine"]],
   "5b5ed7a7a3fd3c62": "Goal set",
   "5b60debdda719afc": "Not answering right now.",
   "5b60f98020864bcb": "Default choice",
@@ -25957,6 +25978,75 @@
     ]
   ],
   "dbc89be871663f92": "Use",
+  "647b5820a42c5ffb": ["No chat has used these for ", ["days"], " days. Pick the ones to delete."],
+  "b4580a29b9a021c0": [
+    "No chat on ",
+    ["machine"],
+    " has used these for ",
+    ["days"],
+    " days. Pick the ones to delete."
+  ],
+  "eb2609d3b0a99d85": ["Delete ", ["count"], " (", ["size"], ")"],
+  "90dc5992790bb344": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete ", ["count"], " worktree?"],
+        "other": ["Delete ", ["count"], " worktrees?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " uncommitted file is deleted for good, and so are files Git ignores, such as .env. Branches and commits stay."
+        ],
+        "other": [
+          ["count"],
+          " uncommitted files are deleted for good, and so are files Git ignores, such as .env. Branches and commits stay."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Files Git ignores, such as .env, are deleted for good. Branches and commits stay.",
+  "223b42d96bbfbadd": "No branch",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uncommitted file"],
+        "other": [["count"], " uncommitted files"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unpushed commit"],
+        "other": [["count"], " unpushed commits"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Not deleted: it is no longer where it was.",
+  "179de86237bc98bd": "Not deleted: a chat or terminal uses it again.",
+  "e1538aca49e75171": "Not deleted: it holds newer work than was shown here.",
+  "4c161798b4b5ee15": "Not deleted: it holds a repository or commits that would be lost.",
+  "c1159ac2dc02f935": "Couldn't delete it. Try again.",
+  "bda401d12132bf32": "Chat deleted",
+  "4dc89379abb84a3f": ["Used ", ["when"]],
+  "a34a45ee3e0c0d30": "No uncommitted or unpushed work",
+  "f27201be340972ae": "Size unknown",
+  "aeb87f2fd18936a4": [["size"], " in unused worktrees on ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " in unused worktrees"],
+  "0d0f97b7c307c2ca": "Hide until much more gathers",
   "dbcb24b060cb8669": "Logical bytes",
   "dbd2883e289f6953": ["Permanently deleted “", ["title"], "”."],
   "dbd3febb5f3e109a": "Open run",

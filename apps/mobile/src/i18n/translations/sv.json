@@ -17527,6 +17527,73 @@
   "047fcc45f8fc06ac": "Skanna QR-kod",
   "1a58a7ca91035e39": "Ange manuellt",
   "162b68010b1f0e82": "Lägg till rutt",
+  "fbaa2b86055db2f3": "Oanvända worktrees",
+  "bf1b7615c645278b": "Matter mäter dem ungefär en gång om dagen. Inget tas bort förrän du väljer det.",
+  "82f0c232fb61a81a": "Inte mätt än",
+  "c8d56bf73b67a658": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort ", ["count"], " worktree?"],
+        "other": ["Ta bort ", ["count"], " worktrees?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " fil utan commit tas bort för gott, liksom filer som Git ignorerar, till exempel .env. Grenar och commits finns kvar."
+        ],
+        "other": [
+          ["count"],
+          " filer utan commit tas bort för gott, liksom filer som Git ignorerar, till exempel .env. Grenar och commits finns kvar."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Filer som Git ignorerar, till exempel .env, tas bort för gott. Grenar och commits finns kvar.",
+  "951fae0a531b1582": "Inga oanvända worktrees",
+  "647b5820a42c5ffb": [
+    "Ingen chatt har använt dessa på ",
+    ["days"],
+    " dagar. Välj vilka som ska tas bort."
+  ],
+  "eb2609d3b0a99d85": ["Ta bort ", ["count"], " (", ["size"], ")"],
+  "223b42d96bbfbadd": "Ingen gren",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil utan commit"],
+        "other": [["count"], " filer utan commit"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " opushad commit"],
+        "other": [["count"], " opushade commits"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Inte borttagen: den finns inte längre kvar där den var.",
+  "179de86237bc98bd": "Inte borttagen: en chatt eller terminal använder den igen.",
+  "e1538aca49e75171": "Inte borttagen: den innehåller nyare arbete än vad som visades här.",
+  "4c161798b4b5ee15": "Inte borttagen: den innehåller ett repo eller commits som skulle gå förlorade.",
+  "c1159ac2dc02f935": "Det gick inte att ta bort den. Försök igen.",
+  "f27201be340972ae": "Okänd storlek",
+  "d001e7cea58248f5": ["Använd för ", ["when"], " sedan"],
+  "bda401d12132bf32": "Chatt borttagen",
+  "a34a45ee3e0c0d30": "Inget arbete utan commit eller push",
   "88113a791c427d45": "Tillgänglig",
   "85e1dbd222e8ff54": "Frånkopplad",
   "ace3840687b88955": "Ansluter…",

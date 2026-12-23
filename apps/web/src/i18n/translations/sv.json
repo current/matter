@@ -341,6 +341,7 @@
   "02b46c0369b573ca": "Logga in med en nyckel",
   "02b82ec3605c17f1": "Asteria (ljus)",
   "02c2801b9dccd002": "alla lokala filer ocommittade ändringar redigerade spårade filer ignorerade env byggutdata rensning uncommitted cleanup",
+  "16e2d2bf6ec0df74": "diskutrymme lagring storlek gamla worktrees ta bort granska",
   "02c340f8d0bb7649": "Aktuellt",
   "02c77a172072fe25": "Offentligt",
   "02cbc2cf1c49a7a2": "Lås",
@@ -10770,6 +10771,21 @@
   "5b56b7c5d024d2f2": "Läser in utdata…",
   "5b5e1f0f58bc6344": "körs",
   "5b5e3e8f824540d0": "Leverera agenten",
+  "d9c60e670b9e3cc4": "Oanvända worktrees",
+  "0ebab06c729e82ac": "Granska oanvända worktrees",
+  "44d7dedc9ca00884": "Inte mätt än. Matter kontrollerar i bakgrunden ungefär en gång om dagen.",
+  "6cfa93f0e8913a2f": "Inga oanvända worktrees.",
+  "c9b06ca0eb259ecb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " worktree tar ", ["size"], ". Inget tas bort förrän du väljer det."],
+        "other": [["count"], " worktrees tar ", ["size"], ". Inget tas bort förrän du väljer det."]
+      }
+    ]
+  ],
+  "efa2212b5af6a4fc": ["Granska oanvända worktrees på ", ["machine"]],
   "5b5ed7a7a3fd3c62": "Mål satt",
   "5b60debdda719afc": "Svarar inte just nu.",
   "5b60f98020864bcb": "Standardval",
@@ -26152,6 +26168,79 @@
     ]
   ],
   "dbc89be871663f92": "Använd",
+  "647b5820a42c5ffb": [
+    "Ingen chatt har använt dessa på ",
+    ["days"],
+    " dagar. Välj vilka som ska tas bort."
+  ],
+  "b4580a29b9a021c0": [
+    "Ingen chatt på ",
+    ["machine"],
+    " har använt dessa på ",
+    ["days"],
+    " dagar. Välj vilka som ska tas bort."
+  ],
+  "eb2609d3b0a99d85": ["Ta bort ", ["count"], " (", ["size"], ")"],
+  "90dc5992790bb344": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort ", ["count"], " worktree?"],
+        "other": ["Ta bort ", ["count"], " worktrees?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " fil utan commit tas bort för gott, liksom filer som Git ignorerar, till exempel .env. Grenar och commits finns kvar."
+        ],
+        "other": [
+          ["count"],
+          " filer utan commit tas bort för gott, liksom filer som Git ignorerar, till exempel .env. Grenar och commits finns kvar."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Filer som Git ignorerar, till exempel .env, tas bort för gott. Grenar och commits finns kvar.",
+  "223b42d96bbfbadd": "Ingen gren",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil utan commit"],
+        "other": [["count"], " filer utan commit"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " opushad commit"],
+        "other": [["count"], " opushade commits"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Inte borttagen: den finns inte längre kvar där den var.",
+  "179de86237bc98bd": "Inte borttagen: en chatt eller terminal använder den igen.",
+  "e1538aca49e75171": "Inte borttagen: den innehåller nyare arbete än vad som visades här.",
+  "4c161798b4b5ee15": "Inte borttagen: den innehåller ett repo eller commits som skulle gå förlorade.",
+  "c1159ac2dc02f935": "Det gick inte att ta bort den. Försök igen.",
+  "bda401d12132bf32": "Chatt borttagen",
+  "4dc89379abb84a3f": ["Använd: ", ["when"]],
+  "a34a45ee3e0c0d30": "Inget arbete utan commit eller push",
+  "f27201be340972ae": "Okänd storlek",
+  "aeb87f2fd18936a4": [["size"], " i oanvända worktrees på ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " i oanvända worktrees"],
+  "0d0f97b7c307c2ca": "Dölj tills betydligt mer samlats",
   "dbcb24b060cb8669": "Logiska byte",
   "dbd2883e289f6953": ["”", ["title"], "” har raderats permanent."],
   "dbd3febb5f3e109a": "Öppna körning",

@@ -18815,6 +18815,70 @@
   "047fcc45f8fc06ac": "Skanuj kod QR",
   "1a58a7ca91035e39": "Podaj ręcznie",
   "162b68010b1f0e82": "Dodaj trasę",
+  "fbaa2b86055db2f3": "Nieużywane worktree",
+  "bf1b7615c645278b": "Matter mierzy je mniej więcej raz dziennie. Nic nie zostanie usunięte, dopóki tego nie wybierzesz.",
+  "82f0c232fb61a81a": "Jeszcze nie zmierzono",
+  "c8d56bf73b67a658": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usunąć ", ["count"], " worktree?"],
+        "other": ["Usunąć ", ["count"], " worktree?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " niezatwierdzony plik zostanie trwale usunięty, podobnie jak pliki ignorowane przez Git, na przykład .env. Gałęzie i commity zostają."
+        ],
+        "other": [
+          "Niezatwierdzone pliki (",
+          ["count"],
+          ") zostaną trwale usunięte, podobnie jak pliki ignorowane przez Git, na przykład .env. Gałęzie i commity zostają."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają.",
+  "951fae0a531b1582": "Brak nieużywanych worktree",
+  "647b5820a42c5ffb": ["Żaden czat nie używał ich od ", ["days"], " dni. Wybierz, które usunąć."],
+  "eb2609d3b0a99d85": ["Usuń ", ["count"], " (", ["size"], ")"],
+  "223b42d96bbfbadd": "Brak gałęzi",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niezatwierdzony plik"],
+        "other": ["Niezatwierdzone pliki: ", ["count"]]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niewypchnięty commit"],
+        "other": ["Niewypchnięte commity: ", ["count"]]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Nie usunięto: nie ma go już w tym miejscu.",
+  "179de86237bc98bd": "Nie usunięto: czat lub terminal znowu go używa.",
+  "e1538aca49e75171": "Nie usunięto: zawiera nowszą pracę, niż tu pokazano.",
+  "4c161798b4b5ee15": "Nie usunięto: zawiera repozytorium lub commity, które by przepadły.",
+  "c1159ac2dc02f935": "Nie udało się usunąć. Spróbuj ponownie.",
+  "f27201be340972ae": "Rozmiar nieznany",
+  "d001e7cea58248f5": ["Użyto ", ["when"], " temu"],
+  "bda401d12132bf32": "Czat usunięty",
+  "a34a45ee3e0c0d30": "Brak niezatwierdzonej i niewypchniętej pracy",
   "88113a791c427d45": "Dostępne",
   "85e1dbd222e8ff54": "Nieprzekraczający",
   "ace3840687b88955": "Łączenie…",

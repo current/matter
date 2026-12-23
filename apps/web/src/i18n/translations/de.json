@@ -342,6 +342,7 @@
   "02b46c0369b573ca": "Mit einem Passkey anmelden",
   "02b82ec3605c17f1": "Asteria (hell)",
   "02c2801b9dccd002": "alle lokalen dateien nicht committete änderungen bearbeitet verfolgt ignoriert env build-ausgabe bereinigung aufräumen",
+  "16e2d2bf6ec0df74": "speicherplatz größe alte worktrees löschen prüfen",
   "02c340f8d0bb7649": "Aktuell",
   "02c77a172072fe25": "Öffentlich",
   "02cbc2cf1c49a7a2": "Schloss",
@@ -10854,6 +10855,31 @@
   "5b56b7c5d024d2f2": "Ausgabe wird geladen…",
   "5b5e1f0f58bc6344": "läuft",
   "5b5e3e8f824540d0": "Agenten ausliefern",
+  "d9c60e670b9e3cc4": "Ungenutzte Worktrees",
+  "0ebab06c729e82ac": "Ungenutzte Worktrees prüfen",
+  "44d7dedc9ca00884": "Noch nicht gemessen. Matter prüft etwa einmal am Tag im Hintergrund.",
+  "6cfa93f0e8913a2f": "Keine ungenutzten Worktrees.",
+  "c9b06ca0eb259ecb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Worktree belegt ",
+          ["size"],
+          ". Nichts wird gelöscht, bevor du es auswählst."
+        ],
+        "other": [
+          ["count"],
+          " Worktrees belegen ",
+          ["size"],
+          ". Nichts wird gelöscht, bevor du es auswählst."
+        ]
+      }
+    ]
+  ],
+  "efa2212b5af6a4fc": ["Ungenutzte Worktrees auf ", ["machine"], " prüfen"],
   "5b5ed7a7a3fd3c62": "Ziel festgelegt",
   "5b60debdda719afc": "Antwortet gerade nicht.",
   "5b60f98020864bcb": "Standardauswahl",
@@ -26421,6 +26447,79 @@
     ]
   ],
   "dbc89be871663f92": "Verwenden",
+  "647b5820a42c5ffb": [
+    "Seit ",
+    ["days"],
+    " Tagen hat kein Chat diese genutzt. Wähle aus, was gelöscht werden soll."
+  ],
+  "b4580a29b9a021c0": [
+    "Seit ",
+    ["days"],
+    " Tagen hat kein Chat auf ",
+    ["machine"],
+    " diese genutzt. Wähle aus, was gelöscht werden soll."
+  ],
+  "eb2609d3b0a99d85": [["count"], " löschen (", ["size"], ")"],
+  "90dc5992790bb344": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Worktree löschen?"],
+        "other": [["count"], " Worktrees löschen?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " nicht committete Datei wird endgültig gelöscht, ebenso Dateien, die Git ignoriert, etwa .env. Branches und Commits bleiben."
+        ],
+        "other": [
+          ["count"],
+          " nicht committete Dateien werden endgültig gelöscht, ebenso Dateien, die Git ignoriert, etwa .env. Branches und Commits bleiben."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Dateien, die Git ignoriert, etwa .env, werden endgültig gelöscht. Branches und Commits bleiben.",
+  "223b42d96bbfbadd": "Kein Branch",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht committete Datei"],
+        "other": [["count"], " nicht committete Dateien"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht gepushter Commit"],
+        "other": [["count"], " nicht gepushte Commits"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Nicht gelöscht: Er ist nicht mehr dort, wo er war.",
+  "179de86237bc98bd": "Nicht gelöscht: Ein Chat oder Terminal nutzt ihn wieder.",
+  "e1538aca49e75171": "Nicht gelöscht: Er enthält neuere Arbeit, als hier angezeigt wurde.",
+  "4c161798b4b5ee15": "Nicht gelöscht: Er enthält ein Repository oder Commits, die verloren gingen.",
+  "c1159ac2dc02f935": "Löschen nicht möglich. Versuche es erneut.",
+  "bda401d12132bf32": "Chat gelöscht",
+  "4dc89379abb84a3f": ["Genutzt: ", ["when"]],
+  "a34a45ee3e0c0d30": "Keine nicht committete oder nicht gepushte Arbeit",
+  "f27201be340972ae": "Größe unbekannt",
+  "aeb87f2fd18936a4": [["size"], " in ungenutzten Worktrees auf ", ["machine"]],
+  "ed24c825fb30a88b": [["size"], " in ungenutzten Worktrees"],
+  "0d0f97b7c307c2ca": "Ausblenden, bis deutlich mehr zusammenkommt",
   "dbcb24b060cb8669": "Logische Bytes",
   "dbd2883e289f6953": ["„", ["title"], "“ wurde endgültig gelöscht."],
   "dbd3febb5f3e109a": "Ausführung öffnen",

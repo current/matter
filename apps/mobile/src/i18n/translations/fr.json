@@ -17757,6 +17757,73 @@
   "047fcc45f8fc06ac": "Scanner le code QR",
   "1a58a7ca91035e39": "Saisir manuellement",
   "162b68010b1f0e82": "Ajouter une route",
+  "fbaa2b86055db2f3": "Worktrees inutilisés",
+  "bf1b7615c645278b": "Matter les mesure environ une fois par jour. Rien n’est supprimé tant que vous ne l’avez pas choisi.",
+  "82f0c232fb61a81a": "Pas encore mesuré",
+  "c8d56bf73b67a658": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer ", ["count"], " worktree ?"],
+        "other": ["Supprimer ", ["count"], " worktrees ?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " fichier non commité est supprimé définitivement, tout comme les fichiers ignorés par Git, par exemple .env. Les branches et les commits restent."
+        ],
+        "other": [
+          ["count"],
+          " fichiers non commités sont supprimés définitivement, tout comme les fichiers ignorés par Git, par exemple .env. Les branches et les commits restent."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Les fichiers ignorés par Git, par exemple .env, sont supprimés définitivement. Les branches et les commits restent.",
+  "951fae0a531b1582": "Aucun worktree inutilisé",
+  "647b5820a42c5ffb": [
+    "Aucun chat ne les a utilisés depuis ",
+    ["days"],
+    " jours. Choisissez ceux à supprimer."
+  ],
+  "eb2609d3b0a99d85": ["Supprimer ", ["count"], " (", ["size"], ")"],
+  "223b42d96bbfbadd": "Aucune branche",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier non commité"],
+        "other": [["count"], " fichiers non commités"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit non poussé"],
+        "other": [["count"], " commits non poussés"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Non supprimé : il n’est plus au même endroit.",
+  "179de86237bc98bd": "Non supprimé : un chat ou un terminal l’utilise à nouveau.",
+  "e1538aca49e75171": "Non supprimé : il contient un travail plus récent que celui affiché ici.",
+  "4c161798b4b5ee15": "Non supprimé : il contient un dépôt ou des commits qui seraient perdus.",
+  "c1159ac2dc02f935": "Impossible de le supprimer. Réessayez.",
+  "f27201be340972ae": "Taille inconnue",
+  "d001e7cea58248f5": ["Utilisé il y a ", ["when"]],
+  "bda401d12132bf32": "Chat supprimé",
+  "a34a45ee3e0c0d30": "Aucun travail non commité ou non poussé",
   "88113a791c427d45": "Disponible",
   "85e1dbd222e8ff54": "Hors ligne",
   "ace3840687b88955": "Connexion…",

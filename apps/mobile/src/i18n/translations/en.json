@@ -17418,6 +17418,69 @@
   "047fcc45f8fc06ac": "Scan QR Code",
   "1a58a7ca91035e39": "Enter Manually",
   "162b68010b1f0e82": "Add Route",
+  "fbaa2b86055db2f3": "Unused Worktrees",
+  "bf1b7615c645278b": "Matter measures these about once a day. Nothing is deleted until you pick it.",
+  "82f0c232fb61a81a": "Not Measured Yet",
+  "c8d56bf73b67a658": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete ", ["count"], " Worktree?"],
+        "other": ["Delete ", ["count"], " Worktrees?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " uncommitted file is deleted for good, and so are files Git ignores, such as .env. Branches and commits stay."
+        ],
+        "other": [
+          ["count"],
+          " uncommitted files are deleted for good, and so are files Git ignores, such as .env. Branches and commits stay."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Files Git ignores, such as .env, are deleted for good. Branches and commits stay.",
+  "951fae0a531b1582": "No Unused Worktrees",
+  "647b5820a42c5ffb": ["No chat has used these for ", ["days"], " days. Pick the ones to delete."],
+  "eb2609d3b0a99d85": ["Delete ", ["count"], " (", ["size"], ")"],
+  "223b42d96bbfbadd": "No branch",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uncommitted file"],
+        "other": [["count"], " uncommitted files"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unpushed commit"],
+        "other": [["count"], " unpushed commits"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Not deleted: it is no longer where it was.",
+  "179de86237bc98bd": "Not deleted: a chat or terminal uses it again.",
+  "e1538aca49e75171": "Not deleted: it holds newer work than was shown here.",
+  "4c161798b4b5ee15": "Not deleted: it holds a repository or commits that would be lost.",
+  "c1159ac2dc02f935": "Couldn't delete it. Try again.",
+  "f27201be340972ae": "Size unknown",
+  "d001e7cea58248f5": ["Used ", ["when"], " ago"],
+  "bda401d12132bf32": "Chat deleted",
+  "a34a45ee3e0c0d30": "No uncommitted or unpushed work",
   "88113a791c427d45": "Available",
   "85e1dbd222e8ff54": "Offline",
   "ace3840687b88955": "Connecting…",

@@ -17758,6 +17758,73 @@
   "047fcc45f8fc06ac": "QR-Code scannen",
   "1a58a7ca91035e39": "Manuell eingeben",
   "162b68010b1f0e82": "Route hinzufügen",
+  "fbaa2b86055db2f3": "Ungenutzte Worktrees",
+  "bf1b7615c645278b": "Matter misst sie etwa einmal am Tag. Nichts wird gelöscht, bevor du es auswählst.",
+  "82f0c232fb61a81a": "Noch nicht gemessen",
+  "c8d56bf73b67a658": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Worktree löschen?"],
+        "other": [["count"], " Worktrees löschen?"]
+      }
+    ]
+  ],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " nicht committete Datei wird endgültig gelöscht, ebenso Dateien, die Git ignoriert, etwa .env. Branches und Commits bleiben."
+        ],
+        "other": [
+          ["count"],
+          " nicht committete Dateien werden endgültig gelöscht, ebenso Dateien, die Git ignoriert, etwa .env. Branches und Commits bleiben."
+        ]
+      }
+    ]
+  ],
+  "54f97bcf645cd487": "Dateien, die Git ignoriert, etwa .env, werden endgültig gelöscht. Branches und Commits bleiben.",
+  "951fae0a531b1582": "Keine ungenutzten Worktrees",
+  "647b5820a42c5ffb": [
+    "Seit ",
+    ["days"],
+    " Tagen hat kein Chat diese genutzt. Wähle aus, was gelöscht werden soll."
+  ],
+  "eb2609d3b0a99d85": [["count"], " löschen (", ["size"], ")"],
+  "223b42d96bbfbadd": "Kein Branch",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht committete Datei"],
+        "other": [["count"], " nicht committete Dateien"]
+      }
+    ]
+  ],
+  "a8e9a69d5ad965b9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht gepushter Commit"],
+        "other": [["count"], " nicht gepushte Commits"]
+      }
+    ]
+  ],
+  "dd2ebe2c154b5fab": "Nicht gelöscht: Er ist nicht mehr dort, wo er war.",
+  "179de86237bc98bd": "Nicht gelöscht: Ein Chat oder Terminal nutzt ihn wieder.",
+  "e1538aca49e75171": "Nicht gelöscht: Er enthält neuere Arbeit, als hier angezeigt wurde.",
+  "4c161798b4b5ee15": "Nicht gelöscht: Er enthält ein Repository oder Commits, die verloren gingen.",
+  "c1159ac2dc02f935": "Löschen nicht möglich. Versuche es erneut.",
+  "f27201be340972ae": "Größe unbekannt",
+  "d001e7cea58248f5": ["Vor ", ["when"], " genutzt"],
+  "bda401d12132bf32": "Chat gelöscht",
+  "a34a45ee3e0c0d30": "Keine nicht committete oder nicht gepushte Arbeit",
   "88113a791c427d45": "Verfügbar",
   "85e1dbd222e8ff54": "Offline",
   "ace3840687b88955": "Verbinde…",

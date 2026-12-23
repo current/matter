@@ -303,6 +303,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "storage-unused-worktrees",
+    title: msg("Review unused worktrees"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("disk space storage size old worktrees delete review")],
+  },
+  {
     id: "storage-delete-now",
     title: msg("Delete now"),
     to: "/settings/maintenance",
