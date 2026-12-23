@@ -178,6 +178,28 @@ it.layer(Sqlite.layerMemory)("MatterOrchestratorService", (it) => {
     ),
   );
 
+  it.effect("records an ask on the next try when saving it failed", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const { api, go } = yield* harness([message(11, "Fix the login page"), message(12, "Hi")]);
+        yield* api.setEnabled(LEAD, true);
+        yield* sql`CREATE TRIGGER disk_full BEFORE INSERT ON matter_orchestrator_asks
+          BEGIN SELECT RAISE(ABORT,'disk full'); END`;
+        yield* Deferred.succeed(go, undefined);
+        yield* TestClock.adjust("1 second");
+        const recorded = api
+          .get(LEAD)
+          .pipe(Effect.map((state) => state.asks.map((ask) => ask.text)));
+        expect(yield* recorded).not.toContain("Fix the login page");
+        yield* sql`DROP TRIGGER disk_full`;
+        yield* TestClock.adjust("5 seconds");
+        expect(yield* recorded).toContain("Fix the login page");
+        yield* api.setEnabled(LEAD, false);
+      }),
+    ),
+  );
+
   it.effect("reminds after the next turn when a reminder could not be sent", () =>
     Effect.scoped(
       Effect.gen(function* () {

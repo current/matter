@@ -345,6 +345,11 @@ const make = Effect.gen(function* () {
     );
   }).pipe(Effect.forever);
 
+  const forget = (threadId: string) =>
+    sql`DELETE FROM matter_orchestrator_asks WHERE thread_id=${threadId}`.pipe(
+      Effect.andThen(sql`DELETE FROM matter_orchestrator_threads WHERE thread_id=${threadId}`),
+    );
+
   const advance = (sequence: number) =>
     sql`UPDATE matter_orchestrator_cursor SET cursor=${sequence} WHERE id=1 AND cursor<${sequence}`;
 
@@ -364,18 +369,24 @@ const make = Effect.gen(function* () {
             yield* (
               event.type === "message.updated" ? recordAsk(event.payload) : recordRun(event.payload)
             ).pipe(
-              Effect.catchCause((cause) =>
+              // A failed write ends the follower before the cursor moves, so the retry records it.
+              Effect.catchDefect((cause) =>
                 Effect.logWarning("Could not record an orchestrator ask", { cause }),
               ),
             );
             if (event.type === "message.updated") yield* advance(stored.sequence);
             return;
           }
+          if (event.type === "thread.deleted") yield* forget(event.threadId);
           if (seen % CURSOR_EVERY === 0) yield* advance(stored.sequence);
         }),
       ),
     );
-  });
+  }).pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("The orchestrator ask ledger stopped; resuming shortly", { cause }),
+    ),
+  );
 
   // oxlint-disable-next-line t3code/no-unbounded-retry -- ask ledger follower; resumes from its cursor until the service's scope closes
   yield* follow.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
