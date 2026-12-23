@@ -28,6 +28,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState, type RefObject } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { endWithoutAnimation, type MatterPresencePhase } from "../../lib/matterPresence";
 import { useEnvironmentProviders } from "../../state/environments";
@@ -542,7 +543,7 @@ function TaskAgentSection({
       toastManager.add({
         type: "error",
         title: gt`Could not start the agent`,
-        description: outcome.error instanceof Error ? outcome.error.message : undefined,
+        description: matterErrorText(outcome.error),
       });
       return;
     }

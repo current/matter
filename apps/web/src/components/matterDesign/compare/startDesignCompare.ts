@@ -23,6 +23,7 @@ import { commitBrowserViewportChange } from "~/browser/browserViewportActions";
 import { isPreviewAvailableFor } from "~/browser/previewRuntime";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { mSource as m } from "gt-react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 import { readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
 import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -143,7 +144,7 @@ export async function startDesignCompare(input: {
   try {
     image = await renderFrame(input.work, frame, input.api);
   } catch (cause) {
-    fail(m(msg("Couldn't render the frame")), cause instanceof Error ? cause.message : undefined);
+    fail(m(msg("Couldn't render the frame")), matterErrorText(cause));
     return false;
   }
   const tabId = await openLivePage(threadRef, url, {

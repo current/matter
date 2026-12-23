@@ -1,3 +1,4 @@
+import { matterErrorText } from "../../../addons/matterErrorText";
 import type { CanvasExportEntry, CanvasWork, DesignFrame } from "@t3tools/contracts";
 import type { CanvasCodeFlavor } from "@t3tools/shared/matterDesign/designCanvasCode";
 import {
@@ -263,7 +264,7 @@ export function makeCanvasExportActions(editor: CanvasEditorApi) {
     title: clipboardDenied(cause)
       ? m(msg("Clipboard access denied. Allow clipboard permissions and try again."))
       : title,
-    description: clipboardDenied(cause) || !(cause instanceof Error) ? undefined : cause.message,
+    description: clipboardDenied(cause) ? undefined : matterErrorText(cause),
   });
   const failed = (title: string) => (cause: unknown) =>
     toastManager.add({ type: "error", ...failure(title)(cause) });

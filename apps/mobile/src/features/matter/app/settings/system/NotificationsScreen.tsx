@@ -1,7 +1,7 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { useAuth } from "@clerk/expo";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   createEnvironmentCommand,
   isAtomCommandInterrupted,
@@ -286,10 +286,7 @@ function ConfiguredNotificationsScreen() {
     failure: Parameters<typeof squashAtomCommandFailure>[0],
     fallback: string,
   ) => {
-    const error = squashAtomCommandFailure(failure);
-    return error instanceof Error
-      ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-      : fallback;
+    return plainErrorText(squashAtomCommandFailure(failure), resolveMessage, fallback);
   };
 
   function reportPartialEnvironmentUpdate(error: unknown): boolean {

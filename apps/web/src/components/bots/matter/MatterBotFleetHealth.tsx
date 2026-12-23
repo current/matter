@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- The mk-pill primitive comes from matter/kit.css. */
 import { ScheduledTaskId, type MatterRetiredBot } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { toastManager } from "../../ui/toast";
 import { environmentCatalog } from "../../../connection/catalog";
@@ -10,7 +11,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { formatDayAwareTimestamp } from "../../../timestampFormat";
-import { useMatterApiConfig } from "../../../addons/matterApi";
+import { MatterApiError, useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnvironments, type EnvironmentPresentation } from "../../../state/environments";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
@@ -24,6 +25,8 @@ import {
   useMatterBotsQuery,
   useMatterBotsRevision,
 } from "./matterBotsApi";
+
+const isApiError = Schema.is(MatterApiError);
 
 export function MatterBotFleetHealth() {
   const gt = useGT();
@@ -127,12 +130,21 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
       });
     }
   };
+  const botsDisabled =
+    isApiError(result.error) &&
+    (result.error.code === "disabled" || result.error.code === "provider_disabled");
   return (
     <>
       <SettingsSection title={host.label}>
         <SettingsRow
           title={gt`Host status`}
-          description={result.error ? matterBotErrorMessage(result.error) : undefined}
+          description={
+            botsDisabled
+              ? gt`Matter Bots is turned off on this computer.`
+              : result.error
+                ? matterBotErrorMessage(result.error)
+                : undefined
+          }
           control={
             !reachable ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -146,6 +158,8 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
                   >{gt`Reconnect`}</Button>
                 )}
               </div>
+            ) : botsDisabled ? (
+              <Pill tone={null}>{gt`Off`}</Pill>
             ) : result.error ? (
               <Pill tone="warning">{gt`Health unavailable`}</Pill>
             ) : result.loading ? (

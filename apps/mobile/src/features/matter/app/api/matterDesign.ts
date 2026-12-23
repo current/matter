@@ -1,3 +1,5 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
+import { mSource } from "gt-react-native";
 import {
   type AtomCommand,
   createEnvironmentRpcCommand,
@@ -76,10 +78,7 @@ export function describeDesignError(error: unknown, gt: ReturnType<typeof useGT>
   ) {
     return gt`Matter Design was turned off on this machine. Turn it back on in Settings → Add-ons there.`;
   }
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error)
-    return String((error as { message: unknown }).message);
-  return String(error);
+  return plainErrorText(error, mSource);
 }
 
 export interface DesignMachineWorks {

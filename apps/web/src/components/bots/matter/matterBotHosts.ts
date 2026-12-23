@@ -20,7 +20,11 @@ import { MatterApiError, matterApiConfigFor, matterApiRequest } from "../../../a
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { environmentCatalog } from "../../../connection/catalog";
 import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
-import { useConnectedEnvironmentIds, usePrimaryEnvironmentId } from "../../../state/environments";
+import {
+  useConnectedEnvironmentIds,
+  usePrimaryEnvironment,
+  usePrimaryEnvironmentId,
+} from "../../../state/environments";
 import { environmentPresentations, environmentSummaries } from "../../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../../state/primaryEnvironment";
 import {
@@ -158,6 +162,35 @@ function useMatterBotHosts() {
 /** Connected computers with the add-on on, primary first. */
 export function useMatterBotHostIds() {
   return useMatterBotHosts().ids;
+}
+
+/** Whether any computer can show bots, telling one that is asleep from the add-on being off. */
+export function useMatterBotHostsState(): {
+  readonly status: "checking" | "enabled" | "disconnected" | "disabled" | "unavailable";
+  readonly environmentId: EnvironmentId | null;
+  readonly label: string | null;
+} {
+  const { primaryEnabled, ids, remotes } = useMatterBotHosts();
+  const primary = usePrimaryEnvironment();
+  const ready = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
+  const unknown = { environmentId: null, label: null } as const;
+  if (ids.length > 0) return { status: "enabled", ...unknown };
+  if (!ready || remotes.some((host) => host.status === "checking"))
+    return { status: "checking", ...unknown };
+  if (primary !== null && primary.connection.phase !== "connected" && primaryEnabled)
+    return { status: "disconnected", environmentId: primary.environmentId, label: primary.label };
+  const away =
+    remotes.find((host) => host.status === "disconnected") ??
+    remotes.find((host) => host.status === "unavailable");
+  if (away) {
+    return {
+      status: away.status === "disconnected" ? "disconnected" : "unavailable",
+      environmentId: away.environmentId,
+      label: away.label,
+    };
+  }
+  if (primary === null) return { status: "disconnected", ...unknown };
+  return { status: "disabled", ...unknown };
 }
 
 /** A missing host means the primary computer. A malformed host must never match it. */

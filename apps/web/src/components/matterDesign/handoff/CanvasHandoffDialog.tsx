@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { CodeIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { cn, newMessageId } from "~/lib/utils";
@@ -234,7 +235,7 @@ function CanvasHandoffForm({
       toastManager.add({
         type: "error",
         title: gt`Could not hand off the design`,
-        description: outcome.error instanceof Error ? outcome.error.message : undefined,
+        description: matterErrorText(outcome.error),
       });
       return;
     }

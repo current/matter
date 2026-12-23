@@ -28,6 +28,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { ADDON_STATUS_LABELS } from "../../addons/addonRegistry";
 import {
@@ -39,7 +40,9 @@ import {
 import { isElectron } from "../../env";
 import { formatBytes } from "../../lib/formatBytes";
 import { cn, randomUUID } from "../../lib/utils";
+import { usePrimaryEnvironment } from "../../state/environments";
 import ChatMarkdown from "../ChatMarkdown";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
@@ -81,6 +84,7 @@ import {
 import {
   findBot,
   reconnectBotProvider,
+  refreshBotsSnapshot,
   retainBotsSync,
   subscribeBotEvents,
   useBotsState,
@@ -137,6 +141,7 @@ function useProviderReconnect(
 export function BotConversationView({ providerId, botId }: { providerId: string; botId: string }) {
   const gt = useGT();
   const config = useMatterApiConfig();
+  const primaryEnvironment = usePrimaryEnvironment();
   const bots = useBotsState();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the Bots event stream open while the page is shown
   useEffect(() => {
@@ -196,7 +201,27 @@ export function BotConversationView({ providerId, botId }: { providerId: string;
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the entire body in its rounded inset card. */}
       <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-        {!bots.loaded || config === null ? (
+        {config === null ? (
+          <ComputerUnavailable
+            environment={primaryEnvironment}
+            offline={gt`It may be asleep. Your bots and their chats are safe there.`}
+          />
+        ) : !bots.loaded && bots.error !== null ? (
+          <Empty className="flex-1">
+            <EmptyHeader>
+              <EmptyTitle>{gt`Couldn't reach ${{ name: botLabel }}`}</EmptyTitle>
+              <EmptyDescription>{bots.error}</EmptyDescription>
+            </EmptyHeader>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => refreshBotsSnapshot(config)}>
+                {gt`Retry`}
+              </Button>
+              <Button size="sm" variant="ghost" render={<Link to="/settings/addons" />}>
+                <T>Add-on settings</T>
+              </Button>
+            </div>
+          </Empty>
+        ) : !bots.loaded ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
             <Spinner size="sm" aria-hidden="true" />
             <span role="status">
@@ -934,7 +959,7 @@ function useBotConversation(config: MatterApiConfig, providerId: string, convers
 
 function errorText(cause: unknown) {
   if (isMatterApiError(cause)) return cause.detail ?? cause.code;
-  return cause instanceof Error ? cause.message : String(cause);
+  return matterErrorText(cause);
 }
 
 function BotAttachmentChips({

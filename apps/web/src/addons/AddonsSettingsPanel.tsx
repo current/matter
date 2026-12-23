@@ -79,9 +79,15 @@ export function AddonsSettingsPanel() {
         </SettingsSection>
       ))}
       {registry.error ? (
-        <p className="px-3 text-sm text-destructive-foreground sm:px-4" role="alert">
-          {gt`Could not reach the server's add-on settings: ${{ error: registry.error }}`}
-        </p>
+        <div
+          className="flex flex-wrap items-center gap-2 px-3 text-sm text-destructive-foreground sm:px-4"
+          role="alert"
+        >
+          <span>{gt`Could not reach the server's add-on settings: ${{ error: registry.error }}`}</span>
+          <Button size="xs" variant="outline" onClick={() => void registry.reload()}>
+            {gt`Retry`}
+          </Button>
+        </div>
       ) : null}
     </SettingsPageContainer>
   );

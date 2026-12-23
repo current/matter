@@ -49,6 +49,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
 import { IssueRow, type IssueRowTarget } from "~/components/issue/IssueRow";
@@ -593,8 +594,14 @@ export function IssuesPage() {
 
   const showTracker = groups.length > 1;
   const noneAnswered = list.answers.length === 0;
+  const capabilityKnown = environments.some((environment) => environment.serverConfig !== null);
 
-  const listBody: ReactNode = !issuesSupported ? (
+  const listBody: ReactNode = !capabilityKnown ? (
+    <ComputerUnavailable
+      none={gt`Connect a computer to see your issues.`}
+      loading={<PullRequestListGhost ariaLabel={gt`Loading issues`} />}
+    />
+  ) : !issuesSupported ? (
     <PullRequestsUnavailableState
       icon={<IssueGlyph.issue />}
       title={gt`Issues unavailable`}

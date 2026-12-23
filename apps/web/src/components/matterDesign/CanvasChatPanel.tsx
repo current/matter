@@ -3,6 +3,7 @@ import type { CanvasWork, EnvironmentId, ProjectId, ThreadId } from "@t3tools/co
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -73,7 +74,7 @@ export function CanvasChatPanel({
     if (!active || readOnly) return;
     let stale = false;
     api.bindChat({ workId: work.id, pageId, threadId: active }).catch((cause: unknown) => {
-      if (!stale) setFailure({ attempt, message: cause instanceof Error ? cause.message : null });
+      if (!stale) setFailure({ attempt, message: matterErrorText(cause) });
     });
     return () => {
       stale = true;

@@ -47,7 +47,12 @@ import { isElectron } from "../../env";
 import { measureShimmer } from "../../lib/matterShimmer";
 import { cn, randomUUID } from "../../lib/utils";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
-import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
+import {
+  useEnvironmentProviders,
+  usePrimaryEnvironment,
+  usePrimaryEnvironmentId,
+} from "../../state/environments";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import {
   SpeechTextField,
   TextFieldDictationCover,
@@ -151,6 +156,7 @@ export function ClaudeCloudSessionView({
 }) {
   const gt = useGT();
   const config = useMatterApiConfig();
+  const primaryEnvironment = usePrimaryEnvironment();
   const listed = useClaudeCloudSessionsState().sessions?.find((entry) => entry.id === sessionId);
   const transcript = useClaudeCloudTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
@@ -235,7 +241,12 @@ export function ClaudeCloudSessionView({
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the body in its card. */}
       <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-        {config === null || (!transcript.loaded && session === null) ? (
+        {config === null && session === null ? (
+          <ComputerUnavailable
+            environment={primaryEnvironment}
+            offline={gt`It may be asleep. The cloud session keeps running without it.`}
+          />
+        ) : config === null || (!transcript.loaded && session === null) ? (
           <CloudLoading />
         ) : transcript.missing ? (
           <Empty className="flex-1">

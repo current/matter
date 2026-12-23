@@ -13,6 +13,7 @@ import { useSyncExternalStore } from "react";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
 import { matterApiRequest, type MatterApiConfig } from "./matterApi";
+import { matterErrorText } from "./matterErrorText";
 
 /** Last enablement the server reported, so the first paint matches before the request returns. */
 const CACHE_KEY = "mattr:addons:v1";
@@ -156,7 +157,7 @@ export function loadAddons(config: MatterApiConfig): Promise<void> {
       applyServerResponse(response);
       await migrateLegacyVoiceAssistant(config, response);
     } catch (error) {
-      emit({ error: error instanceof Error ? error.message : String(error) });
+      emit({ error: matterErrorText(error) });
     } finally {
       inflight = null;
       emit({ loading: false });
@@ -209,7 +210,7 @@ export async function setAddonEnabled(
     );
     applyServerResponse(response);
   } catch (error) {
-    emit({ entries: previous, error: error instanceof Error ? error.message : String(error) });
+    emit({ entries: previous, error: matterErrorText(error) });
   } finally {
     emit({ pendingIds: state.pendingIds.filter((pendingId) => pendingId !== id) });
   }
@@ -226,7 +227,7 @@ export async function reconnectAddon(config: MatterApiConfig, id: AddonId): Prom
       }),
     );
   } catch (error) {
-    emit({ error: error instanceof Error ? error.message : String(error) });
+    emit({ error: matterErrorText(error) });
   } finally {
     emit({ pendingIds: state.pendingIds.filter((pendingId) => pendingId !== id) });
   }
