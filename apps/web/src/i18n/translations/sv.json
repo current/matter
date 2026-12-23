@@ -17841,5 +17841,11 @@
   "764c9544ab22b9b1": "Det gick inte att öppna molnsessionen",
   "9a97eca8c455a200": "Frågor, planer och allt som når utanför sessionen går fortfarande till chattens agent eller till dig.",
   "6f91b0e86a01a0cb": "Den här datorns kopia, inte molnmaskinen",
-  "951aa16ee9d0d9ff": "Redigera härifrån i en ny chatt"
+  "951aa16ee9d0d9ff": "Redigera härifrån i en ny chatt",
+  "16e40e92071df9f5": "Ansluten till Claude Cloud igen",
+  "5ab8e1a443c97479": "Det gick inte att nå Claude Cloud",
+  "386e9674fc2cdcce": "Det går inte att nå Claude Cloud. Försöker fortfarande.",
+  "540042b55452a424": "Det går inte att nå Claude Cloud för att stoppa. Försöker fortfarande.",
+  "442d49c70fe7a2c8": "Claude Cloud har inte bekräftat stoppet",
+  "c13986e328595172": "Matter fortsätter skicka det tills Claude svarar."
 }

@@ -17565,5 +17565,11 @@
   "764c9544ab22b9b1": "Couldn't open the cloud session",
   "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you.",
   "6f91b0e86a01a0cb": "This computer’s copy, not the cloud machine",
-  "951aa16ee9d0d9ff": "Edit from here in a new chat"
+  "951aa16ee9d0d9ff": "Edit from here in a new chat",
+  "16e40e92071df9f5": "Connected to Claude Cloud again",
+  "5ab8e1a443c97479": "Couldn't reach Claude Cloud",
+  "386e9674fc2cdcce": "Can't reach Claude Cloud. Still trying.",
+  "540042b55452a424": "Can't reach Claude Cloud to stop it. Still trying.",
+  "442d49c70fe7a2c8": "Claude Cloud hasn't confirmed the Stop",
+  "c13986e328595172": "Matter keeps sending it until Claude answers."
 }

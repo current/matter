@@ -12241,5 +12241,9 @@
   "2809aeaf6482b9b8": "Twoja odpowiedź",
   "92b5f80fea8d401a": "Nie udało się udostępnić artefaktu",
   "b32264bd4b1b47e4": ["Udostępnij ", ["title"]],
-  "7d89b43d01065193": "Zanim dodasz tekst do szkicu, dokończ edycję wiadomości w kolejce."
+  "7d89b43d01065193": "Zanim dodasz tekst do szkicu, dokończ edycję wiadomości w kolejce.",
+  "16e40e92071df9f5": "Ponownie połączono z Claude Cloud",
+  "5ab8e1a443c97479": "Nie udało się połączyć z Claude Cloud",
+  "386e9674fc2cdcce": "Nie można połączyć się z Claude Cloud. Próby trwają.",
+  "540042b55452a424": "Nie można połączyć się z Claude Cloud, aby go zatrzymać. Próby trwają."
 }

@@ -18114,5 +18114,11 @@
   "764c9544ab22b9b1": "No se pudo abrir la sesión en la nube",
   "9a97eca8c455a200": "Las preguntas, los planes y todo lo que sale de la sesión siguen llegando al agente del chat o a ti.",
   "6f91b0e86a01a0cb": "La copia de este ordenador, no la máquina en la nube",
-  "951aa16ee9d0d9ff": "Editar desde aquí en un chat nuevo"
+  "951aa16ee9d0d9ff": "Editar desde aquí en un chat nuevo",
+  "16e40e92071df9f5": "Conectado de nuevo a Claude Cloud",
+  "5ab8e1a443c97479": "No se pudo conectar con Claude Cloud",
+  "386e9674fc2cdcce": "No se puede conectar con Claude Cloud. Se sigue intentando.",
+  "540042b55452a424": "No se puede conectar con Claude Cloud para detenerlo. Se sigue intentando.",
+  "442d49c70fe7a2c8": "Claude Cloud no ha confirmado la detención",
+  "c13986e328595172": "Matter seguirá enviándola hasta que Claude responda."
 }

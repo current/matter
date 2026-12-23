@@ -18369,5 +18369,11 @@
   "764c9544ab22b9b1": "Die Cloud-Sitzung konnte nicht geöffnet werden",
   "9a97eca8c455a200": "Fragen, Pläne und alles, was über die Sitzung hinausgeht, gehen weiterhin an den Agent des Chats oder an dich.",
   "6f91b0e86a01a0cb": "Kopie auf diesem Computer, nicht die Cloud-Maschine",
-  "951aa16ee9d0d9ff": "Ab hier in neuem Chat bearbeiten"
+  "951aa16ee9d0d9ff": "Ab hier in neuem Chat bearbeiten",
+  "16e40e92071df9f5": "Wieder mit Claude Cloud verbunden",
+  "5ab8e1a443c97479": "Claude Cloud war nicht erreichbar",
+  "386e9674fc2cdcce": "Claude Cloud ist nicht erreichbar. Weitere Versuche laufen.",
+  "540042b55452a424": "Claude Cloud ist zum Stoppen nicht erreichbar. Weitere Versuche laufen.",
+  "442d49c70fe7a2c8": "Claude Cloud hat den Stopp noch nicht bestätigt",
+  "c13986e328595172": "Matter sendet ihn weiter, bis Claude antwortet."
 }

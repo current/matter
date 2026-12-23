@@ -11286,5 +11286,9 @@
   "2809aeaf6482b9b8": "Ditt svar",
   "92b5f80fea8d401a": "Kunde inte dela artefakten",
   "b32264bd4b1b47e4": ["Dela ", ["title"]],
-  "7d89b43d01065193": "Redigera klart meddelandet i kön innan du lägger till text i utkastet."
+  "7d89b43d01065193": "Redigera klart meddelandet i kön innan du lägger till text i utkastet.",
+  "16e40e92071df9f5": "Ansluten till Claude Cloud igen",
+  "5ab8e1a443c97479": "Det gick inte att nå Claude Cloud",
+  "386e9674fc2cdcce": "Det går inte att nå Claude Cloud. Försöker fortfarande.",
+  "540042b55452a424": "Det går inte att nå Claude Cloud för att stoppa. Försöker fortfarande."
 }

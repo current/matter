@@ -11553,5 +11553,9 @@
   "2809aeaf6482b9b8": "Votre réponse",
   "92b5f80fea8d401a": "Impossible de partager l’artefact",
   "b32264bd4b1b47e4": ["Partager ", ["title"]],
-  "7d89b43d01065193": "Terminez de modifier le message en file d’attente avant d’ajouter du texte à votre brouillon."
+  "7d89b43d01065193": "Terminez de modifier le message en file d’attente avant d’ajouter du texte à votre brouillon.",
+  "16e40e92071df9f5": "Reconnecté à Claude Cloud",
+  "5ab8e1a443c97479": "Impossible de joindre Claude Cloud",
+  "386e9674fc2cdcce": "Impossible de joindre Claude Cloud. Nouvelles tentatives en cours.",
+  "540042b55452a424": "Impossible de joindre Claude Cloud pour l’arrêter. Nouvelles tentatives en cours."
 }

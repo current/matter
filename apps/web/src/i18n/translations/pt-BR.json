@@ -18065,5 +18065,11 @@
   "764c9544ab22b9b1": "Não foi possível abrir a sessão na nuvem",
   "9a97eca8c455a200": "Perguntas, planos e tudo o que sai da sessão continuam indo para o agente do chat ou para você.",
   "6f91b0e86a01a0cb": "A cópia deste computador, não a máquina na nuvem",
-  "951aa16ee9d0d9ff": "Editar a partir daqui em um novo chat"
+  "951aa16ee9d0d9ff": "Editar a partir daqui em um novo chat",
+  "16e40e92071df9f5": "Conectado novamente ao Claude Cloud",
+  "5ab8e1a443c97479": "Não foi possível acessar o Claude Cloud",
+  "386e9674fc2cdcce": "Não é possível acessar o Claude Cloud. Ainda tentando.",
+  "540042b55452a424": "Não é possível acessar o Claude Cloud para interrompê-lo. Ainda tentando.",
+  "442d49c70fe7a2c8": "O Claude Cloud não confirmou a interrupção",
+  "c13986e328595172": "O Matter continua enviando até o Claude responder."
 }

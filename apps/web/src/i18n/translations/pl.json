@@ -19124,5 +19124,11 @@
   "764c9544ab22b9b1": "Nie udało się otworzyć sesji w chmurze",
   "9a97eca8c455a200": "Pytania, plany i wszystko, co wykracza poza sesję, nadal trafia do agenta czatu lub do Ciebie.",
   "6f91b0e86a01a0cb": "Kopia na tym komputerze, nie maszyna w chmurze",
-  "951aa16ee9d0d9ff": "Edytuj od tego miejsca w nowym czacie"
+  "951aa16ee9d0d9ff": "Edytuj od tego miejsca w nowym czacie",
+  "16e40e92071df9f5": "Ponownie połączono z Claude Cloud",
+  "5ab8e1a443c97479": "Nie udało się połączyć z Claude Cloud",
+  "386e9674fc2cdcce": "Nie można połączyć się z Claude Cloud. Próby trwają.",
+  "540042b55452a424": "Nie można połączyć się z Claude Cloud, aby go zatrzymać. Próby trwają.",
+  "442d49c70fe7a2c8": "Claude Cloud nie potwierdził zatrzymania",
+  "c13986e328595172": "Matter wysyła je dalej, dopóki Claude nie odpowie."
 }

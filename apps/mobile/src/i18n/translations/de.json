@@ -11694,5 +11694,9 @@
   "2809aeaf6482b9b8": "Deine Antwort",
   "92b5f80fea8d401a": "Artefakt konnte nicht geteilt werden",
   "b32264bd4b1b47e4": [["title"], " teilen"],
-  "7d89b43d01065193": "Schließe die Bearbeitung der Nachricht in der Warteschlange ab, bevor du deinem Entwurf Text hinzufügst."
+  "7d89b43d01065193": "Schließe die Bearbeitung der Nachricht in der Warteschlange ab, bevor du deinem Entwurf Text hinzufügst.",
+  "16e40e92071df9f5": "Wieder mit Claude Cloud verbunden",
+  "5ab8e1a443c97479": "Claude Cloud war nicht erreichbar",
+  "386e9674fc2cdcce": "Claude Cloud ist nicht erreichbar. Weitere Versuche laufen.",
+  "540042b55452a424": "Claude Cloud ist zum Stoppen nicht erreichbar. Weitere Versuche laufen."
 }
