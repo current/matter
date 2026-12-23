@@ -50,6 +50,9 @@ const decodeRespond = Schema.decodeUnknownEffect(BotRespondRequest);
 const decodeCancel = Schema.decodeUnknownEffect(BotCancelRequest);
 const encodeEvent = Schema.encodeEffect(Schema.fromJsonString(BotEvent));
 
+/** Every other add-on's config is written by its own settings route, which checks more. */
+const UNTYPED_CONFIG_ADDONS: ReadonlySet<string> = new Set(["grok-bot", "devin-bot"]);
+
 const BOTS_ERROR_STATUS: Record<BotsErrorCode, number> = {
   invalid_request: 400,
   provider_not_found: 404,
@@ -77,7 +80,7 @@ const addonErrorResponse = (error: AddonConfigService.AddonConfigError) =>
     ),
   );
 
-const layerBotsRoutes = Layer.unwrap(
+export const layerBotsRoutes = Layer.unwrap(
   Effect.gen(function* () {
     const addonConfig = yield* AddonConfigService.AddonConfigService;
     const platform = yield* BotsPlatformService.BotsPlatformService;
@@ -164,7 +167,7 @@ const layerBotsRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticate(AuthSettingsWriteScope);
         const body = yield* readJson(decodeUpdateConfig);
-        if (!body) return INVALID_REQUEST;
+        if (!body || !UNTYPED_CONFIG_ADDONS.has(body.id)) return INVALID_REQUEST;
         return yield* addonConfig.updateConfig(body.id, body.config).pipe(
           Effect.map((config) => json({ id: body.id, config })),
           Effect.catchTags({ AddonConfigError: addonErrorResponse }),
