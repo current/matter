@@ -9,7 +9,7 @@ import {
   type MatterNotificationSoundsConfig,
   isMatterCompletionSoundId,
   parseMatterNotificationSoundsConfig,
-} from "../../../matter/notification-sounds/cymaticsSounds";
+} from "../../../matter/notification-sounds/completionSounds";
 import { readLocalStorageValue, useLocalStorage } from "./hooks/useLocalStorage";
 
 export {
@@ -20,7 +20,7 @@ export {
   type MatterNotificationSoundsConfig,
 };
 
-export const MatterCompletionSoundSchema = Schema.Literals(["arp", "ding", "classic", "off"]);
+export const MatterCompletionSoundSchema = Schema.Literals(MATTER_COMPLETION_SOUND_IDS);
 
 export const MatterNotificationSoundsSchema = Schema.Struct({
   agentComplete: MatterCompletionSoundSchema,
@@ -28,8 +28,8 @@ export const MatterNotificationSoundsSchema = Schema.Struct({
 });
 
 export const MATTER_COMPLETION_SOUND_LABELS = {
-  arp: msg({ context: "completion notification sound name" })`Arp`,
-  ding: msg({ context: "completion notification sound name" })`Ding`,
+  arp: msg({ context: "completion notification sound name" })`Chime`,
+  ding: msg({ context: "completion notification sound name" })`Tap`,
   classic: msg({ context: "completion notification sound name" })`Classic`,
   off: msg({ context: "completion notification sound name" })`Off`,
 } satisfies Record<MatterCompletionSoundId, string | Msg>;

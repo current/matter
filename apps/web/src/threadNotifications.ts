@@ -3,10 +3,9 @@ import type { ClientSettings } from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
 import {
-  playCymaticsWebAudio,
-  supportsCymaticsWebAudio,
+  encodeMatterCompletionSoundWav,
   type MatterCompletionSoundId,
-} from "../../../matter/notification-sounds/cymaticsSounds";
+} from "../../../matter/notification-sounds/completionSounds";
 import { withNeedsYouBadge } from "./components/needsYou/needsYouBadge";
 import { readMatterNotificationSounds } from "./matterNotificationSounds";
 import completionUrl from "./assets/notification-completion.mp3";
@@ -94,11 +93,15 @@ const buffers = new Map<string, Promise<AudioBuffer>>();
 /** When each sound's current playback ends, on the audio context's clock. */
 const playingUntil = new Map<string, number>();
 
+async function readNotificationSound(url: string): Promise<ArrayBuffer> {
+  if (url === "arp" || url === "ding") return encodeMatterCompletionSoundWav(url).buffer;
+  return (await fetch(url)).arrayBuffer();
+}
+
 function loadNotificationBuffer(context: AudioContext, url: string): Promise<AudioBuffer> {
   let buffer = buffers.get(url);
   if (!buffer) {
-    buffer = fetch(url)
-      .then((response) => response.arrayBuffer())
+    buffer = readNotificationSound(url)
       .then((data) => context.decodeAudioData(data))
       .catch((error: unknown) => {
         buffers.delete(url);
@@ -162,17 +165,10 @@ export async function playNotificationSound(
     kind === "subagent-completion" ? configured.subagentComplete : configured.agentComplete;
   if (sound === "off") return;
 
-  if ((sound === "ding" || sound === "arp") && supportsCymaticsWebAudio(context)) {
-    if (!shouldPlay() || context.state !== "running") return;
-    const slot = `cymatics:${kind}`;
-    if (context.currentTime < (playingUntil.get(slot) ?? 0)) return;
-    const plan = playCymaticsWebAudio(context, sound);
-    playingUntil.set(slot, context.currentTime + plan.durationSec);
-    return;
-  }
-
+  const url = sound === "classic" ? completionUrl : sound;
+  const slot = sound === "classic" ? completionUrl : kind;
   try {
-    await playBufferedNotificationSound(context, completionUrl, completionUrl, shouldPlay);
+    await playBufferedNotificationSound(context, url, slot, shouldPlay);
   } catch {
     // A failed load is retried on the next alert.
   }
@@ -192,12 +188,11 @@ export async function previewNotificationSound(sound: MatterCompletionSoundId) {
     }
   }
   if (context.state !== "running") return;
-  if ((sound === "ding" || sound === "arp") && supportsCymaticsWebAudio(context)) {
-    playCymaticsWebAudio(context, sound);
-    return;
-  }
   try {
-    const decoded = await loadNotificationBuffer(context, completionUrl);
+    const decoded = await loadNotificationBuffer(
+      context,
+      sound === "classic" ? completionUrl : sound,
+    );
     if (context.state !== "running") return;
     const source = context.createBufferSource();
     source.buffer = decoded;

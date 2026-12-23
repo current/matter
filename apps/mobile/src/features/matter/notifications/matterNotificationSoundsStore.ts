@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 
 import {
-  DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS,
+  DEFAULT_MATTER_NOTIFICATION_SOUNDS,
   MATTER_NOTIFICATION_SOUNDS_STORAGE_KEY,
   type MatterMobileCompletionSoundId,
   type MatterMobileNotificationSoundsConfig,
   parseMatterMobileNotificationSoundsConfig,
-} from "../../../../../../matter/notification-sounds/cymaticsSounds";
+} from "../../../../../../matter/notification-sounds/completionSounds";
 import { writeFileAtomically } from "../../../lib/atomic-file";
 
 export type { MatterMobileCompletionSoundId };
@@ -15,7 +15,7 @@ export type { MatterMobileCompletionSoundId };
 // without adding fields to upstream's preferences schema.
 const FILE_NAME = "matter-notification-sounds.json";
 
-let config: MatterMobileNotificationSoundsConfig = DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS;
+let config: MatterMobileNotificationSoundsConfig = DEFAULT_MATTER_NOTIFICATION_SOUNDS;
 let changedBeforeLoad = false;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
@@ -27,17 +27,17 @@ function emit() {
 export function parseStoredMatterMobileNotificationSounds(
   raw: string | null,
 ): MatterMobileNotificationSoundsConfig {
-  if (raw === null) return DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS;
+  if (raw === null) return DEFAULT_MATTER_NOTIFICATION_SOUNDS;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object") {
-      return DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS;
+      return DEFAULT_MATTER_NOTIFICATION_SOUNDS;
     }
     return parseMatterMobileNotificationSoundsConfig(
       (parsed as Record<string, unknown>)[MATTER_NOTIFICATION_SOUNDS_STORAGE_KEY],
     );
   } catch {
-    return DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS;
+    return DEFAULT_MATTER_NOTIFICATION_SOUNDS;
   }
 }
 
@@ -103,6 +103,6 @@ export function useMatterMobileNotificationSounds(): MatterMobileNotificationSou
   return useSyncExternalStore(
     subscribe,
     getMatterMobileNotificationSounds,
-    () => DEFAULT_MATTER_MOBILE_NOTIFICATION_SOUNDS,
+    () => DEFAULT_MATTER_NOTIFICATION_SOUNDS,
   );
 }

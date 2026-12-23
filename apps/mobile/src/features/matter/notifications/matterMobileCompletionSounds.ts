@@ -3,47 +3,46 @@ import { createAudioPlayer } from "expo-audio";
 import { File, Paths } from "expo-file-system";
 
 import {
-  CYMATICS_SAMPLE_RATE,
-  encodeCymaticsSoundWav,
-  type CymaticsRecipeName,
-} from "../../../../../../matter/notification-sounds/cymaticsSounds";
+  encodeMatterCompletionSoundWav,
+  type MatterRenderedSoundId,
+} from "../../../../../../matter/notification-sounds/completionSounds";
 import { disposeAudioPlayer } from "../../../lib/audioSession";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../../state/preferences";
 import { getMatterMobileNotificationSounds } from "./matterNotificationSoundsStore";
 
-const SOUND_FILE_PREFIX = "matter-completion-sound-v1";
+const SOUND_FILE_PREFIX = "matter-completion-sound-v2";
 const PLAYBACK_FAILSAFE_MS = 2_000;
 const COALESCE_WINDOW_MS = 500;
 
-const cachedSoundUris = new Map<CymaticsRecipeName, Promise<string | null>>();
+const cachedSoundUris = new Map<MatterRenderedSoundId, Promise<string | null>>();
 const lastPlayedAt = new Map<string, number>();
 
 export type MobileCompletionSoundKind = "completion" | "subagent-completion";
 
-async function ensureSoundFileUri(recipe: CymaticsRecipeName): Promise<string | null> {
-  const existing = cachedSoundUris.get(recipe);
+async function ensureSoundFileUri(sound: MatterRenderedSoundId): Promise<string | null> {
+  const existing = cachedSoundUris.get(sound);
   if (existing) return existing;
 
   const work = (async (): Promise<string | null> => {
     try {
-      const file = new File(Paths.cache, `${SOUND_FILE_PREFIX}-${recipe}.wav`);
-      const wav = encodeCymaticsSoundWav(recipe, CYMATICS_SAMPLE_RATE);
+      const file = new File(Paths.cache, `${SOUND_FILE_PREFIX}-${sound}.wav`);
+      const wav = encodeMatterCompletionSoundWav(sound);
       file.create({ overwrite: true });
       await file.write(wav);
       return file.uri;
     } catch {
-      cachedSoundUris.delete(recipe);
+      cachedSoundUris.delete(sound);
       return null;
     }
   })();
 
-  cachedSoundUris.set(recipe, work);
+  cachedSoundUris.set(sound, work);
   return work;
 }
 
-async function playRecipeFile(recipe: CymaticsRecipeName): Promise<boolean> {
-  const uri = await ensureSoundFileUri(recipe);
+async function playSoundFile(sound: MatterRenderedSoundId): Promise<boolean> {
+  const uri = await ensureSoundFileUri(sound);
   if (!uri) return false;
 
   try {
@@ -85,8 +84,8 @@ function isCompletionAudioMutedByPreferences(): boolean {
 }
 
 /**
- * Plays the configured Cymatics completion sound (`arp` or `ding`) on mobile when a main agent
- * or subagent task finishes in the foreground, honoring both per-kind `"off"` and
+ * Plays the chosen completion sound on mobile when a main agent or subagent task finishes in
+ * the foreground, honoring both per-kind `"off"` and
  * `notificationsOnlyWhenNeeded` ("Finished turns stay quiet").
  */
 export async function playMobileCompletionSound(kind: MobileCompletionSoundKind): Promise<boolean> {
@@ -100,10 +99,10 @@ export async function playMobileCompletionSound(kind: MobileCompletionSoundKind)
   if (now - previous < COALESCE_WINDOW_MS) return false;
   lastPlayedAt.set(kind, now);
 
-  return playRecipeFile(choice);
+  return playSoundFile(choice);
 }
 
-/** Previews a Cymatics completion sound immediately from Mobile Settings. */
-export async function previewMobileCompletionSound(recipe: CymaticsRecipeName): Promise<boolean> {
-  return playRecipeFile(recipe);
+/** Previews a completion sound immediately from Mobile Settings. */
+export async function previewMobileCompletionSound(sound: MatterRenderedSoundId): Promise<boolean> {
+  return playSoundFile(sound);
 }
