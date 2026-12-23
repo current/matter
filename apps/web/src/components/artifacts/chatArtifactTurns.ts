@@ -1,7 +1,7 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
 import type { MatterChatArtifact } from "@t3tools/contracts";
-import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
+import { loadOptionalChunk } from "../../lib/chunkReloadGuard";
 import { compactDynamicToolOutput, isChatArtifactWrite } from "@t3tools/shared/toolOutput";
 
 export type ChatArtifactTurnItemRow = Parameters<typeof isCompleteTurnItemRow>[0];
@@ -72,16 +72,13 @@ function extractReactExcerpt(content: string, title: string): string {
 
 export function extractArtifactExcerpt(
   content: string,
-  kind: MatterChatArtifact["kind"],
+  kind: Exclude<MatterChatArtifact["kind"], "ui">,
   title: string,
   maxChars = 160,
 ): string {
   if (!content) return "";
   const normalizedTitle = normalizeText(title).toLowerCase();
   let plain: string;
-  if (kind === "ui") {
-    return extractMatterUiExcerpt(content, title, maxChars);
-  }
   if (kind === "html") {
     const cleaned = stripHtmlBlocks(content).replace(
       /<title\b[^>]*>([\s\S]*?)<\/title>/gi,
@@ -100,6 +97,22 @@ export function extractArtifactExcerpt(
     plain = decodeHtmlEntities(cleaned);
   }
   return extractReplyExcerpt(plain, maxChars);
+}
+
+/** An artifact card's line of text. The generated-interface reader (its schema is large) loads for one. */
+export async function readArtifactExcerpt(
+  content: string,
+  { kind, title }: Pick<MatterChatArtifact, "kind" | "title">,
+): Promise<string> {
+  if (kind !== "ui") return extractArtifactExcerpt(content, kind, title);
+  try {
+    const { extractMatterUiExcerpt } = await loadOptionalChunk(
+      () => import("@t3tools/shared/matterJsonRenderCatalog"),
+    );
+    return extractMatterUiExcerpt(content, title);
+  } catch {
+    return "";
+  }
 }
 
 export function chatArtifactCardsByRun(

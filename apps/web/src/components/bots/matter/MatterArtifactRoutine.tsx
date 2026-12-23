@@ -1,17 +1,10 @@
 import type { MatterBotArtifact, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { createContext } from "react";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
 import { ScheduledTaskEditorDialog } from "../../settings/ScheduledTasksSettings";
 import { SettingsScopeProvider } from "../../settings/SettingsScopeContext";
 import { Dialog, DialogPopup, DialogTitle, DialogHeader } from "../../ui/dialog";
-
-export const ArtifactOwnerContext = createContext<{
-  threadRef: ScopedThreadRef;
-  projectId: ProjectId | null;
-  returnToChat: () => void;
-} | null>(null);
 
 const ignore = () => {};
 

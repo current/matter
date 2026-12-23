@@ -15676,6 +15676,8 @@
     " cannot create pairing codes."
   ],
   "8569960e816d2e9b": "Failed to read image.",
+  "5c2106064b4fe43c": "Couldn't load this part of Matter",
+  "ba0b80981d23dcd6": "Check your connection, then reload.",
   "856b41668d12d886": [
     "Close ",
     [

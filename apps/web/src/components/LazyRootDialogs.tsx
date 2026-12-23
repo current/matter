@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { lazy, Suspense, useEffect } from "react";
 
+import { onDemand, useLoadedAfterFirstScreen } from "../lib/matterOnDemand";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import { DialogWindow } from "./DialogWindow";
 import { mcpAppDialogRequestAtom } from "./mcp/useInAnotherAppDialogStore";
@@ -26,6 +27,15 @@ export function CustomSnoozeDialogHost() {
       </Suspense>
     </DialogWindow>
   );
+}
+
+const ConnectOnboarding = onDemand(() =>
+  import("./cloud/ConnectOnboardingDialog").then((module) => module.ConnectOnboardingDialog),
+);
+
+/** Opens by itself after a sign-in, so it loads right after the first screen. */
+export function ConnectOnboardingDialogHost() {
+  return useLoadedAfterFirstScreen(ConnectOnboarding) ? <ConnectOnboarding /> : null;
 }
 
 /** Hosted once at the root, so Cmd-K and Settings can open it from anywhere. */

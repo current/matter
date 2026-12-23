@@ -4,7 +4,7 @@ import { canCancelVoiceWork } from "../../../../../matter/voice-assistant/voiceS
 import { revealVoiceRequest } from "./showPendingRequestCard";
 import { useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ComposerBanner } from "~/components/chat/ComposerBanner";
@@ -15,7 +15,6 @@ import {
   bargeInVoiceAssistant,
   cancelVoiceWork,
   setVoiceAssistantScopedThread,
-  setVoiceModeOpen,
   toggleVoiceAssistantHandsFree,
   toggleVoiceAssistantMute,
   useVoiceAssistantState,
@@ -33,9 +32,10 @@ import {
   voicePresence,
 } from "./useVoiceOverlaySnapshot";
 import { chatScrollViewAt } from "../../components/chat/chatScrollView";
-import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
+import { VoiceExceptionLine } from "./VoiceControls";
 import { VoiceOrb } from "./VoiceOrb";
 import { PAUSED_ORB } from "./VoiceOrbOverlay";
+import { ORB_FADE_MS, usePrefersReducedMotion } from "./voiceComposer";
 import { chatRunsUnderOrb, dockTimeline } from "./voiceOrbDock";
 
 function VoiceWorkRows() {
@@ -137,22 +137,6 @@ export function MatterVoiceChatOrb(props: {
   );
 }
 
-function subscribeReducedMotion(onChange: () => void) {
-  const query = matchMedia("(prefers-reduced-motion: reduce)");
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
-}
-
-const ORB_FADE_MS = 150;
-const ORB_COLLAPSE_MS = 200;
 const ORB_SIZE = 84;
 const DOCKED_ORB_SIZE = 28;
 
@@ -214,24 +198,6 @@ function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
     };
   }, [root]);
   return under && root !== null;
-}
-
-/** Keeps the orb mounted while it leaves, unless Reduce Motion asks it to go at once. */
-export function useVoiceChatOrbPresence(open: boolean): "open" | "leaving" | "gone" {
-  const reducedMotion = usePrefersReducedMotion();
-  const [wasOpen, setWasOpen] = useState(open);
-  const [leaving, setLeaving] = useState(false);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    setLeaving(!open && !reducedMotion);
-  }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer ends the exit once its transitions have run
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = setTimeout(() => setLeaving(false), ORB_FADE_MS + ORB_COLLAPSE_MS);
-    return () => clearTimeout(timer);
-  }, [leaving]);
-  return open ? "open" : leaving ? "leaving" : "gone";
 }
 
 function VoiceChatOrb(props: {
@@ -449,26 +415,6 @@ function VoiceChatOrb(props: {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Mute and End in the composer's send slot while Voice Mode runs in this chat. */
-export function MatterVoiceComposerControls() {
-  const state = useVoiceAssistantState();
-  // Mute stands where the mic was and End where the send circle was, at the send circle's size.
-  return (
-    <div data-voice-composer-controls className="flex items-center gap-1.5">
-      <VoiceMuteButton
-        muted={state.muted}
-        disabled={state.phase === "error" || state.micBlocked}
-        onToggle={toggleVoiceAssistantMute}
-        className="size-7"
-      />
-      <VoiceEndButton
-        onEnd={() => setVoiceModeOpen(false)}
-        className="size-7 [&_svg]:size-3.5 active:scale-[0.92]"
-      />
     </div>
   );
 }

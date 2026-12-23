@@ -1,11 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import {
-  matterBotMainThreadId,
-  RuntimeRequestId,
-  ThreadId,
-  type ProviderApprovalDecision,
-} from "@t3tools/contracts";
-import { Link, linkOptions, useNavigate } from "@tanstack/react-router";
+import { RuntimeRequestId, type ProviderApprovalDecision } from "@t3tools/contracts";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
@@ -21,7 +16,6 @@ import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../../../state/use-orchestration-command";
-import { buildThreadRouteParams } from "../../../../threadRoutes";
 import { MatterContentUnavailableGlyph } from "../../../matter/nativeMac/MatterContentUnavailableGlyph";
 import { Alert, AlertAction, AlertDescription } from "../../../ui/alert";
 import { Button } from "../../../ui/button";
@@ -34,28 +28,11 @@ import { LiveCard } from "../cards/MatterBotCard";
 import { matterBotLink, useMatterBotRoster } from "../matterBotHosts";
 import { useBotsState } from "../../botsStore";
 import { type BotInboxItem, type BotInboxModel, useBotInbox } from "./botInbox";
+import { botInboxChatLink, botInboxItemTitle } from "./botInboxMeta";
 import { retryBotInbox, snoozeBotInboxItem } from "./botInboxStore";
 import { compactAge } from "@t3tools/client-runtime/matter/timeline-feed";
 
 type Gt = ReturnType<typeof useGT>;
-
-/** Where Open in chat goes: Main or a topic on the bot's page, any other chat on its own. */
-export function botInboxChatLink(item: Pick<BotInboxItem, "bot" | "botId" | "threadId">) {
-  if (item.threadId === matterBotMainThreadId(item.botId)) return matterBotLink(item.bot);
-  if (item.threadId.startsWith("matter-topic-"))
-    return linkOptions({
-      to: "/bots/matter/$botId",
-      params: { botId: item.bot.remoteBotId },
-      search: { environmentId: item.bot.environmentId, topic: item.threadId },
-    });
-  return linkOptions({
-    to: "/$environmentId/$threadId",
-    params: buildThreadRouteParams({
-      environmentId: item.bot.environmentId,
-      threadId: ThreadId.make(item.threadId),
-    }),
-  });
-}
 
 /** Snooze presets: an hour, tomorrow morning, next Monday morning (local time). */
 function snoozeUntil(preset: "hour" | "tomorrow" | "week", nowMs: number): string {
@@ -64,35 +41,6 @@ function snoozeUntil(preset: "hour" | "tomorrow" | "week", nowMs: number): strin
   at.setHours(9, 0, 0, 0);
   at.setDate(at.getDate() + (preset === "tomorrow" ? 1 : (8 - at.getDay()) % 7 || 7));
   return at.toISOString();
-}
-
-function approvalTitle(kind: string, appName: string | undefined, gt: Gt): string {
-  if (appName) return appName;
-  switch (kind) {
-    case "command":
-      return gt`Run a command`;
-    case "file-change":
-      return gt`Edit files`;
-    case "file-read":
-      return gt`Read files`;
-    case "mcp":
-      return gt`Use a tool`;
-    default:
-      return gt`Use a tool`;
-  }
-}
-
-export function botInboxItemTitle(item: BotInboxItem, gt: Gt): string {
-  switch (item.kind) {
-    case "card":
-      return item.card.title?.trim() || kindLabel(item.card.kind, gt);
-    case "approval":
-      return approvalTitle(item.approval.requestKind, item.approval.appName, gt);
-    case "question":
-      return item.input.questions[0]?.question ?? gt`A question`;
-    case "signin":
-      return gt`Sign in to ${{ site: item.site }}`;
-  }
 }
 
 function itemKind(item: BotInboxItem, gt: Gt): string {

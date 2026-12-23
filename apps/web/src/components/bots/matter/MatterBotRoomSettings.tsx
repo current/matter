@@ -17,7 +17,9 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+
+import { useOpenAfterMount } from "../../../lib/matterOnDemand";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
@@ -50,6 +52,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { bumpMatterBotRooms, matterBotRoomsApi } from "./matterBotRoomsApi";
+import { closeMatterNewRoom, useMatterNewRoomHost } from "./matterNewRoomStore";
 import {
   isMatterBotConflict,
   matterBotErrorMessage,
@@ -57,44 +60,20 @@ import {
   useMatterBotsQuery,
 } from "./matterBotsApi";
 
-let open: EnvironmentId | null = null;
-const listeners = new Set<() => void>();
-function setNewRoomOpen(next: EnvironmentId | null) {
-  open = next;
-  for (const listener of listeners) listener();
-}
-/** Opens the New room sheet from anywhere (palette, Crew). */
-export function openMatterNewRoom(host: EnvironmentId) {
-  setNewRoomOpen(host);
-}
-function useNewRoomOpen() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => open,
-    () => null,
-  );
-}
-
-/** Mounted once in the chat layout beside the New bot sheet. */
+/** Mounted once in the chat layout beside the New bot sheet, the first time it opens. */
 export function MatterNewRoomHost() {
-  const initialHost = useNewRoomOpen();
+  const initialHost = useMatterNewRoomHost();
+  const open = useOpenAfterMount(initialHost !== null);
   return (
     <Dialog
-      open={initialHost !== null}
+      open={open}
       onOpenChange={(next) => {
-        if (!next) setNewRoomOpen(null);
+        if (!next) closeMatterNewRoom();
       }}
     >
       <DialogPopup className="max-w-md" data-matter-new-room="">
         {initialHost ? (
-          <NewRoomForm
-            key={initialHost}
-            initialHost={initialHost}
-            onDone={() => setNewRoomOpen(null)}
-          />
+          <NewRoomForm key={initialHost} initialHost={initialHost} onDone={closeMatterNewRoom} />
         ) : null}
       </DialogPopup>
     </Dialog>

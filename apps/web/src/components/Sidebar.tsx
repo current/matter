@@ -1019,7 +1019,10 @@ function readRouteThreadKey(router: AnyRouter): string | null {
 
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const matterBody = useMatterSidebarBody();
-  if (matterBody) return <MatterCustomSidebarHost routeReveal={routeReveal} />;
+  // The mode check lets the build drop upstream's body, which only tests reach.
+  if (import.meta.env.MODE !== "test" || matterBody) {
+    return <MatterCustomSidebarHost routeReveal={routeReveal} />;
+  }
   return <ClassicSidebar routeReveal={routeReveal} />;
 }
 

@@ -14,7 +14,7 @@ import { readPrimaryEnvironmentId, usePrimaryEnvironmentId } from "../../state/e
 import { readEnvironmentScope } from "../../state/session";
 import { environmentThreadDetails } from "../../state/threads";
 import type { ChatFileAttachment } from "../../types";
-import { ArtifactOwnerContext } from "../bots/matter/MatterArtifactRoutine";
+import { ArtifactOwnerContext } from "../bots/matter/artifactOwnerContext";
 import { botDayHost, currentBotDayHost } from "../bots/matter/useBotDayHosts";
 import { PdfDraftContext, type ReadPdfDraft } from "../files/pdfPageDraft";
 import { matchesPdfChat, pdfAttachmentMessage } from "./ThreadTimelinePdf.logic";

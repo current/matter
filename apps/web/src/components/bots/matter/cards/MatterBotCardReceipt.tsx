@@ -9,8 +9,8 @@ import { use } from "react";
 
 import { formatShortTimestamp } from "../../../../timestampFormat";
 import { TimelineRowCtx, type TimelineRow } from "../../../chat/timelineRowContext";
-import { useBotCardHost } from "./MatterBotCard";
 import { useBotCard } from "./useBotCard";
+import { useBotCardHost } from "./useBotCardHost";
 
 type Gt = ReturnType<typeof useGT>;
 

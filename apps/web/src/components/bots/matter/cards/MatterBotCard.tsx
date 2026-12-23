@@ -1,5 +1,5 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
-import { ChatCard, ChatCardHeader } from "../rakazo/ChatCard";
+import { ChatCard } from "../rakazo/ChatCard";
 import { ChatCardStatus } from "../rakazo/ChatCardStatus";
 import { SuccessPop } from "../rakazo/primitives";
 import { AppLogo } from "../rakazo/ConnectionCard";
@@ -11,18 +11,14 @@ import {
   type EnvironmentId,
   type MatterBotCard as Card,
   type MatterBotCardActionName,
-  type MatterBotCardRef,
-  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronRightIcon, ClockIcon, XIcon } from "lucide-react";
-import { use, useState } from "react";
+import { useState } from "react";
 
-import { useMatterApiConfig, type MatterApiConfig } from "../../../../addons/matterApi";
+import type { MatterApiConfig } from "../../../../addons/matterApi";
 import { endWithoutAnimation, useMatterPresence } from "../../../../lib/matterPresence";
 import { observeResize } from "../../../../lib/observeResize";
-import { useQuietThreadShell } from "../../../../state/entities";
-import { TimelineRowCtx } from "../../../chat/timelineRowContext";
 import { MatterLiveText } from "../../../matter/MatterLiveText";
 import { cardStatus, KIND_GLYPH, kindLabel, type BotCardViewProps } from "./botCardParts";
 import { ChecklistCard } from "./ChecklistCard";
@@ -39,7 +35,6 @@ import { FormCard } from "./FormCard";
 import { GameCard } from "./GameCard";
 import { ImagesCard } from "./ImagesCard";
 import { LinkCard } from "./LinkCard";
-import { matterBotCardOfItem, matterBotIdOfChat } from "./matterBotCardEntry";
 import { LearnedCard, MemoryCard } from "./MemoryLinesCard";
 import { MessageDraftCard } from "./MessageDraftCard";
 import { MetricsCard } from "./MetricsCard";
@@ -53,63 +48,7 @@ import { ShipmentCard } from "./ShipmentCard";
 import { TableCard } from "./TableCard";
 import { TimeSlotsCard } from "./TimeSlotsCard";
 import { WeatherCard } from "./WeatherCard";
-import { actOnBotCard, useBotCard, type BotCardAction } from "./useBotCard";
-
-/** The bot and host a card in this chat belongs to. */
-export function useBotCardHost() {
-  const ctx = use(TimelineRowCtx);
-  const shell = useQuietThreadShell(ctx.threadRef);
-  const environmentId = ctx.threadRef?.environmentId ?? ctx.activeThreadEnvironmentId;
-  const config = useMatterApiConfig(environmentId);
-  return {
-    config,
-    environmentId,
-    botId: matterBotIdOfChat(ctx.threadRef, shell?.lineage.rootThreadId),
-    canOperate: ctx.canOperateThread,
-  };
-}
-
-/** A card tool's row in the timeline, drawn as its card. */
-export function MatterBotCardRow({ item }: { readonly item: OrchestrationV2TurnItem }) {
-  const ref = matterBotCardOfItem(item);
-  return ref ? <MatterBotCard cardRef={ref} /> : null;
-}
-
-function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
-  const gt = useGT();
-  const host = useBotCardHost();
-  const { card, load } = useBotCard(host.config, host.botId, cardRef.cardId);
-  if (card && host.config && host.botId)
-    return (
-      <LiveCard
-        card={card}
-        config={host.config}
-        botId={host.botId}
-        environmentId={host.environmentId}
-        canOperate={host.canOperate}
-      />
-    );
-  if (load === "missing") return null;
-  const Glyph = KIND_GLYPH[cardRef.kind];
-  const note =
-    load === "error" || !host.config || !host.botId ? gt`Couldn't load this card.` : null;
-  return (
-    <ChatCard
-      role="region"
-      data-matter-bot-card=""
-      data-kind={cardRef.kind}
-      data-load={load}
-      aria-label={kindLabel(cardRef.kind, gt)}
-      aria-busy={note === null || undefined}
-    >
-      <ChatCardHeader
-        icon={<Glyph className="size-4" aria-hidden />}
-        label={kindLabel(cardRef.kind, gt)}
-      />
-      {note ? <p data-mbc-note="">{note}</p> : <div data-mbc-skeleton="" aria-hidden />}
-    </ChatCard>
-  );
-}
+import { actOnBotCard, type BotCardAction } from "./useBotCard";
 
 function bindStatusTrackWidth(track: HTMLSpanElement | null) {
   const content = track?.firstElementChild;

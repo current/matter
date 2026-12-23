@@ -734,6 +734,7 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     // Wait for Crew faces to populate in both open sidebar and collapsed rail (5 faces at 800px height).
     await vi.waitFor(() => {
       expect(rail.querySelectorAll<HTMLElement>(".mcb-face").length).toBe(5);
+      expect(rail.querySelectorAll(".mcb-ring").length).toBe(5);
     });
     const railFaces = Array.from(rail.querySelectorAll<HTMLElement>(".mcb-face"));
     const botIds = railFaces.map((face) => face.dataset.matterMorphId!);

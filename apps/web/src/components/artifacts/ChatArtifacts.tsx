@@ -33,7 +33,7 @@ import { Toggle } from "../ui/toggle";
 import { ChatArtifactShare } from "./ChatArtifactShare";
 import {
   chatArtifactCardsByRun,
-  extractArtifactExcerpt,
+  readArtifactExcerpt,
   type ChatArtifactTurnItemRow,
 } from "./chatArtifactTurns";
 import { chatArtifactsApi, type ChatArtifactsApi } from "./chatArtifactsApi";
@@ -71,12 +71,11 @@ function Card({
   open: () => void;
 }) {
   const gt = useGT();
-  const detail = useMatterBotsQuery(JSON.stringify([item.id, item.version]), (signal) =>
-    workspace.api.read(item.id, signal, item.version),
-  );
-  const excerpt = detail.data
-    ? extractArtifactExcerpt(detail.data.content, item.kind, item.title, 160)
-    : "";
+  const detail = useMatterBotsQuery(JSON.stringify([item.id, item.version]), async (signal) => {
+    const { content } = await workspace.api.read(item.id, signal, item.version);
+    return { excerpt: await readArtifactExcerpt(content, item) };
+  });
+  const excerpt = detail.data?.excerpt ?? "";
   const Icon = KIND_ICONS[item.kind];
   return (
     <div className="flex min-w-0 max-w-xl items-center gap-1 rounded-xl border bg-card pe-2 text-card-foreground shadow-xs">

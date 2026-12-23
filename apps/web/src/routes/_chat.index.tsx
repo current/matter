@@ -7,9 +7,10 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
+import { ChatView } from "../components/chatViewSlot";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { Button } from "../components/ui/button";
-import { HostedEmptyState } from "../components/HostedEmptyState";
+import { onDemand } from "../lib/matterOnDemand";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { MatterContentUnavailableGlyph } from "../components/matter/nativeMac/MatterContentUnavailableGlyph";
 import { SidebarInset } from "../components/ui/sidebar";
@@ -29,6 +30,11 @@ import {
   usePrimaryEnvironment,
 } from "../state/environments";
 import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../state/shell";
+
+const HostedEmptyState = onDemand(
+  () => import("../components/HostedEmptyState").then((module) => module.HostedEmptyState),
+  { required: true },
+);
 
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
@@ -76,6 +82,11 @@ function IndexDraftLanding() {
     connectedEnvironmentIds: connected,
     primary,
   });
+  const opensDraft = homeProject !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts loading the chat code as soon as home is known to open one
+  useEffect(() => {
+    if (opensDraft) void ChatView.preload();
+  }, [opensDraft]);
   const mostRecentProject = waitingForPrimary && !timedOut ? null : homeProject;
   const attempt = startState.retryRequest;
 

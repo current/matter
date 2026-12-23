@@ -23,7 +23,7 @@ import {
   useMatterBotRoomsRevision,
   usePolled,
 } from "../../bots/matter/matterBotRoomsApi";
-import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
 import { compactAge } from "./matterFinalSidebar.logic";

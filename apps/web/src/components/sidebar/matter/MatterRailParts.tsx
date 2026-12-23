@@ -34,7 +34,8 @@ import { type NativeCrewBot, useMatterBotRoster } from "../../bots/matter/matter
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
 import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
-import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { preloadMatterNewBot } from "../../bots/matter/matterNewBotStore";
+import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
 import { ClaudeAI } from "../../Icons";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
@@ -356,7 +357,7 @@ function CrewHeaderMenus({
   return (
     <span className="mfs-crew-acts">
       {addsBots || cloud ? (
-        <MenuPrimitive.Root>
+        <MenuPrimitive.Root onOpenChange={(open) => open && openNewBot && preloadMatterNewBot()}>
           <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`New bot or room`}>
             <PlusIcon aria-hidden />
           </MenuPrimitive.Trigger>

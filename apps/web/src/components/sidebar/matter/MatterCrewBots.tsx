@@ -1,10 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mcb-*`, `msr-*` and `mts-*` classes come from the fork stylesheets matterCrewSidebar.css, matter/sidebar-rail.css and matter/timeline-sidebar.css, which load outside Tailwind. */
 import { useAtomValue } from "@effect/atom-react";
-import {
-  MATTER_BOT_AVATAR_VIEWBOX,
-  MATTER_BOT_AVATAR_VIEWBOX_SIZE,
-  matterBotAvatarShapePath,
-} from "@t3tools/client-runtime/matter/bot-avatar";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import {
   MATTER_ROOM_THREAD_PREFIX,
@@ -16,12 +11,13 @@ import {
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { botRestingLine } from "@t3tools/client-runtime/matter/bot-resting-line";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { useId, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { matterApiConfigFor } from "../../../addons/matterApi";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { useStableCallback } from "../../../hooks/useStableCallback";
+import { onDemand } from "../../../lib/matterOnDemand";
 import {
   attachPresenceMotion,
   useMatterPresence,
@@ -54,6 +50,10 @@ import { MatterTip } from "./MatterSidebarParts";
 import { BotInboxGlyph, PinGlyph, SpinnerGlyph, StarGlyph } from "./MatterTimelineIcons";
 
 import "./matterCrewSidebar.css";
+
+const FaceRing = onDemand(() =>
+  import("./MatterCrewFaceRing").then((module) => module.MatterCrewFaceRing),
+);
 
 export type CrewRow = ReturnType<typeof crewRows<BotIdentity | NativeCrewBot>>["rows"][number];
 
@@ -209,12 +209,12 @@ export function useBotDigests(): (row: CrewRow) => BotDigest {
       : NO_DIGEST;
 }
 
-type FaceRing = "needs" | "working" | "error";
+type FaceRingTone = "needs" | "working" | "error";
 
 function faceState(row: CrewRow, digest: BotDigest) {
   const offline = "disconnected" in row.bot && row.bot.disconnected === true;
   // A paused bot can still wait on you (line two says so); otherwise it does nothing to ring.
-  const ring: FaceRing | null = offline
+  const ring: FaceRingTone | null = offline
     ? null
     : row.needsYou
       ? "needs"
@@ -227,48 +227,6 @@ function faceState(row: CrewRow, digest: BotDigest) {
             : null;
   const unread = !row.needsYou && (digest.unread || row.bot.unreadCount > 0);
   return { offline, ring, unread, muted: offline || row.paused };
-}
-
-/** A Matter mascot's outline, so the rail's ring follows the face rather than its box. */
-function faceShapePath(bot: BotIdentity): string | null {
-  const avatar = bot.metadata["avatar"];
-  if (typeof avatar !== "object" || avatar === null || !("kind" in avatar)) return null;
-  if (avatar.kind !== "mascot" || !("shape" in avatar) || typeof avatar.shape !== "number")
-    return null;
-  return matterBotAvatarShapePath(avatar.shape);
-}
-
-/** Box-filling avatars (images, initials, Grok's character) are discs in the mascots' view box. */
-const DISC_PATH = (() => {
-  const half = MATTER_BOT_AVATAR_VIEWBOX_SIZE / 2;
-  const centre = half - 15;
-  return `M${centre - half} ${centre}a${half} ${half} 0 1 0 ${half * 2} 0a${half} ${half} 0 1 0 ${-half * 2} 0Z`;
-})();
-
-/**
- * The rail's state ring: the face's own outline, grown by a 1.5px gap and drawn 2px wide. The
- * stroke straddles the outline, so the mask takes back the face and the gap.
- */
-function FaceRing({ bot, size }: { bot: BotIdentity; size: number }) {
-  const id = useId();
-  const path = faceShapePath(bot) ?? DISC_PATH;
-  const unit = MATTER_BOT_AVATAR_VIEWBOX_SIZE / size;
-  return (
-    <svg className="mcb-ring" viewBox={MATTER_BOT_AVATAR_VIEWBOX} aria-hidden>
-      <mask id={id} maskUnits="userSpaceOnUse" x="-80" y="-80" width="420" height="420">
-        <rect className="mcb-ring-keep" x="-80" y="-80" width="420" height="420" />
-        <path className="mcb-ring-drop" d={path} strokeWidth={3 * unit} />
-      </mask>
-      <path
-        d={path}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={7 * unit}
-        strokeLinejoin="round"
-        mask={`url(#${CSS.escape(id)})`}
-      />
-    </svg>
-  );
 }
 
 /**
@@ -293,6 +251,8 @@ function CrewFace({
   morphId?: string | undefined;
 }) {
   const { ring, unread, muted } = faceState(row, digest);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a row's face loads the rail's ring too, so closing the sidebar finds it
+  useEffect(() => void FaceRing.preload(), []);
   const mark = !rail
     ? row.primary
       ? "star"

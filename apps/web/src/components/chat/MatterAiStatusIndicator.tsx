@@ -53,7 +53,7 @@ import {
   liveBotActivityFromRows,
   workEntryHost,
 } from "../bots/matter/chat/botChatRows";
-import { BotTypingRow } from "../bots/matter/chat/BotTypingRow";
+import { BotTypingRowSlot } from "../bots/matter/chat/botTypingRowSlot";
 
 const AIS = {
   root: "matter-ais",
@@ -174,7 +174,7 @@ export function MatterWorkingTimelineRow({
   const { backgroundWorktreeSetup, waitingForAccount } = use(TimelineRowActivityCtx);
   const phrase = use(LivePhraseCtx);
   const { thinkingRowOwnsStatus } = use(MatterThinkingCoordinationCtx);
-  if (use(MatterBotChatPresentationCtx)) return <BotTypingRow row={row} />;
+  if (use(MatterBotChatPresentationCtx)) return <BotTypingRowSlot row={row} />;
   // Upstream's row keeps the background setup chip, and stays a calm elapsed timer when a lower
   // thinking row (e.g. below a reply or steer) already owns the live RareUI status.
   if (
