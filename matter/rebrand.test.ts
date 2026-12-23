@@ -680,7 +680,8 @@ describe("matter/rebrand desktop copy", () => {
       for (const [hide, archive] of [
         ["Hide", "Archive"],
         ["Hidden", "Archived"],
-        ["Hidden threads", "Archived threads"],
+        // Web has no "Settled threads" message, so nothing there reads "Archived threads".
+        ...(app === "mobile" ? ([["Hidden threads", "Archived threads"]] as const) : []),
       ] as const) {
         expect(shown(hide), `${name}: ${hide}`).toBeTypeOf("string");
         expect(shown(archive), `${name}: ${archive}`).toBeTypeOf("string");
