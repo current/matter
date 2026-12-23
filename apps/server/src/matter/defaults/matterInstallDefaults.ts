@@ -42,6 +42,11 @@ const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [
     path: ["mattrDelegationAllowPayPerUse"],
     legacy: true,
   },
+  {
+    id: "promptSuggestionsEnabled",
+    path: ["promptSuggestionsEnabled"],
+    legacy: true,
+  },
 ];
 
 const NEW_INSTALL_IDS: ReadonlyArray<string> = KEPT_SETTINGS.map(({ id }) => id);
