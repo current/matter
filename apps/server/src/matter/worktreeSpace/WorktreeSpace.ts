@@ -160,7 +160,13 @@ const make = Effect.gen(function* () {
       });
   });
 
-  const localWork = Effect.fnUntraced(function* (worktreePath: string, repositoryPath: string) {
+  const headOf = (repositoryPath: string) =>
+    git.resolveCommit({ cwd: repositoryPath, revision: "HEAD" }).pipe(Effect.option);
+
+  const localWork = Effect.fnUntraced(function* (
+    worktreePath: string,
+    readProjectHead: ReturnType<typeof headOf>,
+  ) {
     const status = yield* git.execute({
       operation: "WorktreeSpace.status",
       cwd: worktreePath,
@@ -177,9 +183,7 @@ const make = Effect.gen(function* () {
       appendTruncationMarker: true,
       raisesOomScore: true,
     });
-    const projectHead = yield* git
-      .resolveCommit({ cwd: repositoryPath, revision: "HEAD" })
-      .pipe(Effect.option);
+    const projectHead = yield* readProjectHead;
     const unpushed = yield* git.execute({
       operation: "WorktreeSpace.unpushed",
       cwd: worktreePath,
@@ -267,6 +271,7 @@ const make = Effect.gen(function* () {
     for (const [index, project] of projects.entries()) {
       const repositoryPath = projectRoots[index]!;
       const linked = yield* linkedWorktrees(repositoryPath).pipe(Effect.orElseSucceed(() => []));
+      let projectHead: Effect.Success<ReturnType<typeof headOf>> | undefined;
       for (const candidate of linked) {
         const worktreePath = yield* realPath(candidate.path);
         if (found.has(worktreePath) || !(yield* fs.exists(worktreePath))) continue;
@@ -292,8 +297,9 @@ const make = Effect.gen(function* () {
           known.bytes !== null &&
           known.lastUsedAt === lastUsedAt &&
           now - Date.parse(known.sizedAt) < KEEP_SIZE_MS;
+        const head = (projectHead ??= yield* headOf(repositoryPath));
         const result = yield* Effect.gen(function* () {
-          const work = yield* localWork(worktreePath, repositoryPath);
+          const work = yield* localWork(worktreePath, Effect.succeed(head));
           const bytes = keepsSize
             ? known.bytes
             : (yield* cleanup.measureWorktree(worktreePath)).bytes;
@@ -430,7 +436,7 @@ const make = Effect.gen(function* () {
           )
             return yield* refuse("holds_more");
           // Last, since the walk above takes time and this is what the person agreed to lose.
-          const work = yield* localWork(worktreePath, repositoryPath);
+          const work = yield* localWork(worktreePath, headOf(repositoryPath));
           if (
             work.uncommittedFiles > request.uncommittedFiles ||
             work.unpushedCommits > request.unpushedCommits

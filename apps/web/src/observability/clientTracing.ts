@@ -18,6 +18,7 @@ import { isElectron } from "../env";
 import { APP_VERSION } from "~/branding";
 
 const DEFAULT_EXPORT_INTERVAL_MS = 1_000;
+const GATHER_MS = 4_000;
 interface NavigatorUserAgentData {
   readonly platform: string;
   readonly mobile: boolean;
@@ -113,6 +114,7 @@ async function applyClientTracingConfig(): Promise<void> {
         makeBrowserTraceExporter({
           url: otlpTracesUrl,
           exportIntervalMs,
+          gatherMs: GATHER_MS,
           subscribe: (update) =>
             appAtomRegistry.subscribe(browserTraceUploadAtom, update, { immediate: true }),
           subscribePageHidden: (update) => {
@@ -125,7 +127,8 @@ async function applyClientTracingConfig(): Promise<void> {
               window.removeEventListener("pageshow", show);
             };
           },
-          storage: window.sessionStorage,
+          // Session storage goes with a closed window, and the spans still waiting with it.
+          storage: window.localStorage,
           resource: CLIENT_TRACING_RESOURCE,
         }),
       ),

@@ -82,6 +82,7 @@ export function observeSelectionActions({
   getActionElement,
   restoreAfterScroll = false,
   immediateMultiClick = false,
+  documentSelection = false,
   onSelection,
   onDismiss,
 }: {
@@ -93,6 +94,11 @@ export function observeSelectionActions({
    * interval. The action must then sit clear of the spot where a following click lands.
    */
   immediateMultiClick?: boolean;
+  /**
+   * The actions are for the document's own selection, so a caret selects nothing. Every key typed
+   * in a composer moves the caret; once one has been looked at, the next needs no look.
+   */
+  documentSelection?: boolean;
   /** `release` is where a single-click mouse or pen drag let go; null for every other selection. */
   onSelection: (release: SelectionPoint | null) => void;
   onDismiss: (reason: "interaction" | "cancel") => void;
@@ -108,7 +114,9 @@ export function observeSelectionActions({
   let timer: number | null = null;
   let frame: number | null = null;
   let touch = false;
+  let sawCaret = false;
 
+  const isCaret = () => documentSelection && (document.getSelection()?.isCollapsed ?? true);
   const isActionTarget = (target: EventTarget | null) =>
     target !== null && (getActionElement?.()?.contains(target as Node) ?? false);
 
@@ -139,6 +147,7 @@ export function observeSelectionActions({
       timer = null;
       frame = view.requestAnimationFrame(() => {
         frame = null;
+        sawCaret = isCaret();
         onSelection(point);
       });
     }, delay);
@@ -247,7 +256,7 @@ export function observeSelectionActions({
       if (isActionTarget(document.activeElement)) return;
       if (pointerDown || gestureActive) {
         onDismiss("cancel");
-      } else if (!dismissed && timer === null && frame === null) {
+      } else if (!dismissed && timer === null && frame === null && !(sawCaret && isCaret())) {
         schedule(0);
       }
     },
