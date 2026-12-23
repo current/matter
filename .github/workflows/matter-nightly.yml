@@ -344,13 +344,37 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             release/*.zip release/*.dmg release/*.blockmap release/*-mac.yml
 
+      # Without the secret (a token that can push to current/homebrew-tap) this does nothing.
+      - name: Update the Homebrew cask
+        if: steps.merge.outputs.conflict != 'true'
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$HOMEBREW_TAP_TOKEN" ]]; then
+            echo "HOMEBREW_TAP_TOKEN is not set; leaving the cask alone."
+            exit 0
+          fi
+          tap="$RUNNER_TEMP/homebrew-tap"
+          git clone --depth 1 https://github.com/current/homebrew-tap.git "$tap"
+          matter/update-cask.sh "$VERSION" "$tap"
+          git -C "$tap" diff --quiet && exit 0
+          git -C "$tap" -c user.name=matter-bot -c user.email=matter-bot@users.noreply.github.com \
+            commit -am "matter ${VERSION}"
+          GH_TOKEN="$HOMEBREW_TAP_TOKEN" git -C "$tap" \
+            -c credential.helper= -c credential.helper='!gh auth git-credential' push origin HEAD:main
+
       - name: Prune old releases and close resolved failure issues
         if: steps.merge.outputs.conflict != 'true'
         env:
           MAIN_SHA: ${{ steps.merge.outputs.main_sha }}
         run: |
+          # The cask may still point at an old release, whose zip brew must be able to download.
+          cask_version=$(curl -fsSL https://raw.githubusercontent.com/current/homebrew-tap/main/Casks/matter.rb |
+            sed -nE 's/^  version "(.*)"/\1/p' || true)
           gh release list --limit 100 --json tagName --jq '.[15:][].tagName' |
           while read -r tag; do
+            [[ "$tag" == "v${cask_version}" ]] && continue
             gh release delete "$tag" --yes --cleanup-tag || true
           done
           for title in "Matter: nightly build failed" "Matter: merge conflict"; do

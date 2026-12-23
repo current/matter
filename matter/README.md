@@ -9,7 +9,8 @@ Matter is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code) that
 1. merges the newest upstream nightly tag into `main` (in CI only, nothing is pushed back);
 2. builds the macOS arm64 app;
 3. re-signs the app with the fork's self-signed certificate (`matter/sign-mac-release.mjs`);
-4. publishes a prerelease with upstream's release notes. The app's update button reads these prereleases.
+4. publishes a prerelease with upstream's release notes. The app's update button reads these prereleases;
+5. points the Homebrew cask in `current/homebrew-tap` at the new release (`matter/update-cask.sh`), if the `HOMEBREW_TAP_TOKEN` secret exists: a fine-grained token with contents write on that repository only.
 
 Matter versions are upstream's version with two extra digits on the run number. For example, upstream `0.1.12-nightly.20261124.5209` becomes `...520901`, and the next rebuild of the same upstream nightly becomes `...520902`.
 

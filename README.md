@@ -165,9 +165,23 @@ analytics, relay tracing and mobile crash reporting are hard-disabled on every s
 
 ## install
 
+### homebrew
+
+```bash
+brew install --cask current/tap/matter
+```
+
+needs an apple silicon mac on macOS 13 or later. the app updates itself.
+
+Matter is signed with its own certificate and not notarized by apple. the [cask](https://github.com/current/homebrew-tap/blob/main/Casks/matter.rb) removes the quarantine flag after installing, so macOS opens it without a warning.
+
 ### download
 
-signed macOS arm64 builds are on [releases](https://github.com/current/matter/releases). the app updates itself.
+or take the dmg from [releases](https://github.com/current/matter/releases) and drag Matter to applications. macOS blocks the first launch until you clear the flag yourself:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Matter.app
+```
 
 ### build from source
 
