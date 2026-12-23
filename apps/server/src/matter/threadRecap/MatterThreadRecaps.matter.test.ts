@@ -1,7 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  type ClaudeCloudTranscriptResponse,
   MessageId,
   ProviderInstanceId,
   ThreadId,
@@ -14,7 +13,6 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 
-import * as ClaudeCloudSessionsApi from "../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as MatterPredictionRunner from "../composerPredictions/MatterPredictionRunner.ts";
@@ -50,27 +48,12 @@ interface Harness {
   items: Array<OrchestrationV2TurnItem>;
   calls: number;
   gate: Deferred.Deferred<void> | null;
-  routedFor?: ProviderInstanceId | null;
 }
-
-const cloudInstance = ProviderInstanceId.make("claude-cloud-account");
 
 const layerFor = (harness: Harness) =>
   MatterThreadRecaps.layerService.pipe(
     Layer.provide(
       Layer.mergeAll(
-        Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
-          getTranscript: ({ sessionId }) =>
-            sessionId === "cse_recap"
-              ? Effect.sync(
-                  () =>
-                    ({
-                      session: { instanceId: cloudInstance },
-                      turnItems: harness.items,
-                    }) as unknown as ClaudeCloudTranscriptResponse,
-                )
-              : Effect.die("unknown session"),
-        }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           findThread: () =>
             Effect.succeed({
@@ -81,11 +64,8 @@ const layerFor = (harness: Harness) =>
           getTurnStartHistory: () => Effect.sync(() => harness.items),
         }),
         Layer.succeed(MatterPredictionRunner.MatterPredictionRunner, {
-          routes: ({ threadInstanceId }) =>
-            Effect.sync(() => {
-              harness.routedFor = threadInstanceId;
-              return [{ kind: "claude", instanceId, model: "claude-sonnet-5-5" }] as const;
-            }),
+          routes: () =>
+            Effect.succeed([{ kind: "claude", instanceId, model: "claude-sonnet-5-5" }] as const),
           run: () =>
             Effect.gen(function* () {
               harness.calls += 1;
@@ -146,21 +126,6 @@ describe("MatterThreadRecaps", () => {
         const [left, right] = [yield* Fiber.join(first), yield* Fiber.join(second)];
         assert.strictEqual(shared.calls, 1);
         assert.deepStrictEqual(left, right);
-      }),
-    );
-  });
-
-  const cloud = makeHarness();
-  it.layer(layerFor(cloud))((it) => {
-    it.effect("recaps a cloud chat from its session's transcript, on the session's account", () =>
-      Effect.gen(function* () {
-        const recaps = yield* MatterThreadRecaps.MatterThreadRecaps;
-        const cloudThread = ThreadId.make("claude-cloud:cse_recap");
-        const made = yield* recaps.generate(cloudThread);
-        assert.strictEqual(made.recap?.threadId, cloudThread);
-        assert.strictEqual(cloud.routedFor, cloudInstance);
-        yield* recaps.generate(cloudThread);
-        assert.strictEqual(cloud.calls, 1);
       }),
     );
   });

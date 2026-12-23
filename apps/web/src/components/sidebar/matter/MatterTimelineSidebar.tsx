@@ -1,7 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
   type ServerProvider,
@@ -91,10 +91,6 @@ import {
   type MatterTimelineSection,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { MatterPullRequestState, MatterThreadItem } from "./matterSidebar.logic";
-import {
-  MatterTimelineCloudRunRow,
-  onTimelineSubRowAnimationEnd,
-} from "./MatterCloudRunRows.matter";
 import { MatterTip } from "./MatterSidebarParts";
 import {
   useMatterHiddenUsageMeters,
@@ -162,7 +158,7 @@ import {
 } from "./matterThreadNavigation.logic";
 import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { useTimelineFolds } from "./matterTimelineFolds";
-import { attachSidebarRowMotion } from "./matterSidebarMotion";
+import { attachSidebarRowMotion, onTimelineSubRowAnimationEnd } from "./matterSidebarMotion";
 import { useMatterThreadAdvance } from "./useMatterThreadAdvance";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
@@ -183,7 +179,6 @@ import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesig
 const ALL_ACTIVITY = "__all__";
 const NO_ROWS: ReadonlyArray<MatterThreadItem> = [];
 const METER_LIMIT = 5;
-const NO_CLOUD_RUNS: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>> = new Map();
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
   "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, a.mcb-head-link, button.mcb-head-fold";
@@ -377,8 +372,6 @@ interface TimelineRowContext {
   readonly subagents: ReadonlyMap<string, ReadonlyArray<MatterChildItem>>;
   /** Running subagents per thread, counted on its row while they aren't nested under it. */
   readonly subagentCounts: ReadonlyMap<string, number>;
-  /** Cloud runs nest like active subagents, behind the same Show active subagents switch. */
-  readonly cloudRuns: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>>;
   readonly needsChildParents: ReadonlySet<string>;
   /** The row to highlight when the open thread is a subagent the list doesn't show. */
   readonly hiddenActiveParent: string | null;
@@ -581,7 +574,13 @@ function TimelineRow({
               ? "unread"
               : null;
   const liveStep = useMatterLiveActivity(
-    !leaving && density === "full" && state.tone === "running" && quietFor === null && !preparing
+    // A cloud session nobody has opened has no thread to read a step from.
+    !leaving &&
+      !cloud &&
+      density === "full" &&
+      state.tone === "running" &&
+      quietFor === null &&
+      !preparing
       ? item.ref
       : null,
     item.title,
@@ -680,7 +679,7 @@ function TimelineRow({
         </span>
         <MatterRowTitle model={model} item={item} className="mts-t" />
         {!cloud && !launching ? <SidebarThreadHostPressureIcon {...item.ref} /> : null}
-        {cloud ? (
+        {cloud || item.driver === CLAUDE_CLOUD_DRIVER_KIND ? (
           <CloudMachineIcon className="mts-goal" role="img" aria-label={gt`Claude Cloud`} />
         ) : null}
         {item.interactionMode === "goal" ? (
@@ -812,9 +811,12 @@ function TimelineSubagent({
           : gt`Done`;
   const remote = item.ref.environmentId !== parentEnvironmentId;
   const host = useEnvironment(remote ? item.ref.environmentId : null);
-  const runningOn = remote
-    ? gt`Running on ${{ label: host?.label ?? item.ref.environmentId }}`
-    : null;
+  const inCloud = item.driver === CLAUDE_CLOUD_DRIVER_KIND;
+  const runningOn = inCloud
+    ? gt`Running on ${{ label: gt`Claude Cloud` }}`
+    : remote
+      ? gt`Running on ${{ label: host?.label ?? item.ref.environmentId }}`
+      : null;
   const shortTitle = shortenSubagentTitle(item.title);
   return (
     <li
@@ -844,7 +846,7 @@ function TimelineSubagent({
     >
       <SharedTooltipTrigger
         label={runningOn ? `${item.title} · ${runningOn}` : item.title}
-        disabled={!remote && shortTitle === item.title}
+        disabled={runningOn === null && shortTitle === item.title}
         side="right"
         render={
           <button
@@ -865,10 +867,10 @@ function TimelineSubagent({
           .join(", ")}
       </span>
       <SubagentConnectorGlyph className="mts-conn" />
-      {remote && (
+      {runningOn !== null && (
         <EnvironmentMachineIcon
           aria-hidden
-          kind={resolveEnvironmentMachineKind(host?.serverConfig ?? null)}
+          kind={inCloud ? "cloud" : resolveEnvironmentMachineKind(host?.serverConfig ?? null)}
           className={`pointer-events-none size-3 shrink-0 ${active ? "text-(--mts-secondary)" : "text-(--mts-muted)"}`}
         />
       )}
@@ -914,7 +916,6 @@ function TimelineSubagents({
 }) {
   const gt = useGT();
   const active = context.subagents.get(parent.key) ?? [];
-  const cloudRuns = context.cloudRuns.get(parent.key) ?? [];
   const openFinished =
     context.openFinishedChild?.ancestorKey === parent.key ? context.openFinishedChild : null;
   const expanded = context.expandedSubagents.has(parent.key);
@@ -924,7 +925,6 @@ function TimelineSubagents({
   });
   const children = openFinished === null ? rows : [...rows, openFinished];
   const presence = useMatterPresence(children, (child) => child.key);
-  const cloudPresence = useMatterPresence(cloudRuns, (run) => run.id);
   const moreLabel =
     hiddenCount > 0
       ? expanded
@@ -945,11 +945,7 @@ function TimelineSubagents({
     setLastMore({ label: moreLabel, expanded, count: hiddenCount });
   }
   const morePresence = useMatterPresence(hiddenCount > 0 ? ["more"] : [], (key) => key);
-  if (
-    presence.entries.length === 0 &&
-    cloudPresence.entries.length === 0 &&
-    morePresence.entries.length === 0
-  ) {
+  if (presence.entries.length === 0 && morePresence.entries.length === 0) {
     return null;
   }
   const moreEntry = morePresence.entries[0] ?? null;
@@ -959,17 +955,6 @@ function TimelineSubagents({
   const shownMoreCount = moreLabel !== null ? hiddenCount : lastMore.count;
   return (
     <ul role="list" className="mlf-subs" aria-label={gt`Subagents of ${{ title: parent.title }}`}>
-      {cloudPresence.entries.map((entry) => (
-        <MatterTimelineCloudRunRow
-          key={entry.key}
-          run={entry.item}
-          nowMs={model.nowMs}
-          presence={entry.phase}
-          onPresenceEnd={(phase) =>
-            phase === "exit" ? cloudPresence.exited(entry.key) : cloudPresence.entered(entry.key)
-          }
-        />
-      ))}
       {presence.entries.map((entry) => (
         <TimelineSubagent
           parentEnvironmentId={parent.ref.environmentId}
@@ -1609,9 +1594,7 @@ export function MatterTimelineSidebar({
       : null;
   const needsChildParents = parentsWithNeedsChild(indexChildrenByParent(children));
   const subagents = activeSubagentsByParent(children, showSubagents);
-  const subagentCounts = showSubagents
-    ? NO_SUBAGENT_COUNTS
-    : activeSubagentCounts(children, model.cloudRuns);
+  const subagentCounts = showSubagents ? NO_SUBAGENT_COUNTS : activeSubagentCounts(children);
   const feed = buildTimelineSections(items, {
     nowMs,
     sort,
@@ -1665,7 +1648,6 @@ export function MatterTimelineSidebar({
   const rowContext: TimelineRowContext = {
     subagents,
     subagentCounts,
-    cloudRuns: showSubagents ? model.cloudRuns : NO_CLOUD_RUNS,
     needsChildParents,
     hiddenActiveParent:
       activeChild !== undefined && !showSubagents ? activeChild.ancestorKey : null,

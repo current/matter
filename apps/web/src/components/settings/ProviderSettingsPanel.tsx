@@ -32,6 +32,7 @@ import {
   resolveEnvironmentMachineKind,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
+  CLAUDE_CLOUD_DRIVER_KIND,
 } from "@t3tools/contracts";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contracts/settings";
 import {
@@ -176,10 +177,12 @@ function providerConfigString(config: unknown, key: string): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
-const PROVIDER_SETTINGS = providerClients.definitions.map((definition) => ({
-  provider: definition.driverKind,
-  hasDefaultInstance: definition.hasDefaultInstance !== false,
-}));
+const PROVIDER_SETTINGS = providerClients.definitions
+  .filter((definition) => definition.driverKind !== CLAUDE_CLOUD_DRIVER_KIND)
+  .map((definition) => ({
+    provider: definition.driverKind,
+    hasDefaultInstance: definition.hasDefaultInstance !== false,
+  }));
 
 function configuredBinaryPath(config: unknown): string {
   if (config === null || typeof config !== "object" || !("binaryPath" in config)) return "";

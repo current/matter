@@ -5,14 +5,12 @@ import type {
   ClaudeCloudOffloadPolicy,
   ClaudeCloudSettingsPatch,
   ClaudeCloudStatus,
-  TrackedClaudeCloudSession,
 } from "@t3tools/contracts";
 import {
   CLAUDE_CLOUD_DELEGATION_RULES_MAX_LENGTH,
   ClaudeCloudOffloadPolicy as OffloadPolicySchema,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ExternalLinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -39,13 +37,7 @@ import {
 } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
-import {
-  fetchClaudeCloudStatus,
-  forgetClaudeCloudSession,
-  openClaudeCloudDialog,
-  settle,
-  updateClaudeCloudSettings,
-} from "./claudeCloudApi";
+import { fetchClaudeCloudStatus, settle, updateClaudeCloudSettings } from "./claudeCloudApi";
 import { AddonCardStatus } from "./AddonCardStatus";
 import { useMatterApiConfig } from "./matterApi";
 import { matterErrorText } from "./matterErrorText";
@@ -56,7 +48,7 @@ const errorText = (error: unknown) => matterErrorText(error);
 
 /**
  * Claude Cloud's card in Settings → Bots and add-ons: account readiness, which account runs cloud
- * sessions, when agents offload heavy work, the user's rules for them, and the tracked sessions.
+ * sessions, when agents offload heavy work, and the user's rules for them.
  */
 export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
   const gt = useGT();
@@ -68,7 +60,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
   const [saving, setSaving] = useState(false);
   const [rulesDraft, setRulesDraft] = useState<string | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's settings and tracked sessions from the server; it never probes the CLI
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's settings and accounts from the server; it never probes the CLI
   useEffect(() => {
     if (config === null) return;
     const controller = new AbortController();
@@ -130,21 +122,6 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
       setError(result.error);
     }
     setSaving(false);
-  };
-
-  const forget = async (session: TrackedClaudeCloudSession) => {
-    if (config === null) return;
-    setError(null);
-    const result = await settle(forgetClaudeCloudSession(config, session.id));
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setStatus((current) =>
-      current === null
-        ? current
-        : { ...current, sessions: current.sessions.filter((entry) => entry.id !== session.id) },
-    );
   };
 
   const accountLabel = (instanceId: string) =>
@@ -230,7 +207,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
       </section>
       <section className="flex flex-col gap-1.5" data-claude-cloud-permissions="">
         <span className="text-xs text-muted-foreground">
-          <T>Permissions for new sessions</T>
+          <T>Permissions for sessions agents start</T>
         </span>
         <ClaudeCloudPermissionSelect
           className="sm:w-56"
@@ -239,7 +216,9 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
           onChange={(choice) => void save(claudeCloudPermissionRequest(choice))}
         />
         <p className="max-w-prose text-xs text-muted-foreground">
-          <T>Agents' launches use it too. Change a running session from its page.</T>
+          <T>
+            A chat you start uses the level in its composer. You can change either one mid-chat.
+          </T>
         </p>
       </section>
       <section className="flex flex-col gap-1.5" data-claude-cloud-prompt-answering="">
@@ -271,7 +250,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
         </Select>
         <p className="max-w-prose text-xs text-muted-foreground">
           <T>
-            For sessions Matter launched or messaged. Questions and plans still go to the chat's
+            Questions, plans and anything that reaches outside the session still go to the chat's
             agent or to you.
           </T>
         </p>
@@ -356,97 +335,6 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
           aria-label={gt`Push before launching`}
         />
       </label>
-
-      <section className="flex flex-col gap-2" aria-label={gt`Cloud sessions`}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            <T>Cloud sessions</T>
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={!canWrite}
-            onClick={() => openClaudeCloudDialog({ mode: "launch" })}
-          >
-            <T>Send to Claude Cloud…</T>
-          </Button>
-        </div>
-        {status.sessions.length === 0 ? (
-          <p className="text-muted-foreground">
-            <T>No cloud sessions yet.</T>
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {status.sessions.map((session) => (
-              <li
-                key={session.id}
-                className="flex flex-col gap-1.5 rounded-lg border px-3 py-2"
-                data-claude-cloud-session={session.id}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate font-medium">{session.title}</span>
-                  {session.createdBy === "agent" ? (
-                    <Badge variant="info" size="sm">
-                      <T>By an agent</T>
-                    </Badge>
-                  ) : null}
-                </div>
-                {session.lastReplyPreview ? (
-                  <p className="line-clamp-2 text-xs text-muted-foreground">
-                    {session.lastReplyPreview}
-                  </p>
-                ) : null}
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    render={<a href={session.url} target="_blank" rel="noreferrer" />}
-                  >
-                    <ExternalLinkIcon />
-                    <T>Open in claude.ai</T>
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!canWrite}
-                    onClick={() =>
-                      openClaudeCloudDialog({ mode: "followup", sessionId: session.id })
-                    }
-                  >
-                    <T>Send follow-up</T>
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!canWrite}
-                    onClick={() =>
-                      openClaudeCloudDialog({
-                        mode: "teleport",
-                        sessionId: session.id,
-                        projectId: session.projectId,
-                      })
-                    }
-                  >
-                    {session.teleportedThreadId ? (
-                      <T>Pull again to a local worktree</T>
-                    ) : (
-                      <T>Pull to local worktree</T>
-                    )}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost-destructive"
-                    disabled={!canWrite}
-                    onClick={() => void forget(session)}
-                  >
-                    <T>Remove</T>
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       {error ? (
         <p className="text-xs text-destructive-foreground" role="alert">

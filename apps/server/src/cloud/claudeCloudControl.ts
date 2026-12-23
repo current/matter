@@ -1,5 +1,3 @@
-import type { ClaudeCloudPermissionMode, ClaudeCloudRespondDecision } from "@t3tools/contracts";
-
 /**
  * The control messages Matter posts into a cloud session's event stream, shaped as the Claude CLI
  * and claude.ai post them (`POST /v1/code/sessions/{id}/events`). Pure, so tests pin the wire.
@@ -16,35 +14,6 @@ const text = (value: unknown): string | undefined =>
 /** v2 session paths take the `cse_` form of an id; the list reports `session_`. */
 export function claudeCloudCodeSessionId(id: string): string {
   return id.startsWith("session_") ? `cse_${id.slice("session_".length)}` : id;
-}
-
-/**
- * The `can_use_tool` request with this id while the session still waits on it: not answered,
- * cancelled, or overtaken by the turn's end. Its raw `request` body, or null.
- */
-export function findOpenToolRequest(
-  events: ReadonlyArray<unknown>,
-  requestId: string,
-): JsonRecord | null {
-  let open: JsonRecord | null = null;
-  for (const event of events) {
-    if (!isRecord(event)) continue;
-    const type = event.type;
-    if (type === "control_request") {
-      const request = event.request;
-      if (event.request_id === requestId && isRecord(request) && request.subtype === "can_use_tool")
-        open = request;
-      continue;
-    }
-    if (type === "control_response" || type === "control_cancel_request") {
-      const response = event.response;
-      const id = (isRecord(response) ? response.request_id : undefined) ?? event.request_id;
-      if (id === requestId) open = null;
-      continue;
-    }
-    if (type === "result") open = null;
-  }
-  return open;
 }
 
 /** Every `can_use_tool` request the session still waits on, oldest first. */
@@ -182,88 +151,33 @@ export function isAutoAllowable(request: JsonRecord, ownBranch: string | null = 
   return false;
 }
 
+const READ_OR_COMMIT =
+  /^git (?:(?:add|commit|check-ignore|rev-list)\b|fetch(?: origin(?: [\w./-]+)?)?$|remote -v$|branch (?:--show-current|-a|-r|-v+)$)/;
+const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose)$/;
+
 /**
- * The rules an agent's Always allow may add: only `addRules` entries naming a tool and an exact
- * rule, never a wildcard (`Bash(npm:*)` would later let `npm publish` through), an MCP tool or a
- * mode change.
+ * Whether a command does nothing but read, commit and push the session's own branch: what the
+ * cloud's Stop hook asks for once a turn left work uncommitted.
  */
-export function narrowAlwaysAllowSuggestions(suggestions: unknown): ReadonlyArray<JsonRecord> {
-  if (!Array.isArray(suggestions)) return [];
-  return suggestions.filter((suggestion): suggestion is JsonRecord => {
-    if (!isRecord(suggestion) || suggestion.type !== "addRules") return false;
-    if (suggestion.behavior !== undefined && suggestion.behavior !== "allow") return false;
-    const rules = suggestion.rules;
-    return (
-      Array.isArray(rules) &&
-      rules.length > 0 &&
-      rules.every((rule) => {
-        if (!isRecord(rule)) return false;
-        const tool = text(rule.toolName);
-        const content = text(rule.ruleContent);
-        return (
-          tool !== undefined &&
-          !tool.startsWith("mcp__") &&
-          content !== undefined &&
-          !content.includes("*")
-        );
-      })
-    );
-  });
-}
-
-/** The prompt's tool, as the session names it. */
-export function requestToolName(request: JsonRecord): string {
-  return text(request.display_name) ?? text(request.tool_name) ?? "a tool";
-}
-
-export interface ToolRequestAnswer {
-  readonly decision: ClaudeCloudRespondDecision;
-  /** An agent's answer: Always allow adds only narrow rules (`narrowAlwaysAllowSuggestions`). */
-  readonly narrow?: boolean | undefined;
-  readonly answers?: Readonly<Record<string, string>> | undefined;
-  readonly message?: string | undefined;
-}
-
-export type ToolRequestAnswerProblem = "no_always_allow" | "answers_required";
-
-/** The permission result Claude reads, as its SDK's `PermissionResult`. */
-export function permissionResult(
-  request: JsonRecord,
-  answer: ToolRequestAnswer,
-): JsonRecord | ToolRequestAnswerProblem {
-  const toolUseID = text(request.tool_use_id);
-  const toolName = text(request.tool_name);
-  if (answer.decision === "deny") {
-    const isPlan = toolName === "ExitPlanMode";
-    const message =
-      text(answer.message) ??
-      (isPlan
-        ? "The user wants to keep planning. Ask what to change."
-        : "The user denied this in Matter.");
-    return { behavior: "deny", message, ...(toolUseID ? { toolUseID } : {}) };
-  }
-  const input = isRecord(request.input) ? request.input : {};
-  const isQuestion = Array.isArray(input.questions) && input.questions.length > 0;
-  if (isQuestion && (answer.answers === undefined || Object.keys(answer.answers).length === 0)) {
-    return "answers_required";
-  }
-  const suggestions =
-    answer.narrow === true
-      ? narrowAlwaysAllowSuggestions(request.permission_suggestions)
-      : request.permission_suggestions;
-  if (
-    answer.decision === "allow_always" &&
-    (!Array.isArray(suggestions) || suggestions.length === 0)
-  ) {
-    return "no_always_allow";
-  }
-  return {
-    behavior: "allow",
-    updatedInput: isQuestion ? { ...input, answers: answer.answers } : input,
-    ...(answer.decision === "allow_always" ? { updatedPermissions: suggestions } : {}),
-    ...(toolUseID ? { toolUseID } : {}),
-    ...(toolName ? { tool_name: toolName } : {}),
-  };
+export function isOwnCommitCommand(command: string, ownBranch: string | null): boolean {
+  const bare = command
+    // How Claude quotes a commit message; a quoted delimiter expands nothing inside.
+    .replace(/"\$\(cat <<'(\w+)'\n(?:(?!\n\1\n)[\s\S])*\n\1\n\s*\)"/g, "''")
+    .replace(/'[^']*'|"[^"$`\\]*"/g, "''")
+    .replace(/\s2>&1|\s[12]?>\s?\/dev\/null/g, "");
+  if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(bare)) return false;
+  return bare
+    .split(/&&|\|\||[;|\n]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .every((part) => {
+      if (READ_OR_COMMIT.test(part) || isReadOnlyBashCommand(part)) return true;
+      if (!/^git push\b/.test(part) || !isOwnBranchPush(part, ownBranch)) return false;
+      const args = shellWords(part).slice(2);
+      const flags = args.filter((arg) => arg.startsWith("-"));
+      const [remote = "origin"] = args.filter((arg) => !arg.startsWith("-"));
+      return remote === "origin" && flags.every((flag) => PLAIN_PUSH_FLAG.test(flag));
+    });
 }
 
 export function controlResponseEvent(input: {
@@ -288,6 +202,20 @@ export function interruptEvent(input: { readonly requestId: string; readonly uui
   };
 }
 
+/** Answered beside the running turn, from the conversation so far and without tools. */
+export function sideQuestionEvent(input: {
+  readonly question: string;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: input.requestId,
+    request: { subtype: "side_question", question: input.question },
+    uuid: input.uuid,
+  };
+}
+
 /** What the CLI's model picker posts to switch a cloud session's model. */
 export function setModelEvent(input: {
   readonly model: string;
@@ -302,7 +230,7 @@ export function setModelEvent(input: {
   };
 }
 
-/** Effort is a flag setting: the one key besides `ultracode` a remote session lets a client set. */
+/** Effort is a flag setting of the remote session. */
 export function applyEffortEvent(input: {
   readonly effort: string;
   readonly requestId: string;
@@ -316,15 +244,51 @@ export function applyEffortEvent(input: {
   };
 }
 
-export function setPermissionModeEvent(input: {
-  readonly mode: ClaudeCloudPermissionMode;
+/** Whether the session's commits and pull requests carry Claude's own trailers. */
+export function attributionEvent(input: {
+  readonly attribution: Readonly<Record<string, unknown>>;
   readonly requestId: string;
   readonly uuid: string;
 }) {
   return {
     type: "control_request",
-    request_id: `set-mode-${input.requestId}`,
-    request: { subtype: "set_permission_mode", mode: input.mode },
+    request_id: `apply-attribution-${input.requestId}`,
+    request: { subtype: "apply_flag_settings", settings: { attribution: input.attribution } },
     uuid: input.uuid,
   };
+}
+
+/**
+ * What a mode has to ask about. A cloud session runs commands and edits in its sandbox without a
+ * prompt whatever its mode says, so the modes that ask on this machine need these rules there.
+ */
+const ASK_RULES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  default: ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch"],
+  acceptEdits: ["Bash", "WebFetch"],
+};
+
+export function askRulesEvent(input: {
+  readonly mode: string;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: `apply-ask-rules-${input.requestId}`,
+    request: {
+      subtype: "apply_flag_settings",
+      settings: { permissions: { ask: ASK_RULES[input.mode] ?? [] } },
+    },
+    uuid: input.uuid,
+  };
+}
+
+const READ_ONLY_COMMAND =
+  /^(?:(?:ls|cat|head|tail|wc|pwd|grep|stat|file|which|cd|echo|du|df|uname|whoami|basename|dirname|realpath)(?:\s|$)|git\s+(?:status|log|diff|show|rev-parse|ls-files|blame)(?:\s|$)(?!.*\s--(?:output|ext-diff)))/;
+
+/** Commands that only read, which Claude Code runs without asking under Supervised too. */
+export function isReadOnlyBashCommand(command: string): boolean {
+  // Redirects, substitutions, variables, escapes and background jobs are never taken for a read.
+  if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(command)) return false;
+  return command.split(/&&|\|\||[;|\n]/).every((part) => READ_ONLY_COMMAND.test(part.trim()));
 }

@@ -64,6 +64,7 @@ import {
 } from "@t3tools/terminal-ghostty/surface";
 import { webGhosttyHost } from "~/terminal/ghostty/host";
 import { formatThreadFindCount } from "./chat/threadFind";
+import { ClaudeCloudTerminalNote } from "./ClaudeCloudTerminalNote.matter";
 import { FindBar } from "./FindBar";
 import { type GhosttyColor, type GhosttyTheme } from "@t3tools/terminal-ghostty/core";
 import { useOpenInPreferredEditor } from "../editorPreferences";
@@ -2158,6 +2159,7 @@ export default function ThreadTerminalDrawer({
           data-terminal-toolbar=""
           className="flex shrink-0 items-center justify-end bg-(--terminal-background) px-2 pt-1.5 pb-1"
         >
+          <ClaudeCloudTerminalNote threadRef={threadRef} className="mr-auto truncate px-1" />
           {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
           <div className="inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs any-pointer-coarse:relative any-pointer-coarse:z-30">
             <TerminalActionButton
@@ -2292,6 +2294,7 @@ export default function ThreadTerminalDrawer({
                 </div>
               </div>
 
+              <ClaudeCloudTerminalNote threadRef={threadRef} className="px-2 pt-1.5" />
               <div
                 data-terminal-sidebar-list=""
                 className="min-h-0 flex-1 overflow-y-auto px-1 py-1"

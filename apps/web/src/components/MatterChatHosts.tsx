@@ -1,4 +1,3 @@
-import { useClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { onDemand, useLoadedAfterFirstScreen, useOnceWanted } from "../lib/matterOnDemand";
 import { useMatterNewBotOpen } from "./bots/matter/matterNewBotStore";
 import { useMatterNewRoomHost } from "./bots/matter/matterNewRoomStore";
@@ -20,9 +19,6 @@ const NewRoom = onDemand(() =>
 const Recap = onDemand(() =>
   import("./chat/MatterThreadRecap.matter").then((module) => module.MatterThreadRecap),
 );
-const CloudModal = onDemand(() =>
-  import("./cloud/ClaudeCloudModal").then((module) => module.ClaudeCloudModalHost),
-);
 
 /**
  * Matter's app-wide hosts, mounted once in the chat layout. Dialogs load when they first open.
@@ -35,7 +31,6 @@ export function MatterChatHosts({ modalOpen }: { readonly modalOpen: boolean }) 
   const newBot = useOnceWanted(useMatterNewBotOpen() !== null);
   const newRoom = useOnceWanted(useMatterNewRoomHost() !== null);
   const recap = useMatterThreadRecapRequest();
-  const cloud = useOnceWanted(useClaudeCloudDialog() !== null);
   return (
     <>
       {voiceInput ? <VoiceInputIndicator hidden={modalOpen} /> : null}
@@ -44,7 +39,6 @@ export function MatterChatHosts({ modalOpen }: { readonly modalOpen: boolean }) 
       {newBot ? <NewBot /> : null}
       {newRoom ? <NewRoom /> : null}
       {recap ? <Recap recap={recap} /> : null}
-      {cloud ? <CloudModal /> : null}
     </>
   );
 }

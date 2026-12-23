@@ -48,6 +48,7 @@ import {
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
+import { claudeCloudAccountInstanceId } from "./matterClaudeCloudInstances.ts";
 import { MatterSharedMcpScope } from "./matterSharedMcp.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
@@ -2250,6 +2251,11 @@ export const resolveProjectProviderInstanceEnabled = (
       ? undefined
       : settings.projectSettingsOverrides[projectId]?.providerInstances?.[instanceId]?.enabled;
   if (override !== undefined) return override;
+  const cloudAccount =
+    instanceConfig === undefined ? claudeCloudAccountInstanceId(instanceId) : undefined;
+  if (cloudAccount !== undefined) {
+    return resolveProjectProviderInstanceEnabled(settings, projectId, cloudAccount);
+  }
   return instanceConfig !== undefined
     ? resolveProviderInstanceEnabled(instanceConfig)
     : isUnconfiguredDefaultInstanceEnabled(instanceId);

@@ -2,11 +2,8 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   claudeCloudCodeSessionId,
-  findOpenToolRequest,
   isAutoAllowable,
-  narrowAlwaysAllowSuggestions,
   openToolRequests,
-  permissionResult,
 } from "./claudeCloudControl.ts";
 
 const prompt = (requestId: string, toolName: string, input: unknown) => ({
@@ -19,46 +16,6 @@ describe("claudeCloudControl", () => {
   it("names v2 paths by the cse_ form of a session id", () => {
     expect(claudeCloudCodeSessionId("session_01ABC")).toBe("cse_01ABC");
     expect(claudeCloudCodeSessionId("cse_01ABC")).toBe("cse_01ABC");
-  });
-
-  it("finds a prompt only while the session still waits on it", () => {
-    const open = prompt("r1", "Bash", { command: "ls" });
-    expect(findOpenToolRequest([open], "r1")).toEqual(open.request);
-    expect(findOpenToolRequest([open], "r2")).toBeNull();
-    expect(
-      findOpenToolRequest([open, { type: "control_cancel_request", request_id: "r1" }], "r1"),
-    ).toBeNull();
-    expect(
-      findOpenToolRequest(
-        [open, { type: "control_response", response: { subtype: "success", request_id: "r1" } }],
-        "r1",
-      ),
-    ).toBeNull();
-    expect(findOpenToolRequest([open, { type: "result" }], "r1")).toBeNull();
-  });
-
-  it("answers a question with the picked labels and refuses an empty answer", () => {
-    const input = { questions: [{ question: "Which color?", options: [{ label: "Red" }] }] };
-    const { request } = prompt("q", "AskUserQuestion", input);
-    expect(permissionResult(request, { decision: "allow" })).toBe("answers_required");
-    expect(
-      permissionResult(request, { decision: "allow", answers: { "Which color?": "Red" } }),
-    ).toEqual({
-      behavior: "allow",
-      updatedInput: { ...input, answers: { "Which color?": "Red" } },
-      toolUseID: "toolu_1",
-      tool_name: "AskUserQuestion",
-    });
-  });
-
-  it("denies with words Claude can act on, and refuses an always-allow nothing offers", () => {
-    const plan = prompt("p", "ExitPlanMode", { plan: "# Plan" }).request;
-    expect(permissionResult(plan, { decision: "deny" })).toEqual({
-      behavior: "deny",
-      message: "The user wants to keep planning. Ask what to change.",
-      toolUseID: "toolu_1",
-    });
-    expect(permissionResult(plan, { decision: "allow_always" })).toBe("no_always_allow");
   });
 
   it("finds every prompt the session still waits on", () => {
@@ -153,36 +110,5 @@ describe("claudeCloudControl", () => {
     expect(allows("SwitchEnvironment", { environment_id: "env_1" })).toBe(false);
     expect(allows("WebFetch", { url: "https://example.com", method: "POST" })).toBe(false);
     expect(allows("WebFetch", { url: "file:///etc/passwd" })).toBe(false);
-  });
-
-  it("lets an agent's Always allow add only narrow rules", () => {
-    const narrow = {
-      type: "addRules",
-      behavior: "allow",
-      rules: [{ toolName: "Bash", ruleContent: "pnpm test" }],
-    };
-    const suggestions = [
-      narrow,
-      { type: "addRules", behavior: "allow", rules: [{ toolName: "Bash", ruleContent: "npm:*" }] },
-      { type: "addRules", behavior: "allow", rules: [{ toolName: "mcp__github__merge" }] },
-      { type: "setMode", mode: "bypassPermissions" },
-    ];
-    expect(narrowAlwaysAllowSuggestions(suggestions)).toEqual([narrow]);
-    const request = {
-      ...prompt("r", "Bash", { command: "pnpm test" }).request,
-      permission_suggestions: suggestions,
-    };
-    expect(permissionResult(request, { decision: "allow_always", narrow: true })).toMatchObject({
-      updatedPermissions: [narrow],
-    });
-    const wide = { ...request, permission_suggestions: suggestions.slice(1) };
-    expect(permissionResult(wide, { decision: "allow_always", narrow: true })).toBe(
-      "no_always_allow",
-    );
-  });
-
-  it("reads a prompt with an empty questions list as a permission, not a question", () => {
-    const request = prompt("r", "SomeTool", { questions: [] }).request;
-    expect(permissionResult(request, { decision: "allow" })).toMatchObject({ behavior: "allow" });
   });
 });
