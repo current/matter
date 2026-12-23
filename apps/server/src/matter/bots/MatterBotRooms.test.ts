@@ -1337,9 +1337,12 @@ it.effect("Stop all cancels, interrupts and fences answers that arrive afterward
     const detail = yield* rooms.detail(room.id);
     expect(detail.messages).toHaveLength(1);
     expect(h.sends).toHaveLength(2);
-    // A bot's own post into a stopped room is kept but wakes nobody.
-    const posted = yield* rooms.post(room.id, A, "noted @ben");
-    expect(posted.recipients).toEqual([]);
+    // The user's Stop holds for a bot's own posts too, until the user writes again.
+    const refused = yield* rooms.post(room.id, A, "noted @ben").pipe(Effect.flip);
+    expect(refused).toMatchObject({ reason: "invalid_request" });
+    expect((yield* rooms.detail(room.id)).messages).toHaveLength(1);
+    yield* rooms.send(room.id, "@ben carry on", nonce());
+    expect((yield* rooms.post(room.id, A, "noted @ben")).recipients).toEqual([B]);
     const outsider = yield* rooms.post(room.id, C, "hi").pipe(Effect.flip);
     expect(outsider).toBeInstanceOf(MatterBotError);
   }).pipe(Effect.provide(db)),

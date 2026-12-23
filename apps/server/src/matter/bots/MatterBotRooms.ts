@@ -1568,6 +1568,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             (binding && (!active || binding.roomId !== id || binding.botId !== botId))
           )
             return yield* new MatterBotError({ reason: "conflict" });
+          if (room.state === "stopped")
+            return yield* new MatterBotError({
+              reason: "invalid_request",
+              cause: "The user stopped this room. Post again only after they write in it.",
+            });
           const [missed] =
             !active && !room.linked
               ? yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
