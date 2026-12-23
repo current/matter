@@ -3717,6 +3717,7 @@
   "d97bd3895f42af39": "Das Relay hat einen abgelaufenen Nachweis für die Umgebungsverknüpfung abgelehnt.",
   "ef1c3cc4ca798ef0": ["Das Relay hat den Nachweis für die Umgebungsverknüpfung abgelehnt (", ["reason"], ")."],
   "f1d9007e232392b0": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei T3 Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
+  "5f31d071cb879738": "T3 Connect hat gerade keinen Platz für einen weiteren Computer, deshalb wurde dieser nicht verknüpft. Versuche es später erneut oder entferne die Verknüpfung eines Computers, den du nicht mehr benutzt.",
   "8589743dd6d95593": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
   "7ce2293d65777d54": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect.",
   "0185144978496216": ["Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (", ["reason"], ")."],

@@ -81,6 +81,13 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
     case "RelayEnvironmentLinkFailedError":
       return [msg`Relay could not link the environment (${{ reason: error.reason }}).`];
     case "RelayEnvironmentLinkUnavailableError":
+      if (error.provisioningStage === "check-dns-capacity") {
+        return [
+          msg(
+            "T3 Connect has no room for another computer right now, so this one was not linked. Try again later, or unlink a computer you no longer use.",
+          ),
+        ];
+      }
       return error.provisioningStage
         ? [
             msg`Relay cannot provision the managed endpoint (${{ reason: error.reason }}). Failed stage: ${{ stage: error.provisioningStage }}.`,

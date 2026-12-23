@@ -43,7 +43,6 @@ export function resolveReadyManagedEndpoint(input: {
     !input.baseDomain ||
     input.allocation.readyAt === null ||
     input.allocation.tunnelId === null ||
-    input.allocation.dnsRecordId === null ||
     !isManagedEndpointHostname(input.allocation.hostname, input.baseDomain)
   ) {
     return null;

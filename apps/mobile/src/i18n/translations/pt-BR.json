@@ -3689,6 +3689,7 @@
   "d97bd3895f42af39": "O relay rejeitou uma prova de vínculo de ambiente expirada.",
   "ef1c3cc4ca798ef0": ["O relay rejeitou a prova de vínculo do ambiente (", ["reason"], ")."],
   "f1d9007e232392b0": "O relay não tem vínculo ativo para este ambiente. Se ele foi removido do T3 Connect, vincule-o novamente naquela máquina.",
+  "5f31d071cb879738": "O T3 Connect está sem espaço para outro computador no momento, então este não foi vinculado. Tente de novo mais tarde ou desvincule um computador que você não usa mais.",
   "8589743dd6d95593": "O túnel do T3 Connect do ambiente ainda está sendo configurado.",
   "7ce2293d65777d54": "Este ambiente está vinculado apenas para publicar a atividade dos agentes, então não aceita conexões. Naquele computador, abra Configurações > Compartilhamento e acesso e ative o T3 Connect.",
   "0185144978496216": ["O relay rejeitou a solicitação de conexão do ambiente (", ["reason"], ")."],
