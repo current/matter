@@ -28,6 +28,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { useMessages, msg, T, useGT } from "gt-react";
+import { diffStatText } from "~/lib/diffStatText.matter";
 import { memo, useState } from "react";
 
 import { textDirection } from "~/textDirection";
@@ -143,7 +144,7 @@ const RepositorySection = memo(function RepositorySection(props: {
               {summary.changedFiles > 0 ? (
                 <span
                   role="group"
-                  aria-label={gt`${{ additions: summary.insertions }} additions, ${{ deletions: summary.deletions }} deletions`}
+                  aria-label={diffStatText(gt, summary.insertions, summary.deletions)}
                   className="flex items-baseline gap-2"
                 >
                   <span aria-hidden="true" className="text-diff-addition-foreground">

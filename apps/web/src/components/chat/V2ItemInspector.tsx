@@ -1,4 +1,5 @@
 import { T, Var, useGT, useMessages } from "gt-react";
+import { diffStatText } from "~/lib/diffStatText.matter";
 import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type {
@@ -464,7 +465,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               {showFileChangeCounts ? (
                 <span
                   role="group"
-                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+                  aria-label={diffStatText(gt, item.additions ?? 0, item.deletions ?? 0)}
                 >
                   <span aria-hidden="true" className="text-diff-addition">
                     +{formatDiffCount(item.additions ?? 0)}

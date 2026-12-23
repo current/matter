@@ -23,6 +23,7 @@ import {
   UserRoundXIcon,
 } from "lucide-react";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+import { diffStatText } from "~/lib/diffStatText.matter";
 import { Children, type CSSProperties, isValidElement, type ReactNode, useState } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
@@ -590,7 +591,7 @@ export function PullRequestDiffStat({
   return (
     <span
       role="group"
-      aria-label={gt`${{ additions }} additions, ${{ deletions }} deletions`}
+      aria-label={diffStatText(gt, additions, deletions)}
       className={cn("inline-flex items-baseline gap-1 tabular-nums", className)}
     >
       <span aria-hidden="true" className="text-diff-addition-foreground">
