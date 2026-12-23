@@ -8,7 +8,7 @@ export function ClaudeCloudMark({ ring }: { readonly ring: string }) {
   return (
     <CloudMachineIcon
       aria-hidden
-      className="pointer-events-none absolute -top-[15%] -right-[20%] z-10 size-[65%] text-foreground [paint-order:stroke]"
+      className="pointer-events-none absolute -top-[15%] -right-[20%] z-10 size-[65%] text-muted-foreground [paint-order:stroke]"
       fillOpacity={1}
       stroke={ring}
       strokeWidth={5}
