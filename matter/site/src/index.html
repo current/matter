@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Matter: your coding agents, side by side on a Mac</title>
     <meta
       name="description"
@@ -39,10 +39,15 @@
         <div class="frame">
           <picture>
             <source
-              media="(max-width: 700px)"
+              media="(max-width: 600px), (max-width: 1000px) and (max-height: 480px) and (orientation: landscape)"
               type="image/avif"
               srcset="{{set:pool-phone:780,1170}}"
-              sizes="100vw"
+              sizes="(orientation: landscape) 46vw, 100vw"
+            />
+            <source
+              media="(max-width: 1100px)"
+              type="image/avif"
+              srcset="{{asset:pool-fold-1360.avif}}"
             />
             <source
               type="image/avif"
@@ -63,16 +68,23 @@
               Matter is a free Mac app for Claude Code, Codex, Grok&nbsp;Build and six others. When
               an agent needs you, its chat moves to the top of your list.
             </p>
-            {{install}}
+            {{send}}{{install}}
           </div>
         </div>
         <picture class="app">
           <source
-            media="(max-width: 700px)"
+            media="(max-width: 600px), (max-width: 1000px) and (max-height: 480px) and (orientation: landscape)"
             type="image/avif"
             srcset="{{asset:app-phone.avif}}"
             width="762"
             height="855"
+          />
+          <source
+            media="(max-width: 1100px)"
+            type="image/avif"
+            srcset="{{asset:app-fold.avif}}"
+            width="1760"
+            height="1300"
           />
           <source type="image/avif" srcset="{{asset:app.avif}}" />
           <img
@@ -255,7 +267,7 @@
       <section class="install" id="install">
         <h2>Try it on your&nbsp;Mac</h2>
         <div>
-          {{install}}
+          {{send}}{{install}}
           <p>You need Apple silicon, macOS 13 or later, and at least one coding agent signed in.</p>
           <p class="small">
             Matter isn’t notarized by Apple. Install it with Homebrew to avoid the macOS warning. If

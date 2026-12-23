@@ -76,6 +76,7 @@ for (const name of ["cursor", "opencode", "kiro", "pi", "muse", "fx"])
 
 const logo = `<svg viewBox="${MATTER_MARK_VIEW_BOX}" width="19" height="21" aria-hidden="true"><path fill="currentColor" d="${MATTER_MARK_PATH}"/></svg>`;
 const install = `<button class="command" type="button"><code>${COMMAND}</code><span aria-live="polite">Copy</span></button>`;
+const send = `<button class="push send" type="button">Send this page to your Mac</button>`;
 
 const fill = (source) =>
   source
@@ -89,6 +90,7 @@ const fill = (source) =>
     )
     .replaceAll(/\{\{mark:(\w+)\}\}/g, (_, name) => MARKS[name])
     .replaceAll("{{logo}}", logo)
+    .replaceAll("{{send}}", send)
     .replaceAll("{{install}}", install)
     .replaceAll("{{repo}}", REPO);
 

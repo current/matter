@@ -2,7 +2,7 @@
 .row,
 .pair,
 .install {
-  width: min(1200px, 100% - 48px);
+  width: min(1200px, 100% - 2 * var(--side));
   margin-inline: auto;
 }
 .frame :focus-visible {
@@ -18,18 +18,23 @@
   background: var(--panel);
   color: var(--ink);
 }
-/* The picture hangs from its first rope: `--rope` is where that rope sits in the frame, and
-   everything above it is water that runs out into plain black. */
+/* The words push the lanes down: a rope of the picture lies where they end, and everything above
+   it is water that runs out into plain black. In parts of the frame's width, `--first` is that
+   rope's place in the picture, `--tall` the picture's height, `--deep` how far the frame goes on
+   below the rope, and `--drop` how far below it the app starts. */
 .hero {
-  --rope: 324px;
-  --wide: min(100vw - 48px, 1600px);
+  --wide: min(100cqw - 48px, 1600px);
+  --first: 0.1517;
+  --tall: 0.4899;
+  --deep: 0.338;
+  --drop: 0.1135;
   margin-bottom: 112px;
 }
 .frame {
   position: relative;
   overflow: clip;
   width: var(--wide);
-  height: calc(var(--rope) + var(--wide) * 0.338);
+  padding-bottom: calc(var(--wide) * var(--deep));
   margin-inline: auto;
   border-radius: 12px;
   background: #101010;
@@ -37,7 +42,7 @@
 }
 .frame img {
   position: absolute;
-  top: calc(var(--rope) - var(--wide) * 0.1517);
+  bottom: calc(var(--wide) * (var(--deep) + var(--first) - var(--tall)));
   left: 0;
   width: 100%;
   height: auto;
@@ -47,13 +52,13 @@
   position: relative;
   width: min(1200px, 100% - 48px);
   margin-inline: auto;
-  padding-top: 60px;
+  padding: 60px 0 32px;
 }
 .frame p {
   max-width: 480px;
   margin: 16px 0 26px;
-  font-size: 18px;
-  line-height: 28px;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
 }
 .command {
   display: inline-flex;
@@ -70,7 +75,7 @@
 }
 .command code {
   font:
-    400 14px/1 "Geist Mono",
+    400 0.875rem/1 "Geist Mono",
     ui-monospace,
     monospace;
   letter-spacing: -0.01em;
@@ -85,15 +90,26 @@
   background: var(--ink);
   color: #fff;
   font:
-    500 14px/1 Geist,
+    500 0.875rem/1 Geist,
     system-ui,
     sans-serif;
+}
+.send {
+  display: none;
+  min-height: 50px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.frame .send {
+  background: #fff;
+  color: var(--ink);
 }
 .app {
   display: block;
   position: relative;
-  width: min(1200px, 100vw - 96px);
-  margin: calc(var(--wide) * -0.338 + var(--wide) * 0.1135 + 10px) auto 0;
+  width: min(1200px, 100cqw - 96px);
+  margin: calc(var(--wide) * (var(--drop) - var(--deep)) + 10px) auto 0;
 }
 .app img {
   display: block;
@@ -119,7 +135,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   white-space: nowrap;
 }
 .mark {
@@ -146,6 +162,7 @@ img.mark {
   margin-top: 14px;
 }
 .panel {
+  container: panel / inline-size;
   display: grid;
   place-items: center;
   min-width: 0;
@@ -165,8 +182,8 @@ img.mark {
     0 12px 32px -16px #00000024;
 }
 .panel {
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 1.125rem;
+  line-height: 1.625rem;
   letter-spacing: -0.012em;
 }
 .panel .push,
@@ -174,7 +191,7 @@ img.mark {
   height: 40px;
   padding: 0 18px;
   border-radius: 10px;
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 .ask {
   width: calc(100% - 128px);
@@ -200,8 +217,8 @@ fieldset {
 }
 legend {
   padding: 14px 0 20px;
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
   font-weight: 500;
 }
 label {
@@ -209,7 +226,7 @@ label {
   align-items: center;
   gap: 16px;
   position: relative;
-  height: 68px;
+  min-height: 68px;
   padding: 0 18px;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--line);
@@ -232,12 +249,17 @@ kbd {
   border-radius: 8px;
   background: var(--panel);
   font:
-    500 15px/1 Geist,
+    500 0.9375rem/1 Geist,
     system-ui,
     sans-serif;
 }
-label:hover {
-  background: #00000008;
+@media (hover: hover) {
+  label:hover {
+    background: #00000008;
+  }
+}
+label:active {
+  background: #0000000d;
 }
 label:has(:checked) {
   box-shadow: inset 0 0 0 2px var(--ink);
@@ -320,7 +342,8 @@ fieldset:disabled label {
 }
 /* Four lanes from one edge of the page to the other. `--at` is how far a lane's agent has come, in hundredths of it. */
 .crew {
-  margin-top: var(--gap);
+  margin: var(--gap) calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   overflow: clip;
 }
 .crew .say,
@@ -328,7 +351,7 @@ fieldset:disabled label {
   display: grid;
   grid-template-columns: 320px 1fr;
   gap: 64px;
-  width: min(1200px, 100% - 48px);
+  width: min(1200px, 100% - 2 * var(--side));
   margin-inline: auto;
 }
 .crew .say p {
@@ -338,8 +361,8 @@ fieldset:disabled label {
 .lanes {
   align-items: center;
   margin-top: 56px;
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 1.125rem;
+  line-height: 1.625rem;
   letter-spacing: -0.012em;
 }
 .ask-for {
@@ -369,7 +392,8 @@ fieldset:disabled label {
     transform 0.3s ease-out;
 }
 .lanes ul {
-  width: calc(50vw + min(600px, 50vw - 24px) - 384px);
+  container: lanes / inline-size;
+  width: calc(50cqw + min(600px, 50cqw - 24px) - 384px);
 }
 .lanes li {
   --at: 40;
@@ -486,7 +510,7 @@ fieldset:disabled label {
 }
 .phone > div p {
   grid-column: 1 / -1;
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 .phone code {
   grid-column: 1 / -1;
@@ -495,7 +519,7 @@ fieldset:disabled label {
   border-radius: 14px;
   background: var(--panel);
   font:
-    400 17px/24px "Geist Mono",
+    400 1.0625rem/1.5rem "Geist Mono",
     ui-monospace,
     monospace;
   letter-spacing: -0.02em;
@@ -504,7 +528,7 @@ fieldset:disabled label {
   justify-content: center;
   height: 54px;
   border-radius: 27px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 .note {
   display: grid;
@@ -521,8 +545,8 @@ fieldset:disabled label {
   border-radius: 26px 26px 8px 26px;
   background: var(--ink);
   color: #fff;
-  font-size: 20px;
-  line-height: 30px;
+  font-size: 1.25rem;
+  line-height: 1.875rem;
 }
 .note .who {
   grid-column: 2;
@@ -540,8 +564,8 @@ time {
   padding: 18px 24px;
   border-radius: 26px 26px 26px 8px;
   background: #fff;
-  font-size: 20px;
-  line-height: 30px;
+  font-size: 1.25rem;
+  line-height: 1.875rem;
 }
 .face {
   width: 52px;
@@ -562,145 +586,94 @@ time {
 .install p.small {
   margin-top: 4px;
 }
-@media (max-width: 1100px) {
-  .row,
-  .install {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
-  .row .say {
-    max-width: 520px;
-  }
-  .crew .say,
-  .lanes {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .lanes {
-    gap: 28px;
-    margin-top: 32px;
-  }
-  .talk {
-    display: contents;
-  }
-  .reply {
-    order: 1;
-  }
-  .lanes ul {
-    width: calc(100% + 24px);
-  }
-  .agents ul {
-    display: grid;
-    grid-template-columns: repeat(5, auto);
-  }
-}
-@media (max-width: 860px) {
-  .pair {
-    grid-template-columns: 1fr;
-    gap: 72px;
-  }
-  .pair > div {
-    display: grid;
-  }
-  .pair .panel {
-    order: 1;
-    margin-top: 28px;
-  }
-  .pair h2 {
-    margin-top: 0;
-  }
-  .hero {
-    --rope: 362px;
-  }
-}
-@media (max-width: 700px) {
-  .agents,
-  .row,
-  .pair,
-  .install {
-    width: calc(100% - 40px);
-  }
-  .hero {
-    --rope: 364px;
-    --wide: calc(100vw - 16px);
-    margin-bottom: 72px;
-  }
-  .frame {
-    height: calc(var(--rope) + var(--wide) * 1.05);
-  }
-  .frame img {
-    top: calc(var(--rope) - var(--wide) * 0.531);
-  }
-  .frame .say {
-    width: calc(100% - 24px);
-    padding-top: 40px;
-  }
-  .frame p {
-    margin: 16px 0 24px;
-    font-size: 17px;
-    line-height: 26px;
-  }
-  .command {
-    max-width: 100%;
-    gap: 8px;
-    padding-left: 12px;
-  }
-  .command code {
-    font-size: 12.5px;
-    letter-spacing: -0.04em;
-  }
-  .command span {
-    min-width: 58px;
-  }
-  .app {
-    width: calc(100% - 64px);
-    margin-top: calc(var(--wide) * -1.05 + var(--wide) * 0.397 + 10px);
-  }
-  .agents ul {
-    grid-template-columns: repeat(2, 1fr);
-    margin-top: 24px;
-  }
-  .panel {
-    height: 400px;
-  }
+/* What a panel holds follows the panel's width, not the page's: two panels can share a small page. */
+@container panel (max-width: 480px) {
   .ask {
     width: calc(100% - 24px);
     padding: 20px;
   }
+  legend {
+    padding: 12px 0 16px;
+    text-wrap: balance;
+    font-size: 1.1875rem;
+    line-height: 1.625rem;
+  }
+  label {
+    gap: 12px;
+    min-height: 58px;
+    padding: 0 14px;
+  }
+  label + label {
+    margin-top: 8px;
+  }
   .accounts {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
     width: calc(100% - 24px);
-    height: 376px;
+    height: auto;
+    font-size: 0.9375rem;
   }
   .accounts .card {
-    padding: 16px;
+    padding: 16px 12px calc(50px + 1.625rem);
+  }
+  .accounts .card p:first-child {
+    display: grid;
+    gap: 10px;
   }
   .meter {
-    margin: 12px 0 8px;
     height: 10px;
-  }
-  .accounts .card p + i + p {
-    display: none;
+    margin: 16px 0 8px;
   }
   .chat {
-    left: 12px;
-    bottom: 12px;
-    width: calc(100% - 24px);
-    padding-block: 14px;
-    transform: none;
+    left: 8px;
+    bottom: 8px;
+    width: calc(50% - 20px);
+    padding: 14px 4px;
+    border-radius: 10px;
+    text-align: center;
+    white-space: nowrap;
+    transform: translateX(calc(100% + 24px));
   }
-  .before .chat {
-    transform: translateY(-193px);
+  .phone {
+    height: auto;
+    padding: 24px 16px 30px;
+    border-radius: 44px 44px 0 0;
   }
-  .crew .say,
-  .lanes {
-    width: calc(100% - 40px);
+  .phone > div {
+    gap: 10px;
+    margin-top: 32px;
   }
-  .lanes ul {
-    width: calc(100% + 20px);
+  .phone code {
+    padding: 14px 12px;
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
   }
+  .phone .push {
+    height: 50px;
+    font-size: 1.0625rem;
+  }
+  .note {
+    grid-template-columns: 40px 1fr;
+    gap: 8px 10px;
+    width: calc(100% - 28px);
+  }
+  .note .asked {
+    margin-bottom: 10px;
+  }
+  .note .asked,
+  .note .says {
+    padding: 13px 18px;
+    font-size: 1.0625rem;
+    line-height: 1.5625rem;
+  }
+  .note .who {
+    padding-left: 18px;
+  }
+  .face {
+    width: 40px;
+  }
+}
+/* Short lanes put an agent's state under its job. */
+@container lanes (max-width: 600px) {
   .lanes li {
     --at: 26;
     --to: 26;
@@ -711,7 +684,7 @@ time {
     --to: 30;
   }
   .lanes li:nth-child(3) {
-    --at: 9;
+    --at: 6;
     --to: 24;
   }
   .lanes li:nth-child(4) {
@@ -722,8 +695,8 @@ time {
     grid-template: 22px 22px / auto auto auto;
     align-content: center;
     gap: 2px 12px;
-    font-size: 17px;
-    line-height: 22px;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
   }
   .lanes .mark,
   .lanes .push {
@@ -737,55 +710,284 @@ time {
   .lanes span {
     grid-area: 2 / 2;
   }
-  .phone {
-    height: 360px;
-    padding-inline: 16px;
-  }
-  .phone > div {
-    margin-top: 40px;
-  }
-  .phone code {
-    padding-inline: 14px;
-    font-size: 15px;
-  }
-  .note {
-    grid-template-columns: 40px 1fr;
-    gap: 8px 10px;
-    width: calc(100% - 28px);
-  }
-  .face {
-    width: 40px;
-  }
-  .note .asked,
-  .note .says {
-    padding: 14px 20px;
-    font-size: 18px;
-    line-height: 27px;
-  }
 }
-@media (max-width: 370px) {
+@container lanes (max-width: 360px) {
   .lanes li:nth-child(3) {
     --at: 0;
   }
   .lanes .push {
     padding: 0 12px;
   }
+}
+/* A small page keeps the two columns. On a folding phone held open sideways the gutter lies on
+   the fold, and so does the empty water in the first screen when it stands upright. */
+@media (max-width: 1100px) {
+  .hero {
+    --wide: calc(100cqw - 32px);
+    --first: 0.1744;
+    --tall: 0.6346;
+    --deep: 0.44;
+    --drop: 0.1935;
+    margin-bottom: 88px;
+  }
+  .frame .say {
+    width: calc(100% - 56px);
+    padding: 40px 0;
+  }
+  .app {
+    width: calc(var(--wide) - 48px);
+  }
+  .agents,
+  .row,
+  .crew .say,
+  .lanes,
+  .install {
+    grid-template-columns: 5fr 7fr;
+    gap: 32px;
+  }
+  .agents {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    row-gap: 10px;
+  }
+  .agents h2 + p {
+    margin: 0;
+    text-wrap: balance;
+  }
+  .agents ul {
+    display: grid;
+    grid-area: 1 / 2 / span 2;
+    grid-template-columns: repeat(3, auto);
+    align-content: start;
+    gap: 22px 12px;
+    margin-top: 8px;
+  }
+  .panel {
+    height: auto;
+    min-height: 320px;
+    padding-block: 12px;
+  }
+  .lanes {
+    margin-top: 40px;
+  }
+  .lanes ul {
+    width: calc(100% + var(--side));
+  }
+  .pair {
+    gap: 20px;
+  }
+  .pair .panel {
+    height: 364px;
+  }
+  .pair .panel:has(.phone) {
+    padding-bottom: 0;
+  }
+  .pair h2 {
+    margin-top: 22px;
+  }
   .command {
     height: auto;
-    padding-block: 5px;
+    min-height: 58px;
+    border-radius: 13px;
   }
   .command code {
-    line-height: 17px;
+    line-height: 1.25rem;
     text-align: left;
     white-space: normal;
+  }
+  .command span {
+    height: 46px;
+    border-radius: 9px;
+  }
+}
+@media (min-width: 860px) and (max-width: 1100px) {
+  /* The words keep to the left page, and the lanes come out of the dark on the right one. */
+  .hero {
+    --first: 0.3688;
+    --deep: 0.26;
+    --drop: 0;
+  }
+  .frame img {
+    mask:
+      linear-gradient(transparent, #000 160px), linear-gradient(90deg, transparent 47%, #000 66%);
+    mask-composite: intersect;
+  }
+  .frame .say {
+    padding: 30px 0 18px;
+  }
+  .frame .say > * {
+    max-width: calc(50cqw - 72px);
+  }
+  .frame p {
+    margin: 12px 0 18px;
+    font-size: 1rem;
+    line-height: 1.5625rem;
+  }
+  .agents,
+  .row,
+  .crew .say,
+  .lanes,
+  .pair,
+  .install {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 56px;
+  }
+}
+@media (max-width: 600px) {
+  .hero {
+    --wide: calc(100cqw - 16px);
+    --first: 0.531;
+    --tall: 1.7154;
+    --deep: 1.05;
+    --drop: 0.27;
+    margin-bottom: 72px;
+  }
+  .frame .say {
+    width: calc(100% - 24px);
+    padding: 28px 0 34px;
+  }
+  .frame p {
+    margin: 12px 0 20px;
+    font-size: 1rem;
+    line-height: 1.5625rem;
+  }
+  .agents,
+  .row,
+  .crew .say,
+  .lanes,
+  .pair,
+  .install {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row,
+  .install {
+    gap: 24px;
+  }
+  .agents ul {
+    grid-area: auto;
+    margin-top: 14px;
+  }
+  .panel {
+    min-height: 0;
+  }
+  .crew .say {
+    gap: 12px;
+  }
+  .lanes {
+    gap: 24px;
+    margin-top: 28px;
+  }
+  .talk {
+    display: contents;
+  }
+  .reply {
+    order: 1;
+  }
+  .pair {
+    gap: var(--gap);
+  }
+  .pair > div {
+    display: grid;
+  }
+  .pair .panel {
+    order: 1;
+    height: auto;
+    margin-top: 24px;
+  }
+  .pair .panel:has(.note) {
+    padding-block: 24px;
+  }
+  .pair .panel:has(.phone) {
+    padding-top: 28px;
+  }
+  .pair h2 {
+    margin-top: 0;
+  }
+}
+/* Three agents in a row need the room, which large text can take on any phone. */
+@container (max-width: 20rem) {
+  .agents ul {
+    grid-template-columns: repeat(2, auto);
+  }
+}
+/* A folding phone, closed: wider than other phones and a good deal shorter. */
+@media (min-width: 450px) and (max-width: 600px) {
+  .frame .say {
+    padding: 22px 0 18px;
+  }
+}
+/* Any phone on its side: the words on the left, and the lanes and the app's list on the right. */
+@media (max-width: 1000px) and (max-height: 480px) and (orientation: landscape) {
+  .hero {
+    --wide: calc(100cqw - 32px);
+    position: relative;
+    margin-bottom: 72px;
+  }
+  .frame {
+    padding: 0;
+  }
+  .frame img {
+    top: calc(var(--wide) * -0.235);
+    right: 0;
+    bottom: auto;
+    left: auto;
+    width: 46%;
+    mask: linear-gradient(90deg, transparent, #000 40%);
+  }
+  .frame .say {
+    width: calc(100% - 40px);
+    min-height: calc(112px + var(--wide) * 0.276);
+    padding: 14px 0;
+  }
+  .frame .say > * {
+    max-width: calc(54cqw - 48px);
+  }
+  .frame p {
+    margin: 6px 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  .frame .command,
+  .frame .send {
+    min-height: 44px;
+  }
+  .app {
+    position: absolute;
+    top: 112px;
+    right: 36px;
+    bottom: 0;
+    width: calc(var(--wide) * 0.4);
+    margin: 0;
+    overflow: clip;
+    border-radius: 12px 12px 0 0;
+  }
+}
+/* On a phone the page can go to the Mac it is about. */
+@media (hover: none) and (pointer: coarse) {
+  .send {
+    display: inline-flex;
+  }
+  .hero .command {
+    display: none;
+  }
+  .install .send {
+    margin-bottom: 14px;
+  }
+  .panel .push,
+  .lanes .push {
+    height: 44px;
   }
 }
 /* Nothing here works without the script, so the page doesn't offer it. */
 @media (scripting: none) {
+  .send,
   .command span,
   .ask .foot,
   .lanes .push {
     display: none;
+  }
+  .hero .command {
+    display: inline-flex;
   }
   .command {
     padding-right: 16px;

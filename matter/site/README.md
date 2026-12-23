@@ -27,7 +27,7 @@ It serves <http://127.0.0.1:4173> until you press Ctrl+C.
 
 - After a new headline or photograph, run `node matter/site/share.mjs` and look at `public/share.png`.
 - `front.css` places the photograph by its first lane rope, so a new crop needs the ratios beside `--rope` measured again.
-- `src/art/app.*` is Matter's own rendered window with example chats, in grey except for what needs you. Replace it when the app visibly changes.
+- `src/art/app*` is Matter's own rendered window with example chats, in grey except for what needs you. Replace it when the app visibly changes.
 
 ## Put it online
 

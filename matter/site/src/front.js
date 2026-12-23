@@ -17,6 +17,23 @@ for (const button of document.querySelectorAll(".command")) {
   });
 }
 
+/** Safari shows a press on a button only on a page that listens for touches. */
+document.addEventListener("touchstart", () => {}, { passive: true });
+
+/** A phone can't install a Mac app, but its share sheet can hand the page to one. */
+for (const button of document.querySelectorAll(".send"))
+  button.addEventListener("click", async () => {
+    const url = "https://matter.pm/";
+    try {
+      if (navigator.share) return await navigator.share({ title: "Matter", url });
+      await navigator.clipboard.writeText(url);
+      button.textContent = "Link copied";
+      setTimeout(() => (button.textContent = "Send this page to your Mac"), 1_600);
+    } catch {
+      // The sheet was closed without sending.
+    }
+  });
+
 /** The question works. Answered, nothing in it is amber any more. */
 const ask = document.querySelector("[data-ask]");
 const submit = ask.querySelector("button");
@@ -62,7 +79,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
         target.classList.add("go");
       }
     },
-    { threshold: 0.7 },
+    { threshold: 0.5 },
   );
   seen.observe(accounts);
   seen.observe(lanes);

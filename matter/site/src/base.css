@@ -19,15 +19,17 @@
   --panel: #f4f4f4;
   --amber: #f5a524;
   --gap: 144px;
-  color: var(--ink);
+  --side: 24px;
   background: #fff;
-  font:
-    400 16px/26px Geist,
-    system-ui,
-    sans-serif;
-  letter-spacing: -0.006em;
-  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   scroll-padding-top: 40px;
+}
+/* On a phone, sizes in rem follow the text size chosen in its settings. */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    font: -apple-system-body;
+  }
 }
 *,
 *::before,
@@ -37,7 +39,22 @@
   padding: 0;
 }
 body {
+  container-type: inline-size;
   overflow-x: clip;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  color: var(--ink);
+  font:
+    400 1rem/1.625rem Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+a,
+button,
+label {
+  touch-action: manipulation;
 }
 a {
   color: inherit;
@@ -55,8 +72,8 @@ h2 {
   text-wrap: balance;
 }
 h2 {
-  font-size: 32px;
-  line-height: 38px;
+  font-size: 2rem;
+  line-height: 2.375rem;
   letter-spacing: -0.03em;
 }
 main p {
@@ -77,8 +94,8 @@ main p {
   background: #fff;
 }
 .small {
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
 }
 .push {
   display: inline-flex;
@@ -90,7 +107,7 @@ main p {
   background: var(--ink);
   color: #fff;
   font:
-    500 14px/1 Geist,
+    500 0.875rem/1 Geist,
     system-ui,
     sans-serif;
   letter-spacing: -0.006em;
@@ -101,12 +118,14 @@ button.push {
   cursor: pointer;
   transition: transform 0.12s ease-out;
 }
-button:active {
+button:active,
+a.push:active {
   transform: scale(0.97);
+  transition-duration: 0.05s;
 }
 .top,
 .end {
-  width: min(1200px, 100% - 48px);
+  width: min(1200px, 100% - 2 * var(--side));
   margin-inline: auto;
 }
 .top {
@@ -118,7 +137,7 @@ button:active {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -132,16 +151,21 @@ nav {
 }
 nav a {
   color: var(--grey);
-  font-size: 14px;
+  font-size: 0.875rem;
   text-decoration: none;
 }
-nav a:hover {
+nav a:active {
   color: var(--ink);
+}
+@media (hover: hover) {
+  nav a:hover {
+    color: var(--ink);
+  }
 }
 h1 {
   margin-left: -3px;
-  font-size: 56px;
-  line-height: 60px;
+  font-size: 3.5rem;
+  line-height: 3.75rem;
   letter-spacing: -0.04em;
 }
 .end {
@@ -152,7 +176,7 @@ h1 {
   padding: 28px 0 36px;
   border-top: 1px solid var(--line);
   color: var(--grey);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .end .brand {
   color: var(--ink);
@@ -160,30 +184,70 @@ h1 {
 .end .small {
   grid-column: 1 / -1;
 }
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
+  :root {
+    --gap: 96px;
+  }
+  .top {
+    height: 60px;
+  }
+  .brand,
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .top .push {
+    position: relative;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    font-size: 0.9375rem;
+  }
+  .top .push::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  h1 {
+    font-size: 3rem;
+    line-height: 3.25rem;
+  }
+  h2 {
+    font-size: 1.75rem;
+    line-height: 2.0625rem;
+  }
   .end {
     grid-template-columns: 1fr auto;
+    gap: 4px 24px;
+    padding-top: 20px;
   }
   .end nav {
     grid-column: 1 / -1;
     grid-row: 2;
+    flex-wrap: wrap;
+    gap: 0 24px;
   }
-  h1 {
-    font-size: 48px;
-    line-height: 52px;
+  .end .small {
+    margin-top: 8px;
   }
 }
-@media (max-width: 700px) {
-  .top,
-  .end {
-    width: calc(100% - 40px);
-  }
+@media (min-width: 860px) and (max-width: 1100px) {
   :root {
-    --gap: 88px;
+    --side: 28px;
   }
-  h2 {
-    font-size: 28px;
-    line-height: 33px;
+  h1 {
+    font-size: min(2.875rem, 5cqw);
+    line-height: 1.08;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --gap: 72px;
+    --side: 20px;
+  }
+  .top {
+    height: 56px;
   }
   .top nav {
     display: none;
@@ -192,22 +256,25 @@ h1 {
     margin-left: auto;
   }
   h1 {
-    font-size: 42px;
-    line-height: 45px;
+    margin-left: -2px;
+    font-size: min(2.625rem, 10.2cqw);
+    line-height: 1.07;
   }
-  .end {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .end nav {
-    grid-row: auto;
-    flex-wrap: wrap;
-    gap: 8px 20px;
+  .end .brand,
+  .end .by {
+    grid-row: 1;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 1000px) and (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --gap: 72px;
+  }
+  .top {
+    height: 48px;
+  }
   h1 {
-    font-size: 35px;
-    line-height: 39px;
+    margin-left: -2px;
+    font-size: 1.875rem;
+    line-height: 2.125rem;
   }
 }
