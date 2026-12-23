@@ -2,15 +2,13 @@ import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { MatterBotConnectionSaved } from "./matterBotConnections.ts";
 
-export const MATTER_BOT_MCP_CATEGORIES = [
-  "featured",
-  "productivity",
-  "developer",
-  "design",
-  "data",
-  "docs",
-] as const;
-export type MatterBotMcpCategory = (typeof MATTER_BOT_MCP_CATEGORIES)[number];
+export type MatterBotMcpCategory =
+  | "featured"
+  | "productivity"
+  | "developer"
+  | "design"
+  | "data"
+  | "docs";
 export interface MatterBotMcpPreset {
   readonly id: string;
   readonly name: string;

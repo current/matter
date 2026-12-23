@@ -288,7 +288,7 @@ export function botAppMatcher(query: string) {
   };
 }
 
-export function botPresetConnected(
+function botPresetConnected(
   preset: MatterBotMcpPreset,
   connections: readonly MatterBotConnection[],
 ) {
