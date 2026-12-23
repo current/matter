@@ -10294,7 +10294,6 @@
   "515276a96c03e6f4": ["Cet environnement est géré par ", ["organization"], ". Certains paramètres et fonctionnalités suivent sa politique."],
   "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
   "4caaafb5bd6e5556": "Mentions légales",
-  "e36a9e484510a94c": "How we handle your data.",
   "54519fa37a8ba2b2": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par T3 Code.",
   "e39a57514be028e9": "Consulter",
   "7c0512387c3a42ea": "Stable",
@@ -12725,17 +12724,7 @@
   "8d152cc8a5489b5d": "Valeur",
   "b3eb410754b49c9c": ["Non disponible dans ", ["provider"]],
   "91d32b11bf145cf1": "Non disponible pour cet agent",
-  "3b28723b3e582cf5": [
-    {
-      "t": "kbd",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " fait défiler les modes"
-  ],
+  "3b28723b3e582cf5": [{ "t": "kbd", "i": 1, "c": { "i": 2, "v": "v" } }, " fait défiler les modes"],
   "700c4896c89f202a": "bêta orchestrate orchestrer déléguer sous-agents plan décisions",
   "93556eee9e4bef85": "Ajoute Orchestrate au menu des modes du champ de saisie. L’agent planifie alors, confie le travail à des sous-agents et revient vers vous pour les décisions. Les fils qui orchestrent déjà continuent quand cette option est désactivée.",
   "851798a4c85015c2": "Vérification",
@@ -12747,39 +12736,11 @@
   "39986fa96e310bfd": "bêta expérimental masqué extensions grok bot devin aside appels",
   "dcc1b3eae1dba001": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter. Fonctionne mieux dans l’app Mac.",
   "d060e58d4df2e285": "Commiter et pousser",
-  "317283e7caa24c00": [
-    "Créer une ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
+  "317283e7caa24c00": ["Créer une ", ["term", "select", { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }]],
   "ae844979e694958c": "Rien à commiter.",
   "381d3fc0c1cc7381": "Voir ce que ce tour a modifié",
-  "b11561306c28c7da": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 fichier",
-        "many": [["count"], " fichiers"],
-        "other": [["count"], " fichiers"]
-      }
-    ]
-  ],
-  "3585ea0c0505cf60": [
-    ["input"],
-    " en nouvelle entrée, ",
-    ["output"],
-    " en sortie. ",
-    ["cached"],
-    " lus dans le cache ne sont pas comptés."
-  ],
+  "b11561306c28c7da": [["count", "plural", { "one": "1 fichier", "many": [["count"], " fichiers"], "other": [["count"], " fichiers"] }]],
+  "3585ea0c0505cf60": [["input"], " en nouvelle entrée, ", ["output"], " en sortie. ", ["cached"], " lus dans le cache ne sont pas comptés."],
   "e6851caa55ea9304": [["input"], " en entrée, ", ["output"], " en sortie"],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "03a0fba4ba071078": "fichiers modifiés diff tokens utilisés durée résumé",
@@ -12806,19 +12767,11 @@
   "fd64372b861751da": "Coller la clé API OpenRouter",
   "f9308caf4cafaded": "Matter Island les affiche au niveau de l’encoche au lieu d’une bannière. La pastille du Dock continue de les compter.",
   "10c07c94093a4d82": "Impossible de préparer une copie. Réessayez.",
-  "f39cda35a7fa61c3": [
-    "Seules les personnes qui peuvent joindre ",
-    ["host"],
-    " peuvent ouvrir ce lien. Elles voient chaque version enregistrée, y compris les modifications des bots et des routines. L’accès prend fin au bout de 7 jours ou lorsque vous arrêtez le partage."
-  ],
+  "f39cda35a7fa61c3": ["Seules les personnes qui peuvent joindre ", ["host"], " peuvent ouvrir ce lien. Elles voient chaque version enregistrée, y compris les modifications des bots et des routines. L’accès prend fin au bout de 7 jours ou lorsque vous arrêtez le partage."],
   "edbcc263f35d904f": "Envoyer une copie",
   "18a8a8d731807cb1": "Le partage nécessite une adresse publique",
   "3c4bb09bab2eae27": "Un lien créé ici ne s’ouvrirait que sur cet ordinateur. Configurez une adresse accessible aux autres ou envoyez une copie.",
-  "3c62fd597f8aa03a": [
-    "Seules les personnes qui peuvent joindre ",
-    ["host"],
-    " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."
-  ],
+  "3c62fd597f8aa03a": ["Seules les personnes qui peuvent joindre ", ["host"], " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."],
   "06dd806e8fc554a7": "Les liens que vous avez partagés depuis ce fil cesseront de fonctionner.",
   "b8c1c46defe7d7d1": "Les liens que vous avez partagés depuis ces fils cesseront de fonctionner.",
   "d46256a7f892515a": "Jusqu’à ce que je l’arrête",
@@ -12836,90 +12789,27 @@
   "40daae5dd6dd6bb1": "Il n’y a pas de version Nightly vers laquelle passer pour le moment.",
   "db5462ecac506685": "Mica",
   "70857f7f5396018a": "Copie en cours. Un long historique peut prendre quelques minutes.",
-  "14300183aa8c5f21": [
-    "Vos projets, discussions, réglages et raccourcis sont là. Les clés enregistrées, les serveurs MCP et les planifications restent dans ",
-    ["app"],
-    " ; ajoutez-les de nouveau dans les réglages."
-  ],
-  "67000195e51b4d0a": [
-    "Vos projets et discussions sont là. Vos réglages ",
-    ["app"],
-    " n’ont pas pu être lus ; configurez-les de nouveau dans les réglages."
-  ],
+  "14300183aa8c5f21": ["Vos projets, discussions, réglages et raccourcis sont là. Les clés enregistrées, les serveurs MCP et les planifications restent dans ", ["app"], " ; ajoutez-les de nouveau dans les réglages."],
+  "67000195e51b4d0a": ["Vos projets et discussions sont là. Vos réglages ", ["app"], " n’ont pas pu être lus ; configurez-les de nouveau dans les réglages."],
   "77f588215a9706f4": "Rien n’a été copié. Réessayez.",
-  "c1637c409ee13b27": [
-    "Copie vos projets, discussions, réglages et raccourcis dans Matter. ",
-    ["app"],
-    " garde tout ce qu’il contient."
-  ],
+  "c1637c409ee13b27": ["Copie vos projets, discussions, réglages et raccourcis dans Matter. ", ["app"], " garde tout ce qu’il contient."],
   "184c1f80f71590ea": "Cela n’est possible qu’avant votre premier projet ou votre première discussion dans Matter.",
-  "b35112231f7a9933": [
-    "Une discussion est encore en cours dans ",
-    ["app"],
-    ". Laissez-la se terminer ou arrêtez-la, puis vérifiez de nouveau."
-  ],
-  "fce330f5d0f73634": [
-    "Mettez ",
-    ["app"],
-    " à jour et ouvrez-le une fois pour qu’il termine la mise à jour de ses discussions, puis vérifiez de nouveau."
-  ],
-  "cdc501bc7b65bd08": [
-    "Votre ",
-    ["app"],
-    " est plus récent que cette version de Matter. Mettez Matter à jour, puis vérifiez de nouveau."
-  ],
+  "b35112231f7a9933": ["Une discussion est encore en cours dans ", ["app"], ". Laissez-la se terminer ou arrêtez-la, puis vérifiez de nouveau."],
+  "fce330f5d0f73634": ["Mettez ", ["app"], " à jour et ouvrez-le une fois pour qu’il termine la mise à jour de ses discussions, puis vérifiez de nouveau."],
+  "cdc501bc7b65bd08": ["Votre ", ["app"], " est plus récent que cette version de Matter. Mettez Matter à jour, puis vérifiez de nouveau."],
   "2d0acc115cd00975": ["Matter ne peut pas lire les données de ", ["app"], " sur cet ordinateur."],
   "3e638c53e1efef9a": ["Importé depuis ", ["app"]],
   "f3083752eaf6a312": ["Importer depuis ", ["app"]],
-  "eeae5a7c034a776d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " discussion"],
-        "many": [["count"], " de discussions"],
-        "other": [["count"], " discussions"]
-      }
-    ],
-    " dans ",
-    ["app"]
-  ],
-  "9650fc19e36794c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projet"],
-        "many": [["count"], " de projets"],
-        "other": [["count"], " projets"]
-      }
-    ],
-    " dans ",
-    ["app"]
-  ],
+  "eeae5a7c034a776d": [["count", "plural", { "one": [["count"], " discussion"], "many": [["count"], " de discussions"], "other": [["count"], " discussions"] }], " dans ", ["app"]],
+  "9650fc19e36794c4": [["count", "plural", { "one": [["count"], " projet"], "many": [["count"], " de projets"], "other": [["count"], " projets"] }], " dans ", ["app"]],
   "fc95d623b5365f5e": "Transition",
   "b16f79142eb479af": "Importer",
-  "6f6d26c0f1164ad1": [
-    "Sur ",
-    ["serverLabel"],
-    ", exécute `",
-    ["command"],
-    "` dans la copie locale de Matter, puis redémarre le serveur avec tes options habituelles."
-  ],
+  "6f6d26c0f1164ad1": ["Sur ", ["serverLabel"], ", exécute `", ["command"], "` dans la copie locale de Matter, puis redémarre le serveur avec tes options habituelles."],
   "6bbb894bd70b0f55": "Moteur utilisé pour les réponses de l’assistant et les résumés vocaux des fils, sur cet appareil et dans l’app Matter pour iPhone. Auto utilise ElevenLabs s’il est configuré, puis Deepgram Aura-2, puis OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], " % restant, limite atteinte"],
   "538e9d9e7b071154": [["percent"], " % restant, presque à la limite"],
   "149cfe3c4e215303": [["account"], " ", ["limit"], " : ", ["percent"], " % restant"],
-  "520afe41b22d8edf": [
-    ["provider"],
-    " ",
-    ["window"],
-    " : ",
-    ["percent"],
-    " % restant (",
-    ["account"],
-    ")"
-  ],
+  "520afe41b22d8edf": [["provider"], " ", ["window"], " : ", ["percent"], " % restant (", ["account"], ")"],
   "7a394a97cf7b831e": "utilisé",
   "5e206ced69aaa900": "restant",
   "bd831a78e138f40e": "Rechercher un projet",
@@ -12927,54 +12817,16 @@
   "7f293b2001d3c37d": "Navigateur",
   "188cdcdb190fe686": "À configurer",
   "45f12d00f731ab01": "Les autres outils du bot fonctionnent toujours.",
-  "4153df151740c23d": [
-    "Mettre à jour ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent"],
-        "many": [["count"], " agents"],
-        "other": [["count"], " agents"]
-      }
-    ]
-  ],
+  "4153df151740c23d": ["Mettre à jour ", ["count", "plural", { "one": [["count"], " agent"], "many": [["count"], " agents"], "other": [["count"], " agents"] }]],
   "9343e0e150a50e17": "Terminé, reste dans la liste",
   "11e8d1d42162569a": "Plus",
   "7d2f83803cbf7453": "Hors de la liste, conservé dans les réglages",
   "5c2106064b4fe43c": "Impossible de charger cette partie de Matter",
   "ba0b80981d23dcd6": "Vérifiez la connexion, puis rechargez.",
   "14a205db6b3c58fc": "Compilez l'app iPhone et iPad sur un Mac avec Xcode, ou ouvrez Matter dans le navigateur de votre téléphone avec un lien d'association depuis Réglages → Partage et accès.",
-  "f4fba3315e41a3a9": [
-    "Installations Linux et serveur :",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "voir le guide serveur Matter"
-    },
-    "."
-  ],
-  "813245428b4318a6": [
-    "Ouvrez Matter une fois après l'installation pour qu'il configure la commande",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Si votre terminal ne la trouve pas, consultez Réglages → À propos."
-  ],
-  "639129ea6021298e": [
-    "Matter ne collecte aucune donnée d’utilisation.",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "En savoir plus sur la confidentialité"
-    },
-    "."
-  ],
+  "f4fba3315e41a3a9": ["Installations Linux et serveur :", " ", { "t": "a", "i": 1, "c": "voir le guide serveur Matter" }, "."],
+  "813245428b4318a6": ["Ouvrez Matter une fois après l'installation pour qu'il configure la commande", " ", { "t": "code", "i": 1, "c": "t3" }, ". Si votre terminal ne la trouve pas, consultez Réglages → À propos."],
+  "639129ea6021298e": ["Matter ne collecte aucune donnée d’utilisation.", " ", { "t": "a", "i": 1, "c": "En savoir plus sur la confidentialité" }, "."],
   "cdb586e1a5710116": "Matter ne collecte aucune donnée d’utilisation.",
   "499860ca38e0c4e4": "Confidentialité",
   "5ca33ac8ed60c838": "politique de confidentialité télémétrie analyse données d’utilisation suivi légal",
@@ -17969,14 +17821,7 @@
   "f57e88d07faef366": "sous-agent déléguer parallèle abonnement compte utilisation quota fournisseur",
   "f57ea5fc5cc3c944": "Placer dans la corbeille",
   "f5b10ff70104d5c9": "Ouvrir le salon",
-  "e73650e7ce26cff8": [
-    "Réponse rapide à « ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " »"
-  ],
+  "e73650e7ce26cff8": ["Réponse rapide à « ", { "i": 1, "v": "v" }, " »"],
   "bb1e0a0cb5ae1212": "Réponse rapide",
   "43893d92fdc218c6": [["count", "plural", { "one": [["count"], " tentative remplacée"], "other": [["count"], " tentatives remplacées"] }]],
   "4cdae35d0336602e": [["count", "plural", { "one": [["count"], " agent en échec"], "other": [["count"], " agents en échec"] }]],

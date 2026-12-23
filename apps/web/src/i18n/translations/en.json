@@ -9700,7 +9700,6 @@
   "515276a96c03e6f4": ["This environment is managed by ", ["organization"], ". Some settings and features follow its policy."],
   "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
   "4caaafb5bd6e5556": "Legal",
-  "e36a9e484510a94c": "How we handle your data.",
   "54519fa37a8ba2b2": "Notices for dependencies, assets, and optional tools used by T3 Code.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",
@@ -12125,18 +12124,7 @@
   "8d152cc8a5489b5d": "Value",
   "b3eb410754b49c9c": ["Not available in ", ["provider"]],
   "91d32b11bf145cf1": "Not available for this agent",
-  "3b28723b3e582cf5": [
-    {
-      "t": "kbd",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "cycles modes"
-  ],
+  "3b28723b3e582cf5": [{ "t": "kbd", "i": 1, "c": { "i": 2, "v": "v" } }, " ", "cycles modes"],
   "700c4896c89f202a": "beta orchestrate orchestrator delegate subagents lead plan decisions",
   "93556eee9e4bef85": "Adds Orchestrate to the composer's mode menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Threads that already orchestrate keep going when this is off.",
   "851798a4c85015c2": "Checking",
@@ -12148,38 +12136,11 @@
   "39986fa96e310bfd": "beta experimental hidden add-ons addons grok bot devin aside phone calls",
   "dcc1b3eae1dba001": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app.",
   "d060e58d4df2e285": "Commit and push",
-  "317283e7caa24c00": [
-    "Create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
+  "317283e7caa24c00": ["Create ", ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]],
   "ae844979e694958c": "Nothing to commit.",
   "381d3fc0c1cc7381": "See what this turn changed",
-  "b11561306c28c7da": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 file",
-        "other": [["count"], " files"]
-      }
-    ]
-  ],
-  "3585ea0c0505cf60": [
-    ["input"],
-    " new input, ",
-    ["output"],
-    " output. ",
-    ["cached"],
-    " read from cache is not counted."
-  ],
+  "b11561306c28c7da": [["count", "plural", { "one": "1 file", "other": [["count"], " files"] }]],
+  "3585ea0c0505cf60": [["input"], " new input, ", ["output"], " output. ", ["cached"], " read from cache is not counted."],
   "e6851caa55ea9304": [["input"], " input, ", ["output"], " output"],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "03a0fba4ba071078": "files changed diff tokens used time summary",
@@ -12206,19 +12167,11 @@
   "fd64372b861751da": "Paste OpenRouter API key",
   "f9308caf4cafaded": "Matter Island shows these at the notch instead of a banner. The Dock badge still counts them.",
   "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
-  "f39cda35a7fa61c3": [
-    "Only people who can reach ",
-    ["host"],
-    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
-  ],
+  "f39cda35a7fa61c3": ["Only people who can reach ", ["host"], " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."],
   "edbcc263f35d904f": "Send a copy",
   "18a8a8d731807cb1": "Share needs a public address",
   "3c4bb09bab2eae27": "A link made here would only open on this computer. Set up an address others can reach, or send a copy.",
-  "3c62fd597f8aa03a": [
-    "Only people who can reach ",
-    ["host"],
-    " can open this link. It includes future edits until it expires or you revoke it."
-  ],
+  "3c62fd597f8aa03a": ["Only people who can reach ", ["host"], " can open this link. It includes future edits until it expires or you revoke it."],
   "06dd806e8fc554a7": "Links you shared from this thread will stop working.",
   "b8c1c46defe7d7d1": "Links you shared from these threads will stop working.",
   "d46256a7f892515a": "Until I stop it",
@@ -12236,88 +12189,27 @@
   "40daae5dd6dd6bb1": "There is no Nightly release to switch to right now.",
   "db5462ecac506685": "Mica",
   "70857f7f5396018a": "Copying. A long history can take a few minutes.",
-  "14300183aa8c5f21": [
-    "Your projects, chats, settings and shortcuts are here. Saved keys, MCP servers and schedules stay in ",
-    ["app"],
-    ", so add those again in Settings."
-  ],
-  "67000195e51b4d0a": [
-    "Your projects and chats are here. Your ",
-    ["app"],
-    " settings could not be read, so set those up again in Settings."
-  ],
+  "14300183aa8c5f21": ["Your projects, chats, settings and shortcuts are here. Saved keys, MCP servers and schedules stay in ", ["app"], ", so add those again in Settings."],
+  "67000195e51b4d0a": ["Your projects and chats are here. Your ", ["app"], " settings could not be read, so set those up again in Settings."],
   "77f588215a9706f4": "Nothing was copied. Try again.",
-  "c1637c409ee13b27": [
-    "Copies your projects, chats, settings and shortcuts to Matter. ",
-    ["app"],
-    " keeps everything it has."
-  ],
+  "c1637c409ee13b27": ["Copies your projects, chats, settings and shortcuts to Matter. ", ["app"], " keeps everything it has."],
   "184c1f80f71590ea": "This works only before your first project or chat in Matter.",
-  "b35112231f7a9933": [
-    "A chat is still running in ",
-    ["app"],
-    ". Let it finish or stop it there, then check again."
-  ],
-  "fce330f5d0f73634": [
-    "Update ",
-    ["app"],
-    " and open it once so it can finish updating its chats, then check again."
-  ],
-  "cdc501bc7b65bd08": [
-    "Your ",
-    ["app"],
-    " is newer than this version of Matter. Update Matter, then check again."
-  ],
+  "b35112231f7a9933": ["A chat is still running in ", ["app"], ". Let it finish or stop it there, then check again."],
+  "fce330f5d0f73634": ["Update ", ["app"], " and open it once so it can finish updating its chats, then check again."],
+  "cdc501bc7b65bd08": ["Your ", ["app"], " is newer than this version of Matter. Update Matter, then check again."],
   "2d0acc115cd00975": ["Matter can't read the ", ["app"], " data on this computer."],
   "3e638c53e1efef9a": ["Imported from ", ["app"]],
   "f3083752eaf6a312": ["Import from ", ["app"]],
-  "eeae5a7c034a776d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " chat"],
-        "other": [["count"], " chats"]
-      }
-    ],
-    " in ",
-    ["app"]
-  ],
-  "9650fc19e36794c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " project"],
-        "other": [["count"], " projects"]
-      }
-    ],
-    " in ",
-    ["app"]
-  ],
+  "eeae5a7c034a776d": [["count", "plural", { "one": [["count"], " chat"], "other": [["count"], " chats"] }], " in ", ["app"]],
+  "9650fc19e36794c4": [["count", "plural", { "one": [["count"], " project"], "other": [["count"], " projects"] }], " in ", ["app"]],
   "fc95d623b5365f5e": "Switching",
   "b16f79142eb479af": "Import",
-  "6f6d26c0f1164ad1": [
-    "On ",
-    ["serverLabel"],
-    ", run `",
-    ["command"],
-    "` in the Matter checkout, then restart the server with your usual options."
-  ],
+  "6f6d26c0f1164ad1": ["On ", ["serverLabel"], ", run `", ["command"], "` in the Matter checkout, then restart the server with your usual options."],
   "6bbb894bd70b0f55": "Engine used for assistant replies and spoken thread briefings, on this device and the Matter iPhone app. Auto uses ElevenLabs if configured, then Deepgram Aura-2, then OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% left, at the limit"],
   "538e9d9e7b071154": [["percent"], "% left, close to the limit"],
   "149cfe3c4e215303": [["account"], " ", ["limit"], " limit ", ["percent"], "% left"],
-  "520afe41b22d8edf": [
-    ["provider"],
-    " ",
-    ["window"],
-    ": ",
-    ["percent"],
-    "% left (",
-    ["account"],
-    ")"
-  ],
+  "520afe41b22d8edf": [["provider"], " ", ["window"], ": ", ["percent"], "% left (", ["account"], ")"],
   "7a394a97cf7b831e": "used",
   "5e206ced69aaa900": "left",
   "bd831a78e138f40e": "Find a project",
@@ -12325,53 +12217,16 @@
   "7f293b2001d3c37d": "Browser",
   "188cdcdb190fe686": "Needs setup",
   "45f12d00f731ab01": "Other bot tools still work.",
-  "4153df151740c23d": [
-    "Update ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent"],
-        "other": [["count"], " agents"]
-      }
-    ]
-  ],
+  "4153df151740c23d": ["Update ", ["count", "plural", { "one": [["count"], " agent"], "other": [["count"], " agents"] }]],
   "9343e0e150a50e17": "Done, keep in list",
   "11e8d1d42162569a": "More",
   "7d2f83803cbf7453": "Out of the list, kept in Settings",
   "5c2106064b4fe43c": "Couldn't load this part of Matter",
   "ba0b80981d23dcd6": "Check your connection, then reload.",
   "14a205db6b3c58fc": "Build the iPhone and iPad app on a Mac with Xcode, or open Matter in your phone's browser with a pairing link from Settings → Sharing & access.",
-  "f4fba3315e41a3a9": [
-    "Linux and server installs:",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "see the Matter server guide"
-    },
-    "."
-  ],
-  "813245428b4318a6": [
-    "Open Matter once after installing it, so it can set up the",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    " command. If your terminal can't find it, look in Settings → About."
-  ],
-  "639129ea6021298e": [
-    "Matter collects no usage data.",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Read about privacy"
-    },
-    "."
-  ],
+  "f4fba3315e41a3a9": ["Linux and server installs:", " ", { "t": "a", "i": 1, "c": "see the Matter server guide" }, "."],
+  "813245428b4318a6": ["Open Matter once after installing it, so it can set up the", " ", { "t": "code", "i": 1, "c": "t3" }, " command. If your terminal can't find it, look in Settings → About."],
+  "639129ea6021298e": ["Matter collects no usage data.", " ", { "t": "a", "i": 1, "c": "Read about privacy" }, "."],
   "cdb586e1a5710116": "Matter collects no usage data.",
   "499860ca38e0c4e4": "Privacy",
   "5ca33ac8ed60c838": "privacy policy telemetry analytics usage data tracking legal",
@@ -17366,14 +17221,7 @@
   "f57e88d07faef366": "subagent delegate parallel subscription account usage quota provider",
   "f57ea5fc5cc3c944": "Move to Trash",
   "f5b10ff70104d5c9": "Open room",
-  "e73650e7ce26cff8": [
-    "Quick answer to “",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "”"
-  ],
+  "e73650e7ce26cff8": ["Quick answer to “", { "i": 1, "v": "v" }, "”"],
   "bb1e0a0cb5ae1212": "Quick answer",
   "43893d92fdc218c6": [["count", "plural", { "one": [["count"], " replaced attempt"], "other": [["count"], " replaced attempts"] }]],
   "4cdae35d0336602e": [["count", "plural", { "one": [["count"], " agent failed"], "other": [["count"], " agents failed"] }]],

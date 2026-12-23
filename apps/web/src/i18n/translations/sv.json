@@ -9972,7 +9972,6 @@
   "515276a96c03e6f4": ["Miljön hanteras av ", ["organization"], ". Vissa inställningar och funktioner följer dess policy."],
   "f21837892a7c1322": "Se dina agenter, importera projekt och konfigurera din telefon.",
   "4caaafb5bd6e5556": "Juridiskt",
-  "e36a9e484510a94c": "How we handle your data.",
   "54519fa37a8ba2b2": "Meddelanden för beroenden, resurser och valfria verktyg som T3 Code använder.",
   "e39a57514be028e9": "Granska",
   "7c0512387c3a42ea": "Stable",
@@ -12399,17 +12398,7 @@
   "8d152cc8a5489b5d": "Värde",
   "b3eb410754b49c9c": ["Inte tillgängligt i ", ["provider"]],
   "91d32b11bf145cf1": "Inte tillgängligt för den här agenten",
-  "3b28723b3e582cf5": [
-    {
-      "t": "kbd",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " växlar mellan lägen"
-  ],
+  "3b28723b3e582cf5": [{ "t": "kbd", "i": 1, "c": { "i": 2, "v": "v" } }, " växlar mellan lägen"],
   "700c4896c89f202a": "beta orchestrate orkestrera delegera underagenter plan beslut",
   "93556eee9e4bef85": "Lägger till Orchestrate i skrivfältets lägesmeny. Agenten planerar då, lämnar arbetet till underagenter och återkommer till dig med beslut. Trådar som redan orkestrerar fortsätter när detta är av.",
   "851798a4c85015c2": "Kontrollerar",
@@ -12421,38 +12410,11 @@
   "39986fa96e310bfd": "beta experimentell dolda tillägg grok bot devin aside samtal",
   "dcc1b3eae1dba001": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera. Fungerar bäst i Mac-appen.",
   "d060e58d4df2e285": "Committa och pusha",
-  "317283e7caa24c00": [
-    "Skapa ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
+  "317283e7caa24c00": ["Skapa ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]],
   "ae844979e694958c": "Inget att committa.",
   "381d3fc0c1cc7381": "Se vad den här omgången ändrade",
-  "b11561306c28c7da": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 fil",
-        "other": [["count"], " filer"]
-      }
-    ]
-  ],
-  "3585ea0c0505cf60": [
-    ["input"],
-    " ny indata, ",
-    ["output"],
-    " utdata. ",
-    ["cached"],
-    " som lästs från cacheminnet räknas inte."
-  ],
+  "b11561306c28c7da": [["count", "plural", { "one": "1 fil", "other": [["count"], " filer"] }]],
+  "3585ea0c0505cf60": [["input"], " ny indata, ", ["output"], " utdata. ", ["cached"], " som lästs från cacheminnet räknas inte."],
   "e6851caa55ea9304": [["input"], " indata, ", ["output"], " utdata"],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "03a0fba4ba071078": "ändrade filer diff använda tokens tid sammanfattning",
@@ -12479,19 +12441,11 @@
   "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter",
   "f9308caf4cafaded": "Matter Island visar dem vid notchen i stället för som banner. Dock-märket räknar dem fortfarande.",
   "10c07c94093a4d82": "Det gick inte att skapa en kopia. Försök igen.",
-  "f39cda35a7fa61c3": [
-    "Bara de som kan nå ",
-    ["host"],
-    " kan öppna länken. De ser varje version som sparas, även ändringar från botar och rutiner. Åtkomsten upphör efter 7 dagar eller när du slutar dela."
-  ],
+  "f39cda35a7fa61c3": ["Bara de som kan nå ", ["host"], " kan öppna länken. De ser varje version som sparas, även ändringar från botar och rutiner. Åtkomsten upphör efter 7 dagar eller när du slutar dela."],
   "edbcc263f35d904f": "Skicka en kopia",
   "18a8a8d731807cb1": "Delning kräver en offentlig adress",
   "3c4bb09bab2eae27": "En länk som skapas här skulle bara öppnas på den här datorn. Konfigurera en adress som andra kan nå eller skicka en kopia.",
-  "3c62fd597f8aa03a": [
-    "Bara de som kan nå ",
-    ["host"],
-    " kan öppna länken. Den omfattar framtida ändringar tills den går ut eller du återkallar den."
-  ],
+  "3c62fd597f8aa03a": ["Bara de som kan nå ", ["host"], " kan öppna länken. Den omfattar framtida ändringar tills den går ut eller du återkallar den."],
   "06dd806e8fc554a7": "Länkar som du har delat från den här tråden slutar fungera.",
   "b8c1c46defe7d7d1": "Länkar som du har delat från de här trådarna slutar fungera.",
   "d46256a7f892515a": "Tills jag stoppar den",
@@ -12509,88 +12463,27 @@
   "40daae5dd6dd6bb1": "Det finns ingen Nightly-version att byta till just nu.",
   "db5462ecac506685": "Mica",
   "70857f7f5396018a": "Kopierar. En lång historik kan ta några minuter.",
-  "14300183aa8c5f21": [
-    "Dina projekt, chattar, inställningar och kortkommandon är här. Sparade nycklar, MCP-servrar och scheman stannar i ",
-    ["app"],
-    ", så lägg till dem igen i Inställningar."
-  ],
-  "67000195e51b4d0a": [
-    "Dina projekt och chattar är här. Dina inställningar i ",
-    ["app"],
-    " kunde inte läsas, så ställ in dem igen i Inställningar."
-  ],
+  "14300183aa8c5f21": ["Dina projekt, chattar, inställningar och kortkommandon är här. Sparade nycklar, MCP-servrar och scheman stannar i ", ["app"], ", så lägg till dem igen i Inställningar."],
+  "67000195e51b4d0a": ["Dina projekt och chattar är här. Dina inställningar i ", ["app"], " kunde inte läsas, så ställ in dem igen i Inställningar."],
   "77f588215a9706f4": "Inget kopierades. Försök igen.",
-  "c1637c409ee13b27": [
-    "Kopierar dina projekt, chattar, inställningar och kortkommandon till Matter. ",
-    ["app"],
-    " behåller allt som finns där."
-  ],
+  "c1637c409ee13b27": ["Kopierar dina projekt, chattar, inställningar och kortkommandon till Matter. ", ["app"], " behåller allt som finns där."],
   "184c1f80f71590ea": "Det går bara före ditt första projekt eller din första chatt i Matter.",
-  "b35112231f7a9933": [
-    "En chatt körs fortfarande i ",
-    ["app"],
-    ". Låt den bli klar eller stoppa den där och kontrollera sedan igen."
-  ],
-  "fce330f5d0f73634": [
-    "Uppdatera ",
-    ["app"],
-    " och öppna appen en gång så att den kan uppdatera sina chattar. Kontrollera sedan igen."
-  ],
-  "cdc501bc7b65bd08": [
-    "Din ",
-    ["app"],
-    " är nyare än den här versionen av Matter. Uppdatera Matter och kontrollera sedan igen."
-  ],
+  "b35112231f7a9933": ["En chatt körs fortfarande i ", ["app"], ". Låt den bli klar eller stoppa den där och kontrollera sedan igen."],
+  "fce330f5d0f73634": ["Uppdatera ", ["app"], " och öppna appen en gång så att den kan uppdatera sina chattar. Kontrollera sedan igen."],
+  "cdc501bc7b65bd08": ["Din ", ["app"], " är nyare än den här versionen av Matter. Uppdatera Matter och kontrollera sedan igen."],
   "2d0acc115cd00975": ["Matter kan inte läsa data från ", ["app"], " på den här datorn."],
   "3e638c53e1efef9a": ["Importerat från ", ["app"]],
   "f3083752eaf6a312": ["Importera från ", ["app"]],
-  "eeae5a7c034a776d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " chatt"],
-        "other": [["count"], " chattar"]
-      }
-    ],
-    " i ",
-    ["app"]
-  ],
-  "9650fc19e36794c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projekt"]
-      }
-    ],
-    " i ",
-    ["app"]
-  ],
+  "eeae5a7c034a776d": [["count", "plural", { "one": [["count"], " chatt"], "other": [["count"], " chattar"] }], " i ", ["app"]],
+  "9650fc19e36794c4": [["count", "plural", { "one": [["count"], " projekt"], "other": [["count"], " projekt"] }], " i ", ["app"]],
   "fc95d623b5365f5e": "Byte",
   "b16f79142eb479af": "Importera",
-  "6f6d26c0f1164ad1": [
-    "Kör `",
-    ["command"],
-    "` i Matter-utcheckningen på ",
-    ["serverLabel"],
-    " och starta sedan om servern med dina vanliga alternativ."
-  ],
+  "6f6d26c0f1164ad1": ["Kör `", ["command"], "` i Matter-utcheckningen på ", ["serverLabel"], " och starta sedan om servern med dina vanliga alternativ."],
   "6bbb894bd70b0f55": "Motor för assistentens svar och upplästa trådsammanfattningar, på den här enheten och i Matters iPhone-app. Auto använder ElevenLabs om det är konfigurerat, sedan Deepgram Aura-2 och därefter OpenAI TTS.",
   "7a14c73617a58e4e": [["percent"], "% kvar, gränsen nådd"],
   "538e9d9e7b071154": [["percent"], "% kvar, nära gränsen"],
   "149cfe3c4e215303": ["Gränsen för ", ["account"], " ", ["limit"], ": ", ["percent"], "% kvar"],
-  "520afe41b22d8edf": [
-    ["provider"],
-    " ",
-    ["window"],
-    ": ",
-    ["percent"],
-    "% kvar (",
-    ["account"],
-    ")"
-  ],
+  "520afe41b22d8edf": [["provider"], " ", ["window"], ": ", ["percent"], "% kvar (", ["account"], ")"],
   "7a394a97cf7b831e": "använt",
   "5e206ced69aaa900": "kvar",
   "bd831a78e138f40e": "Sök projekt",
@@ -12598,53 +12491,16 @@
   "7f293b2001d3c37d": "Webbläsare",
   "188cdcdb190fe686": "Behöver konfigureras",
   "45f12d00f731ab01": "Botens andra verktyg fungerar fortfarande.",
-  "4153df151740c23d": [
-    "Uppdatera ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent"],
-        "other": [["count"], " agenter"]
-      }
-    ]
-  ],
+  "4153df151740c23d": ["Uppdatera ", ["count", "plural", { "one": [["count"], " agent"], "other": [["count"], " agenter"] }]],
   "9343e0e150a50e17": "Klar, kvar i listan",
   "11e8d1d42162569a": "Mer",
   "7d2f83803cbf7453": "Bort från listan, finns kvar i inställningarna",
   "5c2106064b4fe43c": "Kunde inte läsa in den här delen av Matter",
   "ba0b80981d23dcd6": "Kontrollera anslutningen och läs in igen.",
   "14a205db6b3c58fc": "Bygg appen för iPhone och iPad på en Mac med Xcode, eller öppna Matter i telefonens webbläsare med en parkopplingslänk från Inställningar → Delning och åtkomst.",
-  "f4fba3315e41a3a9": [
-    "Installationer på Linux och server:",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "se Matter-serverguiden"
-    },
-    "."
-  ],
-  "813245428b4318a6": [
-    "Öppna Matter en gång efter installationen så att kommandot",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    " ställs in. Om terminalen inte hittar det, titta i Inställningar → Om."
-  ],
-  "639129ea6021298e": [
-    "Matter samlar inte in någon användningsdata.",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Läs om integritet"
-    },
-    "."
-  ],
+  "f4fba3315e41a3a9": ["Installationer på Linux och server:", " ", { "t": "a", "i": 1, "c": "se Matter-serverguiden" }, "."],
+  "813245428b4318a6": ["Öppna Matter en gång efter installationen så att kommandot", " ", { "t": "code", "i": 1, "c": "t3" }, " ställs in. Om terminalen inte hittar det, titta i Inställningar → Om."],
+  "639129ea6021298e": ["Matter samlar inte in någon användningsdata.", " ", { "t": "a", "i": 1, "c": "Läs om integritet" }, "."],
   "cdb586e1a5710116": "Matter samlar inte in någon användningsdata.",
   "499860ca38e0c4e4": "Integritet",
   "5ca33ac8ed60c838": "integritetspolicy telemetri analys användningsdata spårning juridiskt",
@@ -17639,14 +17495,7 @@
   "f57e88d07faef366": "underagent delegera parallellt abonnemang konto användningskvot leverantör",
   "f57ea5fc5cc3c944": "Flytta till papperskorgen",
   "f5b10ff70104d5c9": "Öppna rum",
-  "e73650e7ce26cff8": [
-    "Snabbt svar på ”",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "”"
-  ],
+  "e73650e7ce26cff8": ["Snabbt svar på ”", { "i": 1, "v": "v" }, "”"],
   "bb1e0a0cb5ae1212": "Snabbt svar",
   "43893d92fdc218c6": [["count", "plural", { "one": [["count"], " ersatt försök"], "other": [["count"], " ersatta försök"] }]],
   "4cdae35d0336602e": [["count", "plural", { "one": [["count"], " agent misslyckades"], "other": [["count"], " agenter misslyckades"] }]],
