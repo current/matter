@@ -43,6 +43,7 @@ import {
   setComposerDraftContext,
   useComposerDraftSelection,
 } from "../../state/use-composer-drafts";
+import { foldSearchText } from "@t3tools/shared/path";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
   detectComposerTrigger,
@@ -155,8 +156,7 @@ export function buildComposerSlashCommandItems(
   },
   resolve: MessageResolver = mSource,
 ): ComposerCommandItem[] {
-  const query = input.query.toLowerCase();
-  const nfcQuery = query.normalize("NFC");
+  const query = foldSearchText(input.query);
   const items: ComposerCommandItem[] = "model".includes(query)
     ? [
         {
@@ -225,9 +225,8 @@ export function buildComposerSlashCommandItems(
     });
   }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
-    const name = command.name.toLowerCase();
-    if (!name.includes(query) && !name.normalize("NFC").includes(nfcQuery)) continue;
-    if (name === "fork") continue;
+    if (!foldSearchText(command.name).includes(query)) continue;
+    if (command.name.toLowerCase() === "fork") continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
     if (command.name === "goal" && input.offersInteractionModes && input.nativeGoalProvider) {
       continue;
@@ -886,9 +885,17 @@ export function useComposerCommandMenu({
       return;
     }
     if (item.type === "slash-command" && item.command === "fork" && onForkLatest) {
-      void onForkLatest(
-        () => !!ownerKey && getComposerDraftSnapshot(ownerKey).text === text && clearTrigger(),
-      );
+      // Sending /fork refuses a draft with attachments or context; the menu matches it.
+      void onForkLatest(() => {
+        if (!ownerKey) return false;
+        const draft = getComposerDraftSnapshot(ownerKey);
+        return (
+          draft.text === text &&
+          draft.attachments.length === 0 &&
+          draft.context === undefined &&
+          clearTrigger()
+        );
+      });
       return;
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {

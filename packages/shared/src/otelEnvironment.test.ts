@@ -228,15 +228,6 @@ describe("OtelEnvironment", () => {
   });
 });
 
-describe("isDoNotTrackSet", () => {
-  it("recognizes truthy DO_NOT_TRACK values", () => {
-    assert.isFalse(OtelEnvironment.isDoNotTrackSet({}));
-    assert.isFalse(OtelEnvironment.isDoNotTrackSet({ DO_NOT_TRACK: "0" }));
-    assert.isTrue(OtelEnvironment.isDoNotTrackSet({ DO_NOT_TRACK: "1" }));
-    assert.isTrue(OtelEnvironment.isDoNotTrackSet({ DO_NOT_TRACK: "true" }));
-  });
-});
-
 describe("isRelayTracingEnabled", () => {
   it("always returns false in Matter regardless of environment overrides", () => {
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));

@@ -484,7 +484,9 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       data-matter-context-card=""
     >
       <div className="space-y-1">
-        <div className="truncate text-xs font-medium text-foreground">{comment.filePath}</div>
+        <div dir="ltr" className="truncate text-xs font-medium text-foreground">
+          {comment.filePath}
+        </div>
         <div className="text-secondary-label text-2xs">
           {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
           {reviewCommentRangeText(comment.rangeLabel, messages)}

@@ -4,7 +4,7 @@ import { Pressable, PlatformColor, StyleSheet, View } from "react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
 import { useNowMinuteMs } from "../../../../../lib/clock";
-import { relativeTime } from "../../../../../lib/time";
+import { relativeTime } from "../../../relativeTime";
 import { selectionHaptic } from "../../ui/haptics";
 import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";

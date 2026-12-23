@@ -5,6 +5,7 @@ import {
   type ThreadGuestShare,
 } from "@t3tools/contracts";
 import {
+  isAsyncFeedMessage,
   LIVE_ACTIVITY_ROW_ID,
   type ThreadFeedEntry,
 } from "@t3tools/client-runtime/work-log/thread-feed";
@@ -97,7 +98,8 @@ export function createThreadFeedGrouping() {
         entry.type === "message" &&
         entry.message.role === "assistant" &&
         entry.message.runId &&
-        entry.message.sideAnswer === undefined
+        entry.message.sideAnswer === undefined &&
+        !isAsyncFeedMessage(entry.message)
       ) {
         lastAnswer.set(entry.message.runId, entry.message.id);
       }

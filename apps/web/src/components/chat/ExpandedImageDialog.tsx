@@ -342,6 +342,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
               )}
             >
               <span
+                dir="auto"
                 className="me-auto flex min-w-0 gap-1 text-sm font-medium text-white/90"
                 aria-live="polite"
                 aria-atomic="true"

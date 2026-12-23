@@ -225,7 +225,9 @@ export function SidebarUpdateCapsule({
               data-matter-update-run-row
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="truncate">{machine.label}</span>
+                <span dir="auto" className="truncate">
+                  {machine.label}
+                </span>
                 <span
                   className={cn(
                     "shrink-0 tabular-nums",

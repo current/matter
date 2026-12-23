@@ -4,8 +4,8 @@ import {
   turnItemNeedsDetailFetch,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
-import { viewedImageMarkdownSource } from "@t3tools/client-runtime/work-log/presentation";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { viewedImageMarkdownSource } from "@t3tools/shared/markdownLinks";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
 import { part, plural, useGT, useMessages } from "gt-react-native";

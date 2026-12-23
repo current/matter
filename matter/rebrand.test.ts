@@ -611,9 +611,12 @@ describe("matter/rebrand desktop copy", () => {
 
     const callbackPath = NodePath.join(
       REPO_ROOT,
-      "apps/server/src/provider/CodexAuthCallbackPage.ts",
+      "apps/server/src/provider/codexAuthCallback.raw.html",
     );
-    const callbackCode = transformServer(NodeFS.readFileSync(callbackPath, "utf8"), callbackPath);
+    const callbackCode = rebrandServerSource(
+      NodeFS.readFileSync(callbackPath, "utf8"),
+      callbackPath,
+    );
     expect(callbackCode).toContain('<div class="brand"><strong>Matter</strong></div>');
     expect(callbackCode).not.toMatch(/\bT3 Code\b/);
 

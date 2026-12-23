@@ -11,11 +11,16 @@ import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/con
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { ActivityIcon, ChevronRightIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
+import {
+  formatRelativeElapsed,
+  formatRelativeTimeLabel,
+  relativeTimeElapsedMs,
+} from "@t3tools/client-runtime/relative-time";
 import { useState, type ReactNode } from "react";
 
 import { useDeadlinePassed, useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
-import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
+
 import { Menu, MenuTrigger } from "../../../ui/menu";
 import { Toggle } from "../../../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
@@ -89,7 +94,8 @@ export function useBotStatusLine({
   const run = shell?.latestRun ?? null;
   if (activity === "working" || activity === "waiting") {
     const since = shell?.runtime?.activityStartedAt ?? run?.startedAt ?? run?.requestedAt;
-    const elapsed = since ? formatRelativeTime(since, now, m) : null;
+    const elapsedMs = since ? relativeTimeElapsedMs(since, now) : null;
+    const elapsed = elapsedMs === null ? null : formatRelativeElapsed(elapsedMs, m);
     const state =
       activity === "working"
         ? gt({ context: "bot state" })`Working`
@@ -101,7 +107,7 @@ export function useBotStatusLine({
     };
   }
   const last = run?.completedAt ?? run?.startedAt ?? shell?.latestUserMessageAt ?? null;
-  const when = last ? formatRelativeTimeLabel(last, now, m) : "";
+  const when = last ? formatRelativeTimeLabel(last, m, now) : "";
   if (activity === "failed")
     return {
       text: when ? gt`Last run failed · ${{ when }}` : gt`Last run failed`,
