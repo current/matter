@@ -206,6 +206,7 @@ export function useChatRowActions() {
     const item = (action: ChatSwipeAction): MenuAction => ({
       id: action.id,
       title: menuTitle(action),
+      ...(action.id === "settle" ? { subtitle: gt`Done, keep in list` } : {}),
       image: action.symbol,
       imageColor: menuTint(dark),
       ...(action.menu ? { subactions: [...action.menu] } : {}),
@@ -253,6 +254,7 @@ export function useChatRowActions() {
           {
             id: "archive",
             title: gt({ context: "verb, thread action" })`Archive`,
+            subtitle: gt`Remove from lists`,
             image: "eye.slash",
             imageColor: menuTint(dark),
           },

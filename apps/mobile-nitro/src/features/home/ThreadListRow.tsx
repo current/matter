@@ -1987,6 +1987,7 @@ function threadRowMenu(input: {
   const ARCHIVE: RowMenuAction = {
     id: "archive",
     title: m(msg({ context: "verb, thread action" })`Archive`),
+    subtitle: m(msg("Remove from lists")),
     image: "archivebox",
   };
   const quickTail: RowMenuAction[] = [
@@ -2215,6 +2216,7 @@ function threadRowMenu(input: {
       {
         id: "settle",
         title: m(msg({ context: "verb, thread action" })`Settle`),
+        subtitle: m(msg("Done, keep in list")),
         image: "checkmark",
       },
       ...snooze,

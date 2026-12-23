@@ -708,4 +708,12 @@ describe("matter/rebrand desktop copy", () => {
     expect(rebranded).toContain("one: part`${{ providers }} agent`");
     expect(rebranded).toContain("other: part`${{ providers }} agents`");
   });
+
+  it("rewrites stale inline archive confirmation copy for Timeline hide", () => {
+    expect(
+      rebrandTerminologyText(
+        "Require a second click on the inline archive action before a thread is archived.",
+      ),
+    ).toBe("Ask before hiding a thread from lists and search.");
+  });
 });

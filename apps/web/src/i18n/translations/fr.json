@@ -2417,6 +2417,8 @@
   "162c2231ff3c1679": "Recherche des fichiers de l’espace de travail...",
   "163151b91ed1c458": "Heures dans votre fuseau horaire",
   "1632ddb9ab4d7ea7": "Invité",
+  "9343e0e150a50e17": "Done, keep in list",
+  "e7c582372aa2fef9": "Remove from lists",
   "163c41e074d074bd": "Ce rappel a changé ou n’est plus en attente. Fermez cette fenêtre pour voir la liste à jour.",
   "163de303cac06994": "Dans la barre latérale, choisissez « Ajouter à un groupe… » ou « Déplacer vers un groupe… » (sous « Organiser » si présent). Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "163f3b41437b6bf4": "Événement",
@@ -4595,7 +4597,6 @@
   ],
   "296e249a7bf86827": "Nouveau mode",
   "2972f2817ea47c52": "Connexion…",
-  "29734778d22f151f": "Les fils que vous avez mis de côté et comment les retrouver.",
   "2974e73ecd67808c": "Dossier home propre au compte, partageant l’état Codex ci-dessus.",
   "2986641f41a54a69": "Désactiver le retour à la ligne",
   "29896686c8f8f380": [["host"], " n’a pas répondu pendant la configuration de la connexion."],
@@ -9641,6 +9642,7 @@
   "5103edea2c6ef17d": "Actualisation des résultats de l’ACP Registry.",
   "5104a3fd52b9baa2": ["Configurer ", ["agent"]],
   "510706c32a94d5b5": "Version, mises à jour et licences.",
+  "52459133c3a660d5": "Threads hidden from lists and search, and how to bring them back.",
   "51084dc8b78ed141": [
     "Écrivez ",
     {

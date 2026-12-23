@@ -2377,6 +2377,8 @@
   "162c2231ff3c1679": "Söker filer i arbetsytan...",
   "163151b91ed1c458": "Tider i din tidszon",
   "1632ddb9ab4d7ea7": "Gäst",
+  "9343e0e150a50e17": "Done, keep in list",
+  "e7c582372aa2fef9": "Remove from lists",
   "163c41e074d074bd": "Den här påminnelsen har ändrats eller väntar inte längre på att skickas. Stäng för att se den aktuella listan.",
   "163de303cac06994": "Välj ”Lägg till i grupp…” eller ”Flytta till grupp…” i sidofältet (under ”Organisera” om det visas). Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "163f3b41437b6bf4": "Händelse",
@@ -4544,7 +4546,6 @@
   ],
   "296e249a7bf86827": "Nytt läge",
   "2972f2817ea47c52": "Ansluter…",
-  "29734778d22f151f": "Arkiverade trådar och hur du tar tillbaka dem.",
   "2974e73ecd67808c": "Kontospecifik hemkatalog som delar Codex-tillståndet ovan.",
   "2986641f41a54a69": "Inaktivera radbrytning",
   "29896686c8f8f380": [["host"], " svarade inte när anslutningen konfigurerades."],
@@ -9539,6 +9540,7 @@
   "5103edea2c6ef17d": "Uppdaterar resultat från ACP Registry.",
   "5104a3fd52b9baa2": ["Konfigurera ", ["agent"]],
   "510706c32a94d5b5": "Version, uppdateringar och licenser.",
+  "52459133c3a660d5": "Threads hidden from lists and search, and how to bring them back.",
   "51084dc8b78ed141": [
     "Skriv ",
     {

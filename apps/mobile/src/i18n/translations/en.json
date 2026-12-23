@@ -740,6 +740,7 @@
   "a7795d3f8e482c38": ["Un-settle ", ["title"]],
   "768276567a03861e": "Settle",
   "aad5a5d9845ece1b": ["Settle ", ["title"]],
+  "e7c582372aa2fef9": "Remove from lists",
   "ab1555e69ea98628": "New thread on branch",
   "646a8bc95b317f8c": "Copy thread",
   "90b4f7b247511d54": "Copy thread ID",
@@ -755,6 +756,7 @@
   "9d28d58651b90271": "Mark unread",
   "be9c6f9e4e9bd781": "Turn into project",
   "b4ed06cfd051c3f4": "Wake thread",
+  "9343e0e150a50e17": "Done, keep in list",
   "3bcac46e6636e88c": [
     [
       "count",

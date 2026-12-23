@@ -747,6 +747,7 @@
   "a7795d3f8e482c38": ["Markera ", ["title"], " som ej klar"],
   "768276567a03861e": "Markera som klar",
   "aad5a5d9845ece1b": ["Markera ", ["title"], " som klar"],
+  "e7c582372aa2fef9": "Remove from lists",
   "ab1555e69ea98628": "Ny tråd på gren",
   "646a8bc95b317f8c": "Kopiera tråd",
   "90b4f7b247511d54": "Kopiera tråd-id",
@@ -762,6 +763,7 @@
   "9d28d58651b90271": "Markera som oläst",
   "be9c6f9e4e9bd781": "Gör om till projekt",
   "b4ed06cfd051c3f4": "Väck tråd",
+  "9343e0e150a50e17": "Done, keep in list",
   "3bcac46e6636e88c": [
     [
       "count",

@@ -2392,6 +2392,8 @@
   "162c2231ff3c1679": "Dateien im Arbeitsbereich werden durchsucht...",
   "163151b91ed1c458": "Zeiten in deiner Zeitzone",
   "1632ddb9ab4d7ea7": "Gast",
+  "9343e0e150a50e17": "Done, keep in list",
+  "e7c582372aa2fef9": "Remove from lists",
   "163c41e074d074bd": "Diese Erinnerung wurde geändert oder steht nicht mehr aus. Schließe das Fenster, um die aktuelle Liste zu sehen.",
   "163de303cac06994": "Wähle in der Seitenleiste „Zur Gruppe hinzufügen…“ oder „In Gruppe verschieben…“ (ggf. unter „Organisieren“). Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
   "163f3b41437b6bf4": "Termin",
@@ -4559,7 +4561,6 @@
   ],
   "296e249a7bf86827": "Neuer Modus",
   "2972f2817ea47c52": "Verbinde…",
-  "29734778d22f151f": "Archivierte Threads und wie Sie sie wiederherstellen.",
   "2974e73ecd67808c": "Kontospezifisches Home, das den Codex-Zustand oben teilt.",
   "2986641f41a54a69": "Zeilenumbruch deaktivieren",
   "29896686c8f8f380": [["host"], " hat während der Verbindungseinrichtung nicht geantwortet."],
@@ -9614,6 +9615,7 @@
   "5103edea2c6ef17d": "Ergebnisse der ACP Registry werden aktualisiert.",
   "5104a3fd52b9baa2": [["agent"], " einrichten"],
   "510706c32a94d5b5": "Version, Updates und Lizenzen.",
+  "52459133c3a660d5": "Threads hidden from lists and search, and how to bring them back.",
   "51084dc8b78ed141": [
     "Schreibe ",
     {

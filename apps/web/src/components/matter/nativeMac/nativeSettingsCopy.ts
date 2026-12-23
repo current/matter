@@ -104,5 +104,5 @@ export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = 
   "/settings/maintenance": msg("Storage, cleanup, and diagnostics."),
   "/settings/labs": msg("Experiments that may change or go away."),
   "/settings/about": msg("Version, updates, and licenses."),
-  "/settings/archived": msg("Threads you put away, and how to bring them back."),
+  "/settings/archived": msg("Threads hidden from lists and search, and how to bring them back."),
 };

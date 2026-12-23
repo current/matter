@@ -80,6 +80,10 @@ const UPDATE_EVERYTHING_FILE = /\/updateEverything\.logic\.ts$/;
 const PROJECT_ARCHIVE_PHRASE = /\b(?:un)?archiv(?:e|ed|ing)\s+projects?\b/i;
 
 const ARCHIVE_TO_HIDE: ReadonlyArray<readonly [RegExp, string]> = [
+  [
+    /Require a second click on the inline archive action before a thread is archived\./g,
+    "Ask before hiding a thread from lists and search.",
+  ],
   [/\bUnarchive\b/g, "Unhide"],
   [/\bunarchive\b/g, "unhide"],
   [/\bUnarchiving\b/g, "Unhiding"],

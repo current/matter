@@ -294,7 +294,12 @@ function ThreadMenu({
   });
   const menu = readMenu();
   if (menu === null) return null;
-  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items;
+  const upstream: ReadonlyArray<ContextMenuItem<MatterThreadMenuId>> = menu.items.map((entry) => {
+    if (entry.detail) return entry;
+    if (entry.id === "settle") return { ...entry, detail: gt`Done, keep in list` };
+    if (entry.id === "archive") return { ...entry, detail: gt`Remove from lists` };
+    return entry;
+  });
   const items = withMatterMarkRead(upstream, item.unread, {
     id: MATTER_MARK_READ_MENU_ID,
     label: gt`Mark as read`,

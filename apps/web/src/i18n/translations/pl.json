@@ -2520,6 +2520,8 @@
   "162c2231ff3c1679": "Przeszukiwanie plików obszaru roboczego...",
   "163151b91ed1c458": "Godziny w Twojej strefie czasowej",
   "1632ddb9ab4d7ea7": "Gość",
+  "9343e0e150a50e17": "Done, keep in list",
+  "e7c582372aa2fef9": "Remove from lists",
   "163c41e074d074bd": "To przypomnienie uległo zmianie lub już nie oczekuje na wysłanie. Zamknij okno, aby zobaczyć aktualną listę.",
   "163de303cac06994": "Na pasku bocznym wybierz „Dodaj do grupy…” lub „Przenieś do grupy…” (w „Uporządkuj”, jeśli jest widoczne). Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
   "163f3b41437b6bf4": "Wydarzenie",
@@ -4798,7 +4800,6 @@
   ],
   "296e249a7bf86827": "Nowy tryb",
   "2972f2817ea47c52": "Łączenie…",
-  "29734778d22f151f": "Wątki, które odkładasz i jak je przywrócić.",
   "2974e73ecd67808c": "Katalog domowy dla tego konta, współdzielący powyższy stan Codex.",
   "2986641f41a54a69": "Wyłącz zawijanie wierszy",
   "29896686c8f8f380": [["host"], " nie odpowiedział podczas konfigurowania połączenia."],
@@ -10104,6 +10105,7 @@
   "5103edea2c6ef17d": "Odświeżanie wyników rejestru ACP.",
   "5104a3fd52b9baa2": ["Skonfiguruj ", ["agent"]],
   "510706c32a94d5b5": "Wersja, aktualizacje i licencje.",
+  "52459133c3a660d5": "Threads hidden from lists and search, and how to bring them back.",
   "51084dc8b78ed141": [
     "Wpisz ",
     {
