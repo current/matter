@@ -17,11 +17,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { registerChatArtifactCommand } from "./chatArtifactCommand";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { cn } from "../../lib/utils";
-import {
-  usePanelAnimationSettings,
-  usePanelOpenAfterPaint,
-  usePanelPresence,
-} from "../../panelAnimations";
+import { usePanelMotion, usePanelOpenAfterPaint, usePanelPresence } from "../../panelAnimations";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Toggle } from "../ui/toggle";
@@ -167,7 +163,7 @@ export function useChatArtifacts({
     selection?.config === config && selection.threadId === threadId ? selection : null;
   const paneOpen = selected !== null && !panelOpen;
   const expanded = usePanelOpenAfterPaint(paneOpen);
-  const { active: animated, durationMs } = usePanelAnimationSettings();
+  const { active: animated, durationMs } = usePanelMotion();
   const { value: retainedSelection } = usePanelPresence(
     selected !== null,
     selected,

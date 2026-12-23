@@ -1,14 +1,30 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { createChatScrollView, type ChatScrollView } from "./chatScrollView";
+import { createChatScrollView, type ChatScrollPill, type ChatScrollView } from "./chatScrollView";
 import { createPageScrollController, type TimelineScrollKey } from "./pageScrollController";
 
 /** One pane's scroller. Its position is remembered per thread, apart from any other pane's. */
-export function useChatScroll(pane?: string) {
+export function useChatScrollView(pane?: string) {
   const [scroll] = useState(() => createChatScrollView(pane));
-  const pill = useSyncExternalStore(scroll.subscribe, scroll.readShownPill);
-  return { scroll, pill };
+  return scroll;
+}
+
+const NO_PILL: ChatScrollPill = { label: null, opens: 0 };
+const readNoPill = () => NO_PILL;
+const subscribeNoPill = () => () => {};
+
+/** Null reads as no pill. */
+export function useChatScrollPill(scroll: ChatScrollView | null): ChatScrollPill {
+  return useSyncExternalStore(
+    scroll?.subscribe ?? subscribeNoPill,
+    scroll?.readShownPill ?? readNoPill,
+  );
+}
+
+export function useChatScroll(pane?: string) {
+  const scroll = useChatScrollView(pane);
+  return { scroll, pill: useChatScrollPill(scroll) };
 }
 
 /** Page Up, Page Down, Home and End from a composer that has nowhere of its own to scroll. */

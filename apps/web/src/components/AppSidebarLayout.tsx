@@ -443,10 +443,8 @@ export function AppSidebarLayout({
   // The rendered route, not the location: a navigation moves the location one commit before
   // its route renders, and suppressing from there rendered the outgoing thread once more.
   const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
-  const panelAnimationsSuppressed = usePanelNavigationSuppression(
-    renderedPathname,
-    panelAnimationsActive,
-  );
+  const { suppressed: panelAnimationsSuppressed, hold: panelAnimationHold } =
+    usePanelNavigationSuppression(renderedPathname, panelAnimationsActive);
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
   const isMacosDesktop = macosDesktopBridge() !== null;
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
@@ -481,7 +479,7 @@ export function AppSidebarLayout({
   } as CSSProperties;
 
   return (
-    <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
+    <PanelAnimationSuppressionProvider value={panelAnimationHold}>
       <SidebarProvider
         className="h-dvh! min-h-0!"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}

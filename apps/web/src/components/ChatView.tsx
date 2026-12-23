@@ -16,7 +16,8 @@ import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
-import { ChatScrollPill, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { MatterChatScrollPill } from "./chat/MatterChatScrollPill";
+import { WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import {
@@ -301,7 +302,7 @@ import {
   useEnvironmentSettings,
 } from "../hooks/useSettings";
 import { useDeadlinePassed, useNowAfter, useNowAfterDeadlines } from "../hooks/useDeadline";
-import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
+import { usePanelMotion, usePanelPresence } from "../panelAnimations";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
 import { useRememberedWorktreeRepositories } from "../worktreeRepositoryChoiceStore";
@@ -519,7 +520,7 @@ import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import { useDelayedStatus } from "../hooks/useDelayedStatus";
-import { useChatScroll, useChatScrollKeys } from "./chat/useChatScroll";
+import { useChatScrollKeys, useChatScrollView } from "./chat/useChatScroll";
 import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
@@ -1369,8 +1370,8 @@ export default function ChatView(props: ChatViewProps) {
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
   const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
   const rightPanelOpen = !roomHistory && rightPanelState.isOpen;
-  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
-    usePanelAnimationSettings();
+  const panelMotion = usePanelMotion();
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } = panelMotion;
   // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the
   // store's own object. An object built in this render is new each time, and renders forever.
   const rightPanelPresence = usePanelPresence(
@@ -2067,11 +2068,7 @@ export default function ChatView(props: ChatViewProps) {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
     captureComposerRect: captureDraftHeroComposerRect,
-  } = useDraftHeroLayoutTransition(
-    isDraftHeroState,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
-  );
+  } = useDraftHeroLayoutTransition(isDraftHeroState, panelMotion);
   const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadDetailRef);
   // The revert dialog reads only checkpoints, which keep their identity through tool updates.
   const checkpoints = serverProjection?.checkpoints;
@@ -2729,7 +2726,7 @@ export default function ChatView(props: ChatViewProps) {
     return result;
   };
 
-  const { scroll, pill } = useChatScroll(embedded ? "side" : poppedOut ? "popout" : "main");
+  const scroll = useChatScrollView(embedded ? "side" : poppedOut ? "popout" : "main");
   const pageKeys = useChatScrollKeys(
     scroll,
     serverThreadHistory.hasMoreHistory ? loadOldestTimelineHistory : undefined,
@@ -2960,12 +2957,11 @@ export default function ChatView(props: ChatViewProps) {
       stack ? [composerOverlayElement, stack] : composerOverlayElement,
       updateHeight,
     );
-  }, [
-    composerOverlayElement,
-    isDraftHeroState,
-    publishComposerOverlayHeightStable,
-    pill.label !== null,
-  ]);
+  }, [composerOverlayElement, isDraftHeroState, publishComposerOverlayHeightStable]);
+  const placeScrollPillStable = useStableCallback(() => {
+    if (!composerOverlayElement) return;
+    publishComposerOverlayHeight(composerOverlayElement.getBoundingClientRect().height);
+  });
   const readActiveThreadReferenceCopyTarget = useActiveCopyReferenceReader({
     panelRef: embedded ? null : activeThreadRef,
     workspaceRoot: gitCwd ?? activeProjectCwd ?? null,
@@ -3503,7 +3499,7 @@ export default function ChatView(props: ChatViewProps) {
     : EMPTY_PROVIDER_SKILLS;
   const threadFindEnabled = isServerThread && serverConfig?.threadFind === true;
   const isThreadFindActive = useThreadFindOpen(activeThreadRef, threadFindEnabled);
-  const shownPill = isThreadFindActive || voiceDocked ? null : pill;
+  const scrollPillHidden = isThreadFindActive || voiceDocked;
   const openThreadFindStable = useStableCallback((threadRef: ScopedThreadRef) => {
     if (threadFindEnabled && scopedThreadKey(threadRef) === activeThreadKey) {
       openThreadFind(activeThreadKey);
@@ -3847,8 +3843,7 @@ export default function ChatView(props: ChatViewProps) {
     isSendBusy,
     sendQueuesBehindSetup,
     isDraftHeroState,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
+    panelMotion,
     keepFullHistory,
     freshSessionAvailable: freshSessionCommandAvailable,
     onForkLatest,
@@ -4683,10 +4678,11 @@ export default function ChatView(props: ChatViewProps) {
               </WorkspaceMutationIdContext>
 
               <div ref={scrollPillSlotRef} className="contents">
-                <ChatScrollPill
-                  bottom="var(--chat-scroll-pill-bottom, 4px)"
-                  pill={shownPill}
-                  onClick={scroll.latest}
+                <MatterChatScrollPill
+                  scroll={scroll}
+                  hidden={scrollPillHidden}
+                  composerOverlay={composerOverlayElement}
+                  onPlace={placeScrollPillStable}
                   focusComposer={focusComposerStable}
                 />
               </div>
@@ -4897,7 +4893,7 @@ export default function ChatView(props: ChatViewProps) {
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
-                                scrollToEndShown={shownPill !== null && shownPill.label !== null}
+                                scrollToEnd={scrollPillHidden ? null : scroll}
                                 onVoiceDockedChange={setVoiceDocked}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
