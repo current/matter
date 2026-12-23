@@ -4641,6 +4641,7 @@
   "547f96861c267f10": "Read file",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " more"],
   "571efb12978c1c17": ["Context compacted after ", ["age"], " idle"],
+  "14a63d397963bbc1": "Reminded to commit",
   "812f4df4864ba0f4": "Command",
   "2f7cc468e7ae06d8": ["Changed ", ["fileName"]],
   "d4471bc42477dbff": "Searched the web",
@@ -11071,5 +11072,9 @@
   "0309905444899d4f": "Matter’s servers didn’t answer, so the page still shows the older version.",
   "75dce4d8be3c28ea": ["From ", ["name"]],
   "20f0a0028bca6329": "From another computer",
-  "a0b3080d9cc527bd": "Opens from this computer"
+  "a0b3080d9cc527bd": "Opens from this computer",
+  "16e40e92071df9f5": "Connected to Claude Cloud again",
+  "5ab8e1a443c97479": "Couldn't reach Claude Cloud",
+  "386e9674fc2cdcce": "Can't reach Claude Cloud. Still trying.",
+  "540042b55452a424": "Can't reach Claude Cloud to stop it. Still trying."
 }

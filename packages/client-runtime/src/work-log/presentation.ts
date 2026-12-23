@@ -109,6 +109,21 @@ export function contextCompactionLabel(
     : resolve(msg("Context compacted"));
 }
 
+/** A cloud session's reader keeps trying for as long as the session may run, so nothing is counted. */
+function claudeCloudReachLabel(
+  { failure, status }: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
+  resolve: M,
+): string | null {
+  if (failure.code !== "claude_cloud_unreachable" && failure.code !== "claude_cloud_stop_pending") {
+    return null;
+  }
+  if (status === "completed") return resolve(msg("Connected to Claude Cloud again"));
+  if (status !== "running") return resolve(msg("Couldn't reach Claude Cloud"));
+  return failure.code === "claude_cloud_unreachable"
+    ? resolve(msg("Can't reach Claude Cloud. Still trying."))
+    : resolve(msg("Can't reach Claude Cloud to stop it. Still trying."));
+}
+
 export function providerErrorPresentation(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
   resolve: M = mSource,
@@ -123,6 +138,8 @@ export function providerErrorPresentation(
       detail: item.failure.message,
     };
   }
+  const cloud = claudeCloudReachLabel(item, resolve);
+  if (cloud !== null) return { label: cloud, detail: item.failure.message };
   const progress =
     item.retry.maxAttempts === null
       ? `${item.retry.attempt}`
@@ -541,6 +558,10 @@ export function workEntryDisplayIndicatesToolFailure(entry: WorkLogPresentationE
     false,
   ));
 }
+
+/** What the server wrote, but for the one title of Matter's own that needs a translation. */
+export const notificationLabel = ({ summary }: { readonly summary: string }, resolve: M): string =>
+  summary === "Reminded to commit" ? resolve(msg("Reminded to commit")) : summary;
 
 export function isCommandCompletion(item: OrchestrationV2TurnItem | undefined): boolean {
   return (

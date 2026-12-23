@@ -1,4 +1,5 @@
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
   type EnvironmentId,
   type ModelSelection,
   type ServerSettings,
@@ -16,6 +17,7 @@ import {
   type UsageLimitSourceAccount,
   type UsageLimitSourceSnapshot,
   type UsageLimitSourceSnapshots,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 
 import * as DateTime from "effect/DateTime";
@@ -58,6 +60,7 @@ export function modelUsageWindows(provider: ServerProvider | undefined, model: s
     if (window.providerIds && !window.providerIds.includes(model.split("/")[0] ?? "")) return false;
     switch (provider?.driver) {
       case "claudeAgent":
+      case CLAUDE_CLOUD_DRIVER_KIND:
         return windowLimitsModel(window, model);
       case "cursor":
         return (
@@ -97,7 +100,7 @@ export function exhaustedUsageWindow(
   const windows = model == null ? accountWindows : modelUsageWindows(provider, model);
   // Claude's monthly spend cap covers extra usage when the account has plan windows.
   const hasClaudePlanWindows =
-    provider?.driver === "claudeAgent" &&
+    isClaudeCodeDriver(provider?.driver) &&
     accountWindows.some((window) => window.id === "five_hour" || window.id === "seven_day");
   const exhausted = windows.filter(
     (window) =>
@@ -116,6 +119,7 @@ export function exhaustedUsageWindow(
       .sort((a, b) => (Date.parse(b.resetsAt ?? "") || 0) - (Date.parse(a.resetsAt ?? "") || 0));
     switch (provider?.driver) {
       case "claudeAgent":
+      case CLAUDE_CLOUD_DRIVER_KIND:
         return limits.find(({ id }) => !id.startsWith(SCOPED_WINDOW_PREFIX));
       case "cursor":
         if (
@@ -250,6 +254,9 @@ function automaticFallbackSelections(
   return providers
     .flatMap((entry) => {
       if (
+        // Matter: a chat never moves into or out of the cloud by itself.
+        entry.driver === CLAUDE_CLOUD_DRIVER_KIND ||
+        exhausted.driver === CLAUDE_CLOUD_DRIVER_KIND ||
         entry.instanceId === exhausted.instanceId ||
         // Two instances signed in to the same login share one quota.
         (exhaustedLogin !== null && resolveAccountKey(nativeReport(entry)) === exhaustedLogin)
@@ -323,15 +330,20 @@ function cursorUsageWindowRank(id: string): number {
   return rank < 0 ? CURSOR_USAGE_WINDOWS.length : rank;
 }
 
-export function providersWithLimits(
-  providers: readonly ServerProvider[],
-): readonly ServerProvider[] {
+function providersWithLimits(providers: readonly ServerProvider[]): readonly ServerProvider[] {
   return providers.filter(
     (provider) =>
       provider.enabled &&
       provider.installed &&
       isProviderAvailable(provider) &&
       provider.usageLimits !== undefined,
+  );
+}
+
+/** Providers with a limit of their own. A cloud instance spends its Claude account's limits. */
+export function accountsWithLimits(providers: readonly ServerProvider[]) {
+  return providersWithLimits(providers).filter(
+    (provider) => provider.driver !== CLAUDE_CLOUD_DRIVER_KIND,
   );
 }
 
@@ -361,7 +373,7 @@ export function collectExternalUsageLinks(
     }
   >();
   for (const presentation of presentations.values()) {
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       const external = provider.usageLimits?.externalUsage;
       if (external && provider.auth.status === "authenticated") {
         const account = accountLabel(
@@ -599,7 +611,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   const resolveKey = limitAccountKeyResolver(presentations);
   for (const [environmentId, presentation] of presentations) {
     const label = presentation.entry.target.label;
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
       merge(nativeRowKey(resolveKey, environmentId, provider), {
         key: `${environmentId}:${provider.instanceId}`,
@@ -662,7 +674,7 @@ export function unshownFailedHubAccounts(
   const resolveKey = limitAccountKeyResolver(presentations);
   const shownRows = new Set<string>();
   for (const [environmentId, presentation] of presentations) {
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       if (provider.usageLimits && limitsNotice(provider.usageLimits) === null) {
         shownRows.add(nativeRowKey(resolveKey, environmentId, provider));
       }

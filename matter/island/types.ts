@@ -178,6 +178,8 @@ export interface IslandVoiceState {
   /** Bumps when dictation (not typing) rewrites `draftText`. */
   readonly draftRevision: number;
   readonly error: string | null;
+  /** Set while macOS keeps the microphone from dictation: what to do, and its button. */
+  readonly micBlocked?: { readonly help: string; readonly openSettings: string } | null;
   readonly available: boolean;
   /** Voice Mode would work now; without it the island doesn't offer it. */
   readonly modeReady?: boolean;

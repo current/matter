@@ -1,10 +1,14 @@
+import { rebrandMachineServerText } from "../../../../matter/machineCopy.ts";
+
 /**
  * Rebrands server-emitted timeline copy (notifications, system notices, errors) at display time so
- * both newly emitted and persisted SQLite history rows show "Matter" without breaking server tests.
+ * both newly emitted and persisted SQLite history rows show "Matter" and "machine" while agents and
+ * logs keep the server's words.
  */
 export function rebrandTimelineServerText(text: string): string {
-  if (!text.includes("T3")) return text;
-  return text
+  const shown = rebrandMachineServerText(text);
+  if (!shown.includes("T3")) return shown;
+  return shown
     .replace(/\bT3(\s+)Connect\b/g, "Matter$1Connect")
     .replace(/\bT3\s+Code(?! for GitHub)/g, "Matter")
     .replace(/\bT3(\s+)Chat\b/g, "Matter$1Chat")

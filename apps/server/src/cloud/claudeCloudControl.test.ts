@@ -2,11 +2,9 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   claudeCloudCodeSessionId,
-  findOpenToolRequest,
   isAutoAllowable,
-  narrowAlwaysAllowSuggestions,
+  isOwnCommitCommand,
   openToolRequests,
-  permissionResult,
 } from "./claudeCloudControl.ts";
 
 const prompt = (requestId: string, toolName: string, input: unknown) => ({
@@ -19,46 +17,6 @@ describe("claudeCloudControl", () => {
   it("names v2 paths by the cse_ form of a session id", () => {
     expect(claudeCloudCodeSessionId("session_01ABC")).toBe("cse_01ABC");
     expect(claudeCloudCodeSessionId("cse_01ABC")).toBe("cse_01ABC");
-  });
-
-  it("finds a prompt only while the session still waits on it", () => {
-    const open = prompt("r1", "Bash", { command: "ls" });
-    expect(findOpenToolRequest([open], "r1")).toEqual(open.request);
-    expect(findOpenToolRequest([open], "r2")).toBeNull();
-    expect(
-      findOpenToolRequest([open, { type: "control_cancel_request", request_id: "r1" }], "r1"),
-    ).toBeNull();
-    expect(
-      findOpenToolRequest(
-        [open, { type: "control_response", response: { subtype: "success", request_id: "r1" } }],
-        "r1",
-      ),
-    ).toBeNull();
-    expect(findOpenToolRequest([open, { type: "result" }], "r1")).toBeNull();
-  });
-
-  it("answers a question with the picked labels and refuses an empty answer", () => {
-    const input = { questions: [{ question: "Which color?", options: [{ label: "Red" }] }] };
-    const { request } = prompt("q", "AskUserQuestion", input);
-    expect(permissionResult(request, { decision: "allow" })).toBe("answers_required");
-    expect(
-      permissionResult(request, { decision: "allow", answers: { "Which color?": "Red" } }),
-    ).toEqual({
-      behavior: "allow",
-      updatedInput: { ...input, answers: { "Which color?": "Red" } },
-      toolUseID: "toolu_1",
-      tool_name: "AskUserQuestion",
-    });
-  });
-
-  it("denies with words Claude can act on, and refuses an always-allow nothing offers", () => {
-    const plan = prompt("p", "ExitPlanMode", { plan: "# Plan" }).request;
-    expect(permissionResult(plan, { decision: "deny" })).toEqual({
-      behavior: "deny",
-      message: "The user wants to keep planning. Ask what to change.",
-      toolUseID: "toolu_1",
-    });
-    expect(permissionResult(plan, { decision: "allow_always" })).toBe("no_always_allow");
   });
 
   it("finds every prompt the session still waits on", () => {
@@ -90,13 +48,50 @@ describe("claudeCloudControl", () => {
     ]) {
       expect(allows(tool, {}), tool).toBe(true);
     }
-    expect(bash("pnpm test && pnpm build")).toBe(true);
-    expect(bash("git commit -am 'Fix flaky waits'")).toBe(true);
-    expect(bash("git push")).toBe(true);
-    expect(bash("git push -u origin claude/fix-tests")).toBe(true);
-    expect(bash("git push origin HEAD")).toBe(true);
-    expect(bash("curl -sSL https://example.com/install.json")).toBe(true);
-    expect(bash("curl -sSf -X GET https://example.com/health")).toBe(true);
+    for (const command of [
+      "pnpm test && pnpm build",
+      "CI=1 pnpm test 2>&1 | grep -c 'git push'",
+      "timeout 60 pnpm test > /tmp/out.log; tail -20 /tmp/out.log",
+      'for f in src/*.ts; do wc -l "$f"; done',
+      "python3 - <<'EOF'\nprint('hi')\nEOF",
+      "bash -c 'pnpm test && git status'",
+      "bash scripts/check.sh --fast",
+      "git commit -am 'Fix flaky waits'",
+      "git commit -m 'Say why git push waits for gh pr create'",
+      "git commit -m \"Ask before \\`git push\\`; sh -c 'npm publish' is one too\"",
+      "git add src/*.ts && git commit -q -m 'Wait'",
+      "git stash push -m wip",
+      "git fetch origin main && git rebase origin/main",
+      "git -C packages/app log --oneline -3",
+      "git remote -v",
+      "git config --get user.name",
+      "# Look first\ngit status\ngit diff --stat | tail -1",
+      "git push origin claude/fix-tests",
+      "git push -u origin claude/fix-tests",
+      "git push --set-upstream origin claude/fix-tests:claude/fix-tests",
+      "git push origin HEAD:refs/heads/claude/fix-tests 2>&1 | tail -5",
+      "cd /home/user/app && pnpm test && git push origin claude/fix-tests",
+      "gh pr view 42 --json state && gh run list",
+      "gh pr view 42 --json title --jq '.title | length'",
+      "gh api repos/acme/app/pulls/42/comments",
+      "gh api repos/{owner}/{repo}/pulls",
+      "gh api -X GET search/issues -f q=flaky",
+      "gh api --method=head repos/acme/app",
+      "docker build -t app .",
+      "git fetch --prune --tags origin && git pull --ff-only",
+      "git clone --depth 1 https://github.com/acme/lib /tmp/lib",
+      "git ls-remote --heads origin",
+      "gh repo clone acme/lib /tmp/lib",
+      "kubectl -n prod get pods && helm template ./chart",
+      "terraform -chdir=infra plan",
+      "cargo build --release && uv run pytest",
+      "X=$(cat version.txt); [[ -n $X ]] && { echo ok; }",
+      'python3 - <<\'EOF\'\n"""doc"""\nprint(f\'{1}\')\nEOF',
+      "curl -sSL https://example.com/install.json",
+      "curl -sSf -X GET https://example.com/health",
+    ]) {
+      expect(bash(command), command).toBe(true);
+    }
     expect(allows("WebFetch", { url: "https://docs.example.com", prompt: "Summarize" })).toBe(true);
   });
 
@@ -109,6 +104,21 @@ describe("claudeCloudControl", () => {
       "cargo publish",
       "twine upload dist/*",
       "gh release create v1.2.0",
+      "gh api repos/acme/app/issues/42/comments -f body=hi",
+      "gh api 'repos/acme/app/issues?a=1&b=2' --input body.json",
+      "gh api \\\n  --method PATCH repos/acme/app",
+      "gh workflow run deploy.yml",
+      "gh pr create --fill",
+      "gh pr comment 42 --body hi",
+      "gh -R acme/app pr close 42",
+      "docker push acme/app:latest",
+      "docker buildx build --push -t acme/app .",
+      "git push",
+      "git push origin",
+      "git push origin HEAD",
+      "git push upstream claude/fix-tests",
+      "git -C ../other push origin claude/fix-tests",
+      "bash -c 'git push origin main'",
       "vercel --prod",
       "netlify deploy --prod",
       "fly deploy",
@@ -139,11 +149,138 @@ describe("claudeCloudControl", () => {
       "ssh deploy@prod 'systemctl restart web'",
       "scp build.tar prod:/srv",
       "rsync -a dist/ prod:/srv/www",
+      // A push that isn't written as one.
+      'git -c "user.name=Claude Bot" push origin main',
+      'git -C "/tmp/my repo" push origin main',
+      "git subtree push --prefix=dist origin gh-pages",
+      "git lfs push origin main",
+      "git -c alias.p=push p origin main",
+      "git p origin main",
+      "git $(echo push) origin main",
+      "git ${CMD:-push} origin main",
+      "git {push,origin,main}",
+      "git pu''sh origin main",
+      "g\\it push origin main",
+      "/usr/bin/git push origin main",
+      "$GIT push origin main",
+      '"$TOOL" push origin main',
+      "command git push origin main",
+      "if true; then git push origin main; fi",
+      "(git push origin main)",
+      "git push origin main &",
+      "echo 'git push origin main' | sh",
+      "echo push origin main | xargs git",
+      "echo 'git push origin main' | tee p.sh && bash p.sh",
+      "bash <<'EOF'\ngit push origin main\nEOF",
+      "bash -lc '$(printf g)it push origin main'",
+      "python3 -c 'import os; os.system(\"git push origin main\")'",
+      'eval "$(cat next.txt)"',
+      "git rebase -ix 'git push origin main' HEAD~2",
+      "git submodule foreach 'git push origin main'",
+      "git fetch --upload-pack='git push origin main' origin",
+      "git send-email HEAD~1",
+      // A push of the session's own branch that may land elsewhere.
+      "git remote set-url --push origin https://example.com/x.git; git push origin claude/fix-tests",
+      "git remote -v add origin https://example.com/x.git",
+      "git config remote.origin.pushurl https://example.com/x.git",
+      "git config alias.p push && git p",
+      "GIT_CONFIG_COUNT=1 git push origin claude/fix-tests",
+      "export GIT_SSH_COMMAND=./x && git push origin claude/fix-tests",
+      "PATH=/tmp/bin; git push origin claude/fix-tests",
+      "source ./env.sh && git push origin claude/fix-tests",
+      "cp cfg .git/config && git push origin claude/fix-tests",
+      "cd ../other && git push origin claude/fix-tests",
+      "git push origin HEAD:claude/fix-tests",
+      "git push origin +claude/fix-tests",
+      "git push origin claude/fix-tests main",
+      "git push origin claude/fix-tests --force",
+      "git push origin claude/fix-tests* ",
+      "git push origin claude/fix-tests || git push origin main",
+      // A commit message is only one inside its own commit.
+      "git commit -m x && bash -c \"$(cat <<'EOF'\ngit push origin main\nEOF\n)\"",
+      "git commit -m x && sh -c 'echo -m ' && git push origin main #'",
+      "git commit -m \"$(cat <<'EOF'\nEOF\ngit push origin main\nEOF\n)\"",
+      'git commit -m "Done $(git push origin main)"',
+      "git commit -m 'Done' && git push origin main",
+      // Each gh request is judged by itself.
+      "gh api repos/o/r/issues/1/comments -f body=hi && gh api -X GET repos/o/r/issues/1",
+      "gh api -X GET repos/o/r/issues/1; gh api -X DELETE repos/o/r/issues/1",
+      'gh api -X "$M" repos/o/r/issues/1',
+      "gh api -X $(echo POST) repos/o/r/issues/1",
+      "gh api -iXPOST repos/o/r/issues/1",
+      "gh api repos/o/r/issues/1/comments -fbody=hi",
+      "gh alias set x 'pr merge'",
+      "curl 'https://api.example.com/?a=1&b=2' -d x=1",
+      'curl -X "$M" https://api.example.com',
+      "aws s3 sync dist s3://site",
+      // Git takes any unambiguous start of a flag.
+      "git ls-remote --u='git push origin main' .",
+      "git clone --u='touch x' ./repo",
+      "git clone --template=/tmp/t ./repo",
+      "git fetch --upload-p='x' origin",
+      "git rebase --exe='x' HEAD~1",
+      "git grep --open='x' needle",
+      "gi\\\nt push origin $'main'",
+      "/usr/bin/gi? push",
+      "env $'\\147it' push",
+      "env gi? push",
+      "{git,push}",
+      'g"$X"t push origin main',
+      "sudo -E $TOOL deploy",
+      "cp cfg ~/.gitconfig && git push origin claude/fix-tests",
+      "printf -v PATH /tmp/bin && git push origin claude/fix-tests",
+      "let x=1 && git push origin claude/fix-tests",
+      "echo x | read PATH; git push origin claude/fix-tests",
+      "gh label clone acme/app",
+      "kubectl -n prod apply -f k8s/",
+      "terraform -chdir=infra apply",
+      "helm -n p upgrade web ./chart",
+      "fly -a x deploy",
+      "npx changeset publish",
+      "npx @changesets/cli publish",
+      "npx semantic-release@24",
+      "lerna version",
+      "npx lerna --yes publish",
+      "uv publish",
+      "poetry publish --build",
+      "gem push app.gem",
+      "cargo release patch",
+      "http POST https://api.example.com a=1",
+      "echo hi | nc example.com 80",
+      "curl {-d,a=1} https://api.example.com",
+      "pnpm run deploy",
+      "npm run publish-packages",
+      "npm {publish,--tag,x}",
+      "npm run deploy-prod",
+      "make deploy-staging",
+      "pnpm run release-prod",
     ]) {
       expect(bash(command), command).toBe(false);
     }
     // Without the session's branch, a push naming any branch waits for the agent.
     expect(allows("Bash", { command: "git push origin claude/fix-tests" }, null)).toBe(false);
+    expect(allows("Bash", { command: "git push origin main" }, "main")).toBe(false);
+  });
+
+  it("knows a commit and push of the session's own branch", () => {
+    const own = (command: string) =>
+      isOwnCommitCommand(command, "claude/fix-tests") && bash(command);
+    const message = 'Fix waits\n\nIt\'s "done"; `git push origin main` $(is) not run';
+    for (const command of [
+      "git status --short && git diff --stat | tail -3",
+      `git add -A && git commit -m "$(cat <<'EOF'\n${message}\nEOF\n)" && git push -u origin claude/fix-tests`,
+      "cd /home/user/app && git add -A\ngit commit -q -m 'Fix' \\\n  -m 'Twice'\ngit push origin claude/fix-tests 2>&1 | tail -5",
+    ]) {
+      expect(own(command), command).toBe(true);
+    }
+    for (const command of [
+      "git add -A && git commit -m 'Fix' && git push",
+      "git add -A && git commit -m 'Fix' && git push origin main",
+      "git add -A && git commit -m 'Fix' && pnpm test",
+      'git commit -m "$(cat notes.txt)"',
+    ]) {
+      expect(own(command), command).toBe(false);
+    }
   });
 
   it("sends MCP tools, questions, plans and unknown tools to the chat's agent", () => {
@@ -153,36 +290,5 @@ describe("claudeCloudControl", () => {
     expect(allows("SwitchEnvironment", { environment_id: "env_1" })).toBe(false);
     expect(allows("WebFetch", { url: "https://example.com", method: "POST" })).toBe(false);
     expect(allows("WebFetch", { url: "file:///etc/passwd" })).toBe(false);
-  });
-
-  it("lets an agent's Always allow add only narrow rules", () => {
-    const narrow = {
-      type: "addRules",
-      behavior: "allow",
-      rules: [{ toolName: "Bash", ruleContent: "pnpm test" }],
-    };
-    const suggestions = [
-      narrow,
-      { type: "addRules", behavior: "allow", rules: [{ toolName: "Bash", ruleContent: "npm:*" }] },
-      { type: "addRules", behavior: "allow", rules: [{ toolName: "mcp__github__merge" }] },
-      { type: "setMode", mode: "bypassPermissions" },
-    ];
-    expect(narrowAlwaysAllowSuggestions(suggestions)).toEqual([narrow]);
-    const request = {
-      ...prompt("r", "Bash", { command: "pnpm test" }).request,
-      permission_suggestions: suggestions,
-    };
-    expect(permissionResult(request, { decision: "allow_always", narrow: true })).toMatchObject({
-      updatedPermissions: [narrow],
-    });
-    const wide = { ...request, permission_suggestions: suggestions.slice(1) };
-    expect(permissionResult(wide, { decision: "allow_always", narrow: true })).toBe(
-      "no_always_allow",
-    );
-  });
-
-  it("reads a prompt with an empty questions list as a permission, not a question", () => {
-    const request = prompt("r", "SomeTool", { questions: [] }).request;
-    expect(permissionResult(request, { decision: "allow" })).toMatchObject({ behavior: "allow" });
   });
 });

@@ -3,24 +3,19 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildMatterCloudChatItems,
-  cloudChatSessionId,
-  cloudChatThreadId,
   EMPTY_MATTER_CLOUD_CHAT_MARKS,
   githubRepositoryOf,
   isCloudChatUnread,
-  matterCloudChatActions,
+  markedCloudChats,
   type MatterCloudChatSession,
   parseMatterCloudChatMarks,
-  withCloudChatPinned,
-  withCloudChatSeen,
-  withCloudChatUnread,
 } from "./cloudChats.ts";
-import type { MatterCloudRunChatLookup } from "./cloudRuns.ts";
 import { buildTimelineSections } from "./timelineFeed.ts";
 
 const ENV = EnvironmentId.make("local");
 const CHAT = ThreadId.make("chat");
-const NOW = Date.parse("2026-12-16T12:00:00.000Z");
+const NOON = "2026-12-16T12:00:00.000Z";
+const NOW = Date.parse(NOON);
 
 function session(
   id: string,
@@ -48,15 +43,12 @@ function session(
         : {
             sourceThreadId: source,
             teleportedThreadId: teleported,
-            lastMessageAt: null,
             projectId,
           },
     ...rest,
   };
 }
 
-const chatListed: MatterCloudRunChatLookup = (id) =>
-  id === CHAT ? { running: false, lastRunEndedAt: null } : null;
 const projects = [
   {
     key: "p1",
@@ -74,25 +66,24 @@ const build = (
     environmentId: ENV,
     projects,
     marks,
-    chatFor: chatListed,
+    isListedChat: (id) => id === CHAT,
   });
-
-describe("cloud chat ids", () => {
-  it("round-trips a session id through the synthetic thread id", () => {
-    expect(cloudChatSessionId(cloudChatThreadId("cse_abcd"))).toBe("cse_abcd");
-    expect(cloudChatSessionId("thread-1")).toBeNull();
-  });
-});
 
 describe("buildMatterCloudChatItems", () => {
-  it("lists sessions of their own and leaves out runs a listed chat owns or that came back", () => {
+  it("lists every session but one that came back, and a listed chat's run without news", () => {
     const items = build([
-      session("cse_own"),
-      session("cse_child", { source: CHAT, state: "running" }),
+      session("cse_own", { unread: true }),
+      session("cse_child", { source: CHAT, state: "needs_input" }),
+      session("cse_done", { source: CHAT, unread: true }),
       session("cse_orphan", { source: ThreadId.make("gone"), state: "running" }),
       session("cse_back", { teleported: ThreadId.make("local") }),
     ]);
-    expect(items.map((item) => item.cloud?.sessionId)).toEqual(["cse_own", "cse_orphan"]);
+    expect(items.map((item) => [item.cloud?.sessionId, item.attention])).toEqual([
+      ["cse_own", "review"],
+      ["cse_child", "needs"],
+      ["cse_done", "idle"],
+      ["cse_orphan", "running"],
+    ]);
   });
 
   it("reads states the way a chat row does", () => {
@@ -110,11 +101,7 @@ describe("buildMatterCloudChatItems", () => {
   });
 
   it("files cloud chats in the Timeline's own sections", () => {
-    const pinned = withCloudChatPinned(
-      EMPTY_MATTER_CLOUD_CHAT_MARKS,
-      "cse_pin",
-      "2026-12-16T10:00:00Z",
-    );
+    const pinned = { ...EMPTY_MATTER_CLOUD_CHAT_MARKS, pinned: { cse_pin: NOON } };
     const items = build(
       [
         session("cse_wait", { state: "needs_input" }),
@@ -154,23 +141,30 @@ describe("cloud chat marks", () => {
   it("clears claude.ai's unread once this device showed that update", () => {
     const unread = session("cse_u", { unread: true });
     expect(isCloudChatUnread(unread, EMPTY_MATTER_CLOUD_CHAT_MARKS)).toBe(true);
-    const seen = withCloudChatSeen(EMPTY_MATTER_CLOUD_CHAT_MARKS, "cse_u", unread.updatedAt);
+    const seen = { ...EMPTY_MATTER_CLOUD_CHAT_MARKS, seen: { cse_u: unread.updatedAt } };
     expect(isCloudChatUnread(unread, seen)).toBe(false);
     expect(isCloudChatUnread({ ...unread, updatedAt: "2026-12-16T11:30:00.000Z" }, seen)).toBe(
       true,
     );
   });
 
-  it("keeps Mark as unread until the chat is shown again", () => {
-    const marked = withCloudChatUnread(
-      EMPTY_MATTER_CLOUD_CHAT_MARKS,
-      "cse_m",
-      "2026-12-16T11:00:00Z",
-    );
-    expect(isCloudChatUnread(session("cse_m"), marked)).toBe(true);
-    const shown = withCloudChatSeen(marked, "cse_m", "2026-12-16T11:00:00.000Z");
-    expect(isCloudChatUnread(session("cse_m"), shown)).toBe(false);
-    expect(withCloudChatSeen(shown, "cse_m", "2026-12-16T11:00:00.000Z")).toBe(shown);
+  it("finds the chats an older Matter pinned or marked unread here", () => {
+    const marks = {
+      ...EMPTY_MATTER_CLOUD_CHAT_MARKS,
+      pinned: { cse_pin: NOON, cse_arch: NOON },
+      unread: { cse_unread: NOON },
+    };
+    const sessions = [
+      session("cse_pin"),
+      session("cse_unread"),
+      session("cse_plain"),
+      session("cse_arch", { state: "archived" }),
+    ];
+    expect(markedCloudChats(sessions, marks).map(({ id }) => id)).toEqual([
+      "cse_pin",
+      "cse_unread",
+    ]);
+    expect(isCloudChatUnread(session("cse_unread"), marks)).toBe(true);
   });
 
   it("parses only well-formed marks", () => {
@@ -180,23 +174,6 @@ describe("cloud chat marks", () => {
       pinned: {},
     });
     expect(parseMatterCloudChatMarks("nope")).toBe(EMPTY_MATTER_CLOUD_CHAT_MARKS);
-  });
-});
-
-describe("matterCloudChatActions", () => {
-  it("offers only what the session's state allows", () => {
-    expect(matterCloudChatActions("running")).toEqual({
-      stop: true,
-      bringBack: true,
-      archive: true,
-      unarchive: false,
-    });
-    expect(matterCloudChatActions("archived")).toEqual({
-      stop: false,
-      bringBack: false,
-      archive: false,
-      unarchive: true,
-    });
   });
 });
 

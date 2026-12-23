@@ -17,6 +17,7 @@ import {
   type OrchestrationV2TurnItem,
   type RunId,
   type ThreadPullRequestLink,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import { subagentHoldsCompletion } from "@t3tools/provider-core/server/subagentProjection";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -60,7 +61,7 @@ export function cancelledTurnItemWork(
           "subagent",
           nativeId == null
             ? ""
-            : item.nativeItemRef?.driver === "claudeAgent"
+            : isClaudeCodeDriver(item.nativeItemRef?.driver)
               ? ` (id ${nativeId}; resume it with SendMessage to '${nativeId}')`
               : ` (id ${nativeId})`,
         ),

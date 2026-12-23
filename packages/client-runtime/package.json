@@ -109,6 +109,10 @@
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"
     },
+    "./matter/timeline-server-text": {
+      "types": "./src/matter/timelineServerText.ts",
+      "default": "./src/matter/timelineServerText.ts"
+    },
     "./matter/status-text": {
       "types": "./src/matter/statusText.ts",
       "default": "./src/matter/statusText.ts"
@@ -224,10 +228,6 @@
     "./matter/session-prewarm": {
       "types": "./src/matter/sessionPrewarm.ts",
       "default": "./src/matter/sessionPrewarm.ts"
-    },
-    "./matter/cloud-runs": {
-      "types": "./src/matter/cloudRuns.ts",
-      "default": "./src/matter/cloudRuns.ts"
     },
     "./matter/cloud-chats": {
       "types": "./src/matter/cloudChats.ts",

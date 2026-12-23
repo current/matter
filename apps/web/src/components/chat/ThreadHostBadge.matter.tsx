@@ -1,5 +1,11 @@
-import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
+import {
+  resolveEnvironmentMachineKind,
+  type EnvironmentId,
+  type EnvironmentMachineKind,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
+import { useIsClaudeCloudThread } from "../../lib/claudeCloudThread.matter";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
@@ -10,15 +16,17 @@ export function ThreadHostBadge({
   label,
   origin,
   linked,
+  machine,
 }: {
   environmentId?: EnvironmentId | null | undefined;
   label: string;
   origin?: string | null | undefined;
   linked?: boolean;
+  machine?: EnvironmentMachineKind;
 }) {
   const gt = useGT();
   const environment = useEnvironment(environmentId ?? null);
-  const machineKind = resolveEnvironmentMachineKind(environment?.serverConfig ?? null);
+  const machineKind = machine ?? resolveEnvironmentMachineKind(environment?.serverConfig ?? null);
   const description = linked
     ? gt`Running on ${{ label }} (via linked environment)`
     : origin
@@ -44,15 +52,19 @@ export function ThreadHostBadge({
 }
 
 export function RemoteThreadHostBadge({
-  environmentId,
+  threadRef,
   origin,
 }: {
-  environmentId: EnvironmentId;
+  threadRef: ScopedThreadRef;
   origin?: string | null | undefined;
 }) {
+  const gt = useGT();
+  const { environmentId } = threadRef;
+  const cloud = useIsClaudeCloudThread(threadRef);
   const primary = usePrimaryEnvironmentId();
   const remote = primary !== null && primary !== environmentId;
   const environment = useEnvironment(remote ? environmentId : null);
+  if (cloud) return <ThreadHostBadge label={gt`Claude Cloud`} origin={origin} machine="cloud" />;
   if (remote)
     return (
       <ThreadHostBadge

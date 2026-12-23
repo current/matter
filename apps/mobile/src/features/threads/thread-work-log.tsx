@@ -1,3 +1,4 @@
+import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -1175,7 +1176,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         accessibilityLabel={
           warning
             ? label
-            : gt`${{ summary: row.summary }}: ${{ message: failureItem.failure.message }}`
+            : gt`${{ summary: row.summary }}: ${{ message: rebrandTimelineServerText(failureItem.failure.message) }}`
         }
         accessibilityHint={gt`Long press to copy.`}
         onLongPress={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
@@ -1217,7 +1218,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           </View>
           {!warning ? (
             <Text selectable className="ml-7 text-sm text-foreground">
-              {failureItem.failure.message}
+              {rebrandTimelineServerText(failureItem.failure.message)}
             </Text>
           ) : null}
           {failureItem.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE &&

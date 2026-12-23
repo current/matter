@@ -174,15 +174,14 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
   {
     id: "matter-bots",
     displayName: "Matter Bots",
-    description:
-      "Run persistent teammates on this environment with their own memory and automations.",
+    description: "Run persistent teammates on this machine with their own memory and automations.",
     icon: "bot",
     category: "bots",
     platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
     dependencies: [],
     defaultEnabled: false,
     onboarding: {
-      prompt: "Run Matter Bots on this environment?",
+      prompt: "Run Matter Bots on this machine?",
       enableLabel: "Enable Matter Bots",
       skipLabel: "Skip",
     },

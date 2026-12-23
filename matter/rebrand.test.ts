@@ -17,7 +17,7 @@ import {
 } from "./rebrand";
 import { OTHER_ENVIRONMENT, rebrandMachineServerText } from "./machineCopy";
 import { isSearchTerms, machineTerms, translateMachineTerms } from "./machineTerms";
-import { rebrandTimelineServerText } from "../apps/web/src/components/chat/matterRebrandTimelineText";
+import { rebrandTimelineServerText } from "../packages/client-runtime/src/matter/timelineServerText";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "..");
 
@@ -293,6 +293,20 @@ describe("matter/rebrand", () => {
     ).toBe(
       "The linked machine refused it. conda environment base: an environment variable is unset on this machine.",
     );
+    for (const [server, shown] of [
+      [
+        "Install it in this environment's provider settings.",
+        "Install it in this machine's provider settings.",
+      ],
+      [
+        "Run `claude auth login` on this environment's machine.",
+        "Run `claude auth login` on this machine.",
+      ],
+      ["The environment refused this operation (x).", "The machine refused this operation (x)."],
+      ["error: the environment is externally managed", undefined],
+    ] as const) {
+      expect(rebrandMachineServerText(server)).toBe(shown ?? server);
+    }
   });
 
   it.each(["web", "mobile", "desktop"])(
@@ -452,9 +466,9 @@ describe("matter/rebrand", () => {
 
     // A Claude Cloud session's Archive is claude.ai's: it stops the session's VM and stays readable.
     const cloudCopy = `gt({ context: "verb, archives a cloud session" })\`Archive\`; gt\`This session is archived\`;`;
-    expect(
-      rebrandSource(cloudCopy, "/repo/apps/web/src/components/cloud/ClaudeCloudSessionView.tsx"),
-    ).toBe(cloudCopy);
+    expect(rebrandSource(cloudCopy, "/repo/apps/web/src/components/cloud/claudeCloudCopy.ts")).toBe(
+      cloudCopy,
+    );
 
     const streamAnimations = rebrandSource(
       `name: msg({ context: "streaming text animation" })\`Rise & Settle\`,\ndescription: msg({ context: "streaming text animation" })\`New words settle in from a soft blur, with a caret\`,`,

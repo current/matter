@@ -33,7 +33,7 @@ import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
 import { Button } from "../ui/button";
-import { rebrandTimelineServerText } from "./matterRebrandTimelineText";
+import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";

@@ -38,6 +38,7 @@ import {
   workEntryCommandDescription,
   contextCompactionLabel,
   isCommandCompletion,
+  notificationLabel,
   providerErrorPresentation,
   liveThoughtLine,
   toolItemForDisplay,
@@ -60,6 +61,7 @@ import {
   workEntryHiddenByToolCallVisibility,
 } from "./presentation.ts";
 import { deriveFailedSteps, failedStepsRow, type FailedSteps } from "../matter/failedSteps.ts";
+import { rebrandTimelineServerText } from "../matter/timelineServerText.ts";
 import { isMatterReminderTime } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
@@ -773,8 +775,8 @@ function itemSummary(
   resolve: M,
   locale?: string,
 ): string {
-  if (item.type === "notification") return item.summary;
-  if (item.type === "system_notice") return item.message;
+  if (item.type === "notification") return notificationLabel(item, resolve);
+  if (item.type === "system_notice") return rebrandTimelineServerText(item.message);
   if (item.type === "compaction") return contextCompactionLabel(item, resolve, locale);
   if (item.type === "error") return providerErrorPresentation(item, resolve, locale).label;
   const title =
@@ -894,9 +896,9 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M, locale?: string)
     case "run_interrupt_result":
       return item.message ? runStopReasonLabel(item.message, resolve) : null;
     case "system_notice":
-      return item.message || null;
+      return rebrandTimelineServerText(item.message) || null;
     case "error":
-      return providerErrorPresentation(item, resolve, locale).detail;
+      return rebrandTimelineServerText(providerErrorPresentation(item, resolve, locale).detail);
     case "compaction":
     case "handoff":
       return item.summary ?? null;

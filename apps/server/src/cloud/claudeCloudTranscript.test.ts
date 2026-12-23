@@ -3,7 +3,7 @@ import { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
-import { mapClaudeCloudEvents, readableToolInput } from "./claudeCloudTranscript.ts";
+import { mapClaudeCloudEvents } from "./claudeCloudTranscript.ts";
 
 const SESSION = "session_test0001";
 const decodeItem = Schema.decodeUnknownSync(OrchestrationV2TurnItem);
@@ -104,13 +104,13 @@ function basicTurn() {
 describe("mapClaudeCloudEvents", () => {
   it("maps a prompt, thinking, a Bash call with its output, the reply and the result", () => {
     const mapped = mapClaudeCloudEvents({ sessionId: SESSION, events: basicTurn() });
-    expect(mapped.turnItems.map((item) => item.type)).toEqual([
+    expect(mapped.map((item) => item.type)).toEqual([
       "user_message",
       "reasoning",
       "command_execution",
       "assistant_message",
     ]);
-    const [prompt, reasoning, command, reply] = mapped.turnItems;
+    const [prompt, reasoning, command, reply] = mapped;
     expect(prompt).toMatchObject({ type: "user_message", text: "List the files", attachments: [] });
     expect(reasoning).toMatchObject({ text: "I should run ls.", streaming: false });
     expect(command).toMatchObject({
@@ -120,14 +120,12 @@ describe("mapClaudeCloudEvents", () => {
       status: "completed",
     });
     expect(reply).toMatchObject({ text: "There are two files.", streaming: false });
-    for (const item of mapped.turnItems) {
+    for (const item of mapped) {
       expect(item.threadId).toBe(`claude-cloud:${SESSION}`);
       expect(item.runId).toBe(`claude-cloud:${SESSION}:run:0`);
       expect(item.nativeItemRef).toBeNull();
     }
-    expect(mapped.turnItems.map((item) => item.ordinal)).toEqual([0, 1, 2, 3]);
-    expect(mapped.activity).toBe("idle");
-    expect(mapped.pendingRequest).toBeNull();
+    expect(mapped.map((item) => item.ordinal)).toEqual([0, 1, 2, 3]);
   });
 
   it("leaves the open turn runless so the timeline shows it as the live response", () => {
@@ -136,9 +134,9 @@ describe("mapClaudeCloudEvents", () => {
       { type: "user", uuid: "u-next", message: { role: "user", content: "And now?" } },
     ];
     const mapped = mapClaudeCloudEvents({ sessionId: SESSION, events });
-    const next = mapped.turnItems.at(-1);
+    const next = mapped.at(-1);
     expect(next).toMatchObject({ type: "user_message", text: "And now?", runId: null });
-    expect(mapped.turnItems.slice(0, -1).every((item) => item.runId !== null)).toBe(true);
+    expect(mapped.slice(0, -1).every((item) => item.runId !== null)).toBe(true);
   });
 
   it("decodes every item with the turn item schema", () => {
@@ -212,8 +210,8 @@ describe("mapClaudeCloudEvents", () => {
       result("r2", { subtype: "error_during_execution", is_error: true, errors: ["Boom"] }),
     ];
     const mapped = mapClaudeCloudEvents({ sessionId: SESSION, events });
-    for (const item of mapped.turnItems) expect(() => decodeItem(item)).not.toThrow();
-    const byType = (type: string) => mapped.turnItems.filter((item) => item.type === type);
+    for (const item of mapped) expect(() => decodeItem(item)).not.toThrow();
+    const byType = (type: string) => mapped.filter((item) => item.type === type);
     expect(byType("file_change")[0]).toMatchObject({ fileName: "/repo/new.txt" });
     expect(byType("web_search")[0]).toMatchObject({ patterns: ["https://example.com"] });
     expect(byType("subagent")[0]).toMatchObject({
@@ -232,115 +230,6 @@ describe("mapClaudeCloudEvents", () => {
     );
     expect(mcp).toMatchObject({ toolSource: { key: "mcp:github" } });
     expect(byType("error")[0]).toMatchObject({ failure: { message: "Boom" } });
-    expect(mapped.activity).toBe("failed");
-  });
-
-  it("reports a pending can_use_tool request until its control_response arrives", () => {
-    const pending = [
-      user("u1", "Delete the build folder"),
-      init("i1"),
-      assistant("a1", {
-        type: "tool_use",
-        id: "toolu_rm",
-        name: "Bash",
-        input: { command: "rm -rf build" },
-      }),
-      {
-        type: "control_request",
-        uuid: "c1",
-        created_at: at(),
-        request_id: "req-1",
-        request: {
-          subtype: "can_use_tool",
-          tool_name: "Bash",
-          display_name: "Bash",
-          tool_use_id: "toolu_rm",
-          input: { command: "rm -rf build" },
-        },
-      },
-    ];
-    const waiting = mapClaudeCloudEvents({ sessionId: SESSION, events: pending });
-    expect(waiting.pendingRequest).toEqual({
-      kind: "permission",
-      title: "Bash",
-      detail: "rm -rf build",
-      requestId: "req-1",
-      alwaysAllow: null,
-    });
-    expect(waiting.activity).toBe("needs_input");
-    expect(waiting.turnItems.at(-1)).toMatchObject({
-      type: "command_execution",
-      status: "running",
-    });
-
-    const answered = mapClaudeCloudEvents({
-      sessionId: SESSION,
-      events: [
-        ...pending,
-        {
-          type: "control_response",
-          uuid: "c2",
-          created_at: at(),
-          response: { subtype: "success", request_id: "req-1", response: { behavior: "allow" } },
-        },
-      ],
-    });
-    expect(answered.pendingRequest).toBeNull();
-    expect(answered.activity).toBe("running");
-  });
-
-  it("names plan and question requests by their kind", () => {
-    const request = (requestId: string, toolName: string, input: unknown) => ({
-      type: "control_request",
-      uuid: `c-${requestId}`,
-      created_at: at(),
-      request_id: requestId,
-      request: { subtype: "can_use_tool", tool_name: toolName, input },
-    });
-    const plan = mapClaudeCloudEvents({
-      sessionId: SESSION,
-      events: [user("u1", "Plan it"), request("p", "ExitPlanMode", { plan: "# Rollout\n- a" })],
-    });
-    expect(plan.pendingRequest).toEqual({
-      kind: "plan",
-      title: "Plan ready for review",
-      detail: "Rollout",
-      requestId: "p",
-    });
-    const question = mapClaudeCloudEvents({
-      sessionId: SESSION,
-      events: [
-        user("u1", "Ask me"),
-        request("q", "AskUserQuestion", {
-          questions: [
-            {
-              question: "Which color?",
-              header: "Color",
-              options: [{ label: "Red" }, { label: "Blue" }],
-            },
-            { question: "Which size?", header: "Size", options: [] },
-          ],
-        }),
-      ],
-    });
-    expect(question.pendingRequest).toEqual({
-      kind: "question",
-      title: "Which color? (+1 more)",
-      detail: "Red · Blue",
-      requestId: "q",
-      questions: [
-        {
-          question: "Which color?",
-          header: "Color",
-          multiSelect: false,
-          options: [
-            { label: "Red", description: null },
-            { label: "Blue", description: null },
-          ],
-        },
-        { question: "Which size?", header: "Size", multiSelect: false, options: [] },
-      ],
-    });
   });
 
   it("hides synthetic user messages", () => {
@@ -366,26 +255,26 @@ describe("mapClaudeCloudEvents", () => {
         user("u10", "child frame", { parent_tool_use_id: "toolu_agent" }),
       ],
     });
-    expect(
-      mapped.turnItems.map((item) => (item.type === "user_message" ? item.text : item.type)),
-    ).toEqual(["Real prompt", "/review main", "[Image #1]"]);
-    expect(mapped.activity).toBe("running");
+    expect(mapped.map((item) => (item.type === "user_message" ? item.text : item.type))).toEqual([
+      "Real prompt",
+      "/review main",
+      "[Image #1]",
+    ]);
   });
 
   it("keeps ids and ordinals stable across recomputes and appended events", () => {
     const events = basicTurn();
     const first = mapClaudeCloudEvents({ sessionId: SESSION, events });
     const second = mapClaudeCloudEvents({ sessionId: SESSION, events });
-    expect(second.turnItems).toEqual(first.turnItems);
+    expect(second).toEqual(first);
 
     const extended = mapClaudeCloudEvents({
       sessionId: SESSION,
       events: [...events, user("u9", "Thanks"), init("i9")],
     });
-    expect(extended.turnItems.slice(0, first.turnItems.length)).toEqual(first.turnItems);
-    expect(extended.turnItems.at(-1)).toMatchObject({ type: "user_message", ordinal: 4 });
-    expect(extended.activity).toBe("running");
-    expect(new Set(extended.turnItems.map((item) => item.id)).size).toBe(extended.turnItems.length);
+    expect(extended.slice(0, first.length)).toEqual(first);
+    expect(extended.at(-1)).toMatchObject({ type: "user_message", ordinal: 4 });
+    expect(new Set(extended.map((item) => item.id)).size).toBe(extended.length);
   });
 
   it("caps very large tool output and keeps both ends", () => {
@@ -403,7 +292,7 @@ describe("mapClaudeCloudEvents", () => {
         toolResult("u2", "toolu_big", big, { stdout: big, stderr: "" }),
       ],
     });
-    const command = mapped.turnItems.find((item) => item.type === "command_execution");
+    const command = mapped.find((item) => item.type === "command_execution");
     const output = command?.type === "command_execution" ? (command.output ?? "") : "";
     expect(output.length).toBeLessThan(41_000);
     expect(output.startsWith("aaaa")).toBe(true);
@@ -431,46 +320,10 @@ describe("mapClaudeCloudEvents", () => {
         }),
       ],
     });
-    expect(mapped.turnItems.map((item) => [item.type, item.status])).toEqual([
+    expect(mapped.map((item) => [item.type, item.status])).toEqual([
       ["user_message", "completed"],
       ["command_execution", "interrupted"],
       ["run_interrupt_result", "interrupted"],
     ]);
-    expect(mapped.activity).toBe("idle");
-  });
-
-  it("knows nothing about an empty transcript", () => {
-    expect(mapClaudeCloudEvents({ sessionId: SESSION, events: [] })).toEqual({
-      turnItems: [],
-      pendingRequest: null,
-      activity: null,
-      permissionMode: null,
-    });
-  });
-
-  it("reports the newest permission mode a system event carries", () => {
-    const mapped = mapClaudeCloudEvents({
-      sessionId: SESSION,
-      events: [
-        { ...init("i1"), permissionMode: "manual" },
-        { type: "system", subtype: "status", uuid: "s1", created_at: at() },
-        { ...init("i2"), permissionMode: "auto" },
-      ],
-    });
-    expect(mapped.permissionMode).toBe("auto");
-  });
-
-  it("reads a permission prompt's input as words, never JSON", () => {
-    expect(readableToolInput({ access: "push", owner: "acme", repo: "web-app" })).toBe(
-      "acme/web-app with push access",
-    );
-    expect(readableToolInput({ command: "rm -rf build", description: "Clean" })).toBe(
-      "rm -rf build",
-    );
-    expect(readableToolInput({ maxResults: 5, labels: ["bug", "ui"], nested: { a: 1 } })).toBe(
-      "Max results: 5 · Labels: bug, ui",
-    );
-    expect(readableToolInput({})).toBeUndefined();
-    expect(readableToolInput(undefined)).toBeUndefined();
   });
 });

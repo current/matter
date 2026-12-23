@@ -1820,6 +1820,15 @@ function MatterIslandActiveHost({
           draftText,
           draftRevision,
           error: speech.state.phase === "error" ? speech.state.error : null,
+          micBlocked:
+            speech.state.phase === "error" && speech.state.errorCode === "microphone-blocked"
+              ? {
+                  help: gt`Matter can't use the microphone. Allow it in System Settings.`,
+                  openSettings: gt({
+                    context: "Voice Mode button, opens macOS microphone privacy settings",
+                  })`Open Settings`,
+                }
+              : null,
           available: speech.available || deepgramAvailable,
           modeReady: voiceModeReady,
         },

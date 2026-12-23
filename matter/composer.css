@@ -554,6 +554,23 @@ html[data-theme-id] [data-matter-composer] {
   height: 14px;
 }
 
+/* The cloud on a Claude Cloud logo keeps its own size and stays clear of the model's name. */
+[data-matter-composer]
+  [data-chat-provider-model-picker]
+  [data-chat-provider-model-picker-icon]
+  svg[data-matter-cloud-mark] {
+  width: 65%;
+  height: 65%;
+  margin: 0;
+}
+
+[data-matter-composer]
+  [data-chat-provider-model-picker]
+  [data-chat-provider-model-picker-icon]
+  > span[data-matter-cloud] {
+  margin-inline-end: 3px;
+}
+
 [data-matter-composer] [data-chat-provider-model-picker-label] {
   color: var(--mc-text);
 }
@@ -801,15 +818,6 @@ html[data-theme-id] [data-matter-composer] {
 }
 
 [data-matter-composer] [data-aside-tray] > button[data-aside-permission="full-access"] {
-  color: var(--mc-amber);
-}
-
-/* A Claude Cloud session's permissions menu keeps its words where an archived session's read-only
-   label sits, on the tray's text edge and the tray's gap, and stays amber as the Aside one does. */
-[data-matter-composer]
-  [data-slot="composer-context-strip"]
-  button[data-claude-cloud-permission-mode] {
-  margin-inline: -6px;
   color: var(--mc-amber);
 }
 

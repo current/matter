@@ -47,6 +47,7 @@ import { MatterBotTopicLaunch, MatterRoomDelivery } from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
+import { preparingStoppedWorktree } from "./matterStoppedSetup.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -65,6 +66,11 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("provider execution is disabled in launch tests"),
 };
+
+const otherSelection = {
+  instanceId: ProviderInstanceId.make("codex-other"),
+  model: "gpt-5.1-codex",
+} as const;
 
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
@@ -97,7 +103,10 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
     prefix: "t3-launch-test-",
     name: "thread-launch",
     baseDir: options.workspaceRoot,
-    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([
+      codexAdapter,
+      { ...codexAdapter, instanceId: otherSelection.instanceId },
+    ]),
     ...(options.serverSettings === undefined ? {} : { settings: options.serverSettings }),
   });
   const overrides = Layer.mergeAll(
@@ -681,6 +690,157 @@ it.live(
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
+);
+
+it.live.each(["message", "send-now"] as const)(
+  "a %s after Stop during the worktree checkout prepares the worktree again and starts",
+  (resumeWith) =>
+    withGitRepo(`launch-after-stop-${resumeWith}-`, ({ repo }) =>
+      Effect.gen(function* () {
+        const checkoutEntered = yield* Deferred.make<void>();
+        let blocks = true;
+        const fixture = makeLaunchFixture({
+          workspaceRoot: repo,
+          generateBranchName: () =>
+            blocks
+              ? Deferred.succeed(checkoutEntered, undefined).pipe(Effect.andThen(Effect.never))
+              : Effect.succeed({ branch: "matter/after-stop" }),
+        });
+        yield* Effect.gen(function* () {
+          const launches = yield* ThreadLaunch.ThreadLaunchService;
+          const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+          const threads = yield* ThreadManagement.ThreadManagementService;
+          const { threadId } = yield* launches.launch(
+            launchInput({
+              command: "command:launch:after-stop",
+              thread: "thread:after-stop",
+              message: "Start",
+              workspace: { type: "worktree", baseRef: "main" },
+            }),
+          );
+          yield* Deferred.await(checkoutEntered);
+          const send = (id: string) =>
+            ({
+              type: "message.dispatch",
+              commandId: CommandId.make(id),
+              threadId,
+              messageId: MessageId.make(id),
+              text: id,
+              attachments: [],
+              createdBy: "user",
+              creationSource: "web",
+              dispatchMode: { type: "queue_after_active" },
+            }) as const;
+          yield* threads.dispatch(send("waiting"));
+          const [stopped, waiting] = (yield* threads.getThreadProjection(threadId)).runs;
+          yield* threads.dispatch({
+            type: "run.interrupt",
+            commandId: CommandId.make("stop"),
+            threadId,
+            runId: stopped!.id,
+          });
+          blocks = false;
+          assert.isNull((yield* threads.getThreadProjection(threadId)).thread.worktreePath);
+          const command =
+            resumeWith === "message"
+              ? send("next")
+              : ({
+                  type: "queued-run.start",
+                  commandId: CommandId.make("send-now"),
+                  threadId,
+                  runId: waiting!.id,
+                } as const);
+          yield* preparingStoppedWorktree(
+            { launches, tracker },
+            command,
+            threads.dispatch(command),
+          );
+          yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+            Stream.filter(
+              ({ event }) => event.type === "run.updated" && event.payload.status === "starting",
+            ),
+            Stream.take(1),
+            Stream.runDrain,
+          );
+          const { thread, runs } = yield* threads.getThreadProjection(threadId);
+          assert.isNotNull(thread.worktreePath);
+          assert.deepEqual(
+            runs.map((run) => [run.userMessageId, run.status, run.queueHeld ?? false]),
+            resumeWith === "message"
+              ? [
+                  [stopped!.userMessageId, "interrupted", false],
+                  ["waiting", "queued", false],
+                  ["next", "starting", false],
+                ]
+              : [
+                  [stopped!.userMessageId, "interrupted", false],
+                  ["waiting", "starting", false],
+                ],
+          );
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+);
+
+it.live("a message to another provider after Stop during setup waits, so nothing is lost", () =>
+  withGitRepo("launch-after-stop-switch-", ({ repo }) =>
+    Effect.gen(function* () {
+      const checkoutEntered = yield* Deferred.make<void>();
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        serverSettings: {
+          providerInstances: {
+            [otherSelection.instanceId]: { driver: codexAdapter.driver, enabled: true },
+          },
+        },
+        generateBranchName: () =>
+          Deferred.succeed(checkoutEntered, undefined).pipe(Effect.andThen(Effect.never)),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const { threadId } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:after-stop-switch",
+            thread: "thread:after-stop-switch",
+            message: "Fix bug X",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+        );
+        yield* Deferred.await(checkoutEntered);
+        const [stopped] = (yield* threads.getThreadProjection(threadId)).runs;
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("stop-switch"),
+          threadId,
+          runId: stopped!.id,
+        });
+        const command = {
+          type: "message.dispatch",
+          commandId: CommandId.make("go-ahead"),
+          threadId,
+          messageId: MessageId.make("go-ahead"),
+          text: "go ahead",
+          attachments: [],
+          createdBy: "user",
+          creationSource: "web",
+          modelSelection: otherSelection,
+          dispatchMode: { type: "queue_after_active" },
+        } as const;
+        yield* preparingStoppedWorktree({ launches, tracker }, command, threads.dispatch(command));
+        const { thread, runs } = yield* threads.getThreadProjection(threadId);
+        assert.equal(thread.providerInstanceId, modelSelection.instanceId);
+        assert.deepEqual(
+          runs.map((run) => [run.userMessageId, run.status]),
+          [
+            [stopped!.userMessageId, "interrupted"],
+            ["go-ahead", "queued"],
+          ],
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
 );
 
 const launchInExistingTaskFolder = <E>(

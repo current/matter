@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
 import { CliArgsString, isNonBlank, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "./matterClaudeCloudInstances.ts";
 import { ProviderDriverKind, ProviderInstanceEnvironmentVariableName } from "./providerInstance.ts";
 import { isRuntimeModeAbove, RuntimeMode } from "./providerPolicy.ts";
 
@@ -274,13 +275,18 @@ export function allowsPreviewTunnel(config: {
   );
 }
 
+/** Claude Cloud signs in as a Claude account, so it has to be allowed by name and Claude with it. */
+export const allowsDriver = (allowed: ReadonlyArray<string>, driver: ProviderDriverKind): boolean =>
+  allowed.includes(driver) &&
+  (driver !== CLAUDE_CLOUD_DRIVER_KIND || allowed.includes("claudeAgent"));
+
 /** Whether the policy lets `driver` run; clients name it with their own provider label. */
 export function isManagedDriverAllowed(
   summary: ManagedPolicySummary | undefined,
   driver: ProviderDriverKind,
 ): boolean {
   const allowed = summary?.limits?.providers?.allowedDrivers;
-  return allowed === undefined || allowed.includes(driver);
+  return allowed === undefined || allowsDriver(allowed, driver);
 }
 
 /** Why updates are unavailable on an environment with `summary`, or undefined when allowed. */
