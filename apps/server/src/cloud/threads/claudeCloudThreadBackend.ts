@@ -57,14 +57,8 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
       ),
       /** Tool calls whose results are still to come, which a reopened thread has to be told again. */
       calls: Schema.optionalKey(Schema.Array(Schema.Record(Schema.String, Schema.Unknown))),
-      /** What the session's Stop hook sent it back to do, and the reply it already gave. */
-      stopHook: Schema.optionalKey(
-        Schema.Struct({
-          id: Schema.NullOr(Schema.String),
-          answer: Schema.NullOr(Schema.String),
-          goal: Schema.NullOr(Schema.String),
-        }),
-      ),
+      /** The event of the turn's newest reply so far. */
+      reply: Schema.optionalKey(Schema.NullOr(Schema.String)),
     }),
   ),
 });
@@ -127,7 +121,7 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
     readonly path: string;
     readonly name: string;
-  }) => Effect.Effect<ClaudeCloudUploadedFile | null>;
+  }) => Effect.Effect<ClaudeCloudUploadedFile | null, ClaudeCloudError>;
   /** A text file attached in Matter, or null when it isn't one or lies outside its attachments. */
   readonly readAttachment: (path: string) => Effect.Effect<string | null>;
   /** How the user commits in the checkout the thread runs from. */
@@ -148,6 +142,8 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
   }) => Effect.Effect<boolean, ClaudeCloudError>;
   readonly unarchive: (sessionId: string) => Effect.Effect<void, ClaudeCloudError>;
+  /** Whether the thread kept the reply a session event gave it. */
+  readonly keptReply: (threadId: ThreadId, uuid: string) => Effect.Effect<boolean>;
   /** Adds a message the user typed on claude.ai or their phone to the thread, once. */
   readonly takePrompt: (input: {
     readonly threadId: ThreadId;

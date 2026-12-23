@@ -72,6 +72,12 @@ const isTypedPrompt = (event: ClaudeCloudEvent): boolean => {
   );
 };
 
+/** A command hook's word that the turn can't end yet. A goal's own check names the goal instead. */
+export const isStopHookFeedback = (event: ClaudeCloudEvent): boolean =>
+  isRecord(event.hook_feedback) &&
+  event.hook_feedback.event === "Stop" &&
+  JSON.stringify(event.message ?? "").includes("[command hook");
+
 const mapUuid = (value: unknown, launch: ClaudeCloudThreadBinding["launchPrompt"]) =>
   launch !== null && launch.remote !== null && value === launch.remote ? launch.offered : value;
 

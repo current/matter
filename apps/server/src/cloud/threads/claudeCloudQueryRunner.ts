@@ -45,12 +45,12 @@ import {
   eventMark,
   eventUuid,
   isLaunchPrompt,
+  isStopHookFeedback,
   sessionEnded,
   splitPrompt,
   typedPromptText,
   type EventMark,
 } from "./claudeCloudEvents.ts";
-import { makeClaudeCloudStopHook } from "./claudeCloudStopHook.ts";
 import {
   claudeCloudReaders,
   type ClaudeCloudEvent,
@@ -206,7 +206,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const prompts = new Map<string, Fiber.Fiber<void>>();
     const runningTasks = new Set<string>(binding.turn?.tasks);
     const openCalls = makeOpenToolCalls(binding.turn?.calls);
-    const stopHook = makeClaudeCloudStopHook(binding.turn?.stopHook);
+    /** Set once a Stop hook has sent the turn on: a cloud machine's own asks for a commit. */
+    let hookAsked = false;
     const sideQuestions = new Map<string, Deferred.Deferred<string | null>>();
     /** When the thread's own reply last came in with nothing after it, which often ends the turn. */
     let repliedAt = Number.NEGATIVE_INFINITY;
@@ -223,6 +224,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let delivering = false;
     let checkedOut = false;
     let stopRequested = false;
+    let stops = 0;
     /** A Stop the session hasn't confirmed; closing the reader waits for it once. */
     let owedStop: "wait" | "close" | "none" = "none";
     let mayDeferClose = false;
@@ -241,7 +243,6 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           active: turnActive,
           tasks: [...runningTasks],
           calls: openCalls.events(),
-          stopHook: stopHook.state(),
           ...turns.state(),
         },
       }),
@@ -312,19 +313,25 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             .pipe(Effect.orElseSucceed(() => false)),
     );
 
-    /** For events whose own id keeps a repeat from doing anything twice. */
+    /**
+     * For events whose own id keeps a repeat from doing anything twice. Answers why the session
+     * didn't take them, or null.
+     */
     const postUntilTaken = Effect.fnUntraced(function* (
       events: ReadonlyArray<Record<string, unknown>>,
     ) {
       const sessionId = binding.sessionId;
-      if (sessionId === null) return;
+      if (sessionId === null) return null;
       for (let failures = 1; ; failures += 1) {
         const posted = yield* backend
           .postEvents({ sessionId, instanceId, events })
           .pipe(Effect.result);
-        if (posted._tag === "Success") return;
-        if (yield* isArchived) return;
-        if (FINAL_ERRORS.has(posted.failure.code)) return yield* warn(posted.failure.message);
+        if (posted._tag === "Success") return null;
+        if (yield* isArchived) return null;
+        if (FINAL_ERRORS.has(posted.failure.code)) {
+          yield* warn(posted.failure.message);
+          return posted.failure;
+        }
         yield* Effect.sleep(Math.min(QUIET_POLL_MS, retryDelay(failures)));
       }
     });
@@ -364,7 +371,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       ) {
         return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
       }
-      const commits = ours && stopHook.active() && toolName === "Bash";
+      const commits = ours && hookAsked && toolName === "Bash";
       const mayAnswer = fullAccess || (!asks && ours && (yield* backend.answersPrompts));
       if ((mayAnswer || commits) && toolName === "Bash") yield* findOwnBranch;
       if (
@@ -373,8 +380,6 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       ) {
         return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
       }
-      // The user is about to be asked about a step, so the steps before it show too.
-      yield* Queue.offerAll(messages, stopHook.release());
       const canUseTool = input.options.canUseTool;
       if (canUseTool === undefined) return;
       const result = yield* Effect.tryPromise({
@@ -516,6 +521,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     };
 
     const track = (event: ClaudeCloudEvent) => {
+      if (isStopHookFeedback(event)) hookAsked = true;
+      else if (event.type === "result" || event.subtype === "init") hookAsked = false;
       if (event.type === "result") turnActive = false;
       else if (event.type === "assistant" || event.type === "user") turnActive = true;
       if (event.type !== "system") return;
@@ -647,9 +654,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (event.type === "assistant" || event.type === "user" || event.type === "result") {
           repliedAt = replies(event) ? now : Number.NEGATIVE_INFINITY;
         }
-        if (stopHook.starts(event)) yield* findOwnBranch;
-        const waiting = turns.waiting().length;
-        const message = turns.read(
+        const replyBefore = event.type === "result" ? turns.replyBefore() : null;
+        let message = turns.read(
           event,
           claudeCloudSdkMessage(event, {
             nativeThreadId,
@@ -658,10 +664,17 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           }),
           launchPrompt?.remote === id,
         );
-        if (message !== null) {
-          const steered = event.type === "assistant" && turns.waiting().length < waiting;
-          deliver.push(...stopHook.read(event, message, { branch: ownBranch, steered }));
+        if (
+          replyBefore !== null &&
+          message?.type === "result" &&
+          message.subtype === "success" &&
+          !message.is_error &&
+          (yield* backend.keptReply(input.threadId, replyBefore))
+        ) {
+          // The adapter shows the result's copy of a reply it didn't see being given.
+          message = { ...message, result: "" };
         }
+        if (message !== null) deliver.push(message);
       }
       marks = [...marks, ...added].toSorted((a, b) => a.at - b.at);
       binding = { ...binding, skipToResult, launchPrompt };
@@ -828,10 +841,38 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }
     });
 
+    /** A file waits for the connection as the words after it do, until a Stop. */
+    const uploadSurely = Effect.fnUntraced(function* (path: string, name: string) {
+      const since = yield* Clock.currentTimeMillis;
+      let shownAt = Number.NEGATIVE_INFINITY;
+      for (let failures = 1; ; failures += 1) {
+        const sent = yield* backend
+          .uploadAttachment({ instanceId, path, name })
+          .pipe(Effect.result);
+        if (sent._tag === "Success") {
+          if (shownAt > since) yield* showReach(0);
+          return sent.success;
+        }
+        if (stopRequested) return yield* sent.failure;
+        yield* trying;
+        const now = yield* Clock.currentTimeMillis;
+        // Only a session that exists is watched for this.
+        if (
+          binding.sessionId === null &&
+          now - since >= UNREACHABLE_AFTER_MS &&
+          now - shownAt >= UNREACHABLE_REPEAT_MS
+        ) {
+          shownAt = now;
+          yield* showReach(failures);
+        }
+        yield* Effect.sleep(retryDelay(failures));
+      }
+    });
+
     const carry = Effect.fnUntraced(function* (message: SDKUserMessage) {
       const prompt = splitPrompt(message);
       const { uploads, ...carried } = yield* carryAttachments(prompt, {
-        upload: (path, name) => backend.uploadAttachment({ instanceId, path, name }),
+        upload: uploadSurely,
         read: backend.readAttachment,
       });
       const ahead = filesEvent({ uuid: yield* uuid, blocks: prompt.attachments, uploads });
@@ -841,8 +882,10 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const together = (...parts: ReadonlyArray<string | null>) =>
       parts.filter((part) => part !== null && part !== "").join("\n\n");
 
-    /** A session stopped while the CLI was still starting it. */
-    const haltLaunched = Effect.fnUntraced(function* (sessionId: string) {
+    /** Stops a prompt whose Stop came while it was still on its way to the session. */
+    const haltDelivered = Effect.fnUntraced(function* () {
+      const { sessionId } = binding;
+      if (!stopRequested || sessionId === null) return;
       turns.stop();
       binding = { ...binding, skipToResult: true };
       yield* save;
@@ -867,7 +910,10 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       if (cwd === undefined) {
         return yield* unsupported("launch", "Claude Cloud needs a project with a GitHub remote.");
       }
-      const { text, files, left, ahead } = yield* carry(message);
+      const carried = yield* carry(message).pipe(Effect.result);
+      if (stopRequested) return;
+      if (carried._tag === "Failure") return yield* failLaunch(carried.failure, offered);
+      const { text, files, left, ahead } = carried.success;
       const { author } = yield* backend.commitStyle({ cwd, instanceId });
       const told = author !== null && !text.startsWith("/");
       binding = {
@@ -893,10 +939,9 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           })
           .pipe(
             Effect.tap(({ sessionId }) =>
-              Effect.gen(function* () {
+              Effect.suspend(() => {
                 binding = { ...binding, sessionId };
-                yield* save;
-                if (stopRequested) yield* haltLaunched(sessionId);
+                return save;
               }),
             ),
             Effect.result,
@@ -1004,7 +1049,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
      */
     const send = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
       const sessionId = binding.sessionId!;
-      const { text: words, files, left, ahead } = yield* carry(message);
+      const {
+        text: words,
+        files,
+        left,
+        ahead,
+      } = yield* carry(message).pipe(Effect.mapError(toRunnerError("offer")));
       // A slash command goes alone, and a turn under way keeps the files it is working on.
       const alone = turnActive || words.startsWith("/");
       const shared = alone
@@ -1079,7 +1129,10 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const halt = Effect.fnUntraced(function* (event: Record<string, unknown>) {
       yield* trying;
       troubleShownAt = Number.NEGATIVE_INFINITY;
-      yield* postUntilTaken([event]);
+      const failure = yield* postUntilTaken([event]);
+      if (failure !== null && failure.refused !== true && binding.sessionId !== null) {
+        yield* backend.stopLater({ sessionId: binding.sessionId, instanceId });
+      }
       yield* reached;
       if (yield* isArchived) turnActive = false;
       // The adapter closes right after this; reading the interrupted turn's end here keeps it
@@ -1117,14 +1170,17 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
 
     return {
       messages: Stream.fromQueue(messages),
-      offer: (message, onQueued) =>
-        offering.withPermit(
+      offer: Effect.fnUntraced(function* (message, onQueued) {
+        const stopsBefore = stops;
+        yield* offering.withPermit(
           Effect.gen(function* () {
             const offered = str(message.uuid) ?? (yield* uuid);
-            stopRequested = false;
-            // A message that comes in while the session starts goes to that session.
+            // A message that comes in while the session starts goes to that session, once a Stop
+            // pressed before it has reached the prompt it was for.
             const starting = launches.get(nativeThreadId);
             if (starting !== undefined) yield* Deferred.await(starting);
+            if (stops !== stopsBefore) return onQueued?.();
+            stopRequested = false;
             if (binding.sessionId === null) {
               // The turn is on once the launch is: a Stop doesn't wait for the CLI.
               launches.set(nativeThreadId, yield* Deferred.make<void>());
@@ -1137,7 +1193,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
                       : wake(true).pipe(Effect.andThen(save)),
                   ),
                 ),
-                Effect.ensuring(Effect.suspend(() => settleLaunch)),
+                Effect.ensuring(haltDelivered().pipe(Effect.andThen(settleLaunch))),
                 Effect.forkIn(runnerScope, { startImmediately: true }),
               );
               adoptable = false;
@@ -1167,6 +1223,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
                     delivering = false;
                   }),
                 ),
+                Effect.ensuring(haltDelivered()),
               );
             }
             adoptable = false;
@@ -1175,7 +1232,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             yield* wake(true);
             yield* save;
           }),
-        ),
+        );
+      }),
       setModel: Effect.fnUntraced(function* (model) {
         if (binding.sessionId !== null) {
           yield* post("setModel", [
@@ -1266,6 +1324,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (typedElsewhere !== null) passed.add(typedElsewhere.uuid);
         typedElsewhere = null;
         stopRequested = true;
+        stops += 1;
         // The launch goes on by itself and stops the session it makes before its prompt runs.
         if (launches.has(nativeThreadId)) return;
         if (binding.sessionId === null || !(turnActive || delivering)) return;

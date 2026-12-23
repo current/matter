@@ -196,15 +196,19 @@ const make = Effect.gen(function* () {
 
   const uploadAttachment: ClaudeCloudThreadBackend["uploadAttachment"] = (input) =>
     attachmentBytes(input.path, MAX_UPLOAD_BYTES).pipe(
+      Effect.orElseSucceed(() => null),
       Effect.flatMap((bytes) =>
         bytes === null
           ? Effect.succeed(null)
-          : sessions
-              .uploadFile({ instanceId: input.instanceId, name: input.name, bytes })
-              .pipe(Effect.retry({ times: 2, while: (error) => error.code === "api_unavailable" })),
-      ),
-      Effect.catch((cause) =>
-        Effect.logWarning("claude-cloud.file-not-uploaded", { cause }).pipe(Effect.as(null)),
+          : sessions.uploadFile({ instanceId: input.instanceId, name: input.name, bytes }).pipe(
+              Effect.catchIf(
+                (error) => error.code !== "api_unavailable",
+                (cause) =>
+                  Effect.logWarning("claude-cloud.file-not-uploaded", { cause }).pipe(
+                    Effect.as(null),
+                  ),
+              ),
+            ),
       ),
     );
 
@@ -224,6 +228,13 @@ const make = Effect.gen(function* () {
         runner.exec({ command: "git", args, cwd, env: process.env, timeoutMs: 10_000 }),
     }).pipe(Effect.provide(services));
   });
+
+  /** The adapter names a reply after its event. */
+  const keptReply = (threadId: ThreadId, uuid: string) =>
+    threads.getThreadRecords(threadId, ["messages"]).pipe(
+      Effect.map(({ messages }) => messages.some(({ id }) => id.endsWith(`:native-item:${uuid}`))),
+      Effect.orElseSucceed(() => false),
+    );
 
   const takePrompt = Effect.fnUntraced(
     function* (input: {
@@ -257,6 +268,7 @@ const make = Effect.gen(function* () {
   const imports = yield* ClaudeCloudThreadImport.make({
     writeBinding,
     takePrompt,
+    syncWorkspace: workspace.sync,
     dropLaunchBranch: workspace.dropLaunchBranch,
     archiveLater: ({ sessionId, instanceId }) =>
       sessionId === null ? Effect.void : stopLater({ sessionId, instanceId }, true),
@@ -312,6 +324,7 @@ const make = Effect.gen(function* () {
           sessions.getSession(input).pipe(Effect.map(({ state }) => state === "archived")),
         unarchive: (sessionId) => imports.setArchived(sessionId, false),
         takePrompt,
+        keptReply,
         readAttachment,
         uploadAttachment,
         commitStyle,

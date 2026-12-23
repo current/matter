@@ -132,7 +132,7 @@ export const make = Effect.gen(function* () {
     cwd: string,
   ) {
     const { thread, runs, nodes, checkpointScopes } = records;
-    const run = runs[0]!;
+    const run = runs[0];
     if (thread.worktreePath !== cwd) {
       yield* threads.dispatch({
         type: "thread.metadata.update",
@@ -143,6 +143,7 @@ export const make = Effect.gen(function* () {
         expectedWorktreePath: thread.worktreePath,
       });
     }
+    if (run === undefined) return;
     const scopeId = nodes.find((node) => node.id === run.rootNodeId)?.checkpointScopeId;
     const scope = checkpointScopes.find((candidate) => candidate.id === scopeId);
     if (scope === undefined || scope.cwd === cwd) return;
@@ -162,28 +163,31 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  const readRun = (threadId: ThreadId, runId: RunId) =>
+  const readRun = (threadId: ThreadId, runId: RunId | null) =>
     projections.getThreadRecords(threadId, ["runs", "nodes", "checkpointScopes"], {
-      runIds: [runId],
+      runIds: runId === null ? [] : [runId],
     });
 
-  /** The newest commit of a session's branch, or the checkout's own when it has pushed none. */
-  const sessionCommit = Effect.fnUntraced(function* (cwd: string, sessionId: string) {
+  /**
+   * Where a session started elsewhere stands: what it pushed, or the branch it was cloned from. Null
+   * when neither can be fetched, since the project's own checkout may hold unrelated work.
+   */
+  const sessionStart = Effect.fnUntraced(function* (cwd: string, sessionId: string) {
     const git = gitIn(cwd);
-    const { branch } = yield* sessions.getSession({ sessionId });
-    const upstream = `refs/remotes/origin/${branch}`;
-    const fetched =
-      branch === null
-        ? null
-        : yield* git([
-            "fetch",
-            "--quiet",
-            "--no-tags",
-            "origin",
-            `+refs/heads/${branch}:${upstream}`,
-          ]);
-    const found = yield* git(["rev-parse", fetched?.exitCode === 0 ? upstream : "HEAD"]);
-    return { commit: found.stdout.trim() };
+    const { branch, baseBranch } = yield* sessions.getSession({ sessionId });
+    const fetch = Effect.fnUntraced(function* (name: string) {
+      const ref = `refs/remotes/origin/${name}`;
+      yield* git(["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${name}:${ref}`]);
+      const found = yield* git(["rev-parse", "--verify", "-q", `${ref}^{commit}`]);
+      return found.exitCode === 0 ? { ref, commit: found.stdout.trim() } : null;
+    });
+    const listed =
+      baseBranch == null ? yield* git(["ls-remote", "--symref", "origin", "HEAD"]) : null;
+    const from = baseBranch ?? /^ref: refs\/heads\/(\S+)/.exec(listed?.stdout ?? "")?.[1];
+    const base = from === undefined ? null : yield* fetch(from);
+    const pushed = branch === null ? null : yield* fetch(branch);
+    const start = pushed ?? base;
+    return start === null ? null : { commit: start.commit, base: base?.ref };
   });
 
   /** Making a launch's branch and taking one off again never overlap. */
@@ -191,7 +195,7 @@ export const make = Effect.gen(function* () {
 
   const prepareNow = Effect.fn("ClaudeCloudWorkspace.prepare")(function* (
     threadId: ThreadId,
-    runId: RunId,
+    runId: RunId | null,
   ) {
     const records = yield* readRun(threadId, runId);
     const { thread } = records;
@@ -206,17 +210,22 @@ export const make = Effect.gen(function* () {
         ? thread.worktreePath
         : project?.workspaceRoot;
     if (source === undefined) return;
-    const importedFrom = threadId.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)
-      ? threadId.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length)
-      : null;
     // A session started elsewhere already has its branch, which the worktree joins.
-    const joins =
-      known === null && importedFrom !== null && claudeCloudThreadOf(importedFrom) === threadId;
-    const launchBranch = joins ? null : yield* cloud.prepareThreadBranch(source);
-    const { commit } = launchBranch ?? (yield* sessionCommit(source, importedFrom!));
+    const joined = known === null ? sessionOf(threadId) : null;
+    const start = joined === null ? null : yield* sessionStart(source, joined);
+    if (joined !== null && start === null) return;
+    const launchBranch = start === null ? yield* cloud.prepareThreadBranch(source) : null;
+    const commit = start?.commit ?? launchBranch!.commit;
+    // A branch Matter only put on GitHub for the launch is gone from there soon after it.
+    const base =
+      launchBranch === null
+        ? start?.base
+        : launchBranch.created
+          ? launchBranch.branch
+          : `refs/remotes/origin/${launchBranch.branch}`;
     const sharing = yield* projections.getThreadWorktreePaths({ includeArchived: true });
     const own =
-      !joins &&
+      joined === null &&
       source === thread.worktreePath &&
       sharing.every((other) => other.threadId === threadId || other.worktreePath !== source) &&
       (yield* isPristine(gitIn(source), commit));
@@ -228,6 +237,7 @@ export const make = Effect.gen(function* () {
             cwd: project?.workspaceRoot ?? source,
             refName: commit,
             newRefName: placeholder,
+            baseRefName: base,
             path: null,
           })).worktree.path;
     yield* save(threadId, {
@@ -237,13 +247,22 @@ export const make = Effect.gen(function* () {
       path: cwd,
       placeholder,
       synced: commit,
-      launched: joins,
+      launched: joined !== null,
       ...(launchBranch === null
         ? {}
         : { launchBranch: { branch: launchBranch.branch, commit, created: launchBranch.created } }),
     });
     yield* moveThread(records, cwd);
   });
+
+  const sessionOf = (threadId: ThreadId): string | null => {
+    if (!threadId.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)) return null;
+    const sessionId = threadId.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length);
+    return claudeCloudThreadOf(sessionId) === threadId ? sessionId : null;
+  };
+
+  const notPrepared = (threadId: ThreadId, cause: unknown) =>
+    Effect.logWarning("claude-cloud.workspace-not-prepared", { threadId, cause });
 
   /** The launch reports what is wrong with the checkout itself, so a failure here only logs. */
   const prepare = (threadId: ThreadId, runId: RunId) =>
@@ -254,9 +273,7 @@ export const make = Effect.gen(function* () {
           ? branches.withPermit(prepareNow(threadId, runId))
           : Effect.void,
       ),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("claude-cloud.workspace-not-prepared", { threadId, cause }),
-      ),
+      Effect.catchCause((cause) => notPrepared(threadId, cause)),
     );
 
   const follow = Effect.fn("ClaudeCloudWorkspace.follow")(function* (
@@ -330,6 +347,18 @@ export const make = Effect.gen(function* () {
         Effect.logWarning("claude-cloud.workspace-not-synced", { threadId, cause }),
       ),
     );
+
+  const sync = Effect.fn("ClaudeCloudWorkspace.sync")(function* (
+    input: Parameters<typeof follow>[0],
+  ) {
+    // A session started elsewhere gets its worktree when it opens, or once it has a branch.
+    if (sessionOf(input.threadId) === input.sessionId && (yield* read(input.threadId)) === null) {
+      yield* branches
+        .withPermit(prepareNow(input.threadId, null))
+        .pipe(Effect.catchCause((cause) => notPrepared(input.threadId, cause)));
+    }
+    yield* quietly(input.threadId, follow(input, "sync"));
+  });
 
   const launch = Effect.fn("ClaudeCloudWorkspace.launch")(function* (
     input: ClaudeCloudService.ClaudeCloudThreadLaunchInput & { readonly threadId: ThreadId },
@@ -417,6 +446,6 @@ export const make = Effect.gen(function* () {
         Effect.asVoid,
       ),
     share,
-    sync: (input: Parameters<typeof follow>[0]) => quietly(input.threadId, follow(input, "sync")),
+    sync,
   };
 });

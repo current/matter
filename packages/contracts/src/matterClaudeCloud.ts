@@ -383,6 +383,8 @@ export const ClaudeCloudRemoteSession = Schema.Struct({
   /** `owner/repo` of the session's GitHub source. */
   repository: Schema.NullOr(Schema.String),
   branch: Schema.NullOr(Schema.String),
+  /** The branch it was cloned from, when it names one; else the repository's default. */
+  baseBranch: Schema.optionalKey(Schema.NullOr(Schema.String)),
   model: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
   updatedAt: Schema.String,
