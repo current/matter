@@ -41,7 +41,7 @@ export function voiceLayout(
  * a voice and starts as a picture) nor under 120pt.
  */
 export function voiceOrbSize(region: Box, share: number): number {
-  return Math.round(Math.max(120, Math.min(320, region.width * 0.72, region.height * share)));
+  return Math.round(Math.max(72, Math.min(320, region.width * 0.72, region.height * share)));
 }
 
 /**

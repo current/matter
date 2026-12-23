@@ -2,7 +2,7 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
@@ -145,7 +145,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         };
   const orbState = voiceOrbState(snapshot.view);
   const still = voiceOrbStill(snapshot);
-  const scale = Math.max(window.fontScale, 1);
+  const scale = Math.min(Math.max(window.fontScale, 1), 1.6);
   const captionHeight = CAPTION_LINES * 25 * scale;
   const stateRoom = STATE_ROOM * scale;
   const pairRoom = CONTROL + 12 + ACTION_ROOM * scale;
@@ -201,6 +201,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
               top: inset.top + opticalTop(upper.height, group),
               left: inset.left,
               right: inset.right,
+              maxHeight: upper.height,
+              overflow: "hidden",
             },
           ]}
         >
@@ -307,7 +309,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const column = Math.min(frame.width - inset.left - inset.right, 440);
   const middle = frame.height - inset.top - inset.bottom;
   const baseBelow = stateRoom + captionHeight + PAIR_GAP + pairRoom;
-  const availableForTray = Math.max(WORK_TRAY_MIN, middle - 120 - baseBelow - 24);
+  const availableForTray = Math.max(WORK_TRAY_MIN, middle - 72 - baseBelow - 24);
   const phoneTrayMaxHeight = hasWork
     ? Math.max(
         WORK_TRAY_MIN,
@@ -323,29 +325,35 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const shown = size + below - ACTION_ROOM * scale;
   return (
     <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
-      <View
-        style={[
-          styles.stack,
-          { top: inset.top + opticalTop(middle, shown), alignSelf: "center", width: column },
-        ]}
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: inset.top + opticalTop(middle, shown),
+          paddingBottom: inset.bottom + 16,
+          alignItems: "center",
+        }}
       >
-        {orb(size)}
-        <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
-        <View style={styles.caption}>
-          <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
-        </View>
-        {hasWork ? (
-          <View style={[styles.caption, styles.phoneTray]}>
-            <VoiceWorkTray
-              items={snapshot.runtime.workItems}
-              cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
-              maxHeight={phoneTrayMaxHeight}
-            />
+        <View style={{ alignItems: "center", width: column }}>
+          {orb(size)}
+          <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
+          <View style={styles.caption}>
+            <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
           </View>
-        ) : null}
-        <View style={{ height: PAIR_GAP }} />
-        <PairedControls snapshot={snapshot} />
-      </View>
+          {hasWork ? (
+            <View style={[styles.caption, styles.phoneTray]}>
+              <VoiceWorkTray
+                items={snapshot.runtime.workItems}
+                cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+                maxHeight={phoneTrayMaxHeight}
+              />
+            </View>
+          ) : null}
+          <View style={{ height: PAIR_GAP }} />
+          <PairedControls snapshot={snapshot} />
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -429,7 +437,7 @@ function PairedControls(props: { readonly snapshot: VoiceModeSnapshot }) {
         <VoiceMuteButton muted={props.snapshot.runtime.muted} size={CONTROL} />
         <VoiceEndButton size={CONTROL} />
       </View>
-      <View style={[styles.under, { height: ACTION_ROOM * Math.max(fontScale, 1) }]}>
+      <View style={[styles.under, { minHeight: ACTION_ROOM * Math.min(Math.max(fontScale, 1), 1.6) }]}>
         <ActionOrRoute snapshot={props.snapshot} />
       </View>
     </View>
