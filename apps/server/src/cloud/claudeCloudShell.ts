@@ -17,17 +17,21 @@ interface ShellWord {
 const HEREDOC_MESSAGE = /"\$\(cat <<'(\w+)'\n((?:(?!\1)[^\n]*\n)*)\1\n\s*\)"(?=[\s;&|]|$)/y;
 const QUIET_REDIRECT =
   /(?:[12]?>>?[ \t]*\/dev\/null|&>[ \t]*\/dev\/null|<[ \t]*\/dev\/null|2>&1|1?>&2)(?=[\s;&|]|$)/y;
+/** A plain variable inside double quotes: some text, in one word. */
+const QUOTED_VARIABLE = /\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\}|\?)/y;
 const RESERVED =
   /^(?:if|then|elif|else|fi|for|while|until|do|done|case|esac|select|function|time|coproc|in|!|\{|\}|\[\[)$/;
 
 /**
  * Splits a line into the simple commands it runs, or answers null when that can't be told for
- * sure: variables, substitutions, subshells, loops, background jobs, files written by a redirect.
+ * sure: substitutions, subshells, loops, background jobs, files written by a redirect, and
+ * variables, except quoted ones that `echo` prints.
  */
 export function parseShellChain(line: string): ReadonlyArray<ShellCommand> | null {
   const commands: Array<ShellCommand> = [];
   let settings: Array<string> = [];
   let words: Array<ShellWord> = [];
+  let hasVariable = false;
   let word: { text: string; expands: boolean; quoted: boolean } | null = null;
   let at = 0;
   /** After `&&`, `||` or `|`, which need a command to follow. */
@@ -55,6 +59,8 @@ export function parseShellChain(line: string): ReadonlyArray<ShellCommand> | nul
   };
   const endCommand = (piped: boolean): boolean => {
     if (!endWord() || (words.length === 0 && settings.length === 0)) return false;
+    if (hasVariable && (words[0]?.text !== "echo" || settings.length > 0)) return false;
+    hasVariable = false;
     commands.push({ settings, words, piped });
     unfinished = false;
     settings = [];
@@ -98,6 +104,13 @@ export function parseShellChain(line: string): ReadonlyArray<ShellCommand> | nul
       at += 1;
       while (line[at] !== '"') {
         const inner = line[at];
+        const variable = inner === "$" ? match(QUOTED_VARIABLE) : null;
+        if (variable !== null) {
+          hasVariable = true;
+          open.text += variable[0];
+          at += variable[0].length;
+          continue;
+        }
         if (inner === undefined || inner === "$" || inner === "`") return null;
         if (inner === "\\" && /["$`\\\n]/.test(line[at + 1] ?? "")) {
           if (line[at + 1] !== "\n") open.text += line[at + 1]!;
