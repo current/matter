@@ -10,7 +10,7 @@ import {
   type StatusTextPart,
 } from "@t3tools/client-runtime/matter/status-text";
 
-import { carryMatterGlint, createMatterGlint, matterGlintStart } from "./matterGlint";
+import { carryMatterGlint, createMatterGlint, liftLater, matterGlintStart } from "./matterGlint";
 
 // status-text.css pads each word by this much.
 const PAD = 2;
@@ -171,7 +171,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
   const glint = root.matches("[data-mst-band], [data-mbc-motion]") ? createMatterGlint() : null;
   let fontSize = 0;
   hold();
-  lift();
+  const callOff = glint && liftLater(root, lift);
 
   function hold() {
     heldUntil = live ? performance.now() + STATUS_TEXT_MOTION.holdMs : 0;
@@ -179,7 +179,8 @@ function createController(root: HTMLElement, text: HTMLElement) {
 
   /** Hands the glint of a phrase at rest to the compositor. */
   function lift() {
-    if (glint === null) return;
+    if (glint === null || runs) return;
+    callOff?.();
     glint.show([shown]);
     if (origin !== 0 && fontSize > 0) {
       const lead = origin / (fontSize * BAND_PERIOD_EM);
@@ -444,6 +445,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
       clearTimeout(timer);
       waiting.delete(controller);
       if (runs || target !== shown) settle(target);
+      callOff?.();
       glint?.element.remove();
       root.removeAttribute("data-mst-lifted");
       alive = false;
