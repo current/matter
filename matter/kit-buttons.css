@@ -1,0 +1,314 @@
+/* Buttons: one definition for every Button (components/ui/button.tsx), read through its
+   data-mk-button (kind) and data-mk-size hooks. Look and size come from the --mk-btn-* tokens
+   below, so a surface picks a variant and a size and never restyles a button here or in an area
+   file. Four sizes stand for upstream's twenty: Mini 20, Small 24, Regular 28 and Large 36px;
+   phones keep upstream's taller ones. Imported after shell.css (shell.ts), so it wins ties. */
+
+/* ---------- Tokens ---------- */
+
+html[data-matter-native] {
+  /* Themes tint the ink, never the page's one loud colour: lightness is fixed, so words keep
+     their contrast in every theme. */
+  --mk-btn-ink-solid: #1a1a1c;
+  --mk-btn-ink-hover: #343437;
+  --mk-btn-ink-press: #000;
+  --mk-btn-ink-on: #fff;
+  --mk-btn-r-mini: 6px;
+  --mk-btn-r-sm: 7px;
+  --mk-btn-r-md: 8px;
+  --mk-btn-r-lg: 11px;
+  --mk-btn-primary: var(--mk-btn-ink-solid);
+  --mk-btn-primary-hover: var(--mk-btn-ink-hover);
+  --mk-btn-primary-press: var(--mk-btn-ink-press);
+  --mk-btn-primary-ink: var(--mk-btn-ink-on);
+  --mk-btn-primary-shadow: none;
+  --mk-btn-second: color-mix(in srgb, var(--foreground) 6.5%, transparent);
+  --mk-btn-second-hover: color-mix(in srgb, var(--foreground) 10.5%, transparent);
+  --mk-btn-second-press: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --mk-btn-second-shadow: none;
+  --mk-btn-danger-shadow: none;
+  --mk-btn-quiet-hover: color-mix(in srgb, var(--foreground) 6.5%, transparent);
+  --mk-btn-quiet-press: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --mk-btn-link: var(--foreground);
+  --mk-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6' opacity='.24'/%3E%3Cpath d='M8 2a6 6 0 0 1 6 6'/%3E%3C/svg%3E");
+}
+html.dark[data-matter-native] {
+  --mk-btn-ink-solid: #ededef;
+  --mk-btn-ink-hover: #fff;
+  --mk-btn-ink-press: #c9c9cd;
+  --mk-btn-ink-on: #161618;
+  --mk-btn-second: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --mk-btn-second-hover: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --mk-btn-second-press: color-mix(in srgb, var(--foreground) 23%, transparent);
+}
+html[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
+  --mk-btn-ink-solid: oklch(from var(--mk-accent) 0.3 min(c, 0.075) h);
+  --mk-btn-ink-hover: oklch(from var(--mk-accent) 0.38 min(c, 0.09) h);
+  --mk-btn-ink-press: oklch(from var(--mk-accent) 0.22 min(c, 0.06) h);
+}
+html.dark[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
+  --mk-btn-ink-solid: oklch(from var(--mk-accent) 0.92 min(c, 0.04) h);
+  --mk-btn-ink-hover: oklch(from var(--mk-accent) 0.97 min(c, 0.02) h);
+  --mk-btn-ink-press: oklch(from var(--mk-accent) 0.82 min(c, 0.05) h);
+  --mk-btn-ink-on: oklch(from var(--mk-accent) 0.2 min(c, 0.04) h);
+}
+
+/* ---------- Buttons ---------- */
+
+html[data-matter-native] {
+  --mk-btn-ink: var(--foreground);
+  --mk-btn-danger-ink: #a9141d;
+  --mk-btn-danger: #c9252d;
+  --mk-btn-warn-ink: var(--mk-warning-ink);
+  --mk-btn-corner: round;
+  --mk-btn-lift: 0px;
+  --mk-btn-ring-w: 2px;
+  --mk-btn-ring-gap: 2px;
+  --mk-btn-ring: var(--ring);
+  --mk-btn-disabled: 0.45;
+  --mk-btn-weight: 500;
+  --mk-btn-r-mini: 5px;
+  --mk-btn-r-sm: 6px;
+  --mk-btn-r-md: 7px;
+  --mk-btn-r-lg: 9px;
+}
+html.dark[data-matter-native] {
+  --mk-btn-danger-ink: oklch(0.83 0.105 20);
+  --mk-btn-warn-ink: #fbbf24;
+}
+html.dark[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
+  --mk-btn-ring: color-mix(in oklab, var(--mk-accent) 62%, white);
+}
+html:not(.dark)[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
+  --mk-btn-ring: var(--mk-accent);
+}
+/* Surfaces Chris already likes draw their own controls: composer, sidebar, status bar, ribbon. */
+html[data-matter-native]
+  [data-mk-button]:not(
+    [data-mk-button^="media"],
+    [data-mk-button="overlay"],
+    [data-mk-button="glass"],
+    [data-slot="sidebar-trigger"],
+    [data-matter-composer] *,
+    .mfs *,
+    .mfs-menu *,
+    [data-matter-sidebar-rail] *,
+    [data-matter-statusbar] *,
+    [data-matter-collapsed-header] *,
+    [data-slot="input-group"] *,
+    [data-timeline-root] [data-slot="message-actions"] *
+  ) {
+  --b-bg: transparent;
+  --b-bg-hover: var(--mk-btn-quiet-hover);
+  --b-bg-press: var(--mk-btn-quiet-press);
+  --b-fg: var(--mk-btn-ink);
+  --b-icon: currentColor;
+  --b-shadow: none;
+  --b-shadow-hover: var(--b-shadow);
+  --b-shadow-press: var(--b-shadow);
+  --b-lift: 0px;
+  border-color: transparent;
+  background: var(--b-bg);
+  box-shadow: var(--b-shadow);
+  color: var(--b-fg);
+  font-weight: var(--mk-btn-weight);
+  corner-shape: var(--mk-btn-corner);
+  scale: none;
+  transform: none;
+  transition: none;
+  --control-icon-color: var(--b-icon);
+
+  &::before {
+    display: none;
+  }
+  &:is(:hover, [data-popup-open], [data-pressed], [aria-pressed="true"]):not(:disabled) {
+    background: var(--b-bg-hover);
+    box-shadow: var(--b-shadow-hover);
+  }
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    background: var(--b-bg-press);
+    box-shadow: var(--b-shadow-press);
+  }
+  &:focus-visible {
+    outline: var(--mk-btn-ring-w) solid var(--mk-btn-ring);
+    outline-offset: var(--mk-btn-ring-gap);
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+  }
+  &:is(:disabled, [aria-disabled="true"]) {
+    opacity: var(--mk-btn-disabled);
+  }
+  /* Working isn't unavailable: the words stay whole and the spinner says it. */
+  &:has(> [data-mk-spinner]) {
+    opacity: 1;
+  }
+
+  /* Kinds. */
+  &[data-mk-button="default"] {
+    --b-bg: var(--mk-btn-primary);
+    --b-bg-hover: var(--mk-btn-primary-hover);
+    --b-bg-press: var(--mk-btn-primary-press);
+    --b-fg: var(--mk-btn-primary-ink);
+    --b-shadow: var(--mk-btn-primary-shadow);
+    --b-shadow-hover: var(--mk-btn-primary-shadow-hover, var(--mk-btn-primary-shadow));
+    --b-shadow-press: var(--mk-btn-primary-shadow-press, var(--mk-btn-primary-shadow));
+    --b-lift: var(--mk-btn-lift);
+  }
+  &:is(
+    [data-mk-button="outline"],
+    [data-mk-button="secondary"],
+    [data-mk-button="destructive-outline"],
+    [data-mk-button="warning-outline"]
+  ) {
+    --b-bg: var(--mk-btn-second);
+    --b-bg-hover: var(--mk-btn-second-hover);
+    --b-bg-press: var(--mk-btn-second-press);
+    --b-shadow: var(--mk-btn-second-shadow);
+    --b-shadow-hover: var(--mk-btn-second-shadow-hover, var(--mk-btn-second-shadow));
+    --b-shadow-press: var(--mk-btn-second-shadow-press, var(--mk-btn-second-shadow));
+    --b-icon: color-mix(in srgb, var(--mk-btn-ink) 72%, transparent);
+    --b-lift: var(--mk-btn-lift);
+  }
+  &[data-mk-button="destructive"] {
+    --b-bg: var(--mk-btn-danger);
+    --b-bg-hover: var(--mk-btn-danger-hover, color-mix(in oklab, var(--mk-btn-danger) 90%, black));
+    --b-bg-press: var(--mk-btn-danger-press, color-mix(in oklab, var(--mk-btn-danger) 80%, black));
+    --b-fg: #fff;
+    --b-shadow: var(--mk-btn-danger-shadow);
+    --b-shadow-hover: var(--mk-btn-danger-shadow-hover, var(--mk-btn-danger-shadow));
+    --b-shadow-press: var(--mk-btn-danger-shadow-press, var(--mk-btn-danger-shadow));
+    --b-lift: var(--mk-btn-lift);
+  }
+  &[data-mk-button="destructive-outline"] {
+    --b-fg: var(--mk-btn-danger-ink);
+    --b-icon: currentColor;
+  }
+  html.dark &[data-mk-button="destructive-outline"]:active {
+    --b-fg: oklch(0.9 0.06 20);
+  }
+  &[data-mk-button="warning-outline"] {
+    --b-fg: var(--mk-btn-warn-ink);
+    --b-icon: currentColor;
+  }
+  &:is([data-mk-button="ghost"], [data-mk-button^="ghost-"]) {
+    --b-shadow-hover: var(--mk-btn-quiet-shadow-hover, none);
+    --b-shadow-press: var(--mk-btn-quiet-shadow-press, none);
+    --b-icon: color-mix(in srgb, var(--mk-btn-ink) 72%, transparent);
+  }
+  &[data-mk-button="ghost-muted"]:not(:hover, :active, [data-pressed], [aria-pressed="true"]) {
+    --b-fg: color-mix(in srgb, var(--mk-btn-ink) 68%, transparent);
+  }
+  &[data-mk-button="ghost-destructive"]:is(:hover, :active) {
+    --b-fg: var(--mk-btn-danger-ink);
+    --b-icon: currentColor;
+  }
+  &[data-mk-button="ghost-warning"] {
+    --b-fg: var(--mk-btn-warn-ink);
+  }
+  &[data-mk-button="link"] {
+    --b-bg-hover: transparent;
+    --b-bg-press: transparent;
+    --b-fg: var(--mk-btn-link);
+    padding-inline: 0;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 34%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    &:is(:hover, :active) {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  /* Four sizes for twenty. */
+  &:is(
+    [data-mk-size="micro"],
+    [data-mk-size="xs-pill"],
+    [data-mk-size="icon-micro"],
+    [data-mk-size="icon-xs-pill"],
+    [data-mk-size="icon-tiny"]
+  ) {
+    border-radius: var(--mk-btn-r-mini);
+  }
+  &:is([data-mk-size="xs"], [data-mk-size="xs-multiline"], [data-mk-size="icon-xs"]) {
+    border-radius: var(--mk-btn-r-sm);
+  }
+  &:is(
+    [data-mk-size="default"],
+    [data-mk-size="multiline"],
+    [data-mk-size="icon"],
+    [data-mk-size="icon-sm"],
+    [data-mk-size="icon-sm-pill"],
+    [data-mk-size^="sm"],
+    [data-mk-size="compact"]
+  ) {
+    border-radius: var(--mk-btn-r-md);
+  }
+  &:is(
+    [data-mk-size="lg"],
+    [data-mk-size="xl"],
+    [data-mk-size="icon-lg"],
+    [data-mk-size="icon-xl"]
+  ) {
+    border-radius: var(--mk-btn-r-lg);
+  }
+  @media (min-width: 640px) {
+    font-size: 13px;
+    &:is([data-mk-size="micro"], [data-mk-size="xs-pill"]) {
+      height: 20px;
+      padding-inline: 7px;
+      font-size: 11.5px;
+    }
+    &:is([data-mk-size="xs"], [data-mk-size="xs-multiline"]) {
+      min-height: 24px;
+      padding-inline: 10px;
+      font-size: 12.5px;
+    }
+    &:is(
+      [data-mk-size="default"],
+      [data-mk-size="sm"],
+      [data-mk-size="sm-pill"],
+      [data-mk-size="sm-touch"],
+      [data-mk-size="compact"]
+    ) {
+      height: 28px;
+      min-height: 28px;
+      padding-inline: 12px;
+    }
+    &:is([data-mk-size="multiline"], [data-mk-size="sm-multiline"]) {
+      min-height: 28px;
+      padding-inline: 12px;
+    }
+    &[data-mk-size="xs"] {
+      height: 24px;
+    }
+    &:is([data-mk-size="lg"], [data-mk-size="xl"]) {
+      height: 36px;
+      padding-inline: 18px;
+      font-size: 14px;
+    }
+    &[data-mk-size="icon"] {
+      width: 28px;
+      height: 28px;
+    }
+    &:is([data-mk-size="icon-lg"], [data-mk-size="icon-xl"]) {
+      width: 36px;
+      height: 36px;
+    }
+    &[data-mk-button="link"] {
+      padding-inline: 0;
+    }
+  }
+}
+
+/* ---------- Spinners: the SVG's own paths give way to a mask in the button's ink ---------- */
+
+html[data-matter-native] [data-mk-spinner] {
+  background: currentColor;
+  -webkit-mask: var(--mk-spinner) center / contain no-repeat;
+  mask: var(--mk-spinner) center / contain no-repeat;
+  animation-duration: 0.8s;
+  animation-timing-function: steps(19);
+  > * {
+    display: none;
+  }
+}

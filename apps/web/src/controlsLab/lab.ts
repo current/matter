@@ -4,14 +4,14 @@ import "./lab.css";
 const KEY = "matter:controls-lab";
 const apply = (value: string) => {
   const { dataset } = document.documentElement;
-  if (value === "current") delete dataset.controls;
-  else dataset.controls = value === "b-cube" ? "b" : value;
+  dataset.controls = value === "b-cube" ? "b" : value;
   document.documentElement.toggleAttribute("data-cube", value === "b-cube");
 };
-if (localStorage.getItem(KEY) === "a") localStorage.removeItem(KEY);
-apply(localStorage.getItem(KEY) ?? "current");
+const saved = localStorage.getItem(KEY);
+const initial = saved === "c" || saved === "b-cube" ? saved : "b";
+apply(initial);
 void import("./ControlsLab").then(({ mountControlsLab }) =>
-  mountControlsLab(localStorage.getItem(KEY) ?? "current", (value) => {
+  mountControlsLab(initial, (value) => {
     localStorage.setItem(KEY, value);
     apply(value);
   }),

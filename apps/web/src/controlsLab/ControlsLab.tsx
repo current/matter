@@ -1,4 +1,4 @@
-// THROWAWAY: the switcher (Current / B / C / B + cube) and the control sheet.
+// THROWAWAY: the switcher (B / C / B + cube) and the control sheet.
 /* oxlint-disable t3code/no-untranslated-copy, shadcn/no-unknown-classes -- never ships */
 import { ArrowUpIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -9,14 +9,12 @@ import { Spinner } from "../components/ui/spinner";
 import { I18nProvider } from "../i18n/I18nProvider";
 
 const OPTIONS = {
-  current: "Current",
   b: "B · Ink",
   c: "C · Block",
   "b-cube": "B + cube spinner",
 } as const;
 type Option = keyof typeof OPTIONS;
 const NOTES: Record<Option, string> = {
-  current: "T3 Code's button as it falls back today: 16 variants, 20 sizes.",
   b: "The mark's own ink. Near-black in light, near-white in dark; everything else is a tint of the page's ink. A theme tints the ink. Colour means state.",
   c: "A top and a front, lit from above like the cube. What stands up can be pressed; a quiet button is flush and rises under the pointer; a press drops the top onto its base.",
   "b-cube": "B's buttons with C's spinner: the Matter cube, turning a third at a time.",
@@ -29,30 +27,6 @@ const KINDS: ReadonlyArray<readonly [string, ButtonVariant, string]> = [
   ["Destructive", "destructive", "Delete"],
   ["Destructive, quiet", "destructive-outline", "Remove"],
   ["Link", "link", "Learn more"],
-];
-const ALL_SIZES: ReadonlyArray<readonly [ButtonSize, string]> = [
-  ["micro", "20"],
-  ["xs-pill", "20"],
-  ["xs", "24"],
-  ["compact", "28"],
-  ["sm", "28"],
-  ["sm-pill", "28"],
-  ["sm-touch", "28"],
-  ["default", "32"],
-  ["multiline", "32+"],
-  ["lg", "36"],
-  ["xl", "40"],
-];
-const ICON_SIZES: ReadonlyArray<ButtonSize> = [
-  "icon-tiny",
-  "icon-micro",
-  "icon-xs-pill",
-  "icon-xs",
-  "icon-sm",
-  "icon-sm-pill",
-  "icon",
-  "icon-lg",
-  "icon-xl",
 ];
 const SIZES: ReadonlyArray<readonly [string, ButtonSize, ButtonSize]> = [
   ["Mini 20", "micro", "icon-micro"],
@@ -103,48 +77,23 @@ function Sheet({ option }: { readonly option: Option }) {
           <span>Icon, secondary</span>
           {STATES.map((state) => cell(state, "outline", "Settings", true))}
         </div>
-        <h2>{option === "current" ? "Sizes: twenty" : "Sizes: four"}</h2>
-        {option === "current" ? (
-          <>
-            <div className="cl-row">
-              {ALL_SIZES.map(([size, px]) => (
-                <div key={size} className="cl-item">
-                  <Button size={size}>Open</Button>
-                  <span className="cl-lab">
-                    {size} {px}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="cl-row" style={{ marginTop: 16 }}>
-              {ICON_SIZES.map((size) => (
-                <div key={size} className="cl-item">
-                  <Button size={size} variant="outline" aria-label="Add">
-                    <PlusIcon />
-                  </Button>
-                  <span className="cl-lab">{size}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="cl-row" style={{ gap: "16px 44px" }}>
-            {SIZES.map(([name, size, icon]) => (
-              <div key={size} className="cl-item">
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Button size={size}>Open</Button>
-                  <Button size={size} variant="outline">
-                    Open
-                  </Button>
-                  <Button size={icon} variant="outline" aria-label="Add">
-                    <PlusIcon />
-                  </Button>
-                </div>
-                <span className="cl-lab">{name}</span>
+        <h2>Sizes: four</h2>
+        <div className="cl-row" style={{ gap: "16px 44px" }}>
+          {SIZES.map(([name, size, icon]) => (
+            <div key={size} className="cl-item">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Button size={size}>Open</Button>
+                <Button size={size} variant="outline">
+                  Open
+                </Button>
+                <Button size={icon} variant="outline" aria-label="Add">
+                  <PlusIcon />
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
+              <span className="cl-lab">{name}</span>
+            </div>
+          ))}
+        </div>
         <h2>Together</h2>
         <div className="cl-row" style={{ alignItems: "center", gap: 28 }}>
           <div style={{ display: "flex", gap: 8 }}>
