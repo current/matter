@@ -18175,12 +18175,12 @@
   "3f5a4aaa62be5341": "Recommencer ? Ce que vous avez coché et saisi sur cette page sera effacé.",
   "66ec9b2e1d23d749": "Recommencer",
   "60ac88a7d3be5875": "Ajouté à votre brouillon. Relisez-le avant de l’envoyer.",
-  "3a6e71f5d9f5fb3b": "A chat you start uses the level in its composer. You can change either one mid-chat.",
-  "299bcdd2d8af3806": "Permissions for sessions agents start",
-  "0634a379c12a96ee": "New cloud chat",
-  "6b5a2b42ad0a44ef": "Opening the cloud session",
-  "95a02b4cae88d58c": "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
-  "dbee400c24d2bb5b": "Matter allows edits, reads and local commands itself.",
-  "764c9544ab22b9b1": "Couldn't open the cloud session",
-  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you."
+  "3a6e71f5d9f5fb3b": "Un chat que vous lancez utilise le niveau choisi dans son champ de saisie. Vous pouvez changer l'un ou l'autre en cours de chat.",
+  "299bcdd2d8af3806": "Autorisations des sessions lancées par les agents",
+  "0634a379c12a96ee": "Nouveau chat cloud",
+  "6b5a2b42ad0a44ef": "Ouverture de la session cloud",
+  "95a02b4cae88d58c": "Exécutez des chats et des sous-agents sur les machines de Claude Cloud avec votre abonnement Claude. Ils fonctionnent comme n'importe quel autre chat.",
+  "dbee400c24d2bb5b": "Matter autorise lui-même les modifications, les lectures et les commandes locales.",
+  "764c9544ab22b9b1": "Impossible d'ouvrir la session cloud",
+  "9a97eca8c455a200": "Les questions, les plans et tout ce qui sort de la session vont toujours à l'agent du chat ou à vous."
 }

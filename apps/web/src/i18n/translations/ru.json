@@ -18997,12 +18997,12 @@
   "3f5a4aaa62be5341": "Начать заново? Всё, что вы выбрали и ввели на этой странице, будет удалено.",
   "66ec9b2e1d23d749": "Начать заново",
   "60ac88a7d3be5875": "Добавлено в черновик. Прочитайте его перед отправкой.",
-  "3a6e71f5d9f5fb3b": "A chat you start uses the level in its composer. You can change either one mid-chat.",
-  "299bcdd2d8af3806": "Permissions for sessions agents start",
-  "0634a379c12a96ee": "New cloud chat",
-  "6b5a2b42ad0a44ef": "Opening the cloud session",
-  "95a02b4cae88d58c": "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
-  "dbee400c24d2bb5b": "Matter allows edits, reads and local commands itself.",
-  "764c9544ab22b9b1": "Couldn't open the cloud session",
-  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you."
+  "3a6e71f5d9f5fb3b": "Чат, который вы запускаете сами, использует уровень из своего поля ввода. Оба уровня можно менять по ходу чата.",
+  "299bcdd2d8af3806": "Разрешения для сеансов, которые запускают агенты",
+  "0634a379c12a96ee": "Новый облачный чат",
+  "6b5a2b42ad0a44ef": "Открываем облачный сеанс",
+  "95a02b4cae88d58c": "Запускайте чаты и субагентов на машинах Claude Cloud по своей подписке Claude. Они работают как любой другой чат.",
+  "dbee400c24d2bb5b": "Matter сам разрешает правки, чтение и локальные команды.",
+  "764c9544ab22b9b1": "Не удалось открыть облачный сеанс",
+  "9a97eca8c455a200": "Вопросы, планы и всё, что выходит за пределы сеанса, по-прежнему передаются агенту чата или вам."
 }

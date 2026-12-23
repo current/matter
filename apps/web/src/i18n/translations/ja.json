@@ -18182,12 +18182,12 @@
   "3f5a4aaa62be5341": "最初からやり直しますか? このページで選択、入力した内容が消去されます。",
   "66ec9b2e1d23d749": "最初からやり直す",
   "60ac88a7d3be5875": "下書きに追加しました。送信する前に確認してください。",
-  "3a6e71f5d9f5fb3b": "A chat you start uses the level in its composer. You can change either one mid-chat.",
-  "299bcdd2d8af3806": "Permissions for sessions agents start",
-  "0634a379c12a96ee": "New cloud chat",
-  "6b5a2b42ad0a44ef": "Opening the cloud session",
-  "95a02b4cae88d58c": "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
-  "dbee400c24d2bb5b": "Matter allows edits, reads and local commands itself.",
-  "764c9544ab22b9b1": "Couldn't open the cloud session",
-  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you."
+  "3a6e71f5d9f5fb3b": "自分で開始したチャットは、入力欄で選んだレベルを使います。どちらもチャットの途中で変更できます。",
+  "299bcdd2d8af3806": "エージェントが開始するセッションの権限",
+  "0634a379c12a96ee": "新しいクラウドチャット",
+  "6b5a2b42ad0a44ef": "クラウドセッションを開いています",
+  "95a02b4cae88d58c": "Claude のサブスクリプションを使って、Claude Cloud のマシンでチャットやサブエージェントを実行します。ほかのチャットと同じように使えます。",
+  "dbee400c24d2bb5b": "編集、読み取り、ローカルコマンドは Matter が自動で許可します。",
+  "764c9544ab22b9b1": "クラウドセッションを開けませんでした",
+  "9a97eca8c455a200": "質問、プラン、セッションの外に影響する操作は、これまでどおりチャットのエージェントかあなたに確認します。"
 }

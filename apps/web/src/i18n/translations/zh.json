@@ -17118,12 +17118,12 @@
   "3f5a4aaa62be5341": "重新开始？这会清除你在此页面上选择和输入的内容。",
   "66ec9b2e1d23d749": "重新开始",
   "60ac88a7d3be5875": "已添加到草稿。发送前请先看一遍。",
-  "3a6e71f5d9f5fb3b": "A chat you start uses the level in its composer. You can change either one mid-chat.",
-  "299bcdd2d8af3806": "Permissions for sessions agents start",
-  "0634a379c12a96ee": "New cloud chat",
-  "6b5a2b42ad0a44ef": "Opening the cloud session",
-  "95a02b4cae88d58c": "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
-  "dbee400c24d2bb5b": "Matter allows edits, reads and local commands itself.",
-  "764c9544ab22b9b1": "Couldn't open the cloud session",
-  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you."
+  "3a6e71f5d9f5fb3b": "你启动的聊天使用其输入框中选择的级别。两者都可以在聊天过程中更改。",
+  "299bcdd2d8af3806": "智能体启动的会话的权限",
+  "0634a379c12a96ee": "新建云端聊天",
+  "6b5a2b42ad0a44ef": "正在打开云端会话",
+  "95a02b4cae88d58c": "使用你的 Claude 订阅，在 Claude Cloud 的机器上运行聊天和子智能体。它们与其他聊天的使用方式相同。",
+  "dbee400c24d2bb5b": "Matter 会自行允许编辑、读取和本地命令。",
+  "764c9544ab22b9b1": "无法打开云端会话",
+  "9a97eca8c455a200": "问题、计划以及任何超出会话范围的操作，仍会交给聊天的智能体或你来处理。"
 }

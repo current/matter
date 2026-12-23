@@ -17833,12 +17833,12 @@
   "3f5a4aaa62be5341": "Börja om? Det du har valt och skrivit på den här sidan rensas.",
   "66ec9b2e1d23d749": "Börja om",
   "60ac88a7d3be5875": "Tillagt i utkastet. Läs igenom det innan du skickar.",
-  "3a6e71f5d9f5fb3b": "A chat you start uses the level in its composer. You can change either one mid-chat.",
-  "299bcdd2d8af3806": "Permissions for sessions agents start",
-  "0634a379c12a96ee": "New cloud chat",
-  "6b5a2b42ad0a44ef": "Opening the cloud session",
-  "95a02b4cae88d58c": "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
-  "dbee400c24d2bb5b": "Matter allows edits, reads and local commands itself.",
-  "764c9544ab22b9b1": "Couldn't open the cloud session",
-  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you."
+  "3a6e71f5d9f5fb3b": "En chatt som du startar använder nivån i sitt meddelandefält. Du kan ändra båda mitt i chatten.",
+  "299bcdd2d8af3806": "Behörigheter för sessioner som agenter startar",
+  "0634a379c12a96ee": "Ny molnchatt",
+  "6b5a2b42ad0a44ef": "Öppnar molnsessionen",
+  "95a02b4cae88d58c": "Kör chattar och underagenter på Claude Clouds datorer med ditt Claude-abonnemang. De fungerar som vilken annan chatt som helst.",
+  "dbee400c24d2bb5b": "Matter tillåter redigeringar, läsningar och lokala kommandon på egen hand.",
+  "764c9544ab22b9b1": "Det gick inte att öppna molnsessionen",
+  "9a97eca8c455a200": "Frågor, planer och allt som når utanför sessionen går fortfarande till chattens agent eller till dig."
 }
