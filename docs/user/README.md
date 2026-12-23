@@ -5,6 +5,8 @@ slug: index
 
 # T3 Code User Guide
 
+> **Using Matter?** Start with [Get started with Matter](./matter-getting-started.md). This guide comes from T3 Code and still uses its name. Matter has no Android, Windows or Linux app yet. In Matter, settling a thread is called **Archive** and archiving it is called **Hide**.
+
 Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
 
 ## How T3 Code works

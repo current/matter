@@ -1,6 +1,18 @@
-# T3 Code docs
+# Matter docs
 
-These docs come from T3 Code, so they use its name and its install steps. For Matter, see [what it adds](./features.md) and [building from source](./build-from-source.md).
+## Start here
+
+- [Get started with Matter](./user/matter-getting-started.md)
+- [Agents and accounts](./user/matter-subagents-and-accounts.md)
+- [Bots and rooms](./user/matter-bots-and-rooms.md)
+- [Artifacts and sharing](./user/matter-artifacts-and-sharing.md)
+- [Use Matter from your phone](./user/matter-phone.md)
+
+More guides: [work across machines](./user/matter-machines.md) · [Tasks](./user/matter-tasks.md) · [Matter Design](./user/matter-design.md) · [Matter Island and Voice Mode](./user/matter-voice-and-island.md) · [change how Matter looks](./user/matter-appearance.md)
+
+See also [everything Matter adds](./features.md) and [building from source](./build-from-source.md).
+
+The rest of these docs come from T3 Code. They apply to Matter too, but many still say T3 Code, and a few words differ: what they call settling a thread is **Archive** in Matter, and what they call archiving is **Hide**.
 
 ## Using T3 Code
 
