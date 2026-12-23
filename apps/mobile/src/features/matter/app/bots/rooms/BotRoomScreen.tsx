@@ -1096,7 +1096,6 @@ function RoomPage(props: {
     registry: scrollRowRegistry,
     onLayout: onScrollLayout,
     onScroll: onListScroll,
-    onScrollToTop: onListScrollToTop,
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
@@ -1128,6 +1127,7 @@ function RoomPage(props: {
     contentTop: top,
     scrollRef,
     momentum,
+    anchored: false,
     onPill: setPill,
     onDrag: () => setPostJump(null),
   });
@@ -1562,7 +1562,6 @@ function RoomPage(props: {
               onContentSizeChange={onScrollLayout}
               onLayout={onScrollLayout}
               onScroll={onListScroll}
-              onScrollToTop={onListScrollToTop}
               scrollEventThrottle={8}
             >
               <View ref={headRef} collapsable={false} />

@@ -22,6 +22,7 @@ import Animated, {
 import { useChatGround } from "./chatColors";
 import {
   chatHeaderEdgeFallbackGradient,
+  chatHeaderTitleVeil,
   railTitleTop,
   TITLE_HEIGHT,
   resolveChatHeaderEdgeHeight,
@@ -44,6 +45,7 @@ import { useHomeNavigation } from "../navigation/homeNavigation";
 interface NativeTopEdgeBlurProps extends ViewProps {
   readonly appearance: "light" | "dark";
   readonly groundColor: string;
+  /** Blurs the words with no sharp copy under them. */
   readonly deep: boolean;
 }
 
@@ -199,10 +201,11 @@ export function RailChatTitle(props: {
  * soft scroll-edge effect while keeping `ChatTranscript`'s bottom-anchored scroll view intact.
  */
 export function ChatHeaderEdge(props: {
-  /** Header bar height to cover when the vertical bar owns the status bar (Duo landscape). */
+  /**
+   * The height to cover behind a title that floats on its own glass. Without it the edge covers the
+   * bar, whose title and subtitle stand straight on the chat.
+   */
   readonly height?: number;
-  /** Blurs the words with no sharp copy under them: the Duo's stage. */
-  readonly deep?: boolean;
 }) {
   const ground = useChatGround();
   const appearance = useColorScheme() === "dark" ? "dark" : "light";
@@ -214,16 +217,29 @@ export function ChatHeaderEdge(props: {
   const extra = slide?.openPaneWidth != null ? slide.shellWidth - slide.width + RAIL_BLEED : 0;
   const edgeStyle = [styles.edge, { height: totalHeight }, extra > 0 ? { right: -extra } : null];
   if (NativeTopEdgeBlur !== null) {
-    return (
+    const blur = (
       <NativeTopEdgeBlur
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         appearance={appearance}
         groundColor={ground.hex}
-        deep={props.deep ?? false}
+        deep
         style={edgeStyle}
       />
+    );
+    if (props.height !== undefined) return blur;
+    return (
+      <>
+        {blur}
+        <View
+          pointerEvents="none"
+          style={[
+            ...edgeStyle,
+            { experimental_backgroundImage: chatHeaderTitleVeil(ground.rgb, bar) },
+          ]}
+        />
+      </>
     );
   }
   return (

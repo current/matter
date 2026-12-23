@@ -41,7 +41,7 @@ import {
   type ThreadGitMenuProps,
 } from "../../../threads/ThreadGitControls";
 import { useCanMoveThreadWorkspace } from "../../../threads/useThreadWorkspace";
-import { jumpToMatterAttention, useMatterAttentionWaiting } from "../../attention/useNextAttention";
+import { jumpToMatterAttention, useMatterAttentionRow } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
 import { asideModelLabel } from "../aside/asideCopy";
 import { useAsideSession } from "../aside/asideStore";
@@ -188,7 +188,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   };
   const gitMenu = useMatterRibbonGitMenu(useThreadGitMenuDefinition(gitProps), gitProps);
   const openPullRequestRoute = useOpenPullRequest();
-  const waiting = useMatterAttentionWaiting(target);
+  const attention = useMatterAttentionRow(target);
   const queued = useThreadQueuedCount(target);
 
   // Subagent and delegated threads have no shell; their loaded thread still carries the title.
@@ -369,12 +369,15 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
           },
         ]
       : []),
-    ...(waiting > 0
+    ...(attention !== null
       ? [
           {
             id: "next-attention",
-            title: gt`Next That Needs You (${{ count: waiting }})`,
-            icon: "bell.badge",
+            title:
+              attention === "unread"
+                ? gt`Next Unread Chat`
+                : gt`Next That Needs You (${{ count: attention.needsYou }})`,
+            icon: attention === "unread" ? "bubble.left" : "bell.badge",
             onPress: () => {
               const { next } = jumpToMatterAttention(target);
               if (next === null) return;
@@ -525,6 +528,12 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   };
 }
 
+/**
+ * A chat's title starts beside the bar's leading button however long it is. UIKit's default centres
+ * one that fits between the buttons and leads one that doesn't, so it moved from chat to chat.
+ */
+const LEADING_TITLE = { unstable_navigationItemStyle: "editor" } as const;
+
 function chatTitleOptions(headerTitle: NativeStackNavigationOptions["headerTitle"]) {
   if (headerTitle === undefined) return { headerTitle: undefined };
   return {
@@ -656,6 +665,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", ca
             headerBackVisible: !tabletop,
             // The chat's ground under the bar's glass from the push on, not white until the view mounts.
             contentStyle: { backgroundColor: ground },
+            ...LEADING_TITLE,
           }),
       ...chatTitleOptions(chatTitle),
       unstable_headerRightItems: () => items,
@@ -724,6 +734,7 @@ export function pageChatBar(
   return {
     ...pageOptions("", false),
     headerBackVisible: false,
+    ...LEADING_TITLE,
     // Only room for the menu disc, which Home draws over the bar: an RN view inside the bar
     // doesn't keep a tap from the bar, which scrolls the chat to the top.
     unstable_headerLeftItems: () =>

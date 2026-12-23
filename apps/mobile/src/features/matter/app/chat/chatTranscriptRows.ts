@@ -21,6 +21,7 @@ import {
   isMatterBotCardItem,
   isMatterBotCardReceipt,
 } from "./bot/botChatRows";
+import { chatUserWaitMs, isUserWaitItem } from "./cards/chatAiStatus";
 import { chatWorkEntry } from "./chatWorkLabel";
 
 export type ChatTurnEntry = OrchestrationV2ProjectedTurnItem;
@@ -61,6 +62,8 @@ export interface ChatWorkGroup {
   readonly count: number;
   readonly startedAtMs: number;
   readonly endedAtMs: number;
+  /** How much of that span a question or approval waited on the reader: not the agent's work. */
+  readonly waitedMs: number;
   /** A step is still running. */
   readonly live: boolean;
   readonly open: boolean;
@@ -327,6 +330,8 @@ export function buildChatTranscriptRows(
     ),
   );
 
+  const userWaits = entries.filter(({ item }) => isUserWaitItem(item));
+
   const flushRun = (trailing: boolean, nextItem?: TurnItem) => {
     if (run.length === 0) return;
     const chunks = splitWorkRun(run, trailing && options.working);
@@ -363,12 +368,15 @@ export function buildChatTranscriptRows(
           ? itemStartMs(nextItem)
           : null;
       const failed = chunk.filter(({ item }) => failedSteps.failed.has(chatWorkEntry(item))).length;
+      const startedAtMs = itemStartMs(first);
+      const endedAtMs =
+        sameRunNextStartMs === null ? runEndedAtMs : Math.max(runEndedAtMs, sameRunNextStartMs);
       const group: ChatWorkGroup = {
         key,
         count: chunk.reduce((total, entry) => total + (entry.item.deferredWork?.itemCount ?? 1), 0),
-        startedAtMs: itemStartMs(first),
-        endedAtMs:
-          sameRunNextStartMs === null ? runEndedAtMs : Math.max(runEndedAtMs, sameRunNextStartMs),
+        startedAtMs,
+        endedAtMs,
+        waitedMs: chatUserWaitMs(userWaits, startedAtMs, endedAtMs),
         live,
         open,
         ...(earlier ? { earlier: true } : {}),
@@ -621,7 +629,7 @@ function markSentRows(rows: ChatRow[]): ReadonlyArray<ChatRow> {
   return rows;
 }
 
-function isSteerUserItem(item: ChatUserItem): boolean {
+export function isSteerUserItem(item: ChatUserItem): boolean {
   return item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer";
 }
 

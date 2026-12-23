@@ -149,6 +149,30 @@ describe("reading and streaming", () => {
     expect(step(held, { viewport: 800 }, "restore")).toMatchObject({ room: 601, top: 5861 });
     expect(step(work, { viewport: 500, end: 6700 }).top).toBe(6200);
   });
+  it("follows live work the composer grows over, and leaves a hidden end alone", () => {
+    const live = step(held, { kind: "work", working: true, end: 6440 });
+    expect(live).toMatchObject({ mode: "HOLD", top: 5861 });
+    const covered = { kind: "work", working: true, end: 6440, viewport: 540 } as const;
+    expect(step(live, covered)).toMatchObject({ mode: "FOLLOW", top: 5900 });
+    expect(step({ ...live, end: 6500 }, { ...covered, end: 6500 })).toMatchObject({ top: 5861 });
+  });
+  it("keeps following when a queued message joins the running turn", () => {
+    const steer = { ...message, id: "b", top: 6640 };
+    const folded = {
+      kind: "work",
+      working: true,
+      message: steer,
+      end: 6760,
+      steered: true,
+    } as const;
+    expect(work.mode).toBe("FOLLOW");
+    expect(step(work, folded, "dequeue")).toMatchObject({
+      mode: "FOLLOW",
+      top: 6160,
+      messageId: "b",
+    });
+    expect(step(work, { ...folded, steered: false }, "dequeue").mode).toBe("LIFTING");
+  });
   it("moves only enough for cards, then resumes without a dismissal jump", () => {
     const card = step(work, { card: { top: 6600, height: 250 }, end: 7000 });
     expect(card.top).toBe(6250);
@@ -290,6 +314,14 @@ describe("native measurements and gestures", () => {
     expect(midway.top).toBeGreaterThan(5400);
     expect(midway.top).toBeLessThan(5861);
     expect(step(midway, { now: 950 })).toMatchObject({ top: 5861, mode: "HOLD" });
+  });
+  it("rises from rest over the adapter's own time", () => {
+    const rise = { liftMs: 290 };
+    const sent = step(start, { now: 0, ...rise }, "send");
+    const frame = step(sent, { now: 17, ...rise });
+    expect(frame.top - sent.top).toBeLessThan(30);
+    expect(step(frame, { now: 200, ...rise }).mode).toBe("LIFTING");
+    expect(step(frame, { now: 290, ...rise })).toMatchObject({ top: 5861, mode: "HOLD" });
   });
   it("starts a lift only after the native spacer mounts", () => {
     const startLift = step(start, { now: 0, mountedRoom: 0 }, "send");

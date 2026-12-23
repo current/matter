@@ -26,7 +26,7 @@ export function BotActivityLine(props: { readonly group: ChatWorkGroup }) {
   const lines = useAccessibilityLines();
   const { group } = props;
   const counts = decodeBotActivity(group.activity ?? "");
-  const elapsedMs = group.endedAtMs - group.startedAtMs;
+  const elapsedMs = group.endedAtMs - group.startedAtMs - group.waitedMs;
   const phrases =
     counts.length > 0
       ? counts.map((count) => botActivityPhrase(gt, count))

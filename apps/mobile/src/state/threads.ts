@@ -10,7 +10,7 @@ import {
   createThreadFamilyAtoms,
 } from "@t3tools/client-runtime/state/threads";
 import { createSteadyShellAtoms } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -141,9 +141,12 @@ const OPENING_THREAD_HOLD_MS = 3_000;
 
 /**
  * Starts loading a thread being opened before its screen renders and subscribes, which
- * otherwise waits for navigation to commit.
+ * otherwise waits for navigation to commit. False for one that cannot load yet.
  */
-export function startOpeningEnvironmentThread(environmentId: EnvironmentId, threadId: ThreadId) {
+export function startOpeningEnvironmentThread(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): boolean {
   // A thread whose creation is still queued would load as not found and stay deleted;
   // the opened screen loads it once creation is delivered.
   const { detailRef } = selectThreadCreationDetail({
@@ -154,21 +157,28 @@ export function startOpeningEnvironmentThread(environmentId: EnvironmentId, thre
     ),
     outcomes: appAtomRegistry.get(pendingThreadCreationOutcomesAtom),
   });
-  if (detailRef === null) return;
+  if (detailRef === null) return false;
   const release = appAtomRegistry.mount(environmentThreads.stateAtom(environmentId, threadId));
   setTimeout(release, OPENING_THREAD_HOLD_MS);
+  return true;
 }
 
-/** Saves each listed thread's latest page as it stops working, whatever screen shows. */
-export const installIdleThreadPages = () =>
-  startIdleThreadPageSaver({
+/**
+ * Saves each listed thread's latest page as it stops working, whatever screen shows, and the
+ * newest chats this device has no copy of when a machine's rows arrive.
+ */
+export const installIdleThreadPages = () => {
+  const savePage = ({ environmentId, threadId }: ScopedThreadRef, onlyMissing: boolean) =>
+    void runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.saveLatestPage,
+      { environmentId, input: { threadId, onlyMissing } },
+      { reportFailure: false },
+    );
+  return startIdleThreadPageSaver({
     registry: appAtomRegistry,
     threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
-    save: ({ environmentId, threadId }) =>
-      void runAtomCommand(
-        appAtomRegistry,
-        threadEnvironment.saveLatestPage,
-        { environmentId, input: { threadId } },
-        { reportFailure: false },
-      ),
+    save: (ref) => savePage(ref, false),
+    saveMissing: (ref) => savePage(ref, true),
   });
+};

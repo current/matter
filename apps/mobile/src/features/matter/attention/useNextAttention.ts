@@ -84,14 +84,24 @@ export function matterThreadDetail(ref: ScopedThreadRef): WorkspaceDetail {
   };
 }
 
-/** How many chats besides the open one wait in the attention queue; none for a draft. */
-export function useMatterAttentionWaiting(activeRef: ScopedThreadRef | null): number {
+/**
+ * What the menus' jump row offers from the open chat: the badge's own count while another chat
+ * needs the user, else "unread" while the queue goes on to finished chats nobody has opened.
+ * Null when nothing else is queued, and for a draft.
+ */
+export function useMatterAttentionRow(
+  activeRef: ScopedThreadRef | null,
+): { readonly needsYou: number } | "unread" | null {
   const keys = useAtomValue(activeRef === null ? noAttentionKeysAtom : matterAttentionKeysAtom);
+  const chats = useMatterNeedsYouChats();
+  const needsYou = useMatterNeedsYouCount();
   const activeKey = matterActiveThreadKey(activeRef);
   const computers = useBotSignInCount();
-  return (
-    computers + useMemo(() => keys.filter((key) => key !== activeKey).length, [keys, activeKey])
-  );
+  return useMemo(() => {
+    if (activeKey === null) return null;
+    if (computers > 0 || chats.some((chat) => chat.key !== activeKey)) return { needsYou };
+    return keys.some((key) => key !== activeKey) ? "unread" : null;
+  }, [activeKey, chats, computers, keys, needsYou]);
 }
 
 /** The queue read at the moment of the jump, so the jump never acts on a stale count. */
