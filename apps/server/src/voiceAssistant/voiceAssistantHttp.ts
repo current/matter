@@ -4,6 +4,7 @@ import { authenticate } from "../bots/matterHttp.ts";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   MatterGlobalVoiceActionRequest,
   MATTER_VOICE_ENDPOINTS,
   MATTER_VOICE_LIBRARY_PATH,
@@ -493,7 +494,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       "POST",
       "/api/mattr/voice-assistant/credentials",
       Effect.gen(function* () {
-        yield* authenticateOperate();
+        yield* authenticate(AuthOrchestrationOperateScope, AuthProvidersManageScope);
         const request = yield* HttpServerRequest.HttpServerRequest;
         const raw = yield* request.json.pipe(Effect.option);
         if (raw._tag === "None") {

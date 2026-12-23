@@ -290,12 +290,16 @@ export const layer = Layer.unwrap(
           const server = Option.getOrNull(decodeServer(params.server ?? ""));
           if (method === "GET") yield* authenticate(AuthOrchestrationReadScope);
           else {
-            const preset =
-              path === presetPath || (server !== null && !!parseBotPresetServer(server));
+            const managesProvider =
+              path === presetPath ||
+              path === `${base}/api/install` ||
+              path === `${base}/google/start` ||
+              path === `${base}/google/finish` ||
+              (server !== null && !!parseBotPresetServer(server));
             yield* authenticate(
               AuthOrchestrationOperateScope,
               AuthSettingsWriteScope,
-              ...(preset ? [AuthProvidersManageScope] : []),
+              ...(managesProvider ? [AuthProvidersManageScope] : []),
             );
           }
           if (!(yield* addons.isEnabled("matter-bots"))) return json({ error: "disabled" }, 404);

@@ -1,6 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   MatterBotChannelSettingsRequest,
   MatterBotChannelTokenRequest,
 } from "@t3tools/contracts";
@@ -49,9 +50,13 @@ export const makeChannelSettingsRoutes = (input: {
       method,
       path,
       Effect.gen(function* () {
-        yield* authenticate(
-          method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
-        );
+        if (path.endsWith("/token")) {
+          yield* authenticate(AuthOrchestrationOperateScope, AuthProvidersManageScope);
+        } else {
+          yield* authenticate(
+            method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
+          );
+        }
         if (!(yield* service.enabled)) return json({ error: "disabled" }, 404);
         return yield* handler(yield* HttpRouter.params).pipe(
           Effect.catchTags({

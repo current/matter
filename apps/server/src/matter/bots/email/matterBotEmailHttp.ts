@@ -1,6 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   MatterBotEmailDraftInput,
   MatterBotEmailKeyRequest,
 } from "@t3tools/contracts";
@@ -52,9 +53,13 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          yield* authenticate(
-            method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
-          );
+          if (path.endsWith("/key")) {
+            yield* authenticate(AuthOrchestrationOperateScope, AuthProvidersManageScope);
+          } else {
+            yield* authenticate(
+              method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
+            );
+          }
           if (!(yield* email.enabled)) return json({ error: "disabled" }, 404);
           return yield* handler(yield* HttpRouter.params).pipe(
             Effect.catchTags({
