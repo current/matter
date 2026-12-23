@@ -329,6 +329,25 @@ const withAnsweredCall = <A, E>(
     }).pipe(Effect.scoped, Effect.provide(layer));
   }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
 
+it.live("the call listener closes with the service", () =>
+  Effect.gen(function* () {
+    const port = yield* Effect.promise(freePort);
+    fakeSignalWire(port);
+    yield* Effect.gen(function* () {
+      yield* configure(port);
+      const phone = yield* Phone.PhoneCallService;
+      yield* phone.place(CALL);
+    }).pipe(Effect.scoped, Effect.provide(service(port).pipe(Layer.provideMerge(home()))));
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const next = NodeNet.createServer().once("error", reject);
+          next.listen(port, "127.0.0.1", () => next.close(() => resolve()));
+        }),
+    );
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
+);
+
 it.live(
   "Take over reports the user's phone ringing, then answered, and files the call as taken over",
   () =>
@@ -1971,21 +1990,23 @@ const owedCall = (id: string) => ({
   resultPosted: false,
 });
 
-const blockedSave = (stateDir: string) =>
-  NodePath.join(stateDir, `matter-phone-calls.json.${process.pid}.tmp`);
-
 it.live("a result isn't posted while the note that it is about to be can't be saved", () => {
   const rounds: number[] = [];
   return afterRestart(
     [owedCall("unsaved")],
-    // A folder where the next save would go: every write fails until it is gone.
-    (_provider, stateDir) => NodeFS.mkdirSync(blockedSave(stateDir)),
+    // The calls live in a folder nothing new can be written to until it is opened again.
+    (_provider, stateDir) => {
+      const target = NodePath.join(stateDir, "locked", "calls.json");
+      NodeFS.mkdirSync(NodePath.dirname(target));
+      NodeFS.writeFileSync(target, "");
+      NodeFS.symlinkSync(target, NodePath.join(stateDir, "matter-phone-calls.json"));
+      NodeFS.chmodSync(NodePath.dirname(target), 0o500);
+    },
     (_phone, stateDir) =>
       Effect.gen(function* () {
-        const blocked = blockedSave(stateDir);
         yield* Effect.promise(() => expect.poll(() => rounds.length).toBeGreaterThan(1));
         expect(thread.sends).toBe(0);
-        yield* Effect.promise(() => NodeFSP.rmdir(blocked));
+        yield* Effect.promise(() => NodeFSP.chmod(NodePath.join(stateDir, "locked"), 0o700));
         yield* Effect.promise(() => expect.poll(postIds).toEqual(["matter-phone:result:unsaved"]));
         yield* Effect.promise(() =>
           expect
@@ -2054,4 +2075,29 @@ it.live(
         ),
     );
   },
+);
+
+it.live("calls that can't be read are kept, and no call is placed without a record", () =>
+  Effect.gen(function* () {
+    const port = yield* Effect.promise(freePort);
+    fakeSignalWire(port);
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const file = NodePath.join(stateDir, "matter-phone-calls.json");
+    yield* Effect.promise(async () => {
+      await NodeFSP.mkdir(stateDir, { recursive: true });
+      await NodeFSP.writeFile(file, '{"version":2,"calls":{}}');
+    });
+    yield* Effect.gen(function* () {
+      yield* configure(port);
+      const phone = yield* Phone.PhoneCallService;
+      expect(yield* Effect.flip(phone.place(CALL))).toMatchObject({ reason: "storage" });
+    }).pipe(Effect.provide(service(port)));
+    expect(yield* Effect.promise(() => NodeFSP.readFile(file, "utf8"))).toBe(
+      '{"version":2,"calls":{}}',
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(home()),
+    Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())),
+  ),
 );

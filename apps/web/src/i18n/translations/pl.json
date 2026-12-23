@@ -154,6 +154,9 @@
   "0114626b2f60c7b9": ["Kompaktuje automatycznie przy około ", ["tokens"], " tokenów."],
   "011b1ef726fa9928": "Przewiń każdą część, aby przeczytać całość.",
   "011e85b2ab52c157": "Preview subagent completion sound",
+  "19afef5925e8fdf1": "Pasek boczny i panele przesuwają się przy otwieraniu i zamykaniu.",
+  "b6e2e7ef34c981dd": "Przywróć domyślne: Animuj panele",
+  "dbd44392e4d641e2": "Animuj panele",
   "012159ac7b90ba7c": "Nie można otworzyć linku pull requesta",
   "0127d42a4267b052": [["label"], " wymaga aktualizacji"],
   "012b7628608bc604": "Brak pasujących projektów.",
@@ -594,6 +597,7 @@
   "04e228d8ab05eeb2": "Nie udało się skopiować SHA commita",
   "04ea50285b00dcdd": "Przegląd",
   "04f0afcb696860e0": "Zresetuj proaktywne panele do domyślnych",
+  "db048b5f2f362627": "Po każdej odpowiedzi przewiduje Twoją następną wiadomość i pokazuje ją w pustym polu. Tab lub → wstawia ją, Esc ukrywa. Każda podpowiedź zużywa trochę planu Claude lub Codex.",
   "04f54f84318fea01": "albo zaktualizuj ręcznie, używając",
   "04f729dd1a840032": "Nie udało się skopiować linku aplikacji hostowanej",
   "04f7913854138b3c": [
@@ -1557,7 +1561,6 @@
   "0cdb1b187c008928": ["Do: ", ["names"]],
   "0cded91bcc813e54": "Sprawdzanie...",
   "0cdfdb48de0802ea": "Karta pływająca",
-  "0ce18047d5e43578": "Niezatwierdzone zmiany pozostają na tym Mac; sesja w chmurze rozpoczyna się od popychanej gałęzi.",
   "0cea10482d460bc6": "Resetuj automatyczny pull do wyłączenia",
   "0cee0cefb270b3f9": "Potwierdź zastąpienie",
   "0cf0be5f9640aeb9": "Wyświetla mobilny panel boczny.",
@@ -1895,6 +1898,7 @@
   "0f9de8001f153304": "Automatycznie (mieszane)",
   "0faf99576edf98ea": "Dodaj generator tekstu",
   "0fb3ec7b1900cc02": "Najpierw przyj.",
+  "faa3fde0258edf2b": "Niezatwierdzone zmiany pozostają na tym komputerze; sesja w chmurze rozpoczyna się od wypchniętej gałęzi.",
   "0fcb991d175718b3": "Usuń stronę",
   "0fcc836b691057f8": [
     [
@@ -2190,6 +2194,7 @@
   "12ba7656499a5d7b": ["Zmień nazwę ", ["name"]],
   "12c17fc60b42a941": ["Połącz ", ["environment"], " i spróbuj ponownie."],
   "12c1c1b6714ed112": "Prędkość głosu",
+  "ef45f05c8e708a96": "elevenlabs speaking pace speed voice",
   "12c1de79bb31a6e0": "czyszczenie dysku uruchom teraz wyniki raport usunięte zachowane nieudane",
   "12caa5f714eef2d1": "Dodaj projekt, a pull requesty z jego repozytorium pojawią się tutaj.",
   "12cf096dc7f93d43": "Standardowy",
@@ -2329,6 +2334,7 @@
   "141959722514356a": "Eksportuj razem PDF",
   "142615b813f083e3": "Status HTTP",
   "143197b79c9e48dd": "Stabilność głosu",
+  "8c743d68eab9f389": "elevenlabs stability expressive steady",
   "1436d705d1050f37": "zmienił stan",
   "14396c427016cfc8": "Czarny",
   "143cfe80090c5c1f": "Zakupy",
@@ -2362,6 +2368,7 @@
   "1497c99f7eb4bdda": "Brak obrazu dla tego kroku",
   "149b8866966dd180": "Narzędzie rysowania",
   "149c83a98cfa8ddb": "Pokaż, kto pracuje obok nacięcia, i zerknij na moment, kiedy agent cię potrzebuje.",
+  "df7608cbc9cb232b": "Przywróć domyślne: Status agenta na początku",
   "14b0d0551eb4b4dc": "Czekaj na zakończenie przed startem agenta",
   "14b26505f2f787b5": "Nie udało się przesłać",
   "14bbcad4e392e8f7": ["Tworzy ", ["path"], " na ", ["environment"]],
@@ -2499,6 +2506,8 @@
   "1584ac6104a32261": "Utwórz go jako wtyczkę, a następnie zainstaluj.",
   "158a785cabe10dda": "Panel obszaru roboczego",
   "1591611d81463719": "To połączenie nie może testować hostów urządzeń.",
+  "163f9f4912357c9e": "Wygląd pola wiadomości",
+  "2388b5e2a61bc7c5": "Dźwięki powiadomień",
   "15965919bf4d3ee2": "Readable",
   "159a22a3fe191ef2": "Nie udało się skopiować wersji",
   "159d1099c4120790": "Nie udało się wczytać połączeń.",
@@ -2576,7 +2585,6 @@
   "165ebb46ce42ec2e": "Najpierw spytaj.",
   "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
   "16686b85fec51704": "Głosy systemowe",
-  "1668977e02b02d5e": "Needs Aside",
   "1669b1e51692bd59": "Przełącz dystrybucję",
   "166b6715f3b3c17d": [
     [
@@ -2848,6 +2856,7 @@
   "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Element przeglądarki, ", ["label"]],
   "185914dc0e22dbfb": "Przerywaj wypowiedź Matter natychmiast, gdy zaczniesz mówić w Voice Mode.",
+  "66c4714016614907": "Przywróć domyślne: Przerwanie mowy",
   "18592efd7024bc8e": [
     "Commit, push i utwórz ",
     [
@@ -3574,7 +3583,6 @@
   "1e9090d7aeca1d9a": "Sprawdź godziny według czasu lokalnego w sekcji „Rutyny”. W razie potrzeby odtwórz pominięte harmonogramy i włącz tylko te, których chcesz używać.",
   "1e998f51d9849e5f": "Odśwież folder Dokumenty",
   "1e9f883d8e07fb68": "Zarchiwizuj dyskusję",
-  "1e9fc7387f8395d3": "Stałe (domyślnie)",
   "1ea98fb1513b6a6b": "Nie udało się skopiować adresu URL przeglądarki do schowka.",
   "1eaedef1a2acdc49": "Mieszane filtry tła · kliknij, aby ujednolicić",
   "1eaee247ae41504e": ["Adres tunelu hosta ", ["host"], " nie mógł zostać rozpoznany"],
@@ -3803,7 +3811,6 @@
   "208b09bf47d09af2": "Detached HEAD: przełącz się na gałąź przed pushem.",
   "208c11b4d2ec5097": "Jajko",
   "208cd56005579019": "Proponowane rutyny",
-  "2090bb974ae2d254": "Ten adres działa tylko na tym urządzeniu. Wyślij kopię.",
   "2095109f28cf40e5": "Podgląd wideo niedostępny",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "20b614f675f533d3": ["Zarchiwizowane ", ["date"]],
@@ -5176,7 +5183,6 @@
   "2c9f15303f6643dd": "Dostawca",
   "2ca15ba9ec14d00b": "Skopiuj Trace ID",
   "2ca22ce96f00d9a1": [["count"], "h temu"],
-  "2ca3bc53a9b85601": "Tailscale nie działa na tym Macu.",
   "2ca3de6595dfc9f1": [
     ["provider"],
     " jest niedostępne w tym wątku. Aby zmienić dostawcę, rozpocznij nowy wątek."
@@ -5241,14 +5247,6 @@
   "2d3081454819881e": ["Czekamy na pracę w tle na ", ["duration"]],
   "2d32b09cd64362e8": "Nasycenie",
   "2d388b5fe6a02fcc": "Nie udało się włączyć automatycznego scalania",
-  "2d399b57adb61182": [
-    "Tryby cykli ",
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    }
-  ],
   "2d3bdacf1809c3b9": "Rozwiń panel artefaktów",
   "2d3d7b18b952105e": "Uruchom ponownie sesję agenta",
   "2d426f2964867a62": "Rzadko",
@@ -7364,6 +7362,7 @@
   "3c57d85999e56eb6": "Ostatni wiersz",
   "3c5913885f50099a": "Żadne uruchomienie nie pasuje do filtra.",
   "3c592a5616b83202": "Wzrost podobieństwa",
+  "3bd831ab26a902d7": "elevenlabs similarity boost voice",
   "3c5a55eb59f37122": "Wyślij ponownie, gdy się powiedzie albo nie powiedzie.",
   "3c5be802ccc64b05": "Otwórz GitHuba",
   "3c5d56cf95f2d856": "Domyślnie nazwa hosta huba",
@@ -7823,6 +7822,7 @@
     }
   ],
   "0563364432e71756": "Otrzymuj powiadomienia, gdy wątek się zakończy, wystąpi błąd lub potrzebna będzie Twoja reakcja.",
+  "84ca73ba979c025b": "Przywróć domyślne: Powiadomienia wątków",
   "3f2f592f75954336": "Rejestracja Live Activity w relay przekroczyła limit czasu.",
   "3f367090db4eda5f": [
     [
@@ -7954,7 +7954,6 @@
   "4013359d1e4b68ef": "Adres URL przekierowania logowania ChatGPT",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
   "4014c9f0505a6337": "Informacje o ekspozycji sieciowej są niedostępne.",
-  "40276d9984db087f": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować.",
   "4028a06ca7011326": "Aktualizacja pobrana. Kliknij, aby ponownie uruchomić i zainstalować.",
   "402b33ad4cdd5fbf": "Zbieranie próbek zasobów procesów...",
   "4032a03ee5301037": "Zapisane połączenie i jego dane uwierzytelniające zostaną usunięte z tego środowiska.",
@@ -7968,6 +7967,7 @@
   "4043881923cc621c": ["Kiedy: ", ["event"]],
   "40444c5493b45927": "Agent potrzebuje tego logowania, aby korzystać z serwera. Dokończysz je w przeglądarce.",
   "404bb2d5b20ef65e": "Odtwarzaj sygnały dźwiękowe w stylu Lilt przy uruchamianiu i zatrzymywaniu dyktowania oraz otwieraniu i zamykaniu Voice Mode.",
+  "f0ccb9260d270700": "Przywróć domyślne: Sygnały dźwiękowe głosu i dyktowania",
   "4050e5eae632fe5e": ["Nie było plików cookie do zaimportowania dla ", ["environment"], "."],
   "4051af9bdf152942": "Zapisz ikonę",
   "4066a6fa46581d96": "Ustawienia Claude wyłączają tryb automatyczny.",
@@ -9041,6 +9041,9 @@
   "4842a70a611cde2a": "Bieżące",
   "4843d5cc4fb4882e": "Dostosuj tekst",
   "4844a59da6fcbdae": "Opis statusu AI na żywo",
+  "1f1ce04cd6b821db": "Serve the interface from a local server on this computer after you reload.",
+  "25a0dd6a1144cad8": "Load the interface from a local copy",
+  "798c8a9345d41a3a": "Live UI",
   "4845d80ee1fe19a3": "Do ustąpienia problemu",
   "4851fe12e61ec84b": "Ukryj powiadomienie o obudzeniu",
   "485d8d60c22f0aaa": [
@@ -10210,6 +10213,8 @@
   "5145e5f0cbd6a98b": "Ten checkout nie jest już dostępny w wybranym projekcie i środowisku.",
   "5148c9a30e4a5260": "Publikowanie...",
   "514aee17581b4ca3": "Wyspa Notch",
+  "b05336177ab7215c": "matter island notch floating pill enable disable",
+  "b218ce78b38539bf": "matter island global shortcut control option command shift space notch",
   "515276a96c03e6f4": [
     "To środowisko jest zarządzane przez ",
     ["organization"],
@@ -10274,6 +10279,9 @@
   ],
   "51dba0dc3fafe4af": "Zorganizuj wątek",
   "51dd6ffe40946c8f": "Głos mówiony (TTS)",
+  "fb39f045cb2cc4fe": "tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker",
+  "3d01d47cfddfe989": "elevenlabs tts turbo flash model voice",
+  "e919f3b966374fc3": "elevenlabs voice library preset custom voice id",
   "51e0f242bd644054": "Rozwinięty podgląd wideo",
   "51e79e5becf69bbd": "Udogodnienia",
   "51ea846864fce77a": "Nie udało się zmienić backendu WSL",
@@ -10501,6 +10509,7 @@
   "53893f6abff70b43": "beta szybki worktree checkout klon apfs copy-on-write pamięć podręczna macos szybkość",
   "53943fffe1a49f5a": "Upuść tu element, aby go ukryć.",
   "53950e7deed2d40e": "cli terminal shell ścieżka instalacja wiersz poleceń",
+  "330d1bac3ec7f018": "live ui local frontend developer vite",
   "539e84a4afe67123": [
     [
       "count",
@@ -10605,6 +10614,7 @@
   "54367c72c33f08aa": "Poczekaj na zakończenie wczytywania pliku przed kopiowaniem.",
   "543a3951db444a35": "Wszystkie rodzaje",
   "54410a3e761a9a98": "Odpowiadaj agentom, przechwytuj polecenie lub zadanie, a pliki upuść na wycięciu bez pozostawiania aplikacji, w której jesteś.",
+  "748b1da4e2f4c14b": "Przywróć domyślne: Wyspa Notch",
   "54420465784bb1bd": "Wczytaj starsze komentarze",
   "54466884913fc9fd": "Przekroczono czas odrzucania komputera.",
   "5446e5374cd0f737": "Szukaj licencji open source",
@@ -11039,6 +11049,7 @@
   ],
   "7100440ac6df0a4b": "Własna domena artefaktów",
   "a4d1da3abf528b22": "Skieruj odwrotne proxy lub Cloudflare Tunnel na ten serwer Matter, aby udostępniać artefakty pod /:slug.",
+  "f353e08f6f5f6cb7": "Przywróć domyślne: Własna domena artefaktów",
   "57943d12141efe5b": "Podgląd czcionki promptu",
   "5794512fbf5eb6cb": "Nie udało się zapisać klucza DPoP.",
   "5795a0816a769bb2": "Pokaż źródło HTML",
@@ -11399,6 +11410,7 @@
   ],
   "5ab6871c01dee1db": "Wpisz własną odpowiedź albo zostaw puste, aby użyć wybranej opcji",
   "5ab9758e7e119b9e": "Zwiększa przejrzystość głosu i obecność nad głośnikami lub słuchawkami.",
+  "5c19ff67fb98b8e8": "Przywróć domyślne: Głośnik doładowany",
   "5ab9f9e846c79a09": "Przyznaj dostęp do serwera",
   "5abdf561ce5f6aec": "Projekt",
   "5ac1024352ce36a5": "Treść ustawień",
@@ -11964,6 +11976,7 @@
   "600af0916cb5b73a": "Serwer",
   "6017236e639518e9": [["label"], ": Nie gotowe. ", ["message"]],
   "601a55a64f9d169c": "Czytaj na głos oczekujące zatwierdzenia narzędzi i pytania agentów, abyś mógł odpowiadać bez użycia rąk.",
+  "c0724998935c12e4": "Przywróć domyślne: Powiadamiaj o zatwierdzeniach i pytaniach",
   "6024e04e757bf64a": [
     "Zabezpieczyć „",
     ["title"],
@@ -13449,6 +13462,7 @@
   "6b2748dff14da0f2": "Dodano instancję dostawcy",
   "6b283ade3bc91978": "Kontrole przechodzą",
   "6b39185e0cc76c28": "Wyodrębnianie z tekstu",
+  "5cf4f114243dc882": "decision inbox prose extraction needs you questions completed replies",
   "6b3a48a11d11893b": "Wartość tokenowa",
   "6b3d4217064fa954": ["Codziennie o ", ["time"]],
   "6b3d4937bd201f1a": "Brak połączonego środowiska",
@@ -14274,6 +14288,8 @@
     ]
   ],
   "71fdbb65c256df9b": "Przerwanie mowy (przemówienie)",
+  "df6508f384452ed3": "barge in interrupt stop speaking voice mode",
+  "8122a40992a66079": "spoken updates briefings voice mode",
   "71febee04a1042bb": "Bot jest wstrzymany. Aby wznowić jego pracę, włącz opcję „Aktywny”.",
   "720d140facdddcfa": "Skróć czas",
   "720e66619feea1db": ["Repozytoria w nowym worktree: ", ["selection"]],
@@ -14326,6 +14342,7 @@
   "728bf6edd6312270": [["host"], " uruchamia symulatory iOS w chmurze za pomocą Expo Simulators."],
   "728c07da35340d07": "Cofnij dokończenie",
   "72931ba899c52914": "Zagraj pojedynczy subtelny, wyciszony puls, gdy twoja kolej się skończy i Matter zacznie myśleć.",
+  "384b07c221edddb2": "Przywróć domyślne: Puls myślenia Voice Mode",
   "7293917d0331ceb3": "Nie udało się sprawdzić uprawnień. Spróbujemy ponownie automatycznie.",
   "729aee320c60dae6": "Ukryj wszystkie",
   "72a07b3f7c9cb16d": "Proces potomny",
@@ -14759,6 +14776,7 @@
     " osiągnął dzisiejszy limit tur, więc jego komputer został uśpiony."
   ],
   "74f74c4fc61484e3": "Można zmienić na",
+  "dd2da45a70d84841": [["account"], " · Płatność za użycie"],
   "750861180b803c23": "Nie udało się zweryfikować folderu Dokumenty na komputerze docelowym. Sprawdź jego połączenie i konfigurację aplikacji desktopowych. Pozostaw każdą kopię wstrzymaną i z wyłączonymi uprawnieniami.",
   "751a7c7e9d81ed38": "Utwórz zgłoszenie",
   "75252e1ef2685e52": "Nadaj botowi nazwę i przypisz mu rolę. Po utworzeniu bota nie będzie można zmienić jego projektu.",
@@ -14833,6 +14851,7 @@
   "75c9bfc379dc7215": "Wejście bez cache",
   "75cdbffdefbbae3a": "Tryb ultraszybki włączony",
   "75dd28db671bc2f9": "Co Voice Mode rysuje nad edytorem wiadomości i na swojej pływającej karcie.",
+  "19c9e2531ee6b87f": "Przywróć domyślne: Wizualizacja Voice Mode",
   "75e52cedfdbdcedd": "Nie udało się przeanalizować łatki. Wyświetlanie surowej łatki.",
   "75eb4fd9db07ee00": "Lokalne polecenie ACP",
   "75ec6d7388a5eaff": "Nie udało się przesunąć kursora",
@@ -15223,6 +15242,9 @@
   "784268b456273cd0": "Host bota nie podał jego reguł.",
   "78506b3d25672be9": "Status dostawcy niedostępny. Otwórz Ustawienia -> Kontrola wersji i zgłoszenia i przeskanuj ponownie.",
   "785126c56d91c037": "Minimapa czatu",
+  "48ef17432ff149b3": "Dostaniesz szybką odpowiedź, gdy zapytasz o coś, kiedy Claude pracuje. Zużywa to trochę więcej planu Claude, a wiadomość sterująca Claude może poczekać do 3 sekund.",
+  "b5cfdfacaec63d0f": "Przywróć domyślne: Odpowiadaj na pytania, gdy Claude pracuje",
+  "a4a9c87b0b5f9847": "Odpowiadaj na pytania, gdy Claude pracuje",
   "78532b4110ca0b48": "Mieszane granice · kliknij, aby ujednolicić",
   "7853bd9e23f25bb6": "Razem",
   "7857ee685d9616bb": "Do przodu",
@@ -15546,7 +15568,6 @@
   "7a7799c708bace36": "Przenieś podgląd do osobnego okna",
   "7a790e431eace2aa": "Dodaj T3 Connect",
   "7a7a8dede71dc0db": "Znajdź w pliku PDF",
-  "7a810110aac8940d": "Przewiduj następną wiadomość po każdym zakręcie, w dowolnym wątku dostawcy i pokaż ją w pustym kompozytorze. Tab lub → wypełnia ją, Esc ukrywa ją. Każda przepowiednia jest jednym małym żądaniem Claude (lub Codex) na koncie, który nie jest wyłączony z przełączania konta.",
   "7a84f90706058b21": [
     [
       "count",
@@ -15840,6 +15861,7 @@
   "7c40c7c6662797ee": "API schowka jest niedostępne podczas kopiowania diagnostyki połączenia.",
   "7c4ba57761477cff": "Nie udało się zezwolić na przechwytywanie tekstu aplikacji",
   "7c4c28a7342ecc14": "Wybierz ikonę wyświetlaną w Docku, gdy aplikacja Matter jest uruchomiona.",
+  "5ebea104e6a2ac52": "Przywróć domyślne: Ikona aplikacji",
   "7c5a779c141d3cb2": [
     [
       "status",
@@ -16326,6 +16348,7 @@
   "80934a4c6acdae70": "Wszystkie",
   "809387cca456d3c8": "Biblioteka",
   "8093a166374c3111": "Animacje paneli",
+  "f21cc6cb25585b1a": "panel animations slide instant off sidebar motion duration transition",
   "809440738e384f2e": "Nie udało się odczytać bazy plików cookie przeglądarki.",
   "80984a5e42225850": ["Przejdź do odpowiedzi na wiadomość: ", ["excerpt"]],
   "8099dab8fe6291af": ["Szczegóły hosta ", ["host"]],
@@ -17311,6 +17334,7 @@
   "8917b1047110780f": "Oszczędzanie baterii",
   "89188975538dc3ff": ["Szukaj w narzędziach (", ["count"], ")"],
   "891bf78f0e2cce7f": "Matter Island jest wyłączona, więc Voice Mode unosi się jako karta nad innymi aplikacjami.",
+  "3c9b2b4cee8fd6ae": "Przywróć domyślne: Voice Mode nad innymi aplikacjami",
   "891e0ec4c7b45484": "Motyw VS Code",
   "891e6a0042a5823d": ["Nie udało się odzyskać przestrzeni w ", ["environment"]],
   "8921ee0652f70d38": "Rozwiń edytor motywów",
@@ -17433,6 +17457,7 @@
   "8a51da6d48b38844": "Zapis cache",
   "8a52f98a7c002b34": "Komentarze do wierszy są zapisywane z całej zmiany",
   "8a630a7b74af33d2": "Tryb głosowy",
+  "72ddf95584eb7f6b": "Global Voice Mode",
   "8a63f26157d11a06": ["Okno kontekstowe ", ["percent"], "% pełne"],
   "8f9fffc1bb483d73": [
     [
@@ -17667,6 +17692,7 @@
   "8c80d344438840fa": "Żółty",
   "8c85453c08a87672": ["Kopiuj jako ", ["format"]],
   "8c8843af6898d5c5": "Mów asystentem odpowiedzi",
+  "fd935314719c42cb": "Przywróć domyślne: Przerwa przed odpowiedzią",
   "8c89dbfbc9cd6138": "Sprawdź zadanie",
   "8c92f29a2b29adb5": "Niezacommitowane zmiany",
   "8c93ad0dee246874": "Logowanie do ChatGPT w głównym środowisku zostało przerwane. Spróbuj ponownie.",
@@ -18107,7 +18133,6 @@
     ["name"],
     " nie zostało zapisane z tym szkicem. Załącz ponownie, aby wysłać."
   ],
-  "90376f4649c7c229": "Dostęp do tego Maca",
   "903d91cbbe864b52": "Brak zapisanych zdalnych środowisk",
   "90487122b9954f87": "Preset lokalizacji",
   "904ba7dd648e09c0": "Wszystkie",
@@ -18184,6 +18209,7 @@
   "90f46dbf8782cfde": "Połącz",
   "90f531e74be9f1ea": ["Co mamy zbudować w ", ["project"], "?"],
   "90fa21e9774ee466": "Naciśnij dwukrotnie prawy Option, aby rozmawiać bez użycia rąk w dowolnej aplikacji. Przytrzymaj przez 220 ms, aby mówić. Własny skrót przełącza tryb głośnomówiący. Dyktowanie ma osobny skrót (⌘⇧D).",
+  "e72bc6d14f7489dd": "Przywróć domyślne: Skrót globalny",
   "90fb00d7799dd2a1": "Prześlij",
   "90fb2f1dc46e145c": "Proponuje też wydarzenia. Każde dodajesz jednym kliknięciem.",
   "90fc5f40ed8b2f39": "Wył.",
@@ -19916,6 +19942,7 @@
   ],
   "9fb429fda3b1ce10": "Zresetuj czcionkę promptu do domyślnej",
   "9fb5b9db7c096fed": "Wybierz bieżącego głównego bota lub przełącz na asystenta ogólnego.",
+  "f1dde9a34cc295b4": "Przywróć domyślne: Rozmówca",
   "9fb98cdaf4b1fde3": "Wczytywanie wideo",
   "9fc2ea8b30c55ea4": "Wpisz kod źródłowy aplikacji React…",
   "9fc41f252e3352de": ["Nie udało się odświeżyć ", ["server"]],
@@ -20701,6 +20728,7 @@
   "a4e595301b3341ed": "Mikrofon",
   "a4ec28193a956093": "Wyślij do wątku T3",
   "a4ed8f21157b51a8": "Automatycznie mów na głos.",
+  "63551c2d3ee1665d": "Przywróć domyślne: Mów asystentem odpowiedzi",
   "f960bafdf68b61b9": "Przerwa przed odpowiedzią",
   "da4e78032b204bb5": "Krótka · 1,2 s",
   "8e4909214aa444c8": "Średnia · 1,7 s",
@@ -21188,6 +21216,7 @@
   "a84769172b08cbb8": "Pierwsze konto gotowe",
   "a84968b2e0b44ae9": "Akcent",
   "a84a5b9fc598e500": "W Voice Mode mów zwięzłe aktualizacje, gdy wątki się kończą, napotykają błędy, zadają pytania albo potrzebują zatwierdzenia narzędzia.",
+  "94784586ee757a91": "Przywróć domyślne: Proaktywne odprawy głosowe",
   "a8522353343a1b62": "Zapomnij powiązane środowisko",
   "a853534920366893": ["Zobacz w ", ["seller"]],
   "a8543a0d190b5685": "Wybierz plik Markdown z rozszerzeniem .md lub .markdown.",
@@ -21666,6 +21695,7 @@
   ],
   "abc8f888a85445b0": "Skopiowany jako React",
   "abca20137a26e847": "Ogłoś & błędy wątku",
+  "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "abd263217b93c3fc": "Pokaż w Plikach",
   "abd5341ff2ba557e": "Wyślij jako tekst",
   "abd89e9eefedf11b": "Gotowe",
@@ -23073,7 +23103,6 @@
   "b628f596e7e9e45d": "Zaktualizuj T3 Code w tym środowisku, aby zmienić jego nazwę.",
   "b62fb1454a000d47": "Użyj pliku ustawień skrótów Twojego pulpitu. W Omarchy użyj własnego pliku powiązań, nie jego domyślnych.",
   "b63ba0d4a47b501a": "Brak potwierdzenia odpowiedzi",
-  "b6431fa9d8f03bd4": "Aside not installed",
   "b6475c221b0fa725": "Zmień kolor akcentu",
   "b64bad46b0393fcc": "czytaj uruchomienie",
   "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
@@ -23899,7 +23928,6 @@
   "bd0120dfa7e34f57": "Czaty",
   "bd061ca28366b6e2": "Otwórz najpierw aplikację w podglądzie",
   "bd07ccc79ad985fc": "Ograniczona obsługa",
-  "bd07d16f2c535d0c": "dodawanie integracji dodatków opcjonalne funkcje umożliwiają wyłączenie grok bot głos asystent boty",
   "bd129acbdbfac7e9": "Klucz scalania",
   "bd193e3c7d88a4b3": "Composer: Wysiłek",
   "bd22b36110d6dd8f": ["Nowy terminal (", ["shortcut"], ")"],
@@ -24042,6 +24070,7 @@
     "."
   ],
   "be51766b60baa7de": "Summaryzuj zakończone lub nieudane wątki w 1-2 zdaniach mówionych bez odczytywania kodu surowego.",
+  "923283014597ca1b": "Przywróć domyślne: Ogłaszanie uzupełnień i błędów",
   "be53fcb88a74fd09": "Edytuj",
   "297f415036fbc412": "Historia",
   "be54224dbe3c6be5": "Zacznij od tej gałęzi tam, gdzie repozytorium ją ma",
@@ -24302,6 +24331,7 @@
   ],
   "c04fb5fe630921bd": "Wewnątrz archiwum można otwierać tylko tekst UTF-8 i obrazy.",
   "c0515b0212969ae5": "Wybierz gotowy głos lub jeden ze swoich głosów ElevenLabs, przejrzyj Voice Library albo wklej identyfikator głosu.",
+  "1bd82ea13a3ae431": "Przywróć domyślne: ElevenLabs głos",
   "c058cbab7f260701": "Zamknij terminal",
   "c05ccb338ab7c6a5": "Usuwaj worktree bez commitów poza domyślną gałęzią.",
   "c05d6d0dace18dc4": "Dostają je tylko agenci pracujący w tym projekcie.",
@@ -24536,6 +24566,7 @@
   ],
   "c25af012d8b60677": "Otwarte",
   "c25b98fd3388c429": "1 do 60",
+  "92b270a61bbcf932": "Dostęp do tego komputera",
   "c25ebd1e47ec0a3b": [
     "Runs after the current step. ",
     ["modifier"],
@@ -24790,6 +24821,11 @@
   "c47dc3908b63dd1e": "Zawijaj do dwóch linii",
   "c4828c33d09ed09c": "Do przodu",
   "c484ae70b4ee7e0e": "Wizualny głos",
+  "aaff0556043587c2": "matter island voice visual wave notch dictation",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
+  "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
+  "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
+  "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
   "c48f2bf0d17a0dce": "Subtelna powierzchnia",
   "c491de1edb2de01a": "Zaloguj się do T3 Connect, aby połączyć to środowisko.",
   "c493ea5a292e5646": "Sprawdź połączenie",
@@ -24934,6 +24970,7 @@
   "c56f3a08b145b57d": "Centrum urządzeń jest gotowe.",
   "c57000855c418316": "Strona nie jest otwarta w podglądzie tego okna.",
   "c571258f3dad4f3d": "Wybierz, czy ścieżki wejścia głosu są inteligentne przez czaty i asystent Matter, zawsze pyta Matter, lub dyktuje bezpośrednio.",
+  "287b5595ab2c3c4f": "Przywróć domyślne: Domyślny routing głosu",
   "c573ccba67602823": "Lista narzędzi wymaga logowania",
   "c5748a023751272e": "Sprzedaż i wsparcie",
   "c576ae38108ad78e": [["names"], " zareagowali emoji śmiechu"],
@@ -25828,6 +25865,7 @@
     ]
   ],
   "cc04703033388099": "Otwiera wyspę na dowolnej aplikacji bez przełączania spacji. Przytrzymaj klucz, gdy jest otwarty do dyktowania.",
+  "b576b9c890b03bbe": "Przywróć domyślne: Skrót globalny",
   "cc0b642bad761dcd": "W użyciu",
   "cc10e21581cfcf1b": "Nieprawidłowy limit wieku",
   "cc12394d7d358d10": ["Użyj wersji remote dla ", ["ref"]],
@@ -25916,6 +25954,8 @@
   "ccc54880bde652d9": "Szałwia (łańcuchowa)",
   "ccc7745df83851fb": "Użyj ustawień",
   "cccbe641ce64b059": ["Wpisz 1–60. Pozostawiono ", ["minutes"], "."],
+  "0bd56271bf881147": "Dostęp do tego komputera",
+  "f67b6b84e6d02377": "Tailscale nie działa na tym komputerze.",
   "cccc94379e723aa9": [
     [
       "count",
@@ -26687,7 +26727,6 @@
   "d1b5a967cc832eee": "Zarchiwizować ten pokój, gdy boty pracują?",
   "d1b5c41e3c9938a1": "Górna podszewka",
   "d1be1ccc03646cd9": "Snapshoty",
-  "d1c0243af5b818e2": "Dostęp do tego Maca",
   "d1cf7dd9755f8f83": "Zapisane · Cały serwer pomijany w nowych sesjach",
   "d1d1a52cef61e4ec": "Standard",
   "d1d5cdab2a13c3de": "Przyznaj",
@@ -26797,6 +26836,7 @@
   "d2f2aa0fd4e21fc9": "tab complete autouzupełnianie uzupełnianie przewiduj następny prompt wiadomość claude codex tekst widmo",
   "d2f39ec64132b7e1": "Użyj zapisanej wersji",
   "d2f3ce904940395f": "Status agenta na początku",
+  "6e3c6c43de796c46": "agent status at the notch matter island peek working notifications",
   "d2f478e0faf524af": "Zadzwoń",
   "d2f875f16df37c07": [
     "Ten plik ma ",
@@ -27230,6 +27270,7 @@
   "d64269d2c1506700": "Ukryj wątki tego serwera. Włącz go ponownie w Środowiskach.",
   "d64b34892912ad5c": "Neutralny",
   "d64bb25c1e4051f3": ["Wyślij ", ["account"]],
+  "e2e9e0e5b4466ab8": "Zawsze przełączaj",
   "d65253205c9f4a93": "Nie udało się potwierdzić instalacji klienta relay.",
   "d654e5ddaaf7538b": "Skopiuj adres",
   "d659486fcc3a2f0b": [
@@ -27728,6 +27769,9 @@
   "da09778b638a456f": "Opcje pokoju",
   "da0bbcbc9e959289": "Ten link zwrócił stronę internetową zamiast multimediów. Otwórz oryginalny adres URL.",
   "da0d42d3ae8ec5cd": "Głośnik doładowany",
+  "9d0fb92970046bef": "elevenlabs speaker boost clarity voice",
+  "470610548f8afc5f": "elevenlabs key secret api token voice",
+  "d5cf8cf900a7989f": "deepgram key secret api token flux nova voice",
   "da0d7255b1612f27": "Przećwicz ze mną rozmowę kwalifikacyjną",
   "da15b6249d6f5e8c": ["Przywróć ", ["title"], " z archiwum"],
   "da1b3bc9635dcdc8": "Działania to polecenia o zasięgu projektu, które możesz uruchamiać z górnego paska lub skrótów klawiszowych.",
@@ -28004,6 +28048,7 @@
   "dc729eb6c1af3d9b": "Użyj innego konta",
   "dc739255cb39d311": "Otwórz w przeglądarce plików",
   "dc77da6341f9aec3": "status na żywo intencja opis aktywność podsumowanie ai haiku luna polecenie",
+  "60dc8f4a1093f7ff": "side answers quick answer btw steer queued busy claude usage follow-up",
   "dc79281c33ab3e2a": [
     [
       "count",
@@ -28601,6 +28646,9 @@
   "e1c4765720caf75a": "Zaloguj się do T3 Connect",
   "e1c877654d08f0ac": "Agenci przestają go dostawać od T3 Code.",
   "e1cbfabacf3ca870": "T3 Code rozrzuca równoległych subagentów na subskrypcjach jednocześnie, używając tego, co zostało najbardziej.",
+  "688280f8a1e75025": "Wyłącz",
+  "770cb5ce6c33c80f": "Agenci w wycięciu ekranu",
+  "6d8cb0dab938df04": "Naciśnij dwa razy Control, aby otworzyć ją nad dowolną aplikacją.",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Nie wiadomo, jakie uprawnienia MCP zapisano.",
   "e1d8d85e5aa14824": [
@@ -28688,6 +28736,7 @@
   "e28153207f21dbf5": "Codziennie o 02:00",
   "e2829914fb1031f8": "Czat tego bota już nie istnieje.",
   "e2845afc112a90a0": "Styl & emocji",
+  "de2a8c89fc9df994": "elevenlabs style emotion cadence voice",
   "e284d76bb8a2f715": [["used"], " z ", ["max"], " tokenów"],
   "e28620d739dabd57": "Do zrobienia",
   "e28909c9679de967": [
@@ -30130,6 +30179,10 @@
   "ed5a32eddd489a9d": "Oczekiwanie na połączenie komputera",
   "ed5c578b721bb839": "Użyj trybu ciemnego",
   "ed604f47ba2bd9a1": "Sygnały dźwiękowe głosu i dyktowania",
+  "acaf4642000fb84c": "audio cues dictation sound voice mode",
+  "318e4e92ea42dbb0": "thinking sound cue pulse voice mode",
+  "5cb6a9015c59ee74": "read aloud speak replies voice assistant",
+  "12d7c43be338265e": "silence timeout fast balanced patient voice mode",
   "ed66a38561f3551f": "Przełącz widoczność e-maila konta",
   "ed66b57a7de497b9": "Wybierz pusty plik lub szablon. Zapisz szkic, aby dodać go do biblioteki.",
   "ed6d7d499e49f776": ", pracuje",
@@ -30633,6 +30686,7 @@
   "f144f369ccedfeb3": "worktree lokalizacja folder katalog ścieżka napęd zewnętrzny dysk",
   "f1568687a70fe90f": "Dodaj odbiorców DW",
   "f1593b95e25ee3b4": "Wybierz głos Deepgram Aura-2 używany do odpowiedzi na głos.",
+  "6f69acc8190895f8": "Przywróć domyślne: Głos",
   "f16215f14985b810": "model obszar roboczy środowiska projekty dziedziczenie checkout",
   "f1677ab1ef36e4f8": "przeszukał pliki",
   "f16fd2447d91ed7c": "Plik już istnieje lub sterowanie przejęło inne urządzenie. Niczego nie zastąpiono.",
@@ -31590,6 +31644,10 @@
   "f812675493d85e09": "Wczytywanie osób",
   "f81a46ae2bdf1781": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko ostateczne odpowiedzi. Zatwierdzenia, pytania i błędy są widoczne zawsze.",
   "f81bc5929a9e818f": "Tryb głośnomówiący",
+  "73698e789e70c813": "open voice mode conversational co-pilot barge in",
+  "7a9df60227a443af": "orb style cloud marble glow voice mode appearance",
+  "ab1f7a3822743939": "floating card notch overlay voice mode",
+  "495e8ce1f71fc819": "smart assistant dictation voice routing",
   "f81f2c8c3965f135": "Kolor ikony",
   "f820aa6f07a35735": "Dostawcy sekretów",
   "f821e2d5a7b9f13b": "Połączenie głosowe zostało zamknięte. Nagraj ponownie.",
@@ -31943,6 +32001,7 @@
   ],
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "fb41e924d6153761": "Ogłoś & pytania",
+  "1a723cc4797c9bde": "spoken updates tool approval agent questions voice mode",
   "fb4516dffeebe159": "Gotowe",
   "fb451f7b6ea0f82a": ["Przywróć ", ["title"]],
   "fb581dbaf544ca9c": [
@@ -32021,6 +32080,7 @@
   "fc03ea4f0b8998b7": "To samo co /side",
   "fc05a3512bf05489": "Sprawdzanie…",
   "fc10322cea52c214": "Jedenaście v4 Turbo bilansuje latency, koszt, i naturalne prozody.",
+  "5b06231a984ce236": "Przywróć domyślne: Model ElevenLabs",
   "fc10b8da35c8560e": "Albo wklej dowolny emoji",
   "fc132d5a92ccc858": "Zamknij wszystkie",
   "fc15ae821dce55c3": "Działa w tym checkoucie lub jego worktree, z opcjonalnym skrótem.",
@@ -32468,6 +32528,7 @@
   "ff740b9a85183f7a": "Uruchamia się w ramach innych przepływów pracy",
   "ff7663ee792d6d29": "Jedenaście v4 (jakość studio)",
   "ff7762557df8a550": "Silnik używany do odpowiedzi asystenta i odprawy wątków mówionych, na tym urządzeniu i aplikacji Matter iPhone. Auto używa ElevenLabs jeśli jest skonfigurowany, następnie Deepgram Aura-2, OpenAI TTS, a następnie macOS głosu.",
+  "8f5f000f5366150f": "Przywróć domyślne: Mówca głosowy",
   "ff794e5813a2d13e": "Nie udało się wyeksportować klucza prywatnego DPoP.",
   "ff7c7195a201eb9d": "Dodaj pliki…",
   "ff7dd3aab2eb7853": ["Tunel działa, ale T3 Code na ", ["host"], " nie odpowiedział"],
@@ -32541,5 +32602,114 @@
   "faa1b39d65f7cb62": "Sekret…",
   "d081e3732b61a373": "Dodaj klucz lub hasło, trzymane poza czatem",
   "ddadb39f4b251309": [["count"], "+ plików"],
-  "8d152cc8a5489b5d": "Wartość"
+  "8d152cc8a5489b5d": "Wartość",
+  "b3eb410754b49c9c": ["Niedostępne w ", ["provider"]],
+  "91d32b11bf145cf1": "Niedostępne dla tego agenta",
+  "3b28723b3e582cf5": [
+    "Tryby cykli ",
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "700c4896c89f202a": "beta orchestrate orkiestracja delegowanie podagenci plan decyzje",
+  "93556eee9e4bef85": "Dodaje Orchestrate do menu trybów pola wiadomości. Agent planuje wtedy pracę, przekazuje ją podagentom i wraca do ciebie z decyzjami. Wątki, które już go używają, działają dalej po wyłączeniu.",
+  "851798a4c85015c2": "Sprawdzanie",
+  "adc003d6e642b346": "Ustaw publiczny adres URL lub uruchom Tailscale",
+  "7e4bdcca2815159e": "Dodaj token uwierzytelniania",
+  "f2e0e1eaf51a7e36": "Dodaj token API",
+  "3b5d25b31fbf05ec": "Pokazuje w sekcji Boty i dodatki dodatki, które nie są jeszcze gotowe dla wszystkich, na przykład Grok Bot i Aside. Każdy pozostaje wyłączony, dopóki go nie włączysz. Te, których już używasz, są zawsze na liście.",
+  "618967f3bd35af4b": "Więcej dodatków",
+  "39986fa96e310bfd": "beta eksperymentalne ukryte dodatki grok bot devin aside połączenia",
+  "dcc1b3eae1dba001": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować. Najlepiej działa w aplikacji na Maca.",
+  "d060e58d4df2e285": "Commit i push",
+  "317283e7caa24c00": [
+    "Utwórz ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "zgłoszenie zmian",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nie ma nic do commitowania.",
+  "381d3fc0c1cc7381": "Zobacz, co zmieniła ta tura",
+  "b11561306c28c7da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 plik",
+        "few": [["count"], " pliki"],
+        "many": [["count"], " plików"],
+        "other": [["count"], " pliku"]
+      }
+    ]
+  ],
+  "3585ea0c0505cf60": [
+    "Nowe wejście: ",
+    ["input"],
+    ", wyjście: ",
+    ["output"],
+    ". Nie wliczono odczytu z pamięci podręcznej: ",
+    ["cached"],
+    "."
+  ],
+  "e6851caa55ea9304": ["Wejście: ", ["input"], ", wyjście: ", ["output"]],
+  "c777dcec7fc957e8": ["Tokeny: ", ["tokens"]],
+  "03a0fba4ba071078": "zmienione pliki diff użyte tokeny czas podsumowanie",
+  "e2f428241c12f53a": "Pokazuje pod odpowiedzią pliki zmienione w zakończonej turze i zużyte tokeny. Kliknij pliki, aby zobaczyć diff tej tury.",
+  "b844114f33955082": "Przywróć domyślne ustawienie „Zmiany po każdej turze”",
+  "722da9d9164ed50c": "Zmiany po każdej turze",
+  "00305f5d8de99b40": "Słucham…",
+  "b212e45c727e87ec": "Poświata",
+  "e57b489a50819a61": "Rastrowana",
+  "b338e289c884d4af": "Wyłączona",
+  "fe60c53f4648c9c4": "Światło, które podczas dyktowania unosi się w polu wiadomości wraz z głosem. Po wyłączeniu nad polem widać mały wykres fali.",
+  "6cdef3b4c73db1ce": "Przywróć domyślną poświatę dyktowania",
+  "20195442b4e5b9fe": "Poświata dyktowania",
+  "c29443cf02d905d6": "Pobierz klucz",
+  "0805e6fab52a8d1a": "Zapisano klucz API OpenRouter.",
+  "859478d8890b142d": "Usunięto klucz API OpenRouter.",
+  "ce77f51a08b02324": "Nie udało się zapisać klucza API OpenRouter.",
+  "6948e839a1186f23": "Wymaga trzech kluczy: ElevenLabs, Deepgram i OpenRouter. Zajmuje około 5 minut. Po konfiguracji przycisk pojawi się w Twoich czatach.",
+  "2235bbaee4fe7e4d": "Skonfiguruj",
+  "4cf91bdd80cd933e": "Trybowi głosowemu brakuje klucza.",
+  "d8575865b8df11ea": "Skonfiguruj",
+  "13f12e324c9924b2": "Klucz API OpenRouter",
+  "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
+  "fd64372b861751da": "Wklej klucz API OpenRouter",
+  "f9308caf4cafaded": "Matter Island pokazuje je przy notchu zamiast banera. Plakietka w Docku nadal je zlicza.",
+  "10c07c94093a4d82": "Nie udało się przygotować kopii. Spróbuj ponownie.",
+  "f39cda35a7fa61c3": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Widzą każdą zapisaną wersję, w tym zmiany botów i rutyn. Dostęp wygasa po 7 dniach lub gdy zakończysz udostępnianie."
+  ],
+  "edbcc263f35d904f": "Wyślij kopię",
+  "18a8a8d731807cb1": "Udostępnianie wymaga publicznego adresu",
+  "3c4bb09bab2eae27": "Utworzony tutaj link otworzy się tylko na tym komputerze. Skonfiguruj adres dostępny dla innych lub wyślij kopię.",
+  "3c62fd597f8aa03a": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Obejmuje przyszłe zmiany, dopóki nie wygaśnie lub go nie unieważnisz."
+  ],
+  "06dd806e8fc554a7": "Linki udostępnione z tego wątku przestaną działać.",
+  "b8c1c46defe7d7d1": "Linki udostępnione z tych wątków przestaną działać.",
+  "d46256a7f892515a": "Dopóki tego nie zatrzymam",
+  "012f5991cad24934": ["Koniec: ", ["when"]],
+  "a8f0d888acf42fb5": "Każdy, kto ma ten link, może współpracować w tym wątku, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "a41e8695cf193635": "Jak długo działa link",
+  "52b719b657758475": ["Pozostało ", ["days"], " d"],
+  "e2eda3619661f16f": "1 dzień",
+  "ecea5473fad0b6d2": "Link działa",
+  "ec4c2fa23944ea1d": "Link wygasł. Poproś właściciela o nowy link.",
+  "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania."
 }

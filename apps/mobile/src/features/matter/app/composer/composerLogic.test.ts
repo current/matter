@@ -14,6 +14,7 @@ import {
   botPillMetrics,
   buildModelMenuActions,
   buildPlusMenuActions,
+  draftContextRows,
   canSendDuringDictation,
   canShowComposerMic,
   composerCircleLook,
@@ -244,6 +245,7 @@ describe("buildPlusMenuActions", () => {
       english,
     );
     expect(titles(actions)).toEqual(["Photo Library", "Project"]);
+    expect(draftContextRows(actions).map((row) => row.id)).toEqual(["project"]);
   });
 
   it("drops the camera and files rows where they aren't available and disables attaching", () => {

@@ -77,7 +77,7 @@ vi.mock("../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../components/ui/ScreenContent", () => ({ ScreenContent: Slot }));
 vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: () => null }));
 vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
-vi.mock("../../components/ui/Dialog", () => ({}));
+vi.mock("../../components/ui/Dialog", () => ({ choose: () => {} }));
 vi.mock("../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: () => true }));
 
@@ -117,7 +117,11 @@ it.each(["expired", "stopped", "redeemed"] as const)(
       );
     try {
       await act(renderSheet);
-      await act(async () => container.querySelector("button")!.click());
+      await act(async () =>
+        [...container.querySelectorAll("button")]
+          .find((b) => b.textContent?.startsWith("Create"))!
+          .click(),
+      );
       expect(container.textContent).toContain(url);
       created.share = share;
       created.updatedAt = share.createdAt;

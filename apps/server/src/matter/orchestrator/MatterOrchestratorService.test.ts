@@ -11,12 +11,14 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as Service from "./MatterOrchestratorService.ts";
 import {
   isMatterOrchestratorThread,
@@ -74,11 +76,18 @@ const runCompleted = (sequence: number, runId: string): OrchestrationV2StoredEve
 const harness = Effect.fn("test.harness")(function* (
   records: ReadonlyArray<OrchestrationV2StoredEvent>,
   shell: { readonly runningSubagentCount?: number } = {},
+  failures = 0,
+  labs: { readonly matterOrchestrateEnabled?: boolean } = {},
 ) {
+  let failing = failures;
   const go = yield* Deferred.make<void>();
   const read = yield* Deferred.make<void>();
   const sent: Array<{ messageId: string; text: string }> = [];
+  const settings = yield* Layer.build(ServerSettings.layerTest(labs)).pipe(
+    Effect.map((context) => Context.get(context, ServerSettings.ServerSettingsService)),
+  );
   const deps = Layer.mergeAll(
+    Layer.succeed(ServerSettings.ServerSettingsService, settings),
     // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the follower needs a scripted event stream, and no in-memory EventSink exists
     Layer.mock(EventSink.EventSinkV2)({
       latestSequence: () => Effect.succeed(0),
@@ -94,15 +103,22 @@ const harness = Effect.fn("test.harness")(function* (
       getThreadShell: (id) =>
         Effect.succeed({ ...liveThreadShell(id, { activeRunId: null }), ...shell }),
       sendToThread: (input) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
+          if (failing > 0) {
+            failing -= 1;
+            return Effect.die("The thread can't be reached.");
+          }
           sent.push({ messageId: input.messageId, text: input.text });
-          return {} as Threads.ThreadManagementSendResult;
+          return Effect.succeed({} as Threads.ThreadManagementSendResult);
         }),
     }),
   );
   const context = yield* Layer.build(Service.layer.pipe(Layer.provide(deps)));
   const api = Context.get(context, Service.MatterOrchestratorService);
-  return { api, go, read, sent };
+  const labsSetting = settings.getSettings.pipe(
+    Effect.map((current) => current.matterOrchestrateEnabled),
+  );
+  return { api, go, read, sent, labsSetting };
 });
 
 it.layer(Sqlite.layerMemory)("MatterOrchestratorService", (it) => {
@@ -162,6 +178,31 @@ it.layer(Sqlite.layerMemory)("MatterOrchestratorService", (it) => {
     ),
   );
 
+  it.effect("reminds after the next turn when a reminder could not be sent", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { api, go, read, sent } = yield* harness(
+          [
+            message(21, "Rename the flag", { runId: "run-a" }),
+            runCompleted(22, "run-a"),
+            message(23, "And the docs", { runId: "run-b" }),
+            runCompleted(24, "run-b"),
+          ],
+          {},
+          1,
+        );
+        yield* api.setEnabled(LEAD, true);
+        yield* Deferred.succeed(go, undefined);
+        yield* Deferred.await(read);
+        yield* TestClock.adjust("3 seconds");
+        expect(sent).toEqual([]);
+        yield* TestClock.adjust("3 seconds");
+        expect(sent).toHaveLength(1);
+        expect(sent[0]?.text).toContain("msg-21");
+      }),
+    ),
+  );
+
   it.effect("never reminds while delegated children still run", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -174,6 +215,24 @@ it.layer(Sqlite.layerMemory)("MatterOrchestratorService", (it) => {
         yield* Deferred.await(read);
         yield* TestClock.adjust("3 seconds");
         expect(sent).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("keeps Orchestrate for a server that used it, and leaves it off otherwise", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DELETE FROM matter_orchestrator_threads`;
+        expect(yield* (yield* harness([])).labsSetting).toBeUndefined();
+
+        const { api } = yield* harness([]);
+        yield* api.setEnabled(LEAD, true);
+        yield* api.setEnabled(LEAD, false);
+        expect(yield* (yield* harness([])).labsSetting).toBe(true);
+        // Someone who turned it off in Labs stays off.
+        const off = yield* harness([], {}, 0, { matterOrchestrateEnabled: false });
+        expect(yield* off.labsSetting).toBe(false);
       }),
     ),
   );

@@ -121,10 +121,11 @@ const rewrite = (path, text, file) => {
   const terminology = terminologyFor(path);
   const branded = rebrand(path, text, file);
   if (!terminology) return branded;
-  return rebrandTerminologyText(
-    branded,
-    file.keepArchive ? { ...terminology, skipArchiveToHide: true } : terminology,
-  );
+  return rebrandTerminologyText(branded, {
+    ...terminology,
+    ...(file.keepArchive ? { skipArchiveToHide: true } : null),
+    isSettingsNavTitle: file.isSettingsIndex,
+  });
 };
 
 function update(path) {
@@ -171,6 +172,7 @@ module.exports = function matterMobileRebrand() {
           isSubscriptionUsageSnapshot: /\/subscriptionUsageSnapshot\.ts$/.test(filename),
           isThreadRowsPreview:
             /\/(SettingsThreadRowsRouteScreen\.tsx|threadRowPreviewThreads\.ts)$/.test(filename),
+          isSettingsIndex: /\/SettingsRouteScreen\.tsx$/.test(filename),
           isAppearancePreviews: /\/AppearancePreviews\.tsx$/.test(filename),
         });
       },

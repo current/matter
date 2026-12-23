@@ -77,6 +77,7 @@ import { useSecurePastedKeys } from "../../../threads/useSecurePastedKeys";
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
 import { watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
+import { useAnyVoiceModeReady, useVoiceModeReadyForMachine } from "../voice/voiceReadiness";
 import {
   composerVoiceTarget,
   resolveExpectedBotIdForThread,
@@ -251,6 +252,7 @@ export function useComposerController(input: {
     resolveInteractionModeSend({
       prompt: draft.text,
       nativeGoals: modeState.nativeGoals,
+      planSupported: modeState.planSupported,
       attachmentCount: draft.attachments.length,
     })?.kind === "switch";
   const handlesFork =
@@ -371,6 +373,7 @@ export function useComposerController(input: {
     offersSideChat: thread?.offersSideChat === true,
     offersInteractionModes: queuedEdit === null,
     nativeGoalProvider: modeState.nativeGoals,
+    planModeSupported: modeState.planSupported,
     onSelectInteractionMode: source.mode.set,
     ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
   });
@@ -726,8 +729,14 @@ export function useComposerController(input: {
     environmentId === null ? null : String(environmentId),
     source.threadId === null ? null : String(source.threadId),
   );
+  const machineVoiceReady = useVoiceModeReadyForMachine(
+    voiceTarget.kind === "chat" ? voiceTarget.environmentId : null,
+  );
+  const anyVoiceReady = useAnyVoiceModeReady();
+  const voiceModeReady = voiceTarget.kind === "chat" ? machineVoiceReady : anyVoiceReady;
   // While Voice Mode runs in this chat, its End replaces the circle's voice button.
   const voiceModeAvailable =
+    voiceModeReady &&
     queuedEdit === null &&
     !(thread?.operateDenied ?? false) &&
     !voiceHere &&
@@ -905,7 +914,12 @@ export function useComposerController(input: {
       : null;
   const modeMenu =
     queuedEdit === null
-      ? { current: modeState.mode, canChange: source.mode.canChange && !locked }
+      ? {
+          current: modeState.mode,
+          canChange: source.mode.canChange && !locked,
+          planSupported: modeState.planSupported,
+          providerName: provider?.displayName,
+        }
       : null;
   const pickModel = (actionId: string) => {
     if (!plusModel?.canChange) return;
@@ -935,7 +949,7 @@ export function useComposerController(input: {
     }
     pickModel(actionId);
     const mode = modeForAction(actionId, modeState.mode);
-    if (mode !== null) source.mode.set(mode);
+    if (mode !== null && (mode !== "plan" || modeState.planSupported)) source.mode.set(mode);
     const runtimeMode = permissionsForAction(actionId, permissions);
     if (runtimeMode !== null) source.permissions.set(runtimeMode);
   };
@@ -1138,11 +1152,16 @@ export function useComposerController(input: {
           ? null
           : {
               mode: modeState.mode,
-              actions: buildModeMenuActions(modeState.mode, messages),
+              actions: buildModeMenuActions(modeState.mode, messages, {
+                planSupported: modeState.planSupported,
+                providerName: provider?.displayName,
+              }),
               canChange: modeMenu.canChange,
               onPick: (id: string) => {
                 const mode = modeForAction(id, modeState.mode);
-                if (mode !== null) source.mode.set(mode);
+                if (mode !== null && (mode !== "plan" || modeState.planSupported)) {
+                  source.mode.set(mode);
+                }
               },
             },
       model:

@@ -376,6 +376,18 @@ it("round-trips fresh 3-file SQLite v2 backups with populated USER.md, ARCHIVE.m
     },
   ]);
 
+  // With nowhere to save the routines the restore stops before it makes a bot without them.
+  await expect(
+    restoreBotBackup({
+      ...h.input,
+      projectId: null,
+      scratchId: null,
+      archive: { ...snapshot, projectRequired: false },
+      saveRoutine: async () => undefined,
+    }),
+  ).rejects.toThrow();
+  expect(h.create).not.toHaveBeenCalled();
+
   const savedRoutines: ScheduledTaskUpsertInput[] = [];
   await expect(
     restoreBotBackup({

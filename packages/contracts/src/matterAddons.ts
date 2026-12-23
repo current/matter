@@ -385,7 +385,7 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     id: "matter-design",
     displayName: "Matter Design",
     description:
-      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
+      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app.",
     icon: "design",
     category: "design",
     platformRequirements: { surfaces: ["desktop", "web"] },
@@ -422,6 +422,14 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     contributions: ["settings", "network", "agent-tools", "background-service"],
     experimental: true,
   },
+];
+
+/** Add-ons that aren't ready to offer to everyone. Settings → Labs can list them. */
+export const MATTER_HELD_BACK_ADDON_IDS: ReadonlyArray<string> = [
+  "grok-bot",
+  "devin-bot",
+  "aside",
+  "matter-phone",
 ];
 
 export function findAddonManifest(id: string): AddonManifest | undefined {

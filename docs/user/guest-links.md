@@ -12,11 +12,14 @@ Share a single thread with a teammate in their browser—no account required. Gu
    - **Can view** (the default): they watch the thread and cannot send anything.
    - **Full access**: they send messages to the agent (queued behind a running turn), stop turns, and answer the agent's questions and approvals, as you would. The agent runs on your machine with the thread's permission mode, so share full access only with someone you trust with that machine.
 3. On desktop and web you can also pick **Run on** to move the thread to a [linked machine](./remote-access.md) first. The link is made on that machine only after the move succeeds; if the move fails, no link is made anywhere.
-4. Send the copied link to the people you want to invite. Anyone with the link can join, and new links have no time limit.
+4. Pick how long the link lasts: 1 day, 7 days (the default), 30 days, or until you stop it.
+5. Send the copied link to the people you want to invite. Anyone with the link can join until it ends.
 
 The thread shows each full-access guest’s name beside their messages. The agent receives the message without a guest label. Everyone with the link has the same access. To change access or remove someone, create a new link and share it only with the people you want to keep.
 
-Choose **Stop sharing** anytime to revoke immediately. Archiving the thread, moving it to another machine, generating a new link, or unlinking T3 Connect also ends the link.
+The thread shows when the link ends. After that, guests see that it has ended and can ask you for a new one. Links you made before end dates existed keep working until you stop them.
+
+Choose **Stop sharing** anytime to revoke immediately. Archiving or deleting the thread, moving it to another machine, generating a new link, or unlinking T3 Connect also ends the link.
 
 ### Links from before access levels
 

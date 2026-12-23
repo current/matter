@@ -1,7 +1,9 @@
 import {
   type ClaudeCloudRemoteSession,
+  type ClaudeCloudTranscriptResponse,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
+  type OrchestrationV2TurnItem,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
@@ -211,11 +213,12 @@ describe("claudeCloudReport", () => {
 });
 
 describe("ClaudeCloudWatcher.layer", () => {
-  it.effect("leaves only the newest report of a run waiting in a busy chat", () =>
+  it.effect("reports a finish once the run stays idle, replacing its report in a busy chat", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(CREATED + 30 * MINUTE);
       let session = tracked();
       let current = remote({ state: "needs_input", updatedAt: iso(CREATED + 29 * MINUTE) });
+      let transcript: ClaudeCloudTranscriptResponse | null = null;
       // The chat is busy, so each report waits in its queue as a run of its own.
       const runs: Array<{ id: string; status: string; userMessageId: string }> = [];
       const commands: Array<OrchestrationV2ServerCommand> = [];
@@ -243,11 +246,15 @@ describe("ClaudeCloudWatcher.layer", () => {
             Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
               getSession: () => Effect.sync(() => current),
               getTranscript: () =>
-                Effect.fail(
-                  new ClaudeCloudService.ClaudeCloudError({
-                    code: "cli_failed",
-                    message: "offline",
-                  }),
+                Effect.suspend(() =>
+                  transcript === null
+                    ? Effect.fail(
+                        new ClaudeCloudService.ClaudeCloudError({
+                          code: "cli_failed",
+                          message: "offline",
+                        }),
+                      )
+                    : Effect.succeed(transcript),
                 ),
             }),
             Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -281,9 +288,30 @@ describe("ClaudeCloudWatcher.layer", () => {
       expect(runs.map((run) => run.status)).toEqual(["queued"]);
       expect(session.reportedState).toBe("needs_input");
 
-      // The chat's agent answers elsewhere and the run finishes before the chat reads the question.
-      current = remote({ state: "idle", updatedAt: iso(CREATED + 30 * MINUTE) });
+      // The chat's agent answers elsewhere. One idle read between two turns is not a finish.
+      const idle = remote({ state: "idle", updatedAt: iso(CREATED + 30 * MINUTE) });
+      current = idle;
       yield* TestClock.adjust("5 seconds");
+      current = remote({ state: "running" });
+      yield* TestClock.adjust("5 seconds");
+      expect(runs).toHaveLength(1);
+
+      // Nor is idling while a background subagent works.
+      current = idle;
+      transcript = {
+        session: idle,
+        rev: 1,
+        full: true,
+        turnItems: [{ type: "subagent", status: "running" } as OrchestrationV2TurnItem],
+        pendingRequest: null,
+        canInterrupt: false,
+      };
+      yield* TestClock.adjust("30 seconds");
+      expect(runs).toHaveLength(1);
+
+      // The run finishes before the chat reads the question.
+      transcript = { ...transcript, rev: 2, turnItems: [] };
+      yield* TestClock.adjust("10 seconds");
 
       expect(runs).toEqual([
         {

@@ -20,6 +20,7 @@ import {
   designBreakpointStyleAttribute,
   designBreakpointWidthOfAttribute,
 } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
+import { plainDesignCssValue } from "@t3tools/shared/matterDesign/designCssValue";
 import { drawFormControls } from "./designCanvasFormControls.ts";
 
 /**
@@ -90,7 +91,7 @@ const BLOCKED_PROPERTIES = new Set([
   "app-region",
   "-webkit-app-region",
 ]);
-const UNSAFE_VALUE = /(?:image-set|attr|element|expression|paint|cross-fade)\s*\(/i;
+const UNSAFE_VALUE = /(?:image-set|attr|element|expression|paint|cross-fade|src)\s*\(/i;
 const URL_PATTERN = /url\(\s*(["']?)(.*?)\1\s*\)/gi;
 const ALLOWED_URL =
   /^(?:matter-asset:[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}|data:image\/(?:png|jpeg|gif|webp);base64,[a-zA-Z0-9+/=]+)$/;
@@ -263,15 +264,19 @@ export function sanitizeDeclarationValue(
 ): { value: string } | { reason: string } {
   const key = property.startsWith("--") ? property : property.toLowerCase();
   if (BLOCKED_PROPERTIES.has(key)) return { reason: `${property} is not supported` };
-  if (UNSAFE_VALUE.test(value)) return { reason: `${property} uses an unsupported CSS function` };
-  for (const match of value.matchAll(URL_PATTERN))
-    if (!ALLOWED_URL.test(match[2]!.trim()))
-      return {
-        reason: `${property} loads an external resource; import it with design_import_asset`,
-      };
+  const plain = plainDesignCssValue(value);
+  if (plain === null) return { reason: `${property} has an unreadable value` };
+  if (UNSAFE_VALUE.test(plain)) return { reason: `${property} uses an unsupported CSS function` };
+  const withoutAssets = plain.replace(URL_PATTERN, (url, _quote: string, target: string) =>
+    ALLOWED_URL.test(target.trim()) ? "" : url,
+  );
+  if (/url\(/i.test(withoutAssets))
+    return {
+      reason: `${property} loads an external resource; import it with design_import_asset`,
+    };
   // rem would follow the app's own root font size once frames render in the host document.
   // Quoted strings (content, font names) are left as written.
-  const converted = value
+  const converted = plain
     .split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/)
     .map((part, index) =>
       index % 2 === 1

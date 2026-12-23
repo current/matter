@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { DEFAULT_ISLAND_SETTINGS } from "../../../../matter/island/types";
 import { DEFAULT_VOICE_ASSISTANT_SETTINGS } from "../../../../matter/voice-assistant/types";
 import {
+  ISLAND_DEFAULTS,
   getIslandSettings,
   normalizeIslandSettings,
   updateIslandSettings,
@@ -10,10 +10,10 @@ import {
 
 describe("islandSettingsStore", () => {
   beforeEach(() => {
-    updateIslandSettings(DEFAULT_ISLAND_SETTINGS);
+    updateIslandSettings(ISLAND_DEFAULTS);
   });
 
-  it("defaults to enabled with the Control shortcut, notch status, and voiceAssistant defaults", () => {
+  it("stays on for a device used before the Island started off, with the Control shortcut, notch status, and voiceAssistant defaults", () => {
     expect(getIslandSettings()).toEqual({
       enabled: true,
       shortcut: "control",
@@ -154,7 +154,7 @@ describe("islandSettingsStore", () => {
         proactiveBriefings: false,
       },
     });
-    expect(normalized.shortcut).toBe(DEFAULT_ISLAND_SETTINGS.shortcut);
+    expect(normalized.shortcut).toBe(ISLAND_DEFAULTS.shortcut);
     expect(normalized.voiceAssistant.defaultMode).toBe(
       DEFAULT_VOICE_ASSISTANT_SETTINGS.defaultMode,
     );

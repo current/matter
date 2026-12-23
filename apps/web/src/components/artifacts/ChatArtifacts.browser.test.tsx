@@ -1,4 +1,10 @@
-import { RunId, ThreadId, TurnItemId, type MatterChatArtifact } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+  type MatterChatArtifact,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -9,6 +15,7 @@ import { ChatArtifactTurnCards, ChatArtifactTurnContext, useChatArtifacts } from
 import { chatArtifactsApi } from "./chatArtifactsApi";
 import type { ChatArtifactTurnItemRow } from "./chatArtifactTurns";
 
+const ENVIRONMENT_ID = EnvironmentId.make("env");
 const THREAD_ID = ThreadId.make("thread-inline-1");
 const NOW = DateTime.makeUnsafe("2026-12-20T00:00:00.000Z");
 
@@ -74,6 +81,7 @@ const TURN_ROWS: ChatArtifactTurnItemRow[] = [
 function Harness() {
   const artifacts = useChatArtifacts({
     threadKey: `env:${THREAD_ID}`,
+    environmentId: ENVIRONMENT_ID,
     config: { baseUrl: "https://matter.local", headers: {} },
     threadId: THREAD_ID,
     domain: null,
@@ -164,7 +172,7 @@ it("keeps a running preview when a newer version is saved, until the user opens 
       <div className="flex h-96 w-[600px] flex-col bg-background text-foreground">
         <ChatArtifactStudio
           canLeave={{ current: null }}
-          workspace={{ api, domain: null, canShare: false }}
+          workspace={{ api, environmentId: ENVIRONMENT_ID, domain: null, canShare: false }}
           items={[{ ...SAMPLE_ARTIFACT, version }]}
           id={SAMPLE_ARTIFACT.id}
           open={() => {}}

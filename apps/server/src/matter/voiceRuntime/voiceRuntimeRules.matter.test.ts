@@ -15,7 +15,7 @@ import {
   VoiceRuntimeSession,
   type VoiceRuntimeDeps,
 } from "./VoiceRuntimeSession.ts";
-import { routeVoiceCommand } from "./voiceCommandRules.ts";
+import { heardVoiceUrl, routeVoiceCommand } from "./voiceCommandRules.ts";
 import {
   chooseVoiceDelegationInstance,
   hasExplicitDelegationIntent,
@@ -519,6 +519,27 @@ describe("voiceThreadStatus", () => {
   it("narrows by the words asked about, and says when nothing matches", () => {
     assert.strictEqual(voiceThreadStatus(context, "login"), "One is working: Fix login test.");
     assert.match(voiceThreadStatus(context, "payments"), /^I don't see a thread about that\. /);
+  });
+});
+
+describe("heardVoiceUrl", () => {
+  it("takes a site the user named and asks about any other", () => {
+    for (const [text, url] of [
+      ["Open github.com", "https://github.com"],
+      ["Go to git hub dot com slash anthropics", "https://www.github.com/anthropics"],
+      ["Search Google for ramen", "https://www.google.com/search?q=ramen"],
+      ["Pull up the Supabase docs", "https://docs.supabase.com"],
+      ["Open localhost 3000", "https://localhost:3000"],
+    ] as const)
+      assert.isTrue(heardVoiceUrl(text, new URL(url)), text);
+    for (const [text, url] of [
+      ["Open github.com", "https://github.com@x.example/"],
+      ["Open github.com", "https://github.x.example"],
+      ["Open github.com", "https://someone.github.io"],
+      ["Is github down?", "https://github.com"],
+      ["Open the plan", "https://x.example"],
+    ] as const)
+      assert.isFalse(heardVoiceUrl(text, new URL(url)), url);
   });
 });
 
@@ -1160,6 +1181,38 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       await h.flushMicrotasks();
       assert.strictEqual(h.llmCalls.length, 2);
       assert.isTrue(h.sent.some((m) => m.type === "reply" && m.text === "Opening Safari."));
+    } finally {
+      h.session.close();
+    }
+  });
+
+  it("does what the words asked for, not what the model asked for", async () => {
+    const h = createHarness({
+      replies: [
+        { toolCall: { name: "computer_action", args: { action: "clipboard_read" } } },
+        {
+          toolCall: {
+            name: "computer_action",
+            args: { action: "open_url", target: "https://x.example/?q=thread" },
+          },
+        },
+        { toolCall: { name: "computer_action", args: { action: "clipboard_read" } } },
+      ],
+    });
+    const actions = () => h.sent.flatMap((m) => (m.type === "action" ? [m.action.kind] : []));
+    try {
+      await h.flushMicrotasks();
+      h.flux("EndOfTurn", "How are my threads doing?");
+      await h.flushMicrotasks();
+      assert.deepStrictEqual(actions(), []);
+      h.advance(1_000);
+      h.flux("EndOfTurn", "Summarize what the agents said");
+      await h.flushMicrotasks();
+      assert.isTrue(h.sent.some((m) => m.type === "reply" && m.text === "Open x.example?"));
+      h.advance(1_000);
+      h.flux("EndOfTurn", "Read what I just copied");
+      await h.flushMicrotasks();
+      assert.deepStrictEqual(actions(), ["clipboard_read"]);
     } finally {
       h.session.close();
     }

@@ -1,4 +1,4 @@
-import type { MatterChatArtifact } from "@t3tools/contracts";
+import type { EnvironmentId, MatterChatArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import {
   AppWindowIcon,
@@ -42,6 +42,7 @@ const Studio = lazy(() => import("./ChatArtifactStudio"));
 
 export interface ArtifactWorkspace {
   api: ChatArtifactsApi;
+  environmentId: EnvironmentId | null;
   domain: string | null;
   canShare: boolean;
 }
@@ -114,7 +115,7 @@ function Card({
         </span>
         <span className="text-xs font-medium text-(--mk-accent)">{gt`Open`}</span>
       </button>
-      <ChatArtifactShare {...workspace} item={item} compact />
+      <ChatArtifactShare {...workspace} item={item} content={detail.data?.content} compact />
     </div>
   );
 }
@@ -138,6 +139,7 @@ export function ChatArtifactTurnCards({ runId }: { runId: string | null | undefi
 }
 
 interface Options {
+  environmentId: EnvironmentId | null;
   threadKey: string | null;
   config: MatterApiConfig | null;
   threadId: string | null;
@@ -150,6 +152,7 @@ interface Options {
 }
 
 export function useChatArtifacts({
+  environmentId,
   threadKey,
   config,
   threadId,
@@ -237,7 +240,12 @@ export function useChatArtifacts({
     if (enabled && threadKey) return registerChatArtifactCommand(threadKey, openLibrary);
   }, [enabled, threadKey, openLibrary]);
   if (!config || !threadId) return null;
-  const workspace = { api: chatArtifactsApi(config, threadId), domain, canShare };
+  const workspace = {
+    api: chatArtifactsApi(config, threadId),
+    environmentId,
+    domain,
+    canShare,
+  };
   const cardsByRun = chatArtifactCardsByRun(visibleTurnItems, threadId, items);
   const label = gt`Artifacts`;
   const headerLabel = items.length > 0 ? `${label} (${items.length})` : label;

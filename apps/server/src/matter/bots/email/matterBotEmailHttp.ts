@@ -52,10 +52,10 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (!(yield* email.enabled)) return json({ error: "disabled" }, 404);
           yield* authenticate(
             method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
           );
+          if (!(yield* email.enabled)) return json({ error: "disabled" }, 404);
           return yield* handler(yield* HttpRouter.params).pipe(
             Effect.catchTags({
               MatterBotEmailError: (e) =>

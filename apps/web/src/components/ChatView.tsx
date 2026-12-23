@@ -4154,6 +4154,7 @@ export default function ChatView(props: ChatViewProps) {
       )
     : null;
   const artifacts = useChatArtifacts({
+    environmentId: activeThreadRef?.environmentId ?? null,
     config: artifactConfig,
     threadKey: activeThreadKey,
     threadId:
@@ -4746,6 +4747,7 @@ export default function ChatView(props: ChatViewProps) {
                           activePendingApproval === null &&
                           activePendingUserInput === null ? (
                             <MatterComposerLimitBand
+                              environmentId={activeThread.environmentId}
                               providers={providerStatuses}
                               entries={providerInstanceEntries}
                               selection={

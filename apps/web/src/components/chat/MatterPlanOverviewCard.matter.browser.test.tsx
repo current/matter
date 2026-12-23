@@ -319,6 +319,24 @@ describe("MatterPlanOverviewCard", () => {
     expect(screen.container.querySelector<HTMLElement>("[data-matter-plan-full]")).not.toBeNull();
   });
 
+  it("approves on Enter outside inputs and dialogs, and ignores Enter inside inputs", async () => {
+    const onApprove = vi.fn(async () => {});
+    await using screen = await render(
+      <>
+        <input aria-label="Draft note" />
+        {card({ onApprove })}
+      </>,
+    );
+    await screen.getByLabelText("Draft note").click();
+    await userEvent.keyboard("{Enter}");
+    expect(onApprove).not.toHaveBeenCalled();
+
+    (screen.getByLabelText("Draft note").element() as HTMLElement).blur();
+    await userEvent.keyboard("{Enter}");
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    expect(onApprove).toHaveBeenCalledWith(PLAN);
+  });
+
   it("suppresses error toasts when approval is interrupted and resets approving state", async () => {
     const addToastSpy = vi.spyOn(toastManager, "add");
     const onApprove = vi.fn(async () => AsyncResult.failure(Cause.interrupt()));

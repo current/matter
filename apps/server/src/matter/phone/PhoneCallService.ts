@@ -18,6 +18,8 @@ import {
   PHONE_BLOCKED_REASON,
   phoneResultMessageId,
   phoneResultUpdateMessageId,
+  phoneSetupMissing,
+  type AddonRuntimeStatus,
   type PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
@@ -49,6 +51,7 @@ import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serve
 
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../config.ts";
+import * as StateFile from "../stateFile.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -110,6 +113,7 @@ export class PhoneError extends Schema.TaggedError<PhoneError>()("PhoneError", {
     "not_live",
     "provider",
     "invalid_request",
+    "storage",
   ]),
   message: Schema.String,
 }) {}
@@ -525,7 +529,8 @@ export class PhoneCallService extends Context.Service<
   PhoneCallService,
   {
     readonly enabled: Effect.Effect<boolean>;
-    readonly getSettings: Effect.Effect<PhoneSettingsResponse>;
+    readonly getSettings: Effect.Effect<PhoneSettingsResponse, PhoneError>;
+    readonly addonStatus: Effect.Effect<AddonRuntimeStatus>;
     readonly updateSettings: (
       patch: PhoneSettingsPatch,
     ) => Effect.Effect<PhoneSettingsResponse, PhoneError>;
@@ -586,17 +591,19 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   const recordingPath = (id: string) => NodePath.join(recordingsDir, `${id}.wav`);
   const writeLock = yield* Semaphore.make(1);
 
-  const loadCalls = async (): Promise<StoredCall[]> => {
-    const raw = await NodeFSP.readFile(callsPath, "utf8").catch(() => null);
-    if (!raw) return [];
-    try {
-      const parsed = JSON.parse(raw) as { calls?: StoredCall[] };
-      return Array.isArray(parsed.calls) ? parsed.calls : [];
-    } catch {
-      return [];
-    }
-  };
-  const stored: StoredCall[] = yield* Effect.promise(loadCalls);
+  const callsFile = yield* StateFile.makeNode<StoredCall[]>({
+    filePath: callsPath,
+    empty: [],
+    decode: ({ calls }) => {
+      if (!Array.isArray(calls)) throw new Error("No calls.");
+      return calls as StoredCall[];
+    },
+  });
+  const loaded = yield* Effect.result(callsFile.read);
+  // Calls that couldn't be read stay as they are on disk: nothing is saved over them.
+  const callsError = loaded._tag === "Failure" ? loaded.failure : null;
+  if (callsError) yield* Effect.logWarning(callsError.message);
+  const stored: StoredCall[] = loaded._tag === "Success" ? [...loaded.success] : [];
   // Calls with something the provider still has to say: how a transfer went (it was ringing when
   // Matter stopped, or no answer came), and when a call a restart cut off really ended.
   // (`endTimeAsks`: how often the provider called the call over without a usable end time.)
@@ -690,14 +697,11 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   let saveSoon: ReturnType<typeof setTimeout> | null = null;
   const write = writeLock.withPermit(
-    Effect.promise(async () => {
-      await NodeFSP.mkdir(stateDir, { recursive: true });
-      const tmp = `${callsPath}.${process.pid}.tmp`;
-      await NodeFSP.writeFile(tmp, JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) }), {
-        mode: 0o600,
-      });
-      await NodeFSP.rename(tmp, callsPath);
-    }),
+    Effect.suspend(() =>
+      callsError
+        ? Effect.fail(callsError)
+        : callsFile.write(JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) })),
+    ),
   );
   const persist = () => runFork(write.pipe(Effect.ignoreCause));
   /** Whether the calls as they are now reached the disk. */
@@ -707,42 +711,40 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     );
 
   type Secrets = { token?: string; geminiApiKey?: string };
-  const readSecrets = async (): Promise<Secrets> => {
-    const raw = await NodeFSP.readFile(secretsPath, "utf8").catch(() => null);
-    if (!raw) return {};
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      const pick = (key: string) =>
-        typeof parsed[key] === "string" && (parsed[key] as string).trim()
-          ? (parsed[key] as string).trim()
-          : undefined;
-      const token = pick("token");
-      const geminiApiKey = pick("geminiApiKey");
+  const secretsFile = yield* StateFile.makeNode<Secrets>({
+    filePath: secretsPath,
+    empty: {},
+    decode: (json) => {
+      const pick = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+      const token = pick(json.token);
+      const geminiApiKey = pick(json.geminiApiKey);
       return { ...(token ? { token } : {}), ...(geminiApiKey ? { geminiApiKey } : {}) };
-    } catch {
-      return {};
-    }
-  };
-  const readToken = async () => (await readSecrets()).token ?? null;
-  const readGeminiKey = async () => (await readSecrets()).geminiApiKey ?? null;
-  const writeSecrets = async (patch: { token?: string; geminiApiKey?: string }) => {
-    const next: Record<string, string> = { ...(await readSecrets()) };
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined) continue;
-      if (value.trim()) next[key] = value.trim();
-      else delete next[key];
-    }
-    await NodeFSP.mkdir(stateDir, { recursive: true });
-    if (Object.keys(next).length === 0) {
-      await NodeFSP.rm(secretsPath, { force: true });
-      return;
-    }
-    await NodeFSP.writeFile(secretsPath, `${JSON.stringify(next)}\n`, { mode: 0o600 });
-    await NodeFSP.chmod(secretsPath, 0o600);
-  };
+    },
+  });
+  const storageError = (error: StateFile.StateFileError) =>
+    new PhoneError({ reason: "storage", message: error.message });
+  const readSecrets = secretsFile.read.pipe(Effect.mapError(storageError));
+  const writeSecrets = (patch: Secrets) =>
+    writeLock.withPermit(
+      Effect.gen(function* () {
+        const next: Record<string, string> = { ...(yield* readSecrets) };
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === undefined) continue;
+          if (value.trim()) next[key] = value.trim();
+          else delete next[key];
+        }
+        yield* (
+          Object.keys(next).length === 0
+            ? secretsFile.remove
+            : secretsFile.write(`${JSON.stringify(next)}\n`)
+        ).pipe(Effect.mapError(storageError));
+      }),
+    );
   /** The selected engine's key, or null. */
   const engineKey = (engine: PhoneSettings["engine"]) =>
-    engine === "gemini" ? Effect.promise(readGeminiKey) : tts.resolveDeepgramApiKey();
+    engine === "gemini"
+      ? readSecrets.pipe(Effect.map((secrets) => secrets.geminiApiKey ?? null))
+      : tts.resolveDeepgramApiKey();
 
   const enabled = addons.isEnabled(MATTER_PHONE_ADDON_ID);
   const requireEnabled = Effect.gen(function* () {
@@ -761,7 +763,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const settings = yield* loadSettings;
     const [secrets, deepgram, funnel] = yield* Effect.all(
       [
-        Effect.promise(readSecrets),
+        readSecrets,
         tts.resolveDeepgramApiKey(),
         Effect.promise(() => readFunnelStatus(runTailscale)),
       ],
@@ -776,17 +778,29 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     } satisfies PhoneSettingsResponse;
   });
 
+  const addonStatus = getSettings.pipe(
+    Effect.map((state): AddonRuntimeStatus => ({
+      kind: phoneSetupMissing(state) === null ? "connected" : "enabled_unconfigured",
+    })),
+    // Tailscale can take many seconds to answer; the add-on list must not wait on it.
+    Effect.timeoutOrElse({
+      duration: "4 seconds",
+      orElse: () => Effect.succeed({ kind: "connecting" } satisfies AddonRuntimeStatus),
+    }),
+    Effect.catch((error) =>
+      Effect.succeed({ kind: "error", detail: error.message } satisfies AddonRuntimeStatus),
+    ),
+  );
+
   const updateSettings = Effect.fn("PhoneCallService.updateSettings")(function* (
     patch: PhoneSettingsPatch,
   ) {
     const { token, geminiApiKey, acceptConsent, ...rest } = patch;
     if (token !== undefined || geminiApiKey !== undefined)
-      yield* Effect.promise(() =>
-        writeSecrets({
-          ...(token !== undefined ? { token } : {}),
-          ...(geminiApiKey !== undefined ? { geminiApiKey } : {}),
-        }),
-      );
+      yield* writeSecrets({
+        ...(token !== undefined ? { token } : {}),
+        ...(geminiApiKey !== undefined ? { geminiApiKey } : {}),
+      });
     const config: Record<string, unknown> = { ...rest };
     if (acceptConsent === true) config.consentAcceptedAt = new Date().toISOString();
     if (acceptConsent === false) config.consentAcceptedAt = null;
@@ -803,7 +817,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   const credentials = Effect.gen(function* () {
     const settings = yield* loadSettings;
-    const token = yield* Effect.promise(readToken);
+    const { token } = yield* readSecrets;
     if (!token || !settings.accountId || (settings.provider === "signalwire" && !settings.space))
       return yield* fail(
         "not_configured",
@@ -1189,7 +1203,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   if (unsettled.size > 0) void reconcileLoop();
 
   let listenerScope: Scope.Closeable | null = null;
-  let listenerStarting: Promise<void> | null = null;
+  const listenerLock = yield* Semaphore.make(1);
   let funnelOpenedByUs = false;
 
   const stopListenerIfIdle = () => {
@@ -1367,7 +1381,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   /** Gemini Flash on the call's free key first, then the text-generation provider. */
   const writeSummary = async (call: PhoneCall, ending: CallEnding): Promise<CallSummary | null> => {
     const prompt = callSummaryPrompt(call, ending);
-    const key = await readGeminiKey();
+    const key = (await settled(readSecrets))?.geminiApiKey;
     const fromGemini = key ? await geminiCallSummary(key, prompt).catch(() => null) : null;
     if (fromGemini) return fromGemini;
     log("summary: Gemini unavailable, trying the text-generation provider", { callId: call.id });
@@ -1984,7 +1998,6 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   const ensureListener = Effect.fn("PhoneCallService.ensureListener")(function* () {
     if (listenerScope) return;
-    if (listenerStarting) return yield* Effect.promise(() => listenerStarting!);
     const scope = yield* Scope.make();
     const start = HttpRouter.serve(listenerRoutes, {
       disableListenLog: true,
@@ -2020,7 +2033,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       );
     }
     listenerScope = scope;
-  });
+  }, listenerLock.withPermit);
 
   const resolvePublicBase = Effect.fn("PhoneCallService.resolvePublicBase")(function* (
     settings: PhoneSettings,
@@ -2082,6 +2095,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   });
 
   const place = Effect.fn("PhoneCallService.place")(function* (input: PlaceCallInput) {
+    // A call nobody can keep a record of could never report back.
+    if (callsError) return yield* storageError(callsError);
     const { to, callerId, callerName } = yield* preflight(input);
     const { settings, credentials: creds } = yield* credentials;
     const publicBaseUrl = yield* resolvePublicBase(settings);
@@ -2202,7 +2217,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
             });
         },
         (settings.maxMinutes * 60 + 15) * 1000,
-      );
+      ).unref();
     log("call placed", { callId: entry.call.id });
     persist();
     return publicCall(entry.call);
@@ -2412,9 +2427,12 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (saveSoon) clearTimeout(saveSoon);
       if (unreachableRetry) clearTimeout(unreachableRetry);
       for (const entry of live.values()) {
+        if (entry.timeLimit) clearTimeout(entry.timeLimit);
         entry.agent?.close();
         if (entry.callSid) void entry.client.hangupCall(entry.callSid).catch(() => undefined);
       }
+      // Not awaited: an open media stream would hold the shutdown up.
+      if (listenerScope) runFork(Scope.close(listenerScope, Exit.void));
       if (funnelOpenedByUs) void runTailscale(funnelArgs(false, PHONE_LISTENER_DEFAULT_PORT));
     }).pipe(
       // Saves still queued land before the service goes: a transfer's state is saved mid-call.
@@ -2425,6 +2443,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   return PhoneCallService.of({
     enabled,
     getSettings,
+    addonStatus,
     updateSettings,
     setFunnel,
     startVerification,

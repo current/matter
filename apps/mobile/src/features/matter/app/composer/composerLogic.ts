@@ -258,13 +258,21 @@ function modeAction(
   mode: ProviderInteractionMode,
   current: ProviderInteractionMode,
   resolve: MessageResolver,
+  options?: { readonly planSupported?: boolean; readonly providerName?: string | undefined },
 ): MenuAction {
+  const disabled = mode === "plan" && options?.planSupported === false;
+  const subtitle = disabled
+    ? options?.providerName
+      ? resolve(msg`Not available in ${{ provider: options.providerName }}`)
+      : resolve(msg("Not available for this agent"))
+    : resolve(COMPOSER_MODE_COPY[mode].description);
   return {
     id: `${MODE_ACTION_PREFIX}${mode}`,
     title: resolve(COMPOSER_MODE_COPY[mode].label),
-    subtitle: resolve(COMPOSER_MODE_COPY[mode].description),
+    subtitle,
     image: COMPOSER_MODE_COPY[mode].symbol,
     state: mode === current ? "on" : "off",
+    ...(disabled ? { attributes: { disabled: true } } : {}),
   };
 }
 
@@ -276,8 +284,9 @@ function modeAction(
 export function buildModeMenuActions(
   current: ProviderInteractionMode,
   resolve: MessageResolver = m,
+  options?: { readonly planSupported?: boolean; readonly providerName?: string | undefined },
 ): MenuAction[] {
-  return [...COMPOSER_MODES].reverse().map((mode) => modeAction(mode, current, resolve));
+  return [...COMPOSER_MODES].reverse().map((mode) => modeAction(mode, current, resolve, options));
 }
 
 /** The interaction mode a mode action picks, or null for any other action or the current mode. */
@@ -320,6 +329,8 @@ export function buildPlusMenuActions(
     readonly mode: {
       readonly current: ProviderInteractionMode;
       readonly canChange: boolean;
+      readonly planSupported?: boolean;
+      readonly providerName?: string | undefined;
     } | null;
     readonly permissions: PlusMenuPermissions | null;
     /** Compacting before the next send, the context chip's toggle, for when the row has no room. */
@@ -408,7 +419,10 @@ export function buildPlusMenuActions(
       subtitle: resolve(COMPOSER_MODE_COPY[mode.current].label),
       image: COMPOSER_MODE_COPY[mode.current].symbol,
       attributes: mode.canChange ? undefined : { disabled: true },
-      subactions: buildModeMenuActions(mode.current, resolve),
+      subactions: buildModeMenuActions(mode.current, resolve, {
+        planSupported: mode.planSupported,
+        providerName: mode.providerName,
+      }),
     });
   }
   if (input.orchestrate) {
@@ -456,6 +470,13 @@ export function buildPlusMenuActions(
     sections.push({ id: "section:work", title: "", displayInline: true, subactions: work });
   }
   return sections;
+}
+
+/** The + menu's rows for where a new chat runs and what it may do, for the line over the card. */
+export function draftContextRows(actions: ReadonlyArray<MenuAction>): MenuAction[] {
+  return actions
+    .flatMap((section) => section.subactions ?? [])
+    .filter((row) => row.id === "project" || row.id === "workspace" || row.id === "permissions");
 }
 
 export type ComposerCircleKind = "stop" | "resume" | "send" | "voice";

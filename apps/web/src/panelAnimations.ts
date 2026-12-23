@@ -3,6 +3,7 @@ import { type PanelAnimationDurationMs } from "@t3tools/contracts/settings";
 
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useClientSettings } from "./hooks/useSettings";
+import { useMatterPanelAnimationsSetting } from "./matterPanelAnimations";
 
 const PanelAnimationSuppressionContext = createContext(false);
 
@@ -41,7 +42,8 @@ export function usePanelAnimationSettings(): {
   durationMs: PanelAnimationDurationMs;
 } {
   const settingMs = useClientSettings((settings) => settings.panelAnimationDurationMs);
-  const durationMs = settingMs > 0 ? settingMs : MATTER_PANEL_ANIMATION_DURATION_MS;
+  const [enabled] = useMatterPanelAnimationsSetting();
+  const durationMs = !enabled ? 0 : settingMs > 0 ? settingMs : MATTER_PANEL_ANIMATION_DURATION_MS;
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const suppressed = useContext(PanelAnimationSuppressionContext);
   return { active: durationMs > 0 && !prefersReducedMotion && !suppressed, durationMs };

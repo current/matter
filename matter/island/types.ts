@@ -50,7 +50,7 @@ export interface IslandSettings {
 }
 
 export const DEFAULT_ISLAND_SETTINGS: IslandSettings = {
-  enabled: true,
+  enabled: false,
   shortcut: "control",
   showNotifications: true,
   voiceOverlay: "orb",
@@ -179,6 +179,8 @@ export interface IslandVoiceState {
   readonly draftRevision: number;
   readonly error: string | null;
   readonly available: boolean;
+  /** Voice Mode would work now; without it the island doesn't offer it. */
+  readonly modeReady?: boolean;
 }
 
 export interface IslandVoiceAssistantTurn {

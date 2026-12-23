@@ -99,6 +99,7 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   setNotificationBadge: state.badge,
 }));
 
+import { updateIslandSettings } from "../island/islandSettingsStore";
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
@@ -531,4 +532,41 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
+});
+
+it("keeps updating the dock badge on macOS when Island handles banners, and shows banners when Island is hidden or on non-Mac", async () => {
+  await using app = setup();
+  const originalBridge = window.desktopBridge;
+  let platform: NodeJS.Platform = "darwin";
+  const bridge = {
+    island: { updateSettings: () => Promise.resolve() },
+    getClientPlatform: () => platform,
+    onNotificationBadgeClear: () => () => undefined,
+  };
+  Reflect.set(window, "desktopBridge", bridge);
+  try {
+    updateIslandSettings({ enabled: true, showNotifications: true });
+    app.start();
+
+    state.shells.set("one", shell({ hasPendingApprovals: true }));
+    await vi.waitFor(() => expect(state.badge).toHaveBeenLastCalledWith(1));
+    expect(TestNotification.sent).toHaveLength(0);
+
+    window.dispatchEvent(new Event("focus"));
+    expect(state.badge).toHaveBeenLastCalledWith(0);
+
+    updateIslandSettings({ showNotifications: false });
+    state.shells.set("one", shell({ hasPendingApprovals: true, pendingRequestId: "request-2" }));
+    await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+    expect(state.badge).toHaveBeenLastCalledWith(1);
+
+    updateIslandSettings({ showNotifications: true });
+    platform = "linux";
+    state.shells.set("one", shell({ hasPendingApprovals: true, pendingRequestId: "request-3" }));
+    await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(2));
+  } finally {
+    updateIslandSettings({ enabled: true, showNotifications: true });
+    if (originalBridge === undefined) Reflect.deleteProperty(window, "desktopBridge");
+    else Reflect.set(window, "desktopBridge", originalBridge);
+  }
 });

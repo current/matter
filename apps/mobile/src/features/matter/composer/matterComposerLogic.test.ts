@@ -82,6 +82,11 @@ describe("matterMobileInteractionModeSlashItems", () => {
         description: "Set a goal and work autonomously until it is verified complete",
       },
     ]);
+    expect(
+      matterMobileInteractionModeSlashItems("", false, english as never, false).map(
+        (item) => item.label,
+      ),
+    ).toEqual(["/goal", "/default"]);
   });
 });
 

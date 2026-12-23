@@ -1,5 +1,5 @@
 import { addonPresentation } from "~/addons/addonRegistry";
-import { useAddonStore } from "~/addons/addonStore";
+import { offeredAddonEntries, useAddonStore } from "~/addons/addonStore";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
@@ -8,6 +8,7 @@ import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { isElectron } from "~/env";
+import { useClientSettings } from "~/hooks/useSettings";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
@@ -99,7 +100,8 @@ export function useAvailableSettingsSearchItems() {
   const wslSettingsRowVisible =
     isWslSettingsRowVisible({ state: desktopWsl.data, error: desktopWsl.error }) === true;
 
-  const { entries } = useAddonStore();
+  const addons = useAddonStore();
+  const showHeldBackAddons = useClientSettings((state) => state.matterHeldBackAddonsShown);
   const settings = filterAvailableSettingsSearchItems({
     localEnvironmentDisabled,
     hasCloudPublicConfig: cloudPublicConfig,
@@ -119,7 +121,7 @@ export function useAvailableSettingsSearchItems() {
   });
   return [
     ...settings,
-    ...entries.map(({ manifest }) => {
+    ...offeredAddonEntries(addons, showHeldBackAddons).map(({ manifest }) => {
       const { title, description } = addonPresentation(manifest);
       return {
         id: `addon-${manifest.id}`,

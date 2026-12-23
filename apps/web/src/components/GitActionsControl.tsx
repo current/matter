@@ -28,7 +28,16 @@ import type {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { memo, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import {
+  memo,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useNowSecond } from "../hooks/useNowSecond";
 import { flushSync } from "react-dom";
@@ -74,6 +83,12 @@ import {
   resolveThreadBranchUpdate,
 } from "./GitActionsControl.logic";
 import { toBranchActionErrorMessage } from "./BranchToolbar.logic";
+import {
+  buildMatterCommitMenuItems,
+  getMatterCommitDisabledReason,
+  type MatterCommitMenuHandle,
+  resolveMatterCommitAction,
+} from "./chat/matterCommitMenu.matter";
 import { WizardPopup, WizardHeader, WizardSteps, WizardPanel, WizardFooter } from "./ui/wizard";
 import { StartTruncatedPath } from "./StartTruncatedPath";
 import { Button } from "~/components/ui/button";
@@ -166,6 +181,8 @@ interface GitActionsViewProps {
   showChanges?: boolean;
   onOpenChanges?: () => void;
   workspaceMutationId?: string | null;
+  /** Matter's ribbon: leads with Commit and its menu, and lets More run them once folded. */
+  commitMenuRef?: Ref<MatterCommitMenuHandle>;
 }
 
 interface GitActionsControlProps extends GitActionsViewProps {
@@ -1038,6 +1055,7 @@ function CheckoutGitActionsControl({
   showChanges = true,
   onOpenChanges,
   workspaceMutationId = null,
+  commitMenuRef,
 }: GitActionsControlProps) {
   const gt = useGT();
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
@@ -1205,13 +1223,14 @@ function CheckoutGitActionsControl({
   );
   const isDefaultRef = gitStatusForActions?.isDefaultRef ?? false;
 
-  const gitActionMenuItems = buildMenuItems(
+  const leadsWithCommit = commitMenuRef !== undefined;
+  const gitActionMenuItems = (leadsWithCommit ? buildMatterCommitMenuItems : buildMenuItems)(
     gitStatusForActions,
     isGitActionRunning,
     hasPrimaryRemote,
     messages,
   );
-  const quickAction = resolveQuickAction(
+  const quickAction = (leadsWithCommit ? resolveMatterCommitAction : resolveQuickAction)(
     gitStatusForActions,
     isGitActionRunning,
     isDefaultRef,
@@ -1495,13 +1514,26 @@ function CheckoutGitActionsControl({
       });
       return;
     }
+    if (leadsWithCommit && quickAction.action === "commit") {
+      openCommitDialog();
+      return;
+    }
     if (quickAction.action) {
       void runGitActionWithToast({ action: quickAction.action });
     }
   };
 
+  const openCommitDialog = () => {
+    setIsEditingFiles(false);
+    setIsCommitDialogOpen(true);
+  };
+
   const openDialogForMenuItem = (item: GitActionMenuItem) => {
     if (item.disabled) return;
+    if (item.action) {
+      void runGitActionWithToast({ action: item.action });
+      return;
+    }
     if (item.dialogAction === "push") {
       void runGitActionWithToast({ action: "push" });
       return;
@@ -1510,9 +1542,14 @@ function CheckoutGitActionsControl({
       void runGitActionWithToast({ action: "create_pr" });
       return;
     }
-    setIsEditingFiles(false);
-    setIsCommitDialogOpen(true);
+    openCommitDialog();
   };
+
+  useImperativeHandle(commitMenuRef, () => ({
+    run: openDialogForMenuItem,
+    runPrimary: runQuickAction,
+    publish: () => setIsPublishDialogOpen(true),
+  }));
 
   const openChangedFileInEditor = (filePath: string) => {
     if (workingTreeRoot === null) {
@@ -1581,7 +1618,9 @@ function CheckoutGitActionsControl({
   const gitItems = (
     <>
       {gitActionMenuItems.map((item) => {
-        const disabledReason = getMenuActionDisabledReason(
+        const disabledReason = (
+          leadsWithCommit ? getMatterCommitDisabledReason : getMenuActionDisabledReason
+        )(
           {
             item,
             gitStatus: gitStatusForActions,
@@ -1680,6 +1719,9 @@ function CheckoutGitActionsControl({
           role="group"
           aria-label={target ? gt`Git actions for ${{ name: target.name }}` : gt`Git actions`}
           ref={panelAnchorRef}
+          data-matter-commit={
+            leadsWithCommit ? (quickActionDisabledReason ? "quiet" : "ready") : undefined
+          }
           onPointerEnter={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           onFocus={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           className={cn(

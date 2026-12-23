@@ -2330,21 +2330,30 @@ export const layer = layerMcpTransport(
     toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(
       Layer.provide(MatterTasksService.layer),
     ),
-    // The ask ledger lists only in a thread in Orchestrate mode; same layer as its HTTP routes.
+    // The ask ledger lists only in a thread in Orchestrate mode, and turning the mode on only while
+    // Labs offers it; same layer as its HTTP routes.
     toolkitRegistration(MatterOrchestratorToolkit, MatterOrchestratorHandlers.layer).pipe(
       Layer.provide(
         McpServer.visibility(
-          Effect.succeed(({ method, target }) =>
-            method === "tools/list" && isAskLedgerTool(target)
-              ? Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
-                  Effect.map((scope) =>
-                    Option.isSome(scope) && scope.value.thread !== undefined
-                      ? isMatterOrchestratorThread(scope.value.thread.threadId)
-                      : false,
-                  ),
-                )
-              : Effect.succeed(true),
-          ),
+          Effect.gen(function* () {
+            const settings = yield* ServerSettings.ServerSettingsService;
+            const offered = settings.getSettings.pipe(
+              Effect.map((current) => current.matterOrchestrateEnabled === true),
+              Effect.orElseSucceed(() => false),
+            );
+            return ({ method, target }) =>
+              method !== "tools/list"
+                ? Effect.succeed(true)
+                : isAskLedgerTool(target)
+                  ? Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
+                      Effect.map((scope) =>
+                        Option.isSome(scope) && scope.value.thread !== undefined
+                          ? isMatterOrchestratorThread(scope.value.thread.threadId)
+                          : false,
+                      ),
+                    )
+                  : offered;
+          }),
         ).layer,
       ),
       Layer.provide(MatterOrchestratorService.layer),

@@ -5,13 +5,13 @@ import { useEnvironments } from "../../../../../state/environments";
 import { serverEnvironment } from "../../../../../state/server";
 import { useEnvironmentsWithScope } from "../../../../../state/session";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
-import { MEmptyState } from "../../ui/MEmptyState";
+import { LabsNavigationSection } from "../../navigation/NavigationSettingSection";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 
-type MachineBetaSetting = "fastWorktreeCheckout";
+type MachineBetaSetting = "fastWorktreeCheckout" | "matterOrchestrateEnabled";
 
-function useSupportingMachines(capability: MachineBetaSetting) {
+function useSupportingMachines(capability: "fastWorktreeCheckout") {
   const { environments } = useEnvironments();
   return environments.filter(
     (environment) =>
@@ -20,23 +20,26 @@ function useSupportingMachines(capability: MachineBetaSetting) {
   );
 }
 
-/** Betas each machine turns on for itself, so every connected machine that offers one has its own control. */
+/**
+ * This device's unfinished navigation styles, then the betas each machine turns on for itself, so
+ * every connected machine that offers one has its own control.
+ */
 export function LabsScreen() {
   const gt = useGT();
   const fastCheckout = useSupportingMachines("fastWorktreeCheckout");
-  if (fastCheckout.length === 0) {
-    return (
-      <MGroupedScreen>
-        <MEmptyState
-          symbol="flask"
-          title={gt`No Betas`}
-          description={gt`Connect a machine that offers beta features to try them here.`}
-        />
-      </MGroupedScreen>
-    );
-  }
+  const orchestrate = useEnvironments().environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" && environment.serverConfig !== null,
+  );
   return (
     <MGroupedScreen>
+      <LabsNavigationSection />
+      <MachineBetaSection
+        title={gt`Orchestrate`}
+        machines={orchestrate}
+        setting="matterOrchestrateEnabled"
+        description={gt`Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off.`}
+      />
       <MachineBetaSection
         title={gt`Fast Worktree Checkout`}
         machines={fastCheckout}

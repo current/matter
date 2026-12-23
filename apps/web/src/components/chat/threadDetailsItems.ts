@@ -45,7 +45,8 @@ type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 type ThreadDetailsItemSettings = Pick<
   ClientSettings,
   "threadDetailsItems" | "threadDetailsUsageEnabled"
->;
+> &
+  Partial<Pick<ClientSettings, "matterNewInstallDefaults">>;
 
 // Items split out of an older one start as that one was set, until changed here.
 const SPLIT_FROM = { repositories: "gitActions", workspace: "environment" } as const;
@@ -55,6 +56,7 @@ function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSett
   if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories" || item.id === "workspace")
     return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? true;
+  if (item.id === "gitActions") return settings.matterNewInstallDefaults ?? false;
   return item.defaultVisible;
 }
 
@@ -84,8 +86,10 @@ export function setThreadDetailsItem(
     : next;
 }
 
-export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+export function isDefaultThreadDetailsVisibility(settings: ThreadDetailsItemSettings) {
+  const visibility = resolveThreadDetailsVisibility(settings);
+  const defaults = resolveThreadDetailsVisibility({ ...settings, ...RESET_THREAD_DETAILS_ITEMS });
+  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === defaults[item.id]);
 }
 
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.

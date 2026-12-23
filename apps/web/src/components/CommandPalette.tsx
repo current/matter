@@ -97,6 +97,7 @@ import {
   UserPlusIcon,
   WorkflowIcon,
 } from "lucide-react";
+import { useVoiceModeReady } from "../island/useVoiceModeReady";
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
 import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
@@ -610,6 +611,7 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const voiceModeReady = useVoiceModeReady();
   const claudeCloudEnabled = useIsAddonEnabled("claude-cloud");
   const claudeCloudSessionsItem = useClaudeCloudPaletteItem(claudeCloudEnabled);
   const asideItems = useAsidePaletteItems(useIsAddonEnabled("aside"));
@@ -2261,27 +2263,29 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:voice-mode-open",
-    searchTerms: ["voice", "assistant", "road trip", "hands free", "driving", "siri", "speak"],
-    title: gt`Open Voice Mode`,
-    icon: <RadioIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      setVoiceModeOpen(true);
-    },
-  });
+  if (voiceModeReady) {
+    actionItems.push({
+      kind: "action",
+      value: "action:voice-mode-open",
+      searchTerms: ["voice", "assistant", "road trip", "hands free", "driving", "siri", "speak"],
+      title: gt`Open Voice Mode`,
+      icon: <RadioIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        setVoiceModeOpen(true);
+      },
+    });
 
-  actionItems.push({
-    kind: "action",
-    value: "action:voice-mode-toggle",
-    searchTerms: ["voice", "hands free", "toggle", "assistant", "road trip", "listen"],
-    title: gt`Toggle Hands-Free Voice Mode`,
-    icon: <RadioIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      toggleVoiceAssistantHandsFree();
-    },
-  });
+    actionItems.push({
+      kind: "action",
+      value: "action:voice-mode-toggle",
+      searchTerms: ["voice", "hands free", "toggle", "assistant", "road trip", "listen"],
+      title: gt`Toggle Hands-Free Voice Mode`,
+      icon: <RadioIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        toggleVoiceAssistantHandsFree();
+      },
+    });
+  }
 
   // Matter: a cloud chat's page recaps its session (`claude-cloud:<id>`) on the primary server.
   const cloudRecapSessionId = /^\/cloud\/([^/]+)$/.exec(pathname)?.[1];

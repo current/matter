@@ -36,6 +36,7 @@ import {
   SHELL_COLOR_LABELS,
 } from "./MatterAppearanceControls";
 import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
+import { MatterDictationGlowSetting } from "./MatterDictationGlowSetting";
 import { MatterStatusRowsSetting } from "./MatterStatusRowsSetting";
 import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -119,14 +120,16 @@ export function MatterShellAppearanceSettings() {
                     <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
-                    <SelectItem value="transparent">
-                      {m(SHELL_MATERIAL_LABELS.transparent)}
-                    </SelectItem>
-                    <SelectItem value="blur">{m(SHELL_MATERIAL_LABELS.blur)}</SelectItem>
-                    <SelectItem value="liquid-glass">
-                      {m(SHELL_MATERIAL_LABELS["liquid-glass"])}
-                    </SelectItem>
+                    {(["solid", "transparent", "blur", "liquid-glass"] as const).map((value) => {
+                      const label = m(SHELL_MATERIAL_LABELS[value]);
+                      return (
+                        <SelectItem key={value} value={value}>
+                          {value === DEFAULT_UNIFIED_SETTINGS.shellMaterial
+                            ? gt`${{ label }} (default)`
+                            : label}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectPopup>
                 </Select>
               </div>
@@ -369,6 +372,7 @@ export function MatterShellAppearanceSettings() {
       </SettingsSection>
       <SettingsSection title={gt`Composer`}>
         <MatterComposerAppearanceSettings />
+        <MatterDictationGlowSetting />
       </SettingsSection>
     </>
   );

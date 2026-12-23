@@ -28,6 +28,7 @@ import { AsyncResult } from "effect/reactivity";
 import { type M, getMessages, useMessages, msg, part, plural } from "gt-react";
 import { useRouter } from "@tanstack/react-router";
 
+import { deletedLinksLines } from "./linkedChatsWarning.matter";
 import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../components/Sidebar.logic";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
@@ -1239,6 +1240,7 @@ export function useThreadActions() {
     if (confirmThreadDelete && localApi) {
       const title =
         resolved?.thread.title ?? knownTitle ?? readArchivedThreadShell(target)?.title ?? null;
+      const links = await deletedLinksLines(target, m);
       const confirmationResult = await settlePromise(() =>
         localApi.dialogs.confirm(
           [
@@ -1246,6 +1248,7 @@ export function useThreadActions() {
               ? m(msg('Delete thread "this thread"?'))
               : m(msg`Delete thread "${{ title }}"?`),
             m(msg("This permanently clears conversation history for this thread.")),
+            ...links,
           ].join("\n"),
           { variant: "destructive" },
         ),

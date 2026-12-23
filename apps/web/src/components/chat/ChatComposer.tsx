@@ -192,7 +192,10 @@ import {
   MatterOrchestratePill,
 } from "./MatterComposerModeControl.matter";
 import { useMatterOrchestrateControl } from "./matterOrchestrator.matter";
-import type { MatterPlanImplementation } from "@t3tools/client-runtime/matter/interaction-mode";
+import {
+  providerSupportsPlanMode,
+  type MatterPlanImplementation,
+} from "@t3tools/client-runtime/matter/interaction-mode";
 import { deriveMatterComposerInteractionMode } from "./matterInteractionMode.matter";
 import { prewarmThreadSession } from "./matterSessionPrewarm.matter";
 import { useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
@@ -234,6 +237,8 @@ import {
   ComposerSpeechControls,
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
+import { useMatterDictationGlowSetting } from "../../matterDictationGlow";
+import { MatterDictationCancel, MatterDictationGlow } from "./MatterDictationGlow.matter";
 import { ComposerVoiceModeButton } from "./ComposerVoiceModeButton";
 import {
   MatterVoiceChatOrb,
@@ -241,6 +246,7 @@ import {
   MatterVoiceComposerControls,
 } from "../../island/voiceOrb/MatterVoiceChatOrb";
 import { openThreadVoiceMode } from "../../island/voiceAssistantStore";
+import { useVoiceModeReady } from "../../island/useVoiceModeReady";
 import { useIsVoiceModeHost, voiceModeThreadKey } from "../../island/voiceModeHost";
 import { useHasVoiceThreadRelay } from "../../island/voiceThreadRelay";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
@@ -532,6 +538,7 @@ export interface ChatComposerHandle {
     selectedProviderModels: ReadonlyArray<ServerProvider["models"][number]>;
     shownPendingApprovalIds: ReadonlyArray<RuntimeRequestId>;
     interactionMode: ProviderInteractionMode;
+    planSupported: boolean;
     nativeGoals: boolean;
     nativeGoalStarted: boolean;
     planImplementation: MatterPlanImplementation | null;
@@ -1626,6 +1633,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  // Every agent the send goes to must have Plan; the first that doesn't is the one to name.
+  const planBlockingProvider =
+    multipleModelSelections === null
+      ? providerSupportsPlanMode(selectedProviderStatus)
+        ? undefined
+        : selectedProviderEntry
+      : multipleModelSelections
+          .map((selection) =>
+            providerInstanceEntries.find((entry) => entry.instanceId === selection.instanceId),
+          )
+          .find((entry) => !providerSupportsPlanMode(entry?.snapshot));
   const matterMode = deriveMatterComposerInteractionMode({
     composerDraftTarget,
     composerMode: composerDraft.interactionMode,
@@ -1634,6 +1652,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProvider,
     providerSlashCommands: selectedProviderSlashCommands,
     providerVersion: selectedProviderStatus?.version,
+    planSupported: planBlockingProvider === undefined,
     pendingUserInputCount: pendingUserInputs.length,
     latestProposedPlanId: props.latestProposedPlanId,
     latestProposedPlanMarkdown: props.latestProposedPlanMarkdown,
@@ -1679,6 +1698,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
     nativeGoalProvider: matterMode.nativeGoals,
+    planModeSupported: matterMode.planSupported,
     orchestrateEnabled: matterOrchestrate.control?.enabled,
   });
 
@@ -2660,21 +2680,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : null,
     );
   }, [dictationLevelFloats]);
-  const dictationPill = dictationLevelFloats ? (
-    <div
-      data-chat-composer-dictation-pill="true"
-      className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
-        // Both sit centered above the composer, so the pill moves above the button.
-        props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
-      )}
-    >
-      <ComposerDictationLevelPill
-        ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
-        live={speechInput.state.phase === "recording"}
-      />
-    </div>
-  ) : null;
+  const [dictationGlow] = useMatterDictationGlowSetting();
+  const dictationGlowListens = dictationGlow !== "off" && speechInput.state.phase === "recording";
+  const dictationGlowWrites =
+    dictationGlow !== "off" &&
+    (speechInput.state.phase === "transcribing" || speechInput.state.phase === "post-processing");
+  const dictationPill =
+    dictationLevelFloats && dictationGlow === "off" ? (
+      <div
+        data-chat-composer-dictation-pill="true"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
+          // Both sit centered above the composer, so the pill moves above the button.
+          props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
+        )}
+      >
+        <ComposerDictationLevelPill
+          ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
+          live={speechInput.state.phase === "recording"}
+        />
+      </div>
+    ) : null;
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
   const downloadSpeechModel = useStableCallback(() => void speechInput.setup.download());
   const cancelSpeechModelDownload = useStableCallback(
@@ -2697,6 +2723,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onCancelDownload={() => void speechInput.setup.cancelDownload()}
         onSkipPostProcessing={() => speechInput.skipPostProcessing()}
       />
+    ) : null;
+  const dictationCancel =
+    dictationGlow !== "off" && dictationLevelFloats && showMic ? (
+      <MatterDictationCancel onCancel={() => speechInput.cancel()} />
     ) : null;
   // The gooey anchor labels the mic itself, so the mic leaves out its own tooltip there.
   const renderSpeechControls = (hideTooltip: boolean) =>
@@ -3629,6 +3659,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <MatterComposerModePickerMenu
             mode={matterMode.mode}
             onModeChange={matterMode.setMode}
+            planSupported={matterMode.planSupported}
+            providerName={planBlockingProvider?.displayName}
             disabled={!canOperateThread || environmentUnavailable !== null}
             orchestrate={matterOrchestrate.control}
           />
@@ -4945,10 +4977,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         selectedModel,
         selectedProviderModels,
         interactionMode: matterMode.mode,
+        planSupported: matterMode.planSupported,
         nativeGoals: matterMode.nativeGoals,
         nativeGoalStarted: matterMode.nativeGoalStarted,
         setInteractionMode: setMatterModeStable,
-        setOrchestrate: setOrchestrateStable,
+        ...(matterOrchestrate.offered ? { setOrchestrate: setOrchestrateStable } : {}),
         planImplementation:
           planImplementationId !== null && planImplementationPrompt !== null
             ? { planId: planImplementationId, prompt: planImplementationPrompt }
@@ -5042,6 +5075,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedProviderModels,
       compactThreadContextStable,
       matterMode.mode,
+      matterMode.planSupported,
+      matterOrchestrate.offered,
       matterMode.nativeGoals,
       matterMode.nativeGoalStarted,
       setMatterModeStable,
@@ -5107,7 +5142,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       />
     ) : null;
+  const voiceModeReady = useVoiceModeReady();
   const showVoiceModeTrigger =
+    voiceModeReady &&
     !botSendBlocked &&
     routeKind === "server" &&
     activeThreadId !== null &&
@@ -5276,7 +5313,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           className={composerMainSurfaceClassName(composerProviderState.composerFrameClassName)}
           ref={composerMainSurfaceRef}
           data-inline-resting-controls="true"
+          data-matter-dictating={dictationGlowListens || dictationGlowWrites ? "" : undefined}
         >
+          {dictationGlow === "off" ? null : (
+            <MatterDictationGlow
+              look={dictationGlow}
+              phase={speechInput.state.phase}
+              ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
+              theme={resolvedTheme}
+            />
+          )}
           <div
             ref={composerSurfaceRef}
             data-chat-composer-surface="true"
@@ -5324,7 +5370,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   )}
                 </button>
                 {collapsedComposerImagePreviews}
-                {!botSendBlocked &&
+                {voiceModeReady &&
+                !botSendBlocked &&
                 routeKind === "server" &&
                 activeThreadId !== null &&
                 !isEditingQueuedMessage &&
@@ -5530,34 +5577,40 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     citationVoiceDraft={citationVoiceDraft}
                     onPaste={onComposerPasteStable}
                     placeholder={
-                      isComposerApprovalState
-                        ? activePendingApproval?.supportsFeedback
-                          ? gt`Send feedback to decline this request`
-                          : (botChatRedirectPlaceholder(botPresentation, gt) ??
-                            gt`Send a message to decline and redirect the agent`)
-                        : activePendingProgress
-                          ? isChoiceOnlyPendingQuestion
-                            ? gt`Choose an option above`
-                            : activePendingProgress.activeQuestion?.options.length === 0
-                              ? gt`Type your answer`
-                              : gt`Type your own answer, or leave this blank to use the selected option`
-                          : planImplementationPrompt !== null
-                            ? gt`Add feedback to refine the plan, or leave this blank to implement it`
-                            : projectSelectionRequired
-                              ? gt`Choose a project above to start a thread`
-                              : showProviderUnavailable
-                                ? gt`Enable a provider in Settings to send a message`
-                                : voiceModeHere
-                                  ? gt({
-                                      context: "composer placeholder while Voice Mode runs",
-                                    })`Type`
-                                  : (offeredPromptSuggestion ??
-                                    botChatPlaceholder(botPresentation, gt, botAttachments) ??
-                                    m(DEFAULT_COMPOSER_PLACEHOLDER))
+                      dictationGlowListens
+                        ? gt`Listening…`
+                        : dictationGlowWrites
+                          ? gt`Transcribing…`
+                          : isComposerApprovalState
+                            ? activePendingApproval?.supportsFeedback
+                              ? gt`Send feedback to decline this request`
+                              : (botChatRedirectPlaceholder(botPresentation, gt) ??
+                                gt`Send a message to decline and redirect the agent`)
+                            : activePendingProgress
+                              ? isChoiceOnlyPendingQuestion
+                                ? gt`Choose an option above`
+                                : activePendingProgress.activeQuestion?.options.length === 0
+                                  ? gt`Type your answer`
+                                  : gt`Type your own answer, or leave this blank to use the selected option`
+                              : planImplementationPrompt !== null
+                                ? gt`Add feedback to refine the plan, or leave this blank to implement it`
+                                : projectSelectionRequired
+                                  ? gt`Choose a project above to start a thread`
+                                  : showProviderUnavailable
+                                    ? gt`Enable a provider in Settings to send a message`
+                                    : voiceModeHere
+                                      ? gt({
+                                          context: "composer placeholder while Voice Mode runs",
+                                        })`Type`
+                                      : (offeredPromptSuggestion ??
+                                        botChatPlaceholder(botPresentation, gt, botAttachments) ??
+                                        m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     showPlaceholderWithContext={botAttachments}
                     placeholderContent={
-                      offeredPromptSuggestion !== null ? (
+                      offeredPromptSuggestion !== null &&
+                      !dictationGlowListens &&
+                      !dictationGlowWrites ? (
                         <PromptPredictionGhost
                           text={offeredPromptSuggestion}
                           onAccept={() => {
@@ -5654,6 +5707,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <MatterComposerModeControl
                     mode={matterMode.mode}
                     onModeChange={matterMode.setMode}
+                    planSupported={matterMode.planSupported}
+                    providerName={planBlockingProvider?.displayName}
                     disabled={!canOperateThread || environmentUnavailable !== null}
                     onClear={() => matterMode.setMode("default")}
                     orchestrate={matterOrchestrate.control}
@@ -5663,6 +5718,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <MatterOrchestratePill
                     mode={matterMode.mode}
                     onModeChange={matterMode.setMode}
+                    planSupported={matterMode.planSupported}
+                    providerName={planBlockingProvider?.displayName}
                     orchestrate={matterOrchestrate.control}
                     disabled={!canOperateThread || environmentUnavailable !== null}
                   />
@@ -5760,7 +5817,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               {renderSpeechControls(true)}
                             </MatterGooeyAnchor>
                           ) : (
-                            renderSpeechControls(false)
+                            <>
+                              {dictationCancel}
+                              {renderSpeechControls(false)}
+                            </>
                           )}
                         </>
                       )}

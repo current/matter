@@ -25,6 +25,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import {
   matterOrchestratorReminderText,
   matterOrchestratorTurnBlock,
@@ -237,6 +238,20 @@ const make = Effect.gen(function* () {
     return toAsk(next);
   });
 
+  // Orchestrate moved behind a Labs switch that starts off. A server where someone already used it
+  // answers the switch for them, once, so nothing they rely on goes away.
+  const settings = yield* ServerSettings.ServerSettingsService;
+  yield* Effect.gen(function* () {
+    if ((yield* settings.getSettings).matterOrchestrateEnabled !== undefined) return;
+    const used = yield* sql`SELECT 1 FROM matter_orchestrator_threads
+      WHERE since IS NOT NULL LIMIT 1`;
+    if (used.length > 0) yield* settings.updateSettings({ matterOrchestrateEnabled: true });
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Could not carry Orchestrate over to its Labs switch", { cause }),
+    ),
+  );
+
   const enabledNow = yield* enabledThreadIds;
   registerMatterOrchestrator(
     (threadId, messageId) =>
@@ -303,10 +318,7 @@ const make = Effect.gen(function* () {
       WHERE thread_id=${threadId} AND state='open' AND seen=1 AND reminded_at IS NULL
       ORDER BY created_at`).map(toAsk);
     if (untouched.length === 0) return;
-    const now = yield* nowIso;
     const id = `${MATTER_ORCHESTRATOR_REMINDER_PREFIX}${runId}`;
-    yield* sql`UPDATE matter_orchestrator_asks SET reminded_at=${now}
-      WHERE message_id IN ${sql.in(untouched.map((ask) => ask.messageId))}`;
     yield* threads.sendToThread({
       projectId: shell.projectId,
       commandId: CommandId.make(id),
@@ -318,6 +330,9 @@ const make = Effect.gen(function* () {
       createdBy: "system",
       creationSource: "server",
     });
+    const now = yield* nowIso;
+    yield* sql`UPDATE matter_orchestrator_asks SET reminded_at=${now}
+      WHERE message_id IN ${sql.in(untouched.map((ask) => ask.messageId))}`;
   });
 
   const reminders = Effect.gen(function* () {

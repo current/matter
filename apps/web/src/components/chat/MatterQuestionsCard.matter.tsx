@@ -154,13 +154,15 @@ export function MatterQuestionsCard({
     advance();
   };
 
-  const selectOption = (questionId: string, optionValue: string) => {
+  const selectOption = (questionId: string, optionValue: string, from: "click" | "key") => {
     if (responseDisabled) return;
     clearAutoAdvance(autoAdvanceTimerRef);
     if (!onToggleOption(questionId, optionValue) || activeQuestion?.multiSelect) return;
     setOptimisticSelect({ questionId, optionValue });
     // With previews, picking one shows it; Continue confirms.
     if (activeQuestion?.options.some((option) => option.preview)) return;
+    // A stray key must not answer for the user, so a key only selects; Enter or the button goes on.
+    if (from === "key") return;
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
       advance();
@@ -171,7 +173,7 @@ export function MatterQuestionsCard({
     if (!activeQuestion) return false;
     const option = activeQuestion.options[index];
     if (option) {
-      selectOption(activeQuestion.id, option.value ?? option.label);
+      selectOption(activeQuestion.id, option.value ?? option.label, "key");
       return true;
     }
     if (index === activeQuestion.options.length && allowsCustomAnswer) {
@@ -344,7 +346,7 @@ export function MatterQuestionsCard({
                       data-selected={isSelected ? "" : undefined}
                       aria-pressed={isSelected}
                       disabled={responseDisabled}
-                      onClick={() => selectOption(activeQuestion.id, optionValue)}
+                      onClick={() => selectOption(activeQuestion.id, optionValue, "click")}
                       onPointerEnter={option.preview ? () => setPreviewHover(index) : undefined}
                       onFocus={option.preview ? () => setPreviewHover(index) : undefined}
                       onBlur={() => setPreviewHover(null)}

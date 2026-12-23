@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import type {
   VoiceBridgeEvent,
   VoiceBridgeTurnLatency,
@@ -19,6 +21,9 @@ interface NativeVoiceBridge {
 
 let probed: Promise<NativeVoiceBridge | null> | null = null;
 let available: NativeVoiceBridge | null = null;
+/** Set once a probe has ended without a runtime, so Voice Mode uses the browser session. */
+let missing = false;
+const probeListeners = new Set<() => void>();
 
 /**
  * The desktop app's native Voice Mode runtime (macOS helper + server socket), or null where it
@@ -43,12 +48,32 @@ export function probeNativeVoiceRuntime(): Promise<NativeVoiceBridge | null> {
     return null;
   })().finally(() => {
     if (!available) probed = null;
+    missing = !available;
+    for (const listener of probeListeners) listener();
   });
   return probed;
 }
 
 export function nativeVoiceRuntime(): NativeVoiceBridge | null {
   return available;
+}
+
+const usesNativeVoiceRuntime = () =>
+  !missing &&
+  Boolean(
+    (globalThis as { desktopBridge?: { voiceRuntime?: unknown } }).desktopBridge?.voiceRuntime,
+  );
+
+/** Whether Voice Mode runs on the native runtime here; assumed on desktop until the probe answers. */
+export function useNativeVoiceRuntimeExpected(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      probeListeners.add(listener);
+      return () => probeListeners.delete(listener);
+    },
+    usesNativeVoiceRuntime,
+    () => false,
+  );
 }
 
 export function onNativeVoiceEvent(listener: (event: VoiceBridgeEvent) => void): () => void {

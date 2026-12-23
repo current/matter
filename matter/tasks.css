@@ -1,4 +1,4 @@
-/* Matter Tasks (/tasks): the list, the board and the floating task card, after Chris's Synara
+/* Matter Tasks (/tasks): the list, the board and the task details beside them, after Chris's Synara
    reference. Colors are roles mixed from the theme's own foreground and background, so custom
    themes and both modes hold. Rendered by apps/web/src/components/tasks/. */
 
@@ -21,6 +21,7 @@
   --mtk-failed: #e11d48;
   --mtk-review: #7c3aed;
   --mtk-inspector-width: 330px;
+  --mtk-inspector-room: calc(var(--mtk-inspector-width) + 26px);
   --matter-shimmer-glint: var(--mtk-fg);
 
   position: relative;
@@ -76,12 +77,19 @@
   min-width: 0;
   flex: 1;
   overflow-y: auto;
-  transition: padding-inline-end 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: margin-inline-end 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@container (max-width: 1240px) {
+/* Task details sit beside the list or board, whose own scroller ends before them. A margin, not
+   padding: padding scrolls away with the board's columns and leaves the last ones underneath. */
+.mtk[data-inspector] .mtk-board {
+  margin-inline-end: var(--mtk-inspector-room);
+}
+
+/* A wider list is centered far enough from the edge to stay where it is. */
+@container (max-width: 1340px) {
   .mtk[data-inspector] .mtk-scroll {
-    padding-inline-end: calc(var(--mtk-inspector-width) + 16px);
+    margin-inline-end: var(--mtk-inspector-room);
   }
 }
 
@@ -369,7 +377,7 @@
   height: 13px;
 }
 
-/* Floating task card */
+/* Task details card */
 
 .mtk-inspector {
   position: absolute;
@@ -547,6 +555,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .mtk .mtk-scroll,
+  .mtk .mtk-board {
+    transition: none;
+  }
+
   .mtk-inspector[data-presence="enter"] {
     animation: mtk-inspector-in 1ms;
   }
@@ -966,7 +979,7 @@
   gap: 12px;
   overflow: auto;
   padding: 18px 20px 24px;
-  transition: padding-inline-end 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: margin-inline-end 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mtk-board > .mtk-column {
@@ -980,10 +993,6 @@
 
 .mtk-column[data-status="awaiting"][data-presence] > * {
   min-width: 220px;
-}
-
-.mtk[data-inspector] .mtk-board {
-  padding-inline-end: calc(var(--mtk-inspector-width) + 34px);
 }
 
 .mtk-column {
@@ -1191,11 +1200,7 @@
 @container (max-width: 720px) {
   .mtk[data-inspector] .mtk-scroll,
   .mtk[data-inspector] .mtk-board {
-    padding-inline-end: 0;
-  }
-
-  .mtk[data-inspector] .mtk-board {
-    padding-inline-end: 20px;
+    margin-inline-end: 0;
   }
 
   .mtk-inspector {

@@ -1,7 +1,7 @@
 import type { AsideStatusResponse } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { asideErrorText } from "../components/aside/asideStore";
 import { Badge } from "../components/ui/badge";
@@ -11,14 +11,31 @@ import { AddonCardStatus } from "./AddonCardStatus";
 import { fetchAsideStatus, updateAsideSettings } from "./asideApi";
 import { useMatterApiConfig } from "./matterApi";
 
+const asideReady = (status: AsideStatusResponse) =>
+  status.cliAvailable && status.transcriptsAvailable;
+
 /**
  * Aside's card in Settings → Add-ons: whether the `aside` CLI and Aside's chat log can be reached
  * on this Mac, and whether chats Matter starts show in Aside's own chat list.
  */
-export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
+export function AsideAddonSettings({
+  canWrite,
+  listedReady,
+  onReadyChange,
+}: {
+  canWrite: boolean;
+  /** What the add-on's row says now; a different answer here asks for the row again. */
+  listedReady: boolean;
+  onReadyChange: () => void;
+}) {
   const gt = useGT();
   const config = useMatterApiConfig();
   const [status, setStatus] = useState<AsideStatusResponse | null>(null);
+  const applyStatus = (next: AsideStatusResponse) => {
+    setStatus(next);
+    if (asideReady(next) !== listedReady) onReadyChange();
+  };
+  const onLoaded = useEffectEvent(applyStatus);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,7 +45,7 @@ export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
     if (config === null) return;
     const controller = new AbortController();
     void fetchAsideStatus(config, { signal: controller.signal })
-      .then(setStatus)
+      .then(onLoaded)
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(asideErrorText(cause));
       });
@@ -44,7 +61,7 @@ export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
     );
     setChecking(false);
     if (result.ok) {
-      setStatus(result.value);
+      applyStatus(result.value);
       setError(null);
     } else {
       setError(result.error);
@@ -75,7 +92,7 @@ export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
     );
   }
 
-  const ready = status.cliAvailable && status.transcriptsAvailable;
+  const ready = asideReady(status);
 
   return (
     <div className="flex flex-col gap-4 text-sm" data-aside-settings="">

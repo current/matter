@@ -9,6 +9,8 @@ import type {
 import {
   APP_MATCH_STRONG,
   APP_MATCH_WEAK,
+  heardVoiceClipboard,
+  heardVoiceUrl,
   matchVoiceAppName,
   routeVoiceCommand,
 } from "./voiceCommandRules.ts";
@@ -1491,12 +1493,19 @@ export class VoiceRuntimeSession {
       return;
     }
     if (kind === "open_url") {
-      if (!/^https:\/\//.test(target)) {
+      const url = URL.canParse(target) ? new URL(target) : null;
+      if (url?.protocol !== "https:") {
         this.sayPhrase(generation, "I need a full web address for that.");
         return;
       }
+      // The model also reads chat text, so an address the user didn't name needs their yes.
+      if (!heardVoiceUrl(generation.text, url)) {
+        this.suggestion = { kind: "open_url", target: url.href };
+        this.sayPhrase(generation, `Open ${url.hostname}?`);
+        return;
+      }
       if (generation.spoken === "") this.sayPhrase(generation, "Opening it.");
-      await this.runAction(generation, { kind: "open_url", target });
+      await this.runAction(generation, { kind: "open_url", target: url.href });
       return;
     }
     if (kind === "set_volume") {
@@ -1513,6 +1522,10 @@ export class VoiceRuntimeSession {
       return;
     }
     if (kind === "clipboard_read") {
+      if (!heardVoiceClipboard(generation.text)) {
+        this.sayPhrase(generation, 'Say "read my clipboard" if you want that.');
+        return;
+      }
       const result = await this.runAction(generation, { kind: "clipboard_read" });
       this.sayPhrase(
         generation,

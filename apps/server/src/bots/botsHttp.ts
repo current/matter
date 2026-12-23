@@ -2,6 +2,7 @@ import {
   AddonReconnectRequest,
   AddonSetEnabledRequest,
   AddonUpdateConfigRequest,
+  ASIDE_ADDON_ID,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
@@ -9,6 +10,7 @@ import {
   BotEvent,
   BotRespondRequest,
   BotSendMessageRequest,
+  MATTER_PHONE_ADDON_ID,
   MAX_BOT_MESSAGES_PAGE,
   CLAUDE_CLOUD_ADDON_ID,
   type AddonEntry,
@@ -28,6 +30,7 @@ import { layerClaudeCloudRoutes } from "../cloud/claudeCloudHttp.ts";
 import { eventStreamResponse } from "../eventStreamResponse.ts";
 import * as AsideService from "../matter/aside/AsideService.ts";
 import { layerAsideRoutes } from "../matter/aside/asideHttp.ts";
+import * as PhoneCallService from "../matter/phone/PhoneCallService.ts";
 import * as AddonConfigService from "./AddonConfigService.ts";
 import * as BotsPlatformService from "./BotsPlatformService.ts";
 import {
@@ -49,6 +52,9 @@ const decodeSend = Schema.decodeUnknownEffect(BotSendMessageRequest);
 const decodeRespond = Schema.decodeUnknownEffect(BotRespondRequest);
 const decodeCancel = Schema.decodeUnknownEffect(BotCancelRequest);
 const encodeEvent = Schema.encodeEffect(Schema.fromJsonString(BotEvent));
+
+/** Every other add-on's config is written by its own settings route, which checks more. */
+const UNTYPED_CONFIG_ADDONS: ReadonlySet<string> = new Set(["grok-bot", "devin-bot"]);
 
 const BOTS_ERROR_STATUS: Record<BotsErrorCode, number> = {
   invalid_request: 400,
@@ -77,15 +83,19 @@ const addonErrorResponse = (error: AddonConfigService.AddonConfigError) =>
     ),
   );
 
-const layerBotsRoutes = Layer.unwrap(
+export const layerBotsRoutes = Layer.unwrap(
   Effect.gen(function* () {
     const addonConfig = yield* AddonConfigService.AddonConfigService;
     const platform = yield* BotsPlatformService.BotsPlatformService;
     const claudeCloud = yield* ClaudeCloudService.ClaudeCloudService;
+    const aside = yield* AsideService.AsideService;
+    const phone = yield* PhoneCallService.PhoneCallService;
 
     const statusFor = Effect.fn("botsHttp.statusFor")(function* (id: string, enabled: boolean) {
       if (!enabled) return { kind: "disabled" } satisfies AddonRuntimeStatus;
       if (id === CLAUDE_CLOUD_ADDON_ID) return yield* claudeCloud.addonStatus;
+      if (id === ASIDE_ADDON_ID) return yield* aside.addonStatus;
+      if (id === MATTER_PHONE_ADDON_ID) return yield* phone.addonStatus;
       const providerStatus = yield* platform.addonStatus(id);
       if (providerStatus) return providerStatus;
       const manifest = addonConfig.manifests.find((entry) => entry.id === id);
@@ -164,7 +174,7 @@ const layerBotsRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticate(AuthSettingsWriteScope);
         const body = yield* readJson(decodeUpdateConfig);
-        if (!body) return INVALID_REQUEST;
+        if (!body || !UNTYPED_CONFIG_ADDONS.has(body.id)) return INVALID_REQUEST;
         return yield* addonConfig.updateConfig(body.id, body.config).pipe(
           Effect.map((config) => json({ id: body.id, config })),
           Effect.catchTags({ AddonConfigError: addonErrorResponse }),
@@ -343,6 +353,7 @@ export const layerMatterAddonsAndBots = Layer.mergeAll(
     Layer.mergeAll(
       BotsPlatformService.layerWithConfig,
       AsideService.layer,
+      PhoneCallService.layerLive,
       ClaudeCloudSessionsApi.layerWithService,
       // Matter Bots place host cards (the learned card) as runless chat rows.
       IdAllocator.layer,

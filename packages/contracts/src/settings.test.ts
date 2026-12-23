@@ -42,8 +42,8 @@ describe("storage cleanup settings", () => {
   it("cleans up worktrees by default without a legacy cleanup mode", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
     expect(decodeServerSettings({}).storageCleanup).toEqual({
-      worktreeAfterDays: 14,
-      worktreeSettledAfterDays: 2,
+      worktreeAfterDays: null,
+      worktreeSettledAfterDays: null,
       worktreeOnMerge: true,
       worktreeOnDelete: true,
       worktreeUnchanged: false,

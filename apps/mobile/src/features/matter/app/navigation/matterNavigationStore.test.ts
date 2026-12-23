@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  labsNavigation,
   isHomeNavigation,
   MATTER_NAVIGATION_STORAGE_KEY,
   parseStoredMatterNavigation,
@@ -87,5 +88,15 @@ describe("isHomeNavigation", () => {
     expect(isHomeNavigation({ ...home, value: "sidebar", bot: true }, false, true)).toBe(false);
     expect(isHomeNavigation(home, true)).toBe(false);
     expect(isHomeNavigation({ ...home, value: "sidebar" }, true, true)).toBe(false);
+  });
+});
+
+describe("labsNavigation", () => {
+  it("names a stored Labs style, which outranks the sidebar or tab bar kept under it", () => {
+    const tabs = { value: "tabs", zen: false, bot: false } as const;
+    expect(labsNavigation(tabs)).toBeNull();
+    expect(labsNavigation({ ...tabs, value: "home" })).toBe("home");
+    expect(labsNavigation({ ...tabs, bot: true })).toBe("bar");
+    expect(labsNavigation({ ...tabs, value: "home", zen: true })).toBe("zen");
   });
 });

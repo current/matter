@@ -15,7 +15,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind, designTextRuns } from "@t3tools/shared/matterDesign/designCanvasText";
 import { describe, expect, it } from "@effect/vitest";
-import { inlineDesignStyles } from "./designCanvasInline.ts";
+import { inlineDesignStyles, sanitizeDeclarationValue } from "./designCanvasInline.ts";
 import { editDesignFrame, putDesignFrame } from "./designCanvasFrames.ts";
 import { importDesignLayers, reportSvgPart } from "./designCanvasLayers.ts";
 
@@ -174,6 +174,31 @@ describe("inlineDesignStyles cascade", () => {
     expect(dropped).toContainEqual(
       expect.stringMatching(/background-image in "\.external".*external resource/),
     );
+  });
+
+  it("reads a value as the browser does before checking it", () => {
+    for (const value of [
+      'url("https://x.example/p" /**/)',
+      'url(/**/"https://x.example/p")',
+      '\\75rl("https://x.example/p")',
+      "u\\72 l(https://x.example/p)",
+      '\\69mage-set("https://x.example/p" 1x)',
+      'src("https://x.example/p")',
+      'url("https:\\\n//x.example/p")',
+      "url(matter-asset:a/*), url(https://x.example/p) /**/)",
+      "url(matter-asset:a), \\55RL(https://x.example/p)",
+    ])
+      expect(sanitizeDeclarationValue("--bg", value), value).toHaveProperty("reason");
+    for (const value of [
+      "var(--w-1\\/2)",
+      "Foo\\ Bar, serif",
+      '"\\201C" counter(x) "/* text */"',
+      'url("matter-asset:a") center/cover',
+    ])
+      expect(sanitizeDeclarationValue("--bg", value)).toEqual({ value });
+    expect(sanitizeDeclarationValue("--bg", "calc(1px/**/+ 2px) /* gap */")).toEqual({
+      value: "calc(1px + 2px)  ",
+    });
   });
 
   it("keeps OpenType features, variation axes and text stroke from agent CSS", () => {

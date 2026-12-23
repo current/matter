@@ -65,6 +65,7 @@
 @import "./native-composer-extras.css";
 @import "./native-contrast.css";
 @import "./status-rows.css";
+@import "./dictation-glow.css";
 
 /* Settings → Appearance → Scroll edge (matterComposerAppearance.ts). Fade is upstream's mask; the
    others drop it. Shadow and Frost lay a sticky strip over the scroller's top edge whose net height
@@ -615,12 +616,16 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   display: none;
 }
 
-/* The sidebar slides in and out and the card follows its edge. These run whatever the panel
-   animation setting says; the resize drag still turns them off with inline styles. */
+/* The sidebar slides in and out and the card follows its edge unless Animate panels is off;
+   the resize drag still turns them off with inline styles. */
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   [data-slot="sidebar-wrapper"] {
     --matter-sidebar-duration: 260ms;
     --matter-sidebar-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  html[data-matter-panel-animations="off"] [data-slot="sidebar-wrapper"] {
+    --matter-sidebar-duration: 0ms;
   }
 
   [data-slot="sidebar"][data-side="left"] > [data-slot="sidebar-gap"] {

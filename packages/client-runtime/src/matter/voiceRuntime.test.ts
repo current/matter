@@ -5,6 +5,8 @@ import {
   canSendVoiceCommand,
   closeVoiceRuntime,
   effectiveVoiceWorkStatus,
+  voiceModeKeys,
+  voiceModeWorks,
   isHeadphoneVoiceRoute,
   isVoiceRuntimeTerminated,
   markVoiceWorkCancelling,
@@ -651,5 +653,25 @@ describe("voice runtime session", () => {
 
   it("End forgets the session", () => {
     expect(closeVoiceRuntime()).toBe(VOICE_RUNTIME_CLOSED);
+  });
+
+  it("offers Voice Mode only where it can hold a conversation", () => {
+    const works = (
+      info: Parameters<typeof voiceModeKeys>[0] | null,
+      nativeRuntime: boolean,
+      otherSpeechToText = false,
+    ) => voiceModeWorks({ keys: info && voiceModeKeys(info), nativeRuntime, otherSpeechToText });
+    const all = { deepgramAvailable: true, elevenlabsAvailable: true, llmAvailable: true };
+
+    expect(works(all, true)).toBe(true);
+    expect(works({ ...all, llmAvailable: false }, true, true)).toBe(false);
+    expect(works({ ...all, elevenlabsAvailable: false }, true)).toBe(false);
+    // A server from before `llmAvailable` keeps the button its users already had.
+    expect(works({ deepgramAvailable: true, elevenlabsAvailable: true }, true)).toBe(true);
+    // The browser session answers and speaks without the other two keys.
+    expect(works({ deepgramAvailable: true, llmAvailable: false }, false)).toBe(true);
+    expect(works({ llmAvailable: false }, false)).toBe(false);
+    expect(works({ llmAvailable: false }, false, true)).toBe(true);
+    expect(works(null, false, true)).toBe(false);
   });
 });

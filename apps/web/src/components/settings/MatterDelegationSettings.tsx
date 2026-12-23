@@ -1,3 +1,7 @@
+import {
+  isInMatterDelegationPool,
+  matterDelegationPoolPatch,
+} from "@t3tools/client-runtime/matter/delegation-settings";
 import { DEFAULT_SERVER_SETTINGS, MAX_MATTER_DELEGATION_PER_ACCOUNT } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -71,10 +75,12 @@ export function MatterDelegationSettings({
           <>
             <MatterSwitchableAccounts
               entries={entries}
-              excludedInstanceIds={settings.mattrDelegationExcludedInstanceIds}
+              isTicked={(entry) => isInMatterDelegationPool(settings, entry.snapshot)}
               disabled={disabled}
               legend={gt`Delegation pool`}
-              onChange={(ids) => updateSettings({ mattrDelegationExcludedInstanceIds: ids })}
+              onToggle={(entry, ticked) =>
+                updateSettings(matterDelegationPoolPatch(settings, entry.snapshot, ticked))
+              }
             />
             {/* -mt-2 cancels the pool's bottom margin so the two rails read as one. */}
             <div className="-mt-2 mb-2 border-l-2 border-border/60 ps-3 pt-1">
@@ -192,7 +198,7 @@ export function MatterDecisionInboxSetting({ disabled }: { disabled: boolean }) 
           serverScoped
           settingKeys={["decisionInboxProseExtractionEnabled"]}
           mixed={proseMixed}
-          title={gt`Find questions in completed replies`}
+          {...searchableSetting("matter-decision-inbox-prose")}
           description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
           control={
             <Switch

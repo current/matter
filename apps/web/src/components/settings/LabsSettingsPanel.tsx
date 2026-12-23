@@ -1,3 +1,4 @@
+import { MatterHeldBackAddonsLabRow, MatterOrchestrateLabRow } from "./MatterLabsSettings.matter";
 import { MatterSharedMcpSettings } from "./MatterSharedMcpSettings";
 import {
   backgroundCompactionDescription,
@@ -124,6 +125,8 @@ function LabsSettings() {
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
+        <MatterOrchestrateLabRow />
+        <MatterHeldBackAddonsLabRow />
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />

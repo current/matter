@@ -7,6 +7,7 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
+import { deletedLinksLines } from "./linkedChatsWarning.matter";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {
   type AtomCommandResult,
@@ -413,11 +414,13 @@ export function useThreadActionMenu(input: {
         }
         case "delete": {
           if (confirmThreadDelete) {
+            const links = await deletedLinksLines(threadRef, m);
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(
                 [
                   m(msg`Delete thread "${{ title: thread.title }}"?`),
                   m(msg("This permanently clears conversation history for this thread.")),
+                  ...links,
                 ].join("\n"),
                 { variant: "destructive" },
               ),

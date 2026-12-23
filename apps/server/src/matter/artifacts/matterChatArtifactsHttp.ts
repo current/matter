@@ -2,6 +2,7 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MATTER_LINKED_CHATS_PATH,
   MatterChatArtifactCreateRequest,
   MatterChatArtifactUpdateRequest,
   MatterChatArtifactShareRequest,
@@ -155,6 +156,8 @@ export const layer = Layer.unwrap(
               AuthOrchestrationReadScope,
               AuthAccessWriteScope,
             );
+          else if (method === "GET" && (yield* readQuery).get("trash") !== "true")
+            yield* authenticate(AuthOrchestrationReadScope);
           else yield* authenticate(AuthOrchestrationOperateScope, AuthOrchestrationReadScope);
           const { threadId, artifactId } = yield* HttpRouter.params;
           if (!isThreadId(threadId)) return INVALID_REQUEST;
@@ -187,6 +190,19 @@ export const layer = Layer.unwrap(
           const slug = decodeSlug((yield* HttpRouter.params).slug);
           return Option.isSome(slug) ? yield* serve(slug.value, true) : unavailable;
         }),
+      ),
+      HttpRouter.add(
+        "GET",
+        MATTER_LINKED_CHATS_PATH,
+        Effect.gen(function* () {
+          yield* authenticate(AuthOrchestrationReadScope);
+          return json({ threadIds: yield* shares.linkedChats() });
+        }).pipe(
+          Effect.catchTags({
+            MatterBotError: () => Effect.succeed(json({ error: "storage" }, 500)),
+          }),
+          catchAuthErrors,
+        ),
       ),
       route("GET", base, (t) =>
         Effect.gen(function* () {

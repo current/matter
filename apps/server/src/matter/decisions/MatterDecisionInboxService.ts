@@ -33,7 +33,7 @@ import { card, structuredDecisions } from "./structuredDecisions.ts";
 
 const version = 1;
 const encode = Schema.encodeEffect(Schema.fromJsonString(MatterDecision));
-const decode = Schema.decodeUnknownSync(Schema.fromJsonString(MatterDecision));
+const decode = Schema.decodeUnknownOption(Schema.fromJsonString(MatterDecision));
 const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
 interface State {
   id: string;
@@ -155,7 +155,11 @@ export const makeDecisionInbox = Effect.gen(function* () {
           result: string;
         }>`SELECT result FROM matter_decision_extractions WHERE version=${version} AND result IS NOT NULL`
       : [];
-    const prose = cached.map((row) => decode(row.result));
+    const prose = cached.flatMap((row) => Option.toArray(decode(row.result)));
+    if (prose.length < cached.length)
+      yield* Effect.logWarning("Skipped saved decisions this version can't read", {
+        count: cached.length - prose.length,
+      });
     const sources = yield* currentSources(
       sql,
       prose.flatMap((item) =>

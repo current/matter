@@ -20,6 +20,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { designTextBlockKind } from "@t3tools/shared/matterDesign/designCanvasText";
 import { withDesignTokenStyle } from "@t3tools/shared/matterDesign/designCanvasTokens";
+import { plainDesignCssValue } from "@t3tools/shared/matterDesign/designCssValue";
 import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import {
   DESIGN_BREAKPOINT_TARGET_ATTRIBUTE,
@@ -154,8 +155,11 @@ const CUSTOM_PREFIX = "--sc-";
 let probe: HTMLElement | null = null;
 const NO_KEYFRAMES: ReadonlyMap<string, string> = new Map();
 
-function rewriteValue(value: string, context: DesignRenderContext): string | null {
-  if (BLOCKED_FUNCTION.test(value)) return null;
+function rewriteValue(written: string, context: DesignRenderContext): string | null {
+  const value = plainDesignCssValue(written);
+  if (value === null || BLOCKED_FUNCTION.test(value)) return null;
+  // Every url( must be one the pattern below reads whole.
+  if (/url\(/i.test(value.replace(URL_PATTERN, ""))) return null;
   let blocked = false;
   const withUrls = value.replace(URL_PATTERN, (_, _quote: string, raw: string) => {
     const target = raw.trim();
@@ -176,7 +180,7 @@ function rewriteValue(value: string, context: DesignRenderContext): string | nul
       .replace(/(-?\d*\.?\d+)vmin\b/g, "$1cqmin")
       .replace(/(-?\d*\.?\d+)vmax\b/g, "$1cqmax")
       // Design variables never see (or override) Matter's own custom properties.
-      .replace(/var\(\s*--/g, `var(${CUSTOM_PREFIX}`)
+      .replace(/(var|inherit|style)\(\s*--/gi, `$1(${CUSTOM_PREFIX}`)
   );
 }
 

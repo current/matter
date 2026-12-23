@@ -55,6 +55,7 @@ describe("matter/rebrand", () => {
 
   it("rebrands product and project file names without breaking ids or GitHub App name", () => {
     expect(rebrandCopy("Open T3 Code and T3 Connect")).toBe("Open Matter and Matter Connect");
+    expect(rebrandCopy("T3 CONNECT")).toBe("MATTER CONNECT");
     expect(rebrandCopy("Install T3 Code for GitHub")).toBe("Install T3 Code for GitHub");
     expect(rebrandCopy("Link T3 Chat Pro")).toBe("Link Matter Chat Pro");
     expect(rebrandCopy("Open T3 Account to sign in to your T3 account")).toBe(
@@ -196,6 +197,13 @@ describe("matter/rebrand", () => {
       "/repo/apps/web/src/components/settings/settingsSearch.ts",
     );
     expect(settingsNav).toContain('"/settings/archived": msg("Hidden")');
+    expect(
+      rebrandSource(
+        `title: m(msg("Archive")),`,
+        "/repo/apps/mobile-nitro/src/features/settings/SettingsScreen.tsx",
+      ),
+    ).toBe(`title: m(msg("Hidden")),`);
+    expect(rebrandTerminologyText("Loading archive...")).toBe("Loading hidden threads...");
 
     const archivedPanel = rebrandSource(
       `<T>\n  Archived <RelativeTime timestamp={thread.archivedAt ?? thread.createdAt} />\n  {" · Created "}\n  <RelativeTime timestamp={thread.createdAt} />\n</T>`,

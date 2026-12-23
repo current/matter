@@ -86,7 +86,6 @@ export const layer = Layer.unwrap(
         method,
         suffix.startsWith("/rooms") ? `${roomsBase}${suffix.slice(6)}` : `${base}${suffix}`,
         Effect.gen(function* () {
-          if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* suffix === "/rooms/:id/replies" ||
           suffix === "/:id/topic-models" ||
           suffix.startsWith("/host/model-default") ||
@@ -103,6 +102,7 @@ export const layer = Layer.unwrap(
                   ? AuthOrchestrationReadScope
                   : AuthOrchestrationOperateScope,
               );
+          if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const { id } = yield* HttpRouter.params;
           return yield* handler(id ?? "", {
             viewer: session.sessionId,

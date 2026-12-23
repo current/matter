@@ -11,6 +11,7 @@ import { useGT } from "gt-react";
 import { CheckIcon, PlusIcon } from "lucide-react";
 import {
   Fragment,
+  useLayoutEffect,
   useRef,
   useState,
   type DragEvent,
@@ -25,6 +26,7 @@ import {
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../lib/matterPresence";
+import { observeResize } from "../../lib/observeResize";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { useProjects, useQuietThreadShells } from "../../state/entities";
 import { ComputerUnavailable } from "../matter/ComputerUnavailable";
@@ -762,6 +764,21 @@ function TaskBoardColumns({
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [addingTo, setAddingTo] = useState<MatterTaskStatus | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the board narrows as task details open beside it, so each resize keeps the selected card's column in the scroller's view
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board || selectedId === null) return;
+    return observeResize([board], () => {
+      const column = board
+        .querySelector(`[data-task-id="${CSS.escape(selectedId)}"]`)
+        ?.closest(".mtk-column");
+      if (!column) return;
+      const hidden = column.getBoundingClientRect().right - board.getBoundingClientRect().right;
+      if (hidden > 0) board.scrollLeft += hidden;
+    });
+  }, [selectedId]);
 
   const move = (taskId: string, status: MatterTaskStatus, beforeId: string | null) => {
     const planned = planTaskMove(tasks, taskId, status, beforeId);
@@ -817,7 +834,7 @@ function TaskBoardColumns({
   };
 
   return (
-    <div className="mtk-board" aria-label={gt`Task board`}>
+    <div className="mtk-board" ref={boardRef} aria-label={gt`Task board`}>
       {MATTER_TASK_STATUSES.map((status) => {
         const column = columns[status];
         const isTarget = dragId !== null && dropTarget?.status === status;

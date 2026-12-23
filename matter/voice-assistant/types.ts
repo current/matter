@@ -336,6 +336,8 @@ export interface VoiceAvailableTtsInfo {
   readonly deepgramAvailable: boolean;
   readonly openaiAvailable: boolean;
   readonly macosAvailable: boolean;
+  /** An OpenRouter, Together or Groq key for Voice Mode's replies; absent from older servers. */
+  readonly llmAvailable?: boolean;
   readonly defaultProvider: Exclude<VoiceTtsProvider, "auto" | "off">;
   readonly elevenlabsModels: ReadonlyArray<string>;
   readonly elevenlabsVoices: ReadonlyArray<string>;

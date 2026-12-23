@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isDefaultThreadDetailsVisibility,
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
@@ -36,6 +37,19 @@ describe("thread details items", () => {
     expect(visibility.branch).toBe(true);
     expect(visibility.changes).toBe(true);
     expect(visibility.repositories).toBe(row.repositories);
+  });
+
+  it("shows Git actions by default on new installs only, and counts that as the default", () => {
+    const older = { threadDetailsItems: {}, threadDetailsUsageEnabled: false };
+    const fresh = { ...older, matterNewInstallDefaults: true };
+    expect(resolveThreadDetailsVisibility(older).gitActions).toBe(false);
+    expect(resolveThreadDetailsVisibility(fresh).gitActions).toBe(true);
+    expect(isDefaultThreadDetailsVisibility(older)).toBe(true);
+    expect(isDefaultThreadDetailsVisibility(fresh)).toBe(true);
+    const gitActions = THREAD_DETAILS_ITEMS.find((item) => item.id === "gitActions")!;
+    const hidden = { ...fresh, threadDetailsItems: setThreadDetailsItem(fresh, gitActions, false) };
+    expect(resolveThreadDetailsVisibility(hidden).gitActions).toBe(false);
+    expect(isDefaultThreadDetailsVisibility(hidden)).toBe(false);
   });
 
   it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(

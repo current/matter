@@ -191,6 +191,21 @@ export function ThreadsScreen() {
       </MSection>
       {!settings.projectSelected ? (
         <MSection
+          header={gt`Quick Answers`}
+          footer={settings.managedSubtitle(
+            "claudeSideAnswersEnabled",
+            gt`Get a quick answer when you ask something while Claude is busy. Uses a little extra of your Claude plan.`,
+          )}
+        >
+          <MServerSwitchRow
+            settings={settings}
+            settingKey="claudeSideAnswersEnabled"
+            title={gt`Answer While Claude Works`}
+          />
+        </MSection>
+      ) : null}
+      {!settings.projectSelected ? (
+        <MSection
           header={gt`Background compaction`}
           footer={settings.managedSubtitle(
             "backgroundCompactionEnabled",
@@ -327,7 +342,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
           footer={gt`Applies the values above to every machine in scope.`}
         >
           <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
-            {gt`Auto-archive settings differ on ${{ machines: mismatches.map((mismatch) => mismatch.label).join(", ") }}.`}
+            {gt`Auto-settle settings differ on ${{ machines: mismatches.map((mismatch) => mismatch.label).join(", ") }}.`}
           </MNoteRow>
           <MRow
             title={gt`Apply Auto-Settle Settings`}

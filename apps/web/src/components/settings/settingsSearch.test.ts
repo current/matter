@@ -217,4 +217,31 @@ describe("searchSettings", () => {
       expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
     }
   });
+
+  it("finds Matter Voice Assistant, Gmail, side answers, and panel animation rows", () => {
+    for (const [query, expectedId] of [
+      ["elevenlabs api key", "matter-voice-elevenlabs-key"],
+      ["deepgram api key", "matter-voice-deepgram-key"],
+      ["voice speed", "matter-voice-elevenlabs-speed"],
+      ["gmail", "matter-addons"],
+      ["artifact custom domain", "matter-artifact-custom-domain"],
+      ["animate panels", "matter-panel-animations"],
+      ["while claude works", "matter-claude-side-answers"],
+      ["completed replies", "matter-decision-inbox-prose"],
+    ] as const) {
+      expect(
+        searchSettings(query).some((item) => item.id === expectedId),
+        `${query} -> ${expectedId}`,
+      ).toBe(true);
+    }
+    for (const desktopId of [
+      "matter-island-enabled",
+      "matter-island-shortcut",
+      "matter-island-notifications",
+      "matter-global-voice-shortcut",
+      "matter-global-voice-target",
+    ] as const) {
+      expect(getSettingsSearchTargetScope(desktopId)).not.toBeNull();
+    }
+  });
 });

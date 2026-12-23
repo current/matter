@@ -33,6 +33,8 @@ export interface GitActionMenuItem {
   icon: GitActionIconName;
   kind: "open_dialog";
   dialogAction?: GitDialogAction;
+  /** Runs at once in place of the dialog action: Matter's Commit and push. */
+  action?: GitStackedAction;
 }
 
 export interface GitQuickAction {

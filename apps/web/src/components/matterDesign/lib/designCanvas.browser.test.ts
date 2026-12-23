@@ -55,6 +55,26 @@ it("keeps owned assets, maps viewport units to the frame and renames design vari
   expect(result["font-family"]).toBe('"MatterCanvas Inter", sans-serif');
 });
 
+it("reads a value as the browser does before letting it into the host document", () => {
+  const result = styles(
+    [
+      '--a:url("https://x.example/p" /**/)',
+      '--b:\\75rl("https://x.example/p")',
+      '--c:\\69mage-set("https://x.example/p" 1x)',
+      "--d:url(matter-asset:logo/*), url(https://x.example/p) /**/)",
+      "color:VAR(/**/--foreground)",
+      "background-color:v\\61r(\\2d-foreground)",
+      "--e:var(--w-1\\/2)",
+      '--f:"\\201C" /* quote */',
+    ].join(";"),
+  );
+  for (const name of ["a", "b", "c", "d"]) expect(result[`--sc-${name}`]).toBeUndefined();
+  expect(result.color).toMatch(/--sc-foreground\)$/);
+  expect(result["background-color"]).toBe("var(--sc-foreground)");
+  expect(result["--sc-e"]).toBe("var(--sc-w-1\\/2)");
+  expect(result["--sc-f"]).toContain('"\\201C"');
+});
+
 it("isolates identical authored family names backed by different works' font bytes", () => {
   const first = {
     id: "hero",

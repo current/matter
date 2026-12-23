@@ -63,6 +63,13 @@ export function Row({ archivedAt }: { archivedAt: string }) {
     expect(compiled).not.toMatch(/Settl|T3 Code/);
   });
 
+  it("names the settings page of hidden threads Hidden, not the verb", () => {
+    const source = `${header}export const a = msg\`Archive\`;\n`;
+    expect(compile(source, true, "src/features/settings/SettingsRouteScreen.tsx")).toBe(
+      compile(source.replace("Archive", "Hidden"), false),
+    );
+  });
+
   it("keeps Archive for bot rooms, which restore, unlike a hidden thread", () => {
     const source = `${header}export const a = msg\`Archive Room\`;\nexport const b = msg\`Archived Rooms\`;\n`;
     for (const file of [

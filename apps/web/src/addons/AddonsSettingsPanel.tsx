@@ -2,6 +2,7 @@ import type { AddonCategory, AddonEntry } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, msg, useGT, useMessages } from "gt-react";
 
+import { useClientSettings } from "../hooks/useSettings";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
 import {
@@ -9,6 +10,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
+import { offeredAddonEntries } from "./addonStore";
 import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
 import { AsideAddonSettings } from "./AsideAddonSettings";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
@@ -41,13 +43,13 @@ export function AddonsSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
   const registry = useAddonRegistry();
+  const showHeldBack = useClientSettings((settings) => settings.matterHeldBackAddonsShown);
+  const offered = offeredAddonEntries(registry, showHeldBack);
   const groups = Object.entries(GROUP_TITLES)
     .map(([id, title]) => ({
       id,
       title,
-      entries: registry.entries.filter(
-        (entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id,
-      ),
+      entries: offered.filter((entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id),
     }))
     .filter((group) => group.entries.length > 0);
   return (
@@ -74,6 +76,7 @@ export function AddonsSettingsPanel() {
               canWrite={registry.canWrite}
               onToggle={(enabled) => void registry.setEnabled(entry.manifest.id, enabled)}
               onReconnect={() => registry.reconnect(entry.manifest.id)}
+              onStatusChange={() => void registry.reload()}
             />
           ))}
         </SettingsSection>
@@ -99,12 +102,14 @@ function AddonRow({
   canWrite,
   onToggle,
   onReconnect,
+  onStatusChange,
 }: {
   entry: AddonEntry;
   pending: boolean;
   canWrite: boolean;
   onToggle: (enabled: boolean) => void;
   onReconnect: () => Promise<void>;
+  onStatusChange: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -131,7 +136,11 @@ function AddonRow({
   ) : manifest.id === "claude-cloud" ? (
     <ClaudeCloudAddonSettings canWrite={canWrite} />
   ) : manifest.id === "aside" ? (
-    <AsideAddonSettings canWrite={canWrite} />
+    <AsideAddonSettings
+      canWrite={canWrite}
+      listedReady={state.status.kind === "connected"}
+      onReadyChange={onStatusChange}
+    />
   ) : manifest.id === "matter-bots" ? (
     <div className="flex flex-col gap-3">
       <BotHostAddonSetting />
@@ -140,7 +149,11 @@ function AddonRow({
   ) : manifest.id === "matter-email" ? (
     <BotEmailAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-phone" ? (
-    <PhoneAddonSettings canWrite={canWrite} />
+    <PhoneAddonSettings
+      canWrite={canWrite}
+      listedReady={state.status.kind === "connected"}
+      onReadyChange={onStatusChange}
+    />
   ) : manifest.id === "matter-slack" ? (
     <BotSlackAddonSettings canWrite={canWrite} />
   ) : null;
@@ -158,9 +171,9 @@ function AddonRow({
             <presentation.Icon className="size-4 text-muted-foreground" />
           </span>
           {title}
-          {manifest.experimental ? (
+          {presentation.tag || manifest.experimental ? (
             <span data-addon-tag="" className="text-xs text-muted-foreground">
-              <T>Experimental</T>
+              {presentation.tag ? m(presentation.tag) : <T>Experimental</T>}
             </span>
           ) : null}
         </span>

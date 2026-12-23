@@ -1,13 +1,13 @@
 import type { AddonEntry, AddonListResponse } from "@t3tools/contracts";
-import { MATTER_ADDON_MANIFESTS } from "@t3tools/contracts";
+import { MATTER_ADDON_MANIFESTS, MATTER_HELD_BACK_ADDON_IDS } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   enabledBotProviderAddonIds,
   getAddonStoreState,
-  hasLegacyVoiceAssistantPreference,
   isAddonEnabled,
   loadAddons,
+  offeredAddonEntries,
   resetAddonStoreForTests,
   setAddonEnabled,
 } from "./addonStore";
@@ -72,20 +72,20 @@ describe("addonStore", () => {
     expect(enabledBotProviderAddonIds()).toEqual([]);
   });
 
-  it("detects saved Island voice settings as a legacy voice assistant preference", () => {
-    expect(hasLegacyVoiceAssistantPreference()).toBe(false);
-    storage.setItem("mattr:island:settings:v1", JSON.stringify({ enabled: true }));
-    expect(hasLegacyVoiceAssistantPreference()).toBe(false);
-    storage.setItem(
-      "mattr:island:settings:v1",
-      JSON.stringify({ voiceAssistant: { ttsProvider: "openai" } }),
+  it("offers a held-back add-on only to someone who uses it, or through Labs", () => {
+    const ids = (enabled: Record<string, boolean>, source: "local" | "server", labs = false) =>
+      offeredAddonEntries({ entries: serverEntries(enabled), source }, labs).map(
+        (entry) => entry.manifest.id,
+      );
+    const open = MATTER_ADDON_MANIFESTS.map((manifest) => manifest.id).filter(
+      (id) => !MATTER_HELD_BACK_ADDON_IDS.includes(id),
     );
-    expect(hasLegacyVoiceAssistantPreference()).toBe(true);
-    resetAddonStoreForTests();
-    const voice = getAddonStoreState().entries.find(
-      (entry) => entry.manifest.id === "voice-assistant",
-    );
-    expect(voice?.state).toMatchObject({ enabled: true, enablementSource: "migrated" });
+    expect(ids({}, "server")).toEqual(open);
+    expect(ids({ aside: true }, "local")).toContain("aside");
+    // Turned off by hand: it can be turned back on, once the server has said so.
+    expect(ids({ aside: false }, "server")).toContain("aside");
+    expect(ids({ aside: false }, "local")).toEqual(open);
+    expect(ids({}, "server", true)).toHaveLength(MATTER_ADDON_MANIFESTS.length);
   });
 
   it("applies the server's registry, caches it and lists enabled Bots providers", async () => {
@@ -104,33 +104,14 @@ describe("addonStore", () => {
     expect(getAddonStoreState().source).toBe("local");
   });
 
-  it("migrates a legacy voice assistant preference once, as a migration", async () => {
+  it("never turns Voice Assistant on because voice settings were saved", async () => {
     storage.setItem(
       "mattr:island:settings:v1",
       JSON.stringify({ voiceAssistant: { ttsProvider: "openai" } }),
     );
-    fetchMock
-      .mockResolvedValueOnce(json({ addons: serverEntries({}) }))
-      .mockResolvedValueOnce(
-        json({ addons: serverEntries({ "voice-assistant": true }, "migrated" as "user") }),
-      );
-    await loadAddons(config);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [, init] = fetchMock.mock.calls[1]!;
-    expect(JSON.parse(String(init?.body))).toEqual({
-      id: "voice-assistant",
-      enabled: true,
-      source: "migrated",
-    });
-    expect(isAddonEnabled("voice-assistant")).toBe(true);
-  });
-
-  it("does not migrate over a choice the server already recorded", async () => {
-    storage.setItem(
-      "mattr:island:settings:v1",
-      JSON.stringify({ voiceAssistant: { ttsProvider: "openai" } }),
-    );
-    fetchMock.mockResolvedValueOnce(json({ addons: serverEntries({ "voice-assistant": false }) }));
+    resetAddonStoreForTests();
+    expect(isAddonEnabled("voice-assistant")).toBe(false);
+    fetchMock.mockResolvedValueOnce(json({ addons: serverEntries({}) }));
     await loadAddons(config);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(isAddonEnabled("voice-assistant")).toBe(false);

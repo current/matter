@@ -90,15 +90,9 @@ export function RoomRow(props: {
       accessibilityRole="button"
       accessibilityLabel={label}
       // VoiceOver's double tap opens the room, as a touch on the row does.
-      accessibilityActions={[
-        { name: "activate" },
-        ...menu.map((item) => ({ name: item.id, label: item.title })),
-      ]}
-      onAccessibilityAction={(event) =>
-        event.nativeEvent.actionName === "activate"
-          ? props.onAction(target, "open")
-          : act(event.nativeEvent.actionName)
-      }
+      onAccessibilityTap={() => props.onAction(target, "open")}
+      accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
+      onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={menu}
       title={room.title}
       themeVariant={dark ? "dark" : "light"}

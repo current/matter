@@ -55,7 +55,10 @@ export function resolveMatterRibbonDensity(availableWidth: number): MatterRibbon
   return "minimal";
 }
 
-export function matterRibbonOverflows(density: MatterRibbonDensity, item: "pr" | "diff"): boolean {
+export function matterRibbonOverflows(
+  density: MatterRibbonDensity,
+  item: "pr" | "diff" | "git",
+): boolean {
   if (density === "full") return false;
   if (density === "condensed") return item === "pr";
   return true;

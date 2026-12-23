@@ -2014,15 +2014,22 @@ export const layer: Layer.Layer<
         session,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
-      // Commands reach the provider bare; native-goal providers run Goal through `/goal` instead.
+      // Commands reach the provider bare. A Goal prompt with files can't go out as `/goal`, so it
+      // gets Matter's block even on a provider that runs goals itself, until that goal exists.
       const commandText = goalCommand || isProviderCommand(providerMessage);
+      const nativeGoal = providerThread.goal;
+      const nativeGoalRuns =
+        goalDriver &&
+        (goalCommand ||
+          (nativeGoal != null &&
+            !(nativeGoal.status === "complete" && providerMessage.attachments.length > 0)));
       const modeText =
         commandText || promptText.trimStart().startsWith("/")
           ? promptText
           : withMatterGoalModeInstructions(
               promptText,
               resolvedRuntimePolicy.interactionMode,
-              goalDriver,
+              nativeGoalRuns,
             );
       const userText =
         run.outputSchema === undefined || commandText

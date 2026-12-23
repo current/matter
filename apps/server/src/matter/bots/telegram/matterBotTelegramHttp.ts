@@ -15,7 +15,6 @@ export const layer = Layer.unwrap(
       "POST",
       "/api/mattr/bot-telegram/webhook/:id",
       Effect.gen(function* () {
-        if (!(yield* telegram.enabled)) return json({ error: "disabled" }, 404);
         // Telegram proves this call with the per-installation secret token configured on setWebhook.
         const request = yield* HttpServerRequest.HttpServerRequest;
         const params = yield* HttpRouter.params;
@@ -25,6 +24,7 @@ export const layer = Layer.unwrap(
           : ({ _tag: "Success", success: false } as const);
         if (authentication._tag === "Failure") return json({ error: "processing_failed" }, 500);
         if (!authentication.success) return json({ error: "unauthorized" }, 401);
+        if (!(yield* telegram.enabled)) return json({ error: "disabled" }, 404);
         const update = yield* request.json.pipe(Effect.option);
         if (update._tag === "None" || typeof update.value !== "object") return INVALID_REQUEST;
         const received = yield* Effect.result(

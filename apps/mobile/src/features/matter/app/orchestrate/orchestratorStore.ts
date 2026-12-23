@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  parseScopedThreadKey,
+  scopedThreadKey,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import {
   matterAskCounts,
   matterOrchestratorSummaries,
@@ -42,6 +46,16 @@ export const matterOrchestratorSummariesAtom = Atom.make(EMPTY).pipe(
   Atom.keepAlive,
   Atom.withLabel("matter:orchestrator-summaries"),
 );
+
+/** Whether any chat on the machine orchestrates now. */
+export function useMachineOrchestrates(environmentId: EnvironmentId | null): boolean {
+  const summaries = useAtomValue(matterOrchestratorSummariesAtom);
+  if (environmentId === null) return false;
+  for (const key of summaries.keys()) {
+    if (parseScopedThreadKey(key)?.environmentId === environmentId) return true;
+  }
+  return false;
+}
 
 interface Ledger {
   readonly ref: ScopedThreadRef;

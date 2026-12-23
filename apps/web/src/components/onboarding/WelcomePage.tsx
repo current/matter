@@ -114,6 +114,7 @@ import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { MatterClaudeCloudWelcome } from "./MatterClaudeCloudWelcome";
 import { MatterDelegationWelcome } from "./MatterDelegationWelcome";
+import { MatterIslandWelcome } from "./MatterIslandWelcome";
 import {
   AgentRowLayout,
   ReadyMark,
@@ -228,7 +229,7 @@ export function WelcomePage({
     }
 
     holdPageRef.current = true;
-    const completion = completeOnboarding()
+    const completion = completeOnboarding({ firstRun: true })
       .then(async () => {
         if (completionErrorToastIdRef.current !== null) {
           toastManager.close(completionErrorToastIdRef.current);
@@ -339,6 +340,7 @@ export function WelcomePage({
             />
             <MatterDelegationWelcome environmentId={environmentId} />
             <MatterClaudeCloudWelcome environmentId={environmentId} />
+            <MatterIslandWelcome />
             {projectsOpen ? (
               <div id={`projects:${environmentId}`}>
                 {scanRequested ? (

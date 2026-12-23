@@ -286,19 +286,20 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (!(yield* addons.isEnabled("matter-bots"))) return json({ error: "disabled" }, 404);
           const params = yield* HttpRouter.params;
           const server = Option.getOrNull(decodeServer(params.server ?? ""));
-          if (server === null) return INVALID_REQUEST;
           if (method === "GET") yield* authenticate(AuthOrchestrationReadScope);
           else {
-            const preset = path === presetPath || !!parseBotPresetServer(server);
+            const preset =
+              path === presetPath || (server !== null && !!parseBotPresetServer(server));
             yield* authenticate(
               AuthOrchestrationOperateScope,
               AuthSettingsWriteScope,
               ...(preset ? [AuthProvidersManageScope] : []),
             );
           }
+          if (!(yield* addons.isEnabled("matter-bots"))) return json({ error: "disabled" }, 404);
+          if (server === null) return INVALID_REQUEST;
           return yield* store.get(params.id ?? "").pipe(
             Effect.flatMap((bot) => handler(bot, server)),
             Effect.catchTags({

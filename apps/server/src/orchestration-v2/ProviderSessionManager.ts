@@ -698,6 +698,13 @@ export const layerWithOptions = (
             Effect.map((settings) => settings.backgroundCompactionEnabled),
             Effect.orElseSucceed(() => false),
           );
+      // Read live on every follow-up so toggling takes effect without restarting Claude.
+      const claudeSideAnswersEnabled = Option.isNone(serverSettings)
+        ? Effect.succeed(true)
+        : serverSettings.value.getSettings.pipe(
+            Effect.map((settings) => settings.claudeSideAnswersEnabled),
+            Effect.orElseSucceed(() => false),
+          );
       // Read per turn, so the feedback instruction follows the setting without a restart.
       const agentFeedbackMode = deliverableAgentFeedbackMode(
         Option.isNone(serverSettings)
@@ -4477,6 +4484,7 @@ export const layerWithOptions = (
               runtimePolicy: sessionRuntimePolicy,
               promptSuggestions: promptSuggestionsEnabled,
               backgroundCompaction: backgroundCompactionEnabled,
+              claudeSideAnswers: claudeSideAnswersEnabled,
               ...(input.resumeFromSession === undefined
                 ? {}
                 : { resumeFromSession: input.resumeFromSession }),
