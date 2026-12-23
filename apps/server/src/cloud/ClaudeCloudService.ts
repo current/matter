@@ -33,6 +33,7 @@ import {
 } from "@t3tools/contracts";
 import { setAddonRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -385,24 +386,47 @@ export const make = Effect.gen(function* () {
 
   const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 
+  const preserveCorruptSessionsFile = Effect.fn("ClaudeCloudService.preserveCorruptSessionsFile")(
+    function* (cause: unknown) {
+      const stamp = (yield* nowIso).replaceAll(":", "-");
+      const backupPath = `${sessionsPath}.corrupt-${stamp}`;
+      yield* fileSystem
+        .rename(sessionsPath, backupPath)
+        .pipe(
+          Effect.mapError(
+            (error) =>
+              new ClaudeCloudError({
+                code: "cli_failed",
+                message: `Could not quarantine ${CLAUDE_CLOUD_SESSIONS_FILENAME}: ${error.message}`,
+              }),
+          ),
+        );
+      yield* Effect.logWarning(
+        `${CLAUDE_CLOUD_SESSIONS_FILENAME} is unreadable; moved it to ${backupPath}.`,
+        cause,
+      );
+    },
+  );
+
   const loadSessions = Effect.gen(function* () {
     const cached = yield* Ref.get(sessionsCache);
     if (cached) return cached;
-    const raw = yield* fileSystem
-      .readFileString(sessionsPath)
-      .pipe(Effect.orElseSucceed(() => null));
+    const raw = yield* fileSystem.readFileString(sessionsPath).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
+      Effect.mapError(
+        (error) =>
+          new ClaudeCloudError({
+            code: "cli_failed",
+            message: `Could not read ${CLAUDE_CLOUD_SESSIONS_FILENAME}: ${error.message}`,
+          }),
+      ),
+    );
     const sessions =
       raw === null
         ? []
         : yield* decodeStoredSessions(raw).pipe(
             Effect.map((file) => file.sessions),
-            Effect.tapError((error) =>
-              Effect.logWarning(
-                `${CLAUDE_CLOUD_SESSIONS_FILENAME} is unreadable; starting empty.`,
-                error,
-              ),
-            ),
-            Effect.orElseSucceed(() => []),
+            Effect.catch((error) => preserveCorruptSessionsFile(error).pipe(Effect.as([]))),
           );
     yield* Ref.set(sessionsCache, sessions);
     return sessions;
@@ -420,10 +444,9 @@ export const make = Effect.gen(function* () {
         (error) => new ClaudeCloudError({ code: "cli_failed", message: String(error) }),
       ),
     );
-    yield* fileSystem
-      .makeDirectory(serverConfig.stateDir, { recursive: true })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem.writeFileString(sessionsPath, `${encoded}\n`, { mode: 0o600 }).pipe(
+    yield* writeFileStringAtomically({ filePath: sessionsPath, contents: `${encoded}\n` }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
       Effect.mapError(
         (error) =>
           new ClaudeCloudError({
@@ -1296,7 +1319,9 @@ export const make = Effect.gen(function* () {
 
   const withdrawQueuedReportsOf = Effect.fn("ClaudeCloudService.withdrawQueuedReportsOf")(
     function* (sessionId: string) {
-      const tracked = (yield* loadSessions).find((session) => session.id === sessionId);
+      const tracked = (
+        yield* loadSessions.pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<TrackedClaudeCloudSession>))
+      ).find((session) => session.id === sessionId);
       const threadId = tracked?.sourceThreadId ?? null;
       if (threadId !== null) yield* withdrawQueuedReports(threads, threadId, sessionId);
     },
