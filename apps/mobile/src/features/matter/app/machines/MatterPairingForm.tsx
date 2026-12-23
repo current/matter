@@ -39,6 +39,7 @@ import {
   MatterColors,
   MatterSpace,
   readableColumn,
+  useAccessibilityTextSize,
   useMatterTint,
   useMatterTintFill,
   usePageMargins,
@@ -363,9 +364,14 @@ function FieldRow({
   readonly onChangeText: (value: string) => void;
   readonly onSubmitEditing?: () => void;
 }) {
+  const stacked = useAccessibilityTextSize();
   return (
-    <View style={styles.field}>
-      <MText accessibilityElementsHidden importantForAccessibility="no" style={styles.fieldLabel}>
+    <View style={[styles.field, stacked ? styles.fieldStacked : null]}>
+      <MText
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+        style={stacked ? undefined : styles.fieldLabel}
+      >
         {props.label}
       </MText>
       <TextInput
@@ -384,7 +390,7 @@ function FieldRow({
         clearButtonMode="while-editing"
         onChangeText={props.onChangeText}
         onSubmitEditing={props.onSubmitEditing}
-        style={styles.input}
+        style={[styles.input, stacked ? styles.inputStacked : null]}
       />
     </View>
   );
@@ -394,7 +400,7 @@ const styles = StyleSheet.create({
   spread: { flexDirection: "row", alignItems: "flex-start" },
   spreadPage: { flex: 1 },
   scan: {
-    height: SCAN_HEIGHT,
+    minHeight: SCAN_HEIGHT,
     borderRadius: MatterSpace.groupRadius,
     borderCurve: "continuous",
     overflow: "hidden",
@@ -403,11 +409,12 @@ const styles = StyleSheet.create({
   },
   scanLive: { backgroundColor: "#000" },
   scanContent: {
-    ...StyleSheet.absoluteFill,
+    minHeight: SCAN_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 24,
+    paddingVertical: 16,
   },
   reticle: {
     width: RETICLE,
@@ -429,6 +436,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 12,
   },
+  fieldStacked: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    paddingVertical: 10,
+    gap: 4,
+  },
   fieldLabel: { width: 76 },
   input: {
     flex: 1,
@@ -436,4 +449,5 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: MatterColors.label,
   },
+  inputStacked: { minHeight: 36 },
 });
