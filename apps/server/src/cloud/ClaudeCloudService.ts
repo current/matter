@@ -1133,15 +1133,6 @@ export const make = Effect.gen(function* () {
       return yield* fail(/not found/i.test(error) ? "not_found" : "cli_failed", error);
     }
     const reply = body?.result ?? body?.reply ?? body?.message ?? null;
-    if (tracked !== undefined) {
-      yield* patchSession(id, {
-        lastMessageAt: yield* nowIso,
-        lastReplyPreview: reply === null ? tracked.lastReplyPreview : preview(reply),
-        // A follow-up starts a new run, so its end is reported again.
-        reportedState: null,
-      });
-      yield* withdrawQueuedReportsOf(id);
-    }
     return { sessionId: id, reply } satisfies ClaudeCloudFollowUpResult;
   });
 

@@ -456,9 +456,8 @@ describe("ClaudeCloudService", () => {
         "Did they pass?",
       ]);
       const [session] = yield* cloud.listSessions();
-      assert.strictEqual(session?.lastReplyPreview, "All 412 tests pass.");
-      assert.isString(session?.lastMessageAt);
-      assert.isNull(session?.reportedState);
+      // Its chat hears of a run an older Matter launched once, however often it is messaged.
+      assert.strictEqual(session?.reportedState, "idle");
 
       scenario.followUp = JSON.stringify({
         ok: false,
