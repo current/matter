@@ -84,6 +84,18 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "path", attrs: { d: "M3 6v4c0 1.1.9 2 2 2h3" } },
     { tag: "path", attrs: { d: "M3 10v6c0 1.1.9 2 2 2h3" } },
   ],
+  mail: [
+    { tag: "path", attrs: { d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" } },
+    { tag: "rect", attrs: { x: "2", y: "4", width: "20", height: "16", rx: "2" } },
+  ],
+  phone: [
+    {
+      tag: "path",
+      attrs: {
+        d: "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384",
+      },
+    },
+  ],
   "mail-open": [
     {
       tag: "path",

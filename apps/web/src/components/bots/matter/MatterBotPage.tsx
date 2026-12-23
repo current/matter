@@ -4,6 +4,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   matterBotMainThreadId,
+  type AddonListResponse,
   type EnvironmentId,
   type MatterBotMemoryOwnerScope,
   type MatterBotWithActivity,
@@ -15,7 +16,11 @@ import { useGT } from "gt-react";
 import { MonitorIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
-import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
+import {
+  matterApiConfigFor,
+  matterApiRequest,
+  type MatterApiConfig,
+} from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
 import {
@@ -217,7 +222,26 @@ export function MatterBotPage({
     bot?.enabled === false ||
     live?.activity === "offline" ||
     chats.selected?.activity === "offline";
-  const emailOn = useIsAddonEnabled("matter-email");
+  const primaryEmailOn = useIsAddonEnabled("matter-email");
+  const hostAddons = useMatterBotsQuery(
+    connected && config && hostId && hostId !== primaryId ? `addons:${hostId}:${revision}` : null,
+    async (signal) =>
+      config
+        ? {
+            hostId,
+            addons: await matterApiRequest<AddonListResponse>(config, "/api/mattr/addons", {
+              signal,
+            }),
+          }
+        : null,
+  );
+  const emailOn =
+    hostId === primaryId
+      ? primaryEmailOn
+      : hostAddons.data?.hostId === hostId &&
+        hostAddons.data.addons.addons.some(
+          (entry) => entry.manifest.id === "matter-email" && entry.state.enabled,
+        );
   // Calls run on the primary environment's server, so only its bots have them.
   const showCalls = useIsAddonEnabled("matter-phone") && hostId === primaryId;
   const filesAvailable = canRead && !!mainThreadId;
@@ -386,7 +410,7 @@ export function MatterBotPage({
         (segment) => segment !== null,
       )
     : [];
-  const menuSections = bot ? BOT_MENU_SECTIONS : [];
+  const menuSections = bot ? BOT_MENU_SECTIONS.filter((id) => sections.includes(id)) : [];
   const canExportChat =
     !!main &&
     !!threadRef &&
