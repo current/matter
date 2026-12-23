@@ -1,3 +1,4 @@
+import { planApprovalDisplayText } from "@t3tools/client-runtime/matter/plan-approval";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { failedStepExitCode } from "@t3tools/client-runtime/matter/failed-steps";
@@ -614,7 +615,7 @@ const AutomationMessage = memo(function AutomationMessage(props: {
   const presentation = resolveUserMessagePresentation(message);
   const taskTitle = useScheduledTaskTitle(threadRef.environmentId, presentation.scheduledTaskId);
   const body = splitUserMessageFileQuotes(
-    withSecretNames(presentation.text),
+    withSecretNames(planApprovalDisplayText(presentation.text, m)),
     message.context?.records,
   );
   const citations = collectAssistantCitations(body.text);

@@ -17691,5 +17691,11 @@
   "0d7bdbc0953a100a": "This is too long. An artifact holds 256 KB of text, or 3 MB with its pictures and sound.",
   "3f5a4aaa62be5341": "Start over? This clears what you picked and typed on this page.",
   "66ec9b2e1d23d749": "Start over",
-  "60ac88a7d3be5875": "Added to your draft. Read it before you send."
+  "60ac88a7d3be5875": "Added to your draft. Read it before you send.",
+  "deb12a99de1bbdc9": "Couldn't reach that address. Check that Matter is running there and that this device is on the same network.",
+  "ae70f4fce91acbe9": "Something answered at that address, but it isn't Matter. Check the port.",
+  "73b61c6992586277": "That code didn't work. A code works once and runs out after a few minutes, so make a new one on the computer.",
+  "3d588c6ac4848a8b": "That address doesn't look right. Copy it from Matter on the computer.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Approved the plan"
 }

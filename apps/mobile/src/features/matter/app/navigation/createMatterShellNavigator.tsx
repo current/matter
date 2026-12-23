@@ -486,6 +486,12 @@ function MatterShellNavigator({
     // Every open, even of the chat already showing, is a new params object.
     if (homeParams) return closeWhenDrawn(homeParams);
   }, [homeParams]);
+  // A section the drawer opens closes it by itself (openSection); a link only changes the route.
+  const sectionParams = focused.name === "HomeTab" ? undefined : focused.params;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a link (a notification, a shortcut) opens a section from outside the shell, whose page would show behind the open drawer; the offset lives on the UI thread
+  useLayoutEffect(() => {
+    if (sectionParams) return closeWhenDrawn(sectionParams);
+  }, [sectionParams]);
   const hasHomePage = state.routes.some((route) => route.name === HOME_PAGE);
   const movePageChat = useEffectEvent((chat: ChatParams) => {
     setHomeChat(undefined);

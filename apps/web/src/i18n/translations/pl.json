@@ -19266,5 +19266,11 @@
   "0d7bdbc0953a100a": "To jest za długie. Artefakt mieści 256 KB tekstu albo 3 MB razem z obrazami i dźwiękiem.",
   "3f5a4aaa62be5341": "Zacząć od nowa? To usunie wszystko, co zaznaczono i wpisano na tej stronie.",
   "66ec9b2e1d23d749": "Zacznij od nowa",
-  "60ac88a7d3be5875": "Dodano do szkicu. Przeczytaj go przed wysłaniem."
+  "60ac88a7d3be5875": "Dodano do szkicu. Przeczytaj go przed wysłaniem.",
+  "deb12a99de1bbdc9": "Nie można połączyć się z tym adresem. Sprawdź, czy Matter tam działa i czy to urządzenie jest w tej samej sieci.",
+  "ae70f4fce91acbe9": "Pod tym adresem coś odpowiada, ale to nie Matter. Sprawdź port.",
+  "73b61c6992586277": "Ten kod nie zadziałał. Kod działa tylko raz i wygasa po kilku minutach, więc utwórz nowy na komputerze.",
+  "3d588c6ac4848a8b": "Ten adres wygląda na nieprawidłowy. Skopiuj go z Matter na komputerze.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Zatwierdzono plan"
 }

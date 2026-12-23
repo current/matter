@@ -194,12 +194,12 @@ export function RoutineInputsSection(props: {
       {choosing ? (
         <MRow action title={gt`Cancel`} accessory="none" onPress={() => setPicker(null)} />
       ) : editable && !invalid && count < limit ? (
-        <MRow action title={gt`Add input`} accessory="none" onPress={() => open(null)} />
+        <MRow action title={gt`Add Input`} accessory="none" onPress={() => open(null)} />
       ) : null}
       {editable && !choosing && ((invalid && !cleared) || count > 1) ? (
         <MRow
           destructive
-          title={gt`Clear inputs`}
+          title={gt`Clear Inputs`}
           accessory="none"
           onPress={() => update(files, [])}
         />

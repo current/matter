@@ -156,8 +156,8 @@ function ServerSections(props: {
     Dialog.alert(
       gt`Update ${{ environment: props.label }}?`,
       capabilities.serverSelfUpdate === "desktop-managed"
-        ? gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The desktop app will close and relaunch. Running threads may be interrupted.`
-        : gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The server will restart and reconnect. Running threads may be interrupted.`,
+        ? gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The desktop app will close and relaunch. Running chats may be interrupted.`
+        : gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. The server will restart and reconnect. Running chats may be interrupted.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {
@@ -425,7 +425,7 @@ function OutdatedServerSection(props: {
     if (busy || !release || !targetVersion) return;
     Dialog.alert(
       gt`Update ${{ environment: props.label }}?`,
-      gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. ${{ product: "T3 Code" }} restarts on that machine and reconnects. Running threads may be interrupted.`,
+      gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. ${{ product: "T3 Code" }} restarts on that machine and reconnects. Running chats may be interrupted.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {

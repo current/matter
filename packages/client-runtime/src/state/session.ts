@@ -71,6 +71,27 @@ export function sessionDeniesScope(
   return result._tag === "Failure" && isSessionRejection(result.cause);
 }
 
+/**
+ * The session as the host last answered it. Each re-check (every 30 seconds, and on every return
+ * to the app) can wait minutes on a busy host or fail on the network, and says nothing until it
+ * lands, so only the host's own refusal clears the answer before it.
+ */
+export function confirmedSession(
+  result: AsyncResult.AsyncResult<AuthSessionState, unknown>,
+): AuthSessionState | null {
+  if (result._tag === "Failure" && isSessionRejection(result.cause)) return null;
+  return AsyncResult.getOrElse(result, () => null);
+}
+
+/** Whether the host has granted this session `scope` and not taken it back since. */
+export function sessionHasScope(
+  result: AsyncResult.AsyncResult<AuthSessionState, unknown>,
+  scope: AuthEnvironmentScope,
+): boolean {
+  const session = confirmedSession(result);
+  return session !== null && sessionGrantsScope(session, scope);
+}
+
 function isSessionRejection(cause: Cause.Cause<unknown>): boolean {
   const error = Option.getOrNull(Cause.findErrorOption(cause));
   if (isUndeclaredStatusError(error)) {

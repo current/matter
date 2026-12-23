@@ -18309,5 +18309,11 @@
   "0d7bdbc0953a100a": "C’est trop long. Un artefact peut contenir 256 KB de texte, ou 3 MB avec ses images et ses sons.",
   "3f5a4aaa62be5341": "Recommencer ? Ce que vous avez coché et saisi sur cette page sera effacé.",
   "66ec9b2e1d23d749": "Recommencer",
-  "60ac88a7d3be5875": "Ajouté à votre brouillon. Relisez-le avant de l’envoyer."
+  "60ac88a7d3be5875": "Ajouté à votre brouillon. Relisez-le avant de l’envoyer.",
+  "deb12a99de1bbdc9": "Impossible de joindre cette adresse. Vérifiez que Matter y est ouvert et que cet appareil est sur le même réseau.",
+  "ae70f4fce91acbe9": "Quelque chose a répondu à cette adresse, mais ce n’est pas Matter. Vérifiez le port.",
+  "73b61c6992586277": "Ce code n’a pas fonctionné. Un code sert une seule fois et expire au bout de quelques minutes : créez-en un nouveau sur l’ordinateur.",
+  "3d588c6ac4848a8b": "Cette adresse semble incorrecte. Copiez-la depuis Matter sur l’ordinateur.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Plan approuvé"
 }

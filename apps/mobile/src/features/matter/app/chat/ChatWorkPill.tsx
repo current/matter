@@ -344,7 +344,7 @@ function PillCapsule(
                   },
                 )}`
           }
-          accessibilityHint={gt`Opens this thread's agents`}
+          accessibilityHint={gt`Opens this chat's agents`}
           onPress={() => open(kind)}
         >
           <AgentStack rows={summary.agents} providers={props.providers} />
@@ -366,7 +366,7 @@ function PillCapsule(
               other: part`${{ count }} background commands`,
             },
           )}`}
-          accessibilityHint={gt`Opens this thread's background work`}
+          accessibilityHint={gt`Opens this chat's background work`}
           onPress={() => open(kind)}
         >
           <Glyph name="terminal" />

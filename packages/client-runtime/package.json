@@ -181,6 +181,10 @@
       "types": "./src/matter/decisionInbox.ts",
       "default": "./src/matter/decisionInbox.ts"
     },
+    "./matter/bot-inbox": {
+      "types": "./src/matter/botInbox.ts",
+      "default": "./src/matter/botInbox.ts"
+    },
     "./matter/needs-you": {
       "types": "./src/matter/needsYou.ts",
       "default": "./src/matter/needsYou.ts"
@@ -288,6 +292,10 @@
     "./matter/failed-steps": {
       "types": "./src/matter/failedSteps.ts",
       "default": "./src/matter/failedSteps.ts"
+    },
+    "./matter/pairing-error": {
+      "types": "./src/matter/pairingError.ts",
+      "default": "./src/matter/pairingError.ts"
     },
     "./matter/plain-error": {
       "types": "./src/matter/plainError.ts",
@@ -477,6 +485,10 @@
     "./provider-clients": "./src/providerClients.ts",
     "./provider-instance-ids": "./src/providerInstanceIds.ts",
     "./pull-request-references": "./src/pullRequestReferences.ts",
+    "./matter/plan-approval": {
+      "types": "./src/matter/planApproval.ts",
+      "default": "./src/matter/planApproval.ts"
+    },
     "./matter/plan-parser": {
       "types": "./src/matter/planParser.ts",
       "default": "./src/matter/planParser.ts"

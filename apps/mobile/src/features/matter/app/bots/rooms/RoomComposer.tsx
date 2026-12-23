@@ -15,7 +15,6 @@ import {
   type ComponentRef,
 } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -41,7 +40,14 @@ import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { ComposerDictationError } from "../../../../voice-input/ComposerDictationControl";
 import { ComposerDictation } from "../../composer/ComposerDictation";
 import { COMPOSER_REDUCED_FADE_MS } from "../../composer/composerMotion";
-import { ComposerMic } from "../../composer/ComposerRow";
+import { botPillMetrics } from "../../composer/composerLogic";
+import {
+  ComposerCircle,
+  ComposerMic,
+  ComposerPlus,
+  useComposerQuietInk,
+} from "../../composer/ComposerRow";
+import { ComposerSurface } from "../../composer/ComposerSurface";
 import { useComposerMetrics } from "../../composer/useComposerMetrics";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { GlassLayer } from "../../ui/GlassMaterial";
@@ -49,9 +55,9 @@ import { GlassOpaqueContext } from "../../ui/GlassSurface";
 import { selectionHaptic, tapHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useMatterFillInk, useMatterTint, useMatterTintFill } from "../../ui/tokens";
+import { MatterColors, useMatterTint } from "../../ui/tokens";
 import type { RoomDraftContext } from "../../api/matterBotRooms";
-import { RoomFileButton, RoomFileStrip, useRoomFiles } from "./RoomFiles";
+import { RoomFileStrip, useRoomFileActions, useRoomFiles } from "./RoomFiles";
 import { roomStopShortcut, type RoomSubmission } from "./roomSubmission";
 import { useRoomDictation } from "./useRoomDictation";
 import { RoomQuote } from "./RoomQuote";
@@ -82,10 +88,9 @@ export interface RoomReplyHandle {
 }
 
 const RADIUS = 22;
-const SEND = 32;
-/** One line of the field: its 22 pt line and 5 pt above and below. */
-const LINE = 32;
-const MAX_INPUT = 6 * 22;
+/** The pill's corners once its draft wraps or it holds more than the field, as a bot chat's. */
+const GROWN_RADIUS = 18;
+const MAX_LINES = 6;
 
 /**
  * Keeps floating glass panels dematerialized until their entering fade reaches full opacity so
@@ -179,8 +184,6 @@ export function RoomComposer({
 }) {
   const gt = useGT();
   const tint = useMatterTint();
-  const tintFill = useMatterTintFill();
-  const fillInk = useMatterFillInk();
   const dark = useColorScheme() === "dark";
   const input = useRef<TextInputInstance>(null);
   const fixList = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -216,7 +219,12 @@ export function RoomComposer({
   };
   const body = text.trim();
   const messageLabel = props.discussion ? gt`Message the discussion` : gt`Message the room`;
-  const metrics = useComposerMetrics();
+  const metrics = useComposerMetrics(true);
+  const pill = botPillMetrics(metrics.target);
+  const fileActions = useRoomFileActions();
+  const quietInk = useComposerQuietInk();
+  const inset = metrics.editorInset;
+  const [grown, setGrown] = useState(false);
   const insertTranscript = useStableCallback((value: string) => {
     const { text: next } = insertMatterRoomDictation(text, value.slice(text.length));
     edit.current++;
@@ -786,183 +794,189 @@ export function RoomComposer({
       )}
       {/* The card alone sets the log's end; the lists above it float over the log. */}
       <View onLayout={props.onLayout}>
-        <GlassLayer radius={RADIUS} style={styles.card}>
-          <MText
-            variant="caption1"
-            style={[
-              styles.to,
-              // Label, not secondary: this is the line read before sending.
-              { color: nobody && !needsMention ? MatterColors.orange : MatterColors.label },
-            ]}
-          >
-            {replaces ? `${to} · ${gt`replaces the waiting replies`}` : to}
-          </MText>
-          {quote ? (
-            <View style={styles.quote}>
-              <RoomQuote
-                composing
-                source={quote}
-                author={
-                  quote.speaker === "user"
-                    ? gt`You`
-                    : (props.members.find((bot) => bot.id === quote.speaker)?.name ??
-                      gt`Former member`)
-                }
-                onJump={props.onJump}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Cancel reply`}
-                disabled={props.sending || dictation.active}
-                onPress={() => setQuote(null)}
-                style={styles.dismiss}
+        <ComposerSurface radius={grown ? GROWN_RADIUS : pill.radius}>
+          <View onLayout={(event) => setGrown(event.nativeEvent.layout.height > pill.height + 0.5)}>
+            {/* An empty field addresses no one yet; its placeholder says who hears a message. */}
+            {body || contextual || nobody || !props.ready ? (
+              <MText
+                variant="caption1"
+                style={[
+                  styles.to,
+                  // Label, not secondary: this is the line read before sending.
+                  { color: nobody && !needsMention ? MatterColors.orange : MatterColors.label },
+                ]}
               >
-                <MSymbol name="xmark.circle.fill" size={18} color="secondaryLabel" />
-              </Pressable>
-            </View>
-          ) : null}
-          {uploads.files.length ? (
-            <RoomFileStrip
-              files={uploads.files}
-              locked={props.sending || uploads.picking || dictation.active}
-              onRemove={uploads.remove}
+                {replaces ? `${to} · ${gt`replaces the waiting replies`}` : to}
+              </MText>
+            ) : null}
+            {quote ? (
+              <View style={styles.quote}>
+                <RoomQuote
+                  composing
+                  source={quote}
+                  author={
+                    quote.speaker === "user"
+                      ? gt`You`
+                      : (props.members.find((bot) => bot.id === quote.speaker)?.name ??
+                        gt`Former member`)
+                  }
+                  onJump={props.onJump}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Cancel reply`}
+                  disabled={props.sending || dictation.active}
+                  onPress={() => setQuote(null)}
+                  style={styles.dismiss}
+                >
+                  <MSymbol name="xmark.circle.fill" size={18} color="secondaryLabel" />
+                </Pressable>
+              </View>
+            ) : null}
+            {uploads.files.length ? (
+              <View style={styles.inset}>
+                <RoomFileStrip
+                  files={uploads.files}
+                  locked={props.sending || uploads.picking || dictation.active}
+                  onRemove={uploads.remove}
+                />
+              </View>
+            ) : null}
+            {contextual && !props.acceptsContext ? (
+              <MText
+                variant="footnote"
+                color="secondaryInk"
+                style={styles.inset}
+              >{gt`Update this computer or remove the reply and attachments to send.`}</MText>
+            ) : null}
+            <ComposerDictationError
+              error={dictation.voice.state.error}
+              code={dictation.voice.state.errorCode}
+              onDismiss={dictation.cancel}
             />
-          ) : null}
-          {contextual && !props.acceptsContext ? (
-            <MText
-              variant="footnote"
-              color="secondaryInk"
-            >{gt`Update this computer or remove the reply and attachments to send.`}</MText>
-          ) : null}
-          <ComposerDictationError
-            error={dictation.voice.state.error}
-            code={dictation.voice.state.errorCode}
-            onDismiss={dictation.cancel}
-          />
-          <View style={[styles.field, dictation.active && styles.hidden]}>
-            <View
-              style={[
-                styles.editor,
-                metrics.accessibilitySize && dictation.available && styles.fullLine,
-              ]}
-            >
+            <View style={[styles.field, dictation.active && styles.hidden]}>
               {props.acceptsContext ? (
-                <RoomFileButton
+                <ComposerPlus
+                  pill
+                  metrics={metrics}
+                  actions={fileActions}
                   disabled={
                     props.sending ||
                     dictation.active ||
                     uploads.picking ||
                     uploads.files.length >= MATTER_ROOM_FILE_LIMIT
                   }
-                  picking={uploads.picking}
                   onPick={(id) => void uploads.pick(id)}
                 />
               ) : null}
-              <TextInput
-                ref={input}
-                value={text}
-                editable={!dictation.active}
-                multiline
-                placeholder={
-                  nobody
-                    ? messageLabel
-                    : props.stopped
-                      ? props.discussion
-                        ? gt`Message to restart this discussion`
-                        : gt`Message to start the room again`
-                      : skips
-                        ? messageLabel
-                        : gt`Message, or @mention a bot`
-                }
-                placeholderTextColor={MatterColors.placeholder}
-                accessibilityLabel={messageLabel}
-                cursorColor={tint}
-                selectionColor={tint}
-                selection={selection}
-                onKeyPress={(event) => {
-                  key.current = event.nativeEvent.key;
-                }}
-                onEndEditing={(event) => {
-                  const offer = choice.current;
-                  choice.current = null;
-                  offer?.(event.nativeEvent.text);
-                }}
-                onChangeText={(next) => {
-                  // A final native edit can arrive as the field resigns focus.
-                  dictation.cancel();
-                  edit.current++;
-                  setTyped(key.current.length === 1 || key.current === "Backspace");
-                  key.current = "";
-                  setText(next);
-                  setSelection(undefined);
-                }}
-                onSelectionChange={(event) => {
-                  setCaret(event.nativeEvent.selection.end);
-                  setSelection(undefined);
-                }}
-                allowFontScaling
-                style={[styles.input, { color: MatterColors.label }]}
-              />
-            </View>
-            <View style={styles.actions}>
-              {dictation.available && !dictation.active ? (
-                <ComposerMic
-                  metrics={metrics}
-                  disabled={false}
-                  onPress={() => {
-                    if (!sending.current && !choice.current) dictation.start();
+              <View style={[styles.editor, props.acceptsContext ? null : styles.editorEdge]}>
+                <TextInput
+                  ref={input}
+                  value={text}
+                  editable={!dictation.active}
+                  multiline
+                  placeholder={
+                    nobody
+                      ? messageLabel
+                      : props.stopped
+                        ? props.discussion
+                          ? gt`Message to restart this discussion`
+                          : gt`Message to start the room again`
+                        : skips
+                          ? messageLabel
+                          : gt`Message, or @mention a bot`
+                  }
+                  placeholderTextColor={quietInk}
+                  accessibilityLabel={messageLabel}
+                  cursorColor={tint}
+                  selectionColor={tint}
+                  selection={selection}
+                  onKeyPress={(event) => {
+                    key.current = event.nativeEvent.key;
                   }}
+                  onEndEditing={(event) => {
+                    const offer = choice.current;
+                    choice.current = null;
+                    offer?.(event.nativeEvent.text);
+                  }}
+                  onChangeText={(next) => {
+                    // A final native edit can arrive as the field resigns focus.
+                    dictation.cancel();
+                    edit.current++;
+                    setTyped(key.current.length === 1 || key.current === "Backspace");
+                    key.current = "";
+                    setText(next);
+                    setSelection(undefined);
+                  }}
+                  onSelectionChange={(event) => {
+                    setCaret(event.nativeEvent.selection.end);
+                    setSelection(undefined);
+                  }}
+                  allowFontScaling={false}
+                  style={[
+                    styles.input,
+                    {
+                      color: MatterColors.label,
+                      fontSize: metrics.text.fontSize,
+                      lineHeight: metrics.text.lineHeight,
+                      // A margin over the field and a cap of whole lines: a long draft scrolled to
+                      // its end is cut between lines, not through one under the To line.
+                      marginTop: inset,
+                      paddingBottom: inset,
+                      minHeight: metrics.control - inset,
+                      maxHeight: MAX_LINES * metrics.text.lineHeight + inset,
+                    },
+                  ]}
                 />
-              ) : null}
-              <Pressable
-                key={offerStop ? props.stopRevision : "send"}
-                accessibilityRole="button"
-                accessibilityLabel={offerStop ? gt`Stop Discussion…` : gt`Send`}
-                // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
-                accessibilityHint={
-                  outdated
-                    ? outdatedTitle
-                    : unknown.length > 0 && !nobody
-                      ? heldTitle
-                      : replaces
-                        ? `${to}, ${gt`replaces the waiting replies`}`
-                        : to
-                }
-                accessibilityState={{ disabled: !enabled, busy: props.sending }}
-                disabled={!enabled}
-                onPress={submit}
-                style={styles.sendTarget}
-              >
-                <View
-                  style={[styles.send, { backgroundColor: enabled ? tintFill : MatterColors.fill }]}
-                >
-                  {props.sending ? (
-                    <ActivityIndicator size="small" color={fillInk} />
-                  ) : (
-                    <MSymbol
-                      name={offerStop ? "stop.fill" : "arrow.up"}
-                      size={15}
-                      weight="bold"
-                      tintColor={enabled ? fillInk : MatterColors.tertiaryLabel}
-                    />
-                  )}
-                </View>
-              </Pressable>
+              </View>
+              <View style={styles.actions}>
+                {dictation.available && !dictation.active ? (
+                  <ComposerMic
+                    pill
+                    metrics={metrics}
+                    disabled={false}
+                    onPress={() => {
+                      if (!sending.current && !choice.current) dictation.start();
+                    }}
+                  />
+                ) : null}
+                <ComposerCircle
+                  key={offerStop ? props.stopRevision : "send"}
+                  pill
+                  kind={offerStop ? "stop" : "send"}
+                  metrics={metrics}
+                  accessibilityLabel={offerStop ? gt`Stop Discussion…` : gt`Send`}
+                  // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
+                  accessibilityHint={
+                    outdated
+                      ? outdatedTitle
+                      : unknown.length > 0 && !nobody
+                        ? heldTitle
+                        : replaces
+                          ? `${to}, ${gt`replaces the waiting replies`}`
+                          : to
+                  }
+                  disabled={!enabled}
+                  busy={props.sending}
+                  onPress={submit}
+                />
+              </View>
             </View>
+            {dictation.active ? (
+              <ComposerDictation
+                pill
+                metrics={metrics}
+                state={dictation.voice.state}
+                statusLabel={dictation.presentation.statusLabel}
+                elapsedSeconds={dictation.voice.elapsedSeconds}
+                audioLevels={dictation.voice.audioLevels}
+                canConfirm={dictation.voice.state.phase === "recording"}
+                onCancel={dictation.cancel}
+                onConfirm={dictation.stop}
+              />
+            ) : null}
           </View>
-          {dictation.active ? (
-            <ComposerDictation
-              metrics={metrics}
-              state={dictation.voice.state}
-              statusLabel={dictation.presentation.statusLabel}
-              elapsedSeconds={dictation.voice.elapsedSeconds}
-              audioLevels={dictation.voice.audioLevels}
-              canConfirm={dictation.voice.state.phase === "recording"}
-              onCancel={dictation.cancel}
-              onConfirm={dictation.stop}
-            />
-          ) : null}
-        </GlassLayer>
+        </ComposerSurface>
       </View>
     </View>
   );
@@ -999,51 +1013,15 @@ const styles = StyleSheet.create({
   heldText: { flex: 1, gap: 1 },
   // The note's glyphs stand in the faces' column, so its three rows share one text edge.
   lead: { width: 26, minHeight: 20, alignItems: "center", justifyContent: "center" },
-  card: { paddingLeft: 16, paddingRight: 6, paddingVertical: 6, minHeight: RADIUS * 2 },
+  inset: { paddingHorizontal: 16 },
   // The line that addresses the message, as a mail header sits over its body.
-  to: { paddingTop: 4, paddingRight: 10 },
-  quote: { flexDirection: "row", alignItems: "center", gap: 6 },
+  to: { paddingTop: 9, paddingHorizontal: 16 },
+  quote: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 16, paddingRight: 6 },
   dismiss: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
-  field: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", columnGap: 8 },
+  field: { flexDirection: "row", alignItems: "flex-end" },
   hidden: { display: "none" },
-  editor: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    flexBasis: 150,
-    paddingVertical: 6,
-    flexGrow: 1,
-    flexShrink: 1,
-    gap: 8,
-  },
-  fullLine: { flexBasis: "100%" },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    marginLeft: "auto",
-    marginRight: -6,
-  },
-  sendTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  // The field sizes itself to its text, from one line to the cap, and back once it is sent. The
-  // space over it is a margin and the cap a whole number of lines, so a long draft scrolled to
-  // its end is cut between lines, not through one under the To line.
-  input: {
-    flex: 1,
-    marginTop: 5,
-    minHeight: LINE - 5,
-    maxHeight: MAX_INPUT,
-    fontSize: 17,
-    letterSpacing: -0.43,
-    lineHeight: 22,
-    paddingTop: 0,
-    paddingBottom: 5,
-    paddingHorizontal: 0,
-  },
-  send: {
-    width: SEND,
-    height: SEND,
-    borderRadius: SEND / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  editor: { flex: 1, minWidth: 0 },
+  editorEdge: { paddingLeft: 16 },
+  actions: { flexDirection: "row", alignItems: "center", paddingRight: 4 },
+  input: { letterSpacing: -0.43, paddingTop: 0, paddingHorizontal: 0 },
 });

@@ -16,6 +16,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   ThreadId,
+  type EnvironmentId,
   type MatterBotActivity,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -36,6 +37,7 @@ import {
   useMatterBots,
   type MachineBot,
 } from "../api/matterBots";
+import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms, type MachineRoom } from "../api/matterBotRooms";
 import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
@@ -46,6 +48,7 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { setBotPinned, useBotPins } from "./botPins";
+import { useBotRestingText } from "./useBotRestingText";
 import { BotDayBrief } from "./BotDayBrief";
 import { BotHealth } from "./BotHealth";
 import { BotRow, type BotRowAction } from "./BotRow";
@@ -59,6 +62,8 @@ export function BotsScreen() {
   const openChat = useOpenChat();
   const roster = useMatterBots();
   const shells = useThreadShells();
+  const inbox = useMatterBotInbox();
+  const resting = useBotRestingText();
   const [query, setQuery] = useState("");
   const pins = useBotPins();
   const environments = useWorkspaceEnvironments();
@@ -92,6 +97,9 @@ export function BotsScreen() {
       )
       .map((machine) => machine.environmentId),
   );
+  // Their sections keep their last answer while a machine comes back, so the page holds still.
+  const settled = (id: EnvironmentId) =>
+    online.has(id) || (available.get(id) === "reconnecting" && !roster.failedIds.includes(id));
   const bots = roster.bots.filter((entry) => labels.has(entry.environmentId));
   const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -273,7 +281,7 @@ export function BotsScreen() {
       key: botPinKey(entry.environmentId, entry.bot.id),
       entry,
       activity: online.has(entry.environmentId)
-        ? liveBotActivity(entry, shells)
+        ? liveBotActivity(entry, shells, inbox)
         : ("offline" as const),
       reason: botNeedsYouReason(entry, shells),
     }))
@@ -342,7 +350,8 @@ export function BotsScreen() {
 
   return (
     <MGroupedScreen
-      keyboard
+      // Off at rest, or the list scrolls when the app comes back (see MGroupedScreen).
+      keyboard={query !== ""}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       {empty ?? (
@@ -360,6 +369,7 @@ export function BotsScreen() {
               compactMachine={shortLabels.size === labels.size}
               activity={activity}
               reason={reason}
+              resting={resting(entry)}
               machine={several ? (labels.get(entry.environmentId) ?? entry.machineLabel) : null}
               onAction={onAction}
             />
@@ -369,7 +379,7 @@ export function BotsScreen() {
       {!term && empty === null ? (
         <BotDayBrief
           machines={hosts.flatMap((id) =>
-            online.has(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
+            settled(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
           )}
           bots={bots}
           generation={generation}
@@ -378,7 +388,7 @@ export function BotsScreen() {
       {!term ? (
         <BotHealth
           machines={machines
-            .filter((machine) => online.has(machine.environmentId))
+            .filter((machine) => settled(machine.environmentId))
             .map(({ environmentId: id }) => ({ value: id, label: labels.get(id)! }))}
           hasBots={(id) => hosts.includes(id)}
           generation={generation}

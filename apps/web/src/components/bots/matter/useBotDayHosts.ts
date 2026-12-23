@@ -1,3 +1,4 @@
+import { confirmedSession } from "@t3tools/client-runtime/state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationReadScope, type EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -15,7 +16,8 @@ export const botDayHost = Atom.family((environmentId: EnvironmentId) =>
   Atom.withEquality(
     Atom.make((get) => {
       const host = get(environmentPresentations.presentationAtom(environmentId));
-      const session = get(environmentSession.sessionStateAtom(environmentId));
+      const result = get(environmentSession.sessionStateAtom(environmentId));
+      const session = confirmedSession(result);
       const prepared = Option.getOrNull(
         get(environmentSession.preparedConnectionValueAtom(environmentId)),
       );
@@ -24,10 +26,8 @@ export const botDayHost = Atom.family((environmentId: EnvironmentId) =>
         host.connection.phase !== "connected" ||
         host.connection.awaitingApproval ||
         get(environmentShell.statusAtom(environmentId)) !== "live" ||
-        session._tag !== "Success" ||
-        session.waiting ||
-        !session.value.sessionId ||
-        !sessionHasScope(session, AuthOrchestrationReadScope) ||
+        !session?.sessionId ||
+        !sessionHasScope(result, AuthOrchestrationReadScope) ||
         !prepared ||
         !islandBotHostMatches(environmentId, prepared)
       )
@@ -35,8 +35,8 @@ export const botDayHost = Atom.family((environmentId: EnvironmentId) =>
       return {
         environmentId,
         prepared,
-        sessionId: session.value.sessionId,
-        expiresAt: session.value.expiresAt?.epochMilliseconds ?? null,
+        sessionId: session.sessionId,
+        expiresAt: session.expiresAt?.epochMilliseconds ?? null,
         label: host.entry.target.label,
       };
     }),

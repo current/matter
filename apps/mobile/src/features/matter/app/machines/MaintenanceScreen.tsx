@@ -87,7 +87,7 @@ export function MaintenanceScreen() {
           onValueChange={(value) => settings.write({ enableProviderUpdateChecks: value })}
         />
         <MSwitchRow
-          title={gt`Automatically update provider CLIs`}
+          title={gt`Automatically Update Provider CLIs`}
           subtitle={managedSubtitle(
             "autoUpdateProviders",
             gt`Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.`,
@@ -100,7 +100,7 @@ export function MaintenanceScreen() {
           title={gt`Continue After Restart`}
           subtitle={managedSubtitle(
             "continueThreadsAfterServerUpdate",
-            gt`Resume interrupted threads after an update or restart.`,
+            gt`Resume interrupted chats after an update or restart.`,
           )}
           value={settings.uniform("continueThreadsAfterServerUpdate") ?? false}
           disabled={settings.disabledFor("continueThreadsAfterServerUpdate")}

@@ -18,7 +18,6 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
-import { roleLine } from "./botText";
 
 const PRESSED = PlatformColor("systemGray4");
 const AVATAR = 40;
@@ -40,7 +39,7 @@ export type BotRowAction =
   | "calls"
   | "settings";
 
-/** Line two's words for a state that needs saying; null shows the bot's role. */
+/** Line two's words for a state that needs saying; null shows its latest message. */
 export function useBotStateWords(
   activity: MatterBotActivity,
   reason: BotNeedsYouReason | null,
@@ -75,7 +74,7 @@ export function useBotStateWords(
 
 /**
  * A bot in the roster, as a Messages conversation row: the state mark in the gutter, the bot's
- * face, its name over its role or what it is doing, and the machine when there are several.
+ * face, its name over its latest message or what it is doing, and the machine when there are several.
  */
 export function BotRow(props: {
   readonly entry: MachineBot;
@@ -89,6 +88,8 @@ export function BotRow(props: {
   readonly callsOn: boolean;
   readonly activity: MatterBotActivity;
   readonly reason: BotNeedsYouReason | null;
+  /** Line two while there is no state to say. */
+  readonly resting: string;
   /** The machine's name, when the roster spans several. */
   readonly machine: string | null;
   readonly onAction: (entry: MachineBot, action: BotRowAction) => void;
@@ -105,15 +106,14 @@ export function BotRow(props: {
     : bot.signInSite
       ? gt`Sign in needed on ${{ site: bot.signInSite }}`
       : words;
-  const role = roleLine(bot.rolePrompt);
   const handle = props.namesake ? `@${bot.handle}` : null;
-  const lineTwo = [handle, state ?? role].filter(Boolean).join(" · ");
+  const lineTwo = [handle, state ?? props.resting].filter(Boolean).join(" · ");
   const primary = bot.primary === true;
   const label = [
     bot.name,
     handle,
     primary ? gt`Primary bot` : null,
-    state,
+    state ?? props.resting,
     props.machine,
     props.pinned ? gt`Pinned` : null,
   ]
@@ -171,7 +171,6 @@ export function BotRow(props: {
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={role ?? undefined}
       onAccessibilityTap={open}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}

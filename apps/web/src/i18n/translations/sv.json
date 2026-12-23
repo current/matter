@@ -17967,5 +17967,11 @@
   "0d7bdbc0953a100a": "Det här är för långt. En artefakt rymmer 256 KB text, eller 3 MB med bilder och ljud.",
   "3f5a4aaa62be5341": "Börja om? Det du har valt och skrivit på den här sidan rensas.",
   "66ec9b2e1d23d749": "Börja om",
-  "60ac88a7d3be5875": "Tillagt i utkastet. Läs igenom det innan du skickar."
+  "60ac88a7d3be5875": "Tillagt i utkastet. Läs igenom det innan du skickar.",
+  "deb12a99de1bbdc9": "Det gick inte att nå adressen. Kontrollera att Matter körs där och att den här enheten är på samma nätverk.",
+  "ae70f4fce91acbe9": "Något svarade på adressen, men det är inte Matter. Kontrollera porten.",
+  "73b61c6992586277": "Koden fungerade inte. En kod gäller en gång och slutar gälla efter några minuter, så skapa en ny på datorn.",
+  "3d588c6ac4848a8b": "Adressen ser inte rätt ut. Kopiera den från Matter på datorn.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Godkände planen"
 }

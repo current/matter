@@ -827,7 +827,7 @@ export function useComposerController(input: {
         };
       case "resume":
         return {
-          label: gt`Resume thread`,
+          label: gt`Resume chat`,
           hint: undefined,
           disabled: !(thread?.canOperate ?? false) || resumingQueue,
           busy: resumingQueue,

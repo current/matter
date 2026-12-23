@@ -58,6 +58,7 @@ import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard"
 import { MATTER_CHAT_CARDS } from "./cards";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { ComposerFold } from "../composer/ComposerFold";
+import { MachineAwayNotice } from "../composer/ComposerNotices";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
@@ -415,6 +416,11 @@ export function ChatComposerDock(props: {
               )}
             </View>
           </View>
+          {composerHidden ? (
+            <View style={[composerColumn, styles.centred, { paddingHorizontal: margin }]}>
+              <MachineAwayNotice environmentId={thread.environmentId} />
+            </View>
+          ) : null}
           {questionHasExit && !handedOff ? (
             // The question answers in the transcript, whose end keeps the composer's gap to the
             // screen's edge, clear of the home indicator.

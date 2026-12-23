@@ -183,7 +183,7 @@ export function SettingsScreen() {
         },
         {
           id: "SettingsThreads",
-          label: gt`Threads`,
+          label: gt`Chat Defaults`,
           route: "Threads",
           icon: "text.bubble.fill",
           tile: MatterColors.orange,

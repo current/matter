@@ -1,4 +1,4 @@
-import { part, plural, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { MatterColors } from "./tokens";
@@ -27,14 +27,11 @@ export function NeedsYouBadge(props: {
   );
 }
 
-/** "3 chats need you", for the label of whatever carries the badge; null when none do. */
+/** "3 waiting on you" (chats and bots' cards), for the label of whatever carries the badge; null when none do. */
 export function useNeedsYouText(count: number): string | null {
   const gt = useGT();
   if (count <= 0) return null;
-  return gt`${plural(
-    { count },
-    { one: part`${{ count }} chat needs you`, other: part`${{ count }} chats need you` },
-  )}`;
+  return gt`${{ count }} waiting on you`;
 }
 
 const styles = StyleSheet.create({

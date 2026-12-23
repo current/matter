@@ -3,7 +3,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import { use, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
+import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
 import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import {
@@ -23,7 +23,7 @@ import { useAsideList } from "../aside/asideStore";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { ChatRow, closeOpenChatRow, HOME_TEXT_INSET, type ChatEntry } from "../chats/ChatRow";
 import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
-import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { ChatsPressureNotice, ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -237,8 +237,6 @@ export function HomeNavPage() {
   const ground = MatterColors.background;
   const margin = useLayoutMargin();
   const noticeBottom = 32;
-  const [hostPressureHeight, setHostPressureHeight] = useState(0);
-  const pressureClearance = hostPressureHeight > 0 ? noticeBottom + hostPressureHeight + 8 : 0;
 
   return (
     <View style={styles.fill}>
@@ -251,7 +249,7 @@ export function HomeNavPage() {
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[{ paddingBottom: pressureClearance }, reach.content]}
+        contentContainerStyle={reach.content}
         onScrollBeginDrag={closeOpenChatRow}
         style={[styles.fill, reach.frame]}
         ListHeaderComponent={
@@ -262,6 +260,7 @@ export function HomeNavPage() {
               <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
             )}
             {offline ? <OfflineNotice /> : null}
+            <ChatsPressureNotice margin={margin} onOpenThread={openChat} />
           </>
         }
         ListEmptyComponent={
@@ -349,12 +348,7 @@ export function HomeNavPage() {
           }}
         />
       ) : null}
-      <ChatsUndoNotice
-        bottom={noticeBottom}
-        margin={margin}
-        onOpenThread={openChat}
-        onHostPressureHeightChange={setHostPressureHeight}
-      />
+      <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
     </View>
   );
 }

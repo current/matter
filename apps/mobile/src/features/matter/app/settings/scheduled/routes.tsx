@@ -71,7 +71,7 @@ export function ScheduledTaskSheet() {
         <TaskSheetStack.Screen
           name="ScheduledTaskThread"
           component={ScheduledTaskThreadScreen}
-          options={pageOptions(gt`Thread`)}
+          options={pageOptions(gt`Chat`)}
         />
       </TaskSheetStack.Navigator>
     </ShellBarItemsContext>

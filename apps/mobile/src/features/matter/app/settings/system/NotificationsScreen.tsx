@@ -504,7 +504,7 @@ function ConfiguredNotificationsScreen() {
       {signedOut ? (
         <MSection
           iconInset
-          footer={gt`Notifications and Live Activities reach this iPhone through Matter Connect. Sign in to turn them on.`}
+          footer={gt`Notifications and Live Activities reach this device through Matter Connect. Sign in to turn them on.`}
         >
           <MRow
             icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
@@ -534,7 +534,7 @@ function ConfiguredNotificationsScreen() {
             onValueChange={changeDeviceNotifications}
           />
           <MSwitchRow
-            title={gt`Only when a thread needs you`}
+            title={gt`Only When a Chat Needs You`}
             subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
             disabled={!pushAvailable || !preferencesReady || savingOnlyWhenNeeded}
             value={notificationsOnlyWhenNeeded}

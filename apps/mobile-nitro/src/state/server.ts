@@ -7,6 +7,7 @@ import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/serv
 import {
   createEnvironmentSessionAtoms,
   sessionDeniesScope,
+  sessionHasScope,
 } from "@t3tools/client-runtime/state/session";
 import {
   type AuthEnvironmentScope,
@@ -14,7 +15,6 @@ import {
   type EnvironmentId,
   type ScheduledTaskId,
   type ScheduledTaskListResult,
-  sessionGrantsScope,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -35,14 +35,7 @@ export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRunt
 export const describeOutdatedServer = createOutdatedServerDescriptionCommand(connectionAtomRuntime);
 export const updateOutdatedServer = createOutdatedServerUpdateCommand(connectionAtomRuntime);
 
-/** Whether the host has answered and grants this session `scope`. */
-export function sessionHasScope(
-  result: AsyncResult.AsyncResult<AuthSessionState, unknown>,
-  scope: AuthEnvironmentScope,
-): boolean {
-  const session = AsyncResult.getOrElse(result, () => null);
-  return result._tag !== "Failure" && session !== null && sessionGrantsScope(session, scope);
-}
+export { sessionHasScope };
 
 export function readEnvironmentScope(
   environmentId: EnvironmentId,

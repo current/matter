@@ -2,15 +2,7 @@ import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import {
-  use,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentRef,
-  type ReactElement,
-  type Ref,
-} from "react";
+import { use, useMemo, useRef, type ComponentRef, type ReactElement, type Ref } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -19,6 +11,7 @@ import {
   StyleSheet,
   Text,
   useColorScheme,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { runOnJS, useAnimatedReaction } from "react-native-reanimated";
@@ -34,7 +27,12 @@ import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { useChatRowActions } from "../chats/chatRowActions";
-import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
+import {
+  chatsFilterName,
+  ChatsPressureNotice,
+  ChatsUndoNotice,
+  useChatsFilterMenu,
+} from "../chats/ChatsListParts";
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
 import { ChatSwipe, closeOpenChatRow } from "../chats/ChatRow";
 import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
@@ -93,6 +91,13 @@ const CAPSULE_HEIGHT = 44;
 const LANDSCAPE_FOOT = 18;
 /** The destinations the Duo's vertical bar holds as its tab bar, beside Home. */
 const BAR_TABS: ReadonlySet<string> = new Set(["TasksTab", "PullRequestsTab", "SettingsTab"]);
+/** The bots over the flat Duo's chats, and the most any sidebar shows. */
+const CREW_LIMIT = 4;
+/** One bot's row: two lines beside its face. */
+const CREW_ROW = 72;
+/** Bots take at most a quarter of the sidebar, so the chats under them always show. */
+const crewRowsThatFit = (height: number) =>
+  Math.max(2, Math.min(CREW_LIMIT, Math.floor((height * 0.25) / CREW_ROW)));
 /** Default per-project visible cap on dense project lists (active, needs-you & selected always stay visible). */
 const PROJECT_CHAT_LIMIT = 4;
 
@@ -108,6 +113,7 @@ export function MatterDrawer() {
   const overlay = use(SidebarOverlayContext);
   const openChat = useOpenChat();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const railFoot = useRailFoot(insets.bottom);
   const deck = useTabletopDeck();
   const deckBar = useTabletopBarBottom();
@@ -410,8 +416,12 @@ export function MatterDrawer() {
     },
     ...navs.filter((nav) => nav.key === "UsageTab" || nav.key === "ArchivedTab"),
   ];
+  // A pinned sidebar has the height to name its destinations, and has to: only a selected row says
+  // which one the page beside it is.
+  const listsNavs = crew && chrome.sidebar && !pushes && rows === null;
+  const crewLimit = pushes ? CREW_LIMIT : crewRowsThatFit(windowHeight / glyphScale);
   const more =
-    crew && crewNavs.some((nav) => !nav.badge) ? (
+    crew && !listsNavs && crewNavs.some((nav) => !nav.badge) ? (
       <AccessibleMenuView
         accessible
         accessibilityRole="button"
@@ -431,8 +441,6 @@ export function MatterDrawer() {
   const crewFoot = deck > 0 ? deck + 8 : railFoot;
   // The list runs to the bottom edge, keeping only the inset the system reports there, and room
   // for the floating bottom bar/capsule so the last row scrolls completely clear above it.
-  const [hostPressureHeight, setHostPressureHeight] = useState(0);
-  const pressureClearance = hostPressureHeight > 0 ? hostPressureHeight + 16 : 0;
   const listBottom = crew
     ? crewFoot + 74
     : deck > 0
@@ -528,7 +536,7 @@ export function MatterDrawer() {
           keyExtractor={(entry) => entry.key}
           contentContainerStyle={{
             paddingTop: landscape ? 24.3 : pushes ? 14 : 4,
-            paddingBottom: listBottom + pressureClearance,
+            paddingBottom: listBottom,
           }}
           style={[styles.fill, { marginRight: crease, marginBottom: crew ? 0 : deck }]}
           ListHeaderComponent={
@@ -540,11 +548,13 @@ export function MatterDrawer() {
                   edge={edge}
                   selectedKey={selectedKey}
                   landscape={landscape}
+                  limit={crewLimit}
+                  allBots={!listsNavs}
                   onAll={() => chrome.openSection("BotsTab")}
                 />
               ) : null}
               {(crew
-                ? crewNavs.filter((nav) => nav.badge)
+                ? crewNavs.filter((nav) => nav.badge || listsNavs)
                 : rows === null
                   ? null
                   : columnNavs
@@ -557,6 +567,7 @@ export function MatterDrawer() {
                     selected={nav.selected}
                     badge={nav.badge}
                     edge={edge}
+                    flush={crew && !pushes}
                     onPress={() => {
                       selectionHaptic();
                       nav.onPress();
@@ -589,11 +600,17 @@ export function MatterDrawer() {
                       </Text>
                     </View>
                     {filterTrailing}
-                    <SidebarIconButton icon="plus" label={gt`New Chat`} onPress={newChat} />
+                    <SidebarIconButton
+                      icon="square.and.pencil"
+                      label={gt`New Chat`}
+                      onPress={newChat}
+                    />
                   </View>
                 </>
               ) : null}
               {offline && !noChats ? <OfflineNotice /> : null}
+              {/* In the list's own flow, so it never lies over a row. */}
+              <ChatsPressureNotice margin={edge} onOpenThread={openChat} />
             </>
           }
           ListEmptyComponent={
@@ -798,8 +815,6 @@ export function MatterDrawer() {
                   : floor + CAPSULE_HEIGHT + 12
             }
             margin={edge}
-            onOpenThread={openChat}
-            onHostPressureHeightChange={setHostPressureHeight}
           />
         </View>
       </View>

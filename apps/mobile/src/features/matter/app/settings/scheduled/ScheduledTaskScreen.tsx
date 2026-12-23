@@ -1005,14 +1005,14 @@ function TaskForm(props: {
     (modelOptions.length ? gt`Choose` : gt`None Available`);
   const destinationFooter =
     draft.threadMode === "new_thread"
-      ? gt`Each run starts a new thread.`
+      ? gt`Each run starts a new chat.`
       : draft.threadMode === "continue"
         ? draft.threadId === null
-          ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
+          ? gt`Runs continue one conversation. The first run starts the chat. Deleting it also deletes this task.`
           : gt`Runs continue one conversation. Deleting it also deletes this task.`
         : draft.threadId === null
-          ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
-          : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`;
+          ? gt`Runs share one chat, each in a fresh session without earlier runs' context. The first run starts the chat. Deleting it also deletes this task.`
+          : gt`Runs share one chat, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`;
   const intervalInvalid = !(parseIntervalMinutes(draft.schedule.intervalMinutes) >= 1);
 
   // How and when the task starts. A bot routine leads with it, right under its prompt, as the
@@ -1049,7 +1049,7 @@ function TaskForm(props: {
           footer={
             <Footer error={errors.schedule}>
               {draft.schedule.mode === "fixed_time"
-                ? gt`Times use the machine's time zone, which may differ from your phone's.`
+                ? gt`Times use the machine's time zone, which may differ from this device's.`
                 : draft.schedule.mode === "interval"
                   ? intervalInvalid
                     ? null
@@ -1161,7 +1161,7 @@ function TaskForm(props: {
         <MSection footer={gt`Runs before each scheduled run. The agent starts only if it exits 0.`}>
           <FieldRow
             stacked
-            title={gt`Gate script (optional)`}
+            title={gt`Gate Script (Optional)`}
             value={draft.gateScript}
             // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
             placeholder='test -n "$(git status --porcelain)"'
@@ -1322,7 +1322,7 @@ function TaskForm(props: {
             footer={
               <Footer error={errors.context}>
                 {draft.threadId !== null
-                  ? gt`Runs in an existing thread use that thread's model.`
+                  ? gt`Runs in an existing chat use that chat's model.`
                   : null}
               </Footer>
             }
@@ -1439,7 +1439,7 @@ function TaskForm(props: {
               : null}
             {!offersThreadModes || draft.threadMode !== "new_thread" ? (
               <MRow
-                title={gt`Thread`}
+                title={gt`Chat`}
                 value={
                   draft.threadId !== null
                     ? destinationLabel

@@ -18,7 +18,7 @@ function SendToTopSection() {
   return (
     <MSection footer={gt`Keep your message in view as the reply starts.`}>
       <MSwitchRow
-        title={gt`Scroll to new messages`}
+        title={gt`Scroll to New Messages`}
         value={value}
         disabled={!loaded}
         onValueChange={setSendToTop}

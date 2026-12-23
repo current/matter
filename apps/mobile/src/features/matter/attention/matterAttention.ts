@@ -3,6 +3,8 @@ import {
   matterAttentionChats,
   nextAttentionKey,
 } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { BotInboxItem } from "@t3tools/client-runtime/matter/bot-inbox";
+import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { needsYouChats } from "@t3tools/client-runtime/matter/needs-you";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -73,16 +75,27 @@ function matterAttentionChatsOf(items: ReturnType<typeof buildMatterTimelineItem
   });
 }
 
-/** The queued chats' keys in visiting order, for counting what waits without picking the next. */
+/**
+ * The queued chats' keys in visiting order, for counting what waits without picking the next. A
+ * bot chat with an open card leads: its shell doesn't say that it waits.
+ */
 export function matterAttentionKeys(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
   orchestrator?: OrchestratorSummaries,
+  inbox: MatterNeedsYouInbox = NO_INBOX,
 ): ReadonlyArray<string> {
-  return matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator)).map((chat) => chat.key);
+  const cards = inboxCards(inbox).flatMap((item) =>
+    item.kind === "card"
+      ? [scopedThreadKey({ environmentId: item.environmentId, threadId: item.threadId })]
+      : [],
+  );
+  const chats = matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator));
+  return [...new Set([...cards, ...chats.map((chat) => chat.key)])];
 }
 
 export interface MatterNeedsYouChat {
+  /** One per waiting thing: a bot's three cards are three, in one chat. */
   readonly key: string;
   readonly ref: ScopedThreadRef;
   readonly title: string;
@@ -91,16 +104,53 @@ export interface MatterNeedsYouChat {
   readonly botId: string | null;
 }
 
-/** The chats that wait on the user, by the rule the Mac's Needs you page counts with. */
+/** What the bots' inboxes say, for the lists that count it beside the chats. */
+export interface MatterNeedsYouInbox {
+  readonly items: ReadonlyArray<BotInboxItem<unknown>>;
+  readonly needsBots: ReadonlySet<string>;
+  readonly snoozedBots: ReadonlySet<string>;
+}
+const NO_INBOX: MatterNeedsYouInbox = {
+  items: [],
+  needsBots: new Set(),
+  snoozedBots: new Set(),
+};
+
+const inboxCards = (inbox: MatterNeedsYouInbox) =>
+  inbox.items.filter((item) => item.kind !== "signin" && item.snoozedUntil === null);
+
+/**
+ * What waits on the user, by the rule the Mac's Needs you page counts with: each waiting chat, and
+ * each thing in the bots' inbox. A bot its inbox doesn't name still counts once, by its chats. A
+ * browser sign-in is left to the lists that open the bot's computer.
+ */
 export function matterNeedsYouChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
   orchestrator?: OrchestratorSummaries,
+  inbox: MatterNeedsYouInbox = NO_INBOX,
 ): ReadonlyArray<MatterNeedsYouChat> {
   const items = itemsOf(threads, nowIso, orchestrator);
-  return needsYouChats(items, parentsWithNeedsDescendant(items)).map(
-    ({ key, ref, item, botId }) => ({ key, ref, title: item.title, failed: item.failed, botId }),
+  const chats = needsYouChats(items, parentsWithNeedsDescendant(items)).flatMap(
+    ({ key, ref, item, botId }) => {
+      const bot = botId === null ? null : botPinKey(ref.environmentId, botId);
+      if (bot !== null && (inbox.needsBots.has(bot) || inbox.snoozedBots.has(bot))) return [];
+      return [{ key, ref, title: item.title, failed: item.failed, botId }];
+    },
   );
+  const bots = inboxCards(inbox).map((item) => ({
+    key: item.id,
+    ref: { environmentId: item.environmentId, threadId: item.threadId },
+    title:
+      item.kind === "card"
+        ? (item.card.title ?? "")
+        : "chatTitle" in item
+          ? item.chatTitle
+          : item.botId,
+    failed: item.kind === "card" && item.card.state === "failed",
+    botId: item.botId,
+  }));
+  return [...bots, ...chats];
 }
 
 export function matterNeedsYouCount(

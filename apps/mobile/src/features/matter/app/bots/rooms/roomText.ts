@@ -300,6 +300,28 @@ export function continuesRun(
   );
 }
 
+/** Whether a message opens a new cluster, with its time over it: the first, one 20 minutes on, or a new day. */
+export function startsCluster(
+  previous: MatterBotRoomMessage | undefined,
+  message: MatterBotRoomMessage,
+): boolean {
+  if (previous === undefined) return true;
+  const [before, at] = [new Date(previous.createdAt), new Date(message.createdAt)];
+  return (
+    at.getTime() - before.getTime() >= 20 * 60_000 || before.toDateString() !== at.toDateString()
+  );
+}
+
+/** A cluster's time, as a bot's own chat writes it. */
+export function roomClusterTime(createdAt: string): string {
+  return new Date(createdAt).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 /** An explicit reply always quotes. A bot needs the quote only once another conversation
  * intervenes. A null source keeps a missing message distinct from a reply needing no quote. */
 export function roomReplySources<

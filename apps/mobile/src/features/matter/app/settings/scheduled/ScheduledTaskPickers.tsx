@@ -145,7 +145,7 @@ export function ScheduledTaskProjectScreen() {
       <MSection
         footer={
           editor.draft.threadId !== null
-            ? gt`Choosing another project stops runs going to the current thread.`
+            ? gt`Choosing another project stops runs going to the current chat.`
             : undefined
         }
       >
@@ -458,7 +458,7 @@ export function ScheduledTaskThreadScreen() {
   const threadId = editor?.draft.threadId ?? null;
   const currentLabel = useScheduledTaskDestinationLabel(environmentId, threadId);
   const shells = useVisibleThreadShells();
-  const query = useBarSearch(gt`Search threads, including older ones`);
+  const query = useBarSearch(gt`Search chats, including older ones`);
   // Mounts older settled threads matching the query, which shells may leave out.
   useThreadSearch(
     environmentId !== null && projectId !== null ? [environmentId] : [],
@@ -514,18 +514,18 @@ export function ScheduledTaskThreadScreen() {
         </MSection>
       ) : null}
       {threads.length > 0 ? (
-        <MSection header={gt`Threads`}>
+        <MSection header={gt`Chats`}>
           {threads.map((thread) => (
             <MCheckRow
               key={thread.id}
-              title={thread.title.trim() || gt`Untitled Thread`}
+              title={thread.title.trim() || gt`Untitled Chat`}
               checked={false}
               onPress={() => pick(thread)}
             />
           ))}
         </MSection>
       ) : needle.length > 0 && !showsCurrent ? (
-        <MEmptyState symbol="magnifyingglass" title={gt`No Matching Threads`} />
+        <MEmptyState symbol="magnifyingglass" title={gt`No Matching Chats`} />
       ) : null}
     </MGroupedScreen>
   );

@@ -1,3 +1,4 @@
+import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
 import type { MatterPlanStep } from "@t3tools/client-runtime/matter/plan-parser";
 import type {
   SetThreadInteractionModeInput,
@@ -15,7 +16,6 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 
-export const MATTER_PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
 const DEFAULT_INTERACTION_MODE: ProviderInteractionMode = "default";
 
 export type ProposedPlanArtifact = Extract<OrchestrationV2PlanArtifact, { kind: "proposed_plan" }>;
@@ -118,7 +118,7 @@ export async function approveMatterPlanMobile<E>(input: {
       message: {
         messageId: input.messageId,
         role: "user",
-        text: `${MATTER_PLAN_IMPLEMENTATION_PROMPT_PREFIX}${input.planMarkdown}`,
+        text: `${PLAN_IMPLEMENTATION_PROMPT_PREFIX}${input.planMarkdown}`,
         attachments: [],
       },
       runtimeMode: thread.runtimeMode,

@@ -252,7 +252,7 @@ function CapsuleButton(props: {
 }
 
 /** The whole plan on a page sheet: Done to close, Approve at its end, once it has been read. */
-function PlanSheet(props: {
+export function PlanSheet(props: {
   readonly open: boolean;
   readonly title: string;
   readonly markdown: string;

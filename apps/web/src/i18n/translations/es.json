@@ -18240,5 +18240,11 @@
   "0d7bdbc0953a100a": "Es demasiado largo. Un artefacto admite 256 KB de texto, o 3 MB con sus imágenes y su sonido.",
   "3f5a4aaa62be5341": "¿Empezar de nuevo? Se borrará lo que marcaste y escribiste en esta página.",
   "66ec9b2e1d23d749": "Empezar de nuevo",
-  "60ac88a7d3be5875": "Añadido al borrador. Léelo antes de enviarlo."
+  "60ac88a7d3be5875": "Añadido al borrador. Léelo antes de enviarlo.",
+  "deb12a99de1bbdc9": "No se puede acceder a esa dirección. Comprueba que Matter esté abierto allí y que este dispositivo esté en la misma red.",
+  "ae70f4fce91acbe9": "Algo respondió en esa dirección, pero no es Matter. Comprueba el puerto.",
+  "73b61c6992586277": "Ese código no funcionó. Cada código sirve una vez y caduca a los pocos minutos, así que crea uno nuevo en el ordenador.",
+  "3d588c6ac4848a8b": "Esa dirección no parece correcta. Cópiala desde Matter en el ordenador.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Plan aprobado"
 }

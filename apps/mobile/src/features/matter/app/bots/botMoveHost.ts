@@ -1,3 +1,4 @@
+import { confirmedSession } from "@t3tools/client-runtime/state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { newBotProjects } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -23,17 +24,16 @@ import { environmentShell } from "../../../../state/shell";
 const connection = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
     const host = get(environmentPresentations.presentationAtom(id));
-    const session = get(environmentSession.sessionStateAtom(id));
+    const result = get(environmentSession.sessionStateAtom(id));
+    const session = confirmedSession(result);
     const prepared = get(environmentSession.preparedConnectionValueAtom(id));
     if (
       !host?.entry.enabled ||
       host.connection.phase !== "connected" ||
       get(environmentShell.stateValueAtom(id)).status !== "live" ||
-      session._tag !== "Success" ||
-      session.waiting ||
-      !session.value.sessionId ||
-      !sessionHasScope(session, AuthOrchestrationReadScope) ||
-      !sessionHasScope(session, AuthOrchestrationOperateScope) ||
+      !session?.sessionId ||
+      !sessionHasScope(result, AuthOrchestrationReadScope) ||
+      !sessionHasScope(result, AuthOrchestrationOperateScope) ||
       prepared._tag !== "Some" ||
       prepared.value.environmentId !== id ||
       !prepared.value.httpBaseUrl
@@ -41,9 +41,9 @@ const connection = Atom.family((id: EnvironmentId) =>
       return null;
     return {
       id,
-      session: session.value.sessionId,
+      session: session.sessionId,
       baseUrl: prepared.value.httpBaseUrl,
-      expires: session.value.expiresAt?.epochMilliseconds ?? null,
+      expires: session.expiresAt?.epochMilliseconds ?? null,
     };
   }),
 );

@@ -3,10 +3,10 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
-import { ProjectFavicon } from "../../../../../components/ProjectFavicon";
 import { useSettingsEnvironmentFilter } from "../../../../settings/settings-environment-filter";
 import { useServerConfigs } from "../../../../../state/entities";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import { ChatTile } from "../../drawer/DrawerRows";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
@@ -60,14 +60,7 @@ export function ProjectsScreen() {
         leading={
           // The row already says the project's name; the icon's own label would repeat it.
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <ProjectFavicon
-              environmentId={representative.environmentId}
-              projectTitle={representative.title}
-              workspaceRoot={representative.workspaceRoot}
-              faviconPath={representative.faviconPath}
-              projectIcon={representative.projectIcon}
-              size={MatterSpace.iconTile}
-            />
+            <ChatTile project={representative} size={MatterSpace.iconTile} />
           </View>
         }
         onPress={() => navigation.navigate("Project", { projectKey: group.key })}

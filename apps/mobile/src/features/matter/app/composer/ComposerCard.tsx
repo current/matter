@@ -452,7 +452,9 @@ function EditorRow(props: {
   const botChat = useBotChat();
   const botName = pill && controller.thread !== null ? botChat?.name.trim() || null : null;
   const shortPlaceholder = pill
-    ? gt({ context: "composer placeholder in a bot's chat at the largest text sizes" })`Ask`
+    ? botName !== null
+      ? gt`Ask ${{ name: botName }}`
+      : gt({ context: "composer placeholder in a bot's chat at the largest text sizes" })`Ask`
     : gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`;
   const fullPlaceholder = pill
     ? botName !== null

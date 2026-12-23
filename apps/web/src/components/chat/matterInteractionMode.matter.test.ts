@@ -2,7 +2,7 @@ import { EnvironmentId, PlanId, ProviderDriverKind, RunId, ThreadId } from "@t3t
 import { describe, expect, it } from "vite-plus/test";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
-import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
+import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
 import { searchSlashCommandItems } from "./composerSlashCommandSearch";
 import {
   isGoalClearCommand,

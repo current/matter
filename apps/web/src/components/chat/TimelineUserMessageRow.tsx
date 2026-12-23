@@ -98,6 +98,8 @@ import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import { approvedPlanMarkdown } from "@t3tools/client-runtime/matter/plan-approval";
+import { MatterPlanApprovedRow } from "./MatterPlanApprovedRow.matter";
 import { MatterWorkflowOpening } from "./MatterWorkflowOpening.matter";
 import { isMatterRoomDelivery, MatterRoomDeliveryRow } from "./MatterRoomDeliveryRow.matter";
 import {
@@ -479,6 +481,8 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
     <MatterRoomDeliveryRow row={row} />
   ) : isMatterChannelDelivery(row.message.text) ? (
     <MatterChannelDeliveryRow row={row} />
+  ) : approvedPlanMarkdown(row.message.text) !== null ? (
+    <MatterPlanApprovedRow row={row} />
   ) : null;
   return (
     <>

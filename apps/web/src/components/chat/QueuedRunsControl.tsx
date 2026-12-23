@@ -28,6 +28,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { planApprovalDisplayText } from "@t3tools/client-runtime/matter/plan-approval";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import {
@@ -338,7 +339,10 @@ export function QueuedRunsControl({
             ? ""
             : trimMessageText(
                 composerFileLinksToPlainText(
-                  replaceComposerContextReferences(item.text, (reference) => reference.label),
+                  replaceComposerContextReferences(
+                    planApprovalDisplayText(item.text, messages),
+                    (reference) => reference.label,
+                  ),
                 ),
               );
           const lastCollapsedRow = collapsible && !showAll && position === visibleItems.length - 1;

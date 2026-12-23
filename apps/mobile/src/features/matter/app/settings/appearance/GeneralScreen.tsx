@@ -66,8 +66,8 @@ export function GeneralScreen() {
         ))}
       </MSection>
       <MSection
-        header={gt`New Threads`}
-        footer={gt`Start new threads in the last project you used on this device.`}
+        header={gt`New Chats`}
+        footer={gt`Start new chats in the last project you used on this device.`}
       >
         <MSwitchRow
           title={gt`Use Last Project`}

@@ -9,6 +9,7 @@ import {
 import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
 import type { SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
+import { approvedPlanMarkdown } from "@t3tools/client-runtime/matter/plan-approval";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { MessageId, TurnItemId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -99,6 +100,7 @@ import {
 } from "./ChatColumn";
 import { useDeferredWorkGroup, WorkGroupLoadingSkeleton } from "./ChatDeferredWork";
 import { ChatFoldBody } from "./ChatMotionHeight";
+import { ChatPlanApprovedRow } from "./ChatPlanApprovedRow";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
 import { ChatSwipeToReply } from "./ChatSwipeToReply";
 import { ChatAssignment } from "../bots/BotChatAssignments";
@@ -133,6 +135,7 @@ import type {
 import { chatWorkLabel } from "./chatWorkLabel";
 import { useMatterForkFromRun } from "./useMatterForkFromRun";
 import { selectionHaptic } from "../ui/haptics";
+import { useMachineAway } from "../machines/useMachineAway";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
@@ -181,6 +184,8 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
           <SentColumn>
             {isRoomDelivery(row.item.text) ? (
               <ChatRoomDeliveryRow text={row.item.text} />
+            ) : approvedPlanMarkdown(row.item.text) !== null ? (
+              <ChatPlanApprovedRow text={row.item.text} />
             ) : (
               <ChatUserRow
                 joinsPrevious={row.joinsPrevious === true}
@@ -214,19 +219,23 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
         <View style={[frame, sentSpacing(row, bot !== null, stage !== null)]}>
           {divider}
           <SentColumn>
-            <ChatUserRow
-              joinsPrevious={row.joinsPrevious === true}
-              joinsNext={row.joinsNext === true}
-              messageId={row.message.messageId as MessageId}
-              itemId={null}
-              text={row.message.text}
-              context={row.message.context}
-              attachments={[]}
-              scheduledTaskId={undefined}
-              startedAtMs={row.message.createdAtMs}
-              pending={row.message}
-              steer={null}
-            />
+            {approvedPlanMarkdown(row.message.text) !== null ? (
+              <ChatPlanApprovedRow text={row.message.text} />
+            ) : (
+              <ChatUserRow
+                joinsPrevious={row.joinsPrevious === true}
+                joinsNext={row.joinsNext === true}
+                messageId={row.message.messageId as MessageId}
+                itemId={null}
+                text={row.message.text}
+                context={row.message.context}
+                attachments={[]}
+                scheduledTaskId={undefined}
+                startedAtMs={row.message.createdAtMs}
+                pending={row.message}
+                steer={null}
+              />
+            )}
           </SentColumn>
         </View>
       );
@@ -846,11 +855,16 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
     <Animated.View key={text} entering={CAPTION_IN} exiting={CAPTION_OUT} style={styles.captionRow}>
       <After>
         <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
-          {text}
+          <PendingWords text={text} />
         </MText>
       </After>
     </Animated.View>
   );
+}
+
+/** A message for a machine that can't be reached says what it waits for. */
+function PendingWords(props: { readonly text: string }) {
+  return useMachineAway(useChatTranscript().environmentId)?.pending ?? props.text;
 }
 
 /** Heads a side answer. The quote names the message only where the two can't sit together. */
