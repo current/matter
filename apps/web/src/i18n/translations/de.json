@@ -3331,6 +3331,15 @@
   "1e19a67bae375ed3": "Textfüllungen mit Verläufen oder Bildern wurden in Vollfarben umgewandelt",
   "1e1c10648a3a7ecb": "Dieses Rich-Text-Dokument hat zu viel Inhalt für die Vorschau.",
   "1e250a0d4195d554": "Kontomarkierung",
+  "1e18623513a88c74": [
+    "Bleibt auf diesem Computer. Melde Fehler auf ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "Tatsächlich passiert",
   "1e3375e17e0b0704": "Erforderlich",
   "1e37ead68eea295e": "Ungespeicherte Änderungen verwerfen?",
@@ -18921,7 +18930,6 @@
   "9fff0b93f46f5dc7": "Datei im Vorschaubrowser öffnen",
   "a00152beb1dfb9b0": "Nicht unterstützter Bildtyp",
   "a00263b717132889": "Trenne die Verbindung zu einem Konto, bevor du dessen Connector wechselst.",
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
   "a004925201ea5f96": ["Terminal-Auszug, ", ["label"]],
   "a00650204a67f954": "Nur eine Adresse, die T3 Connect gefunden hat, kann direkt gekoppelt werden.",
   "a00d971844a867cc": "Bernstein",
@@ -19685,7 +19693,6 @@
   "a55af3e007ec44ec": "Hier erscheinen Dateien, die du hochlädst oder die der Bot teilt oder bearbeitet.",
   "a56008a20d8b5b26": "Weitere Kommentare laden",
   "a561dea696a57dbd": "T3-Code-App für iPhone und Android",
-  "a5660eb857f3a3e2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
   "a5685cbc046dc83b": "Weiches Licht",
   "a5698640005f0bcd": "In Arbeit",
   "a56e633dfbfa5a62": "Wartet auf Antwort…",
@@ -23884,7 +23891,6 @@
     ["handle"],
     " pausiert. Beim nächsten Versuch wird erst die vorhandene Kopie geprüft und dann das Original pausiert."
   ],
-  "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
   "c88afa0588d3f7a7": "Entwurf öffnen",
   "c88c197f21703ff3": "Websuche",
   "c8931991393ed6ef": ["Rechtes Panel umschalten (", ["shortcut"], ")"],
@@ -29329,7 +29335,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "Zu erledigen",
   "f3ccff9ed3620d1d": ["Konnte nicht in ", ["editor"], " geöffnet werden"],

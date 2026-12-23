@@ -3331,6 +3331,15 @@
   "1e19a67bae375ed3": "Gradiente ou preenchimentos de texto de imagem tornaram-se cores sólidas",
   "1e1c10648a3a7ecb": "Este documento rich text tem conteúdo demais para pré-visualizar.",
   "1e250a0d4195d554": "Marcador de conta",
+  "1e18623513a88c74": [
+    "Fica neste computador. Relate bugs no ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "O que aconteceu",
   "1e3375e17e0b0704": "Exigida",
   "1e37ead68eea295e": "Descartar as alterações não salvas?",
@@ -18906,7 +18915,6 @@
   "9fff0b93f46f5dc7": "Abrir o arquivo no navegador de pré-visualização",
   "a00152beb1dfb9b0": "Tipo de imagem não compatível",
   "a00263b717132889": "Antes de mudar o conector de uma conta, desconecte-a.",
-  "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
   "a004925201ea5f96": ["Trecho do terminal, ", ["label"]],
   "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
   "a00d971844a867cc": "Âmbar",
@@ -19672,7 +19680,6 @@
   "a55af3e007ec44ec": "Os arquivos que você envia e os que o bot compartilha ou edita aparecem aqui.",
   "a56008a20d8b5b26": "Carregar mais comentários",
   "a561dea696a57dbd": "App do T3 Code para iPhone e Android",
-  "a5660eb857f3a3e2": "Quando você pede, os agentes mostram um breve relatório sobre o T3 Code e o enviam para a equipe do T3 se você aprovar.",
   "a5685cbc046dc83b": "luz suave",
   "a5698640005f0bcd": "Em andamento",
   "a56e633dfbfa5a62": "Esperando uma resposta…",
@@ -23817,7 +23824,6 @@
     ["handle"],
     " pausado. A nova tentativa verifica a cópia existente antes de pausar o bot original."
   ],
-  "c883c4e2a030429c": "As máquinas selecionadas usam modos diferentes de feedback dos agentes.",
   "c88afa0588d3f7a7": "Abrir rascunho",
   "c88c197f21703ff3": "Pesquisa na web",
   "c8931991393ed6ef": ["Alternar painel direito (", ["shortcut"], ")"],
@@ -29242,7 +29248,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Os agentes também relatam por conta própria os problemas que encontram no T3 Code, como uma ferramenta do T3 que falhou.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "A fazer",
   "f3ccff9ed3620d1d": ["Não foi possível abrir no ", ["editor"]],

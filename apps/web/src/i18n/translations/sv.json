@@ -3318,6 +3318,15 @@
   "1e19a67bae375ed3": "Textfyllningar med övertoningar eller bilder ersattes med solida färger",
   "1e1c10648a3a7ecb": "Det här RTF-dokumentet har för mycket innehåll för att förhandsvisas.",
   "1e250a0d4195d554": "Kontomarkering",
+  "1e18623513a88c74": [
+    "Stannar på den här datorn. Rapportera fel på ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "Vad som hände",
   "1e3375e17e0b0704": "Krävs",
   "1e37ead68eea295e": "Kasta osparade ändringar?",
@@ -18778,7 +18787,6 @@
   "9fff0b93f46f5dc7": "Öppna filen i förhandsvisningens webbläsare",
   "a00152beb1dfb9b0": "Bildtypen stöds inte",
   "a00263b717132889": "Koppla från ett konto innan du byter anslutning för det.",
-  "a0027242afc82925": "Agenter skickar ingen återkoppling till T3-teamet.",
   "a004925201ea5f96": ["Terminalutdrag, ", ["label"]],
   "a00650204a67f954": "Bara en adress som T3 Connect hittat kan parkopplas direkt.",
   "a00d971844a867cc": "Bärnsten",
@@ -19543,7 +19551,6 @@
   "a55af3e007ec44ec": "Här visas filer som du laddar upp och filer som botten delar eller redigerar.",
   "a56008a20d8b5b26": "Läs in fler kommentarer",
   "a561dea696a57dbd": "T3 Code-appen för iPhone och Android",
-  "a5660eb857f3a3e2": "När du ber om det visar agenter en kort rapport om T3 Code och skickar den till T3-teamet om du godkänner den.",
   "a5685cbc046dc83b": "Mjukt ljus",
   "a5698640005f0bcd": "Pågår",
   "a56e633dfbfa5a62": "Väntar på svar…",
@@ -23659,7 +23666,6 @@
     ["handle"],
     " vara pausad. När du väljer Försök igen kontrolleras den befintliga kopian innan originalet pausas."
   ],
-  "c883c4e2a030429c": "De valda datorerna använder olika lägen för återkoppling från agenter.",
   "c88afa0588d3f7a7": "Öppna utkast",
   "c88c197f21703ff3": "Webbsökning",
   "c8931991393ed6ef": ["Växla högerpanelen (", ["shortcut"], ")"],
@@ -29036,7 +29042,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Agenter rapporterar även problem med T3 Code som de själva stöter på, till exempel ett T3-verktyg som misslyckats.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "Att göra",
   "f3ccff9ed3620d1d": ["Kunde inte öppna i ", ["editor"]],

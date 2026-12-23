@@ -590,6 +590,10 @@
       "types": "./src/matterArtifactLinks.ts",
       "import": "./src/matterArtifactLinks.ts"
     },
+    "./matterLinks": {
+      "types": "./src/matterLinks.ts",
+      "import": "./src/matterLinks.ts"
+    },
     "./matterMark": {
       "types": "./src/matterMark.ts",
       "import": "./src/matterMark.ts"

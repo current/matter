@@ -293,10 +293,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
         {
           ...serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
           terms:
-            selectedProjectKey === null &&
-            selectedTargets.some(
-              (target) => target.serverConfig.environment.capabilities.agentFeedback,
-            )
+            selectedProjectKey === null
               ? [msg({ context: "settings search keyword" })`agent feedback`]
               : [],
         },

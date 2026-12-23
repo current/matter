@@ -3301,6 +3301,16 @@
   "1e19a67bae375ed3": "Gradient or image text fills became solid colors",
   "1e1c10648a3a7ecb": "This rich text document has too much content to preview.",
   "1e250a0d4195d554": "Account mark",
+  "1e18623513a88c74": [
+    "Kept on this computer. Report bugs on",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "Happened",
   "1e3375e17e0b0704": "Required",
   "1e37ead68eea295e": "Discard your unsaved changes?",
@@ -18632,7 +18642,6 @@
   "9fff0b93f46f5dc7": "Open file in preview browser",
   "a00152beb1dfb9b0": "Unsupported image type",
   "a00263b717132889": "Disconnect an account before changing its connector.",
-  "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "a004925201ea5f96": ["Terminal excerpt, ", ["label"]],
   "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
   "a00d971844a867cc": "Amber",
@@ -19391,7 +19400,6 @@
   "a55af3e007ec44ec": "Files you upload and files the bot shares or edits appear here.",
   "a56008a20d8b5b26": "Load more comments",
   "a561dea696a57dbd": "T3 Code app for iPhone and Android",
-  "a5660eb857f3a3e2": "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
   "a5685cbc046dc83b": "Soft light",
   "a5698640005f0bcd": "In Progress",
   "a56e633dfbfa5a62": "Waiting for an answer…",
@@ -23477,7 +23485,6 @@
     ["handle"],
     " paused. Retry checks the existing copy before pausing the original."
   ],
-  "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
   "c88afa0588d3f7a7": "Open draft",
   "c88c197f21703ff3": "Web search",
   "c8931991393ed6ef": ["Toggle right panel (", ["shortcut"], ")"],
@@ -28822,7 +28829,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "To Do",
   "f3ccff9ed3620d1d": ["Could not open in ", ["editor"]],

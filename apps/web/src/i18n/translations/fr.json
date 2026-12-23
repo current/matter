@@ -3363,6 +3363,15 @@
   "1e19a67bae375ed3": "Les remplissages de texte en dégradé ou par image ont été remplacés par des couleurs unies",
   "1e1c10648a3a7ecb": "Ce document de texte enrichi a trop de contenu pour l’aperçu.",
   "1e250a0d4195d554": "Marque de compte",
+  "1e18623513a88c74": [
+    "Reste sur cet ordinateur. Signalez les bugs sur ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "Résultat obtenu",
   "1e3375e17e0b0704": "Requise",
   "1e37ead68eea295e": "Abandonner les modifications non enregistrées ?",
@@ -18983,7 +18992,6 @@
   "9fff0b93f46f5dc7": "Ouvrir le fichier dans le navigateur d’aperçu",
   "a00152beb1dfb9b0": "Type d’image non pris en charge",
   "a00263b717132889": "Déconnectez un compte avant de changer son connecteur.",
-  "a0027242afc82925": "Les agents n'envoient aucun retour à l'équipe T3.",
   "a004925201ea5f96": ["Extrait du terminal, ", ["label"]],
   "a00650204a67f954": "Seule une adresse trouvée par T3 Connect peut être associée directement.",
   "a00d971844a867cc": "Ambre",
@@ -19748,7 +19756,6 @@
   "a55af3e007ec44ec": "Les fichiers que vous envoyez et ceux que le bot partage ou modifie apparaissent ici.",
   "a56008a20d8b5b26": "Charger plus de commentaires",
   "a561dea696a57dbd": "App T3 Code pour iPhone et Android",
-  "a5660eb857f3a3e2": "À votre demande, les agents vous présentent un court rapport sur T3 Code et l'envoient à l'équipe T3 si vous l'approuvez.",
   "a5685cbc046dc83b": "Lumière tamisée",
   "a5698640005f0bcd": "En cours",
   "a56e633dfbfa5a62": "En attente d’une réponse…",
@@ -23926,7 +23933,6 @@
     ["handle"],
     " en pause. Lors d’une nouvelle tentative, la copie existante est vérifiée avant la mise en pause du bot d’origine."
   ],
-  "c883c4e2a030429c": "Les machines sélectionnées utilisent des modes de retour des agents différents.",
   "c88afa0588d3f7a7": "Ouvrir le brouillon",
   "c88c197f21703ff3": "Recherche web",
   "c8931991393ed6ef": ["Afficher/masquer le panneau de droite (", ["shortcut"], ")"],
@@ -29368,7 +29374,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans T3 Code, comme un outil T3 qui échoue.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "À faire",
   "f3ccff9ed3620d1d": ["Impossible d’ouvrir dans ", ["editor"]],

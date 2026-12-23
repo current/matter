@@ -145,6 +145,7 @@ import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
 import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
 import { MatterPhoneToolkit } from "./toolkits/matterPhone/tools.ts";
 import * as MatterPhoneHandlers from "./toolkits/matterPhone/handlers.ts";
+import { AgentFeedbackDelivers } from "../matter/agentFeedback.ts";
 import * as PhoneCallService from "../matter/phone/PhoneCallService.ts";
 import * as AddonConfigService from "../bots/AddonConfigService.ts";
 import * as BotsPlatformService from "../bots/BotsPlatformService.ts";
@@ -398,9 +399,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     { error: "linked_environments_off", message: linksDisabled },
     { status: 403, headers: { "cache-control": "no-store" } },
   );
+  const feedbackDelivers = yield* AgentFeedbackDelivers;
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
-      agentFeedback: settings.agentFeedback.mode,
+      agentFeedback: feedbackDelivers ? settings.agentFeedback.mode : ("off" as const),
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
     })),
