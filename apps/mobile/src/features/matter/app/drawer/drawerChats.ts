@@ -324,7 +324,7 @@ export function buildDrawerChats(input: {
         previous.items.push(...section.items);
         continue;
       }
-      const id = kind === "earlier" ? "earlier" : section.kind;
+      const id = kind === "earlier" ? "earlier" : kind === "machine" ? section.id : section.kind;
       const fold = kind === "earlier" ? id : section.foldKey;
       const showing = isTimelineSectionOpen({ ...section, id, foldKey: fold }, input.folds);
       groupedSections.push({

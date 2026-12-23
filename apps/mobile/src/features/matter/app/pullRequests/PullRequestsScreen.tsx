@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { StackActions } from "@react-navigation/native";
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
@@ -46,6 +47,7 @@ const INVOLVEMENTS: readonly PullRequestInvolvement[] = ["all", "reviewing", "au
  */
 export function PullRequestsScreen() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useMatterNavigation<PullRequestPagesParamList>();
   const root = useMatterRootNavigation();
   const now = useMinuteClock();
@@ -317,7 +319,7 @@ export function PullRequestsScreen() {
         <MEmptyState
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Pull Requests`}
-          description={list.error}
+          description={plainErrorText(list.error, m)}
         >
           <MButton
             title={gt`Try Again`}
