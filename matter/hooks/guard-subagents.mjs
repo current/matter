@@ -1,13 +1,24 @@
 #!/usr/bin/env node
 // PreToolUse guard for Matter's subagent & delegation rules (matter/CONTEXT.md).
-// Deterministic, 0 context tokens: blocks disallowed Codex delegation and Sonnet/Haiku coding subagents.
+// Deterministic, 0 context tokens: optionally blocks specific provider instance IDs via
+// MATTER_GUARD_DISALLOWED_PROVIDERS / MATTER_GUARD_ALLOWED_CODEX_PROVIDERS and blocks
+// Sonnet/Haiku coding subagents.
 
 import { runGuard } from "./run-guard.mjs";
 
-// Chris allowed codex-max (his $200 plan) on 2026-12-06; Claude still writes UI and architecture.
-const DISALLOWED_PROVIDERS = new Set(["codex", "codex-alt", "claude-alt-2"]);
 const READ_ONLY_AGENT_TYPES = new Set(["Explore", "Plan", "statusline-setup"]);
 const CHEAP_CLAUDE_RE = /\b(sonnet|haiku)\b/i;
+
+function parseEnvList(name) {
+  const raw = process.env[name]?.trim();
+  if (!raw) return new Set();
+  return new Set(
+    raw
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0),
+  );
+}
 
 export function evaluateGuard(payload) {
   const toolName = String(payload?.tool_name ?? "");
@@ -20,14 +31,19 @@ export function evaluateGuard(payload) {
       .trim()
       .toLowerCase();
 
+    const disallowedProviders = parseEnvList("MATTER_GUARD_DISALLOWED_PROVIDERS");
+    const allowedCodexProviders = parseEnvList("MATTER_GUARD_ALLOWED_CODEX_PROVIDERS");
+    const normalizedProvider = provider.toLowerCase();
     if (
       provider &&
-      (DISALLOWED_PROVIDERS.has(provider.toLowerCase()) ||
-        (/^codex\b/i.test(provider) && provider.toLowerCase() !== "codex-max"))
+      (disallowedProviders.has(normalizedProvider) ||
+        (allowedCodexProviders.size > 0 &&
+          /^codex\b/i.test(provider) &&
+          !allowedCodexProviders.has(normalizedProvider)))
     ) {
       return {
         allow: false,
-        reason: `Matter workflow guard: "${provider}" is disallowed for delegation in Matter (matter/CONTEXT.md). Use Claude (claude-opus-5-6), antigravity or codex-max.`,
+        reason: `Matter workflow guard: "${provider}" is disallowed for delegation in Matter (matter/CONTEXT.md).`,
       };
     }
 

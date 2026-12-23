@@ -1,10 +1,16 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { evaluateGuard } from "./guard-subagents.mjs";
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("matter/hooks/guard-subagents", () => {
-  it("blocks Codex and stale provider IDs in delegate_task", () => {
-    for (const providerInstanceId of ["codex", "codex-alt", "claude-alt-2"]) {
+  it("blocks configured disallowed and non-allowlisted Codex provider IDs in delegate_task", () => {
+    vi.stubEnv("MATTER_GUARD_DISALLOWED_PROVIDERS", "codex,codex-secondary,claude-secondary");
+    vi.stubEnv("MATTER_GUARD_ALLOWED_CODEX_PROVIDERS", "codex-primary");
+    for (const providerInstanceId of ["codex", "codex-secondary", "claude-secondary"]) {
       const res = evaluateGuard({
         tool_name: "mcp__t3-code__delegate_task",
         tool_input: { target: { providerInstanceId }, role: "implementation" },
@@ -13,12 +19,20 @@ describe("matter/hooks/guard-subagents", () => {
     }
   });
 
-  it("allows codex-max, which Chris cleared for delegation", () => {
-    const res = evaluateGuard({
+  it("allows an allowlisted Codex instance and defaults open when no env override is set", () => {
+    vi.stubEnv("MATTER_GUARD_ALLOWED_CODEX_PROVIDERS", "codex-primary");
+    const allowed = evaluateGuard({
       tool_name: "mcp__t3-code__delegate_task",
-      tool_input: { target: { providerInstanceId: "codex-max" }, role: "research" },
+      tool_input: { target: { providerInstanceId: "codex-primary" }, role: "research" },
     });
-    expect(res.allow).toBe(true);
+    expect(allowed.allow).toBe(true);
+
+    vi.unstubAllEnvs();
+    const unconfigured = evaluateGuard({
+      tool_name: "mcp__t3-code__delegate_task",
+      tool_input: { target: { providerInstanceId: "codex" }, role: "research" },
+    });
+    expect(unconfigured.allow).toBe(true);
   });
 
   it("allows Antigravity, by instance or driver", () => {
@@ -65,7 +79,7 @@ describe("matter/hooks/guard-subagents", () => {
       evaluateGuard({
         tool_name: "mcp__t3-code__delegate_task",
         tool_input: {
-          target: { providerInstanceId: "claude-alt", model: "claude-opus-5-6" },
+          target: { providerInstanceId: "claude-secondary", model: "claude-opus-5-6" },
           role: "implementation",
         },
       }).allow,

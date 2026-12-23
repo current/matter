@@ -178,7 +178,7 @@ export type MatterGlobalVoiceHostEvent =
 const exampleDestination = {
   environmentId: "mac",
   threadId: "lead",
-  displayName: "Matter lead",
+  displayName: "Main thread",
   hostLabel: "Mac",
 };
 const exampleAction = {
@@ -210,7 +210,7 @@ export const MATTER_GLOBAL_VOICE_FIXTURES = {
     type: "global-action-result",
     ...exampleAction,
     outcome: "ok",
-    summary: "Sent to Matter lead",
+    summary: "Sent to Main thread",
     receipt: { ...exampleDestination, delivery: "started", messageId: "msg-1" },
   } satisfies MatterGlobalVoiceActionResult,
   presentation: {
@@ -220,7 +220,7 @@ export const MATTER_GLOBAL_VOICE_FIXTURES = {
     inputMode: "hands_free",
     caption: "Check the primary bot.",
     tentative: false,
-    actionPill: "Sending · Matter lead · Mac",
+    actionPill: "Sending · Main thread · Mac",
     receiptTarget: null,
     muted: false,
     held: false,

@@ -329,13 +329,13 @@ describe("ClaudeCloudSessionView", () => {
       pendingRequest: {
         kind: "permission",
         title: "Add Repo",
-        detail: "current/cusplight with push access",
+        detail: "acme/web-app with push access",
       },
     });
     await using screen = await renderView();
 
     await expect.element(page.getByText("Claude wants to use Add Repo")).toBeVisible();
-    await expect.element(page.getByText("current/cusplight with push access")).toBeVisible();
+    await expect.element(page.getByText("acme/web-app with push access")).toBeVisible();
     await expect
       .element(page.getByText("Approve or deny claude-code-remote — Add Repo"))
       .not.toBeInTheDocument();
@@ -355,7 +355,7 @@ describe("ClaudeCloudSessionView", () => {
       pendingRequest: {
         kind: "permission",
         title: "Add Repo",
-        detail: "current/cusplight with push access",
+        detail: "acme/web-app with push access",
         requestId: "req-1",
         alwaysAllow: "Add Repo",
       },

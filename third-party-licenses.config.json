@@ -1,9 +1,9 @@
 {
   "customNotices": [
     {
-      "bundles": ["desktop", "web"],
+      "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
-      "name": "orb-ui (adapted as Voice Mode's Cloud orb, by way of Lilt)",
+      "name": "orb-ui (adapted as Voice Mode's Cloud orb)",
       "sourceUrl": "https://www.npmjs.com/package/orb-ui",
       "generatedNotices": [
         {
@@ -13,9 +13,9 @@
       ]
     },
     {
-      "bundles": ["desktop", "web"],
+      "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
-      "name": "SiriGlass (adapted as Voice Mode's Siri Glass drop orb, by way of Lilt)",
+      "name": "SiriGlass (adapted as Voice Mode's glass drop orb)",
       "sourceUrl": "https://github.com/haplollc/SiriGlass",
       "generatedNotices": [
         {
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "bundles": ["desktop", "web"],
+      "bundles": ["desktop", "server", "web"],
       "license": "MIT",
       "name": "tactile-design (adapted as Matter Design's tactile style register)",
       "sourceUrl": "https://github.com/kosta4a/tactile-design",
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "bundles": ["desktop", "web"],
+      "bundles": ["desktop", "mobile", "server", "web"],
       "license": "MIT",
       "name": "Synara Design (ported as Matter Design)",
       "sourceUrl": "https://github.com/Emanuele-web04/synara",
@@ -67,7 +67,7 @@
       ]
     },
     {
-      "bundles": ["desktop"],
+      "bundles": ["desktop", "mobile", "server", "web"],
       "license": "CC0-1.0",
       "name": "Simple Icons (Matter Design brand marks)",
       "sourceUrl": "https://github.com/simple-icons/simple-icons",

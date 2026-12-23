@@ -139,7 +139,7 @@ persistent teammates with their own memory, on any computer you connect (the mat
 
 ### matter design
 
-a local design canvas beside your chats. agents draw frames you edit, comment on and export, and review each section from a screenshot as they go. tokens with modes, components with variants, breakpoints, keyframe motion exported as mp4 or webm, webgl shaders and clickable prototypes. hand a frame to a coding thread, compare it with the running build, or snapshot a preview page into editable layers. only google fonts are fetched.
+a local design canvas beside your chats, ported from [synara design](https://github.com/Emanuele-web04/synara). agents draw frames you edit, comment on and export, and review each section from a screenshot as they go. tokens with modes, components with variants, breakpoints, keyframe motion exported as mp4 or webm, webgl shaders and clickable prototypes. hand a frame to a coding thread, compare it with the running build, or snapshot a preview page into editable layers. only google fonts are fetched.
 
 ### voice and the island
 
@@ -213,13 +213,13 @@ keeps the installed app's ui on the newest `main`: each web change that lands is
 ### iphone with a free apple id
 
 ```bash
-T3CODE_IOS_PERSONAL_TEAM=1 vp run mobile:install ios
+T3CODE_IOS_PERSONAL_TEAM=1 T3CODE_IOS_APPLE_TEAM_ID=<your-team-id> vp run mobile:install ios
 ```
 
-signs with your personal team and leaves out the entitlements a free account can't use. local live activities work without push notifications, but updates can pause in the background. the live activity extension takes one more app id; `T3CODE_IOS_VOICE_ACTIVITY=0` leaves it out. override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed.
+signs with your personal team and leaves out the entitlements a free account can't use. set `T3CODE_IOS_APPLE_TEAM_ID` (and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed) in the environment, `.env.local`, or `~/.antimatter/build.env`. local live activities work without push notifications, but updates can pause in the background. the live activity extension takes one more app id; `T3CODE_IOS_VOICE_ACTIVITY=0` leaves it out.
 
 ## license
 
-source code is licensed under the [MIT License](./LICENSE).
+source code is licensed under the [MIT License](./LICENSE). third-party notices live in [matter/NOTICE](./matter/NOTICE).
 
 <sub>Matter is maintained by [Christopher Dahl](https://christopherdahl.com/about). it was originally a fork of [t3 code](https://github.com/pingdotgg/t3code) and still merges its nightly builds. it is not affiliated with or endorsed by T3 Tools, Inc., whose trademarks and branding the MIT license does not cover ([TRADEMARK.md](./TRADEMARK.md)).</sub>

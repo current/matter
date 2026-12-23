@@ -25,8 +25,6 @@ const MATTER_IOS_ICON = fromRepoRoot("assets/matter/MatterDark.icon");
 const MATTER_SPLASH_LIGHT = fromRepoRoot("assets/matter/splash-light.png");
 const MATTER_SPLASH_DARK = fromRepoRoot("assets/matter/splash-dark.png");
 
-// Chris's free Apple ID Personal Team OU; `T3CODE_IOS_APPLE_TEAM_ID` signs with another one.
-const MATTER_PERSONAL_TEAM_ID = "5PS35RR9RY";
 const PERSONAL_TEAM_CAPABILITIES_PLUGIN = "./plugins/withoutIosPersonalTeamCapabilities.cjs";
 const VOICE_ACTIVITY_PLUGIN = "./plugins/withVoiceLiveActivity.cjs";
 
@@ -38,7 +36,9 @@ const PERSONAL_TEAM_BUNDLE_IDENTIFIERS: Record<AppVariant, string> = {
 
 export function resolveMatterPersonalTeamBundleIdentifier(env: Env, appVariant: AppVariant) {
   return (
-    env.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim() || PERSONAL_TEAM_BUNDLE_IDENTIFIERS[appVariant]
+    env.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim() ||
+    BUILD_ENV.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim() ||
+    PERSONAL_TEAM_BUNDLE_IDENTIFIERS[appVariant]
   );
 }
 
@@ -108,7 +108,8 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
   ) as Record<string, unknown>;
   const relayUrl =
     (typeof existingRelay.url === "string" && existingRelay.url.trim()) ||
-    BUILD_ENV.T3CODE_RELAY_URL;
+    BUILD_ENV.T3CODE_RELAY_URL ||
+    null;
   const mergedExtra = {
     ...extraRecord,
     relay: {
@@ -119,10 +120,12 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
       ...existingClerk,
       publishableKey:
         (typeof existingClerk.publishableKey === "string" && existingClerk.publishableKey.trim()) ||
-        BUILD_ENV.T3CODE_CLERK_PUBLISHABLE_KEY,
+        BUILD_ENV.T3CODE_CLERK_PUBLISHABLE_KEY ||
+        null,
       jwtTemplate:
         (typeof existingClerk.jwtTemplate === "string" && existingClerk.jwtTemplate.trim()) ||
-        BUILD_ENV.T3CODE_CLERK_JWT_TEMPLATE,
+        BUILD_ENV.T3CODE_CLERK_JWT_TEMPLATE ||
+        null,
     },
     observability: {
       tracesUrl: null,
@@ -200,7 +203,15 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
   > & {
     entitlements?: object;
   };
-  const personalTeamId = options.env.T3CODE_IOS_APPLE_TEAM_ID?.trim() || MATTER_PERSONAL_TEAM_ID;
+  const personalTeamId =
+    options.env.T3CODE_IOS_APPLE_TEAM_ID?.trim() ||
+    BUILD_ENV.T3CODE_IOS_APPLE_TEAM_ID?.trim() ||
+    "";
+  if (options.isIosPersonalTeamBuild && !personalTeamId) {
+    throw new Error(
+      "Set T3CODE_IOS_APPLE_TEAM_ID to your Apple Team ID (in the environment, .env.local, or ~/.antimatter/build.env) when T3CODE_IOS_PERSONAL_TEAM=1.",
+    );
+  }
   const infoPlist = (ios.infoPlist ?? {}) as Record<string, unknown>;
 
   return {

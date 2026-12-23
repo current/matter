@@ -11,11 +11,18 @@ import { buildPredictionTranscript, type PredictionMessage } from "./predictionT
 
 const PREDICTION_CLAUDE_MODEL = "claude-sonnet-5-5";
 const FAST_CLAUDE_MODEL = "claude-haiku-5-5";
-/** A third-party model Chris tests by hand: chat text must never reach it, whatever the settings say. */
-const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["lutheos"]);
 const SMALL_CODEX_MODEL = /mini|spark|nano|flash/i;
 const FAST_CODEX_MODEL = /luna|mini|spark|nano|flash/i;
 const PREFERRED_FAST_CODEX_MODEL = "gpt-6-luna";
+
+function envExcludedPredictionInstances(): ReadonlyArray<string> {
+  const raw = process.env.MATTER_PREDICTION_EXCLUDED_INSTANCES?.trim();
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
 
 export type PredictionRouteTier = "default" | "fast";
 
@@ -33,7 +40,7 @@ const usable = (provider: ServerProvider, nowMs: number, model: string | undefin
 
 /**
  * Where a prediction may run, best first: Claude instances (the thread's own account first), then
- * a Codex instance with a small model. Excluded instances and `lutheos` never appear.
+ * a Codex instance with a small model. Excluded instances never appear.
  */
 export function predictionRoutes(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
@@ -46,7 +53,10 @@ export function predictionRoutes(input: {
 }): ReadonlyArray<PredictionRoute> {
   const fast = input.tier === "fast";
   const claudeModel = fast ? FAST_CLAUDE_MODEL : PREDICTION_CLAUDE_MODEL;
-  const excluded = new Set<string>([...NEVER_PREDICT_WITH, ...input.excludedInstanceIds]);
+  const excluded = new Set<string>([
+    ...envExcludedPredictionInstances(),
+    ...input.excludedInstanceIds,
+  ]);
   const allowed = input.providers.filter(
     (provider) =>
       !excluded.has(provider.instanceId) && !input.unreadableInstanceIds?.has(provider.instanceId),

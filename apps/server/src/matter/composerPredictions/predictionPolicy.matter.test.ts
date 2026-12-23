@@ -57,17 +57,24 @@ describe("predictionRoutes", () => {
     provider("codex", "codex"),
   ];
 
-  it("never routes to lutheos, even when the thread runs on it", () => {
-    const withLutheos = [provider("lutheos", "claudeAgent"), ...providers];
-    for (const threadInstanceId of [null, ProviderInstanceId.make("lutheos")]) {
-      assert.deepStrictEqual(
-        routeIds({ providers: withLutheos, threadInstanceId, excludedInstanceIds: [], nowMs }),
-        [
-          "claude:claudeAgent:claude-sonnet-5-5",
-          "claude:claude-alt:claude-sonnet-5-5",
-          "codex:codex:gpt-5.5-mini",
-        ],
-      );
+  it("never routes to instances excluded via MATTER_PREDICTION_EXCLUDED_INSTANCES, even when the thread runs on them", () => {
+    const previous = process.env.MATTER_PREDICTION_EXCLUDED_INSTANCES;
+    process.env.MATTER_PREDICTION_EXCLUDED_INSTANCES = "private-model";
+    try {
+      const withPrivate = [provider("private-model", "claudeAgent"), ...providers];
+      for (const threadInstanceId of [null, ProviderInstanceId.make("private-model")]) {
+        assert.deepStrictEqual(
+          routeIds({ providers: withPrivate, threadInstanceId, excludedInstanceIds: [], nowMs }),
+          [
+            "claude:claudeAgent:claude-sonnet-5-5",
+            "claude:claude-alt:claude-sonnet-5-5",
+            "codex:codex:gpt-5.5-mini",
+          ],
+        );
+      }
+    } finally {
+      if (previous === undefined) delete process.env.MATTER_PREDICTION_EXCLUDED_INSTANCES;
+      else process.env.MATTER_PREDICTION_EXCLUDED_INSTANCES = previous;
     }
   });
 
@@ -121,7 +128,7 @@ describe("predictionRoutes", () => {
 
   it("selects the cheapest fast models (haiku / gpt-6-luna) for tier='fast' while keeping exclusions", () => {
     const fastProviders = [
-      provider("lutheos", "claudeAgent"),
+      provider("excluded-model", "claudeAgent"),
       provider("claudeAgent", "claudeAgent"),
       provider("codex", "codex", {
         models: [
@@ -135,7 +142,7 @@ describe("predictionRoutes", () => {
       routeIds({
         providers: fastProviders,
         threadInstanceId: null,
-        excludedInstanceIds: [],
+        excludedInstanceIds: [ProviderInstanceId.make("excluded-model")],
         tier: "fast",
         nowMs,
       }),

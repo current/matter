@@ -138,6 +138,10 @@ const readRelayClerkToken = async () => {
 };
 
 function activate(): void {
+  if (!CLERK_PUBLISHABLE_KEY) {
+    deactivate();
+    return;
+  }
   const user = nativeClerk().getUser();
   if (user === undefined) {
     deactivate();
@@ -167,6 +171,7 @@ function deactivate(): void {
 }
 
 function restoreClerkSession(): Promise<void> {
+  if (!CLERK_PUBLISHABLE_KEY) return Promise.resolve();
   markStartupPhase("Clerk restore started");
   return nativeClerk()
     .configure(CLERK_PUBLISHABLE_KEY)

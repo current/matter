@@ -334,7 +334,16 @@ async function down() {
 /** Calls the purchased number from the verified caller ID; the IVR logs whether it heard a 1. */
 async function probe(mode) {
   host = funnelHost();
-  const callerId = process.argv[4] ?? "+16084001543";
+  const callerId =
+    process.argv[4]?.trim() ||
+    process.env.MATTER_PHONE_TEST_CALLER_ID?.trim() ||
+    config.callerId?.trim();
+  if (!callerId) {
+    console.error(
+      "Missing caller ID. Pass it as argv[4] (e.g. +15555550100), set MATTER_PHONE_TEST_CALLER_ID, or add callerId to signalwire.json.",
+    );
+    process.exit(2);
+  }
   const call = await laml("POST", "/Calls.json", {
     To: config.number,
     From: callerId,

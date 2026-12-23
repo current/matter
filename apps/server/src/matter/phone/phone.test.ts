@@ -126,8 +126,8 @@ describe("LaML client", () => {
     const { calls, fetchImpl } = fakeFetch();
     const client = makeLamlClient(credentials, fetchImpl);
     const created = await client.createCall({
-      to: "+16083675801",
-      from: "+16084001543",
+      to: "+12025550142",
+      from: "+12025550100",
       url: "https://host/twiml/t",
       statusCallback: "https://host/status/t",
       timeLimitSeconds: 1200,
@@ -138,7 +138,7 @@ describe("LaML client", () => {
     expect(calls[0]!.url).toBe(`${base}/Calls.json`);
     expect(calls[0]!.auth).toBe(`Basic ${Buffer.from("acct:secret-token").toString("base64")}`);
     const form = new URLSearchParams(calls[0]!.body);
-    expect(form.get("To")).toBe("+16083675801");
+    expect(form.get("To")).toBe("+12025550142");
     expect(form.get("TimeLimit")).toBe("1200");
     expect(form.get("Record")).toBe("true");
     expect(form.getAll("StatusCallbackEvent")).toEqual([
@@ -150,16 +150,16 @@ describe("LaML client", () => {
 
     await client.redirectCall(
       "CA1",
-      dialTwiml("+16084001543", "+16083675801", "https://host/transfer/t?a=1&b=2"),
+      dialTwiml("+12025550100", "+12025550142", "https://host/transfer/t?a=1&b=2"),
     );
     expect(calls[1]!.url).toBe(`${base}/Calls/CA1.json`);
     // The dial reports back twice: the leg as it answers and ends, and the dial once it is over.
     const twiml = new URLSearchParams(calls[1]!.body).get("Twiml") ?? "";
     expect(twiml).toContain(
-      '<Dial callerId="+16083675801" action="https://host/transfer/t?a=1&amp;b=2" method="POST">',
+      '<Dial callerId="+12025550142" action="https://host/transfer/t?a=1&amp;b=2" method="POST">',
     );
     expect(twiml).toContain(
-      '<Number statusCallback="https://host/transfer/t?a=1&amp;b=2" statusCallbackEvent="answered completed" statusCallbackMethod="POST">+16084001543</Number>',
+      '<Number statusCallback="https://host/transfer/t?a=1&amp;b=2" statusCallbackEvent="answered completed" statusCallbackMethod="POST">+12025550100</Number>',
     );
 
     await client.hangupCall("CA1");
@@ -234,7 +234,7 @@ describe("LaML client", () => {
 
   it("validates request signatures and rejects tampered params", () => {
     const url = "https://host:8443/twiml/abc";
-    const params = { CallSid: "CA1", From: "+16083675801" };
+    const params = { CallSid: "CA1", From: "+12025550142" };
     const signature = lamlSignature("secret-token", url, params);
     expect(isValidLamlSignature("secret-token", url, params, signature)).toBe(true);
     expect(isValidLamlSignature("secret-token", url, { ...params, From: "+1" }, signature)).toBe(
@@ -320,8 +320,8 @@ describe("blocked numbers", () => {
   });
 
   it("normalizes a US number to E.164", () => {
-    expect(checkPhoneNumber("(608) 367-5801")).toEqual({ ok: true, e164: "+16083675801" });
-    expect(checkPhoneNumber("+1 608 367 5801")).toEqual({ ok: true, e164: "+16083675801" });
+    expect(checkPhoneNumber("(202) 555-0142")).toEqual({ ok: true, e164: "+12025550142" });
+    expect(checkPhoneNumber("+1 202 555 0142")).toEqual({ ok: true, e164: "+12025550142" });
   });
 });
 
@@ -358,10 +358,10 @@ describe("call summary", () => {
     id: "c1",
     threadId: null,
     botId: null,
-    to: "+16083675801",
+    to: "+12025550142",
     recipientName: "Bistro",
     objective: "Book a table for two at 7 pm",
-    callerId: "+16084001543",
+    callerId: "+12025550100",
     engine: "gemini" as const,
     status: "completed" as const,
     createdAt: "2026-12-06T10:00:00.000Z",
@@ -443,7 +443,7 @@ describe("voice agent", () => {
     const prompt = phoneAgentPrompt({
       callerName: "Chris",
       recipientName: "Bistro",
-      to: "+16083675801",
+      to: "+12025550142",
       objective: "Book a table",
     });
     expect(prompt).toContain("Never narrate");

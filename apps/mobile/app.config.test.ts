@@ -12,6 +12,9 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
     T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID: process.env.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID,
     T3CODE_IOS_APPLE_TEAM_ID: process.env.T3CODE_IOS_APPLE_TEAM_ID,
     T3CODE_IOS_VOICE_ACTIVITY: process.env.T3CODE_IOS_VOICE_ACTIVITY,
+    T3CODE_RELAY_URL: process.env.T3CODE_RELAY_URL,
+    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    EXPO_PUBLIC_CLERK_JWT_TEMPLATE: process.env.EXPO_PUBLIC_CLERK_JWT_TEMPLATE,
   }),
 }));
 
@@ -28,6 +31,9 @@ async function loadConfig(variant: string | undefined, env: Record<string, strin
     "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID",
     "T3CODE_IOS_APPLE_TEAM_ID",
     "T3CODE_IOS_VOICE_ACTIVITY",
+    "T3CODE_RELAY_URL",
+    "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
+    "EXPO_PUBLIC_CLERK_JWT_TEMPLATE",
   ]) {
     vi.stubEnv(key, env[key] ?? "");
   }
@@ -92,9 +98,12 @@ it.each([
   ["development", "com.current.antimatter.mobile.dev"],
   ["preview", "com.current.antimatter.mobile.preview"],
 ])("signs Personal Team builds for APP_VARIANT=%j without paid capabilities", async (value, id) => {
-  const config = await loadConfig(value, { T3CODE_IOS_PERSONAL_TEAM: "1" });
+  const config = await loadConfig(value, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
   expect(config.ios?.bundleIdentifier).toBe(id);
-  expect(config.ios?.appleTeamId).toBe("5PS35RR9RY");
+  expect(config.ios?.appleTeamId).toBe("ABCDE12345");
   expect(config.ios?.icon).toContain("assets/matter/MatterDark.icon");
   expect(config.plugins).toContain("./plugins/withMatterAppIcon.cjs");
   expect(config.ios).not.toHaveProperty("associatedDomains");
@@ -115,9 +124,16 @@ it.each([
   ]);
 });
 
+it("requires T3CODE_IOS_APPLE_TEAM_ID when T3CODE_IOS_PERSONAL_TEAM=1", async () => {
+  await expect(loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" })).rejects.toThrow(
+    "T3CODE_IOS_APPLE_TEAM_ID",
+  );
+});
+
 it("leaves the Live Activity extension out only when asked", async () => {
   const config = await loadConfig("preview", {
     T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
     T3CODE_IOS_VOICE_ACTIVITY: "0",
   });
   expect(config.plugins).toContainEqual([
@@ -156,17 +172,34 @@ it("rejects an invalid Personal Team bundle id", async () => {
   ).rejects.toThrow("T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID");
 });
 
-it("defaults relay and Clerk config from matter/build-env.mjs when unset", async () => {
-  const config = await loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" });
-  expect(config.extra?.relay?.url).toBe("https://connect.christopherdahl.dev");
-  expect(config.extra?.clerk?.publishableKey).toBe(
-    "pk_test_YmFsYW5jZWQtc3R1cmdlb24tNTMwOS5jbGVyay5hY2NvdW50cy5kZXYk",
-  );
+it("leaves relay and Clerk config unset when no build env is configured", async () => {
+  const config = await loadConfig(undefined, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
+  expect(config.extra?.relay?.url).toBeNull();
+  expect(config.extra?.clerk?.publishableKey).toBeNull();
+  expect(config.extra?.clerk?.jwtTemplate).toBeNull();
+});
+
+it("passes through configured relay and Clerk env values", async () => {
+  const config = await loadConfig(undefined, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+    T3CODE_RELAY_URL: "https://connect.example.com",
+    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_example",
+    EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "t3-relay",
+  });
+  expect(config.extra?.relay?.url).toBe("https://connect.example.com");
+  expect(config.extra?.clerk?.publishableKey).toBe("pk_test_example");
   expect(config.extra?.clerk?.jwtTemplate).toBe("t3-relay");
 });
 
 it("blackholes expo-observe and strips Axiom observability traces", async () => {
-  const config = await loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" });
+  const config = await loadConfig(undefined, {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
   expect(config.extra?.eas?.observe?.endpointUrl).toBe("https://observe.invalid");
   expect(config.extra?.observability).toEqual({
     tracesUrl: null,

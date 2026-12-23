@@ -19,6 +19,35 @@ Beautiful UI primitives (https://github.com/TurboKach/ai-native-react-components
 are adapted via Rakazo under the MIT License.
 Copyright (c) 2026 Turbo
 
+Matter Design
+
+Portions of Matter Design's canvas editor, document store, sanitizer, render
+requests, and viewers are ported from Synara Design,
+https://github.com/Emanuele-web04/synara, under the MIT License.
+Copyright (c) 2026 T3 Tools Inc.
+Copyright (c) 2026 Emanuele Di Pietro
+
+Matter Design's tactile style register (`tactileRegister.ts`) is adapted for
+static frames from tactile-design, https://github.com/kosta4a/tactile-design,
+under the MIT License.
+Copyright (c) 2026 the tactile-design authors
+
+Matter Design's `design_icons` tool bundles Simple Icons brand marks
+(https://github.com/simple-icons/simple-icons), dedicated to the public domain
+under CC0 1.0 Universal. Brand marks remain trademarks of their owners.
+
+Matter Voice Mode orbs
+
+Voice Mode's Cloud orb (web GLSL and iOS Metal) is adapted from orb-ui,
+https://www.npmjs.com/package/orb-ui, under the MIT License.
+Copyright (c) 2026 Alexander Chen
+
+Voice Mode's Glass drop orb (web GLSL and iOS Metal) is adapted from SiriGlass,
+https://github.com/haplollc/SiriGlass, under the MIT License.
+Copyright (c) 2026 Haplo LLC
+
+MIT License (applicable to the MIT-licensed components listed above):
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

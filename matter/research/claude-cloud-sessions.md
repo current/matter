@@ -1,7 +1,7 @@
 # Feasibility Probe: Native Claude Cloud Sessions in `Matter`
 
 **Date:** 2026-11-25  
-**Probe environment:** macOS arm64 · Installed CLI `/Users/christopher/.local/bin/claude` → `/opt/homebrew/bin/claude` (**v2.1.332**) · `@anthropic-ai/claude-agent-sdk` **v0.3.321** · `Matter` commit `94e059316b`  
+**Probe environment:** macOS arm64 · Installed CLI `~/.local/bin/claude` → `/opt/homebrew/bin/claude` (**v2.1.332**) · `@anthropic-ai/claude-agent-sdk` **v0.3.321** · `Matter` commit `94e059316b`  
 **Scope:** Read-only CLI, SDK, codebase, and documentation feasibility probe. No production code changed; no cloud sessions or PRs created.
 
 ---
@@ -20,16 +20,16 @@
 
 ## 1. Verified CLI Capabilities (Observed on v2.1.332)
 
-`/Users/christopher/.local/bin/claude` is a bash wrapper (`trajector` auto-enable + `--thinking-display summarized`) that `exec`s `/opt/homebrew/bin/claude` → `@anthropic-ai/claude-code/bin/claude.exe` (Mach-O arm64, `2.1.332 (Claude Code)`).
+`~/.local/bin/claude` is a bash wrapper (`--thinking-display summarized`) that `exec`s `/opt/homebrew/bin/claude` → `@anthropic-ai/claude-code/bin/claude.exe` (Mach-O arm64, `2.1.332 (Claude Code)`).
 
 ### 1.1 Auth & Multi-Instance (`claudeAgent` + `claude-alt`)
 
 Both local Claude profiles authenticate as first-party `claude.ai` **Ultra (`max_20x`)** accounts and hit Anthropic's cloud sessions backend identically when isolated via `CLAUDE_CONFIG_DIR`:
 
-| Profile | Command                                                     | `authMethod`               | `planTier`        | Account                   | `.credentials.json` on disk                 |
-| ------- | ----------------------------------------------------------- | -------------------------- | ----------------- | ------------------------- | ------------------------------------------- |
-| Default | `claude auth status --json`                                 | `claude.ai` (`firstParty`) | `max_20x` (Ultra) | `archlessowner@gmail.com` | Present (`~/.claude/.credentials.json`)     |
-| Alt     | `CLAUDE_CONFIG_DIR=~/.claude-alt claude auth status --json` | `claude.ai` (`firstParty`) | `max_20x` (Ultra) | `hitogai.team@gmail.com`  | Present (`~/.claude-alt/.credentials.json`) |
+| Profile | Command                                                     | `authMethod`               | `planTier`        | Account           | `.credentials.json` on disk                 |
+| ------- | ----------------------------------------------------------- | -------------------------- | ----------------- | ----------------- | ------------------------------------------- |
+| Default | `claude auth status --json`                                 | `claude.ai` (`firstParty`) | `max_20x` (Ultra) | `you@example.com` | Present (`~/.claude/.credentials.json`)     |
+| Alt     | `CLAUDE_CONFIG_DIR=~/.claude-alt claude auth status --json` | `claude.ai` (`firstParty`) | `max_20x` (Ultra) | `alt@example.com` | Present (`~/.claude-alt/.credentials.json`) |
 
 **Auth hard rules verified by probe:**
 
