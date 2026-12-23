@@ -60,7 +60,7 @@ export const MATTER_EVENT_LABELS: ReadonlyArray<{
   {
     type: "bot.message",
     label: msg`A bot gets a message from another bot`,
-    hint: msg`Crew members talking to each other.`,
+    hint: msg`Bots talking to each other.`,
   },
   {
     type: "pull_request.changed",

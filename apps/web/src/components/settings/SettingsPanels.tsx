@@ -4,6 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { MatterNotificationSoundsSetting } from "./MatterNotificationSoundsSetting";
 import { IslandSettingsSection } from "../../island/IslandSettingsSection";
+import { MatterSidebarSettings } from "../sidebar/matter/MatterSidebarSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { updateDeviceSettings, useClientSettings } from "../../hooks/useSettings";
@@ -13,7 +14,7 @@ import {
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { SettingsGroup } from "./SettingsGroup";
-import { SettingsDestination, SettingsModePicker } from "./SettingsDestinations";
+import { SettingsDestination, SettingsDestinations } from "./SettingsDestinations";
 import matterIcon from "../../../../../assets/matter/light-192.png";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -46,7 +47,6 @@ import {
 } from "@t3tools/client-runtime/contract-labels";
 import { desktopDownloadPage, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
-import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import {
@@ -126,7 +126,6 @@ import {
 } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
-import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -530,17 +529,17 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? [gt`Glass opacity`] : []),
     ...(settings.shellMaterial !== DEFAULT_UNIFIED_SETTINGS.shellMaterial
-      ? [gt`Shell material`]
+      ? [gt`Window material`]
       : []),
     ...(settings.shellTransparency !== DEFAULT_UNIFIED_SETTINGS.shellTransparency
-      ? [gt`Shell transparency`]
+      ? [gt`Window transparency`]
       : []),
     ...(settings.shellBlur !== DEFAULT_UNIFIED_SETTINGS.shellBlur ? [gt`Blur amount`] : []),
     ...(settings.shellGlassStyle !== DEFAULT_UNIFIED_SETTINGS.shellGlassStyle
       ? [gt`Glass style`]
       : []),
-    ...(settings.shellColor !== DEFAULT_UNIFIED_SETTINGS.shellColor ? [gt`Shell color`] : []),
-    ...(settings.shellGrain !== DEFAULT_UNIFIED_SETTINGS.shellGrain ? [gt`Shell grain`] : []),
+    ...(settings.shellColor !== DEFAULT_UNIFIED_SETTINGS.shellColor ? [gt`Window color`] : []),
+    ...(settings.shellGrain !== DEFAULT_UNIFIED_SETTINGS.shellGrain ? [gt`Window grain`] : []),
     ...(settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme
       ? [gt`Diff colors`]
       : []),
@@ -962,16 +961,13 @@ export function GeneralSettingsPanel() {
           </span>
           <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
         </Link>
-        <SettingsDestination to="/settings/sidebar" />
+        <SettingsDestination to="/settings/notifications" />
+        <SettingsDestination to="/settings/voice" />
         <SettingsDestination to="/settings/keybindings" />
         <SettingsDestination to="/settings/confirmations" />
         <SettingsDestination to="/settings/snap-shot" />
       </SettingsSection>
-      <SettingsSection id="color-scheme" title={gt`Appearance`}>
-        <SettingsModePicker />
-        <SettingsDestination to="/settings/appearance" label={gt`Colors & themes`} />
-      </SettingsSection>
-      <SettingsSection id="display" title={gt`Display`}>
+      <SettingsSection id="display" title={gt`Language and time`}>
         <SettingsRow
           {...setting("language")}
           resetAction={
@@ -1135,40 +1131,10 @@ export function SidebarSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="sidebar" title={gt`Sidebar`} hideTitle>
         <SidebarNavigationSettings />
-        <SettingsRow
-          {...setting("usage-limits-show-used")}
-          description={
-            <T>
-              Fill usage limit bars from 0% to 100% used instead of draining the remaining
-              allowance.
-            </T>
-          }
-          resetAction={
-            settings.usageLimitsShowUsed !== DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset usage limit bar direction to default`}
-                onClick={() =>
-                  updateSettings({
-                    usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.usageLimitsShowUsed}
-              onCheckedChange={(checked) =>
-                updateSettings({ usageLimitsShowUsed: Boolean(checked) })
-              }
-              aria-label={gt`Show usage consumed`}
-            />
-          }
-        />
-
+        <MatterSidebarSettings />
         <SettingsRow
           {...setting("project-grouping")}
-          description={<T>Combine matching repositories across environments.</T>}
+          description={<T>Combine matching repositories across machines.</T>}
           resetAction={
             settings.sidebarProjectGroupingMode !==
             DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
@@ -1226,11 +1192,7 @@ export function SidebarSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-auto sm:min-w-44!"
-                aria-label={gt`Project order`}
-              >
+              <SelectTrigger size="sm" className="w-full sm:w-auto" aria-label={gt`Project order`}>
                 <SelectValue>
                   {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
                 </SelectValue>
@@ -1458,6 +1420,7 @@ export function ChatSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsDestinations pages={["/settings/threads"]} />
       <SettingsSection id="composer" title={gt`Composer`}>
         <SettingsRow
           {...setting("composer-rich-text")}
@@ -2306,7 +2269,6 @@ export function ThreadsSettingsPanel() {
     textGenerationModelInstanceEntries,
     true,
   );
-  const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
 
   return (
@@ -2314,65 +2276,6 @@ export function ThreadsSettingsPanel() {
       <SettingsGroup>
         <SettingsDestination to="/settings/archived" />
       </SettingsGroup>
-      <SettingsSection id="new-projects" title={gt`New projects`}>
-        <SettingsRow
-          serverScoped
-          settingKeys={["addProjectBaseDirectory"]}
-          {...setting("add-project-starts-in")}
-          description={gt`Leave empty to use "~/" when the Add Project browser opens.`}
-          resetAction={
-            settings.addProjectBaseDirectory !==
-            DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset add project base directory to default`}
-                onClick={() =>
-                  updateSettings({
-                    addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <DraftInput
-              size="sm"
-              className="w-full sm:w-72"
-              dir="ltr"
-              value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
-              onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
-              normalizeDraft={resolvePastedPath}
-              placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : "~/"}
-              spellCheck={false}
-              aria-label={gt`Add project base directory`}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          settingKeys={["ghqCloneLayout"]}
-          {...setting("ghq-clone-layout")}
-          description={gt`Clones go to github.com/owner/repo under the folder above, like ghq.`}
-          resetAction={
-            settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset clone into host folders to default`}
-                onClick={() =>
-                  updateSettings({ ghqCloneLayout: DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout })
-                }
-              />
-            ) : null
-          }
-          control={
-            <ScopedSwitch
-              settingKeys={["ghqCloneLayout"]}
-              checked={settings.ghqCloneLayout}
-              onCheckedChange={(checked) => updateSettings({ ghqCloneLayout: Boolean(checked) })}
-              aria-label={gt`Clone into host folders`}
-            />
-          }
-        />
-      </SettingsSection>
-
       <ProjectDefaultsSettings category="general" />
 
       {!isProjectScope ? (
@@ -2386,57 +2289,6 @@ export function ThreadsSettingsPanel() {
           <SnoozePresetsRow />
         </SettingsSection>
       ) : null}
-
-      <SettingsSection id="usage-limits" title={gt`Usage limits`}>
-        <SettingsRow
-          serverScoped
-          {...setting("auto-resume-limited-threads")}
-          description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
-          settingKeys={["autoResumeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["autoResumeLimitedThreads"]}
-              checked={settings.autoResumeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Resume after usage limits`}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          {...setting("snooze-limited-threads")}
-          description={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
-          settingKeys={["snoozeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["snoozeLimitedThreads"]}
-              checked={settings.snoozeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ snoozeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Snooze until limits reset`}
-            />
-          }
-        />
-        <SettingsRow
-          serverScoped
-          {...setting("agent-usage-limits")}
-          description={gt`Agents can read usage left and are warned when they delegate to a used-up account.`}
-          settingKeys={["agentUsageLimitsVisible"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["agentUsageLimitsVisible"]}
-              checked={settings.agentUsageLimitsVisible}
-              onCheckedChange={(checked) =>
-                updateSettings({ agentUsageLimitsVisible: Boolean(checked) })
-              }
-              aria-label={gt`Agents see usage limits`}
-            />
-          }
-        />
-      </SettingsSection>
 
       {hasServerTargets ? (
         <SettingsSection id="auto-settle" title={gt`Auto-settle`}>
@@ -2761,7 +2613,7 @@ export function MaintenanceSettingsPanel() {
           {...setting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
-          description={gt`Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.`}
+          description={gt`Automatically resume interrupted threads after an update, crash, or computer restart on the selected machines.`}
           status={
             !configPending && !hasServerTargets
               ? gt`All selected connected environments must support restart continuation.`
@@ -2838,8 +2690,8 @@ export function MaintenanceSettingsPanel() {
           {...setting("diagnostics")}
           description={
             isEnvironmentScope
-              ? gt`Inspect processes, resource use, and logs on this environment.`
-              : gt`Inspect processes, resource use, and logs on one environment at a time.`
+              ? gt`Inspect processes, resource use, and logs on this machine.`
+              : gt`Inspect processes, resource use, and logs on one machine at a time.`
           }
           control={
             <Button

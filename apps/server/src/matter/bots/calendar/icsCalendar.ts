@@ -186,8 +186,17 @@ function* repeats(rule: string, first: Stamp): Generator<WallTime> {
   };
   for (let step = 0; step < MAX_STEPS && emitted < count; step++) {
     let candidates: WallTime[];
-    if (freq === "DAILY") candidates = [addDays(first.wall, step * interval)];
-    else if (freq === "WEEKLY") {
+    if (freq === "DAILY") {
+      const wall = addDays(first.wall, step * interval);
+      const length = daysInMonth(wall.year, wall.month);
+      candidates =
+        (!byDay.length || byDay.some(({ day }) => day === weekday(wall))) &&
+        (!byMonth.length || byMonth.includes(wall.month)) &&
+        (!byMonthDay.length ||
+          byMonthDay.some((day) => (day > 0 ? day : length + 1 + day) === wall.day))
+          ? [wall]
+          : [];
+    } else if (freq === "WEEKLY") {
       const weekStart = addDays(first.wall, step * interval * 7 - weekday(first.wall));
       const days = byDay.length ? byDay.map(({ day }) => day) : [weekday(first.wall)];
       candidates = [...days].sort((a, b) => a - b).map((day) => addDays(weekStart, day));

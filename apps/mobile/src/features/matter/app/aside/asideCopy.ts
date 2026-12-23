@@ -65,7 +65,7 @@ export function asideErrorMessage(cause: unknown, gt: ReturnType<typeof useGT>):
     case "cli_missing":
       return gt`Aside isn’t installed on this machine.`;
     case "saving_disabled":
-      return gt`On your Mac, open Settings → Add-ons → Aside and turn on saving chats in Aside’s chat list.`;
+      return gt`On your Mac, open Settings → Bots and add-ons → Aside and turn on saving chats in Aside’s chat list.`;
     case "cli_failed":
       return gt`Aside couldn’t do that. Try again.`;
     case "transcripts_unavailable":

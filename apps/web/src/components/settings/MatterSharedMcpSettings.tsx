@@ -43,7 +43,7 @@ export function MatterSharedMcpSettings() {
       settingKeys={["matterSharedMcpEnabled", "matterSharedMcpScopes"]}
       mixed={mixed}
       {...searchableSetting("matter-shared-mcp")}
-      description={gt`Run one copy of each command-line MCP server in Settings → Tools and let Claude and Codex chats share it, instead of starting a copy in every chat. Saves memory and makes new chats start faster. Open chats switch over when their agent restarts.`}
+      description={gt`Run one copy of each command-line MCP server in Settings → MCP servers and let Claude and Codex chats share it, instead of starting a copy in every chat. Saves memory and makes new chats start faster. Open chats switch over when their agent restarts.`}
       resetAction={
         enabled !== defaultEnabled ? (
           <SettingResetButton
@@ -65,7 +65,7 @@ export function MatterSharedMcpSettings() {
         <div className="mb-2 border-l-2 border-border/60 ps-3">
           {servers.length === 0 ? (
             <p className="pt-1 text-xs text-muted-foreground">
-              {gt`No command-line servers in Settings → Tools yet. Add the ones Claude or Codex load from their own config there to share them.`}
+              {gt`No command-line servers in Settings → MCP servers yet. Add the ones Claude or Codex load from their own config there to share them.`}
             </p>
           ) : (
             servers.map(({ name, transport }) => {

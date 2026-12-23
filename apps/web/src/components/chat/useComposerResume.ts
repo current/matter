@@ -29,6 +29,8 @@ interface ComposerResumeInput {
   readonly resumableRunId: RunId | null;
   readonly hasHeldQueuedRuns: boolean;
   readonly canResume: boolean;
+  /** The latest run failed in a way that sending again could get past. */
+  readonly canRetry: boolean;
   readonly isSendBusy: boolean;
   readonly isRevertingCheckpoint: boolean;
   readonly threadDetailLoading: boolean;
@@ -47,6 +49,8 @@ interface ComposerResumeInput {
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
 }
 
+const RETRY_PROMPT = "Continue where you left off.";
+
 /**
  * Resumes an interrupted run and/or releases the turns held
  * in its queue. Shares the per-route send lock with the composer's send paths.
@@ -60,6 +64,7 @@ export function useComposerResume(input: ComposerResumeInput) {
     resumableRunId,
     hasHeldQueuedRuns,
     canResume,
+    canRetry,
     isSendBusy,
     isRevertingCheckpoint,
     threadDetailLoading,
@@ -83,10 +88,11 @@ export function useComposerResume(input: ComposerResumeInput) {
   const isResuming = resumingThreadKeys.has(routeThreadKey);
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
 
-  const onResume = async () => {
+  const start = async (mode: "resume" | "retry") => {
+    const retry = mode === "retry";
     if (
       !activeThread ||
-      !canResume ||
+      !(retry ? canRetry : canResume) ||
       isSendBusy ||
       isResuming ||
       isRevertingCheckpoint ||
@@ -103,7 +109,7 @@ export function useComposerResume(input: ComposerResumeInput) {
     setThreadError(threadId, null);
     // Commands settle into a result, so this always runs.
     const resume = async () => {
-      if (resumableRunId === null) {
+      if (!retry && resumableRunId === null) {
         return resumeThreadQueue({ environmentId, input: { threadId } });
       }
       // Read before the first await: the composer follows the route, so after the user switches
@@ -126,12 +132,14 @@ export function useComposerResume(input: ComposerResumeInput) {
         environmentId,
         input: {
           threadId,
-          manualContinuationOfRunId: resumableRunId,
+          ...(retry || resumableRunId === null
+            ? {}
+            : { manualContinuationOfRunId: resumableRunId }),
           ...(modelSelection ? { modelSelection } : {}),
           message: {
             messageId: newMessageId(),
             role: "user",
-            text: "",
+            text: retry ? RETRY_PROMPT : "",
             attachments: [],
           },
           runtimeMode,
@@ -163,5 +171,10 @@ export function useComposerResume(input: ComposerResumeInput) {
     });
   };
 
-  return { onResume, isResuming };
+  return {
+    onResume: () => start("resume"),
+    /** The server refuses to continue a failed run, so this goes out as a message of its own. */
+    onRetry: () => start("retry"),
+    isResuming,
+  };
 }

@@ -345,7 +345,7 @@ export function MatterProjectHome({
               to="/settings/archived"
               className="ml-auto inline-flex items-center gap-1 hover:text-foreground"
             >
-              {gt`View archived`}
+              {gt`View archived threads`}
               <ArrowRightIcon className="size-3" />
             </Link>
           </div>

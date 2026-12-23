@@ -26,9 +26,12 @@ export function UsageProviderSettings({
   environmentLabel,
   sources,
   readOnly,
+  named = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
+  /** Several machines list theirs on one page, so each says whose it is. */
+  readonly named?: boolean;
   readonly sources: UnifiedSettings["usageLimitSources"];
   readonly readOnly: boolean;
 }) {
@@ -42,6 +45,7 @@ export function UsageProviderSettings({
     <>
       <SettingsSection
         {...searchableSetting("usage-providers")}
+        {...(named ? { title: gt`Usage providers on ${{ environmentLabel }}` } : {})}
         headerAction={
           !readOnly ? (
             <div className="flex flex-wrap justify-end gap-2">

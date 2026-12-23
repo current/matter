@@ -42,7 +42,7 @@ export function MatterHeldBackAddonsLabRow() {
     <SettingsRow
       {...searchableSetting("matter-held-back-addons")}
       devicePreference
-      description={gt`Lists add-ons that aren't ready for everyone, such as Grok Bot and Aside, in Bots & add-ons. Each stays off until you turn it on. Ones you already use are always listed.`}
+      description={gt`Lists add-ons that aren't ready for everyone, such as Grok Bot and Aside, in Bots and add-ons. Each stays off until you turn it on. Ones you already use are always listed.`}
       control={
         <Switch
           checked={settings.matterHeldBackAddonsShown}

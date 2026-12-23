@@ -16,7 +16,6 @@ import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
 const LABEL = "current.matter.live-main";
-const NODE = "node@26.13.1";
 // Not live-ui.mjs's 5799, so a prototype can start while this runs.
 const PORT = 5798;
 const url = `http://127.0.0.1:${PORT}/`;
@@ -64,6 +63,10 @@ const git = async (args, options) =>
     await execFile("git", ["-C", checkout, ...args], { encoding: "utf8", ...options })
   ).stdout.trim();
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
+
+/** package.json is the one place that names the Node version; CI and Vite+ read it too. */
+const nodeSpec = () =>
+  `node@${JSON.parse(NodeFS.readFileSync(NodePath.join(checkout, "package.json"), "utf8")).engines.node}`;
 
 const readJson = (file) => {
   try {
@@ -316,13 +319,13 @@ async function installDependencies() {
     "apps/web/deps",
     ":(glob)**/package.json",
   ]);
-  const key = NodeCrypto.createHash("sha256").update(`${NODE}\0${inputs}`).digest("hex");
+  const key = NodeCrypto.createHash("sha256").update(`${nodeSpec()}\0${inputs}`).digest("hex");
   const stamp = NodePath.join(checkout, "node_modules", ".matter-live-install");
   if (NodeFS.existsSync(stamp) && NodeFS.readFileSync(stamp, "utf8") === key) return;
   NodeFS.rmSync(stamp, { force: true });
   await runStep(
     "pnpm install",
-    ["mise", "exec", NODE, "--", "pnpm", "install", "--frozen-lockfile", "--prefer-offline"],
+    ["mise", "exec", nodeSpec(), "--", "pnpm", "install", "--frozen-lockfile", "--prefer-offline"],
     { cwd: checkout, env: { ...process.env, CI: "1" } },
   );
   NodeFS.writeFileSync(stamp, key);
@@ -484,7 +487,14 @@ async function runDaemon() {
       const { BUILD_ENV } = await import(buildEnvModule.href);
       await runStep(
         "vp build",
-        ["mise", "exec", NODE, "--", NodePath.join(checkout, "node_modules/.bin/vp"), "build"],
+        [
+          "mise",
+          "exec",
+          nodeSpec(),
+          "--",
+          NodePath.join(checkout, "node_modules/.bin/vp"),
+          "build",
+        ],
         { cwd: NodePath.join(checkout, "apps/web"), env: buildEnv(BUILD_ENV, version) },
       );
       const built = Date.now();
@@ -593,7 +603,7 @@ async function start() {
   NodeFS.mkdirSync(stateDir, { recursive: true });
   const script = NodePath.join(stateDir, "live-main.mjs");
   NodeFS.copyFileSync(import.meta.filename, script);
-  const node = NodePath.join(run("mise", ["where", NODE]), "bin", "node");
+  const node = run("mise", ["exec", nodeSpec(), "--", "node", "-p", "process.execPath"]);
   const path = [
     "/opt/homebrew/bin",
     NodePath.join(home, "Library/pnpm/bin"),

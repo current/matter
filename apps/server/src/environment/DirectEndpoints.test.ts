@@ -453,6 +453,7 @@ describe("DirectEndpoints over T3 Connect", () => {
             ),
           ),
           Layer.succeed(HostProcess.Platform, platform),
+          Layer.succeed(DirectEndpoints.CloudMetadataProbe, Effect.succeed(false)),
           Layer.succeed(HostProcess.NetworkInterfaces, () => INTERFACES),
           FileSystem.layerNoop({
             exists: () => Effect.succeed(false),

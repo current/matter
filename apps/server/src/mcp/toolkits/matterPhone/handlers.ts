@@ -28,7 +28,7 @@ const caller = Effect.gen(function* () {
   const phone = yield* Phone.PhoneCallService;
   if (!(yield* phone.enabled))
     return yield* deny(
-      "The Phone Calls add-on is off. The user can turn it on in Settings → Add-ons.",
+      "The Phone Calls add-on is off. The user can turn it on in Settings → Bots and add-ons.",
     );
   const scope = yield* Invocation.McpInvocationContext;
   const { thread } = yield* Invocation.requireThreadScope(scope, "Phone calls");

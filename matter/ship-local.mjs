@@ -11,7 +11,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-import { BUILD_ENV } from "./build-env.mjs";
+import { BUILD_ENV, nodeSpec } from "./build-env.mjs";
 import { nextNightlyVersion } from "./release-helpers.mjs";
 import { lastUpstreamCommit, mergeUpstream, UPSTREAM_URL } from "./upstream-merge.mjs";
 
@@ -39,7 +39,6 @@ const buildRoot = NodePath.resolve(
 );
 const signingDir = NodePath.join(NodeOS.homedir(), ".antimatter-signing");
 const FORK_URL = "https://github.com/current/matter.git";
-const NODE = "node@26.13.1";
 const BUNDLE_ID = "com.current.antimatter";
 const LAUNCHD_LABEL = "com.current.antimatter.ship-install";
 const VERIFY_URL = "http://127.0.0.1:3773/.well-known/t3/environment";
@@ -104,7 +103,8 @@ const run = (cmd, args, options = {}) =>
 const read = (cmd, args, options = {}) =>
   NodeChildProcess.execFileSync(cmd, args, { encoding: "utf8", ...options }).trim();
 const git = (args, options = {}) => run("git", args, { cwd: buildRoot, ...options });
-const mise = (args, options = {}) => run("mise", ["exec", NODE, "--", ...args], options);
+const mise = (args, options = {}) =>
+  run("mise", ["exec", nodeSpec(buildRoot), "--", ...args], options);
 
 function nightlyTags(remote) {
   const commits = new Map();
@@ -263,7 +263,7 @@ const installInputs = read(
   { cwd: buildRoot },
 );
 const installKey = NodeCrypto.createHash("sha256")
-  .update(`${NODE}\0${installInputs}`)
+  .update(`${nodeSpec(buildRoot)}\0${installInputs}`)
   .digest("hex");
 const installStamp = NodePath.join(buildRoot, "node_modules/.matter-ship-install");
 const installed =

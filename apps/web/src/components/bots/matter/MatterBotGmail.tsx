@@ -89,7 +89,7 @@ export function gmailErrorText(
 ): string {
   switch (gmailErrorCode(error)) {
     case "disabled":
-      return gt`Matter Bots is off on this computer. Turn it on in Settings → Add-ons.`;
+      return gt`Matter Bots is off on this computer. Turn it on in Settings → Bots and add-ons.`;
     case "forbidden":
       return gt`This device isn't allowed to change Gmail access on this computer.`;
     case "not_found":
@@ -418,7 +418,7 @@ function HostGmail({ config, environmentId, bot, host }: GmailProps & { host: st
                 <p role="status">{gt`A connector returned the same address twice. Check the accounts on ${{ host }} and try again.`}</p>
               ) : null}
               {alreadyBound ? (
-                <p>{gt`To switch sources, disconnect the account in Settings → Add-ons → Matter Bots on ${{ host }} first. This removes access for all bots.`}</p>
+                <p>{gt`To switch sources, disconnect the account in Settings → Bots and add-ons → Matter Bots on ${{ host }} first. This removes access for all bots.`}</p>
               ) : null}
             </>
           )}

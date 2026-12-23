@@ -77,7 +77,7 @@ describe("matterDesign RPCs", () => {
           if (Exit.isFailure(exit))
             expect(Cause.squash(exit.cause), method).toMatchObject({
               code: DESIGN_CANVAS_DISABLED_CODE,
-              message: "Matter Design is off. Turn it on in Settings → Add-ons.",
+              message: "Matter Design is off. Turn it on in Settings → Bots and add-ons.",
             });
         }
         expect(yield* Effect.promise(() => NodeFSP.readdir(stateDir))).toEqual([]);

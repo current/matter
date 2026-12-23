@@ -425,7 +425,7 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
         if (number === null) {
           Dialog.alert(
             gt`Verify Your Number First`,
-            gt`To take over calls, verify your own number in Settings → Add-ons → Phone Calls on that machine.`,
+            gt`To take over calls, verify your own number in Settings → Bots and add-ons → Phone Calls on that machine.`,
           );
           return;
         }

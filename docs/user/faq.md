@@ -27,7 +27,7 @@ Yes, for the source code. The [MIT License](https://github.com/current/matter/bl
 
 ## Can I connect more than 3 machines with Matter Connect?
 
-Yes. Link a paid Matter Chat account from your account menu → **Matter Chat → Link Matter Chat**: Matter Chat Pro raises the limit to 10 machines, and Premier raises it to 100. See [More machines with Matter Chat](./remote-access.md#more-machines-with-t3-chat).
+Not through Matter Connect: 3 is the limit per account. Machines you reach over your LAN or Tailscale don't count, so [pair the others directly](./remote-access.md#pair-over-a-lan-or-private-network).
 
 ## Why is my Claude 5-hour limit draining so fast?
 

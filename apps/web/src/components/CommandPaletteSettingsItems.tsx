@@ -13,6 +13,7 @@ import {
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
 } from "./settings/settingsSearch";
+import { settingsPageTrail } from "./settings/matterSettingsSections";
 import { useAvailableSettingsSearchItems } from "./settings/useAvailableSettingsSearchItems";
 
 const NO_SETTINGS_ITEMS: ReadonlyArray<CommandPaletteActionItem> = [];
@@ -45,8 +46,10 @@ export function useCommandPaletteSettingsItems(
       ...(item.searchTerms ?? []),
     ].flatMap((term) => [messages(term), mSource(term)]),
     title: messages(item.title),
-    // The group is already headed "Settings"; the row names only its section.
-    description: messages(SETTINGS_SECTION_LABELS[item.to]),
+    // The group is already headed "Settings"; the row names the way there from its sidebar.
+    description: settingsPageTrail(item.to)
+      .map((to) => messages(SETTINGS_NAV_LABELS[to]))
+      .join(" › "),
     ...(item.secondary ? { secondary: true } : {}),
     ...(item.keybindingCommand
       ? {

@@ -2,16 +2,22 @@
 
 Everything here is in **Settings → Appearance**. Changes apply at once.
 
-- **Colors & themes:** pick a theme for light and one for dark.
-- **Typography:** the interface font (Geist by default), the code font and their sizes.
-- **Window:** the app icon in the Dock, and **Shell material**, which is what the window frame is made of. **Liquid Glass** is the default. It uses the system's glass on macOS 26 and a plain blur on older versions. **Transparent**, **Blur** and **Solid** are the others. You can also set the frame's transparency, color and grain.
+- **Color scheme and Theme:** light, dark or follow the system, and a theme for each. **Contrast** makes colors and borders stronger or softer.
+- **Interface font and Text size:** Geist at 16 px unless you change them.
+- **Window:** the app icon in the Dock, and **Window material**, which is what the window frame is made of. **Liquid Glass** is the default. It uses the system's glass on macOS 26 and a plain blur on older versions. **Transparent**, **Blur** and **Solid** are the others.
 - **Sidebar:** whether running subagents show under their thread, and which providers get a usage meter.
-- **Chat:** how replies stream in, how finished steps are folded, and whether the status bar and thread ribbon show.
-- **Composer:** its material, shape and color, and how the chat fades at the top edge.
+
+**Advanced**, at the end of the page, holds the rest:
+
+- **Window:** the frame's transparency, color and grain.
+- **Fonts:** the code font, word wrap and font smoothing.
+- **Composer:** its material, shape and color.
+- **Motion:** how replies stream in, panel animations and the dictation glow.
+- **Chat details:** how finished steps are folded, the status bar, the thread ribbon, chat width and how the chat fades at the top edge.
 
 ## Good to know
 
-- If text over the window frame is hard to read, set **Shell material** to **Solid**.
+- If text over the window frame is hard to read, set **Window material** to **Solid**.
 - With Reduce Motion on in macOS, replies appear without animation.
 - The Dock icon changes while Matter runs. Finder keeps showing the original.
 - The iPhone app has its own **Settings → Appearance**.

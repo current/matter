@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/matter/aside";
 import { ASIDE_ADDON_ID } from "@t3tools/contracts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, part, plural } from "gt-react";
 
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { AsideDisabled } from "../components/aside/AsideDisabled";
@@ -42,7 +42,7 @@ function AsideChatsPage() {
           stateLabel: m(ASIDE_ACTIVITY_LABELS[activity]),
           meta:
             liveChildren.length > 0
-              ? gt`${{ count: liveChildren.length }} subagents at work`
+              ? gt`${plural({ count: liveChildren.length }, { one: part`${{ count: liveChildren.length }} subagent at work`, other: part`${{ count: liveChildren.length }} subagents at work` })}`
               : null,
           updatedAt: session.updatedAt,
           unread: isAsideUnread({ ...session, activity }, seen[session.id] ?? null),

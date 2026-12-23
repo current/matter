@@ -229,6 +229,24 @@ describe("matter/rebrand", () => {
     }
   });
 
+  it("rewords upstream copy that reads badly, with its translations", () => {
+    const shown = (text: string) => rebrandTerminologyText(rebrandCopy(text));
+    expect(shown('Delete thread "this thread"?')).toBe("Delete this thread?");
+    expect(shown('Unpin thread "this thread"?')).toBe("Unpin this thread?");
+    expect(shown(" settled hidden)")).toBe(" archived)");
+    const file = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/de.json");
+    const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+    for (const source of [
+      "Delete this thread?",
+      "Unpin this thread?",
+      "This prompt had hidden characters and may be malicious",
+    ]) {
+      expect(catalog[gtHashCatalogEntry({ source, dataFormat: "MESSAGE_TREE" })]).toBeTypeOf(
+        "string",
+      );
+    }
+  });
+
   it("rewrites source copy without touching identifiers, keys, routes, ZIP copy, or project archive copy", () => {
     const undoNotice = rebrandSource(
       `const SHORT_SUMMARY = {
@@ -648,6 +666,30 @@ describe("matter/rebrand desktop copy", () => {
     expect(projectFileCode).not.toMatch(/\bT3 Code\b/);
   });
 
+  it.each(["web", "mobile"])("tells Hide from Archive in every language of the %s app", (app) => {
+    const directory = NodePath.join(REPO_ROOT, `apps/${app}/src/i18n/translations`);
+    for (const name of NodeFS.readdirSync(directory)) {
+      if (name === "en.json") continue;
+      const path = NodePath.join(directory, name);
+      const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(path, "utf8"), path)) as Record<
+        string,
+        unknown
+      >;
+      const shown = (source: string) =>
+        catalog[gtHashCatalogEntry({ source, dataFormat: "MESSAGE_TREE" })];
+      for (const [hide, archive] of [
+        ["Hide", "Archive"],
+        ["Hidden", "Archived"],
+        // Web has no "Settled threads" message, so nothing there reads "Archived threads".
+        ...(app === "mobile" ? ([["Hidden threads", "Archived threads"]] as const) : []),
+      ] as const) {
+        expect(shown(hide), `${name}: ${hide}`).toBeTypeOf("string");
+        expect(shown(archive), `${name}: ${archive}`).toBeTypeOf("string");
+        expect(shown(hide), `${name}: ${hide}`).not.toBe(shown(archive));
+      }
+    }
+  });
+
   it("keeps German translations resolvable and T3-free across web, desktop, and mobile catalogs", () => {
     expect(rebrandCatalogText("Der T3-Code-Server und das T3-Team (T3 Code for GitHub)")).toBe(
       "Der Matter-Server und das Matter-Team (T3 Code for GitHub)",
@@ -664,6 +706,14 @@ describe("matter/rebrand desktop copy", () => {
     });
     expect(webDe[cliKey]).toBe("Die CLI von Matter als `t3` in jedem Terminal ausführen.");
 
+    // T3 Code -> Matter in a context changes the key of text that never named the product.
+    const environmentKey = gtHashCatalogEntry({
+      source: "Environment",
+      context: "a Matter server to pick",
+      dataFormat: "MESSAGE_TREE",
+    });
+    expect(webDe[environmentKey]).toBe("Umgebung");
+
     // T3 Code -> Matter (JSX <T>)
     const phoneKey = gtHashCatalogEntry({
       source: "Use Matter on your phone",
@@ -678,14 +728,14 @@ describe("matter/rebrand desktop copy", () => {
       source: "Auto-archive behavior",
       dataFormat: "MESSAGE_TREE",
     });
-    expect(webDe[autoArchiveKey]).toBe("Verhalten beim automatischen Erledigen");
+    expect(webDe[autoArchiveKey]).toMatch(/archivier/i);
 
     const settleActionKey = gtHashCatalogEntry({
       source: "Archive",
       context: "verb, settle the thread",
       dataFormat: "MESSAGE_TREE",
     });
-    expect(webDe[settleActionKey]).toBe("Erledigen");
+    expect(webDe[settleActionKey]).toBe("Archivieren");
 
     // Non-English catalogs leave zero standalone T3 brand leaks in values.
     for (const catalogPath of [

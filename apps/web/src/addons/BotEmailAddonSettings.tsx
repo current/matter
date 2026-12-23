@@ -14,7 +14,7 @@ import { AddonCardStatus } from "./AddonCardStatus";
 import { useMatterApiConfig } from "./matterApi";
 
 /**
- * Bot Email's card in Settings → Add-ons: the AgentMail key (write-only; the server never returns
+ * Bot Email's card in Settings → Bots and add-ons: the AgentMail key (write-only; the server never returns
  * it) and every inbox on the account, so a retired bot's inbox can still be deleted.
  */
 export function BotEmailAddonSettings({ canWrite }: { canWrite: boolean }) {

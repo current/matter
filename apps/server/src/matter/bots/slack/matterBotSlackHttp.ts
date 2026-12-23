@@ -30,7 +30,7 @@ const STATUS: Record<Slack.MatterBotSlackError["reason"], number> = {
   storage: 500,
 };
 const DETAIL: Partial<Record<Slack.MatterBotSlackError["reason"], string>> = {
-  unconfigured: "Add the Slack bot token in Settings → Add-ons → Bot Slack.",
+  unconfigured: "Add the Slack bot token in Settings → Bots and add-ons → Bot Slack.",
 };
 
 /** Bot Slack routes: the workspace link under /api/mattr/bot-slack, per bot under native-bots/:id/slack. */

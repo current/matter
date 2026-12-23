@@ -226,6 +226,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Reports what a task delegated here waits on the user for as it changes
       (`PEER_LINK_REQUESTS_STREAM_ROUTE`). Absent: the delegator reads the task instead. */
   linkRequestReports: Schema.optionalKey(Schema.Boolean),
+  /** One ElevenLabs key and voice serve dictation, read aloud and Voice Mode. */
+  matterSharedVoice: Schema.optionalKey(Schema.Boolean),
   /** A full-access link can ask this server for a one-time pairing credential for a client
       of the linking environment. Absent on servers from before it. */
   linkClientPairing: Schema.optionalKey(Schema.Boolean),

@@ -33,12 +33,28 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
+import { SettingsDestinations } from "./SettingsDestinations";
 import { useSearchableSetting } from "./settingsSearch";
-import { AdvancedSettings } from "./AdvancedSettings";
 import { MatterPanelAnimationsSetting } from "./MatterPanelAnimationsSetting";
-import { MatterShellAppearanceSettings } from "./MatterShellAppearanceSettings";
+import { MatterAccountMarkSetting } from "./MatterAccountMarkSetting";
+import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
+import { MatterAppearanceAdvanced } from "./MatterAppearanceFolds";
+import { MatterChatMinimapSetting } from "./MatterChatMinimapSetting";
+import {
+  MatterComposerAppearanceSettings,
+  MatterScrollEdgeSetting,
+} from "./MatterComposerAppearanceSettings";
+import { MatterDictationGlowSetting } from "./MatterDictationGlowSetting";
+import {
+  MatterChatChromeSettings,
+  MatterGooeyVoiceSetting,
+  MatterWindowDetailSettings,
+  MatterWindowSettings,
+} from "./MatterShellAppearanceSettings";
+import { MatterStatusRowsSetting } from "./MatterStatusRowsSetting";
+import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
-import { TypographySection } from "./TypographySettings";
+import { FontDetailsSection, InterfaceTextSection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 
@@ -159,250 +175,136 @@ export function AppearanceSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
-        <div id={searchableSetting("theme").id}>
-          <ThemeLibrary
-            appearanceMode={appearanceMode}
-            customThemes={customThemes}
-            initialAppearance={resolvedTheme}
-            refreshTheme={refreshTheme}
-            isImportOpen={isImportThemeOpen}
-            setTheme={setTheme}
-            setThemeHalf={setThemeHalf}
-            theme={theme}
-            themeHalves={themeHalves}
-            onImportOpenChange={setIsImportThemeOpen}
-          />
-        </div>
-      </SettingsSection>
-
-      <SettingsSection id="appearance-interface" title={gt`Interface`}>
-        <SettingsRow
-          {...searchableSetting("setting-appearance-contrast")}
-          description={gt`Adjust the contrast of colors and borders across the interface.`}
-          resetAction={
-            settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset contrast to default`}
-                onClick={() =>
-                  updateSettings({
-                    appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="appearance-contrast"
-              >
-                {settings.appearanceContrast}%
-              </output>
-              <input
-                aria-label={gt`Contrast`}
-                className="settings-slider min-w-0 flex-1"
-                id="appearance-contrast"
-                max={MAX_APPEARANCE_CONTRAST}
-                min={MIN_APPEARANCE_CONTRAST}
-                onChange={(event) => {
-                  const appearanceContrast = Number(event.currentTarget.value);
-                  if (
-                    Number.isInteger(appearanceContrast) &&
-                    appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
-                    appearanceContrast <= MAX_APPEARANCE_CONTRAST
-                  ) {
-                    updateSettings({ appearanceContrast });
-                  }
-                }}
-                step={5}
-                style={appearanceContrastSliderStyle}
-                type="range"
-                value={settings.appearanceContrast}
-              />
-            </div>
-          }
-        />
-
-        <SettingsRow
-          {...searchableSetting("setting-glass-opacity")}
-          description={gt`Higher values make menus, dialogs, and the composer more solid.`}
-          resetAction={
-            settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset glass opacity to default`}
-                onClick={() =>
-                  updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="glass-opacity"
-              >
-                {settings.glassOpacity}%
-              </output>
-              <input
-                aria-label={gt`Glass opacity`}
-                className="settings-slider min-w-0 flex-1"
-                id="glass-opacity"
-                max={MAX_GLASS_OPACITY}
-                min={MIN_GLASS_OPACITY}
-                onChange={(event) => {
-                  const glassOpacity = Number(event.currentTarget.value);
-                  if (
-                    Number.isInteger(glassOpacity) &&
-                    glassOpacity >= MIN_GLASS_OPACITY &&
-                    glassOpacity <= MAX_GLASS_OPACITY
-                  ) {
-                    updateSettings({ glassOpacity });
-                  }
-                }}
-                step={5}
-                style={glassOpacitySliderStyle}
-                type="range"
-                value={settings.glassOpacity}
-              />
-            </div>
-          }
-        />
-      </SettingsSection>
-      <MatterShellAppearanceSettings />
-      <SettingsSection title={gt`Layout`}>
-        <SettingsRow
-          {...searchableSetting("shared-panel-width")}
-          description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
-          resetAction={
-            settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset shared panel width to default`}
-                onClick={() =>
-                  updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.sharedPanelWidth}
-              onCheckedChange={(checked) => updateSettings({ sharedPanelWidth: Boolean(checked) })}
-              aria-label={gt`Use the same right panel width in every thread`}
-            />
-          }
-        />
-
-        <SettingsRow
-          {...searchableSetting("chat-width")}
-          description={gt`Set how wide messages and the composer can grow on large screens.`}
-          resetAction={
-            settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset chat width to default`}
-                onClick={() => updateSettings({ chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth })}
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.chatWidth}
-                onValueChange={(value) => {
-                  if (value === "comfortable" || value === "wide" || value === "full")
-                    updateSettings({ chatWidth: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat width`}>
-                  <SelectValue>{m(CHAT_WIDTH_LABELS[settings.chatWidth])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="comfortable">{gt`Comfortable (default)`}</SelectItem>
-                  <SelectItem value="wide">{m(CHAT_WIDTH_LABELS.wide)}</SelectItem>
-                  <SelectItem value="full">{m(CHAT_WIDTH_LABELS.full)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("effort-display")}
-          description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
-          resetAction={
-            settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset effort display to default`}
-                onClick={() =>
-                  updateSettings({ effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.effortDisplay}
-                onValueChange={(value) => {
-                  if (value === "bars" || value === "label")
-                    updateSettings({ effortDisplay: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Effort display`}>
-                  <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="label">{gt`Word (default)`}</SelectItem>
-                  <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("math-rendering")}
-          description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
-          resetAction={
-            settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset math rendering to default`}
-                onClick={() =>
-                  updateSettings({
-                    mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.mathRenderingEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ mathRenderingEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Render math`}
-            />
-          }
-        />
-        <AdvancedSettings
-          targetIds={[
-            searchableSetting("html-preview-width").id,
-            searchableSetting("thread-details-items").id,
-            searchableSetting("panel-animations").id,
-            searchableSetting("matter-panel-animations").id,
-            searchableSetting("environment-identification").id,
-            searchableSetting("composer-context").id,
-          ]}
+        <ThemeLibrary
+          appearanceMode={appearanceMode}
+          customThemes={customThemes}
+          initialAppearance={resolvedTheme}
+          refreshTheme={refreshTheme}
+          isImportOpen={isImportThemeOpen}
+          setTheme={setTheme}
+          setThemeHalf={setThemeHalf}
+          theme={theme}
+          themeHalves={themeHalves}
+          onImportOpenChange={setIsImportThemeOpen}
         >
           <SettingsRow
-            {...searchableSetting("html-preview-width")}
-            description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}
+            {...searchableSetting("setting-appearance-contrast")}
+            description={gt`Adjust the contrast of colors and borders across the interface.`}
             resetAction={
-              settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth ? (
+              settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
                 <SettingResetButton
-                  ariaLabel={gt`Reset HTML preview width to default`}
+                  ariaLabel={gt`Reset contrast to default`}
                   onClick={() =>
-                    updateSettings({ htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth })
+                    updateSettings({
+                      appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output
+                  className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="appearance-contrast"
+                >
+                  {settings.appearanceContrast}%
+                </output>
+                <input
+                  aria-label={gt`Contrast`}
+                  className="settings-slider min-w-0 flex-1"
+                  id="appearance-contrast"
+                  max={MAX_APPEARANCE_CONTRAST}
+                  min={MIN_APPEARANCE_CONTRAST}
+                  onChange={(event) => {
+                    const appearanceContrast = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(appearanceContrast) &&
+                      appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
+                      appearanceContrast <= MAX_APPEARANCE_CONTRAST
+                    ) {
+                      updateSettings({ appearanceContrast });
+                    }
+                  }}
+                  step={5}
+                  style={appearanceContrastSliderStyle}
+                  type="range"
+                  value={settings.appearanceContrast}
+                />
+              </div>
+            }
+          />
+        </ThemeLibrary>
+      </SettingsSection>
+
+      <InterfaceTextSection />
+
+      <MatterWindowSettings />
+
+      <SettingsDestinations pages={["/settings/sidebar"]} />
+
+      <MatterAppearanceAdvanced>
+        <SettingsSection id="appearance-interface" title={gt`Window`}>
+          <MatterWindowDetailSettings />
+          <SettingsRow
+            {...searchableSetting("setting-glass-opacity")}
+            description={gt`Higher values make menus, dialogs, and the composer more solid.`}
+            resetAction={
+              settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset glass opacity to default`}
+                  onClick={() =>
+                    updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output
+                  className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="glass-opacity"
+                >
+                  {settings.glassOpacity}%
+                </output>
+                <input
+                  aria-label={gt`Glass opacity`}
+                  className="settings-slider min-w-0 flex-1"
+                  id="glass-opacity"
+                  max={MAX_GLASS_OPACITY}
+                  min={MIN_GLASS_OPACITY}
+                  onChange={(event) => {
+                    const glassOpacity = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(glassOpacity) &&
+                      glassOpacity >= MIN_GLASS_OPACITY &&
+                      glassOpacity <= MAX_GLASS_OPACITY
+                    ) {
+                      updateSettings({ glassOpacity });
+                    }
+                  }}
+                  step={5}
+                  style={glassOpacitySliderStyle}
+                  type="range"
+                  value={settings.glassOpacity}
+                />
+              </div>
+            }
+          />
+        </SettingsSection>
+        <FontDetailsSection />
+        <SettingsSection title={gt`Composer`}>
+          <MatterComposerAppearanceSettings />
+          <MatterAccountMarkSetting />
+          <SettingsRow
+            {...searchableSetting("effort-display")}
+            description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
+            resetAction={
+              settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset effort display to default`}
+                  onClick={() =>
+                    updateSettings({ effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay })
                   }
                 />
               ) : null
@@ -410,32 +312,58 @@ export function AppearanceSettingsPanel() {
             control={
               <div className="w-full sm:w-40">
                 <Select
-                  value={settings.htmlPreviewWidth}
+                  value={settings.effortDisplay}
                   onValueChange={(value) => {
-                    if (value === "chat" || value === "wide" || value === "full")
-                      updateSettings({ htmlPreviewWidth: value });
+                    if (value === "bars" || value === "label")
+                      updateSettings({ effortDisplay: value });
                   }}
                 >
                   <SelectTrigger
                     size="sm"
                     className="w-full min-w-0"
-                    aria-label={gt`HTML preview width`}
+                    aria-label={gt`Effort display`}
                   >
-                    <SelectValue>
-                      {m(HTML_PREVIEW_WIDTH_LABELS[settings.htmlPreviewWidth])}
-                    </SelectValue>
+                    <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="chat">{gt`Match chat (default)`}</SelectItem>
-                    <SelectItem value="wide">{m(HTML_PREVIEW_WIDTH_LABELS.wide)}</SelectItem>
-                    <SelectItem value="full">{m(HTML_PREVIEW_WIDTH_LABELS.full)}</SelectItem>
+                    <SelectItem value="label">{gt`Word (default)`}</SelectItem>
+                    <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
                   </SelectPopup>
                 </Select>
               </div>
             }
           />
-          <ThreadDetailsItemsRow />
-          <SidebarRowLayoutRow />
+          <SettingsRow
+            {...searchableSetting("composer-context")}
+            description={gt`Keep branch and worktree controls below the composer after a thread starts.`}
+            resetAction={
+              settings.persistComposerContextStrip !==
+              DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset composer context to default`}
+                  onClick={() =>
+                    updateSettings({
+                      persistComposerContextStrip:
+                        DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.persistComposerContextStrip}
+                onCheckedChange={(checked) =>
+                  updateSettings({ persistComposerContextStrip: Boolean(checked) })
+                }
+                aria-label={gt`Keep composer context visible in active threads`}
+              />
+            }
+          />
+        </SettingsSection>
+        <SettingsSection title={gt`Motion`}>
+          <MatterStreamAnimationSetting />
+          <MatterAiStatusSetting />
           <MatterPanelAnimationsSetting />
           <SettingsRow
             {...searchableSetting("panel-animations")}
@@ -488,6 +416,136 @@ export function AppearanceSettingsPanel() {
               ) : null
             }
           />
+          <MatterDictationGlowSetting />
+          <MatterGooeyVoiceSetting />
+        </SettingsSection>
+        <SettingsSection title={gt`Chat details`}>
+          <MatterStatusRowsSetting />
+          <MatterChatMinimapSetting />
+          <MatterChatChromeSettings />
+          <MatterScrollEdgeSetting />
+          <SettingsRow
+            {...searchableSetting("chat-width")}
+            description={gt`Set how wide messages and the composer can grow on large screens.`}
+            resetAction={
+              settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset chat width to default`}
+                  onClick={() => updateSettings({ chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth })}
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={settings.chatWidth}
+                  onValueChange={(value) => {
+                    if (value === "comfortable" || value === "wide" || value === "full")
+                      updateSettings({ chatWidth: value });
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat width`}>
+                    <SelectValue>{m(CHAT_WIDTH_LABELS[settings.chatWidth])}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="comfortable">{gt`Comfortable (default)`}</SelectItem>
+                    <SelectItem value="wide">{m(CHAT_WIDTH_LABELS.wide)}</SelectItem>
+                    <SelectItem value="full">{m(CHAT_WIDTH_LABELS.full)}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("html-preview-width")}
+            description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}
+            resetAction={
+              settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset HTML preview width to default`}
+                  onClick={() =>
+                    updateSettings({ htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={settings.htmlPreviewWidth}
+                  onValueChange={(value) => {
+                    if (value === "chat" || value === "wide" || value === "full")
+                      updateSettings({ htmlPreviewWidth: value });
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt`HTML preview width`}
+                  >
+                    <SelectValue>
+                      {m(HTML_PREVIEW_WIDTH_LABELS[settings.htmlPreviewWidth])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="chat">{gt`Match chat (default)`}</SelectItem>
+                    <SelectItem value="wide">{m(HTML_PREVIEW_WIDTH_LABELS.wide)}</SelectItem>
+                    <SelectItem value="full">{m(HTML_PREVIEW_WIDTH_LABELS.full)}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("shared-panel-width")}
+            description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
+            resetAction={
+              settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset shared panel width to default`}
+                  onClick={() =>
+                    updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.sharedPanelWidth}
+                onCheckedChange={(checked) =>
+                  updateSettings({ sharedPanelWidth: Boolean(checked) })
+                }
+                aria-label={gt`Use the same right panel width in every thread`}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("math-rendering")}
+            description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
+            resetAction={
+              settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset math rendering to default`}
+                  onClick={() =>
+                    updateSettings({
+                      mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.mathRenderingEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ mathRenderingEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Render math`}
+              />
+            }
+          />
+          <ThreadDetailsItemsRow />
+          <SidebarRowLayoutRow />
           <SettingsRow
             {...searchableSetting("environment-identification")}
             description={environmentIdentificationDescription}
@@ -530,37 +588,8 @@ export function AppearanceSettingsPanel() {
               </Select>
             }
           />
-          <SettingsRow
-            {...searchableSetting("composer-context")}
-            description={gt`Keep branch and worktree controls below the composer after a thread starts.`}
-            resetAction={
-              settings.persistComposerContextStrip !==
-              DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset composer context to default`}
-                  onClick={() =>
-                    updateSettings({
-                      persistComposerContextStrip:
-                        DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.persistComposerContextStrip}
-                onCheckedChange={(checked) =>
-                  updateSettings({ persistComposerContextStrip: Boolean(checked) })
-                }
-                aria-label={gt`Keep composer context visible in active threads`}
-              />
-            }
-          />
-        </AdvancedSettings>
-      </SettingsSection>
-
-      <TypographySection />
+        </SettingsSection>
+      </MatterAppearanceAdvanced>
     </SettingsPageContainer>
   );
 }

@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { botModelChangePreview } from "@t3tools/shared/matterBotGrantsCopy";
 import { createModelSelection } from "@t3tools/shared/model";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, part, plural } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -169,10 +169,14 @@ function BotSettingsForm(props: {
         const parts = [
           gt`Its name, face and instructions.`,
           template.starters.length
-            ? gt`${{ count: template.starters.length }} first messages.`
+            ? gt`${plural({ count: template.starters.length }, { one: part`${{ count: template.starters.length }} first message.`, other: part`${{ count: template.starters.length }} first messages.` })}`
             : null,
-          template.routines.length ? gt`${{ count: template.routines.length }} routines.` : null,
-          template.playbooks.length ? gt`${{ count: template.playbooks.length }} playbooks.` : null,
+          template.routines.length
+            ? gt`${plural({ count: template.routines.length }, { one: part`${{ count: template.routines.length }} routine.`, other: part`${{ count: template.routines.length }} routines.` })}`
+            : null,
+          template.playbooks.length
+            ? gt`${plural({ count: template.playbooks.length }, { one: part`${{ count: template.playbooks.length }} playbook.`, other: part`${{ count: template.playbooks.length }} playbooks.` })}`
+            : null,
         ].filter(Boolean);
         Dialog.confirm({
           title: gt`Share ${{ name: bot.name }} as a Template?`,

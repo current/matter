@@ -470,7 +470,7 @@ function accessText(
     case "missing":
       return gt`No longer configured on this machine`;
     case "disabled":
-      return gt`Turned off in Settings → MCP Servers`;
+      return gt`Turned off in Settings → MCP servers`;
     case "sign_in":
       return isHostManagedBotConnection(connection.server)
         ? listingFailure(gt, connection)
@@ -530,7 +530,7 @@ function ServerList({
           {!attached.length && !other.length ? (
             <MRow
               title={gt`No Matching Servers`}
-              subtitle={gt`To add an app, configure its server in Settings → MCP Servers on the bot’s machine.`}
+              subtitle={gt`To add an app, configure its server in Settings → MCP servers on the bot’s machine.`}
             />
           ) : null}
         </MSection>
@@ -542,7 +542,7 @@ function ServerList({
               title={gt`No connections yet`}
               subtitle={
                 other.length === 0
-                  ? gt`Configure servers in Settings → MCP Servers on this machine.`
+                  ? gt`Configure servers in Settings → MCP servers on this machine.`
                   : null
               }
             />
@@ -591,7 +591,7 @@ function ServerList({
                 onPress={() => open(name)}
               />
             ) : (
-              <MRow key={name} title={name} subtitle={gt`Turned off in Settings → MCP Servers`} />
+              <MRow key={name} title={name} subtitle={gt`Turned off in Settings → MCP servers`} />
             ),
           )}
         </MSection>
@@ -607,7 +607,7 @@ function listingFailure(gt: ReturnType<typeof useGT>, connection: MatterBotConne
       const { kind } = describeBotConnection(connection.server);
       if (kind === "google") return gt`Reconnect Google account`;
       if (kind === "api") return gt`Reinstall API Connector`;
-      return gt`Sign in under Settings → MCP Servers on the bot’s machine, then refresh tools.`;
+      return gt`Sign in under Settings → MCP servers on the bot’s machine, then refresh tools.`;
     }
     case "timeout":
       return gt`The server took too long to respond.`;
@@ -941,7 +941,7 @@ function PreviewTools({ result }: { readonly result: MatterBotConnectionPreview 
           title={gt`Couldn’t List Tools`}
           subtitle={
             result?.listErrorKind === "sign_in"
-              ? gt`Sign in under Settings → MCP Servers, then check again.`
+              ? gt`Sign in under Settings → MCP servers, then check again.`
               : gt`No access was granted. Check the server on the bot’s machine.`
           }
         />

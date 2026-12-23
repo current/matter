@@ -27,12 +27,12 @@ export const MATTER_AI_STATUS_STYLES: ReadonlyArray<{
 }> = [
   {
     id: "default",
-    name: msg({ context: "AI status style" })`Default`,
+    name: msg({ context: "AI status style" })`Timer`,
     description: msg({ context: "AI status style" })`A working timer above the reply`,
   },
   {
     id: "rareui",
-    name: msg({ context: "AI status style; a component library name" })`RareUI`,
+    name: msg({ context: "AI status style" })`Animated`,
     description: msg({
       context: "AI status style",
     })`An animated icon and label for what the agent is doing right now`,

@@ -164,7 +164,7 @@ export function NewAsideChatSheet() {
         <MEmptyState
           symbol="globe"
           title={gt`Aside Is Off`}
-          description={gt`Turn on Aside in Settings → Add-ons on a connected machine to start a chat there.`}
+          description={gt`Turn on Aside in Settings → Bots and add-ons on a connected machine to start a chat there.`}
         />
       </MGroupedScreen>
     );
@@ -244,7 +244,7 @@ export function NewAsideChatSheet() {
         ) : optionsStatus === "failed" ? (
           <MRow
             title={gt`Couldn’t Read Aside’s Settings`}
-            subtitle={gt`Start waits until permission and model show here.`}
+            subtitle={gt`You can start the chat once its permission and model load.`}
             value={gt`Try Again`}
             onPress={retryOptions}
           />

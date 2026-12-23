@@ -42,7 +42,10 @@ import {
   useMatterStreamAnimationSetting,
 } from "../../matterStreamAnimation";
 import { applyMatterUiFont, DEFAULT_MATTER_UI_FONT, useMatterUiFont } from "../../matterUiFont";
+import { useMatterTurnSummarySetting } from "../../matterTurnSummary";
+import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { useScrollToNewMessagesSetting } from "../../scrollToNewMessages";
+import { useSavedBotHost } from "../bots/matter/useDefaultBotHost";
 import {
   DEFAULT_MATTER_THREAD_RIBBON,
   useMatterThreadRibbonSetting,
@@ -117,6 +120,9 @@ export function useMatterSettingsRestore() {
   const [hiddenUsageMeters, setHiddenUsageMeters] = useMatterHiddenUsageMeters();
   const [scrollToNewMessages, setScrollToNewMessages] = useScrollToNewMessagesSetting();
   const [planAutoApprove, setPlanAutoApprove] = useMatterPlanAutoApproveSetting();
+  const turnSummary = useMatterTurnSummarySetting();
+  const [botHost, setBotHost] = useSavedBotHost();
+  const heldBackAddons = useClientSettings((settings) => settings.matterHeldBackAddonsShown);
   const [sounds, setSounds] = useMatterNotificationSounds();
   const [dockIcon, resetDockIcon] = useDockIcon();
   const island = useIslandSettings();
@@ -211,6 +217,13 @@ export function useMatterSettingsRestore() {
       planAutoApprove !== DEFAULT_MATTER_PLAN_AUTO_APPROVE,
       gt`Auto-approve plans`,
       () => setPlanAutoApprove(DEFAULT_MATTER_PLAN_AUTO_APPROVE),
+    ],
+    [turnSummary.changed, gt`What changed after each turn`, turnSummary.reset],
+    [botHost !== null, gt`Run bots on`, () => setBotHost(null)],
+    [
+      heldBackAddons,
+      gt`More add-ons`,
+      () => void updateClientSettings({ matterHeldBackAddonsShown: false }),
     ],
     [
       !Equal.equals(sounds, DEFAULT_MATTER_NOTIFICATION_SOUNDS),

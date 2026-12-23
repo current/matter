@@ -16,7 +16,7 @@ import {
   type MatterBotEmailDraftAttachment,
 } from "@t3tools/contracts";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { useGT } from "gt-react-native";
+import { useGT, part, plural } from "gt-react-native";
 import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -405,7 +405,7 @@ function Editor({
           />
           {uploading > 0 ? (
             <MText variant="footnote" color="secondaryInk">
-              {gt`Uploading ${{ count: uploading }} files…`}
+              {gt`${plural({ count: uploading }, { one: part`Uploading ${{ count: uploading }} file…`, other: part`Uploading ${{ count: uploading }} files…` })}`}
             </MText>
           ) : null}
           <Pressable

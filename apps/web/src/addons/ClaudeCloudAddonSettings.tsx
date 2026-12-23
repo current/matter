@@ -55,7 +55,7 @@ const AUTOMATIC_ACCOUNT = "__automatic__";
 const errorText = (error: unknown) => matterErrorText(error);
 
 /**
- * Claude Cloud's card in Settings → Add-ons: account readiness, which account runs cloud
+ * Claude Cloud's card in Settings → Bots and add-ons: account readiness, which account runs cloud
  * sessions, when agents offload heavy work, the user's rules for them, and the tracked sessions.
  */
 export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {

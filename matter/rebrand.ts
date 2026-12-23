@@ -40,6 +40,13 @@ const REPLACEMENTS: ReadonlyArray<
   ],
   [/\[T3:/g, () => "[Matter:"],
   [/(?<!https?:\/\/)\bt3\.chat\b/g, () => "Matter Chat"],
+  // Upstream copy that reads badly, reworded here so its files stay untouched.
+  [
+    /\bThis prompt had hidden characters, it may be malicious\b/g,
+    () => "This prompt had hidden characters and may be malicious",
+  ],
+  [/\b(Delete|Unpin) thread "this thread"\?/g, (_match, verb) => `${verb} this thread?`],
+  [/ settled hidden\)/g, () => " settled)"],
 ];
 
 const SERVER_NAME_REPLACEMENT: readonly [
@@ -78,10 +85,10 @@ const rebrandProjectFile = (text: string) =>
     .replace(/\blabel: "t3\.json"/g, 'label: "matter.json"');
 
 const CLIENT_SOURCE = /\/(apps\/(?:web|mobile|mobile-nitro)\/src|packages\/[^/]+\/src)\//;
-// Matter Design canvases, bot rooms, Aside chats and Claude Cloud sessions keep a real Archive;
+// ZIP files, projects, Matter Design canvases, bot rooms, Aside chats and Claude Cloud sessions keep a real Archive;
 // only threads' Archive became Hide.
 const ZIP_OR_PROJECT_FILE =
-  /\/(components\/files\/|components\/matterDesign\/|components\/bots\/matter\/MatterBot(?:Archived)?Room|sidebar\/matter\/MatterCrewRooms\.tsx$|components\/aside\/|components\/cloud\/|addons\/[Aa]side[A-Za-z]*\.tsx?$|sidebar\/matter\/MatterAsideCrew\.tsx$|zip\/|ProjectSettingsPanel\.tsx$)/;
+  /\/(components\/files\/|components\/matterDesign\/|components\/bots\/matter\/(?:MatterBot(?:Archived)?Room|matterBotMemoryLines\.logic\.ts$)|sidebar\/matter\/MatterCrewRooms\.tsx$|components\/aside\/|components\/cloud\/|addons\/[Aa]side[A-Za-z]*\.tsx?$|sidebar\/matter\/MatterAsideCrew\.tsx$|sidebar\/matter\/MatterSidebarActions\.matter\.tsx$|zip\/|ProjectSettingsPanel\.tsx$|features\/projects\/addProject\.ts$)/;
 const STREAM_ANIMATION_FILE = /\/(matterStreamAnimation\.ts|MatterStreamAnimationSetting\.tsx)$/;
 const PROJECT_ARCHIVE_PHRASE = /\b(?:un)?archiv(?:e|ed|ing)\s+projects?\b/i;
 
@@ -282,7 +289,8 @@ const parseSource = (filePath: string, code: string) => {
   return parseSync(filePath, code).program as unknown as AstNode;
 };
 
-const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
+const PART_TAGS = new Set(["part", "gtPart"]);
+const MESSAGE_TAGS = new Set(["msg", "gt", ...PART_TAGS]);
 const OPTIONS_TAGS = new Set(["msg", "gt"]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
 
@@ -359,7 +367,7 @@ export function rewriteMessageTemplates(
         (value.expressions as AstNode[]).forEach(walk);
       } else if (
         value.type === "TaggedTemplateExpression" &&
-        identifierName(value.tag) === "part"
+        PART_TAGS.has(identifierName(value.tag) ?? "")
       ) {
         visitMessage(value, message.projectContext);
       } else {
@@ -532,7 +540,8 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 }
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
-const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b/i;
+const REBRANDABLE_CATALOG_ENTRY =
+  /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b|hidden characters, it|"this thread/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {
@@ -741,34 +750,64 @@ function collectSourceContexts(translationsDir: string): ReadonlySet<string> {
   return contexts;
 }
 
-/** Old key, new key, and the automation words the alias's translation needs renamed. */
-type CatalogAlias = readonly [string, string, ReturnType<typeof automationTerms>];
+interface CatalogAlias {
+  readonly oldKey: string;
+  readonly newKey: string;
+  /** The automation words the translation needs renamed. */
+  readonly terms: ReturnType<typeof automationTerms>;
+}
 
 const catalogAliasCache = new Map<
   string,
-  { readonly mtimeMs: number; readonly aliases: ReadonlyArray<CatalogAlias> }
+  {
+    readonly mtimeMs: number;
+    readonly aliases: ReadonlyArray<CatalogAlias>;
+    readonly hiddenKeys: ReadonlySet<string>;
+  }
 >();
 
-function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<CatalogAlias> {
+/**
+ * Aliases from upstream's keys to the keys of the copy Matter shows. `hiddenKeys` are upstream's
+ * thread "Archive" entries, whose translations say Hide.
+ */
+function getCatalogKeyAliases(translationsDir: string): {
+  readonly aliases: ReadonlyArray<CatalogAlias>;
+  readonly hiddenKeys: ReadonlySet<string>;
+} {
+  const none = { aliases: [], hiddenKeys: new Set<string>() };
   const enPath = NodePath.join(translationsDir, "en.json");
   let stat: NodeFS.Stats;
   try {
     stat = NodeFS.statSync(enPath);
   } catch {
-    return [];
+    return none;
   }
   const cached = catalogAliasCache.get(translationsDir);
-  if (cached && cached.mtimeMs === stat.mtimeMs) return cached.aliases;
+  if (cached && cached.mtimeMs === stat.mtimeMs) return cached;
 
   let enCatalog: Record<string, unknown>;
   try {
     enCatalog = JSON.parse(NodeFS.readFileSync(enPath, "utf8")) as Record<string, unknown>;
   } catch {
-    return [];
+    return none;
   }
 
-  let contexts: ReadonlySet<string> | null = null;
+  const contexts = collectSourceContexts(translationsDir);
+  // The build renames the product inside contexts too, which changes the key of any text.
+  const brandedContexts = [...contexts].filter((context) => rebrandCopy(context) !== context);
   const aliases: CatalogAlias[] = [];
+  const navTitleAliases: CatalogAlias[] = [];
+  const hiddenKeys = new Set<string>();
+  // Mobile says a plain "Archived" of projects and rooms only, so "Hidden" can't take its translation.
+  const archivedChatsKey = gtHashCatalogEntry({
+    source: "Archived",
+    dataFormat: "MESSAGE_TREE",
+    context: "page title, hidden chats",
+  });
+  if (Object.hasOwn(enCatalog, archivedChatsKey)) {
+    const newKey = gtHashCatalogEntry({ source: "Hidden", dataFormat: "MESSAGE_TREE" });
+    aliases.push({ oldKey: archivedChatsKey, newKey, terms: null });
+  }
   const transforms: ReadonlyArray<(text: string) => string> = [
     (text) => rebrandTerminologyText(rebrandCopy(text)),
     (text) => rebrandTerminologyText(rebrandCopy(text), { skipArchiveToHide: true }),
@@ -788,7 +827,7 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<CatalogAli
   };
 
   for (const [oldKey, enValue] of Object.entries(enCatalog)) {
-    if (!REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue))) continue;
+    const rebrandable = REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue));
     let dataFormat: "MESSAGE_TREE" | "JSX" | null = null;
     let context: string | undefined;
 
@@ -797,8 +836,7 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<CatalogAli
     } else if (gtHashCatalogEntry({ source: enValue, dataFormat: "JSX" }) === oldKey) {
       dataFormat = "JSX";
     } else {
-      contexts ??= collectSourceContexts(translationsDir);
-      for (const candidate of contexts) {
+      for (const candidate of rebrandable ? contexts : brandedContexts) {
         if (
           gtHashCatalogEntry({
             source: enValue,
@@ -819,22 +857,29 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<CatalogAli
         }
       }
     }
-    if (dataFormat === null) continue;
+    if (dataFormat === null || (!rebrandable && !context)) continue;
+    const newContext = context && rebrandCopy(context);
 
     const seen = new Set<string>([oldKey]);
-    const emitVariant = (variant: unknown, terms: CatalogAlias[2] = null) => {
-      if (variant === enValue) return;
+    const emitVariant = (variant: unknown, terms: CatalogAlias["terms"] = null, list = aliases) => {
+      if (variant === enValue && newContext === context) return;
       const newKey = gtHashCatalogEntry({
         source: variant,
         dataFormat,
-        ...(context ? { context } : {}),
+        ...(newContext ? { context: newContext } : {}),
       });
       if (!seen.has(newKey)) {
         seen.add(newKey);
-        aliases.push([oldKey, newKey, terms]);
+        list.push({ oldKey, newKey, terms });
       }
     };
 
+    const hides = (text: string) => {
+      const kept = rebrandTerminologyText(text, { skipArchiveToHide: true });
+      if (rebrandTerminologyText(text) !== kept) hiddenKeys.add(oldKey);
+      return text;
+    };
+    if (rebrandable) rebrandCatalogNode(enValue, dataFormat, hides);
     const named = termsIn(enValue, dataFormat, false);
     for (const transform of transforms) {
       emitVariant(rebrandCatalogNode(enValue, dataFormat, transform), named);
@@ -848,12 +893,17 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<CatalogAli
         rebrandCatalogNode(enValue, dataFormat, (text) =>
           rebrandTerminologyText(rebrandCopy(text), { isSettingsNavTitle: true }),
         ),
+        null,
+        navTitleAliases,
       );
     }
   }
 
-  catalogAliasCache.set(translationsDir, { mtimeMs: stat.mtimeMs, aliases });
-  return aliases;
+  // Last, so a page titled "Hidden" takes the translation of "Archived" over the verb's.
+  aliases.push(...navTitleAliases);
+  const result = { mtimeMs: stat.mtimeMs, aliases, hiddenKeys };
+  catalogAliasCache.set(translationsDir, result);
+  return result;
 }
 
 /**
@@ -964,17 +1014,20 @@ export function rebrandTranslationCatalog(code: string, filePath: string): strin
       changed = true;
     }
   }
-  const aliases = getCatalogKeyAliases(NodePath.dirname(filePath));
+  const { aliases, hiddenKeys } = getCatalogKeyAliases(NodePath.dirname(filePath));
   const locale = NodePath.basename(filePath, ".json");
-  for (const [oldKey, newKey, terms] of aliases) {
-    if (Object.hasOwn(catalog, oldKey) && !Object.hasOwn(catalog, newKey)) {
-      catalog[newKey] = terms
-        ? rebrandCatalogValue(catalog[oldKey], (text) =>
-            translateAutomationTerms(locale, text, terms),
-          )
-        : catalog[oldKey];
-      changed = true;
-    }
+  const upstream = { ...catalog };
+  for (const { oldKey, newKey, terms } of aliases) {
+    if (!Object.hasOwn(upstream, oldKey)) continue;
+    // Upstream's own "Archive thread" now reads Hide, so "Settle thread" takes over its key.
+    const takesOver = hiddenKeys.has(newKey) && !hiddenKeys.has(oldKey);
+    if (Object.hasOwn(catalog, newKey) && !takesOver) continue;
+    catalog[newKey] = terms
+      ? rebrandCatalogValue(upstream[oldKey], (text) =>
+          translateAutomationTerms(locale, text, terms),
+        )
+      : upstream[oldKey];
+    changed = true;
   }
   return changed ? JSON.stringify(catalog) : code;
 }

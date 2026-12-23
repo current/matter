@@ -4140,10 +4140,10 @@ describe("PiRpc teardown", () => {
           );
           const scope = yield* Scope.make();
           const afterReady =
-            scenario === "exits before teardown"
-              ? "process.exit(0);"
-              : 'process.on("SIGTERM",()=>process.exit(0));process.stdin.resume();';
+            scenario === "exits before teardown" ? "process.exit(0);" : "process.stdin.resume();";
           const leaderScript =
+            // Before "ready", since teardown may signal the leader as soon as it reads that.
+            'process.on("SIGTERM",()=>process.exit(0));' +
             'const {spawn}=require("node:child_process");' +
             'const sub=spawn(process.execPath,["-e",' +
             JSON.stringify(
