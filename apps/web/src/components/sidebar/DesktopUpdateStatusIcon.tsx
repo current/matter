@@ -1,7 +1,9 @@
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "lucide-react";
-import type { AnimationEventHandler } from "react";
+import { useEffect, useEffectEvent } from "react";
 
+// `--animate-spin`'s period.
+const CHECK_LAP_MS = 1000;
 const DOWNLOAD_PROGRESS_RADIUS = 14;
 const DOWNLOAD_PROGRESS_CIRCUMFERENCE = 2 * Math.PI * DOWNLOAD_PROGRESS_RADIUS;
 
@@ -111,9 +113,18 @@ export function DesktopUpdateStatusIcon({
 }: {
   readonly downloadPercent?: number | null;
   readonly isCheckAnimating?: boolean;
-  readonly onCheckAnimationIteration?: AnimationEventHandler<SVGSVGElement>;
+  readonly onCheckAnimationIteration?: () => void;
   readonly status: DesktopUpdateStatusIconState;
 }) {
+  const refreshing = status === "checking" && isCheckAnimating === true;
+  const onLap = useEffectEvent(() => onCheckAnimationIteration?.());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times the spinner's laps, whose own event would cost every other loop (lib/matterAnimationLaps.ts)
+  useEffect(() => {
+    if (!refreshing) return;
+    const timer = setInterval(() => onLap(), CHECK_LAP_MS);
+    return () => clearInterval(timer);
+  }, [refreshing]);
+
   if (status === "available") return <DesktopUpdateAvailableIcon />;
   if (status === "downloading") {
     return <DesktopUpdateDownloadingIcon percent={downloadPercent ?? null} />;
@@ -121,11 +132,5 @@ export function DesktopUpdateStatusIcon({
   if (status === "downloaded") return <DesktopUpdateDownloadedIcon />;
   if (status === "everything") return <CircleArrowUpIcon className="size-4" />;
 
-  return (
-    <RefreshIcon
-      className="size-4"
-      refreshing={status === "checking" && isCheckAnimating === true}
-      onAnimationIteration={onCheckAnimationIteration}
-    />
-  );
+  return <RefreshIcon className="size-4" refreshing={refreshing} />;
 }

@@ -10,11 +10,14 @@ import {
   type StatusTextPart,
 } from "@t3tools/client-runtime/matter/status-text";
 
+import { carryMatterGlint, createMatterGlint, liftLater, matterGlintStart } from "./matterGlint";
+
 // status-text.css pads each word by this much.
 const PAD = 2;
 const GLIDE = "matter-status-glide";
 // status-text.css's --mst-band-time.
 const BAND_PERIOD_MS = 2500;
+const BAND_PERIOD_EM = 32;
 
 interface Edges {
   readonly left: number;
@@ -165,10 +168,27 @@ function createController(root: HTMLElement, text: HTMLElement) {
   /** When the phrase on screen has had its time. */
   let heldUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const glint = root.matches("[data-mst-band], [data-mbc-motion]") ? createMatterGlint() : null;
+  let fontSize = 0;
   hold();
+  const callOff = glint && liftLater(root, lift);
 
   function hold() {
     heldUntil = live ? performance.now() + STATUS_TEXT_MOTION.holdMs : 0;
+  }
+
+  /** Hands the glint of a phrase at rest to the compositor. */
+  function lift() {
+    if (glint === null || runs) return;
+    callOff?.();
+    glint.show([shown]);
+    if (origin !== 0 && fontSize > 0) {
+      const lead = origin / (fontSize * BAND_PERIOD_EM);
+      text.style.setProperty("--mst-lead", (lead - Math.floor(lead)).toFixed(5));
+      glint.element.style.setProperty("--mst-glint-ox", px(origin));
+    }
+    text.append(glint.element);
+    root.setAttribute("data-mst-lifted", "");
   }
 
   /** Plays the newest phrase once the one on screen has had its time; a final one at once. */
@@ -183,6 +203,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
   }
 
   function settle(phrase: string) {
+    const glintStart = glint && runs ? matterGlintStart(root) : null;
     if (runs) for (const animation of runs) animation.cancel();
     runs = null;
     shown = phrase;
@@ -192,6 +213,8 @@ function createController(root: HTMLElement, text: HTMLElement) {
     text.textContent = phrase;
     text.style.setProperty("--mst-ox", px(origin));
     text.setAttribute("data-mst-ink", "");
+    lift();
+    carryMatterGlint(root, glintStart);
   }
 
   function play(phrase: string, animations: ReadonlyArray<Animation>) {
@@ -224,6 +247,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
     let oldEdges: ReadonlyArray<Edges> = [];
     let oldCut = -1;
     let moved: number[] = [];
+    let glintStart: CSSNumberish | null = null;
 
     function slot(part: StatusTextPart): Piece {
       const element = span("mst-slot", null, false);
@@ -240,7 +264,12 @@ function createController(root: HTMLElement, text: HTMLElement) {
     return {
       before() {
         // Right-to-left layout, like right-to-left or unspaced text, changes as one piece.
-        const whole = reduced || getComputedStyle(root).direction === "rtl";
+        const style = getComputedStyle(root);
+        const whole = reduced || style.direction === "rtl";
+        if (glint) {
+          fontSize = Number.parseFloat(style.fontSize);
+          glintStart = matterGlintStart(root);
+        }
         oldWords = whole ? [shown] : statusTextWords(shown);
         newWords = whole ? [phrase] : statusTextWords(phrase);
         oldText = edgesOf(text);
@@ -269,6 +298,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
         text.replaceChildren(...pieces.map((piece) => piece.element));
       },
       after() {
+        carryMatterGlint(root, glintStart);
         newText = edgesOf(text);
         for (const piece of pieces) {
           const box = edgesOf(piece.element);
@@ -415,6 +445,9 @@ function createController(root: HTMLElement, text: HTMLElement) {
       clearTimeout(timer);
       waiting.delete(controller);
       if (runs || target !== shown) settle(target);
+      callOff?.();
+      glint?.element.remove();
+      root.removeAttribute("data-mst-lifted");
       alive = false;
     },
   };
