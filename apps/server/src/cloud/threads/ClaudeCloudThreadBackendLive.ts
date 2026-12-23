@@ -143,6 +143,9 @@ const make = Effect.gen(function* () {
         openSession: imports.open,
         noticeSession: imports.notice,
         postEvents: sessions.postSessionEvents,
+        isArchived: (input) =>
+          sessions.getSession(input).pipe(Effect.map(({ state }) => state === "archived")),
+        unarchive: (sessionId) => imports.setArchived(sessionId, false),
         takePrompt,
         rename: sessions.renameSession,
         ownBranch: (input) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch)),

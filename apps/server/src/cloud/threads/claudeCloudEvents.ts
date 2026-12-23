@@ -47,6 +47,12 @@ const SERVICE_EVENTS = new Set([
 ]);
 const SERVICE_SYSTEM_SUBTYPES = new Set(["turn_handoff_available", "inherited_asks_settled"]);
 
+/** The container is going away: the session was archived, here or on claude.ai. */
+export const sessionEnded = (event: ClaudeCloudEvent): boolean =>
+  event.type === "control_request" &&
+  isRecord(event.request) &&
+  event.request.subtype === "end_session";
+
 const isTypedPrompt = (event: ClaudeCloudEvent): boolean => {
   if (event.type !== "user" || event.parent_tool_use_id != null || event.isReplay === true)
     return false;

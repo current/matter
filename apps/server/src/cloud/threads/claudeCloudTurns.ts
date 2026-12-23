@@ -143,6 +143,13 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
       unread.clear();
       return abandoned;
     },
+    /** The prompts a turn that ends without a result was on, read but unanswered ones included. */
+    cutOff: () => {
+      takeLogged();
+      const cut = [...answering];
+      answering = [];
+      return cut;
+    },
     /** Whatever the session is still answering now answers this prompt instead. */
     adopt: (offered: string) => {
       for (const [uuid, prompt] of unread) unread.set(uuid, { ...prompt, offered });

@@ -392,11 +392,18 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     const shell = yield* threads.getThreadShell(threadId);
     if (shell === null || shell.archivedAt !== null) return;
     const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
-    if (runs.some((run) => !ThreadManagement.isTerminalRunStatus(run.status))) return;
+    if (runs.some((run) => !ThreadManagement.isTerminalRunStatus(run.status))) {
+      noticed.delete(session.id);
+      return;
+    }
     const changedHere =
       (yield* Clock.currentTimeMillis) - (ownChanges.get(session.id) ?? 0) < OWN_CHANGE_MS;
     if (session.state === "archived") {
-      if (shell.settledAt !== null || changedHere) return;
+      if (shell.settledAt !== null) return;
+      if (changedHere) {
+        noticed.delete(session.id);
+        return;
+      }
       ownChanges.set(session.id, yield* Clock.currentTimeMillis);
       yield* threads.dispatch({
         type: "thread.settle",

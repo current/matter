@@ -32,6 +32,7 @@ const makeCloud = () => {
   const bindings = new Map<string, ClaudeCloudThreadBinding>();
   const taken = new Map<string, string>();
   let launchFailure: string | null = null;
+  let archived = false;
   const add = (...events: ReadonlyArray<Record<string, unknown>>) => {
     for (const event of events) {
       log.push({
@@ -66,14 +67,25 @@ const makeCloud = () => {
     listEventsAfter: ({ afterId }) =>
       Effect.sync(() => log.slice(log.findIndex((event) => event.uuid === afterId) + 1)),
     postEvents: ({ events }) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        if (archived) {
+          return yield* new ClaudeCloudError({ code: "api_unavailable", message: "Not active." });
+        }
         // The API refuses an empty list.
         expect(events.length).toBeGreaterThan(0);
         posted.push(...events);
         add(...events.filter((event) => event.type === "user"));
       }),
-    sendPrompt: ({ prompt: content }) =>
+    isArchived: () => Effect.sync(() => archived),
+    unarchive: () =>
       Effect.sync(() => {
+        archived = false;
+      }),
+    sendPrompt: ({ prompt: content }) =>
+      Effect.gen(function* () {
+        if (archived) {
+          return yield* new ClaudeCloudError({ code: "send_failed", message: "It is archived." });
+        }
         const event = {
           type: "user",
           uuid: `cli-${log.length}`,
@@ -97,6 +109,10 @@ const makeCloud = () => {
     posted,
     taken,
     add,
+    archive: () => {
+      archived = true;
+      add({ type: "control_request", request: { subtype: "end_session", reason: "archived" } });
+    },
     failLaunch: (message: string | null) => {
       launchFailure = message;
     },
@@ -481,6 +497,85 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       expect(cloud.posted.length).toBe(posted);
       expect(echoes(results(after.messages)[0])).toEqual([NEXT]);
       yield* after.query.close;
+    }),
+  );
+
+  it.effect("answers the next message after a Stop the session never confirmed", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, called("tool-1", "Bash"));
+      yield* before.settle;
+      const stopping = yield* before.query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("10 seconds");
+      yield* Fiber.join(stopping);
+      yield* before.query.close;
+
+      const after = yield* openQuery(cloud, { resume: true });
+      yield* after.query.offer(prompt(NEXT, "Carry on"));
+      cloud.add(init, said("Here again."), peerResult);
+      yield* after.settle;
+      expect(texts(after.messages)).toEqual(["Here again."]);
+      expect(results(after.messages)).toMatchObject([{ user_message_uuids: [NEXT] }]);
+      yield* after.query.close;
+    }),
+  );
+
+  it.effect("ends the turn as stopped when the session is archived while it works", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, called("tool-1", "Bash"), {
+        type: "system",
+        subtype: "task_started",
+        task_id: "task-1",
+      });
+      cloud.archive();
+      yield* settle;
+      expect(messages.slice(-2)).toMatchObject([
+        { subtype: "task_notification", task_id: "task-1", status: "stopped" },
+        { type: "result", terminal_reason: "aborted_tools", user_message_uuids: [FIRST] },
+      ]);
+
+      yield* query.offer(prompt(NEXT, "Carry on"));
+      cloud.add(init, said("Here again."), peerResult);
+      yield* settle;
+      expect(texts(messages).at(-1)).toBe("Here again.");
+      expect(results(messages)).toHaveLength(2);
+
+      // Read by the session, but archived before Claude said anything to it.
+      yield* query.offer(prompt(STEER, "And this?"));
+      cloud.archive();
+      yield* query.interrupt;
+      yield* settle;
+      expect(results(messages).at(-1)).toMatchObject({
+        terminal_reason: "aborted_tools",
+        user_message_uuids: [STEER],
+      });
+      yield* query.close;
+    }),
+  );
+
+  it.effect("ends a turn archived before the session logged its message", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery({
+        ...cloud,
+        backend: { ...cloud.backend, sendPrompt: () => Effect.void },
+      });
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("Done."), launchResult);
+      yield* settle;
+      yield* query.offer(prompt(NEXT, "Carry on"));
+      cloud.archive();
+      yield* settle;
+      expect(results(messages).at(-1)).toMatchObject({
+        terminal_reason: "aborted_tools",
+        user_message_uuids: [NEXT],
+      });
+      yield* query.close;
     }),
   );
 

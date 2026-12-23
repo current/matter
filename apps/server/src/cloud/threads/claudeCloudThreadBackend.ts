@@ -106,6 +106,12 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
     readonly events: ReadonlyArray<Record<string, unknown>>;
   }) => Effect.Effect<void, ClaudeCloudError>;
+  /** An archived session refuses messages and has no turn left to stop. */
+  readonly isArchived: (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => Effect.Effect<boolean, ClaudeCloudError>;
+  readonly unarchive: (sessionId: string) => Effect.Effect<void, ClaudeCloudError>;
   /** Adds a message the user typed on claude.ai or their phone to the thread, once. */
   readonly takePrompt: (input: {
     readonly threadId: ThreadId;

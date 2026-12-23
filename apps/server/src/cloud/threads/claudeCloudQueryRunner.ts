@@ -37,6 +37,7 @@ import {
   eventMark,
   eventUuid,
   isLaunchPrompt,
+  sessionEnded,
   splitPrompt,
   typedPromptText,
   type EventMark,
@@ -164,6 +165,9 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let closed = false;
     let ownBranch: string | null = null;
     let firstRead = true;
+    let delivering = false;
+    /** A stopped turn whose end never came is over once the session starts on a later prompt. */
+    let promptSinceStop = false;
     /** A message typed on claude.ai: what follows it is read once the thread has it as its own. */
     let typedElsewhere: { uuid: string; text: string; since: number } | null = null;
     const passed = new Set<string>();
@@ -196,6 +200,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             .pipe(Effect.mapError(toRunnerError(method))),
         ),
       );
+
+    const isArchived = Effect.suspend(() =>
+      binding.sessionId === null
+        ? Effect.succeed(false)
+        : backend
+            .isArchived({ sessionId: binding.sessionId, instanceId })
+            .pipe(Effect.orElseSucceed(() => false)),
+    );
 
     const answer = Effect.fnUntraced(function* (requestId: string, result: PermissionResult) {
       yield* post("respond", [
@@ -300,6 +312,29 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }
     });
 
+    /** A result the session itself never logged. */
+    const resultOf = (fields: Record<string, unknown>) =>
+      ({
+        type: "result",
+        subtype: "error_during_execution",
+        is_error: true,
+        duration_ms: 0,
+        duration_api_ms: 0,
+        num_turns: 0,
+        stop_reason: null,
+        total_cost_usd: 0,
+        usage: {
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_creation_input_tokens: 0,
+          cache_read_input_tokens: 0,
+        },
+        modelUsage: {},
+        permission_denials: [],
+        session_id: nativeThreadId,
+        ...fields,
+      }) as unknown as SDKMessage;
+
     const track = (event: ClaudeCloudEvent) => {
       if (event.type === "result") turnActive = false;
       else if (event.type === "assistant" || event.type === "user") turnActive = true;
@@ -361,8 +396,52 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         seen.add(id);
         const mark = eventMark(event);
         if (mark !== null) added.push(mark);
+        const ended = sessionEnded(event);
+        if (skipToResult && promptSinceStop && event.subtype === "init") skipToResult = false;
         if (skipToResult) {
-          skipToResult = event.type !== "result";
+          skipToResult = event.type !== "result" && !ended;
+          if (turns.knows(event)) {
+            promptSinceStop = true;
+            turns.read(event, null);
+          }
+          continue;
+        }
+        if (ended) {
+          // Archiving a session cuts its turn off with no result and no word on its tasks.
+          for (const task_id of runningTasks) {
+            deliver.push({
+              type: "system",
+              subtype: "task_notification",
+              task_id,
+              status: "stopped",
+              output_file: "",
+              summary: "The cloud session was archived.",
+              uuid: yield* uuid.pipe(Effect.orDie),
+              session_id: nativeThreadId,
+            } as unknown as SDKMessage);
+          }
+          if (turnActive) {
+            const cut = turns.cutOff();
+            // A prompt sent but not logged yet is lost too, unless its send brings the session back.
+            if (!delivering && turns.waiting().length > 0 && (yield* isArchived)) {
+              cut.push(...turns.abandon());
+            }
+            // The session's own result would name a launch prompt; nothing else here does.
+            const named =
+              cut.length > 0 ? cut : launchPrompt === null ? [] : [launchPrompt.offered];
+            deliver.push(
+              resultOf({
+                user_message_uuids: named,
+                origin: { kind: "human" },
+                terminal_reason: "aborted_tools",
+                errors: ["The cloud session was archived."],
+                uuid: yield* uuid.pipe(Effect.orDie),
+              }),
+            );
+          }
+          runningTasks.clear();
+          openCalls.follow({ type: "result" });
+          turnActive = false;
           continue;
         }
         if (isLaunch && launchPrompt !== null) {
@@ -473,29 +552,15 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const failLaunch = Effect.fnUntraced(function* (error: ClaudeCloudError, offered: string) {
       binding = { ...binding, launchPrompt: null };
       yield* save;
-      yield* Queue.offer(messages, {
-        type: "result",
-        subtype: "error_during_execution",
-        is_error: true,
-        errors: [error.message],
-        duration_ms: 0,
-        duration_api_ms: 0,
-        num_turns: 0,
-        stop_reason: null,
-        total_cost_usd: 0,
-        usage: {
-          input_tokens: 0,
-          output_tokens: 0,
-          cache_creation_input_tokens: 0,
-          cache_read_input_tokens: 0,
-        },
-        modelUsage: {},
-        permission_denials: [],
-        user_message_uuid: offered,
-        user_message_uuids: [offered],
-        uuid: yield* uuid,
-        session_id: nativeThreadId,
-      } as unknown as SDKMessage);
+      yield* Queue.offer(
+        messages,
+        resultOf({
+          errors: [error.message],
+          user_message_uuid: offered,
+          user_message_uuids: [offered],
+          uuid: yield* uuid,
+        }),
+      );
     });
 
     const warn = Effect.fnUntraced(function* (content: string) {
@@ -689,11 +754,33 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
                 yield* wake(true);
                 return yield* save;
               }
-              yield* configure();
-              const rules = yield* askRules();
-              if (rules.length > 0) yield* post("offer", rules);
-              yield* send(message, offered).pipe(
-                Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))),
+              const sessionId = binding.sessionId;
+              delivering = true;
+              const deliver = Effect.gen(function* () {
+                yield* configure();
+                const rules = yield* askRules();
+                if (rules.length > 0) yield* post("offer", rules);
+                yield* send(message, offered).pipe(
+                  Effect.onError(() => Effect.sync(() => turns.withdrawn(offered))),
+                );
+              });
+              yield* deliver.pipe(
+                Effect.catch((error) =>
+                  isArchived.pipe(
+                    Effect.flatMap((archived) =>
+                      archived
+                        ? backend
+                            .unarchive(sessionId)
+                            .pipe(Effect.mapError(toRunnerError("offer")), Effect.andThen(deliver))
+                        : Effect.fail(error),
+                    ),
+                  ),
+                ),
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    delivering = false;
+                  }),
+                ),
               );
             }
             adoptable = false;
@@ -782,7 +869,18 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (typedElsewhere !== null) passed.add(typedElsewhere.uuid);
         typedElsewhere = null;
         if (binding.sessionId === null || !turnActive) return;
-        yield* post("interrupt", [interruptEvent({ requestId: yield* uuid, uuid: yield* uuid })]);
+        const event = interruptEvent({ requestId: yield* uuid, uuid: yield* uuid });
+        yield* post("interrupt", [event]).pipe(
+          Effect.catch((error) =>
+            isArchived.pipe(
+              Effect.flatMap((archived) => {
+                if (!archived) return Effect.fail(error);
+                turnActive = false;
+                return Effect.void;
+              }),
+            ),
+          ),
+        );
         // The adapter closes right after this; reading the interrupted turn's end here keeps it
         // from ending the next turn.
         const deadline = (yield* Clock.currentTimeMillis) + STOP_WAIT_MS;
