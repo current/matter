@@ -886,6 +886,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
         mcpServers: ["t3u-abcd1234-docs", "t3u-abcd1234-linear"],
         staleMcpServers: ["t3u-abcd1234-docs_wiki"],
         disabledSkills: ["grill-me"],
+        denyNativeScheduler: true,
       },
     );
     assert.deepEqual(rules, [
