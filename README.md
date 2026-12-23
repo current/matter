@@ -19,15 +19,7 @@
 brew install --cask current/tap/matter
 ```
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/hero-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="./matter/readme/hero-light.webp" />
-    <img src="./matter/readme/hero-dark.webp" width="100%" alt="Matter on macos: the timeline sidebar with a bot, two threads that need you, two working threads and today's threads, beside a finished chat and the composer" />
-  </picture>
-</p>
-
-<!-- short video goes here -->
+https://github.com/user-attachments/assets/3fe2f0cd-c7bb-4320-b3a9-657061867bdb
 
 Matter drives the agents installed on your machine through their own sign-ins: claude code, codex, grok build, opencode, antigravity, kiro, pi, muse code, fx and any [acp](./docs/user/providers-acp.md) agent.
 
