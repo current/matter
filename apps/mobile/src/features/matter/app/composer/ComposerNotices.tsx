@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { codexFeedbackNotice } from "@t3tools/client-runtime/state/threads";
-import type { UsageLimitsReport } from "@t3tools/contracts";
+import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
 import { formatDateTimeShort } from "@t3tools/shared/usageFormat";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import type { SFSymbol } from "expo-symbols";
@@ -20,6 +20,7 @@ import {
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { voiceInputAtom } from "../../../voice-input/VoiceInputProvider";
+import { useMachineAway } from "../machines/useMachineAway";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint } from "../ui/tokens";
@@ -223,6 +224,32 @@ function UsageLimitsPanel(props: {
 }
 
 /**
+ * The machine this composer writes to can't be reached, and what happens to a message sent now.
+ * The chat's dock shows it alone while a question stands in for the composer.
+ */
+export function MachineAwayNotice(props: { readonly environmentId: EnvironmentId | null }) {
+  const away = useMachineAway(props.environmentId);
+  // Its words by value: Folded keeps a new value, and the hook hands a new object every render.
+  const words = away && JSON.stringify([away.title, away.detail, away.retry?.label ?? null]);
+  return (
+    <Folded value={words}>
+      {(shown) => {
+        const [title, detail, retry] = JSON.parse(shown) as [string, string, string | null];
+        return (
+          <NoticeRow
+            symbol="wifi.slash"
+            tone="warning"
+            message={title}
+            detail={detail}
+            {...(retry ? { actions: [{ label: retry, onPress: () => away?.retry?.run() }] } : {})}
+          />
+        );
+      }}
+    </Folded>
+  );
+}
+
+/**
  * What the composer needs to tell the user before they send: a queued message being edited, an
  * error, `/clear` armed, a managed mode the server will refuse, a model that can't run, and so on.
  * Each folds in above the card.
@@ -291,6 +318,7 @@ export function ComposerNotices(props: {
           <UsageLimitsPanel report={report} onClose={() => thread?.usageLimits.show(null)} />
         )}
       </Folded>
+      <MachineAwayNotice environmentId={source.environmentId} />
       <Folded value={thread?.notices.managedRuntime ?? null}>
         {(managed) => {
           const target = managed.switchTo;
@@ -298,7 +326,7 @@ export function ComposerNotices(props: {
             <NoticeRow
               symbol="lock.shield"
               tone="warning"
-              message={gt`${{ denial: managed.denial }} Switch this thread's mode to continue.`}
+              message={gt`${{ denial: managed.denial }} Switch this chat's mode to continue.`}
               {...(target
                 ? {
                     actions: [
@@ -354,7 +382,7 @@ export function ComposerNotices(props: {
         {(keepSession) => (
           <NoticeRow
             symbol="arrow.clockwise"
-            message={gt`Your next message starts a fresh session. The agent won't see earlier messages in this thread.`}
+            message={gt`Your next message starts a fresh session. The agent won't see earlier messages in this chat.`}
             onDismiss={keepSession}
             dismissLabel={gt`Keep the current session`}
           />

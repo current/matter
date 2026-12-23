@@ -82,7 +82,7 @@ export function MatterRoutineTriggerSections(props: {
           <FieldRow
             stacked
             multiline
-            title={gt`Gmail filter`}
+            title={gt`Gmail Filter`}
             value={draft.gmailQuery ?? ""}
             placeholder={gt`All new inbox mail`}
             error={validWatchInterval(props.intervalMinutes) ? props.error : null}

@@ -1,3 +1,4 @@
+import { confirmedSession } from "@t3tools/client-runtime/state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import { botDayDueCount } from "@t3tools/client-runtime/matter/bot-health";
@@ -60,18 +61,17 @@ const briefSession = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
     const host = get(environmentPresentations.presentationAtom(id));
     if (!host?.entry.enabled || host.connection.phase !== "connected") return null;
-    const session = get(environmentSession.sessionStateAtom(id));
+    const result = get(environmentSession.sessionStateAtom(id));
+    const session = confirmedSession(result);
     if (
-      session._tag !== "Success" ||
-      !session.value.sessionId ||
-      session.waiting ||
-      !sessionHasScope(session, AuthOrchestrationReadScope) ||
+      !session?.sessionId ||
+      !sessionHasScope(result, AuthOrchestrationReadScope) ||
       get(environmentShell.stateValueAtom(id)).status !== "live"
     )
       return null;
     const prepared = Option.getOrNull(get(environmentSession.preparedConnectionValueAtom(id)));
     return prepared?.environmentId === id && prepared.httpBaseUrl.trim()
-      ? JSON.stringify([session.value.sessionId, prepared.httpBaseUrl])
+      ? JSON.stringify([session.sessionId, prepared.httpBaseUrl])
       : null;
   }),
 );
@@ -93,9 +93,6 @@ function OpenBrief({
   bots: readonly MachineBot[];
   generation: number;
 }) {
-  const focused = useIsFocused();
-  const active = useAppActive();
-  if (!focused || !active) return null;
   const revision = bots
     .filter((entry) => entry.environmentId === machine.value)
     .map(({ bot }) => [bot.id, bot.name, bot.mainThreadId, bot.projectId, bot.enabled]);
@@ -111,7 +108,17 @@ function OpenBrief({
 function MachineBrief({ machine, several }: { machine: Machine; several: boolean }) {
   const gt = useGT();
   const id = machine.value;
-  const session = useAtomValue(briefSession(id));
+  const live = useAtomValue(briefSession(id));
+  // Rows stay up while away or reconnecting: a shorter page would scroll the list by itself.
+  const [held, setHeld] = useState(live);
+  if (live !== null && live !== held) setHeld(live);
+  const session = live ?? held;
+  const connected = useAtomValue(
+    environmentPresentations.presentationAtom(id),
+    (host) => host?.connection.phase === "connected",
+  );
+  const focused = useIsFocused();
+  const active = useAppActive();
   const expiresAt = useAtomValue(
     environmentSession.sessionStateValueAtom(id),
     (state) => state?.expiresAt?.epochMilliseconds ?? null,
@@ -129,12 +136,13 @@ function MachineBrief({ machine, several }: { machine: Machine; several: boolean
       key={JSON.stringify([session, day, attempt])}
       environmentId={id}
       session={session}
+      showing={focused && active && live !== null}
       nowMs={nowMs}
       label={several ? machine.label : null}
       supportsRoutines={supportsRoutines}
       reload={() => retry((n) => n + 1)}
     />
-  ) : (
+  ) : !connected ? null : (
     <MSection header={gt`Today`} captionInk={MatterColors.secondaryInk}>
       <MRow title={gt`Today is unavailable on ${{ machine: machine.label }}.`} />
     </MSection>
@@ -151,6 +159,8 @@ function readRoster(body: unknown) {
 type BriefProps = {
   environmentId: EnvironmentId;
   session: string;
+  /** False while the page or the app is away; coming back reads again under the last rows. */
+  showing: boolean;
   nowMs: number;
   label: string | null;
   supportsRoutines: boolean;
@@ -158,7 +168,7 @@ type BriefProps = {
 };
 
 function useBriefRead<T>(
-  { environmentId, session }: BriefProps,
+  { environmentId, session, showing }: BriefProps,
   path: string,
   decode: (body: unknown) => T,
   enabled = true,
@@ -167,7 +177,8 @@ function useBriefRead<T>(
   const [value, setValue] = useState<T | null>();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Abort this session’s read on collapse, blur or a change of machine.
   useEffect(() => {
-    if (!enabled || !navigation.isFocused() || !currentSession(environmentId, session)) return;
+    if (!enabled || !showing || !navigation.isFocused() || !currentSession(environmentId, session))
+      return;
     const abort = new AbortController();
     void matterBotsRequest<unknown>(environmentId, { method: "GET", path, signal: abort.signal })
       .then(decode)
@@ -178,10 +189,10 @@ function useBriefRead<T>(
           navigation.isFocused() &&
           currentSession(environmentId, session)
         )
-          setValue(answer);
+          setValue((last) => answer ?? last ?? null);
       });
     return () => abort.abort();
-  }, [navigation, environmentId, session, path, decode, enabled]);
+  }, [navigation, environmentId, session, showing, path, decode, enabled]);
   return value;
 }
 

@@ -1,3 +1,4 @@
+import { planApprovalDisplayText } from "@t3tools/client-runtime/matter/plan-approval";
 import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -2751,7 +2752,7 @@ function renderFeedEntry(
     const pendingAttachments = entry.pendingMessage?.attachments ?? [];
     const renderedText = isUser
       ? withoutVoiceReferences(
-          presentation.text,
+          planApprovalDisplayText(presentation.text, m),
           message.context,
           attachments.length > 0 ? attachments : pendingAttachments,
         )

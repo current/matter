@@ -15,6 +15,7 @@ import { useAddonMachines } from "../api/matterHttp";
 import { MATTER_DESIGN_ADDON_ID } from "../api/matterDesign";
 import { archivePages, MatterArchivedTab } from "../archive/routes";
 import { useHasMatterBots, useLoadMatterBots, MATTER_BOTS_ADDON_ID } from "../api/matterBots";
+import { useLoadMatterBotInbox } from "../api/matterBotInbox";
 import { useLoadMatterPhone } from "../api/matterPhone";
 import { useCallAnnouncements } from "../phone/useCallAnnouncements";
 import { useMatterWidgetFeed } from "../widgets/widgetFeed";
@@ -193,6 +194,7 @@ export function MatterShell() {
   const design = manifests.enabled(MATTER_DESIGN_ADDON_ID);
   const bots = manifests.enabled(MATTER_BOTS_ADDON_ID);
   useLoadMatterBots(bots.machines, manifests.machines);
+  useLoadMatterBotInbox();
   const hasBots = useHasMatterBots();
   const aside = manifests.enabled(ASIDE_ADDON_ID);
   useLoadAsideMachines(aside.machines);

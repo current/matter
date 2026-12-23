@@ -17,7 +17,7 @@ import { msg } from "gt-react";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
 import type { MessageResolver } from "../../i18n/messages";
-import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
+import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
 import { isLatestRunSettled } from "../../session-logic";
 
 const MODE_SLASH_COPY = {

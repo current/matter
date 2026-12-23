@@ -48,9 +48,8 @@ export function NeedsYouMenu(props: {
         )?.bot.name;
   const actions: MenuAction[] = chats.slice(0, MAX_ITEMS).map((chat) => ({
     id: chat.key,
-    // A bot's waiting conversations are one row, named for the bot.
     title: botName(chat) ?? chat.title,
-    subtitle: chat.failed ? failed : waiting,
+    subtitle: chat.failed ? failed : botName(chat) ? chat.title || waiting : waiting,
     image: chat.failed ? "exclamationmark.triangle" : "hand.raised",
     imageColor: menuTint(dark),
   }));

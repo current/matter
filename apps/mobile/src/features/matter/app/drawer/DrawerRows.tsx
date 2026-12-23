@@ -67,6 +67,8 @@ const PILL_PAD = 8;
 const PILL_RADIUS = 12;
 /** Trailing times, counts and chevrons carry ~1pt of side bearing; this lands their ink on the edge. */
 const TRAILING_INK = 1;
+/** The Rooms row's glyph, whose lane the rows beside it share. */
+const FLUSH_LANE = 19;
 const NAV_PILL_RADIUS = 10;
 /** Gap between a project tile and its name. */
 const FOLDER_GAP = 8;
@@ -166,6 +168,8 @@ export function SidebarNavRow(props: {
   readonly edge: number;
   /** A red count at the row's end (Needs You's waiting chats). */
   readonly badge?: number;
+  /** Under the bots, whose Rooms row starts on the content edge. */
+  readonly flush?: boolean;
   readonly onPress: () => void;
 }) {
   const scale = useMatterGlyphScale();
@@ -184,9 +188,12 @@ export function SidebarNavRow(props: {
         styles.navRow,
         {
           marginHorizontal: margin,
-          paddingLeft: PILL_PAD + gutterWidth(scale) + GUTTER_GAP,
+          paddingLeft: props.flush
+            ? props.edge - margin
+            : PILL_PAD + gutterWidth(scale) + GUTTER_GAP,
           paddingRight: props.edge - margin - TRAILING_INK,
         },
+        props.flush ? styles.navRowFlush : null,
       ]}
     >
       {({ pressed }) => (
@@ -199,7 +206,13 @@ export function SidebarNavRow(props: {
               ]}
             />
           ) : null}
-          <View style={[styles.lane, { width: tileSize(scale) }, stacked && styles.laneTop]}>
+          <View
+            style={[
+              styles.lane,
+              { width: props.flush ? FLUSH_LANE * scale : tileSize(scale) },
+              stacked && styles.laneTop,
+            ]}
+          >
             <MSymbol name={props.icon} size={SIDEBAR_GLYPH * scale} tintColor={tint} />
           </View>
           <MText variant="subheadline" numberOfLines={stacked ? 2 : 1} style={styles.label}>
@@ -1318,6 +1331,7 @@ const styles = StyleSheet.create({
     minHeight: NAV_ROW,
     paddingVertical: 4,
   },
+  navRowFlush: { gap: 10 },
   navPill: {
     ...StyleSheet.absoluteFill,
     borderRadius: NAV_PILL_RADIUS,

@@ -1,3 +1,11 @@
+import {
+  BOT_AVATAR_GAP,
+  BOT_AVATAR_SIZE,
+  BOT_BUBBLE_INSET_X,
+  BOT_BUBBLE_INSET_Y,
+  BOT_GUTTER,
+} from "../../chat/bot/BotChatContext";
+import { BotMessageFrame } from "../../chat/bot/BotMessageFrame";
 import { chatScrollTuning, type ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { makeChatEndState } from "../../chat/ChatMotionHeight";
 import { CHAT_SCROLL_VIEW, ChatScrollRefContext } from "../../chat/useChatScroll";
@@ -142,7 +150,7 @@ import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { errorHaptic, selectionHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
-import { GlassLayer } from "../../ui/GlassMaterial";
+import { GlassControl, GlassLayer } from "../../ui/GlassMaterial";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { useSentBubbleColor } from "../../ui/messageBubbleColor";
@@ -177,10 +185,12 @@ import { RoomQuote } from "./RoomQuote";
 import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
 import { shareRoomTranscript } from "./shareRoomTranscript";
-import { useRoomTime } from "./RoomRow";
+import { RoomBubble } from "./RoomBubble";
 import {
   botsOf,
   continuesRun,
+  roomClusterTime,
+  startsCluster,
   roomAudienceNames,
   roomMessageAudience,
   roomPostPins,
@@ -197,7 +207,6 @@ type RoomExport = (host: EnvironmentId, roomId: string) => void;
 
 type PostJump = { readonly id: string; readonly revision: number; readonly fromQuote: boolean };
 
-const AVATAR = 28;
 const FAST_MS = 1_500;
 const SLOW_MS = 6_000;
 
@@ -635,6 +644,8 @@ function RoomSession({
       onPress: () => exportRoom.current?.(environmentId, params.roomId),
     };
     navigation.setOptions({
+      // VoiceOver reads the bar by its title, which the custom view doesn't give it.
+      title,
       headerTitle,
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         !available
@@ -757,6 +768,7 @@ function RoomSession({
     navigation,
     gt,
     headerTitle,
+    title,
     hasPins,
     canExport,
     params.roomId,
@@ -881,31 +893,35 @@ function RoomTitle(props: {
       accessible
       accessibilityRole="header"
       accessibilityLabel={[props.title, props.subtitle].filter(Boolean).join(", ")}
-      style={styles.titleRow}
+      style={styles.title}
     >
-      {props.members.length > 0 ? (
-        <RoomFaces
-          bots={props.members}
-          size={30}
-          ground={dark ? "#000000" : "#F4F4F4"}
-          activity={props.working ? "working" : "idle"}
-        />
-      ) : null}
-      <View style={styles.titleText}>
-        <MText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.4}>
-          {props.title}
-        </MText>
-        {props.subtitle ? (
-          <MText
-            variant="caption1"
-            color="secondaryInk"
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.4}
-          >
-            {props.subtitle}
-          </MText>
-        ) : null}
-      </View>
+      <GlassControl radius={999}>
+        <View style={styles.titleRow}>
+          {props.members.length > 0 ? (
+            <RoomFaces
+              bots={props.members}
+              size={28}
+              ground={dark ? "#000000" : "#F4F4F4"}
+              activity={props.working ? "working" : "idle"}
+            />
+          ) : null}
+          <View style={styles.titleText}>
+            <MText variant="subheadline" weight="500" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              {props.title}
+            </MText>
+            {props.subtitle ? (
+              <MText
+                variant="caption2"
+                color="secondaryInk"
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {props.subtitle}
+              </MText>
+            ) : null}
+          </View>
+        </View>
+      </GlassControl>
     </View>
   );
 }
@@ -1614,7 +1630,14 @@ function RoomPage(props: {
       <RoomDock bottom={insets.bottom}>
         <View
           pointerEvents="box-none"
-          style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
+          style={[
+            column,
+            {
+              maxWidth: PAGE_COLUMN + 2 * margin,
+              paddingHorizontal: margin,
+              paddingBottom: dockBottom,
+            },
+          ]}
         >
           <JumpToLatestButton
             pill={search ? null : pill}
@@ -1977,6 +2000,15 @@ function RoomLog(props: {
       </View>
     );
   }
+  const follows = (index: number) => {
+    const message = messages[index];
+    return (
+      message !== undefined &&
+      message.seq !== firstUnread &&
+      !startsCluster(messages[index - 1], message) &&
+      continuesRun(messages[index - 1], message)
+    );
+  };
   return (
     <>
       {messages.map((message, index) => {
@@ -1985,11 +2017,8 @@ function RoomLog(props: {
           props.postJump?.id === message.id && message.roomId === room.id ? props.postJump : null;
         const jumped = jump !== null;
         const pinned = props.postPins.ids.has(message.id);
-        const grouped =
-          !matched &&
-          !(jump?.fromQuote && message.speaker !== "user") &&
-          message.seq !== firstUnread &&
-          continuesRun(messages[index - 1], message);
+        const grouped = follows(index);
+        const divider = startsCluster(messages[index - 1], message);
         const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
         const reply: ChatMessageMenuItem | null = props.onReply
           ? {
@@ -2038,13 +2067,18 @@ function RoomLog(props: {
         const quote = quoteFor(source);
         return (
           <Fragment key={message.id}>
+            {divider ? (
+              <MText variant="caption1" color="secondaryInk" style={styles.time}>
+                {roomClusterTime(message.createdAt)}
+              </MText>
+            ) : null}
             {message.seq === firstUnread ? (
               <MText
-                style={styles.center}
-                variant="footnote"
+                style={styles.unread}
+                variant="caption1"
                 weight="600"
-                color="secondaryLabel"
-              >{gt`New replies`}</MText>
+                color="secondaryInk"
+              >{gt`New Replies`}</MText>
             ) : null}
             {matched ? (
               <View
@@ -2089,7 +2123,7 @@ function RoomLog(props: {
                     (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
                   }
                   chips={reactions.chips}
-                  width={available - AVATAR - 10}
+                  width={Math.floor((available - BOT_GUTTER) * 0.92)}
                   menu={menu}
                   quote={quote}
                   ref={jump?.fromQuote ? quoteTarget : null}
@@ -2097,6 +2131,7 @@ function RoomLog(props: {
                   bot={botFor(message.speaker)}
                   formerName={formerFor(message.speaker)?.name}
                   grouped={grouped}
+                  last={!follows(index + 1)}
                   handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
                   environmentId={props.environmentId}
                   onOpenChat={openChatOf}
@@ -2275,57 +2310,42 @@ function BotMessage({
   /** The speaker's name when the machine has retired it. */
   readonly formerName: string | undefined;
   readonly grouped: boolean;
+  /** The last of its run, which carries the bot's face. */
+  readonly last: boolean;
   readonly handedTo: string | null;
   readonly environmentId: EnvironmentId;
   readonly onOpenChat: (bot: Bot) => void;
   readonly onPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
-  const time = useRoomTime();
-  const ground = useChatGround().hex;
   const { bot } = props;
   const name = bot?.name ?? props.formerName ?? gt`Former member`;
-  return (
-    <Animated.View
-      entering={FadeIn.duration(180)
-        .easing(Easing.out(Easing.cubic))
-        .reduceMotion(ReduceMotion.Never)}
-      style={[styles.botRow, { paddingTop: props.grouped ? 2 : 14 }]}
-    >
-      <View style={styles.avatarColumn}>
-        {bot && !props.grouped ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Open ${{ name }}’s chat`}
-            onPress={() => props.onOpenChat(bot)}
-            hitSlop={6}
-          >
-            <MatterBotAvatar
-              avatar={bot.avatar}
-              identity={bot.id}
-              size={AVATAR}
-              activity="idle"
-              ground={ground}
-            />
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={[styles.botBody, props.matched && styles.match]}>
-        {props.grouped ? null : (
-          <View ref={ref} accessible style={styles.meta}>
-            <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.name}>
-              {name}
-            </MText>
-            <MText variant="caption1" color="secondaryInk">
-              {time(props.message.createdAt)}
-            </MText>
-          </View>
-        )}
-        {props.quote}
-        <ChatMessageMenu items={props.menu} platter={ground} style={styles.botMenu}>
+  const menu: readonly ChatMessageMenuItem[] =
+    bot && bot.mainThreadId !== null
+      ? [
+          ...props.menu,
+          {
+            id: "open-chat",
+            title: gt`Open ${{ name }}’s Chat`,
+            symbol: "bubble.left",
+            onPress: () => props.onOpenChat(bot),
+          },
+        ]
+      : props.menu;
+  const body = (
+    <View style={styles.botBody}>
+      {props.quote}
+      <ChatMessageMenu items={menu}>
+        <RoomBubble
+          text={props.message.text}
+          maxTextWidth={props.width - 2 * BOT_BUBBLE_INSET_X}
+          matched={props.matched}
+        >
           {bot && bot.mainThreadId !== null ? (
             <BotMarkdown
-              menu={props.menu}
+              ref={ref}
+              speaker={name}
+              menu={menu}
               markdown={props.message.text}
               bot={bot}
               threadId={bot.mainThreadId}
@@ -2334,27 +2354,54 @@ function BotMessage({
               onPreview={props.onPreview}
             />
           ) : (
-            <PlainBotMarkdown menu={props.menu} markdown={props.message.text} />
+            <PlainBotMarkdown ref={ref} speaker={name} menu={menu} markdown={props.message.text} />
           )}
-        </ChatMessageMenu>
-        {props.message.attachments?.length ? (
-          <ChatAttachments
-            environmentId={props.environmentId}
-            attachments={props.message.attachments}
-            highlightedId={props.matchAttachmentId}
-            align="leading"
-            width={props.width}
-            messageActions={props.menu.filter((item) => item.reaction || item.id === "reply")}
-            onPreview={props.onPreview}
-          />
-        ) : null}
-        {props.chips}
-        {props.handedTo ? (
-          <MText variant="caption1" color="secondaryInk" style={styles.handed}>
-            {gt`Handed to ${{ names: props.handedTo }}`}
-          </MText>
-        ) : null}
-      </View>
+        </RoomBubble>
+      </ChatMessageMenu>
+      {props.message.attachments?.length ? (
+        <ChatAttachments
+          environmentId={props.environmentId}
+          attachments={props.message.attachments}
+          highlightedId={props.matchAttachmentId}
+          align="leading"
+          width={Math.min(props.width, 360)}
+          messageActions={menu.filter((item) => item.reaction || item.id === "reply")}
+          onPreview={props.onPreview}
+        />
+      ) : null}
+      {props.chips}
+      {props.handedTo ? (
+        <MText variant="caption1" color="secondaryInk" style={styles.handed}>
+          {gt`Handed to ${{ names: props.handedTo }}`}
+        </MText>
+      ) : null}
+    </View>
+  );
+  return (
+    <Animated.View
+      entering={FadeIn.duration(180)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.Never)}
+      style={{ paddingTop: props.grouped ? 3 : 12 }}
+    >
+      {bot ? (
+        <BotMessageFrame
+          bot={{ direct: false, id: bot.id, name, avatar: bot.avatar }}
+          lead={!props.grouped}
+          last={props.last}
+        >
+          {body}
+        </BotMessageFrame>
+      ) : (
+        <View style={styles.former}>
+          {props.grouped ? null : (
+            <MText variant="caption1" color="secondaryInk" style={styles.formerName}>
+              {name}
+            </MText>
+          )}
+          {body}
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -2365,6 +2412,8 @@ function BotMessage({
  * placed in that workspace opens the bot's chat instead, where the reply has its context.
  */
 function BotMarkdown(props: {
+  readonly ref: Ref<ComponentRef<typeof View>>;
+  readonly speaker: string;
   readonly menu: readonly ChatMessageMenuItem[];
   readonly markdown: string;
   readonly bot: Bot;
@@ -2373,6 +2422,7 @@ function BotMarkdown(props: {
   readonly onOpenChat: (bot: Bot) => void;
   readonly onPreview: (source: FilePreviewSource) => void;
 }) {
+  const { ref, speaker, markdown, menu } = props;
   const style = useChatMarkdownStyle();
   const thread = { environmentId: props.environmentId, threadId: props.threadId };
   const shell = useQuietThreadShell(thread);
@@ -2390,37 +2440,35 @@ function BotMarkdown(props: {
     links.onLinkPress?.(href);
   };
   return (
-    <View {...roomMessageAccessibility(props, open)}>
-      <SelectableMarkdownText
-        markdown={props.markdown}
-        textStyle={style}
-        {...links}
-        onLinkPress={open}
-      />
+    <View ref={ref} {...roomMessageAccessibility({ speaker, markdown, menu }, open)}>
+      <SelectableMarkdownText markdown={markdown} textStyle={style} {...links} onLinkPress={open} />
     </View>
   );
 }
 
 function roomMessageAccessibility(
-  props: { markdown: string; menu: readonly ChatMessageMenuItem[] },
+  props: { speaker: string; markdown: string; menu: readonly ChatMessageMenuItem[] },
   open: (href: string) => void,
 ) {
-  return chatMessageAccessibility(stripReplyMarkdownToPlainText(props.markdown), [
-    ...props.menu,
-    ...chatReplyLinkActions(props.markdown, open),
-  ]);
+  return chatMessageAccessibility(
+    `${props.speaker}, ${stripReplyMarkdownToPlainText(props.markdown)}`,
+    [...props.menu, ...chatReplyLinkActions(props.markdown, open)],
+  );
 }
 
 /** A former member's words, or a bot with no chat yet: only web links have somewhere to go. */
 function PlainBotMarkdown(props: {
+  readonly ref: Ref<ComponentRef<typeof View>>;
+  readonly speaker: string;
   readonly markdown: string;
   readonly menu: readonly ChatMessageMenuItem[];
 }) {
+  const { ref, speaker, markdown, menu } = props;
   const style = useChatMarkdownStyle();
   const open = (href: string) => void tryOpenWebLink(href);
   return (
-    <View {...roomMessageAccessibility(props, open)}>
-      <SelectableMarkdownText markdown={props.markdown} textStyle={style} onLinkPress={open} />
+    <View ref={ref} {...roomMessageAccessibility({ speaker, markdown, menu }, open)}>
+      <SelectableMarkdownText markdown={markdown} textStyle={style} onLinkPress={open} />
     </View>
   );
 }
@@ -2537,7 +2585,7 @@ function RoomDeliveryRow(
         <MatterBotAvatar
           avatar={bot.avatar}
           identity={bot.id}
-          size={AVATAR}
+          size={BOT_AVATAR_SIZE}
           activity={decision ? "needs-you" : typing ? "working" : "waiting"}
           ground={ground}
         />
@@ -2596,7 +2644,15 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   log: { flexGrow: 1, justifyContent: "flex-end" },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 300 },
+  title: { maxWidth: 260 },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingLeft: 8,
+    paddingRight: 16,
+  },
   titleText: { flexShrink: 1, minWidth: 0 },
   empty: {
     flexGrow: 1,
@@ -2611,21 +2667,23 @@ const styles = StyleSheet.create({
   userRow: { alignItems: "flex-end", gap: 4 },
   userMenu: { maxWidth: "82%" },
   afterFiles: { marginTop: 4 },
-  botMenu: { width: "100%" },
   bubble: {
     backgroundColor: BUBBLE_COLOR,
     borderRadius: 20,
     borderCurve: "continuous",
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: BOT_BUBBLE_INSET_X,
+    paddingVertical: BOT_BUBBLE_INSET_Y,
   },
   bubbleText: { color: MatterColors.label },
   caption: { paddingRight: 6, textAlign: "right" },
-  botRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  avatarColumn: { width: AVATAR, paddingTop: 1 },
-  botBody: { flex: 1, minWidth: 0, gap: 2 },
-  meta: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  name: { flexShrink: 1 },
+  // The bot chats' group rhythm: the time over a cluster, the name over a run, the face at its foot.
+  time: { textAlign: "center", paddingTop: 16, paddingBottom: 4 },
+  unread: { textAlign: "center", paddingTop: 14 },
+  former: { paddingLeft: BOT_GUTTER },
+  formerName: { paddingBottom: 2 },
+  botRow: { flexDirection: "row", alignItems: "flex-start", gap: BOT_AVATAR_GAP },
+  avatarColumn: { width: BOT_AVATAR_SIZE },
+  botBody: { alignItems: "flex-start", gap: 4 },
   handed: { paddingTop: 2 },
   missedRow: {
     flexDirection: "row",

@@ -1,3 +1,4 @@
+import { confirmedSession } from "@t3tools/client-runtime/state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import {
@@ -39,13 +40,12 @@ import { errorHaptic, selectionHaptic } from "../ui/haptics";
 
 export const liveChatHost = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
-    const session = get(environmentSession.sessionStateAtom(id));
+    const result = get(environmentSession.sessionStateAtom(id));
+    const session = confirmedSession(result);
     const connection = get(environmentSession.preparedConnectionValueAtom(id));
     if (
-      session._tag !== "Success" ||
-      session.waiting ||
-      !session.value.sessionId ||
-      !sessionHasScope(session, AuthOrchestrationReadScope) ||
+      !session?.sessionId ||
+      !sessionHasScope(result, AuthOrchestrationReadScope) ||
       connection._tag !== "Some" ||
       connection.value.environmentId !== id ||
       !connection.value.httpBaseUrl ||
@@ -55,10 +55,10 @@ export const liveChatHost = Atom.family((id: EnvironmentId) =>
     )
       return null;
     return {
-      sessionId: session.value.sessionId,
+      sessionId: session.sessionId,
       origin: connection.value.httpBaseUrl,
-      expires: session.value.expiresAt?.epochMilliseconds ?? null,
-      operate: sessionHasScope(session, AuthOrchestrationOperateScope),
+      expires: session.expiresAt?.epochMilliseconds ?? null,
+      operate: sessionHasScope(result, AuthOrchestrationOperateScope),
     };
   }),
 );

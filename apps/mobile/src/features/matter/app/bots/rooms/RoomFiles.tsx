@@ -1,14 +1,7 @@
 import { getProviderAttachmentLimitError, MATTER_ROOM_FILE_LIMIT } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useColorScheme,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, useColorScheme } from "react-native";
 import * as Dialog from "../../../../../components/ui/Dialog";
 import {
   pickComposerFiles,
@@ -17,7 +10,6 @@ import {
   type DraftComposerAttachment,
 } from "../../../../../lib/composerImages";
 import { SYSTEM_CAMERA_SOURCE } from "../../composer/composerCamera";
-import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { MText } from "../../ui/MText";
 import { MSymbol } from "../../ui/MSymbol";
 import { MatterColors } from "../../ui/tokens";
@@ -112,50 +104,15 @@ export function useRoomFiles(initial: readonly DraftComposerAttachment[] = []) {
   };
 }
 
-export function RoomFileButton(props: {
-  readonly disabled: boolean;
-  readonly picking: boolean;
-  readonly onPick: (id: string) => void;
-}) {
+/** What the composer's + offers a room. */
+export function useRoomFileActions() {
   const gt = useGT();
-  const dark = useColorScheme() === "dark";
-  const imageColor = dark ? "#FFFFFF" : "#000000";
-  return (
-    <AccessibleMenuView
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={gt`Attach files`}
-      accessibilityState={{ disabled: props.disabled, busy: props.picking }}
-      themeVariant={dark ? "dark" : "light"}
-      shouldOpenOnLongPress={false}
-      actions={
-        props.disabled
-          ? []
-          : [
-              { id: "camera", title: gt`Camera`, image: "camera", imageColor },
-              { id: "photos", title: gt`Photos`, image: "photo.on.rectangle", imageColor },
-              { id: "files", title: gt`Files`, image: "folder", imageColor },
-            ]
-      }
-      style={styles.button}
-      onPressAction={({ nativeEvent }) => {
-        if (!props.disabled) props.onPick(nativeEvent.event);
-      }}
-    >
-      <View style={styles.icon}>
-        {props.picking ? (
-          <ActivityIndicator />
-        ) : (
-          <MSymbol
-            name="plus"
-            size={19}
-            weight="medium"
-            color={props.disabled ? "secondaryLabel" : "label"}
-          />
-        )}
-      </View>
-    </AccessibleMenuView>
-  );
+  const imageColor = useColorScheme() === "dark" ? "#FFFFFF" : "#000000";
+  return [
+    { id: "camera", title: gt`Camera`, image: "camera", imageColor },
+    { id: "photos", title: gt`Photos`, image: "photo.on.rectangle", imageColor },
+    { id: "files", title: gt`Files`, image: "folder", imageColor },
+  ];
 }
 
 export function RoomFileStrip(props: {
@@ -197,8 +154,6 @@ export function RoomFileStrip(props: {
 }
 
 const styles = StyleSheet.create({
-  button: { marginLeft: -12, marginRight: -6, marginVertical: -6 },
-  icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   strip: { flexGrow: 0 },
   stripContent: { gap: 6, paddingRight: 8, paddingVertical: 2 },
   chip: {

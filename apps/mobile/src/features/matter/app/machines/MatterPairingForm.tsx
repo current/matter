@@ -1,10 +1,11 @@
 import { useAuth } from "@clerk/expo";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { pairingErrorText } from "@t3tools/client-runtime/matter/pairing-error";
 import { useIsFocused } from "@react-navigation/native";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import {
   useEffect,
   useEffectEvent,
@@ -17,7 +18,6 @@ import {
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
-import { mSource as m } from "gt-react-native";
 import { pairEnvironment } from "../../../../state/use-remote-environment-registry";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import {
@@ -27,6 +27,7 @@ import {
 } from "../../../connection/devAutoConnect";
 import {
   buildPairingUrl,
+  canPair,
   extractPairingUrlFromQrPayload,
   parsePairingUrl,
 } from "../../../connection/pairing";
@@ -84,6 +85,7 @@ function MatterPairingFormContent(
   props: MatterPairingFormProps & { readonly signedInToConnect: boolean },
 ) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useMatterNavigation();
   const margins = usePageMargins();
   const routePairingUrl = pairingLinksAllowed() ? (props.pairingUrl?.trim() ?? "") : "";
@@ -112,7 +114,7 @@ function MatterPairingFormContent(
   const [cameraPaused, setCameraPaused] = useState(connectFirst);
   const [scanLocked, setScanLocked] = useState(false);
   const cameraActive = permission?.granted === true && focused && !scanned && !cameraPaused;
-  const canConnect = !connecting && host.trim().length > 0;
+  const canConnect = !connecting && canPair(host, code);
   const { onPaired } = props;
   const codeInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const mountedRef = useRef(true);
@@ -143,7 +145,9 @@ function MatterPairingFormContent(
     const outcome = await pairEnvironment(buildPairingUrl(host, code), props.routeFor);
     if (!mountedRef.current) return;
     setSubmitting(false);
-    setSubmitError(outcome.error);
+    setSubmitError(
+      outcome.cause === undefined ? outcome.error : pairingErrorText(outcome.cause, m),
+    );
     if (!navigation.isFocused()) return;
     if (outcome.ok) {
       successHaptic();

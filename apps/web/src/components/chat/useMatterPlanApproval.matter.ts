@@ -12,7 +12,7 @@ import { use, useState } from "react";
 import { newMessageId } from "~/lib/utils";
 import { useQuietThreadProjection, useQuietThreadShell } from "~/state/entities";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
+import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE, type ProposedPlan } from "../../types";

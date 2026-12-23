@@ -169,7 +169,7 @@ function ConfiguredMatterConnectSection(props: MatterConnectSectionProps) {
           ) : null}
           <MRow
             action
-            title={gt`Try again`}
+            title={gt`Try Again`}
             accessory="none"
             onPress={() => void controller.refreshRelayEnvironments()}
           />

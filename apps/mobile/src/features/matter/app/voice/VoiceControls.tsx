@@ -146,8 +146,8 @@ export function useVoiceStateLabel(snapshot: VoiceModeSnapshot): string {
     case "tool":
       return view.pendingLaunch
         ? view.launchTarget
-          ? gt`Starting a ${view.launchTarget} thread`
-          : gt`Starting a thread`
+          ? gt`Starting a ${view.launchTarget} chat`
+          : gt`Starting a chat`
         : (view.detail ?? gt`Working…`);
     case "thinking":
       return gt`Thinking`;

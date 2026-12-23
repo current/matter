@@ -1,3 +1,4 @@
+import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
 import {
   EnvironmentId,
   MessageId,
@@ -13,7 +14,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   approveMatterPlanMobile,
   keyedMatterPlanSteps,
-  MATTER_PLAN_IMPLEMENTATION_PROMPT_PREFIX,
   resolveMobileProposedPlanArtifact,
 } from "./matterPlanApproval";
 
@@ -131,7 +131,7 @@ describe("approveMatterPlanMobile", () => {
         message: {
           messageId: "msg-1",
           role: "user",
-          text: `${MATTER_PLAN_IMPLEMENTATION_PROMPT_PREFIX}# Ship it\n\n- Step 1`,
+          text: `${PLAN_IMPLEMENTATION_PROMPT_PREFIX}# Ship it\n\n- Step 1`,
           attachments: [],
         },
         runtimeMode: "full-access",

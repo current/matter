@@ -9,6 +9,7 @@ import { useMemo, type ReactElement } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useThreadShells } from "../../../../state/entities";
+import { useMatterBotInbox } from "../api/matterBotInbox";
 import {
   botNeedsYouReason,
   liveBotActivity,
@@ -32,7 +33,8 @@ export function useBotChatTitle(
   const environmentId = entry?.environmentId ?? null;
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const shells = useThreadShells();
-  const activity = entry === null ? "idle" : liveBotActivity(entry, shells);
+  const inbox = useMatterBotInbox();
+  const activity = entry === null ? "idle" : liveBotActivity(entry, shells, inbox);
   const reason = entry === null ? null : botNeedsYouReason(entry, shells);
   const id = entry?.bot.id ?? null;
   const name = entry?.bot.name ?? "";

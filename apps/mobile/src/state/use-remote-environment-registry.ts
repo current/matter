@@ -53,6 +53,8 @@ export interface PairingOutcome {
   readonly ok: boolean;
   /** Shown beside the pairing form; null when the failure got its own dialog. */
   readonly error: string | null;
+  /** What failed, for a form that words it itself. */
+  readonly cause?: unknown;
 }
 
 /** Pairs with the environment behind a pairing link and saves it. */
@@ -82,7 +84,7 @@ export async function pairEnvironment(
     Dialog.alert(m(msg("Client not supported")), message);
     return { ok: false, error: null };
   }
-  return { ok: false, error: message };
+  return { ok: false, error: message, cause: error };
 }
 
 const remoteEnvironmentProjections = createRemoteEnvironmentProjectionAtoms({

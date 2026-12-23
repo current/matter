@@ -39,7 +39,7 @@ export function StorageScreen() {
   const confirmClearMachine = (environment: EnvironmentClientCacheSummary) =>
     Dialog.confirm({
       title: gt`Clear cache for ${{ environment: labelFor(environment) }}?`,
-      message: gt`This removes offline threads, server metadata, and cached branches for this environment. The saved connection and credentials stay intact.`,
+      message: gt`This removes offline chats, server metadata, and cached branches for this environment. The saved connection and credentials stay intact.`,
       confirmText: gt`Clear Cache`,
       destructive: true,
       onConfirm: () =>

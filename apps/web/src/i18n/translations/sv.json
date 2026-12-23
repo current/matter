@@ -17890,5 +17890,11 @@
   "386e9674fc2cdcce": "Det går inte att nå Claude Cloud. Försöker fortfarande.",
   "540042b55452a424": "Det går inte att nå Claude Cloud för att stoppa. Försöker fortfarande.",
   "442d49c70fe7a2c8": "Claude Cloud har inte bekräftat stoppet",
-  "c13986e328595172": "Matter fortsätter skicka det tills Claude svarar."
+  "c13986e328595172": "Matter fortsätter skicka det tills Claude svarar.",
+  "deb12a99de1bbdc9": "Det gick inte att nå adressen. Kontrollera att Matter körs där och att den här enheten är på samma nätverk.",
+  "ae70f4fce91acbe9": "Något svarade på adressen, men det är inte Matter. Kontrollera porten.",
+  "73b61c6992586277": "Koden fungerade inte. En kod gäller en gång och slutar gälla efter några minuter, så skapa en ny på datorn.",
+  "3d588c6ac4848a8b": "Adressen ser inte rätt ut. Kopiera den från Matter på datorn.",
+  "a4bf13f7cdfc8850": "Plan",
+  "39d259a2340d54f6": "Godkände planen"
 }

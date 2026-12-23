@@ -238,7 +238,7 @@ export function useUnderBarReach(): UnderBarReach {
 }
 
 /** Body text is 28pt at AX1 against 17pt by default. */
-const MATTER_ACCESSIBILITY_FONT_SCALE = 1.6;
+export const MATTER_ACCESSIBILITY_FONT_SCALE = 1.6;
 
 /** The accessibility text sizes (AX1 and up), where UIKit stacks what sat side by side. */
 export function useAccessibilityTextSize(): boolean {
