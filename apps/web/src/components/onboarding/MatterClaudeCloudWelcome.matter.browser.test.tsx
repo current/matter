@@ -33,6 +33,7 @@ vi.mock(import("../../state/server"), async (original) => {
       providersValueAtom: (() => state.providers) as never,
       configValueAtom: (() => state.config) as never,
     },
+    environmentProvidersIgnoringCheckedAtAtom: (() => state.providers) as never,
   };
 });
 

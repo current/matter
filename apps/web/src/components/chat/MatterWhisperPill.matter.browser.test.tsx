@@ -36,6 +36,8 @@ vi.mock(import("~/state/environments"), async (importOriginal) => ({
           : [],
       ],
     ])) as never,
+  useEnvironmentConnected: (id) => id === "remote" && state.connected,
+  useEnvironmentLabel: (id) => (id === "remote" && state.connected ? "Matter Cloud 2" : null),
   usePrimaryEnvironmentId: (() => "environment") as never,
 }));
 vi.mock(import("~/hooks/useMatterLiveActivity"), () => ({

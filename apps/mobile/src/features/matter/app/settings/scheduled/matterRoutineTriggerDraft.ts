@@ -210,8 +210,8 @@ export function matterTriggerFromDraft(
 
 /**
  * The schedule a save sends. A webhook keeps the signature the task has now. A routine that
- * becomes an event is sent with no signature and no filters, both spelled out: the server
- * refuses an event with a signature and keeps the stored filters when none are sent.
+ * becomes an event is sent with no signature, filters or dedupe keys, all spelled out: the server
+ * refuses an event with a signature and keeps the stored filters and keys when none are sent.
  */
 export function routineScheduleToSave(
   kind: MatterTriggerKind,
@@ -225,6 +225,6 @@ export function routineScheduleToSave(
       : schedule,
   );
   return becomesEvent && parsed?.type === "webhook"
-    ? { ...parsed, signature: null, filters: [] }
+    ? { ...parsed, signature: null, filters: [], dedupe: {} }
     : parsed;
 }
