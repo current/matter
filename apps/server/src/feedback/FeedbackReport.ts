@@ -136,6 +136,7 @@ export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
 /** Listed `t3` command paths a report may name. */
 const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3",
+  "t3 backup",
   "t3 help",
   "t3 serve",
   "t3 app",
