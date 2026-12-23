@@ -41,7 +41,7 @@ function OverflowMenu() {
   );
 }
 
-it("reaches Permissions with arrow keys, previews, and picks with Enter", async () => {
+it("reaches Permissions with arrow keys and picks with Enter", async () => {
   await using screen = await render(<OverflowMenu />, { router: false }); // no routes involved
   const trigger = screen.getByRole("button", { name: "More" });
   await userEvent.tab();
@@ -53,11 +53,11 @@ it("reaches Permissions with arrow keys, previews, and picks with Enter", async 
     .element(supervised)
     .toHaveAccessibleDescription("Ask before commands and file changes.");
 
-  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard("{ArrowDown}");
   await expect
     .element(page.getByRole("menuitemradio", { name: "Auto-accept edits" }))
     .toHaveFocus();
-  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+  await userEvent.keyboard("{ArrowUp}");
   await expect.element(page.getByRole("menuitemradio", { name: "Supervised" })).toHaveFocus();
 
   await userEvent.keyboard("{ArrowDown}{Enter}");
@@ -105,7 +105,7 @@ it("opens permissions directly from the context strip and applies a supported mo
   await expect.element(trigger).toHaveFocus();
 });
 
-it("focuses the checked permission and navigates with Left and Right arrows in a thread pop-out", async () => {
+it("focuses the checked permission and navigates with Up and Down arrows in a thread pop-out", async () => {
   const popoutWindow = window.open("about:blank", "", "popup,width=480,height=320");
   if (popoutWindow === null) throw new Error("expected pop-out window to open");
   using _popout = { [Symbol.dispose]: () => popoutWindow.close() };
@@ -140,9 +140,9 @@ it("focuses the checked permission and navigates with Left and Right arrows in a
       );
     });
 
-  await press("ArrowLeft");
+  await press("ArrowUp");
   expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Auto");
 
-  await press("ArrowRight");
+  await press("ArrowDown");
   expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Full access");
 });

@@ -30692,5 +30692,16 @@
   "fb17f286078b53e1": "Inga matchande projekt",
   "7f293b2001d3c37d": "Webbläsare",
   "188cdcdb190fe686": "Behöver konfigureras",
-  "45f12d00f731ab01": "Botens andra verktyg fungerar fortfarande."
+  "45f12d00f731ab01": "Botens andra verktyg fungerar fortfarande.",
+  "4153df151740c23d": [
+    "Uppdatera ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent"],
+        "other": [["count"], " agenter"]
+      }
+    ]
+  ]
 }

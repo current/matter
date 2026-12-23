@@ -30950,5 +30950,17 @@
   "fb17f286078b53e1": "No hay proyectos que coincidan",
   "7f293b2001d3c37d": "Navegador",
   "188cdcdb190fe686": "Falta configurarlo",
-  "45f12d00f731ab01": "Las demás herramientas del bot siguen funcionando."
+  "45f12d00f731ab01": "Las demás herramientas del bot siguen funcionando.",
+  "4153df151740c23d": [
+    "Actualizar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente"],
+        "many": [["count"], " agentes"],
+        "other": [["count"], " agentes"]
+      }
+    ]
+  ]
 }
