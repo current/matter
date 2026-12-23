@@ -19,6 +19,7 @@ import {
   MatterSpace,
   useAccessibilityTextSize,
   useLayoutMargin,
+  useMatterFillInk,
   useMatterTint,
   useMatterTintFill,
 } from "../ui/tokens";
@@ -102,6 +103,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
     AuthOrchestrationOperateScope,
   );
   const tintFill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const quietInk = useComposerQuietInk();
   const largeText = useAccessibilityTextSize();
   const [ending, setEnding] = useState(false);
@@ -202,7 +204,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
               variant="subheadline"
               weight="600"
               maxFontSizeMultiplier={1.4}
-              style={{ color: MatterColors.white }}
+              style={{ color: fillInk }}
             >
               {gt({ context: "button: reply to the phone assistant's question" })`Reply`}
             </MText>

@@ -32,12 +32,12 @@ const LINE_TWO_MARK_SIZE = 12;
 
 const NO_PROJECT = msg({ context: "a thread that belongs to no project" })`No project`;
 
-/** The status column's light: amber waits on you, green runs, red failed, blue unread. */
+/** The status column's light: amber waits on you, green runs, red failed, the accent unread. */
 const LIGHT_CLASS = {
   needs: "bg-warning-foreground",
   running: "bg-adaptive-emerald-600-400",
   failed: "bg-danger-foreground",
-  unread: "bg-adaptive-blue-500-400",
+  unread: "bg-primary-text",
 } as const;
 
 const STATE_TEXT_CLASS = {

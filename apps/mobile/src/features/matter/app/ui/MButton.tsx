@@ -10,6 +10,7 @@ import { MText } from "./MText";
 import { hitSlopFor } from "./metrics";
 import {
   MatterColors,
+  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTint,
   useMatterTintFill,
@@ -41,6 +42,7 @@ export function MButton(props: {
   const tint = useMatterTint();
   const tintOnFill = useMatterTintOnFill();
   const fill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const scale = useMatterGlyphScale();
   const variant = props.variant ?? "filled";
   const large = (props.size ?? "large") === "large";
@@ -50,7 +52,7 @@ export function MButton(props: {
       ? tintOnFill
       : tint;
   const filledColor = props.destructive ? MatterColors.red : fill;
-  const ink = variant === "filled" ? MatterColors.white : color;
+  const ink = variant === "filled" ? (props.destructive ? MatterColors.white : fillInk) : color;
   const inactive = props.disabled === true || props.loading === true;
   const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;
   const press = usePressScale({ disabled: inactive || nativeGlass });

@@ -56,13 +56,7 @@ import { PlainGlassContext } from "../ui/GlassSurface";
 import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
 import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
-import {
-  MatterColors,
-  MatterSpace,
-  PAGE_COLUMN,
-  useLayoutMargin,
-  useMatterTint,
-} from "../ui/tokens";
+import { MatterColors, MatterSpace, PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
 import { createDuoKeyboardRailStore, DuoKeyboardRail } from "./DuoKeyboardRail";
 import { useSidebarButtonStyle } from "./sidebarButtonStyleStore";
@@ -234,7 +228,6 @@ function MatterShellNavigator({
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
-  const tint = useMatterTint();
   const layout = useShellLayout();
   const deck = useTabletopDeck();
   const focused = state.routes[state.index]!;
@@ -688,7 +681,7 @@ function MatterShellNavigator({
                           .join(", "),
                         icon: { type: "sfSymbol" as const, name: "sidebar.left" as const },
                         // Each tint is its own native item: a reused one kept its old tint through a turn.
-                        tintColor: badged ? tint : MatterColors.label,
+                        tintColor: badged ? MatterColors.orange : MatterColors.label,
                         identifier: badged ? "shell-menu-badged" : "shell-menu",
                         onPress: () => {
                           tapHaptic();

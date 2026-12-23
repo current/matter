@@ -224,7 +224,13 @@ function buildTheme(themeId: ThemeId, appearance: MobileThemeAppearance) {
     dangerBackground: v["--color-danger"],
     dangerBorder: v["--color-danger-border"],
     primary: v["--color-primary"],
-    switchActiveTrack: v["--color-switch-active-track"],
+    // The default accent is ink, near-white in dark like the thumb: its switches are iOS green.
+    switchActiveTrack:
+      themeId === DEFAULT_MOBILE_THEME_ID
+        ? appearance === "dark"
+          ? "#30d158"
+          : "#34c759"
+        : v["--color-switch-active-track"],
     primaryForeground: v["--color-primary-foreground"],
     prominentAction: v["--color-prominent-action"],
     prominentActionForeground: v["--color-prominent-action-foreground"],

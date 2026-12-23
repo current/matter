@@ -8,7 +8,7 @@ const TONE_COLOR = {
   running: MatterColors.green,
   needs: MatterColors.orange,
   failed: MatterColors.red,
-  unread: MatterColors.blue,
+  unread: MatterColors.ink,
   offline: MatterColors.secondaryLabel,
 } as const;
 

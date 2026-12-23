@@ -28,6 +28,7 @@ import {
   readableColumn,
   useAccessibilityTextSize,
   useMatterGlyphScale,
+  useMatterSwitchTrack,
   useMatterTint,
   usePageMargins,
 } from "./tokens";
@@ -323,7 +324,7 @@ export function MSwitchRow(props: {
   readonly disabled?: boolean;
   readonly onValueChange: (value: boolean) => void;
 }) {
-  const tint = useMatterTint();
+  const track = useMatterSwitchTrack();
   const onTextLayout = useMatterRowTextEdge();
   return (
     <View
@@ -352,7 +353,7 @@ export function MSwitchRow(props: {
         value={props.value}
         disabled={props.disabled}
         onValueChange={props.onValueChange}
-        trackColor={{ true: tint, false: undefined }}
+        trackColor={track}
         style={styles.switch}
       />
     </View>

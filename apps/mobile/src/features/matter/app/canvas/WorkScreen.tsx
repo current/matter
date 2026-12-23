@@ -13,7 +13,7 @@ import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes"
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterTintFill, useUnderBarReach } from "../ui/tokens";
+import { MatterColors, useMatterFillInk, useMatterTintFill, useUnderBarReach } from "../ui/tokens";
 import {
   CanvasCard,
   CanvasGridHeader,
@@ -57,6 +57,7 @@ export function WorkScreen() {
 
   const counts = designCommentCounts(work?.pages.flatMap((page) => page.comments) ?? []);
   const badgeFill = useMatterTintFill();
+  const badgeInk = useMatterFillInk();
   const openComments = () =>
     navigation.navigate("CanvasComments", {
       environmentId: params.environmentId,
@@ -80,14 +81,27 @@ export function WorkScreen() {
                     : gt({ context: "button that opens a design's comments" })`Comments`,
                 badge:
                   counts.unread > 0
-                    ? { value: counts.unread, style: { backgroundColor: badgeFill } }
+                    ? {
+                        value: counts.unread,
+                        style: { backgroundColor: badgeFill, color: badgeInk },
+                      }
                     : undefined,
                 onPress: () => openComments(),
               },
             ]
           : [],
     });
-  }, [navigation, gt, work, params.title, counts.open, counts.unread, badgeFill, openComments]);
+  }, [
+    navigation,
+    gt,
+    work,
+    params.title,
+    counts.open,
+    counts.unread,
+    badgeFill,
+    badgeInk,
+    openComments,
+  ]);
 
   if (!work) {
     return (
@@ -276,5 +290,5 @@ const styles = StyleSheet.create({
     backgroundColor: MatterColors.groupedBackground,
   },
   note: { paddingHorizontal: 20, paddingBottom: 16 },
-  unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: MatterColors.blue },
+  unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: MatterColors.ink },
 });

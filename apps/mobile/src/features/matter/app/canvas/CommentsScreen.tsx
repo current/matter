@@ -11,7 +11,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterGlyphScale, useMatterTintFill } from "../ui/tokens";
+import { MatterColors, useMatterGlyphScale, useMatterMarkup } from "../ui/tokens";
 import {
   designCommentEntries,
   designFramePins,
@@ -29,7 +29,7 @@ export function CommentsScreen() {
   const [pulled, setPulled] = useState(false);
   const { work, loading, error } = useDesignWork(params.environmentId, params.workId, reloadKey);
   const glyphScale = useMatterGlyphScale();
-  const tint = useMatterTintFill();
+  const markup = useMatterMarkup();
   const focusedOnce = useRef(false);
   useFocusEffect(() => {
     if (focusedOnce.current) setReloadKey((key) => key + 1);
@@ -116,14 +116,14 @@ export function CommentsScreen() {
                   minWidth: pinSize,
                   height: pinSize,
                   borderRadius: pinSize / 2,
-                  backgroundColor: tint,
+                  backgroundColor: markup.fill,
                 },
               ]}
             >
               <MText
                 variant="footnote"
                 weight="600"
-                style={styles.pinLabel}
+                style={{ color: markup.ink }}
                 maxFontSizeMultiplier={2}
               >
                 {pinLabel}
@@ -221,7 +221,6 @@ const styles = StyleSheet.create({
   dotLane: { alignItems: "center" },
   stale: { paddingHorizontal: 20, paddingTop: 8 },
   pin: { alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  pinLabel: { color: "#fff" },
   pinUnread: {
     position: "absolute",
     top: -2,
@@ -230,5 +229,5 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: MatterColors.groupedCell,
   },
-  dot: { backgroundColor: MatterColors.blue },
+  dot: { backgroundColor: MatterColors.ink },
 });

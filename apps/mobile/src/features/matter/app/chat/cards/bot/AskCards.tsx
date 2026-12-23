@@ -40,6 +40,7 @@ import {
   MatterColors,
   useAccessibilityTextSize,
   useMatterGlyphScale,
+  useMatterSwitchTrack,
   useMatterTint,
 } from "../../../ui/tokens";
 import { useChatTranscript } from "../../ChatTranscriptContext";
@@ -279,6 +280,7 @@ function shownValue(value: BotFormValue | undefined, gt: Gt): string {
 export function FormCard({ card, actions, busy, act }: BotCardViewProps<"form">) {
   const gt = useGT();
   const tint = useMatterTint();
+  const track = useMatterSwitchTrack();
   const large = useAccessibilityTextSize();
   const { fields } = card.payload;
   const [values, setValues] = useState<Record<string, BotFormValue>>(() =>
@@ -336,7 +338,7 @@ export function FormCard({ card, actions, busy, act }: BotCardViewProps<"form">)
                 <Switch
                   value={value === true}
                   disabled={waiting}
-                  trackColor={{ true: tint }}
+                  trackColor={track}
                   accessibilityLabel={field.label}
                   onValueChange={(checked) => set(field.name, checked)}
                 />

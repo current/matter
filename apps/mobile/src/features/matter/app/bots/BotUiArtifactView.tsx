@@ -49,9 +49,9 @@ function badgeColors(variant?: MatterJsonRenderBadgeVariant): {
     case "destructive":
       return { bg: "rgba(229,72,77,0.16)", fg: MatterColors.errorInk };
     case "info":
-      return { bg: "rgba(52,120,246,0.16)", fg: MatterColors.blue };
+      return { bg: MatterColors.fill, fg: MatterColors.ink };
     case "default":
-      return { bg: MatterColors.blue, fg: MatterColors.white };
+      return { bg: MatterColors.ink, fg: MatterColors.groupedCell };
     case "outline":
       return { bg: "transparent", fg: MatterColors.label };
     default:
@@ -814,7 +814,7 @@ function renderElement(
             ? MatterColors.orange
             : variant === "destructive"
               ? MatterColors.errorInk
-              : MatterColors.blue;
+              : MatterColors.ink;
       return (
         <View style={[styles.callout, { borderLeftColor: borderColor }]}>
           {typeof props.title === "string" ? (

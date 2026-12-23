@@ -82,8 +82,8 @@ export const KIND_SYMBOL: Record<MatterBotCardKind, SFSymbol> = {
   reservation: "ticket.fill",
 };
 
-/** A tile colour per family, as Settings colours its rows: what the card is about at a glance. */
-export function kindTint(kind: MatterBotCardKind, accent: ColorValue): ColorValue {
+/** A tile colour per family, as Settings colours its rows; undefined is the accent, for asks. */
+export function kindTint(kind: MatterBotCardKind): ColorValue | undefined {
   switch (kind) {
     case "email_draft":
       return MatterColors.blue;
@@ -94,7 +94,7 @@ export function kindTint(kind: MatterBotCardKind, accent: ColorValue): ColorValu
     case "confirm":
     case "time_slots":
     case "connect":
-      return accent;
+      return undefined;
     case "event":
     case "reservation":
       return MatterColors.red;
@@ -230,7 +230,7 @@ export const TONE_INK: Record<CardTone, ColorValue> = {
   warning: DynamicColorIOS({ light: "#B25000", dark: "#FFB340" }),
   success: DynamicColorIOS({ light: "#1E7B34", dark: "#30D158" }),
   danger: MatterColors.errorInk,
-  accent: MatterColors.blue,
+  accent: MatterColors.ink,
   neutral: MatterColors.secondaryInk,
 };
 
@@ -238,7 +238,7 @@ const TONE_DOT: Record<CardTone, ColorValue> = {
   warning: MatterColors.orange,
   success: MatterColors.green,
   danger: MatterColors.red,
-  accent: MatterColors.blue,
+  accent: MatterColors.ink,
   neutral: MatterColors.gray,
 };
 
@@ -246,7 +246,7 @@ const TONE_FILL: Record<CardTone, ColorValue> = {
   warning: DynamicColorIOS({ light: "rgba(255,149,0,0.14)", dark: "rgba(255,159,10,0.18)" }),
   success: DynamicColorIOS({ light: "rgba(52,199,89,0.14)", dark: "rgba(48,209,88,0.18)" }),
   danger: DynamicColorIOS({ light: "rgba(255,59,48,0.12)", dark: "rgba(255,69,58,0.18)" }),
-  accent: DynamicColorIOS({ light: "rgba(0,122,255,0.12)", dark: "rgba(10,132,255,0.2)" }),
+  accent: DynamicColorIOS({ light: "rgba(118,118,128,0.12)", dark: "rgba(118,118,128,0.24)" }),
   neutral: DynamicColorIOS({ light: "rgba(118,118,128,0.12)", dark: "rgba(118,118,128,0.24)" }),
 };
 

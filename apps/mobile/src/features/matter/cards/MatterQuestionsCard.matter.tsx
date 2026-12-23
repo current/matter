@@ -350,11 +350,11 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
         onPress={props.onToggleCollapsed}
         className="min-h-11 flex-1 flex-row items-center gap-2 active:opacity-70"
       >
-        <View className="h-6 w-6 items-center justify-center rounded-[7px] bg-adaptive-blue-500-a20-blue-400-a15">
+        <View className="h-6 w-6 items-center justify-center rounded-[7px] bg-primary-text/15">
           <SymbolView
             name="questionmark.bubble"
             size={13}
-            tintColorClassName="accent-adaptive-blue-600-400"
+            tintColorClassName="accent-primary-text"
             type="monochrome"
           />
         </View>
@@ -397,11 +397,11 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
           onPress={props.onToggleCollapsed}
           className="min-h-11 flex-1 flex-row items-center gap-2.5 active:opacity-70"
         >
-          <View className="h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-adaptive-blue-500-a20-blue-400-a15">
+          <View className="h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-primary-text/15">
             <SymbolView
               name="questionmark.bubble"
               size={14}
-              tintColorClassName="accent-adaptive-blue-600-400"
+              tintColorClassName="accent-primary-text"
               type="monochrome"
             />
           </View>

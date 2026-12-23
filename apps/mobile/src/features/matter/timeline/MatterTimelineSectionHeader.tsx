@@ -37,9 +37,7 @@ export const MatterTimelineSectionHeader = memo(function MatterTimelineSectionHe
       <Text className={cn("text-2xs tabular-nums", textClassName, !needs && "opacity-70")}>
         {item.count}
       </Text>
-      {item.hiddenUnread ? (
-        <View className="size-1.5 rounded-full bg-adaptive-blue-500-400" />
-      ) : null}
+      {item.hiddenUnread ? <View className="size-1.5 rounded-full bg-primary-text" /> : null}
       {item.foldable ? (
         <SymbolView
           name={item.open ? "chevron.down" : "chevron.right"}

@@ -46,13 +46,14 @@ import { MRow, MRowTile, MSection, useMatterRowTextEdge } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import {
+  type MatterColorName,
   MatterColors,
   MatterSpace,
   useAccessibilityTextSize,
   useMatterGlyphScale,
+  useMatterSwitchTrack,
   useMatterTint,
   useMatterTintFill,
-  type MatterColorName,
 } from "../ui/tokens";
 import type { MatterTasksStackParamList } from "./routes";
 import { MachineNotes } from "./MachineNotes";
@@ -602,6 +603,7 @@ function DueDateRow(props: {
 }) {
   const gt = useGT();
   const tint = useMatterTint();
+  const track = useMatterSwitchTrack();
   const onTextLayout = useMatterRowTextEdge();
   const scale = useMatterGlyphScale();
   // At accessibility sizes the switch goes under the label, as UIKit's stacked cells put it.
@@ -611,7 +613,7 @@ function DueDateRow(props: {
       accessibilityLabel={gt`Due Date`}
       value={props.due !== null}
       disabled={props.disabled}
-      trackColor={{ true: tint, false: undefined }}
+      trackColor={track}
       onValueChange={(on) => props.onChange(on ? new Date() : null)}
     />
   );

@@ -526,7 +526,7 @@ describe("composerCircleLook", () => {
   });
 
   it("fills Voice Mode with the accent and a white wave, grey when unavailable", () => {
-    expect(look({ kind: "voice", voiceFill: "#0A60D0" })).toEqual({
+    expect(look({ kind: "voice", voice: { fill: "#0A60D0", ink: "#FFFFFF" } })).toEqual({
       fill: "#0A60D0",
       ink: "#FFFFFF",
       glyph: "wave",
@@ -539,12 +539,16 @@ describe("composerCircleLook", () => {
   });
 
   it("uses an inverted monochrome circle with a waveform in the bot pill", () => {
-    expect(look({ kind: "voice", dark: true, pill: true, voiceFill: "#0A60D0" })).toEqual({
+    expect(
+      look({ kind: "voice", dark: true, pill: true, voice: { fill: "#0A60D0", ink: "#FFFFFF" } }),
+    ).toEqual({
       fill: "#FFFFFF",
       ink: "#000000",
       glyph: "wave",
     });
-    expect(look({ kind: "voice", dark: false, pill: true, voiceFill: "#0A60D0" })).toEqual({
+    expect(
+      look({ kind: "voice", dark: false, pill: true, voice: { fill: "#0A60D0", ink: "#FFFFFF" } }),
+    ).toEqual({
       fill: "#000000",
       ink: "#FFFFFF",
       glyph: "wave",

@@ -604,7 +604,7 @@ function ToolDetail(props: {
               style={[styles.code, { color: MatterColors.label }]}
             >
               <Text style={{ color: MatterColors.secondaryLabel }}>{`${argument.key}: `}</Text>
-              <Text style={{ color: tint }}>{argument.text}</Text>
+              <Text style={{ color: tint, textDecorationLine: "underline" }}>{argument.text}</Text>
             </Text>
           </Pressable>
         ) : (

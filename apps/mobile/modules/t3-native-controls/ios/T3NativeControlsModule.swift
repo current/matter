@@ -18,10 +18,24 @@ public final class T3NativeControlsModule: Module {
   private let filePreviewActivity = NSLock()
   private var finishedFilePreview: String?
 
+  /// The ink for what no screen tints itself (carets, alerts, system sheets), which UIKit draws blue.
+  private static func tintWindows() {
+    let ink = UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 237 / 255, green: 237 / 255, blue: 239 / 255, alpha: 1)
+        : UIColor(red: 26 / 255, green: 26 / 255, blue: 28 / 255, alpha: 1)
+    }
+    UIWindow.appearance().tintColor = ink
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+      for window in scene.windows { window.tintColor = ink }
+    }
+  }
+
   public func definition() -> ModuleDefinition {
     Events("videoPlaybackChange", "layoutMetrics")
     OnCreate {
       T3PostureCover.shared.emit = { [weak self] metrics in self?.sendEvent("layoutMetrics", metrics) }
+      DispatchQueue.main.async { Self.tintWindows() }
     }
     Constants {
       if #available(iOS 26.0, *) {

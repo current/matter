@@ -271,13 +271,13 @@ function AsideRow(props: {
     >
       <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>
         {props.activity === "idle" && unread ? (
-          // Unread and finished: the blue dot the chat list gives a chat with a new reply.
+          // Unread and finished: the dot the chat list gives a chat with a new reply.
           <View
             style={{
               width: Math.round(DOT * Math.min(1.6, scale)),
               height: Math.round(DOT * Math.min(1.6, scale)),
               borderRadius: DOT,
-              backgroundColor: MatterColors.blue,
+              backgroundColor: MatterColors.ink,
             }}
           />
         ) : (

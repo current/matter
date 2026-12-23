@@ -20,7 +20,7 @@ export function TodoCard(props: MatterChatCardProps) {
     <CardSurface>
       <CardHeader
         symbol={finished ? "checkmark" : "checklist"}
-        tint={finished ? MatterColors.green : MatterColors.blue}
+        tint={finished ? MatterColors.green : undefined}
         title={gt`To-dos`}
         caption={gt`${{ done }} of ${{ total: item.steps.length }} done`}
       />

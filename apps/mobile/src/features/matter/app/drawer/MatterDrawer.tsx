@@ -371,7 +371,7 @@ export function MatterDrawer() {
       <SidebarIconButton
         icon="slider.horizontal.3"
         label={gt`Filter chats`}
-        tint={filter.active ? tint : undefined}
+        active={filter.active}
         onPress={() => undefined}
       />
     </AccessibleMenuView>
@@ -463,7 +463,7 @@ export function MatterDrawer() {
                 icon="magnifyingglass"
                 label={gt`Search`}
                 size={landscape ? 21.5 : undefined}
-                tint={searching ? tint : undefined}
+                active={searching}
                 onPress={search}
               />
             </GlassControl>
@@ -483,7 +483,7 @@ export function MatterDrawer() {
               <SidebarIconButton
                 icon="magnifyingglass"
                 label={gt`Search`}
-                tint={searching ? tint : undefined}
+                active={searching}
                 onPress={search}
               />
             )}
@@ -589,12 +589,7 @@ export function MatterDrawer() {
                       </Text>
                     </View>
                     {filterTrailing}
-                    <SidebarIconButton
-                      icon="plus"
-                      label={gt`New Chat`}
-                      tint={tint}
-                      onPress={newChat}
-                    />
+                    <SidebarIconButton icon="plus" label={gt`New Chat`} onPress={newChat} />
                   </View>
                 </>
               ) : null}
