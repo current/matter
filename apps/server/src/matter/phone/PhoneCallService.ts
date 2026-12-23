@@ -31,6 +31,7 @@ import {
   type PhoneTransferState,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -42,6 +43,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -50,6 +52,7 @@ import * as Socket from "effect/socket/Socket";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
 
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
+import { readBody } from "../../bots/matterHttp.ts";
 import * as ServerConfig from "../../config.ts";
 import * as StateFile from "../stateFile.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
@@ -70,6 +73,7 @@ import {
   hangupTwiml,
   isLamlUnanswered,
   isValidLamlSignature,
+  mediaSignatureUrls,
   LAML_REQUEST_MS,
   makeLamlClient,
   startCallerIdVerification,
@@ -101,6 +105,8 @@ const SECRETS_FILE = "matter-phone-secrets.json";
 const RECORDINGS_DIR = "matter-phone-recordings";
 const MAX_STORED_CALLS = 200;
 const MAX_TRANSCRIPT_LINES = 600;
+/** The provider's webhooks are short forms. */
+const WEBHOOK_MAX_BYTES = 64 * 1024;
 
 export class PhoneError extends Schema.TaggedError<PhoneError>()("PhoneError", {
   reason: Schema.Literals([
@@ -1561,6 +1567,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   const bridgeMedia = (entry: LiveCall, sendFrame: (frame: string) => void, close: () => void) => {
     entry.sendMedia = sendFrame;
     entry.closeMedia = close;
+    let started = false;
     return {
       onFrame: (raw: string) => {
         let message: Record<string, unknown>;
@@ -1571,6 +1578,13 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         }
         if (message.event === "start") {
           const start = message.start as Record<string, unknown> | undefined;
+          // As on the webhooks: a stream that names another call is not this one's.
+          if (typeof start?.callSid === "string" && start.callSid !== entry.callSid) {
+            log("media stream refused: another call's", { callId: entry.call.id });
+            close();
+            return;
+          }
+          started = true;
           const streamSid = start?.streamSid ?? message.streamSid ?? message.stream_sid;
           entry.streamSid = typeof streamSid === "string" ? streamSid : null;
           log("media stream started", {
@@ -1582,7 +1596,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           });
           step(entry, { type: "stream-start" });
           void startAgent(entry);
-        } else if (message.event === "media") {
+        } else if (message.event === "media" && started) {
           const media = message.media as Record<string, unknown> | undefined;
           if (typeof media?.payload === "string" && media.track !== "outbound") {
             const audio = Buffer.from(media.payload, "base64");
@@ -1807,25 +1821,25 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   const readForm = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const text = yield* request.text.pipe(Effect.orElseSucceed(() => ""));
+    const text = yield* readBody(request.text).pipe(
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(WEBHOOK_MAX_BYTES)),
+      Effect.orElseSucceed(() => ""),
+    );
     return Object.fromEntries(new URLSearchParams(text)) as Record<string, string>;
   });
 
   /** The provider's signature, checked when present; the per-call token is required regardless. */
   const signatureOk = Effect.fn("PhoneCallService.signatureOk")(function* (
     entry: LiveCall,
-    path: string,
+    urls: ReadonlyArray<string>,
     params: Record<string, string>,
   ) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const signature =
       request.headers["x-twilio-signature"] ?? request.headers["x-signalwire-signature"];
     if (!signature) return entry.credentials.provider !== "twilio";
-    const valid = isValidLamlSignature(
-      entry.credentials.token,
-      `${entry.publicBaseUrl}${path}`,
-      params,
-      signature,
+    const valid = urls.some((url) =>
+      isValidLamlSignature(entry.credentials.token, url, params, signature),
     );
     // SignalWire signs with a separate signing key Matter doesn't store; its token gate stays.
     return valid || entry.credentials.provider === "signalwire";
@@ -1844,7 +1858,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const entry = token ? byToken.get(token) : undefined;
         if (!entry) return forbidden;
         const params = yield* readForm;
-        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (!(yield* signatureOk(entry, [`${entry.publicBaseUrl}${path}`], params)))
+          return forbidden;
         if (params.CallSid && params.CallSid !== entry.callSid) return forbidden;
         log("answered, connecting media", { callId: entry.call.id });
         void startAgent(entry);
@@ -1862,7 +1877,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const entry = token ? byToken.get(token) : undefined;
         if (!entry) return HttpServerResponse.empty({ status: 204 });
         const params = yield* readForm;
-        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (!(yield* signatureOk(entry, [`${entry.publicBaseUrl}${path}`], params)))
+          return forbidden;
         if (params.CallSid && !ownSid(entry, params.CallSid)) return forbidden;
         const status = (params.CallStatus ?? "").toLowerCase();
         if (status) {
@@ -1894,7 +1910,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const entry = token ? (byToken.get(token) ?? awaitingLeg.get(token)) : undefined;
         if (!entry) return HttpServerResponse.empty({ status: 204 });
         const params = yield* readForm;
-        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (!(yield* signatureOk(entry, [`${entry.publicBaseUrl}${path}`], params)))
+          return forbidden;
         // The action carries the call's own SID and the leg's as DialCallSid; the leg's callbacks
         // carry their own and the call's as their parent. One leg per call: another's is refused,
         // and a callback has to name the call (by a SID that is its own) or the leg already known.
@@ -1956,6 +1973,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const token = tokenOf(path, "/media/");
         const entry = token ? byToken.get(token) : undefined;
         if (!entry || request.headers.upgrade?.toLowerCase() !== "websocket" || entry.sendMedia)
+          return forbidden;
+        if (!(yield* signatureOk(entry, mediaSignatureUrls(entry.publicBaseUrl, path), {})))
           return forbidden;
         const socket = yield* request.upgrade;
         const outgoing = yield* Queue.unbounded<string | null>();
