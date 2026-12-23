@@ -105,7 +105,7 @@ export function MatterSharedLinks({
           }
         >
           {hosting.preferred === "matter" && !hosting.signedIn ? (
-            <div className="flex flex-wrap items-center gap-2 pb-2.5 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 pt-2 pb-2.5 text-xs text-muted-foreground">
               <p>{gt`These links need a Matter account.`}</p>
               <SignInButton environmentId={environmentId} onSignedIn={refresh} />
             </div>
@@ -116,7 +116,7 @@ export function MatterSharedLinks({
         {...searchableSetting("matter-shared-links")}
         description={
           shares.length
-            ? gt`Artifacts anyone with the link can open. Links you made are ended here too, wherever they open.`
+            ? gt`Artifacts anyone with the link can open.`
             : gt`No artifact is shared.`
         }
         control={
@@ -131,7 +131,7 @@ export function MatterSharedLinks({
         }
       >
         {shares.length || incomplete || error ? (
-          <div className="grid gap-2 pb-2.5">
+          <div className="grid gap-2 pt-2 pb-2.5">
             {shares.map((item) => (
               <SharedItem
                 key={item.key}

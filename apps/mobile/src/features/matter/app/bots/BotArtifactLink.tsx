@@ -1,11 +1,19 @@
 import { usePreventRemove } from "@react-navigation/native";
 import {
+  hostedFailureText,
+  hostedLinkPreview,
+  hostedSignInNote,
+  hostedStorageNote,
+  shareLinkHost,
+} from "@t3tools/client-runtime/matter/share-hosting";
+import {
+  type MatterArtifactLinkHost,
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts";
 import * as Clipboard from "expo-clipboard";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Platform, Share } from "react-native";
 
@@ -35,11 +43,13 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
+import { ShareHostRow, ShareSignInRow } from "./ShareHostRows";
 import { describeArtifactError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
 export function BotArtifactLink() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useMatterNavigation<ArtifactStackParams>();
   const {
     params: { owner, id, title, version },
@@ -57,7 +67,9 @@ export function BotArtifactLink() {
   const customDomain = serverConfig?.settings.customShareDomain ?? null;
   const remoteOrigin =
     connection._tag === "Some" ? artifactShareOrigin(connection.value.httpBaseUrl) : null;
-  const origin = customDomain ? (artifactShareOrigin(customDomain) ?? remoteOrigin) : remoteOrigin;
+  const ownOrigin = customDomain
+    ? (artifactShareOrigin(customDomain) ?? remoteOrigin)
+    : remoteOrigin;
   const [generation, setGeneration] = useState(0);
   const status = useBotRequest(
     async () =>
@@ -72,7 +84,7 @@ export function BotArtifactLink() {
       owner.threadId,
       id,
       version,
-      origin,
+      ownOrigin,
       customDomain,
       generation,
     ]),
@@ -90,8 +102,20 @@ export function BotArtifactLink() {
 
   const active = status.value?.share;
   const followLatest = status.value?.canFollowLatest === true;
+  const [picked, setPicked] = useState<MatterArtifactLinkHost | null>(null);
+  const hosting = status.value?.hosting;
+  const linkHost = shareLinkHost(hosting, picked, active);
+  const hosted = linkHost === "matter" ? hosting : undefined;
+  const origin = hosted?.origin ?? ownOrigin;
+  const needsSignIn = hosted?.signedIn === false;
+  // Edits to a link already on the page host need the account too.
+  const canUpdate =
+    grant && read && (active?.hosted ? hosting?.signedIn !== false : ownOrigin !== null);
   const slugValue = slugDraft ?? active?.slug ?? "";
-  const { slug: parsedSlug, keepsAddress } = artifactLinkDraft(slugValue, active?.slug);
+  const { slug: parsedSlug, keepsAddress } = artifactLinkDraft(
+    slugValue,
+    !hosted === !active?.hosted ? active?.slug : null,
+  );
   const slugInvalid = parsedSlug === null;
   const shareLink = async (url: string) => {
     const content = Platform.OS === "android" ? { message: url } : { url };
@@ -125,7 +149,7 @@ export function BotArtifactLink() {
       return;
     if (
       action !== "revoke" &&
-      (!origin ||
+      ((action === "create" ? !origin || needsSignIn : !canUpdate) ||
         !grant ||
         !readEnvironmentScope(environmentId, AuthAccessWriteScope) ||
         (action === "create" && slugInvalid) ||
@@ -144,6 +168,7 @@ export function BotArtifactLink() {
         const result = await api.createShare(id, version, remoteOrigin, followLatest, {
           slug,
           customDomain,
+          hosted: hosted !== undefined,
         });
         setIssued(result);
         setSlugDraft(null);
@@ -185,7 +210,11 @@ export function BotArtifactLink() {
           ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
           : action === "create" && isArtifactsUnavailable(error)
             ? gt`The computer didn’t confirm the link settings. Check the active link before sharing.`
-            : describeArtifactError(error, gt),
+            : (hostedFailureText(
+                isMatterBotsRequestError(error) ? (error.code ?? undefined) : undefined,
+                action === "revoke" ? "end" : action,
+                m,
+              ) ?? describeArtifactError(error, gt)),
       );
     }
     setGeneration((value) => value + 1);
@@ -268,9 +297,9 @@ export function BotArtifactLink() {
     );
   }
 
-  const canCreate = grant && read && origin !== null;
+  const canCreate = grant && read && origin !== null && !needsSignIn;
   const canonicalActiveUrl =
-    owner.botId === undefined
+    owner.botId === undefined || active?.hosted
       ? active?.url
       : active
         ? resolveCanonicalArtifactShareUrl({
@@ -300,22 +329,33 @@ export function BotArtifactLink() {
     ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
     : !grant || !read
       ? gt`This device can’t grant access to a file. You can still share a copy.`
-      : !origin
-        ? gt`Other devices can’t use this address. Connect to a network address they can reach, or share a copy.`
-        : followLatest
-          ? gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} and every new version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you revoke the link.`
-          : gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} for 7 days. This link won’t include later edits.`;
+      : hosted && needsSignIn
+        ? [hostedSignInNote(hosted.origin, m), hostedStorageNote(m)].join(" ")
+        : !origin
+          ? gt`Other devices can’t use this address. Connect to a network address they can reach, or share a copy.`
+          : hosted
+            ? [
+                followLatest
+                  ? gt`Anyone with the link can read version ${{ version }} and every new version as it’s saved, until the link ends in 7 days or you revoke it.`
+                  : gt`Anyone with the link can read version ${{ version }} for 7 days. This link won’t include later edits.`,
+                hostedStorageNote(m),
+              ].join(" ")
+            : followLatest
+              ? gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} and every new version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you revoke the link.`
+              : gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} for 7 days. This link won’t include later edits.`;
   const slugFooter = slugConflict
     ? gt`That custom slug is already in use. Choose another name.`
     : slugInvalid
       ? gt`Use 3–64 letters, numbers, or hyphens, starting and ending with a letter or number.`
-      : parsedSlug && origin
-        ? (resolveCanonicalArtifactShareUrl({
-            slug: parsedSlug,
-            origin: remoteOrigin,
-            customDomain,
-          }) ?? undefined)
-        : gt`Optional custom address instead of a random token link.`;
+      : parsedSlug && hosted
+        ? hostedLinkPreview(hosted.origin, parsedSlug)
+        : parsedSlug && origin
+          ? (resolveCanonicalArtifactShareUrl({
+              slug: parsedSlug,
+              origin: remoteOrigin,
+              customDomain,
+            }) ?? undefined)
+          : gt`Optional custom address instead of a random token link.`;
   return (
     <MGroupedScreen keyboard>
       {active ? (
@@ -324,7 +364,7 @@ export function BotArtifactLink() {
           captionInk={MatterColors.secondaryInk}
           footer={
             // An older computer still sends a chat's random link again.
-            owner.botId === undefined && canonicalActiveUrl
+            active.hosted || (owner.botId === undefined && canonicalActiveUrl)
               ? undefined
               : availableLink
                 ? active.slug
@@ -353,7 +393,13 @@ export function BotArtifactLink() {
               .join("\n")}
             detailColor="secondaryInk"
           />
-          {canCreate && active.version < version ? (
+          {!canUpdate && active.hosted && grant && read && active.version < version ? (
+            <ShareSignInRow
+              environmentId={environmentId}
+              onSignedIn={() => setGeneration((value) => value + 1)}
+            />
+          ) : null}
+          {canUpdate && active.version < version ? (
             <MRow
               title={gt`Update Link`}
               disabled={busy !== null || stale}
@@ -386,7 +432,7 @@ export function BotArtifactLink() {
       <MSection
         header={active ? gt`Replacement Link` : gt`New Link`}
         captionInk={MatterColors.secondaryInk}
-        footer={[slugFooter, availability].filter(Boolean).join("\n\n")}
+        footer={[needsSignIn ? null : slugFooter, availability].filter(Boolean).join("\n\n")}
       >
         <MRow
           title={title}
@@ -394,6 +440,24 @@ export function BotArtifactLink() {
           detailColor="secondaryInk"
           icon={{ name: "doc.fill", tile: MatterColors.indigo }}
         />
+        {hosting && grant && read ? (
+          <ShareHostRow
+            title={gt`Opens From`}
+            hosting={hosting}
+            value={linkHost}
+            disabled={busy !== null}
+            onSelect={(host) => {
+              setPicked(host);
+              setSlugConflict(false);
+            }}
+          />
+        ) : null}
+        {hosted && needsSignIn && grant && read ? (
+          <ShareSignInRow
+            environmentId={environmentId}
+            onSignedIn={() => setGeneration((value) => value + 1)}
+          />
+        ) : null}
         {canCreate ? (
           <MTextFieldRow
             title={gt`Custom Slug`}
