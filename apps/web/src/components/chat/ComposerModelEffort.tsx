@@ -538,7 +538,10 @@ function OptionSwitchRow(props: {
 
 function NoEffortRow() {
   return (
-    <div className="flex h-8 items-center px-2 text-muted-foreground text-sm">
+    <div
+      data-model-picker-no-effort=""
+      className="flex h-8 items-center px-2 text-muted-foreground text-sm"
+    >
       <T>No effort levels</T>
     </div>
   );

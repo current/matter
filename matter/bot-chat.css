@@ -221,6 +221,12 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   margin-inline-start: -4px;
 }
 
+@media (hover: none), (max-width: 640px) {
+  [data-matter-bot-header]:enabled [data-matter-bot-chevron] {
+    margin-inline-start: -4px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-bot-header] [data-matter-bot-chevron] {
     transition-property: width, margin-inline-start, transform, opacity;
