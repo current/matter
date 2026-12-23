@@ -30942,5 +30942,9 @@
   "851798a4c85015c2": "Vérification",
   "adc003d6e642b346": "Définissez une URL publique ou démarrez Tailscale",
   "7e4bdcca2815159e": "Ajoutez le jeton d’authentification",
-  "f2e0e1eaf51a7e36": "Ajoutez le jeton d’API"
+  "f2e0e1eaf51a7e36": "Ajoutez le jeton d’API",
+  "3b5d25b31fbf05ec": "Affiche dans Bots et extensions les extensions qui ne sont pas encore prêtes pour tout le monde, comme Grok Bot et Aside. Chacune reste désactivée jusqu’à ce que vous l’activiez. Celles que vous utilisez déjà sont toujours affichées.",
+  "618967f3bd35af4b": "Plus d’extensions",
+  "39986fa96e310bfd": "bêta expérimental masqué extensions grok bot devin aside appels",
+  "4814865c8f43196f": "modules complémentaires extensions intégrations fonctionnalités facultatives activer désactiver assistant vocal bots"
 }

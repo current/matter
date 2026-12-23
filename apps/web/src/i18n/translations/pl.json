@@ -32562,5 +32562,9 @@
   "851798a4c85015c2": "Sprawdzanie",
   "adc003d6e642b346": "Ustaw publiczny adres URL lub uruchom Tailscale",
   "7e4bdcca2815159e": "Dodaj token uwierzytelniania",
-  "f2e0e1eaf51a7e36": "Dodaj token API"
+  "f2e0e1eaf51a7e36": "Dodaj token API",
+  "3b5d25b31fbf05ec": "Pokazuje w sekcji Boty i dodatki dodatki, które nie są jeszcze gotowe dla wszystkich, na przykład Grok Bot i Aside. Każdy pozostaje wyłączony, dopóki go nie włączysz. Te, których już używasz, są zawsze na liście.",
+  "618967f3bd35af4b": "Więcej dodatków",
+  "39986fa96e310bfd": "beta eksperymentalne ukryte dodatki grok bot devin aside połączenia",
+  "4814865c8f43196f": "dodawanie integracji dodatków opcjonalne funkcje umożliwiają wyłączenie głos asystent boty"
 }

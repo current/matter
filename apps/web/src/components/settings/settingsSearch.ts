@@ -473,7 +473,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/addons",
     searchTerms: [
       msg(
-        "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+        "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
       ),
     ],
   },
@@ -1149,6 +1149,12 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
+  },
+  {
+    id: "matter-held-back-addons",
+    title: msg("More add-ons"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta experimental hidden add-ons addons grok bot devin aside phone calls")],
   },
   {
     id: "matter-orchestrate",

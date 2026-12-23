@@ -30358,5 +30358,9 @@
   "851798a4c85015c2": "Checking",
   "adc003d6e642b346": "Set a public URL or start Tailscale",
   "7e4bdcca2815159e": "Add the auth token",
-  "f2e0e1eaf51a7e36": "Add the API token"
+  "f2e0e1eaf51a7e36": "Add the API token",
+  "3b5d25b31fbf05ec": "Lists add-ons that aren't ready for everyone, such as Grok Bot and Aside, in Bots & add-ons. Each stays off until you turn it on. Ones you already use are always listed.",
+  "618967f3bd35af4b": "More add-ons",
+  "39986fa96e310bfd": "beta experimental hidden add-ons addons grok bot devin aside phone calls",
+  "4814865c8f43196f": "add-ons addons integrations optional features enable disable voice assistant bots"
 }

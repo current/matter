@@ -30845,5 +30845,9 @@
   "851798a4c85015c2": "Comprobando",
   "adc003d6e642b346": "Define una URL pública o inicia Tailscale",
   "7e4bdcca2815159e": "Añade el token de autenticación",
-  "f2e0e1eaf51a7e36": "Añade el token de API"
+  "f2e0e1eaf51a7e36": "Añade el token de API",
+  "3b5d25b31fbf05ec": "Muestra en Bots y complementos los complementos que aún no están listos para todos, como Grok Bot y Aside. Cada uno sigue desactivado hasta que lo actives. Los que ya usas aparecen siempre.",
+  "618967f3bd35af4b": "Más complementos",
+  "39986fa96e310bfd": "beta experimental oculto complementos grok bot devin aside llamadas",
+  "4814865c8f43196f": "complementos extensiones integraciones funciones opcionales activar desactivar asistente de voz bots"
 }

@@ -2,6 +2,7 @@ import type { AddonCategory, AddonEntry } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, msg, useGT, useMessages } from "gt-react";
 
+import { useClientSettings } from "../hooks/useSettings";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
 import {
@@ -9,6 +10,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
+import { offeredAddonEntries } from "./addonStore";
 import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
 import { AsideAddonSettings } from "./AsideAddonSettings";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
@@ -41,13 +43,13 @@ export function AddonsSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
   const registry = useAddonRegistry();
+  const showHeldBack = useClientSettings((settings) => settings.matterHeldBackAddonsShown);
+  const offered = offeredAddonEntries(registry, showHeldBack);
   const groups = Object.entries(GROUP_TITLES)
     .map(([id, title]) => ({
       id,
       title,
-      entries: registry.entries.filter(
-        (entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id,
-      ),
+      entries: offered.filter((entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id),
     }))
     .filter((group) => group.entries.length > 0);
   return (

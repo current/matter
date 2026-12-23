@@ -1,6 +1,7 @@
 import {
   ASIDE_ADDON_ID,
   MATTER_ADDON_MANIFESTS,
+  MATTER_HELD_BACK_ADDON_IDS,
   MATTER_PHONE_ADDON_ID,
   type AddonConfig,
   type AddonConfigResponse,
@@ -138,6 +139,24 @@ export function useAddonStore(): AddonStoreState {
 
 export function isAddonEnabled(id: AddonId): boolean {
   return state.entries.some((entry) => entry.manifest.id === id && entry.state.enabled);
+}
+
+/**
+ * The add-ons Settings lists. A held-back one shows only while it is on, once someone has used it
+ * (so turning it off is never final), or when Labs asks for all of them.
+ */
+export function offeredAddonEntries(
+  { entries, source }: Pick<AddonStoreState, "entries" | "source">,
+  showHeldBack: boolean,
+): ReadonlyArray<AddonEntry> {
+  return entries.filter(
+    ({ manifest, state: addon }) =>
+      showHeldBack ||
+      addon.enabled ||
+      !MATTER_HELD_BACK_ADDON_IDS.includes(manifest.id) ||
+      // Until the server answers, the cache can't tell a choice from a default.
+      (source === "server" && addon.enablementSource !== "default"),
+  );
 }
 
 export function enabledBotProviderAddonIds(

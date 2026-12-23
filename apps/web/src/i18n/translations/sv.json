@@ -30588,5 +30588,9 @@
   "851798a4c85015c2": "Kontrollerar",
   "adc003d6e642b346": "Ange en offentlig URL eller starta Tailscale",
   "7e4bdcca2815159e": "Lägg till autentiseringstoken",
-  "f2e0e1eaf51a7e36": "Lägg till API-token"
+  "f2e0e1eaf51a7e36": "Lägg till API-token",
+  "3b5d25b31fbf05ec": "Visar tillägg som inte är klara för alla än, till exempel Grok Bot och Aside, under Bottar och tillägg. Vart och ett är av tills du slår på det. De du redan använder visas alltid.",
+  "618967f3bd35af4b": "Fler tillägg",
+  "39986fa96e310bfd": "beta experimentell dolda tillägg grok bot devin aside samtal",
+  "4814865c8f43196f": "tillägg integrationer extrafunktioner aktivera inaktivera röstassistent bottar"
 }
