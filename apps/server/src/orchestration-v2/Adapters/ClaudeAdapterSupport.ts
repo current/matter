@@ -216,6 +216,8 @@ export interface ClaudeAgentSdkQuerySession {
   readonly askSideQuestion: (
     question: string,
   ) => Effect.Effect<string | null, ClaudeAgentSdkQueryRunnerError>;
+  /** How long an answer may take when it isn't a local process that gives it. */
+  readonly sideAnswerTimeout?: Duration.Input;
   readonly lostStdioRoute?: () => boolean;
   readonly retriedMcpServers?: ReadonlyArray<string>;
   readonly failedStdio?: () => ReadonlyArray<string>;

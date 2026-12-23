@@ -70,6 +70,9 @@ const saysTheSame = (left: string, right: string): boolean => {
   return length === 0 ? left === right : shared / length >= 0.8;
 };
 
+/** Enough of a prompt to know it by, should the CLI have changed some of its text. */
+const opening = (text: string): string => text.slice(0, 2_000);
+
 interface UnreadPrompt {
   readonly offered: string;
   logged: boolean;
@@ -94,6 +97,7 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
   let answering: ReadonlyArray<string> = left?.answering ?? [];
   let sawToolResult = false;
   const wrapUps = new Set<string>();
+  const handbacks = new Set<unknown>();
   let lastText: string | null = null;
   let wrappedUp = false;
 
@@ -107,7 +111,7 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     return (
       sent.find((prompt) => prompt.remote === uuid) ??
       sent.find((prompt) => prompt.text === text) ??
-      (String(event.client_platform).startsWith("claude_code") ? sent[0] : undefined)
+      sent.find((prompt) => saysTheSame(opening(prompt.text!), opening(text)))
     );
   };
 
@@ -240,6 +244,13 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
         const echoed = message === null ? answering : [...echoedUuids(message), ...answering];
         answering = [];
         return message === null ? null : echoing(message, echoed);
+      }
+      if (!root) {
+        // The report itself shows as the subagent's last message.
+        for (const block of blocksOf(event)) {
+          if (block.name === "SubagentHandback") handbacks.add(block.id);
+          else if (handbacks.has(block.tool_use_id)) return null;
+        }
       }
       if (!root || message === null) return message;
       if (event.type === "user" && blocksOf(event).some((block) => block.type === "tool_result")) {

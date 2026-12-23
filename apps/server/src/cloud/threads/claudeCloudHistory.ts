@@ -13,7 +13,8 @@ import {
 import * as NodeCrypto from "node:crypto"; // oxlint-disable-line effecttsgo/node-builtin-import -- the id must be the same after every restart, which Effect's random ids are not
 
 import { mapClaudeCloudEvents } from "../claudeCloudTranscript.ts";
-import { eventUuid, typedPromptText } from "./claudeCloudEvents.ts";
+import { eventUuid, typedPromptText, withHandedBackReport } from "./claudeCloudEvents.ts";
+import { withoutStopHookSteps } from "./claudeCloudStopHook.ts";
 import type { ClaudeCloudEvent } from "./claudeCloudThreadBackend.ts";
 
 /** A thread's native id has to be a UUID, and the same one each time its session is opened. */
@@ -66,53 +67,54 @@ export const claudeCloudHistoryEvents = (input: {
   readonly providerInstanceId: ProviderInstanceId;
   readonly events: ReadonlyArray<ClaudeCloudEvent>;
 }): ReadonlyArray<OrchestrationV2DomainEvent> =>
-  mapClaudeCloudEvents({ sessionId: input.sessionId, events: input.events }).flatMap(
-    (mapped, index) => {
-      const at = mapped.updatedAt;
-      const item = {
-        ...mapped,
-        threadId: input.threadId,
-        runId: null,
-        ordinal: index + 1,
-        ...(UNFINISHED.has(mapped.status) ? { status: "interrupted", completedAt: at } : {}),
-        ...("driver" in mapped
-          ? { driver: CLAUDE_CLOUD_DRIVER_KIND, providerInstanceId: input.providerInstanceId }
-          : {}),
-      } as OrchestrationV2TurnItem;
-      const event: OrchestrationV2DomainEvent = {
-        id: EventId.make(`claude-cloud-import:${item.id}`),
-        type: "turn-item.updated",
+  mapClaudeCloudEvents({
+    sessionId: input.sessionId,
+    events: withoutStopHookSteps(input.events.map(withHandedBackReport)),
+  }).flatMap((mapped, index) => {
+    const at = mapped.updatedAt;
+    const item = {
+      ...mapped,
+      threadId: input.threadId,
+      runId: null,
+      ordinal: index + 1,
+      ...(UNFINISHED.has(mapped.status) ? { status: "interrupted", completedAt: at } : {}),
+      ...("driver" in mapped
+        ? { driver: CLAUDE_CLOUD_DRIVER_KIND, providerInstanceId: input.providerInstanceId }
+        : {}),
+    } as OrchestrationV2TurnItem;
+    const event: OrchestrationV2DomainEvent = {
+      id: EventId.make(`claude-cloud-import:${item.id}`),
+      type: "turn-item.updated",
+      threadId: input.threadId,
+      occurredAt: at,
+      payload: item,
+    };
+    if (item.type !== "user_message" && item.type !== "assistant_message") return [event];
+    const user = item.type === "user_message";
+    return [
+      {
+        id: EventId.make(`claude-cloud-import:message:${item.id}`),
+        type: "message.updated",
         threadId: input.threadId,
         occurredAt: at,
-        payload: item,
-      };
-      if (item.type !== "user_message" && item.type !== "assistant_message") return [event];
-      const user = item.type === "user_message";
-      return [
-        {
-          id: EventId.make(`claude-cloud-import:message:${item.id}`),
-          type: "message.updated",
+        payload: {
+          createdBy: user ? "user" : "agent",
+          creationSource: "server",
+          id: item.messageId,
           threadId: input.threadId,
-          occurredAt: at,
-          payload: {
-            createdBy: user ? "user" : "agent",
-            creationSource: "server",
-            id: item.messageId,
-            threadId: input.threadId,
-            runId: null,
-            nodeId: null,
-            role: user ? "user" : "assistant",
-            text: item.text,
-            attachments: [],
-            streaming: false,
-            createdAt: at,
-            updatedAt: at,
-          },
+          runId: null,
+          nodeId: null,
+          role: user ? "user" : "assistant",
+          text: item.text,
+          attachments: [],
+          streaming: false,
+          createdAt: at,
+          updatedAt: at,
         },
-        event,
-      ];
-    },
-  );
+      },
+      event,
+    ];
+  });
 
 /** Matter's word for the session's permissions. Unknown reads as Auto, which changes nothing. */
 export const claudeCloudRuntimeMode = (

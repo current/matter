@@ -21,6 +21,7 @@ import {
   type ClaudeAgentSdkQuerySession,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
+import { claudeSideReply } from "../../matter/sideAnswers/claudeSideQuestion.ts";
 import type { ClaudeCloudError } from "../ClaudeCloudService.ts";
 import { CLAUDE_CLOUD_REPEATS } from "../claudeCloudTranscript.ts";
 import {
@@ -30,9 +31,11 @@ import {
   controlResponseEvent,
   interruptEvent,
   isAutoAllowable,
+  isOwnCommitCommand,
   isReadOnlyBashCommand,
   openToolRequests,
   setModelEvent,
+  sideQuestionEvent,
 } from "../claudeCloudControl.ts";
 import { carryAttachments, leftOutFilesNote } from "./claudeCloudAttachments.ts";
 import { claudeCloudAuthorNote } from "./claudeCloudCommits.ts";
@@ -47,22 +50,29 @@ import {
   typedPromptText,
   type EventMark,
 } from "./claudeCloudEvents.ts";
+import { makeClaudeCloudStopHook } from "./claudeCloudStopHook.ts";
 import {
   claudeCloudReaders,
   type ClaudeCloudEvent,
   type ClaudeCloudThreadBackend,
   type ClaudeCloudThreadBinding,
+  typedPromptOf,
 } from "./claudeCloudThreadBackend.ts";
 import { makeClaudeCloudTurns, makeOpenToolCalls } from "./claudeCloudTurns.ts";
 
 /** Reads slow down while a turn is quiet, and stop once it is settled. */
 const LIVE_POLL_MS = 1_500;
+/** How soon a turn's end is looked for once its reply is in, and an answer beside the turn. */
+const CLOSING_POLL_MS = 500;
+const CLOSING_MS = 10_000;
 const QUIET_POLL_MS = 5_000;
 const QUIET_AFTER_MS = 60_000;
 /** The API reads idle between a run's turns, so a finished turn is read again before stopping. */
 const SETTLED_READS = 3;
 /** A read that keeps failing is tried again this often, for as long as the session may run. */
 const RETRY_MAX_MS = 30_000;
+/** A question beside the turn goes through the session's log both ways. */
+const SIDE_ANSWER_TIMEOUT = "9 seconds";
 /** After this long without an answer the thread says so, and again every minute. */
 const UNREACHABLE_AFTER_MS = 10_000;
 const UNREACHABLE_REPEAT_MS = 60_000;
@@ -101,6 +111,21 @@ const remotePermissionMode = (mode: string): string =>
 const EDIT_TOOLS: ReadonlySet<string> = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 /** Allowing one way to edit files for the session allows the others, as Claude Code does. */
 const grantOf = (toolName: string): string => (EDIT_TOOLS.has(toolName) ? "Edit" : toolName);
+
+/** Tools that can't have pushed anything. */
+const LOCAL_TOOLS: ReadonlySet<string> = new Set([
+  ...EDIT_TOOLS,
+  "Read",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "TodoWrite",
+  "WrapUp",
+  "SubagentHandback",
+  "Agent",
+  "Task",
+]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -180,6 +205,13 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const prompts = new Map<string, Fiber.Fiber<void>>();
     const runningTasks = new Set<string>(binding.turn?.tasks);
     const openCalls = makeOpenToolCalls(binding.turn?.calls);
+    const stopHook = makeClaudeCloudStopHook(binding.turn?.stopHook);
+    const sideQuestions = new Map<string, Deferred.Deferred<string | null>>();
+    /** When the thread's own reply last came in with nothing after it, which often ends the turn. */
+    let repliedAt = Number.NEGATIVE_INFINITY;
+    /** Whether the session may have pushed since the worktree was last brought up to date. */
+    let mayHavePushed = true;
+    let syncing: Fiber.Fiber<void> | null = null;
     let marks: ReadonlyArray<EventMark> = [];
     let turnActive = binding.turn?.active ?? false;
     let settledReads = 0;
@@ -208,6 +240,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           active: turnActive,
           tasks: [...runningTasks],
           calls: openCalls.events(),
+          stopHook: stopHook.state(),
           ...turns.state(),
         },
       }),
@@ -304,6 +337,13 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       ]);
     });
 
+    const findOwnBranch = Effect.gen(function* () {
+      if (ownBranch !== null || binding.sessionId === null) return;
+      ownBranch = yield* backend
+        .ownBranch({ sessionId: binding.sessionId, instanceId })
+        .pipe(Effect.orElseSucceed(() => null));
+    });
+
     const answerRequest = Effect.fnUntraced(function* (
       requestId: string,
       request: Record<string, unknown>,
@@ -318,16 +358,18 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       ) {
         return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
       }
+      const commits = stopHook.active() && toolName === "Bash";
       const mayAnswer =
         fullAccess || (!asks && binding.asksUser !== true && (yield* backend.answersPrompts));
-      if (mayAnswer && toolName === "Bash" && ownBranch === null && binding.sessionId !== null) {
-        ownBranch = yield* backend
-          .ownBranch({ sessionId: binding.sessionId, instanceId })
-          .pipe(Effect.orElseSucceed(() => null));
-      }
-      if (mayAnswer && isAutoAllowable(request, ownBranch)) {
+      if ((mayAnswer || commits) && toolName === "Bash") yield* findOwnBranch;
+      if (
+        isAutoAllowable(request, ownBranch) &&
+        (mayAnswer || (commits && isOwnCommitCommand(str(toolInput.command) ?? "", ownBranch)))
+      ) {
         return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
       }
+      // The user is about to be asked about a step, so the steps before it show too.
+      yield* Queue.offerAll(messages, stopHook.release());
       const canUseTool = input.options.canUseTool;
       if (canUseTool === undefined) return;
       const result = yield* Effect.tryPromise({
@@ -419,6 +461,54 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         session_id: nativeThreadId,
         ...fields,
       }) as unknown as SDKMessage;
+
+    /** Brings the worktree to what the session pushed, unless nothing can have been. */
+    const syncPushed = Effect.gen(function* () {
+      const sessionId = binding.sessionId;
+      if (!mayHavePushed || sessionId === null) return;
+      mayHavePushed = runningTasks.size > 0;
+      yield* backend.syncWorkspace({ threadId: input.threadId, sessionId, instanceId });
+    });
+
+    /** Whether the event is the thread's own reply, after which a turn has seconds left at most. */
+    const replies = (event: ClaudeCloudEvent): boolean => {
+      const content = isRecord(event.message) ? event.message.content : undefined;
+      if (!Array.isArray(content)) return false;
+      const blocks = content.filter(isRecord);
+      if (
+        blocks.some(
+          ({ type, name, input: call }) =>
+            type === "tool_use" &&
+            !LOCAL_TOOLS.has(String(name)) &&
+            !(isRecord(call) && isReadOnlyBashCommand(str(call.command) ?? ">")),
+        )
+      ) {
+        mayHavePushed = true;
+      }
+      return (
+        event.type === "assistant" &&
+        event.parent_tool_use_id == null &&
+        blocks.some(({ type }) => type === "text") &&
+        !blocks.some(({ type }) => type === "tool_use")
+      );
+    };
+
+    const answerSideQuestions = (event: ClaudeCloudEvent) => {
+      const response = event.type === "control_response" ? event.response : undefined;
+      if (!isRecord(response)) return;
+      const waiting = sideQuestions.get(String(response.request_id));
+      if (waiting === undefined) return;
+      const reply = isRecord(response.response) ? response.response : {};
+      // A synthetic reply is Claude Code's placeholder for "no answer", not the model's.
+      Deferred.doneUnsafe(
+        waiting,
+        Effect.succeed(
+          reply.synthetic === true || str(reply.response) === undefined
+            ? null
+            : claudeSideReply(str(reply.response)!),
+        ),
+      );
+    };
 
     const track = (event: ClaudeCloudEvent) => {
       if (event.type === "result") turnActive = false;
@@ -548,6 +638,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         }
         track(event);
         openCalls.follow(event);
+        answerSideQuestions(event);
+        if (event.type === "assistant" || event.type === "user" || event.type === "result") {
+          repliedAt = replies(event) ? now : Number.NEGATIVE_INFINITY;
+        }
+        if (stopHook.starts(event)) yield* findOwnBranch;
+        const waiting = turns.waiting().length;
         const message = turns.read(
           event,
           claudeCloudSdkMessage(event, {
@@ -557,7 +653,10 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           }),
           launchPrompt?.remote === id,
         );
-        if (message !== null) deliver.push(message);
+        if (message !== null) {
+          const steered = event.type === "assistant" && turns.waiting().length < waiting;
+          deliver.push(...stopHook.read(event, message, { branch: ownBranch, steered }));
+        }
       }
       marks = [...marks, ...added].toSorted((a, b) => a.at - b.at);
       binding = { ...binding, skipToResult, launchPrompt };
@@ -573,7 +672,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const end = deliver.findIndex((message) => message.type === "result");
       if (end !== -1) {
         yield* Queue.offerAll(messages, deliver.splice(0, end));
-        yield* backend.syncWorkspace({ threadId: input.threadId, sessionId, instanceId });
+        if (syncing !== null) yield* Fiber.await(syncing);
+        syncing = null;
+        yield* syncPushed;
+      } else if (repliedAt === now && mayHavePushed && syncing === null) {
+        // The session takes seconds to end a turn after its reply; the worktree catches up then.
+        syncing = yield* syncPushed.pipe(Effect.forkIn(scope));
       }
       yield* Queue.offerAll(messages, deliver);
       yield* followRequests(consumed);
@@ -612,7 +716,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           settledReads = 0;
         }
         if (turnActive || runningTasks.size > 0 || outcome.success > 0 || typedElsewhere !== null) {
-          yield* Effect.sleep(now - lastEventAt > QUIET_AFTER_MS ? QUIET_POLL_MS : LIVE_POLL_MS);
+          const closing = now - repliedAt < CLOSING_MS || sideQuestions.size > 0;
+          yield* Effect.sleep(
+            closing
+              ? CLOSING_POLL_MS
+              : now - lastEventAt > QUIET_AFTER_MS
+                ? QUIET_POLL_MS
+                : LIVE_POLL_MS,
+          );
           continue;
         }
         if (turns.waiting().length > 0) {
@@ -935,10 +1046,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const offering = yield* Semaphore.make(1);
 
     /** The thread's own copy of a message typed on claude.ai, which the session already has. */
-    const takesTyped = (message: SDKUserMessage, offered: string): boolean => {
-      if (typedElsewhere === null || !splitPrompt(message).text.includes(typedElsewhere.text)) {
-        return false;
-      }
+    const takesTyped = (offered: string): boolean => {
+      if (typedElsewhere === null || typedPromptOf(offered) !== typedElsewhere.uuid) return false;
       turns.posted(typedElsewhere.uuid, offered);
       typedElsewhere = null;
       return true;
@@ -1024,7 +1133,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             } else {
               // Someone may have written on claude.ai since the last read.
               if (!turnActive && typedElsewhere === null) yield* readOnce.pipe(Effect.ignore);
-              if (takesTyped(message, offered)) {
+              if (takesTyped(offered)) {
                 adoptable = false;
                 onQueued?.();
                 yield* wake(true);
@@ -1112,7 +1221,18 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         ]);
         return true;
       }),
-      askSideQuestion: () => Effect.succeed(null),
+      askSideQuestion: Effect.fnUntraced(function* (question) {
+        const requestId = `side-question-${yield* uuid}`;
+        const reply = yield* Deferred.make<string | null>();
+        sideQuestions.set(requestId, reply);
+        return yield* post("askSideQuestion", [
+          sideQuestionEvent({ question, requestId, uuid: yield* uuid }),
+        ]).pipe(
+          Effect.andThen(Deferred.await(reply)),
+          Effect.ensuring(Effect.sync(() => sideQuestions.delete(requestId))),
+        );
+      }),
+      sideAnswerTimeout: SIDE_ANSWER_TIMEOUT,
       mcpServerStatus: Effect.succeed([]),
       readMcpResource: () =>
         unsupported("readMcpResource", "A cloud session's MCP servers can't be read from here."),
@@ -1128,8 +1248,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (typedElsewhere !== null) passed.add(typedElsewhere.uuid);
         typedElsewhere = null;
         stopRequested = true;
-        const starting = launches.get(nativeThreadId);
-        if (starting !== undefined) return yield* Deferred.await(starting);
+        // The launch goes on by itself and stops the session it makes before its prompt runs.
+        if (launches.has(nativeThreadId)) return;
         if (binding.sessionId === null || !(turnActive || delivering)) return;
         mayDeferClose = true;
         if (owedStop === "none") {

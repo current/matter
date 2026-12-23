@@ -151,6 +151,34 @@ export function isAutoAllowable(request: JsonRecord, ownBranch: string | null = 
   return false;
 }
 
+const READ_OR_COMMIT = /^git (?:add|commit)\b/;
+const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose)$/;
+
+/**
+ * Whether a command does nothing but read, commit and push the session's own branch: what the
+ * cloud's Stop hook asks for once a turn left work uncommitted.
+ */
+export function isOwnCommitCommand(command: string, ownBranch: string | null): boolean {
+  const bare = command
+    // How Claude quotes a commit message; a quoted delimiter expands nothing inside.
+    .replace(/"\$\(cat <<'(\w+)'\n(?:(?!\n\1\n)[\s\S])*\n\1\n\s*\)"/g, "''")
+    .replace(/'[^']*'|"[^"$`\\]*"/g, "''")
+    .replace(/\s2>&1/g, "");
+  if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(bare)) return false;
+  return bare
+    .split(/&&|\|\||[;|\n]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .every((part) => {
+      if (READ_OR_COMMIT.test(part) || isReadOnlyBashCommand(part)) return true;
+      if (!/^git push\b/.test(part) || !isOwnBranchPush(part, ownBranch)) return false;
+      const args = shellWords(part).slice(2);
+      const flags = args.filter((arg) => arg.startsWith("-"));
+      const [remote = "origin"] = args.filter((arg) => !arg.startsWith("-"));
+      return remote === "origin" && flags.every((flag) => PLAIN_PUSH_FLAG.test(flag));
+    });
+}
+
 export function controlResponseEvent(input: {
   readonly requestId: string;
   readonly result: JsonRecord;
@@ -169,6 +197,20 @@ export function interruptEvent(input: { readonly requestId: string; readonly uui
     type: "control_request",
     request_id: input.requestId,
     request: { subtype: "interrupt", cancel_queued: true },
+    uuid: input.uuid,
+  };
+}
+
+/** Answered beside the running turn, from the conversation so far and without tools. */
+export function sideQuestionEvent(input: {
+  readonly question: string;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: input.requestId,
+    request: { subtype: "side_question", question: input.question },
     uuid: input.uuid,
   };
 }

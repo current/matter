@@ -56,6 +56,14 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
       ),
       /** Tool calls whose results are still to come, which a reopened thread has to be told again. */
       calls: Schema.optionalKey(Schema.Array(Schema.Record(Schema.String, Schema.Unknown))),
+      /** What the session's Stop hook sent it back to do, and the reply it already gave. */
+      stopHook: Schema.optionalKey(
+        Schema.Struct({
+          id: Schema.NullOr(Schema.String),
+          answer: Schema.NullOr(Schema.String),
+          goal: Schema.NullOr(Schema.String),
+        }),
+      ),
     }),
   ),
 });
@@ -198,6 +206,24 @@ export const claudeCloudReaders = {
   },
   get: (nativeThreadId: string): Effect.Effect<void> | undefined => readers.get(nativeThreadId),
 };
+
+const TYPED_PROMPT = "claude-cloud-prompt:";
+/** A message typed on claude.ai is in the thread under an id made from the session's own event. */
+export const typedPromptMessageId = (uuid: string): string => `${TYPED_PROMPT}${uuid}`;
+
+const typedPrompts = new Map<string, string>();
+const MAX_TYPED_PROMPTS = 100;
+
+/** Ties the uuid a prompt is offered under to the session event the message came from, if any. */
+export const noteTypedPrompt = (offered: string, messageId: string): void => {
+  if (!messageId.startsWith(TYPED_PROMPT)) return;
+  typedPrompts.set(offered, messageId.slice(TYPED_PROMPT.length));
+  if (typedPrompts.size > MAX_TYPED_PROMPTS) {
+    typedPrompts.delete(typedPrompts.keys().next().value!);
+  }
+};
+
+export const typedPromptOf = (offered: string): string | undefined => typedPrompts.get(offered);
 
 let registered: ClaudeCloudThreadBackend | null = null;
 

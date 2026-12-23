@@ -14,10 +14,12 @@ import type {
 import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
 import { ClaudeCloudError } from "../ClaudeCloudService.ts";
 import { makeClaudeCloudQueryRunner } from "./claudeCloudQueryRunner.ts";
-import type {
-  ClaudeCloudEvent,
-  ClaudeCloudThreadBackend,
-  ClaudeCloudThreadBinding,
+import {
+  type ClaudeCloudEvent,
+  type ClaudeCloudThreadBackend,
+  type ClaudeCloudThreadBinding,
+  noteTypedPrompt,
+  typedPromptMessageId,
 } from "./claudeCloudThreadBackend.ts";
 
 const NATIVE = "11111111-1111-4111-8111-111111111111";
@@ -295,6 +297,66 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect("keeps the answer when the Stop hook sends the session back to commit", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const asked: Array<string> = [];
+      const { query, messages, settle } = yield* openQuery(cloud, {
+        options: {
+          permissionMode: "default",
+          canUseTool: (tool) => {
+            asked.push(tool);
+            return new Promise(() => {});
+          },
+        },
+      });
+      const hook = {
+        type: "user",
+        isSynthetic: true,
+        hook_feedback: { event: "Stop", text_at: 20 },
+        message: { role: "user", content: [{ type: "text", text: "Commit and push." }] },
+      };
+      const runs = (id: string, command: string) => [
+        called(id, "Bash", { command }),
+        {
+          type: "control_request",
+          request_id: `ask-${id}`,
+          request: {
+            subtype: "can_use_tool",
+            tool_name: "Bash",
+            tool_use_id: id,
+            input: { command },
+          },
+        },
+      ];
+      const commit = `git add -A && git commit -m "$(cat <<'EOF'\nAdd notes\n\nIt's done; see #1\nEOF\n)" && git push -u origin claude/work`;
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("The answer."), hook, ...runs("commit", commit));
+      yield* settle;
+      expect(asked).toEqual([]);
+      cloud.add(returned("commit"), said("Committed it."), {
+        ...launchResult,
+        result: "Committed it.",
+      });
+      yield* settle;
+      expect(texts(messages)).toEqual(["The answer."]);
+      expect(messages.slice(-2)).toMatchObject([
+        { subtype: "informational", content: "Committed and pushed to claude/work" },
+        { type: "result", result: "The answer." },
+      ]);
+
+      // Anything beyond that is the turn going on: it shows, and it asks.
+      yield* query.offer(prompt(NEXT, "Again"));
+      cloud.add(init, said("Second."), hook, ...runs("force", "git push --force origin main"));
+      yield* settle;
+      expect(asked).toEqual(["Bash"]);
+      cloud.add(returned("force"), said("Forced it."), peerResult);
+      yield* settle;
+      expect(texts(messages)).toEqual(["The answer.", "Second.", "Forced it."]);
+      yield* query.close;
+    }),
+  );
+
   it.effect("ends the turn with the reason a launch failed, and launches again next time", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();
@@ -488,11 +550,18 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
         expect(texts(messages)).toEqual(["Started."]);
 
         const posted = cloud.posted.length;
+        noteTypedPrompt(NEXT, typedPromptMessageId("typed"));
         yield* query.offer(prompt(NEXT, "Context\n\nAnd from my phone"));
         yield* settle;
         expect(cloud.posted.length).toBe(posted);
         expect(texts(messages)).toEqual(["Started.", "Answered."]);
         expect(echoes(results(messages)[1])).toEqual([NEXT]);
+
+        // A message of the thread's own is sent, even when it holds the words typed there.
+        cloud.add({ ...typed, uuid: "typed-2", message: { role: "user", content: "Go on" } });
+        yield* settle;
+        yield* query.offer(prompt(STEER, "Go on, but stop at three"));
+        expect(cloud.posted.length).toBe(posted + 1);
         yield* query.close;
       }),
   );
@@ -514,6 +583,7 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
 
       const after = yield* openQuery(cloud, { resume: true });
       const posted = cloud.posted.length;
+      noteTypedPrompt(NEXT, typedPromptMessageId("typed"));
       yield* after.query.offer(prompt(NEXT, "Elsewhere"));
       yield* after.settle;
       expect(cloud.posted.length).toBe(posted);

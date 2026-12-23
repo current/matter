@@ -63,12 +63,12 @@ const quoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
  * Only the author: the cloud machine signs commits as their committer, and GitHub shows them as
- * unverified under any other. It stays in that machine's own git config and is never pushed.
- * It has to be the user's message that asks: the API takes neither `env` nor hooks as settings,
- * and Claude doesn't change the author for a system or peer message.
+ * unverified under any other. It has to be the user's message that asks: the API takes neither
+ * `env` nor hooks as settings and no shell command from a client, and Claude doesn't change the
+ * author for a system or peer message. It asks for nothing until there is something to commit.
  */
 export const claudeCloudAuthorNote = ({
   name,
   email,
 }: NonNullable<ClaudeCloudCommitStyle["author"]>): string =>
-  `<matter_note>Author commits as me: \`git config author.name ${quoted(name)} && git config author.email ${quoted(email)}\`</matter_note>`;
+  `<matter_note>For commits: \`git commit --author=${quoted(`${name} <${email}>`)}\`</matter_note>`;

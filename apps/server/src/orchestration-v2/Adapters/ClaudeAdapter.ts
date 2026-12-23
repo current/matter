@@ -309,6 +309,8 @@ import {
 } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { claudeCloudReachFailure } from "../../cloud/threads/claudeCloudReach.ts";
+import { claudeCloudNoticeLevel } from "../../cloud/threads/claudeCloudStopHook.ts";
+import { noteTypedPrompt } from "../../cloud/threads/claudeCloudThreadBackend.ts";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
@@ -14117,6 +14119,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 ordinal: yield* resolveItemOrdinal(context, nativeItemId),
                 type: "system_notice",
                 status: "completed",
+                ...claudeCloudNoticeLevel(message),
                 title: message.content,
                 message: message.content,
                 startedAt: now,
@@ -17024,6 +17027,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       }),
                   ),
                 );
+            if (promptUuid !== null) noteTypedPrompt(promptUuid, turnInput.message.messageId);
             const providerTurnId = idAllocator.derive.providerTurn({
               driver: CLAUDE_PROVIDER,
               nativeTurnId,
@@ -17757,7 +17761,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const startedAt = yield* DateTime.now;
             const reply = yield* live.query
               .askSideQuestion(claudeSideQuestionPrompt(message.text, delivery))
-              .pipe(Effect.timeoutOption(CLAUDE_SIDE_ANSWER_TIMEOUT));
+              .pipe(
+                Effect.timeoutOption(live.query.sideAnswerTimeout ?? CLAUDE_SIDE_ANSWER_TIMEOUT),
+              );
             if (Option.isNone(reply) || reply.value === null) return;
             const text = reply.value;
             yield* sdkMessageLock.withPermits(1)(
@@ -17855,6 +17861,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   }),
               ),
             );
+            noteTypedPrompt(steerUuid, turnInput.message.messageId);
             const pdfReservation = yield* reserveClaudePdfBudget(
               pdfBudgets.get(existing.nativeThreadId) ??
                 makeClaudeAttachmentBudget({

@@ -34,6 +34,7 @@ import {
   ClaudeCloudThreadBinding,
   noteClaudeCloudBinding,
   registerClaudeCloudThreadBackend,
+  typedPromptMessageId,
 } from "./claudeCloudThreadBackend.ts";
 
 const BindingJson = Schema.fromJsonString(ClaudeCloudThreadBinding);
@@ -209,7 +210,7 @@ const make = Effect.gen(function* () {
       const shell = yield* threads.getThreadShell(input.threadId);
       if (shell === null) return;
       // Both ids come from the session's own event, so a repeat finds the first one's receipt.
-      const id = `claude-cloud-prompt:${input.uuid}`;
+      const id = typedPromptMessageId(input.uuid);
       yield* threads.sendToThread({
         projectId: shell.projectId,
         commandId: CommandId.make(id),
@@ -282,7 +283,7 @@ const make = Effect.gen(function* () {
         stopLater: (session) => stopLater(session, false),
         settleStop: outbox.settle,
         noteCheckout: workspace.dropLaunchBranch,
-        rename: sessions.renameSession,
+        rename: imports.rename,
         ownBranch: (input) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch)),
         delegationRefusal: (instanceId) =>
           cloud.prepareAgentLaunch({ instanceId }).pipe(

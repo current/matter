@@ -56,6 +56,7 @@ export const sessionEnded = (event: ClaudeCloudEvent): boolean =>
 const isTypedPrompt = (event: ClaudeCloudEvent): boolean => {
   if (event.type !== "user" || event.parent_tool_use_id != null || event.isReplay === true)
     return false;
+  if (isRecord(event.hook_feedback)) return false;
   const content = isRecord(event.message) ? event.message.content : undefined;
   if (typeof content === "string") return !content.startsWith("[Request interrupted by user");
   return (
@@ -74,6 +75,45 @@ const isTypedPrompt = (event: ClaudeCloudEvent): boolean => {
 const mapUuid = (value: unknown, launch: ClaudeCloudThreadBinding["launchPrompt"]) =>
   launch !== null && launch.remote !== null && value === launch.remote ? launch.offered : value;
 
+const HANDBACK_TOOL = "SubagentHandback";
+
+/**
+ * A cloud subagent hands its report over with a tool, and its caller's result only says so. Here
+ * the report is the result, and the subagent's last message, as when a subagent just answers.
+ */
+export const withHandedBackReport = (event: ClaudeCloudEvent): ClaudeCloudEvent => {
+  const reportOf = (value: unknown): string | null => (isRecord(value) ? text(value.text) : null);
+  if (event.type === "system") {
+    const summary = reportOf(event.handback_report);
+    return summary === null ? event : { ...event, summary };
+  }
+  const message = isRecord(event.message) ? event.message : {};
+  const blocks = Array.isArray(message.content) ? message.content.filter(isRecord) : [];
+  if (event.type === "assistant" && event.parent_tool_use_id != null) {
+    if (!blocks.some((block) => block.name === HANDBACK_TOOL)) return event;
+    const content = blocks.map((block) =>
+      block.name === HANDBACK_TOOL && isRecord(block.input)
+        ? { type: "text", text: text(block.input.message) ?? "" }
+        : block,
+    );
+    return { ...event, message: { ...message, content } };
+  }
+  const result = event.tool_use_result;
+  const report = isRecord(result) ? reportOf(result.handbackReport) : null;
+  if (event.type !== "user" || report === null) return event;
+  const content = [{ type: "text", text: report }];
+  return {
+    ...event,
+    message: {
+      ...message,
+      content: blocks.map((block) =>
+        block.type === "tool_result" ? { ...block, content } : block,
+      ),
+    },
+    tool_use_result: { ...(result as Record<string, unknown>), content },
+  };
+};
+
 /**
  * A session event as the SDK message a local CLI would have sent, or null for one a host never
  * sees. The launch prompt's uuid is the CLI's own, so it is swapped for the one the thread offered.
@@ -90,7 +130,10 @@ export const claudeCloudSdkMessage = (
   if (type === null || SERVICE_EVENTS.has(type)) return null;
   if (type === "system" && SERVICE_SYSTEM_SUBTYPES.has(String(event.subtype))) return null;
   if (isTypedPrompt(event)) return null;
-  const message: Record<string, unknown> = { ...event, session_id: context.nativeThreadId };
+  const message: Record<string, unknown> = {
+    ...withHandedBackReport(event),
+    session_id: context.nativeThreadId,
+  };
   if (Array.isArray(event.user_message_uuids)) {
     message.user_message_uuids = event.user_message_uuids.map((uuid) =>
       mapUuid(uuid, context.launchPrompt),

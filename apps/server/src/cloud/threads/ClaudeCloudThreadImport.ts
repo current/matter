@@ -458,10 +458,40 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     });
   });
 
+  /** The title claude.ai last had, as far as Matter knows: any other was given there. */
+  const titles = new Map<string, string>();
+
+  const rename = (input: Parameters<typeof sessions.renameSession>[0]) =>
+    sessions
+      .renameSession(input)
+      .pipe(Effect.tap(() => Effect.sync(() => titles.set(input.sessionId, input.title))));
+
+  const takeTitle = Effect.fnUntraced(function* (
+    { id, title: given, updatedAt }: ClaudeCloudRemoteSession,
+    threadId: ThreadId,
+  ) {
+    const title = given.trim();
+    const known = titles.get(id);
+    if (title === "" || title === known) return;
+    titles.set(id, title);
+    if (known === undefined || (yield* threads.getThreadShell(threadId))?.title === title) return;
+    yield* threads.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make(`claude-cloud-title:${id}:${updatedAt}`),
+      threadId,
+      title,
+    });
+  });
+
   /** Called with each session a list read shows; reads its log only when it has moved on. */
   const notice = Effect.fnUntraced(function* (session: ClaudeCloudRemoteSession) {
     const threadId = claudeCloudThreadOf(session.id);
     if (threadId === undefined) return;
+    yield* takeTitle(session, ThreadId.make(threadId)).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("claude-cloud.title-not-taken", { threadId, cause }),
+      ),
+    );
     const state = `${session.state}:${session.updatedAt}`;
     if (noticed.get(session.id) === state) return;
     noticed.set(session.id, state);
@@ -568,5 +598,5 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
   );
 
   yield* followThreads.pipe(Effect.forkIn(scope));
-  return { open, notice, carryRuns, setArchived } as const;
+  return { open, notice, carryRuns, setArchived, rename } as const;
 });
