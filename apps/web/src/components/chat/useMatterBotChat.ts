@@ -1,6 +1,6 @@
 import type {
   EnvironmentThreadShell,
-  EnvironmentThreadStructure,
+  EnvironmentThreadOutline,
 } from "@t3tools/client-runtime/state/models";
 import {
   AuthOrchestrationReadScope,
@@ -77,7 +77,7 @@ export function useMatterBotChat(
     readonly ref: ScopedThreadRef;
     readonly canOperate: boolean;
     readonly botId: string;
-    readonly detail: EnvironmentThreadStructure | null;
+    readonly detail: EnvironmentThreadOutline | null;
   } | null,
 ) {
   const gt = useGT();

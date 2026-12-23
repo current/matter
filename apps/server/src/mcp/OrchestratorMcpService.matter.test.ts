@@ -24,6 +24,7 @@ import {
   type MatterDelegationDispatched,
 } from "../matter/delegation/matterDelegationQueueHooks.ts";
 
+import * as ServerConfig from "../config.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -132,6 +133,9 @@ const serviceLayer = (
       Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-matter-delegation-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           hasAcceptedReceipt: () => Effect.succeed(false),
           getThreadRecords: () => Effect.succeed(parentProjection),

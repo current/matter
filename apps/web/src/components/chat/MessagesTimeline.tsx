@@ -38,6 +38,11 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  expandRunFold,
+  runFoldsAfterLatestRunChange,
+  toggleRunFold,
+} from "@t3tools/client-runtime/work-log/run-folds";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import { observeResize } from "~/lib/observeResize";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -477,7 +482,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     identity: listIdentityKey,
     disclosures: readTimelineDisclosures(listIdentityKey),
   }));
-  const [expandedRunIds, setExpandedRunIds] = useState(listState.disclosures.runs);
+  const [runFolds, setRunFolds] = useState(listState.disclosures.runs);
   const [expandedWorkGroupIds, setExpandedWorkGroupIds] = useState(
     listState.disclosures.workGroups,
   );
@@ -487,7 +492,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     () => new Map(),
   );
   const [fullscreenAppRowId, setFullscreenAppRowId] = useState<string | null>(null);
-  let paintedExpandedRunIds = expandedRunIds;
+  let paintedRunFolds = runFolds;
   let paintedExpandedWorkGroupIds = expandedWorkGroupIds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
   const identityChanged = listState.identity !== listIdentityKey;
@@ -502,17 +507,17 @@ const ConversationTimeline = memo(function ConversationTimeline({
     // A viewer pinned in another thread must not keep live follow off here,
     // nor when that thread comes back.
     setFullscreenAppRowId(null);
-    paintedExpandedRunIds = disclosures.runs;
+    paintedRunFolds = disclosures.runs;
     paintedExpandedWorkGroupIds = disclosures.workGroups;
     paintedExpandedAttemptIds = disclosures.attempts;
-    setExpandedRunIds(paintedExpandedRunIds);
+    setRunFolds(paintedRunFolds);
     setExpandedWorkGroupIds(paintedExpandedWorkGroupIds);
     setExpandedAttemptIds(paintedExpandedAttemptIds);
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps what is open for the thread's next visit, which may be in another mount
   useLayoutEffect(() => {
     rememberTimelineDisclosures(listIdentityKey, {
-      runs: paintedExpandedRunIds,
+      runs: paintedRunFolds,
       workGroups: paintedExpandedWorkGroupIds,
       attempts: paintedExpandedAttemptIds,
       workGroupState: workGroupViewState,
@@ -520,7 +525,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   }, [
     listIdentityKey,
     paintedExpandedAttemptIds,
-    paintedExpandedRunIds,
+    paintedRunFolds,
     paintedExpandedWorkGroupIds,
     workGroupViewState,
   ]);
@@ -532,15 +537,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const findActive = findExpanded;
 
   const onToggleTurnFold = (runId: RunId) => {
-    setExpandedRunIds((existing) => {
-      const next = new Set(existing);
-      if (next.has(runId)) {
-        next.delete(runId);
-      } else {
-        next.add(runId);
-      }
-      return next;
-    });
+    setRunFolds((folds) => toggleRunFold(folds, runId));
   };
   const onToggleWorkGroup = (groupId: string) => {
     setExpandedWorkGroupIds((existing) => {
@@ -574,11 +571,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
           ? new Set([...existing].filter((id) => !ids.includes(id)))
           : new Set([...existing, ...ids]);
     setExpandedWorkGroupIds((existing) => toggled(existing, [line.id, ...groupIds]));
-    setExpandedRunIds((existing) => toggled(existing, runIds));
+    setRunFolds((folds) =>
+      runIds
+        .filter((runId) => folds.expandedRunIds.has(runId) === line.expanded)
+        .reduce(toggleRunFold, folds),
+    );
     setExpandedAttemptIds((existing) => toggled(existing, attemptIds));
   };
 
-  // An interrupted run opens its fold; a newer run closes the previous run's.
   const [observedLatestRun, setObservedLatestRun] = useState({
     identity: listIdentityKey,
     runId: latestRun?.runId,
@@ -594,24 +594,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
       runId: latestRun?.runId,
       status: latestRun?.status,
     });
-    const previousRunId = observedLatestRun.runId;
-    if (
-      observedLatestRun.identity === listIdentityKey &&
-      latestRun &&
-      previousRunId !== undefined
-    ) {
-      if (latestRun.runId === previousRunId) {
-        if (observedLatestRun.status === "running" && latestRun.status === "interrupted") {
-          setExpandedRunIds((existing) => new Set(existing).add(latestRun.runId));
-        }
-      } else {
-        setExpandedRunIds((existing) => {
-          if (!existing.has(previousRunId)) return existing;
-          const next = new Set(existing);
-          next.delete(previousRunId);
-          return next;
-        });
-      }
+    const { runId, status } = observedLatestRun;
+    if (observedLatestRun.identity === listIdentityKey && latestRun && runId && status) {
+      setRunFolds((folds) => runFoldsAfterLatestRunChange(folds, { runId, status }, latestRun));
     }
   }
 
@@ -643,9 +628,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   if (expandedFindRunId !== activeFindRunId) {
     setExpandedFindRunId(activeFindRunId);
     if (activeFindRunId) {
-      setExpandedRunIds((previous) =>
-        previous.has(activeFindRunId) ? previous : new Set(previous).add(activeFindRunId),
-      );
+      setRunFolds((folds) => expandRunFold(folds, activeFindRunId));
     }
   }
   // A cited response folded inside a turn opens its fold once per activation;
@@ -687,9 +670,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     ).get(citedEntry.id);
     setCitationExpandedFor(citationRequest.key);
     if (citedRunId) {
-      setExpandedRunIds((previous) =>
-        previous.has(citedRunId) ? previous : new Set(previous).add(citedRunId),
-      );
+      setRunFolds((folds) => expandRunFold(folds, citedRunId));
     }
     const citedAttempt = citedEntry.attempt;
     if (citedAttempt?.status === "superseded") {
@@ -698,10 +679,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
       );
     }
   }
-  const visibleExpandedRunIds =
-    !activeFindRunId || paintedExpandedRunIds.has(activeFindRunId)
-      ? paintedExpandedRunIds
-      : new Set(paintedExpandedRunIds).add(activeFindRunId);
+  const { expandedRunIds } = activeFindRunId
+    ? expandRunFold(paintedRunFolds, activeFindRunId)
+    : paintedRunFolds;
 
   const activeFindAttemptId = activeFindMatch
     ? timelineEntries.find((entry) => entry.id === activeFindMatch.entryId)?.attempt?.id
@@ -730,7 +710,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     pendingApprovalRequestIds,
     latestRun,
     runningRunId,
-    expandedRunIds: visibleExpandedRunIds,
+    expandedRunIds,
     subagentRequests,
     expandedAttemptIds: visibleExpandedAttemptIds,
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,

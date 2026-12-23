@@ -63,7 +63,9 @@ import {
 import { useSelectedThreadRequests } from "../../../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { useThreadComposerState } from "../../../../state/use-thread-composer-state";
-import { useSelectedQuietVisibleTurnItems } from "../../../../state/use-thread-detail";
+import { useQuietVisibleTurnItemsValue } from "../../../../state/use-thread-detail";
+import { useThreadSelection } from "../../../../state/use-thread-selection";
+import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/models";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useStartSideChat } from "../../../threads/useStartSideChat";
@@ -73,6 +75,14 @@ import { useHoldWhileRevealing } from "../chat/ChatMotionHeight";
 import { useMatterForkFromRun, watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { useThreadOrchestrate } from "../orchestrate/useComposerOrchestrate";
 import type { ComposerSource } from "./composerSource";
+
+/** Outside the hook, so a tool call that leaves the answer alone renders nothing. */
+const selectHasCompactableMessage = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
+  rows.some(
+    ({ item }) =>
+      item.type === "user_message" &&
+      ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
+  );
 
 /** What only an existing thread's composer has: its run, queue, notices and approvals. */
 export interface ComposerThreadState {
@@ -154,7 +164,11 @@ export function useThreadComposerSource(input: {
     startSideChat,
     workspaceMissing: missingWorkspace !== null,
   });
-  const quietVisibleTurnItems = useSelectedQuietVisibleTurnItems();
+  const { selectedThreadDetailRef } = useThreadSelection();
+  const hasCompactableConversation = useQuietVisibleTurnItemsValue(
+    selectedThreadDetailRef,
+    selectHasCompactableMessage,
+  );
   const requests = useSelectedThreadRequests();
   const reportedModel = useThreadReportedModelSelection(ref);
   const runtime = useRemoteEnvironmentRuntime(input.environmentId);
@@ -244,11 +258,6 @@ export function useThreadComposerSource(input: {
     activeUserInput === null &&
     selectedThread.latestRun != null &&
     serverConfig?.environment.capabilities.freshContext === true;
-  const hasCompactableConversation = quietVisibleTurnItems.some(
-    ({ item }) =>
-      item.type === "user_message" &&
-      ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
-  );
   const provider =
     serverConfig?.providers.find((entry) => entry.instanceId === modelSelection.instanceId) ?? null;
   const modelOptions = buildModelOptions(

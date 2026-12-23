@@ -6,6 +6,7 @@ import {
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import type {
   EnvironmentThreadShell,
+  EnvironmentThreadOutline,
   EnvironmentThreadStructure,
 } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -88,7 +89,7 @@ export function roomDeliveryChat(
 
 type DeliveryChat = NonNullable<ReturnType<typeof roomDeliveryChat>>;
 
-function roomChatMatchesDetail(chat: DeliveryChat, detail: EnvironmentThreadStructure) {
+function roomChatMatchesDetail(chat: DeliveryChat, detail: EnvironmentThreadOutline) {
   const { ref, roomId, botId, source } = chat;
   const { thread } = detail.projection;
   return (
@@ -111,7 +112,7 @@ export function roomHistoryAccess(
   ref: ScopedThreadRef,
   shell: EnvironmentThreadShell | null,
   main: EnvironmentThreadShell | null,
-  detail: EnvironmentThreadStructure | null,
+  detail: EnvironmentThreadOutline | null,
   access: { canRead: boolean; canOperate: boolean },
 ) {
   const binding = matterRoomThreadBinding(ref.threadId);

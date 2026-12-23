@@ -2658,7 +2658,12 @@ const make = Effect.gen(function* () {
             switch (action.operation) {
               case "settle":
                 return threadManagement
-                  .settleThread({ threadId: target.threadId, commandId, byOwnAgent: false })
+                  .closeThread({
+                    action: "settle",
+                    threadId: target.threadId,
+                    commandId,
+                    byOwnAgent: false,
+                  })
                   .pipe(Effect.asVoid);
               case "unsettle":
                 return threadManagement
