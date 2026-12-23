@@ -29,7 +29,55 @@ const parseObject = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
 );
 
-/** Whether text this build can't decode says it was written by a newer one, as after a downgrade. */
+const isRecord = (value: unknown): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export interface StateFileEntries {
+  /** The key holding the file's list, or its object of entries. */
+  readonly key: string;
+  /** Throws on an entry this build can't read. */
+  readonly decode: (entry: unknown) => unknown;
+}
+
+type Unreadable = ReadonlyArray<unknown> | JsonObject | null;
+
+/**
+ * Leaves out the entries this build can't read, so one unknown value doesn't cost the rest.
+ * `unreadable` goes back in the file with `keepUnreadableEntries` on every save.
+ */
+export function readableEntries(
+  json: JsonObject,
+  { key, decode }: StateFileEntries,
+): { readonly json: JsonObject; readonly unreadable: Unreadable } {
+  const readable = (entry: unknown) => Option.isSome(Option.liftThrowable(decode)(entry));
+  const container = json[key];
+  if (Array.isArray(container)) {
+    const unreadable = container.filter((entry) => !readable(entry));
+    if (unreadable.length === 0) return { json, unreadable: null };
+    return { json: { ...json, [key]: container.filter(readable) }, unreadable };
+  }
+  if (!isRecord(container)) return { json, unreadable: null };
+  const entries = Object.entries(container);
+  const unreadable = entries.filter(([, entry]) => !readable(entry));
+  if (unreadable.length === 0) return { json, unreadable: null };
+  return {
+    json: { ...json, [key]: Object.fromEntries(entries.filter(([, entry]) => readable(entry))) },
+    unreadable: Object.fromEntries(unreadable),
+  };
+}
+
+export function keepUnreadableEntries(contents: string, key: string, unreadable: Unreadable) {
+  const json = unreadable === null ? null : Option.getOrNull(parseObject(contents));
+  if (json === null) return contents;
+  const container = json[key];
+  const kept = Array.isArray(unreadable)
+    ? [...(Array.isArray(container) ? container : []), ...unreadable]
+    : // What this build saved under the same key is newer.
+      { ...unreadable, ...(isRecord(container) ? container : {}) };
+  return `${JSON.stringify({ ...json, [key]: kept }, null, 2)}\n`;
+}
+
+/** Whether a newer Matter wrote this text, as after a downgrade. Such a file is never touched. */
 export const isNewerStateFile = (text: string) =>
   Option.exists(
     parseObject(text),
@@ -57,6 +105,8 @@ export const make = Effect.fnUntraced(function* <A>(options: {
   readonly empty: A;
   /** Throws when the object isn't this file's. */
   readonly decode: (json: JsonObject) => A;
+  /** Entries this build can't read are left out of the value and stay in the file. */
+  readonly entries?: StateFileEntries;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -70,29 +120,49 @@ export const make = Effect.fnUntraced(function* <A>(options: {
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
       Effect.mapError(fail("read_failed")),
     );
-    if (text === null) return { value: options.empty, corrupt: false };
-    const decoded = Option.flatMap(parseObject(text), Option.liftThrowable(options.decode));
-    if (decoded._tag === "Some") return { value: decoded.value, corrupt: false };
+    if (text === null) return { value: options.empty, corrupt: false, unreadable: null };
     if (isNewerStateFile(text)) return yield* new StateFileError({ file, reason: "newer_version" });
-    return { value: options.empty, corrupt: true };
+    const parsed = Option.map(parseObject(text), (json) =>
+      options.entries ? readableEntries(json, options.entries) : { json, unreadable: null },
+    );
+    const decoded = Option.flatMap(parsed, ({ json, unreadable }) =>
+      Option.map(Option.liftThrowable(options.decode)(json), (value) => ({ value, unreadable })),
+    );
+    if (Option.isNone(decoded)) return { value: options.empty, corrupt: true, unreadable: null };
+    return { ...decoded.value, corrupt: false };
   });
 
   // The atomic write keeps the mode of the file it replaces, so an open one is narrowed first.
   const prepare = Effect.gen(function* () {
-    const { corrupt } = yield* load;
+    const { corrupt, unreadable } = yield* load;
     yield* fs.chmod(filePath, 0o600).pipe(Effect.ignore);
-    if (!corrupt) return;
+    if (!corrupt) return unreadable;
     const stamp = DateTime.formatIso(yield* DateTime.now).replaceAll(":", "-");
     const aside = `${filePath}.corrupt-${stamp}`;
     yield* fs.rename(filePath, aside).pipe(Effect.mapError(fail("write_failed")));
     yield* Effect.logWarning(`${file} is unreadable; moved it to ${path.basename(aside)}.`);
+    return null;
   });
 
   return {
-    read: load.pipe(Effect.map(({ value }) => value)),
+    read: load.pipe(
+      Effect.tap(({ unreadable }) =>
+        unreadable === null
+          ? Effect.void
+          : Effect.logWarning(
+              `${file} has ${Object.keys(unreadable).length} entries this version can't read; they stay in the file.`,
+            ),
+      ),
+      Effect.map(({ value }) => value),
+    ),
     write: Effect.fn("StateFile.write")(function* (contents: string) {
-      yield* prepare;
-      yield* writeFileStringAtomically({ filePath, contents }).pipe(
+      const unreadable = yield* prepare;
+      yield* writeFileStringAtomically({
+        filePath,
+        contents: options.entries
+          ? keepUnreadableEntries(contents, options.entries.key, unreadable)
+          : contents,
+      }).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
         Effect.provideService(Path.Path, path),
         Effect.mapError(fail("write_failed")),

@@ -6,14 +6,12 @@ import {
   type OrchestrationV2TurnItem,
   type ThreadId,
 } from "@t3tools/contracts";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -24,6 +22,7 @@ import * as ClaudeCloudSessionsApi from "../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as MatterPredictionRunner from "../composerPredictions/MatterPredictionRunner.ts";
+import * as StateFile from "../stateFile.ts";
 import { buildRecapTranscript, recapMessages, recapTask, sanitizeRecap } from "./recapText.ts";
 
 const RECAPS_FILENAME = "matter-thread-recaps.json";
@@ -36,7 +35,8 @@ const StoredRecapsFile = Schema.Struct({
 });
 type StoredRecapsFile = typeof StoredRecapsFile.Type;
 const StoredRecapsJson = fromJsonStringPretty(StoredRecapsFile);
-const decodeStoredRecaps = Schema.decodeUnknownOption(StoredRecapsJson);
+const decodeStoredRecaps = Schema.decodeUnknownSync(StoredRecapsFile);
+const recapEntries = { key: "recaps", decode: Schema.decodeUnknownSync(MatterThreadRecap) };
 const encodeStoredRecaps = Schema.encodeEffect(StoredRecapsJson);
 
 export class MatterThreadRecapError extends Schema.TaggedError<MatterThreadRecapError>()(
@@ -70,7 +70,6 @@ const fail = (reason: MatterThreadRecapErrorCode) => new MatterThreadRecapError(
 
 const make = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
   const runner = yield* MatterPredictionRunner.MatterPredictionRunner;
@@ -78,7 +77,12 @@ const make = Effect.gen(function* () {
   // Cloud chats (`claude-cloud:<session>`) have no projection: their transcript comes from the
   // sessions API, where the server has the Claude Cloud add-on wired in.
   const cloudSessions = yield* Effect.serviceOption(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi);
-  const filePath = path.join(serverConfig.stateDir, RECAPS_FILENAME);
+  const stateFile = yield* StateFile.make<StoredRecapsFile>({
+    filePath: path.join(serverConfig.stateDir, RECAPS_FILENAME),
+    empty: { version: 1, recaps: [] },
+    decode: decodeStoredRecaps,
+    entries: recapEntries,
+  });
   const writeLock = yield* Semaphore.make(1);
   // Read lazily, so a server that never makes a recap never touches the file.
   let stored: Map<ThreadId, MatterThreadRecap> | null = null;
@@ -89,12 +93,14 @@ const make = Effect.gen(function* () {
 
   const load = Effect.gen(function* () {
     if (stored !== null) return stored;
-    const raw = yield* fileSystem.readFileString(filePath).pipe(Effect.option);
-    // A cache: an unreadable file only costs regenerating, so it starts empty.
-    const decoded = Option.isSome(raw)
-      ? Option.getOrUndefined(decodeStoredRecaps(raw.value))
-      : undefined;
-    stored = new Map((decoded?.recaps ?? []).map((recap) => [recap.threadId, recap]));
+    // A recap can be made again, so a file that can't be read only leaves the list empty.
+    const file = yield* stateFile.read.pipe(Effect.option);
+    stored = new Map(
+      Option.match(file, { onNone: () => [], onSome: ({ recaps }) => recaps }).map((recap) => [
+        recap.threadId,
+        recap,
+      ]),
+    );
     return stored;
   });
 
@@ -109,10 +115,7 @@ const make = Effect.gen(function* () {
           recaps.delete(key);
         }
         const encoded = yield* encodeStoredRecaps({ version: 1, recaps: [...recaps.values()] });
-        yield* writeFileStringAtomically({ filePath, contents: `${encoded}\n` }).pipe(
-          Effect.provideService(FileSystem.FileSystem, fileSystem),
-          Effect.provideService(Path.Path, path),
-        );
+        yield* stateFile.write(`${encoded}\n`);
       }),
     );
   });

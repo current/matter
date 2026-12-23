@@ -7,13 +7,11 @@ import {
   type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
 } from "@t3tools/contracts";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
@@ -21,7 +19,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../../config.ts";
-import { isNewerStateFile } from "../stateFile.ts";
+import * as StateFile from "../stateFile.ts";
 import { setMatterTasksInstructions } from "./matterTasksInstructions.ts";
 
 export const TASKS_FILENAME = "mattr-tasks.json";
@@ -33,7 +31,8 @@ const StoredTasksFile = Schema.Struct({
 type StoredTasksFile = typeof StoredTasksFile.Type;
 
 const StoredTasksJson = fromJsonStringPretty(StoredTasksFile);
-const decodeStoredTasks = Schema.decodeUnknownEffect(StoredTasksJson);
+const decodeStoredTasks = Schema.decodeUnknownSync(StoredTasksFile);
+const taskEntries = { key: "tasks", decode: Schema.decodeUnknownSync(MatterTask) };
 const encodeStoredTasks = Schema.encodeEffect(StoredTasksJson);
 
 const EMPTY_FILE: StoredTasksFile = { version: 1, tasks: [] };
@@ -87,59 +86,30 @@ const notFound = (id: string) => new MatterTasksError({ reason: "not_found", det
 
 export const make = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
-  const filePath = path.join(serverConfig.stateDir, TASKS_FILENAME);
+  const stateFile = yield* StateFile.make({
+    filePath: path.join(serverConfig.stateDir, TASKS_FILENAME),
+    empty: EMPTY_FILE,
+    decode: decodeStoredTasks,
+    entries: taskEntries,
+  });
 
   const writeLock = yield* Semaphore.make(1);
   const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
   // Read lazily so a server that never opens Tasks never touches the file.
   const cache = yield* Ref.make<StoredTasksFile | null>(null);
 
-  const preserveCorruptFile = Effect.fn("MatterTasksService.preserveCorruptFile")(function* (
-    cause: unknown,
-  ) {
-    const stamp = (yield* nowIso).replaceAll(":", "-");
-    const backupPath = `${filePath}.corrupt-${stamp}`;
-    yield* fileSystem
-      .rename(filePath, backupPath)
-      .pipe(
-        Effect.mapError(
-          (error) => new MatterTasksError({ reason: "read_failed", detail: error.message }),
-        ),
-      );
-    yield* Effect.logWarning(`${TASKS_FILENAME} is unreadable; moved it to ${backupPath}.`, cause);
-  });
-
   const load = Effect.fn("MatterTasksService.load")(function* () {
     const cached = yield* Ref.get(cache);
     if (cached) return cached;
-    const raw = yield* fileSystem.readFileString(filePath).pipe(
-      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
-      // Any other read error must fail: falling back to empty would let the next write
-      // overwrite tasks we simply couldn't read.
+    const file = yield* stateFile.read.pipe(
       Effect.mapError(
         (error) => new MatterTasksError({ reason: "read_failed", detail: error.message }),
       ),
     );
-    const decoded =
-      raw === null
-        ? EMPTY_FILE
-        : yield* decodeStoredTasks(raw).pipe(
-            Effect.catch((error) =>
-              isNewerStateFile(raw)
-                ? Effect.fail(
-                    new MatterTasksError({
-                      reason: "read_failed",
-                      detail: `${TASKS_FILENAME} was saved by a newer version of Matter.`,
-                    }),
-                  )
-                : preserveCorruptFile(error).pipe(Effect.as(EMPTY_FILE)),
-            ),
-          );
-    yield* Ref.set(cache, decoded);
-    return decoded;
+    yield* Ref.set(cache, file);
+    return file;
   });
 
   const persist = Effect.fn("MatterTasksService.persist")(function* (
@@ -151,13 +121,13 @@ export const make = Effect.gen(function* () {
         (error) => new MatterTasksError({ reason: "write_failed", detail: String(error) }),
       ),
     );
-    yield* writeFileStringAtomically({ filePath, contents: `${encoded}\n` }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, path),
-      Effect.mapError(
-        (error) => new MatterTasksError({ reason: "write_failed", detail: error.message }),
-      ),
-    );
+    yield* stateFile
+      .write(`${encoded}\n`)
+      .pipe(
+        Effect.mapError(
+          (error) => new MatterTasksError({ reason: "write_failed", detail: error.message }),
+        ),
+      );
     yield* Ref.set(cache, next);
     return next.tasks;
   });

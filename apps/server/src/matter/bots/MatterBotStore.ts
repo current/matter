@@ -30,7 +30,7 @@ import { botMemoryBudget } from "./memory/memoryBudget.ts";
 import { newBotsCheckInDaily } from "../defaults/matterInstallDefaults.ts";
 import * as ServerConfig from "../../config.ts";
 import { writeFileDurably } from "../writeFileDurably.ts";
-import { isNewerStateFile } from "../stateFile.ts";
+import { isNewerStateFile, keepUnreadableEntries, readableEntries } from "../stateFile.ts";
 
 export class MatterBotError extends Schema.TaggedError<MatterBotError>()("MatterBotError", {
   reason: Schema.Literals([
@@ -69,6 +69,7 @@ const disk = <A>(operation: () => Promise<A>) =>
   }).pipe(Effect.uninterruptible);
 const registry = Schema.Struct({ version: Schema.Literal(1), bots: Schema.Array(MatterBot) });
 const decodeRegistry = Schema.decodeUnknownSync(registry);
+const registryEntries = { key: "bots", decode: Schema.decodeUnknownSync(MatterBot) };
 const validPath = MATTER_BOT_MEMORY_PATH_PATTERN;
 const validSharedPath = MATTER_BOT_SHARED_MEMORY_PATH_PATTERN;
 const folders = ["topics", "playbooks", "journal"] as const;
@@ -81,6 +82,8 @@ export const make = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   const file = NodePath.join(root, "bots.json");
   let cache: readonly MatterBot[] | undefined;
+  /** Bots this version can't read, saved back untouched. */
+  let unreadable: ReturnType<typeof readableEntries>["unreadable"] = null;
 
   async function directory(dir: string, create = false) {
     if (create)
@@ -171,20 +174,24 @@ export const make = Effect.gen(function* () {
       if (missing(error)) return (cache = []);
       throw error;
     }
+    // Left in place, so going back to the newer Matter finds its bots.
+    if (isNewerStateFile(raw)) throw new MatterBotError({ reason: "storage" });
     try {
-      return (cache = decodeRegistry(JSON.parse(raw)).bots.map((bot) => ({
+      const file = readableEntries(JSON.parse(raw), registryEntries);
+      const bots = decodeRegistry(file.json).bots.map((bot) => ({
         replyMode: "messages" as const,
         ...bot,
-      })));
+      }));
+      unreadable = file.unreadable;
+      return (cache = bots);
     } catch {
-      // Left in place, so going back to the newer Matter finds its bots.
-      if (isNewerStateFile(raw)) throw new MatterBotError({ reason: "storage" });
       await NodeFSP.rename(file, `${file}.corrupt-${NodeCrypto.randomUUID()}`);
       return (cache = []);
     }
   }
   async function save(bots: readonly MatterBot[]) {
-    await writeFileDurably(file, JSON.stringify({ version: 1, bots }, null, 2) + "\n");
+    const contents = JSON.stringify({ version: 1, bots }, null, 2) + "\n";
+    await writeFileDurably(file, keepUnreadableEntries(contents, registryEntries.key, unreadable));
     cache = bots;
   }
   async function find(id: string) {

@@ -14,6 +14,7 @@ import {
 import * as Schema from "effect/Schema";
 import type { Frame, Page } from "playwright-core";
 
+import { isNewerStateFile, readableEntries } from "../../stateFile.ts";
 import { writeFileDurably } from "../../writeFileDurably.ts";
 
 const STEP_FRAME_BYTES = 48 * 1024 * 1024;
@@ -39,6 +40,7 @@ export type StoredStep = typeof StoredStep.Type;
 const decodeIndex = Schema.decodeUnknownSync(
   Schema.Struct({ version: Schema.Literal(1), steps: Schema.Array(StoredStep) }),
 );
+const indexEntries = { key: "steps", decode: Schema.decodeUnknownSync(StoredStep) };
 
 const missing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -96,8 +98,9 @@ export function botStepFrames(
       if (missing(error)) return [];
       throw error;
     }
+    if (isNewerStateFile(raw)) throw new Error("A newer version of Matter saved these steps.");
     try {
-      return [...decodeIndex(JSON.parse(raw)).steps];
+      return [...decodeIndex(readableEntries(JSON.parse(raw), indexEntries).json).steps];
     } catch {
       await NodeFSP.rename(file, `${file}.corrupt-${NodeCrypto.randomUUID()}`);
       return [];

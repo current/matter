@@ -204,6 +204,23 @@ describe("MatterTasksService", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("keeps an entry it can't read in the file and shows the rest", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const task = yield* (yield* MatterTasksService.MatterTasksService).create({ title: "Kept" });
+      const file = yield* tasksFilePath;
+      const later = { ...task, id: "later", status: "blocked" };
+      yield* fileSystem.writeFileString(file, JSON.stringify({ version: 1, tasks: [task, later] }));
+      const service = yield* restarted;
+      assert.deepStrictEqual(yield* service.list, [task]);
+      yield* service.remove(task.id);
+      assert.deepStrictEqual(JSON.parse(yield* fileSystem.readFileString(file)), {
+        version: 1,
+        tasks: [later],
+      });
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("moves a corrupt file aside before starting empty", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -212,6 +229,7 @@ describe("MatterTasksService", () => {
       yield* fileSystem.writeFileString(yield* tasksFilePath, "{not json");
       const service = yield* restarted;
       assert.deepStrictEqual(yield* service.list, []);
+      const task = yield* service.create({ title: "Fresh" });
       const backups = (yield* fileSystem.readDirectory(config.stateDir)).filter((name) =>
         name.startsWith(`${MatterTasksService.TASKS_FILENAME}.corrupt-`),
       );
@@ -221,7 +239,6 @@ describe("MatterTasksService", () => {
         yield* fileSystem.readFileString(path.join(config.stateDir, backups[0]!)),
         "{not json",
       );
-      const task = yield* service.create({ title: "Fresh" });
       assert.deepStrictEqual(yield* (yield* restarted).list, [task]);
     }).pipe(Effect.provide(layer)),
   );
@@ -231,7 +248,8 @@ describe("MatterTasksService", () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig.ServerConfig;
       yield* fileSystem.makeDirectory(config.stateDir, { recursive: true });
-      const newer = '{"version":2,"tasks":{}}';
+      // This version could read it, but its next save would drop what the newer one added.
+      const newer = '{"version":2,"tasks":[]}';
       yield* fileSystem.writeFileString(yield* tasksFilePath, newer);
       const service = yield* restarted;
       const refused = yield* Effect.flip(service.create({ title: "Lost" }));

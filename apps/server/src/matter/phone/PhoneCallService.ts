@@ -20,7 +20,7 @@ import {
   phoneResultUpdateMessageId,
   phoneSetupMissing,
   type AddonRuntimeStatus,
-  type PhoneCall,
+  PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
   type PhoneFunnelStatus,
@@ -138,6 +138,7 @@ export interface PlaceCallInput {
   readonly callerId?: string | undefined;
 }
 
+const callEntries = { key: "calls", decode: Schema.decodeUnknownSync(PhoneCall) };
 interface StoredCall extends PhoneCall {
   readonly callSid?: string | null;
   /** The SID the provider gave the call after Take over's redirect, when it gave a new one. */
@@ -604,6 +605,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (!Array.isArray(calls)) throw new Error("No calls.");
       return calls as StoredCall[];
     },
+    entries: callEntries,
   });
   const loaded = yield* Effect.result(callsFile.read);
   // Calls that couldn't be read stay as they are on disk: nothing is saved over them.
