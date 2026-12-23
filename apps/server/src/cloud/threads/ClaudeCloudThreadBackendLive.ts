@@ -13,6 +13,7 @@ import * as ServerConfig from "../../config.ts";
 import * as ClaudeCloudService from "../ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
 import { setClaudeCloudInstancesEnabled } from "./claudeCloudInstances.ts";
+import * as ClaudeCloudWorkspace from "./ClaudeCloudWorkspace.ts";
 import {
   ClaudeCloudThreadBinding,
   noteClaudeCloudBinding,
@@ -26,6 +27,7 @@ const encodeBinding = Schema.encodeSync(BindingJson);
 const make = Effect.gen(function* () {
   const cloud = yield* ClaudeCloudService.ClaudeCloudService;
   const sessions = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+  const workspace = yield* ClaudeCloudWorkspace.make;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -79,7 +81,9 @@ const make = Effect.gen(function* () {
   yield* Effect.acquireRelease(
     Effect.sync(() =>
       registerClaudeCloudThreadBackend({
-        launch: cloud.launchForThread,
+        prepareWorkspace: workspace.prepare,
+        syncWorkspace: workspace.sync,
+        launch: workspace.launch,
         listEventsAfter: (input) =>
           sessions.listEventsAfter(input).pipe(Effect.map((page) => page.events)),
         sendPrompt: (input) => cloud.sendFollowUp(input).pipe(Effect.asVoid),

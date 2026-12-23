@@ -32,6 +32,7 @@ import { useComposerDraftStore } from "../../../composerDraftStore";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useNowMinute } from "../../../hooks/useNowMinute";
+import { useIsClaudeCloudThread } from "../../../lib/claudeCloudThread.matter";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { selectActiveRightPanel, useRightPanelStore } from "../../../rightPanelStore";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
@@ -486,6 +487,20 @@ function LinkedHostItem({ via, target }: { via: EnvironmentId; target: Environme
     >
       <CloudMachineIcon aria-hidden />
       <span className="msb-t">{label}</span>
+    </Item>
+  );
+}
+
+function CloudHostItem() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  return (
+    <Item
+      label={gt`Running on ${{ label: gt`Claude Cloud` }}`}
+      onClick={() => void navigate({ to: "/settings/addons" })}
+    >
+      <CloudMachineIcon aria-hidden />
+      <span className="msb-t">{gt`Claude Cloud`}</span>
     </Item>
   );
 }
@@ -1279,6 +1294,7 @@ function StatusBarUsagePresence({
 function StatusBarItems() {
   const navigate = useNavigate();
   const { ref, hostEnvironmentId, shown } = useShownThread();
+  const isCloudThread = useIsClaudeCloudThread(ref);
   const branchQuery = useBranchStatus(shown);
   const branchStatus = branchQuery.data;
   const branch = branchStatus?.isRepo
@@ -1333,7 +1349,7 @@ function StatusBarItems() {
     <>
       <Side>
         <StatusBarSlot phase="steady">
-          <HostItem environmentId={hostEnvironmentId} />
+          {isCloudThread ? <CloudHostItem /> : <HostItem environmentId={hostEnvironmentId} />}
         </StatusBarSlot>
         <StatusBarHostPressureSlot environmentId={hostEnvironmentId} />
         <StatusBarBranchSlot ready={branchReady} item={branchItem} />

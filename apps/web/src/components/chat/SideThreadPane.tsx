@@ -412,7 +412,7 @@ export default function SideThreadPane(props: {
           }
           trailing={
             <>
-              <RemoteThreadHostBadge environmentId={threadRef.environmentId} />
+              <RemoteThreadHostBadge threadRef={threadRef} />
               {subagentStatus !== null ? (
                 <span className="flex shrink-0 items-center gap-1 text-2xs tabular-nums text-muted-foreground">
                   <span

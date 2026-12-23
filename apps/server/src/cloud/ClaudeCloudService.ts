@@ -318,6 +318,16 @@ export class ClaudeCloudService extends Context.Service<
     readonly launchForThread: (
       input: ClaudeCloudThreadLaunchInput,
     ) => Effect.Effect<ClaudeCloudThreadLaunch, ClaudeCloudError>;
+    /** Puts a checkout's branch on GitHub as a launch would, and says where the session starts. */
+    readonly prepareThreadBranch: (cwd: string) => Effect.Effect<
+      {
+        readonly branch: string;
+        readonly commit: string;
+        readonly dirty: boolean;
+        readonly leftOut: number;
+      },
+      ClaudeCloudError
+    >;
     /**
      * Checks the user's rules for work agents send here and pushes when asked. Returns the account
      * and runtime mode for the subagent that then runs in the cloud.
@@ -1125,7 +1135,7 @@ export const make = Effect.gen(function* () {
         "Check out a branch first; Claude Cloud starts from a pushed branch.",
       );
     }
-    const { leftOut } = yield* prepareClaudeCloudBranch({
+    const { commit, leftOut } = yield* prepareClaudeCloudBranch({
       branch,
       mayPush,
       git: (args) =>
@@ -1139,7 +1149,14 @@ export const make = Effect.gen(function* () {
           }),
       ),
     );
-    return { branch, dirty, leftOut };
+    return { branch, commit, dirty, leftOut };
+  });
+
+  const prepareThreadBranch = Effect.fn("ClaudeCloudService.prepareThreadBranch")(function* (
+    cwd: string,
+  ) {
+    const settings = yield* requireEnabled;
+    return yield* prepareBranch(cwd, settings.autoPushBeforeLaunch);
   });
 
   const prepareAgentLaunch = Effect.fn("ClaudeCloudService.prepareAgentLaunch")(function* (
@@ -1526,6 +1543,7 @@ export const make = Effect.gen(function* () {
     checkEligibility,
     launchSession,
     launchForThread,
+    prepareThreadBranch,
     prepareAgentLaunch,
     sendFollowUp,
     teleportToWorktree,

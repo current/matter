@@ -1,4 +1,9 @@
-import { claudeCloudAccountInstanceId, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  claudeCloudAccountInstanceId,
+  ProviderInstanceId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -48,7 +53,16 @@ export type ClaudeCloudThreadBinding = typeof ClaudeCloudThreadBinding.Type;
 export type ClaudeCloudEvent = Readonly<Record<string, unknown>>;
 
 export interface ClaudeCloudThreadBackend {
+  /** Gives the thread a worktree of its own that follows the session's branch. */
+  readonly prepareWorkspace: (threadId: ThreadId, runId: RunId) => Effect.Effect<void>;
+  /** Brings that worktree to what the session has pushed. */
+  readonly syncWorkspace: (input: {
+    readonly threadId: ThreadId;
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => Effect.Effect<void>;
   readonly launch: (input: {
+    readonly threadId: ThreadId;
     readonly instanceId: ProviderInstanceId;
     readonly cwd: string;
     readonly title?: string | undefined;
@@ -117,6 +131,13 @@ export const claudeCloudDelegationRefusal = (
     ? Effect.succeed(null)
     : registered.delegationRefusal(account);
 };
+
+/** Runs before a turn reads its thread, so the turn starts in the session's own worktree. */
+export const prepareClaudeCloudWorkspace = (
+  threadId: ThreadId,
+  runId: RunId,
+): Effect.Effect<void> =>
+  Effect.suspend(() => registered?.prepareWorkspace(threadId, runId) ?? Effect.void);
 
 /** Providers can open before the add-on's layer has started, so this waits a moment for it. */
 export const claudeCloudThreadBackend = Effect.gen(function* () {

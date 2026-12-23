@@ -353,6 +353,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         const kept = new Set(marks.map((mark) => mark.id));
         for (const id of seen) if (!kept.has(id)) seen.delete(id);
       }
+      // The turn's diff is taken as it ends, so what the session pushed is here first.
+      const end = deliver.findIndex((message) => message.type === "result");
+      if (end !== -1) {
+        yield* Queue.offerAll(messages, deliver.splice(0, end));
+        yield* backend.syncWorkspace({ threadId: input.threadId, sessionId, instanceId });
+      }
       yield* Queue.offerAll(messages, deliver);
       yield* followRequests(fresh);
       yield* save;
@@ -461,6 +467,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       yield* save;
       const launched = yield* backend
         .launch({
+          threadId: input.threadId,
           instanceId,
           cwd,
           title: str(input.options.title),

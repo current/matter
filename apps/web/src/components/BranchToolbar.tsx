@@ -103,6 +103,7 @@ import {
   useMatterCloudWorkspace,
 } from "./chat/matterCloudWorkspace.matter";
 import { useComposerMenuProps } from "./chat/composerEventScope";
+import { useIsClaudeCloudThread } from "~/lib/claudeCloudThread.matter";
 import { cn } from "~/lib/utils";
 
 import { observeResize } from "~/lib/observeResize";
@@ -792,7 +793,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
   composerTarget,
-  availableEnvironments,
+  availableEnvironments: listedEnvironments,
   onEnvironmentChange,
   trailing,
 }: BranchToolbarProps) {
@@ -847,7 +848,16 @@ export const BranchToolbar = memo(function BranchToolbar({
     ],
   );
 
-  const cloneTargets = useAddProjectTargets(activeProject, availableEnvironments);
+  const gt = useGT();
+  const isCloudThread = useIsClaudeCloudThread(isServerThread ? threadRef : null);
+  const availableEnvironments = isCloudThread
+    ? listedEnvironments?.map((env) =>
+        env.environmentId === environmentId
+          ? { ...env, label: gt`Claude Cloud`, machine: "cloud" as const }
+          : env,
+      )
+    : listedEnvironments;
+  const cloneTargets = useAddProjectTargets(activeProject, listedEnvironments);
   const addTargets = machineLocked ? [] : cloneTargets;
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
@@ -859,10 +869,12 @@ export const BranchToolbar = memo(function BranchToolbar({
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
   // Started threads get no handler but still show which machine they run on,
   // matching the strip visibility ChatView computes from the same inputs.
-  const showEnvironmentIndicator = shouldShowEnvironmentIndicator({
-    activeEnvironment: activeEnvironmentOption,
-    canPickEnvironment: hasMultipleEnvironments,
-  });
+  const showEnvironmentIndicator =
+    isCloudThread ||
+    shouldShowEnvironmentIndicator({
+      activeEnvironment: activeEnvironmentOption,
+      canPickEnvironment: hasMultipleEnvironments,
+    });
   const [attachStrip, labelsOverflow] = useLabelsOverflow();
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 

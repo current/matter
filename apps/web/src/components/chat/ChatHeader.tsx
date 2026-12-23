@@ -452,10 +452,7 @@ export const ChatHeader = memo(function ChatHeader({
             </SharedTooltipTrigger>
           )}
           {renamingTitle === null ? (
-            <RemoteThreadHostBadge
-              environmentId={activeThreadEnvironmentId}
-              origin={activeThreadLinkOrigin}
-            />
+            <RemoteThreadHostBadge threadRef={activeThreadRef} origin={activeThreadLinkOrigin} />
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>

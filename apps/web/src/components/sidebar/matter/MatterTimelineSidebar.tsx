@@ -2,6 +2,7 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
   type ServerProvider,
@@ -680,7 +681,7 @@ function TimelineRow({
         </span>
         <MatterRowTitle model={model} item={item} className="mts-t" />
         {!cloud && !launching ? <SidebarThreadHostPressureIcon {...item.ref} /> : null}
-        {cloud ? (
+        {cloud || item.driver === CLAUDE_CLOUD_DRIVER_KIND ? (
           <CloudMachineIcon className="mts-goal" role="img" aria-label={gt`Claude Cloud`} />
         ) : null}
         {item.interactionMode === "goal" ? (
@@ -812,9 +813,12 @@ function TimelineSubagent({
           : gt`Done`;
   const remote = item.ref.environmentId !== parentEnvironmentId;
   const host = useEnvironment(remote ? item.ref.environmentId : null);
-  const runningOn = remote
-    ? gt`Running on ${{ label: host?.label ?? item.ref.environmentId }}`
-    : null;
+  const inCloud = item.driver === CLAUDE_CLOUD_DRIVER_KIND;
+  const runningOn = inCloud
+    ? gt`Running on ${{ label: gt`Claude Cloud` }}`
+    : remote
+      ? gt`Running on ${{ label: host?.label ?? item.ref.environmentId }}`
+      : null;
   const shortTitle = shortenSubagentTitle(item.title);
   return (
     <li
@@ -844,7 +848,7 @@ function TimelineSubagent({
     >
       <SharedTooltipTrigger
         label={runningOn ? `${item.title} · ${runningOn}` : item.title}
-        disabled={!remote && shortTitle === item.title}
+        disabled={runningOn === null && shortTitle === item.title}
         side="right"
         render={
           <button
@@ -865,10 +869,10 @@ function TimelineSubagent({
           .join(", ")}
       </span>
       <SubagentConnectorGlyph className="mts-conn" />
-      {remote && (
+      {runningOn !== null && (
         <EnvironmentMachineIcon
           aria-hidden
-          kind={resolveEnvironmentMachineKind(host?.serverConfig ?? null)}
+          kind={inCloud ? "cloud" : resolveEnvironmentMachineKind(host?.serverConfig ?? null)}
           className={`pointer-events-none size-3 shrink-0 ${active ? "text-(--mts-secondary)" : "text-(--mts-muted)"}`}
         />
       )}

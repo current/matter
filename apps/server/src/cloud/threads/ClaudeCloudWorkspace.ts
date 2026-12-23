@@ -1,0 +1,267 @@
+import {
+  claudeCloudAccountInstanceId,
+  CommandId,
+  type ProviderInstanceId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+
+import * as ServerConfig from "../../config.ts";
+import * as GitWorkflowService from "../../git/GitWorkflowService.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as VcsStatusBroadcaster from "../../vcs/VcsStatusBroadcaster.ts";
+import { withGitCheckoutLease } from "../../workspace/workspaceLease.ts";
+import * as ClaudeCloudRunner from "../ClaudeCloudRunner.ts";
+import * as ClaudeCloudService from "../ClaudeCloudService.ts";
+import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
+import {
+  adoptClaudeCloudBranch,
+  CLAUDE_CLOUD_GIT_ENV,
+  isPristine,
+  syncClaudeCloudMirror,
+} from "./claudeCloudMirror.ts";
+
+const GIT_TIMEOUT_MS = 30_000;
+const SYNC_TIMEOUT = "20 seconds";
+
+const Workspace = Schema.Struct({
+  version: Schema.Literal(1),
+  threadId: Schema.String,
+  /** The checkout the session is launched from. */
+  source: Schema.String,
+  /** The thread's own worktree, which follows the session's branch. */
+  path: Schema.String,
+  placeholder: Schema.NullOr(Schema.String),
+  synced: Schema.String,
+  /** Whether a session was started from it; the next one starts from the worktree itself. */
+  launched: Schema.Boolean,
+});
+type Workspace = typeof Workspace.Type;
+
+const WorkspaceJson = Schema.fromJsonString(Workspace);
+const decode = Schema.decodeUnknownOption(WorkspaceJson);
+const encode = Schema.encodeSync(WorkspaceJson);
+
+/** The worktree each Claude Cloud thread keeps on this machine. */
+export const make = Effect.gen(function* () {
+  const cloud = yield* ClaudeCloudService.ClaudeCloudService;
+  const sessions = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+  const runner = yield* ClaudeCloudRunner.ClaudeCloudRunner;
+  const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  const events = yield* EventSink.EventSinkV2;
+  const ids = yield* IdAllocator.IdAllocatorV2;
+  const vcsStatus = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+
+  const directory = path.join(stateDir, "claude-cloud-threads", "workspaces");
+  const fileFor = (threadId: ThreadId) =>
+    path.join(directory, `${threadId.replace(/[^\w-]/g, "_")}.json`);
+  const exists = (folder: string) =>
+    fileSystem.exists(folder).pipe(Effect.orElseSucceed(() => false));
+
+  const read = (threadId: ThreadId) =>
+    fileSystem.readFileString(fileFor(threadId)).pipe(
+      Effect.map((raw) => Option.getOrNull(decode(raw))),
+      Effect.orElseSucceed(() => null),
+    );
+  const save = (threadId: ThreadId, workspace: Workspace) =>
+    writeFileStringAtomically({ filePath: fileFor(threadId), contents: encode(workspace) }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+
+  const gitIn = (cwd: string) => (args: ReadonlyArray<string>) =>
+    runner.exec({
+      command: "git",
+      args,
+      cwd,
+      env: { ...process.env, ...CLAUDE_CLOUD_GIT_ENV },
+      timeoutMs: GIT_TIMEOUT_MS,
+    });
+  const mirrorOf = ({ path: cwd, placeholder, synced }: Workspace) => ({
+    git: gitIn(cwd),
+    placeholder,
+    synced,
+  });
+
+  const sessionBranch = (input: {
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch));
+
+  /** Points the thread and the run's checkpoints, both set when the message was sent, at `cwd`. */
+  const moveThread = Effect.fnUntraced(function* (
+    records: Effect.Success<ReturnType<typeof readRun>>,
+    cwd: string,
+  ) {
+    const { thread, runs, nodes, checkpointScopes } = records;
+    const run = runs[0]!;
+    if (thread.worktreePath !== cwd) {
+      yield* threads.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make(yield* randomUuidV4),
+        threadId: thread.id,
+        worktreePath: cwd,
+        branch: yield* gitWorkflow.currentBranch(cwd),
+        expectedWorktreePath: thread.worktreePath,
+      });
+    }
+    const scopeId = nodes.find((node) => node.id === run.rootNodeId)?.checkpointScopeId;
+    const scope = checkpointScopes.find((candidate) => candidate.id === scopeId);
+    if (scope === undefined || scope.cwd === cwd) return;
+    yield* events.write({
+      events: [
+        {
+          id: yield* ids.allocate.event({ threadId: thread.id }),
+          type: "checkpoint-scope.created",
+          threadId: thread.id,
+          runId: run.id,
+          nodeId: scope.nodeId,
+          providerInstanceId: run.providerInstanceId,
+          occurredAt: yield* DateTime.now,
+          payload: { ...scope, cwd },
+        },
+      ],
+    });
+  });
+
+  const readRun = (threadId: ThreadId, runId: RunId) =>
+    projections.getThreadRecords(threadId, ["runs", "nodes", "checkpointScopes"], {
+      runIds: [runId],
+    });
+
+  const prepareNow = Effect.fn("ClaudeCloudWorkspace.prepare")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const records = yield* readRun(threadId, runId);
+    const { thread } = records;
+    const known = yield* read(threadId);
+    if (known !== null && (known.launched || thread.worktreePath === known.path)) {
+      if (yield* exists(known.path)) return yield* moveThread(records, known.path);
+    }
+
+    const project = Option.getOrUndefined(yield* projects.get(thread.projectId));
+    const source =
+      thread.worktreePath !== null && (yield* exists(thread.worktreePath))
+        ? thread.worktreePath
+        : project?.workspaceRoot;
+    if (source === undefined) return;
+    const { commit } = yield* cloud.prepareThreadBranch(source);
+    const sharing = yield* projections.getThreadWorktreePaths({ includeArchived: true });
+    const own =
+      source === thread.worktreePath &&
+      sharing.every((other) => other.threadId === threadId || other.worktreePath !== source) &&
+      (yield* isPristine(gitIn(source), commit));
+    const placeholder = own ? null : `claude-cloud/${(yield* randomUuidV4).slice(0, 8)}`;
+    const cwd =
+      placeholder === null
+        ? source
+        : (yield* gitWorkflow.createWorktree({
+            cwd: project?.workspaceRoot ?? source,
+            refName: commit,
+            newRefName: placeholder,
+            path: null,
+          })).worktree.path;
+    yield* save(threadId, {
+      version: 1,
+      threadId,
+      source,
+      path: cwd,
+      placeholder,
+      synced: commit,
+      launched: false,
+    });
+    yield* moveThread(records, cwd);
+  });
+
+  /** The launch reports what is wrong with the checkout itself, so a failure here only logs. */
+  const prepare = (threadId: ThreadId, runId: RunId) =>
+    projections.getThreadRecords(threadId, ["runs"], { runIds: [runId] }).pipe(
+      Effect.flatMap(({ runs }) =>
+        runs[0] !== undefined &&
+        claudeCloudAccountInstanceId(runs[0].providerInstanceId) !== undefined
+          ? prepareNow(threadId, runId)
+          : Effect.void,
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("claude-cloud.workspace-not-prepared", { threadId, cause }),
+      ),
+    );
+
+  const follow = Effect.fn("ClaudeCloudWorkspace.follow")(function* (
+    input: {
+      readonly threadId: ThreadId;
+      readonly sessionId: string;
+      readonly instanceId: ProviderInstanceId;
+    },
+    how: "adopt" | "sync",
+  ) {
+    const workspace = yield* read(input.threadId);
+    if (workspace === null || !(yield* exists(workspace.path))) return;
+    const branch = yield* sessionBranch(input);
+    if (branch === null) return;
+    const mirror = mirrorOf(workspace);
+    const synced = yield* withGitCheckoutLease(
+      workspace.path,
+      how === "adopt"
+        ? adoptClaudeCloudBranch(mirror, branch).pipe(Effect.as(null))
+        : syncClaudeCloudMirror(mirror, branch),
+    );
+    if (synced !== null) yield* save(input.threadId, { ...workspace, synced });
+    yield* vcsStatus.refreshLocalStatus(workspace.path);
+  });
+
+  const quietly = <E>(threadId: ThreadId, effect: Effect.Effect<void, E>) =>
+    effect.pipe(
+      Effect.timeout(SYNC_TIMEOUT),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("claude-cloud.workspace-not-synced", { threadId, cause }),
+      ),
+    );
+
+  const launch = Effect.fn("ClaudeCloudWorkspace.launch")(function* (
+    input: ClaudeCloudService.ClaudeCloudThreadLaunchInput & { readonly threadId: ThreadId },
+  ) {
+    const { threadId, instanceId } = input;
+    const workspace = yield* read(threadId);
+    const cwd =
+      workspace === null || input.cwd !== workspace.path
+        ? input.cwd
+        : workspace.launched
+          ? workspace.path
+          : workspace.source;
+    const launched = yield* cloud.launchForThread({ ...input, cwd });
+    if (workspace !== null) {
+      yield* save(threadId, { ...workspace, launched: true }).pipe(Effect.ignore);
+      yield* quietly(
+        threadId,
+        follow({ threadId, instanceId, sessionId: launched.sessionId }, "adopt"),
+      );
+    }
+    return launched;
+  });
+
+  return {
+    prepare,
+    launch,
+    sync: (input: Parameters<typeof follow>[0]) => quietly(input.threadId, follow(input, "sync")),
+  };
+});

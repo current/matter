@@ -7,6 +7,8 @@ export interface GitResult {
 }
 
 export interface ClaudeCloudLaunchBranch {
+  /** Where the cloud session starts: the commit GitHub has the branch at. */
+  readonly commit: string;
   /** Commits of this checkout the cloud session starts without. */
   readonly leftOut: number;
   readonly pushed: boolean;
@@ -51,9 +53,13 @@ export const prepareClaudeCloudBranch = Effect.fn("ClaudeCloud.prepareBranch")(f
   // A commit this checkout has never fetched can't be compared; GitHub's copy is newer then.
   const known =
     remote === null ? null : yield* out(["rev-parse", "--verify", "-q", `${remote}^{commit}`]);
-  if (remote !== null && known === null) return { leftOut: 0, pushed: false };
+  if (remote !== null && known === null) {
+    yield* git(["fetch", "--quiet", "origin", ref]);
+    return { commit: remote, leftOut: 0, pushed: false };
+  }
   const published = ["--not", "--remotes=origin", ...(known === null ? [] : [known])];
 
+  const head = (yield* out(["rev-parse", "HEAD"])) ?? "HEAD";
   const push = (commit: string) =>
     git(["push", "origin", `${commit}:${ref}`]).pipe(
       Effect.flatMap((result) =>
@@ -68,16 +74,16 @@ export const prepareClaudeCloudBranch = Effect.fn("ClaudeCloud.prepareBranch")(f
 
   if (known !== null) {
     const ahead = yield* count([`${known}..HEAD`]);
-    if (ahead === 0) return { leftOut: 0, pushed: false };
-    if (!mayPush) return { leftOut: ahead, pushed: false };
-    yield* push("HEAD");
-    return { leftOut: 0, pushed: true };
+    if (ahead === 0) return { commit: known, leftOut: 0, pushed: false };
+    if (!mayPush) return { commit: known, leftOut: ahead, pushed: false };
+    yield* push(head);
+    return { commit: head, leftOut: 0, pushed: true };
   }
 
   const own = yield* out(["rev-list", "--first-parent", "HEAD", ...published]);
   if (own === null || mayPush) {
-    yield* push("HEAD");
-    return { leftOut: 0, pushed: true };
+    yield* push(head);
+    return { commit: head, leftOut: 0, pushed: true };
   }
   const base = yield* out(["rev-parse", "--verify", "-q", `${own.split("\n").at(-1)}^`]);
   if (base === null) {
@@ -87,7 +93,7 @@ export const prepareClaudeCloudBranch = Effect.fn("ClaudeCloud.prepareBranch")(f
     });
   }
   yield* push(base);
-  return { leftOut: yield* count(["HEAD", ...published]), pushed: true };
+  return { commit: base, leftOut: yield* count(["HEAD", ...published]), pushed: true };
 });
 
 /** What the cloud session starts without, in one line, or null when it has everything. */

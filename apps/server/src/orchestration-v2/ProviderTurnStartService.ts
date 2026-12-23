@@ -113,6 +113,7 @@ import {
 } from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import { claudeCloudTurnContext } from "../cloud/claudeCloudTurnContext.ts";
+import { prepareClaudeCloudWorkspace } from "../cloud/threads/claudeCloudThreadBackend.ts";
 import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -4129,6 +4130,7 @@ export const layer: Layer.Layer<
         return yield* Effect.gen(function* () {
           // Storage cleanup removes worktrees under the same lease. Only startup
           // holds it; the provider turn runs after it is released.
+          yield* prepareClaudeCloudWorkspace(input.threadId, input.runId);
           let { thread } = yield* projectionStore.getThreadRecords(input.threadId, []);
           let admission;
           if (input.launchSlot && isDelegatedAppThread(thread)) {

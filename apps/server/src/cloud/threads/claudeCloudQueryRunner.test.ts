@@ -42,6 +42,8 @@ const makeCloud = () => {
     }
   };
   const backend: ClaudeCloudThreadBackend = {
+    prepareWorkspace: () => Effect.void,
+    syncWorkspace: () => Effect.void,
     launch: ({ prompt }) =>
       Effect.suspend(() => {
         if (launchFailure !== null) {

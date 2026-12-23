@@ -36,7 +36,12 @@ const repository = Effect.acquireRelease(
               const { status, stdout, stderr } = run(args);
               return { exitCode: status, stdout, stderr };
             }),
-        }),
+        }).pipe(
+          Effect.map(({ commit, ...result }) => ({
+            ...result,
+            from: run(["log", "-1", "--format=%s", commit]).stdout.trim(),
+          })),
+        ),
     };
   }),
   ({ root }) => Effect.sync(() => NodeFS.rmSync(root, { recursive: true, force: true })),
@@ -51,17 +56,33 @@ it.effect("a new worktree branch launches, and its own commits stay here unless 
     git.run(["push", "-q", "origin", "main"]);
 
     git.run(["checkout", "-q", "-b", "feature"]);
-    assert.deepStrictEqual(yield* git.prepare("feature", false), { leftOut: 0, pushed: true });
+    assert.deepStrictEqual(yield* git.prepare("feature", false), {
+      from: "base",
+      leftOut: 0,
+      pushed: true,
+    });
     assert.strictEqual(git.remoteSubject("feature"), "base");
 
     git.commit("mine");
-    assert.deepStrictEqual(yield* git.prepare("feature", false), { leftOut: 1, pushed: false });
+    assert.deepStrictEqual(yield* git.prepare("feature", false), {
+      from: "base",
+      leftOut: 1,
+      pushed: false,
+    });
     assert.strictEqual(git.remoteSubject("feature"), "base");
 
     git.run(["checkout", "-q", "-b", "second"]);
-    assert.deepStrictEqual(yield* git.prepare("second", false), { leftOut: 1, pushed: true });
+    assert.deepStrictEqual(yield* git.prepare("second", false), {
+      from: "base",
+      leftOut: 1,
+      pushed: true,
+    });
     assert.strictEqual(git.remoteSubject("second"), "base");
-    assert.deepStrictEqual(yield* git.prepare("second", true), { leftOut: 0, pushed: true });
+    assert.deepStrictEqual(yield* git.prepare("second", true), {
+      from: "mine",
+      leftOut: 0,
+      pushed: true,
+    });
     assert.strictEqual(git.remoteSubject("second"), "mine");
   }).pipe(Effect.scoped),
 );
