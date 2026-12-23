@@ -30648,5 +30648,6 @@
   "d8575865b8df11ea": "Konfigurera",
   "13f12e324c9924b2": "API-nyckel för OpenRouter",
   "306821feca68a826": "Kör modellen som svarar dig i röstläget. Diktering och uppläsning på den här datorn använder samma nyckel.",
-  "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter"
+  "fd64372b861751da": "Klistra in API-nyckeln för OpenRouter",
+  "f9308caf4cafaded": "Matter Island visar dem vid notchen i stället för som banner. Dock-märket räknar dem fortfarande."
 }

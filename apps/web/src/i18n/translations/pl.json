@@ -32625,5 +32625,6 @@
   "d8575865b8df11ea": "Skonfiguruj",
   "13f12e324c9924b2": "Klucz API OpenRouter",
   "306821feca68a826": "Uruchamia model, który odpowiada Ci w trybie głosowym. Dyktowanie i czytanie na głos na tym komputerze korzystają z tego samego klucza.",
-  "fd64372b861751da": "Wklej klucz API OpenRouter"
+  "fd64372b861751da": "Wklej klucz API OpenRouter",
+  "f9308caf4cafaded": "Matter Island pokazuje je przy notchu zamiast banera. Plakietka w Docku nadal je zlicza."
 }

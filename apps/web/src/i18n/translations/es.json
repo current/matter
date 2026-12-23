@@ -30906,5 +30906,6 @@
   "d8575865b8df11ea": "Configurar",
   "13f12e324c9924b2": "Clave de API de OpenRouter",
   "306821feca68a826": "Ejecuta el modelo que te responde en el modo de voz. El dictado y la lectura en voz alta de esta máquina comparten la clave.",
-  "fd64372b861751da": "Pegar clave de API de OpenRouter"
+  "fd64372b861751da": "Pegar clave de API de OpenRouter",
+  "f9308caf4cafaded": "Matter Island las muestra en la muesca en lugar de un aviso. El globo del Dock sigue contándolas."
 }

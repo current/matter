@@ -28851,5 +28851,6 @@
   "d8575865b8df11ea": "设置",
   "13f12e324c9924b2": "OpenRouter API 密钥",
   "306821feca68a826": "运行在语音模式中回答你的模型。这台机器上的听写和朗读共用此密钥。",
-  "fd64372b861751da": "粘贴 OpenRouter API 密钥"
+  "fd64372b861751da": "粘贴 OpenRouter API 密钥",
+  "f9308caf4cafaded": "Matter Island 会在刘海处显示这些通知，而不是横幅。程序坞角标仍会计数。"
 }

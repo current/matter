@@ -30874,5 +30874,6 @@
   "d8575865b8df11ea": "Configurar",
   "13f12e324c9924b2": "Chave de API da OpenRouter",
   "306821feca68a826": "Executa o modelo que responde a você no modo de voz. O ditado e a leitura em voz alta nesta máquina usam a mesma chave.",
-  "fd64372b861751da": "Colar a chave de API da OpenRouter"
+  "fd64372b861751da": "Colar a chave de API da OpenRouter",
+  "f9308caf4cafaded": "O Matter Island mostra essas notificações no notch em vez de um banner. O selo no Dock continua contando."
 }

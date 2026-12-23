@@ -30418,5 +30418,6 @@
   "d8575865b8df11ea": "Set up",
   "13f12e324c9924b2": "OpenRouter API key",
   "306821feca68a826": "Runs the model that answers you in Voice Mode. Dictation and read aloud on this machine share the key.",
-  "fd64372b861751da": "Paste OpenRouter API key"
+  "fd64372b861751da": "Paste OpenRouter API key",
+  "f9308caf4cafaded": "Matter Island shows these at the notch instead of a banner. The Dock badge still counts them."
 }

@@ -30957,5 +30957,6 @@
   "d8575865b8df11ea": "Einrichten",
   "13f12e324c9924b2": "OpenRouter-API-Schlüssel",
   "306821feca68a826": "Betreibt das Modell, das dir im Sprachmodus antwortet. Diktat und Vorlesen auf diesem Gerät nutzen denselben Schlüssel.",
-  "fd64372b861751da": "OpenRouter-API-Schlüssel einfügen"
+  "fd64372b861751da": "OpenRouter-API-Schlüssel einfügen",
+  "f9308caf4cafaded": "Matter Island zeigt sie an der Notch statt als Banner. Das Dock-Badge zählt sie weiterhin."
 }
