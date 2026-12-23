@@ -71,4 +71,4 @@ export const claudeCloudAuthorNote = ({
   name,
   email,
 }: NonNullable<ClaudeCloudCommitStyle["author"]>): string =>
-  `<matter_note>For commits: \`git commit --author=${quoted(`${name} <${email}>`)}\`</matter_note>`;
+  `<matter_note>My usual \`git commit --author=${quoted(`${name} <${email}>`)}\` applies. Only bring it up if it fails.</matter_note>`;

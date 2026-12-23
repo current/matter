@@ -151,7 +151,8 @@ export function isAutoAllowable(request: JsonRecord, ownBranch: string | null = 
   return false;
 }
 
-const READ_OR_COMMIT = /^git (?:add|commit)\b/;
+const READ_OR_COMMIT =
+  /^git (?:(?:add|commit|check-ignore|rev-list)\b|fetch(?: origin(?: [\w./-]+)?)?$|remote -v$|branch (?:--show-current|-a|-r|-v+)$)/;
 const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose)$/;
 
 /**
@@ -163,7 +164,7 @@ export function isOwnCommitCommand(command: string, ownBranch: string | null): b
     // How Claude quotes a commit message; a quoted delimiter expands nothing inside.
     .replace(/"\$\(cat <<'(\w+)'\n(?:(?!\n\1\n)[\s\S])*\n\1\n\s*\)"/g, "''")
     .replace(/'[^']*'|"[^"$`\\]*"/g, "''")
-    .replace(/\s2>&1/g, "");
+    .replace(/\s2>&1|\s[12]?>\s?\/dev\/null/g, "");
   if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(bare)) return false;
   return bare
     .split(/&&|\|\||[;|\n]/)

@@ -1351,7 +1351,8 @@ function StatusBarItems() {
         <StatusBarSlot phase="steady">
           {isCloudThread ? <CloudHostItem /> : <HostItem environmentId={hostEnvironmentId} />}
         </StatusBarSlot>
-        <StatusBarHostPressureSlot environmentId={hostEnvironmentId} />
+        {/* No machine here does a cloud thread's work. */}
+        {isCloudThread ? null : <StatusBarHostPressureSlot environmentId={hostEnvironmentId} />}
         <StatusBarBranchSlot ready={branchReady} item={branchItem} />
         <StatusBarPhoneSlot ready={phoneReady} item={phoneItem} />
       </Side>

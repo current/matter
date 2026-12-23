@@ -161,6 +161,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
 ) {
   const random = yield* SecureRandom.SecureRandom;
   const uuid = random.uuidV4().pipe(Effect.orDie);
+  const runnerScope = yield* Effect.scope;
 
   const open = Effect.fn("ClaudeCloudQueryRunner.open")(function* (
     input: ClaudeAgentSdkQueryOpenInput,
@@ -842,6 +843,15 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       );
     });
 
+    /** Lets what waited for the session to start go on. */
+    const settleLaunch = Effect.suspend(() => {
+      const starting = launches.get(nativeThreadId);
+      launches.delete(nativeThreadId);
+      return starting === undefined
+        ? Effect.void
+        : Deferred.succeed(starting, undefined).pipe(Effect.asVoid);
+    });
+
     const launch = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
       const cwd = input.options.cwd;
       if (cwd === undefined) {
@@ -858,8 +868,6 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       yield* save;
       const whole = together(text, files, told ? claudeCloudAuthorNote(author) : null);
       const fits = Buffer.byteLength(whole, "utf8") <= MAX_LAUNCH_TEXT_BYTES;
-      const done = yield* Deferred.make<void>();
-      launches.set(nativeThreadId, done);
       // A Stop doesn't undo a launch, so the session it starts is always known, and stopped.
       const launched = yield* Effect.uninterruptible(
         backend
@@ -882,12 +890,6 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
               }),
             ),
             Effect.result,
-            Effect.ensuring(
-              Effect.suspend(() => {
-                launches.delete(nativeThreadId);
-                return Deferred.succeed(done, undefined);
-              }),
-            ),
           ),
       );
       if (launched._tag === "Failure") {
@@ -1122,8 +1124,26 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           Effect.gen(function* () {
             const offered = str(message.uuid) ?? (yield* uuid);
             stopRequested = false;
+            // A message that comes in while the session starts goes to that session.
+            const starting = launches.get(nativeThreadId);
+            if (starting !== undefined) yield* Deferred.await(starting);
             if (binding.sessionId === null) {
-              yield* launch(message, offered);
+              // The turn is on once the launch is: a Stop doesn't wait for the CLI.
+              launches.set(nativeThreadId, yield* Deferred.make<void>());
+              yield* launch(message, offered).pipe(
+                Effect.catch((error) => Queue.fail(messages, error).pipe(Effect.asVoid)),
+                Effect.andThen(
+                  Effect.suspend(() =>
+                    binding.sessionId === null || stopRequested || closed
+                      ? Effect.void
+                      : wake(true).pipe(Effect.andThen(save)),
+                  ),
+                ),
+                Effect.ensuring(Effect.suspend(() => settleLaunch)),
+                Effect.forkIn(runnerScope, { startImmediately: true }),
+              );
+              adoptable = false;
+              return onQueued?.();
             } else if (adoptable && splitPrompt(message).text.includes(CONTINUE_PROMPT)) {
               // The session never stopped, so the thread goes back to reading the same turn.
               turns.adopt(offered);

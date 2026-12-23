@@ -25,7 +25,7 @@ import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-check
 import { type ChatMessage } from "../../types";
 import { newThreadId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { threadEnvironment } from "../../state/threads";
 import { waitForThreadShell } from "../../state/entities";
 import { openRevertConfirm } from "./ChatOverlayHosts";
@@ -36,6 +36,8 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { rewindToMessage } from "./chatViewSend";
 import { makeThreadErrorSetter } from "../ChatView.logic";
+import { createNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { openChatLike } from "./editInNewChat.matter";
 interface TimelineRewindInput {
   readonly environmentId: EnvironmentId;
   readonly routeThreadRef: ScopedThreadRef;
@@ -98,6 +100,26 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     reportFailure: false,
   });
 
+  const restoreForEditing = (
+    threadId: ThreadId,
+    message: ChatMessage,
+    draftTarget: ScopedThreadRef | DraftId,
+  ) =>
+    rewindToMessage({
+      message,
+      environmentId,
+      routeThreadRef,
+      threadId,
+      turnCount: 0,
+      restoreFiles: false,
+      checkpoint: undefined,
+      draftTarget,
+      composerHasPendingAttachments: false,
+      createAssetUrl: createAttachmentAssetUrl,
+      forked: true,
+      revertThreadCheckpoint,
+    });
+
   const onForkFromRun = async (
     input: {
       readonly sourceThreadId: ThreadId;
@@ -142,20 +164,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       return;
     }
     if (edited) {
-      const restored = await rewindToMessage({
-        message: edited,
-        environmentId,
-        routeThreadRef,
-        threadId: activeThread.id,
-        turnCount: 0,
-        restoreFiles: false,
-        checkpoint: undefined,
-        draftTarget: targetThreadRef,
-        composerHasPendingAttachments: false,
-        createAssetUrl: createAttachmentAssetUrl,
-        forked: true,
-        revertThreadCheckpoint,
-      });
+      const restored = await restoreForEditing(activeThread.id, edited, targetThreadRef);
       if (restored.error !== null) setThreadError(targetThreadId, restored.error);
     }
     // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
@@ -207,6 +216,13 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         activeThread.id,
         m(msg("Interrupt the current turn before reverting checkpoints.")),
       );
+      return;
+    }
+    if (editsInNewChat && turnCount === 0) {
+      const draftId = await openChatLike(activeThread, createNewThreadHandler(router));
+      if (draftId === null) return;
+      const restored = await restoreForEditing(activeThread.id, message, draftId);
+      if (restored.error !== null) setThreadError(activeThread.id, restored.error);
       return;
     }
     if (editsInNewChat) {

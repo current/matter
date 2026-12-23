@@ -181,6 +181,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
 
   return (
     <span
+      data-matter-cloud={props.driverKind === CLAUDE_CLOUD_DRIVER_KIND ? "" : undefined}
       className={cn(
         "relative isolate z-30 inline-flex shrink-0 items-center justify-center overflow-visible",
         props.className,
