@@ -1547,14 +1547,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       Boolean(queuedTiles?.length));
   const [hasWrappedPrompt, observeWrappedPrompt] = useComposerMultilinePrompt();
   const hasMultilinePrompt = prompt.includes("\n") || hasWrappedPrompt;
+  const backgroundThread = use(BackgroundThreadContext);
+  const voiceModeHostKey =
+    routeKind === "server" && activeThreadId !== null
+      ? voiceModeThreadKey(environmentId, activeThreadId)
+      : null;
+  // A bot's page embeds its chat in the background, yet Talk there belongs on its composer.
+  const voiceRelayed = useHasVoiceThreadRelay(voiceModeHostKey);
+  const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread || voiceRelayed);
   // A pending question stays expanded: its card moves into the banner dock,
   // so collapsing would leave the surface empty and squashed beneath it.
   // Bot chats already render a single-row pill composer; collapsing hides their attach, mic and Talk buttons.
+  // Voice Mode's Mute and End stand in the footer, which has to stay while the microphone listens.
   const isComposerCollapsedMobile =
     isMobileViewport &&
     !isBotChat &&
     keys.length === 0 &&
     !forceExpandedOnMobile &&
+    !voiceModeHere &&
     !isComposerFocused &&
     !hasMultilinePrompt &&
     pendingUserInputs.length === 0;
@@ -1586,7 +1596,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isRevertingCheckpointRef.current = isRevertingCheckpoint;
   });
 
-  const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
   // The window that shows this composer: a thread pop-out's keys and focus are its own.
   const view = useOwnerWindow();
@@ -2664,13 +2673,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ]),
     [...composerImages, ...composerFiles].map((attachment) => attachment.id),
   );
-  const voiceModeHostKey =
-    routeKind === "server" && activeThreadId !== null
-      ? voiceModeThreadKey(environmentId, activeThreadId)
-      : null;
-  // A bot's page embeds its chat in the background, yet Talk there belongs on its composer.
-  const voiceRelayed = useHasVoiceThreadRelay(voiceModeHostKey);
-  const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread || voiceRelayed);
   const voiceOrbPresence = useVoiceChatOrbPresence(voiceModeHere);
   const [gooeyVoiceEnabled] = useMatterGooeyVoiceSetting();
   const handleOpenThreadVoiceModeStable = useStableCallback(() => {
