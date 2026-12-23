@@ -10,12 +10,6 @@ enum VoiceRouteChangeReason {
 }
 #endif
 
-/// Hardware and route policy sent to the server during the latest `start` handshake.
-struct VoicePolicySnapshot: Equatable, Sendable {
-  let processingActive: Bool
-  let routeClass: String
-}
-
 /// Pure route and echo-protection policy shared across startup and route changes.
 enum VoiceRoutePolicy {
   static func shouldRecover(
@@ -28,33 +22,11 @@ enum VoiceRoutePolicy {
     }
   }
 
-  /// Headphones and Bluetooth headsets acoustically isolate playback from the mic.
-  static func isHeadphoneRoute(_ routeClass: String) -> Bool {
-    routeClass == "headphones" || routeClass == "bluetooth"
-  }
-
-  /// Aligns with Slice A server (`voiceRuntimeWs.ts` & `VoiceRuntimeSession.ts`):
-  /// `live` requires both `processingActive` and `bargeIn`; otherwise `takeTurns`.
-  static func resolveEffectiveMode(
-    requestedMode: String,
-    routeClass: String,
-    processingActive: Bool,
-    bargeIn: Bool
-  ) -> String {
-    _ = routeClass
+  /// The server's own rule (`voiceRuntimeWs.ts`): `live` needs echo cancellation and barge-in,
+  /// whatever the route; otherwise the two take turns.
+  static func resolveEffectiveMode(requestedMode: String, processingActive: Bool, bargeIn: Bool) -> String {
     if requestedMode == "takeTurns" || !bargeIn || !processingActive { return "takeTurns" }
     return "live"
-  }
-
-  /// True only when local hardware/route policy (`processingActive` or `routeClass`) changed
-  /// since the last handshake — never merely because the server enforced a stricter
-  /// `ready.voice.mode` (e.g. `takeTurns`) than the client's local preference.
-  static func requiresRenegotiation(
-    handshakePolicy: VoicePolicySnapshot?,
-    localPolicy: VoicePolicySnapshot
-  ) -> Bool {
-    guard let handshakePolicy else { return false }
-    return handshakePolicy != localPolicy
   }
 
   /// Local verified capture readiness is authoritative over a stale startup `false` echoed by
@@ -225,44 +197,16 @@ struct UnackedMicBuffer: Sendable {
   /// Computes missing audio duration strictly against the authoritative `serverMicSeq`,
   /// retaining every contiguous tail frame after `serverMicSeq` and re-sequencing on true
   /// overflow so the v2 server accepts the recovered tail without closing the socket.
-  mutating func prepareReplay(
-    serverMicSeq: UInt32
-  ) -> (frames: [(seq: UInt32, data: Data)], droppedMs: Double, shiftedBy: UInt32) {
+  mutating func prepareReplay(serverMicSeq: UInt32) -> (frames: [Data], droppedMs: Double) {
     if serverMicSeq > ackedSeq { ackedSeq = serverMicSeq }
     entries.removeAll { $0.seq <= serverMicSeq }
     droppedFrames = 0
 
-    guard let first = entries.first else {
-      nextSeq = serverMicSeq
-      return ([], 0, 0)
-    }
-
-    let missingFrames: UInt32 =
-      UInt64(first.seq) > UInt64(serverMicSeq) + 1 ? UInt32(UInt64(first.seq) - UInt64(serverMicSeq) - 1) : 0
-    let droppedMs = Double(missingFrames) * Self.frameMs
-
-    var out: [(seq: UInt32, data: Data)] = []
-    out.reserveCapacity(entries.count)
-
-    if missingFrames == 0 {
-      for entry in entries {
-        out.append((entry.seq, Self.encodeV2Frame(seq: entry.seq, pcm: entry.pcm)))
-      }
-      nextSeq = entries.last?.seq ?? serverMicSeq
-      return (out, 0, 0)
-    }
-
-    var resequenced: [Entry] = []
-    resequenced.reserveCapacity(entries.count)
-    var seq = serverMicSeq
-    for entry in entries {
-      seq &+= 1
-      resequenced.append(Entry(seq: seq, pcm: entry.pcm))
-      out.append((seq, Self.encodeV2Frame(seq: seq, pcm: entry.pcm)))
-    }
-    entries = resequenced
-    nextSeq = seq
-    return (out, droppedMs, missingFrames)
+    // Frames lost to the bound leave a gap the server would refuse, so what is left moves up to it.
+    let missing = entries.first.map { $0.seq - serverMicSeq - 1 } ?? 0
+    entries = entries.map { Entry(seq: $0.seq - missing, pcm: $0.pcm) }
+    nextSeq = entries.last?.seq ?? serverMicSeq
+    return (entries.map { Self.encodeV2Frame(seq: $0.seq, pcm: $0.pcm) }, Double(missing) * Self.frameMs)
   }
 
   /// Returns raw PCM frames (v1 legacy servers without micSeq prefix) and clears the buffer.
@@ -279,88 +223,6 @@ struct UnackedMicBuffer: Sendable {
     withUnsafeBytes(of: &le) { out.append(contentsOf: $0) }
     out.append(pcm)
     return out
-  }
-}
-
-/// Ordered PTT release boundary captured before `ready` arrives.
-struct PendingPttRelease: Equatable, Sendable {
-  let throughMicSeq: UInt32
-  let at: Double
-}
-
-/// Interleaved wire action emitted while flushing buffered mic audio and queued PTT releases.
-enum VoiceReplayAction: Equatable, Sendable {
-  case audio(seq: UInt32, data: Data)
-  case pttEnd(throughMicSeq: UInt32, at: Double)
-}
-
-/// Preserves ordered PTT release `throughMicSeq` boundaries captured while connecting and
-/// interleaves each `ptt-end` right after its exact mic sequence frame on replay.
-struct PendingPttReleaseQueue: Sendable {
-  private(set) var releases: [PendingPttRelease] = []
-
-  var isEmpty: Bool { releases.isEmpty }
-
-  mutating func enqueue(throughMicSeq: UInt32, at: Double) {
-    if let last = releases.last, throughMicSeq <= last.throughMicSeq { return }
-    releases.append(PendingPttRelease(throughMicSeq: throughMicSeq, at: at))
-  }
-
-  mutating func clear() {
-    releases.removeAll(keepingCapacity: false)
-  }
-
-  mutating func drainRawReleases() -> [PendingPttRelease] {
-    let drained = releases
-    releases.removeAll(keepingCapacity: false)
-    return drained
-  }
-
-  mutating func planReplay(
-    frames: [(seq: UInt32, data: Data)],
-    serverMicSeq: UInt32,
-    shiftedBy: UInt32 = 0
-  ) -> [VoiceReplayAction] {
-    let queued = releases
-    releases.removeAll(keepingCapacity: false)
-
-    var adjusted: [PendingPttRelease] = []
-    adjusted.reserveCapacity(queued.count)
-    for item in queued {
-      if shiftedBy > 0 {
-        guard UInt64(item.throughMicSeq) > UInt64(serverMicSeq) + UInt64(shiftedBy) else { continue }
-        let mapped = item.throughMicSeq - shiftedBy
-        if let last = adjusted.last, mapped <= last.throughMicSeq { continue }
-        adjusted.append(PendingPttRelease(throughMicSeq: mapped, at: item.at))
-      } else {
-        guard item.throughMicSeq >= serverMicSeq else { continue }
-        if let last = adjusted.last, item.throughMicSeq <= last.throughMicSeq { continue }
-        adjusted.append(item)
-      }
-    }
-
-    var actions: [VoiceReplayAction] = []
-    actions.reserveCapacity(frames.count + adjusted.count)
-    var releaseIndex = 0
-
-    while releaseIndex < adjusted.count, adjusted[releaseIndex].throughMicSeq == serverMicSeq {
-      let item = adjusted[releaseIndex]
-      releaseIndex += 1
-      if item.throughMicSeq > 0 {
-        actions.append(.pttEnd(throughMicSeq: item.throughMicSeq, at: item.at))
-      }
-    }
-
-    for frame in frames {
-      actions.append(.audio(seq: frame.seq, data: frame.data))
-      while releaseIndex < adjusted.count, adjusted[releaseIndex].throughMicSeq == frame.seq {
-        let item = adjusted[releaseIndex]
-        releaseIndex += 1
-        actions.append(.pttEnd(throughMicSeq: item.throughMicSeq, at: item.at))
-      }
-    }
-
-    return actions
   }
 }
 

@@ -256,8 +256,6 @@ final class MicCapture: @unchecked Sendable {
   private let exited = WakeSignal()
   private let stopRequested = Atomic<Bool>(false)
   private let overflowed = Atomic<Bool>(false)
-  /// Whether any buffer has arrived, for the sink node's fallback to a tap.
-  let heard = Atomic<Bool>(false)
   /// Count of input buffers delivered on the audio thread, for post-route fresh-frame verification.
   let frameCount = Atomic<Int>(0)
 
@@ -270,7 +268,6 @@ final class MicCapture: @unchecked Sendable {
   func receive(_ list: UnsafePointer<AudioBufferList>, frames: Int, hostTime: UInt64) {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
     guard frames > 0, let first = buffers.first, let data = first.mData else { return }
-    heard.store(true, ordering: .relaxed)
     let count = frameCount.load(ordering: .relaxed)
     frameCount.store(count &+ 1, ordering: .relaxed)
     let channels = Int(max(1, first.mNumberChannels))
