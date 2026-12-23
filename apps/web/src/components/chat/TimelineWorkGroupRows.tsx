@@ -85,14 +85,12 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   isExpandedToolGroup,
   headerThoughtId,
   displayLabel,
-  failedStep,
 }: {
   anchorKey: string;
   groupedEntries: Extract<MessagesTimelineRow, { kind: "work" }>["groupedEntries"];
   isExpandedToolGroup: boolean;
   headerThoughtId?: string | undefined;
   displayLabel?: string | undefined;
-  failedStep?: boolean | undefined;
 }) {
   const { workspaceRoot, routeThreadKey } = use(TimelineRowCtx);
   const gt = useGT();
@@ -125,7 +123,6 @@ export const WorkGroupSection = memo(function WorkGroupSection({
           workEntry={workEntry}
           workspaceRoot={workspaceRoot}
           displayLabel={displayLabel}
-          failedStep={failedStep}
         />
       ))}
     </section>

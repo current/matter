@@ -1371,9 +1371,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon ?? serverIcon;
   const icon = reasoning
     ? "brain"
-    : row.failedStep && !expanded
-      ? "xmark"
-      : (resolveWorkEntryToolIcon(workEntry) ?? workRowSymbolName(row.icon));
+    : (resolveWorkEntryToolIcon(workEntry) ?? workRowSymbolName(row.icon));
 
   return (
     <Animated.View
@@ -1489,9 +1487,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                       : iconIsDestructive
                         ? "accent-adaptive-rose-600-400"
                         : failed
-                          ? row.failedStep
-                            ? "accent-danger-foreground"
-                            : "accent-danger-foreground/40"
+                          ? "accent-danger-foreground/40"
                           : undefined
                   }
                 />
@@ -1549,15 +1545,6 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               )}
             >
               {mcpSignedIn ? <T>Signed in</T> : mcpTurnedOff ? <T>Turned off</T> : <T>Sign in</T>}
-            </Text>
-          ) : null}
-          {row.failedStep && !expanded && !props.copied ? (
-            <Text className="pr-1 text-sm text-danger-foreground">
-              {failedExitCode === null
-                ? gt({ context: "a step of the agent's work" })`failed`
-                : gt({
-                    context: "a command's nonzero exit code",
-                  })`exit ${{ code: failedExitCode }}`}
             </Text>
           ) : null}
           {reasoning || isSystemNotice || props.copied || mcpSignInTarget !== null ? null : (

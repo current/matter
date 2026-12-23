@@ -1,7 +1,6 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
-import { failedStepExitCode } from "@t3tools/client-runtime/matter/failed-steps";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   getQuestionAnswerHistory,
@@ -353,8 +352,6 @@ type WorkEntryRowProps = {
   workEntry: TimelineWorkEntry;
   workspaceRoot: string | undefined;
   displayLabel?: string | undefined;
-  /** Matter: kept in view while the steps around it are folded. */
-  failedStep?: boolean | undefined;
 };
 
 /** The threads a row names: what a notice is about, who answered, or what a tool call acted on. */
@@ -450,8 +447,6 @@ export function ViewedImagesTimelineRow({
 
 function WorkEntryLogRow(props: WorkEntryRowProps) {
   const { workEntry, workspaceRoot, displayLabel } = props;
-  const failedStep = props.failedStep === true;
-  const exitCode = failedStep ? failedStepExitCode(workEntry) : undefined;
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(workEntry.toolSource?.key);
   const gt = useGT();
@@ -805,7 +800,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   return (
     <WorkLogRow
       data-work-entry-id={workEntry.id}
-      data-matter-failed-step={failedStep ? "" : undefined}
       data-matter-disclosure={disclosure.phase ?? undefined}
       data-matter-decision-in={decisionArrived ? "" : undefined}
       data-v2-item-type={workEntry.projectedItem?.item.type}
@@ -837,22 +831,18 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           role={showFailedIndicator ? "img" : undefined}
           aria-label={showFailedIndicator ? gt`Tool call failed` : undefined}
         >
-          {failedStep ? (
-            <XIcon aria-hidden className="block size-3.5 shrink-0 stroke-2" />
-          ) : (
-            <ToolActivityIconView
-              icon={entryToolIcon}
-              fallbackName={entryIconName}
-              active={
-                !!activity?.isWorking &&
-                workEntry.runId === activity.latestRunId &&
-                !showFailedIndicator &&
-                ctx.pendingApprovals.size === 0
-              }
-              className="block size-3.5 shrink-0 stroke-2"
-              muted
-            />
-          )}
+          <ToolActivityIconView
+            icon={entryToolIcon}
+            fallbackName={entryIconName}
+            active={
+              !!activity?.isWorking &&
+              workEntry.runId === activity.latestRunId &&
+              !showFailedIndicator &&
+              ctx.pendingApprovals.size === 0
+            }
+            className="block size-3.5 shrink-0 stroke-2"
+            muted
+          />
         </span>
       }
       label={
@@ -1002,15 +992,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               onKeyDown={stopRowToggle}
             />
           ) : null}
-          {failedStep && workLogEntryIsToolLike(workEntry) ? (
-            <span data-matter-failed-reason>
-              {exitCode
-                ? gt({ context: "a command's nonzero exit code" })`exit ${{ code: exitCode }}`
-                : gt({ context: "a step of the agent's work" })`failed`}
-            </span>
-          ) : null}
           {showFailedIndicator &&
-          !failedStep &&
           !showDestructiveRowStyle &&
           !toolIconAcceptsTint(entryToolIcon) ? (
             <XIcon aria-hidden className={cn("size-3 shrink-0", failedToolIconClassName)} />

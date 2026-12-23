@@ -271,7 +271,7 @@ function workEntryDesignTool(
   );
 }
 
-export function workEntryToolInput(
+function workEntryToolInput(
   entry: Pick<WorkLogPresentationEntry, "toolData" | "structuredPayload">,
 ): unknown {
   const item = entry.structuredPayload;

@@ -111,10 +111,8 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const counts = item.type === "file_change" ? changeCounts(item) : null;
   const exit =
     item.type === "command_execution" && item.exitCode !== undefined && item.exitCode !== 0
-      ? gt({ context: "a command's nonzero exit code" })`exit ${{ code: item.exitCode }}`
-      : failed
-        ? gt({ context: "a step of the agent's work" })`failed`
-        : null;
+      ? item.exitCode
+      : null;
 
   return (
     <View>
@@ -123,7 +121,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
         accessibilityState={opens ? { expanded: open } : undefined}
         accessibilityLabel={[
           label,
-          failed ? gt({ context: "a work step that failed" })`Failed` : exit,
+          failed ? gt({ context: "a work step that failed" })`Failed` : null,
           counts
             ? gt`${plural(
                 { count: counts.additions },
@@ -178,7 +176,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
         ) : null}
         {exit !== null && !open ? (
           <MText variant="footnote" tabular color="red" style={styles.trailing}>
-            {exit}
+            {gt({ context: "a command's nonzero exit code" })`exit ${{ code: exit }}`}
           </MText>
         ) : null}
       </Pressable>
