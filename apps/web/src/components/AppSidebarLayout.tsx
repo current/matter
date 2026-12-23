@@ -517,7 +517,7 @@ export function AppSidebarLayout({
           </>
         ) : null}
         {children}
-        <MatterStatusBar />
+        {showSidebar ? <MatterStatusBar /> : null}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
         <MatterAttentionCycling />

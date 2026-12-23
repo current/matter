@@ -2753,9 +2753,9 @@ export function AboutSettingsPanel() {
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}
-            description={gt`See your agents, import projects, and set up your phone.`}
+            description={gt`Go through agents, projects, look and extras again.`}
             control={
-              // The agents hash opens setup itself, past the first-run sign-in step.
+              // The hash names the environment, so setup opens for this one.
               <Button
                 size="sm"
                 variant="outline"
