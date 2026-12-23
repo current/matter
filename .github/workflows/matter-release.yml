@@ -1,0 +1,293 @@
+name: Matter release
+
+# Publishes a non-prerelease Stable Matter build from a pushed vX.Y.Z tag or a
+# manual workflow_dispatch run. Produces latest-mac.yml and Matter-X.Y.Z-arm64.{zip,dmg}
+# so the in-app Stable update track and Homebrew cask both find and install it.
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+      - "!v*-*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Stable version to release (X.Y.Z, e.g. 1.0.0)"
+        required: true
+        type: string
+      ref:
+        description: "Git ref to build (defaults to main)"
+        required: false
+        default: "main"
+        type: string
+
+concurrency:
+  group: matter-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: pingdotgg/t3code
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  plan:
+    name: Validate stable release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      target_ref: ${{ steps.plan.outputs.target_ref }}
+      prev_tag: ${{ steps.plan.outputs.prev_tag }}
+      prev_sha: ${{ steps.plan.outputs.prev_sha }}
+    steps:
+      - id: plan
+        name: Validate version and resolve previous stable release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          FULL_REF: ${{ github.ref }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            raw_version="$REF_NAME"
+            target_ref="$FULL_REF"
+          else
+            raw_version="$INPUT_VERSION"
+            target_ref="${INPUT_REF:-main}"
+          fi
+          version="${raw_version#v}"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid stable version \"${raw_version}\". Expected X.Y.Z without prerelease suffix." >&2
+            exit 1
+          fi
+          if gh release view "v${version}" >/dev/null 2>&1; then
+            echo "Release v${version} already exists." >&2
+            exit 1
+          fi
+
+          prev_tag=$(gh release list --limit 100 --json tagName,isPrerelease,isDraft \
+            --jq '[.[] | select((.isDraft | not) and (.isPrerelease | not) and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))][0].tagName // empty')
+          prev_sha=""
+          if [[ -n "$prev_tag" ]]; then
+            prev_sha=$(gh release view "$prev_tag" --json body --jq '.body' | grep -o 'matter-release: [^ ]* [0-9a-f]*' | awk '{print $3}' | head -n1 || true)
+            if [[ -z "$prev_sha" ]]; then
+              prev_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${prev_tag}" --jq '.sha' 2>/dev/null || true)
+            fi
+          fi
+
+          echo "Releasing Matter ${version} from ${target_ref} (previous stable: ${prev_tag:-none})."
+          {
+            echo "version=${version}"
+            echo "target_ref=${target_ref}"
+            echo "prev_tag=${prev_tag}"
+            echo "prev_sha=${prev_sha}"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Release ${{ needs.plan.outputs.version }}
+    needs: plan
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TARGET_REF: ${{ needs.plan.outputs.target_ref }}
+      PREV_TAG: ${{ needs.plan.outputs.prev_tag }}
+      PREV_SHA: ${{ needs.plan.outputs.prev_sha }}
+    steps:
+      - name: Checkout target ref
+        id: checkout
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --shallow-since="30 days ago" origin "${TARGET_REF}" || \
+            git fetch --no-tags --depth=200 origin "${TARGET_REF}"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+          if [[ -f .git/shallow ]] && {
+            [[ -z "$(git log -1 --first-parent --grep='^Upstream-Commit: ' --format=%H HEAD)" ]] ||
+            { [[ -n "$PREV_SHA" ]] && ! git cat-file -e "${PREV_SHA}^{commit}" 2>/dev/null; }
+          }; then
+            git fetch --no-tags --unshallow origin "${TARGET_REF}" || true
+          fi
+          validated=$(node matter/release-helpers.mjs validate-stable-version "$VERSION")
+          [[ "$validated" == "$VERSION" ]]
+          target_sha=$(git rev-parse HEAD)
+          upstream_tag=$(node matter/release-helpers.mjs contained-upstream-tag 2>/dev/null || true)
+          {
+            echo "target_sha=${target_sha}"
+            echo "upstream_tag=${upstream_tag}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
+
+      - name: Resolve cache keys
+        id: cache_keys
+        run: |
+          set -euo pipefail
+          echo "electron=$(jq -r '.dependencies.electron' apps/desktop/package.json)" >> "$GITHUB_OUTPUT"
+          echo "macos=$(sw_vers -productVersion)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache resource monitor
+        id: resource_monitor_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/resource-monitor/target/aarch64-apple-darwin/release/t3-resource-monitor
+          key: resource-monitor-aarch64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+
+      - name: Cache Electron binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.cache_keys.outputs.electron }}
+
+      - name: Cache SF Symbols extraction
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/node_modules/.vite/mattr-sf-symbols.json
+          key: sf-symbols-v1-${{ steps.cache_keys.outputs.macos }}-${{ hashFiles('matter/icons/sf-symbol-map.ts', 'matter/icons/extract-sf-symbols.swift') }}
+
+      - name: Import signing certificate
+        env:
+          ANTIMATTER_SIGNING_P12: ${{ secrets.ANTIMATTER_SIGNING_P12 }}
+          ANTIMATTER_SIGNING_P12_PASSWORD: ${{ secrets.ANTIMATTER_SIGNING_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/matter.keychain-db"
+          keychain_password=$(openssl rand -hex 16)
+          printf '%s' "$ANTIMATTER_SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/matter.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/matter.p12" -k "$keychain" -P "$ANTIMATTER_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/matter.p12"
+          echo "::add-mask::$keychain_password"
+          echo "MATTER_KEYCHAIN_PASSWORD=$keychain_password" >> "$GITHUB_ENV"
+          identity=$(security find-identity -p codesigning "$keychain" | awk '/Antimatter/ {print $2; exit}')
+          test -n "$identity"
+          echo "MATTER_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "MATTER_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build bundles and native helpers
+        env:
+          APP_VERSION: ${{ needs.plan.outputs.version }}
+          T3CODE_WEB_SOURCEMAP: "false"
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+          T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+          T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.CLERK_JWT_TEMPLATE }}
+          T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.CLERK_CLI_OAUTH_CLIENT_ID }}
+          T3CODE_RELAY_URL: ${{ vars.RELAY_URL }}
+          BUILD_RESOURCE_MONITOR: ${{ steps.resource_monitor_cache.outputs.cache-hit != 'true' }}
+        run: |
+          set -euo pipefail
+          node scripts/update-release-package-versions.ts "$VERSION"
+          cargo_pid=""
+          trap 'if [[ -n "$cargo_pid" ]]; then kill "$cargo_pid" 2>/dev/null || true; fi' EXIT
+          if [[ "$BUILD_RESOURCE_MONITOR" == "true" ]]; then
+            cargo build --locked --release \
+              --manifest-path native/resource-monitor/Cargo.toml \
+              --target aarch64-apple-darwin &
+            cargo_pid=$!
+          fi
+          vp run build:desktop:bundle
+          if [[ -n "$cargo_pid" ]]; then
+            wait "$cargo_pid"
+            cargo_pid=""
+          fi
+
+      - name: Package macOS app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+          T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+          T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.CLERK_JWT_TEMPLATE }}
+          T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.CLERK_CLI_OAUTH_CLIENT_ID }}
+          T3CODE_RELAY_URL: ${{ vars.RELAY_URL }}
+          pnpm_config_prefer_offline: "true"
+        run: |
+          vp run dist:desktop:artifact \
+            --platform mac --target dir --arch arm64 \
+            --build-version "$VERSION" --skip-build --verbose
+
+      - name: Sign and package with the Matter certificate
+        run: |
+          set -euo pipefail
+          security unlock-keychain -p "$MATTER_KEYCHAIN_PASSWORD" "$MATTER_KEYCHAIN"
+          app_path=$(ls -d release/mac-arm64/*.app | head -n1)
+          test -n "$app_path"
+          [[ "$(basename "$app_path")" == "Matter.app" ]] || {
+            echo "Expected Matter.app, got $(basename "$app_path")" >&2
+            exit 1
+          }
+          node matter/sign-mac-release.mjs \
+            --app-path "$app_path" \
+            --package-dir release \
+            --version "$VERSION" \
+            --arch arm64 \
+            --update-repo "${{ github.repository }}" \
+            --identity "$MATTER_IDENTITY" \
+            --keychain "$MATTER_KEYCHAIN"
+          test -f release/latest-mac.yml
+          test -f "release/Matter-${VERSION}-arm64.zip"
+
+      - name: Publish stable release
+        env:
+          TARGET_SHA: ${{ steps.checkout.outputs.target_sha }}
+          UPSTREAM_TAG: ${{ steps.checkout.outputs.upstream_tag }}
+        run: |
+          set -euo pipefail
+          node matter/release-helpers.mjs release-notes \
+            --channel stable \
+            --version "$VERSION" \
+            --main-sha "$TARGET_SHA" \
+            --head-ref "$TARGET_SHA" \
+            --repo "$GH_REPO" \
+            --upstream-repo "$UPSTREAM" \
+            --prev-tag "$PREV_TAG" \
+            --prev-sha "$PREV_SHA" \
+            --upstream-tag "$UPSTREAM_TAG" \
+            --output "$RUNNER_TEMP/notes.md"
+          shopt -s nullglob
+          gh release create "v${VERSION}" \
+            --latest \
+            --target "$TARGET_SHA" \
+            --title "Matter ${VERSION}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            release/*.zip release/*.dmg release/*.blockmap release/latest-mac.yml
+
+      # Without the secret (a token that can push to current/homebrew-tap) this does nothing.
+      - name: Update the Homebrew cask
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$HOMEBREW_TAP_TOKEN" ]]; then
+            echo "HOMEBREW_TAP_TOKEN is not set; leaving the cask alone."
+            exit 0
+          fi
+          tap="$RUNNER_TEMP/homebrew-tap"
+          git clone --depth 1 https://github.com/current/homebrew-tap.git "$tap"
+          matter/update-cask.sh "$VERSION" "$tap"
+          git -C "$tap" diff --quiet && exit 0
+          git -C "$tap" -c user.name=matter-bot -c user.email=matter-bot@users.noreply.github.com \
+            commit -am "matter ${VERSION}"
+          GH_TOKEN="$HOMEBREW_TAP_TOKEN" git -C "$tap" \
+            -c credential.helper= -c credential.helper='!gh auth git-credential' push origin HEAD:main
+
+      - name: Remove signing keychain
+        if: always() && env.MATTER_KEYCHAIN != ''
+        run: security delete-keychain "$MATTER_KEYCHAIN" 2>/dev/null || true
