@@ -1,5 +1,11 @@
 import { useGT } from "gt-react";
-import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import {
+  useLayoutEffect,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { composerRequiresModifier } from "~/composer-logic";
 import { usePrimarySettings } from "~/hooks/useSettings";
@@ -66,6 +72,14 @@ export function AsideComposer({
     draft,
   );
   const modifier = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sizes the textarea in browsers without CSS field-sizing: content
+  useLayoutEffect(() => {
+    const node = textareaRef.current;
+    if (!node || (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content"))) return;
+    node.style.height = "auto";
+    node.style.height = `${node.scrollHeight}px`;
+  }, [draft, textareaRef]);
 
   const submit = (interrupt: boolean, event?: FormEvent) => {
     event?.preventDefault();

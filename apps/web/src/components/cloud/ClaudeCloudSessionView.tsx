@@ -31,6 +31,7 @@ import {
   type ReactNode,
   type SetStateAction,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -730,6 +731,14 @@ function CloudComposer({
     session?.state === "needs_input" &&
     drawer === null &&
     !notices.some((notice) => notice.id === "pending-request");
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sizes the textarea in browsers without CSS field-sizing: content
+  useLayoutEffect(() => {
+    const node = textareaRef.current;
+    if (!node || (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content"))) return;
+    node.style.height = "auto";
+    node.style.height = `${node.scrollHeight}px`;
+  }, [draft, textareaRef]);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
