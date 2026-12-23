@@ -52,6 +52,13 @@ export type ClaudeCloudThreadBinding = typeof ClaudeCloudThreadBinding.Type;
 
 export type ClaudeCloudEvent = Readonly<Record<string, unknown>>;
 
+export interface ClaudeCloudWorkspaceShare {
+  /** Tells the session to pull, or null. */
+  readonly forSession: string | null;
+  /** Tells the user what the session can't see, or null. */
+  readonly forUser: string | null;
+}
+
 export interface ClaudeCloudThreadBackend {
   /** Gives the thread a worktree of its own that follows the session's branch. */
   readonly prepareWorkspace: (threadId: ThreadId, runId: RunId) => Effect.Effect<void>;
@@ -61,6 +68,12 @@ export interface ClaudeCloudThreadBackend {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
   }) => Effect.Effect<void>;
+  /** Before a follow-up: what the user changed in the worktree since the session last pushed. */
+  readonly shareWorkspace: (input: {
+    readonly threadId: ThreadId;
+    readonly sessionId: string;
+    readonly instanceId: ProviderInstanceId;
+  }) => Effect.Effect<ClaudeCloudWorkspaceShare>;
   readonly launch: (input: {
     readonly threadId: ThreadId;
     readonly instanceId: ProviderInstanceId;

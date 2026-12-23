@@ -12,8 +12,8 @@ const MAX_OWN_COMMITS = 100;
 
 /**
  * A Claude Cloud thread's own worktree on this machine. It follows the branch the session pushes,
- * so diffs, files, pull requests and commits work as in any other thread. Everything here leaves
- * the worktree alone once the user has changed or committed something in it.
+ * so diffs, files, pull requests and commits work as in any other thread. Commits made here and
+ * edits the session's own changes would overwrite are never touched.
  */
 export interface ClaudeCloudMirror<E, R> {
   /** Runs git in the worktree, with `CLAUDE_CLOUD_GIT_ENV`. */
@@ -88,7 +88,7 @@ export const syncClaudeCloudMirror = Effect.fn("ClaudeCloud.syncMirror")(functio
   if (head === pushed) return pushed;
   const behind =
     head === synced || (yield* git(["merge-base", "--is-ancestor", "HEAD", pushed])).exitCode === 0;
-  if (!behind || !(yield* isPristine(git, head ?? ""))) return null;
+  if (!behind) return null;
   const own = yield* out([
     "rev-list",
     "--reverse",
@@ -106,4 +106,43 @@ export const syncClaudeCloudMirror = Effect.fn("ClaudeCloud.syncMirror")(functio
   }
   const moved = yield* git(["reset", "--quiet", "--keep", pushed]);
   return moved.exitCode === 0 ? pushed : null;
+});
+
+export interface ClaudeCloudShared {
+  /** The commit GitHub and the worktree now share and the session hasn't pulled, or null. */
+  readonly pull: string | null;
+  /** Commits of the worktree that GitHub doesn't have. */
+  readonly kept: number;
+  readonly dirty: boolean;
+}
+
+/**
+ * Before a message goes out: commits made in the worktree since the session last pushed go up to
+ * its branch when the user allows pushing, so the session can pull them.
+ */
+export const shareClaudeCloudMirror = Effect.fn("ClaudeCloud.shareMirror")(function* <E, R>(
+  mirror: ClaudeCloudMirror<E, R>,
+  branch: string,
+  mayPush: boolean,
+): Effect.fn.Return<ClaudeCloudShared, E, R> {
+  const { git, synced } = mirror;
+  const out = reader(git);
+  const dirty = (yield* out(["status", "--porcelain"])) !== null;
+  const nothing = { pull: null, kept: 0, dirty };
+  const head = yield* out(["rev-parse", "HEAD"]);
+  if (head === null || head === synced) return nothing;
+  if ((yield* out(["symbolic-ref", "--short", "-q", "HEAD"])) !== branch) return nothing;
+  const upstream = `refs/remotes/origin/${branch}`;
+  yield* git(["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${branch}:${upstream}`]);
+  const kept =
+    Number(yield* out(["rev-list", "--count", "HEAD", "--not", "--remotes=origin"])) || 0;
+  if ((yield* out(["rev-parse", "--verify", "-q", `${upstream}^{commit}`])) === head) {
+    return { pull: head, kept: 0, dirty };
+  }
+  if (kept === 0) return nothing;
+  // A plain push: GitHub refuses it when the session has pushed something else meanwhile.
+  if (mayPush && (yield* git(["push", "origin", `${head}:refs/heads/${branch}`])).exitCode === 0) {
+    return { pull: head, kept: 0, dirty };
+  }
+  return { pull: null, kept, dirty };
 });

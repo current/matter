@@ -30,8 +30,11 @@ import {
   adoptClaudeCloudBranch,
   CLAUDE_CLOUD_GIT_ENV,
   isPristine,
+  shareClaudeCloudMirror,
   syncClaudeCloudMirror,
 } from "./claudeCloudMirror.ts";
+import { claudeCloudUnsharedNote } from "./claudeCloudLaunchBranch.ts";
+import type { ClaudeCloudWorkspaceShare } from "./claudeCloudThreadBackend.ts";
 
 const GIT_TIMEOUT_MS = 30_000;
 const SYNC_TIMEOUT = "20 seconds";
@@ -229,6 +232,47 @@ export const make = Effect.gen(function* () {
     yield* vcsStatus.refreshLocalStatus(workspace.path);
   });
 
+  /** What each thread was last told it holds back, so a message repeats nothing. */
+  const told = new Map<ThreadId, string>();
+
+  const shareNow = Effect.fn("ClaudeCloudWorkspace.share")(function* (
+    input: Parameters<typeof follow>[0],
+  ) {
+    const nothing: ClaudeCloudWorkspaceShare = { forSession: null, forUser: null };
+    const workspace = yield* read(input.threadId);
+    if (workspace === null || !(yield* exists(workspace.path))) return nothing;
+    const branch = yield* sessionBranch(input);
+    if (branch === null) return nothing;
+    const { settings } = yield* cloud.currentSettings;
+    const { pull, kept, dirty } = yield* withGitCheckoutLease(
+      workspace.path,
+      shareClaudeCloudMirror(mirrorOf(workspace), branch, settings.autoPushBeforeLaunch),
+    );
+    if (pull !== null) yield* save(input.threadId, { ...workspace, synced: pull });
+    const note = claudeCloudUnsharedNote({ leftOut: kept, dirty });
+    const repeated = note === null || told.get(input.threadId) === note;
+    if (note === null) told.delete(input.threadId);
+    else told.set(input.threadId, note);
+    return {
+      forSession:
+        pull === null
+          ? null
+          : `<matter_note>The user added commits to your branch ${branch} on GitHub, so your checkout is out of date. First run \`git pull --ff-only origin ${branch}\`, then do what the message below asks.</matter_note>`,
+      forUser: repeated ? null : note,
+    };
+  });
+
+  const share = (input: Parameters<typeof follow>[0]) =>
+    shareNow(input).pipe(
+      Effect.timeout(SYNC_TIMEOUT),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("claude-cloud.workspace-not-shared", {
+          threadId: input.threadId,
+          cause,
+        }).pipe(Effect.as<ClaudeCloudWorkspaceShare>({ forSession: null, forUser: null })),
+      ),
+    );
+
   const quietly = <E>(threadId: ThreadId, effect: Effect.Effect<void, E>) =>
     effect.pipe(
       Effect.timeout(SYNC_TIMEOUT),
@@ -262,6 +306,7 @@ export const make = Effect.gen(function* () {
   return {
     prepare,
     launch,
+    share,
     sync: (input: Parameters<typeof follow>[0]) => quietly(input.threadId, follow(input, "sync")),
   };
 });

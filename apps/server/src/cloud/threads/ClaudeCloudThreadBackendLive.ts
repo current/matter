@@ -83,6 +83,7 @@ const make = Effect.gen(function* () {
       registerClaudeCloudThreadBackend({
         prepareWorkspace: workspace.prepare,
         syncWorkspace: workspace.sync,
+        shareWorkspace: workspace.share,
         launch: workspace.launch,
         listEventsAfter: (input) =>
           sessions.listEventsAfter(input).pipe(Effect.map((page) => page.events)),

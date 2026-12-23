@@ -102,13 +102,27 @@ export const claudeCloudLeftOutNote = (input: {
   readonly leftOut: number;
   readonly dirty: boolean;
 }): string | null => {
-  const missing = [
+  const missing = missingWork(input);
+  return missing === null
+    ? null
+    : `Started without ${missing}. Claude Cloud cloned ${input.branch} from GitHub.`;
+};
+
+const missingWork = (input: { readonly leftOut: number; readonly dirty: boolean }) =>
+  [
     ...(input.leftOut === 0
       ? []
       : [`${input.leftOut} local commit${input.leftOut === 1 ? "" : "s"}`]),
     ...(input.dirty ? ["uncommitted changes"] : []),
-  ];
-  return missing.length === 0
+  ].join(" and ") || null;
+
+/** The same for a later message, when the thread's worktree holds work GitHub doesn't have. */
+export const claudeCloudUnsharedNote = (input: {
+  readonly leftOut: number;
+  readonly dirty: boolean;
+}): string | null => {
+  const missing = missingWork(input);
+  return missing === null
     ? null
-    : `Started without ${missing.join(" and ")}. Claude Cloud cloned ${input.branch} from GitHub.`;
+    : `Claude Cloud can't see this worktree's ${missing}. Commit and push, and it gets them with your next message.`;
 };

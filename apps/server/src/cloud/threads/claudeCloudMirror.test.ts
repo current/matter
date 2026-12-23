@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import {
   adoptClaudeCloudBranch,
   CLAUDE_CLOUD_GIT_ENV,
+  shareClaudeCloudMirror,
   syncClaudeCloudMirror,
 } from "./claudeCloudMirror.ts";
 
@@ -65,6 +66,11 @@ const setup = Effect.acquireRelease(
       sync: Effect.suspend(() => syncClaudeCloudMirror(mirror(), BRANCH)).pipe(
         Effect.tap((commit) => Effect.sync(() => (synced = commit ?? synced))),
       ),
+      share: (mayPush: boolean) =>
+        Effect.suspend(() => shareClaudeCloudMirror(mirror(), BRANCH, mayPush)),
+      pushHere: () => run("mirror", "push", "-q", "origin", `HEAD:${BRANCH}`),
+      head: () => at("mirror", "rev-parse", "HEAD"),
+      pushed: () => at("origin.git", "rev-parse", BRANCH),
       branch: () => at("mirror", "rev-parse", "--abbrev-ref", "HEAD"),
       subject: () => at("mirror", "log", "-1", "--format=%s"),
       status: () => at("mirror", "status", "-sb"),
@@ -113,5 +119,27 @@ it.effect("the user's own edits and commits in the worktree stay", () =>
     git.commitHere();
     assert.isNull(yield* git.sync);
     assert.strictEqual(git.subject(), "mine");
+  }).pipe(Effect.scoped),
+);
+
+it.effect("commits made in the worktree reach the session once they may be pushed", () =>
+  Effect.gen(function* () {
+    const git = yield* setup;
+    git.push("one");
+    yield* git.sync;
+    assert.deepStrictEqual(yield* git.share(true), { pull: null, kept: 0, dirty: false });
+
+    git.commitHere();
+    assert.deepStrictEqual(yield* git.share(false), { pull: null, kept: 1, dirty: false });
+    assert.notStrictEqual(git.pushed(), git.head());
+    assert.deepStrictEqual(yield* git.share(true), { pull: git.head(), kept: 0, dirty: false });
+    assert.strictEqual(git.pushed(), git.head());
+    // Pushed by the user, the session still has to hear of it.
+    assert.strictEqual((yield* git.share(false)).pull, git.head());
+
+    git.push("two");
+    git.commitHere();
+    assert.isNull((yield* git.share(true)).pull);
+    assert.notStrictEqual(git.pushed(), git.head());
   }).pipe(Effect.scoped),
 );

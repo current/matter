@@ -457,6 +457,17 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       } as unknown as SDKMessage);
     });
 
+    const warn = Effect.fnUntraced(function* (content: string) {
+      yield* Queue.offer(messages, {
+        type: "system",
+        subtype: "informational",
+        level: "warning",
+        content,
+        uuid: yield* uuid,
+        session_id: nativeThreadId,
+      } as unknown as SDKMessage);
+    });
+
     const launch = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
       const prompt = splitPrompt(message);
       const cwd = input.options.cwd;
@@ -493,16 +504,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           Effect.tapError(() => post("launch", [stop]).pipe(Effect.ignore)),
         );
       }
-      if (note !== null) {
-        yield* Queue.offer(messages, {
-          type: "system",
-          subtype: "informational",
-          level: "warning",
-          content: note,
-          uuid: yield* uuid,
-          session_id: nativeThreadId,
-        } as unknown as SDKMessage);
-      }
+      if (note !== null) yield* warn(note);
       if (prompt.attachments.length > 0) {
         const id = yield* uuid;
         turns.posted(id, offered);
@@ -564,7 +566,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
      */
     const send = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
       const sessionId = yield* sessionOf("offer");
-      const { text, attachments } = splitPrompt(message);
+      const { text: words, attachments } = splitPrompt(message);
+      // A slash command goes alone, and a turn under way keeps the files it is working on.
+      const shared =
+        turnActive || words.startsWith("/")
+          ? { forSession: null, forUser: null }
+          : yield* backend.shareWorkspace({ threadId: input.threadId, sessionId, instanceId });
+      if (shared.forUser !== null) yield* warn(shared.forUser);
+      const text = shared.forSession === null ? words : `${shared.forSession}\n\n${words}`;
       if (attachments.length === 0 && text.length <= MAX_CLI_PROMPT_CHARS) {
         turns.sent(offered, text);
         return yield* backend
@@ -575,6 +584,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       yield* post("offer", [
         {
           ...(message as unknown as Record<string, unknown>),
+          message: { role: "user", content: [...attachments, { type: "text", text }] },
           uuid: offered,
           session_id: "",
         },
