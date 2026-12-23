@@ -1,6 +1,7 @@
 import type { KeyboardChatScrollViewProps } from "react-native-keyboard-controller";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
 import {
+  chatAnswerRest,
   chatScroll,
   initialChatScroll,
   type ChatScrollState,
@@ -59,12 +60,21 @@ export const NativeAnchorContext = createContext<{
   readonly holdsEnd: SharedValue<boolean>;
   /** The index of `EndAnchor` among the list's children. */
   readonly end: number;
+  /**
+   * The index of the row the controller holds, beside the flat Duo's sidebar: the list reaches far
+   * above the page, and a rewrap changes the rows between its first one and the first in view.
+   */
+  readonly rowAt: ((key: string) => number) | null;
+  /** That row's key. */
+  readonly row: SharedValue<string | null>;
   /** The newest message, unless it steered the running turn: the lift carries it up from the composer. */
   readonly sent: string | null;
 } | null>(null);
 
-/** How many frames of the rows' shutting a change of anchor may take to reach UIKit. */
-const NATIVE_ANCHOR_LEAD = 4;
+/** How many frames UIKit may take to mount rewrapped rows. */
+const REWRAP_FRAMES = 15;
+/** This far before an answer reaches the offset it stops at, the end lets go. */
+const ANSWER_NEAR = 80;
 
 /**
  * The child UIKit holds while the chat rests at its end. A message about to rise joins behind the
@@ -108,12 +118,24 @@ function useNativeAnchor() {
     },
   );
   const atEnd = held.place === "end" && (sent === null || held.sent === sent);
+  const [rowKey, setRowKey] = useState<string | null>(null);
+  const row = anchor?.row;
+  const rowAt = anchor?.rowAt ?? null;
+  const followsRow = rowAt !== null;
+  useAnimatedReaction(
+    () => (followsRow ? (row?.get() ?? null) : null),
+    (next, before) => {
+      if (next !== before) runOnJS(setRowKey)(next);
+    },
+    [followsRow, row],
+  );
   const holdsEnd = anchor?.holdsEnd;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread's controller what the list was handed
   useLayoutEffect(() => {
     holdsEnd?.set(atEnd);
   }, [holdsEnd, atEnd]);
-  return anchor ? { minIndexForVisible: atEnd ? anchor.end : 1 } : undefined;
+  const first = rowAt !== null && rowKey !== null ? Math.max(1, rowAt(rowKey)) : 1;
+  return anchor ? { minIndexForVisible: atEnd ? anchor.end : first } : undefined;
 }
 
 // UIKit takes a tap on the chat's title for one on the status bar, and the top of the loaded history
@@ -199,8 +221,10 @@ export function useChatScroll(options: {
   contentTop: SharedValue<number>;
   scrollRef: AnimatedRef<Animated.ScrollView>;
   momentum: SharedValue<boolean>;
-  /** The native list holds its first row in view, so an offset read under a finger has moved with it. */
+  /** The native list holds a row or its end, so an offset read under a finger has moved with it. */
   anchored: boolean;
+  /** The flat Duo's sidebar rewraps the rows while they show. */
+  rewraps?: boolean;
   onPill: (pill: ChatScrollState["pill"]) => void;
   onDrag?: () => void;
   onHistory?: (event: NativeScrollEvent, begin: boolean) => void;
@@ -222,6 +246,7 @@ export function useChatScroll(options: {
     scrollRef,
     momentum,
     anchored,
+    rewraps = false,
     onPill,
     onHistory,
     onDrag,
@@ -240,6 +265,8 @@ export function useChatScroll(options: {
   const nativeAnchor = useSharedValue<NativeAnchorPlace>("first");
   const holdsEnd = useSharedValue(false);
   const doubted = useSharedValue(false);
+  const heldRow = useSharedValue<string | null>(null);
+  const rewrapWait = useSharedValue(0);
   const unread = useSharedValue<string | null>(null);
   const tick = useSharedValue(0);
   const resume = useSharedValue(0);
@@ -326,6 +353,22 @@ export function useChatScroll(options: {
       return;
     }
     doubted.set(false);
+    // Rows that rewrap beside the Duo's sidebar move the offset as UIKit mounts them, some frames
+    // after they can be measured. A scroll sent before that would be moved with it.
+    const rewrapping = rewraps && end.relayoutTail.get() > 0;
+    const grew = holdsEnd.get() ? last.pageY - start.pageY - before.end : moved;
+    if (
+      rewrapping &&
+      !input &&
+      Math.abs(grew) >= 1 &&
+      Math.abs(end.scrollY.get() - before.top) < 1 &&
+      rewrapWait.get() < REWRAP_FRAMES
+    ) {
+      rewrapWait.set(rewrapWait.get() + 1);
+      wake();
+      return;
+    }
+    rewrapWait.set(0);
     const readingTarget = end.slide.readingTarget.get();
     if (readingTarget !== null) end.slide.readingTarget.set(null);
     const frame = {
@@ -373,20 +416,24 @@ export function useChatScroll(options: {
     end.pinned.set(next.mode === "FOLLOW");
     end.lifting.set(next.mode === "LIFTING");
     // Only while the end itself decides the offset: a chat shorter than its page rests at its top.
-    // Rows shutting toward that let go some frames ahead, as the change goes through React; under
-    // Reduce Motion they shut in one step, so it lets go before that.
+    // The change goes through React, so it lets go before rows that shut could leave the chat that
+    // short, a card waiting for its answer included, and before a growing answer reaches the offset
+    // it stops at, which it would ride past.
     const bottom = frame.end - viewport;
     let move = endAnchorMove(anchorMove.get(), {
       held: holdsEnd.get(),
       offset: end.scrollY.get(),
       grew: frame.end - before.end,
     });
-    const step = Math.max(0, before.end - frame.end);
+    const answerNears = !next.explicitFollow && chatAnswerRest(frame) - bottom < ANSWER_NEAR;
     nativeAnchor.set(
       anchored &&
         next.mode === "FOLLOW" &&
         next.top === bottom &&
-        bottom > Math.min(end.shrinking.get(), reduced ? Infinity : NATIVE_ANCHOR_LEAD * step)
+        !answerNears &&
+        !frame.card &&
+        !before.cardVisible &&
+        bottom > end.shrinking.get()
         ? "end"
         : "first",
     );
@@ -401,7 +448,9 @@ export function useChatScroll(options: {
       }
       anchor.set(first);
     } else if (old.top !== held.top) anchor.set({ key: held.key, top: old.top });
-    const waiting = next.room > room.height + 0.5;
+    heldRow.set(anchor.get()?.key ?? null);
+    // Rows that rewrap have room below the end already, and a move back up needs none.
+    const waiting = next.room > room.height + 0.5 && end.relayoutTail.get() === 0 && next.top > top;
     const correcting =
       (offset === undefined || input === "scroll") && Math.abs(frame.anchorDelta) > 0.5;
     if (
@@ -538,6 +587,7 @@ export function useChatScroll(options: {
   return {
     jump,
     nativeAnchor,
+    heldRow,
     holdsEnd,
     visibility,
     registry,

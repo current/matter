@@ -8,6 +8,7 @@ export const chatScrollTuning = {
   /** Once up, the pill stays until this close to the end, so it never flickers at its threshold. */
   pillLeave: 32,
   bottom: 8,
+  underCard: 80,
   remote: 300,
   quietMs: 1000,
 } as const;
@@ -120,6 +121,14 @@ export function chatLiftEase(progress: number): number {
   "worklet";
   const spring = (at: number) => 1 - (1 + 6.6 * at) * Math.exp(-6.6 * at);
   return spring(progress) / spring(1);
+}
+
+/** The offset a growing answer stops at, so its first line stays on the page. */
+export function chatAnswerRest(frame: ChatScrollFrame): number {
+  "worklet";
+  const words = frame.kind === "answer" || frame.kind === "prose";
+  if (!words || frame.answerTop === undefined) return Infinity;
+  return frame.answerTop - Math.min(chatScrollTuning.peek, frame.viewport * chatScrollTuning.share);
 }
 
 function present(s: ChatScrollState, f: ChatScrollFrame) {
@@ -324,7 +333,7 @@ export function chatScroll(
   }
   if (state.mode === "FREE" || event === "restore" || event === "queue")
     return present(state, frame);
-  const answerRest = words && frame.answerTop !== undefined ? frame.answerTop - peek : Infinity;
+  const answerRest = chatAnswerRest(frame);
   if (previous.working && frame.working === false && !frame.card && !state.explicitFollow) {
     if (state.mode === "FOLLOW") {
       state.mode = "HOLD";
@@ -342,6 +351,9 @@ export function chatScroll(
       card.height > viewport || card.top < state.top
         ? card.top
         : Math.max(state.top, card.top + card.height - viewport);
+    // The status line under a card belongs with it: covered, it would lift the page once answered.
+    if (frame.end - card.top - card.height <= tuning.underCard)
+      state.top = Math.max(state.top, Math.min(card.top, bottom));
     return present(state, frame);
   }
   if (previous.cardVisible) return present(state, frame);
