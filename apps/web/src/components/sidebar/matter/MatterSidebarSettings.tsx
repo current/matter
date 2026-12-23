@@ -9,6 +9,7 @@ import { Checkbox } from "../../ui/checkbox";
 import { MatterProviderMark } from "./MatterRailParts";
 import { pickUsageMeters } from "./matterFinalSidebar.logic";
 import {
+  DEFAULT_MATTER_TIMELINE_SUBAGENTS,
   useMatterHiddenUsageMeters,
   useMatterSubagentStepAlign,
   useMatterTimelineSubagents,
@@ -27,12 +28,12 @@ export function MatterSidebarSettings() {
         description={gt`Nest a thread's running subagents under it. Each one leaves the list when it finishes.`}
         devicePreference
         resetAction={
-          showSubagents ? null : (
+          showSubagents !== DEFAULT_MATTER_TIMELINE_SUBAGENTS ? (
             <SettingResetButton
               ariaLabel={gt`Reset show active subagents to default`}
-              onClick={() => setShowSubagents(true)}
+              onClick={() => setShowSubagents(DEFAULT_MATTER_TIMELINE_SUBAGENTS)}
             />
-          )
+          ) : null
         }
         control={
           <Switch
