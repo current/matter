@@ -63,6 +63,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   clampManagedRuntimeMode,
+  isManagedDriverAllowed,
   ProviderDriverKind,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -359,7 +360,9 @@ import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";
 import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
+import { agentSetupNeed } from "@t3tools/client-runtime/matter/agent-setup";
 import { hasProviderSetup } from "./ProviderStatusBanner";
+import { useMatterAgentSetup } from "./matterAgentSetup.matter";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { isVideoAttachment, type SessionPhase, type Thread } from "../../types";
@@ -1380,6 +1383,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Same gate as Settings: a policy that allows no provider leaves nothing to add.
   const canAddProvider =
     canManageProviders && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
+  const allowedAgents = providerInstanceEntries.flatMap((entry) =>
+    isManagedDriverAllowed(managedPolicy, entry.driverKind)
+      ? [{ ...entry.snapshot, enabled: entry.enabled }]
+      : [],
+  );
+  // A running turn already has its agent, so only a send that would start one is held back.
+  const agentSetup =
+    showProviderUnavailable || (multipleModelSelections === null && phase !== "running")
+      ? agentSetupNeed({
+          selected: selectedProviderEntry?.snapshot ?? null,
+          agents: allowedAgents,
+        })
+      : null;
+  const matterAgentSetup = useMatterAgentSetup({
+    environmentId,
+    draftKey: composerDraftTargetKey,
+    need: providerCatalogPending ? null : agentSetup,
+    allowedAgents,
+    canManageProviders,
+    onOpenProviderSetup,
+  });
   const runtimeModeLimitsFor = runtimeModeLimitsTarget(
     environmentId,
     draftRuntimeModeLimitsInstance(selectedProviderEntry?.instanceId, multipleModelSelections),
@@ -1410,11 +1434,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? undefined
       : clampManagedRuntimeMode(managedPolicy, compatibleRuntimeMode, compatibleRuntimeModes);
 
-  const providerSendBlockReason = getAntigravitySendBlockReason(
-    selectedProviderEntry?.snapshot,
-    selectedModel,
-    m,
-  );
+  const providerSendBlockReason = agentSetup
+    ? null
+    : getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m);
   const botSendBlocked = botSendDisabledReason !== null;
   const sendDisabledReason =
     botSendDisabledReason ??
@@ -1790,7 +1812,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isSendBusy ||
     composerSendHeld ||
     isSendDisabled ||
-    noProviderAvailable ||
+    providerCatalogPending ||
     projectSelectionRequired ||
     environmentUnavailable !== null ||
     (!hasMessageToSend && !showResumeAction);
@@ -2656,7 +2678,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (speechInput.preparing ? gt`Preparing voice input` : null);
   const primaryActionEnvironmentUnavailable =
     environmentUnavailable !== null ||
-    (!activePendingProgress && (noProviderAvailable || projectSelectionRequired));
+    (!activePendingProgress && (providerCatalogPending || projectSelectionRequired));
   const composerSuggestionsVisible =
     composerMenuOpen && !hiddenThread && !speechInput.freezesEditor;
   const composerSuggestionListVisible = composerSuggestionsVisible && composerMenuItems.length > 0;
@@ -3107,7 +3129,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const shouldBlurMobileComposerOnSubmit = () => {
     if (!isSoftwareKeyboardOpen) return false;
-    if (isSendBusy || submissionBlocked || environmentUnavailable !== null || phase === "running") {
+    if (
+      isSendBusy ||
+      submissionBlocked ||
+      agentSetup !== null ||
+      environmentUnavailable !== null ||
+      phase === "running"
+    ) {
       return false;
     }
     if (activePendingProgress) {
@@ -3210,6 +3238,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           },
         });
       });
+      return false;
+    }
+    if (
+      agentSetup !== null &&
+      !providerCatalogPending &&
+      !activePendingProgress &&
+      !isSendDisabled &&
+      environmentUnavailable === null &&
+      !projectSelectionRequired &&
+      hasMessageToSend &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    ) {
+      event?.preventDefault();
+      matterAgentSetup.show();
       return false;
     }
     if (
@@ -3637,6 +3679,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         showProviderUnavailable={showProviderUnavailable}
         providerSetupInstanceId={providerSetupInstanceId}
         onOpenProviderSetup={onOpenProviderSetup}
+        onSetUpAgent={
+          lockedProvider === null && canManageProviders ? matterAgentSetup.openAgents : undefined
+        }
         onAddProvider={canAddProvider ? openAddProvider : undefined}
         providerCatalogPending={providerCatalogPending}
         isSendBusy={isSendBusy}
@@ -3702,11 +3747,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     holdsNoAttachedContext &&
     parseCodexFeedbackCommand(composerSendState.trimmedPrompt) !== null;
   const draftRunsLocally = commandRunsLocally || feedbackRunsLocally;
+  const setupBanner = activePendingProgress ? null : matterAgentSetup.banner;
+  const setupBannerItems = setupBanner ? [...props.bannerItems, setupBanner] : props.bannerItems;
   const bannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
-      ? props.bannerItems
+      ? setupBannerItems
       : [
-          ...props.bannerItems,
+          ...setupBannerItems,
           {
             id: "managed-runtime-mode",
             variant: "warning",
@@ -4974,7 +5021,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             : null,
         providerAvailable:
           multipleModelSelections !== null ||
-          (!noProviderAvailable && providerSendBlockReason === null),
+          (!noProviderAvailable && agentSetup === null && providerSendBlockReason === null),
         selectedProvider,
         selectedModel,
         selectedProviderModels,
@@ -5071,6 +5118,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setMultipleModelSelections,
       routeKind,
       noProviderAvailable,
+      agentSetup,
       providerSendBlockReason,
       selectedPromptEffort,
       selectedProvider,
@@ -5361,8 +5409,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       contextRecords={composerContextRecords}
                       theme={resolvedTheme}
                     />
-                  ) : showProviderUnavailable ? (
-                    gt`Enable a provider in Settings`
                   ) : prompt.length === 0 && offeredPromptSuggestion !== null ? (
                     <span dir="auto" className="block truncate text-start">
                       {offeredPromptSuggestion}
@@ -5598,15 +5644,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? gt`Add feedback to refine the plan, or leave this blank to implement it`
                                 : projectSelectionRequired
                                   ? gt`Choose a project above to start a thread`
-                                  : showProviderUnavailable
-                                    ? gt`Enable a provider in Settings to send a message`
-                                    : voiceModeHere
-                                      ? gt({
-                                          context: "composer placeholder while Voice Mode runs",
-                                        })`Type`
-                                      : (offeredPromptSuggestion ??
-                                        botChatPlaceholder(botPresentation, gt, botAttachments) ??
-                                        m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                  : voiceModeHere
+                                    ? gt({
+                                        context: "composer placeholder while Voice Mode runs",
+                                      })`Type`
+                                    : (offeredPromptSuggestion ??
+                                      botChatPlaceholder(botPresentation, gt, botAttachments) ??
+                                      m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     showPlaceholderWithContext={botAttachments}
                     placeholderContent={

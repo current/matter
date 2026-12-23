@@ -34,6 +34,7 @@ import { openCommandPalette } from "../../../commandPaletteBus";
 import { useHandleNewThread } from "../../../hooks/useHandleNewThread";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
+import { useScratchProject } from "../../../hooks/useScratchProject";
 import { useSidebarProjectGroups } from "../../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../../hooks/useThreadActions";
 import { mSource as m } from "gt-react";
@@ -63,6 +64,7 @@ import { useMatterOrchestratorSummaries } from "../../chat/matterOrchestrator.ma
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { useSidebarMobile } from "../../ui/sidebar";
+import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { attachListedAncestors, type MatterChildItem } from "./matterFinalSidebar.logic";
 import {
   toMatterThreadItem,
@@ -193,6 +195,8 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     select: ({ params }) => params.sessionId,
   });
   const { handleNewThread } = useHandleNewThread();
+  const quiet = useMatterQuietSidebar();
+  const scratch = useScratchProject();
   const { reorderPinnedThread } = useThreadActions();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
@@ -358,7 +362,10 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     const project = projects.find((candidate) => candidate.key === projectKey);
     const projectRef = project?.group.memberProjectRefs[0];
     if (projectRef === undefined) {
-      openCommandPalette({ open: "new-thread-in" });
+      // With no project to pick, the picker would offer only "No project".
+      const scratchId = quiet ? scratch.scratchEnvironmentId(null) : null;
+      if (scratchId !== null) void scratch.startScratchThread(scratchId);
+      else openCommandPalette({ open: "new-thread-in" });
       return;
     }
     void handleNewThread(projectRef);

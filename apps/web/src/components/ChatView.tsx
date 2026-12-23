@@ -378,7 +378,7 @@ import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
-import { MatterProjectHome } from "./chat/MatterProjectHome";
+import { MatterProjectHome, useProjectHasThreads } from "./chat/MatterProjectHome";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
@@ -2117,7 +2117,7 @@ export default function ChatView(props: ChatViewProps) {
     backgroundSubmissionPending,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
-  const projectHome =
+  const projectHomeCandidate =
     isDraftHeroState &&
     activeProject &&
     activeProjectRef &&
@@ -2127,6 +2127,8 @@ export default function ChatView(props: ChatViewProps) {
     !roomHistory
       ? activeProjectRef
       : null;
+  const projectHasThreads = useProjectHasThreads(projectHomeCandidate);
+  const projectHome = projectHasThreads ? projectHomeCandidate : null;
   const composerOverlayClassName = projectHome
     ? "scrollbar-gutter-both topbar-scroll-fade absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background pt-20 [@media(max-height:42rem)]:pt-6"
     : isDraftHeroState

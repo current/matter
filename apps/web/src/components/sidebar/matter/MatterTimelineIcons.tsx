@@ -38,6 +38,13 @@ export const BoardGlyph = (props: IconProps) => (
   </Glyph>
 );
 
+export const FolderPlusGlyph = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d="M13.75 7V6A1.5 1.5 0 0 0 12.25 4.5H8.1L6.75 3.15A1.5 1.5 0 0 0 5.7 2.75H3.75a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5H7.5" />
+    <path d="M12 9.5v4.25M9.9 11.6h4.2" />
+  </Glyph>
+);
+
 export const ChecklistGlyph = (props: IconProps) => (
   <Glyph {...props}>
     <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="2" />

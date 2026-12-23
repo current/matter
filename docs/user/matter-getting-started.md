@@ -16,7 +16,7 @@ Matter runs the coding agents installed on your machine, such as Claude Code, Co
    xattr -dr com.apple.quarantine /Applications/Matter.app
    ```
 
-2. Open Matter. The welcome page lists the agents it found. Click **Set up** or **Sign in** next to one. You need at least one before you can start a chat.
+2. Open Matter. The welcome page lists the agents it found. Click **Set up** or **Sign in** next to one. You need at least one before you can chat. If you skip this, your first message stays in the composer and offers to set one up.
 3. Under **Projects**, pick the earlier sessions you want to bring in and click **Import threads and start**, or start with nothing imported.
 4. Click **New thread** in the sidebar. Under the composer, pick the project and branch, and choose whether the agent works in your checkout (**Local**) or in a copy of its own (**Worktree**).
 
@@ -24,6 +24,7 @@ Matter doesn't come as an app for Windows, Linux, Intel Macs or Android yet. [Bu
 
 ## Find your way around
 
+- Before your first project the sidebar shows only **New thread** and **Add project**. Tasks, Issues, Pull requests and Automations appear with the first project.
 - The sidebar starts with **Needs you**: questions, approvals, plans to review and failed runs you haven't opened. Then come **Pinned**, **Active** and older threads by date. `Cmd+Shift+U` opens the next thread that needs you.
 - **Archive** puts a finished thread in the folded **Archived** section at the bottom of the sidebar. **Hide** takes it out of the sidebar altogether. Hidden threads are in **Settings → Threads → Hidden**.
 - `Shift+Tab` switches between the default, plan and goal modes. So do `/plan`, `/goal` and `/default`.
