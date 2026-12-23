@@ -81,7 +81,8 @@ const atMs = (at: string) => {
 
 /**
  * Everything that waits on the user, across chats, bots, decisions and workflows, each once.
- * A chat's blocking decision stands in for the chat, and a bot's item for the bot's chats.
+ * A chat's blocking decision stands in for the chat, also while it is snoozed or its reply is on
+ * its way, and a bot's item for the bot's chats.
  */
 export function buildNeedsYou<
   Chat extends MatterThreadItem,
@@ -124,7 +125,7 @@ export function buildNeedsYou<
           : quiet
             ? optional
             : waiting;
-      if (put === waiting) covered.add(chat.key);
+      if (!quiet) covered.add(chat.key);
       put.push({
         kind: "decision",
         key: `${environmentId}/decision:${decision.id}`,

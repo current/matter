@@ -1250,10 +1250,8 @@ function TimelineSection({
             <ChevronGlyph className="mts-cr" />
           </button>
         ) : (
-          <>
-            <span>{label}</span>
-            <span className="mlf-count">{count}</span>
-          </>
+          // Only Needs you never folds. Its button holds the count, which takes in more than chats.
+          <span>{label}</span>
         )}
       </h3>
       {bodyOpen ? (

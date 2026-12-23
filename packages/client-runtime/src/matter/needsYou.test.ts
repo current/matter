@@ -134,7 +134,7 @@ describe("buildNeedsYou", () => {
 
   it("shows a chat's blocking decision in place of the chat, and counts nothing optional", () => {
     const feed = feedOf({
-      chats: [chat("ask", 8), chat("plain", 7)],
+      chats: [chat("ask", 8), chat("plain", 7), chat("replied", 6)],
       decisions: [
         {
           environmentId,
@@ -142,7 +142,7 @@ describe("buildNeedsYou", () => {
             decision("block", "ask"),
             decision("maybe", "plain", { urgency: "optional" }),
             decision("merged", "plain", { source: { kind: "merge_settle" } }),
-            decision("sending", "plain", { pendingDispatch: { id: "p", sendAt: at(9) } }),
+            decision("sending", "replied", { pendingDispatch: { id: "p", sendAt: at(9) } }),
             decision("gone", "elsewhere"),
           ],
         },
@@ -153,14 +153,12 @@ describe("buildNeedsYou", () => {
     expect(keys(feed.sending)).toEqual(["studio/decision:sending"]);
   });
 
-  it("never hides a chat that still waits behind a snoozed decision", () => {
-    const feed = feedOf({
-      chats: [chat("ask", 8)],
-      decisions: [
-        { environmentId, decisions: [decision("later", "ask", { snoozedUntil: at(20) })] },
-      ],
-    });
-    expect(keys(feed.waiting)).toEqual(["studio:ask"]);
-    expect(keys(feed.later)).toEqual(["studio/decision:later"]);
+  it("keeps a chat away while its only decision is snoozed, and back for a new one", () => {
+    const snoozed = decision("later", "ask", { snoozedUntil: at(20) });
+    const read = (decisions: MatterDecision[]) =>
+      feedOf({ chats: [chat("ask", 8)], decisions: [{ environmentId, decisions }] });
+    expect(keys(read([snoozed]).waiting)).toEqual([]);
+    expect(keys(read([snoozed]).later)).toEqual(["studio/decision:later"]);
+    expect(keys(read([snoozed, decision("new", "ask")]).waiting)).toEqual(["studio/decision:new"]);
   });
 });
