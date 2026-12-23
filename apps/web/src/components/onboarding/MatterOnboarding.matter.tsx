@@ -65,7 +65,7 @@ export function MatterOnboarding({
   const readyAgents = [...firstClass, ...found].filter(
     (provider) => welcomeAgentState(provider, serverConfig?.settings) === "ready",
   );
-  const extras = useOnboardingExtras(environmentId);
+  const extras = useOnboardingExtras(environmentId, readyAgents);
   const welcomeImport = useWelcomeImport({
     environmentId,
     projectsOpen: true,
@@ -201,7 +201,7 @@ export function MatterOnboarding({
               id="projects"
               current={step}
               title={gt`Open a project`}
-              lead={gt`A project is a folder your agents work in. Matter keeps its chats together.`}
+              lead={gt`A project is a folder your agents work in. Matter keeps its chats together, and any that need you move to the top of the sidebar.`}
             >
               {t3Offer === null ? null : (
                 <T3CodeImportCard
@@ -244,11 +244,12 @@ export function MatterOnboarding({
             <StepPanel
               id="extras"
               current={step}
-              title={gt`Choose your extras`}
-              lead={gt`Chats that need you always move to the top of the sidebar. Everything here is optional and can be changed in Settings.`}
+              title={gt`Off until you want them`}
+              lead={gt`Matter works without any of these. You can switch them later in Settings, too.`}
             >
               <OnboardingExtras
                 extras={extras}
+                hasAgent={readyAgents.length > 0}
                 change={(apply) => scene.change(() => flushSync(apply))}
               />
             </StepPanel>
@@ -282,7 +283,7 @@ export function MatterOnboarding({
           readyAgents={readyAgents}
           projectNames={projectNames}
           bots={extras.bots.on}
-          suggestions={extras.suggestions.on}
+          suggestions={extras.suggestions?.on ?? false}
           island={extras.island?.on ?? false}
         />
         <T3Wordmark aria-hidden className="mob-flyer" />

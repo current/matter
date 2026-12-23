@@ -6,18 +6,37 @@ import { usePermissionStatus } from "../permissions/usePermissionStatus";
 /** What a choice in first run can need from macOS. */
 type OnboardingPermission = "microphone";
 
-/**
- * SWAP HERE when `desktopBridge.guidePermissions` lands: `ask` and `openSettings` both become
- * `guidePermissions({ permissions: [permission], from })`, and `granted` becomes
- * `checkSystemPermission(permission)`. That check never prompts, so `status` can then run at rest.
- */
+/** The click that asked, so the guide's card can fly out of it. */
+type ClickPoint = { readonly x: number; readonly y: number };
+
+/** `feat/permission-guide` adds this to the desktop bridge; use the contract's own type once it lands. */
+interface PermissionGuideBridge {
+  /** Asks macOS first if it never has, then opens System Settings with the card beside it. */
+  readonly guidePermissions?: (input: {
+    readonly permissions: ReadonlyArray<OnboardingPermission>;
+    readonly from?: ClickPoint;
+  }) => Promise<boolean>;
+  /** Never prompts. */
+  readonly checkSystemPermission?: (permission: OnboardingPermission) => Promise<boolean>;
+}
+
 const mac = {
-  /** Prompts the first time. After a refusal macOS answers no at once, without asking again. */
-  granted: async (_permission: OnboardingPermission) => {
+  guide: () => window.desktopBridge as PermissionGuideBridge | undefined,
+  /** Without the guide this prompts the first time. After a refusal macOS answers no at once. */
+  granted: async (permission: OnboardingPermission) => {
+    const bridge = mac.guide();
+    if (bridge?.guidePermissions && bridge.checkSystemPermission) {
+      return bridge.checkSystemPermission(permission);
+    }
     const runtime = await probeNativeVoiceRuntime();
     return (await runtime?.command({ type: "global-request-permission" })) === true;
   },
-  openSettings: async (_permission: OnboardingPermission) => {
+  openSettings: async (permission: OnboardingPermission, from: ClickPoint) => {
+    const bridge = mac.guide();
+    if (bridge?.guidePermissions) {
+      await bridge.guidePermissions({ permissions: [permission], from });
+      return;
+    }
     const runtime = await probeNativeVoiceRuntime();
     await runtime?.command({ type: "open-mic-settings" });
   },
@@ -31,14 +50,18 @@ export function useOnboardingPermission(permission: OnboardingPermission) {
     { granted: false },
     answer === "refused",
   );
-  const ask = async () => {
+  const ask = async (from: ClickPoint) => {
     setAnswer("asking");
+    if (mac.guide()?.guidePermissions) {
+      await mac.openSettings(permission, from).catch(() => undefined);
+    }
     const granted = await mac.granted(permission).catch(() => false);
     setAnswer(granted ? "granted" : "refused");
   };
   return {
     state: status.granted ? "granted" : answer,
-    ask: () => void ask(),
-    openSettings: () => void mac.openSettings(permission).catch(() => undefined),
+    ask: (from: ClickPoint) => void ask(from),
+    openSettings: (from: ClickPoint) =>
+      void mac.openSettings(permission, from).catch(() => undefined),
   };
 }
