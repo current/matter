@@ -9,10 +9,12 @@ export const botRoleGroups = [
     label: null,
     roles: [
       { value: "assistant", label: msg("Assistant") },
+      { value: "releases", label: msg("Release watcher") },
+      { value: "reviews", label: msg("PR reviewer") },
+      { value: "bugs", label: msg("Bug triage") },
+      { value: "research", label: msg("Research") },
+      { value: "inbox", label: msg("Inbox helper") },
       { value: "lead", label: msg("Project lead") },
-      { value: "inbox", label: msg("Inbox triage") },
-      { value: "study", label: msg("Study coach") },
-      { value: "research", label: msg("Researcher") },
       { value: "custom", label: msg("Custom") },
     ],
   },
@@ -24,6 +26,7 @@ export const botRoleGroups = [
       { value: "budget", label: msg("Budget planner") },
       { value: "meals", label: msg("Meal planner") },
       { value: "career", label: msg("Career coach") },
+      { value: "study", label: msg("Study coach") },
     ],
   },
   {
@@ -58,9 +61,15 @@ type RoleEntry = (typeof botRoleGroups)[number]["roles"][number];
 export const botRoles = botRoleGroups.flatMap<RoleEntry>((group) => group.roles);
 export type BotRole = (typeof botRoles)[number]["value"];
 
+// Bots are matched to their job by this exact text. Rewording one orphans every bot made from it.
 export const defaultBotInstructions: Record<BotRole, string> = {
   assistant:
     "Help me plan my day, organize notes and draft replies. Ask before making changes or sending anything.",
+  releases:
+    "Watch releases of the projects and packages I name. Tell me what changed, what could break and whether to update. Link the release notes. Never update anything yourself.",
+  reviews:
+    "Review pull requests I share or that you can open. Put bugs, missing tests and risky changes first, cite the file and line, and skip style nits. Never approve, merge or push.",
+  bugs: "Sort bug reports by impact. Spot duplicates, list the missing steps and point to the code most likely at fault. Never close, label or answer an issue without my OK.",
   lead: "Lead this project. Break work into steps, flag blockers and review results. Ask before making changes or delegating work.",
   inbox:
     "Sort messages I share by urgency. Flag deadlines and draft replies for my review. Never send, archive or delete messages.",
@@ -115,6 +124,48 @@ export const botStarters = {
       icon: "write",
       prompt:
         "Ask what tone I want and have me paste the message if you don't have access to it. Draft a short reply here for me to review. Don't send it.",
+    },
+  ],
+  releases: [
+    {
+      label: msg("Watch a release"),
+      icon: "search",
+      prompt:
+        "Ask which projects or packages I depend on. Find the latest release of each, link its notes and flag breaking changes. Then offer an automation that checks them every weekday.",
+    },
+    {
+      label: msg("Check dependencies"),
+      icon: "compare",
+      prompt:
+        "Read this project's dependency files, or ask me to paste them if you can't open them. List what is a major version behind and which update to read about first. Don't change any files.",
+    },
+  ],
+  reviews: [
+    {
+      label: msg("Review a pull request"),
+      icon: "read",
+      prompt:
+        "Ask for a pull request link, or have me paste the diff if you can't open it. Summarize what it changes, then list real problems by severity with the file and line. Keep the review here.",
+    },
+    {
+      label: msg("Sort open reviews"),
+      icon: "list",
+      prompt:
+        "List this project's open pull requests that wait on a review. If you can't see them, ask me for links. Rank them by age and risk and say which to read first. Don't comment on any of them.",
+    },
+  ],
+  bugs: [
+    {
+      label: msg("Sort open issues"),
+      icon: "list",
+      prompt:
+        "List this project's open bug reports. If you can't see them, ask me to paste a few. Group duplicates, rank the rest by impact and name the one to fix first. Don't change any issue.",
+    },
+    {
+      label: msg("Trace a bug"),
+      icon: "search",
+      prompt:
+        "Ask for a bug report. Work out the shortest steps to reproduce it, find the code most likely at fault and say how sure you are. Don't edit anything.",
     },
   ],
   lead: [
@@ -186,7 +237,7 @@ export const botStarters = {
       label: msg("Plan my week"),
       icon: "list",
       prompt:
-        "Ask for my classes, shifts and deadlines. Sketch a week here with one catch-up block and show me the busiest day.",
+        "Ask for my meetings, deadlines and fixed plans. Sketch a week here with one catch-up block and show me the busiest day.",
     },
     {
       label: msg("Get unstuck"),
@@ -242,13 +293,13 @@ export const botStarters = {
       label: msg("Practice an interview"),
       icon: "question",
       prompt:
-        "Ask which internship I want. Ask one interview question, wait for my answer, then help me make one detail more concrete.",
+        "Ask which job I want. Ask one interview question, wait for my answer, then help me make one detail more concrete.",
     },
     {
       label: msg("Improve my résumé"),
       icon: "write",
       prompt:
-        "Ask me about a class project and my part in it. Draft two résumé bullets here using only details I confirm.",
+        "Ask me about a recent project and my part in it. Draft two résumé bullets here using only details I confirm.",
     },
   ],
   writer: [
@@ -262,7 +313,7 @@ export const botStarters = {
       label: msg("Build an outline"),
       icon: "list",
       prompt:
-        "Ask for my assignment and rough ideas. Help me outline the argument in my own words and mark where I need evidence.",
+        "Ask what I’m writing and for my rough ideas. Help me outline the argument in my own words and mark where I need evidence.",
     },
   ],
   design: [
@@ -273,10 +324,10 @@ export const botStarters = {
         "Ask for a screenshot without private details and the task it should support. Where might a new visitor hesitate? Suggest one change here.",
     },
     {
-      label: msg("Check a poster"),
+      label: msg("Check a landing page"),
       icon: "read",
       prompt:
-        "Ask for my poster and intended audience. Tell me what stands out first, what’s hard to read and how to make the next step clearer.",
+        "Ask for my landing page and who it’s for. Tell me what stands out first, what’s hard to read and how to make the next step clearer.",
     },
   ],
   social: [
@@ -284,7 +335,7 @@ export const botStarters = {
       label: msg("Draft a post"),
       icon: "write",
       prompt:
-        "Ask for the channel and confirmed details of our club event. Draft a short invitation and a plain-text alternative here. Don’t post or schedule it.",
+        "Ask for the channel and confirmed details of what we’re shipping. Draft a short announcement and a plain-text alternative here. Don’t post or schedule it.",
     },
     {
       label: msg("Plan a series"),
@@ -312,7 +363,7 @@ export const botStarters = {
       label: msg("Recap a meeting"),
       icon: "read",
       prompt:
-        "Ask for my group project notes. Separate decisions from suggestions and list who agreed to do what by when. Leave gaps marked unknown. Keep it here.",
+        "Ask for my meeting notes. Separate decisions from suggestions and list who agreed to do what by when. Leave gaps marked unknown. Keep it here.",
     },
     {
       label: msg("Draft an agenda"),
@@ -332,7 +383,7 @@ export const botStarters = {
       label: msg("Explain a trend"),
       icon: "compare",
       prompt:
-        "Ask me for counts and group sizes from a survey. Compare the percentages, show the arithmetic and explain one limit of the sample.",
+        "Ask me for counts and group sizes from my product data. Compare the percentages, show the arithmetic and explain one limit of the sample.",
     },
   ],
   books: [
@@ -340,13 +391,13 @@ export const botStarters = {
       label: msg("Check receipts"),
       icon: "compare",
       prompt:
-        "Ask for redacted dates and amounts from our club receipts and expense list. Match them here and flag uncertain pairs. Leave the records unchanged.",
+        "Ask for redacted dates and amounts from my receipts and expense list. Match them here and flag uncertain pairs. Leave the records unchanged.",
     },
     {
-      label: msg("Balance an event"),
+      label: msg("Sum up a month"),
       icon: "list",
       prompt:
-        "Ask for ticket income and expenses by category. Show the event’s surplus or shortfall and which costs still need receipts. Don’t update any records.",
+        "Ask for one month’s income and expenses by category. Show the surplus or shortfall and which costs still need receipts. Don’t update any records.",
     },
   ],
   outreach: [
@@ -354,7 +405,7 @@ export const botStarters = {
       label: msg("Draft a pitch"),
       icon: "write",
       prompt:
-        "Ask about our fundraiser and what we can offer a sponsor. Draft a five-sentence introduction here with one specific request. Don’t send it.",
+        "Ask what we make and who I want to reach. Draft a five-sentence introduction here with one specific request. Don’t send it.",
     },
     {
       label: msg("Write a follow-up"),
@@ -374,7 +425,7 @@ export const botStarters = {
       label: msg("Handle a concern"),
       icon: "book",
       prompt:
-        "Pretend our club’s sponsorship fee sounds expensive. Let me respond, then suggest a better question I could ask before offering a discount.",
+        "Pretend our price sounds expensive. Let me respond, then suggest a better question I could ask before offering a discount.",
     },
   ],
   support: [
@@ -396,13 +447,13 @@ export const botStarters = {
       label: msg("Find open questions"),
       icon: "question",
       prompt:
-        "Ask for a few anonymous posts from our class forum. Group unanswered questions by topic and suggest what to clarify first. Don’t reply.",
+        "Ask for a few anonymous posts from our forum or issue tracker. Group unanswered questions by topic and suggest what to clarify first. Don’t reply.",
     },
     {
       label: msg("Outline an FAQ"),
       icon: "list",
       prompt:
-        "Ask for recurring questions and our club rules. Draft an FAQ here and flag answers we need to confirm. Don’t post it.",
+        "Ask for recurring questions and our community rules. Draft an FAQ here and flag answers we need to confirm. Don’t post it.",
     },
   ],
 } as const satisfies Record<BotRole, readonly { label: string; icon: string; prompt: string }[]>;

@@ -127,7 +127,7 @@ describe("buildBotModeData", () => {
     );
     expect(Object.fromEntries(data.crew.map((bot) => [bot.name, bot.detail]))).toEqual({
       Ada: "The build is green.",
-      Kim: "Researcher",
+      Kim: "Research",
       Max: "working",
       Zed: "No messages yet",
     });

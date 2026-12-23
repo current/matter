@@ -110,7 +110,7 @@ function BotRoutineList({
     config && !gmail.loading && !gmail.error ? gmailWatchAccounts(gmail.data, bot.id) : [];
   const morningFocus =
     bot.projectId === null
-      ? "Focus on commitments I've shared with you, including assignments, exams and study plans when relevant."
+      ? "Focus on commitments and deadlines I've shared with you."
       : "Focus on this project's changes and unfinished work. If permitted, check relevant news using only public search terms.";
   const starters: Starter[] = [
     {

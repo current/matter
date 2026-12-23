@@ -64,7 +64,7 @@ const config = { baseUrl: "", headers: {} };
 
 it("opens fresh service-specific reconnect forms and retires old health results after reinstall", async () => {
   await page.viewport(1120, 860);
-  using _state = vi.spyOn(api, "state").mockResolvedValue(state);
+  using _state = vi.spyOn(api, "state").mockImplementation(async () => structuredClone(state));
   using _health = vi.spyOn(api, "health").mockResolvedValue({ ready: false });
   using _start = vi
     .spyOn(api, "googleStart")
@@ -78,30 +78,27 @@ it("opens fresh service-specific reconnect forms and retires old health results 
   );
   const reconnect = (name: string) =>
     page.getByRole("button", { name: "Reconnect " + name, exact: true });
-  const cancel = page.getByRole("button", { name: "Cancel" });
-  const service = (name: string) => page.getByRole("radio", { name, exact: true });
+  const close = page.getByRole("button", { name: "Close" });
+  const access = (name: string) => page.getByRole("radio", { name, exact: true });
   await reconnect("Google Calendar (ada@example.com)").click();
   expect(screen.container.querySelectorAll('button[aria-label^="Reconnect "]')).toHaveLength(3);
-  await expect.element(service("Google Calendar")).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "Sign in with Google" }).click();
-  await expect.element(page.getByRole("button", { name: "I finished signing in" })).toBeVisible();
-  await expect.element(service("Gmail")).toBeDisabled();
-  await expect.element(service("Read and write")).toBeDisabled();
-  await cancel.click();
+  await expect.element(page.getByRole("heading", { name: "Google Calendar" })).toBeVisible();
+  await access("Read and write").click();
+  await close.click();
   const url = page.getByLabelText("Endpoint URL");
   await reconnect("api.example.com").click();
   await url.fill("https://old.example.com");
-  await cancel.click();
+  await close.click();
   await reconnect("Gmail (ada@example.com)").click();
-  await expect.element(service("Gmail")).toHaveAttribute("aria-checked", "true");
-  await expect.element(service("Read and write")).toBeEnabled();
-  await cancel.click();
+  await expect.element(page.getByRole("heading", { name: "Gmail" })).toBeVisible();
+  await expect.element(access("Read only")).toHaveAttribute("aria-checked", "true");
+  await close.click();
   await page.getByRole("button", { name: "Check health for api.example.com" }).click();
   await expect.element(screen.getByText("Needs attention", { exact: true })).toBeVisible();
   await reconnect("api.example.com").click();
   await expect.element(url).toHaveValue("");
   await url.fill("https://api.example.com/graphql");
-  await service("GraphQL").click();
+  await access("GraphQL").click();
   const document = "type Query { hello: String }";
   await page.getByLabelText("GraphQL schema (SDL or introspection JSON)").fill(document);
   await page.getByLabelText("Bearer token").fill("example");
@@ -112,8 +109,6 @@ it("opens fresh service-specific reconnect forms and retires old health results 
   await expect
     .element(screen.getByText("Needs attention", { exact: true }))
     .not.toBeInTheDocument();
-  await screen.getByRole("button", { name: "Add", exact: true }).click();
-  await expect.element(service("MCP servers")).toHaveAttribute("aria-checked", "true");
 });
 
 it("refreshes the selected Google service on browser return without accepting an unchanged grant", async () => {
@@ -128,11 +123,13 @@ it("refreshes the selected Google service on browser return without accepting an
     </HostConnections>,
   );
   await screen.getByRole("button", { name: "Connect Google Calendar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add another account" }).click();
   expect(start).toHaveBeenCalledWith(config, bot.id, { service: "calendar", access: "read" });
-  const waiting = screen.getByRole("button", { name: "I finished signing in" });
+  const waiting = page.getByRole("button", { name: "I finished signing in" });
   await expect.element(waiting).toBeVisible();
+  const reads = read.mock.calls.length;
   window.dispatchEvent(new Event("focus"));
-  await expect.poll(() => read.mock.calls.length).toBe(2);
+  await expect.poll(() => read.mock.calls.length).toBeGreaterThan(reads);
   await expect.element(waiting).toBeEnabled();
   read.mockResolvedValue({
     ...state,
@@ -140,6 +137,7 @@ it("refreshes the selected Google service on browser return without accepting an
   });
   window.dispatchEvent(new Event("focus"));
   await expect.element(waiting).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect.element(screen.getByText("Google · Read only")).toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: "Disconnect ada@example.com" }))
