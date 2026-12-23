@@ -100,6 +100,10 @@ function writeAppUpdateYml(appPath, updateRepo, channel) {
 }
 
 async function signApp(appPath) {
+  const voiceHelperPath = NodePath.join(appPath, "Contents/Resources/matter-voice/matter-voice");
+  if (!NodeFS.existsSync(voiceHelperPath)) {
+    throw new Error(`Missing voice helper in packaged app: ${voiceHelperPath}`);
+  }
   console.log(`Signing ${NodePath.basename(appPath)} with ${identity}...`);
   await sign({
     app: appPath,
@@ -111,6 +115,7 @@ async function signApp(appPath) {
     // build with entitlements) and its library validation rejects self-signed code and native addons.
     optionsForFile: () => ({ hardenedRuntime: false, timestamp: "none" }),
   });
+  run("codesign", ["--verify", "--strict", "--verbose=2", voiceHelperPath]);
   run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", appPath]);
 }
 

@@ -22,6 +22,7 @@ import {
   readWorkspaceConfig,
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
+  MAC_MATTER_VOICE_EXTRA_RESOURCES,
   packWindowsServerAsar,
   pruneOnnxBindings,
   renderMacPasskeyEntitlements,
@@ -1192,6 +1193,45 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.notInclude(value as string, "T3 Code", key);
       }
       assert.equal(mac.protocols[0]?.name, "Matter");
+    }),
+  );
+
+  it.effect("packages the macOS Matter voice helper as an extra resource outside app.asar", () =>
+    Effect.gen(function* () {
+      const macConfig = yield* createBuildConfig(
+        "mac",
+        "dir",
+        "0.1.18-nightly.20261223.1001",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      const linuxConfig = yield* createBuildConfig(
+        "linux",
+        "AppImage",
+        "0.1.18-nightly.20261223.1001",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.deepInclude(
+        macConfig.extraResources as Array<unknown>,
+        MAC_MATTER_VOICE_EXTRA_RESOURCES[0],
+      );
+      assert.notDeepInclude(
+        linuxConfig.extraResources as Array<unknown>,
+        MAC_MATTER_VOICE_EXTRA_RESOURCES[0],
+      );
+      assert.isTrue(
+        DESKTOP_FILE_EXCLUSIONS.some((glob) =>
+          NodePath.matchesGlob(
+            "apps/desktop/prod-resources/matter-voice/matter-voice",
+            glob.slice(1),
+          ),
+        ),
+      );
     }),
   );
 });
