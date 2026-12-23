@@ -135,7 +135,6 @@
     "gui-automation": "off",
     "healthcare-phi-compliance": "off",
     "hipaa-compliance": "off",
-    "humanizer": "off",
     "interface-review": "off",
     "landing-page-design": "off",
     "loop": "off",
@@ -173,8 +172,7 @@
     "writing-guidelines": "off"
   },
   "enabledPlugins": {
-    "mobbin@mobbin": false,
-    "humanizer@skills-dir": false
+    "mobbin@mobbin": false
   },
   "hooks": {
     "PreToolUse": [
