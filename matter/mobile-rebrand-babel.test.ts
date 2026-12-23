@@ -75,4 +75,19 @@ export function Row({ archivedAt }: { archivedAt: string }) {
       compile(source.replace("Archive Room", "Hide Room").replace("Archived", "Hidden"), false),
     );
   });
+
+  it("rewrites upstream mobile legal-document-url.ts to Matter docs", () => {
+    const source = `const DEFAULT_MARKETING_SITE_URL = "https://t3.codes";
+const PRIVACY_POLICY_URL = marketingSiteDocumentUrl("privacy-policy");
+const SECURITY_POLICY_URL = marketingSiteDocumentUrl("security-policy");
+const TERMS_OF_SERVICE_URL = marketingSiteDocumentUrl("terms-of-service");
+export const LEGAL_URL = marketingSiteDocumentUrl("legal");
+`;
+    const compiled = compile(source, true, "src/features/settings/lib/legal-document-url.ts");
+    expect(compiled).toContain("https://github.com/current/matter/blob/main");
+    expect(compiled).toContain("docs/user/telemetry.md");
+    expect(compiled).toContain("SECURITY.md");
+    expect(compiled).toContain("LICENSE");
+    expect(compiled).not.toContain("t3.codes");
+  });
 });

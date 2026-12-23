@@ -6,7 +6,9 @@ const CLIENT_SOURCE = /\/(apps\/mobile\/src|packages\/[^/]+\/src)\//;
 // branches, <T> text) changes, never keys, values or code in `${…}`.
 // A non-literal path keeps the mobile typecheck from following it into the web build's Vite types.
 const REBRAND_MODULE = "./rebrand.ts";
+const LINKS_MODULE = "./matterLinks.ts";
 const { rebrandCopy, rebrandTerminologyText } = require(REBRAND_MODULE);
+const { rebrandMobileLegalUrlString } = require(LINKS_MODULE);
 const I18N_CALLS = new Set(["msg", "gt"]);
 const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
@@ -98,6 +100,7 @@ const terminologyFor = (path) => {
 };
 
 const rebrand = (path, text, file) => {
+  if (file.isLegalDocumentUrl) return rebrandMobileLegalUrlString(text);
   if (file.isThemePalettes && text === "T3 Chat") return "Rose";
   if (file.isSubscriptionUsageSnapshot && text === "T3") {
     const parent = path.parent;
@@ -172,6 +175,7 @@ module.exports = function matterMobileRebrand() {
           isThreadRowsPreview:
             /\/(SettingsThreadRowsRouteScreen\.tsx|threadRowPreviewThreads\.ts)$/.test(filename),
           isAppearancePreviews: /\/AppearancePreviews\.tsx$/.test(filename),
+          isLegalDocumentUrl: /\/legal-document-url\.ts$/.test(filename),
         });
       },
     },

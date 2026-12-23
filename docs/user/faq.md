@@ -61,11 +61,11 @@ Yes. Add another provider instance in **Settings → Providers** with its own en
 
 No. T3 Code focuses on frontier coding agents.
 
-## Does my code go to T3 servers?
+## Does my code go to Matter servers?
 
-No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
+No. Code and prompts go directly from your machine to your chosen provider. With Matter Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); the relay coordinates the link without proxying your HTTP/WebSocket sessions.
 
-T3 Code sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
+Matter collects no usage data, crash reports, or relay connection traces. See [Privacy and diagnostics](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 
