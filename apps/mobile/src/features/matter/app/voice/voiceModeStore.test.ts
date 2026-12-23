@@ -69,9 +69,7 @@ function makeHarness() {
     cancelWork: (taskId) => {
       cancelWorkCalls.push(taskId);
     },
-    cancel: () => undefined,
     cancelLaunch: () => undefined,
-    pttEnd: () => undefined,
     prewarmOrb: () => undefined,
     presentActivity: (content) => {
       presentedActivities.push(content);
@@ -725,6 +723,32 @@ describe("voiceModeController regression suite", () => {
     }));
     expect(h.dismissCount).toBe(1);
     expect(h.controller.getSnapshot().runtime.open).toBe(false);
+  });
+
+  it("waits for a machine that is still connecting when Control Center launches the app", async () => {
+    const h = makeHarness();
+    h.pickConnection.mockReturnValue(null);
+    await h.controller.handleStartIntent(() => ({
+      environmentId: ENV,
+      threadId: "thread-1",
+      title: "Chat",
+    }));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(h.startCalls).toHaveLength(0);
+    expect(h.controller.getSnapshot().runtime).toMatchObject({ status: "connecting", error: null });
+
+    h.pickConnection.mockReturnValue({ environmentId: ENV });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(h.startCalls).toHaveLength(1);
+    h.controller.endVoiceMode();
+
+    h.pickConnection.mockReturnValue(null);
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "thread-1", title: "Chat" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(h.startCalls).toHaveLength(1);
+    expect(h.controller.getSnapshot().runtime.error).toBe(
+      "Connect to this chat's machine to use Voice Mode.",
+    );
   });
 
   it("refuses offline work cancellation and exposes all 4 concurrent jobs cleanly", async () => {
