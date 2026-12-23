@@ -831,7 +831,7 @@ export function NewTaskDraftScreen(props: {
       <T>The shared content is no longer in the inbox. You can continue editing this task draft.</T>
     </Text>
   ) : null;
-  const headingParts = gt`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`.split(
+  const headingParts = gt`What should we work on in ${{ project: HEADING_PROJECT_SLOT }}?`.split(
     HEADING_PROJECT_SLOT,
   );
   const headingBefore = headingParts[0] ?? "";
