@@ -1,11 +1,14 @@
+import {
+  MATTER_HOMEBREW_INSTALL_COMMAND,
+  MATTER_LINUX_INSTALL_GUIDE_URL,
+} from "@t3tools/shared/matterLinks";
 import { T } from "gt-react";
 import { cn } from "~/lib/utils";
 
 import { CommandBlock } from "./CommandBlock";
 
 /**
- * Setup steps for another computer: install `t3`, then run `command`. Both installers are shown
- * because the browser showing this is often not the computer being set up.
+ * Setup steps for another computer: install Matter, then run `command`.
  */
 export function InstallT3Commands({
   command,
@@ -16,10 +19,23 @@ export function InstallT3Commands({
 }) {
   return (
     <div className={cn("space-y-2", className)}>
-      <p className="text-xs text-muted-foreground">macOS, Linux</p>
-      <CommandBlock command="curl -fsSL https://t3.codes/install.sh | sh" />
-      <p className="text-xs text-muted-foreground">Windows (PowerShell)</p>
-      <CommandBlock command="irm https://t3.codes/install.ps1 | iex" />
+      {/* oxlint-disable-next-line t3code/no-untranslated-copy -- OS and package manager proper nouns */}
+      <p className="text-xs text-muted-foreground">macOS (Homebrew)</p>
+      <CommandBlock command={MATTER_HOMEBREW_INSTALL_COMMAND} />
+      <p className="text-xs text-muted-foreground">
+        <T>
+          Linux and server installs:{" "}
+          <a
+            className="underline underline-offset-2 hover:text-foreground"
+            href={MATTER_LINUX_INSTALL_GUIDE_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            see the Matter server guide
+          </a>
+          .
+        </T>
+      </p>
       <p className="text-xs text-muted-foreground">
         <T>Then</T>
       </p>

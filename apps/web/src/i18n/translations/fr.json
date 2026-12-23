@@ -1309,6 +1309,16 @@
   "0b9bf3c26e587da8": "Reprendre après les limites d’utilisation",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],
   "0ba14e4e920cfa00": "Ou téléchargez l’app desktop",
+  "f4fba3315e41a3a9": [
+    "Installations Linux et serveur :",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "voir le guide serveur Matter"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -11193,7 +11203,6 @@
   "5e7d5c2a89f66d14": "Faites glisser pour redimensionner la barre latérale",
   "5e7f506d8ccf54bb": "Redémarrage",
   "5e80a98bcdfca4b7": "Ouvrir un dossier WSL",
-  "5e863511e8af63b1": "iPhone et iPad",
   "5e86ed2338772555": "Routines",
   "5e8a9bc9b978e7f6": "Utiliser la couleur du texte",
   "5e8bbccb58ddd7fe": "Discussion : citer la sélection",
@@ -18523,6 +18532,7 @@
   "9c29ef19c4e54e24": "Impossible de lire les données de l’image.",
   "9c3335ce1b33fac4": "Échec de la régénération du titre du fil",
   "9c44d877725e13a7": "Connectez-vous à votre serveur depuis votre téléphone ou votre tablette.",
+  "affc83d83dc45a04": "Guide d’installation",
   "9c4a4ce6ae9917df": "Mac passerelle",
   "9c5012ffad51f359": "Aucune pull request",
   "9c53bd6985434b6b": "Build",
@@ -19928,7 +19938,6 @@
   "a6fb4a7a5e002875": "Défini par l’environnement",
   "a6fdb122dbfc803d": "espace",
   "a6fe2f6b2ad5d095": "Dictez directement dans le fil sélectionné",
-  "a70037f5ab490816": ["Lien ", ["store"]],
   "a700aee698431fae": "Ce bureau ne fournit qu’une capture d’écran.",
   "a70213a92747bc79": [["count"], " en cours"],
   "a7035bda0397843c": "Impossible d’annuler le déplacement",
@@ -24642,7 +24651,6 @@
   "cdc4bd4153a3c440": "Mode des nouveaux fils",
   "cdc6f12edc66180e": ["Vous avez ajouté ceci à ", ["calendar"]],
   "cdcb2966c3be8c9f": ["Préparation de ", ["name"]],
-  "cdcdc54a444a3636": "Scannez avec l’appareil photo de votre téléphone.",
   "cdda050d769e26c1": "Afficher/masquer le panneau des détails du fil",
   "cddc988a3dec56bf": "Utilise le dernier commit de la branche distante suivie par la branche de base, même si son nom diffère. Sinon, utilise la branche du même nom sur origin. Utilise votre branche locale si cette branche distante n’existe pas.",
   "cddefc89c74b753c": "Échec des mises à jour des fournisseurs",

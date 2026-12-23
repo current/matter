@@ -594,6 +594,10 @@
       "types": "./src/matterMark.ts",
       "import": "./src/matterMark.ts"
     },
+    "./matterLinks": {
+      "types": "./src/matterLinks.ts",
+      "import": "./src/matterLinks.ts"
+    },
     "./matterUsagePace": {
       "types": "./src/matterUsagePace.ts",
       "import": "./src/matterUsagePace.ts"

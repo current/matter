@@ -1293,6 +1293,16 @@
   "0b9bf3c26e587da8": "Nach Nutzungslimits fortsetzen",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
   "0ba14e4e920cfa00": "Oder lade die Desktop-App herunter",
+  "f4fba3315e41a3a9": [
+    "Linux- und Server-Installationen:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "siehe die Matter-Server-Anleitung"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -11153,7 +11163,6 @@
   "5e7d5c2a89f66d14": "Ziehen, um die Seitenleiste zu skalieren",
   "5e7f506d8ccf54bb": "Wird neu gestartet",
   "5e80a98bcdfca4b7": "WSL-Ordner öffnen",
-  "5e863511e8af63b1": "iPhone und iPad",
   "5e86ed2338772555": "Routinen",
   "5e8a9bc9b978e7f6": "Textfarbe verwenden",
   "5e8bbccb58ddd7fe": "Chat: Auswahl zitieren",
@@ -18455,6 +18464,7 @@
   "9c29ef19c4e54e24": "Bilddaten konnten nicht gelesen werden.",
   "9c3335ce1b33fac4": "Thread-Titel konnte nicht neu erzeugt werden",
   "9c44d877725e13a7": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
+  "affc83d83dc45a04": "Installationsanleitung",
   "9c4a4ce6ae9917df": "Bridge-Mac",
   "9c5012ffad51f359": "Keine Pull Requests",
   "9c53bd6985434b6b": "Build",
@@ -19865,7 +19875,6 @@
   "a6fb4a7a5e002875": "Durch Umgebung festgelegt",
   "a6fdb122dbfc803d": "Abstand",
   "a6fe2f6b2ad5d095": "Direkt in den ausgewählten Thread diktieren",
-  "a70037f5ab490816": [["store"], "-Link"],
   "a700aee698431fae": "Dieser Desktop stellt nur einen Screenshot bereit.",
   "a70213a92747bc79": [["count"], " arbeiten"],
   "a7035bda0397843c": "Das Verschieben konnte nicht abgebrochen werden",
@@ -24632,7 +24641,6 @@
   "cdc4bd4153a3c440": "Modus für neue Threads",
   "cdc6f12edc66180e": ["Du hast das zu ", ["calendar"], " hinzugefügt"],
   "cdcb2966c3be8c9f": [["name"], " wird vorbereitet"],
-  "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
   "cdda050d769e26c1": "Thread-Detailpanel umschalten",
   "cddc988a3dec56bf": "Verwendet den neuesten Commit des verfolgten Remote-Branches des Basis-Branches, auch wenn der Name abweicht. Andernfalls den gleichnamigen Branch auf origin. Fehlt dieser Remote-Branch, wird dein lokaler Branch verwendet.",
   "cddefc89c74b753c": "Anbieter-Updates fehlgeschlagen",

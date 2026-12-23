@@ -1288,6 +1288,16 @@
   "0b9bf3c26e587da8": "Retomar após limites de uso",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "0ba14e4e920cfa00": "Ou baixe o app para desktop",
+  "f4fba3315e41a3a9": [
+    "Instalações em Linux e servidor:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "veja o guia de servidor do Matter"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -11132,7 +11142,6 @@
   "5e7d5c2a89f66d14": "Arraste para redimensionar a barra lateral",
   "5e7f506d8ccf54bb": "Reiniciando",
   "5e80a98bcdfca4b7": "Abrir pasta do WSL",
-  "5e863511e8af63b1": "iPhone e iPad",
   "5e86ed2338772555": "Rotinas",
   "5e8a9bc9b978e7f6": "Usar cor do texto",
   "5e8bbccb58ddd7fe": "Chat: citar seleção",
@@ -18441,6 +18450,7 @@
   "9c29ef19c4e54e24": "Não foi possível ler os dados da imagem.",
   "9c3335ce1b33fac4": "Falha ao gerar novamente o título da thread",
   "9c44d877725e13a7": "Conecte-se ao seu servidor pelo celular ou tablet.",
+  "affc83d83dc45a04": "Guia de instalação",
   "9c4a4ce6ae9917df": "Mac de ponte",
   "9c5012ffad51f359": "Nenhum pull request",
   "9c53bd6985434b6b": "Build",
@@ -19852,7 +19862,6 @@
   "a6fb4a7a5e002875": "Definido pelo ambiente",
   "a6fdb122dbfc803d": "espaço",
   "a6fe2f6b2ad5d095": "Dictar diretamente no thread selecionado",
-  "a70037f5ab490816": ["Link da ", ["store"]],
   "a700aee698431fae": "Este desktop só oferece uma captura de tela.",
   "a70213a92747bc79": [["count"], " trabalhando"],
   "a7035bda0397843c": "Não foi possível cancelar a movimentação",
@@ -24537,7 +24546,6 @@
   "cdc4bd4153a3c440": "Modo de nova thread",
   "cdc6f12edc66180e": ["Você adicionou isto a ", ["calendar"]],
   "cdcb2966c3be8c9f": ["Preparando ", ["name"]],
-  "cdcdc54a444a3636": "Escaneie com a câmera do celular.",
   "cdda050d769e26c1": "Alternar painel de detalhes da thread",
   "cddc988a3dec56bf": "Usa o commit mais recente do branch remoto rastreado pelo branch base, mesmo que o nome seja diferente. Caso contrário, usa o branch de mesmo nome no origin. Usa seu branch local se esse branch remoto não existir.",
   "cddefc89c74b753c": "Falha ao atualizar os provedores",

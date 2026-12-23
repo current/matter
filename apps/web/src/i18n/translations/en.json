@@ -1290,6 +1290,16 @@
   "0b9bf3c26e587da8": "Resume after usage limits",
   "0b9f7b7a24d4faf3": ["Machine, ", ["label"]],
   "0ba14e4e920cfa00": "Or download the desktop app",
+  "f4fba3315e41a3a9": [
+    "Linux and server installs:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "see the Matter server guide"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -10995,7 +11005,6 @@
   "5e7d5c2a89f66d14": "Drag to resize sidebar",
   "5e7f506d8ccf54bb": "Restarting",
   "5e80a98bcdfca4b7": "Open WSL folder",
-  "5e863511e8af63b1": "iPhone and iPad",
   "5e86ed2338772555": "Routines",
   "5e8a9bc9b978e7f6": "Use text color",
   "5e8bbccb58ddd7fe": "Chat: Cite Selection",
@@ -18180,6 +18189,7 @@
   "9c29ef19c4e54e24": "Could not read image data.",
   "9c3335ce1b33fac4": "Failed to regenerate thread title",
   "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
+  "affc83d83dc45a04": "Install guide",
   "9c4a4ce6ae9917df": "Bridge Mac",
   "9c5012ffad51f359": "No pull requests",
   "9c53bd6985434b6b": "Build",
@@ -19572,7 +19582,6 @@
   "a6fb4a7a5e002875": "Set by environment",
   "a6fdb122dbfc803d": "space",
   "a6fe2f6b2ad5d095": "Dictate directly into the selected thread",
-  "a70037f5ab490816": [["store"], " link"],
   "a700aee698431fae": "This desktop only provides a screenshot.",
   "a70213a92747bc79": [["count"], " working"],
   "a7035bda0397843c": "Could not cancel the move",
@@ -24192,7 +24201,6 @@
   "cdc4bd4153a3c440": "New thread mode",
   "cdc6f12edc66180e": ["You added this to ", ["calendar"]],
   "cdcb2966c3be8c9f": ["Preparing ", ["name"]],
-  "cdcdc54a444a3636": "Scan with your phone camera.",
   "cdda050d769e26c1": "Toggle thread details panel",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "cddefc89c74b753c": "Provider updates failed",

@@ -1353,6 +1353,16 @@
   "0b9bf3c26e587da8": "Wznawianie po limitach użycia",
   "0b9f7b7a24d4faf3": ["Komputer, ", ["label"]],
   "0ba14e4e920cfa00": "Albo pobierz aplikację desktopową",
+  "f4fba3315e41a3a9": [
+    "Instalacje na Linuksie i serwerze:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "zobacz przewodnik serwera Matter"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -11693,7 +11703,6 @@
   "5e7d5c2a89f66d14": "Przeciągnij, aby zmienić rozmiar panelu bocznego",
   "5e7f506d8ccf54bb": "Ponowne uruchamianie",
   "5e80a98bcdfca4b7": "Otwórz folder WSL",
-  "5e863511e8af63b1": "iPhone i iPad",
   "5e86ed2338772555": "Rutyny",
   "5e8a9bc9b978e7f6": "Użyj koloru tekstu",
   "5e8bbccb58ddd7fe": "Czat: Zacytuj zaznaczenie",
@@ -19405,6 +19414,7 @@
   "9c29ef19c4e54e24": "Nie udało się odczytać danych obrazu.",
   "9c3335ce1b33fac4": "Nie udało się wygenerować ponownie tytułu wątku",
   "9c44d877725e13a7": "Połącz się ze swoim serwerem z telefonu lub tabletu.",
+  "affc83d83dc45a04": "Przewodnik instalacji",
   "9c4a4ce6ae9917df": "Mac pośredniczący",
   "9c5012ffad51f359": "Brak pull requestów",
   "9c53bd6985434b6b": "Budowanie",
@@ -20901,7 +20911,6 @@
   "a6fb4a7a5e002875": "Ustawione przez środowisko",
   "a6fdb122dbfc803d": "odstęp",
   "a6fe2f6b2ad5d095": "Dyktuj bezpośrednio do wybranego wątku",
-  "a70037f5ab490816": ["Link ", ["store"]],
   "a700aee698431fae": "Ten pulpit udostępnia tylko zrzut ekranu.",
   "a70213a92747bc79": [["count"], " pracuje"],
   "a7035bda0397843c": "Nie udało się anulować przeniesienia",
@@ -25956,7 +25965,6 @@
   "cdc4bd4153a3c440": "Tryb nowego wątku",
   "cdc6f12edc66180e": ["Dodano do ", ["calendar"]],
   "cdcb2966c3be8c9f": ["Przygotowywanie: ", ["name"]],
-  "cdcdc54a444a3636": "Zeskanuj aparatem telefonu.",
   "cdda050d769e26c1": "Przełącz panel szczegółów wątku",
   "cddc988a3dec56bf": "Używa najnowszego commita gałęzi zdalnej śledzonej przez gałąź bazową, nawet gdy jej nazwa się różni. W przeciwnym razie używa gałęzi o tej samej nazwie na origin. Jeśli takiej gałęzi zdalnej nie ma, używa Twojej gałęzi lokalnej.",
   "cddefc89c74b753c": "Aktualizacje dostawców nie powiodły się",

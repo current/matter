@@ -1,0 +1,9 @@
+export const MATTER_REPOSITORY_OWNER = "current";
+export const MATTER_REPOSITORY_NAME = "matter";
+export const MATTER_REPOSITORY = `${MATTER_REPOSITORY_OWNER}/${MATTER_REPOSITORY_NAME}`;
+export const MATTER_REPOSITORY_URL = `https://github.com/${MATTER_REPOSITORY}`;
+export const MATTER_RELEASES_URL = `${MATTER_REPOSITORY_URL}/releases`;
+export const MATTER_NEW_ISSUE_URL = `${MATTER_REPOSITORY_URL}/issues/new`;
+export const MATTER_HOMEBREW_INSTALL_COMMAND = "brew install --cask current/tap/matter";
+export const MATTER_MOBILE_GUIDE_URL = `${MATTER_REPOSITORY_URL}#iphone-with-a-free-apple-id`;
+export const MATTER_LINUX_INSTALL_GUIDE_URL = `${MATTER_REPOSITORY_URL}/blob/main/matter/bot-computer/README.md`;

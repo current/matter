@@ -1279,6 +1279,16 @@
   "0b9bf3c26e587da8": "Återuppta efter användningsgränser",
   "0b9f7b7a24d4faf3": ["Dator, ", ["label"]],
   "0ba14e4e920cfa00": "Eller ladda ned skrivbordsappen",
+  "f4fba3315e41a3a9": [
+    "Installationer på Linux och server:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "se Matter-serverguiden"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -11069,7 +11079,6 @@
   "5e7d5c2a89f66d14": "Dra för att ändra storlek på sidofältet",
   "5e7f506d8ccf54bb": "Startar om",
   "5e80a98bcdfca4b7": "Öppna WSL-mapp",
-  "5e863511e8af63b1": "iPhone och iPad",
   "5e86ed2338772555": "Rutiner",
   "5e8a9bc9b978e7f6": "Använd textfärg",
   "5e8bbccb58ddd7fe": "Chatt: citera markering",
@@ -18311,6 +18320,7 @@
   "9c29ef19c4e54e24": "Kunde inte läsa bilddata.",
   "9c3335ce1b33fac4": "Det gick inte att generera om trådens titel",
   "9c44d877725e13a7": "Anslut till din server från din telefon eller surfplatta.",
+  "affc83d83dc45a04": "Installationsguide",
   "9c4a4ce6ae9917df": "Mac som förmedlar meddelanden",
   "9c5012ffad51f359": "Inga pull requests",
   "9c53bd6985434b6b": "Build",
@@ -19724,7 +19734,6 @@
   "a6fb4a7a5e002875": "Angiven av miljön",
   "a6fdb122dbfc803d": "mellanrum",
   "a6fe2f6b2ad5d095": "Diktera direkt i den valda tråden",
-  "a70037f5ab490816": ["Länk till ", ["store"]],
   "a700aee698431fae": "Det här skrivbordet tillhandahåller bara en skärmbild.",
   "a70213a92747bc79": [["count"], " arbetar"],
   "a7035bda0397843c": "Det gick inte att avbryta flytten",
@@ -24374,7 +24383,6 @@
   "cdc4bd4153a3c440": "Läge för nya trådar",
   "cdc6f12edc66180e": ["Du lade till detta i ", ["calendar"]],
   "cdcb2966c3be8c9f": ["Förbereder ", ["name"]],
-  "cdcdc54a444a3636": "Skanna med telefonens kamera.",
   "cdda050d769e26c1": "Växla panelen med tråddetaljer",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
   "cddefc89c74b753c": "Leverantörsuppdateringarna misslyckades",

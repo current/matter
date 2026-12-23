@@ -1288,6 +1288,16 @@
   "0b9bf3c26e587da8": "Reanudar tras los límites de uso",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "0ba14e4e920cfa00": "O descarga la app de escritorio",
+  "f4fba3315e41a3a9": [
+    "Instalaciones en Linux y servidor:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "consulta la guía de servidor de Matter"
+    },
+    "."
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -11167,7 +11177,6 @@
   "5e7d5c2a89f66d14": "Arrastra para cambiar el tamaño de la barra lateral",
   "5e7f506d8ccf54bb": "Reiniciando",
   "5e80a98bcdfca4b7": "Abrir carpeta de WSL",
-  "5e863511e8af63b1": "iPhone y iPad",
   "5e86ed2338772555": "Rutinas",
   "5e8a9bc9b978e7f6": "Usar color de texto",
   "5e8bbccb58ddd7fe": "Chat: citar selección",
@@ -18476,6 +18485,7 @@
   "9c29ef19c4e54e24": "No se pudieron leer los datos de la imagen.",
   "9c3335ce1b33fac4": "No se pudo regenerar el título del hilo",
   "9c44d877725e13a7": "Conéctate a tu servidor desde el teléfono o la tableta.",
+  "affc83d83dc45a04": "Guía de instalación",
   "9c4a4ce6ae9917df": "Mac puente",
   "9c5012ffad51f359": "No hay pull requests",
   "9c53bd6985434b6b": "Build",
@@ -19881,7 +19891,6 @@
   "a6fb4a7a5e002875": "Definido por el entorno",
   "a6fdb122dbfc803d": "espacio",
   "a6fe2f6b2ad5d095": "Dicta directamente en el hilo seleccionado",
-  "a70037f5ab490816": ["Enlace de ", ["store"]],
   "a700aee698431fae": "Este escritorio solo ofrece una captura de pantalla.",
   "a70213a92747bc79": [["count"], " trabajando"],
   "a7035bda0397843c": "No se pudo cancelar el traslado",
@@ -24580,7 +24589,6 @@
   "cdc4bd4153a3c440": "Modo de los hilos nuevos",
   "cdc6f12edc66180e": ["Añadiste esto a ", ["calendar"]],
   "cdcb2966c3be8c9f": ["Preparando ", ["name"]],
-  "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
   "cdda050d769e26c1": "Mostrar u ocultar el panel de detalles del hilo",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
   "cddefc89c74b753c": "Fallaron las actualizaciones de proveedores",

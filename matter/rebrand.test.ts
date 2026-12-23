@@ -99,6 +99,21 @@ describe("matter/rebrand", () => {
     expect(rebrandCopy("T3-Mode-Limit and T3.workflow and @t3tools/contracts")).toBe(
       "T3-Mode-Limit and T3.workflow and @t3tools/contracts",
     );
+    expect(
+      rebrandCopy("https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md"),
+    ).toBe("https://github.com/current/matter/blob/main/docs/user/workflows.md");
+    expect(rebrandCopy("https://t3.codes/docs/custom-frontends")).toBe(
+      "https://github.com/current/matter/blob/main/docs/user/custom-frontends.md",
+    );
+    expect(rebrandCopy("https://t3.codes/terms-of-service#liability")).toBe(
+      "https://github.com/current/matter/blob/main/LICENSE",
+    );
+    expect(rebrandCopy("https://t3.codes/install.sh and noreply@t3.codes")).toBe(
+      "https://github.com/current/matter/releases and noreply@users.noreply.github.com",
+    );
+    expect(rebrandCopy("https://t3.codes/schema/t3.json and https://app.t3.codes")).toBe(
+      "https://t3.codes/schema/t3.json and https://app.t3.codes",
+    );
   });
 
   it("rebrands file-specific client previews, theme label, and widget placeholders", () => {

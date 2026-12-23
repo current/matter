@@ -31,6 +31,20 @@ const REPLACEMENTS: ReadonlyArray<
   ],
   [/\[T3:/g, () => "[Matter:"],
   [/(?<!https?:\/\/)\bt3\.chat\b/g, () => "Matter Chat"],
+  [
+    /https:\/\/github\.com\/pingdotgg\/t3code\/blob\/main\/docs\//g,
+    () => "https://github.com/current/matter/blob/main/docs/",
+  ],
+  [
+    /https:\/\/t3\.codes\/docs\/custom-frontends/g,
+    () => "https://github.com/current/matter/blob/main/docs/user/custom-frontends.md",
+  ],
+  [
+    /https:\/\/t3\.codes\/terms-of-service#liability/g,
+    () => "https://github.com/current/matter/blob/main/LICENSE",
+  ],
+  [/https:\/\/t3\.codes\/install\.sh/g, () => "https://github.com/current/matter/releases"],
+  [/\bnoreply@t3\.codes\b/g, () => "noreply@users.noreply.github.com"],
 ];
 
 const SERVER_NAME_REPLACEMENT: readonly [
@@ -949,10 +963,12 @@ function rebrandClientSpecialCases(code: string, filePath: string): string {
     next = next.replace("\\x1b[1;36mt3code\\x1b[0m", "\\x1b[1;36mmatter\\x1b[0m");
   }
   if (/\/threadRowPreviewThreads\.ts$/.test(filePath)) {
-    next = next.replace(
-      'project("preview-project-app", "t3code", "T3", "blue")',
-      'project("preview-project-app", "matter", "M", "blue")',
-    );
+    next = next
+      .replace(
+        'project("preview-project-app", "t3code", "T3", "blue")',
+        'project("preview-project-app", "matter", "M", "blue")',
+      )
+      .replaceAll("pingdotgg/t3code", "current/matter");
   }
   if (/\/SettingsThreadRowsRouteScreen\.tsx$/.test(filePath)) {
     next = next
