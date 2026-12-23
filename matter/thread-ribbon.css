@@ -308,15 +308,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Git drops to its icon when the header gets narrow. */
-[data-matter-ribbon][data-density="minimal"]
-  [data-matter-ribbon-kind="git"]
-  [role="group"]
-  > button:first-child:not([aria-labelledby])
-  > span {
-  display: none;
+/* Nothing to commit: the button stays put, without its fill and in the quiet ink. */
+[data-matter-ribbon-kind="git"] > [data-matter-commit="quiet"] {
+  background-color: transparent;
+  color: var(--mr-muted);
 }
-/* Initialize Git (a lone button, not the group) folds the same way; its name stays for screen readers. */
+
+/* Commit moves into More when the header gets narrow. Initialize Git drops to its icon there; its
+   name stays for screen readers. */
 [data-matter-ribbon][data-density="minimal"] [data-matter-ribbon-kind="git"] > button > span {
   position: absolute;
   width: 1px;

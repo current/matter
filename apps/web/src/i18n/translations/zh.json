@@ -19829,6 +19829,20 @@
   "b18c5310bf371e2f": "来电号码",
   "b18e0ce804297291": "选择一份草稿在聊天中编辑，或自行撰写。",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "提交并推送",
+  "317283e7caa24c00": [
+    "创建 ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "没有可提交的内容。",
   "b194c0c461e28712": ["已向 OpenAI 发送反馈。会话 ID：`", ["feedbackId"], "`"],
   "b19edc3c67394520": ["告诉 ", ["name"], " 改做什么"],
   "b1a2de7c00fdf427": "状态栏",

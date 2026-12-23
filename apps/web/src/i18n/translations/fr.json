@@ -21260,6 +21260,20 @@
   "b18c5310bf371e2f": "Numéro utilisé pour les appels",
   "b18e0ce804297291": "Choisissez un brouillon à modifier dans la discussion ou rédigez le vôtre.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Commiter et pousser",
+  "317283e7caa24c00": [
+    "Créer une ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Rien à commiter.",
   "b194c0c461e28712": ["Commentaires envoyés à OpenAI.\n\nID du fil : `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Dites à ", ["name"], " quoi faire à la place"],
   "b1a2de7c00fdf427": "Barre d’état",

@@ -20860,6 +20860,20 @@
   "b18c5310bf371e2f": "Calls come from",
   "b18e0ce804297291": "Pick a draft to edit in chat, or write your own.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Commit and push",
+  "317283e7caa24c00": [
+    "Create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nothing to commit.",
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Tell ", ["name"], " what to do instead"],
   "b1a2de7c00fdf427": "Status bar",

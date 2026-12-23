@@ -21207,6 +21207,19 @@
   "b18c5310bf371e2f": "Absendernummer",
   "b18e0ce804297291": "Wähle einen Entwurf, um ihn im Chat zu bearbeiten, oder schreibe einen eigenen.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Committen und pushen",
+  "317283e7caa24c00": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfrage erstellen",
+        "mr": "Merge Request erstellen",
+        "other": "Pull Request erstellen"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nichts zu committen.",
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Sag ", ["name"], ", was stattdessen zu tun ist"],
   "b1a2de7c00fdf427": "Statusleiste",

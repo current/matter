@@ -9,6 +9,11 @@ import {
   resolveQuickAction,
   getMenuActionDisabledReason,
 } from "./GitActionsControl.logic";
+import {
+  buildMatterCommitMenuItems,
+  getMatterCommitDisabledReason,
+  resolveMatterCommitAction,
+} from "./chat/matterCommitMenu.matter";
 
 function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
   return {
@@ -223,5 +228,51 @@ describe("resolveChangesTotals", () => {
       ),
       { insertions: 7, deletions: 2, baseRef: null, breakdown: null },
     );
+  });
+});
+
+describe("Matter's Commit button", () => {
+  const items = (gitStatus: VcsStatusResult) =>
+    buildMatterCommitMenuItems(gitStatus, false, gitStatus.hasPrimaryRemote);
+  const button = (gitStatus: VcsStatusResult) =>
+    resolveMatterCommitAction(gitStatus, false, false, gitStatus.hasPrimaryRemote);
+
+  it("offers the three steps on uncommitted work and goes quiet without any", () => {
+    const dirty = status({ hasWorkingTreeChanges: true });
+    assert.deepEqual(
+      items(dirty).map(({ label, disabled, action }) => ({ label, disabled, action })),
+      [
+        { label: "Commit", disabled: false, action: undefined },
+        { label: "Commit and push", disabled: false, action: "commit_push" },
+        { label: "Create pull request", disabled: false, action: "commit_push_pr" },
+      ],
+    );
+    assert.deepInclude(button(dirty), { label: "Commit", disabled: false, action: "commit" });
+    assert.isTrue(items(status()).every((item) => item.disabled));
+    assert.deepInclude(button(status()), { label: "Commit", disabled: true });
+  });
+
+  it("becomes the step that is left once the work is committed", () => {
+    const ahead = status({ aheadCount: 1, aheadOfDefaultCount: 1 });
+    assert.deepInclude(button(ahead), { label: "Push", action: "push" });
+    assert.deepEqual(
+      items(ahead).map((item) => [item.label, item.disabled, item.action]),
+      [
+        ["Commit", true, undefined],
+        ["Push", false, undefined],
+        ["Create pull request", false, undefined],
+      ],
+    );
+    assert.equal(button(status({ behindCount: 1 })).kind, "run_pull");
+  });
+
+  it("says why a branch behind its upstream can only commit", () => {
+    const gitStatus = status({ hasWorkingTreeChanges: true, behindCount: 1 });
+    const reasons = items(gitStatus).map((item) =>
+      getMatterCommitDisabledReason({ item, gitStatus, isBusy: false, hasPrimaryRemote: true }),
+    );
+    assert.isNull(reasons[0]);
+    assert.include(reasons[1], "behind upstream");
+    assert.include(reasons[2], "behind upstream");
   });
 });

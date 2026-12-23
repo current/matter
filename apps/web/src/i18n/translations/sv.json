@@ -21025,6 +21025,20 @@
   "b18c5310bf371e2f": "Samtalen rings från",
   "b18e0ce804297291": "Välj ett utkast att redigera i chatten eller skriv ett eget.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Committa och pusha",
+  "317283e7caa24c00": [
+    "Skapa ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Inget att committa.",
   "b194c0c461e28712": ["Feedback skickad till OpenAI.\n\nTråd-ID: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Säg till ", ["name"], " vad den ska göra i stället"],
   "b1a2de7c00fdf427": "Statusfält",

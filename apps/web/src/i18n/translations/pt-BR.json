@@ -21172,6 +21172,20 @@
   "b18c5310bf371e2f": "As chamadas vêm de",
   "b18e0ce804297291": "Escolha um rascunho para editar no chat ou escreva o seu.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Commit e push",
+  "317283e7caa24c00": [
+    "Criar ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitação de alteração",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nada para commitar.",
   "b194c0c461e28712": ["Feedback enviado para a OpenAI.\n\nID da thread: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Diga a ", ["name"], " o que fazer em vez disso"],
   "b1a2de7c00fdf427": "Barra de estado",

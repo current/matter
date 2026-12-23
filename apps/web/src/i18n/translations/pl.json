@@ -22328,6 +22328,20 @@
   "b18c5310bf371e2f": "Połączenia przychodzą z",
   "b18e0ce804297291": "Wybierz szkic do edycji na czacie lub napisz własny.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Commit i push",
+  "317283e7caa24c00": [
+    "Utwórz ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "zgłoszenie zmian",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nie ma nic do commitowania.",
   "b194c0c461e28712": ["Opinia wysłana do OpenAI.\n\nIdentyfikator wątku: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Powiedz ", ["name"], ", co zrobić zamiast tego"],
   "b1a2de7c00fdf427": "Pasek stanu",

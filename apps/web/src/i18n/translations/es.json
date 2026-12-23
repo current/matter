@@ -21206,6 +21206,20 @@
   "b18c5310bf371e2f": "Número de origen de las llamadas",
   "b18e0ce804297291": "Elige un borrador para editarlo en el chat o escribe el tuyo.",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
+  "d060e58d4df2e285": "Commit y push",
+  "317283e7caa24c00": [
+    "Crear ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambios",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "No hay nada para el commit.",
   "b194c0c461e28712": ["Comentarios enviados a OpenAI.\n\nID del hilo: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Dile a ", ["name"], " qué hacer en su lugar"],
   "b1a2de7c00fdf427": "Barra de estado",
