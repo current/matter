@@ -320,6 +320,7 @@ function VoiceChatOrb(props: {
           state={voiceOrbState(view)}
           level={view.level}
           still={leaving || presence === "paused"}
+          connecting={presence === "starting"}
           size={size}
         />
       </span>

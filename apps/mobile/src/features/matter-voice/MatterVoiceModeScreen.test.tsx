@@ -99,8 +99,8 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../layout/useOpenWorkspaceDetail", () => ({
   useOpenWorkspaceDetail: () => vi.fn(),
 }));
-vi.mock("./SiriWaveMobile", () => ({
-  SiriWaveMobile: () => <div data-testid="siri-wave-mobile" />,
+vi.mock("./VoiceWaveMobile", () => ({
+  VoiceWaveMobile: () => <div data-testid="voice-wave-mobile" />,
 }));
 vi.mock("./nativeVoiceAudio", () => ({
   NativeVoiceAudio: vi.fn(),

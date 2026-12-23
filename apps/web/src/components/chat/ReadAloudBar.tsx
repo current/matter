@@ -84,7 +84,7 @@ export function ReadAloudBar() {
               </Badge>
             ) : null}
             <div className="flex w-12 items-center">
-              <VoiceWaveform level={paused ? 0 : level} />
+              <VoiceWaveform speaking={!paused} level={paused ? 0 : level} width={48} />
             </div>
             {/* As wide as the widest speed, so picking one never moves the waveform. */}
             <div className="flex w-18 justify-end">

@@ -40,7 +40,7 @@ import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { environmentSummaries } from "../state/presentation";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
 import { runEnvironmentSpeech } from "../speech/runEnvironmentSpeech";
-import { SiriWaveVisual } from "./SiriWave";
+import { VoiceWave } from "./VoiceWave";
 import { useVoiceModeReady, VOICE_CREDENTIALS_CHANGED_EVENT } from "./useVoiceModeReady";
 import { useNativeVoiceRuntimeExpected } from "./voiceNativeRuntime";
 import {
@@ -120,7 +120,7 @@ const VOICE_OVERLAY_OPTIONS: ReadonlyArray<{
   {
     value: "island",
     label: msg("Island only"),
-    hint: msg("The Siri wave in the notch, as before"),
+    hint: msg("The wave in the notch"),
   },
 ];
 
@@ -610,7 +610,7 @@ export function IslandSettingsSection() {
             }
           >
             <div className="mt-3 flex h-24 items-center justify-center rounded-xl border border-border/70 bg-popover">
-              <SiriWaveVisual
+              <VoiceWave
                 state={previewListening ? "listening" : "idle"}
                 level={previewListening ? 0.65 : 0.15}
                 width={180}

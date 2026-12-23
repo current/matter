@@ -1,6 +1,6 @@
 import type { VoiceSessionView } from "./voiceSessionView.ts";
 
-/** The visuals Voice Mode can draw, by their names in Lilt's picker; Cloud is the default. */
+/** The visuals Voice Mode can draw; Cloud is the default. Devices store these ids, so none changes. */
 export const VOICE_ORB_STYLES = [
   "cloud",
   "glass-marble",

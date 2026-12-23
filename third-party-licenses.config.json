@@ -15,24 +15,12 @@
     {
       "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
-      "name": "SiriGlass (adapted as Voice Mode's Siri Glass drop orb, by way of Lilt)",
+      "name": "SiriGlass (adapted as Voice Mode's Glass drop orb, by way of Lilt)",
       "sourceUrl": "https://github.com/haplollc/SiriGlass",
       "generatedNotices": [
         {
           "licenseId": "MIT",
           "copyrights": ["Copyright (c) 2026 Haplo LLC"]
-        }
-      ]
-    },
-    {
-      "bundles": ["desktop", "mobile", "web"],
-      "license": "MIT",
-      "name": "glsl-playground (siri-wave.html, adapted as the Siri wave, by way of Lilt)",
-      "sourceUrl": "https://github.com/aaaa-zhen/glsl-playground",
-      "generatedNotices": [
-        {
-          "licenseId": "MIT",
-          "copyrights": ["Copyright (c) 2026 aaaa-zhen"]
         }
       ]
     },

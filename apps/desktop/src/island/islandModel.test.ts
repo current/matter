@@ -640,6 +640,27 @@ describe("Voice Mode layout", () => {
     expect(live("speaking", false, true)).toBe(false);
   });
 
+  it("gives every voice state its own wave", () => {
+    const wave = (state: VoiceSessionState, muted = false, reduced = false) =>
+      M.voiceWave(null, { ...VOICE_SESSION_SAMPLES[state], muted }, reduced);
+    expect(wave("listening")).toMatchObject({ state: "listening", rest: true });
+    expect(wave("user-speaking")).toMatchObject({ state: "listening", level: 0.55, rest: false });
+    expect(wave("speaking")).toMatchObject({ state: "speaking", level: 0.6, rest: false });
+    expect(wave("thinking")).toMatchObject({ state: "thinking", rest: true });
+    expect(wave("error").state).toBe("error");
+    expect(wave("no-permission").state).toBe("error");
+    expect(wave("listening", true).state).toBe("idle");
+    expect(wave("speaking", true).state).toBe("speaking");
+    expect(wave("speaking", false, true).still).toBe(true);
+
+    const base = makeIslandSnapshot();
+    const dictation = (phase: (typeof base)["voice"]["phase"], level = 0) =>
+      M.voiceWave({ ...base, voice: { ...base.voice, phase, level } }, null, false);
+    expect(dictation("preparing").state).toBe("connecting");
+    expect(dictation("recording", 0.4)).toMatchObject({ state: "listening", level: 0.4 });
+    expect(dictation("transcribing").state).toBe("thinking");
+  });
+
   it("shows only the keys that work: M, Return and Esc need the key window", () => {
     expect(M.voiceControlKeys(true)).toEqual({ mute: "m", openChat: "return", end: "escape" });
     expect(M.voiceControlKeys(false)).toEqual({

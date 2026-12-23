@@ -2,7 +2,7 @@ import Foundation
 
 // The orbs' Metal shaders, compiled at runtime (`makeLibrary(source:)`): one source per style,
 // the shared head and foot around the style's `orbVisual`. Ported line for line from the web's
-// GLSL (apps/web/src/island/voiceOrb, matter/island/siriWaveShaders.ts); the comments there
+// GLSL (apps/web/src/island/voiceOrb, matter/island/voiceWave.ts); the comments there
 // explain the looks.
 enum VoiceOrbShaders {
   static func source(for style: VoiceOrbStyle) -> String {
@@ -13,7 +13,7 @@ enum VoiceOrbShaders {
       case .siriGlassDrop: siriGlassDrop
       case .liveOrb: liveOrb
       case .edgeGlow: edgeGlow
-      case .siriWave: siriWave
+      case .wave: wave
       }
     return head + "\n" + body + "\n" + foot
   }

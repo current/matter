@@ -32,11 +32,11 @@ import {
 } from "./DesktopIsland.ts";
 import { makeIslandSnapshot, makeIslandThread } from "./islandTestFixtures.ts";
 import {
-  SIRI_FLUID_DOTS_FRAG,
-  SIRI_WAVE_FRAG,
-  SIRI_WAVE_VERT,
-  siriWaveStretch,
-} from "../../../../matter/island/siriWaveShaders.ts";
+  VOICE_WAVE_FRAG,
+  VOICE_WAVE_VERT,
+  voiceWaveRuntime,
+  type VoiceWaveState,
+} from "../../../../matter/island/voiceWave.ts";
 import type { MacModifierEvent } from "../../../../matter/island/MacControlTapMonitor.ts";
 
 function islandScript(): string {
@@ -46,15 +46,11 @@ function islandScript(): string {
 }
 
 describe("Matter Island document", () => {
-  it("is a self-contained page whose script parses and embeds the Siri wave shaders", () => {
+  it("is a self-contained page whose script parses and embeds the voice wave", () => {
     const html = buildIslandHtml();
     expect(html).toContain("<!doctype html>");
     expect(html).toContain("<title>Matter Island</title>");
-    expect(html).toContain("mainImage");
-    expect(html).toContain("spectral4");
-    expect(SIRI_WAVE_VERT).toContain("gl_Position");
-    expect(SIRI_WAVE_FRAG).toContain("max(c.r, max(c.g, c.b))");
-    expect(SIRI_FLUID_DOTS_FRAG).toContain("max(c.r, max(c.g, c.b))");
+    expect(html).toContain(JSON.stringify(VOICE_WAVE_FRAG));
     expect(() => new Function(islandScript())).not.toThrow();
   });
 
@@ -124,12 +120,42 @@ describe("Matter Island document", () => {
   });
 });
 
-describe("Siri wave", () => {
-  it("matches the state-to-stretch curve", () => {
-    expect(siriWaveStretch("idle", 0.9)).toBe(0.45);
-    expect(siriWaveStretch("thinking", 0.9)).toBe(1);
-    expect(siriWaveStretch("listening", 0)).toBeCloseTo(0.55);
-    expect(siriWaveStretch("listening", 2)).toBeCloseTo(1.45);
+describe("voice wave", () => {
+  const { createMotion } = voiceWaveRuntime(VOICE_WAVE_VERT, VOICE_WAVE_FRAG);
+  const run = (seconds: number, input: { state: VoiceWaveState; level?: number; rest?: boolean }) =>
+    runOn(createMotion(), seconds, input);
+  const runOn = (
+    motion: ReturnType<typeof createMotion>,
+    seconds: number,
+    input: { state: VoiceWaveState; level?: number; rest?: boolean },
+  ) => {
+    let frame = motion.step(1 / 30, { level: 0, still: false, ...input });
+    for (let time = 1 / 30; time < seconds; time += 1 / 30)
+      frame = motion.step(1 / 30, { level: 0, still: false, ...input });
+    return frame;
+  };
+
+  it("follows a voice within two frames, lifts quiet speech and ignores room noise", () => {
+    expect(run(2 / 30, { state: "listening", level: 0.9 }).now).toBeGreaterThan(0.8);
+    expect(run(1, { state: "listening", level: 0.08 }).now).toBeGreaterThan(0.2);
+    expect(run(1, { state: "listening", level: 0.015 }).now).toBe(0);
+    expect(run(1, { state: "thinking", level: 0.9 }).now).toBe(0);
+    // A smoothed meter's dip between syllables still shows.
+    const motion = createMotion();
+    const loud = runOn(motion, 1, { state: "listening", level: 0.85 }).now;
+    expect(runOn(motion, 0.2, { state: "listening", level: 0.6 }).now).toBeLessThan(loud * 0.7);
+  });
+
+  it("stops drawing at rest and keeps going while a state moves", () => {
+    expect(run(1, { state: "idle" }).settled).toBe(true);
+    expect(run(1, { state: "error" }).settled).toBe(true);
+    expect(run(1, { state: "listening" }).settled).toBe(false);
+    const still = createMotion().step(1 / 30, { state: "speaking", level: 0.9, still: true });
+    expect(still).toMatchObject({ settled: true, weights: [0, 0, 0, 0, 1, 0] });
+    const motion = createMotion();
+    runOn(motion, 1, { state: "listening", level: 0.9 });
+    expect(runOn(motion, 1 / 30, { state: "listening", rest: true }).settled).toBe(false);
+    expect(runOn(motion, 4, { state: "listening", rest: true }).settled).toBe(true);
   });
 });
 

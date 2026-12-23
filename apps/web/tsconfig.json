@@ -34,7 +34,7 @@
     "../../matter/icons/hugeicons.ts",
     "../../matter/icons/createIcon.ts",
     "../../matter/island/types.ts",
-    "../../matter/island/siriWaveShaders.ts",
+    "../../matter/island/voiceWave.ts",
     "../../matter/voice-assistant/audioCuesSynth.ts",
     "../../matter/notification-sounds/completionSounds.ts",
     "../../matter/notification-sounds/subagentCompletionTracker.ts",

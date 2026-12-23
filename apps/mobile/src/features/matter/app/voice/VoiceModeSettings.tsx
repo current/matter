@@ -20,10 +20,10 @@ export function VoiceModeSettingsSection() {
   const names: Record<VoiceOrbStyle, string> = {
     cloud: gt`Cloud`,
     "glass-marble": gt`Glass Marble`,
-    "siri-glass-drop": gt`Siri Glass Drop`,
+    "siri-glass-drop": gt`Glass Drop`,
     "live-orb": gt`Live Orb`,
     "edge-glow": gt`Edge Glow`,
-    "siri-wave": gt`Siri Wave`,
+    "siri-wave": gt`Wave`,
   };
   return (
     <MSection

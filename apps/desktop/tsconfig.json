@@ -12,7 +12,7 @@
     "../../matter/liveUi.ts",
     "../../matter/shellTint.ts",
     "../../matter/island/types.ts",
-    "../../matter/island/siriWaveShaders.ts",
+    "../../matter/island/voiceWave.ts",
     "../../matter/island/MacControlTapMonitor.ts",
     "../../matter/island/islandHtml.ts",
     "../../matter/island/islandGlyphs.ts",

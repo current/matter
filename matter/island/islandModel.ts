@@ -9,6 +9,7 @@ import type {
   IslandVoiceSession,
 } from "./types.ts";
 import type { VoiceSessionView } from "../voice-assistant/voiceSessionView.ts";
+import type { VoiceWaveInput, VoiceWaveState } from "./voiceWave.ts";
 
 /** What the notch shows while nobody is looking at it. */
 export type IslandCompactKind = "idle" | "listening" | "needs-you" | "failed" | "running" | "done";
@@ -385,14 +386,58 @@ export function islandModelRuntime() {
 
   /**
    * The wave moves only while someone is talking: hearing you (unless muted) and speaking. A quiet
-   * Listening, every other state and Reduce Motion show one still frame, so an idle session
-   * draws nothing, as the in-chat strip's resting meter doesn't.
+   * Listening and every other state come to rest, and Reduce Motion shows one still frame, so an
+   * idle session draws nothing, as the in-chat strip's resting meter doesn't.
    */
   function voiceWaveLive(view: VoiceSessionView, reducedMotion: boolean): boolean {
     if (reducedMotion || (view.origin === "global" && (view.muted || view.level <= 0)))
       return false;
     if (view.state === "speaking") return true;
     return view.state === "user-speaking" && !view.muted;
+  }
+
+  /** What the wave draws: the open session's state, else dictation's and the assistant's. */
+  function voiceWave(
+    snapshot: IslandSnapshot | null,
+    view: VoiceSessionView | null,
+    reducedMotion: boolean,
+  ): Omit<VoiceWaveInput, "dark"> {
+    const show = (state: VoiceWaveState, level = 0, rest = false) => ({
+      state,
+      level,
+      rest,
+      still: reducedMotion,
+    });
+    if (view) {
+      const rest = !voiceWaveLive(view, reducedMotion);
+      switch (view.state) {
+        case "error":
+        case "no-permission":
+          return show("error");
+        case "speaking":
+          return show("speaking", view.level, rest);
+        case "thinking":
+          return show("thinking", 0, rest);
+        case "tool":
+          return show(view.speaking ? "speaking" : "thinking", 0, rest);
+        case "user-speaking":
+          return view.muted ? show("idle") : show("listening", view.level, rest);
+        default:
+          return show(view.muted ? "idle" : "listening", 0, rest);
+      }
+    }
+    const assistant = snapshot?.assistant;
+    if (assistant && (assistant.phase === "speaking" || assistant.speaking))
+      return show("speaking", assistant.outputLevel);
+    if (
+      assistant?.phase === "thinking" ||
+      assistant?.phase === "acting" ||
+      assistant?.phase === "transcribing"
+    )
+      return show("thinking");
+    if (snapshot?.voice.phase === "preparing") return show("connecting");
+    if (snapshot?.voice.phase === "transcribing") return show("thinking");
+    return show("listening", snapshot?.voice.level ?? 0);
   }
 
   /**
@@ -785,6 +830,7 @@ export function islandModelRuntime() {
     voiceSize,
     stepVoiceHold,
     voiceWaveLive,
+    voiceWave,
     voiceControlKeys,
     formatElapsed,
     captureTargets,

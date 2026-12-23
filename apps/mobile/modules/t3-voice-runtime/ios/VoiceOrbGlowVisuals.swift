@@ -1,8 +1,8 @@
 import Foundation
 import simd
 
-// Edge glow and Siri wave: the simulations of EdgeGlow.tsx / EdgeGlowOrb.tsx and SiriWaveOrb.tsx /
-// SiriWave.tsx, feeding the same shaders (VoiceOrbShaders.swift).
+// Edge glow and Wave: the simulations of EdgeGlow.tsx / EdgeGlowOrb.tsx and `createMotion` in
+// matter/island/voiceWave.ts, feeding the same shaders (VoiceOrbShaders.swift).
 
 // MARK: - Edge glow
 
@@ -118,15 +118,14 @@ final class VoiceOrbEdgeGlow: VoiceOrbVisual {
   }
 }
 
-// MARK: - Siri wave
+// MARK: - Wave
 
-/// The Siri wave in the orb slot: Lilt's wave with three times its swing, so it fills the slot's
-/// height, across the view's width; thinking shows Lilt's fluid dots on a wider ring. The wave is
-/// light on a dark page; on a light one it is deepened, and the white thinking dots and the grey
-/// muted wave are inked so they still show.
+/// Matter's voice wave in the orb slot: as tall as the slot and wider, so it spills a little past
+/// its sides. Its motion is `createMotion`'s, step for step.
 @MainActor
-final class VoiceOrbSiriWave: VoiceOrbVisual {
-  private enum WaveState { case idle, listening, thinking, speaking, error }
+final class VoiceOrbWave: VoiceOrbVisual {
+  /// The shader's order; the orb has no connecting state of its own.
+  private enum WaveState: Int, CaseIterable { case idle, connecting, listening, thinking, speaking, error }
 
   private static func waveState(_ state: VoiceOrbState) -> WaveState {
     switch state {
@@ -138,77 +137,93 @@ final class VoiceOrbSiriWave: VoiceOrbVisual {
     }
   }
 
-  /// The tall wave already swings to the slot's height, so the voice stretches it less; speaking
-  /// keeps a fuller swing between words.
-  private static func stretch(_ state: WaveState, _ level: Double) -> Double {
-    let voice = voiceOrbClamp01(level)
-    switch state {
-    case .listening: return 0.7 + 0.35 * voice
-    case .speaking: return 0.85 + 0.25 * voice
-    case .idle, .error: return 0.55
-    case .thinking: return 1
-    }
-  }
+  private static let nodes = 8
+  private static let trailSeconds = 0.6
 
-  private var dots: Bool?
+  private var trail = [Double](repeating: 0, count: nodes)
+  private var weights = [Double](repeating: 0, count: WaveState.allCases.count)
+  private var speeds = [Double](repeating: 0, count: WaveState.allCases.count)
+  private var heard: [(at: Double, level: Double)] = []
   private var clock = 0.0
-  private var stretch = 1.0
-  private var stretchSet = false
-  private var layerOpacity = VoiceOrbTween(1, duration: 0.3)
-  private var darkHalo = VoiceOrbSpeakingHalo(rgb: SIMD3(150, 110, 255), rest: 1.15, opacity: 0.55)
-  private var lightHalo = VoiceOrbSpeakingHalo(rgb: SIMD3(150, 120, 250), rest: 1.15, opacity: 0.4)
+  private var breath = 0.0
+  private var since = 0.0
+  private var now = 0.0
+  private var held = 0.0
+  private var past = 0.0
+  private var peak = 0.0
+  private var trough = 0.0
+  private var shown: WaveState?
 
   func advance(_ input: VoiceOrbInput, params: inout [SIMD4<Float>]) {
     let state = Self.waveState(input.state)
-    let showsDots = state == .thinking
-    // Each variant is its own canvas on the web, its clock starting when it mounts.
-    if dots != showsDots {
-      dots = showsDots
-      clock = 0
-    } else {
-      clock += input.dt
+    let dt = input.dt
+    let voiced = state == .listening || state == .speaking
+    let level = voiceOrbClamp01(input.level)
+    func follow(_ from: Double, _ to: Double, _ up: Double, _ down: Double) -> Double {
+      voiceOrbApproach(from, to, to > from ? up : down, dt)
     }
-    // A still frame shows the wave mid-swing and the dots resting evenly on their ring.
-    let time = input.still ? (showsDots ? 0 : 1.2) : clock
-    params[0].x = showsDots ? 1 : 0
-    params[0].y = Float(time)
+    // Meters arrive smoothed, so a syllable is read against how loud the voice has lately been.
+    peak = follow(peak, level, 60, 0.8)
+    trough = min(follow(trough, level, 1.2, 30), 0.8 * peak)
+    let beat = peak > 0 ? voiceOrbClamp01((level - trough) / (peak - trough)) : 0
+    // Room noise stays silent, and quiet speech is lifted.
+    let goal =
+      voiced
+      ? voiceOrbClamp01((level - 0.02) / 0.06) * (0.14 + 0.86 * pow(level, 0.72)) * (0.35 + 0.65 * beat)
+      : 0
+    let settle = input.still || shown == nil
+    let rest = state == .idle || state == .error
+    // At rest the thinking swell stands off the middle, where no voice would put it.
+    since = rest || input.still ? 1.2 : shown == state ? since + dt : 0
+    shown = state
+    if input.still {
+      past = state == .speaking ? 0.45 : 0
+      now = past
+      held = past
+      heard = []
+      trail = [Double](repeating: past, count: Self.nodes)
+    } else {
+      clock += dt
+      if !rest { breath += dt }
+      now = follow(now, goal, 42, 11)
+      held = follow(held, goal, 14, 3.2)
+      past = follow(past, now, 45, 45)
+      heard.insert((at: clock, level: past), at: 0)
+      while heard.count > 2 && heard[heard.count - 2].at < clock - Self.trailSeconds { heard.removeLast() }
+      var i = 0
+      for node in 0..<Self.nodes {
+        let at = clock - Double(node) / Double(Self.nodes - 1) * Self.trailSeconds
+        while i < heard.count - 1 && heard[i + 1].at > at { i += 1 }
+        let newer = heard[i]
+        let older = i + 1 < heard.count ? heard[i + 1] : newer
+        let part = newer.at > older.at ? (newer.at - at) / (newer.at - older.at) : 0
+        trail[node] = voiceOrbMix(newer.level, older.level, voiceOrbClamp01(part))
+      }
+    }
+    for key in WaveState.allCases {
+      let index = key.rawValue
+      let target: Double = key == state ? 1 : 0
+      // A critically damped spring, solved exactly so a slow frame can't overshoot.
+      let decay = exp(-16 * dt)
+      let off = weights[index] - target
+      let push = speeds[index] + 16 * off
+      weights[index] = settle ? target : target + (off + push * dt) * decay
+      speeds[index] = settle ? 0 : (speeds[index] - 16 * push * dt) * decay
+    }
+
+    params[1] = voiceOrbVec(weights[0], weights[1], weights[2], weights[3])
+    params[2] = voiceOrbVec(weights[4], weights[5], now, held)
+    for row in 0..<2 {
+      params[4 + row] = voiceOrbVec(
+        trail[row * 4], trail[row * 4 + 1], trail[row * 4 + 2], trail[row * 4 + 3])
+    }
   }
 
   func overlay(_ input: VoiceOrbInput, params: inout [SIMD4<Float>]) -> VoiceOrbOverlay {
-    let state = Self.waveState(input.state)
-    let target = Self.stretch(state, input.level)
-    stretch = input.reduceMotion || !stretchSet ? target : voiceOrbApproach(stretch, target, 25, input.dt)
-    stretchSet = true
-    layerOpacity.set(state == .idle ? 0.6 : 1)
-    layerOpacity.step(input.dt, settle: input.reduceMotion)
-    let side = (input.diameter * 1.65).rounded()
-    let size = SIMD2(max(1, input.viewSize.x), max(1, min(side, input.viewSize.y)))
-    params[0].z = Float(stretch)
-    params[0].w = Float(layerOpacity.value)
-    params[1] = voiceOrbVec(size.x, size.y, size.x * 1.5, size.y * 1.5)
-
-    let haloMoving = input.dark ? darkHalo.step(input) : lightHalo.step(input)
-    let radius = input.diameter / 2
-    let halo = (input.dark ? darkHalo : lightHalo).shape(halfSize: SIMD2(radius, radius))
-    let stretching = abs(stretch - target) > 0.002
-    return VoiceOrbOverlay(
-      halo: halo,
-      tone: Self.tone(input.state, dark: input.dark),
-      settling: haloMoving || layerOpacity.settling || stretching)
-  }
-
-  /// The canvas's own filter on an error, then the slot's (`waveFilter`); neither transitions.
-  private static func tone(_ state: VoiceOrbState, dark: Bool) -> [VoiceOrbToneOp] {
-    var ops: [VoiceOrbToneOp] = state == .error ? [.sepia(1), .saturate(6), .hueRotate(-40)] : []
-    if dark {
-      if state == .muted { ops += [.grayscale(0.85), .opacity(0.7)] }
-    } else if state == .muted {
-      ops += [.grayscale(1), .brightness(0.5)]
-    } else if state == .thinking {
-      ops += [.brightness(0.45), .sepia(1), .hueRotate(205), .saturate(3.5)]
-    } else {
-      ops += [.saturate(1.35), .brightness(0.88)]
-    }
-    return ops
+    let width = max(4, min((input.diameter * 1.65).rounded(), input.viewSize.x))
+    let height = max(4, min(input.diameter, input.viewSize.y))
+    params[0] = voiceOrbVec(width, height, breath, since)
+    params[3] = voiceOrbVec(input.dark ? 1 : 0)
+    return VoiceOrbOverlay()
   }
 }

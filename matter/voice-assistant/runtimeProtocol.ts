@@ -95,7 +95,7 @@ export type VoiceHelperEvent =
       readonly playedMs: number;
       readonly stallMs?: number;
     }
-  /** About 15 Hz while capturing or playing, for the Siri wave. */
+  /** About 15 Hz while capturing or playing, for the voice wave. */
   | {
       readonly type: "level";
       readonly input: number;
