@@ -19,7 +19,7 @@ You can change the shortcut on the same settings page.
 2. Pick how it sounds in **Matter's voice** on the same page. The same voice and the same ElevenLabs key read replies aloud when read aloud uses ElevenLabs.
 3. In a chat, hover over the dictate button and click **Voice mode**.
 
-To talk from any app, set up **Global Voice Mode (Mac)** in **Settings → General → Voice & dictation → More Voice Mode settings**. Double-tap Right Option for a hands-free session, or hold it while you talk. **Talk to** picks the general assistant or a machine's primary bot.
+To talk from any app, set up **Global Voice Mode (Mac)** in **Settings → General → Voice & dictation → More Voice Mode settings**. It needs macOS 15 or later. Double-tap Right Option for a hands-free session, or hold it while you talk. **Talk to** picks the general assistant or a machine's primary bot.
 
 ## Good to know
 
