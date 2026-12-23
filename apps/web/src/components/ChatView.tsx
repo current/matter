@@ -423,6 +423,7 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
+import { createMatterLiveHeight } from "./chat/matterLiveHeight";
 import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
 import { MatterWorkspaceControlsRoom } from "./chat/MatterWorkspaceControlsRoom.matter";
 import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
@@ -1015,9 +1016,10 @@ export default function ChatView(props: ChatViewProps) {
   const legendListRef = useRef<LegendListRef | null>(null);
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
-  const [composerTimelineInset, setComposerTimelineInset] = useState(0);
+  // Kept out of state: the live row glides this height, and the chat must not render per frame.
+  const [composerTimelineInset] = useState(createMatterLiveHeight);
   const composerTimelineInsetRef = useRef(0);
-  const [composerReservedHeight, setComposerReservedHeight] = useState(0);
+  const [composerReservedHeight] = useState(createMatterLiveHeight);
   const composerReservedHeightRef = useRef(0);
   const composerExpandedHeightRef = useRef(0);
   const scrollPillSlotRef = useRef<HTMLDivElement>(null);
@@ -2881,7 +2883,7 @@ export default function ChatView(props: ChatViewProps) {
     if (nextHeight <= 0) return;
     if (composerTimelineInsetRef.current !== nextHeight) {
       composerTimelineInsetRef.current = nextHeight;
-      setComposerTimelineInset(nextHeight);
+      composerTimelineInset.write(nextHeight);
     }
     // Reserve the expanded composer height for the terminal drawer and empty placeholder.
     // Keep it while the mobile strip collapses, but allow growth from approvals or tasks.
@@ -2898,7 +2900,7 @@ export default function ChatView(props: ChatViewProps) {
     const reservedHeight = Math.max(composerExpandedHeightRef.current, expandedComposerHeight);
     if (composerReservedHeightRef.current !== reservedHeight) {
       composerReservedHeightRef.current = reservedHeight;
-      setComposerReservedHeight(reservedHeight);
+      composerReservedHeight.write(reservedHeight);
     }
     const mainSurface = composerOverlayElement?.querySelector<HTMLElement>(
       '[data-chat-composer-main-surface="true"]',

@@ -113,6 +113,7 @@ import {
   useMatterStatusRows,
 } from "./matterStatusRows.matter";
 import { matterBotTimelineGapClass } from "./matterTimelineGap.matter";
+import { readMatterHeight, useMatterHeight, type MatterHeightSource } from "./matterLiveHeight";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
@@ -193,13 +194,16 @@ const ROOM_STYLE = { position: "absolute" } as const;
 
 function TimelineListFooter({
   composerInset,
+  previewInset,
   status,
   children,
 }: {
-  readonly composerInset: number;
+  readonly composerInset: MatterHeightSource;
+  readonly previewInset: number;
   readonly status: ReactNode;
   readonly children?: ReactNode;
 }) {
+  const inset = Math.max(useMatterHeight(composerInset), previewInset);
   return (
     <div className="relative">
       <div>{children}</div>
@@ -207,7 +211,7 @@ function TimelineListFooter({
         {status === null ? null : (
           <div className="pointer-events-none absolute inset-x-0 top-0">{status}</div>
         )}
-        <div aria-hidden style={{ height: composerInset }} />
+        <div aria-hidden style={{ height: inset }} />
         <div aria-hidden className="h-3 sm:h-4" />
       </div>
       {/* Out of flow: the list measures its footer, and must not hear of the room's changes. Set
@@ -330,13 +334,13 @@ interface MessagesTimelineProps {
   workspaceRoot: string | undefined;
   skills?: ReadonlyArray<ProviderMentionSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
-  contentInsetEndAdjustment: number;
+  contentInsetEndAdjustment: MatterHeightSource;
   /** Owns this chat's scroll position. */
   scroll: ChatScrollView;
   findOpen?: boolean | undefined;
   hideEmptyPlaceholder?: boolean;
   /** Composer space to center the empty state against; held steady through collapse. */
-  emptyPlaceholderInset: number;
+  emptyPlaceholderInset: MatterHeightSource;
   topFadeEnabled?: boolean;
   historyControls?: MessagesTimelineHistoryControls | undefined;
   findExpanded?: boolean;
@@ -444,7 +448,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   contentInsetEndAdjustment: composerInsetEnd,
   scroll,
   hideEmptyPlaceholder = false,
-  emptyPlaceholderInset,
+  emptyPlaceholderInset: emptyPlaceholderInsetSource,
   topFadeEnabled = false,
   historyControls,
 }: MessagesTimelineProps) {
@@ -459,9 +463,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const gt = useGT();
   const canvas = use(ChatCanvasTimelineContext);
-  const previewEndInset = canvas?.previewEndInset;
-  const contentInsetEndAdjustment =
-    previewEndInset == null ? composerInsetEnd : Math.max(composerInsetEnd, previewEndInset);
+  const previewEndInset = canvas?.previewEndInset ?? 0;
+  const readContentInsetEnd = () => Math.max(readMatterHeight(composerInsetEnd), previewEndInset);
   const listIdentityKey = displayThreadKey ?? routeThreadKey;
   // LegendList keys its WeakMap size cache by keyExtractor; a per-mount instance lets
   // unmounted timelines and their detached DOM be collected.
@@ -840,6 +843,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // viewport across a cold switch, with no rows from the previous thread.
   const loading = empty && syncing && hideEmptyPlaceholder;
   const showsEmptyState = empty && !(loading && listMounted);
+  const emptyPlaceholderInset = useMatterHeight(showsEmptyState ? emptyPlaceholderInsetSource : 0);
   if (listMounted === showsEmptyState) setListMounted(!showsEmptyState);
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
@@ -1435,7 +1439,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runlessWorkActive,
     toolCallVisibility,
     rows,
-    contentInsetEndAdjustment,
+    readContentInsetEnd,
   });
 
   const activeFindDeferredTurnKey =
@@ -1453,6 +1457,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
           })
           .join("\n") || null;
 
+  // Only a match being shown needs the inset as it changes.
+  const findInsetEnd = Math.max(
+    useMatterHeight(activeFindMatch === null ? 0 : composerInsetEnd),
+    previewEndInset,
+  );
   useThreadFindNavigation({
     listReady: findListReady,
     historyControls,
@@ -1464,7 +1473,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     navigationId: findNavigationId,
     rowIndex: activeFindMatch ? rows.findIndex((row) => row.id === activeFindMatch.entryId) : -1,
     listRef,
-    contentInsetEndAdjustment,
+    contentInsetEndAdjustment: findInsetEnd,
   });
 
   // LegendList moves rows one commit late; per-row providers prevent thread context leaks.
@@ -1559,7 +1568,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
   };
   const timelineListFooter = (
-    <TimelineListFooter composerInset={contentInsetEndAdjustment} status={footerStatus}>
+    <TimelineListFooter
+      composerInset={composerInsetEnd}
+      previewInset={previewEndInset}
+      status={footerStatus}
+    >
       {gapControls(null)}
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (

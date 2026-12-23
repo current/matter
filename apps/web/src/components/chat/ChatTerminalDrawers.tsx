@@ -17,6 +17,7 @@ import {
   MAX_HIDDEN_MOUNTED_TERMINAL_THREADS,
   reconcileMountedTerminalThreadIds,
 } from "../ChatView.logic";
+import type { MatterHeightSource } from "./matterLiveHeight";
 import {
   PersistentThreadTerminalDrawer,
   type PersistentTerminalLaunchContext,
@@ -25,7 +26,7 @@ import {
 interface ChatTerminalDrawersProps {
   readonly activeThreadKey: string | null;
   readonly activeTerminalOpen: boolean;
-  readonly composerHeight: number;
+  readonly composerHeight: MatterHeightSource;
   readonly launchContext: PersistentTerminalLaunchContext | null;
   readonly onTerminalOpenChange: (open: boolean) => void;
   readonly toggleShortcutLabel: string | undefined;
