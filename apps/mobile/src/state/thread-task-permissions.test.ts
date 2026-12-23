@@ -248,6 +248,7 @@ vi.mock("../lib/composerImages", () => ({
   pickComposerFiles: vi.fn(),
   pickComposerMedia: vi.fn(),
 }));
+vi.mock("../features/matter/agentSetup", () => ({ refusedForAgentSetup: () => false }));
 vi.mock("../lib/commandMetadata", () => ({
   makeQueuedMessageMetadata: () => ({
     messageId: "message",

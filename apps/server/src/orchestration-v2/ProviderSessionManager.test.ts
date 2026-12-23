@@ -53,6 +53,7 @@ import * as McpGateway from "../mcp/McpGateway.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
+import { AgentFeedbackDelivers } from "../matter/agentFeedback.ts";
 import { MatterBotStore } from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -4132,6 +4133,7 @@ it.effect("ProviderSessionManagerV2 sends the feedback mode with every turn it s
       yield* runtime.compactThread!({ ...turn, message });
       assert.deepEqual(feedbackModes, ["auto", "auto", "auto"]);
     }).pipe(
+      Effect.provideService(AgentFeedbackDelivers, true),
       Effect.provide(
         layerTest({
           state,
