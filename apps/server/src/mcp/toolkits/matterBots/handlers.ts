@@ -169,6 +169,13 @@ const ownerChat = Effect.gen(function* () {
   return context;
 });
 
+const refuseDailyCheckIns = (bot: MatterBot, wanted: boolean | undefined) =>
+  wanted === true && bot.dailyCheckIns !== true
+    ? Effect.fail(
+        deny("Only the user can turn daily check-ins on, in this bot's settings. Nothing changed."),
+      )
+    : Effect.void;
+
 const discussionRoom = Effect.fn("MatterBots.discussionRoom")(function* (
   service: Service.MatterBotService["Service"],
   bot: MatterBot,
@@ -610,6 +617,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   matter_bot_update_self: Access.actsAsCaller(({ instructions, notifyOnFinish, ...fields }) =>
     Effect.gen(function* () {
       const { bot, service } = yield* ownerChat;
+      yield* refuseDailyCheckIns(bot, fields.dailyCheckIns);
       return yield* service
         .selfSettings(
           bot.id,
@@ -622,6 +630,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   matter_bot_update: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
       const { bot, service } = yield* ownerChat;
+      yield* refuseDailyCheckIns(bot, input.dailyCheckIns);
       const updated = yield* service.update(bot.id, input).pipe(Effect.mapError(failure));
       return { name: updated.name };
     }),

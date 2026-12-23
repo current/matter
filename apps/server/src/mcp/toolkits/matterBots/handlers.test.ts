@@ -727,6 +727,10 @@ it.effect("only owner turns can read history or edit the bot profile", () =>
       patch: { name: "Atlas", rolePrompt: "Use Fahrenheit" },
       notify: false,
     });
+    for (const tool of ["matter_bot_update_self", "matter_bot_update"] as const)
+      expect(yield* call(tool, { dailyCheckIns: true })).toMatchObject({
+        code: "capability_denied",
+      });
     expect(yield* call("matter_bot_search_history", { query: "maple" })).toEqual({ hits: [] });
     expect(yield* call("matter_bot_read_history", { messageId: "hit" })).toEqual({ messages: [] });
     for (const patch of [
