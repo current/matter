@@ -675,6 +675,33 @@ describe("ClaudeCloudSessionsApi", () => {
     assert.strictEqual(stateOf("idle", "completed"), "idle");
   });
 
+  it.effect("tries a refused change once more with the sign-in stored now", () =>
+    Effect.gen(function* () {
+      yield* enableAddon;
+      const api = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+      const archive = api.setArchived({
+        sessionId: "session_01REFUSED0001",
+        instanceId: DEFAULT_INSTANCE,
+        archived: true,
+      });
+      const answering = (status: number) => {
+        state.httpResponder = () => Effect.succeed({ status, body: {} });
+        state.httpCalls.length = 0;
+        state.keychainReads[DEFAULT_SERVICE] = 0;
+      };
+      // An account, a payment or a lock may clear up, so what is owed is still tried later.
+      for (const status of [402, 403, 423]) {
+        answering(status);
+        const error = yield* archive.pipe(Effect.flip);
+        assert.strictEqual(error.code, "invalid_request");
+        assert.isUndefined(error.refused, String(status));
+        assert.strictEqual(state.httpCalls.length, status === 403 ? 2 : 1);
+      }
+      answering(422);
+      assert.isTrue((yield* archive.pipe(Effect.flip)).refused);
+    }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
+  );
+
   it.effect("writes archiving and titles to the session's owner", () =>
     Effect.gen(function* () {
       yield* enableAddon;

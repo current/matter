@@ -3,6 +3,8 @@
  * and claude.ai post them (`POST /v1/code/sessions/{id}/events`). Pure, so tests pin the wire.
  */
 
+import { parseShellChain, type ShellCommand } from "./claudeCloudShell.ts";
+
 type JsonRecord = Readonly<Record<string, unknown>>;
 
 const isRecord = (value: unknown): value is JsonRecord =>
@@ -60,7 +62,7 @@ const WRITE_METHOD = String.raw`(?:POST|PUT|PATCH|DELETE)`;
 /**
  * Bash commands that reach outside the sandbox or can't be undone: publishing, deploying,
  * merging, deleting repositories, sending requests that write, mail and remote shells. Tested
- * against the whole command line, so a chain (`make && npm publish`) is caught too.
+ * against a whole command, so a wrapper (`timeout 60 npm publish`) is caught too.
  */
 const OUTWARD_COMMANDS: ReadonlyArray<RegExp> = [
   /\b(?:npm|pnpm|yarn|bun)\b[^\n;&|]*\bpublish\b/,
@@ -86,97 +88,173 @@ const OUTWARD_COMMANDS: ReadonlyArray<RegExp> = [
   /\bssh\b/,
   /\bscp\b/,
   /\brsync\b[^\n;&|]*\s\S*:/,
+  /(?:^|[\s;&|(/])(?:aws|az|doctl|firebase|gcloud|gh-pages|gsutil|heroku|railway|s?ftp)\s/,
+  /\b(?:npm|pnpm|yarn|bun|make|just)\b[^\n;&|]*[\s:](?:deploy|release)\b/,
 ];
-
-const shellWords = (command: string): ReadonlyArray<string> =>
-  command
-    .split(/\s+/)
-    .map((word) => word.replace(/^['"]|['"]$/g, ""))
-    .filter((word) => word.length > 0);
-
-/** How Claude quotes a commit message; a quoted delimiter expands nothing inside. */
-const HEREDOC_MESSAGE = /"\$\(cat <<'(\w+)'\n(?:(?!\n\1\n)[\s\S])*\n\1\n\s*\)"/g;
-const QUIET_REDIRECT = /\s2>&1|\s[12]?>\s?\/dev\/null/g;
-
-/** The command without its commit messages, whose words run nothing. */
-const withoutCommitMessages = (command: string): string =>
-  /\bgit\s+commit\b/.test(command)
-    ? command
-        .replace(HEREDOC_MESSAGE, "''")
-        .replace(/(\s-[asqvnS]*m\s*|\s--message[\s=]\s*)(?:'[^']*'|"[^"$`\\]*")/g, "$1''")
-    : command;
 
 /** What `gh` can do without changing anything on GitHub. */
 const GH_READ =
   /^(?:(?:-R|--repo)[\s=]\s*\S+\s+)?(?:(?:pr|issue|run|release|repo|workflow|label|gist|cache|ruleset)\s+(?:view|list|status|diff|checks|watch|download|clone|checkout)\b|auth\s+status\b(?!.*\s(?:-t|--show-token)\b)|search\s|status\b|(?:--)?version\b|(?:--)?help\b)/;
-const GH_API_METHOD = /\s(?:-X|--method)[\s=]*['"]?(\w+)/g;
-const GH_API_FIELD = /\s(?:-[A-Za-z]*[fF]|--(?:raw-)?field\b|--input\b)/;
 
-/** Whether any `gh` in the command may change something: a request with fields is a POST. */
-function writesToGitHub(command: string): boolean {
-  return [...command.matchAll(/(?:^|[^\w.-])gh\s+/g)].some((match) => {
-    const rest = command.slice(match.index + match[0].length);
-    if (!/^api\b/.test(rest)) return !GH_READ.test(rest);
-    const methods = [...rest.matchAll(GH_API_METHOD)].map(([, method]) => method!.toUpperCase());
-    return methods.length > 0
-      ? methods.some((method) => method !== "GET" && method !== "HEAD")
-      : GH_API_FIELD.test(rest);
-  });
+/** A request with fields is a POST unless a method says otherwise. */
+function isGitHubRead(args: ReadonlyArray<string>): boolean {
+  if (args.includes("--")) return false;
+  if (args[0] !== "api") return GH_READ.test(args.map(oneWord).join(" "));
+  const methods: Array<string> = [];
+  let fields = false;
+  for (const [index, arg] of args.entries()) {
+    const method = /^(?:-i?X|--method(?==|$))=?(.*)$/s.exec(arg);
+    if (method !== null) methods.push(method[1] || (args[index + 1] ?? ""));
+    else if (/^-\w*X/.test(arg)) return false;
+    else fields ||= /^(?:-\w*[fF]|--(?:raw-)?field\b|--input\b)/.test(arg);
+  }
+  return methods.length > 0 ? methods.every((method) => /^(?:GET|HEAD)$/i.test(method)) : !fields;
 }
 
-const PLAIN_PUSH_FLAG = /^(?:-u|--set-upstream|-q|--quiet|-v|--verbose|--progress|--porcelain)$/;
-const GIT_OPTION_WITH_VALUE = /^(?:-C|-c|--git-dir|--work-tree|--namespace)$/;
+/** What git does without leaving the checkout. Anything else may be an alias or reach a remote. */
+const GIT_LOCAL: ReadonlySet<string> = new Set(
+  (
+    "add apply blame branch cat-file check-ignore checkout cherry-pick clean commit describe diff " +
+    "for-each-ref format-patch log ls-files ls-tree merge merge-base mv reflog reset restore " +
+    "rev-list rev-parse revert rm shortlog show show-ref stash status switch tag version worktree"
+  ).split(" "),
+);
 
-/** The words of a `git … push …`, or null when the segment runs none. */
-function pushWords(
-  segment: string,
-): { readonly plain: boolean; readonly args: ReadonlyArray<string> } | null {
-  const words = shellWords(segment);
-  for (const [index, word] of words.entries()) {
-    if (!/(?:^|[^\w.-])git$/.test(word)) continue;
-    let next = index + 1;
-    while (words[next]?.startsWith("-") === true) {
-      next += GIT_OPTION_WITH_VALUE.test(words[next]!) ? 2 : 1;
-    }
-    if (words[next] === "push") return { plain: next === index + 1, args: words.slice(next + 1) };
+function isGitInSandbox(args: ShellCommand["words"]): boolean {
+  if (args[0]?.text === "--version") return args.length === 1;
+  if (args[0]?.text === "--no-pager") return isGitInSandbox(args.slice(1));
+  if (args[0]?.text === "-C") return !args[1]?.expands && isGitInSandbox(args.slice(2));
+  const [command = "", ...rest] = args.map((arg) => arg.text);
+  if (GIT_LOCAL.has(command)) return !args[0]!.expands;
+  if (args.some((arg) => arg.expands)) return false;
+  switch (command) {
+    // Flags that name a program to run, or settings for the new checkout.
+    case "fetch":
+    case "pull":
+    case "clone":
+    case "ls-remote":
+      return !rest.some((arg) => /^(?:-\w*[cu]|--(?:up|ex|co|te)|\w+::)/.test(arg));
+    case "rebase":
+      return !rest.some((arg) => /^(?:-\w*x|--ex)/.test(arg));
+    case "grep":
+      return !rest.some((arg) => /^(?:-\w*O|--op)/.test(arg));
+    case "remote":
+      return /^(?:|-v|--verbose|(?:show|get-url)(?: .*)?)$/.test(rest.map(oneWord).join(" "));
+    case "config":
+      return /^(?:--get(?:-all|-regexp)?|--list|-l|get|list)$/.test(rest[0] ?? "");
+    case "submodule":
+      return /^(?:status|init|update)$/.test(rest[0] ?? "status");
+    default:
+      return false;
   }
-  return null;
 }
 
 /**
- * Whether one `git push` clearly keeps to the session's own branch: it goes to `origin`, names
- * that branch in full, and neither rewrites nor deletes. A bare push goes wherever git is set up
- * to send it, so it doesn't count.
+ * Whether a command is exactly a push of the session's own branch to `origin`. A bare push goes
+ * wherever git is set up to send it, so it doesn't count.
  */
-function isOwnBranchPush(segment: string, ownBranch: string | null): boolean {
-  const push = pushWords(segment.replace(QUIET_REDIRECT, ""));
-  if (push === null || !push.plain || ownBranch === null) return false;
-  if (ownBranch === "main" || ownBranch === "master") return false;
-  if (push.args.some((arg) => arg.startsWith("-") && !PLAIN_PUSH_FLAG.test(arg))) return false;
-  const [remote, ...refspecs] = push.args.filter((arg) => !arg.startsWith("-"));
+function isOwnBranchPush({ words }: ShellCommand, ownBranch: string | null): boolean {
+  if (ownBranch === null || ownBranch === "main" || ownBranch === "master") return false;
+  if (words.some((word) => word.expands)) return false;
+  const [git, push, ...rest] = words.map((word) => word.text);
+  const [remote, refspec, ...more] = /^(?:-u|--set-upstream)$/.test(rest[0] ?? "")
+    ? rest.slice(1)
+    : rest;
   return (
+    git === "git" &&
+    push === "push" &&
     remote === "origin" &&
-    refspecs.length > 0 &&
-    refspecs.every((refspec) => {
-      const [source, target = source, ...more] = refspec.split(":");
-      const from = source!.replace(/^refs\/heads\//, "");
-      return (
-        more.length === 0 &&
-        (from === "HEAD" || from === ownBranch) &&
-        target!.replace(/^refs\/heads\//, "") === ownBranch
-      );
-    })
+    more.length === 0 &&
+    [ownBranch, `${ownBranch}:${ownBranch}`, `HEAD:refs/heads/${ownBranch}`].includes(refspec ?? "")
   );
 }
 
-function isOutwardBashCommand(raw: string, ownBranch: string | null): boolean {
-  const command = withoutCommitMessages(raw.replace(/\\\n/g, " "));
-  if (OUTWARD_COMMANDS.some((pattern) => pattern.test(command)) || writesToGitHub(command)) {
-    return true;
+/** Commands after which a `git push` on the same line may not be the one it looks like. */
+const CHANGES_SHELL =
+  /^(?:\.|source|alias|unalias|export|declare|typeset|local|readonly|unset|set|shopt|exec|trap|enable|hash|builtin|command|env|pushd|popd)$/;
+/** Where a cloud session keeps its checkouts. */
+const CHECKOUT = /^\/home\/user\/[\w.-]*\w\/?$/;
+
+const oneWord = (word: string) => word.replace(/[\s;&|]/g, "_");
+const nameOf = ({ words }: ShellCommand) => (words[0]?.text ?? "").replace(/^.*\//, "");
+const lineOf = ({ words }: ShellCommand) => words.map((word) => oneWord(word.text)).join(" ");
+const isRead = (command: ShellCommand) =>
+  command.settings.length === 0 && READ_ONLY_COMMAND.test(lineOf(command));
+
+/** Signs, in text that can't be taken apart, of something that may leave the sandbox. */
+const MAY_REACH_OUTSIDE: ReadonlyArray<RegExp> = [
+  /(?<![\w.@-])(?:git|gh)(?![\w.-])/,
+  /\bgit-(?:core|push|send|lfs|subtree|remote)/,
+  /\bGIT_/,
+  /(?:^|[;&|\n(]|\b(?:then|do|else)\s)\s*eval\s/,
+];
+/** The same for a line Bash still expands: what it runs isn't written in it. */
+const RUNS_UNSEEN: ReadonlyArray<RegExp> = [
+  /(?:^|[;&|\n]|\b(?:do|then|else|exec|sudo|xargs)\s)\s*(?:\$|`)/,
+  /[$`]\S*\s+push\b/,
+  /\b(?:ba|da|k|z)?sh\s+(?:-\w+\s+)*-\w*c\b/,
+  /\|\s*(?:sudo\s+)?(?:\S*\/)?(?:ba|da|k|z)?sh\b(?!\s+[^-\s])/,
+  /\b(?:curl|wget|https?|xh)\b.*\s(?:-\w*X|--request|--method)[\s=]*\S*[$`]/,
+];
+
+const mayReachOutside = (text: string) =>
+  [...MAY_REACH_OUTSIDE, ...OUTWARD_COMMANDS].some((pattern) => pattern.test(text));
+
+function staysInSandbox(command: ShellCommand): boolean {
+  const name = nameOf(command);
+  const args = command.words.slice(1);
+  const texts = args.map((word) => word.text);
+  if (command.settings.some((setting) => mayReachOutside(setting))) return false;
+  if (name === "git" || name === "gh") {
+    if (command.settings.length > 0) return false;
+    if (name === "git") return isGitInSandbox(args);
+    return !args.some((arg) => arg.expands) && isGitHubRead(texts);
   }
-  return command
-    .split(/&&|\|\||;|\n|\|/)
-    .some((segment) => pushWords(segment) !== null && !isOwnBranchPush(segment, ownBranch));
+  if (/^(?:ba|da|k|z|fi)?sh$/.test(name)) {
+    const given = texts.filter((arg) => !arg.startsWith("-"));
+    // Without a script it runs what it is handed.
+    if (given.length === 0 || texts.some((arg) => /^-\w*s/.test(arg))) return false;
+    if (texts.some((arg) => /^-\w*c/.test(arg))) {
+      return given.every((script) => !isOutwardBashCommand(script, null));
+    }
+  }
+  const words = command.words.map((word) => word.text);
+  return !mayReachOutside(words.join(" ")) && !mayReachOutside(lineOf(command));
+}
+
+/** Asks by default: whatever can't be told apart for sure counts as leaving the sandbox. */
+function isOutwardBashCommand(line: string, ownBranch: string | null): boolean {
+  const chain = parseShellChain(line);
+  if (chain === null) {
+    const bare = line.replace(/\\\n/g, " ");
+    const quoted = bare.replace(/"[^"]*"|'[^']*'/g, oneWord);
+    const unquoted = bare.replace(/['"\\]/g, "");
+    return (
+      [bare, quoted, unquoted].some(mayReachOutside) ||
+      RUNS_UNSEEN.some((pattern) => pattern.test(unquoted))
+    );
+  }
+  let pushes = false;
+  for (const [index, command] of chain.entries()) {
+    if (isOwnBranchPush(command, ownBranch)) {
+      pushes = true;
+      continue;
+    }
+    // What a read prints is only text, unless something else is handed it.
+    let last = index;
+    while (chain[last]!.piped && isRead(chain[last]!)) last += 1;
+    if (!isRead(chain[last]!) && !staysInSandbox(command)) return true;
+  }
+  return (
+    pushes &&
+    chain.some(
+      (command) =>
+        command.settings.length > 0 ||
+        CHANGES_SHELL.test(nameOf(command)) ||
+        (nameOf(command) === "cd" && !CHECKOUT.test(command.words[1]?.text ?? "")) ||
+        command.words.some((word) => /(?:^|\/)\.git(?:\/|$)/.test(word.text)),
+    )
+  );
 }
 
 /**
@@ -213,20 +291,17 @@ const READ_OR_COMMIT =
  * Whether a command does nothing but read, commit and push the session's own branch: what the
  * cloud's Stop hook asks for once a turn left work uncommitted.
  */
-export function isOwnCommitCommand(command: string, ownBranch: string | null): boolean {
-  const bare = command
-    .replace(HEREDOC_MESSAGE, "''")
-    .replace(/'[^']*'|"[^"$`\\]*"/g, "''")
-    .replace(QUIET_REDIRECT, "");
-  if (/[<>`$\\(){}]|(?:^|[^&])&(?!&)/.test(bare)) return false;
-  return bare
-    .split(/&&|\|\||[;|\n]/)
-    .map((part) => part.trim())
-    .filter((part) => part !== "")
-    .every((part) => {
-      if (READ_OR_COMMIT.test(part) || isReadOnlyBashCommand(part)) return true;
-      return /^git push\b/.test(part) && isOwnBranchPush(part, ownBranch);
-    });
+export function isOwnCommitCommand(line: string, ownBranch: string | null): boolean {
+  const chain = parseShellChain(line);
+  return (
+    chain !== null &&
+    chain.every(
+      (command) =>
+        isRead(command) ||
+        isOwnBranchPush(command, ownBranch) ||
+        (command.settings.length === 0 && READ_OR_COMMIT.test(lineOf(command))),
+    )
+  );
 }
 
 export function controlResponseEvent(input: {

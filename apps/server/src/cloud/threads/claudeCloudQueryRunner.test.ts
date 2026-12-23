@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -399,22 +400,43 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
         backend: Effect.succeed(cloud.backend),
       });
       const { query, settle } = yield* openQuery(cloud);
-      let saved: boolean | null = null;
+      const known = () => runner.hasConversation!(NATIVE);
+      const started = yield* Deferred.make<void>();
       const { launch } = cloud.backend;
       Object.assign(cloud.backend, {
         launch: (input: Parameters<typeof launch>[0]) =>
-          // What a server that dies while the CLI starts leaves behind.
-          runner.hasConversation!(NATIVE).pipe(
-            Effect.orDie,
-            Effect.tap((known) => Effect.sync(() => (saved = known))),
-            Effect.andThen(launch(input)),
-          ),
+          Deferred.await(started).pipe(Effect.andThen(launch(input))),
       });
       yield* query.offer(prompt(FIRST, "Start"));
       yield* settle;
+      // What a server that dies while the CLI starts leaves behind.
+      cloud.bindings.set("cut-off", cloud.bindings.get(NATIVE)!);
+      expect(yield* runner.hasConversation!("cut-off")).toBe(false);
+      // Asked while the CLI starts, it waits: a no would start a second session.
+      const answer = yield* known().pipe(Effect.forkScoped);
+      yield* settle;
+      expect(answer.pollUnsafe()).toBeUndefined();
+      yield* Deferred.succeed(started, undefined);
+      expect(yield* Fiber.join(answer)).toBe(true);
       expect(cloud.bindings.get(NATIVE)?.sessionId).toBe("session_1");
-      expect(saved).toBe(false);
-      expect(yield* runner.hasConversation!(NATIVE)).toBe(true);
+      expect(yield* known()).toBe(true);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("reads on when Claude refuses a read for a while, since the session works on", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      const { listEventsAfter } = cloud.backend;
+      const refused = new ClaudeCloudError({ code: "invalid_request", message: "HTTP 403." });
+      Object.assign(cloud.backend, { listEventsAfter: () => Effect.fail(refused) });
+      yield* TestClock.adjust("10 minutes");
+      Object.assign(cloud.backend, { listEventsAfter });
+      cloud.add(init, said("Done."), launchResult);
+      yield* TestClock.adjust("1 minute");
+      expect(texts(messages)).toEqual(["Done."]);
       yield* query.close;
     }),
   );

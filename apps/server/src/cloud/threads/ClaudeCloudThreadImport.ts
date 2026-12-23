@@ -80,7 +80,7 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     /** Brings an archived session back once Claude can be reached. */
     readonly unarchiveLater: (binding: ClaudeCloudThreadBinding) => Effect.Effect<void>;
     readonly owesUnarchive: (sessionId: string) => boolean;
-    readonly keepSession: (sessionId: string) => Effect.Effect<void>;
+    readonly dropOwed: (sessionId: string) => Effect.Effect<void>;
     /** Lets go of a deleted thread's sessions, which are stopped and archived. */
     readonly forgetThread: (threadId: ThreadId) => Effect.Effect<void>;
   },
@@ -358,7 +358,8 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     const binding = yield* backend.bindingOf(sessionId);
     if (binding === null) return;
     ownChanges.set(sessionId, yield* Clock.currentTimeMillis);
-    if (!archived) yield* backend.keepSession(sessionId);
+    // An archive or unarchive still owed was for the other way round and would undo this one.
+    if (!archived || backend.owesUnarchive(sessionId)) yield* backend.dropOwed(sessionId);
     const change = sessions
       .setArchived({ sessionId, instanceId: binding.instanceId, archived })
       .pipe(Effect.retry({ times: 2 }));

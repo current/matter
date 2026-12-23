@@ -93,9 +93,9 @@ export const makeClaudeCloudOutbox = Effect.fn("ClaudeCloudOutbox.make")(functio
   return {
     settle,
     owesUnarchive: (sessionId: string) => owed.get(sessionId)?.unarchive === true,
-    /** The chat came back, so its session stays. */
+    /** The chat changed its mind; waits for one being sent, so what comes next lands after it. */
     drop: (sessionId: string) =>
-      Effect.suspend(() => (owed.delete(sessionId) ? save : Effect.void)),
+      lock.withPermit(Effect.suspend(() => (owed.delete(sessionId) ? save : Effect.void))),
     add: Effect.fnUntraced(function* (entry: ClaudeCloudOwed) {
       const known = owed.get(entry.sessionId);
       // An archived session has nothing to stop, so a stop never takes the unarchive's place.
