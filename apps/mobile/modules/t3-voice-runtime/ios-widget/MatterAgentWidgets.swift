@@ -434,6 +434,7 @@ struct UsageWidgetView: View {
 
   var body: some View {
     let usage = entry.snapshot.usage
+    Group {
     if usage.accounts.isEmpty {
       VStack(spacing: 6) {
         Image(systemName: "gauge.with.dots.needle.33percent")
@@ -454,6 +455,8 @@ struct UsageWidgetView: View {
               Spacer(minLength: 2)
               Text(verbatim: "\(Int(account.left.rounded()))%")
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .foregroundStyle(account.left <= 25 ? UsageTone.color(account.left) : .primary)
             }
             .font(.caption.weight(.semibold))
@@ -491,6 +494,8 @@ struct UsageWidgetView: View {
             UsageBar(left: account.left)
             Text(verbatim: "\(Int(account.left.rounded()))%")
               .monospacedDigit()
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
               .foregroundStyle(account.left <= 25 ? UsageTone.color(account.left) : .primary)
               .frame(width: 36, alignment: .trailing)
             Text(Clock.reset(account.resetsAt, from: entry.date))
@@ -505,6 +510,8 @@ struct UsageWidgetView: View {
         }
       }
     }
+    }
+    .dynamicTypeSize(...DynamicTypeSize.xLarge)
   }
 }
 
