@@ -38,7 +38,6 @@ export function createSidebarFolds() {
       dragged = false;
       return wasDrag;
     },
-    start: (posture: SidebarFoldPosture) => meta[posture].start,
     meta: (posture: SidebarFoldPosture) => meta[posture],
     set: (
       posture: SidebarFoldPosture,
@@ -83,13 +82,6 @@ export function useSidebarFolded<T extends string | number | boolean = boolean>(
     return (pick ? pick(folded) : folded) as T;
   };
   return useSyncExternalStore(source?.folds.subscribe ?? noSubscribe, read);
-}
-
-/** A gesture already drives the edge. A chat pick waits for its rows before moving it. */
-export function useSidebarFoldStart(source: SidebarFoldSource | null): SidebarFoldStart {
-  return useSyncExternalStore(source?.folds.subscribe ?? noSubscribe, () =>
-    source === null ? "tap" : source.folds.start(source.posture),
-  );
 }
 
 /** Metadata for the active fold, including its UI-thread token or JS version. */

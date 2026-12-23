@@ -216,9 +216,6 @@ export function useUnderBarReach(): UnderBarReach {
   };
 }
 
-/** Readable regular-width layouts start where iPad's layout margins widen. */
-export const MATTER_REGULAR_WIDTH = 700;
-
 /** Body text is 28pt at AX1 against 17pt by default. */
 const MATTER_ACCESSIBILITY_FONT_SCALE = 1.6;
 
