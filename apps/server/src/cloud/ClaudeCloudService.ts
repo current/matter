@@ -107,6 +107,8 @@ export const CLAUDE_CLOUD_TRUST_ANSWERS: ReadonlyArray<{
 export class ClaudeCloudError extends Schema.TaggedError<ClaudeCloudError>()("ClaudeCloudError", {
   code: Schema.String,
   message: Schema.String,
+  /** Claude's API turned the request down for good, so the same one is never tried again. */
+  refused: Schema.optionalKey(Schema.Boolean),
 }) {}
 
 const fail = (code: ClaudeCloudErrorCode, message: string) =>

@@ -19,6 +19,7 @@ import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageL
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import { shareClaudeCheck, shareClaudeUsage } from "../../cloud/threads/claudeCloudHealth.ts";
 import * as ServerConfig from "../../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -339,6 +340,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               ? Cache.invalidateAll(capabilitiesProbeCache)
               : Effect.void,
           ),
+          shareClaudeCheck(instanceId),
           Effect.map(stampIdentity),
         ),
       ),
@@ -408,6 +410,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ...(auth ? { auth } : {}),
       };
     }).pipe(
+      shareClaudeUsage(instanceId),
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),

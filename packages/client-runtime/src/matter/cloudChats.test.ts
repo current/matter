@@ -70,14 +70,20 @@ const build = (
   });
 
 describe("buildMatterCloudChatItems", () => {
-  it("lists sessions of their own and leaves out runs a listed chat owns or that came back", () => {
+  it("lists every session but one that came back, and a listed chat's run without news", () => {
     const items = build([
-      session("cse_own"),
-      session("cse_child", { source: CHAT, state: "running" }),
+      session("cse_own", { unread: true }),
+      session("cse_child", { source: CHAT, state: "needs_input" }),
+      session("cse_done", { source: CHAT, unread: true }),
       session("cse_orphan", { source: ThreadId.make("gone"), state: "running" }),
       session("cse_back", { teleported: ThreadId.make("local") }),
     ]);
-    expect(items.map((item) => item.cloud?.sessionId)).toEqual(["cse_own", "cse_orphan"]);
+    expect(items.map((item) => [item.cloud?.sessionId, item.attention])).toEqual([
+      ["cse_own", "review"],
+      ["cse_child", "needs"],
+      ["cse_done", "idle"],
+      ["cse_orphan", "running"],
+    ]);
   });
 
   it("reads states the way a chat row does", () => {

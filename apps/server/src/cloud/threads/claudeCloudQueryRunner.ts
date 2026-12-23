@@ -323,7 +323,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           .postEvents({ sessionId, instanceId, events })
           .pipe(Effect.result);
         if (posted._tag === "Success") return;
-        if (FINAL_ERRORS.has(posted.failure.code) || (yield* isArchived)) return;
+        if (yield* isArchived) return;
+        if (FINAL_ERRORS.has(posted.failure.code)) return yield* warn(posted.failure.message);
         yield* Effect.sleep(Math.min(QUIET_POLL_MS, retryDelay(failures)));
       }
     });
@@ -352,16 +353,19 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const toolName = str(request.tool_name) ?? "a tool";
       const toolInput = isRecord(request.input) ? request.input : {};
       const toolUseID = str(request.tool_use_id) ?? requestId;
-      const asks = binding.permissionMode === "default" || binding.permissionMode === "acceptEdits";
+      const asks = asksFirst();
+      const ours = fullAccess || binding.asksUser !== true;
       if (
         granted.has(grantOf(toolName)) ||
-        (asks && toolName === "Bash" && isReadOnlyBashCommand(str(toolInput.command) ?? ">"))
+        (ours &&
+          asks &&
+          toolName === "Bash" &&
+          isReadOnlyBashCommand(str(toolInput.command) ?? ">"))
       ) {
         return yield* answer(requestId, { behavior: "allow", updatedInput: toolInput, toolUseID });
       }
-      const commits = stopHook.active() && toolName === "Bash";
-      const mayAnswer =
-        fullAccess || (!asks && binding.asksUser !== true && (yield* backend.answersPrompts));
+      const commits = ours && stopHook.active() && toolName === "Bash";
+      const mayAnswer = fullAccess || (!asks && ours && (yield* backend.answersPrompts));
       if ((mayAnswer || commits) && toolName === "Bash") yield* findOwnBranch;
       if (
         isAutoAllowable(request, ownBranch) &&
@@ -684,7 +688,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       yield* followRequests(consumed);
       if (consumed.length > 0) yield* save;
       if (typedElsewhere !== null) {
-        yield* backend.takePrompt({ threadId: input.threadId, ...typedElsewhere });
+        yield* backend.takePrompt({ threadId: input.threadId, nativeThreadId, ...typedElsewhere });
       }
       return consumed.length;
     });
@@ -703,7 +707,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         if (outcome._tag === "Failure") {
           failures += 1;
           const { code } = outcome.failure;
-          if (FINAL_ERRORS.has(code) && (code !== "not_found" || failures > 3)) {
+          const mayPass = code === "not_found" || code === "invalid_request";
+          if (FINAL_ERRORS.has(code) && (!mayPass || failures > 3)) {
             yield* save;
             yield* Queue.fail(messages, toRunnerError("read")(outcome.failure));
             return;
@@ -796,12 +801,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       while (true) {
         const sent = yield* attempt.pipe(Effect.result);
         if (sent._tag === "Success") return;
-        if (FINAL_ERRORS.has(sent.failure.code)) return yield* sent.failure;
         if (refused === 0 && (yield* isArchived)) {
           yield* backend.unarchive(binding.sessionId!);
           refused += 1;
           continue;
         }
+        if (FINAL_ERRORS.has(sent.failure.code)) return yield* sent.failure;
         yield* trying;
         for (let reads = 0, failures = 0; reads < 2 && unseen();) {
           const outcome = yield* readOnce.pipe(Effect.result);
@@ -960,7 +965,6 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }
       if (events.length === 0) return;
       yield* backend.postEvents({ sessionId: binding.sessionId, instanceId, events });
-      if (mode !== binding.permissionMode) binding = { ...binding, asksUser: false };
       binding = { ...binding, permissionMode: mode, model, effort: effort ?? binding.effort };
       yield* save;
     });
@@ -1201,7 +1205,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             askRulesEvent({ mode, requestId: yield* uuid, uuid: yield* uuid }),
           ]);
         }
-        binding = { ...binding, permissionMode: mode, asksUser: false };
+        binding = { ...binding, permissionMode: mode };
         yield* save;
       }),
       renameSession: (title) =>
@@ -1275,6 +1279,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       }),
       // Its servers run in the container, which closing this reader leaves alone.
       hasListeningServer: Effect.succeed(false),
+      startedNothing: () => binding.sessionId === null,
       close: Effect.suspend(() => {
         if (owedStop !== "none" && mayDeferClose) {
           // The turn stays open until the session takes the Stop; a second close doesn't wait.
@@ -1296,7 +1301,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       options.backend.pipe(
         Effect.mapError(toRunnerError("hasConversation")),
         Effect.flatMap((backend) => backend.readBinding(nativeThreadId)),
-        Effect.map((binding) => binding !== null),
+        // A launch that was cut off holds nothing yet, so its message has to be sent again.
+        Effect.map((binding) => binding !== null && binding.sessionId !== null),
       ),
     subagentLaunchToolUseId: () => Effect.succeed(null),
     subagentModel: () => Effect.succeed(null),

@@ -49,6 +49,7 @@ import {
   unreportedRuns,
 } from "./claudeCloudHistory.ts";
 import {
+  claudeCloudNativeThreadOf,
   claudeCloudReaders,
   claudeCloudSessionsOf,
   claudeCloudThreadOf,
@@ -56,6 +57,7 @@ import {
   type ClaudeCloudThreadBackend,
   type ClaudeCloudThreadBinding,
 } from "./claudeCloudThreadBackend.ts";
+import { runsInClaudeCloudSession } from "./claudeCloudThreadSession.ts";
 import { makeClaudeCloudTurns } from "./claudeCloudTurns.ts";
 
 /** How long a change made here is taken as the reason the session's state differs. */
@@ -75,6 +77,9 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     readonly dropLaunchBranch: (threadId: ThreadId) => Effect.Effect<void>;
     /** Archives a session once Claude can be reached, stopping what it does; or no longer. */
     readonly archiveLater: (binding: ClaudeCloudThreadBinding) => Effect.Effect<void>;
+    /** Brings an archived session back once Claude can be reached. */
+    readonly unarchiveLater: (binding: ClaudeCloudThreadBinding) => Effect.Effect<void>;
+    readonly owesUnarchive: (sessionId: string) => boolean;
     readonly keepSession: (sessionId: string) => Effect.Effect<void>;
     /** Lets go of a deleted thread's sessions, which are stopped and archived. */
     readonly forgetThread: (threadId: ThreadId) => Effect.Effect<void>;
@@ -287,7 +292,7 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       resumeCursor: { threadId, resume: nativeThreadId },
       runtimePayload: {},
     });
-    if (prompt !== null) yield* backend.takePrompt({ threadId, ...prompt });
+    if (prompt !== null) yield* backend.takePrompt({ threadId, nativeThreadId, ...prompt });
     return threadId;
   });
 
@@ -345,7 +350,11 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
 
   const ownChanges = new Map<string, number>();
 
-  const setArchived = Effect.fnUntraced(function* (sessionId: string, archived: boolean) {
+  const setArchived = Effect.fnUntraced(function* (
+    sessionId: string,
+    archived: boolean,
+    failed: "tell" | "retry later" = "tell",
+  ) {
     const binding = yield* backend.bindingOf(sessionId);
     if (binding === null) return;
     ownChanges.set(sessionId, yield* Clock.currentTimeMillis);
@@ -360,7 +369,12 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
             () => backend.archiveLater(binding),
           ),
         )
-      : change;
+      : change.pipe(
+          Effect.catchIf(
+            (error) => failed === "retry later" && error.code !== "not_found",
+            () => backend.unarchiveLater(binding),
+          ),
+        );
   });
 
   const started = yield* events.latestSequence();
@@ -383,7 +397,9 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       }
       const bound = claudeCloudSessionsOf(threadId);
       const toArchive = commandId?.startsWith(ARCHIVED_THERE_COMMAND) ? [] : bound;
-      return Effect.forEach(toArchive, (sessionId) => setArchived(sessionId, archived)).pipe(
+      return Effect.forEach(toArchive, (sessionId) =>
+        setArchived(sessionId, archived, "retry later"),
+      ).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("claude-cloud.archive-not-sent", { threadId, cause }),
         ),
@@ -411,8 +427,16 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     }
     const changedHere =
       (yield* Clock.currentTimeMillis) - (ownChanges.get(session.id) ?? 0) < OWN_CHANGE_MS;
+    const binding = yield* backend.bindingOf(session.id);
+    if (binding === null) return;
+    if (!(yield* runsInClaudeCloudSession(threads, { ...binding, threadId }))) return;
     if (session.state === "archived") {
       if (shell.settledAt !== null) return;
+      if (backend.owesUnarchive(session.id)) {
+        ownChanges.set(session.id, yield* Clock.currentTimeMillis);
+        noticed.delete(session.id);
+        return;
+      }
       if (changedHere) {
         noticed.delete(session.id);
         return;
@@ -425,8 +449,6 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       });
       return;
     }
-    const binding = yield* backend.bindingOf(session.id);
-    if (binding === null) return;
     const reader = claudeCloudReaders.get(binding.nativeThreadId);
     if (reader !== undefined) return yield* reader;
     if (
@@ -453,6 +475,7 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     if (typed === undefined) return;
     yield* backend.takePrompt({
       threadId,
+      nativeThreadId: binding.nativeThreadId,
       uuid: eventUuid(typed)!,
       text: typedPromptText(typed)!,
     });
@@ -475,6 +498,8 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     if (title === "" || title === known) return;
     titles.set(id, title);
     if (known === undefined || (yield* threads.getThreadShell(threadId))?.title === title) return;
+    const nativeThreadId = claudeCloudNativeThreadOf(id) ?? "";
+    if (!(yield* runsInClaudeCloudSession(threads, { threadId, nativeThreadId }))) return;
     yield* threads.dispatch({
       type: "thread.metadata.update",
       commandId: CommandId.make(`claude-cloud-title:${id}:${updatedAt}`),
@@ -483,17 +508,29 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
     });
   });
 
-  /** Called with each session a list read shows; reads its log only when it has moved on. */
+  const existing = new Set<string>();
+  const threadExists = Effect.fnUntraced(function* (sessionId: string, threadId: string) {
+    // A deleted chat's session has no binding left, and is never offered again.
+    if (existing.has(threadId) || claudeCloudNativeThreadOf(sessionId) === "") return true;
+    const found = yield* Effect.option(threads.getThreadRecords(ThreadId.make(threadId), []));
+    if (Option.isSome(found)) existing.add(threadId);
+    return Option.isSome(found);
+  });
+
+  /**
+   * Called with each session a list read shows; reads its log only when it has moved on. Answers
+   * whether the session has a thread.
+   */
   const notice = Effect.fnUntraced(function* (session: ClaudeCloudRemoteSession) {
     const threadId = claudeCloudThreadOf(session.id);
-    if (threadId === undefined) return;
+    if (threadId === undefined || !(yield* threadExists(session.id, threadId))) return false;
     yield* takeTitle(session, ThreadId.make(threadId)).pipe(
       Effect.catchCause((cause) =>
         Effect.logWarning("claude-cloud.title-not-taken", { threadId, cause }),
       ),
     );
     const state = `${session.state}:${session.updatedAt}`;
-    if (noticed.get(session.id) === state) return;
+    if (noticed.get(session.id) === state) return true;
     noticed.set(session.id, state);
     yield* catchingUp.withPermit(catchUp(session, ThreadId.make(threadId))).pipe(
       Effect.catchCause((cause) => {
@@ -502,6 +539,7 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       }),
       Effect.forkIn(scope),
     );
+    return true;
   });
 
   /**

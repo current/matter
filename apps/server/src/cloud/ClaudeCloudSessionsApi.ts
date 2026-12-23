@@ -65,6 +65,20 @@ export const CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL =
 const fail = (code: ClaudeCloudErrorCode, message: string) =>
   Effect.fail(new ClaudeCloudService.ClaudeCloudError({ code, message }));
 
+/** Statuses that may read differently a moment later; any other 4xx is Claude's final word. */
+const PASSING_STATUSES: ReadonlySet<number> = new Set([401, 408, 409, 425, 429]);
+
+const refusal = (status: number, message: string) =>
+  status >= 400 && status < 500 && !PASSING_STATUSES.has(status)
+    ? Effect.fail(
+        new ClaudeCloudService.ClaudeCloudError({
+          code: "invalid_request",
+          message,
+          refused: true,
+        }),
+      )
+    : fail("api_unavailable", message);
+
 const OAuthCredentials = Schema.Struct({
   claudeAiOauth: Schema.optional(
     Schema.Struct({
@@ -589,8 +603,8 @@ export const make = Effect.gen(function* () {
       return yield* fail("not_found", "Cloud session was not found.");
     }
     if (response.status < 200 || response.status >= 300) {
-      return yield* fail(
-        "api_unavailable",
+      return yield* refusal(
+        response.status,
         `Claude sessions API returned HTTP ${response.status}.`,
       );
     }
@@ -683,8 +697,8 @@ export const make = Effect.gen(function* () {
     if (response.status === 404) return yield* fail("not_found", "Cloud session was not found.");
     if (response.status < 200 || response.status >= 300) {
       const detail = yield* refusalDetail(response);
-      return yield* fail(
-        "api_unavailable",
+      return yield* refusal(
+        response.status,
         `Claude sessions API refused the change (HTTP ${response.status}).${detail}`,
       );
     }
@@ -834,8 +848,7 @@ export const make = Effect.gen(function* () {
           yield* rememberSessionInstance(mapped.id, result.account.instanceId);
           // It is a chat of its own here.
           if (claudeCloudThreadOf(mapped.id) !== undefined) {
-            yield* noticeClaudeCloudSession(mapped);
-            continue;
+            if (yield* noticeClaudeCloudSession(mapped)) continue;
           }
           if (!includeArchived && mapped.state === "archived") continue;
           if (!mergedById.has(mapped.id)) {
