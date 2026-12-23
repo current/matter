@@ -29,13 +29,15 @@ A new Matter on a computer with T3 Code offers to import from it on the welcome 
   </picture>
 </p>
 
-The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge with a count of what needs you.
+The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge.
+
+The Needs you page gathers everything waiting on you, from every connected computer: chats with a question, an approval or a failed run, your bots' cards and sign-ins, decisions, and workflows that ask or are paused. You can answer most of it right there. The count is the same in the sidebar, on the page and on the Dock or tab badge.
 
 - `Cmd+Shift+U` jumps to the next chat waiting on you, then to finished chats you haven't opened.
 - Agent questions arrive as lettered options. Press a letter or number to pick one, or type your own answer.
 - When worktrees no chat has used for a week hold more than 5 GB, the sidebar says so. The list shows each one's size, branch, last use, and uncommitted or unpushed work. Nothing is picked for you.
 - The status bar under the page shows the open chat's machine, branch and context, plus each provider's usage.
-- The decision inbox is optional (Settings → Threads, on desktop and web). It collects screenshots, diffs, plans and drafts for review. It can also look for choices in new replies, and gives you five seconds to undo an answer to one of those.
+- The decision inbox is optional (Settings → Threads, on desktop and web). It adds decisions to the Needs you page, with their screenshots, diffs, plans and drafts. It can also look for choices in new replies, and gives you five seconds to undo an answer to one of those.
 
 ## Plans, goals and orchestration
 
@@ -118,7 +120,7 @@ Bots are an add-on: agents that keep their own memory and stay around between ta
 - Bots can work through email, Slack, Telegram, Discord and iMessage, and connect to Gmail, Google Calendar, APIs and MCP servers. You set the permissions for each tool. Gmail and Google Calendar need [your own Google key](./user/matter-connect-google.md).
 - Each bot can have its own browser, which you can watch and take over, and a documents folder where its downloads land.
 - Rooms are group chats with two to six bots.
-- The bot inbox lists the cards, approvals and questions waiting on you across machines.
+- Bot cards, approvals and questions waiting on you, across machines, are on the Needs you page.
 - The Bots page lists every bot with its state, what is due today and any health problem.
 
 ## Matter Design

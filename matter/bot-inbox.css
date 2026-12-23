@@ -1,5 +1,5 @@
-/* The bots' inbox (/bots/inbox): one grouped inset list of what bots wait on, Mail-like. The
-   selected row opens in place with its card or request and the push buttons that answer it
+/* The Needs you page (/needs-you): one grouped inset list of what waits on the user, Mail-like. The
+   selected row opens in place with its request or card and the push buttons that answer it
    (native-mac.css, Push buttons, via [data-mbi-actions]). */
 
 [data-matter-bot-inbox] [data-mbi-group] {
@@ -356,4 +356,12 @@ html[data-matter-native]
   [data-mbi-item][data-selected]
   [data-mbi-detail-line] {
   display: none;
+}
+
+/* A fold's own action (Clear optional) sits at the list's trailing edge. */
+[data-matter-bot-inbox] [data-mbi-fold-line] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

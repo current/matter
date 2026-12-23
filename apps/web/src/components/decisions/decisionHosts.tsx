@@ -41,9 +41,6 @@ function useEnabledHosts() {
   const settings = useAtomValue(settingsByHost(ids.join("\0")));
   return ids.filter((id) => settings.get(id)?.decisionInboxEnabled);
 }
-export function useDecisionInboxEnabled() {
-  return useEnabledHosts().length > 0;
-}
 export function useDecisionHosts() {
   const hosts = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const threads = useQuietThreadShells();

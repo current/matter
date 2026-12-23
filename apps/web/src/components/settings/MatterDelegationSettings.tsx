@@ -174,7 +174,7 @@ export function MatterDecisionInboxSetting({ disabled }: { disabled: boolean }) 
         settingKeys={["decisionInboxEnabled"]}
         mixed={mixed}
         {...searchableSetting("matter-decision-inbox")}
-        description={gt`Open questions and reviews in Needs you instead of filtering waiting threads.`}
+        description={gt`Show decisions in Needs you, with their screenshots, diffs and plans.`}
         control={
           <Switch
             disabled={disabled}
