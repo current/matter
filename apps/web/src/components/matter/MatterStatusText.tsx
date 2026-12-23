@@ -19,6 +19,7 @@ export function MatterStatusText({
   ...rest
 }: Omit<HTMLAttributes<HTMLSpanElement>, "children"> & {
   readonly text: string;
+  /** Work goes on, so phrases take turns; one that isn't live shows without waiting. */
   readonly live?: boolean;
   /** While a row leaves: keep what is shown, since its item can briefly be an older one. */
   readonly hold?: boolean;
@@ -41,8 +42,8 @@ export function MatterStatusText({
   }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the new phrase to the controller, which animates the DOM it owns
   useLayoutEffect(() => {
-    if (!hold) showMatterStatusText(root.current, text);
-  }, [text, hold]);
+    if (!hold) showMatterStatusText(root.current, text, live);
+  }, [text, hold, live]);
   return (
     <span
       {...rest}

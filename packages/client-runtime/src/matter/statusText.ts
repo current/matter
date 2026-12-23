@@ -9,25 +9,30 @@ type Bezier = readonly [number, number, number, number];
 export const STATUS_TEXT_MOTION = {
   /** The front that wipes the old words away and reveals the new ones behind a glint. */
   sweep: {
-    minMs: 280,
-    maxMs: 480,
-    baseMs: 220,
-    msPerPx: 2.1,
-    easing: [0.35, 0, 0.45, 1] as Bezier,
+    minMs: 600,
+    maxMs: 950,
+    baseMs: 460,
+    msPerPx: 4.2,
+    easing: [0.3, 0.1, 0.6, 1] as Bezier,
     /** The soft edge between the old word and the new one. */
-    edgePx: 14,
+    edgePx: 28,
     /** The bright band that trails the front, soft edge included. */
-    glintPx: 46,
+    glintPx: 64,
     /** The front starts this far before the changed span and ends this far past it. */
     leadPx: 4,
-    tailPx: 48,
+    tailPx: 66,
   },
   /** A held word making room for a longer phrase moves at once. */
-  open: { ms: 240, easing: [0.23, 1, 0.32, 1] as Bezier },
+  open: { ms: 480, easing: [0.23, 1, 0.32, 1] as Bezier },
   /** A held word closing up waits until the front has cleared the old word. */
-  close: { ms: 260, easing: [0.45, 0, 0.15, 1] as Bezier, delayOfSweep: 0.5 },
-  /** A phrase that changes mid-sweep speeds the sweep up, then the newest phrase follows. */
-  hurryRate: 2.4,
+  close: { ms: 520, easing: [0.45, 0, 0.15, 1] as Bezier, delayOfSweep: 0.5 },
+  /**
+   * A live phrase stays this long once its change has ended. Phrases that come and go meanwhile are
+   * never shown; one that is no longer live (done, failed, needs you) waits for nothing.
+   */
+  holdMs: 2000,
+  /** Rows that change together start this far apart, in waves no longer than `spanMs`. */
+  stagger: { stepMs: 70, spanMs: 490 },
   /** Reduced motion: the phrases cross-fade and nothing sweeps or glides. */
   reducedFadeMs: 120,
   /** A held word that moves less than this stays put. */
@@ -132,6 +137,17 @@ export function statusTextPartText(
 export function statusSweepMs(spanPx: number): number {
   const { minMs, maxMs, baseMs, msPerPx } = STATUS_TEXT_MOTION.sweep;
   return Math.max(minMs, Math.min(maxMs, baseMs + Math.max(0, spanPx) * msPerPx));
+}
+
+let lastStart = -Infinity;
+
+/** How long a change that is ready at `nowMs` waits, so that neighbouring rows never sweep in step. */
+export function statusTextStaggerMs(nowMs: number): number {
+  const { stepMs, spanMs } = STATUS_TEXT_MOTION.stagger;
+  const wait = Math.max(0, lastStart + stepMs - nowMs);
+  const delayMs = wait > spanMs ? 0 : wait;
+  lastStart = nowMs + delayMs;
+  return delayMs;
 }
 
 export interface StatusTextGlide {

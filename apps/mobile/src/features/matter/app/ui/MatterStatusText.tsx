@@ -1,10 +1,12 @@
 import {
   STATUS_TEXT_MOTION,
+  statusTextStaggerMs,
   type StatusTextGlide,
 } from "@t3tools/client-runtime/matter/status-text";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,6 +29,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
@@ -40,7 +43,7 @@ import {
   type StatusTextRun,
 } from "./statusTextLayout";
 
-const { sweep, reducedFadeMs, hurryRate } = STATUS_TEXT_MOTION;
+const { sweep, reducedFadeMs, holdMs } = STATUS_TEXT_MOTION;
 const ease = (points: readonly [number, number, number, number]) => Easing.bezierFn(...points);
 const SWEEP_EASE = ease(sweep.easing);
 // The front runs this far ahead of the middle of its soft edge, as status-text.css draws it.
@@ -49,14 +52,19 @@ const EDGE_BEHIND = sweep.edgePx - EDGE_AHEAD;
 const GLINT_BEHIND = sweep.glintPx - EDGE_AHEAD;
 // iOS has no text mask to animate without a native build, so a soft edge is a few copies of the
 // words, each cut by a window that moves by transform alone. Each step adds an equal share of ink.
-const EDGE_STEPS = [1, 2, 3, 4];
+const EDGE_STEPS = [1, 2, 3, 4, 5, 6];
 const GLINT_STEPS = [1, 2, 3];
 const shareOf = (step: number, count: number) => 1 / (count - step + 1);
 
 type Stage =
   | { readonly kind: "rest" }
   | { readonly kind: "measure"; readonly to: string }
-  | { readonly kind: "sweep"; readonly to: string; readonly change: StatusTextChange }
+  | {
+      readonly kind: "sweep";
+      readonly to: string;
+      readonly change: StatusTextChange;
+      readonly waitMs: number;
+    }
   | { readonly kind: "fade"; readonly to: string };
 
 export interface StatusTextOverProps {
@@ -83,10 +91,12 @@ export function MatterStatusText(props: {
   readonly style?: StyleProp<TextStyle>;
   /** False while nobody can see it: a change then simply shows. */
   readonly animate?: boolean;
+  /** False once the phrase is final (done, failed, needs you): it then waits for nothing. */
+  readonly live?: boolean;
   /** Drawn over the resting phrase; it fades out for a change and back in after it. */
   readonly over?: ComponentType<StatusTextOverProps>;
 }) {
-  const { text, animate = true, over: Over } = props;
+  const { text, animate = true, live = true, over: Over } = props;
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(text);
   const [stage, setStage] = useState<Stage>(REST);
@@ -95,12 +105,34 @@ export function MatterStatusText(props: {
   const measures = useRef<ComponentRef<typeof View>>(null);
   const over = useSharedValue(1);
 
-  // Only the newest phrase is played: whatever came during a change is read as it ends.
-  if (stage.kind === "rest" && text !== shown) {
-    if (animate) {
-      setStage({ kind: reduced ? "fade" : "measure", to: text });
-    } else setShown(text);
+  const heldUntil = useRef(0);
+  // Read as the phrase comes up: a later change of `live` leaves its hold alone.
+  const holdShown = useEffectEvent(() => {
+    heldUntil.current = live ? performance.now() + holdMs : 0;
+  });
+  const start = () => setStage({ kind: reduced ? "fade" : "measure", to: text });
+
+  if (stage.kind === "rest" ? text !== shown && !(animate && live) : !live && text !== stage.to) {
+    // What a final phrase interrupts is shown as if it had ended.
+    if (stage.kind === "sweep" || stage.kind === "fade") setShown(stage.to);
+    if (animate) start();
+    else {
+      setShown(text);
+      setStage(REST);
+    }
   }
+
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies, t3code/no-unreasoned-state-sync -- a clock: it starts over as each phrase comes up
+  useEffect(() => holdShown(), [shown]);
+
+  const play = useEffectEvent(start);
+  const waits = stage.kind === "rest" && live && animate && text !== shown;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the newest phrase starts once the one on screen has had its time
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(play, Math.max(0, heldUntil.current - performance.now()));
+    return () => clearTimeout(timer);
+  }, [waits]);
 
   const style = [props.style, { color: props.color }];
   const word = (value: string, extra?: StyleProp<TextStyle>) => (
@@ -125,9 +157,10 @@ export function MatterStatusText(props: {
             kind: "sweep",
             to: stage.to,
             change: layoutStatusTextChange(shown, stage.to, widths, lineWidth),
+            waitMs: live ? statusTextStaggerMs(performance.now()) : 0,
           },
     );
-  }, [shown, stage]);
+  }, [live, shown, stage]);
 
   const playing = stage.kind === "sweep" || stage.kind === "fade" ? stage : null;
   const settle = useCallback((to: string) => {
@@ -174,9 +207,10 @@ export function MatterStatusText(props: {
       ) : null}
       {playing ? (
         <Play
+          key={playing.to}
           to={playing.to}
+          waitMs={playing.kind === "sweep" ? playing.waitMs : 0}
           totalMs={playing.kind === "sweep" ? playing.change.totalMs : reducedFadeMs}
-          hurry={text !== playing.to}
           onSettle={settle}
         >
           {(elapsed) =>
@@ -217,32 +251,31 @@ export function MatterStatusText(props: {
 function Play(props: {
   readonly to: string;
   readonly totalMs: number;
-  /** A newer phrase waits, so what is left plays faster. */
-  readonly hurry: boolean;
+  /** Holds the old phrase this long first. */
+  readonly waitMs: number;
   readonly onSettle: (to: string) => void;
   readonly children: (elapsed: SharedValue<number>) => ReactNode;
 }) {
-  const { to, totalMs, hurry, onSettle } = props;
+  const { to, totalMs, waitMs, onSettle } = props;
   const elapsed = useSharedValue(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the change's UI-thread clock, faster once a newer phrase waits
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the change's UI-thread clock
   useLayoutEffect(() => {
-    const left = Math.max(0, totalMs - elapsed.get());
     elapsed.set(
-      withTiming(
-        totalMs,
-        {
-          duration: hurry ? left / hurryRate : left,
-          easing: Easing.linear,
-          reduceMotion: ReduceMotion.Never,
-        },
-        (finished) => {
-          "worklet";
-          if (finished) scheduleOnRN(onSettle, to);
-        },
+      withDelay(
+        waitMs,
+        withTiming(
+          totalMs,
+          { duration: totalMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never },
+          (finished) => {
+            "worklet";
+            if (finished) scheduleOnRN(onSettle, to);
+          },
+        ),
+        ReduceMotion.Never,
       ),
     );
     return () => cancelAnimation(elapsed);
-  }, [elapsed, hurry, onSettle, to, totalMs]);
+  }, [elapsed, onSettle, to, totalMs, waitMs]);
   return props.children(elapsed);
 }
 

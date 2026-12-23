@@ -5,6 +5,7 @@ import {
   statusSweepMs,
   statusTextGlide,
   statusTextPartText,
+  statusTextStaggerMs,
   statusTextWords,
   type StatusTextPart,
 } from "@t3tools/client-runtime/matter/status-text";
@@ -51,7 +52,7 @@ const edgesOf = (element: Element | Range): Edges => {
 };
 
 const waiting = new Set<Controller>();
-const controllers = new WeakMap<Element, { show(text: string): void }>();
+const controllers = new WeakMap<Element, { show(text: string, live: boolean): void }>();
 let reducedMotion: MediaQueryList | null = null;
 
 // Two layouts for all the rows that change in one commit, where reading and writing row by row
@@ -110,6 +111,7 @@ function glide(
   element: Element,
   movePx: number,
   sweepMs: number,
+  waitMs: number,
   anchor: "start" | "end",
   ink?: { readonly from: number; readonly to: number },
 ) {
@@ -124,7 +126,7 @@ function glide(
     ],
     {
       duration: timing.ms,
-      delay: timing.delayMs,
+      delay: waitMs + timing.delayMs,
       easing: bezier(timing.easing),
       fill: "backwards",
     },
@@ -182,33 +184,56 @@ function createController(root: HTMLElement, text: HTMLElement) {
   let shown = text.textContent ?? "";
   let target = shown;
   let runs: ReadonlyArray<Animation> | null = null;
+  /** The phrase `runs` is changing to. */
+  let playing = shown;
   let alive = true;
+  let live = root.hasAttribute("data-mst-live");
+  /** When the phrase on screen has had its time. */
+  let heldUntil = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  hold();
 
-  function settle(next: string) {
+  function hold() {
+    heldUntil = live ? performance.now() + STATUS_TEXT_MOTION.holdMs : 0;
+  }
+
+  /** Plays the newest phrase once the one on screen has had its time; a final one at once. */
+  function next() {
+    clearTimeout(timer);
+    if (!live && runs && playing !== target) settle(playing);
+    if (runs || target === shown) return;
+    const waitMs =
+      live && !root.hasAttribute("data-animation-idle") ? heldUntil - performance.now() : 0;
+    if (waitMs > 0) timer = setTimeout(() => request(controller), waitMs);
+    else request(controller);
+  }
+
+  function settle(phrase: string) {
     if (runs) for (const animation of runs) animation.cancel();
     runs = null;
-    shown = next;
+    shown = phrase;
+    hold();
     root.removeAttribute("data-mst-run");
     root.style.removeProperty("min-width");
-    text.textContent = next;
+    text.textContent = phrase;
     text.setAttribute("data-mst-ink", "");
   }
 
-  function play(next: string, animations: ReadonlyArray<Animation>) {
+  function play(phrase: string, animations: ReadonlyArray<Animation>) {
     runs = animations;
+    playing = phrase;
     Promise.all(animations.map((animation) => animation.finished)).then(
       () => {
         if (runs !== animations) return;
-        settle(next);
-        // Whatever was asked for meanwhile: only the newest phrase is played.
-        if (target !== shown) request(controller);
+        settle(phrase);
+        next();
       },
       () => {},
     );
   }
 
-  function change(next: string, reduced: boolean): Change {
-    const live = root.hasAttribute("data-mst-live");
+  function change(phrase: string, reduced: boolean): Change {
+    const glints = live;
     const scope = root.closest("[data-matter-status-scope]");
     const followers = scope ? [...scope.querySelectorAll("[data-matter-status-follow]")] : [];
     const pieces: Piece[] = [];
@@ -229,7 +254,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
       element.append(now);
       const was = wasText ? overlay("mst-was", wasText, true) : undefined;
       if (was) element.append(was);
-      if (live && nowText && !reduced) element.append(overlay("mst-glint", nowText, false));
+      if (glints && nowText && !reduced) element.append(overlay("mst-glint", nowText, false));
       return { part, element, now, ...(was && { was }), left: 0, right: 0 };
     }
 
@@ -238,7 +263,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
         // Right-to-left layout, like right-to-left or unspaced text, changes as one piece.
         const whole = reduced || getComputedStyle(root).direction === "rtl";
         oldWords = whole ? [shown] : statusTextWords(shown);
-        newWords = whole ? [next] : statusTextWords(next);
+        newWords = whole ? [phrase] : statusTextWords(phrase);
         oldText = edgesOf(text);
         oldEdges = wordEdges(text.firstChild, oldWords, oldText.left);
         if (text.scrollWidth > text.clientWidth) {
@@ -333,6 +358,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
         const animations: Animation[] = [];
         const { sweep, reducedFadeMs } = STATUS_TEXT_MOTION;
         const sweepMs = statusSweepMs(to - from);
+        const waitMs = reduced || !glints ? 0 : statusTextStaggerMs(performance.now());
         for (const piece of pieces) {
           const { part, element, now, was } = piece;
           if (reduced) {
@@ -348,24 +374,29 @@ function createController(root: HTMLElement, text: HTMLElement) {
                     px(to - piece.left + sweep.tailPx),
                   ],
                 },
-                { duration: sweepMs, easing: bezier(sweep.easing), fill: "both" },
+                {
+                  duration: sweepMs,
+                  delay: waitMs,
+                  easing: bezier(sweep.easing),
+                  fill: "both",
+                },
               ),
             );
           } else {
             const old = oldEdges[part.oldStart]!.left;
             const ink = { from: old - PAD - oldText.left, to: piece.left - PAD - newText.left };
             element.style.setProperty("--mst-ox", px(ink.to));
-            const moving = glide(element, piece.left - old, sweepMs, anchor, ink);
+            const moving = glide(element, piece.left - old, sweepMs, waitMs, anchor, ink);
             if (moving) animations.push(moving);
           }
         }
         if (!reduced) {
           followers.forEach((element, index) => {
-            const moving = glide(element, moved[index]!, sweepMs, "start");
+            const moving = glide(element, moved[index]!, sweepMs, waitMs, "start");
             if (moving) animations.push(moving);
           });
         }
-        play(next, animations);
+        play(phrase, animations);
       },
     };
   }
@@ -373,7 +404,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
   const controller: Controller = {
     begin() {
       if (!alive || runs || target === shown) return null;
-      const next = target;
+      const phrase = target;
       reducedMotion ??= window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
       const reduced = reducedMotion?.matches === true;
       // Off screen or in a hidden window nothing plays: the phrase is simply the new one.
@@ -382,22 +413,21 @@ function createController(root: HTMLElement, text: HTMLElement) {
         typeof root.animate !== "function" ||
         (!reduced && root.hasAttribute("data-animation-idle"))
       ) {
-        return { before() {}, build: () => settle(next), after() {}, run() {} };
+        return { before() {}, build: () => settle(phrase), after() {}, run() {} };
       }
-      return change(next, reduced);
+      return change(phrase, reduced);
     },
   };
 
   return {
-    show(next: string) {
-      if (!alive || next === target) return;
-      target = next;
-      // Mid-change: hurry it along. The newest phrase follows when it ends.
-      if (runs) {
-        for (const animation of runs) animation.updatePlaybackRate(STATUS_TEXT_MOTION.hurryRate);
-      } else request(controller);
+    show(phrase: string, isLive: boolean) {
+      if (!alive) return;
+      live = isLive;
+      target = phrase;
+      next();
     },
     destroy() {
+      clearTimeout(timer);
       waiting.delete(controller);
       if (runs || target !== shown) settle(target);
       alive = false;
@@ -422,7 +452,7 @@ export function attachMatterStatusText(root: HTMLElement) {
   };
 }
 
-/** Changes the phrase an attached root shows. */
-export function showMatterStatusText(root: HTMLElement | null, text: string) {
-  if (root) controllers.get(root)?.show(text);
+/** Changes the phrase an attached root shows: at once when it isn't `live`, else in its turn. */
+export function showMatterStatusText(root: HTMLElement | null, text: string, live: boolean) {
+  if (root) controllers.get(root)?.show(text, live);
 }

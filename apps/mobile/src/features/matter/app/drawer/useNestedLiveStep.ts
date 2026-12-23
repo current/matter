@@ -36,5 +36,5 @@ export function useNestedLiveStep(entry: Extract<DrawerChatsEntry, { type: "chat
         ? null
         : deriveLiveActivityPhrase(thread.projection, entry.item.title, messages),
   );
-  return { phrase, shows };
+  return { phrase, shows, runs: entry.state.tone === "running" };
 }

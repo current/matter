@@ -28,7 +28,7 @@ describe("layoutStatusTextChange", () => {
     expect(result.held.map(({ text }) => text)).toEqual(["Reading", "one"]);
     expect(result.now).toEqual([{ text: "hundred files now", left: 120, width: 80 }]);
     expect(result.was).toEqual([{ text: "two", left: 120, width: null }]);
-    expect(result.to).toBe(200 + 48);
+    expect(result.to).toBe(200 + 66);
   });
 
   it("gives the last whole word up to the ellipsis when it has no room beside it", () => {

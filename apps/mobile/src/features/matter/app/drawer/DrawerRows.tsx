@@ -964,6 +964,7 @@ export function ConversationContent(props: {
               glint={MatterColors.label}
               style={styles.conversationPreview}
               animate={props.live.shows}
+              live={props.live.runs}
             />
           </View>
         ) : (
@@ -987,6 +988,8 @@ interface LiveStep {
   readonly phrase: string | null;
   /** Whether the sidebar shows, so a change is worth drawing. */
   readonly shows: boolean;
+  /** Whether it still works: any other state shows without waiting. */
+  readonly runs: boolean;
 }
 
 interface DrawerChatRowProps {
@@ -1215,6 +1218,7 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
                         color={detailColor ?? MatterColors.secondaryLabel}
                         glint={MatterColors.label}
                         animate={live.shows}
+                        live={live.runs}
                       />
                     ) : (
                       <MText

@@ -70,7 +70,7 @@
   display: block;
   mask-image: linear-gradient(
     90deg,
-    #000 calc(var(--mst-wipe) - 12px),
+    #000 calc(var(--mst-wipe) - 26px),
     transparent calc(var(--mst-wipe) + 2px)
   );
 }
@@ -92,7 +92,7 @@
   left: var(--mst-off, 0px);
   mask-image: linear-gradient(
     90deg,
-    transparent calc(var(--mst-wipe) - var(--mst-off, 0px) - 12px),
+    transparent calc(var(--mst-wipe) - var(--mst-off, 0px) - 26px),
     #000 calc(var(--mst-wipe) - var(--mst-off, 0px) + 2px)
   );
 }
@@ -103,8 +103,8 @@
   color: var(--mst-glint, currentColor);
   mask-image: linear-gradient(
     90deg,
-    transparent calc(var(--mst-wipe) - 44px),
-    #000 calc(var(--mst-wipe) - 12px),
+    transparent calc(var(--mst-wipe) - 62px),
+    #000 calc(var(--mst-wipe) - 26px),
     transparent calc(var(--mst-wipe) + 2px)
   );
 }
