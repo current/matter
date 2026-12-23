@@ -258,20 +258,17 @@ function PreviewPanelShellFrame(
 
 export function RightPanelTabBar({
   ownsDesktopTitleBar,
-  reserveControls = false,
   maximized,
   children,
 }: {
   ownsDesktopTitleBar: boolean;
-  reserveControls?: boolean;
   maximized?: boolean | undefined;
   children: ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-        reserveControls ? "pr-28" : "pr-3",
+        "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2 pr-3",
         ownsDesktopTitleBar && "drag-region",
         ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
         maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
