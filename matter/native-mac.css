@@ -65,12 +65,7 @@ html.dark[data-matter-native] {
    fill to rise above it. */
 html.dark[data-matter-native]
   :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-popup"])
-  :is(
-    [data-matter-device-list],
-    [data-matter-permission-checklist],
-    [data-matter-bg-task],
-    [data-mns-host-check]
-  ) {
+  :is([data-matter-device-list], [data-matter-permission-checklist], [data-mns-host-check]) {
   --mla-push: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
@@ -1213,7 +1208,6 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
     [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
@@ -1265,7 +1259,6 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
     [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
@@ -1310,7 +1303,6 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
     [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
@@ -1376,7 +1368,6 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
     [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
@@ -1441,7 +1432,6 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
     [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
@@ -1684,7 +1674,6 @@ html[data-matter-native]
     [data-matter-update-run] [data-variant="outline"],
     [data-mns-host-check] [data-variant="outline"],
     [data-matter-permission-checklist] [data-slot="button"],
-    [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
     [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],

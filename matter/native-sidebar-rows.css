@@ -44,19 +44,3 @@ html[data-matter-native] .mts.mlf .mts-l2 .mlf-st[data-tone="quiet"] {
   color: var(--mlf-needs-ink);
   font-weight: 400;
 }
-
-/* It takes the pointer only so its tooltip can say what the time counts, as Timeline's "+3" does. */
-html[data-matter-native] .mfs-a[data-tone="quiet"] {
-  pointer-events: auto;
-  cursor: default;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--mfs-warning);
-}
-
-html[data-matter-native] .mfs-a[data-tone="quiet"] > svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}

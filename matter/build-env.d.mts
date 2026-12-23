@@ -12,3 +12,4 @@ export declare const BUILD_ENV: ConnectEnv & {
 export declare function connectBuildEnv(
   env: Record<string, string | undefined>,
 ): Partial<ConnectEnv>;
+export declare function nodeSpec(checkout: string): string;

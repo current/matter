@@ -22,7 +22,7 @@ import { matterBotStageApi, useOnScreen, usePoll } from "./matterBotStageData";
 /** Two frames a second at most, and only while the run is live and the thumbnail is on screen. */
 const THUMBNAIL_EVERY_MS = 500;
 
-export type MatterBotComputerThumbnailProps = {
+type MatterBotComputerThumbnailProps = {
   config: MatterApiConfig;
   botId: string;
   botName: string;
@@ -34,10 +34,8 @@ export type MatterBotComputerThumbnailProps = {
 
 /**
  * 160×100 live picture of the bot's browser with its host and a ghost cursor, at most 2 fps on screen.
- * Usage: `<MatterBotComputerThumbnail config botId botName live onOpen={() => openStage("computer")} />`,
- * or `MatterBotRunComputerThumbnail`, which shows only while a run uses the browser.
  */
-export function MatterBotComputerThumbnail({
+function MatterBotComputerThumbnail({
   config,
   botId,
   botName,
@@ -63,7 +61,7 @@ export function MatterBotComputerThumbnail({
 }
 
 /** The thumbnail's look, for a known frame. */
-export function MatterBotComputerThumbnailView({
+function MatterBotComputerThumbnailView({
   shot,
   botName,
   live = false,

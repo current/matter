@@ -22,7 +22,7 @@ export function BarBotsScreen() {
   const tint = useMatterTint();
   const margins = usePageMargins();
   const choices: { readonly value: BotModePage; readonly label: string }[] = [
-    { value: "crew", label: gt({ context: "the page of every bot" })`Crew` },
+    { value: "crew", label: gt`Bots` },
     { value: "rooms", label: gt({ context: "group chats of bots" })`Rooms` },
   ];
   const header = (

@@ -34,9 +34,9 @@ Environments use their machine's name. To rename one on every device, choose **R
 
 By default, any device signed into your Matter Connect account can connect. Turn on **Require approval for new devices** in **Settings → Sharing & access** on the host so new devices must present a short code (valid 10 minutes) that you approve from an existing device or via `t3 auth connect-device approve <code>`. Revoke devices anytime in **Settings → Sharing & access** or `t3 auth connect-device revoke <code>`.
 
-### More machines with Matter Chat
+### Connect more than 3 machines
 
-Free Matter Connect accounts can link up to **3 host machines** (phones and browsers don't count). Link a paid Matter Chat account from your account menu → **Matter Chat → Link Matter Chat** to raise the limit to **10** (Pro) or **100** (Premier).
+A Matter Connect account can link up to **3 host machines** (phones and browsers don't count). To add another, deregister one you no longer use, or connect it over [your LAN or Tailscale](#pair-over-a-lan-or-private-network), which has no limit.
 
 ## Pair over a LAN or private network
 

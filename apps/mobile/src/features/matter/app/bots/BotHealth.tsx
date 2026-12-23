@@ -58,9 +58,12 @@ function MachineHealth({
   const gt = useGT();
   const root = useMatterRootNavigation();
   const [expanded, setExpanded] = useState(false);
-  const [reviewCap, setReviewCap] = useState<{ id: string; name: string; cap: number } | null>(
-    null,
-  );
+  const [reviewCap, setReviewCap] = useState<{
+    id: string;
+    name: string;
+    cap: number;
+    next: number;
+  } | null>(null);
   // Coming back to the page asks again; the last answer stands meanwhile.
   const { value, error, reload } = useBotRequest(
     () => matterBotsActions.health(environmentId),
@@ -139,7 +142,14 @@ function MachineHealth({
                   key={`cap:${bot.botId}`}
                   title={gt`Raise the daily cap`}
                   subtitle={gt`${{ name: bot.name }} reached its daily cap of ${{ cap: problem.cap }} turns.`}
-                  onPress={() => setReviewCap({ id: bot.botId, name: bot.name, cap: problem.cap })}
+                  onPress={() =>
+                    setReviewCap({
+                      id: bot.botId,
+                      name: bot.name,
+                      cap: problem.cap,
+                      next: problem.raiseTo,
+                    })
+                  }
                 />
               );
             case "parked":
@@ -171,13 +181,13 @@ function MachineHealth({
       {reviewCap ? (
         <BotActionConfirmation
           title={gt`Raise the daily cap?`}
-          message={gt`Raise the daily cap for ${{ name: reviewCap.name }} from ${{ cap: reviewCap.cap }} to ${{ next: reviewCap.cap + 1 }} turns?`}
+          message={gt`Raise the daily cap for ${{ name: reviewCap.name }} from ${{ cap: reviewCap.cap }} to ${{ next: reviewCap.next }} turns?`}
           confirmText={gt`Raise Cap`}
           onCancel={() => setReviewCap(null)}
           onConfirm={() => {
             setReviewCap(null);
             void matterBotsActions
-              .update(environmentId, reviewCap.id, { usageCap: reviewCap.cap + 1 })
+              .update(environmentId, reviewCap.id, { usageCap: reviewCap.next })
               .then(reload)
               .catch((error) =>
                 Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt)),

@@ -339,7 +339,7 @@ export function BotModeCrew(props: {
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       {props.header ?? (
-        <BotModeTitle title={gt`Crew`} subtitle={empty ? null : subtitle} inset={MARGIN} />
+        <BotModeTitle title={gt`Bots`} subtitle={empty ? null : subtitle} inset={MARGIN} />
       )}
       {empty ??
         (cardWidth > 0 ? (

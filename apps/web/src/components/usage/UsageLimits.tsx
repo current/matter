@@ -25,6 +25,7 @@ import { Fragment, useLayoutEffect, useState } from "react";
 
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
+import { useEnvironments } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
@@ -39,6 +40,7 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { Button } from "../ui/button";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
@@ -404,6 +406,7 @@ export function UsageLimitsSection({
   readonly now: number;
 }) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const { environments } = useEnvironments();
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
     [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
   );
@@ -433,5 +436,19 @@ export function UsageLimitsSection({
       ];
     }),
   );
-  return <UsageLimitsPooled presentations={selected} now={now} />;
+  const chosen = environments.filter(({ environmentId }) => selected.has(environmentId));
+  const reached = chosen.some(({ connection }) => connection.phase === "connected");
+  return (
+    <UsageLimitsPooled
+      presentations={selected}
+      now={now}
+      empty={
+        reached || chosen.length === 0 ? undefined : (
+          <ComputerUnavailable
+            environment={chosen.find(({ entry }) => entry.enabled) ?? chosen[0] ?? null}
+          />
+        )
+      }
+    />
+  );
 }

@@ -25,6 +25,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import {
   canResumeThread,
+  canRetryFailedRun,
   deriveLatestThreadRun,
   deriveResumableRunId,
   deriveThreadActivityRun,
@@ -262,6 +263,8 @@ describe("thread execution presentation", () => {
       lastErrorClass: null,
     });
     expect(deriveResumableRunId(providerError, deriveThreadRuntime(providerError))).toBeNull();
+    expect(canRetryFailedRun(projection)).toBe(false);
+    expect(canRetryFailedRun(providerError)).toBe(true);
     const workspaceMissing = {
       ...projection,
       turnItems: [
@@ -278,6 +281,7 @@ describe("thread execution presentation", () => {
     expect(deriveResumableRunId(workspaceMissing, deriveThreadRuntime(workspaceMissing))).toBe(
       failed.id,
     );
+    expect(canRetryFailedRun(workspaceMissing)).toBe(false);
   });
 
   it("keeps live activity attached to an executing run when a newer run is queued", () => {

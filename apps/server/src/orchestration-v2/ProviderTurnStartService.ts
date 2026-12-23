@@ -1336,7 +1336,7 @@ export const layer: Layer.Layer<
           message:
             availability.failure.reason === "thread"
               ? BOT_PROJECT_MOVED
-              : "This bot is unavailable. Check its status in Crew before trying again.",
+              : "This bot is unavailable. Check its status on the Bots page before trying again.",
           error: availability.failure,
         });
         return;

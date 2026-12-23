@@ -52,6 +52,7 @@ function ResumeButton(props: {
     resumableRunId: RunId.make("run:interrupted"),
     hasHeldQueuedRuns: false,
     canResume: true,
+    canRetry: false,
     isSendBusy: false,
     isRevertingCheckpoint: false,
     threadDetailLoading: false,

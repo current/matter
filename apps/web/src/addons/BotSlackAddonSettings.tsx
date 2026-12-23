@@ -240,7 +240,7 @@ export function BotSlackAddonSettings({ canWrite }: { canWrite: boolean }) {
 
       {bots.data && live.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          <T>No bots yet. Create one under Crew in the sidebar, and it answers DMs to the app.</T>
+          <T>No bots yet. Create one under Bots in the sidebar, and it answers DMs to the app.</T>
         </p>
       ) : live.length > 0 ? (
         <div className="flex items-center justify-between gap-3">
