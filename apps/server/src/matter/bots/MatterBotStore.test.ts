@@ -47,7 +47,12 @@ it.effect(
       const store = yield* Store.MatterBotStore;
       expect(
         yield* store.hostStatus().pipe(Effect.provideService(HostProcess.Platform, "darwin")),
-      ).toEqual({ writable: true, desktop: "unsupported", browserOnly: true });
+      ).toEqual({
+        writable: true,
+        desktop: "unsupported",
+        browserOnly: true,
+        newBotsCheckInDaily: false,
+      });
       const bot = yield* store.create(scout, "user");
       expect(bot.grants.browser).toBe(true);
       expect((yield* store.readMemory(bot.id, "IDENTITY.md")).content).toContain(scout.rolePrompt);
@@ -127,7 +132,7 @@ it.effect("restores one retirement once, preserving memory and identity across r
     const grants = { delegate: true, createBots: false, browser: true, messageBots: false };
     const projectId = ProjectId.make("scout-project");
     const created = yield* store.create({ ...scout, grants, projectId }, "user");
-    expect(created.dailyCheckIns).toBe(true);
+    expect(created.dailyCheckIns).toBe(false);
     const main = matterBotMainThreadId(created.id);
     const bot = yield* store.update(created.id, { mainThreadId: main, dailyCheckIns: false });
     expect(bot.dailyCheckIns).toBe(false);

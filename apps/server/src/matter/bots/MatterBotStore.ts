@@ -27,6 +27,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
 import { makeMemoryStore, createMemoryTables, storage } from "./memory/MatterBotMemoryStore.ts";
 import { botMemoryBudget } from "./memory/memoryBudget.ts";
+import { newBotsCheckInDaily } from "../defaults/matterInstallDefaults.ts";
 import * as ServerConfig from "../../config.ts";
 
 export class MatterBotError extends Schema.TaggedError<MatterBotError>()("MatterBotError", {
@@ -83,7 +84,8 @@ async function atomicWrite(file: string, content: string) {
 }
 
 export const make = Effect.gen(function* () {
-  const root = NodePath.join((yield* ServerConfig.ServerConfig).stateDir, "matter-bots");
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const root = NodePath.join(stateDir, "matter-bots");
   const lock = yield* Semaphore.make(1);
   const file = NodePath.join(root, "bots.json");
   let cache: readonly MatterBot[] | undefined;
@@ -270,7 +272,7 @@ export const make = Effect.gen(function* () {
             projectId: input.projectId ?? null,
             enabled: input.enabled ?? true,
             replyMode: input.replyMode ?? "messages",
-            dailyCheckIns: input.dailyCheckIns ?? true,
+            dailyCheckIns: input.dailyCheckIns ?? newBotsCheckInDaily(stateDir),
             options: input.options ?? [],
             grants:
               input.grants?.desktopApps && !input.grants.browser
@@ -625,7 +627,13 @@ export const make = Effect.gen(function* () {
     documents,
     remember,
     loadAndArchiveBotMemory,
-    hostStatus,
+    hostStatus: () =>
+      hostStatus().pipe(
+        Effect.map((status) => ({
+          ...status,
+          newBotsCheckInDaily: newBotsCheckInDaily(stateDir),
+        })),
+      ),
     list,
     get,
     create,
