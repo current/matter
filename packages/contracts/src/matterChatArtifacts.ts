@@ -6,6 +6,7 @@ import {
   MatterBotArtifactUpdateRequest,
   MatterBotArtifactShareRequest,
 } from "./matterBotArtifacts.ts";
+import { MatterArtifactHosting } from "./matterArtifactLinks.ts";
 
 export const MatterChatArtifactCreateRequest = MatterBotArtifactCreateRequest;
 export type MatterChatArtifactCreateRequest = typeof MatterChatArtifactCreateRequest.Type;
@@ -62,8 +63,45 @@ export const MatterChatArtifactShare = Schema.Struct({
   version: PositiveInt,
   expiresAt: Schema.NullOr(IsoDateTime),
   followLatest: Schema.Boolean,
+  /** A copy is up on Matter's page host. Its address can be copied any time. */
+  hosted: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterChatArtifactShare = typeof MatterChatArtifactShare.Type;
+
+export const MatterChatArtifactShareStatus = Schema.Struct({
+  share: Schema.NullOr(MatterChatArtifactShare),
+  hosting: Schema.optionalKey(MatterArtifactHosting),
+});
+export type MatterChatArtifactShareStatus = typeof MatterChatArtifactShareStatus.Type;
+
+/** Every live link to an artifact on a host, and what its Matter account shares from other computers. */
+export const MATTER_ARTIFACT_SHARES_PATH = "/api/mattr/artifact-shares";
+export const MatterArtifactSharedItem = Schema.Struct({
+  /** Names the link to the DELETE route. */
+  key: Schema.String,
+  title: Schema.String,
+  /** Where it was made; null on another computer. */
+  source: Schema.NullOr(
+    Schema.Struct({
+      kind: Schema.Literals(["chat", "bot"]),
+      id: Schema.String,
+      name: Schema.String,
+      artifactId: Schema.String,
+    }),
+  ),
+  host: Schema.Literals(["matter", "domain", "computer"]),
+  /** Null when only the person who made the link has its address. */
+  url: Schema.NullOr(Schema.String),
+  expiresAt: Schema.NullOr(IsoDateTime),
+});
+export type MatterArtifactSharedItem = typeof MatterArtifactSharedItem.Type;
+export const MatterArtifactSharedList = Schema.Struct({
+  shares: Schema.Array(MatterArtifactSharedItem),
+  hosting: Schema.optionalKey(MatterArtifactHosting),
+  /** The account's other pages could not be read, so the list may be missing some. */
+  incomplete: Schema.Boolean,
+});
+export type MatterArtifactSharedList = typeof MatterArtifactSharedList.Type;
 
 /** The chats on a host whose deletion would end a guest link or a shared artifact. */
 export const MATTER_LINKED_CHATS_PATH = "/api/mattr/linked-chats";

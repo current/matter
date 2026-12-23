@@ -1,4 +1,5 @@
 import * as Publisher from "../../artifacts/ArtifactSharePublisher.ts";
+import { decodeHostedKey, hostedUrl, isHostedKey } from "../../artifacts/HostedPages.ts";
 import type {
   MatterBotArtifactDetail,
   MatterBotArtifactShare,
@@ -56,16 +57,24 @@ const make = Effect.gen(function* () {
   const status = Effect.fn("MatterBotArtifactShares.status")(function* (botId: string, id: string) {
     const stamp = yield* shareStamp(botId);
     const now = DateTime.formatIso(yield* DateTime.now);
-    const [row] = yield* sql<ShareRow & { slug: string | null }>`
-      SELECT CASE WHEN s.slug_hash=s.token_hash THEN s.slug END AS slug, s.version, s.expires_at AS expiresAt, COALESCE(${follows},1) AS followLatest
+    const [row] = yield* sql<ShareRow & { slug: string | null; key: string | null }>`
+      SELECT CASE WHEN s.slug_hash=s.token_hash THEN s.slug END AS slug, s.publish_key AS key, s.version, s.expires_at AS expiresAt, COALESCE(${follows},1) AS followLatest
       FROM matter_bot_artifacts a
       LEFT JOIN matter_bot_artifact_shares s ON s.artifact_id=a.id
         AND s.expires_at>${now} AND s.addon_stamp IS ${stamp}
       WHERE a.bot_id=${botId} AND a.id=${id}`.pipe(Effect.mapError(storage));
     if (!row) return yield* new MatterBotError({ reason: "not_found" });
     if (row.version === null) return null;
-    const { slug, ...rest } = row;
-    return { ...rest, ...(slug ? { slug } : {}), followLatest: row.followLatest === 1 };
+    const { slug: ownSlug, key, ...rest } = row;
+    // An older host replaces the link without clearing the key, and always sets its own slug or none.
+    const hosted = row.followLatest === 1 ? decodeHostedKey(key) : null;
+    const slug = hosted?.name ?? ownSlug;
+    return {
+      ...rest,
+      ...(slug ? { slug } : {}),
+      ...(hosted ? { hosted: true, url: hostedUrl(hosted) } : {}),
+      followLatest: row.followLatest === 1,
+    };
   });
 
   const checkSlug = Effect.fn("MatterBotArtifactShares.checkSlug")(function* (
@@ -105,11 +114,13 @@ const make = Effect.gen(function* () {
       const head = yield* artifacts.read(botId, id);
       if (head.version !== expectedVersion)
         return yield* new MatterBotError({ reason: "conflict" });
-      if (input.slug) {
-        yield* checkSlug(input.slug, id);
+      const isHosted = input.host === "matter";
+      const ownSlug = isHosted ? undefined : input.slug;
+      if (ownSlug) {
+        yield* checkSlug(ownSlug, id);
         const [chat] = yield* sql`SELECT 1 FROM matter_chat_artifact_shares s
             JOIN matter_chat_artifacts a ON a.id=s.artifact_id
-            WHERE s.slug=${input.slug} AND a.trashed_at IS NULL
+            WHERE s.slug=${ownSlug} AND a.trashed_at IS NULL
               AND (s.expires_at IS NULL OR s.expires_at>${DateTime.formatIso(yield* DateTime.now)})`;
         if (chat) return yield* new MatterBotError({ reason: "conflict" });
       }
@@ -117,7 +128,9 @@ const make = Effect.gen(function* () {
       const tokenHash = yield* hash(token);
       const expiresAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: 7 }));
       const previous = yield* artifacts.activeShare(id);
-      const key = Publisher.botKey(input.slug, token);
+      const key = isHosted
+        ? yield* publisher.claimHosted(input.slug ?? null, previous?.key ?? null)
+        : Publisher.botKey(input.slug, token);
       yield* Publisher.replace(
         publisher,
         previous?.key ?? null,
@@ -127,13 +140,15 @@ const make = Effect.gen(function* () {
         (published) => sql`INSERT INTO matter_bot_artifact_shares(
           artifact_id,version,token_hash,expires_at,addon_stamp,follow_latest_hash,slug,slug_hash,publish_key
         )
-        VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${tokenHash},${input.slug ?? null},${input.slug ? tokenHash : null},${published ? key : null})
+        VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${tokenHash},${ownSlug ?? null},${ownSlug ? tokenHash : null},${published ? key : null})
         ON CONFLICT(artifact_id) DO UPDATE SET version=excluded.version, token_hash=excluded.token_hash,
           expires_at=excluded.expires_at, addon_stamp=excluded.addon_stamp,
           slug=excluded.slug,slug_hash=excluded.slug_hash,follow_latest_hash=excluded.follow_latest_hash,publish_key=excluded.publish_key`,
       );
+      const hosted = decodeHostedKey(key);
       return {
-        token,
+        token: hosted ? "" : token,
+        ...(hosted ? { hosted: true, url: hostedUrl(hosted) } : {}),
         ...(input.slug ? { slug: input.slug } : {}),
         version: expectedVersion,
         expiresAt,
@@ -192,7 +207,32 @@ const make = Effect.gen(function* () {
     return { title, content, kind, version, followLatest: followLatest === 1 };
   });
 
-  return { status, create, refresh, revoke, resolve, checkSlug };
+  /** Links on Matter's page host that still count: not a retired bot's, nor from before the add-on was off. */
+  const hostedLinks = Effect.fn("MatterBotArtifactShares.hostedLinks")(function* () {
+    const at = DateTime.formatIso(yield* DateTime.now);
+    const rows = yield* sql<{ id: string; botId: string; version: number }>`
+      SELECT a.id,a.bot_id AS botId,a.version FROM matter_bot_artifact_shares s
+      JOIN matter_bot_artifacts a ON a.id=s.artifact_id
+      WHERE s.publish_key IS NOT NULL AND s.expires_at>${at}`.pipe(Effect.mapError(storage));
+    const links = yield* Effect.forEach(rows, ({ id, botId, version }) =>
+      Effect.gen(function* () {
+        const key = (yield* artifacts.activeShare(id))?.key;
+        if (!isHostedKey(key)) return [];
+        const share = yield* status(botId, id).pipe(
+          Effect.catchIf(
+            ({ reason }) => reason === "not_found" || reason === "disabled",
+            () => Effect.succeed(null),
+          ),
+        );
+        if (!share) return [];
+        const refresh = Effect.flatMap(artifacts.read(botId, id), artifacts.refreshShare);
+        return [{ key, stale: share.version < version, refresh }];
+      }),
+    );
+    return links.flat();
+  });
+
+  return { status, create, refresh, revoke, resolve, checkSlug, hostedLinks };
 });
 
 export class MatterBotArtifactShares extends Context.Service<

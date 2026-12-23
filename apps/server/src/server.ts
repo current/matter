@@ -1,6 +1,8 @@
 import * as ArtifactSharePublisher from "./matter/artifacts/ArtifactSharePublisher.ts";
 import { googleLayer } from "./matter/bots/connectors/googleOAuthConnector.ts";
 import * as ChatArtifactsHttp from "./matter/artifacts/matterChatArtifactsHttp.ts";
+import * as ArtifactSharesHttp from "./matter/artifacts/artifactSharesHttp.ts";
+import * as HostedPages from "./matter/artifacts/HostedPages.ts";
 import * as ChatShares from "./matter/artifacts/MatterChatArtifactShares.ts";
 import { layerMatterDecisions } from "./matter/decisions/matterDecisionsHttp.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -1080,6 +1082,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(AddonConfig.layer),
     ),
     ChatArtifactsHttp.layer.pipe(Layer.provide(AddonConfig.layer)),
+    ArtifactSharesHttp.layer.pipe(Layer.provide(AddonConfig.layer)),
     Ws.layer.pipe(
       Layer.provide(MatterComposerPredictions.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
     ),
@@ -1604,9 +1607,13 @@ export const layerApplication = Layer.unwrap(
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
       Layer.provideMerge(layerRuntimeServices),
       Layer.provide(
-        Layer.mergeAll(ArtifactSharePublisher.layer, MatterBotStore.layer, AddonConfig.layer).pipe(
-          Layer.provide(layerServerSettings),
-        ),
+        Layer.mergeAll(
+          ArtifactSharePublisher.layer.pipe(
+            Layer.provide(HostedPages.layer.pipe(Layer.provide(layerServerEnvironment))),
+          ),
+          MatterBotStore.layer,
+          AddonConfig.layer,
+        ).pipe(Layer.provide(layerServerSettings)),
       ),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.
       Layer.merge(layerTailscaleServe),

@@ -189,6 +189,11 @@ const share :Workerd.Worker = (
       await stop();
       NodeFS.rmSync(directory, { recursive: true, force: true });
     },
+    /** What the relay answers a linked computer that asks to publish as `account`. */
+    vouch: async (account: string, environmentId: string, key: string) => ({
+      token: await relayToken(SHARE_TOKEN_TYP, { sub: account, env: environmentId, key }),
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    }),
     newId: makeHostedPageId,
     fromNow: (milliseconds: number) => new Date(Date.now() + milliseconds),
   };

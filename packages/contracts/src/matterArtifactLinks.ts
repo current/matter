@@ -71,3 +71,16 @@ export const MatterArtifactShareOrigin = Schema.String.check(
   }),
 );
 export type MatterArtifactShareOrigin = typeof MatterArtifactShareOrigin.Type;
+
+export const MatterArtifactLinkHost = Schema.Literals(["matter", "computer"]);
+export type MatterArtifactLinkHost = typeof MatterArtifactLinkHost.Type;
+
+/** What this host can offer on Matter's page host. Absent when it can't, or has its own domain. */
+export const MatterArtifactHosting = Schema.Struct({
+  origin: Schema.String,
+  /** Whether the host is linked to a Matter account, which publishing needs. */
+  signedIn: Schema.Boolean,
+  /** The host's "links open from" setting. */
+  preferred: MatterArtifactLinkHost,
+});
+export type MatterArtifactHosting = typeof MatterArtifactHosting.Type;

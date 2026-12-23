@@ -204,6 +204,7 @@ export default mergeConfig(
         __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
         __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
         __T3CODE_BUILD_RELAY_URL__: JSON.stringify(connectEnv.T3CODE_RELAY_URL?.trim() ?? ""),
+        __MATTER_BUILD_SHARE_URL__: JSON.stringify(connectEnv.MATTER_SHARE_URL ?? ""),
         __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(
           connectEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ?? "",
         ),

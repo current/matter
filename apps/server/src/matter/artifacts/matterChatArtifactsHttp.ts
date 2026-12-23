@@ -9,6 +9,7 @@ import {
   MatterArtifactSlug,
   ThreadId,
   type MatterChatArtifactShare,
+  type MatterChatArtifactShareStatus,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -32,10 +33,10 @@ import {
 import { PreviewBrowser } from "../../preview/PreviewBrowser.ts";
 import { readerResponse } from "./readerResponse.ts";
 import { printArtifactPdf } from "../bots/artifacts/artifactPdfFile.ts";
-import type { MatterBotError } from "../bots/MatterBotStore.ts";
+import { type MatterBotError, SHARE_FAILURE_STATUS } from "../bots/MatterBotStore.ts";
 import * as Artifacts from "./MatterChatArtifacts.ts";
 import * as Shares from "./MatterChatArtifactShares.ts";
-import { makeShareUrls, makeShareOrigin } from "./shareUrls.ts";
+import { makeShareHosting, makeShareUrls, makeShareOrigin } from "./shareUrls.ts";
 
 const base = "/api/mattr/threads/:threadId/artifacts";
 const item = `${base}/:artifactId` as const;
@@ -123,16 +124,24 @@ const statuses: Partial<Record<MatterBotError["reason"], number>> = {
   conflict: 409,
   limit: 429,
   invalid_request: 400,
+  ...SHARE_FAILURE_STATUS,
 };
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const artifacts = yield* Artifacts.MatterChatArtifacts;
     const shares = yield* Shares.MatterChatArtifactShares;
     const shareUrls = yield* makeShareUrls;
+    const shareHosting = yield* makeShareHosting;
     const links = Effect.fnUntraced(function* (
-      s: Omit<MatterChatArtifactShare, "url" | "fallbackUrl" | "token">,
+      {
+        hostedUrl,
+        ...s
+      }: Omit<MatterChatArtifactShare, "url" | "fallbackUrl" | "token"> & {
+        hostedUrl: string | null;
+      },
       token: string,
     ) {
+      if (hostedUrl) return { ...s, token, url: hostedUrl, fallbackUrl: hostedUrl, hosted: true };
       if (!s.slug && !token) return { ...s, token, url: "", fallbackUrl: "" };
       const path = s.slug ? `/a/${s.slug}` : `/a/t/${token}`;
       return { ...s, token, ...(yield* shareUrls(path, s.slug)) };
@@ -281,7 +290,11 @@ export const layer = Layer.unwrap(
       route("GET", share, (t, id) =>
         Effect.gen(function* () {
           const s = yield* shares.status(t, id);
-          return json({ share: s ? yield* links(s, "") : null });
+          const hosting = yield* shareHosting;
+          return json({
+            share: s ? yield* links(s, "") : null,
+            ...(hosting ? { hosting } : {}),
+          } satisfies MatterChatArtifactShareStatus);
         }),
       ),
       route("POST", share, (t, id) =>

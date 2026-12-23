@@ -1,4 +1,4 @@
-import { MatterArtifactShareOrigin } from "./matterArtifactLinks.ts";
+import { MatterArtifactLinkHost, MatterArtifactShareOrigin } from "./matterArtifactLinks.ts";
 import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
@@ -1681,6 +1681,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   customShareDomain: Schema.optionalKey(Schema.NullOr(MatterArtifactShareOrigin)),
+  /** Matter: where new artifact links open when no own domain is set. */
+  matterArtifactLinkHost: MatterArtifactLinkHost.pipe(
+    Schema.withDecodingDefault(Effect.succeed("matter" as const)),
+  ),
   /** Matter: agents spread delegated subagents across every enabled subscription by usage left. */
   mattrMultiProviderDelegation: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -2540,6 +2544,7 @@ export const ServerSettingsPatch = Schema.Struct({
   decisionInboxEnabled: Schema.optionalKey(Schema.Boolean),
   decisionInboxProseExtractionEnabled: Schema.optionalKey(Schema.Boolean),
   customShareDomain: Schema.optionalKey(Schema.NullOr(MatterArtifactShareOrigin)),
+  matterArtifactLinkHost: Schema.optionalKey(MatterArtifactLinkHost),
   mattrMultiProviderDelegation: Schema.optionalKey(Schema.Boolean),
   mattrDelegationExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   mattrDelegationAllowPayPerUse: Schema.optionalKey(Schema.Boolean),

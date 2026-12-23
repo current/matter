@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../../config.ts";
 import { MatterBotError } from "../bots/MatterBotStore.ts";
+import * as HostedPages from "./HostedPages.ts";
 import { makeShareOrigin } from "./shareUrls.ts";
 
 type Snapshot = {
@@ -30,11 +31,19 @@ export class ArtifactSharePublisher extends Context.Service<
     readonly unpublish: (keys: ReadonlyArray<string>) => Effect.Effect<void, MatterBotError>;
     /** Whether links are copied to a share domain now. */
     readonly configured: Effect.Effect<boolean, MatterBotError>;
+    /** Matter's page host, in a build that has one. Its keys go through `publish` and `unpublish` too. */
+    readonly hosted: HostedPages.HostedPages["Service"] | null;
+    /** The key of a page on Matter's page host: the previous one while name and account stay. */
+    readonly claimHosted: (
+      name: string | null,
+      previous: string | null,
+    ) => Effect.Effect<string, MatterBotError>;
     readonly serialize: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   }
 >()("t3/matter/artifacts/ArtifactSharePublisher") {}
 
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+const noHost = Effect.fail(new MatterBotError({ reason: "share_unreachable" }));
 const environmentSecret = () => process.env.MATTER_ARTIFACT_PUBLISH_SECRET?.trim();
 
 async function sendRequest(
@@ -60,6 +69,8 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   // Share mutations span HTTP and SQLite. Serialize them across both slug owners without holding a transaction.
   const lock = yield* Semaphore.make(1);
+  const pages = Option.getOrNull(yield* Effect.serviceOption(HostedPages.HostedPages));
+  const hosted = pages?.origin ? pages : null;
   const target = Effect.gen(function* () {
     const domain = yield* origin;
     if (!domain) return null;
@@ -94,19 +105,30 @@ const make = Effect.gen(function* () {
     if (!response.ok) return yield* storage({ method, status: response.status });
     return true;
   });
-  const publish = Effect.fn("ArtifactSharePublisher.publish")((snapshot: Snapshot) =>
-    send("POST", snapshot.keys, snapshot),
-  );
+  const publish = Effect.fn("ArtifactSharePublisher.publish")(function* (snapshot: Snapshot) {
+    const [key] = snapshot.keys;
+    if (!HostedPages.isHostedKey(key)) return yield* send("POST", snapshot.keys, snapshot);
+    if (!hosted) return yield* noHost;
+    yield* hosted.publish(key, snapshot.revision, snapshot.expiresAt);
+    return true;
+  });
   const unpublish = Effect.fn("ArtifactSharePublisher.unpublish")(function* (
     keys: ReadonlyArray<string>,
   ) {
     const unique = [...new Set(keys.filter((key) => key.trim()))];
-    if (unique.length) yield* send("DELETE", unique);
+    const own = unique.filter((key) => !HostedPages.isHostedKey(key));
+    if (own.length) yield* send("DELETE", own);
+    for (const key of unique.filter(HostedPages.isHostedKey)) {
+      if (!pages) return yield* noHost;
+      yield* pages.end(key);
+    }
   });
   return ArtifactSharePublisher.of({
     publish,
     unpublish,
     configured: Effect.map(target, (destination) => destination !== null),
+    hosted,
+    claimHosted: hosted?.claim ?? Effect.fn("ArtifactSharePublisher.claimHosted")(() => noHost),
     serialize: lock.withPermit,
   });
 });
@@ -119,6 +141,8 @@ export const optional = Effect.map(
       publish: Effect.fn("ArtifactSharePublisher.publish")(() => Effect.succeed(false)),
       unpublish: Effect.fn("ArtifactSharePublisher.unpublish")(() => Effect.void),
       configured: Effect.succeed(false),
+      hosted: null,
+      claimHosted: Effect.fn("ArtifactSharePublisher.claimHosted")(() => noHost),
       serialize: identity,
     }),
   ),
@@ -140,6 +164,7 @@ export const replace = Effect.fn("ArtifactSharePublisher.replace")(function* <A,
   const result = yield* commit(published).pipe(
     Effect.onError(() => (published && previous !== key ? cleanup(key) : Effect.void)),
   );
-  if (published && previous && previous !== key) yield* cleanup(previous);
+  if (previous && previous !== key && (published || HostedPages.isHostedKey(previous)))
+    yield* cleanup(previous);
   return result;
 });

@@ -1,4 +1,5 @@
 import * as Publisher from "./ArtifactSharePublisher.ts";
+import { decodeHostedKey, hostedUrl, isHostedKey } from "./HostedPages.ts";
 import type {
   MatterChatArtifactShareRequest,
   MatterChatArtifactDetail,
@@ -44,15 +45,24 @@ const make = Effect.gen(function* () {
     yield* artifacts.read(threadId, id);
     const share = yield* artifacts.activeShare(id);
     if (!share) return null;
-    const { slug, version, expiresAt } = share;
-    return { slug, version, expiresAt, followLatest: true };
+    const { version, expiresAt } = share;
+    const hosted = decodeHostedKey(share.key);
+    return {
+      slug: hosted?.name ?? share.slug,
+      version,
+      expiresAt,
+      followLatest: true,
+      hostedUrl: hosted && hostedUrl(hosted),
+    };
   });
   const create = Effect.fn("MatterChatArtifactShares.create")(
     function* (threadId: string, id: string, input: MatterChatArtifactShareRequest) {
       const head = yield* artifacts.read(threadId, id);
       const { expectedVersion, slug = null, expiresInDays = 7 } = input;
       if (head.version !== expectedVersion) return yield* failure("conflict");
-      if (slug) {
+      const isHosted = input.host === "matter";
+      // Every address on the page host carries its own random id, so names there never collide.
+      if (slug && !isHosted) {
         yield* bots.checkSlug(slug);
         yield* sql`DELETE FROM matter_chat_artifact_shares WHERE slug=${slug} AND expires_at<=${yield* now}`;
         const [taken] =
@@ -62,7 +72,9 @@ const make = Effect.gen(function* () {
       const previous = yield* artifacts.activeShare(id);
       const token = base64UrlEncode(yield* random.randomBytes(32));
       const tokenHash = yield* hash(token);
-      const key = Publisher.chatKey({ slug, token });
+      const key = isHosted
+        ? yield* publisher.claimHosted(slug, previous?.key ?? null)
+        : Publisher.chatKey({ slug, token });
       const expiresAt =
         expiresInDays === null
           ? null
@@ -76,12 +88,20 @@ const make = Effect.gen(function* () {
         (
           published,
         ) => sql`INSERT INTO matter_chat_artifact_shares(artifact_id,version,token,slug,expires_at,follow_latest,publish_key)
- VALUES(${id},${expectedVersion},${tokenHash},${slug},${expiresAt},1,${published && !slug ? key : null})
+ VALUES(${id},${expectedVersion},${tokenHash},${isHosted ? null : slug},${expiresAt},1,${isHosted || (published && !slug) ? key : null})
  ON CONFLICT(artifact_id) DO UPDATE SET
    version=excluded.version,token=excluded.token,slug=excluded.slug,
    expires_at=excluded.expires_at,follow_latest=excluded.follow_latest,publish_key=excluded.publish_key`,
       );
-      return { token, version: expectedVersion, slug, expiresAt, followLatest: true };
+      const hosted = decodeHostedKey(key);
+      return {
+        token: hosted ? "" : token,
+        version: expectedVersion,
+        slug,
+        expiresAt,
+        followLatest: true,
+        hostedUrl: hosted && hostedUrl(hosted),
+      };
     },
     publisher.serialize,
     Effect.catchTags({
@@ -137,6 +157,27 @@ const make = Effect.gen(function* () {
       WHERE artifact_id IN ${sql.in(rows.map((row) => row.id))}`.pipe(Effect.mapError(storage));
   }, publisher.serialize);
   /**
+   * Brings the page host in step with the links here: pages no live link names go, and edits it
+   * missed while it couldn't be reached go up.
+   */
+  const reconcileHosted = Effect.fn("MatterChatArtifactShares.reconcileHosted")(function* () {
+    if (!publisher.hosted) return;
+    const rows = yield* sql<{ id: string; threadId: string; key: string; stale: number }>`
+      SELECT a.id,a.thread_id AS threadId,s.publish_key AS key,s.version<a.version AS stale
+      FROM matter_chat_artifact_shares s JOIN matter_chat_artifacts a ON a.id=s.artifact_id
+      WHERE s.slug IS NULL AND s.publish_key IS NOT NULL AND a.trashed_at IS NULL
+        AND (s.expires_at IS NULL OR s.expires_at>${yield* now}) AND NOT ${chatDeleted}`.pipe(
+      Effect.mapError(storage),
+    );
+    const live = rows.filter(({ key }) => isHostedKey(key));
+    const botLinks = yield* bots.hostedLinks();
+    yield* publisher.hosted.endUnlinked(new Set([...live, ...botLinks].map(({ key }) => key)));
+    if (!(yield* publisher.hosted.isSignedIn)) return;
+    for (const { id, threadId, stale } of live)
+      if (stale) yield* artifacts.refreshShare(yield* artifacts.read(threadId, id));
+    for (const { stale, refresh } of botLinks) if (stale) yield* refresh;
+  }, publisher.serialize);
+  /**
    * An artifact opens only in its own chat, so a deleted chat's go once their links are down.
    * Returns every deleted chat, for what is kept for one outside the database.
    */
@@ -170,6 +211,7 @@ const make = Effect.gen(function* () {
     revoke,
     linkedChats,
     revokeDeletedChats,
+    reconcileHosted,
     purgeDeletedChats,
     resolve,
   };
@@ -195,6 +237,10 @@ export const layerDeletedChats = Layer.effectDiscard(
         shares.revokeDeletedChats().pipe(
           Effect.catch((cause) =>
             Effect.logWarning("Failed to take down a deleted chat's share links", cause),
+          ),
+          Effect.andThen(shares.reconcileHosted()),
+          Effect.catch((cause) =>
+            Effect.logWarning("Failed to bring shared pages up to date", cause.reason),
           ),
           Effect.andThen(shares.purgeDeletedChats()),
           Effect.andThen((deleted) =>

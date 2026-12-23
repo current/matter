@@ -1,4 +1,4 @@
-import { makeShareUrls } from "../../artifacts/shareUrls.ts";
+import { makeShareHosting, makeShareUrls } from "../../artifacts/shareUrls.ts";
 import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
@@ -29,7 +29,7 @@ import {
 } from "../../../bots/matterHttp.ts";
 import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import * as Bots from "../MatterBotService.ts";
-import type { MatterBotError } from "../MatterBotStore.ts";
+import { type MatterBotError, SHARE_FAILURE_STATUS } from "../MatterBotStore.ts";
 import * as Artifacts from "./MatterBotArtifacts.ts";
 import * as Shares from "./MatterBotArtifactShares.ts";
 import { readArtifactPdf } from "./artifactPdfFile.ts";
@@ -52,6 +52,7 @@ const status: Partial<Record<MatterBotError["reason"], number>> = {
   invalid_request: 400,
   conflict: 409,
   limit: 429,
+  ...SHARE_FAILURE_STATUS,
 };
 const contentOnly = {
   botReadOnly: Schema.optionalKey(Schema.Never),
@@ -87,6 +88,7 @@ export const layer = Layer.unwrap(
     const bots = yield* Bots.MatterBotService;
     const artifacts = yield* Artifacts.MatterBotArtifacts;
     const shareUrls = yield* makeShareUrls;
+    const shareHosting = yield* makeShareHosting;
     const shares = yield* Shares.MatterBotArtifactShares;
     const browser = yield* PreviewBrowser;
     const withExport = (artifact: MatterBotArtifactDetail) =>
@@ -180,10 +182,15 @@ export const layer = Layer.unwrap(
       route("GET", share, (botId, id) =>
         Effect.gen(function* () {
           const active = yield* shares.status(botId, id);
-          const urls = active?.slug ? yield* shareUrls(`/a/${active.slug}`, active.slug) : {};
+          const hosting = yield* shareHosting;
+          const urls =
+            active?.slug && !active.hosted
+              ? yield* shareUrls(`/a/${active.slug}`, active.slug)
+              : {};
           return json({
             share: active ? { ...active, ...urls } : null,
             canFollowLatest: true,
+            ...(hosting ? { hosting } : {}),
           } satisfies MatterBotArtifactShareStatus);
         }),
       ),
@@ -192,6 +199,11 @@ export const layer = Layer.unwrap(
           const input = yield* readJson(decodeShare);
           if (!input) return INVALID_REQUEST;
           const { token, ...result } = yield* shares.create(botId, id, input);
+          if (result.url)
+            return json({
+              ...result,
+              path: new URL(result.url).pathname,
+            } satisfies MatterBotArtifactShareResult);
           const path = result.slug ? `/a/${result.slug}` : `${reader}?token=${token}`;
           return json({
             path,

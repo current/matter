@@ -126,6 +126,7 @@ export const layer = Layer.unwrap(
                       thread: 409,
                       request_waiting: 409,
                       request_unknown: 409,
+                      ...Store.SHARE_FAILURE_STATUS,
                     }[e.reason],
                   ),
                 ),
