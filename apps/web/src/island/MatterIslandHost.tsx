@@ -976,12 +976,8 @@ function MatterIslandActiveHost({
     }
   }
 
-  const activeHostEnvironmentId =
-    (routeTarget?.kind === "server" ? routeTarget.threadRef.environmentId : null) ??
-    primaryEnvironmentId ??
-    environmentIds[0] ??
-    null;
-  const primaryPrepared = Option.getOrNull(usePreparedConnection(activeHostEnvironmentId));
+  const voiceHostEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
+  const primaryPrepared = Option.getOrNull(usePreparedConnection(voiceHostEnvironmentId));
 
   const routeThreadKeyRef = useRef(routeThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes the routed thread to focus listeners
