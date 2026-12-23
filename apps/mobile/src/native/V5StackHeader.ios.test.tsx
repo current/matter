@@ -133,9 +133,7 @@ it("hands Duo keyboard-up dismiss and trailing items to the shell keyboard rail"
   try {
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, setKeyboardRail }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], setKeyboardRail }}>
           <V5StackHeader canGoBack={false} options={{ unstable_headerRightItems: () => [more] }} />
         </ShellBarItemsContext>,
       ),
@@ -146,9 +144,7 @@ it("hands Duo keyboard-up dismiss and trailing items to the shell keyboard rail"
     bridge.keyboardVisible = false;
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, setKeyboardRail }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], setKeyboardRail }}>
           <V5StackHeader canGoBack={false} options={{ unstable_headerRightItems: () => [more] }} />
         </ShellBarItemsContext>,
       ),
@@ -171,9 +167,7 @@ it("reserves leading title space on inline root headers when the shell supplies 
     // Root inline header (e.g. Duo landscape Settings): emits a leading-padded titleItem.
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <V5StackHeader
             canGoBack={false}
             options={{ title: "Settings", headerLargeTitle: false }}
@@ -191,9 +185,7 @@ it("reserves leading title space on inline root headers when the shell supplies 
     // Pushed child screen with native Back: never replaces the native title.
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <V5StackHeader
             canGoBack={true}
             options={{ title: "Appearance", headerLargeTitle: false }}
@@ -206,9 +198,7 @@ it("reserves leading title space on inline root headers when the shell supplies 
     // Large-title root screen (e.g. Portrait Settings): leaves UIKit's large title alone.
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <V5StackHeader
             canGoBack={false}
             options={{ title: "Settings", headerLargeTitle: true }}
@@ -223,9 +213,7 @@ it("reserves leading title space on inline root headers when the shell supplies 
     bridge.verticalBarEdge = "right";
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarAnchoredLeadingContext value={310}>
             <V5StackHeader
               canGoBack={true}
@@ -244,9 +232,7 @@ it("reserves leading title space on inline root headers when the shell supplies 
 
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarAnchoredLeadingContext value={310}>
             <V5StackHeader
               canGoBack={false}
@@ -323,9 +309,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     bridge.nativeMetricsOverride = duoPortraitMetrics;
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarAvailableWidthContext value={669}>
             <V5StackHeader
               canGoBack={false}
@@ -345,9 +329,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     // Portrait with sidebar open (290pt sidebar -> 379pt visible pane): title clamps cleanly left of More.
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarAvailableWidthContext value={379}>
             <V5StackHeader
               canGoBack={false}
@@ -368,9 +350,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     // synthetic reserve spacer is not double-counted, so maxWidth matches settled open with zero jump.
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarTrailingReserveContext value={290}>
             <BarAvailableWidthContext value={379}>
               <V5StackHeader
@@ -392,9 +372,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     // Portrait closed with two trailing actions (Git + More) accounts for both buttons and their gap.
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarAvailableWidthContext value={669}>
             <V5StackHeader
               canGoBack={false}
@@ -414,9 +392,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     bridge.nativeMetricsOverride = duoLandscapeMetrics;
     act(() =>
       root.render(
-        <ShellBarItemsContext
-          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
-        >
+        <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
           <BarAnchoredLeadingContext value={310}>
             <BarAvailableWidthContext value={867}>
               <V5StackHeader

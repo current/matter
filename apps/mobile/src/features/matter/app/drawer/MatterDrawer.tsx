@@ -8,7 +8,15 @@ import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import { use, useMemo, useRef, type ComponentRef, type ReactElement, type Ref } from "react";
+import {
+  use,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type Ref,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -53,8 +61,8 @@ import {
 } from "../navigation/shellChrome";
 import { DUO_LANDSCAPE_DISCS } from "../navigation/shellLayout";
 import { useShellPalette, useSidebarSurface } from "../navigation/shellPalette";
-import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/TabletopDeck";
-import { useShellLayout, useTabletopDeck } from "../navigation/useShellLayout";
+import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
+import { useShellLayout, useTabletopCrease, useTabletopDeck } from "../navigation/useShellLayout";
 import { GlassControl } from "../ui/GlassMaterial";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { usePressScale } from "../ui/motion";
@@ -105,11 +113,17 @@ const LANDSCAPE_FOOT = 18;
 const BAR_TABS: ReadonlySet<string> = new Set(["TasksTab", "PullRequestsTab", "SettingsTab"]);
 /** The bots over the flat Duo's chats, and the most any sidebar shows. */
 const CREW_LIMIT = 4;
+/** Held sideways the sidebar is short: the primary bot's tile and one more leave the chats in view. */
+const LANDSCAPE_CREW = 2;
 /** One bot's row: two lines beside its face. */
 const CREW_ROW = 72;
 /** Bots take at most a quarter of the sidebar, so the chats under them always show. */
 const crewRowsThatFit = (height: number) =>
   Math.max(2, Math.min(CREW_LIMIT, Math.floor((height * 0.25) / CREW_ROW)));
+/** Room over the first row, under the header. */
+const LIST_LEAD = 4;
+/** The most blank the bots leave over the crease; with fewer of them the chats run across it. */
+const MAX_CREASE_GAP = 120;
 /** Default per-project visible cap on dense project lists (active, needs-you & selected always stay visible). */
 const PROJECT_CHAT_LIMIT = 4;
 
@@ -128,7 +142,7 @@ export function MatterDrawer() {
   const { height: windowHeight } = useWindowDimensions();
   const railFoot = useRailFoot(insets.bottom);
   const deck = useTabletopDeck();
-  const deckBar = useTabletopBarBottom();
+  const creaseHeight = useTabletopCrease();
   // On the Duo (upright and landscape), top header buttons sit in UIKit's status-tap band, which
   // would otherwise scroll the list to its top when tapped (as ChatTranscript's).
   const suppressScrollToTop = useShellLayout().suppressScrollToTop;
@@ -510,7 +524,11 @@ export function MatterDrawer() {
   // A pinned sidebar has the height to name its destinations, and has to: only a selected row says
   // which one the page beside it is.
   const listsNavs = crew && chrome.sidebar && !pushes && rows === null;
-  const crewLimit = pushes ? CREW_LIMIT : crewRowsThatFit(windowHeight / glyphScale);
+  const crewLimit = landscape
+    ? LANDSCAPE_CREW
+    : pushes
+      ? CREW_LIMIT
+      : crewRowsThatFit(windowHeight / glyphScale);
   const more =
     crew && !listsNavs && crewNavs.some((nav) => !nav.badge) ? (
       <AccessibleMenuView
@@ -529,14 +547,16 @@ export function MatterDrawer() {
     ) : null;
   const capsule = !crew && !barHoldsNewChat;
   const floor = Math.max(12, insets.bottom);
-  const crewFoot = deck > 0 ? deck + 8 : railFoot;
+  // In tabletop the list runs over both halves, as Apple's do. The bots and rooms keep the upper one
+  // and the chats start under the crease, where the two come close enough to need no blank.
+  const [listTop, setListTop] = useState(0);
+  const [crewHeight, setCrewHeight] = useState(0);
+  const toCrease = windowHeight - deck + creaseHeight - listTop - LIST_LEAD - crewHeight;
+  const creaseGap =
+    deck > 0 && crewHeight > 0 && toCrease > 0 && toCrease <= MAX_CREASE_GAP ? toCrease : 0;
   // The list runs to the bottom edge, keeping only the inset the system reports there, and room
   // for the floating bottom bar/capsule so the last row scrolls completely clear above it.
-  const listBottom = crew
-    ? crewFoot + 74
-    : deck > 0
-      ? 8
-      : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
+  const listBottom = crew ? railFoot + 74 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
 
   return (
     <>
@@ -606,7 +626,10 @@ export function MatterDrawer() {
         ) : null}
         {crew ? (
           // Rows scrolling up under the header fade out instead of being cut at its foot.
-          <View style={styles.fadeAnchor}>
+          <View
+            style={styles.fadeAnchor}
+            onLayout={({ nativeEvent }) => setListTop(nativeEvent.layout.y)}
+          >
             <View
               pointerEvents="none"
               style={[
@@ -626,47 +649,50 @@ export function MatterDrawer() {
           recycleItems={false}
           keyExtractor={(entry) => entry.key}
           contentContainerStyle={{
-            paddingTop: landscape ? 24.3 : pushes ? 14 : 4,
+            paddingTop: landscape ? 24.3 : pushes ? 14 : LIST_LEAD,
             paddingBottom: listBottom,
           }}
-          style={[styles.fill, { marginRight: crease, marginBottom: crew ? 0 : deck }]}
+          style={[styles.fill, { marginRight: crease }]}
           ListHeaderComponent={
             <>
-              {crew ? (
-                <SidebarCrew
-                  items={items}
-                  nowMs={nowMs}
-                  edge={edge}
-                  selectedKey={selectedKey}
-                  landscape={landscape}
-                  limit={crewLimit}
-                  allBots={!listsNavs}
-                  onAll={() => chrome.openSection("BotsTab")}
-                />
-              ) : null}
-              {(crew
-                ? crewNavs.filter((nav) => nav.badge || listsNavs)
-                : rows === null
-                  ? null
-                  : columnNavs
-              )?.map((nav) => {
-                const row = (
-                  <SidebarNavRow
-                    key={nav.key}
-                    icon={nav.icon}
-                    title={nav.title}
-                    selected={nav.selected}
-                    badge={nav.badge}
+              <View onLayout={({ nativeEvent }) => setCrewHeight(nativeEvent.layout.height)}>
+                {crew ? (
+                  <SidebarCrew
+                    items={items}
+                    nowMs={nowMs}
                     edge={edge}
-                    flush={crew && !pushes}
-                    onPress={() => {
-                      selectionHaptic();
-                      nav.onPress();
-                    }}
+                    selectedKey={selectedKey}
+                    landscape={landscape}
+                    limit={crewLimit}
+                    allBots={!listsNavs}
+                    onAll={() => chrome.openSection("BotsTab")}
                   />
-                );
-                return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
-              })}
+                ) : null}
+                {(crew
+                  ? crewNavs.filter((nav) => nav.badge || listsNavs)
+                  : rows === null
+                    ? null
+                    : columnNavs
+                )?.map((nav) => {
+                  const row = (
+                    <SidebarNavRow
+                      key={nav.key}
+                      icon={nav.icon}
+                      title={nav.title}
+                      selected={nav.selected}
+                      badge={nav.badge}
+                      edge={edge}
+                      flush={crew && !pushes}
+                      onPress={() => {
+                        selectionHaptic();
+                        nav.onPress();
+                      }}
+                    />
+                  );
+                  return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
+                })}
+              </View>
+              {creaseGap > 0 ? <View style={{ height: creaseGap }} /> : null}
               {crew && pushes ? (
                 <View style={[styles.crewDivider, { marginHorizontal: 24, marginVertical: 10 }]} />
               ) : crew ? (
@@ -839,7 +865,7 @@ export function MatterDrawer() {
               {
                 bottom: 0,
                 right: crease,
-                height: crewFoot + 114,
+                height: railFoot + 114,
                 experimental_backgroundImage: surface.foot,
               },
             ]}
@@ -849,7 +875,7 @@ export function MatterDrawer() {
           <View
             style={[
               styles.floatingFoot,
-              { paddingHorizontal: 8, marginRight: crease, paddingBottom: crewFoot },
+              { paddingHorizontal: 8, marginRight: crease, paddingBottom: railFoot },
             ]}
           >
             {bulk.selectionBar}
@@ -862,26 +888,13 @@ export function MatterDrawer() {
                 filter={filterMenu}
                 edge={edge}
                 trailing={landscape ? 11.5 + crease : trailing}
-                bottom={landscape ? LANDSCAPE_FOOT : crewFoot}
+                bottom={landscape ? LANDSCAPE_FOOT : railFoot}
                 onAccount={() => chrome.openSection("SettingsTab")}
               />
             ) : (
-              <CrewFooter edge={edge} trailing={trailing} items={footer} bottom={crewFoot} />
+              <CrewFooter edge={edge} trailing={trailing} items={footer} bottom={railFoot} />
             )}
           </View>
-        ) : deck > 0 ? (
-          // Rows scrolling down to the crease fade out there instead of being cut.
-          <View
-            pointerEvents="none"
-            style={[
-              styles.edgeFade,
-              {
-                bottom: deck,
-                right: insets.right,
-                experimental_backgroundImage: surface.end,
-              },
-            ]}
-          />
         ) : capsule ? (
           // Rows scrolling under the floating capsule fade out behind it, as UIKit's soft
           // scroll edge does under a bottom bar.
@@ -899,17 +912,11 @@ export function MatterDrawer() {
           />
         ) : null}
         {capsule && !bulk.selectionMode ? (
-          <NewChatCapsule bottom={deckBar ?? floor} trailing={trailing} onPress={newChat} />
+          <NewChatCapsule bottom={floor} trailing={trailing} onPress={newChat} />
         ) : null}
         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { right: crease }]}>
           <ChatsUndoNotice
-            bottom={
-              crew
-                ? crewFoot + 66
-                : deckBar !== null || !capsule
-                  ? floor
-                  : floor + CAPSULE_HEIGHT + 12
-            }
+            bottom={crew ? railFoot + 66 : !capsule ? floor : floor + CAPSULE_HEIGHT + 12}
             margin={edge}
           />
         </View>

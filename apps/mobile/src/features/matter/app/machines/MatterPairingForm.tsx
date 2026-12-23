@@ -15,7 +15,9 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { pairEnvironment } from "../../../../state/use-remote-environment-registry";
@@ -49,6 +51,8 @@ import { shouldPrioritizeConnectSection } from "../onboarding/onboardingFlow";
 import { MatterConnectSection } from "./MatterConnectSection";
 
 const SCAN_HEIGHT = 236;
+/** Shorter than any iPhone held upright but the Duo folded shut. */
+const SHORT_PAGE = 700;
 const RETICLE = 148;
 
 export interface MatterPairingFormProps {
@@ -236,6 +240,18 @@ function MatterPairingFormContent(
     edit();
   };
 
+  // The Duo folded shut has no room for the scanner, the fields and the keyboard, so the scanner
+  // shuts as the keys rise and Code stays above them.
+  const { height: windowHeight } = useWindowDimensions();
+  const short = windowHeight < SHORT_PAGE && !props.spread;
+  const keyboard = useReanimatedKeyboardAnimation();
+  const scannerHeight = useSharedValue(0);
+  const scannerStyle = useAnimatedStyle(() => {
+    if (!short || keyboard.progress.get() === 0 || scannerHeight.get() === 0)
+      return { height: "auto" as const, opacity: 1 };
+    const open = 1 - keyboard.progress.get();
+    return { height: scannerHeight.get() * open, opacity: open };
+  });
   const connectSection = props.routeFor ? null : <MatterConnectSection onConnected={onPaired} />;
   const scanner = (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
@@ -339,7 +355,11 @@ function MatterPairingFormContent(
     return (
       <>
         {connectFirst ? connectSection : null}
-        {scanner}
+        <Animated.View style={[styles.scannerFold, scannerStyle]}>
+          <View onLayout={({ nativeEvent }) => scannerHeight.set(nativeEvent.layout.height)}>
+            {scanner}
+          </View>
+        </Animated.View>
         {fields}
       </>
     );
@@ -403,6 +423,7 @@ function FieldRow({
 const styles = StyleSheet.create({
   spread: { flexDirection: "row", alignItems: "flex-start" },
   spreadPage: { flex: 1 },
+  scannerFold: { overflow: "hidden" },
   scan: {
     minHeight: SCAN_HEIGHT,
     borderRadius: MatterSpace.groupRadius,

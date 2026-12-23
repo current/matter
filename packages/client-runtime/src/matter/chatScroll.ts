@@ -331,6 +331,15 @@ export function chatScroll(
     }
     return present(state, frame);
   }
+  // A card that filled a short page (the Duo closed sideways) leaves no blank under it on a tall one.
+  if (
+    frame.card &&
+    !first &&
+    state.mode !== "FREE" &&
+    previous.room === 0 &&
+    viewport - previous.viewport > tuning.replyRoom
+  )
+    state.top = Math.min(state.top, bottom);
   if (state.mode === "FREE" || event === "restore" || event === "queue")
     return present(state, frame);
   const answerRest = chatAnswerRest(frame);

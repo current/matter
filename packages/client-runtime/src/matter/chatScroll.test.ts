@@ -183,6 +183,18 @@ describe("reading and streaming", () => {
       step(free, { needsInput: true, card: { top: 6500, height: 100 }, end: 6700 }),
     ).toMatchObject({ top: 5500, pill: "input" });
   });
+  it("keeps the line under a card in view as the chat opens and the composer takes its size", () => {
+    const request = { card: { top: 6100, height: 300 }, end: 6440 };
+    const opened = step(initialChatScroll(), request);
+    expect(opened.top).toBe(5840);
+    expect(step(opened, { ...request, viewport: 570 }).top).toBe(5870);
+    // A card too tall for the page keeps its first line instead.
+    const short = step(opened, { ...request, viewport: 220 });
+    expect(short.top).toBe(6100);
+    // Turned or unfolded, or opened again on the taller page, it leaves no blank under the card.
+    for (const event of ["layout", "restore"] as const)
+      expect(step(short, request, event)).toMatchObject({ top: 5840, room: 0 });
+  });
   it("does not steal a queued turn back from the reader", () => {
     const queued = step(start, { end: 6000 }, "queue");
     expect(step(queued, {}, "dequeue").mode).toBe("LIFTING");

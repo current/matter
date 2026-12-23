@@ -13,6 +13,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
   type ColorValue,
 } from "react-native";
@@ -32,6 +33,7 @@ import type { ComposerController } from "./useComposerController";
 const NOTICE_RADIUS = 20;
 const WELL = 28;
 const USAGE_MAX_HEIGHT = 280;
+const SHORT_PAGE = 500;
 // The fold clips while it opens; this much room either side keeps a notice's shadow whole.
 const SHADOW_ROOM = 16;
 
@@ -63,9 +65,34 @@ function NoticeRow(props: {
   readonly actions?: ReadonlyArray<NoticeAction>;
   readonly onDismiss?: () => void;
   readonly dismissLabel?: string;
+  /** Its actions beside the words, where a page is too short to give them a row. */
+  readonly inline?: boolean;
 }) {
   const tint = useMatterTint();
   const tone = TONE[props.tone ?? "neutral"];
+  const actions =
+    props.actions && props.actions.length > 0 ? (
+      <View style={props.inline ? styles.inlineActions : styles.actions}>
+        {props.actions.map((action) => (
+          <Pressable
+            key={action.label}
+            accessibilityRole="button"
+            accessibilityLabel={action.accessibilityLabel ?? action.label}
+            accessibilityState={{ disabled: action.disabled === true }}
+            disabled={action.disabled}
+            onPress={action.onPress}
+            style={({ pressed }) => [
+              styles.action,
+              { opacity: action.disabled ? 0.4 : pressed ? 0.5 : 1 },
+            ]}
+          >
+            <MText variant="subheadline" weight="600" style={{ color: tint }}>
+              {action.label}
+            </MText>
+          </Pressable>
+        ))}
+      </View>
+    ) : null;
   return (
     <ComposerSurface radius={NOTICE_RADIUS} style={styles.notice}>
       <View style={styles.noticeRow}>
@@ -85,6 +112,7 @@ function NoticeRow(props: {
             </MText>
           ) : null}
         </View>
+        {props.inline ? actions : null}
         {props.onDismiss ? (
           <Pressable
             accessibilityRole="button"
@@ -96,28 +124,7 @@ function NoticeRow(props: {
           </Pressable>
         ) : null}
       </View>
-      {props.actions && props.actions.length > 0 ? (
-        <View style={styles.actions}>
-          {props.actions.map((action) => (
-            <Pressable
-              key={action.label}
-              accessibilityRole="button"
-              accessibilityLabel={action.accessibilityLabel ?? action.label}
-              accessibilityState={{ disabled: action.disabled === true }}
-              disabled={action.disabled}
-              onPress={action.onPress}
-              style={({ pressed }) => [
-                styles.action,
-                { opacity: action.disabled ? 0.4 : pressed ? 0.5 : 1 },
-              ]}
-            >
-              <MText variant="subheadline" weight="600" style={{ color: tint }}>
-                {action.label}
-              </MText>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      {props.inline ? null : actions}
     </ComposerSurface>
   );
 }
@@ -229,6 +236,8 @@ function UsageLimitsPanel(props: {
  */
 export function MachineAwayNotice(props: { readonly environmentId: EnvironmentId | null }) {
   const away = useMachineAway(props.environmentId);
+  // The Duo folded and held sideways has room for the chat only if the notice is one line.
+  const short = useWindowDimensions().height < SHORT_PAGE;
   // Its words by value: Folded keeps a new value, and the hook hands a new object every render.
   const words = away && JSON.stringify([away.title, away.detail, away.retry?.label ?? null]);
   return (
@@ -240,7 +249,8 @@ export function MachineAwayNotice(props: { readonly environmentId: EnvironmentId
             symbol="wifi.slash"
             tone="warning"
             message={title}
-            detail={detail}
+            inline={short}
+            {...(short ? {} : { detail })}
             {...(retry ? { actions: [{ label: retry, onPress: () => away?.retry?.run() }] } : {})}
           />
         );
@@ -494,6 +504,7 @@ const styles = StyleSheet.create({
     paddingLeft: WELL + 10,
     marginTop: -6,
   },
+  inlineActions: { paddingRight: 16 },
   action: { minHeight: COMPOSER_HIT, justifyContent: "center" },
   usageHeader: {
     flexDirection: "row",

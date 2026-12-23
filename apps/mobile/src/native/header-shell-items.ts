@@ -11,8 +11,6 @@ export type KeyboardRailItem = Extract<NativeStackHeaderItem, { type: "button" |
 export interface ShellBarItems {
   readonly leading: ReadonlyArray<NativeStackHeaderItem>;
   readonly toolbar: ReadonlyArray<NativeStackHeaderItem>;
-  /** A pushed page's Back sits on the Duo's tabletop deck, so its bar draws none. */
-  readonly backOnDeck: boolean;
   /** Leading padding reserved before an inline root title for the fixed Duo sidebar toggle. */
   readonly titleLeadingReserve?: number;
   /**

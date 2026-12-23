@@ -46,6 +46,21 @@ export function openChatAction(chat: ChatParams, inPage: boolean): NavigationAct
     : CommonActions.navigate({ name: "Chat", params });
 }
 
+/**
+ * The chat pushed over the shell that takes Home's place as the Duo unfolds: the one that shows,
+ * whatever it was opened from. A page over it (a room, a sheet) stays, since the native stack only
+ * takes pages off its top; the chat follows once that page has gone.
+ */
+export function pushedChatShowing(
+  routes: ReadonlyArray<{ readonly name: string; readonly params?: object }>,
+): ChatParams | null {
+  const top = routes.length > 1 ? routes.at(-1) : undefined;
+  const chat = top?.name === "Chat" ? (top.params as ChatParams | undefined) : undefined;
+  return chat?.environmentId && chat.threadId
+    ? { environmentId: chat.environmentId, threadId: chat.threadId }
+    : null;
+}
+
 type LinkState = PartialState<NavigationState>;
 
 /** A link to a chat (a notification, a shortcut) lands where a chat opens on this device. */

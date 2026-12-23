@@ -45,16 +45,6 @@ export function useTabletopPad(): number {
 }
 
 /**
- * The deck bar's bottom edge, up from the window's bottom, for a control beside the page (the
- * drawer's New chat) that joins the bar's row; null in any other pose.
- */
-export function useTabletopBarBottom(): number | null {
-  const deck = useTabletopDeck();
-  const pad = useTabletopPad();
-  return deck > 0 ? pad + BAR_GAP : null;
-}
-
-/**
  * The Duo's tabletop half, flat like a laptop's keys: a ground from the crease down hides text
  * scrolled under it, with one bar of the page's controls under the crease and the composer's pad
  * below. The software keyboard covers the whole half, so the bar steps back as it rises.

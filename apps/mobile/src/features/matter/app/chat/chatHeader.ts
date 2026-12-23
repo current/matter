@@ -58,6 +58,7 @@ import { openChatAction } from "../navigation/chatPlacement";
 import { useHomeNavigation } from "../navigation/homeNavigation";
 import { setZenMode, useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { pageOptions } from "../navigation/matterScreenOptions";
+import { setPageBack } from "../navigation/pageBackStore";
 import { useTabletopDeck } from "../navigation/useShellLayout";
 import { MatterSpace } from "../ui/tokens";
 import { ShellChromeContext } from "../navigation/shellChrome";
@@ -579,6 +580,13 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", ca
       : placement === "page" && chrome?.zen && !tabletop
         ? { label: gt`Back to Recents`, open: () => chrome.openSection("HomeTab") }
         : null;
+  const hasBack = back !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the upright Duo's sidebar toggle, drawn by the shell over the page, steps aside for this bar's Back
+  useLayoutEffect(() => {
+    if (placement !== "page" || !hasBack) return;
+    setPageBack(true);
+    return () => setPageBack(false);
+  }, [placement, hasBack]);
   // The keyboard leaves space for only Dismiss and More below the Duo's menu disc.
   const keyboardUp = useKeyboardState((state) => state.isVisible);
   // Home's chats keep only Back and More on the bar, as Grok Bot's do; git and the PR go in More.

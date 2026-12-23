@@ -268,7 +268,7 @@ export function V5StackHeader(props: {
   const itemProps = { tintColor: options.headerTintColor, canGoBack: props.canGoBack };
   const card = (options.presentation ?? "card") === "card";
   const shell = card ? use(ShellBarItemsContext) : null;
-  const backHidden = options.headerBackVisible === false || shell?.backOnDeck === true;
+  const backHidden = options.headerBackVisible === false;
   const leading = convertItems(
     [
       ...(props.canGoBack ? [] : (shell?.leading ?? [])),
@@ -446,7 +446,8 @@ export function V5StackHeader(props: {
     !options.headerLargeTitle && (!props.canGoBack || hasVerticalBar)
       ? hasVerticalBar && anchoredLeading > 0 && !hasSearchBar
         ? anchoredLeading
-        : !props.canGoBack
+        : // A leading item (a subagent chat's Back) stands where the toggle would.
+          !props.canGoBack && leading.length === 0
           ? shellTitleReserve
           : 0
       : 0;
@@ -455,7 +456,8 @@ export function V5StackHeader(props: {
     !options.headerLargeTitle &&
     typeof title === "string" &&
     title.length > 0 &&
-    (titleLeadingReserve > 0 || (hasVerticalBar && shellTitleReserve > 0));
+    (titleLeadingReserve > 0 ||
+      (shellTitleReserve > 0 && (hasVerticalBar || (!props.canGoBack && leading.length > 0))));
   const autofocusRef = searchOptions?.ref ?? searchRef;
   // iOS ignores the native autoFocus prop, and SearchBar's imperative handle changes every
   // commit, so a ref callback would refocus on each render; focus once after the header mounts.
