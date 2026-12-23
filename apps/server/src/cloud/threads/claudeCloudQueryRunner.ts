@@ -37,7 +37,7 @@ import {
   setModelEvent,
   sideQuestionEvent,
 } from "../claudeCloudControl.ts";
-import { carryAttachments, leftOutFilesNote } from "./claudeCloudAttachments.ts";
+import { carryAttachments, filesEvent, leftOutFilesNote } from "./claudeCloudAttachments.ts";
 import { claudeCloudAuthorNote } from "./claudeCloudCommits.ts";
 import {
   advanceCursor,
@@ -823,9 +823,13 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     });
 
     const carry = Effect.fnUntraced(function* (message: SDKUserMessage) {
-      const { attachments, ...prompt } = splitPrompt(message);
-      const carried = yield* carryAttachments({ ...prompt, attachments }, backend.readAttachment);
-      return { ...carried, attachments };
+      const prompt = splitPrompt(message);
+      const { uploads, ...carried } = yield* carryAttachments(prompt, {
+        upload: (path, name) => backend.uploadAttachment({ instanceId, path, name }),
+        read: backend.readAttachment,
+      });
+      const ahead = filesEvent({ uuid: yield* uuid, blocks: prompt.attachments, uploads });
+      return { ...carried, ahead };
     });
 
     const together = (...parts: ReadonlyArray<string | null>) =>
@@ -857,7 +861,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       if (cwd === undefined) {
         return yield* unsupported("launch", "Claude Cloud needs a project with a GitHub remote.");
       }
-      const { text, files, left, attachments } = yield* carry(message);
+      const { text, files, left, ahead } = yield* carry(message);
       const { author } = yield* backend.commitStyle({ cwd, instanceId });
       const told = author !== null && !text.startsWith("/");
       binding = {
@@ -876,7 +880,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             instanceId,
             cwd,
             title: str(input.options.title),
-            prompt: fits && attachments.length === 0 ? whole : together(text, CLAUDE_CLOUD_REPEATS),
+            prompt: fits && ahead === null ? whole : together(text, CLAUDE_CLOUD_REPEATS),
             permissionMode: cliPermissionMode(binding.permissionMode),
             model: binding.model ?? undefined,
             effort: binding.effort ?? undefined,
@@ -913,41 +917,30 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       if (note !== null) yield* warn(note);
       const leftOut = leftOutFilesNote(left);
       if (leftOut !== null) yield* warn(leftOut);
-      if (!fits || attachments.length > 0) {
+      if (!fits || ahead !== null) {
         // The launch's own turn would answer without the files, so it ends before it starts and the
         // whole message follows as one.
         binding = { ...binding, skipToResult: true };
         yield* save;
         const stop = interruptEvent({ requestId: yield* uuid, uuid: yield* uuid });
         yield* post("launch", [stop]);
-        yield* surely(put(sessionId, message, offered, whole, attachments), () =>
-          turns.unseen(offered),
-        ).pipe(Effect.mapError(toRunnerError("offer")));
+        yield* surely(put(sessionId, offered, whole, ahead), () => turns.unseen(offered)).pipe(
+          Effect.mapError(toRunnerError("offer")),
+        );
       }
     });
 
-    /** The CLI carries text alone, so a message with images or PDFs is posted instead. */
-    const put = (
+    /** The CLI carries text alone, so the files of a message go ahead of it. */
+    const put = Effect.fnUntraced(function* (
       sessionId: string,
-      message: SDKUserMessage,
       offered: string,
       text: string,
-      attachments: ReadonlyArray<Record<string, unknown>>,
-    ) =>
-      Effect.suspend(() => {
-        if (attachments.length === 0) {
-          turns.sent(offered, text);
-          return backend.sendPrompt({ sessionId, instanceId, prompt: text });
-        }
-        turns.posted(offered);
-        const event = {
-          ...(message as unknown as Record<string, unknown>),
-          message: { role: "user", content: [...attachments, { type: "text", text }] },
-          uuid: offered,
-          session_id: "",
-        };
-        return backend.postEvents({ sessionId, instanceId, events: [event] });
-      });
+      ahead: Record<string, unknown> | null,
+    ) {
+      if (ahead !== null) yield* backend.postEvents({ sessionId, instanceId, events: [ahead] });
+      turns.sent(offered, text);
+      yield* backend.sendPrompt({ sessionId, instanceId, prompt: text });
+    });
 
     const configure = Effect.fnUntraced(function* () {
       if (binding.sessionId === null) return;
@@ -1006,7 +999,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
      */
     const send = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
       const sessionId = binding.sessionId!;
-      const { text: words, files, left, attachments } = yield* carry(message);
+      const { text: words, files, left, ahead } = yield* carry(message);
       // A slash command goes alone, and a turn under way keeps the files it is working on.
       const alone = turnActive || words.startsWith("/");
       const shared = alone
@@ -1038,7 +1031,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             yield* backend.postEvents({ sessionId, instanceId, events: standing });
           }
           tried = true;
-          yield* put(sessionId, message, offered, text, attachments);
+          yield* put(sessionId, offered, text, ahead);
         }),
         () => !tried || turns.unseen(offered),
       ).pipe(Effect.mapError(toRunnerError("offer")));

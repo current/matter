@@ -26,6 +26,7 @@ const NATIVE = "11111111-1111-4111-8111-111111111111";
 const FIRST = "aaaaaaaa-0000-4000-8000-000000000001";
 const NEXT = "aaaaaaaa-0000-4000-8000-000000000002";
 const STEER = "aaaaaaaa-0000-4000-8000-000000000003";
+const LAST = "aaaaaaaa-0000-4000-8000-000000000004";
 
 /** A session's log as the API returns it: every event stored under its uuid, in order. */
 const makeCloud = () => {
@@ -34,6 +35,7 @@ const makeCloud = () => {
   const bindings = new Map<string, ClaudeCloudThreadBinding>();
   const taken = new Map<string, string>();
   const files = new Map<string, string>();
+  const uploads = new Set<string>();
   const owed: Array<string> = [];
   let offline = false;
   const online = Effect.suspend(() =>
@@ -109,6 +111,10 @@ const makeCloud = () => {
         posted.push(event);
         add(event);
       }),
+    uploadAttachment: ({ path, name }) =>
+      Effect.sync(() =>
+        uploads.has(path) ? { file_uuid: `file-${name}`, file_name: name, file_size: 9 } : null,
+      ),
     readAttachment: (path) => Effect.succeed(files.get(path) ?? null),
     commitStyle: () => Effect.succeed({ author: null, attribution: null }),
     stopLater: ({ sessionId }) => Effect.sync(() => void owed.push(sessionId)),
@@ -128,6 +134,7 @@ const makeCloud = () => {
     posted,
     taken,
     files,
+    uploads,
     owed,
     setOffline: (value: boolean) => {
       offline = value;
@@ -644,7 +651,7 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
-  it.effect("puts attached text in the message, in place of its path on this computer", () =>
+  it.effect("uploads attached files, and puts text that can't be uploaded in the message", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();
       cloud.files.set("/state/attachments/log.txt", "line one");
@@ -664,6 +671,15 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       yield* settle;
       yield* query.offer(prompt(STEER, attached("app.zip")));
       yield* settle;
+      cloud.uploads.add("/state/attachments/big.log");
+      yield* query.offer(prompt(LAST, attached("big.log")));
+      expect(cloud.posted.filter((event) => event.type === "user").slice(-2)).toMatchObject([
+        { shouldQuery: false, file_attachments: [{ file_uuid: "file-big.log" }] },
+        {
+          client_platform: "claude_code_sdk",
+          message: { content: expect.stringMatching(/^Read it/) },
+        },
+      ]);
       expect(JSON.stringify(cloud.posted)).not.toContain("/state/attachments");
       expect(JSON.stringify(messages)).toContain("didn't get app.zip");
       yield* query.close;

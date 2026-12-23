@@ -42,6 +42,15 @@ import {
 } from "./threads/claudeCloudThreadBackend.ts";
 
 const API_BASE = "https://api.anthropic.com";
+const UPLOAD_TIMEOUT_MS = 60_000;
+
+/** A file a message names in its `file_attachments`; the session downloads it. */
+export interface ClaudeCloudUploadedFile {
+  readonly file_uuid: string;
+  readonly file_name: string;
+  readonly file_size: number;
+}
+const UploadedFile = Schema.Struct({ file_uuid: Schema.String });
 const ANTHROPIC_VERSION = "2023-06-01";
 const ANTHROPIC_BETA = "ccr-byoc-2025-07-29";
 const SESSIONS_LIST_LIMIT = 100;
@@ -400,6 +409,11 @@ export class ClaudeCloudSessionsApi extends Context.Service<
     readonly setArchived: (
       input: ClaudeCloudArchiveRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    readonly uploadFile: (input: {
+      readonly instanceId: ProviderInstanceId;
+      readonly name: string;
+      readonly bytes: Uint8Array;
+    }) => Effect.Effect<ClaudeCloudUploadedFile, ClaudeCloudService.ClaudeCloudError>;
     /** Retitles a session where claude.ai and the CLI show it. */
     readonly renameSession: (
       input: ClaudeCloudRenameRequest,
@@ -612,11 +626,15 @@ export const make = Effect.gen(function* () {
           ? { "x-organization-uuid": creds.organizationUuid }
           : {}),
       }),
-      HttpClientRequest.bodyJsonUnsafe(body),
+      body instanceof FormData
+        ? HttpClientRequest.bodyFormData(body)
+        : HttpClientRequest.bodyJsonUnsafe(body),
     );
     return yield* httpClient.execute(request).pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-      Effect.timeout(Duration.millis(HTTP_TIMEOUT_MS)),
+      Effect.timeout(
+        Duration.millis(body instanceof FormData ? UPLOAD_TIMEOUT_MS : HTTP_TIMEOUT_MS),
+      ),
       Effect.mapError(
         () =>
           // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
@@ -661,7 +679,7 @@ export const make = Effect.gen(function* () {
         return yield* fail("api_unavailable", CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL);
       }
     }
-    if (response.status === 409 && options?.conflictOk === true) return;
+    if (response.status === 409 && options?.conflictOk === true) return response;
     if (response.status === 404) return yield* fail("not_found", "Cloud session was not found.");
     if (response.status < 200 || response.status >= 300) {
       const detail = yield* refusalDetail(response);
@@ -670,6 +688,7 @@ export const make = Effect.gen(function* () {
         `Claude sessions API refused the change (HTTP ${response.status}).${detail}`,
       );
     }
+    return response;
   });
 
   const requireValidSessionId = (ref: string) => {
@@ -970,6 +989,24 @@ export const make = Effect.gen(function* () {
     yield* cloud.updateTrackedSession(id, (session) => ({ ...session, title: input.title }));
   });
 
+  /** Where the CLI itself uploads files with this sign-in; a message then names them by id. */
+  const uploadFile = Effect.fn("ClaudeCloudSessionsApi.uploadFile")(function* (input: {
+    readonly instanceId: ProviderInstanceId;
+    readonly name: string;
+    readonly bytes: Uint8Array;
+  }) {
+    const accounts = yield* cloud.listClaudeAccounts();
+    const account = accounts.find((entry) => entry.instanceId === input.instanceId);
+    if (account === undefined) return yield* fail("invalid_request", "This account is gone.");
+    const form = new FormData();
+    form.append("file", new Blob([Uint8Array.from(input.bytes)]), input.name);
+    const response = yield* apiPost(account, "/api/oauth/file_upload", form);
+    const { file_uuid } = yield* HttpClientResponse.schemaBodyJson(UploadedFile)(response).pipe(
+      Effect.catch(() => fail("api_unavailable", "Claude didn't say where the file went.")),
+    );
+    return { file_uuid, file_name: input.name, file_size: input.bytes.byteLength };
+  });
+
   return ClaudeCloudSessionsApi.of({
     listRemoteSessions,
     getSession,
@@ -977,6 +1014,7 @@ export const make = Effect.gen(function* () {
     postSessionEvents,
     setArchived,
     renameSession,
+    uploadFile,
   });
 });
 

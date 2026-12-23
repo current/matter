@@ -9,6 +9,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import type { ClaudeCloudUploadedFile } from "../ClaudeCloudSessionsApi.ts";
 import type { ClaudeCloudCommitStyle } from "./claudeCloudCommits.ts";
 import { ClaudeCloudError, type ClaudeCloudThreadLaunch } from "../ClaudeCloudService.ts";
 
@@ -121,6 +122,12 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
     readonly events: ReadonlyArray<Record<string, unknown>>;
   }) => Effect.Effect<void, ClaudeCloudError>;
+  /** Uploads a file attached in Matter for a session to download, or answers null. */
+  readonly uploadAttachment: (input: {
+    readonly instanceId: ProviderInstanceId;
+    readonly path: string;
+    readonly name: string;
+  }) => Effect.Effect<ClaudeCloudUploadedFile | null>;
   /** A text file attached in Matter, or null when it isn't one or lies outside its attachments. */
   readonly readAttachment: (path: string) => Effect.Effect<string | null>;
   /** How the user commits in the checkout the thread runs from. */

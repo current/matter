@@ -19,7 +19,7 @@ import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ClaudeCloudRunner from "../ClaudeCloudRunner.ts";
 import { interruptEvent } from "../claudeCloudControl.ts";
-import { MAX_ATTACHED_TEXT_BYTES } from "./claudeCloudAttachments.ts";
+import { MAX_ATTACHED_TEXT_BYTES, MAX_UPLOAD_BYTES } from "./claudeCloudAttachments.ts";
 import { readClaudeCloudCommitStyle } from "./claudeCloudCommits.ts";
 import { makeClaudeCloudOutbox } from "./claudeCloudOutbox.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
@@ -169,20 +169,38 @@ const make = Effect.gen(function* () {
     yield* outbox.add({ ...session, archive, id: yield* randomUuidV4 });
   });
 
-  const readAttachment = Effect.fnUntraced(
-    function* (file: string) {
-      const [folder, target] = yield* Effect.all([
-        fileSystem.realPath(attachmentsDir),
-        fileSystem.realPath(file),
-      ]);
-      if (!target.startsWith(`${folder}${path.sep}`)) return null;
-      const { size } = yield* fileSystem.stat(target);
-      if (Number(size) > MAX_ATTACHED_TEXT_BYTES) return null;
-      const bytes = yield* fileSystem.readFile(target);
-      return bytes.includes(0) ? null : new TextDecoder().decode(bytes);
-    },
-    Effect.orElseSucceed(() => null),
-  );
+  /** The bytes of a file attached in Matter, or null when it lies elsewhere or is too large. */
+  const attachmentBytes = Effect.fnUntraced(function* (file: string, max: number) {
+    const [folder, target] = yield* Effect.all([
+      fileSystem.realPath(attachmentsDir),
+      fileSystem.realPath(file),
+    ]);
+    if (!target.startsWith(`${folder}${path.sep}`)) return null;
+    const { size } = yield* fileSystem.stat(target);
+    return Number(size) > max ? null : yield* fileSystem.readFile(target);
+  });
+
+  const readAttachment = (file: string) =>
+    attachmentBytes(file, MAX_ATTACHED_TEXT_BYTES).pipe(
+      Effect.map((bytes) =>
+        bytes === null || bytes.includes(0) ? null : new TextDecoder().decode(bytes),
+      ),
+      Effect.orElseSucceed(() => null),
+    );
+
+  const uploadAttachment: ClaudeCloudThreadBackend["uploadAttachment"] = (input) =>
+    attachmentBytes(input.path, MAX_UPLOAD_BYTES).pipe(
+      Effect.flatMap((bytes) =>
+        bytes === null
+          ? Effect.succeed(null)
+          : sessions
+              .uploadFile({ instanceId: input.instanceId, name: input.name, bytes })
+              .pipe(Effect.retry({ times: 2, while: (error) => error.code === "api_unavailable" })),
+      ),
+      Effect.catch((cause) =>
+        Effect.logWarning("claude-cloud.file-not-uploaded", { cause }).pipe(Effect.as(null)),
+      ),
+    );
 
   const commitStyle: ClaudeCloudThreadBackend["commitStyle"] = Effect.fnUntraced(function* ({
     cwd,
@@ -279,6 +297,7 @@ const make = Effect.gen(function* () {
         unarchive: (sessionId) => imports.setArchived(sessionId, false),
         takePrompt,
         readAttachment,
+        uploadAttachment,
         commitStyle,
         stopLater: (session) => stopLater(session, false),
         settleStop: outbox.settle,
