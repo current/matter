@@ -60,6 +60,7 @@ import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor
 import { threadHasQueuedTurnStart } from "./orchestration-v2/ThreadSettlementService.ts";
 import { MAX_OVERDUE_ARM_MS } from "./orchestration-v2/usageLimitRecovery.ts";
 import * as WorktreeBranchSync from "./orchestration-v2/WorktreeBranchSync.ts";
+import * as SweepReads from "./matter/storage/sweepReads.ts";
 import { forkParked } from "./serverActivation.ts";
 import * as Settings from "./serverSettings.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -1488,6 +1489,7 @@ const make = Effect.gen(function* () {
       );
   });
 
+  const sweepReads = yield* SweepReads.make;
   const cleanWorktrees = Effect.fn("StorageCleanup.cleanWorktrees")(function* (
     serverSettings: ServerSettings,
     now: number,
@@ -1807,6 +1809,7 @@ const make = Effect.gen(function* () {
     ];
     // Deleted threads can share a checkout. Reuse only reasons to keep it, never permission to remove it.
     const dirtyWorktrees = new Map<string, string>();
+    const { screen } = yield* sweepReads.begin(trigger);
     for (const thread of candidates) {
       const settings = resolveWorktreeCleanup(serverSettings, thread.projectId);
       if (!worktreeCleanupEnabled(settings) || isWslSharePath(thread.worktreePath!)) continue;
@@ -1938,6 +1941,7 @@ const make = Effect.gen(function* () {
           );
         // Only Git-based rules can make a not-yet-due worktree eligible, so skip Git otherwise.
         if (!eligible && !unchangedApplies && !settings.worktreeOnMerge) return keep(notDueReason);
+        if (eligible) yield* SweepReads.requireOwnReads;
         // Re-read this path's threads and sessions so new activity cancels removal. Screening before
         // the lease reuses the sweep's snapshot; the check under the lease reads everything again.
         const blockedSinceCheck = Effect.fnUntraced(function* (fresh: boolean) {
@@ -2207,6 +2211,7 @@ const make = Effect.gen(function* () {
         // Only the merge rule can show that a detached commit on no branch survives removal.
         const detached = changed === "detached" && !eligible && settings.worktreeOnMerge;
         const keepChanged = Effect.gen(function* () {
+          yield* SweepReads.requireOwnReads;
           // A deleted owner cannot follow, so its remaining subagents stay on its branch.
           if (!deleted) yield* followBranch(worktreePath);
           return keep("repository or branch changed");
@@ -2450,6 +2455,7 @@ const make = Effect.gen(function* () {
         }
         if (!eligible) return yield* keepNotDue(notDueReason);
         const mergedHead = detached ? head.commitSha : undefined;
+        if (taskFolder !== null) yield* SweepReads.requireOwnReads;
         if (taskFolder !== null)
           return yield* removeTaskFolder(taskFolder, head.commitSha, mergedHead, trackedHeads);
         // A full status walks the whole checkout, so only a removable worktree pays for it.
@@ -2458,6 +2464,7 @@ const make = Effect.gen(function* () {
           dirtyWorktrees.set(checkoutKey, changes);
           return keep(changes);
         }
+        yield* SweepReads.requireOwnReads;
         const blocked = yield* blockedSinceCheck(false);
         if (blocked !== null) return keep(blocked);
         // Inspect before the lease; provider startup must not wait for directory traversal.
@@ -2512,6 +2519,7 @@ const make = Effect.gen(function* () {
           }),
         );
       }).pipe(
+        screen,
         Effect.catch((error) =>
           Effect.gen(function* () {
             entries.push({

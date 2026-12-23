@@ -25,6 +25,7 @@ import type { SourceControlProcessInput } from "@t3tools/source-control-core/ser
 
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
 import * as ServerConfig from "../config.ts";
+import { throughSharedGitReads } from "../matter/storage/sharedGitReads.ts";
 import * as ProcessRunner from "../processRunner.ts";
 
 export interface VcsProcessInput {
@@ -518,7 +519,22 @@ export const make = Effect.gen(function* () {
     return yield* background ? backgroundProcesses.withPermits(1)(keyed) : keyed;
   });
 
-  return VcsProcess.of({ run });
+  const runShared: typeof run = (input) =>
+    input.command !== "git"
+      ? run(input)
+      : throughSharedGitReads(
+          "process",
+          {
+            ...input,
+            progress: input.onStdoutChunk,
+            args:
+              input.args[0] === "-C" && input.args[1] === input.cwd
+                ? input.args.slice(2)
+                : input.args,
+          },
+          run(input),
+        );
+  return VcsProcess.of({ run: runShared });
 });
 
 export const layer = Layer.effect(VcsProcess, make).pipe(Layer.provide(ProcessRunner.layer));

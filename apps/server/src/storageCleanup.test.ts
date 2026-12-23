@@ -10,7 +10,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -1548,9 +1549,11 @@ it.live.each([
       ]);
 
       // An outside Git client commits and pushes to the branch after the pull request merged.
+      let lookups = 0;
       if (advances)
         setDuringPullRequestLookup((cwd) =>
-          cwd === trackedCheckout
+          // The first lookup only screens; this one decides.
+          cwd === trackedCheckout && ++lookups === 2
             ? Effect.gen(function* () {
                 yield* fs.writeFileString(`${trackedCheckout}/tracked.txt`, "unmerged\n");
                 yield* command(trackedCheckout, ["commit", "-am", "later"]);
@@ -4021,6 +4024,117 @@ describe("settled worktree rechecks", () => {
             reason: "Settings changed since check",
           });
           expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
+        }),
+      ),
+  );
+  // One worktree's checks leave the repository's branches in the sweep's memory; another git
+  // client then changes the next worktree before the sweep gets to it.
+  const outsideChanges: ReadonlyArray<{
+    change: string;
+    commands: (worktree: string) => string[][];
+    edit?: string;
+    kept?: string;
+    left?: { folder: string; file: string };
+  }> = [
+    { change: "nothing", commands: () => [] },
+    {
+      change: "a commit",
+      edit: "committed\n",
+      commands: () => [["commit", "-qam", "late"]],
+      kept: "Not merged",
+    },
+    {
+      change: "a pushed commit",
+      edit: "pushed\n",
+      commands: () => [
+        ["commit", "-qam", "late"],
+        ["push", "-q", "origin", "next"],
+      ],
+      kept: "Not merged",
+    },
+    {
+      change: "an edit",
+      edit: "started\n",
+      commands: () => [],
+      kept: "Has uncommitted changes (1 file)",
+    },
+    {
+      change: "a renamed branch",
+      commands: () => [["branch", "-m", "next", "renamed"]],
+      kept: "Repository or branch changed",
+    },
+    {
+      change: "a detached commit",
+      edit: "detached\n",
+      commands: () => [
+        ["checkout", "-q", "--detach"],
+        ["commit", "-qam", "late"],
+      ],
+      kept: "Repository or branch changed",
+    },
+    {
+      change: "a moved folder",
+      edit: "moved\n",
+      commands: (worktree) => [["worktree", "move", worktree, `${worktree}-moved`]],
+      left: { folder: "-moved", file: "moved\n" },
+    },
+  ];
+  it.live.each(outsideChanges)(
+    "looks at a worktree afresh when it changes during the sweep: $change",
+    ({ commands, edit, kept, left }) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* cleanupFixture({
+            ...CLEANUP_OFF,
+            worktreeOnMerge: true,
+            worktreeUnchanged: true,
+          });
+          const { fs, repo, worktree, command, config } = fixture;
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+          const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
+          yield* command(remote, ["init", "--bare", "-b", "main"]);
+          yield* command(repo, ["remote", "add", "origin", remote]);
+          yield* command(repo, ["push", "origin", "main"]);
+          yield* fs.writeFileString(`${worktree}/tracked.txt`, "unmerged\n");
+          yield* command(worktree, ["commit", "-am", "unmerged"]);
+          const next = `${config.worktreesDir}/next`;
+          yield* command(repo, ["worktree", "add", "-b", "next", next]);
+          fixture.setThreads([
+            shell({ branch: "feature", worktreePath: worktree }),
+            shell({
+              id: ThreadId.make("thread-2"),
+              branch: "next",
+              worktreePath: next,
+              settledAt: at(-9 * DAY_MS),
+              settledOverride: "settled",
+            }),
+          ]);
+          fixture.setDuringPullRequestLookup((cwd) =>
+            cwd === worktree
+              ? Effect.gen(function* () {
+                  if (edit !== undefined) yield* fs.writeFileString(`${next}/tracked.txt`, edit);
+                  for (const args of commands(next))
+                    expect(
+                      yield* spawner.exitCode(ChildProcess.make("git", args, { cwd: next })),
+                    ).toBe(0);
+                }).pipe(Effect.orDie)
+              : Effect.void,
+          );
+
+          const report = yield* fixture.service.runNow;
+
+          const entry = report.entries.find((candidate) => candidate.path === next);
+          if (left !== undefined) {
+            expect(entry).toBeUndefined();
+            expect(yield* fs.readFileString(`${next}${left.folder}/tracked.txt`)).toBe(left.file);
+            return;
+          }
+          expect(entry).toMatchObject(
+            kept === undefined ? { outcome: "removed" } : { outcome: "kept", reason: kept },
+          );
+          expect(yield* fs.exists(next)).toBe(kept !== undefined);
+          if (edit !== undefined)
+            expect(yield* fs.readFileString(`${next}/tracked.txt`)).toBe(edit);
         }),
       ),
   );
