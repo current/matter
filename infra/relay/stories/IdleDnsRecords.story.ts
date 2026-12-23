@@ -9,6 +9,7 @@ import { relayManagedEndpointAllocations } from "../src/persistence/schema.ts";
 import * as Story from "../testkit/story/Story.ts";
 
 const owner = Story.User.ref("user_idle_records");
+const newcomer = Story.User.ref("user_newcomer");
 const away = Story.Host.ref("env-away");
 const online = Story.Host.ref("env-online");
 const late = Story.Host.ref("env-late");
@@ -16,13 +17,11 @@ const late = Story.Host.ref("env-late");
 const provider = ManagedEndpointProvider.ManagedEndpointProvider;
 const key = (host: Story.HostRef) => ({ userId: owner.userId, environmentId: host.id });
 
-/** The host went offline and the reaper deleted its tunnel. */
-const leaves = (host: Story.HostRef) =>
-  Story.do(`${host.id} leaves`, ({ ctx }) =>
-    ctx
-      .run(provider.use((_) => _.release({ ...key(host), markReleased: true })))
-      .pipe(Effect.map((released) => expect(released).toBe(true))),
-  );
+/** The host shuts down and releases its tunnel; the reaper leaves the same state behind. */
+const leaves = (host: Story.HostRef) => [
+  Story.User.releaseTunnel(owner, host),
+  Story.ok({ ok: true }),
+];
 
 const sweeps = (expected: { readonly idle: number; readonly low: number }) =>
   Story.do(`sweep frees ${expected.idle} idle, ${expected.low} low`, ({ ctx }) =>
@@ -55,6 +54,9 @@ describe("Spec: DNS records of computers that stay away", () => {
   it.effect("frees a record after two weeks and gives the same address back on return", () =>
     story(
       ...linked,
+      // Weeks online on one tunnel are not weeks away.
+      Story.advance("20 days"),
+      sweeps({ idle: 0, low: 0 }),
       leaves(away),
       Story.Host.respondWith(away, { offline: true }),
       Story.advance("13 days"),
@@ -69,7 +71,7 @@ describe("Spec: DNS records of computers that stay away", () => {
       // Offline, never unauthorized: the client keeps the computer and retries.
       Story.User.exchangeDpop(owner),
       Story.User.checkStatus(owner, away),
-      Story.ok({ status: "offline", offlineReason: "tunnel_released" }),
+      Story.ok({ status: "offline" }),
       Story.User.connect(owner, away),
       Story.status(502),
 
@@ -187,9 +189,10 @@ describe("Spec: DNS records of computers that stay away", () => {
         Story.do("no Cloudflare calls yet", ({ ctx }) => {
           ctx.cloudflare.calls.length = 0;
         }),
-        Story.User.startLink(owner),
+        Story.User.exists(newcomer),
+        Story.User.startLink(newcomer),
         Story.ok(),
-        Story.User.completeLink(owner, Story.Host.ref("env-new")),
+        Story.User.completeLink(newcomer, Story.Host.ref("env-new")),
         Story.status(503),
         Story.response("says why, and made nothing", (res, { ctx }) => {
           expect(res.body).toMatchObject({ provisioningStage: "check-dns-capacity" });
@@ -199,15 +202,13 @@ describe("Spec: DNS records of computers that stay away", () => {
         Story.status(200),
         hasRecord(late, true),
 
-        // Full: a return takes the record of whoever is away, or waits.
+        // Full to the last record: a return waits for the next sweep, and the app keeps retrying.
         Story.Host.recoverTunnel(away),
         Story.status(500),
-        leaves(late),
-        Story.advance("2 hours"),
+        quota(3),
         Story.Host.recoverTunnel(away),
         Story.status(200),
         hasRecord(away, true),
-        hasRecord(late, false),
         hasRecord(online, true),
       ),
   );

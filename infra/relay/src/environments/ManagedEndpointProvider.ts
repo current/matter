@@ -427,7 +427,7 @@ function isLoopbackOrigin(origin: RelayManagedEndpointOrigin): boolean {
   );
 }
 
-function isManagedEndpointNotFound(cause: unknown): boolean {
+export function isManagedEndpointNotFound(cause: unknown): boolean {
   if (typeof cause !== "object" || cause === null) {
     return false;
   }
@@ -1407,7 +1407,7 @@ const make = Effect.gen(function* () {
         }
       }
 
-      if (!(yield* dnsRecords.makeRoom(allocation))) {
+      if (!(yield* dnsRecords.hasRoom(allocation))) {
         return yield* new ManagedEndpointProvisioningFailed({
           userId: input.userId,
           environmentId: input.environmentId,

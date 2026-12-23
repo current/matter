@@ -238,8 +238,9 @@ const makeFakeCloudflare = (logBoundaryCall: (line: string) => void) => {
       get: (tunnelId) =>
         Effect.gen(function* () {
           yield* checkTunnelHook("tunnel.get", tunnelId);
+          // Cloudflare still answers for a deleted tunnel, with its `deleted_at`.
           const tunnel = state.tunnels.get(tunnelId);
-          if (!tunnel || tunnel.deletedAt !== null) {
+          if (!tunnel) {
             return yield* new ManagedEndpointProvider.ManagedEndpointTunnelClientError({
               operation: "get",
               tunnelId,
