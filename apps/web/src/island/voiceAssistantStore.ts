@@ -54,9 +54,12 @@ import {
 } from "./voiceThreadRelay";
 import { toastManager } from "../components/ui/toast";
 import {
+  acquireVoicePlaybackAudioContext,
   createDeepgramFluxCapture,
   createHandsFreeVadCapture,
   createVoiceTtsPlayer,
+  resumeAudioContextWithTimeout,
+  unlockVoicePlaybackAudioContext,
   type HandsFreeVadCapture,
   type VoiceTtsApiConfig,
   type VoiceTtsPlayer,
@@ -1097,7 +1100,8 @@ export interface VoiceChunkPlayerOptions {
 
 /** Decodes each sentence as it arrives and schedules it right after the previous one. */
 function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunkPlayer {
-  const ctx = new AudioContext();
+  const ctx = acquireVoicePlaybackAudioContext() ?? new AudioContext();
+  const ready = resumeAudioContextWithTimeout(ctx);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 256;
   analyser.connect(ctx.destination);
@@ -1116,7 +1120,9 @@ function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunk
     if (meter !== null) clearInterval(meter);
     meter = null;
     options.onOutputLevel(0);
-    void ctx.close().catch(() => undefined);
+    try {
+      analyser.disconnect();
+    } catch {}
     resolve(outcome);
   };
   const maybeFinish = () => {
@@ -1140,8 +1146,8 @@ function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunk
       if (settled || drained) return;
       const decoding = ctx.decodeAudioData(bytes.slice().buffer).catch(() => null);
       chain = chain.then(async () => {
-        const buffer = await decoding;
-        if (!buffer || settled) return;
+        const [running, buffer] = await Promise.all([ready, decoding]);
+        if (!running || !buffer || settled) return;
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(analyser);
@@ -2075,6 +2081,7 @@ export function openThreadVoiceMode(
   options?: { readonly autoStartHandsFree?: boolean },
 ): void {
   if (microphoneTaken()) return;
+  unlockVoicePlaybackAudioContext();
   const wasOpen = state.sessionOpen;
   const switchingScope =
     state.scopedThread?.environmentId !== scope.environmentId ||
@@ -2334,6 +2341,7 @@ async function startHandsFree(): Promise<void> {
     startingCapture === captureEpoch
   )
     return;
+  unlockVoicePlaybackAudioContext();
   if (typeof window === "undefined" || !globalThis.navigator?.locks) return startCapture();
   const epoch = captureEpoch;
   if (leaseRequest) await leaseRequest;

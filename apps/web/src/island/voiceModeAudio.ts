@@ -1249,6 +1249,45 @@ function selectBrowserVoice(requestedVoice: string | undefined): SpeechSynthesis
   );
 }
 
+let sharedPlaybackContext: AudioContext | null = null;
+
+/** Returns the shared playback AudioContext, creating it if needed (null when unsupported). */
+export function acquireVoicePlaybackAudioContext(): AudioContext | null {
+  if (typeof AudioContext === "undefined") return null;
+  if (!sharedPlaybackContext || sharedPlaybackContext.state === "closed") {
+    sharedPlaybackContext = new AudioContext();
+  }
+  return sharedPlaybackContext;
+}
+
+/** Unlocks playback audio synchronously inside a user gesture for Safari and Firefox. */
+export function unlockVoicePlaybackAudioContext(): void {
+  const ctx = acquireVoicePlaybackAudioContext();
+  if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+}
+
+/** Resumes an AudioContext without hanging indefinitely when browser autoplay blocks it. */
+export async function resumeAudioContextWithTimeout(
+  ctx: AudioContext,
+  timeoutMs = 500,
+): Promise<boolean> {
+  if (ctx.state === "running") return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      ctx.resume(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } catch {
+    return false;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+  return ctx.state === "running";
+}
+
 /**
  * Interruptible TTS player that fetches server-synthesized audio first, plays it
  * through a Web Audio AnalyserNode for real-time 30fps output metering, and
@@ -1258,7 +1297,6 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
   let speaking = false;
   let playbackToken = 0;
   let abortController: AbortController | null = null;
-  let audioContext: AudioContext | null = null;
   let activeSource: AudioBufferSourceNode | null = null;
   let activeAnalyser: AnalyserNode | null = null;
   let meterTimer: ReturnType<typeof setInterval> | null = null;
@@ -1313,14 +1351,10 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     }
   };
 
-  const ensureAudioContext = async (): Promise<AudioContext> => {
-    if (!audioContext || audioContext.state === "closed") {
-      audioContext = new AudioContext();
-    }
-    if (audioContext.state === "suspended") {
-      await audioContext.resume();
-    }
-    return audioContext;
+  const ensureAudioContext = async (): Promise<AudioContext | null> => {
+    const ctx = acquireVoicePlaybackAudioContext();
+    if (!ctx) return null;
+    return (await resumeAudioContextWithTimeout(ctx)) ? ctx : null;
   };
 
   /** Null when this browser can't play decoded audio, so browser speech takes over. */
@@ -1331,6 +1365,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     if (typeof AudioContext === "undefined") return null;
     const ctx = await ensureAudioContext();
     if (token !== playbackToken) return "stopped";
+    if (!ctx) return null;
 
     const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
     if (token !== playbackToken) return "stopped";
