@@ -5,7 +5,10 @@ export function showMatterAppIcon(icon: DesktopDockIcon): void {
   document.documentElement.dataset.matterAppIcon = icon;
 }
 
-/** Only a Mac has a choice; everywhere else the stylesheet's Dark stays. */
+/**
+ * @public Called from the line `matter/shell.ts` adds to `main.tsx`. Only a Mac has a choice;
+ * everywhere else the stylesheet's Dark stays.
+ */
 export function startMatterAppIcon(): void {
   void window.desktopBridge?.dockIcon?.().then(showMatterAppIcon, () => undefined);
 }

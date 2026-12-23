@@ -92,9 +92,9 @@ export function matterUnfinishedChats(
 }
 
 /** How long nothing may run before Matter restarts while its window is in use. */
-export const MATTER_UPDATE_QUIET_MS = 2 * 60_000;
+const QUIET_MS = 2 * 60_000;
 /** Otherwise one more look is enough: a room or a queue can start its next turn a moment later. */
-export const MATTER_UPDATE_AWAY_MS = 5_000;
+const AWAY_MS = 5_000;
 export const MATTER_UPDATE_CHECK_MS = 5_000;
 /**
  * Checks this far apart mean the computer slept, so the last one says nothing about now. A hidden
@@ -124,6 +124,6 @@ export function stepMatterUpdateWait(
   const quietSince = slept ? now : (previous?.quietSince ?? now);
   return {
     wait: { checkedAt: now, quietSince },
-    restart: now - quietSince >= (look.inUse ? MATTER_UPDATE_QUIET_MS : MATTER_UPDATE_AWAY_MS),
+    restart: now - quietSince >= (look.inUse ? QUIET_MS : AWAY_MS),
   };
 }
