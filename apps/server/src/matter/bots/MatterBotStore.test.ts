@@ -118,6 +118,14 @@ it.effect(
       expect(
         yield* Effect.promise(() => NodeFSP.readFile(NodePath.join(root, backup!), "utf8")),
       ).toBe("{broken");
+
+      // Bots a newer Matter saved stay where they are, so updating again brings them back.
+      const newer = JSON.stringify({ version: 2, bots: [] });
+      yield* Effect.promise(() => NodeFSP.writeFile(NodePath.join(root, "bots.json"), newer));
+      expect((yield* Effect.flip((yield* Store.make).list())).reason).toBe("storage");
+      expect(
+        yield* Effect.promise(() => NodeFSP.readFile(NodePath.join(root, "bots.json"), "utf8")),
+      ).toBe(newer);
     }).pipe(Effect.provide(deps)),
 );
 
