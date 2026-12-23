@@ -113,7 +113,7 @@ Bots are an add-on: agents that keep their own memory and stay around between ta
 
 ## Matter Design
 
-Matter Design is an add-on with a local design canvas beside your chats. Agents draw frames that you can edit, comment on and export. It has design tokens with modes, components with variants, breakpoints, motion you can export as video, shaders and clickable prototypes. You can hand a frame to a coding thread, compare it with the running page, or turn a preview page into editable layers. It runs on your own machine and only downloads fonts, from Google Fonts.
+Matter Design is a beta add-on with a local design canvas beside your chats. It works best in the Mac app; Safari and Firefox still have gaps, and the phone app is for viewing and comments. Agents draw frames that you can edit, comment on and export. It has design tokens with modes, components with variants, breakpoints, motion you can export as video, shaders and clickable prototypes. You can hand a frame to a coding thread, compare it with the running page, or turn a preview page into editable layers. It runs on your own machine and only downloads fonts, from Google Fonts.
 
 ## Other add-ons
 

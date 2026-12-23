@@ -20,6 +20,8 @@ interface AddonPresentation {
   readonly title: string;
   readonly description: string;
   readonly Icon: ComponentType<{ className?: string }>;
+  /** Shown beside the name, in place of the manifest's Experimental. */
+  readonly tag?: string;
   /** Status wording specific to this add-on, over the generic labels. */
   readonly statusLabels?: Readonly<Partial<Record<AddonRuntimeStatusKind, string>>>;
 }
@@ -109,8 +111,9 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
   "matter-design": {
     title: msg("Matter Design"),
     description: msg(
-      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
+      "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app.",
     ),
+    tag: msg("Beta"),
     Icon: PaletteIcon,
   },
   "matter-phone": {
