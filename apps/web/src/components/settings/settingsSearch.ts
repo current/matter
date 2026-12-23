@@ -1439,9 +1439,12 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "privacy-policy",
-    title: msg("Privacy policy"),
+    title: msg("Privacy"),
     to: "/settings/about",
-    searchTerms: [msg("Legal"), msg("telemetry analytics usage data tracking legal opt out")],
+    searchTerms: [
+      msg("Legal"),
+      msg("privacy policy telemetry analytics usage data tracking legal"),
+    ],
   },
   {
     id: "telemetry-export",
