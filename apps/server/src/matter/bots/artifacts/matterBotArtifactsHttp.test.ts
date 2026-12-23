@@ -782,8 +782,8 @@ it.effect(
       const policy = page.headers.get("content-security-policy")!;
       expect(policy).toContain("default-src 'none'");
       expect(policy).toContain("sandbox allow-scripts allow-downloads;");
-      expect(policy).toContain("; img-src data:;");
-      expect(policy.replace("img-src data:", "")).not.toMatch(
+      expect(policy).toContain("; img-src data:; media-src data:;");
+      expect(policy.replace("img-src data:; media-src data:", "")).not.toMatch(
         /allow-same-origin|unsafe-|data:|blob:|https?:/,
       );
       const outer = elements(parse(html));

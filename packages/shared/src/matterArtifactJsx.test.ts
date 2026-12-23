@@ -85,7 +85,49 @@ it("shows only pictures inside the page, in the app and on a shared link", () =>
       expect(srcDoc.split(`src="${dot}"`)).toHaveLength(3);
       expect(srcDoc.match(/\ssrc="/g)).toHaveLength(2);
       expect(srcDoc).not.toMatch(/srcset|example\.invalid|javascript:|svg\+xml|text\/html/);
-      expect(srcDoc).toContain("; img-src data:; script-src");
+      expect(srcDoc).toContain("; img-src data:; media-src data:; script-src");
     }
+  }
+});
+
+it("plays inline sound and video with controls, and says so in words when it can't", () => {
+  const sound = "data:audio/mpeg;base64," + "A".repeat(2000);
+  const video = "data:video/mp4;base64,AAAA";
+  const page = `<h1>Voices</h1><audio autoplay loop onplay="run()" src="${sound}"></audio>
+    <audio><source src="https://example.com/a.mp3"><source src="data:audio/ogg;base64,AAAA"></audio>
+    <video autoplay poster="https://example.com/p.png" src="${video}"></video>`;
+  const refused = [
+    "https://example.com/a.mp3",
+    "javascript:run()",
+    "blob:https://example.com/1",
+    "data:text/html;base64,AAAA",
+    "data:audio/mpeg,run()",
+    "data:image/svg+xml;base64,AAAA",
+    "matter-media-0;",
+  ];
+  for (const build of [buildArtifactDocument, buildReaderArtifactDocument]) {
+    for (const [kind, source] of [
+      ["html", page],
+      ["react", `export default () => <main>${page.replace("></audio>", " />")}<p>End</p></main>`],
+    ] as const) {
+      const { srcDoc, sandbox } = build(kind, source)!;
+      expect(sandbox).toBe("allow-scripts");
+      expect(srcDoc).toContain("media-src data:;");
+      expect(srcDoc).toContain(`<audio controls="" src="${sound}"></audio>`);
+      expect(srcDoc).toContain('<audio controls="" src="data:audio/ogg;base64,AAAA"></audio>');
+      expect(srcDoc).toContain(`<video controls="" src="${video}"></video>`);
+      expect(srcDoc).not.toMatch(/autoplay|loop|onplay|poster|example\.com/);
+      if (kind === "react") expect(srcDoc).toContain("</video><p>End</p>");
+    }
+    for (const src of refused) {
+      const { srcDoc, sandbox } = build("html", `<audio controls src="${src}"></audio>`)!;
+      expect(srcDoc).toContain("<p>This sound can’t be played here.</p>");
+      expect(srcDoc).not.toContain(src);
+      expect(sandbox).toBe("");
+    }
+    const row = (length: number) => `export default () =>
+      <ul>{[${"1,".repeat(100)}].map(n => <li><img src="data:image/png;base64,${"A".repeat(length)}" /></li>)}</ul>`;
+    expect(build("react", row(2_000))?.srcDoc.match(/<img src="data:/g)).toHaveLength(100);
+    expect(build("react", row(200_000))).toBeNull();
   }
 });

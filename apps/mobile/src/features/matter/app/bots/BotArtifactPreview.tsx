@@ -77,6 +77,8 @@ export function BotArtifactPreview(props: {
         allowsLinkPreview={false}
         dataDetectorTypes="none"
         mediaCapturePermissionGrantType="deny"
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction
         incognito
         cacheEnabled={false}
         domStorageEnabled={false}
