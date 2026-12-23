@@ -101,7 +101,7 @@ const SESSION_ID_IN_OUTPUT = /\b((?:cse|session)_[A-Za-z0-9]{8,200})\b/;
 const TRUST_PROMPT_ON_NO = /❯\s*(?:\d\.\s*)?No,\s*exit\s*(?:\d\.\s*)?Yes\b/i;
 const TRUST_PROMPT_ON_YES = /❯\s*(?:\d\.\s*)?Yes,\s*(?:I\s+trust|proceed)/i;
 
-const CLAUDE_CLOUD_TRUST_ANSWERS: ReadonlyArray<{
+export const CLAUDE_CLOUD_TRUST_ANSWERS: ReadonlyArray<{
   readonly when: RegExp;
   readonly send: string;
 }> = [

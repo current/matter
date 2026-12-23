@@ -541,6 +541,12 @@ export class ClaudeCloudSessionsApi extends Context.Service<
       readonly sinceRev?: number;
       readonly instanceId?: ProviderInstanceId;
     }) => Effect.Effect<ClaudeCloudTranscriptResponse, ClaudeCloudService.ClaudeCloudError>;
+    /** Posts events as the CLI does: a user message, a control request or a control response. */
+    readonly postSessionEvents: (input: {
+      readonly sessionId: string;
+      readonly instanceId?: ProviderInstanceId;
+      readonly events: ReadonlyArray<Record<string, unknown>>;
+    }) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
     readonly interruptSession: (
       input: ClaudeCloudInterruptRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
@@ -1348,6 +1354,17 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     yield* markTranscriptStale(id);
   });
 
+  const postSessionEvents = Effect.fn("ClaudeCloudSessionsApi.postSessionEvents")(
+    function* (input: {
+      readonly sessionId: string;
+      readonly instanceId?: ProviderInstanceId;
+      readonly events: ReadonlyArray<Record<string, unknown>>;
+    }) {
+      const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+      yield* postEvents(account, id, input.events);
+    },
+  );
+
   const interruptSession = Effect.fn("ClaudeCloudSessionsApi.interruptSession")(function* (
     input: ClaudeCloudInterruptRequest,
   ) {
@@ -1642,6 +1659,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     getSession,
     listEventsAfter,
     getTranscript,
+    postSessionEvents,
     interruptSession,
     respondToRequest,
     setPermissionMode,
