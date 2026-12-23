@@ -153,7 +153,9 @@ export const make = Effect.gen(function* () {
   });
 
   const list = Effect.gen(function* () {
-    return sortTasks((yield* load()).tasks);
+    const cached = yield* Ref.get(cache);
+    const file = cached ?? (yield* writeLock.withPermit(load()));
+    return sortTasks(file.tasks);
   }).pipe(Effect.withSpan("MatterTasksService.list"));
 
   const create = Effect.fn("MatterTasksService.create")(function* (
