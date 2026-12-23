@@ -32565,5 +32565,19 @@
   "3b5d25b31fbf05ec": "Pokazuje w sekcji Boty i dodatki dodatki, które nie są jeszcze gotowe dla wszystkich, na przykład Grok Bot i Aside. Każdy pozostaje wyłączony, dopóki go nie włączysz. Te, których już używasz, są zawsze na liście.",
   "618967f3bd35af4b": "Więcej dodatków",
   "39986fa96e310bfd": "beta eksperymentalne ukryte dodatki grok bot devin aside połączenia",
-  "dcc1b3eae1dba001": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować. Najlepiej działa w aplikacji na Maca."
+  "dcc1b3eae1dba001": "Płótno projektowe obok czatów: agenci rysują układy, które można edytować, komentować i eksportować. Najlepiej działa w aplikacji na Maca.",
+  "d060e58d4df2e285": "Commit i push",
+  "317283e7caa24c00": [
+    "Utwórz ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "zgłoszenie zmian",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nie ma nic do commitowania."
 }

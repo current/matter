@@ -115,7 +115,6 @@ import {
   isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
   resolveThreadDetailsOrder,
-  resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
 } from "../chat/threadDetailsItems";
 import { isMacPlatform } from "../../lib/utils";
@@ -617,7 +616,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     !isMatterHiddenSetting("sidebar-row-layout")
       ? [gt`Sidebar thread rows`]
       : []),
-    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
+    ...(!isDefaultThreadDetailsVisibility(settings) ||
     !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
       ? [gt`Thread details`]
       : []),

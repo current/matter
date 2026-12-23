@@ -96,6 +96,10 @@ vi.mock(import("~/state/vcs"), async (importOriginal) => {
     vcsEnvironment: { ...actual.vcsEnvironment, status: (() => repoWithChanges) as never },
   };
 });
+vi.mock(import("~/state/session"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentScope: (() => true) as never,
+}));
 vi.mock(import("./MatterWhisperPill.matter"), async (importOriginal) => ({
   ...(await importOriginal()),
   useMatterThreadAutomationCounts: (() => ({ bound: 0, running: 0 })) as never,
@@ -456,6 +460,19 @@ describe("MatterThreadRibbon", () => {
     await screen.rerender(<Ribbon width={400} onToggleChanges={() => {}} />);
     await expect.poll(() => ribbon.dataset.density).toBe("minimal");
     expect(ribbon.querySelector("[data-matter-ribbon-slot='diff']")).toBeNull();
+  });
+
+  it("folds Commit into More, whose rows still open the button's dialog", async () => {
+    using _styles = withStyles();
+    await using screen = await render(<Ribbon width={400} onToggleChanges={() => {}} />);
+    const ribbon = screen.container.querySelector<HTMLElement>("[data-matter-ribbon]")!;
+    await expect.poll(() => ribbon.dataset.density).toBe("minimal");
+    await expect.element(page.getByRole("group", { name: /Git actions/ })).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "More thread actions" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Commit and push" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Create pull request" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Commit", exact: true }).click();
+    await expect.element(page.getByRole("dialog", { name: "Commit changes" })).toBeVisible();
   });
 
   it("stays upright in dark mode", async () => {

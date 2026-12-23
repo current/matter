@@ -30361,5 +30361,19 @@
   "3b5d25b31fbf05ec": "Lists add-ons that aren't ready for everyone, such as Grok Bot and Aside, in Bots & add-ons. Each stays off until you turn it on. Ones you already use are always listed.",
   "618967f3bd35af4b": "More add-ons",
   "39986fa96e310bfd": "beta experimental hidden add-ons addons grok bot devin aside phone calls",
-  "dcc1b3eae1dba001": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app."
+  "dcc1b3eae1dba001": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app.",
+  "d060e58d4df2e285": "Commit and push",
+  "317283e7caa24c00": [
+    "Create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nothing to commit."
 }

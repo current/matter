@@ -30901,5 +30901,18 @@
   "3b5d25b31fbf05ec": "Zeigt Add-ons, die noch nicht für alle bereit sind, etwa Grok Bot und Aside, unter Bots & Erweiterungen. Jedes bleibt aus, bis du es einschaltest. Add-ons, die du schon nutzt, stehen immer in der Liste.",
   "618967f3bd35af4b": "Weitere Add-ons",
   "39986fa96e310bfd": "beta experimentell verborgen add-ons erweiterungen grok bot devin aside anrufe",
-  "dcc1b3eae1dba001": "Eine Designfläche neben Ihren Chats. Agenten erstellen Layouts, die Sie bearbeiten, kommentieren und exportieren können. Funktioniert am besten in der Mac-App."
+  "dcc1b3eae1dba001": "Eine Designfläche neben Ihren Chats. Agenten erstellen Layouts, die Sie bearbeiten, kommentieren und exportieren können. Funktioniert am besten in der Mac-App.",
+  "d060e58d4df2e285": "Committen und pushen",
+  "317283e7caa24c00": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfrage erstellen",
+        "mr": "Merge Request erstellen",
+        "other": "Pull Request erstellen"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nichts zu committen."
 }

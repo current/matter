@@ -30591,5 +30591,19 @@
   "3b5d25b31fbf05ec": "Visar tillägg som inte är klara för alla än, till exempel Grok Bot och Aside, under Bottar och tillägg. Vart och ett är av tills du slår på det. De du redan använder visas alltid.",
   "618967f3bd35af4b": "Fler tillägg",
   "39986fa96e310bfd": "beta experimentell dolda tillägg grok bot devin aside samtal",
-  "dcc1b3eae1dba001": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera. Fungerar bäst i Mac-appen."
+  "dcc1b3eae1dba001": "En designyta bredvid dina chattar. Agenter ritar layouter som du kan redigera, kommentera och exportera. Fungerar bäst i Mac-appen.",
+  "d060e58d4df2e285": "Committa och pusha",
+  "317283e7caa24c00": [
+    "Skapa ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "ändringsbegäran",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Inget att committa."
 }

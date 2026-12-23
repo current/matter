@@ -30945,5 +30945,19 @@
   "3b5d25b31fbf05ec": "Affiche dans Bots et extensions les extensions qui ne sont pas encore prêtes pour tout le monde, comme Grok Bot et Aside. Chacune reste désactivée jusqu’à ce que vous l’activiez. Celles que vous utilisez déjà sont toujours affichées.",
   "618967f3bd35af4b": "Plus d’extensions",
   "39986fa96e310bfd": "bêta expérimental masqué extensions grok bot devin aside appels",
-  "dcc1b3eae1dba001": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter. Fonctionne mieux dans l’app Mac."
+  "dcc1b3eae1dba001": "Un canevas à côté de vos discussions. Les agents dessinent des maquettes que vous pouvez modifier, commenter et exporter. Fonctionne mieux dans l’app Mac.",
+  "d060e58d4df2e285": "Commiter et pousser",
+  "317283e7caa24c00": [
+    "Créer une ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Rien à commiter."
 }

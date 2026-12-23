@@ -19,6 +19,7 @@ import {
 export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
+  const isDefaultVisibility = useClientSettings(isDefaultThreadDetailsVisibility);
   const m = useMessages();
   return (
     <>
@@ -42,9 +43,7 @@ export function ThreadDetailsItemsMenuItems() {
       </MenuGroup>
       <MenuSeparator />
       <MenuItem
-        disabled={
-          isDefaultThreadDetailsVisibility(visibility) && isDefaultThreadDetailsOrder(order)
-        }
+        disabled={isDefaultVisibility && isDefaultThreadDetailsOrder(order)}
         onClick={() => updateClientSettings(RESET_THREAD_DETAILS_ITEMS)}
       >
         <T>Reset to default</T>

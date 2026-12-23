@@ -30816,5 +30816,19 @@
   "3b5d25b31fbf05ec": "Mostra em Bots e complementos os complementos que ainda não estão prontos para todos, como Grok Bot e Aside. Cada um fica desativado até você ativar. Os que você já usa aparecem sempre.",
   "618967f3bd35af4b": "Mais complementos",
   "39986fa96e310bfd": "beta experimental oculto complementos grok bot devin aside chamadas",
-  "dcc1b3eae1dba001": "Uma tela de design ao lado de seus bate-papos: agentes desenham layouts que você pode editar, comentar e exportar. Funciona melhor no app para Mac."
+  "dcc1b3eae1dba001": "Uma tela de design ao lado de seus bate-papos: agentes desenham layouts que você pode editar, comentar e exportar. Funciona melhor no app para Mac.",
+  "d060e58d4df2e285": "Commit e push",
+  "317283e7caa24c00": [
+    "Criar ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitação de alteração",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
+  ],
+  "ae844979e694958c": "Nada para commitar."
 }

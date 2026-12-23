@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type Ref,
   type ReactNode,
 } from "react";
 
@@ -54,6 +55,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { OpenInPicker } from "./OpenInPicker";
 import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
+import { MatterCommitMoreItems } from "./MatterCommitMoreItems.matter";
+import type { MatterCommitMenuHandle } from "./matterCommitMenu.matter";
 import { openMatterThreadRecap } from "./MatterThreadRecap.matter";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import { MatterDesignRibbonItem } from "../matterDesign/matterDesignEntry";
@@ -151,6 +154,9 @@ function RibbonChips(props: {
     readonly threadId: MatterThreadRibbonProps["threadId"];
   };
   readonly draftId: MatterThreadRibbonProps["draftId"];
+  /** The Commit button is in More: only a running action or its result still shows here. */
+  readonly commitFolded: boolean;
+  readonly commitMenuRef: Ref<MatterCommitMenuHandle>;
   readonly onToggleChanges: MatterThreadRibbonProps["onToggleChanges"];
 }) {
   const gt = useGT();
@@ -280,6 +286,8 @@ function RibbonChips(props: {
                 <GitActionsControl
                   showActions
                   showChanges={false}
+                  compact={props.commitFolded}
+                  commitMenuRef={props.commitMenuRef}
                   gitCwd={item.gitCwd}
                   name={props.activeProjectName ?? ""}
                   workspaceMutationId={props.workspaceMutationId}
@@ -307,6 +315,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const moreSlotRef = useRef<HTMLDivElement | null>(null);
+  const commitMenuRef = useRef<MatterCommitMenuHandle | null>(null);
   const [density, setDensity] = useState<MatterRibbonDensity>("full");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -427,7 +436,9 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
     (primaryEnvironmentId === null || props.environmentId === primaryEnvironmentId);
   const overflowPr = showPr && matterRibbonOverflows(density, "pr");
   const overflowDiff = showDiff && matterRibbonOverflows(density, "diff");
+  const overflowCommit = showGitActions && folderIsRepo && matterRibbonOverflows(density, "git");
   const hasMoreTopSection =
+    overflowCommit ||
     (overflowDiff && props.onToggleChanges !== undefined) ||
     overflowPr ||
     showOpenIn ||
@@ -508,6 +519,8 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
         workspaceMutationId={props.workspaceMutationId}
         activeThreadRef={activeThreadRef}
         draftId={props.draftId}
+        commitFolded={overflowCommit}
+        commitMenuRef={commitMenuRef}
         onToggleChanges={props.onToggleChanges}
       />
 
@@ -541,6 +554,13 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                   <T>View changes</T>
                 </MenuItemLabel>
               </MenuItem>
+            ) : null}
+            {overflowCommit && props.gitCwd ? (
+              <MatterCommitMoreItems
+                environmentId={props.environmentId}
+                gitCwd={props.gitCwd}
+                control={commitMenuRef}
+              />
             ) : null}
             {overflowPr ? (
               <MenuItem onClick={openAllDetails}>
