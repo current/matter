@@ -112,7 +112,7 @@ export function MatterComposerAttachButton({
         {onOpenIntegrations ? (
           <MenuItem onClick={onOpenIntegrations}>
             <BlocksIcon />
-            <T context="attach menu item, opens bot integrations dialog">Connect apps…</T>
+            <T context="attach menu item, opens the bot's connected apps">Connections…</T>
           </MenuItem>
         ) : null}
       </MenuPopup>

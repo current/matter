@@ -104,6 +104,7 @@ export function MatterBotRestore({
     <>
       <Button
         type="button"
+        size="xs"
         variant="ghost"
         disabled={disabled}
         onClick={() => setOpen(true)}

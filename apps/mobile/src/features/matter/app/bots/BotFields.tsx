@@ -58,13 +58,13 @@ interface BotPreset {
   readonly onSelect: (role: BotRole) => void;
 }
 
-function BotRoleMenu({ value, onSelect }: BotPreset) {
+export function BotRoleMenu({ value, onSelect }: BotPreset) {
   const gt = useGT();
   const m = useMessages();
   const scheme = useColorScheme();
   const scale = useMatterGlyphScale();
   const [open, setOpen] = useState(false);
-  const title = gt`Role`;
+  const title = gt`Job`;
   const current = m(botRoles.find((role) => role.value === value)!.label);
   const actions: MenuAction[] = botRoleGroups.map((group) => ({
     id: `group:${group.roles[0].value}`,
@@ -115,61 +115,88 @@ function BotRoleMenu({ value, onSelect }: BotPreset) {
   );
 }
 
-/** Name and role in one card, as Contacts opens a new contact on its name. */
+export function BotNameField(props: {
+  readonly name: string;
+  readonly autoFocus?: boolean;
+  readonly onNameChange: (value: string) => void;
+  readonly onNameBlur?: () => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <TextRow>
+      <TextInput
+        accessibilityLabel={gt`Name`}
+        autoFocus={props.autoFocus}
+        maxLength={128}
+        placeholder={gt`Name`}
+        placeholderTextColor={MatterColors.placeholder}
+        selectionColor={tint}
+        returnKeyType="next"
+        value={props.name}
+        onChangeText={props.onNameChange}
+        onBlur={props.onNameBlur}
+        style={[styles.input, { minHeight: 30 * fontScale }]}
+      />
+    </TextRow>
+  );
+}
+
+export function BotInstructionsField(props: {
+  readonly label: string;
+  readonly placeholder: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly onBlur?: () => void;
+}) {
+  const tint = useMatterTint();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <TextRow>
+      <TextInput
+        accessibilityLabel={props.label}
+        multiline
+        maxLength={8000}
+        placeholder={props.placeholder}
+        placeholderTextColor={MatterColors.placeholder}
+        selectionColor={tint}
+        value={props.value}
+        onChangeText={props.onChange}
+        onBlur={props.onBlur}
+        textAlignVertical="top"
+        style={[styles.input, { minHeight: Math.max(110, 66 * fontScale) }]}
+      />
+    </TextRow>
+  );
+}
+
+/** Name and role in one card, as Contacts opens a contact on its name. */
 export function BotNameRoleSection(props: {
   readonly name: string;
   readonly rolePrompt: string;
-  readonly autoFocus?: boolean;
-  readonly preset?: BotPreset;
   readonly onNameChange: (value: string) => void;
   readonly onRoleChange: (value: string) => void;
   readonly onNameBlur?: () => void;
   readonly onRoleBlur?: () => void;
 }) {
   const gt = useGT();
-  const tint = useMatterTint();
-  const { fontScale } = useWindowDimensions();
   return (
     <MSection
       footer={gt`The role is the bot’s standing brief: what it does, how it works and what it should leave to you.`}
     >
-      <TextRow>
-        <TextInput
-          accessibilityLabel={gt`Name`}
-          autoFocus={props.autoFocus}
-          maxLength={128}
-          placeholder={gt`Name`}
-          placeholderTextColor={MatterColors.placeholder}
-          selectionColor={tint}
-          returnKeyType="next"
-          value={props.name}
-          onChangeText={props.onNameChange}
-          onBlur={props.onNameBlur}
-          style={[styles.input, { minHeight: 30 * fontScale }]}
-        />
-      </TextRow>
-      {props.preset ? <BotRoleMenu {...props.preset} /> : null}
-      <TextRow>
-        <TextInput
-          accessibilityLabel={
-            props.preset ? gt`Instructions` : gt({ context: "a bot's standing instructions" })`Role`
-          }
-          multiline
-          maxLength={8000}
-          placeholder={
-            props.preset
-              ? gt`Instructions`
-              : gt`Role, such as “Reviews every pull request and keeps the changelog”`
-          }
-          placeholderTextColor={MatterColors.placeholder}
-          selectionColor={tint}
-          value={props.rolePrompt}
-          onChangeText={props.onRoleChange}
-          onBlur={props.onRoleBlur}
-          textAlignVertical="top"
-          style={[styles.input, { minHeight: Math.max(110, 66 * fontScale) }]}
-        />
-      </TextRow>
+      <BotNameField
+        name={props.name}
+        onNameChange={props.onNameChange}
+        onNameBlur={props.onNameBlur}
+      />
+      <BotInstructionsField
+        label={gt({ context: "a bot's standing instructions" })`Role`}
+        placeholder={gt`Role, such as “Reviews every pull request and keeps the changelog”`}
+        value={props.rolePrompt}
+        onChange={props.onRoleChange}
+        onBlur={props.onRoleBlur}
+      />
     </MSection>
   );
 }
@@ -322,18 +349,41 @@ export function BotAvatarSection(props: {
   );
 }
 
-/**
- * Where the bot runs: its machine (a new bot only, when several host bots), its model and its
- * project, as pop-up rows.
- */
-export function BotPlacementSection(props: {
+/** The computer a new bot lives on. It can't change once the bot exists, except by a move. */
+export function BotMachineRow(props: {
   readonly environmentId: EnvironmentId;
-  readonly draft: Pick<BotDraft, "providerInstanceId" | "model" | "options" | "projectId">;
-  /** Machines a new bot can live on; omitted once it exists. */
-  readonly machines?: ReadonlyArray<{
+  readonly machines: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly label: string;
   }>;
+  readonly disabled: boolean;
+  readonly onMachine: (environmentId: EnvironmentId) => void;
+}) {
+  const gt = useGT();
+  const { machines } = props;
+  const disconnected = !machines.some((machine) => machine.environmentId === props.environmentId);
+  return (
+    <TaskMenuRow
+      key={JSON.stringify(machines.map((item) => item.environmentId))}
+      title={gt`Runs On`}
+      icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
+      choices={[
+        ...(disconnected ? [{ value: props.environmentId, label: gt`Disconnected` }] : []),
+        ...machines.map((machine) => ({ value: machine.environmentId, label: machine.label })),
+      ]}
+      disabled={props.disabled || machines.length === 0}
+      selected={props.environmentId}
+      onSelect={props.onMachine}
+    />
+  );
+}
+
+/** The bot's model and its project, as pop-up rows. */
+export function BotPlacementSection(props: {
+  readonly environmentId: EnvironmentId;
+  readonly draft: Pick<BotDraft, "providerInstanceId" | "model" | "options" | "projectId">;
+  /** Only the project, or everything but it, for a form that asks for them apart. */
+  readonly part?: "project" | "model";
   readonly projectLocked?: boolean;
   readonly modelDisabled?: boolean;
   readonly newBotModelRows?: React.ReactNode;
@@ -344,7 +394,6 @@ export function BotPlacementSection(props: {
     readonly disabled: boolean;
     readonly onDelegateChange: (value: boolean) => void;
   } | null;
-  readonly onMachine?: (environmentId: EnvironmentId) => void;
   readonly onChange: (patch: Partial<BotDraft>) => void;
 }) {
   const gt = useGT();
@@ -400,18 +449,15 @@ export function BotPlacementSection(props: {
   if (needsProject) {
     projectChoices.unshift({ value: "", label: gt`Choose a project` });
   }
-  const machines = props.machines ?? [];
-  const disconnected =
-    props.machines && !machines.some((machine) => machine.environmentId === props.environmentId);
   return (
     <MSection
       footer={
-        props.projectLocked
+        props.projectLocked || props.part === "model"
           ? undefined
           : requiresProject
             ? candidates.length === 0
               ? config?.scratchWorkspaceRoot
-                ? gt`Add a project on this computer or choose another role.`
+                ? gt`Add a project on this computer or choose another job.`
                 : gt`Add a project on this computer before creating a bot.`
               : needsProject && props.lead
                 ? gt`A project lead needs a project on this machine.`
@@ -419,86 +465,71 @@ export function BotPlacementSection(props: {
             : gt`A bot works in its project’s folder, or in a scratch folder without one.`
       }
     >
-      {(machines.length > 1 || disconnected) && props.onMachine ? (
-        <TaskMenuRow
-          key={JSON.stringify(machines.map((item) => item.environmentId))}
-          title={gt`Machine`}
-          icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
-          choices={[
-            ...(disconnected ? [{ value: props.environmentId, label: gt`Disconnected` }] : []),
-            ...machines.map((machine) => ({
-              value: machine.environmentId,
-              label: machine.label,
-            })),
-          ]}
-          disabled={props.placementDisabled || machines.length === 0}
-          selected={props.environmentId}
-          onSelect={(value) => props.onMachine?.(value)}
-        />
-      ) : null}
-      {props.newBotModelRows ?? [
-        <TaskMenuRow
-          key="model"
-          title={gt`Model`}
-          icon={{ name: "cpu", tile: MatterColors.indigo }}
-          choices={
-            selectedModel === ""
-              ? [
-                  { value: "", label: gt({ context: "no model chosen yet" })`Choose…` },
-                  ...modelChoices,
-                ]
-              : modelChoices
-          }
-          selected={selectedModel}
-          disabled={props.modelDisabled === true}
-          onSelect={(key) => {
-            const option = models.find((candidate) => candidate.key === key);
-            if (option) {
-              const next = switchBotModelSelection(
-                currentSelection,
-                option.selection.instanceId,
-                option.selection.model,
-                option.capabilities?.optionDescriptors,
-              );
-              props.onChange({
-                providerInstanceId: next.instanceId,
-                model: next.model,
-                options: next.options ?? [],
-              });
-            }
-          }}
-        />,
-        effort && effortValues && currentSelection ? (
-          <TaskMenuRow
-            key={JSON.stringify([
-              props.environmentId,
-              props.draft.projectId,
-              selectedOption?.key,
-              effort.id,
-              effortValues,
-            ])}
-            title={gt({ context: "model reasoning effort" })`Effort`}
-            icon={{ name: "brain", tile: MatterColors.orange }}
-            choices={[{ value: "", label: gt`Default` }, ...effortValues]}
-            selected={String(
-              currentSelection.options?.find((item) => item.id === effort.id)?.value ?? "",
-            )}
-            disabled={props.modelDisabled === true}
-            onSelect={(key) => {
-              const choice = effort.choices.find((item) => String(item.id) === key);
-              if (choice || key === "") {
-                const next = withNewBotEffort(currentSelection, effort.id, choice?.id ?? null);
-                props.onChange({
-                  providerInstanceId: next.instanceId,
-                  model: next.model,
-                  options: next.options ?? [],
-                });
+      {props.part === "project"
+        ? null
+        : (props.newBotModelRows ?? [
+            <TaskMenuRow
+              key="model"
+              title={gt`Model`}
+              icon={{ name: "cpu", tile: MatterColors.indigo }}
+              choices={
+                selectedModel === ""
+                  ? [
+                      { value: "", label: gt({ context: "no model chosen yet" })`Choose…` },
+                      ...modelChoices,
+                    ]
+                  : modelChoices
               }
-            }}
-          />
-        ) : null,
-      ]}
-      {props.projectLocked ? (
+              selected={selectedModel}
+              disabled={props.modelDisabled === true}
+              onSelect={(key) => {
+                const option = models.find((candidate) => candidate.key === key);
+                if (option) {
+                  const next = switchBotModelSelection(
+                    currentSelection,
+                    option.selection.instanceId,
+                    option.selection.model,
+                    option.capabilities?.optionDescriptors,
+                  );
+                  props.onChange({
+                    providerInstanceId: next.instanceId,
+                    model: next.model,
+                    options: next.options ?? [],
+                  });
+                }
+              }}
+            />,
+            effort && effortValues && currentSelection ? (
+              <TaskMenuRow
+                key={JSON.stringify([
+                  props.environmentId,
+                  props.draft.projectId,
+                  selectedOption?.key,
+                  effort.id,
+                  effortValues,
+                ])}
+                title={gt({ context: "model reasoning effort" })`Effort`}
+                icon={{ name: "brain", tile: MatterColors.orange }}
+                choices={[{ value: "", label: gt`Default` }, ...effortValues]}
+                selected={String(
+                  currentSelection.options?.find((item) => item.id === effort.id)?.value ?? "",
+                )}
+                disabled={props.modelDisabled === true}
+                onSelect={(key) => {
+                  const choice = effort.choices.find((item) => String(item.id) === key);
+                  if (choice || key === "") {
+                    const next = withNewBotEffort(currentSelection, effort.id, choice?.id ?? null);
+                    props.onChange({
+                      providerInstanceId: next.instanceId,
+                      model: next.model,
+                      options: next.options ?? [],
+                    });
+                  }
+                }}
+              />
+            ) : null,
+          ])}
+      {props.part === "model" ? null : props.projectLocked ? (
         <MRow
           title={gt`Project`}
           icon={{ name: "folder.fill", tile: MatterColors.blue }}
@@ -526,7 +557,7 @@ export function BotPlacementSection(props: {
           }}
         />
       )}
-      {props.lead ? (
+      {props.lead && props.part !== "project" ? (
         <MSwitchRow
           title={gt({ context: "bot permission" })`Delegate work`}
           subtitle={gt`Start subagents and delegated tasks on other accounts.`}

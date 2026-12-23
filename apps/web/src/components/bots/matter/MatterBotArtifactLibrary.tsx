@@ -7,9 +7,8 @@ import { useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AppWindowIcon,
-  BackpackIcon,
-  BookOpenCheckIcon,
   BriefcaseBusinessIcon,
+  BugIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   CodeXmlIcon,
@@ -66,11 +65,11 @@ const icons = {
   ui: LayoutDashboardIcon,
 };
 const starterIcons = {
-  assignments: ClipboardListIcon,
-  rubric: FileCheck2Icon,
   brief: BriefcaseBusinessIcon,
-  cards: BookOpenCheckIcon,
-  packing: BackpackIcon,
+  bugs: BugIcon,
+  review: FileCheck2Icon,
+  release: ClipboardListIcon,
+  lookup: SearchIcon,
 };
 const kinds = ["doc", "ui", "html", "react"] as const;
 

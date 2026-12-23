@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   botGoogleServiceAccounts,
   botIntegrationStatus,
+  botPresetSetup,
   buildIntegrationGalleryOverview,
   filterIntegrationPresets,
   INTEGRATION_GALLERY_CATEGORIES,
@@ -18,7 +19,10 @@ import {
   type MatterBotGoogleGrant,
   type MatterBotMcpPreset,
   type MatterBotWithActivity,
+  matterBotMcpPreset,
+  parseBotPresetServer,
 } from "@t3tools/contracts";
+import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { parseGoogleCallbackInput } from "@t3tools/shared/matterBotConnections";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useGT, useMessages } from "gt-react";
@@ -53,28 +57,40 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { BotAppBrandIcon } from "./BotAppBrandIcon";
 import { CustomServerSetup } from "./MatterBotConnectionSetup";
 import { usePresetConnect } from "./MatterBotPresetApps";
+import type { ConnectionIntent } from "./matterBotConnectionNavigation";
 import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
 import { matterBotErrorMessage, useMatterBotsQuery } from "./matterBotsApi";
 
 type IntegrationsSubview =
   | { readonly kind: "gallery" }
-  | { readonly kind: "custom" }
+  | { readonly kind: "custom"; readonly tab: "mcp" | "api" }
   | { readonly kind: "google"; readonly service: "gmail" | "calendar" };
 
 export interface MatterBotIntegrationsDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** Where to start: the app list, or one way to connect. Read when the dialog opens. */
+  readonly intent?: ConnectionIntent | null | undefined;
   readonly config: MatterApiConfig;
   readonly bot: MatterBotWithActivity;
   readonly host: Pick<EnvironmentPresentation, "environmentId" | "label">;
   readonly topic?: string | undefined;
   readonly canEdit?: boolean | undefined;
   readonly canManageProviders?: boolean | undefined;
-  readonly onChanged?: () => void;
+  /** Something changed; names a server or API just added. */
+  readonly onChanged?: ((added?: string) => void) | undefined;
   readonly onOpenSettings?: () => void;
 }
 
-const OVERVIEW = buildIntegrationGalleryOverview(6);
+/** Until the host answers. Its buttons are off meanwhile. */
+const LOADING_HOST = { connections: [], googleConfigured: true };
+
+const viewFor = (intent: ConnectionIntent | null | undefined): IntegrationsSubview =>
+  intent?.kind === "google"
+    ? { kind: "google", service: intent.googleService ?? "gmail" }
+    : intent?.kind === "mcp" || intent?.kind === "api"
+      ? { kind: "custom", tab: intent.kind }
+      : { kind: "gallery" };
 
 export function MatterBotIntegrationsDialog(props: MatterBotIntegrationsDialogProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -94,6 +110,7 @@ export function MatterBotIntegrationsDialog(props: MatterBotIntegrationsDialogPr
 
 function IntegrationsModalBody({
   onOpenChange,
+  intent,
   config,
   bot,
   host,
@@ -122,13 +139,13 @@ function IntegrationsModalBody({
   );
 
   const [reloads, setReloads] = useState(0);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => parseBotPresetServer(intent?.server ?? "")?.name ?? "");
   const [category, setCategory] = useState<IntegrationGalleryCategory>("all");
-  const [view, setView] = useState<IntegrationsSubview>({ kind: "gallery" });
+  const [view, setView] = useState<IntegrationsSubview>(() => viewFor(intent));
   const [notice, setNotice] = useState<string | null>(null);
   const [customBusy, setCustomBusy] = useState(false);
 
-  // Inline 1-click Google OAuth state for Gmail and Google Calendar.
+  // Google sign-in for Gmail and Google Calendar.
   const [googlePendingService, setGooglePendingService] = useState<"gmail" | "calendar" | null>(
     null,
   );
@@ -151,13 +168,14 @@ function IntegrationsModalBody({
   const state = loaded.data;
   const connections = state?.connections ?? [];
   const servers = state?.servers ?? [];
+  const presetHost = state ?? LOADING_HOST;
   const provider = botMcpProviderInfo(driver, messages, state);
   const writable = canEdit && bot.enabled && !loaded.loading && !loaded.error && state !== null;
   const presetsEnabled = manage && state?.presetInstall === true;
 
-  const refreshState = () => {
+  const refreshState = (added?: string) => {
     setReloads((count) => count + 1);
-    onChanged?.();
+    onChanged?.(added);
   };
 
   const presetConnect = usePresetConnect(config, bot.id, () => {
@@ -232,13 +250,6 @@ function IntegrationsModalBody({
     access: MatterBotGoogleGrant["access"] = googleAccess,
   ) => {
     if (!writable || googlePendingService !== null) return;
-    if (state?.googleConfigured === false) {
-      const appName = service === "gmail" ? "Gmail" : "Google Calendar";
-      setNotice(
-        gt`Add Google OAuth credentials on ${{ host: host.label }} to enable one-click ${{ app: appName }} sign-in.`,
-      );
-      return;
-    }
     setNotice(null);
     setGoogleError(null);
     setGooglePendingService(service);
@@ -305,7 +316,7 @@ function IntegrationsModalBody({
     setCustomBusy(true);
     try {
       await matterBotConnectionsApi.add(config, bot.id, server);
-      refreshState();
+      refreshState(server);
       setView({ kind: "gallery" });
     } catch (error) {
       toastManager.add({
@@ -322,8 +333,8 @@ function IntegrationsModalBody({
     setCustomBusy(true);
     let ok = false;
     try {
-      await matterBotConnectionsApi.installApi(config, bot.id, input);
-      refreshState();
+      const { connection } = await matterBotConnectionsApi.installApi(config, bot.id, input);
+      refreshState(connection.server);
       setView({ kind: "gallery" });
       ok = true;
     } catch (error) {
@@ -343,15 +354,21 @@ function IntegrationsModalBody({
     setNotice(null);
     presetConnect.clearError();
     const googleService = integrationPresetGoogleService(preset.id);
-    if (googleService) {
+    const setup = botPresetSetup(preset, presetHost);
+    if (googleService && setup === "google_key") {
+      setGoogleError(null);
+      setView({ kind: "google", service: googleService });
+      return;
+    }
+    if (googleService && state?.googleConfigured) {
       void startGoogleOAuth(googleService, "read");
       return;
     }
     if (!presetsEnabled) {
       setNotice(
         !manage
-          ? gt`You need permission to manage providers on ${{ host: host.label }} to install 1-click apps.`
-          : gt`1-click app installs aren’t enabled on ${{ host: host.label }}. Click + to attach an existing MCP server.`,
+          ? gt`You need permission to manage providers on ${{ host: host.label }} to add apps.`
+          : gt`Matter on ${{ host: host.label }} is too old to add apps here. Click + to attach an MCP server instead.`,
       );
       return;
     }
@@ -401,12 +418,20 @@ function IntegrationsModalBody({
         ? view.service === "gmail"
           ? "Gmail"
           : "Google Calendar"
-        : gt`Integrations`;
+        : gt`Connections`;
 
   const trimmedQuery = query.trim();
   const filtered =
-    trimmedQuery !== "" || category !== "all" ? filterIntegrationPresets(query, category) : null;
+    trimmedQuery !== "" || category !== "all"
+      ? filterIntegrationPresets(query, category, presetHost)
+      : null;
+  const overview = buildIntegrationGalleryOverview(presetHost);
   const connectedCount = connections.filter((connection) => connection.listError === null).length;
+
+  const googlePreset =
+    view.kind === "google"
+      ? matterBotMcpPreset(view.service === "gmail" ? "gmail" : "google-calendar")
+      : undefined;
 
   const renderPresetRow = (preset: MatterBotMcpPreset) => {
     const status = botIntegrationStatus(preset, connections);
@@ -414,13 +439,16 @@ function IntegrationsModalBody({
     const isPending =
       presetConnect.pending === preset.id ||
       (googleService !== null && googlePendingService === googleService);
+    const needsKey = botPresetSetup(preset, presetHost) === "google_key";
     const activeAccounts = status.accounts.filter((account) => account.listError === null);
     const subtitle =
       activeAccounts.length === 1
         ? activeAccounts[0]!.email
         : activeAccounts.length > 1
           ? gt`${{ email: activeAccounts[0]!.email }} + ${{ count: activeAccounts.length - 1 }} more`
-          : preset.description;
+          : needsKey
+            ? gt`Uses your own Google key`
+            : preset.description;
 
     return (
       <div
@@ -453,8 +481,14 @@ function IntegrationsModalBody({
               type="button"
               size="xs"
               variant="outline"
-              disabled={!writable || isPending || !!presetConnect.pending || !!googlePendingService}
-              aria-label={gt`Add ${{ name: preset.name }}`}
+              disabled={
+                needsKey
+                  ? state === null
+                  : !writable || isPending || !!presetConnect.pending || !!googlePendingService
+              }
+              aria-label={
+                needsKey ? gt`Set up ${{ name: preset.name }}` : gt`Add ${{ name: preset.name }}`
+              }
               onClick={() => handleAddPreset(preset)}
             >
               {isPending ? (
@@ -462,6 +496,8 @@ function IntegrationsModalBody({
                   <LoaderCircleIcon className="size-3 animate-spin" aria-hidden="true" />
                   {gt`Adding…`}
                 </>
+              ) : needsKey ? (
+                gt({ context: "button that opens an app's setup steps" })`Set up`
               ) : (
                 gt({ context: "button to add an integration app" })`Add`
               )}
@@ -520,7 +556,7 @@ function IntegrationsModalBody({
               size="xs"
               variant="ghost"
               onClick={goBack}
-              aria-label={gt`Back to integrations`}
+              aria-label={gt`Back to connections`}
             >
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
               {gt`Back`}
@@ -558,7 +594,7 @@ function IntegrationsModalBody({
                     disabled={!writable}
                     onClick={() => {
                       setNotice(null);
-                      setView({ kind: "custom" });
+                      setView({ kind: "custom", tab: "mcp" });
                     }}
                   />
                 }
@@ -601,7 +637,7 @@ function IntegrationsModalBody({
           </InputGroup>
           <div
             role="group"
-            aria-label={gt`Integration categories`}
+            aria-label={gt`App categories`}
             className="flex flex-wrap items-center gap-1.5"
           >
             {INTEGRATION_GALLERY_CATEGORIES.map((cat) => {
@@ -648,6 +684,7 @@ function IntegrationsModalBody({
             </div>
           ) : view.kind === "custom" ? (
             <CustomServerSetup
+              initialTab={view.tab}
               disabled={!writable}
               writing={customBusy}
               paused={!bot.enabled}
@@ -671,7 +708,9 @@ function IntegrationsModalBody({
             <GoogleAccountPanel
               service={view.service}
               hostLabel={host.label}
-              configured={state?.googleConfigured !== false}
+              setup={
+                googlePreset !== undefined && botPresetSetup(googlePreset, presetHost) !== "ready"
+              }
               accounts={botGoogleServiceAccounts(view.service, connections)}
               access={googleAccess}
               onAccessChange={setGoogleAccess}
@@ -686,8 +725,14 @@ function IntegrationsModalBody({
               }}
               error={googleError}
               writable={writable}
-              onStart={() => void startGoogleOAuth(view.service, googleAccess)}
-              onCheckAgain={refreshState}
+              onStart={() => {
+                // A client saved on an MCP server signs in through that server's own flow.
+                if (googlePreset && !state?.googleConfigured) {
+                  setView({ kind: "gallery" });
+                  void presetConnect.connect(googlePreset);
+                } else void startGoogleOAuth(view.service, googleAccess);
+              }}
+              onCheckAgain={() => refreshState()}
               onFinish={() => void finishGoogleOAuth()}
               onDisconnect={(server) => void removeGoogleAccount(server)}
               onOpenSettings={
@@ -707,7 +752,7 @@ function IntegrationsModalBody({
                   className="flex items-start gap-2 rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground"
                 >
                   <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{gt`You can browse integrations on ${{ host: host.label }} but need settings permission to connect apps.`}</span>
+                  <span>{gt`You can browse apps on ${{ host: host.label }} but need settings permission to connect them.`}</span>
                 </div>
               ) : !bot.enabled ? (
                 <div
@@ -715,7 +760,7 @@ function IntegrationsModalBody({
                   className="flex items-start gap-2 rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground"
                 >
                   <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{gt`Resume ${{ name: bot.name }} to connect new integrations.`}</span>
+                  <span>{gt`Resume ${{ name: bot.name }} to add connections.`}</span>
                 </div>
               ) : null}
 
@@ -791,7 +836,7 @@ function IntegrationsModalBody({
                         size="xs"
                         variant="outline"
                         disabled={!writable}
-                        onClick={() => setView({ kind: "custom" })}
+                        onClick={() => setView({ kind: "custom", tab: "mcp" })}
                       >
                         <PlusIcon className="size-3.5" aria-hidden="true" />
                         {gt`Add custom server`}
@@ -804,18 +849,18 @@ function IntegrationsModalBody({
                   <section>
                     {renderSectionHeader(gt`Core apps`)}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {OVERVIEW.core.map(renderPresetRow)}
+                      {overview.core.map(renderPresetRow)}
                     </div>
                   </section>
 
                   <section>
                     {renderSectionHeader(gt`Recommended`)}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {OVERVIEW.recommended.map(renderPresetRow)}
+                      {overview.recommended.map(renderPresetRow)}
                     </div>
                   </section>
 
-                  {OVERVIEW.sections.map((section) => (
+                  {overview.sections.map((section) => (
                     <section key={section.category}>
                       {renderSectionHeader(categoryLabels[section.category], section.category)}
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -836,7 +881,7 @@ function IntegrationsModalBody({
 function GoogleAccountPanel({
   service,
   hostLabel,
-  configured,
+  setup,
   accounts,
   access,
   onAccessChange,
@@ -856,7 +901,8 @@ function GoogleAccountPanel({
 }: {
   readonly service: "gmail" | "calendar";
   readonly hostLabel: string;
-  readonly configured: boolean;
+  /** This computer has no Google key yet. */
+  readonly setup: boolean;
   readonly accounts: ReturnType<typeof botGoogleServiceAccounts>;
   readonly access: "read" | "write";
   readonly onAccessChange: (access: "read" | "write") => void;
@@ -884,11 +930,7 @@ function GoogleAccountPanel({
           <BotAppBrandIcon id={appId} name={appName} />
           <div>
             <p className="text-sm font-medium text-foreground">{appName}</p>
-            <p className="text-xs text-muted-foreground">
-              {service === "gmail"
-                ? gt`Connect Gmail with Google OAuth.`
-                : gt`Connect Google Calendar with Google OAuth.`}
-            </p>
+            <p className="text-xs text-muted-foreground">{gt`Uses your own Google key`}</p>
           </div>
         </div>
         {onOpenSettings ? (
@@ -936,13 +978,29 @@ function GoogleAccountPanel({
         </div>
       ) : null}
 
-      {!configured ? (
-        <p
-          role="status"
-          className="rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground"
-        >
-          {gt`Add Google OAuth credentials on ${{ host: hostLabel }} to enable one-click sign-in.`}
-        </p>
+      {setup ? (
+        <div className="space-y-3 rounded-xl border border-border/60 bg-card/50 p-4 text-sm">
+          <p>{gt`Matter has no Google key of its own, so ${{ app: appName }} needs yours. You make one for free in Google Cloud and save it on ${{ host: hostLabel }}. You do this once, and it works for both Gmail and Google Calendar.`}</p>
+          {service === "calendar" ? (
+            <p className="text-xs text-muted-foreground">
+              {gt`No key is needed if the bot only has to see your events: use Add subscription under Calendar in the bot’s settings.`}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              render={
+                <a href={MATTER_GOOGLE_GUIDE_URL} target="_blank" rel="noopener noreferrer" />
+              }
+            >
+              <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+              {gt`Step-by-step guide`}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onCheckAgain}>
+              {gt`Check again`}
+            </Button>
+          </div>
+        </div>
       ) : (
         <div className="space-y-3 rounded-xl border border-border/60 bg-card/50 p-4">
           <div className="space-y-1.5">

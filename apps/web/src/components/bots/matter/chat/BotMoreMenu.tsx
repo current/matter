@@ -146,7 +146,7 @@ export function BotOptionsMenuPopup({
   const integrationsItem = onOpenIntegrations ? (
     <MenuItem key="integrations" onClick={onOpenIntegrations}>
       <BlocksIcon />
-      {gt({ context: "bot options menu item, opens app integrations modal" })`Integrations`}
+      {gt({ context: "bot options menu item, opens the bot's connected apps" })`Connections`}
     </MenuItem>
   ) : null;
   const hasSettings = sections.includes("settings");
