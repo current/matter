@@ -82,6 +82,6 @@ export function installMatterDesignApi(api: MatterDesignApi | null): void {
 }
 
 export function ensureMatterDesignApi(): MatterDesignApi {
-  if (!installed) throw new Error("Matter Design is not connected to an environment.");
+  if (!installed) throw new Error("Matter Design is not connected to a machine.");
   return installed;
 }
