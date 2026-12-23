@@ -142,7 +142,7 @@ export function MatterOnboarding({
     >
       {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
       {isElectron ? <WorkspacePageHeader electron /> : null}
-      <div ref={scene.attach} className="mob" data-step={step}>
+      <div ref={(root) => scene.attach(root)} className="mob" data-step={step}>
         <div className="mob-column">
           <div className="mob-top">
             <nav aria-label={gt`Setup steps`}>

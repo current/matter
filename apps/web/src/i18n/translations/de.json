@@ -246,14 +246,6 @@
   "01c39250fb1cebcd": "Viewport drehen",
   "01c45be4011644d5": "Cloud-Sitzungen klonen von GitHub. Lokale Commits werden deshalb zuerst gepusht.",
   "01c4c228140e4c4d": [["name"], " verschieben"],
-  "01c6bbc1f4d6794d": [
-    "T3 Code kann deinen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Sitzungsverlauf lesen, um die Ordner zu finden, in denen du gearbeitet hast, und ihre Git-Remotes."
-  ],
   "01ceed9e0e8c6bad": ["Aktualisieren fehlgeschlagen: ", ["error"]],
   "01d648b9b0fedad7": "Weitergearbeitet",
   "01e73558dca53712": "Zugriff",
@@ -3170,7 +3162,6 @@
       "v": "v"
     }
   ],
-  "1c90379ba4454864": "Auch meine Nutzungsstatistiken dieser Agents anzeigen, wofür ihre Anmeldung gelesen werden kann, um Limits abzufragen",
   "1c91c20dd24869e1": [["agent"], " konnte nicht aktiviert werden"],
   "1c995f89461b6918": "Frühere Änderungen genehmigt",
   "1c9a838ce41bc946": "Nach hinten bewegen",
@@ -3612,6 +3603,46 @@
   "20e82b9d9020aa30": "Autoren konnten auf dem Host nicht durchsucht werden",
   "20eb7cd4fc192a02": [["count"], " übersprungen · ", ["existing"], " bereits in „Dokumente“"],
   "20ef7845b99603bb": "Wird importiert…",
+  "629fa23a48877054": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Import ", ["count"], " project and open"],
+        "other": ["Import ", ["count"], " projects and open"]
+      }
+    ]
+  ],
+  "9b6618ec01502524": "Import threads and open",
+  "4667294999012bcc": "Open Matter",
+  "b8a943b0468f12ef": "Setup steps",
+  "ce57aeb632059290": "Skip setup",
+  "eb4eb662d48f0940": "Matter runs the coding agents you already use, side by side.",
+  "a11f36cef6f5056f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["agents"], " is ready."],
+        "other": [["agents"], " are ready."]
+      }
+    ]
+  ],
+  "65358721ec7f4080": "Set up one to start.",
+  "cef6bd4ed2aa7cc9": "Open a project",
+  "45c4ba119ecc5f89": "A project is a folder your agents work in. Matter keeps its chats together, and any that need you move to the top of the sidebar.",
+  "96c499d27cd18381": "Choose a look",
+  "8a62fcfd4ee31aa1": "You can change any of this later in Settings.",
+  "929c525acec49ffc": "Off until you want them",
+  "2377238277e608c9": "Matter works without any of these. You can switch them later in Settings, too.",
+  "0a07c20c85b2b173": "Welcome to Matter",
+  "e60d9d908ae1d810": "Matter collects no usage data.",
+  "7ba5903a30d36cc4": "Back",
+  "213af6e148b238ba": "Continue without an agent",
+  "a37f07879fe6c3a3": "This computer didn't answer. Try again.",
+  "78b03aca165af5ad": "Settings → Add-ons",
+  "343fba1ca0fa3eb5": "Runs long jobs on Anthropic's servers, so your computer stays free.",
+  "4def85c3c9b22100": "Clones your GitHub repository there and uses the same Claude limits. Agents can start jobs themselves, and Matter approves routine edits and commands for you. Needs a claude.ai sign-in.",
   "20f194e003885e95": [
     "Aktiviere sie für diesen Server in den",
     " ",
@@ -7261,6 +7292,50 @@
   "3e597ec938e7551b": "Du:",
   "3e5dfaef8d5cc08a": "Für dieses Projekt überschrieben",
   "3e68dc9ebf575f54": "Pull Requests",
+  "b6363a52eb8619d8": "Bots",
+  "1b7c524fccf06537": "Needs you",
+  "2543655df54b5176": "Active",
+  "db046871e24073f1": "Today",
+  "8e9afb97f3571756": "Fix the checkout total",
+  "cf048b1ab05583ef": "The checkout total is a cent off for some carts. Find out why and fix it.",
+  "6053c54f6f7901b0": "Worked for 1m 12s",
+  "646c310335e15fb0": "Each line item was rounded before the total was added up. I moved the rounding to the end, so the total now matches the receipt.",
+  "12fdaba293d11e8a": "Do refunds have the same problem?",
+  "966d15acea57e2b3": "Worked for 38s",
+  "f025ee16b10baf40": "Yes, in one place. I fixed it the same way and added a test for each case. Both pass.",
+  "dde3a6f36853adfa": "Ask for changes",
+  "289afc6b30bd4064": "Open a pull request with this fix",
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "other": [["count"], " chats"]
+      }
+    ]
+  ],
+  "94643ddbdca06a7b": ["Coming from ", ["app"], "?"],
+  "fde1ad4e0aa4cb61": [["projects"], " and ", ["chats"], " will be copied when you finish."],
+  "0fce603cba317934": ["Starting fresh. ", ["app"], " stays as it is."],
+  "43cc7d3ddd65d7c9": [
+    "Bring over ",
+    ["projects"],
+    " and ",
+    ["chats"],
+    ". ",
+    ["app"],
+    " keeps its copy."
+  ],
+  "620d226cb8912472": "Could not open that folder.",
+  "3b89afbe41e33667": "Folder path",
+  "a6bf50a2a55d9340": [["title"], " is open in Matter."],
+  "f510356291976f4f": "Undo",
+  "5fc35138b0ff1aea": "Start fresh",
+  "b48899f2e6128134": "Copy them",
+  "68c36389358f63ef": "Open a folder",
+  "7778bedb5ec3f265": "Any folder with code.",
+  "eae58180a746ce5a": "Choose…",
   "3e6d000212bc4804": "OpenCode 1.x benötigt einen von Matter gestarteten Server, um auf die MCP-Server des Hosts zuzugreifen. OpenCode 2.x unterstützt auch externe Server.",
   "3e6dabf84db3ba18": "Antworten senden",
   "3e6ed9a7011d2484": "Bildvorschauen sind auf 32 Megapixel und 16.384 Pixel pro Seite begrenzt.",
@@ -9646,6 +9721,7 @@
     ["organization"],
     " verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie."
   ],
+  "00bfe21f02a7b2b8": "Go through agents, projects, look and extras again.",
   "5152f6f8141e6866": "Wenn das Kontingent aufgebraucht ist, geht es mit demselben Modell auf einem anderen Konto weiter und danach mit einem anderen Anbieter. Neue Threads versuchen zuerst das Ausweichmodell.",
   "5154ad8f04662671": "Codex-Programmpfad",
   "515cd49a93147b17": "Dieses Gerät konnte die Kopplungsanfrage nicht signieren.",
@@ -9947,6 +10023,14 @@
   "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
   "53d4679e7141efc2": "Telefon",
   "53d6f3510e1d2505": "Bring deine Projekte mit",
+  "c62ccc4252471b2a": [
+    "T3 Code reads your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " history to find them."
+  ],
   "53d86c6c1d6bd54c": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
   "53df0600313b6fc3": [
     [
@@ -11996,6 +12080,17 @@
   "6605c9673bb3fa8c": "Chat zu diesem Design konnte nicht geöffnet werden. Versuchen Sie es erneut, sobald der Rechner verbunden ist.",
   "660cc8dae49b790d": "Eingereihte Nachricht konnte nicht gesendet werden",
   "660d62a2c17be79f": "Design",
+  "9288f4b88a4ba112": "Typeface",
+  "717f37f4bb8f7c8b": "Preview of Matter with example chats. It follows your choices.",
+  "0c5bda4a97db2744": "Add search to orders",
+  "2a39ecce29ee9aa5": "Speed up the test run",
+  "cf16a354d9af1ba1": "Fix the checkout total",
+  "d68fb8efbd5f48e8": "2m",
+  "3c0d5c83411a9126": "Rewrite the setup guide",
+  "3458b00d670d8da4": "3h",
+  "ed684331e44a4536": "1 needs you",
+  "aed763efb0a6d555": "New thread",
+  "fb976abe5b22bbe6": "Tasks",
   "6612374e15d03885": "Die Diskussionen konnten nicht geladen werden.",
   "6614c00a9291c96a": "Die Bereinigung wurde noch nicht ausgeführt.",
   "6615d916951ee25d": [["channel"], " konnte nicht gespeichert werden"],
@@ -16019,6 +16114,14 @@
   "421d185f82397022": "Zum Wechseln anmelden",
   "869abeccaab20e89": "Genehmigung zum Lesen der Datei",
   "86a2917f997a6e61": "Erlauben",
+  "43a4c5d45af5f89a": [
+    "Not saved. ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3b1a899e8adf4bb9": "Match system",
   "86a29449cab3b0bc": "Routinen laufen möglicherweise weiter. Stelle die Verbindung wieder her, um ihren Status zu prüfen.",
   "86a54b5fcb1e78e9": [["count"], " Mitglieder"],
   "86a99c2fdac34df7": "Verwalten",
@@ -22903,6 +23006,9 @@
   "bfe31dadc9126bc6": "Die Zwischenablage-API ist beim Kopieren der Codex-Feedback-Thread-ID nicht verfügbar.",
   "bfe64d19a9ab2aa8": "Merge-Bereitschaft",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "1c90711ec5320e61": "Settings → Labs",
+  "c5aad28a66d0bcee": "Summarizes long chats early, so they don't have to pause.",
+  "59af40aabe4a8ffb": "Still in testing. A summary that goes unused still counts against your plan.",
   "bfea440b9c1f4c9d": "Änderungen speichern",
   "bfec903268f98568": "fehlgeschlagen",
   "bff148052d4f9ff3": ["Auf ", ["label"], " über ", ["via"]],
@@ -26072,6 +26178,22 @@
   "d918345494b678ff": "Heute fällig",
   "d91eeb9258f3cbce": "Konten prüfen",
   "d92184121a0077d9": "Zu einem Konto mit verfügbarem Kontingent wechseln",
+  "72e114752eba5b6d": "Settings → Threads",
+  "9258e3f489adb52b": "When one account hits its limit, another takes over.",
+  "cd259dfa5a66d8f0": "Uses that account's plan. The agent and model may change.",
+  "a02a92c1ef18d378": "Suggested replies",
+  "1d8835feaa620f9f": "Suggests what to say when an agent finishes.",
+  "84338b6df5ab65d8": "Uses a little of your plan after each answer.",
+  "6201e85e3fa1c7a2": "Matter Bots",
+  "cd8412016dac9d0b": "Assistants with their own name, memory and chat.",
+  "66dfeec9539bfad9": "Messages and routines use your plan.",
+  "7022330b8ef8e46f": "Settings → Notifications",
+  "05985e6571bcc56e": "See your agents at the top of your screen, and answer them without leaving the app you're in.",
+  "3b785443988a8bc8": "Listens for the Control key in every app.",
+  "3f224ca0e05d9d5f": "Lets you hold Control in the Island and speak instead of typing.",
+  "143a74a896ad3fac": "You'll find more in Settings, under Add-ons and Labs.",
+  "3546e6cb33bc30e6": "Set up an agent to see the rest. They are also in Settings.",
+  "de80c9b17fd75d77": "Off for now. You can allow it in System Settings.",
   "d92270ccb20ba9fd": "Unterhaltungen des Agenten als T3-Threads fortsetzen.",
   "d931ea4a823c5243": "Rechner überlastet",
   "d932b7ebd3eaf0d5": "Verbindung mit T3 Connect",
@@ -27022,6 +27144,9 @@
   "688280f8a1e75025": "Ausschalten",
   "770cb5ce6c33c80f": "Deine Agenten in der Notch sehen",
   "6d8cb0dab938df04": "Drücke zweimal Control, um sie über jeder App zu öffnen.",
+  "8b3f3c14f3cfa17a": "What does this project do, and how do I run it?",
+  "418b319790539d66": "Look",
+  "a299fb19caea288d": "Extras",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Die gespeicherten MCP-Berechtigungen sind unbekannt.",
   "e1d8d85e5aa14824": [
@@ -29078,7 +29203,6 @@
     " dieses Projekts richtet Worktree-Threads mit eigenen Befehlen ein. Sie laufen auf dem Rechner dieser Umgebung mit deinen Berechtigungen und nur so, wie sie hier genehmigt wurden: Ändert sich der Text eines Befehls, muss er erneut genehmigt werden."
   ],
   "f207560eef7a6e83": "Wird importiert…",
-  "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "f21a2cf51b1d4f5b": "Vorheriger Worktree",
   "f21c44a88106b37a": [["email"], " über ", ["connector"], " verbinden"],
   "f21cfc9151db732b": ["Durchschnittliche CPU ", ["average"], " %, Spitze ", ["peak"], " %"],
@@ -29256,6 +29380,7 @@
   "f3867dc4375508d8": "Nebenchats",
   "f3884f4e29e50718": "Mit GitHub anmelden",
   "f38cfff76578bff1": "Meine Projekte finden",
+  "8f145be87687edce": "Also show my usage limits. T3 Code reads each agent's sign-in to check them.",
   "f3910095d0482302": "Zustellung konnte nicht bestätigt werden",
   "f39329561a6d4af2": ["Abo · ", ["connector"]],
   "f3932a9ae4e768b1": [

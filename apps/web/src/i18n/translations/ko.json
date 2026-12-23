@@ -242,14 +242,6 @@
   "01c39250fb1cebcd": "뷰포트 회전",
   "01c45be4011644d5": "클라우드 세션은 GitHub에서 복제하므로 아직 푸시하지 않은 커밋을 먼저 푸시합니다.",
   "01c4c228140e4c4d": [["name"], " 이동"],
-  "01c6bbc1f4d6794d": [
-    "T3 Code는 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 세션 기록을 읽어 작업한 폴더와 해당 git 원격 저장소를 찾을 수 있습니다."
-  ],
   "01ceed9e0e8c6bad": ["새로 고치지 못했습니다: ", ["error"]],
   "01d648b9b0fedad7": "계속함",
   "01e73558dca53712": "액세스 권한",
@@ -3079,7 +3071,6 @@
     },
     "의 스레드"
   ],
-  "1c90379ba4454864": "이 에이전트들의 사용량 통계도 표시 (한도 확인을 위해 로그인 정보를 읽을 수 있음)",
   "1c91c20dd24869e1": [["agent"], "을(를) 켤 수 없습니다"],
   "1c995f89461b6918": "이전 변경 사항 승인됨",
   "1c9a838ce41bc946": "뒤로 보내기",
@@ -3509,6 +3500,46 @@
   "20e82b9d9020aa30": "호스트에서 작성자를 검색할 수 없습니다",
   "20eb7cd4fc192a02": [["count"], "개 건너뜀 · ", ["existing"], "개는 이미 문서 폴더에 있음"],
   "20ef7845b99603bb": "가져오는 중…",
+  "629fa23a48877054": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Import ", ["count"], " project and open"],
+        "other": ["Import ", ["count"], " projects and open"]
+      }
+    ]
+  ],
+  "9b6618ec01502524": "Import threads and open",
+  "4667294999012bcc": "Open Matter",
+  "b8a943b0468f12ef": "Setup steps",
+  "ce57aeb632059290": "Skip setup",
+  "eb4eb662d48f0940": "Matter runs the coding agents you already use, side by side.",
+  "a11f36cef6f5056f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["agents"], " is ready."],
+        "other": [["agents"], " are ready."]
+      }
+    ]
+  ],
+  "65358721ec7f4080": "Set up one to start.",
+  "cef6bd4ed2aa7cc9": "Open a project",
+  "45c4ba119ecc5f89": "A project is a folder your agents work in. Matter keeps its chats together, and any that need you move to the top of the sidebar.",
+  "96c499d27cd18381": "Choose a look",
+  "8a62fcfd4ee31aa1": "You can change any of this later in Settings.",
+  "929c525acec49ffc": "Off until you want them",
+  "2377238277e608c9": "Matter works without any of these. You can switch them later in Settings, too.",
+  "0a07c20c85b2b173": "Welcome to Matter",
+  "e60d9d908ae1d810": "Matter collects no usage data.",
+  "7ba5903a30d36cc4": "Back",
+  "213af6e148b238ba": "Continue without an agent",
+  "a37f07879fe6c3a3": "This computer didn't answer. Try again.",
+  "78b03aca165af5ad": "Settings → Add-ons",
+  "343fba1ca0fa3eb5": "Runs long jobs on Anthropic's servers, so your computer stays free.",
+  "4def85c3c9b22100": "Clones your GitHub repository there and uses the same Claude limits. Agents can start jobs themselves, and Matter approves routine edits and commands for you. Needs a claude.ai sign-in.",
   "20f194e003885e95": [
     "이 서버의",
     " ",
@@ -6965,6 +6996,50 @@
   "3e597ec938e7551b": "나:",
   "3e5dfaef8d5cc08a": "이 프로젝트에서 재정의됨",
   "3e68dc9ebf575f54": "풀 리퀘스트",
+  "b6363a52eb8619d8": "Bots",
+  "1b7c524fccf06537": "Needs you",
+  "2543655df54b5176": "Active",
+  "db046871e24073f1": "Today",
+  "8e9afb97f3571756": "Fix the checkout total",
+  "cf048b1ab05583ef": "The checkout total is a cent off for some carts. Find out why and fix it.",
+  "6053c54f6f7901b0": "Worked for 1m 12s",
+  "646c310335e15fb0": "Each line item was rounded before the total was added up. I moved the rounding to the end, so the total now matches the receipt.",
+  "12fdaba293d11e8a": "Do refunds have the same problem?",
+  "966d15acea57e2b3": "Worked for 38s",
+  "f025ee16b10baf40": "Yes, in one place. I fixed it the same way and added a test for each case. Both pass.",
+  "dde3a6f36853adfa": "Ask for changes",
+  "289afc6b30bd4064": "Open a pull request with this fix",
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "other": [["count"], " chats"]
+      }
+    ]
+  ],
+  "94643ddbdca06a7b": ["Coming from ", ["app"], "?"],
+  "fde1ad4e0aa4cb61": [["projects"], " and ", ["chats"], " will be copied when you finish."],
+  "0fce603cba317934": ["Starting fresh. ", ["app"], " stays as it is."],
+  "43cc7d3ddd65d7c9": [
+    "Bring over ",
+    ["projects"],
+    " and ",
+    ["chats"],
+    ". ",
+    ["app"],
+    " keeps its copy."
+  ],
+  "620d226cb8912472": "Could not open that folder.",
+  "3b89afbe41e33667": "Folder path",
+  "a6bf50a2a55d9340": [["title"], " is open in Matter."],
+  "f510356291976f4f": "Undo",
+  "5fc35138b0ff1aea": "Start fresh",
+  "b48899f2e6128134": "Copy them",
+  "68c36389358f63ef": "Open a folder",
+  "7778bedb5ec3f265": "Any folder with code.",
+  "eae58180a746ce5a": "Choose…",
   "3e6d000212bc4804": "OpenCode 1.x에서 호스트의 MCP 서버를 받으려면 Matter가 시작한 서버가 필요합니다. OpenCode 2.x는 외부 서버도 지원합니다.",
   "3e6dabf84db3ba18": "답변 제출",
   "3e6ed9a7011d2484": "이미지 미리 보기는 32메가픽셀, 한 변 16,384픽셀로 제한됩니다.",
@@ -9226,6 +9301,7 @@
     ["organization"],
     "에서 관리합니다. 일부 설정과 기능은 해당 정책을 따릅니다."
   ],
+  "00bfe21f02a7b2b8": "Go through agents, projects, look and extras again.",
   "5152f6f8141e6866": "사용 한도에 도달하면 먼저 같은 모델의 다른 계정에서, 그다음에는 다른 제공자에서 계속합니다. 새 스레드는 대체 모델부터 시도합니다.",
   "5154ad8f04662671": "Codex 바이너리 경로",
   "515cd49a93147b17": "이 기기에서 페어링 요청에 서명하지 못했습니다.",
@@ -9524,6 +9600,14 @@
   "53d25c6a8148e181": "t3를 제거할 수 없습니다",
   "53d4679e7141efc2": "전화",
   "53d6f3510e1d2505": "프로젝트 가져오기",
+  "c62ccc4252471b2a": [
+    "T3 Code reads your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " history to find them."
+  ],
   "53d86c6c1d6bd54c": "컴퓨터에 이 코드가 표시될 때만 추가하세요.",
   "53df0600313b6fc3": [
     [
@@ -11466,6 +11550,17 @@
   "6605c9673bb3fa8c": "이 디자인의 채팅을 열 수 없습니다. 컴퓨터가 연결되면 다시 시도하세요.",
   "660cc8dae49b790d": "대기 중인 메시지를 보낼 수 없습니다",
   "660d62a2c17be79f": "테마",
+  "9288f4b88a4ba112": "Typeface",
+  "717f37f4bb8f7c8b": "Preview of Matter with example chats. It follows your choices.",
+  "0c5bda4a97db2744": "Add search to orders",
+  "2a39ecce29ee9aa5": "Speed up the test run",
+  "cf16a354d9af1ba1": "Fix the checkout total",
+  "d68fb8efbd5f48e8": "2m",
+  "3c0d5c83411a9126": "Rewrite the setup guide",
+  "3458b00d670d8da4": "3h",
+  "ed684331e44a4536": "1 needs you",
+  "aed763efb0a6d555": "New thread",
+  "fb976abe5b22bbe6": "Tasks",
   "6612374e15d03885": "토론을 불러오지 못했습니다.",
   "6614c00a9291c96a": "정리가 아직 실행되지 않았습니다.",
   "6615d916951ee25d": [["channel"], "을(를) 저장할 수 없습니다"],
@@ -15319,6 +15414,14 @@
   "421d185f82397022": "로그인하여 전환",
   "869abeccaab20e89": "파일 읽기 승인",
   "86a2917f997a6e61": "허용",
+  "43a4c5d45af5f89a": [
+    "Not saved. ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3b1a899e8adf4bb9": "Match system",
   "86a29449cab3b0bc": "루틴이 계속 실행 중일 수 있습니다. 다시 연결하여 상태를 확인하세요.",
   "86a54b5fcb1e78e9": ["멤버 ", ["count"], " 명"],
   "86a99c2fdac34df7": "관리",
@@ -21822,6 +21925,9 @@
   "bfe31dadc9126bc6": "Codex 피드백 스레드 ID를 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "bfe64d19a9ab2aa8": "병합 준비 상태",
   "bfe8496c33b2169d": "백그라운드 압축",
+  "1c90711ec5320e61": "Settings → Labs",
+  "c5aad28a66d0bcee": "Summarizes long chats early, so they don't have to pause.",
+  "59af40aabe4a8ffb": "Still in testing. A summary that goes unused still counts against your plan.",
   "bfea440b9c1f4c9d": "변경 사항 저장",
   "bfec903268f98568": "실패",
   "bff148052d4f9ff3": [["label"], " (", ["via"], " 경유)"],
@@ -24807,6 +24913,22 @@
   "d918345494b678ff": "오늘 마감",
   "d91eeb9258f3cbce": "계정 확인",
   "d92184121a0077d9": "사용량이 남은 계정으로 전환",
+  "72e114752eba5b6d": "Settings → Threads",
+  "9258e3f489adb52b": "When one account hits its limit, another takes over.",
+  "cd259dfa5a66d8f0": "Uses that account's plan. The agent and model may change.",
+  "a02a92c1ef18d378": "Suggested replies",
+  "1d8835feaa620f9f": "Suggests what to say when an agent finishes.",
+  "84338b6df5ab65d8": "Uses a little of your plan after each answer.",
+  "6201e85e3fa1c7a2": "Matter Bots",
+  "cd8412016dac9d0b": "Assistants with their own name, memory and chat.",
+  "66dfeec9539bfad9": "Messages and routines use your plan.",
+  "7022330b8ef8e46f": "Settings → Notifications",
+  "05985e6571bcc56e": "See your agents at the top of your screen, and answer them without leaving the app you're in.",
+  "3b785443988a8bc8": "Listens for the Control key in every app.",
+  "3f224ca0e05d9d5f": "Lets you hold Control in the Island and speak instead of typing.",
+  "143a74a896ad3fac": "You'll find more in Settings, under Add-ons and Labs.",
+  "3546e6cb33bc30e6": "Set up an agent to see the rest. They are also in Settings.",
+  "de80c9b17fd75d77": "Off for now. You can allow it in System Settings.",
   "d92270ccb20ba9fd": "에이전트가 소유한 대화를 T3 스레드로 재개합니다.",
   "d931ea4a823c5243": "머신 과부하",
   "d932b7ebd3eaf0d5": "T3 Connect에 연결하는 중",
@@ -25707,6 +25829,9 @@
   "688280f8a1e75025": "끄기",
   "770cb5ce6c33c80f": "노치에서 에이전트 보기",
   "6d8cb0dab938df04": "Control을 두 번 누르면 어떤 앱 위에서도 열립니다.",
+  "8b3f3c14f3cfa17a": "What does this project do, and how do I run it?",
+  "418b319790539d66": "Look",
+  "a299fb19caea288d": "Extras",
   "e1d1f5b504ae072f": ["워크트리: ", ["path"], "(", ["branch"], ")"],
   "e1d30684858a7142": "저장된 MCP 접근 권한을 확인할 수 없습니다.",
   "e1d8d85e5aa14824": [
@@ -27682,7 +27807,6 @@
     "은 자체 명령으로 워크트리 스레드를 준비합니다. 명령은 이 환경의 컴퓨터에서 내 권한으로, 여기서 승인한 내용 그대로만 실행됩니다. 내용이 바뀐 명령은 다시 승인해야 합니다."
   ],
   "f207560eef7a6e83": "가져오는 중…",
-  "f21837892a7c1322": "에이전트를 확인하고, 프로젝트를 가져오고, 휴대폰을 설정하세요.",
   "f21a2cf51b1d4f5b": "이전 워크트리",
   "f21c44a88106b37a": [["connector"], " 경유로 ", ["email"], " 연결"],
   "f21cfc9151db732b": ["평균 CPU ", ["average"], "%, 최대 CPU ", ["peak"], "%"],
@@ -27854,6 +27978,7 @@
   "f3867dc4375508d8": "사이드 채팅",
   "f3884f4e29e50718": "GitHub로 로그인",
   "f38cfff76578bff1": "내 프로젝트 찾기",
+  "8f145be87687edce": "Also show my usage limits. T3 Code reads each agent's sign-in to check them.",
   "f3910095d0482302": "전달 여부를 확인하지 못했습니다",
   "f39329561a6d4af2": ["구독 · ", ["connector"]],
   "f3932a9ae4e768b1": [

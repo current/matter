@@ -105,9 +105,9 @@ export class OnboardingScene {
   #root: HTMLElement | null = null;
   #travels = new Map<string, { readonly target: Values; readonly played: PlayedSprings }>();
 
-  readonly attach = (root: HTMLElement | null) => {
+  attach(root: HTMLElement | null) {
     this.#root = root;
-  };
+  }
 
   /** Applies a change of step, or one inside a step, and carries the shared parts across it. */
   change(apply: () => void) {
