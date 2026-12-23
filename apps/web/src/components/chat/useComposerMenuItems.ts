@@ -101,6 +101,7 @@ export function useComposerMenuItems({
   questionAttachmentTarget,
   modelMentions,
   nativeGoalProvider = false,
+  planModeSupported = true,
   orchestrateEnabled,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
@@ -130,6 +131,8 @@ export function useComposerMenuItems({
   };
   /** The provider owns `/goal`; Matter's `/goal` stands in for its entry. */
   readonly nativeGoalProvider?: boolean;
+  /** False when the selected provider lacks dedicated Plan mode. */
+  readonly planModeSupported?: boolean;
   /** Matter Orchestrate's state, or undefined where it can't be set. */
   readonly orchestrateEnabled?: boolean | undefined;
 }) {
@@ -300,7 +303,7 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
-        ...matterInteractionModeSlashItems(messages, nativeGoalProvider),
+        ...matterInteractionModeSlashItems(messages, nativeGoalProvider, planModeSupported),
         ...(orchestrateEnabled === undefined
           ? []
           : matterOrchestrateSlashItems(messages, orchestrateEnabled)),

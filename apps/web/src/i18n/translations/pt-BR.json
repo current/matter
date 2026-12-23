@@ -4969,14 +4969,6 @@
   "2d3081454819881e": ["Esperando trabalho de fundo para ", ["duration"]],
   "2d32b09cd64362e8": "Saturato",
   "2d388b5fe6a02fcc": "Não foi possível ativar o merge automático",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " modos de ciclos"
-  ],
   "2d3bdacf1809c3b9": "Expandir o painel de artefatos",
   "2d3d7b18b952105e": "Reiniciar a sessão do agente",
   "2d426f2964867a62": "Ligaturas raras",
@@ -30804,5 +30796,18 @@
   "faa1b39d65f7cb62": "Segredo…",
   "d081e3732b61a373": "Adicionar uma chave ou senha, mantida fora do chat",
   "ddadb39f4b251309": [["count"], "+ arquivos"],
-  "8d152cc8a5489b5d": "Valor"
+  "8d152cc8a5489b5d": "Valor",
+  "b3eb410754b49c9c": ["Não disponível em ", ["provider"]],
+  "91d32b11bf145cf1": "Não disponível para este agente",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " modos de ciclos"
+  ]
 }

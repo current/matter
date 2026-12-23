@@ -4965,14 +4965,6 @@
   "2d3081454819881e": ["Wartet auf Hintergrundarbeit für ", ["duration"]],
   "2d32b09cd64362e8": "Sättigen",
   "2d388b5fe6a02fcc": "Auto-Merge konnte nicht aktiviert werden",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " wechselt zwischen den Modi"
-  ],
   "2d3bdacf1809c3b9": "Artefaktbereich vergrößern",
   "2d3d7b18b952105e": "Agentensitzung neu starten",
   "2d426f2964867a62": "Seltene Ligaturen",
@@ -30889,5 +30881,18 @@
   "faa1b39d65f7cb62": "Secret…",
   "d081e3732b61a373": "Schlüssel oder Passwort hinzufügen, außerhalb des Chats gespeichert",
   "ddadb39f4b251309": [["count"], "+ Dateien"],
-  "8d152cc8a5489b5d": "Wert"
+  "8d152cc8a5489b5d": "Wert",
+  "b3eb410754b49c9c": ["In ", ["provider"], " nicht verfügbar"],
+  "91d32b11bf145cf1": "Für diesen Agenten nicht verfügbar",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " wechselt zwischen den Modi"
+  ]
 }

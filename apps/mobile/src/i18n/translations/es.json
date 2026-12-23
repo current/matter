@@ -19587,5 +19587,7 @@
   "624eea0e74492d5d": "Este archivo se abre en el visor de archivos.",
   "6d55f7af5d5b5d2c": "Abrir",
   "8d152cc8a5489b5d": "Valor",
-  "69b9a667f6add019": ["Referencia en ", ["source"]]
+  "69b9a667f6add019": ["Referencia en ", ["source"]],
+  "b3eb410754b49c9c": ["No disponible en ", ["provider"]],
+  "91d32b11bf145cf1": "No disponible para este agente"
 }

@@ -4982,14 +4982,6 @@
   "2d3081454819881e": ["Esperando al trabajo en segundo plano desde hace ", ["duration"]],
   "2d32b09cd64362e8": "Saturar",
   "2d388b5fe6a02fcc": "No se pudo activar la fusión automática",
-  "2d399b57adb61182": [
-    {
-      "c": "⇧Tab",
-      "i": 1,
-      "t": "kbd"
-    },
-    " alterna entre modos"
-  ],
   "2d3bdacf1809c3b9": "Ampliar el panel de artefactos",
   "2d3d7b18b952105e": "Reiniciar sesión del agente",
   "2d426f2964867a62": "Ligaduras poco frecuentes",
@@ -30836,5 +30828,18 @@
   "faa1b39d65f7cb62": "Secreto…",
   "d081e3732b61a373": "Añadir una clave o contraseña, fuera del chat",
   "ddadb39f4b251309": [["count"], "+ archivos"],
-  "8d152cc8a5489b5d": "Valor"
+  "8d152cc8a5489b5d": "Valor",
+  "b3eb410754b49c9c": ["No disponible en ", ["provider"]],
+  "91d32b11bf145cf1": "No disponible para este agente",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " alterna entre modos"
+  ]
 }

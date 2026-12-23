@@ -4921,14 +4921,6 @@
   "2d3081454819881e": ["Waiting on background work for ", ["duration"]],
   "2d32b09cd64362e8": "Saturate",
   "2d388b5fe6a02fcc": "Could not enable auto-merge",
-  "2d399b57adb61182": [
-    {
-      "t": "kbd",
-      "i": 1,
-      "c": "⇧Tab"
-    },
-    " cycles modes"
-  ],
   "2d3bdacf1809c3b9": "Expand artifacts",
   "2d3d7b18b952105e": "Restart agent session",
   "2d426f2964867a62": "Rare ligatures",
@@ -30348,5 +30340,19 @@
   "faa1b39d65f7cb62": "Secret…",
   "d081e3732b61a373": "Add a key or password, kept out of chat",
   "ddadb39f4b251309": [["count"], "+ files"],
-  "8d152cc8a5489b5d": "Value"
+  "8d152cc8a5489b5d": "Value",
+  "b3eb410754b49c9c": ["Not available in ", ["provider"]],
+  "91d32b11bf145cf1": "Not available for this agent",
+  "3b28723b3e582cf5": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "cycles modes"
+  ]
 }

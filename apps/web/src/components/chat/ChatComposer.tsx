@@ -192,7 +192,10 @@ import {
   MatterOrchestratePill,
 } from "./MatterComposerModeControl.matter";
 import { useMatterOrchestrateControl } from "./matterOrchestrator.matter";
-import type { MatterPlanImplementation } from "@t3tools/client-runtime/matter/interaction-mode";
+import {
+  providerSupportsPlanMode,
+  type MatterPlanImplementation,
+} from "@t3tools/client-runtime/matter/interaction-mode";
 import { deriveMatterComposerInteractionMode } from "./matterInteractionMode.matter";
 import { prewarmThreadSession } from "./matterSessionPrewarm.matter";
 import { useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
@@ -532,6 +535,7 @@ export interface ChatComposerHandle {
     selectedProviderModels: ReadonlyArray<ServerProvider["models"][number]>;
     shownPendingApprovalIds: ReadonlyArray<RuntimeRequestId>;
     interactionMode: ProviderInteractionMode;
+    planSupported: boolean;
     nativeGoals: boolean;
     nativeGoalStarted: boolean;
     planImplementation: MatterPlanImplementation | null;
@@ -1626,6 +1630,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  // Every agent the send goes to must have Plan; the first that doesn't is the one to name.
+  const planBlockingProvider =
+    multipleModelSelections === null
+      ? providerSupportsPlanMode(selectedProviderStatus)
+        ? undefined
+        : selectedProviderEntry
+      : multipleModelSelections
+          .map((selection) =>
+            providerInstanceEntries.find((entry) => entry.instanceId === selection.instanceId),
+          )
+          .find((entry) => !providerSupportsPlanMode(entry?.snapshot));
   const matterMode = deriveMatterComposerInteractionMode({
     composerDraftTarget,
     composerMode: composerDraft.interactionMode,
@@ -1634,6 +1649,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProvider,
     providerSlashCommands: selectedProviderSlashCommands,
     providerVersion: selectedProviderStatus?.version,
+    planSupported: planBlockingProvider === undefined,
     pendingUserInputCount: pendingUserInputs.length,
     latestProposedPlanId: props.latestProposedPlanId,
     latestProposedPlanMarkdown: props.latestProposedPlanMarkdown,
@@ -1679,6 +1695,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
     nativeGoalProvider: matterMode.nativeGoals,
+    planModeSupported: matterMode.planSupported,
     orchestrateEnabled: matterOrchestrate.control?.enabled,
   });
 
@@ -3629,6 +3646,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <MatterComposerModePickerMenu
             mode={matterMode.mode}
             onModeChange={matterMode.setMode}
+            planSupported={matterMode.planSupported}
+            providerName={planBlockingProvider?.displayName}
             disabled={!canOperateThread || environmentUnavailable !== null}
             orchestrate={matterOrchestrate.control}
           />
@@ -4945,6 +4964,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         selectedModel,
         selectedProviderModels,
         interactionMode: matterMode.mode,
+        planSupported: matterMode.planSupported,
         nativeGoals: matterMode.nativeGoals,
         nativeGoalStarted: matterMode.nativeGoalStarted,
         setInteractionMode: setMatterModeStable,
@@ -5042,6 +5062,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedProviderModels,
       compactThreadContextStable,
       matterMode.mode,
+      matterMode.planSupported,
       matterMode.nativeGoals,
       matterMode.nativeGoalStarted,
       setMatterModeStable,
@@ -5654,6 +5675,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <MatterComposerModeControl
                     mode={matterMode.mode}
                     onModeChange={matterMode.setMode}
+                    planSupported={matterMode.planSupported}
+                    providerName={planBlockingProvider?.displayName}
                     disabled={!canOperateThread || environmentUnavailable !== null}
                     onClear={() => matterMode.setMode("default")}
                     orchestrate={matterOrchestrate.control}
@@ -5663,6 +5686,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <MatterOrchestratePill
                     mode={matterMode.mode}
                     onModeChange={matterMode.setMode}
+                    planSupported={matterMode.planSupported}
+                    providerName={planBlockingProvider?.displayName}
                     orchestrate={matterOrchestrate.control}
                     disabled={!canOperateThread || environmentUnavailable !== null}
                   />

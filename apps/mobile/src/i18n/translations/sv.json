@@ -19431,5 +19431,7 @@
   "624eea0e74492d5d": "Den här filen öppnas i filvisaren.",
   "6d55f7af5d5b5d2c": "Öppna",
   "8d152cc8a5489b5d": "Värde",
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "b3eb410754b49c9c": ["Inte tillgängligt i ", ["provider"]],
+  "91d32b11bf145cf1": "Inte tillgängligt för den här agenten"
 }
