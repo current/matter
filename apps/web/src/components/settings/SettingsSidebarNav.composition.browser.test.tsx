@@ -16,8 +16,6 @@ function setup(items: ReadonlyArray<SettingsSearchItem> = [THEME_ITEM]) {
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => settingsSearch.items,
-  useHasSecretProvidersEnvironment: () => false,
-  useHasMcpGatewayEnvironment: () => false,
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 
@@ -141,7 +139,7 @@ it("navigates from a section label in the compact search overlay and closes on b
   await expect.element(page.getByRole("button", { name: "Search settings" })).toBeVisible();
 
   await page.getByRole("button", { name: "Search settings" }).click();
-  await page.getByRole("heading", { name: "Agents" }).click();
+  await page.getByRole("button", { name: "Agents and accounts" }).click();
   await expect.element(page.getByRole("button", { name: "Search settings" })).toBeVisible();
 
   let documentEscapes = 0;

@@ -8,6 +8,7 @@ import {
   FileDiffIcon,
   FlaskConicalIcon,
   FolderTreeIcon,
+  GaugeIcon,
   GitBranchIcon,
   GlobeIcon,
   InfoIcon,
@@ -24,6 +25,7 @@ import {
   ServerIcon,
   Settings2Icon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   SmartphoneIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -63,6 +65,8 @@ export const NATIVE_SECTION_ICONS: Readonly<
   "/settings/labs": FlaskConicalIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": EyeOffIcon,
+  "/settings/advanced": SlidersHorizontalIcon,
+  "/settings/usage-limits": GaugeIcon,
 };
 
 /** Drill-in pages that are not sections of their own (Diagnostics is one), titled like one. */
@@ -81,7 +85,7 @@ export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = 
   "/settings/sidebar": msg("Sidebar"),
   "/settings/confirmations": msg("Confirmations"),
   "/settings/general": msg("Display"),
-  "/settings/diagnostics": msg("Logs, traces, and health checks for this environment."),
+  "/settings/diagnostics": msg("Logs, traces, and health checks for this machine."),
   "/settings/voice": msg("Dictation, spoken replies, and Voice Mode."),
   "/settings/addons": msg("Optional features you can turn on and off."),
   "/settings/appearance": msg("Theme, window material, type, and the shape of the chat."),
@@ -105,4 +109,6 @@ export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = 
   "/settings/labs": msg("Experiments that may change or go away."),
   "/settings/about": msg("Version, updates, and licenses."),
   "/settings/archived": msg("Threads you put away, and how to bring them back."),
+  "/settings/advanced": msg("Projects, code hosts, maintenance and experiments."),
+  "/settings/usage-limits": msg("What happens when an account runs out, and which meters show."),
 };

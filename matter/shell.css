@@ -703,15 +703,16 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 }
 
-/* Registered so the chat lane insets (set by ChatCanvas) can transition. */
+/* Registered so the chat lane insets (set by ChatCanvas) can transition. The end inset holds
+   percentages while a panel slides, which plain "<length>" would drop. */
 @property --chat-lane-inset-start {
-  syntax: "<length>";
+  syntax: "<length-percentage>";
   inherits: true;
   initial-value: 0px;
 }
 
 @property --chat-lane-inset-end {
-  syntax: "<length>";
+  syntax: "<length-percentage>";
   inherits: true;
   initial-value: 0px;
 }

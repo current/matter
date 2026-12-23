@@ -21,7 +21,6 @@ vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironments: () => ({
     isReady: true,
-    networkStatus: "online" as const,
     environments: [
       {
         environmentId: EnvironmentId.make("desk"),
@@ -111,7 +110,7 @@ describe("EnvironmentsMap", () => {
       />,
     );
 
-    await page.getByRole("button", { name: "Add environment" }).click();
+    await page.getByRole("button", { name: "Add machine" }).click();
 
     // The pairing code goes only to an address that still answers as this machine.
     expect(onAddEnvironment).toHaveBeenCalledWith({

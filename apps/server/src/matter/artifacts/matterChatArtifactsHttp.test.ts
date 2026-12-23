@@ -165,7 +165,9 @@ it.effect("isolates threads and PDF revisions while updating active links until 
     const share = yield* link(yield* request(path + "/share", "POST", { expectedVersion: 1 }));
     expect(share.url).toBe(domain + "/a/t/" + share.token);
     const status = yield* request(path + "/share");
-    expect(yield* Effect.promise(() => status.json())).toEqual({ share });
+    expect(yield* Effect.promise(() => status.json())).toEqual({
+      share: { ...share, token: "", url: "", fallbackUrl: "" },
+    });
     expect((yield* artifact(yield* request(path, "PATCH", edit))).version).toBe(2);
     expect((yield* request(path, "PATCH", edit)).status).toBe(409);
     expect((yield* artifact(yield* request(path + "?version=1"))).content).toBe(first.content);
@@ -178,7 +180,7 @@ it.effect("isolates threads and PDF revisions while updating active links until 
     expect(yield* Effect.promise(() => page.text())).toContain(edit.content);
     const updated = yield* request(path + "/share");
     expect(yield* Effect.promise(() => updated.json())).toEqual({
-      share: { ...share, version: 2 },
+      share: { ...share, version: 2, token: "", url: "", fallbackUrl: "" },
     });
     const retry = (expectedVersion: number, auth = "manager") =>
       request(path + "/share", "PATCH", { expectedVersion }, auth);

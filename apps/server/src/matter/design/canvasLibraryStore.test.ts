@@ -304,7 +304,10 @@ describe("works and persistence", () => {
   it("never falls back over a corrupt or pre-redesign document", async () => {
     const { directory, store } = await setup();
     await store.create({ id: "work", title: "Work" });
-    await NodeFSP.mkdir(NodePath.dirname(fileFor(directory, "legacy")), { recursive: true });
+    await NodeFSP.mkdir(NodePath.dirname(fileFor(directory, "legacy")), {
+      recursive: true,
+      mode: 0o700,
+    });
     const legacy = JSON.stringify({
       version: 1,
       kind: "work",
@@ -471,7 +474,10 @@ describe("works and persistence", () => {
       ],
       chats: [],
     };
-    await NodeFSP.mkdir(NodePath.dirname(fileFor(directory, "legacy")), { recursive: true });
+    await NodeFSP.mkdir(NodePath.dirname(fileFor(directory, "legacy")), {
+      recursive: true,
+      mode: 0o700,
+    });
     await NodeFSP.writeFile(fileFor(directory, "legacy"), JSON.stringify(legacy));
 
     // Reading upgrades in memory only: version 3 metadata, bytes still served from the file.
@@ -1265,7 +1271,10 @@ describe("comments", () => {
       ],
       chats: [],
     };
-    await NodeFSP.mkdir(NodePath.dirname(fileFor(directory, "work")), { recursive: true });
+    await NodeFSP.mkdir(NodePath.dirname(fileFor(directory, "work")), {
+      recursive: true,
+      mode: 0o700,
+    });
     await NodeFSP.writeFile(fileFor(directory, "work"), JSON.stringify(work));
 
     const create = {

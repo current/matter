@@ -168,14 +168,21 @@ const decodeMessages = Schema.decodeUnknownSync(
 );
 export const googlePrefix = "Google/";
 export const googleCallbackPath = "/api/mattr/bots/google/oauth/callback";
+const Credentials = Schema.Struct({
+  clientId: Schema.String,
+  clientSecret: Schema.String,
+  redirectUri: Schema.optional(Schema.String),
+});
+/** The file Google Cloud offers when a web client is created. */
+const DownloadedClient = Schema.Struct({
+  web: Schema.Struct({
+    client_id: Schema.String,
+    client_secret: Schema.String,
+    redirect_uris: Schema.optional(Schema.Array(Schema.String)),
+  }),
+});
 const decodeCredentials = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(
-    Schema.Struct({
-      clientId: Schema.String,
-      clientSecret: Schema.String,
-      redirectUri: Schema.optional(Schema.String),
-    }),
-  ),
+  Schema.fromJsonString(Schema.Union([Credentials, DownloadedClient])),
 );
 const localCredentials = Effect.gen(function* () {
   const { directory } = yield* ServerSecretStore;
@@ -187,7 +194,10 @@ const localCredentials = Effect.gen(function* () {
   if (info.type !== "File") return;
   // Windows has no owner-only mode bits; the file there takes the data folder's own access rules.
   if ((yield* HostProcess.Platform) !== "win32" && (info.mode & 0o777) !== 0o600) return;
-  return yield* decodeCredentials(yield* fs.readFileString(file));
+  const credentials = yield* decodeCredentials(yield* fs.readFileString(file));
+  if (!("web" in credentials)) return credentials;
+  const { client_id, client_secret, redirect_uris } = credentials.web;
+  return { clientId: client_id, clientSecret: client_secret, redirectUri: redirect_uris?.[0] };
 }).pipe(Effect.orElseSucceed(() => undefined));
 
 export const makeGoogle = Effect.gen(function* () {

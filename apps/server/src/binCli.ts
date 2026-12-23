@@ -21,6 +21,7 @@ import type { browserCommand } from "./cli/browser.ts";
 import type { claudeHistoryCommand } from "./cli/claudeHistory.ts";
 import type { mcpCommand } from "./cli/connect.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
+import type { backupCommand } from "./cli/matterBackup.ts";
 import type { environmentCommand } from "./cli/environment.ts";
 import type { feedbackCommand } from "./cli/feedback.ts";
 import type { installCommand } from "./cli/install.ts";
@@ -44,7 +45,11 @@ import type { usageCommand } from "./cli/usage.ts";
 import type { workflowCommand } from "./cli/workflow.ts";
 import { isServerRunning } from "./cli/serverStop.ts";
 import { hasCloudPublicConfig } from "./cloud/hasCloudPublicConfig.ts";
-import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
+import {
+  extendConnectionAttemptTimeout,
+  keepOutboundFetchOnHttp1,
+  trustSystemCertificates,
+} from "./outboundHttp.ts";
 
 const layerCliRuntime = Layer.mergeAll(
   NodeServices.layer,
@@ -144,6 +149,7 @@ type LoadedCliSubcommand =
   | typeof themeCommand
   | typeof traceCommand
   | typeof doctorCommand
+  | typeof backupCommand
   | typeof policyCommand
   | typeof triageCommand
   | typeof connectCommand
@@ -318,6 +324,12 @@ function makeSubcommandEntries(
       load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
     },
     {
+      name: "backup",
+      description:
+        "Copy chats, settings, bots and files into a new folder. Quit the desktop app first. Pauses and restarts the background service as needed.",
+      load: () => import("./cli/matterBackup.ts").then((m) => m.backupCommand),
+    },
+    {
       name: "policy",
       description: "Inspect the administrator's managed policy.",
       load: () => import("./cli/policy.ts").then((m) => m.policyCommand),
@@ -412,6 +424,7 @@ export const runCliWith = (
 export function runCli() {
   extendConnectionAttemptTimeout();
   keepOutboundFetchOnHttp1();
+  trustSystemCertificates();
   const args = process.argv.slice(2);
   // A child started over IPC (a service launcher) has no one to answer.
   const interactive =

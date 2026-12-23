@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -23,7 +24,8 @@ type Reach = "connecting" | "none" | "this-device" | "off" | "refused" | "offlin
  * still opening, turned off here, or refused says so instead.
  */
 export function useComputerReach(environment: EnvironmentPresentation | null): Reach {
-  const { isReady, networkStatus } = useEnvironments();
+  const { isReady } = useEnvironments();
+  const networkStatus = useAtomValue(environmentCatalog.networkStatusValueAtom);
   const phase = environment?.connection.phase;
   // A server that restarts is back within a moment.
   const lost = useEnvironmentStateHeldFor(

@@ -27,7 +27,8 @@ import { cn, randomUUID } from "~/lib/utils";
 import { useConnectedEnvironmentIds, useEnvironment, useEnvironments } from "~/state/environments";
 import { useDebouncedValue } from "~/state/queries";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatFullTimestamp, formatRelativeTime } from "~/timestampFormat";
+import { formatFullTimestamp } from "~/timestampFormat";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 
 import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { MatterInsetPage } from "../MatterInsetPage";
@@ -492,7 +493,7 @@ export default function CanvasLibraryView() {
           />
         }
       >
-        {formatRelativeTime(work.updatedAt, undefined, messages)?.value}
+        {formatCompactRelativeTime(work.updatedAt, messages)}
       </TooltipTrigger>
       <TooltipPopup side="bottom">
         {formatFullTimestamp(work.updatedAt, timestampFormat)}
@@ -696,7 +697,7 @@ export default function CanvasLibraryView() {
           )}
           {data?.unavailableIds.length ? (
             <p className="text-sm text-destructive-foreground" role="alert">
-              {gt`Could not read ${{ count: data.unavailableIds.length }} saved resources. Their files have been preserved.`}
+              {gt`${plural({ count: data.unavailableIds.length }, { one: part`Could not read ${{ count: data.unavailableIds.length }} saved resource. Its files have been preserved.`, other: part`Could not read ${{ count: data.unavailableIds.length }} saved resources. Their files have been preserved.` })}`}
             </p>
           ) : null}
           {firstLoad ? (

@@ -28,7 +28,7 @@ import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
 import { useDeadlinePassed, useNowMinuteMs } from "../../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../../lib/copyTextWithHaptic";
-import { relativeTime } from "../../../lib/time";
+import { relativeTime } from "../relativeTime";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { useQuietThreadShell } from "../../../state/entities";
 import { usePreparedConnection } from "../../../state/session";

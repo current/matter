@@ -29,7 +29,7 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 
 - **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; T3 Code names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.
 
-- **Branch naming**: Choose a static prefix (default `matter/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. Falls back to the temporary branch name if generation fails or collides.
+- **Branch naming**: Choose a static prefix (default `matter/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. With a static prefix, a thread or task that already has a title gets its branch name from that title. Falls back to the temporary branch name if generation fails or collides.
 - **Submodules** (under Advanced): Defaults to recursive checkout; set to **Top level only** or **Skip** (or `"worktreeSubmodules"` in `t3.json`) for repos with heavy nested submodules.
 - **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `t3.json` to a repo-relative file of Git sparse-checkout patterns (non-cone syntax; requires Git 2.35+; enables `extensions.worktreeConfig`). Set Submodules to **Skip** if you don't want submodules initialized under excluded paths.
 - **Worktree location** (per machine): Set an absolute path (e.g. `D:\worktrees` or `~/worktrees`) to store new worktrees elsewhere. Existing worktrees stay where they are; cleanup covers both folders.
@@ -39,11 +39,11 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 
 Set up cleanup in **Settings → Worktrees → Cleanup**. A worktree is removed when its pull request merges or its last thread is deleted. Removing one after days without activity is off until you set a number of days. Cleanup runs on startup, on change, and hourly. Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
 
-- **Triggers**: Inactive days, days after settlement (`0` = next cleanup), merged PRs (including GitHub squash/rebase merges into the default branch), or settled/archived threads with no commits beyond the default branch.
+- **Triggers**: Inactive days, days after archiving (`0` = next cleanup), merged PRs (including GitHub squash/rebase merges into the default branch), or archived/hidden threads with no commits beyond the default branch.
 - **Safety**: Active sessions and shared worktrees are never removed. **Keep worktrees with local changes** defaults to **Uncommitted changes** (protects tracked edits and untracked files; removes ignored files like `.env`/build output). Choose **Any local files** (also protects ignored files except `node_modules`) or **Edited tracked files** (protects tracked edits only).
 - **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to automatically clean up safe worktrees once their last thread is deleted.
-- **Scratch folders**: Inactive and settled rules also apply to [no-project scratch folders](./thread-sidebar.md#start-without-a-project) (skipped if they contain a Git repo or enabled automation). Because scratch files aren't in Git, deleted files cannot be recovered.
-- **Manual run**: Click **Delete now** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
+- **Scratch folders**: Inactive and archived rules also apply to [no-project scratch folders](./thread-sidebar.md#start-without-a-project) (skipped if they contain a Git repo or enabled automation). Because scratch files aren't in Git, deleted files cannot be recovered.
+- **Manual run**: Click **Delete now** in **Settings → Maintenance → Cleanup** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
 - **Captures and logs**: Browser captures and rotated logs have separate machine-wide retention periods.
 
 ## Keep the default branch current
@@ -55,9 +55,9 @@ Enable **Settings → Source control & issues → Automatically pull** to fast-f
 Create and manage automations in **Settings → Automations** (web, desktop, and mobile).
 
 - **Schedules**: Recurring fixed-time schedules use the target environment's time zone. **Once** uses your local time zone (runs on reconnect if offline).
-- **Destination**: Choose **New thread each run**, **One thread (continue conversation)**, or **One thread (fresh session each run)**. Deleting a target thread deletes automations bound to it; archiving a target thread causes runs to fail (settle it instead).
+- **Destination**: Choose **New thread each run**, **One thread (continue conversation)**, or **One thread (fresh session each run)**. Deleting a target thread deletes automations bound to it; hiding a target thread causes runs to fail (archive it instead).
 - **Delivery** applies when runs continue a conversation in one thread. **Queue** waits for the current turn to finish. This is the default. Choose **Steer or start** to reach an agent that stays in one long turn. It sends the prompt to the active turn if the agent can accept it without interrupting work. It queues the prompt during approvals, questions, compaction, or a queue pause. Both modes start a turn if the thread is idle. Web and desktop show **Queued** while the prompt waits.
-- **Quiet runs**: A successful run with no reply (for example, a check that found nothing) moves its thread to Settled without a completion alert, even if the thread was active. The thread stays if, for example, it is pinned, snoozed, has auto-settle turned off for that thread, watches a pull request, or waits on you or on work. If that changes later, the earlier check does not settle it. A reply, a failure, or a question works as usual.
+- **Quiet runs**: A successful run with no reply (for example, a check that found nothing) moves its thread to Archived without a completion alert, even if the thread was active. The thread stays if, for example, it is pinned, snoozed, has auto-archive turned off for that thread, watches a pull request, or waits on you or on work. If that changes later, the earlier check does not archive it. A reply, a failure, or a question works as usual.
 - **Controls**: Edit, pause, resume, run now (except webhook automations), or delete from the list.
 
 ### Webhook automations

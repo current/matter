@@ -211,7 +211,7 @@ function scrubTransitions(
 }
 
 describe("ChatCanvas right panel and Thread Details transitions", () => {
-  it("reopens Thread Details immediately as the Right Panel closes with zero chat width or position bounce", async () => {
+  it("reopens Thread Details after the Right Panel closes with zero chat width or position bounce", async () => {
     using _fixture = await mountFixture();
     // 1050px minus 2px inset border = 1048px canvas -> 676px chat beside the 280px details card.
     await using screen = await render(<Harness containerWidth={1050} rightPanelOpen={false} />);
@@ -229,16 +229,10 @@ describe("ChatCanvas right panel and Thread Details transitions", () => {
     const openPanelRect = messageEl.getBoundingClientRect();
     expect(openPanelRect.width).toBeLessThan(baselineRect.width - 150);
 
-    // Close the Right Panel: Thread Details must mount while the panel is still actively closing.
+    // Close the Right Panel: the chat keeps the card's lane clear while the card waits for the slide.
     await screen.rerender(<Harness containerWidth={1050} rightPanelOpen={false} />);
     const closeTransitions = await waitForPanelTransitions();
-    await vi.waitFor(() => {
-      expect(document.querySelector('[data-thread-details-panel="inline"]')).not.toBeNull();
-    });
-    const panelMidCloseWidth = document
-      .querySelector<HTMLElement>('[data-preview-panel-mode="inline"]')!
-      .getBoundingClientRect().width;
-    expect(panelMidCloseWidth).toBeGreaterThan(100);
+    expect(document.querySelector('[data-thread-details-panel="inline"]')).toBeNull();
 
     // Scrub the full 260ms close curve and verify zero width/left overshoot and monotonic widening.
     const samples = scrubTransitions(closeTransitions, messageEl);
@@ -256,10 +250,10 @@ describe("ChatCanvas right panel and Thread Details transitions", () => {
     await vi.waitFor(() => {
       expect(document.querySelector('[data-preview-panel-mode="inline"]')).toBeNull();
     });
+    await expect.element(detailsLocator).toBeVisible();
     const finalRect = messageEl.getBoundingClientRect();
     expect(finalRect.width).toBeCloseTo(baselineRect.width, 0);
     expect(finalRect.left).toBeCloseTo(baselineRect.left, 0);
-    await expect.element(detailsLocator).toBeVisible();
   });
 
   it("prevents horizontal left-shift bounce at wider viewports where chat stays at max width", async () => {
@@ -277,9 +271,6 @@ describe("ChatCanvas right panel and Thread Details transitions", () => {
 
     await screen.rerender(<Harness containerWidth={1180} rightPanelOpen={false} />);
     const closeTransitions = await waitForPanelTransitions();
-    await vi.waitFor(() => {
-      expect(document.querySelector('[data-thread-details-panel="inline"]')).not.toBeNull();
-    });
 
     const samples = scrubTransitions(closeTransitions, messageEl);
     for (const sample of samples) {
@@ -289,6 +280,7 @@ describe("ChatCanvas right panel and Thread Details transitions", () => {
     await vi.waitFor(() => {
       expect(document.querySelector('[data-preview-panel-mode="inline"]')).toBeNull();
     });
+    await expect.element(detailsLocator).toBeVisible();
     const finalRect = messageEl.getBoundingClientRect();
     expect(finalRect.left).toBeCloseTo(baselineRect.left, 0);
     expect(finalRect.width).toBeCloseTo(baselineRect.width, 0);

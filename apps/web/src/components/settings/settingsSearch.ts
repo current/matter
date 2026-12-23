@@ -17,6 +17,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { isMatterHiddenSetting } from "./matterHiddenSettings";
+import { MATTER_SETTINGS_SECTIONS } from "./matterSettingsSections";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -46,7 +47,9 @@ export type SettingsPath =
   | "/settings/maintenance"
   | "/settings/labs"
   | "/settings/about"
-  | "/settings/archived";
+  | "/settings/archived"
+  | "/settings/advanced"
+  | "/settings/usage-limits";
 
 export type SettingsSearchScope =
   | "environment"
@@ -84,6 +87,7 @@ export interface SettingsSearchItem {
   readonly managedTunnelOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
+  readonly deleteOldToolCallsOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
@@ -101,6 +105,7 @@ export interface SettingsSearchAvailability {
   readonly managedTunnelActive?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
+  readonly hasDeleteOldToolCallsEnvironment?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
@@ -138,6 +143,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/voice": msg("Voice"),
   "/settings/addons": msg("Add-ons"),
   "/settings/archived": msg("Archive"),
+  "/settings/advanced": msg("Advanced"),
+  "/settings/usage-limits": msg("Usage limits"),
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -145,8 +152,8 @@ export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> =
   ...SETTINGS_SECTION_LABELS,
   "/settings/connections": msg("Machines"),
   "/settings/keybindings": msg("Keyboard shortcuts"),
-  "/settings/providers": msg("Providers & models"),
-  "/settings/addons": msg("Bots & add-ons"),
+  "/settings/providers": msg("Agents and accounts"),
+  "/settings/addons": msg("Bots and add-ons"),
   "/settings/voice": msg("Voice & dictation"),
   "/settings/tools": msg("MCP servers"),
   "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
@@ -159,73 +166,13 @@ type SettingsNavGroup = {
   readonly paths: ReadonlyArray<SettingsPath>;
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
-const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
-  {
-    heading: msg("Preferences"),
-    headingHidden: true,
-    paths: [
-      "/settings/general",
-      "/settings/appearance",
-      "/settings/notifications",
-      "/settings/voice",
-    ],
-  },
-  {
-    heading: msg("Agents"),
-    paths: [
-      "/settings/providers",
-      "/settings/chat",
-      "/settings/threads",
-      "/settings/addons",
-      "/settings/tools",
-      "/settings/scheduled-tasks",
-    ],
-  },
-  {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/worktrees", "/settings/source-control"],
-  },
-  {
-    heading: msg("Tools"),
-    paths: ["/settings/browser", "/settings/devices"],
-  },
-  {
-    heading: msg("Advanced"),
-    paths: ["/settings/maintenance", "/settings/labs"],
-  },
+const SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+  { heading: msg("Settings"), headingHidden: true, paths: MATTER_SETTINGS_SECTIONS },
 ];
 
-/**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools when an environment has MCP servers to manage or the Labs gateway on.
- */
-export function settingsNavGroups(
-  hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
-) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
+export function settingsNavGroups() {
+  return SETTINGS_NAV_GROUPS;
 }
-
-const navGroupsWithout = (hidden: ReadonlySet<string>) =>
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
-
-/** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
-};
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -290,7 +237,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
   .join(" ");
 
-const SETTINGS_SEARCH_ITEMS = [
+export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -302,6 +249,13 @@ const SETTINGS_SEARCH_ITEMS = [
         "any local files uncommitted changes edited tracked files ignored env build output cleanup",
       ),
     ],
+  },
+  {
+    id: "storage-unused-worktrees",
+    title: msg("Review unused worktrees"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("disk space storage size old worktrees delete review")],
   },
   {
     id: "storage-delete-now",
@@ -316,6 +270,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/worktrees",
     scope: "project-defaults",
     searchTerms: [
+      msg("disk space"),
       msg("Automatic worktree cleanup"),
       msg("Delete worktrees with deleted threads"),
       msg("Delete merged worktrees"),
@@ -343,6 +298,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
+      msg("disk space"),
       msg(
         "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
       ),
@@ -383,7 +339,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "fallback-available-accounts",
     title: msg("Switch to an account with usage left"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     scope: "environment-defaults",
     searchTerms: [msg("automatic account provider out of usage limit new threads")],
     environmentOnly: true,
@@ -410,7 +366,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Multi-provider delegation"),
     to: "/settings/threads",
     scope: "environment-defaults",
-    searchTerms: [msg("subagent delegate parallel subscription account usage quota provider")],
+    searchTerms: [
+      msg("balance usage pace pay per use subagents per account limit queue"),
+      msg("subagent delegate parallel subscription account usage quota provider"),
+    ],
     environmentOnly: true,
   },
   {
@@ -419,6 +378,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [
+      msg("yolo bypass sandbox ask before running"),
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
     ],
   },
@@ -444,7 +404,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island-shortcut",
     targetId: "matter-island",
-    title: msg("Global shortcut"),
+    title: msg("Island shortcut"),
     to: "/settings/notifications",
     desktopOnly: true,
     macOnly: true,
@@ -453,7 +413,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island-notifications",
     targetId: "matter-island",
-    title: msg("Agent status at the notch"),
+    title: msg("Island notifications"),
     to: "/settings/notifications",
     desktopOnly: true,
     macOnly: true,
@@ -474,6 +434,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Add-ons"),
     to: "/settings/addons",
     searchTerms: [
+      msg("plugins extensions run bots on"),
       msg(
         "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
       ),
@@ -488,7 +449,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-global-voice-shortcut",
-    title: msg("Global shortcut"),
+    title: msg("Voice Mode shortcut"),
     to: "/settings/voice",
     desktopOnly: true,
     macOnly: true,
@@ -503,21 +464,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("talk to general assistant primary bot global voice mode")],
   },
   {
-    id: "matter-voice-assistant",
-    title: msg("Voice Assistant & Voice Mode"),
-    to: "/settings/voice",
-    targetId: "matter-voice-assistant",
-    searchTerms: [
-      msg(
-        "voice mode hands free road trip driving assistant tts speech spoken briefings barge in smart routing",
-      ),
-    ],
-  },
-  {
     id: "matter-voice-hands-free",
-    title: msg("Hands-Free Voice Mode"),
+    title: msg("Voice Mode"),
     to: "/settings/voice",
-    searchTerms: [msg("open voice mode conversational co-pilot barge in")],
+    searchTerms: [
+      msg("voice assistant hands free talk speak conversation call driving set up open voice mode"),
+    ],
   },
   {
     id: "matter-voice-orb-style",
@@ -541,7 +493,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-tts-provider",
-    title: msg("Spoken voice (TTS)"),
+    title: msg("Speech engine"),
     to: "/settings/voice",
     searchTerms: [
       msg("tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker"),
@@ -556,10 +508,11 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-elevenlabs-voice",
-    targetId: "matter-voice-tts-provider",
-    title: msg("ElevenLabs voice"),
+    title: msg("Matter’s voice"),
     to: "/settings/voice",
-    searchTerms: [msg("elevenlabs voice library preset custom voice id")],
+    searchTerms: [
+      msg("elevenlabs voice speaker sound voice library preset custom voice id read aloud"),
+    ],
   },
   {
     id: "matter-voice-elevenlabs-stability",
@@ -597,22 +550,35 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("elevenlabs speaker boost clarity voice")],
   },
   {
+    id: "matter-voice-custom-id",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Custom voice ID"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs voice paste own cloned")],
+  },
+  {
     id: "matter-voice-elevenlabs-key",
-    title: msg("ElevenLabs API key"),
+    title: msg("ElevenLabs key"),
     to: "/settings/voice",
     searchTerms: [msg("elevenlabs key secret api token voice")],
   },
   {
     id: "matter-voice-deepgram-key",
-    title: msg("Deepgram API key"),
+    title: msg("Deepgram key"),
     to: "/settings/voice",
     searchTerms: [msg("deepgram key secret api token flux nova voice")],
   },
   {
-    id: "matter-voice-sound-cues",
-    title: msg("Voice & dictation sound cues"),
+    id: "matter-voice-openrouter-key",
+    title: msg("OpenRouter key"),
     to: "/settings/voice",
-    searchTerms: [msg("audio cues dictation sound voice mode")],
+    searchTerms: [msg("openrouter key secret api token voice mode model")],
+  },
+  {
+    id: "matter-voice-sound-cues",
+    title: msg("Voice and dictation sounds"),
+    to: "/settings/voice",
+    searchTerms: [msg("mute silence"), msg("audio cues dictation sound voice mode")],
   },
   {
     id: "matter-voice-thinking-pulse",
@@ -635,41 +601,45 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-voice-barge-in",
-    title: msg("Interrupt on speech (barge-in)"),
+    title: msg("Interrupt by speaking"),
     to: "/settings/voice",
     searchTerms: [msg("barge in interrupt stop speaking voice mode")],
   },
   {
     id: "matter-voice-proactive-briefings",
-    title: msg("Proactive spoken briefings"),
+    title: msg("Speak updates about your chats"),
     to: "/settings/voice",
     searchTerms: [msg("spoken updates briefings voice mode")],
   },
   {
     id: "matter-voice-announce-approvals",
     targetId: "matter-voice-proactive-briefings",
-    title: msg("Announce approvals & questions"),
+    title: msg("Announce approvals and questions"),
     to: "/settings/voice",
     searchTerms: [msg("spoken updates tool approval agent questions voice mode")],
   },
   {
     id: "matter-voice-announce-completions",
     targetId: "matter-voice-proactive-briefings",
-    title: msg("Announce thread completions & errors"),
+    title: msg("Announce finished and failed chats"),
     to: "/settings/voice",
     searchTerms: [msg("spoken updates completed failed threads voice mode")],
   },
   {
     id: "color-scheme",
     title: msg("Color scheme"),
-    to: "/settings/general",
-    searchTerms: [msg("appearance light dark system mode")],
+    to: "/settings/appearance",
+    searchTerms: [msg("appearance theme light dark night system mode")],
   },
   {
     id: "theme",
-    title: msg("Themes"),
+    title: msg("Theme"),
     to: "/settings/appearance",
-    searchTerms: [msg("appearance colors palette custom import")],
+    searchTerms: [
+      msg("accent color"),
+      msg("Colors & themes"),
+      msg("appearance colors palette custom import"),
+    ],
     targetId: "appearance",
   },
   {
@@ -696,22 +666,22 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "shell-material",
-    title: msg("Shell material"),
+    title: msg("Window material"),
     to: "/settings/appearance",
     desktopOnly: true,
     macOrWindowsOnly: true,
     searchTerms: [
-      msg("window frame sidebar transparent transparency blur vibrancy liquid glass frosted solid"),
+      msg("shell frame sidebar transparent transparency blur vibrancy liquid glass frosted solid"),
     ],
   },
   {
     // Prefixed because the slider control already owns the `shell-transparency` id.
     id: "setting-shell-transparency",
-    title: msg("Shell transparency"),
+    title: msg("Window transparency"),
     to: "/settings/appearance",
     desktopOnly: true,
     macOrWindowsOnly: true,
-    searchTerms: [msg("window frame sidebar transparent see through opacity desktop")],
+    searchTerms: [msg("shell frame sidebar transparent see through opacity desktop")],
   },
   {
     // Prefixed because the slider control already owns the `shell-blur` id.
@@ -732,16 +702,16 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "shell-color",
-    title: msg("Shell color"),
+    title: msg("Window color"),
     to: "/settings/appearance",
-    searchTerms: [msg("arc tint color colour window frame sidebar theme hue")],
+    searchTerms: [msg("shell tint colour frame sidebar theme hue")],
   },
   {
     // Prefixed because the slider control already owns the `shell-grain` id.
     id: "setting-shell-grain",
-    title: msg("Shell grain"),
+    title: msg("Window grain"),
     to: "/settings/appearance",
-    searchTerms: [msg("texture noise arc film paper sidebar frame shell")],
+    searchTerms: [msg("shell texture noise film paper sidebar frame")],
   },
   {
     id: "matter-scroll-fade",
@@ -784,19 +754,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-timeline-subagents",
     title: msg("Show active subagents"),
-    to: "/settings/appearance",
+    to: "/settings/sidebar",
     searchTerms: ["sidebar timeline nested running subagent tree children"],
   },
   {
     id: "matter-subagent-step-align",
     title: msg("Subagent status alignment"),
-    to: "/settings/appearance",
+    to: "/settings/sidebar",
     searchTerms: ["sidebar timeline inline right aligned subagent step status"],
   },
   {
     id: "matter-usage-meters",
     title: msg("Usage meters"),
-    to: "/settings/appearance",
+    to: "/settings/usage-limits",
     searchTerms: ["sidebar footer status bar quota limits provider meters"],
   },
   {
@@ -816,6 +786,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Streaming text"),
     to: "/settings/appearance",
     searchTerms: [
+      msg("reduce motion animations"),
       "streaming animation instant blur reveal soft fade rise settle smooth pace ink phrase",
     ],
   },
@@ -934,7 +905,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "matter-panel-animations",
     title: msg("Animate panels"),
     to: "/settings/appearance",
-    searchTerms: [msg("panel animations slide instant off sidebar motion duration transition")],
+    searchTerms: [
+      msg("reduce motion animations"),
+      msg("panel animations slide instant off sidebar motion duration transition"),
+    ],
   },
   {
     id: "environment-identification",
@@ -949,6 +923,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("typography ui font family size system sans geist inter ibm plex sans berkeley mono"),
     ],
+  },
+  {
+    id: "text-size",
+    title: msg("Text size"),
+    to: "/settings/appearance",
+    searchTerms: [msg("interface font size bigger smaller larger text zoom")],
   },
   {
     id: "prompt-font",
@@ -1027,19 +1007,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "snooze-limited-threads",
     title: msg("Snooze until limits reset"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage quota rate limit reset wake recover continue")],
   },
   {
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
     id: "agent-usage-limits",
     title: msg("Agents see usage limits"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage quota rate limit remaining delegate subagent mcp")],
   },
   {
@@ -1097,7 +1077,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "open-threads-at-last-user-message",
     title: msg("Open threads at your last message"),
     to: "/settings/chat",
-    searchTerms: [msg("scroll position anchor jump bottom end last message reply start reading")],
+    searchTerms: [
+      msg("Opening threads"),
+      msg("scroll position anchor jump bottom end last message reply start reading"),
+    ],
   },
   {
     id: "tool-call-visibility",
@@ -1169,6 +1152,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
+    id: "matter-restore-defaults",
+    title: msg("Restore defaults"),
+    to: "/settings/advanced",
+    searchTerms: [msg("reset all settings to default factory undo changes")],
+  },
+  {
     id: "matter-held-back-addons",
     title: msg("More add-ons"),
     to: "/settings/labs",
@@ -1206,6 +1195,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
   },
   {
+    id: "delete-old-tool-calls",
+    title: msg("Delete old tool calls"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    deleteOldToolCallsOnly: true,
+    searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
+  },
+  {
     id: "voice-transcription-destination",
     title: msg("Transcribe with"),
     to: "/settings/voice",
@@ -1220,7 +1217,15 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Read aloud"),
     to: "/settings/voice",
     searchTerms: [
+      msg("playback speed skip code blocks word timing highlight"),
       msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
+      msg("Speech provider"),
+      msg("Models"),
+      msg({ context: "text-to-speech model setting" })`Model`,
+      msg("Speed"),
+      msg("Skip code blocks"),
+      msg({ context: "noun, a sample of the voice" })`Preview`,
+      msg("Word timing"),
     ],
   },
   {
@@ -1389,13 +1394,29 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-completion-sound",
     title: msg("Agent completion sound"),
     to: "/settings/notifications",
-    searchTerms: [msg("notification sound ding arp chime completion task finished audio")],
+    searchTerms: [
+      msg("mute silence"),
+      msg("notification sound ding arp chime completion task finished audio"),
+    ],
   },
   {
     id: "subagent-completion-sound",
     title: msg("Subagent completion sound"),
     to: "/settings/notifications",
     searchTerms: [msg("notification sound ding arp chime subagent delegate task finished audio")],
+  },
+  {
+    id: "notifications-only-when-needed",
+    title: msg("Only when a thread needs you"),
+    to: "/settings/notifications",
+    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
+  },
+  {
+    id: "host-request-notifications",
+    title: msg("T3 Connect join requests"),
+    to: "/settings/notifications",
+    desktopOnly: true,
+    searchTerms: [msg("Notifications"), msg("Add machine")],
   },
   {
     id: "in-app-notifications",
@@ -1416,7 +1437,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
-    to: "/settings/sidebar",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
@@ -1476,7 +1497,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "send-shortcut",
     title: msg("Send shortcut"),
     to: "/settings/chat",
-    searchTerms: [msg("enter return command ctrl multiline prompt new line composer")],
+    searchTerms: [
+      msg("return key"),
+      msg("enter return command ctrl multiline prompt new line composer"),
+    ],
   },
   {
     id: "resize-image-attachments",
@@ -1504,6 +1528,12 @@ const SETTINGS_SEARCH_ITEMS = [
         "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
       ),
     ],
+  },
+  {
+    id: "file-link-open-target",
+    title: msg("Open file links in"),
+    to: "/settings/chat",
+    searchTerms: [msg("click file path chip preview dialog popup modal right panel side panel")],
   },
   {
     id: "provider-update-checks",
@@ -1573,14 +1603,14 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [msg("New projects"), msg("base directory folder browser path home")],
   },
   {
     id: "ghq-clone-layout",
     title: msg("Clone into host folders"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [
       msg("New projects"),
@@ -1668,7 +1698,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "app-version",
     title: msg("Version"),
     to: "/settings/about",
-    searchTerms: [msg("about check for updates download install upgrade release")],
+    searchTerms: [
+      msg("release notes what’s new"),
+      msg("about check for updates download install upgrade release"),
+    ],
   },
   {
     id: "update-track",
@@ -1806,6 +1839,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
+      msg("account log in gemini grok build openai anthropic"),
       msg("ChatGPT account"),
       msg(
         "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
@@ -1815,7 +1849,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-providers",
     title: msg("Usage providers"),
-    to: "/settings/providers",
+    to: "/settings/usage-limits",
     searchTerms: [
       msg(
         "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
@@ -2133,7 +2167,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "local-environment",
     title: msg("Local environment"),
     to: "/settings/connections",
-    searchTerms: [msg("turn off on disable enable local server agents remote only restart")],
+    searchTerms: [
+      msg("wsl windows"),
+      msg("turn off on disable enable local server agents remote only restart"),
+    ],
     desktopOnly: true,
   },
   {
@@ -2254,11 +2291,11 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "remote-environments",
-    title: msg("Environments"),
+    title: msg("Your machines"),
     to: "/settings/connections",
     searchTerms: [
       msg("add pair backend host code ssh config agent tunnel saved t3 connect"),
-      "connections computers machines remote matter connect",
+      "environments connections computers machines remote matter connect",
     ],
   },
   {
@@ -2298,7 +2335,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "archive",
     title: msg("Archived threads"),
     to: "/settings/archived",
-    searchTerms: [msg("restore reopen deleted history projects")],
+    searchTerms: [msg("hide hidden unhide chats"), msg("restore reopen deleted history projects")],
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
@@ -2335,6 +2372,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
+  "/settings/advanced": null,
+  "/settings/usage-limits": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
@@ -2347,6 +2386,9 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/appearance",
   "/settings/source-control",
   "/settings/connections",
+  "/settings/providers",
+  "/settings/sidebar",
+  "/settings/threads",
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
@@ -2356,6 +2398,8 @@ const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
   ["confirmations", "/settings/confirmations"],
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
+  ["usage-limits", "/settings/usage-limits"],
+  ["new-projects", "/settings/projects"],
   ["about", "/settings/about"],
 ]);
 
@@ -2475,6 +2519,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
+      (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
@@ -2534,7 +2579,15 @@ export function searchSettings(
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
+      const pageLabels = [
+        SETTINGS_SECTION_LABELS[item.to],
+        translate(SETTINGS_SECTION_LABELS[item.to]),
+        mSource(navLabel),
+        displayedNavLabel,
+      ];
       const rank = Math.max(
+        // A page's name lists that page before settings elsewhere that only contain the word.
+        pageLabels.some((label) => normalizeSearchText(label) === normalizedQuery) ? 3.5 : 0,
         titleMatchRank(title, normalizedQuery, queryTokens),
         titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
         fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,

@@ -31,7 +31,7 @@ const STATUS_DOT: Readonly<Partial<Record<AddonRuntimeStatus["kind"], string>>> 
 };
 
 /**
- * Grok Bot's connection card in Settings → Add-ons: the live connection, the loopback debug port,
+ * Grok Bot's connection card in Settings → Bots and add-ons: the live connection, the loopback debug port,
  * the command that reopens Grok Bot with it, and a connection test. Matter never launches or
  * restarts Grok Bot.
  */

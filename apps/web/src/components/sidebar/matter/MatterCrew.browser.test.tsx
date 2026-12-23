@@ -43,6 +43,8 @@ vi.mock(import("../../../state/environments"), async (original) => ({
 }));
 
 import { toMatterThreadItem } from "./matterSidebar.logic";
+import { NeedsYouPublisher } from "../../needsYou/NeedsYouPublisher";
+import { useCrewBots } from "./MatterRailParts";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
 import type { MatterSidebarModel, MatterSidebarProject } from "./useMatterSidebarModel";
 
@@ -270,6 +272,7 @@ describe("Crew", () => {
 
   it("counts a Bot blocked on the user in Needs you", async () => {
     const waiting = { ...bot, remoteBotId: "ward", name: "Ward", status: "idle" as const };
+    const Publisher = () => <NeedsYouPublisher model={model()} crew={useCrewBots()} />;
     using _server = useServer(true, {
       bots: [bot, waiting],
       pending: [
@@ -291,6 +294,7 @@ describe("Crew", () => {
     });
     await using _screen = await render(
       <SidebarProvider>
+        <Publisher />
         <MatterTimelineSidebar model={model()} />
       </SidebarProvider>,
     );

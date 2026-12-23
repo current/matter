@@ -249,7 +249,7 @@ function BotListRow({
                   other: part`${{ count: health.turns }} turns today`,
                 },
               )}`
-            : gt`${{ count: health.turns }} of ${{ cap: health.cap }} turns today`,
+            : gt`${plural({ cap: health.cap }, { one: part`${{ count: health.turns }} of ${{ cap: health.cap }} turn today`, other: part`${{ count: health.turns }} of ${{ cap: health.cap }} turns today` })}`,
         ]
       : []),
   ]
@@ -427,13 +427,13 @@ function ProblemRow({
   const when = useWhen();
   const { bot } = problem;
   const says = (text: string) => [text, computer].filter(Boolean).join(" · ");
-  const raiseCap = async (cap: number) => {
+  const raiseCap = async (cap: number, next: number) => {
     const prepared = readPreparedConnection(environmentId);
     if (!prepared) return;
-    const text = gt`Raise the daily cap for ${{ name: bot.name }} from ${{ cap }} to ${{ next: cap + 1 }} turns?`;
+    const text = gt`Raise the daily cap for ${{ name: bot.name }} from ${{ cap }} to ${{ next }} turns?`;
     if (!((await requestConfirmDialog(text)) ?? window.confirm(text))) return;
     try {
-      await matterBotsApi.update(matterApiConfigFor(prepared), bot.botId, { usageCap: cap + 1 });
+      await matterBotsApi.update(matterApiConfigFor(prepared), bot.botId, { usageCap: next });
       bumpMatterBots();
     } catch (error) {
       toastManager.add({
@@ -474,7 +474,7 @@ function ProblemRow({
               size="xs"
               variant="outline"
               disabled={!fresh}
-              onClick={() => void raiseCap(problem.cap)}
+              onClick={() => void raiseCap(problem.cap, problem.raiseTo)}
             >{gt`Raise cap…`}</Button>
           }
         />

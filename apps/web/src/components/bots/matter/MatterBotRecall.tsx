@@ -1,7 +1,7 @@
 import type { MatterBotMemoryOwnerScope, MatterBotRecallHit } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
-import { useGT } from "gt-react";
+import { useGT, part, plural } from "gt-react";
 import { EraserIcon, SearchIcon, XIcon } from "lucide-react";
 import { useDebouncedValue } from "../../../state/queries";
 import { useRef, useState } from "react";
@@ -78,7 +78,7 @@ export function MatterBotRecall({
       : hits.error
         ? matterBotErrorMessage(hits.error)
         : results?.length
-          ? gt`Found ${{ count: results.length }} entries`
+          ? gt`${plural({ count: results.length }, { one: part`Found ${{ count: results.length }} entry`, other: part`Found ${{ count: results.length }} entries` })}`
           : gt`No matching entries`;
   return (
     <section className="space-y-2 px-2 pb-2">

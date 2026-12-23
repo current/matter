@@ -15,7 +15,7 @@ const asideReady = (status: AsideStatusResponse) =>
   status.cliAvailable && status.transcriptsAvailable;
 
 /**
- * Aside's card in Settings → Add-ons: whether the `aside` CLI and Aside's chat log can be reached
+ * Aside's card in Settings → Bots and add-ons: whether the `aside` CLI and Aside's chat log can be reached
  * on this Mac, and whether chats Matter starts show in Aside's own chat list.
  */
 export function AsideAddonSettings({

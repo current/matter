@@ -7,6 +7,7 @@ import { openCommandPalette } from "../../commandPaletteBus";
 import { MatterT3ImportSettings } from "../onboarding/MatterT3Import";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
+import { MatterNewProjectsSettings } from "./MatterNewProjectsSettings";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -81,6 +82,7 @@ export function ProjectsSettings() {
                 <SettingsScopeNotice inline target="project" />
               </SettingsSection>
             ) : null}
+            <MatterNewProjectsSettings />
             <ProjectActionsSettings />
           </div>
         </SettingsPageContainer>

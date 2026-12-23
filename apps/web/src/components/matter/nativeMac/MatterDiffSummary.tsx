@@ -22,7 +22,7 @@ function MatterDiffSummary(props: {
       aria-label={gt`${plural(
         { files: props.files },
         { one: part`${n} file`, other: part`${n} files` },
-      )}, ${{ additions }} additions, ${{ deletions }} deletions`}
+      )}, ${plural({ additions }, { one: part`${{ additions }} addition`, other: part`${{ additions }} additions` })}, ${plural({ deletions }, { one: part`${{ deletions }} deletion`, other: part`${{ deletions }} deletions` })}`}
     >
       <span aria-hidden="true">
         {gt`${plural(

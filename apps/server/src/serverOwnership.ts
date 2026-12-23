@@ -6,6 +6,7 @@ import * as NodeSqlite from "node:sqlite";
 import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -90,6 +91,9 @@ const isSqliteBusy = (cause: unknown) =>
   (("errcode" in cause && cause.errcode === 5) ||
     ("code" in cause && cause.code === "SQLITE_BUSY"));
 
+const lockIdentity = (stat: { readonly dev: bigint; readonly ino: bigint }) =>
+  `${stat.dev}:${stat.ino}`;
+
 // Pre-lock servers publish only runtime state; require start-time proof of PID reuse before treating it as stale.
 const legacyOwnerIsLive = Effect.fn("legacyOwnerIsLive")(function* (
   state: PersistedServerRuntimeState,
@@ -106,8 +110,11 @@ const legacyOwnerIsLive = Effect.fn("legacyOwnerIsLive")(function* (
       maxOutputBytes: 16_384,
     })
     .pipe(Effect.option);
+  const known = Option.isSome(result) && result.value.code === 0;
+  // An owner that recorded its lock let go of it when it ended: only proof that it runs counts.
+  if (!known && state.ownerLock !== undefined) return false;
   return legacyOwnerStartedBeforeRecord(
-    Option.isSome(result) && result.value.code === 0 ? result.value.stdout : undefined,
+    known ? result.value.stdout : undefined,
     recordedAt,
     platform,
   );
@@ -303,6 +310,11 @@ export const claimServerOwnerMachine = Effect.fn("claimServerOwnerMachine")(func
   );
 });
 
+export class ServerOwnership extends Context.Service<
+  ServerOwnership,
+  Effect.Success<ReturnType<typeof acquireServerOwnership>>
+>()("t3/serverOwnership") {}
+
 /** Hold an exclusive lock on the state directory until the scope closes. */
 export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(function* (
   statePath: string,
@@ -316,7 +328,20 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
   // A slow service-manager probe under the lock can make the launcher's own trial exit 78.
   const service = yield* bootServiceForStateDir(stateDir);
   yield* checkBootService(service);
-  const lock = yield* Effect.acquireRelease(openOwnershipLock(stateDir), ({ db }) =>
+  const directory = Effect.sync(() =>
+    NodeFS.statSync(stateDir, { bigint: true, throwIfNoEntry: false }),
+  );
+  let published: PersistedServerRuntimeState | undefined;
+  const publish = Effect.suspend(() =>
+    published === undefined
+      ? Effect.void
+      : persistServerRuntimeState({
+          path: statePath,
+          state: { ...published, ownerId, ownerLock: lockIdentity(held.lock.identity) },
+        }),
+  );
+  const acquire = openOwnershipLock(stateDir).pipe(Effect.map((lock) => ({ lock })));
+  const held = yield* Effect.acquireRelease(acquire, (held) =>
     readPersistedServerRuntimeState(statePath).pipe(
       Effect.flatMap((state) =>
         Option.isSome(state) && state.value.ownerId === ownerId
@@ -324,7 +349,7 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
           : Effect.void,
       ),
       Effect.ignore({ log: true }),
-      Effect.ensuring(Effect.sync(() => db.close())),
+      Effect.ensuring(Effect.sync(() => held.lock.db.close())),
     ),
   );
 
@@ -333,7 +358,11 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
   );
   if (
     Option.isSome(previous) &&
-    previous.value.ownerId === undefined &&
+    (previous.value.ownerId === undefined ||
+      // The owner still runs on a lock file somebody deleted or replaced.
+      (previous.value.ownerLock !== undefined &&
+        previous.value.ownerLock !== lockIdentity(held.lock.identity) &&
+        previous.value.pid !== process.pid)) &&
     (yield* legacyOwnerIsLive(previous.value))
   ) {
     return yield* new ServerAlreadyRunningError({ stateDir });
@@ -341,8 +370,26 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
   // Recheck under the lock. A launcher can mark an update pending while we wait for its child.
   yield* checkBootService(service);
 
+  const home = yield* directory;
+  // Nothing else holds the new lock file, so this server owns it again. Not in another folder that
+  // took this one's place: the open database isn't there.
+  const reclaim = Effect.gen(function* () {
+    const current = yield* directory;
+    if (home === undefined || current === undefined || lockIdentity(home) !== lockIdentity(current))
+      return false;
+    const next = yield* openOwnershipLock(stateDir);
+    held.lock.db.close();
+    held.lock = next;
+    yield* publish;
+    yield* Effect.logWarning(`${lockPath} was deleted or replaced. This server locked it again.`);
+    return true;
+  }).pipe(
+    Effect.uninterruptible,
+    Effect.orElseSucceed(() => false),
+  );
+
   yield* Effect.gen(function* () {
-    let lost = lock.replacedDuringAcquire;
+    let lost = held.lock.replacedDuringAcquire && !(yield* reclaim);
     let statWarningLogged = false;
     while (!lost) {
       yield* Effect.sleep("5 seconds");
@@ -366,9 +413,8 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
       }
       statWarningLogged = false;
       lost =
-        current === undefined ||
-        current.dev !== lock.identity.dev ||
-        current.ino !== lock.identity.ino;
+        (current === undefined || lockIdentity(current) !== lockIdentity(held.lock.identity)) &&
+        !(yield* reclaim);
     }
     yield* Effect.logError(
       `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this T3 home. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
@@ -377,6 +423,9 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
 
   return {
     publish: (state: PersistedServerRuntimeState) =>
-      persistServerRuntimeState({ path: statePath, state: { ...state, ownerId } }),
+      Effect.suspend(() => {
+        published = state;
+        return publish;
+      }),
   };
 });

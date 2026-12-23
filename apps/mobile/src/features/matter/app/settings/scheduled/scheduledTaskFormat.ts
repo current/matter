@@ -5,7 +5,7 @@ import { msg, part, plural } from "gt-react-native";
 import type { MessageResolver } from "../../../../../i18n/messages";
 import { formatScheduledTaskInterval } from "../../../../settings/scheduledTaskPresentation";
 import { botWatchSummary, routineProblemDate, routineNext } from "../../bots/botWatchSummary";
-import { describeMatterTrigger } from "./matterRoutineTrigger";
+import { describeMatterTrigger } from "./matterRoutineTriggerDraft";
 
 export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 export const WEEKDAYS = [1, 2, 3, 4, 5] as const;

@@ -29,14 +29,23 @@ vi.mock(import("./settingsLayout"), async (original) => ({
   ),
 }));
 
-import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
+import {
+  MatterComposerAppearanceSettings,
+  MatterScrollEdgeSetting,
+} from "./MatterComposerAppearanceSettings";
 
 const root = document.documentElement;
 
 async function renderSettings(settings: Partial<ClientSettings> = {}) {
   state.settings = settings;
   const stop = startMatterComposerAppearance(root);
-  const screen = await render(<MatterComposerAppearanceSettings />, { router: false });
+  const screen = await render(
+    <>
+      <MatterComposerAppearanceSettings />
+      <MatterScrollEdgeSetting />
+    </>,
+    { router: false },
+  );
   return {
     screen,
     async [Symbol.asyncDispose]() {
@@ -110,7 +119,7 @@ describe("MatterComposerAppearanceSettings", () => {
     expect(row("setting-matter-composer-blur")).toBeNull();
   });
 
-  it("shows transparency but no blur for Tinted, deduplicates Match shell, and hides color for Minimal", async () => {
+  it("shows transparency but no blur for Tinted, deduplicates Match window, and hides color for Minimal", async () => {
     writeMatterComposerAppearance({ material: "tinted" });
     await using _settings = await renderSettings({ shellColor: "#7d4e85" });
     await expect.element(page.getByRole("slider", { name: "Composer transparency" })).toBeVisible();
@@ -118,12 +127,12 @@ describe("MatterComposerAppearanceSettings", () => {
     const defaultTinted = page.getByRole("button", { name: "Default (match shell)" });
     await expect.element(defaultTinted).toHaveAttribute("aria-pressed", "true");
     await expect.element(defaultTinted).toHaveStyle({ backgroundColor: "rgb(125, 78, 133)" });
-    expect(page.getByRole("button", { name: "Match shell", exact: true }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Match window", exact: true }).query()).toBeNull();
     expect(
       page.getByRole("button", { name: "Reset composer color to default" }).query(),
     ).toBeNull();
 
-    // Carrying an earlier "shell" pick into Tinted still treats Match shell as the default.
+    // Carrying an earlier "shell" pick into Tinted still treats Match window as the default.
     writeMatterComposerAppearance({ material: "tinted", color: "shell" });
     await expect.element(defaultTinted).toHaveAttribute("aria-pressed", "true");
     expect(
@@ -161,7 +170,7 @@ describe("MatterComposerAppearanceSettings", () => {
       .element(page.getByRole("button", { name: "Ocean Slate" }))
       .toHaveAttribute("aria-pressed", "true");
 
-    await userEvent.click(page.getByRole("button", { name: "Match shell" }));
+    await userEvent.click(page.getByRole("button", { name: "Match window" }));
     expect(readMatterComposerAppearance().color).toBe("shell");
     expect(root.dataset.matterComposerTint).toBe("shell");
 

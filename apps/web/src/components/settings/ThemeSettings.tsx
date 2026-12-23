@@ -8,7 +8,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -49,7 +49,9 @@ import {
 } from "../ui/menu";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsModePicker } from "./SettingsDestinations";
+import { MatterThemeFold } from "./MatterAppearanceFolds";
 import { SettingsGroup } from "./SettingsGroup";
+import { SettingsSearchTarget } from "./settingsLayout";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
@@ -262,7 +264,9 @@ function ThemeLibraryCard({
                                   variantNavigation?.onSelectAndUse(option.themeIndex, group.mode)
                                 }
                               >
-                                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                <span dir="auto" className="min-w-0 flex-1 truncate">
+                                  {option.label}
+                                </span>
                                 {optionIsActive ? (
                                   <CheckIcon aria-hidden className="size-3.5 shrink-0" />
                                 ) : null}
@@ -401,6 +405,7 @@ export function ThemeLibrary({
   onImportOpenChange,
   themeHalves,
   setThemeHalf,
+  children,
 }: {
   theme: string;
   setTheme: (theme: string) => boolean;
@@ -412,6 +417,8 @@ export function ThemeLibrary({
   onImportOpenChange: (open: boolean) => void;
   themeHalves: ThemeHalves | null;
   setThemeHalf: (appearance: ThemeAppearance, themeId: string | null) => boolean;
+  /** Matter: rows that share the colors group. */
+  children?: ReactNode;
 }) {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -524,6 +531,13 @@ export function ThemeLibrary({
 
   const activeThemeForAppearance =
     getThemeDefinition((initialAppearance === "light" ? lightOwner : darkOwner) ?? "") ?? null;
+
+  const themeLabel = (cardId: string | null) =>
+    getThemeDefinition(cardId ?? "")?.label ?? STANDARD_THEME_CARDS[0]!.label;
+  const themeInUse =
+    lightOwner === darkOwner || appearanceMode !== "system"
+      ? (activeThemeForAppearance?.label ?? themeLabel(null))
+      : gt`${{ light: themeLabel(lightOwner) }} in light, ${{ dark: themeLabel(darkOwner) }} in dark`;
 
   const handlePairPick = (cardId: string | null) => (mode: ThemeMode) => {
     if (mode === "system") return;
@@ -656,40 +670,39 @@ export function ThemeLibrary({
   );
 
   return (
-    <div className="space-y-4">
+    <>
       <SettingsGroup>
-        <SettingsModePicker />
-      </SettingsGroup>
-      <div className="space-y-1.5">
-        <div
-          className="flex min-h-7 flex-wrap items-center justify-between gap-3 pe-1 ps-3.5"
-          data-theme-library-header=""
-        >
-          <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() =>
-                openThemeEditor({
-                  editingThemeId: null,
-                  seedThemeId: activeThemeForAppearance?.id ?? null,
-                  seedName: null,
-                  initialAppearance,
-                })
-              }
-            >
-              <PaintbrushIcon />
-              <T>Create theme</T>
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-              <PlusIcon />
-              <T>Add theme</T>
-            </Button>
+        <SettingsSearchTarget {...setting("color-scheme")}>
+          <SettingsModePicker />
+        </SettingsSearchTarget>
+        <MatterThemeFold title={setting("theme").title} current={themeInUse}>
+          <div className="mb-2 flex justify-end" data-theme-library-header="">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  openThemeEditor({
+                    editingThemeId: null,
+                    seedThemeId: activeThemeForAppearance?.id ?? null,
+                    seedName: null,
+                    initialAppearance,
+                  })
+                }
+              >
+                <PaintbrushIcon />
+                <T>Create theme</T>
+              </Button>
+              <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
+                <PlusIcon />
+                <T>Add theme</T>
+              </Button>
+            </div>
           </div>
-        </div>
-        {renderPairGrid()}
-      </div>
+          {renderPairGrid()}
+        </MatterThemeFold>
+        {children}
+      </SettingsGroup>
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();
@@ -801,7 +814,10 @@ export function ThemeLibrary({
                         </span>
                       ))}
                     </span>
-                    <p className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm">
+                    <p
+                      dir="auto"
+                      className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm"
+                    >
                       {customTheme.label}
                     </p>
                   </label>
@@ -827,6 +843,6 @@ export function ThemeLibrary({
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
-    </div>
+    </>
   );
 }

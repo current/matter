@@ -134,13 +134,6 @@ function outlineStatusWidth(scale: number): number {
   return Math.round(OUTLINE_STATUS * Math.min(1.4, scale));
 }
 
-/** The column every row's words start on: chat titles and destination labels alike. */
-export function sidebarTextInset(edge: number, scale: number): number {
-  return (
-    chatPillMargin(edge) + PILL_PAD + gutterWidth(scale) + GUTTER_GAP + tileSize(scale) + TILE_GAP
-  );
-}
-
 /** Compact pill showing live working subagents (never truncated on narrow folded Duo drawers). */
 function LiveSubagentCount(props: { readonly count: number }) {
   const scale = useMatterGlyphScale();

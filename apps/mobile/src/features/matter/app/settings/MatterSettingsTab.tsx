@@ -6,6 +6,7 @@ import { MachinePermissionsScreen } from "../machines/MachinePermissionsScreen";
 import { MachineScreen } from "../machines/MachineScreen";
 import { MachinesScreen } from "../machines/MachinesScreen";
 import { MaintenanceScreen } from "../machines/MaintenanceScreen";
+import { UnusedWorktreesScreen } from "../machines/UnusedWorktreesScreen";
 import { MatterConnectScreen } from "../machines/MatterConnectScreen";
 import { pageOptions, rootPageOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
@@ -24,6 +25,8 @@ export type MatterSettingsStackParamList = {
   MachinePermissions: { readonly environmentId: string };
   /** Server updates, storage and restart behavior across machines. */
   Maintenance: undefined;
+  /** One machine's unused worktrees, to pick and delete. */
+  UnusedWorktrees: { readonly environmentId: string };
   /** The Matter Connect account: who's signed in, its registered servers. */
   MatterConnect: undefined;
   PullRequests: undefined;
@@ -66,6 +69,11 @@ export function MatterSettingsTab() {
           name="Maintenance"
           component={MaintenanceScreen}
           options={pageOptions(gt`Maintenance`)}
+        />
+        <SettingsStack.Screen
+          name="UnusedWorktrees"
+          component={UnusedWorktreesScreen}
+          options={pageOptions(gt`Unused Worktrees`)}
         />
         <SettingsStack.Screen
           name="MatterConnect"

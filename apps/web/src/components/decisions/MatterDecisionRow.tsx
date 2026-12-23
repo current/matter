@@ -1,8 +1,8 @@
-import { DecisionMeta, DecisionVisuals } from "./DecisionVisuals";
+import { decisionHeading } from "./decisionCopy";
+import { DecisionVisuals } from "./DecisionVisuals";
 import { DecisionPlanActions } from "./DecisionPlanActions";
 import type { EnvironmentId, MatterDecision, MatterDecisionAction } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { ArrowUpRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -14,12 +14,12 @@ export type DecisionInput = Pick<
   MatterDecisionAction,
   "action" | "text" | "optionIds" | "pendingId"
 >;
+
+/** A decision's details and answers, or, once answered, its reply waiting out the Undo window. */
 export function MatterDecisionRow({
   item,
   thread,
   environmentId,
-  selected,
-  onSelect,
   onOpen,
   onAct,
   onAnswer,
@@ -28,15 +28,12 @@ export function MatterDecisionRow({
   item: MatterDecision;
   thread: string;
   environmentId: EnvironmentId;
-  selected: boolean;
-  onSelect: () => void;
   onOpen: () => void;
   onAct: (input: DecisionInput) => Promise<boolean>;
   onArchive: () => Promise<boolean>;
   onAnswer: (text: string) => Promise<boolean>;
 }) {
   const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
   const [custom, setCustom] = useState(!!item.failedDraft);
   const [draft, setDraft] = useState(item.failedDraft ?? "");
   const [picking, setPicking] = useState(false);
@@ -75,7 +72,7 @@ export function MatterDecisionRow({
     item.allowedActions.includes(action) ? (
       <Button
         size="sm"
-        variant="ghost-muted"
+        variant="outline"
         disabled={sending}
         data-decision-action={action}
         onClick={() =>
@@ -102,18 +99,6 @@ export function MatterDecisionRow({
         {utility("send_now", gt`Send now`)}
       </div>
     );
-  const inlineActions = canReply || (merge && item.allowedActions.includes("dismiss"));
-  const open = (
-    <Button
-      variant={inlineActions ? "ghost-muted" : "outline"}
-      size="sm"
-      data-decision-open=""
-      onClick={onOpen}
-    >
-      {gt`Open thread`}
-      <ArrowUpRightIcon />
-    </Button>
-  );
   const multi = item.selectionMode === "multi";
   const choices =
     picking &&
@@ -136,70 +121,23 @@ export function MatterDecisionRow({
         ) : null}
       </label>
     ));
-  const heading =
-    item.source.kind === "merge_settle"
-      ? gt`Pull request #${{ number: item.sourceAnchor }} merged`
-      : item.source.kind === "secret_request"
-        ? gt`Private input needed`
-        : item.source.kind === "link_request"
-          ? gt`Link computer`
-          : item.source.kind === "failed_run"
-            ? gt`Run failed`
-            : item.source.kind === "proposed_plan"
-              ? gt`Review plan`
-              : item.source.kind === "approval"
-                ? gt`Approval required`
-                : item.source.kind === "orchestrate_wait"
-                  ? gt`Decision needed`
-                  : item.headline;
+  const heading = decisionHeading(item, gt);
+  const excerpt = item.sourceExcerpt.trim();
+  const source = [thread, item.meta?.branch].filter(Boolean).join(" · ");
   return (
-    <article
-      data-decision-row=""
-      data-selected={selected}
-      onFocus={onSelect}
-      onPointerDown={onSelect}
-      className="min-w-0 rounded-xl border border-border/70 bg-card px-4 py-3 text-sm text-foreground data-[selected=true]:border-foreground/30"
-    >
-      <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span
-          className={
-            item.urgency === "blocking"
-              ? "size-1.5 shrink-0 rounded-full bg-warning"
-              : "size-1.5 shrink-0 rounded-full border border-muted-foreground/60"
-          }
-          role="img"
-          aria-label={item.urgency === "blocking" ? gt`Blocking` : gt`Optional`}
-        />
-        <DecisionMeta item={item} thread={thread} open={open} />
-        {item.snoozedUntil ? (
-          <span className="basis-full">{gt`Snoozed until ${{ time: new Date(item.snoozedUntil).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }}`}</span>
-        ) : item.dismissed ? (
-          <span className="basis-full">{gt`Dismissed`}</span>
-        ) : null}
-      </div>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        disabled={!item.sourceExcerpt}
-        className="flex w-full items-center gap-1.5 text-left font-medium text-foreground"
-        onClick={() => setExpanded(!expanded)}
-      >
-        <span className="wrap-anywhere">{heading}</span>
-        {item.sourceExcerpt ? (
-          expanded ? (
-            <ChevronDownIcon className="size-3.5" />
-          ) : (
-            <ChevronRightIcon className="size-3.5" />
-          )
-        ) : null}
-      </button>
-      {item.contextLine && item.contextLine !== heading ? (
+    <div data-decision-row="" className="min-w-0 text-sm text-foreground">
+      {source ? (
+        <p data-mbi-note="" className="wrap-anywhere">
+          {source}
+        </p>
+      ) : null}
+      {item.contextLine && item.contextLine !== heading && item.contextLine !== excerpt ? (
         <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{item.contextLine}</p>
       ) : null}
       <DecisionVisuals item={item} environmentId={environmentId} />
-      {expanded ? (
+      {excerpt && excerpt !== heading ? (
         <div className="my-3 max-h-64 overflow-auto border-l-2 border-border pl-3 whitespace-pre-wrap wrap-anywhere">
-          {item.sourceExcerpt}
+          {excerpt}
         </div>
       ) : null}
       {item.failedDraft ? (
@@ -246,7 +184,7 @@ export function MatterDecisionRow({
           ) : null}
         </div>
       ) : null}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div data-mbi-actions="" className="mt-3 flex flex-wrap items-center gap-1.5">
         {item.source.kind === "proposed_plan" &&
         item.planPreview &&
         item.allowedActions.includes("snooze") ? (
@@ -297,7 +235,7 @@ export function MatterDecisionRow({
                       />
                     }
                   >
-                    {selected && !native ? (
+                    {!native ? (
                       <kbd
                         aria-hidden
                         className="shrink-0 rounded border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground"
@@ -328,10 +266,13 @@ export function MatterDecisionRow({
         <div
           className={
             canReply && (custom || picking)
-              ? "-ms-2 flex items-center"
-              : "ms-auto flex items-center"
+              ? "flex items-center gap-1.5"
+              : "ms-auto flex items-center gap-1.5"
           }
         >
+          <Button variant="outline" size="sm" data-decision-open="" onClick={onOpen}>
+            {gt`Open chat`}
+          </Button>
           {utility("snooze", gt`Snooze 1h`)}
           {utility("unsnooze", gt`Unsnooze`)}
           {!merge ? utility("dismiss", gt`Dismiss`) : null}
@@ -340,7 +281,7 @@ export function MatterDecisionRow({
         {canReply && (custom || picking) ? (
           <div className="ml-auto flex items-center gap-2">
             <Button
-              variant="ghost-muted"
+              variant="outline"
               size="sm"
               onClick={() => {
                 setCustom(false);
@@ -361,6 +302,6 @@ export function MatterDecisionRow({
           </div>
         ) : null}
       </div>
-    </article>
+    </div>
   );
 }

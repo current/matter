@@ -385,6 +385,11 @@ export const layer = Layer.effectDiscard(
         if (!enabled) return;
         const now = yield* Clock.currentTimeMillis;
         const sessions = yield* cloud.listSessions();
+        if (!fast) {
+          const tracked = new Set(sessions.map((session) => session.id));
+          for (const kept of [seenRunning, live, settledAt, answeredAt, idleReads])
+            for (const id of kept.keys()) if (!tracked.has(id)) kept.delete(id);
+        }
         const reported = new Set(watchedSessions(sessions, now).map((session) => session.id));
         const liveNow = new Set(liveSessions(sessions, live, now).map((session) => session.id));
         const promptWatched = new Set(

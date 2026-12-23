@@ -978,7 +978,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     assert.deepEqual(send.destination, d);
     assert.isTrue(
       h.sent.some(
-        (m) => m.type === "global-progress" && m.actionPill === "Sending · Matter lead · Mac",
+        (m) => m.type === "global-progress" && m.actionPill === "Sending · Main thread · Mac",
       ),
     );
     h.session.onClientMessage({
@@ -991,7 +991,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     assert.notInclude(replies(h), "Done");
     h.session.onClientMessage({ ...fixtures.result, ...send, type: "global-action-result" });
     await h.flushMicrotasks();
-    assert.equal(replies(h), "Done, I sent that to Matter lead.");
+    assert.equal(replies(h), "Done, I sent that to Main thread.");
     assert.isEmpty(h.llmCalls);
     h.session.close();
   });

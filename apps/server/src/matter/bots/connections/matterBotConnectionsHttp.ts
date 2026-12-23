@@ -1,4 +1,4 @@
-import { disconnectPreset, presetTransport } from "./presetServer.ts";
+import { disconnectPreset, presetServer, presetTransport } from "./presetServer.ts";
 import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import { vault } from "../connectors/connectorVault.ts";
 import { apiPrefix, apiInstall } from "../connectors/httpApiConnector.ts";
@@ -10,6 +10,8 @@ import {
 import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
+  MATTER_BOT_MCP_PRESETS,
+  matterBotPresetNeedsClient,
   MatterBotPresetInstall,
   parseBotPresetServer,
   type MatterBotPresetResult,
@@ -211,6 +213,11 @@ export const layer = Layer.unwrap(
       const savedConnections = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
       return {
         googleConfigured: google.configured,
+        clientPresets: MATTER_BOT_MCP_PRESETS.filter(
+          (preset) =>
+            matterBotPresetNeedsClient(preset) &&
+            presetServer(bot.id, preset, servers).transport.oauth?.clientId !== undefined,
+        ).map((preset) => preset.id),
         presetInstall: true,
         hostManagedConnectors: true,
         connections: savedConnections,

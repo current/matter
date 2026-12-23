@@ -514,6 +514,27 @@ export function canResumeThread(
   return !projection.runtimeRequests.some((request) => request.status === "pending");
 }
 
+/**
+ * Whether sending again could get past the failure the latest run ended on. Usage limits and a
+ * missing folder have their own way on, and a request that was refused would be refused again.
+ */
+export function canRetryFailedRun(
+  projection: Pick<ThreadStructure, "runs" | "turnItems" | "runtimeRequests">,
+): boolean {
+  const run = latestExecutedRun(projection.runs);
+  if (run?.status !== "failed" || run.unattended === true) return false;
+  if (projection.runtimeRequests.some((request) => request.status === "pending")) return false;
+  const failure = latestRootProviderFailure(run, projection.turnItems);
+  return (
+    failure === null ||
+    (failure.retryable !== false &&
+      failure.code !== WORKSPACE_MISSING_ERROR_CODE &&
+      (failure.class === "provider_error" ||
+        failure.class === "transport_error" ||
+        failure.class === "unknown"))
+  );
+}
+
 export function deriveThreadRuntime(
   projection: ThreadStructure & Pick<OrchestrationV2ThreadProjection, "updatedAt">,
 ): ThreadRuntimeSummary | null {
@@ -915,7 +936,14 @@ export interface PendingBackgroundWorkPresentation {
 
 function joinWithAnd(parts: ReadonlyArray<string>, resolve: M): string {
   if (parts.length <= 1) return parts.join("");
-  return resolve(msg`${{ items: parts.slice(0, -1).join(", ") }} and ${{ last: parts.at(-1)! }}`);
+  const items = parts
+    .slice(0, -1)
+    .reduceRight((rest, first) =>
+      resolve(
+        msg({ context: "an item followed by the rest of a list" })`${{ first }}, ${{ rest }}`,
+      ),
+    );
+  return resolve(msg`${{ items }} and ${{ last: parts.at(-1)! }}`);
 }
 
 export function compactBackgroundWorkLabels<Label>(
@@ -1166,25 +1194,34 @@ const PROVIDER_GOAL_TITLES: Record<OrchestrationV2ProviderGoal["status"], string
   complete: msg("Goal complete"),
 };
 
-function formatGoalTokens(tokens: number): string {
+const goalMillionFormats = new Map<string | undefined, Intl.NumberFormat>();
+
+function formatGoalTokens(tokens: number, locale: string | undefined): string {
   if (tokens < 1_000) return `${tokens}`;
   const thousands = Math.round(tokens / 1_000);
   if (thousands < 1_000) return `${thousands}k`;
-  return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
+  let format = goalMillionFormats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false });
+    goalMillionFormats.set(locale, format);
+  }
+  return `${format.format(tokens / 1_000_000)}m`;
 }
 
+/** `locale` is the app's formatting locale; `undefined` follows the host's, like `Intl`. */
 export function presentProviderGoal(
   goal: OrchestrationV2ProviderGoal,
   working: boolean,
   resolve: M = mSource,
+  locale: string | undefined,
 ): ProviderGoalPresentation {
   const usage: Array<string> = [];
   if (goal.tokensUsed !== undefined && goal.tokensUsed > 0) {
     usage.push(
       goal.tokenBudget == null
-        ? resolve(msg`${{ used: formatGoalTokens(goal.tokensUsed) }} tokens`)
+        ? resolve(msg`${{ used: formatGoalTokens(goal.tokensUsed, locale) }} tokens`)
         : resolve(
-            msg`${{ used: formatGoalTokens(goal.tokensUsed) }} / ${{ budget: formatGoalTokens(goal.tokenBudget) }} tokens`,
+            msg`${{ used: formatGoalTokens(goal.tokensUsed, locale) }} / ${{ budget: formatGoalTokens(goal.tokenBudget, locale) }} tokens`,
           ),
     );
   }

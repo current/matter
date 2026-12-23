@@ -1,13 +1,17 @@
-import { assert, describe, it } from "@effect/vitest";
+// oxlint-disable effecttsgo/node-builtin-import -- `expect.poll` reads the record the running server rewrites.
+import * as NodeFSP from "node:fs/promises";
+import { assert, describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Runtime from "effect/Runtime";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as TestClock from "effect/testing/TestClock";
 
 import { renderBootServicePlist, renderBootServiceUnit } from "./cloud/bootService.ts";
 import { ServiceLauncherHostProcess } from "./cloud/serviceLauncherClient.ts";
@@ -24,11 +28,8 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   readonly platform: "darwin" | "linux";
   readonly outputs: Readonly<Record<string, { readonly code: number; readonly stdout?: string }>>;
   readonly unitServesOtherHome?: boolean;
-  readonly restartPending?: boolean;
   readonly pendingUpdateProtocol?: SupportedLauncherProtocol;
   readonly activeVersion?: string;
-  readonly npmRuntime?: boolean;
-  readonly missingServiceState?: boolean;
   readonly environment?: NodeJS.ProcessEnv;
   readonly connected?: boolean;
 }) {
@@ -42,46 +43,24 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   }
   yield* fs.makeDirectory(path.join(serviceHome, "runtime"));
   const activeVersion = input.activeVersion ?? "0.0.42";
-  if (!input.missingServiceState) {
-    yield* fs.writeFileString(
-      path.join(serviceHome, "runtime", "service-state.json"),
-      JSON.stringify({
-        protocol: input.pendingUpdateProtocol ?? (input.npmRuntime ? 2 : SERVICE_LAUNCHER_PROTOCOL),
-        activeVersion,
-        update:
-          input.pendingUpdateProtocol !== undefined
-            ? {
-                id: "handoff",
-                fromVersion: activeVersion,
-                targetVersion: "0.1.15",
-                dbPath: path.join(serviceHome, "userdata", "statev2.sqlite"),
-                status: "pending",
-              }
-            : undefined,
-      }),
-    );
-  }
-  if (input.npmRuntime) {
-    const versionDir = path.join(serviceHome, "runtime", "versions", activeVersion);
-    const entryPath = path.join(versionDir, "node_modules", "t3", "dist", "bin.mjs");
-    yield* fs.makeDirectory(path.dirname(entryPath), { recursive: true });
-    yield* fs.writeFileString(entryPath, "");
-  }
-
-  if (input.restartPending) {
-    yield* fs.writeFileString(
-      path.join(serviceHome, "runtime", ".restart-pending"),
-      `${activeVersion}\n`,
-    );
-  }
-  const plan = {
-    program: input.npmRuntime
-      ? ["/usr/bin/node", path.join(serviceHome, "runtime", "service-launcher.mjs")]
-      : [],
-    baseDir: serviceHome,
-    logPath: "",
-    unitPath: "",
-  };
+  yield* fs.writeFileString(
+    path.join(serviceHome, "runtime", "service-state.json"),
+    JSON.stringify({
+      protocol: input.pendingUpdateProtocol ?? SERVICE_LAUNCHER_PROTOCOL,
+      activeVersion,
+      update:
+        input.pendingUpdateProtocol !== undefined
+          ? {
+              id: "handoff",
+              fromVersion: activeVersion,
+              targetVersion: "0.1.15",
+              dbPath: path.join(serviceHome, "userdata", "statev2.sqlite"),
+              status: "pending",
+            }
+          : undefined,
+    }),
+  );
+  const plan = { program: [], baseDir: serviceHome, logPath: "", unitPath: "" };
   const [unitPath, unit] =
     input.platform === "darwin"
       ? [
@@ -248,6 +227,52 @@ describe("server ownership", () => {
         state: { ...state, pid: 0 },
       });
       yield* Effect.scoped(ServerOwnership.acquireServerOwnership(statePath));
+    }).pipe(Effect.provide(layerOwnership)),
+  );
+
+  it.effect("still refuses once the running server's lock file was deleted", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-owner-deleted-" });
+      const statePath = path.join(root, "server-runtime.json");
+      const lockPath = path.join(root, "server-owner.sqlite");
+      const { ownerLock } = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const owner = yield* ServerOwnership.acquireServerOwnership(statePath);
+          yield* owner.publish(yield* makeState);
+          const before = yield* ServerRuntimeState.readPersistedServerRuntimeState(statePath).pipe(
+            Effect.map(Option.getOrThrow),
+          );
+          yield* fs.rename(lockPath, `${lockPath}.moved`);
+          yield* TestClock.adjust("5 seconds");
+          yield* Effect.promise(() =>
+            expect
+              .poll(() => NodeFSP.readFile(statePath, "utf8"))
+              .not.toContain(`"${before.ownerLock}"`),
+          );
+          const refused = yield* ServerOwnership.acquireServerOwnership(statePath).pipe(
+            Effect.flip,
+          );
+          assert.equal(refused._tag, "ServerAlreadyRunningError");
+          return before;
+        }),
+      );
+      // Before the running server notices: another process holds a lock that is no longer here.
+      yield* ServerRuntimeState.persistServerRuntimeState({
+        path: statePath,
+        state: {
+          ...(yield* makeState),
+          pid: process.ppid,
+          ownerId: "running",
+          ...(ownerLock ? { ownerLock } : {}),
+          startedAt: "2100-01-01T00:00:00.000Z",
+        },
+      });
+      const refused = yield* Effect.scoped(ServerOwnership.acquireServerOwnership(statePath)).pipe(
+        Effect.flip,
+      );
+      assert.equal(refused._tag, "ServerAlreadyRunningError");
     }).pipe(Effect.provide(layerOwnership)),
   );
 

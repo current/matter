@@ -27,7 +27,7 @@ import { Switch } from "../ui/switch";
 import { useOnboardingPermission } from "./onboardingPermission.matter";
 
 const BOTS_ADDON = "matter-bots";
-/** The agents that can have a summary ready early, as Settings → Labs names them. */
+/** The agents that can have a summary ready early, as its row in Settings names them. */
 const COMPACTION_DRIVERS = new Set<string>(["claudeAgent", "codex", "pi", "opencode"]);
 const SUGGESTION_DRIVERS = new Set<string>(["claudeAgent", "codex"]);
 
@@ -54,7 +54,7 @@ export function useOnboardingExtras(
   const islandAvailable =
     window.desktopBridge?.island !== undefined && isMacPlatform(navigator.platform);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads which add-ons this computer has on
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads which add-ons this machine has on
   useEffect(() => {
     if (config !== null) void loadAddons(config);
   }, [config]);
@@ -149,8 +149,8 @@ export function OnboardingExtras({
       <div className="mob-group">
         <ExtraRow
           title={gt`Claude Cloud`}
-          description={gt`Runs long jobs on Anthropic's servers, on your plan.`}
-          cost={gt`Agents can start jobs, and Matter approves most edits and commands. Copies your GitHub repository there.`}
+          description={gt`Runs long jobs on Anthropic's machines, on the Claude plan you already have.`}
+          cost={gt`Needs a claude.ai sign-in and copies your GitHub repository there. Agents can start jobs, and Matter approves most edits and commands.`}
           extra={extras.cloud}
         />
         <ExtraRow
@@ -166,8 +166,8 @@ export function OnboardingExtras({
           extra={extras.accounts}
         />
         <ExtraRow
-          title={gt`Suggested replies`}
-          description={gt`Suggests what to say when an agent finishes.`}
+          title={gt`Suggest next prompt`}
+          description={gt`Offers something to say when an agent finishes.`}
           cost={gt`Uses a little of your plan after each answer.`}
           extra={extras.suggestions}
         />

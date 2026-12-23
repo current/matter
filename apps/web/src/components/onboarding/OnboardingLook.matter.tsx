@@ -60,7 +60,7 @@ export function OnboardingLook() {
             label={gt`Appearance`}
             value={appearanceMode}
             options={[
-              { value: "system", label: gt`Match system` },
+              { value: "system", label: gt`System` },
               { value: "light", label: gt`Light` },
               { value: "dark", label: gt`Dark` },
             ]}
@@ -117,10 +117,10 @@ export function OnboardingLook() {
           })}
         </RadioGroup>
       </LookField>
-      <LookField label={gt`Typeface`}>
+      <LookField label={gt`Interface font`}>
         <RadioGroup
           ref={fontsRef}
-          aria-label={gt`Typeface`}
+          aria-label={gt`Interface font`}
           data-mob-tiles="font"
           value={font}
           onValueChange={(value) => {

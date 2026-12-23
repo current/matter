@@ -2,11 +2,57 @@ import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
-import { NATIVE_SECTION_ICONS } from "../matter/nativeMac/nativeSettingsCopy";
+import {
+  NATIVE_SECTION_ICONS,
+  NATIVE_SECTION_SUBTITLES,
+} from "../matter/nativeMac/nativeSettingsCopy";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { SettingsGroup } from "./SettingsGroup";
 import { SETTINGS_NAV_LABELS, type SettingsPath } from "./settingsSearch";
+import {
+  useHasMcpGatewayEnvironment,
+  useHasSecretProvidersEnvironment,
+} from "./useAvailableSettingsSearchItems";
 
-export function SettingsDestination({ to, label }: { to: SettingsPath; label?: string }) {
+/** The pages a section opens, as one group of rows. Pages this setup doesn't have are left out. */
+export function SettingsDestinations({
+  pages,
+  described = false,
+}: {
+  readonly pages: ReadonlyArray<SettingsPath>;
+  readonly described?: boolean;
+}) {
+  const m = useMessages();
+  const hasSecrets = useHasSecretProvidersEnvironment();
+  const hasMcpServers = useHasMcpGatewayEnvironment();
+  return (
+    <SettingsGroup>
+      {pages
+        .filter(
+          (to) =>
+            (to !== "/settings/secrets" || hasSecrets) &&
+            (to !== "/settings/tools" || hasMcpServers),
+        )
+        .map((to) => (
+          <SettingsDestination
+            key={to}
+            to={to}
+            {...(described ? { description: m(NATIVE_SECTION_SUBTITLES[to]) } : {})}
+          />
+        ))}
+    </SettingsGroup>
+  );
+}
+
+export function SettingsDestination({
+  to,
+  label,
+  description,
+}: {
+  to: SettingsPath;
+  label?: string;
+  description?: string;
+}) {
   const m = useMessages();
   const Icon = NATIVE_SECTION_ICONS[to];
   return (
@@ -21,7 +67,10 @@ export function SettingsDestination({ to, label }: { to: SettingsPath; label?: s
       >
         <Icon className="size-5" />
       </span>
-      <span className="min-w-0 flex-1">{label ?? m(SETTINGS_NAV_LABELS[to])}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span>{label ?? m(SETTINGS_NAV_LABELS[to])}</span>
+        {description ? <span className="text-xs text-muted-foreground">{description}</span> : null}
+      </span>
       <ChevronRightIcon aria-hidden className="size-5 text-muted-foreground" />
     </Link>
   );

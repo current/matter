@@ -17,9 +17,6 @@ import type {
 // Times are epoch milliseconds with sub-millisecond precision: every process sits on the same Mac,
 // so the wall clock is the one shared clock and no offsets are exchanged.
 
-/** Mic audio the helper captures: 16 kHz mono signed 16-bit little-endian, 20 ms per frame. */
-export const VOICE_MIC_SAMPLE_RATE = 16_000;
-export const VOICE_MIC_FRAME_SAMPLES = 320;
 /** Reply audio the server streams: 24 kHz mono signed 16-bit little-endian. */
 export const VOICE_PLAYBACK_SAMPLE_RATE = 24_000;
 

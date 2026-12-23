@@ -13,7 +13,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, part, plural } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
@@ -347,14 +347,16 @@ function MoveForm({
         onDocument(copied, total) {
           setProgress(
             step === "pause"
-              ? gt`Original paused. Rechecked ${{ copied }} of ${{ total }} files.`
+              ? gt`${plural({ total }, { one: part`Original paused. Rechecked ${{ copied }} of ${{ total }} file.`, other: part`Original paused. Rechecked ${{ copied }} of ${{ total }} files.` })}`
               : step === "verify"
-                ? gt`Rechecked ${{ copied }} of ${{ total }} files before finishing.`
-                : gt`Verified ${{ copied }} of ${{ total }} files in Documents.`,
+                ? gt`${plural({ total }, { one: part`Rechecked ${{ copied }} of ${{ total }} file before finishing.`, other: part`Rechecked ${{ copied }} of ${{ total }} files before finishing.` })}`
+                : gt`${plural({ total }, { one: part`Verified ${{ copied }} of ${{ total }} file in Documents.`, other: part`Verified ${{ copied }} of ${{ total }} files in Documents.` })}`,
           );
         },
         onRevision(copied, total) {
-          setProgress(gt`Verified ${{ copied }} of ${{ total }} artifact versions.`);
+          setProgress(
+            gt`${plural({ total }, { one: part`Verified ${{ copied }} of ${{ total }} artifact version.`, other: part`Verified ${{ copied }} of ${{ total }} artifact versions.` })}`,
+          );
         },
         ...(partial ? { resume: partial } : {}),
         onStaged() {

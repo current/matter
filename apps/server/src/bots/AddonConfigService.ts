@@ -40,6 +40,7 @@ type StoredAddonsFile = typeof StoredAddonsFile.Type;
 
 const StoredAddonsJson = fromJsonStringPretty(StoredAddonsFile);
 const decodeStoredAddons = Schema.decodeUnknownSync(StoredAddonsFile);
+const addonEntries = { key: "addons", decode: Schema.decodeUnknownSync(StoredAddon) };
 const encodeStoredAddons = Schema.encodeEffect(StoredAddonsJson);
 
 const EMPTY_FILE: StoredAddonsFile = { version: 1, addons: {} };
@@ -99,6 +100,7 @@ export const make = Effect.gen(function* () {
     filePath: path.join(serverConfig.stateDir, ADDONS_CONFIG_FILENAME),
     empty: EMPTY_FILE,
     decode: decodeStoredAddons,
+    entries: addonEntries,
   });
   const manifests = MATTER_ADDON_MANIFESTS;
 

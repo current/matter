@@ -75,7 +75,7 @@ function useAccessCopy(): Record<MatterBotCalendarAccess, { label: string; descr
 function calendarErrorText(gt: ReturnType<typeof useGT>, error: unknown, action: CalendarAction) {
   switch (calendarErrorCode(error)) {
     case "disabled":
-      return gt`Matter Bots is off on this computer. Turn it on in Settings → Add-ons.`;
+      return gt`Matter Bots is off on this computer. Turn it on in Settings → Bots and add-ons.`;
     case "forbidden":
       return action === "access"
         ? gt`That calendar doesn't allow this access.`
@@ -83,7 +83,7 @@ function calendarErrorText(gt: ReturnType<typeof useGT>, error: unknown, action:
     case "not_found":
       return gt`That calendar or bot no longer exists.`;
     case "sign_in":
-      return gt`Check the calendar's connection in Claude Code or its MCP server, then try again.`;
+      return gt`Check the calendar's MCP server, then try again.`;
     case "unavailable":
       return action === "subscribe"
         ? gt`Couldn't download that calendar. Check the address and try again.`

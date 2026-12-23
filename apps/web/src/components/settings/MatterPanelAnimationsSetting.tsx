@@ -10,7 +10,7 @@ import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-/** Settings → Appearance → Layout → Advanced. A speed saved in upstream's slider still applies. */
+/** Settings → Appearance → Advanced → Motion. A speed saved in upstream's slider still applies. */
 export function MatterPanelAnimationsSetting() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();

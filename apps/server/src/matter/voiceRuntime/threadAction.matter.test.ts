@@ -21,7 +21,7 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
   Effect.gen(function* () {
     const shell = {
       id: ThreadId.make("lead"),
-      title: "Matter lead",
+      title: fixtures.request.destination.displayName,
       projectId: ProjectId.make("matter"),
       lineage: {
         rootThreadId: ThreadId.make("lead"),

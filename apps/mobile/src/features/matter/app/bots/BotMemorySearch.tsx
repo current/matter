@@ -6,7 +6,7 @@ import type {
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
-import { useGT } from "gt-react-native";
+import { useGT, part, plural } from "gt-react-native";
 import { useDebouncedValue } from "../../../../state/queries";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, TextInput } from "react-native";
@@ -50,7 +50,7 @@ export function BotMemorySearch({
         ? describeBotError(hits.error, gt)
         : hits.value
           ? hits.value.length
-            ? gt`Found ${{ count: hits.value.length }} entries`
+            ? gt`${plural({ count: hits.value.length }, { one: part`Found ${{ count: hits.value.length }} entry`, other: part`Found ${{ count: hits.value.length }} entries` })}`
             : gt`No matching entries`
           : gt`Searching…`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announce the remote search to VoiceOver even when focus stays in the field

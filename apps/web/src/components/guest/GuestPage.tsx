@@ -512,7 +512,6 @@ function NameForm({
           id="guest-name"
           autoFocus
           autoComplete="name"
-          dir="auto"
           placeholder={gt`Your name`}
           maxLength={GUEST_NAME_MAX_LENGTH}
           value={name}

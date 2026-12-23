@@ -475,7 +475,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
                   onPress={() =>
                     Dialog.confirm({
                       title: gt`Remove the ${{ provider: label }} key from ${{ environment: environment.label }}?`,
-                      message: gt`Everyone using it for dictation will lose access.`,
+                      message: gt`Everyone using it for dictation, read aloud or Voice Mode will lose access.`,
                       confirmText: gt`Remove key`,
                       destructive: true,
                       onConfirm: () => void changeKey(provider, null),

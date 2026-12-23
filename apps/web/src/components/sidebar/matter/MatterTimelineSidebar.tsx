@@ -8,7 +8,8 @@ import {
 } from "@t3tools/contracts";
 import { foldSearchText } from "@t3tools/shared/path";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
-import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
+import { NeedsYouSidebarRow } from "../../needsYou/NeedsYouSidebarRow";
+import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
 import { CheckIcon, FolderPlusIcon, LayersIcon, ServerIcon, SettingsIcon } from "lucide-react";
@@ -49,6 +50,7 @@ import { MenuSearchInput } from "../../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { SidebarEnvironmentFilter } from "../SidebarEnvironmentFilter";
+import { MatterWorktreeSpaceNotice } from "../../matter/worktreeSpace/MatterWorktreeSpaceNotice";
 import { SidebarHostPressureWarning } from "../SidebarHostPressureWarning";
 import { SidebarThreadHostPressureIcon } from "../SidebarThreadHostPressure";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
@@ -1009,7 +1011,7 @@ function TimelineSubagents({
             aria-label={
               shownMoreExpanded
                 ? gt`Show fewer subagents`
-                : gt`Show ${{ count: shownMoreCount }} more running subagents`
+                : gt`${plural({ count: shownMoreCount }, { one: part`Show ${{ count: shownMoreCount }} more running subagent`, other: part`Show ${{ count: shownMoreCount }} more running subagents` })}`
             }
             onClick={() => context.toggleSubagents(parent.key)}
           />
@@ -1251,10 +1253,8 @@ function TimelineSection({
             <ChevronGlyph className="mts-cr" />
           </button>
         ) : (
-          <>
-            <span>{label}</span>
-            <span className="mlf-count">{count}</span>
-          </>
+          // Only Needs you never folds. Its button holds the count, which takes in more than chats.
+          <span>{label}</span>
         )}
       </h3>
       {bodyOpen ? (
@@ -1550,7 +1550,7 @@ export function MatterTimelineSidebar({
   routeReveal?: SidebarRouteReveal | undefined;
 }) {
   const gt = useGT();
-  const inbox = useDecisionInboxEnabled();
+  const needsYouCount = useNeedsYouCount();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const issuesSupported = useIssuesSupported();
   const pullRequestsSupported = usePullRequestsSupported();
@@ -1686,7 +1686,6 @@ export function MatterTimelineSidebar({
     jumpLabels,
   };
   const needsRows = needsYouRows(items, needsChildParents);
-  const needsCount = needsRows.length + crew.needsCount;
   const needsByProject = new Map<string, number>();
   for (const item of needsRows) {
     if (item.projectKey === null) continue;
@@ -1732,32 +1731,22 @@ export function MatterTimelineSidebar({
             <SearchGlyph data-matter-morph-id="search" />
           </button>
         </MatterTip>
-        <MatterTip
-          label={
-            inbox
-              ? gt`Needs you`
-              : filter === "needs"
-                ? gt`Show all threads`
-                : needsCount > 0
-                  ? gt`Show only what needs you`
-                  : gt`Nothing needs you`
-          }
-        >
+        <MatterTip label={needsYouCount > 0 ? gt`Needs you` : gt`Nothing needs you`}>
           <button
             type="button"
             className="mts-ib"
             aria-label={
-              needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
+              needsYouCount > 0 ? gt`Needs you, ${{ count: needsYouCount }} waiting` : gt`Needs you`
             }
-            aria-pressed={inbox ? pathname === "/needs-you" : filter === "needs"}
-            data-has-needs={needsCount > 0 ? "" : undefined}
-            onClick={() =>
-              inbox
-                ? go(() => void navigate({ to: "/needs-you" }))
-                : setFilter((current) => (current === "needs" ? "all" : "needs"))
-            }
+            aria-pressed={pathname === "/needs-you"}
+            onClick={() => go(() => void navigate({ to: "/needs-you" }))}
           >
             <InboxGlyph data-matter-morph-id="needs" />
+            {needsYouCount > 0 ? (
+              <span className="mts-badge" aria-hidden>
+                {needsYouCount > 99 ? "99+" : needsYouCount}
+              </span>
+            ) : null}
           </button>
         </MatterTip>
       </div>
@@ -1970,6 +1959,7 @@ export function MatterTimelineSidebar({
       </div>
 
       <div ref={observeScrollFade} className="mts-list" onKeyDown={moveRowFocus}>
+        {projectFilter === null ? <NeedsYouSidebarRow /> : null}
         <MatterCrew crew={crew} needsOnly={filter === "needs"} nowMs={nowMs} />
         {needsElsewhere > 0 ? (
           <button
@@ -2090,6 +2080,7 @@ export function MatterTimelineSidebar({
 
       <div className="mfs-notices">
         <SidebarProviderUpdatePill />
+        <MatterWorktreeSpaceNotice />
         <SidebarUpdateArchitectureWarning />
         <SidebarThreadUndoNotice />
       </div>

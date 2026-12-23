@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { botRestingLine } from "@t3tools/client-runtime/matter/bot-resting-line";
-import { part, plural, useGT, useMessages } from "gt-react";
+import { useGT, useMessages, part, plural } from "gt-react";
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { matterApiConfigFor } from "../../../addons/matterApi";
@@ -48,7 +48,7 @@ import {
   onPresenceTransitionEnd,
 } from "./matterSidebarMotion";
 import { MatterTip } from "./MatterSidebarParts";
-import { BotInboxGlyph, PinGlyph, SpinnerGlyph, StarGlyph } from "./MatterTimelineIcons";
+import { PinGlyph, SpinnerGlyph, StarGlyph } from "./MatterTimelineIcons";
 
 import "./matterCrewSidebar.css";
 
@@ -659,121 +659,6 @@ export function CrewBotRow({
   );
 }
 
-type InboxKinds = Readonly<Record<"card" | "approval" | "question" | "signin", number>>;
-
-/** What waits, by kind: "2 approvals · 1 sign-in". */
-function useInboxSummary() {
-  const gt = useGT();
-  return (kinds: InboxKinds) =>
-    [
-      kinds.approval > 0
-        ? gt`${plural(
-            { count: kinds.approval },
-            {
-              one: part`${{ count: kinds.approval }} approval`,
-              other: part`${{ count: kinds.approval }} approvals`,
-            },
-          )}`
-        : null,
-      kinds.question > 0
-        ? gt`${plural(
-            { count: kinds.question },
-            {
-              one: part`${{ count: kinds.question }} question`,
-              other: part`${{ count: kinds.question }} questions`,
-            },
-          )}`
-        : null,
-      kinds.signin > 0
-        ? gt`${plural(
-            { count: kinds.signin },
-            {
-              one: part`${{ count: kinds.signin }} sign-in`,
-              other: part`${{ count: kinds.signin }} sign-ins`,
-            },
-          )}`
-        : null,
-      kinds.card > 0
-        ? gt`${plural(
-            { count: kinds.card },
-            {
-              one: part`${{ count: kinds.card }} card`,
-              other: part`${{ count: kinds.card }} cards`,
-            },
-          )}`
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-}
-
-/** The bot inbox's row: only while something waits on the user. */
-export function CrewInboxRow({
-  count,
-  kinds,
-  presence,
-  onPresenceEnd,
-}: {
-  count: number;
-  kinds: InboxKinds;
-  presence?: MatterPresencePhase;
-  onPresenceEnd?: (phase: "enter" | "exit") => void;
-}) {
-  const gt = useGT();
-  const summaryOf = useInboxSummary();
-  const active = useLocation({ select: ({ pathname }) => pathname === "/bots/inbox" });
-  const summary = summaryOf(kinds);
-  const leaving = presence === "exit";
-  return (
-    <li
-      ref={(element) =>
-        attachSidebarRowMotion(element, presence, "mcb-row-open", "mcb-row-close", onPresenceEnd)
-      }
-      className="mcb-item"
-      data-presence={presence && presence !== "steady" ? presence : undefined}
-      inert={leaving || undefined}
-      onAnimationEnd={(event) => {
-        if (
-          event.target === event.currentTarget &&
-          (presence === "enter" || presence === "exit") &&
-          event.animationName === (presence === "enter" ? "mcb-row-open" : "mcb-row-close")
-        ) {
-          onPresenceEnd?.(presence);
-        }
-      }}
-    >
-      <div className="mcb-clip">
-        <Link
-          to="/bots/inbox"
-          className="mcb-row"
-          aria-current={active ? "page" : undefined}
-          aria-label={[gt`Needs you`, summary].filter(Boolean).join(", ")}
-          data-matter-bot-inbox=""
-        >
-          <span className="mcb-tile" data-tone="needs" aria-hidden>
-            <BotInboxGlyph />
-          </span>
-          <span className="mcb-txt">
-            <span className="mcb-l1">
-              <span className="mcb-n">{gt`Needs you`}</span>
-              <span className="mcb-st" aria-hidden>
-                <MatterLiveText
-                  className="mcb-count"
-                  text={count > 99 ? "99+" : String(count)}
-                  hold={leaving}
-                />
-              </span>
-            </span>
-            <span className="mcb-l2">
-              <MatterLiveText text={summary} hold={leaving} />
-            </span>
-          </span>
-        </Link>
-      </div>
-    </li>
-  );
-}
-
 const RAIL_FACES = 5;
 /** On a short window the rail keeps three faces, so Settings never clips. */
 const RAIL_FACES_SHORT = 3;
@@ -957,7 +842,7 @@ function CrewRailFacesList({
               className="msr-i mcb-rail-more"
               data-presence={entry.phase === "steady" ? undefined : entry.phase}
               inert={leaving || undefined}
-              aria-label={gt`${{ count: entry.item }} more bots`}
+              aria-label={gt`${plural({ count: entry.item }, { one: part`${{ count: entry.item }} more bot`, other: part`${{ count: entry.item }} more bots` })}`}
               onAnimationEnd={(event) => {
                 if (event.target !== event.currentTarget || entry.phase === "steady") return;
                 const expected = entry.phase === "enter" ? "mcb-rail-open" : "mcb-rail-close";

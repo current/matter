@@ -67,7 +67,7 @@ export function MatterOnboarding({
 
   const label =
     useEnvironmentIdentities().find((environment) => environment.environmentId === environmentId)
-      ?.label ?? gt`this computer`;
+      ?.label ?? gt`this machine`;
   const { serverConfig, readyCount, firstClass, found } = useWelcomeAgents(environmentId);
   const readyAgents = [...firstClass, ...found].filter(
     (provider) => welcomeAgentState(provider, serverConfig?.settings) === "ready",

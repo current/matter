@@ -61,7 +61,7 @@ export function BotCallsSheet() {
         <MEmptyState
           symbol="phone"
           title={gt`Phone Calls Is Off`}
-          description={gt`Turn on Phone Calls in Settings → Add-ons on the machine that runs ${{ name }}.`}
+          description={gt`Turn on Phone Calls in Settings → Bots and add-ons on the machine that runs ${{ name }}.`}
         />
       </MGroupedScreen>
     );

@@ -25,6 +25,8 @@ export const createMemoryTables = Effect.fn("MatterBotMemory.createTables")(func
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_memory_docs(id INTEGER PRIMARY KEY,scope TEXT NOT NULL,bot_id TEXT NOT NULL,path TEXT NOT NULL,content TEXT NOT NULL,revision INTEGER NOT NULL,updated_at TEXT NOT NULL,UNIQUE(scope,bot_id,path))`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_memory_revisions(doc_id INTEGER NOT NULL REFERENCES matter_bot_memory_docs(id) ON DELETE CASCADE, revision INTEGER NOT NULL,content TEXT NOT NULL,source_run_id TEXT,source_thread_id TEXT,created_at TEXT NOT NULL,PRIMARY KEY(doc_id,revision))`;
 });
+/** Whole copies of a document, kept to recover from. Nothing in Matter shows them. */
+const KEPT_REVISIONS = 50;
 type Source = { threadId: string; runId?: string | undefined };
 export const storage = (cause: unknown) =>
   isBotError(cause) ? cause : new MatterBotError({ reason: "storage", cause });
@@ -67,6 +69,7 @@ export function makeMemoryStore(sql: SqlClient.SqlClient) {
           }>`UPDATE matter_bot_memory_docs SET content=${content},revision=revision+1,updated_at=${now} WHERE bot_id=${botId} AND path=${path} AND revision=${revision} RETURNING id`;
     if (!saved) return false;
     yield* sql`INSERT INTO matter_bot_memory_revisions VALUES(${saved.id},${revision + 1},${content},${source?.runId ?? null},${source?.threadId ?? null},${now})`;
+    yield* sql`DELETE FROM matter_bot_memory_revisions WHERE doc_id=${saved.id} AND revision<=${revision + 1 - KEPT_REVISIONS}`;
     return true;
   });
   const remove = Effect.fn("MatterBotMemory.remove")(function* (

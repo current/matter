@@ -10,13 +10,14 @@ const { rebrandCopy, rebrandTerminologyText } = require(REBRAND_MODULE);
 const AUTOMATION_MODULE = "./automationTerms.ts";
 const { SCHEDULED_TASK_FILE } = require(AUTOMATION_MODULE);
 const I18N_CALLS = new Set(["msg", "gt"]);
-const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
+const PART_TAGS = new Set(["part", "gtPart"]);
+const MESSAGE_TAGS = new Set(["msg", "gt", ...PART_TAGS]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
 const PROJECT_CONTEXT = /project/i;
-// A bot room's Archive stops its work and keeps it restorable, as on the web: not a thread's Hide.
-// Aside's Archive is Aside's own archive on the machine, so its copy keeps the word too.
-const BOT_ROOM_SOURCE =
-  /\/features\/matter\/app\/(bots\/(BotsScreen\.tsx$|routes\.tsx$|rooms\/)|aside\/)/;
+// These keep a real Archive: ZIP files, projects, bots and their rooms (a room's stops its work and
+// stays restorable, as on the web), and Aside's own archive on the machine.
+const REAL_ARCHIVE_SOURCE =
+  /\/(client-runtime\/src\/zip\/|features\/(files|projects)\/|features\/settings\/components\/SettingsEnvironmentFilterHeader\.tsx$|features\/matter\/app\/(aside|bots|botmode|settings\/scheduled)\/|features\/matter\/app\/settings\/kit\/useSettingsScopeMenu\.ts$)/;
 
 const isProjectContext = (options) =>
   options?.type === "ObjectExpression" &&
@@ -32,7 +33,7 @@ const isProjectContext = (options) =>
 const messageTerminology = (tagged) => {
   const { tag } = tagged.node;
   if (tag.type === "Identifier" && MESSAGE_TAGS.has(tag.name)) {
-    if (tag.name !== "part") return {};
+    if (!PART_TAGS.has(tag.name)) return {};
     const message = tagged.parentPath.findParent(
       (path) => path.isTaggedTemplateExpression() && messageTerminology(path) !== null,
     );
@@ -169,7 +170,7 @@ module.exports = function matterMobileRebrand() {
         const filename = state.filename?.split("\\").join("/") ?? "";
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
         program.traverse(visitor, {
-          keepArchive: BOT_ROOM_SOURCE.test(filename),
+          keepArchive: REAL_ARCHIVE_SOURCE.test(filename),
           isScheduledTaskFile: SCHEDULED_TASK_FILE.test(filename),
           skipServerName: /\/errors\/transport\.ts$/.test(filename),
           isThemePalettes: /\/themePalettes\.ts$/.test(filename),

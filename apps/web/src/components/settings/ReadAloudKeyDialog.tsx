@@ -127,7 +127,7 @@ export function ReadAloudKeyDialog({
           <DialogDescription>
             {remove ? (
               <T>
-                Everyone using <Var>{company}</Var> for dictation or read aloud on{" "}
+                Everyone using <Var>{company}</Var> for dictation, read aloud or Voice Mode on{" "}
                 <strong className="font-medium text-foreground">
                   <Var>{environment.label}</Var>
                 </strong>{" "}
@@ -139,7 +139,7 @@ export function ReadAloudKeyDialog({
                 <strong className="font-medium text-foreground">
                   <Var>{environment.label}</Var>
                 </strong>
-                , which bills its API key. The key is shared with dictation.
+                , which bills its API key. The key is shared with dictation and Voice Mode.
               </T>
             )}
           </DialogDescription>

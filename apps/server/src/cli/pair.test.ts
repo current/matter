@@ -99,7 +99,8 @@ const withDescriptorServer = <A, E, R>(
         response.writeHead(404);
         response.end();
       });
-      server.listen(0, host, () => resume(Effect.succeed(server)));
+      // An IPv6 origin is served over IPv4, since the machine may have no IPv6.
+      server.listen(0, host === "::1" ? "127.0.0.1" : host, () => resume(Effect.succeed(server)));
     }),
     (server) => {
       const address = server.address();
@@ -116,7 +117,9 @@ describe("t3 pair", () => {
     withDescriptorServer(
       (origin) =>
         Effect.gen(function* () {
-          const fetch = yield* FetchHttpClient.Fetch;
+          const hostFetch = yield* FetchHttpClient.Fetch;
+          const fetch = (input: string | URL | Request, init?: RequestInit) =>
+            hostFetch(String(input).replace("[::1]", "127.0.0.1"), init);
           let serving = false;
           const spawner = ChildProcessSpawner.make((command) =>
             Effect.gen(function* () {

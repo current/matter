@@ -14,6 +14,7 @@ import { probeNativeVoiceRuntime } from "../../island/voiceNativeRuntime";
 import { voiceHosts } from "../../island/globalVoiceTargets";
 import { primaryVoiceBot } from "../bots/matter/globalBotTalk";
 import { useConnectedEnvironmentIds } from "../../state/environments";
+import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
 import { ReadAloudSettingsSection } from "./ReadAloudSettingsSection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -148,9 +149,9 @@ import {
   orderSpeechLanguages,
   useSpeechModelSizeFormatter,
 } from "./SpeechModelComparison";
-import { languageLabel, SpeechLanguageSelect } from "./SpeechLanguageSelect";
+import { SpeechLanguageSelect } from "./SpeechLanguageSelect";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
-import { AdvancedSettings, useAdvancedSettingsOpen } from "./AdvancedSettings";
+import { AdvancedGroup, AdvancedSettings, useAdvancedSettingsOpen } from "./AdvancedSettings";
 import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
@@ -313,7 +314,7 @@ function ModelCard(props: ModelCardProps) {
                   ]
                 : model.benchmark
                   ? []
-                  : [languageLabel(model.languages[0] ?? "", locale)]),
+                  : [speechLanguageLabel(model.languages[0] ?? "", locale)]),
               formatSize(model.size),
             ]}
           />
@@ -443,7 +444,6 @@ function DictionaryEditor(props: {
         <div className="min-w-0 flex-1 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
             ref={termInputRef}
-            dir="auto"
             value={termDraft}
             rows={1}
             maxLength={5_100}
@@ -491,7 +491,6 @@ function DictionaryEditor(props: {
               {aliasDraft?.term === term ? (
                 <Input
                   autoFocus
-                  dir="auto"
                   value={aliasDraft.value}
                   maxLength={50}
                   aria-label={gt`Alias for ${{ term }}`}
@@ -1126,18 +1125,6 @@ function SpeechModelSummaryRow({
   );
 }
 
-/** A titled run of rows inside Advanced; `id` keeps an older section anchor working. */
-function AdvancedGroup(props: { title: string; id?: string; children: ReactNode }) {
-  return (
-    <SettingsSearchTarget id={props.id} role="group" aria-label={props.title}>
-      <h3 className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground sm:px-4">
-        {props.title}
-      </h3>
-      <div className="*:not-first:border-t *:not-first:border-border/50">{props.children}</div>
-    </SettingsSearchTarget>
-  );
-}
-
 function SpeechModelBrowser(props: {
   prepared: PreparedConnection;
   catalog: VoiceModels;
@@ -1176,6 +1163,7 @@ function SpeechModelBrowser(props: {
     models,
     {
       search,
+      locale,
       languages: selectedLanguages,
       downloadedOnly,
       sort,
@@ -1217,7 +1205,7 @@ function SpeechModelBrowser(props: {
         sortLabels={sortLabels}
         sortMenuLabel={(value) =>
           value === "accuracy"
-            ? gt`Most accurate in ${{ language: languageLabel(accuracyLanguage, locale) }}`
+            ? gt`Most accurate in ${{ language: speechLanguageLabel(accuracyLanguage, locale) }}`
             : sortLabels[value]
         }
         onSort={setSort}
@@ -1295,6 +1283,7 @@ function SpeechModelBrowser(props: {
               size="compact"
               aria-label={gt`Path to a model file or folder already on this environment`}
               placeholder={gt`Already downloaded elsewhere? Paste the model file or folder path`}
+              dir="ltr"
               value={existingPath}
               onChange={(e) => setExistingPath(e.target.value)}
             />
@@ -1565,8 +1554,11 @@ export function VoiceSettingsPanel() {
     "transcription-test",
     "voice-dictionary",
     "speech-project-dictionary",
+    "speech-dictionary",
+    "speech-post-processing",
     "speech-post-processing-model",
     "speech-correction-word",
+    "voice-raw-audio",
   ];
 
   return (
@@ -1589,7 +1581,10 @@ export function VoiceSettingsPanel() {
         "speech-correction-word": cleanupEnabled ? undefined : "speech-post-processing",
       }}
     >
-      <SettingsSection id="voice-transcription" title={gt`Transcription`}>
+      <SettingsSection
+        id="voice-transcription"
+        title={gt({ context: "speech to text settings" })`Dictation`}
+      >
         <SettingsRow
           {...setting("voice-transcription-destination")}
           devicePreference
@@ -1834,53 +1829,11 @@ export function VoiceSettingsPanel() {
             }
           />
         )}
-        <SettingsRow
-          {...setting("speech-dictionary")}
-          title={gt`Your dictionary`}
-          devicePreference
-          description={gt`Names and terms to spell your way, saved on this device.`}
-        >
-          <div className="mt-3 pb-2">
-            <DeviceEditorLock>
-              <DictionaryEditor
-                label={gt`dictionary`}
-                words={settings.speechCustomWords}
-                onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
-              />
-            </DeviceEditorLock>
-          </div>
-        </SettingsRow>
-        <SettingsRow
-          {...setting("speech-post-processing")}
-          title={gt`Clean up transcripts`}
-          devicePreference
-          description={gt`Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.`}
-          control={
-            <Switch
-              aria-label={gt`Clean up transcripts`}
-              checked={cleanupEnabled}
-              onCheckedChange={chooseTranscriptCleanup}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("voice-raw-audio")}
-          devicePreference
-          description={gt`Attach a recording instead of transcribing it when the model supports audio.`}
-          control={
-            <Switch
-              aria-label={gt`Raw audio`}
-              checked={rawAudio === true}
-              onCheckedChange={setRawAudio}
-            />
-          }
-        />
         <AdvancedSettings targetIds={advancedTargetIds} keepsState>
           <AdvancedGroup id="voice-input" title={gt`Microphone`}>
             <SettingsRow
               {...setting("voice-microphone")}
               title={gt`Microphone`}
-              devicePreference
               description={gt`Voice input uses the first connected microphone in this list.`}
               control={
                 <SharedTooltipTrigger
@@ -2007,6 +1960,18 @@ export function VoiceSettingsPanel() {
                 />
               }
             />
+            <SettingsRow
+              {...setting("voice-raw-audio")}
+              devicePreference
+              description={gt`Attach a recording instead of transcribing it when the model supports audio.`}
+              control={
+                <Switch
+                  aria-label={gt`Raw audio`}
+                  checked={rawAudio === true}
+                  onCheckedChange={setRawAudio}
+                />
+              }
+            />
             {prepared ? <SpeechEngineRows prepared={prepared} catalog={catalog} /> : null}
           </AdvancedGroup>
           {prepared && modelStatus ? (
@@ -2023,109 +1988,140 @@ export function VoiceSettingsPanel() {
               />
             </AdvancedGroup>
           ) : null}
-          {settingsScope !== null ? (
-            <AdvancedGroup id="voice-dictionary" title={gt`Dictionary`}>
-              <ProjectDictionaryRow />
-            </AdvancedGroup>
-          ) : null}
-          {cleanupEnabled ? (
-            <AdvancedGroup title={gt`Cleanup`}>
-              <SettingsRow
-                title={gt`Instructions`}
-                devicePreference
-                description={
-                  settings.speechPostProcessingPrompt.mode === "custom"
-                    ? gt`Your own instructions for cleanup.`
-                    : gt`Fix punctuation, numbers, lists, and spoken corrections.`
-                }
-                control={
-                  <Select
-                    value={settings.speechPostProcessingPrompt.mode}
-                    onValueChange={(value) => {
-                      if (value === "default" || value === "custom")
-                        void updateClientSettings({
-                          speechPostProcessingPrompt: {
-                            mode: value,
-                            customInstructions:
-                              value === "custom" &&
-                              !settings.speechPostProcessingPrompt.customInstructions.trim()
-                                ? DEFAULT_SPEECH_POST_PROCESSING_PROMPT
-                                : settings.speechPostProcessingPrompt.customInstructions,
-                          },
-                        });
-                    }}
-                  >
-                    <SelectTrigger size="sm" aria-label={gt`Cleanup instructions`}>
-                      <SelectValue>
-                        {settings.speechPostProcessingPrompt.mode === "custom"
-                          ? gt`Custom`
-                          : gt`Built-in`}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup align="end" alignItemWithTrigger={false}>
-                      <SelectItem value="default">
-                        <T>Built-in</T>
-                      </SelectItem>
-                      <SelectItem value="custom">
-                        <T>Custom</T>
-                      </SelectItem>
-                    </SelectPopup>
-                  </Select>
-                }
-              >
-                {settings.speechPostProcessingPrompt.mode === "custom" ? (
-                  <div className="mt-3 pb-2">
-                    <DeviceEditorLock>
-                      <Textarea
-                        aria-label={gt`Custom cleanup instructions`}
-                        dir="auto"
-                        maxLength={10_000}
-                        value={settings.speechPostProcessingPrompt.customInstructions}
-                        onChange={(event) =>
+          <AdvancedGroup id="voice-dictionary" title={gt`Dictionary`}>
+            <SettingsRow
+              {...setting("speech-dictionary")}
+              title={gt`Your dictionary`}
+              devicePreference
+              description={gt`Names and terms to spell your way, saved on this device.`}
+            >
+              <div className="mt-3 pb-2">
+                <DeviceEditorLock>
+                  <DictionaryEditor
+                    label={gt`dictionary`}
+                    words={settings.speechCustomWords}
+                    onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
+                  />
+                </DeviceEditorLock>
+              </div>
+            </SettingsRow>
+            {settingsScope !== null ? <ProjectDictionaryRow /> : null}
+          </AdvancedGroup>
+          <AdvancedGroup title={gt`Cleanup`}>
+            <SettingsRow
+              {...setting("speech-post-processing")}
+              title={gt`Clean up transcripts`}
+              devicePreference
+              description={gt`Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.`}
+              control={
+                <Switch
+                  aria-label={gt`Clean up transcripts`}
+                  checked={cleanupEnabled}
+                  onCheckedChange={chooseTranscriptCleanup}
+                />
+              }
+            />
+            {cleanupEnabled ? (
+              <>
+                <SettingsRow
+                  title={gt`Instructions`}
+                  devicePreference
+                  description={
+                    settings.speechPostProcessingPrompt.mode === "custom"
+                      ? gt`Your own instructions for cleanup.`
+                      : gt`Fix punctuation, numbers, lists, and spoken corrections.`
+                  }
+                  control={
+                    <Select
+                      value={settings.speechPostProcessingPrompt.mode}
+                      onValueChange={(value) => {
+                        if (value === "default" || value === "custom")
                           void updateClientSettings({
                             speechPostProcessingPrompt: {
-                              mode: "custom",
-                              customInstructions: event.target.value,
+                              mode: value,
+                              customInstructions:
+                                value === "custom" &&
+                                !settings.speechPostProcessingPrompt.customInstructions.trim()
+                                  ? DEFAULT_SPEECH_POST_PROCESSING_PROMPT
+                                  : settings.speechPostProcessingPrompt.customInstructions,
                             },
-                          })
-                        }
-                      />
-                    </DeviceEditorLock>
-                  </div>
-                ) : null}
-              </SettingsRow>
-              {settingsScope !== null ? <CleanupModelRow /> : null}
-              <SettingsRow
-                {...setting("speech-correction-word")}
-                title={gt`Correction cue`}
-                devicePreference
-                description={gt`The phrase you say to fix a mistake, like “scratch that”.`}
-                control={
-                  <Input
-                    key={settings.speechCorrectionWord}
-                    defaultValue={settings.speechCorrectionWord}
-                    maxLength={50}
-                    placeholder="sorry"
-                    aria-label={gt`Correction cue`}
-                    dir="auto"
-                    className="@min-[32rem]/settings-row:w-40"
-                    onBlur={(event) => {
-                      const next = event.target.value.trim();
-                      if (next !== settings.speechCorrectionWord)
-                        void updateClientSettings({ speechCorrectionWord: next });
-                    }}
-                  />
-                }
-              />
-            </AdvancedGroup>
-          ) : null}
+                          });
+                      }}
+                    >
+                      <SelectTrigger size="sm" aria-label={gt`Cleanup instructions`}>
+                        <SelectValue>
+                          {settings.speechPostProcessingPrompt.mode === "custom"
+                            ? gt`Custom`
+                            : gt`Built-in`}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup align="end" alignItemWithTrigger={false}>
+                        <SelectItem value="default">
+                          <T>Built-in</T>
+                        </SelectItem>
+                        <SelectItem value="custom">
+                          <T>Custom</T>
+                        </SelectItem>
+                      </SelectPopup>
+                    </Select>
+                  }
+                >
+                  {settings.speechPostProcessingPrompt.mode === "custom" ? (
+                    <div className="mt-3 pb-2">
+                      <DeviceEditorLock>
+                        <Textarea
+                          aria-label={gt`Custom cleanup instructions`}
+                          maxLength={10_000}
+                          value={settings.speechPostProcessingPrompt.customInstructions}
+                          onChange={(event) =>
+                            void updateClientSettings({
+                              speechPostProcessingPrompt: {
+                                mode: "custom",
+                                customInstructions: event.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </DeviceEditorLock>
+                    </div>
+                  ) : null}
+                </SettingsRow>
+                {settingsScope !== null ? <CleanupModelRow /> : null}
+                <SettingsRow
+                  {...setting("speech-correction-word")}
+                  title={gt`Correction cue`}
+                  devicePreference
+                  description={gt`The phrase you say to fix a mistake, like “scratch that”.`}
+                  control={
+                    <Input
+                      key={settings.speechCorrectionWord}
+                      defaultValue={settings.speechCorrectionWord}
+                      maxLength={50}
+                      placeholder="sorry"
+                      aria-label={gt`Correction cue`}
+                      className="@min-[32rem]/settings-row:w-40"
+                      onBlur={(event) => {
+                        const next = event.target.value.trim();
+                        if (next !== settings.speechCorrectionWord)
+                          void updateClientSettings({ speechCorrectionWord: next });
+                      }}
+                    />
+                  }
+                />
+              </>
+            ) : null}
+          </AdvancedGroup>
         </AdvancedSettings>
       </SettingsSection>
-      {window.desktopBridge?.island && isMacPlatform(navigator.platform) ? (
-        <GlobalVoiceSettings />
-      ) : null}
-      <ReadAloudSettingsSection />
-      <VoiceAssistantSettingsSections />
+      <VoiceAssistantSettingsSections
+        globalVoice={
+          window.desktopBridge?.island && isMacPlatform(navigator.platform) ? (
+            <GlobalVoiceSettings />
+          ) : null
+        }
+      >
+        <ReadAloudSettingsSection />
+      </VoiceAssistantSettingsSections>
     </SettingsPageContainer>
   );
 }
@@ -2185,7 +2181,7 @@ function GlobalVoiceSettings() {
     );
   };
   return (
-    <SettingsSection id="global-voice-mode" title={gt`Global Voice Mode (Mac)`}>
+    <AdvancedGroup id="global-voice-mode" title={gt`Global Voice Mode (Mac)`}>
       <SettingsRow
         {...searchableSetting("matter-global-voice-shortcut")}
         devicePreference
@@ -2248,7 +2244,7 @@ function GlobalVoiceSettings() {
                 }
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt`Global shortcut`}>
+              <SelectTrigger size="sm" aria-label={gt`Voice Mode shortcut`}>
                 <SelectValue>{custom ?? (selected === "off" ? gt`Off` : right)}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -2354,6 +2350,6 @@ function GlobalVoiceSettings() {
           </Button>
         }
       />
-    </SettingsSection>
+    </AdvancedGroup>
   );
 }

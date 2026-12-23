@@ -98,7 +98,7 @@ it("lists and edits shared memory documents with optimistic revision checks and 
   await expect
     .element(page.getByText("Every bot on this machine reads shared memory."))
     .toBeVisible();
-  await expect.element(page.getByText("Error: Host offline")).toBeVisible();
+  await expect.element(page.getByText("Host offline", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
   const personal = page.getByRole("radio", { name: "Personal" });
   const shared = page.getByRole("radio", { name: "Shared" });

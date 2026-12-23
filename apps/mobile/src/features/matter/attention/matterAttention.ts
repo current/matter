@@ -2,8 +2,8 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   matterAttentionChats,
   nextAttentionKey,
-  timelineRaisesHand,
 } from "@t3tools/client-runtime/matter/timeline-feed";
+import { needsYouChats } from "@t3tools/client-runtime/matter/needs-you";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -91,33 +91,16 @@ export interface MatterNeedsYouChat {
   readonly botId: string | null;
 }
 
-/**
- * The chats that wait on the user, in the queue's order, as the Timeline's Needs you section lists
- * them: top-level chats only, so a subagent's request counts once, as its chat, and a bot once,
- * however many of its conversations wait. Unseen finished chats wait on no one and are left out.
- */
+/** The chats that wait on the user, by the rule the Mac's Needs you page counts with. */
 export function matterNeedsYouChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
   orchestrator?: OrchestratorSummaries,
 ): ReadonlyArray<MatterNeedsYouChat> {
   const items = itemsOf(threads, nowIso, orchestrator);
-  const needsChildParents = parentsWithNeedsDescendant(items);
-  const bots = new Set<string>();
-  return matterAttentionChatsOf(items).flatMap((chat) => {
-    const { item } = chat;
-    if (!timelineRaisesHand(item, needsChildParents)) return [];
-    if (chat.botId === null) {
-      if (item.parentKey !== null) return [];
-    } else {
-      const bot = `${chat.ref.environmentId}:${chat.botId}`;
-      if (bots.has(bot)) return [];
-      bots.add(bot);
-    }
-    return [
-      { key: chat.key, ref: chat.ref, title: item.title, failed: item.failed, botId: chat.botId },
-    ];
-  });
+  return needsYouChats(items, parentsWithNeedsDescendant(items)).map(
+    ({ key, ref, item, botId }) => ({ key, ref, title: item.title, failed: item.failed, botId }),
+  );
 }
 
 export function matterNeedsYouCount(

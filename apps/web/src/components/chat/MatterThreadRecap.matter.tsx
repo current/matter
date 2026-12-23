@@ -9,7 +9,7 @@ import {
   matterRecapProblemIsFinal,
 } from "@t3tools/client-runtime/matter/thread-recap";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -20,7 +20,7 @@ import {
 } from "../../addons/matterApi";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useQuietThreadShell } from "../../state/entities";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { useEnvironments } from "../../state/environments";
 import { useComputerReach } from "../matter/ComputerUnavailable";
 import { Button } from "../ui/button";
@@ -98,6 +98,7 @@ function MatterThreadRecapDialog(props: {
   readonly title: string | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const config = useMatterApiConfig(props.threadRef.environmentId);
   const shell = useQuietThreadShell(props.threadRef);
   const thread = shell ?? (props.title === null ? null : { title: props.title });
@@ -148,7 +149,7 @@ function MatterThreadRecapDialog(props: {
         ? gt`Reading the thread…`
         : gt`Updating with the newest messages…`
       : view.phase === "ready"
-        ? gt`Updated ${{ age: formatRelativeTimeLabel(view.recap.generatedAt) }}`
+        ? gt`Updated ${{ age: formatRelativeTimeLabel(view.recap.generatedAt, m) }}`
         : null;
 
   return (

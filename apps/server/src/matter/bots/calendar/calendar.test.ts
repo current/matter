@@ -83,6 +83,12 @@ describe("ics feeds", () => {
     // The third Thursday, and the last Friday.
     ["20261015", "FREQ=MONTHLY;BYDAY=3TH", ["2026-10-15", "2026-11-19", "2026-12-17"]],
     ["20261030", "FREQ=MONTHLY;BYDAY=-1FR", ["2026-10-30", "2026-11-27", "2026-12-25"]],
+    // Every workday, as Outlook writes it: Friday the 30th, then Monday.
+    [
+      "20261029",
+      "FREQ=DAILY;COUNT=4;BYDAY=MO,TU,WE,TH,FR",
+      ["2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03"],
+    ],
     // The last weekday, as Google and Outlook write it; every other month.
     [
       "20261030",

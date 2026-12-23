@@ -12,6 +12,7 @@ import {
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { settingsPageSection } from "./matterSettingsSections";
 
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
@@ -95,9 +96,31 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
+  it("puts every page behind one of the sidebar's sections", () => {
+    const sections = settingsNavGroups().flatMap((group) => group.paths);
+    for (const path of Object.keys(SETTINGS_NAV_LABELS) as Array<
+      keyof typeof SETTINGS_NAV_LABELS
+    >) {
+      expect(sections, path).toContain(settingsPageSection(path));
+    }
+  });
+
+  it("keeps saved links to moved rows working", () => {
+    for (const [from, hash, page] of [
+      ["general", "color-scheme", "appearance"],
+      ["threads", "auto-resume-limited-threads", "usage-limits"],
+      ["threads", "new-projects", "projects"],
+      ["providers", "usage-providers", "usage-limits"],
+      ["sidebar", "usage-limits-show-used", "usage-limits"],
+      ["appearance", "matter-usage-meters", "usage-limits"],
+      ["appearance", "matter-timeline-subagents", "sidebar"],
+    ] as const) {
+      expect(movedSettingsPath(`/settings/${from}`, hash), hash).toBe(`/settings/${page}`);
+    }
+  });
+
+  it("shows the Tools page in search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
@@ -110,7 +133,6 @@ describe("searchSettings", () => {
           hasMcpGatewayEnvironment: enabled,
         }),
       ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
       expect(searchPaths.includes("/settings/tools")).toBe(enabled);
     }
   });
@@ -127,6 +149,7 @@ describe("searchSettings", () => {
     expect(ids("confirmations")).toEqual(
       expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
     );
+    expect(ids("opening threads")).toEqual(["open-threads-at-last-user-message"]);
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
@@ -243,5 +266,42 @@ describe("searchSettings", () => {
     ] as const) {
       expect(getSettingsSearchTargetScope(desktopId)).not.toBeNull();
     }
+  });
+
+  it("names every settings row of Matter's own from its search entry", () => {
+    const sources = import.meta.glob<string>(
+      [
+        "./*Matter*.tsx",
+        "./*.matter.tsx",
+        "../../island/IslandSettingsSection.tsx",
+        "!./*.test.tsx",
+      ],
+      { eager: true, import: "default", query: "?raw" },
+    );
+    expect(Object.keys(sources).length).toBeGreaterThan(20);
+    // A row with a title typed in place never reached search; use useSearchableSetting(id) instead.
+    const unsearchable = Object.entries(sources).flatMap(([file, source]) =>
+      [...source.matchAll(/<SettingsRow\s+title=\{(?:gt`|<T>)([^`<]+)/g)].map(
+        (row) => `${file}: ${row[1]}`,
+      ),
+    );
+    expect(unsearchable).toEqual([]);
+  });
+
+  it("answers the words people type", () => {
+    for (const [query, id] of [
+      ["accent color", "theme"],
+      ["reduce motion", "matter-panel-animations"],
+      ["pay per use", "matter-multi-provider-delegation"],
+      ["gemini", "providers"],
+      ["skip code blocks", "read-aloud"],
+      ["custom voice id", "matter-voice-custom-id"],
+    ] as const)
+      expect(
+        searchSettings(query).map((item) => item.id),
+        query,
+      ).toContain(id);
+    // Not ElevenLabs, whose name only contains the page's.
+    expect(searchSettings("labs")[0]?.to).toBe("/settings/labs");
   });
 });

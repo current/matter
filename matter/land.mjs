@@ -11,6 +11,7 @@ import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 
+import { nodeSpec } from "./build-env.mjs";
 import {
   deleteBranchOnceMerged,
   describeCommits,
@@ -20,7 +21,6 @@ import {
 
 // How long a landing that is otherwise ready to push main waits for its pull request.
 const PULL_REQUEST_WAIT_MS = 8_000;
-const NODE_SPEC = "node@26.13.1";
 // Trajector writes a local proxy env into this tracked file in every checkout, and Claude
 // sessions started there fail without it: landing carries the edit along, never stashes it.
 const LOCAL_EDIT_PATHS = [".claude/settings.json"];
@@ -31,7 +31,7 @@ function defaultCheckCommand(repoDir) {
     return "vp run check:changed";
   } catch {
     const localVp = NodePath.join(repoDir, "node_modules", ".bin", "vp");
-    return `mise exec ${NODE_SPEC} -- "${localVp}" run check:changed`;
+    return `mise exec ${nodeSpec(repoDir)} -- "${localVp}" run check:changed`;
   }
 }
 

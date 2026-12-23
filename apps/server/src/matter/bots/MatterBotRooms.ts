@@ -498,7 +498,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     )
       return yield* new MatterBotError({ reason: "conflict" });
     // A previous host may have committed a Main send just before losing its acknowledgement.
-    const legacy = delivery.thread_id === mainId && (yield* threads.hasReceipt(commandId));
+    const legacy = delivery.thread_id === mainId && (yield* threads.hasAcceptedReceipt(commandId));
     const threadId = legacy
       ? yield* bots.ensureMainThread(bot.id)
       : yield* bots.ensureRoomThread(bot.id, room.id, title);
@@ -908,7 +908,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     // A send can fail after committing. Only a known failure or an unaccepted command is safe.
     if (
       !failed.run_id &&
-      (yield* threads.hasReceipt(CommandId.make(`${ROOM_COMMAND_PREFIX}${deliveryId}`)))
+      (yield* threads.hasAcceptedReceipt(CommandId.make(`${ROOM_COMMAND_PREFIX}${deliveryId}`)))
     )
       return yield* new MatterBotError({ reason: "conflict" });
     if (failed.thread_id && failed.run_id) {
@@ -1568,6 +1568,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             (binding && (!active || binding.roomId !== id || binding.botId !== botId))
           )
             return yield* new MatterBotError({ reason: "conflict" });
+          if (room.state === "stopped")
+            return yield* new MatterBotError({
+              reason: "invalid_request",
+              cause: "The user stopped this room. Post again only after they write in it.",
+            });
           const [missed] =
             !active && !room.linked
               ? yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries

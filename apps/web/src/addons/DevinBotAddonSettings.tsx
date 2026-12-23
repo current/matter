@@ -23,7 +23,7 @@ const parsePort = (raw: string) => {
 };
 
 /**
- * Devin Bot's connection card in Settings → Add-ons: the loopback debug port, the command that
+ * Devin Bot's connection card in Settings → Bots and add-ons: the loopback debug port, the command that
  * reopens Devin with it, and a connection test. Matter never launches or restarts Devin.
  */
 export function DevinBotAddonSettings({

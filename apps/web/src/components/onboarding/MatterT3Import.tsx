@@ -135,7 +135,7 @@ export function T3ImportDescription({ phase }: { readonly phase: Phase }) {
     case "update-matter":
       return gt`Your ${{ app }} is newer than this version of Matter. Update Matter, then check again.`;
     case "unreadable":
-      return gt`Matter can't read the ${{ app }} data on this computer.`;
+      return gt`Matter can't read the ${{ app }} data on this machine.`;
   }
 }
 

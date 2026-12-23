@@ -2,7 +2,7 @@ import { ComputerMoveError } from "@t3tools/client-runtime/matter/bot-transfer";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { DocumentMoveError } from "@t3tools/shared/matterBotTransferDocuments";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react-native";
+import { useGT, part, plural } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -205,8 +205,8 @@ export function moveProgress(
 ) {
   if (verified !== undefined && total !== undefined)
     return step === "documents"
-      ? gt`Verified ${{ verified }} of ${{ total }} documents`
-      : gt`Verified ${{ verified }} of ${{ total }} artifact versions`;
+      ? gt`${plural({ total }, { one: part`Verified ${{ verified }} of ${{ total }} document`, other: part`Verified ${{ verified }} of ${{ total }} documents` })}`
+      : gt`${plural({ total }, { one: part`Verified ${{ verified }} of ${{ total }} artifact version`, other: part`Verified ${{ verified }} of ${{ total }} artifact versions` })}`;
   switch (step) {
     case "profile":
       return gt`Checking the paused copy…`;

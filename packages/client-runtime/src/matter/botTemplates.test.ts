@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { botRestingLine } from "./botRestingLine.ts";
 import { botTemplateFile, botTemplateStarters, readBotTemplate } from "./botTemplates.ts";
 
 const template = {
@@ -57,5 +58,12 @@ describe("bot templates", () => {
       ).length,
     ).toBe(2);
     expect(botTemplateStarters("Something of my own.", own)).toEqual([]);
+  });
+
+  it("still knows every preset that bots were made from before the first public release", () => {
+    const shipped =
+      "2t-1t2j3lu 3d-8u1nmr 3d-1ethcuh 31-j3iqt8 3e-1cg0bin 3p-8bpg0b 3h-1hm6fvt 3i-1et105r 3m-vomox2 3q-ltsl93 3l-1pgb7b6 41-b5mn1z 3w-t0vh4y 3r-zr14gp 3q-pf32u1 43-1d4fxnv 3x-1dpgob3 3w-1m5a8v4 3p-1yszh3l 43-rga8yc 40-15u7spw";
+    const lost = shipped.split(" ").filter((key) => botRestingLine(null, key)?.kind !== "preset");
+    expect(lost).toEqual([]);
   });
 });

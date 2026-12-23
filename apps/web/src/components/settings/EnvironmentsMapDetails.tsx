@@ -766,7 +766,7 @@ function NodeDetails({
             }
           >
             <PlusIcon className="size-3" />
-            {gt`Add environment`}
+            {gt`Add machine`}
           </Button>
         </div>
         {/* A machine known only through its links is its links, so each one is shown in full. */}

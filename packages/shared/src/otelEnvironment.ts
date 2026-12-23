@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import type { OtlpEndpointSource } from "@t3tools/contracts";
+import type { OtlpEndpointSource, TelemetryTier } from "@t3tools/contracts";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 
@@ -319,11 +319,11 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
   Effect.orDie,
 );
 
-/** The cross-tool `DO_NOT_TRACK=1` convention turns off product analytics and relay tracing. */
-export const isDoNotTrackSet = (env: Readonly<Record<string, string | undefined>>) =>
-  T3CODE_TRUE.includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "");
-
-export const isRelayTracingEnabled = (_env: Readonly<Record<string, string | undefined>>) => false;
+/** Matter never sends relay traces to T3, whatever the environment or the saved tier says. */
+export const isRelayTracingEnabled = (
+  _env: Readonly<Record<string, string | undefined>>,
+  _telemetry?: { readonly configuredTier?: TelemetryTier | undefined },
+) => false;
 
 export type SignalName = "traces" | "metrics" | "logs";
 

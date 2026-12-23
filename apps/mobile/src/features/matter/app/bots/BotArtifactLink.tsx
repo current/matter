@@ -77,7 +77,7 @@ export function BotArtifactLink() {
       generation,
     ]),
   );
-  // Only bots hash their random links. Chat status also returns the token after reopening.
+  // The computer keeps a hash of a random link, so it can be copied only from here, until this closes.
   const [issued, setIssued] = useState<Awaited<ReturnType<typeof api.createShare>> | null>(null);
   const [slugDraft, setSlugDraft] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -210,7 +210,7 @@ export function BotArtifactLink() {
       }
     />
   );
-  // Chat link status includes a reusable token, so only revocation is available without access.write.
+  // An older computer's chat link status includes a reusable token, so only revocation is available without access.write.
   if (operate && revokeOnly)
     return (
       <MGroupedScreen>
@@ -323,7 +323,8 @@ export function BotArtifactLink() {
           header={gt`Active Link`}
           captionInk={MatterColors.secondaryInk}
           footer={
-            owner.botId === undefined
+            // An older computer still sends a chat's random link again.
+            owner.botId === undefined && canonicalActiveUrl
               ? undefined
               : availableLink
                 ? active.slug

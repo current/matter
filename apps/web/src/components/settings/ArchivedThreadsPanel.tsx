@@ -1,10 +1,11 @@
+import { foldSearchText } from "@t3tools/shared/path";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { Spinner } from "~/components/ui/spinner";
-import { ArchiveIcon, EyeIcon, EyeOffIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadSearchSubject } from "@t3tools/client-runtime/state/thread-search";
@@ -214,9 +215,9 @@ export function ArchivedThreadsPanel() {
   })();
 
   const filteredGroups = (() => {
-    const query = searchQuery.trim().toLocaleLowerCase();
+    const query = foldSearchText(searchQuery.trim());
     const foldedQuery = foldSearchQuery(searchQuery);
-    const matches = (text: string) => text.toLocaleLowerCase().includes(query);
+    const matches = (text: string) => foldSearchText(text).includes(query);
     const filtered = [];
     let firstRow = 0;
     for (const group of archivedGroups) {
@@ -406,11 +407,6 @@ export function ArchivedThreadsPanel() {
                 icon={<EyeOffIcon />}
                 title={gt`Archive a thread`}
                 description={gt`From its menu in the sidebar.`}
-              />
-              <PageEmptyTile
-                icon={<ArchiveIcon />}
-                title={gt`Settled threads`}
-                description={gt`Cleared from Settled.`}
               />
             </PageEmptyTiles>
           </PageEmptyState>

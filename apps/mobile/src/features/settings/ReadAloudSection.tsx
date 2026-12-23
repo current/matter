@@ -7,6 +7,7 @@ import {
   AuthSettingsWriteScope,
   CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechSynthesisProvider,
+  MATTER_READ_ALOUD_VOICE,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
@@ -26,6 +27,7 @@ import {
   setCloudSpeechKey,
   speechModelDownloadErrorDetail,
 } from "@t3tools/client-runtime/voice-input";
+import { startingReadAloudVoice } from "@t3tools/client-runtime/matter/read-aloud-voice";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -224,7 +226,10 @@ export function ReadAloudSection() {
       ? voices.map((voice) => ({ id: voice.identifier, name: voice.name }))
       : (selectedModel?.voices ?? []).map((voice) => ({
           id: voice,
-          name: selectedModel?.voiceNames?.[voice] ?? voice,
+          name:
+            voice === MATTER_READ_ALOUD_VOICE
+              ? gt`Matter’s voice`
+              : (selectedModel?.voiceNames?.[voice] ?? voice),
         }));
   const providerEnvironment = environments.find(
     (environment) => environment.environmentId === settings.environmentId,
@@ -240,14 +245,21 @@ export function ReadAloudSection() {
   // Only the preview's failure belongs here; a reply's shows where it was read.
   const previewError = state.id === "preview" ? state.error : undefined;
   const chooseCloud = (provider: CloudSpeechSynthesisProvider, environmentId: EnvironmentId) => {
-    const label = environments.find((entry) => entry.environmentId === environmentId)?.label;
+    const environment = environments.find((entry) => entry.environmentId === environmentId);
+    const label = environment?.label;
     setSheet(null);
     if (settings.provider === provider && settings.environmentId === environmentId) return;
     Dialog.confirm({
       title: gt`Read replies aloud with ${{ name: READ_ALOUD_LABELS[provider] }}?`,
-      message: gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this environment` }}, which bills its API key. The key is shared with dictation.`,
+      message: gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this environment` }}, which bills its API key. The key is shared with dictation and Voice Mode.`,
       confirmText: gt`Use ${{ provider: READ_ALOUD_LABELS[provider] }}`,
-      onConfirm: () => change({ provider, environmentId, model: "", voice: "" }),
+      onConfirm: () =>
+        change({
+          provider,
+          environmentId,
+          model: "",
+          voice: startingReadAloudVoice(provider, environment?.serverConfig),
+        }),
     });
   };
   const removeKey = () => {
@@ -483,7 +495,7 @@ export function ReadAloudSection() {
                 onPress={() =>
                   Dialog.confirm({
                     title: gt`Remove the ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} key?`,
-                    message: gt`Everyone using ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} for dictation or read aloud on ${{ environment: providerEnvironment?.label ?? gt`this environment` }} will lose access.`,
+                    message: gt`Everyone using ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} for dictation, read aloud or Voice Mode on ${{ environment: providerEnvironment?.label ?? gt`this environment` }} will lose access.`,
                     confirmText: gt`Remove key`,
                     destructive: true,
                     onConfirm: removeKey,
@@ -598,7 +610,13 @@ export function ReadAloudSection() {
                 items={catalog.models}
                 value={settings.model || catalog.defaultModel}
                 onChange={(model) => {
-                  change({ model: model.id, voice: "" });
+                  change({
+                    model: model.id,
+                    voice: startingReadAloudVoice(
+                      settings.provider,
+                      providerEnvironment?.serverConfig,
+                    ),
+                  });
                   setSheet(null);
                 }}
                 searchLabel={gt`Search speech models`}

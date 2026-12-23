@@ -12,7 +12,7 @@ If the agent saved a newer version while you were editing, Matter asks you to re
 
 ## Share it
 
-1. If you use the Mac app on the machine that has the thread, first give that machine an address other people can open. Point a domain at your Matter server with a reverse proxy or Cloudflare Tunnel, then enter it in **Settings → Sharing & access → Artifact custom domain**. Without one, the link uses the address your own window is connected to, which may work only for you.
+1. If you use the Mac app on the machine that has the thread, first give that machine an address other people can open. Point a domain at your Matter server with a reverse proxy or Cloudflare Tunnel, then enter it in **Settings → Machines → Sharing & access → Artifact custom domain**. Without one, the link uses the address your own window is connected to, which may work only for you.
 2. Open the artifact and click **Share**.
 3. Choose when the link stops working: **24h**, **7d**, **30d** or **Never**. A bot's artifacts use seven-day links.
 4. Click **Create link**.
