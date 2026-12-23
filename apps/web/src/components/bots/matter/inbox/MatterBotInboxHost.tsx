@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from "react";
 import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { getClientSettings } from "../../../../hooks/useSettings";
-import { getIslandSettings } from "../../../../island/islandSettingsStore";
 import { usePrimaryEnvironmentId } from "../../../../state/environments";
 import {
   hasDesktopNotifications,
@@ -147,10 +146,8 @@ function BotNotifier() {
       });
       return;
     }
-    const island = getIslandSettings();
     if (
       !hasDesktopNotifications(mode) ||
-      (window.desktopBridge?.island && island.enabled && island.showNotifications) ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
