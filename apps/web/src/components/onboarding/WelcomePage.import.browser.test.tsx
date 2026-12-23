@@ -377,7 +377,7 @@ function setup() {
   return now;
 }
 
-it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
+it("reads no agent history until Find my projects is pressed, and allows usage limits only when ticked", async () => {
   using _now = setup();
   appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
     environment: { platform: { os: "darwin" } },
@@ -386,7 +386,10 @@ it("reads no agent history until Find my projects is pressed, which can also all
   await using _screen = await mountWelcome({ findProjects: false });
   expect(pageText()).toContain("Bring in your projects");
   expect(state.scan).not.toHaveBeenCalled();
+  const usage = document.querySelector<HTMLElement>('[role="checkbox"]')!;
+  expect(usage.ariaChecked).toBe("false");
 
+  await act(async () => usage.click());
   await click("Find my projects");
   expect(state.scan).toHaveBeenCalledWith({ environmentId: primaryId });
   expect(state.mutateProviderInstance).toHaveBeenCalledWith({

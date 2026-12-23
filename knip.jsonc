@@ -117,6 +117,8 @@
       "entry": [
         "src/epubPreviewMain.tsx!",
         "src/voiceOverlay/main.tsx!",
+        // Matter: first run opens without a sign-in screen; upstream's stays unedited (merge-friendly).
+        "src/components/onboarding/DesktopSignInStep.tsx",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
       ],

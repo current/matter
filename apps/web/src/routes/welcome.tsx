@@ -7,14 +7,18 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId, type ScopedProjectRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
-import { DesktopSignInStep } from "../components/onboarding/DesktopSignInStep";
+import { SidebarInset } from "../components/ui/sidebar";
+import { MatterOnboarding } from "../components/onboarding/MatterOnboarding.matter";
+import { openFromPreview } from "../components/onboarding/onboardingMotion.matter";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { takeSetupReturn } from "../onboarding/setupReturn.matter";
+import { useProjects } from "../state/entities";
 import {
   useEnvironmentCatalogReady,
   useEnvironmentIdentities,
@@ -71,34 +75,62 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: ({ pathname }) => /^\/welcome\/?$/.test(pathname) });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
+  const hasProjects = useProjects().length > 0;
   if (waitingForCatalog) return null;
-  if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
-  return (
-    // Plain first-run setup only: a shortcut into one part of setup goes straight there.
-    <DesktopSignInStep enabled={!reviewProjects && !resumeAgents && setupInstanceId === undefined}>
-      <WelcomePage
+  if (environmentId === null) return <NoProjectsHero />;
+  if (!isWelcomeRoute || dismissed) {
+    // With a project a new chat is on its way, so this is its page before the chat is drawn.
+    return hasProjects ? (
+      <SidebarInset className="h-dvh min-h-0 overflow-hidden" />
+    ) : (
+      <NoProjectsHero />
+    );
+  }
+  const onDone = async (projectRef?: ScopedProjectRef, prompt?: string) => {
+    setDismissed(true);
+    // A refused send opened setup: its message is still in that chat, so end there.
+    const returnTo = resumeAgents ? takeSetupReturn() : null;
+    if (returnTo !== null) {
+      await navigate({ href: returnTo, replace: true });
+      return;
+    }
+    if (projectRef !== undefined) {
+      await openNewThread(projectRef, {
+        replace: true,
+        ...(prompt === undefined ? {} : { prompt }),
+      }).catch(() => navigate({ to: "/", replace: true }));
+      return;
+    }
+    await navigate({ to: "/", replace: true });
+  };
+  // A shortcut into one part of setup keeps the single page: a project import, or one agent.
+  if (!reviewProjects && setupInstanceId === undefined) {
+    return (
+      <MatterOnboarding
         key={environmentId}
         environmentId={environmentId}
-        reviewProjects={reviewProjects}
-        setupInstanceId={setupForEnvironment}
-        onCancel={
-          reviewProjects
-            ? () => void navigate({ to: "/settings/projects", replace: true })
-            : resumeAgents && canGoBack
-              ? () => router.history.back()
-              : undefined
-        }
-        onDone={async (projectRef) => {
-          setDismissed(true);
-          if (projectRef !== undefined) {
-            await openNewThread(projectRef, { replace: true }).catch(() =>
-              navigate({ to: "/", replace: true }),
-            );
-            return;
-          }
-          await navigate({ to: "/", replace: true });
+        onDone={async (projectRef, firstPrompt) => {
+          const showApp = await openFromPreview();
+          await onDone(projectRef, firstPrompt);
+          showApp();
         }}
       />
-    </DesktopSignInStep>
+    );
+  }
+  return (
+    <WelcomePage
+      key={environmentId}
+      environmentId={environmentId}
+      reviewProjects={reviewProjects}
+      setupInstanceId={setupForEnvironment}
+      onCancel={
+        reviewProjects
+          ? () => void navigate({ to: "/settings/projects", replace: true })
+          : resumeAgents && canGoBack
+            ? () => router.history.back()
+            : undefined
+      }
+      onDone={onDone}
+    />
   );
 }
