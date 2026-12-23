@@ -58,7 +58,6 @@ import {
   XIcon,
 } from "lucide-react";
 import {
-  Fragment,
   useContext,
   useEffect,
   useEffectEvent,
@@ -138,6 +137,7 @@ import { ChatScrollPill } from "../../chat/TimelineOverlays";
 import { useChatScroll, useChatScrollKeys } from "../../chat/useChatScroll";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { BotTimeDividerLine } from "./chat/BotMessageRow";
+import { useRoomLanding } from "./chat/botRoomLanding";
 import { botPhaseFallback, BotTypingFrame, BotTypingStatus } from "./chat/BotTypingRow";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomPins, MatterBotRoomSearch } from "./MatterBotRoomSearch";
@@ -1290,6 +1290,12 @@ function RoomTranscript({
     detail.room.archivedAt || detail.room.state === "stopped"
       ? []
       : detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched");
+  // Before the scroll controller's update, which moves the rows this starts from.
+  useRoomLanding(
+    scroller,
+    messages,
+    answering.filter((d) => members.some((member) => member.id === d.botId)),
+  );
   const goals = new Map(detail.goals?.map((goal) => [goal.messageId, goal]));
   const unanswered = detail.deliveries.filter(
     (d) => d.state === "interrupted" || d.state === "failed",
@@ -1539,92 +1545,88 @@ function RoomTranscript({
               tabIndex: -1,
             };
             return (
-              <Fragment key={message.id}>
+              <li key={message.id}>
                 {run.opensCluster ? (
-                  <li>
-                    <BotTimeDividerLine at={message.createdAt} timestampFormat={timestampFormat} />
-                  </li>
+                  <BotTimeDividerLine at={message.createdAt} timestampFormat={timestampFormat} />
                 ) : null}
                 {message.speaker !== "user" && message.seq === firstUnread ? (
-                  <li className="mbr-unread" data-matter-unread="">
+                  <div className="mbr-unread" data-matter-unread="">
                     <T>New replies</T>
-                  </li>
+                  </div>
                 ) : null}
-                <li>
-                  {message.speaker === "user" ? (
-                    <div className="messages-timeline-row-frame">
-                      <div {...row} className="mbr-msg" data-message-role="user">
-                        <div className="@container flex flex-col items-end" data-matter-user-row="">
-                          <span className="sr-only">{gt`You`}</span>
-                          {quote}
+                {message.speaker === "user" ? (
+                  <div className="messages-timeline-row-frame">
+                    <div {...row} className="mbr-msg" data-message-role="user">
+                      <div className="@container flex flex-col items-end" data-matter-user-row="">
+                        <span className="sr-only">{gt`You`}</span>
+                        {quote}
+                        <div
+                          className={cn(
+                            "mbr-bubble relative min-w-0",
+                            run.joinsPrevious && "rounded-tr-md",
+                            run.joinsNext && "rounded-br-md",
+                          )}
+                          data-user-message-bubble=""
+                        >
+                          <div data-thread-find-text="">
+                            <ChatMarkdown text={message.text} cwd={undefined} />
+                          </div>
                           <div
-                            className={cn(
-                              "mbr-bubble relative min-w-0",
-                              run.joinsPrevious && "rounded-tr-md",
-                              run.joinsNext && "rounded-br-md",
-                            )}
-                            data-user-message-bubble=""
+                            className="absolute end-full top-1/2 me-1.5 flex w-max -translate-y-1/2"
+                            data-matter-actions-overlay=""
                           >
-                            <div data-thread-find-text="">
-                              <ChatMarkdown text={message.text} cwd={undefined} />
-                            </div>
-                            <div
-                              className="absolute end-full top-1/2 me-1.5 flex w-max -translate-y-1/2"
-                              data-matter-actions-overlay=""
-                            >
-                              <div data-matter-message-actions="">
-                                <div
-                                  className="flex flex-wrap items-center justify-end"
-                                  data-matter-message-buttons=""
-                                >
-                                  {at}
-                                  {actions}
-                                </div>
+                            <div data-matter-message-actions="">
+                              <div
+                                className="flex flex-wrap items-center justify-end"
+                                data-matter-message-buttons=""
+                              >
+                                {at}
+                                {actions}
                               </div>
                             </div>
                           </div>
-                          {message.attachments?.length ? (
-                            <MatterBotRoomFiles
-                              environmentId={environmentId}
-                              files={message.attachments}
-                            />
-                          ) : null}
-                          {chips}
-                          {coordinatorId ? (
-                            <RoomGoalStatus
-                              coordinator={nameOf(coordinatorId) ?? gt`a former member`}
-                              goal={goal}
-                            />
-                          ) : sentTo ? (
-                            <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
-                          ) : null}
-                          {missed}
                         </div>
+                        {message.attachments?.length ? (
+                          <MatterBotRoomFiles
+                            environmentId={environmentId}
+                            files={message.attachments}
+                          />
+                        ) : null}
+                        {chips}
+                        {coordinatorId ? (
+                          <RoomGoalStatus
+                            coordinator={nameOf(coordinatorId) ?? gt`a former member`}
+                            goal={goal}
+                          />
+                        ) : sentTo ? (
+                          <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
+                        ) : null}
+                        {missed}
                       </div>
                     </div>
-                  ) : (
-                    <BotMessage
-                      environmentId={environmentId}
-                      message={message}
-                      bot={botFor(message.speaker)}
-                      former={formerFor(message.speaker)}
-                      row={row}
-                      named={!run.joinsPrevious}
-                      faced={!run.joinsNext && !(typingJoins && message.id === last)}
-                      handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
-                      quote={quote}
-                      actions={
-                        <>
-                          {actions}
-                          {at}
-                        </>
-                      }
-                      chips={chips}
-                      missed={missed}
-                    />
-                  )}
-                </li>
-              </Fragment>
+                  </div>
+                ) : (
+                  <BotMessage
+                    environmentId={environmentId}
+                    message={message}
+                    bot={botFor(message.speaker)}
+                    former={formerFor(message.speaker)}
+                    row={row}
+                    named={!run.joinsPrevious}
+                    faced={!run.joinsNext && !(typingJoins && message.id === last)}
+                    handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
+                    quote={quote}
+                    actions={
+                      <>
+                        {actions}
+                        {at}
+                      </>
+                    }
+                    chips={chips}
+                    missed={missed}
+                  />
+                )}
+              </li>
             );
           })}
           {answering.map((delivery) => {
@@ -1639,11 +1641,6 @@ function RoomTranscript({
                 room={detail.room}
                 current={current}
                 named={!typingJoins || delivery !== continuing}
-                quote={
-                  delivery.messageId === last
-                    ? null
-                    : quoteFor(messages.find((message) => message.id === delivery.messageId))
-                }
               />
             ) : null;
           })}
@@ -1709,11 +1706,9 @@ function MissedTurnLink(props: DeliveryProps) {
   );
 }
 
-function RoomDelivery(
-  props: DeliveryProps & { quote: ReactNode; named: boolean; onDecision: DecisionListener },
-) {
+function RoomDelivery(props: DeliveryProps & { named: boolean; onDecision: DecisionListener }) {
   const gt = useGT();
-  const { bot, delivery, quote, named, onDecision } = props;
+  const { bot, delivery, named, onDecision } = props;
   const decisionRef = useStableCallback((node: HTMLSpanElement | null) =>
     onDecision(delivery.id, node !== null),
   );
@@ -1758,7 +1753,6 @@ function RoomDelivery(
           ) : (
             <span className="sr-only">{bot.name}</span>
           )}
-          {quote}
           {decision && candidate ? (
             <BotTypingFrame bot={bot} face={matterBotLiveFace("input")}>
               <span

@@ -10,12 +10,14 @@ import {
   stopRow,
 } from "../../../chat/chatRowMotion";
 import { type ChatSettle, chatScrollViewAt } from "../../../chat/chatScrollView";
+import { carryParts, fadingParts, livePartTops } from "./botRoomParts";
 
 const ROW = "[data-matter-bot-presentation] [data-timeline-row-id]";
 const TYPING = '[data-timeline-row-kind="working"]';
 const GHOST = "data-mbc-landing-ghost";
-/** The typing row's key among the watched rows, whatever id its run gives it. */
+/** A bot chat's typing row, whatever id its run gives it. A room's live rows go by their own ids. */
 const TYPING_ID = "typing";
+const ROOM_LIVE = "[data-mbr-bot]";
 
 /** A row where the list has put it, in the scroller's content, without its motion. */
 interface Place {
@@ -28,6 +30,8 @@ interface Place {
   readonly bubble: HTMLElement | null;
   readonly width: number;
   readonly height: number;
+  /** A room's live row: where it draws what its reply will show too. */
+  readonly parts: readonly (number | null)[] | null;
 }
 
 interface Watch {
@@ -36,13 +40,13 @@ interface Watch {
   places: ReadonlyMap<string, Place>;
   /** Rows gone since the run was live, with the motion they had. */
   readonly gone: Map<string, { readonly place: Place; readonly motion: PlayedSprings | undefined }>;
-  /** Replies whose rows the list has yet to mount. */
-  readonly landing: Set<string>;
+  /** Replies whose rows the list has yet to mount, with the room's live row each came out of. */
+  readonly landing: Map<string, string | null>;
   /** Interim lines the settling turn drops, until the list takes them away. */
   readonly leaving: Set<string>;
   readonly fading: Set<HTMLElement>;
-  /** The run ended, and the list has yet to take its typing row away. */
-  exiting: boolean;
+  /** Typing rows whose run ended, until the list takes them away. */
+  readonly exiting: Set<string>;
   /** The reply that may still grow as it streams, and how far its bubble is closed: right, bottom. */
   growing: string | null;
   opening: PlayedSprings | null;
@@ -60,7 +64,8 @@ function readPlaces(scroller: HTMLElement): Map<string, Place> {
   for (const row of scroller.querySelectorAll<HTMLElement>(ROW)) {
     const frame = row.closest(".messages-timeline-row-frame");
     const cell = frame?.parentElement;
-    const id = row.matches(TYPING) ? TYPING_ID : row.dataset.timelineRowId;
+    const live = row.matches(ROOM_LIVE);
+    const id = row.matches(TYPING) && !live ? TYPING_ID : row.dataset.timelineRowId;
     if (!id || !frame || !cell) continue;
     const box = cell.getBoundingClientRect();
     // The list parks boxes it isn't using far above.
@@ -76,15 +81,18 @@ function readPlaces(scroller: HTMLElement): Map<string, Place> {
       bottom: box.bottom - from,
       width: bubble?.offsetWidth ?? 0,
       height: bubble?.offsetHeight ?? 0,
+      parts: live ? livePartTops(row, box.top) : null,
     });
   }
   return places;
 }
 
 /** Keeps every row's place for as long as a run is live, so whatever moves it can be glided. */
-export function watchBotRows() {
-  const row = document.querySelector(ROW);
-  const scroller = row?.closest<HTMLElement>(".messages-timeline-scroll");
+export function watchBotRows(
+  scroller = document
+    .querySelector(`${ROW}:not(.mbr-msg)`)
+    ?.closest<HTMLElement>(".messages-timeline-scroll"),
+) {
   if (!scroller) return;
   if (watch?.scroller === scroller) {
     watch.until = Infinity;
@@ -98,10 +106,10 @@ export function watchBotRows() {
     stop: view.onSettle(reseat),
     places: readPlaces(scroller),
     gone: new Map(),
-    landing: new Set(),
+    landing: new Map(),
     leaving: new Set(),
     fading: new Set(),
-    exiting: false,
+    exiting: new Set(),
     growing: null,
     opening: null,
     ghost: null,
@@ -151,13 +159,23 @@ function reseat({ scrolledBy, cause }: ChatSettle) {
     else stopRow(place.cell);
   }
   if (!still) grow(now, before, after);
-  if (now.exiting) fadeTyping(now, scrolled);
+  for (const id of now.exiting) {
+    if (!now.gone.has(id)) continue;
+    now.exiting.delete(id);
+    // Beside other live rows it makes way at once.
+    fadeTyping(
+      now,
+      scrolled,
+      id,
+      [...after.values()].some((place) => place.parts),
+    );
+  }
   followGhost(now, before, after, scrolled);
   for (const id of now.leaving) fadeLeft(now, id);
   for (const line of now.fading) {
     line.style.top = `${Number.parseFloat(line.style.top) + scrolled}px`;
   }
-  for (const id of now.landing) land(now, id);
+  for (const [id, from] of now.landing) land(now, id, from, before, still ? 0 : scrolled);
 }
 
 /** Before the paint, once the scroll controller has read this commit's layout: reads are free then. */
@@ -166,30 +184,61 @@ function reseatSoon() {
 }
 
 /** Replies arrived while their run was watched: each fades in with a small rise. */
-export function playBotReplyLanding(rowIds: readonly string[]) {
-  watchBotRows();
+export function playBotReplyLanding(
+  rowIds: readonly string[],
+  from?: ReadonlyMap<string, string | null>,
+  scroller?: HTMLElement | null,
+) {
+  watchBotRows(scroller ?? undefined);
   if (!watch) return;
-  for (const id of rowIds) watch.landing.add(id);
+  for (const id of rowIds) watch.landing.set(id, from?.get(id) ?? null);
   reseatSoon();
 }
 
-function land(now: Watch, id: string) {
+function land(
+  now: Watch,
+  id: string,
+  from: string | null,
+  before: Watch["places"],
+  scrolled: number,
+) {
   const place = now.places.get(id);
   if (!place) return;
   now.landing.delete(id);
   now.growing = id;
   now.opening = null;
   const reduced = reducedMotion();
-  place.frame.animate(
-    { opacity: [0, 1] },
-    {
-      duration: reduced ? BOT_LANDING.reducedFadeMs : BOT_LANDING.fadeMs,
-      delay: reduced ? 0 : BOT_LANDING.fadeDelayMs,
-      easing: "ease-out",
-      fill: "backwards",
-    },
-  );
-  if (!reduced) moveRow(place.cell, BOT_LANDING.risePx);
+  const live = from === null || reduced ? undefined : now.gone.get(from);
+  // Out of a room's live row it moves with the rows above, which end where that row began.
+  const lead = live && Math.abs(scrolled) < now.scroller.clientHeight ? scrolled : 0;
+  let fading: readonly Element[] = [place.frame];
+  if (live && from !== null) {
+    const ghost = fadeTyping(now, scrolled, from, true);
+    // Past another bot's live row the face would cross that bot's: it fades with the words.
+    const passes = [...now.places].some(
+      ([other, { parts }]) =>
+        parts && (before.get(other)?.cellTop ?? Infinity) < live.place.cellTop,
+    );
+    if (ghost && live.place.parts && !passes) {
+      const by = live.place.cellTop + (live.motion?.at(performance.now())[0]?.x ?? 0);
+      fading = fadingParts(
+        place.frame,
+        carryParts(place.frame, ghost, live.place.parts, by - place.cellTop - BOT_LANDING.risePx),
+      );
+    }
+  }
+  for (const part of fading) {
+    part.animate(
+      { opacity: [0, 1] },
+      {
+        duration: reduced ? BOT_LANDING.reducedFadeMs : BOT_LANDING.fadeMs,
+        delay: reduced ? 0 : BOT_LANDING.fadeDelayMs,
+        easing: "ease-out",
+        fill: "backwards",
+      },
+    );
+  }
+  if (!reduced) moveRow(place.cell, lead + BOT_LANDING.risePx);
 }
 
 /** A reply that streams opens each new line on the spring that moves the typing row off it. */
@@ -305,23 +354,27 @@ function followGhost(
 }
 
 const endOf = (places: Watch["places"]) =>
-  Math.max(0, ...[...places].map(([id, place]) => (id === TYPING_ID ? 0 : place.bottom)));
+  Math.max(
+    0,
+    ...[...places].map(([id, place]) => (id === TYPING_ID || place.parts ? 0 : place.bottom)),
+  );
 
 /** The run ended and React took the typing row away: a copy of it fades where it was. */
-export function playBotTypingExit() {
+export function playBotTypingExit(rowIds: readonly string[] = [TYPING_ID]) {
   if (!watch || reducedMotion()) return;
   botTypingEntered();
-  watch.gone.delete(TYPING_ID);
-  watch.exiting = true;
+  for (const id of rowIds) {
+    watch.gone.delete(id);
+    watch.exiting.add(id);
+  }
 }
 
-/** Words first, then the face after a beat. */
-function fadeTyping(now: Watch, scrolled: number) {
-  const left = now.gone.get(TYPING_ID);
+/** Words first, then the face after a beat, or with them when something takes its place. */
+function fadeTyping(now: Watch, scrolled: number, id: string, atOnce = false) {
+  const left = now.gone.get(id);
   const parent = now.scroller.parentElement;
   const content = [...now.places.values()][0]?.cell.parentElement;
   if (!left || !parent || !content) return;
-  now.exiting = false;
   // In the list it would make the chat taller and scroll it, so it hangs outside the scroller.
   const ghost = ghostOf(left.place.frame, TYPING_ID);
   const box = content.getBoundingClientRect();
@@ -340,18 +393,19 @@ function fadeTyping(now: Watch, scrolled: number) {
   ghost.style.left = `${wanted.left * 2 - drawn.left}px`;
   ghost.style.top = `${wanted.top * 2 - drawn.top}px`;
   if (left.motion) moveRow(ghost, 0, left.motion);
-  now.ghost = ghost;
-  const words = ghost.querySelector<HTMLElement>(".mbc-typing-body");
-  words?.animate(
-    { opacity: [1, 0] },
-    { duration: BOT_LANDING.wordsOutMs, easing: "ease-out", fill: "forwards" },
-  );
+  if (!atOnce) now.ghost = ghost;
+  for (const words of ghost.querySelectorAll(".mbc-typing-body, .mbr-meta")) {
+    words.animate(
+      { opacity: [1, 0] },
+      { duration: BOT_LANDING.wordsOutMs, easing: "ease-out", fill: "forwards" },
+    );
+  }
   const face = ghost.querySelector<HTMLElement>(".mbc-typing-face") ?? ghost;
   const out = face.animate(
     { opacity: [1, 0], scale: [1, 0.9] },
     {
-      duration: BOT_LANDING.faceOutMs,
-      delay: BOT_LANDING.faceBeatMs,
+      duration: atOnce ? BOT_LANDING.wordsOutMs : BOT_LANDING.faceOutMs,
+      delay: atOnce ? 0 : BOT_LANDING.faceBeatMs,
       easing: "ease-in",
       fill: "forwards",
     },
@@ -362,4 +416,5 @@ function fadeTyping(now: Watch, scrolled: number) {
   };
   out.addEventListener("finish", done);
   out.addEventListener("cancel", done);
+  return ghost;
 }
