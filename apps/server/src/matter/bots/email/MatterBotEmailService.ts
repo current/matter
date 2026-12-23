@@ -500,7 +500,7 @@ export const make = Effect.gen(function* () {
       if (refused > 0)
         return yield* new MatterBotEmailError({
           reason: "storage",
-          detail: "An email routine was busy; the mail is tried again shortly.",
+          detail: "An email automation was busy; the mail is tried again shortly.",
         });
       yield* sql`INSERT OR IGNORE INTO matter_bot_email_delivered(message_id,bot_id,delivered_at) VALUES (${messageId},${bot.id},${new Date().toISOString()})`;
       yield* sql`UPDATE matter_bot_email_inboxes SET last_seen_at=${message.timestamp} WHERE inbox_id=${inboxId} AND (last_seen_at IS NULL OR last_seen_at<${message.timestamp})`;

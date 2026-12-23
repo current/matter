@@ -42,7 +42,7 @@ export const layer = Layer.effectDiscard(
     yield* cards.registerEffect("routine_create", (raw, _card, bot) =>
       Effect.gen(function* () {
         const { key, request } = yield* decodeRoutine(raw).pipe(
-          Effect.mapError(() => refused("This routine proposal can't be read.")),
+          Effect.mapError(() => refused("This automation proposal can't be read.")),
         );
         if (!bot.enabled || bot.archivedAt) return yield* refused("This bot is paused.");
         const mainThreadId = yield* bots
@@ -76,7 +76,7 @@ export const layer = Layer.effectDiscard(
             creationSource: "mcp",
           })
           .pipe(Effect.mapError((error) => refused(error.message)));
-        return `The routine "${task.title}" is saved (task ${task.id}).`;
+        return `The automation "${task.title}" is saved (task ${task.id}).`;
       }),
     );
 

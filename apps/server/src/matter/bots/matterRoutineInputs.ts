@@ -28,10 +28,10 @@ export type Selection = Omit<ScheduledTaskWithInputsUpsertInput, "task">;
 type Inputs = NonNullable<ScheduledTask["matterInputs"]>;
 const isInputFiles = Schema.is(MatterRoutineInputFiles);
 const encodeFiles = Schema.encodeSync(Schema.fromJsonString(MatterRoutineInputFiles));
-export const changed = "This routine changed. Reopen it to review its saved inputs.";
+export const changed = "This automation changed. Reopen it to review its saved inputs.";
 const unavailable =
-  "A saved input is unavailable. Replace or remove it in Routines before running again.";
-const invalidTarget = "Saved inputs require a timed routine in the original bot’s main chat.";
+  "A saved input is unavailable. Replace or remove it in Automations before running again.";
+const invalidTarget = "Saved inputs require a timed automation in the original bot’s main chat.";
 const stagingFailed =
   "Could not copy the saved inputs into the bot’s main chat. Check the host and try again.";
 export const hasInputs = (task: Pick<ScheduledTask, "matterInputs"> | null) =>
@@ -44,7 +44,7 @@ export function selectionError(
 ) {
   if (!selection)
     return hasInputs(prior)
-      ? "Use a current Routines editor to update a routine with saved inputs."
+      ? "Use a current Automations editor to update an automation with saved inputs."
       : null;
   const { files, expected } = selection;
   if (

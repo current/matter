@@ -42,12 +42,12 @@ type Pending = {
 };
 
 const problems = {
-  dispatch_failed: "The routine could not start a turn.",
-  failed: "The routine turn failed.",
-  interrupted: "The routine turn was interrupted.",
-  cancelled: "The routine turn was cancelled.",
-  rolled_back: "The routine turn was rolled back.",
-  stale: "The routine turn has no confirmed outcome.",
+  dispatch_failed: "The automation could not start a turn.",
+  failed: "The automation run failed.",
+  interrupted: "The automation run was interrupted.",
+  cancelled: "The automation run was cancelled.",
+  rolled_back: "The automation run was rolled back.",
+  stale: "The automation run has no confirmed outcome.",
 };
 
 // The scheduler's stored 'running' reserves a dispatch slot. Waiting on a bot must not

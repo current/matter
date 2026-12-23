@@ -70,6 +70,16 @@ export function Row({ archivedAt }: { archivedAt: string }) {
     );
   });
 
+  it("calls a scheduled task an automation, a bare task only in the scheduled task screens", () => {
+    const upstream = `${header}export const a = msg("Delete task");
+export const b = msg\`Scheduled Tasks\`;`;
+    const shown = (task: string) => `${header}export const a = msg("Delete ${task}");
+export const b = msg\`Automations\`;`;
+    const screen = "src/features/matter/app/settings/scheduled/ScheduledTaskScreen.tsx";
+    expect(compile(upstream, true, screen)).toBe(compile(shown("automation"), false, screen));
+    expect(compile(upstream, true)).toBe(compile(shown("task"), false));
+  });
+
   it("keeps Archive for bot rooms, which restore, unlike a hidden thread", () => {
     const source = `${header}export const a = msg\`Archive Room\`;\nexport const b = msg\`Archived Rooms\`;\n`;
     for (const file of [

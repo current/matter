@@ -194,6 +194,41 @@ describe("matter/rebrand", () => {
     );
   });
 
+  it("calls scheduled tasks and bot routines automations, and leaves board tasks alone", () => {
+    expect(rebrandTerminologyText("Scheduled Tasks")).toBe("Automations");
+    expect(rebrandTerminologyText("Open a scheduled task form first.")).toBe(
+      "Open an automation form first.",
+    );
+    expect(rebrandTerminologyText("Supported providers approve routine actions")).toBe(
+      "Supported providers approve routine actions",
+    );
+    const editor = `<T>New task</T>; gt\`Delete task\`; gt\`This routine changed.\``;
+    expect(
+      rebrandSource(editor, "/repo/apps/web/src/components/settings/ScheduledTasksSettings.tsx"),
+    ).toBe(`<T>New automation</T>; gt\`Delete automation\`; gt\`This automation changed.\``);
+    expect(rebrandSource(editor, "/repo/apps/web/src/components/tasks/TasksPage.tsx")).toBe(
+      `<T>New task</T>; gt\`Delete task\`; gt\`This automation changed.\``,
+    );
+  });
+
+  it("gives a renamed message a translation that uses the new word", () => {
+    const translations = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations");
+    const translated = (catalog: Record<string, unknown>, source: string) =>
+      catalog[gtHashCatalogEntry({ source, dataFormat: "MESSAGE_TREE" })];
+    for (const [locale, word] of [
+      ["de", "Automatisierungen"],
+      ["ru", "Автоматизации"],
+      ["ja", "自動化"],
+    ] as const) {
+      const file = NodePath.join(translations, `${locale}.json`);
+      const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+      expect(translated(catalog, "Automations")).toBe(word);
+      const isNew = translated(catalog, "New automation");
+      expect(isNew).toBeTypeOf("string");
+      expect(isNew).not.toMatch(/Aufgabe|задач|タスク/);
+    }
+  });
+
   it("rewrites source copy without touching identifiers, keys, routes, ZIP copy, or project archive copy", () => {
     const undoNotice = rebrandSource(
       `const SHORT_SUMMARY = {

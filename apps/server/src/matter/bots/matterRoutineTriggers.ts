@@ -179,7 +179,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
         isWatch
           ? "A watch runs on an interval schedule."
           : requested.type === "event"
-            ? "An event routine runs on a webhook schedule without a signature."
+            ? "An event automation runs on a webhook schedule without a signature."
             : "Webhook options need a webhook schedule.",
       );
     }

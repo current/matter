@@ -7,6 +7,8 @@ const CLIENT_SOURCE = /\/(apps\/mobile\/src|packages\/[^/]+\/src)\//;
 // A non-literal path keeps the mobile typecheck from following it into the web build's Vite types.
 const REBRAND_MODULE = "./rebrand.ts";
 const { rebrandCopy, rebrandTerminologyText } = require(REBRAND_MODULE);
+const AUTOMATION_MODULE = "./automationTerms.ts";
+const { SCHEDULED_TASK_FILE } = require(AUTOMATION_MODULE);
 const I18N_CALLS = new Set(["msg", "gt"]);
 const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
@@ -125,6 +127,7 @@ const rewrite = (path, text, file) => {
     ...terminology,
     ...(file.keepArchive ? { skipArchiveToHide: true } : null),
     isSettingsNavTitle: file.isSettingsIndex,
+    isScheduledTaskFile: file.isScheduledTaskFile,
   });
 };
 
@@ -167,6 +170,7 @@ module.exports = function matterMobileRebrand() {
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
         program.traverse(visitor, {
           keepArchive: BOT_ROOM_SOURCE.test(filename),
+          isScheduledTaskFile: SCHEDULED_TASK_FILE.test(filename),
           skipServerName: /\/errors\/transport\.ts$/.test(filename),
           isThemePalettes: /\/themePalettes\.ts$/.test(filename),
           isSubscriptionUsageSnapshot: /\/subscriptionUsageSnapshot\.ts$/.test(filename),
