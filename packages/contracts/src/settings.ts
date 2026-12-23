@@ -2657,6 +2657,8 @@ export function requiredScopesForServerSettingsPatch(
   }
   // A reference can name any secret the store holds; choosing where one goes is provider authority.
   if (containsSecretReference(patch)) changesProviders = true;
+  // The host publishes to this origin with its own publish secret.
+  if (patch.customShareDomain !== undefined) changesProviders = true;
   // Removing a secret provider also clears the settings fields that read from it.
   if (Object.values(patch.secretProviders ?? {}).some((entry) => entry === null)) {
     changesSettings = true;
