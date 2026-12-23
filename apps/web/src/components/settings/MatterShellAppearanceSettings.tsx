@@ -119,7 +119,7 @@ export function MatterShellAppearanceSettings() {
                     <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
+                    <SelectItem value="solid">{m(SHELL_MATERIAL_LABELS.solid)}</SelectItem>
                     <SelectItem value="transparent">
                       {m(SHELL_MATERIAL_LABELS.transparent)}
                     </SelectItem>
