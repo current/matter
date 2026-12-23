@@ -28,6 +28,8 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 
+import { resolveMatterDefaultBaseDir } from "./matter/matterBaseDir.ts";
+
 // A single-executable server resolves packages on disk only through `require`.
 const requireForKoffi = NodeModule.createRequire(import.meta.url);
 const readWindowsPath = makeWindowsPathReader(
@@ -332,7 +334,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { join, resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3");
+    return resolveMatterDefaultBaseDir(yield* HostProcess.HomeDirectory, join);
   }
   return resolve(yield* expandHomePath(raw.trim()));
 });
