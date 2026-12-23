@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // PreToolUse guard for Matter's subagent & delegation rules (matter/CONTEXT.md).
+// The maintainer turns it on in their own Claude settings; it is not in .claude/settings.json.
 // Deterministic, 0 context tokens: blocks disallowed Codex delegation and Sonnet/Haiku coding subagents.
 
 import { runGuard } from "./run-guard.mjs";
