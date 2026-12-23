@@ -30,10 +30,10 @@ export function BotHealth({
   hasBots: (id: EnvironmentId) => boolean;
   generation: number;
 }) {
-  return machines.map((machine, index) => (
+  return machines.map((machine) => (
     <MachineHealth
       key={machine.value}
-      first={index === 0}
+      several={machines.length > 1}
       environmentId={machine.value}
       label={machine.label}
       listed={hasBots(machine.value)}
@@ -43,13 +43,13 @@ export function BotHealth({
 }
 
 function MachineHealth({
-  first,
+  several,
   environmentId,
   label,
   listed,
   generation,
 }: {
-  first: boolean;
+  several: boolean;
   environmentId: EnvironmentId;
   label: string;
   listed: boolean;
@@ -80,7 +80,9 @@ function MachineHealth({
     <>
       <MSection
         captionInk={MatterColors.secondaryInk}
-        header={first ? gt({ context: "whether the bots are well" })`Health` : undefined}
+        header={[gt({ context: "whether the bots are well" })`Health`, several && label]
+          .filter(Boolean)
+          .join(" · ")}
       >
         <MRow
           detailColor="secondaryInk"
@@ -101,7 +103,7 @@ function MachineHealth({
                       },
                     )}`
           }
-          subtitle={error ? [label, describeBotError(error, gt)].join(" · ") : label}
+          subtitle={error ? describeBotError(error, gt) : several ? undefined : label}
           icon={
             value && problems.length === 0
               ? { name: "checkmark", tile: MatterColors.green }
