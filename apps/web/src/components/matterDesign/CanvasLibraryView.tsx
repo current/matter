@@ -19,11 +19,13 @@ import {
 } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 
+import { environmentCatalog } from "~/connection/catalog";
 import { useClientSettings } from "~/hooks/useSettings";
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
 import { useDebouncedValue } from "~/state/queries";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { formatFullTimestamp, formatRelativeTime } from "~/timestampFormat";
 
 import { MatterInsetPage } from "../MatterInsetPage";
@@ -235,6 +237,7 @@ type DialogState = { kind: "work" | "folder"; id: string };
  */
 export default function CanvasLibraryView() {
   const gt = useGT();
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const messages = useMessages();
   const navigate = useNavigate();
   const cache = useCanvasCache();
@@ -661,14 +664,22 @@ export default function CanvasLibraryView() {
               role="alert"
             >
               {connection.disconnected
-                ? gt`Matter Design updates unavailable. Reconnecting…`
+                ? gt`This computer is offline. It may be asleep or disconnected.`
                 : gt`Could not load this canvas.`}
-              <Button variant="outline" size="compact" onClick={() => void query.refetch()}>
-                {gt`Retry`}
+              <Button
+                variant="outline"
+                size="compact"
+                onClick={() =>
+                  connection.disconnected && cache.environmentId
+                    ? void retryNow(cache.environmentId)
+                    : void query.refetch()
+                }
+              >
+                {connection.disconnected ? gt`Try again` : gt`Retry`}
               </Button>
             </div>
           )}
-          {!connection.supported && (
+          {!connection.supported && !connection.disconnected && (
             <p className="py-12 text-center text-sm text-muted-foreground" role="status">
               {connection.negotiating
                 ? gt`Loading canvas…`

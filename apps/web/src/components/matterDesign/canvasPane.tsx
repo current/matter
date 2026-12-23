@@ -155,6 +155,20 @@ export function CanvasStatus({
         </Button>
       </div>
     );
+  if (connection.disconnected)
+    return (
+      <div
+        className="m-auto flex flex-col items-center gap-3 p-6 text-center text-sm text-muted-foreground"
+        role="status"
+      >
+        <p>{gt`This computer is offline. It may be asleep or disconnected.`}</p>
+        {onRetry ? (
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            {gt`Try again`}
+          </Button>
+        ) : null}
+      </div>
+    );
   return (
     <p className="m-auto p-6 text-center text-sm text-muted-foreground" role="status">
       {error

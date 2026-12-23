@@ -2,12 +2,16 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PaletteIcon } from "lucide-react";
 
+import { useEnvironments } from "~/state/environments";
+
 import { MatterInsetPage } from "../MatterInsetPage";
+import { Button } from "../ui/button";
 import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 
 /** /design while the add-on is off (or before an environment is known): no canvas is read. */
 export function MatterDesignLocked({ locked }: { locked: boolean }) {
   const gt = useGT();
+  const { isReady } = useEnvironments();
   const title = gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`;
   return (
     <MatterInsetPage
@@ -32,6 +36,15 @@ export function MatterDesignLocked({ locked }: { locked: boolean }) {
               .
             </T>
           </p>
+        ) : isReady ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {gt`No computer connected. Connect a computer to open Matter Design.`}
+            </p>
+            <Button size="sm" variant="outline" render={<Link to="/settings/connections" />}>
+              {gt`Open Machines`}
+            </Button>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">{gt`Loading canvas…`}</p>
         )}
