@@ -694,4 +694,18 @@ describe("matter/rebrand desktop copy", () => {
       rebrandSource(tasksBoardSource, "/repo/apps/web/src/components/tasks/TasksPage.tsx"),
     ).toBe(tasksBoardSource);
   });
+
+  it("rewrites sidebar update-everything provider labels to agents", () => {
+    const source = `
+      const a = msg("updating providers");
+      const b = msg\`Update \${plural({ providers }, { one: part\`\${{ providers }} provider\`, other: part\`\${{ providers }} providers\` })}\`;
+    `;
+    const rebranded = rebrandSource(
+      source,
+      "/repo/apps/web/src/components/sidebar/updateEverything.logic.ts",
+    );
+    expect(rebranded).toContain('msg("updating agents")');
+    expect(rebranded).toContain("one: part`${{ providers }} agent`");
+    expect(rebranded).toContain("other: part`${{ providers }} agents`");
+  });
 });

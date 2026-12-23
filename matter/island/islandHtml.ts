@@ -547,19 +547,19 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     <div id="panel">
       <div id="stage"></div>
       <div class="composer is-hidden" id="bot-reply">
-        <button class="x" data-action="cancel-bot" id="cancel-bot"></button>
+        <button class="x" data-action="cancel-bot" id="cancel-bot" aria-label="Cancel reply" title="Cancel reply"></button>
         <label id="bot-recipient" for="bot-text"></label>
         <textarea id="bot-text" rows="1" maxlength="2000" autocomplete="off"></textarea>
-        <button class="icon-btn send" data-action="send-bot" id="send-bot" disabled></button>
+        <button class="icon-btn send" data-action="send-bot" id="send-bot" aria-label="Send" title="Send ↵" disabled></button>
       </div>
       <div class="notice" role="status" id="bot-notice"></div>
       <div class="chips" id="chips"></div>
       <div class="composer is-hidden" id="composer">
         <button class="target" data-action="cycle-target" title="Tab to change"><span id="target-label"></span><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></button>
         <span class="mode-badge" id="mode-badge"></span>
-        <div class="field"><textarea id="draft" rows="1" placeholder="Ask or add a task…"></textarea></div>
-        <button class="icon-btn" data-action="mic" id="mic" title="Dictate (hold ⌃)"></button>
-        <button class="icon-btn send" data-action="send" id="send" title="Send ↵" disabled></button>
+        <div class="field"><textarea id="draft" rows="1" aria-label="Message" placeholder="Ask or add a task…"></textarea></div>
+        <button class="icon-btn" data-action="mic" id="mic" aria-label="Dictate" title="Dictate (hold ⌃)"></button>
+        <button class="icon-btn send" data-action="send" id="send" aria-label="Send" title="Send ↵" disabled></button>
       </div>
       <div class="notice" id="notice"></div>
     </div>
@@ -1118,7 +1118,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     // The hover glance is read-only: no Voice Mode button until the island is opened.
     // A Voice Mode session keeps its wave here, so the open list never hides that it listens.
     let right = snapshot.voiceSession || listening ? { key: "o:wave", html: '<canvas id="wave" data-wave aria-hidden="true"></canvas>' }
-      : open ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" title="Voice Mode">' + ICONS.wave + "</button>" }
+      : open ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" aria-label="Voice Mode" title="Voice Mode">' + ICONS.wave + "</button>" }
       : NONE;
     if (open && snapshot.botPanel && !dropActive && !listening && !snapshot.voiceSession) {
       const { rows, labels } = snapshot.botPanel;
@@ -1459,7 +1459,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       const key = "dismiss:" + t.key;
       if (entry.sideKey !== key) {
         entry.sideKey = key;
-        sideEl.innerHTML = '<button class="x" data-action="dismiss" data-key="' + esc(t.key) + '" title="Clear">' + ICONS.x + "</button>";
+        sideEl.innerHTML = '<button class="x" data-action="dismiss" data-key="' + esc(t.key) + '" aria-label="Clear" title="Clear">' + ICONS.x + "</button>";
         entry.timeEl = null;
         entry.progEl = null;
       }
@@ -2158,13 +2158,14 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     const badge = document.getElementById("mode-badge");
     badge.textContent = parsed.interactionMode === "plan" ? "Plan" : parsed.interactionMode === "goal" ? "Goal" : "";
     badge.classList.toggle("is-on", parsed.interactionMode !== "default");
-    const chips = files.map((f, i) => '<span class="chip"><span>' + esc(f.name) + '</span><button data-action="remove-file" data-index="' + i + '">×</button></span>')
-      .concat(urls.map((u, i) => '<span class="chip"><span>' + esc(u) + '</span><button data-action="remove-url" data-index="' + i + '">×</button></span>')).join("");
+    const chips = files.map((f, i) => '<span class="chip"><span>' + esc(f.name) + '</span><button data-action="remove-file" data-index="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></span>')
+      .concat(urls.map((u, i) => '<span class="chip"><span>' + esc(u) + '</span><button data-action="remove-url" data-index="' + i + '" aria-label="Remove ' + esc(u) + '">×</button></span>')).join("");
     if (chipsEl.dataset.key !== chips) { chipsEl.dataset.key = chips; chipsEl.innerHTML = chips; }
     noticeEl.textContent = notice;
     sendEl.disabled = !(target && (parsed.text.length > 0 || files.length > 0 || urls.length > 0));
     micEl.classList.toggle("is-on", listening);
     micEl.title = dictationHeld ? "Release ⌃ to stop" : "Dictate (hold ⌃)";
+    micEl.setAttribute("aria-label", dictationHeld ? "Stop dictation" : "Dictate");
     draftEl.placeholder = listening ? "Listening…" : target && target.kind === "thread" ? "Reply or ask…" : "Ask or add a task…";
     if (draftEl.value !== draft) { draftEl.value = draft; autosize(); }
     let preview = document.getElementById("voice-preview");

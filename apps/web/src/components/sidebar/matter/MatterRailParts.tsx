@@ -45,6 +45,7 @@ import { T3Wordmark } from "../../T3Wordmark";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
 import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../../ui/dialog";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
@@ -357,9 +358,15 @@ function CrewHeaderMenus({
     <span className="mfs-crew-acts">
       {addsBots || cloud ? (
         <MenuPrimitive.Root>
-          <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`New bot or room`}>
-            <PlusIcon aria-hidden />
-          </MenuPrimitive.Trigger>
+          <SharedTooltipTrigger
+            label={gt`New bot or room`}
+            side="bottom"
+            render={
+              <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`New bot or room`}>
+                <PlusIcon aria-hidden />
+              </MenuPrimitive.Trigger>
+            }
+          />
           <MatterMenuPopup align="end">
             {openNewBot ? (
               <MatterMenuItem
@@ -388,9 +395,15 @@ function CrewHeaderMenus({
       ) : null}
       {bots || cloud ? (
         <MenuPrimitive.Root>
-          <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`More bot pages`}>
-            <EllipsisIcon aria-hidden />
-          </MenuPrimitive.Trigger>
+          <SharedTooltipTrigger
+            label={gt`More bot pages`}
+            side="bottom"
+            render={
+              <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`More bot pages`}>
+                <EllipsisIcon aria-hidden />
+              </MenuPrimitive.Trigger>
+            }
+          />
           <MatterMenuPopup align="end">
             {bots ? (
               <>
