@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {{head}}
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="{{asset:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{asset:copy.js}}"></script>
+    <script type="module" src="{{asset:closeup/page.js}}"></script>
+  </head>
+  <body>
+    {{include:closeup/sprite.html}}
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="bar">
+      <a class="name" href="/">{{mark}}Matter</a>
+      <nav aria-label="Main">
+        <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+        <a href="{{repo}}/releases">Releases</a>
+        <a class="push" href="{{repo}}">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main" class="page">
+      <section class="hero">
+        <div class="say">
+          <h1>Run your coding agents side by side.</h1>
+          <p class="lead">
+            Matter is a Mac app for Claude Code, Codex, Cursor and the other agents on your machine.
+            It uses the subscriptions you already pay for.
+          </p>
+          {{install}}
+          <p class="fine">For Apple silicon and macOS 13 or later.</p>
+        </div>
+        <div class="aside">
+          <div class="mini">
+            <div class="side">
+              <h3 class="amber" data-mini-group>Needs you</h3>
+              <ul>
+                <li>
+                  <div>
+                    <svg class="pi"><use href="#p-harbor" /></svg><b>Review the 2.4 release</b
+                    ><time data-total>4m</time><i class="dot"></i
+                    ><svg class="spin" hidden><use href="#spin" /></svg
+                    ><span class="sub"
+                      ><svg><use href="#claude" /></svg>harbor<svg><use href="#branch" /></svg
+                      >main</span
+                    ><em class="amber" data-mini-state>Approval</em>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p class="tag">
+            <b>One chat, twice</b>
+            Its row in the sidebar, and the four agents working for it up close. When one needs an
+            OK, you give it in the chat that started it.
+          </p>
+        </div>
+
+        <div class="lens" data-live aria-label="A chat with four agents at work" role="group">
+          <div class="talk">
+            <p class="bubble">
+              Split the 2.4 review across a few agents and tell me what blocks the release.
+            </p>
+            <p class="reply" data-reply>Four agents are on it. I'll sum up as they finish.</p>
+          </div>
+          <div class="composer">
+            <div class="fold live" data-row data-open>
+              <div>
+                <div class="shelf">
+                  <button class="head" type="button" aria-expanded="true" data-toggle>
+                    <span class="marks" data-marks>
+                      <svg><use href="#codex" /></svg><svg><use href="#claude" /></svg
+                      ><svg><use href="#cursor" /></svg>
+                    </span>
+                    <span class="now" data-now>Check the booking API</span>
+                    <span class="count" data-count><em>1 needs you</em> · 3 running</span>
+                    <span class="time" data-total>4m</span>
+                    <svg class="chev"><use href="#down" /></svg>
+                  </button>
+                  <div class="fold" data-lines data-open>
+                    <div>
+                      <ul class="lines">
+                        <li class="fold" data-agent="api" data-needs data-open>
+                          <div>
+                            <div class="ask" data-ask>
+                              <p>
+                                <svg class="mark"><use href="#codex" /></svg
+                                ><b>Check the booking API</b> <span>wants to run</span>
+                              </p>
+                              <code>pnpm test:e2e booking</code>
+                              <div class="acts">
+                                <button class="push" type="button" data-answer="decline">
+                                  Decline
+                                </button>
+                                <button class="push main" type="button" data-answer="approve">
+                                  Approve
+                                </button>
+                              </div>
+                            </div>
+                            <div class="line" data-line hidden>
+                              <svg class="mark"><use href="#codex" /></svg
+                              ><b>Check the booking API</b
+                              ><span class="step" data-step>Reading bookings</span
+                              ><span class="time" data-time>4m</span
+                              ><button
+                                class="stop"
+                                type="button"
+                                aria-label="Stop Check the booking API"
+                              ></button>
+                            </div>
+                          </div>
+                        </li>
+                        <li class="fold" data-agent="notes" data-open>
+                          <div>
+                            <div class="line" data-line>
+                              <span class="mark two"
+                                ><svg><use href="#claude" /></svg><i>CW</i></span
+                              ><b>Draft the release notes</b
+                              ><span class="step" data-step>Reading changelog</span
+                              ><span class="time" data-time>4m</span
+                              ><button
+                                class="stop"
+                                type="button"
+                                aria-label="Stop Draft the release notes"
+                              ></button>
+                            </div>
+                          </div>
+                        </li>
+                        <li class="fold" data-agent="tests" data-open>
+                          <div>
+                            <div class="line" data-line>
+                              <svg class="mark"><use href="#cursor" /></svg
+                              ><b>Find the slow tests</b
+                              ><span class="step" data-step>Running tests</span
+                              ><span class="time" data-time>3m</span
+                              ><button
+                                class="stop"
+                                type="button"
+                                aria-label="Stop Find the slow tests"
+                              ></button>
+                            </div>
+                          </div>
+                        </li>
+                        <li class="fold" data-agent="calendar" data-open>
+                          <div>
+                            <div class="line" data-line>
+                              <svg class="mark"><use href="#claude" /></svg
+                              ><b>Go through the calendar</b
+                              ><span class="step" data-step>Checking calendar</span
+                              ><span class="time" data-time>48s</span
+                              ><button
+                                class="stop"
+                                type="button"
+                                aria-label="Stop Go through the calendar"
+                              ></button>
+                            </div>
+                          </div>
+                        </li>
+                      </ul>
+                      <div class="foot">
+                        <span>Previous agents</span><span>Side chats</span>
+                        <button type="button" data-stop-all><i></i>Stop all</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="prompt">
+              <p data-prompt>Ask anything. @ files, $ skills, / commands</p>
+              <div class="tools">
+                <svg><use href="#plus" /></svg><svg><use href="#at" /></svg
+                ><svg><use href="#slash" /></svg>
+                <span class="model"
+                  ><span class="who"
+                    ><svg><use href="#claude" /></svg></span
+                  >Opus 5.6</span
+                >
+                <svg class="mic"><use href="#mic" /></svg>
+                <button class="send" type="button" data-send aria-label="Stop">
+                  <svg class="is-stop" viewBox="0 0 12 12">
+                    <rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor" /></svg
+                  ><svg class="is-send"><use href="#up" /></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="needs" data-needs-demo>
+        <aside aria-label="Chats, as the sidebar lists them">
+          <div class="side">
+            <h3 class="amber" data-group="needs">Needs you</h3>
+            <ul data-list="needs">
+              <li data-row-id="sessions" data-on>
+                <button type="button" data-pick="sessions" aria-pressed="true">
+                  <svg class="pi"><use href="#p-ledger" /></svg><b>Persist sign-in sessions</b
+                  ><time>1m</time><i class="dot"></i
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>ledger<svg><use href="#branch" /></svg
+                    >main</span
+                  ><em>Question</em>
+                </button>
+              </li>
+              <li data-row-id="cache">
+                <button type="button" data-pick="cache" aria-pressed="false">
+                  <svg class="pi"><use href="#p-harbor" /></svg><b>Deploy the new cache</b
+                  ><time>8m</time><i class="dot"></i
+                  ><span class="sub"
+                    ><svg><use href="#codex" /></svg>harbor<svg><use href="#branch" /></svg
+                    >main</span
+                  ><em>Approval</em>
+                </button>
+              </li>
+            </ul>
+            <h3>Active <span data-active-count>2</span></h3>
+            <ul data-list="active">
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-harbor" /></svg><b>Review the 2.4 release</b
+                  ><time>4m</time><svg class="spin"><use href="#spin" /></svg
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>harbor<svg><use href="#branch" /></svg
+                    >main</span
+                  ><em>Working +4</em>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-mugshot" /></svg><b>Fix the flaky upload test</b
+                  ><time>7m</time><svg class="spin"><use href="#spin" /></svg
+                  ><span class="sub"
+                    ><svg><use href="#cursor" /></svg>mugshot<svg><use href="#branch" /></svg
+                    >main</span
+                  ><em>Working</em>
+                </div>
+              </li>
+            </ul>
+            <h3>Today <span>4</span></h3>
+            <ul>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-pulse" /></svg><b>Dark mode for dashboards</b
+                  ><time>12m</time
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>pulse<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-mugshot" /></svg><b>Avatar crop presets</b
+                  ><time>15m</time
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>mugshot<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-harbor" /></svg><b>Booking screens</b
+                  ><time>32m</time
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>harbor<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-ledger" /></svg><b>Rate limit the public API</b
+                  ><time>2h</time
+                  ><span class="sub"
+                    ><svg><use href="#cursor" /></svg>ledger<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+            </ul>
+            <h3>Yesterday <span>3</span></h3>
+            <ul>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-ledger" /></svg><b>Apply coupons before tax</b
+                  ><time>1d</time
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>ledger<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-harbor" /></svg><b>Rename berths to moorings</b
+                  ><time>1d</time
+                  ><span class="sub"
+                    ><svg><use href="#codex" /></svg>harbor<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+              <li>
+                <div>
+                  <svg class="pi"><use href="#p-pulse" /></svg><b>Signup funnel chart</b
+                  ><time>1d</time
+                  ><span class="sub"
+                    ><svg><use href="#claude" /></svg>pulse<svg><use href="#branch" /></svg
+                    >main</span
+                  >
+                </div>
+              </li>
+            </ul>
+          </div>
+        </aside>
+        <div class="desk">
+          <header>
+            <h2>What needs you comes first.</h2>
+            <p>
+              Questions, approvals and failed runs wait at the top of the sidebar.
+              <kbd>⌘⇧U</kbd> opens the next one.
+            </p>
+          </header>
+          <div class="well">
+            <div class="card-view" data-view="sessions">
+              <form class="question" data-question>
+                <header>
+                  <span class="glyph"
+                    ><svg><use href="#ask" /></svg></span
+                  ><b>Questions</b><span class="chip">Session store</span>
+                </header>
+                <h3>Where should sign-in sessions live?</h3>
+                <div class="options">
+                  <button type="button" data-option="Postgres" aria-pressed="false">
+                    <kbd>A</kbd
+                    ><span
+                      >Postgres<small
+                        >Uses the database you already run. Reads are a little slower.</small
+                      ></span
+                    >
+                  </button>
+                  <button type="button" data-option="Redis" aria-pressed="false">
+                    <kbd>B</kbd
+                    ><span
+                      >Redis<small
+                        >Fastest, and sessions expire by themselves. One more service.</small
+                      ></span
+                    >
+                  </button>
+                  <button type="button" data-option="Signed cookies" aria-pressed="false">
+                    <kbd>C</kbd
+                    ><span
+                      >Signed cookies<small
+                        >Nothing to store, but a session can't be ended early.</small
+                      ></span
+                    >
+                  </button>
+                </div>
+                <footer>
+                  <button class="push main" type="submit" data-submit disabled>
+                    Submit <span aria-hidden="true">↵</span>
+                  </button>
+                </footer>
+              </form>
+              <div class="prompt">
+                <p>Choose an option above</p>
+                <div class="tools">
+                  <svg><use href="#at" /></svg><svg><use href="#slash" /></svg>
+                  <span class="model"
+                    ><span class="who"
+                      ><svg><use href="#claude" /></svg></span
+                    >Opus 5.6</span
+                  >
+                  <svg class="mic"><use href="#mic" /></svg>
+                  <span class="send"
+                    ><svg viewBox="0 0 12 12">
+                      <rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+            <div class="card-view loose" data-view="cache" hidden>
+              <p class="said">
+                The new cache is built and its tests pass. Staging is next, and that needs your OK.
+              </p>
+              <p class="did">
+                <svg><use href="#term" /></svg>Running deploy.sh
+              </p>
+              <div class="approval">
+                <b
+                  ><svg><use href="#shield" /></svg>Command approval</b
+                >
+                <div><code>scripts/deploy.sh staging</code></div>
+                <footer>
+                  <button class="push" type="button" data-approve="no">Decline</button>
+                  <button class="push main" type="button" data-approve="yes">Approve</button>
+                </footer>
+              </div>
+            </div>
+            <div class="card-view clear" data-view="clear" hidden>
+              <b>Nothing needs you</b>
+              <p>Both agents are back at work.</p>
+              <button class="push" type="button" data-again>Ask me again</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="usage" data-usage>
+        <header>
+          <h2>See which account runs out first.</h2>
+          <p>
+            Every account you sign in to, with its tightest limit and when it resets. Drag the first
+            one to see what happens.
+          </p>
+        </header>
+        <div class="meters">
+          <div class="meter" data-low data-meter="work">
+            <p>
+              <svg><use href="#claude" /></svg><b>Claude work</b
+              ><span>5-hour, resets in 1 hr, 54 min</span><output data-left>7% left</output>
+            </p>
+            <div class="track">
+              <i data-fill></i>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value="7"
+                aria-label="Usage left on Claude work"
+              />
+            </div>
+          </div>
+          <div class="meter m42">
+            <p>
+              <svg><use href="#claude" /></svg><b>Claude</b><span>Weekly, resets in 2 days</span
+              ><output>42% left</output>
+            </p>
+            <div class="track"><i></i></div>
+          </div>
+          <div class="meter m53">
+            <p>
+              <svg><use href="#cursor" /></svg><b>Cursor</b><span>Monthly, resets in 8 days</span
+              ><output>53% left</output>
+            </p>
+            <div class="track"><i></i></div>
+          </div>
+          <div class="meter m59">
+            <p>
+              <svg><use href="#codex" /></svg><b>Codex</b><span>Weekly, resets in 3 days</span
+              ><output>59% left</output>
+            </p>
+            <div class="track"><i></i></div>
+          </div>
+        </div>
+        <div class="switch">
+          <p class="tag">
+            <b>The limit band</b>
+            At 90% used the composer says so, and offers an account that has room. Matter can also
+            switch by itself, if you turn that on.
+          </p>
+          <div class="lens">
+            <div class="composer" data-band data-warn>
+              <div class="fold" data-band-fold data-open>
+                <div>
+                  <div class="band">
+                    <i></i>
+                    <p>
+                      <b data-band-text>Claude work 5-hour limit 7% left</b
+                      ><span>resets 9:08 PM</span>
+                    </p>
+                    <button class="push" type="button" data-switch>
+                      <svg><use href="#claude" /></svg>Send on Claude
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="prompt">
+                <p>Ask anything. @ files, $ skills, / commands</p>
+                <div class="tools">
+                  <svg><use href="#plus" /></svg><svg><use href="#at" /></svg
+                  ><svg><use href="#slash" /></svg>
+                  <span class="model"
+                    ><span class="who" data-account data-extra
+                      ><svg><use href="#claude" /></svg></span
+                    >Opus 5.6</span
+                  >
+                  <svg class="mic"><use href="#mic" /></svg>
+                  <span class="send idle"
+                    ><svg class="is-send"><use href="#up" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="status" aria-hidden="true">
+          <span>Studio</span
+          ><span
+            ><svg><use href="#branch" /></svg>main</span
+          >
+          <span class="low" data-status
+            ><svg><use href="#claude" /></svg><i><u data-fill></u></i
+            ><em data-left>7% left</em></span
+          >
+          <span class="m53"
+            ><svg><use href="#cursor" /></svg><i><u></u></i>53% left</span
+          >
+          <span class="m59"
+            ><svg><use href="#codex" /></svg><i><u></u></i>59% left</span
+          >
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

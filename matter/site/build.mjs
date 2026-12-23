@@ -109,6 +109,7 @@ const FRONTS = {
   a: ["index.html", "site.css"],
   b: ["../drafts/b.html", "../drafts/b.css"],
   c: ["../drafts/c.html", "../drafts/c.css"],
+  closeup: ["closeup/index.html", "closeup/page.css"],
 };
 for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   const html = page(read("src", file).toString(), stylesheet);
@@ -120,6 +121,29 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
     ),
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
+}
+/** `--single <page>` also writes that page as one file that opens from a disk. */
+const single = process.argv[process.argv.indexOf("--single") + 1];
+if (process.argv.includes("--single")) {
+  const types = { woff2: "font/woff2", webp: "image/webp", svg: "image/svg+xml" };
+  const inline = (text) =>
+    text.replaceAll(/\/assets\/[\w.-]+\.(woff2|webp|svg)/g, (url, type) => {
+      const bytes = NodeFS.readFileSync(NodePath.join(dist, url));
+      return `data:${types[type]};base64,${bytes.toString("base64")}`;
+    });
+  const script = (_, url) =>
+    `<script type="module">${NodeFS.readFileSync(NodePath.join(dist, url), "utf8")}</script>`;
+  write(
+    `${single}-single`,
+    inline(
+      NodeFS.readFileSync(NodePath.join(dist, `drafts/${single}.html`), "utf8")
+        .replace(/<link\s+rel="preload"[^>]*>/, "")
+        .replaceAll(/<script type="module" src="([^"]+)"><\/script>/g, script),
+    ).replace(
+      'href="/favicon.svg"',
+      `href="data:image/svg+xml;base64,${read("public/favicon.svg").toString("base64")}"`,
+    ),
+  );
 }
 write("404", page(read("src/404.html").toString(), "site.css"));
 

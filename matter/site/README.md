@@ -9,6 +9,7 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 | `src/cube.js`    | The cube: one shader, drawn only while something moves                           |
 | `src/text.html`  | `/privacy` and `/terms`, from the Markdown in `legal/`                           |
 | `images/`        | Real pictures of the app, light and dark                                         |
+| `src/closeup/`   | Front page `closeup`: the app’s own parts, enlarged and working                  |
 | `drafts/`        | Front pages B and C; `FRONT` in `build.mjs` picks which is at `/`                |
 | `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture       |
 | `build.mjs`      | Writes `dist/`                                                                   |
@@ -20,6 +21,8 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 ```bash
 node matter/site/build.mjs --serve
 ```
+
+Add `--single closeup` to also write that page as one file, `dist/closeup-single.html`, which opens from a disk.
 
 It serves <http://127.0.0.1:4173> until you press Ctrl+C. All three front pages open at `/?v=a`, `/?v=b` and `/?v=c`, whichever one is at `/`.
 
