@@ -528,6 +528,7 @@
   "04a8f96f32105e6a": "avant",
   "04abeda4a56d909d": "Autres dépôts...",
   "04b1e9e3f46c385d": "Copier le code source",
+  "10c07c94093a4d82": "Impossible de préparer une copie. Réessayez.",
   "04c52ecff8426705": "Enregistrez un fichier à partir duquel d’autres peuvent créer leur propre bot. Vous choisissez ce qu’il contient.",
   "04c843c8b869cb4d": "Impossible de charger la dernière exécution.",
   "04c97ae61f290b83": "Les discussions annexes sont disponibles après le premier message.",
@@ -3630,7 +3631,6 @@
   "208b09bf47d09af2": "HEAD détachée : basculez sur une branche avant de pousser.",
   "208c11b4d2ec5097": "Œuf",
   "208cd56005579019": "Routines suggérées",
-  "2090bb974ae2d254": "Cette adresse fonctionne uniquement sur cet appareil. Envoyez plutôt une copie.",
   "2095109f28cf40e5": "Aperçu vidéo indisponible",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "20b614f675f533d3": ["Archivé le ", ["date"]],
@@ -7686,6 +7686,11 @@
   "4103b6b8e0ff3f46": "Il existe plus de personnes que celles listées ici.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
   "410b646fa4ee1d9b": ["Version ", ["version"], " · Lecture seule pendant 7 jours"],
+  "f39cda35a7fa61c3": [
+    "Seules les personnes qui peuvent joindre ",
+    ["host"],
+    " peuvent ouvrir ce lien. Elles voient chaque version enregistrée, y compris les modifications des bots et des routines. L’accès prend fin au bout de 7 jours ou lorsque vous arrêtez le partage."
+  ],
   "410ca2b79a82f31f": [
     "Impossible de charger la sortie : ",
     {
@@ -8726,6 +8731,7 @@
   "4951ced799fd3053": "Ajouter une action de projet…",
   "4955a4f82baa0102": "Partager l’artefact",
   "6a46665bf291e113": "Partager",
+  "edbcc263f35d904f": "Envoyer une copie",
   "4959f93cc44b0b17": "Les chemins de style Windows ne sont pris en charge que dans les environnements Windows.",
   "495adccdce09ec07": "Impossible de révoquer l’appareil",
   "4963c6955bddfb92": "Chargement du fil…",
@@ -13733,6 +13739,8 @@
   "7392e002e3dc1c0b": "Rien à afficher aujourd’hui",
   "7396d44bd1e6a2d7": "Effacer la recherche",
   "cbc7efe9c3ed4ddc": "Spécification d’interface interactive invalide",
+  "18a8a8d731807cb1": "Le partage nécessite une adresse publique",
+  "3c4bb09bab2eae27": "Un lien créé ici ne s’ouvrirait que sur cet ordinateur. Configurez une adresse accessible aux autres ou envoyez une copie.",
   "739839fb69734b50": "Supprimer la clé AgentMail ? Les bots ne pourront plus recevoir ni envoyer d’e-mails jusqu’à l’ajout d’une nouvelle clé.",
   "739ae9d3715dd287": "Impossible de copier la version dans le presse-papiers.",
   "739b5ad0a89443e9": "Aucun autre artefact enregistré",
@@ -17868,6 +17876,11 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "9665db9756ab802e": ["Expire le ", ["date"]],
   "ab95754868c76804": "N’expire jamais",
+  "3c62fd597f8aa03a": [
+    "Seules les personnes qui peuvent joindre ",
+    ["host"],
+    " peuvent ouvrir ce lien. Il inclut les futures modifications jusqu’à son expiration ou sa révocation."
+  ],
   "e4c171adeb140d77": "Toute personne disposant du lien peut voir cet artefact et ses modifications futures jusqu’à ce que le lien expire ou que vous le révoquiez.",
   "24fe24ec261e98ca": "Les lecteurs voient le code source. L’application ne s’exécute pas.",
   "e3d2dd045b3c88f2": "Expiration",

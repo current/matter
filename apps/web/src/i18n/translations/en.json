@@ -524,6 +524,7 @@
   "04a8f96f32105e6a": "was",
   "04abeda4a56d909d": "Other repositories...",
   "04b1e9e3f46c385d": "Copy source",
+  "10c07c94093a4d82": "Couldn’t prepare a copy. Try again.",
   "04c52ecff8426705": "Save a file others can start their own bot from. You choose what it includes.",
   "04c843c8b869cb4d": "Could not load the last run.",
   "04c97ae61f290b83": "Side chats start after the first message.",
@@ -3564,7 +3565,6 @@
   "208b09bf47d09af2": "Detached HEAD: checkout a branch before pushing.",
   "208c11b4d2ec5097": "Egg",
   "208cd56005579019": "Suggested routines",
-  "2090bb974ae2d254": "This address only works on this device. Send a copy instead.",
   "2095109f28cf40e5": "Video preview unavailable",
   "209af684ae725118": "Unknown IndexedDB cursor error",
   "20b614f675f533d3": ["Archived ", ["date"]],
@@ -7556,6 +7556,11 @@
   "4103b6b8e0ff3f46": "More people exist than are listed here.",
   "4105164e21ea3baf": "Host power monitor",
   "410b646fa4ee1d9b": ["Version ", ["version"], " · Read-only for 7 days"],
+  "f39cda35a7fa61c3": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. They see every version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you stop sharing."
+  ],
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
     {
@@ -8582,6 +8587,7 @@
   "4951ced799fd3053": "Add project action…",
   "4955a4f82baa0102": "Share artifact",
   "6a46665bf291e113": "Share",
+  "edbcc263f35d904f": "Send a copy",
   "4959f93cc44b0b17": "Windows-style paths are only supported on Windows environments.",
   "495adccdce09ec07": "Could not revoke the device",
   "4963c6955bddfb92": "Loading the thread…",
@@ -13485,6 +13491,8 @@
   "7392e002e3dc1c0b": "Nothing to show today",
   "7396d44bd1e6a2d7": "Clear search",
   "cbc7efe9c3ed4ddc": "Invalid Interactive UI spec",
+  "18a8a8d731807cb1": "Share needs a public address",
+  "3c4bb09bab2eae27": "A link made here would only open on this computer. Set up an address others can reach, or send a copy.",
   "739839fb69734b50": "Remove the AgentMail key? Bots stop receiving and sending mail until you add one again.",
   "739ae9d3715dd287": "Failed to copy version to the clipboard.",
   "739b5ad0a89443e9": "No other saved artifacts",
@@ -17532,6 +17540,11 @@
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "9665db9756ab802e": ["Expires ", ["date"]],
   "ab95754868c76804": "Never expires",
+  "3c62fd597f8aa03a": [
+    "Only people who can reach ",
+    ["host"],
+    " can open this link. It includes future edits until it expires or you revoke it."
+  ],
   "e4c171adeb140d77": "Anyone with the link can view this artifact and future edits until the link expires or you revoke it.",
   "24fe24ec261e98ca": "Readers see the source code. The app won’t run.",
   "e3d2dd045b3c88f2": "Expires",

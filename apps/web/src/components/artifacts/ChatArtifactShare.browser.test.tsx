@@ -33,7 +33,13 @@ describe("ChatArtifactShare", () => {
   it("hides Revoke link and all share mutations when canShare is false", async () => {
     const api = makeApi();
     await using _screen = await render(
-      <ChatArtifactShare api={api} item={SAMPLE_ITEM} domain={null} canShare={false} />,
+      <ChatArtifactShare
+        api={api}
+        environmentId={null}
+        item={SAMPLE_ITEM}
+        domain={null}
+        canShare={false}
+      />,
     );
 
     await page.getByRole("button", { name: "Share artifact" }).click();
@@ -70,7 +76,13 @@ describe("ChatArtifactShare", () => {
       }),
     });
     await using _screen = await render(
-      <ChatArtifactShare api={api} item={SAMPLE_ITEM} domain={null} canShare={true} />,
+      <ChatArtifactShare
+        api={api}
+        environmentId={null}
+        item={SAMPLE_ITEM}
+        domain={null}
+        canShare={true}
+      />,
     );
 
     await page.getByRole("button", { name: "Share artifact" }).click();
@@ -81,5 +93,26 @@ describe("ChatArtifactShare", () => {
     expect(api.share).not.toHaveBeenCalled();
     await expect.element(page.getByRole("button", { name: "Replace link" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Revoke link" })).toBeVisible();
+  });
+
+  it("offers setup or a copy where a link would only open on this computer", async () => {
+    const api = makeApi({ config: { baseUrl: "http://127.0.0.1:3773", headers: {} } });
+    await using _screen = await render(
+      <ChatArtifactShare
+        api={api}
+        environmentId={null}
+        item={SAMPLE_ITEM}
+        content="# Hello"
+        domain={null}
+        canShare={true}
+      />,
+    );
+
+    await page.getByRole("button", { name: "Share artifact" }).click();
+
+    await expect.element(page.getByText("Share needs a public address")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Set up" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Download" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Create link" })).not.toBeInTheDocument();
   });
 });

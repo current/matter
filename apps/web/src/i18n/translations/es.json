@@ -519,6 +519,7 @@
   "04a8f96f32105e6a": "antes",
   "04abeda4a56d909d": "Otros repositorios...",
   "04b1e9e3f46c385d": "Copiar código fuente",
+  "10c07c94093a4d82": "No se pudo preparar una copia. Inténtalo de nuevo.",
   "04c52ecff8426705": "Guarda un archivo con el que otros pueden crear su propio bot. Tú eliges lo que incluye.",
   "04c843c8b869cb4d": "No se pudo cargar la última ejecución.",
   "04c97ae61f290b83": "Los chats laterales empiezan después del primer mensaje.",
@@ -3607,7 +3608,6 @@
   "208b09bf47d09af2": "HEAD desacoplado: haz checkout de una rama antes de hacer push.",
   "208c11b4d2ec5097": "Huevo",
   "208cd56005579019": "Rutinas sugeridas",
-  "2090bb974ae2d254": "Esta dirección solo funciona en este dispositivo. Envía una copia en su lugar.",
   "2095109f28cf40e5": "Vista previa del vídeo no disponible",
   "209af684ae725118": "Error de cursor desconocido de IndexedDB",
   "20b614f675f533d3": ["Archivado el ", ["date"]],
@@ -7673,6 +7673,11 @@
   "4103b6b8e0ff3f46": "Hay más personas de las que se muestran aquí.",
   "4105164e21ea3baf": "Monitor de energía del host",
   "410b646fa4ee1d9b": ["Versión ", ["version"], " · Solo lectura durante 7 días"],
+  "f39cda35a7fa61c3": [
+    "Solo quienes puedan acceder a ",
+    ["host"],
+    " pueden abrir este enlace. Ven cada versión que se guarda, incluidos los cambios de bots y rutinas. El acceso termina en 7 días o cuando dejes de compartir."
+  ],
   "410ca2b79a82f31f": [
     "No se pudo cargar la salida: ",
     {
@@ -8713,6 +8718,7 @@
   "4951ced799fd3053": "Añadir acción del proyecto…",
   "4955a4f82baa0102": "Compartir artefacto",
   "6a46665bf291e113": "Compartir",
+  "edbcc263f35d904f": "Enviar una copia",
   "4959f93cc44b0b17": "Las rutas de estilo Windows solo son compatibles en entornos Windows.",
   "495adccdce09ec07": "No se pudo revocar el dispositivo",
   "4963c6955bddfb92": "Cargando el hilo…",
@@ -13702,6 +13708,8 @@
   "7392e002e3dc1c0b": "No hay nada que mostrar hoy",
   "7396d44bd1e6a2d7": "Borrar búsqueda",
   "cbc7efe9c3ed4ddc": "Especificación de interfaz interactiva no válida",
+  "18a8a8d731807cb1": "Para compartir se necesita una dirección pública",
+  "3c4bb09bab2eae27": "Un enlace creado aquí solo se abriría en este ordenador. Configura una dirección a la que otros puedan acceder o envía una copia.",
   "739839fb69734b50": "¿Quitar la clave de AgentMail? Los bots dejarán de recibir y enviar correo hasta que añadas una clave de nuevo.",
   "739ae9d3715dd287": "No se pudo copiar la versión al portapapeles.",
   "739b5ad0a89443e9": "No hay más artefactos guardados",
@@ -17821,6 +17829,11 @@
   "9664d6196205ab00": "exponer backend remoto emparejamiento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Caduca el ", ["date"]],
   "ab95754868c76804": "No caduca",
+  "3c62fd597f8aa03a": [
+    "Solo quienes puedan acceder a ",
+    ["host"],
+    " pueden abrir este enlace. Incluye los cambios futuros hasta que caduque o lo revoques."
+  ],
   "e4c171adeb140d77": "Cualquier persona con el enlace puede ver este artefacto y los cambios futuros hasta que el enlace caduque o lo revoques.",
   "24fe24ec261e98ca": "Los lectores verán el código fuente. La aplicación no se ejecutará.",
   "e3d2dd045b3c88f2": "Caduca",

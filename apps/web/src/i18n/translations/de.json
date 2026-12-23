@@ -520,6 +520,7 @@
   "04a8f96f32105e6a": "vorher",
   "04abeda4a56d909d": "Weitere Repositorys...",
   "04b1e9e3f46c385d": "Quellcode kopieren",
+  "10c07c94093a4d82": "Die Kopie konnte nicht erstellt werden. Versuche es erneut.",
   "04c52ecff8426705": "Speichere eine Datei, aus der andere einen eigenen Bot erstellen können. Du wählst, was sie enthält.",
   "04c843c8b869cb4d": "Die letzte Ausführung konnte nicht geladen werden.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
@@ -3592,7 +3593,6 @@
   "208b09bf47d09af2": "Detached HEAD: Checke vor dem Pushen einen Branch aus.",
   "208c11b4d2ec5097": "Ei",
   "208cd56005579019": "Vorgeschlagene Routinen",
-  "2090bb974ae2d254": "Diese Adresse funktioniert nur auf diesem Gerät. Sende stattdessen eine Kopie.",
   "2095109f28cf40e5": "Videovorschau nicht verfügbar",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "20b614f675f533d3": ["", ["date"], " archiviert"],
@@ -7666,6 +7666,11 @@
   "4103b6b8e0ff3f46": "Es gibt mehr Personen, als hier aufgeführt sind.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
   "410b646fa4ee1d9b": ["Version ", ["version"], " · 7 Tage lang nur Lesezugriff"],
+  "f39cda35a7fa61c3": [
+    "Nur wer ",
+    ["host"],
+    " erreichen kann, kann diesen Link öffnen. Diese Personen sehen jede gespeicherte Version, auch Änderungen von Bots und Routinen. Der Zugriff endet nach 7 Tagen oder wenn du die Freigabe beendest."
+  ],
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
     {
@@ -8707,6 +8712,7 @@
   "4951ced799fd3053": "Projektaktion hinzufügen…",
   "4955a4f82baa0102": "Artefakt teilen",
   "6a46665bf291e113": "Teilen",
+  "edbcc263f35d904f": "Kopie senden",
   "4959f93cc44b0b17": "Windows-Pfade werden nur in Windows-Umgebungen unterstützt.",
   "495adccdce09ec07": "Das Gerät konnte nicht widerrufen werden",
   "4963c6955bddfb92": "Thread wird geladen…",
@@ -13693,6 +13699,8 @@
   "7392e002e3dc1c0b": "Heute gibt es nichts anzuzeigen",
   "7396d44bd1e6a2d7": "Suche leeren",
   "cbc7efe9c3ed4ddc": "Ungültige interaktive UI-Spezifikation",
+  "18a8a8d731807cb1": "Zum Teilen ist eine öffentliche Adresse nötig",
+  "3c4bb09bab2eae27": "Ein hier erstellter Link würde sich nur auf diesem Computer öffnen. Richte eine Adresse ein, die andere erreichen können, oder sende eine Kopie.",
   "739839fb69734b50": "AgentMail-Schlüssel entfernen? Bots können erst wieder E-Mails empfangen und senden, wenn Sie einen Schlüssel hinzufügen.",
   "739ae9d3715dd287": "Die Version konnte nicht in die Zwischenablage kopiert werden.",
   "739b5ad0a89443e9": "Keine weiteren gespeicherten Artefakte",
@@ -17808,6 +17816,11 @@
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "9665db9756ab802e": ["Gültig bis ", ["date"]],
   "ab95754868c76804": "Läuft nie ab",
+  "3c62fd597f8aa03a": [
+    "Nur wer ",
+    ["host"],
+    " erreichen kann, kann diesen Link öffnen. Er enthält auch künftige Änderungen, bis er abläuft oder du ihn widerrufst."
+  ],
   "e4c171adeb140d77": "Alle mit dem Link können dieses Artefakt und künftige Änderungen sehen, bis der Link abläuft oder du ihn widerrufst.",
   "24fe24ec261e98ca": "Leser sehen den Quellcode. Die App wird nicht ausgeführt.",
   "e3d2dd045b3c88f2": "Läuft ab",

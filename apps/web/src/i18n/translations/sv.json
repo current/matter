@@ -515,6 +515,7 @@
   "04a8f96f32105e6a": "tidigare",
   "04abeda4a56d909d": "Andra repon...",
   "04b1e9e3f46c385d": "Kopiera källkod",
+  "10c07c94093a4d82": "Det gick inte att skapa en kopia. Försök igen.",
   "04c52ecff8426705": "Spara en fil som andra kan skapa en egen bot från. Du väljer vad den innehåller.",
   "04c843c8b869cb4d": "Kunde inte läsa in den senaste körningen.",
   "04c97ae61f290b83": "Sidochattar startar efter det första meddelandet.",
@@ -3579,7 +3580,6 @@
   "208b09bf47d09af2": "Frånkopplat HEAD: checka ut en gren innan du pushar.",
   "208c11b4d2ec5097": "Ägg",
   "208cd56005579019": "Föreslagna rutiner",
-  "2090bb974ae2d254": "Den här adressen fungerar bara på den här enheten. Skicka en kopia i stället.",
   "2095109f28cf40e5": "Videoförhandsvisning är inte tillgänglig",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "20b614f675f533d3": ["Arkiverade ", ["date"]],
@@ -7601,6 +7601,11 @@
   "4103b6b8e0ff3f46": "Det finns fler personer än som listas här.",
   "4105164e21ea3baf": "Strömövervakning av värd",
   "410b646fa4ee1d9b": ["Version ", ["version"], " · Endast läsning i 7 dagar"],
+  "f39cda35a7fa61c3": [
+    "Bara de som kan nå ",
+    ["host"],
+    " kan öppna länken. De ser varje version som sparas, även ändringar från botar och rutiner. Åtkomsten upphör efter 7 dagar eller när du slutar dela."
+  ],
   "410ca2b79a82f31f": [
     "Kunde inte läsa in utdata: ",
     {
@@ -8636,6 +8641,7 @@
   "4951ced799fd3053": "Lägg till projektåtgärd…",
   "4955a4f82baa0102": "Dela artefakt",
   "6a46665bf291e113": "Dela",
+  "edbcc263f35d904f": "Skicka en kopia",
   "4959f93cc44b0b17": "Sökvägar i Windows-stil stöds bara i Windows-miljöer.",
   "495adccdce09ec07": "Kunde inte återkalla enheten",
   "4963c6955bddfb92": "Läser in tråden…",
@@ -13583,6 +13589,8 @@
   "7392e002e3dc1c0b": "Inget att visa i dag",
   "7396d44bd1e6a2d7": "Rensa sökning",
   "cbc7efe9c3ed4ddc": "Ogiltig specifikation för interaktivt gränssnitt",
+  "18a8a8d731807cb1": "Delning kräver en offentlig adress",
+  "3c4bb09bab2eae27": "En länk som skapas här skulle bara öppnas på den här datorn. Konfigurera en adress som andra kan nå eller skicka en kopia.",
   "739839fb69734b50": "Ta bort AgentMail-nyckeln? Bottarna slutar ta emot och skicka e-post tills du lägger till en nyckel igen.",
   "739ae9d3715dd287": "Kunde inte kopiera versionen till urklipp.",
   "739b5ad0a89443e9": "Inga andra sparade artefakter",
@@ -17669,6 +17677,11 @@
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "9665db9756ab802e": ["Går ut ", ["date"]],
   "ab95754868c76804": "Upphör aldrig",
+  "3c62fd597f8aa03a": [
+    "Bara de som kan nå ",
+    ["host"],
+    " kan öppna länken. Den omfattar framtida ändringar tills den går ut eller du återkallar den."
+  ],
   "e4c171adeb140d77": "Alla med länken kan se den här artefakten och framtida ändringar tills länken löper ut eller du återkallar den.",
   "24fe24ec261e98ca": "Läsarna ser källkoden. Appen körs inte.",
   "e3d2dd045b3c88f2": "Upphör",

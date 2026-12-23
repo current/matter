@@ -561,6 +561,7 @@
   "04a8f96f32105e6a": "wcześniej",
   "04abeda4a56d909d": "Inne repozytoria...",
   "04b1e9e3f46c385d": "Kopiuj kod źródłowy",
+  "10c07c94093a4d82": "Nie udało się przygotować kopii. Spróbuj ponownie.",
   "04c52ecff8426705": "Zapisz plik, z którego inni mogą utworzyć własnego bota. Ty decydujesz, co zawiera.",
   "04c843c8b869cb4d": "Nie udało się wczytać ostatniego uruchomienia.",
   "04c97ae61f290b83": "Czaty boczne uruchamiają się po pierwszej wiadomości.",
@@ -3766,7 +3767,6 @@
   "208b09bf47d09af2": "Detached HEAD: przełącz się na gałąź przed pushem.",
   "208c11b4d2ec5097": "Jajko",
   "208cd56005579019": "Proponowane rutyny",
-  "2090bb974ae2d254": "Ten adres działa tylko na tym urządzeniu. Wyślij kopię.",
   "2095109f28cf40e5": "Podgląd wideo niedostępny",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "20b614f675f533d3": ["Zarchiwizowane ", ["date"]],
@@ -8022,6 +8022,11 @@
   "4103b6b8e0ff3f46": "Istnieje więcej osób niż wymieniono tutaj.",
   "4105164e21ea3baf": "Monitor zasilania hosta",
   "410b646fa4ee1d9b": ["Wersja ", ["version"], " · Tylko do odczytu przez 7 dni"],
+  "f39cda35a7fa61c3": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Widzą każdą zapisaną wersję, w tym zmiany botów i rutyn. Dostęp wygasa po 7 dniach lub gdy zakończysz udostępnianie."
+  ],
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
     {
@@ -9133,6 +9138,7 @@
   "4951ced799fd3053": "Dodaj działanie projektu…",
   "4955a4f82baa0102": "Udostępnij artefakt",
   "6a46665bf291e113": "Udostępnij",
+  "edbcc263f35d904f": "Wyślij kopię",
   "4959f93cc44b0b17": "Ścieżki w stylu Windows są obsługiwane tylko w środowiskach Windows.",
   "495adccdce09ec07": "Nie udało się unieważnić urządzenia",
   "4963c6955bddfb92": "Wczytywanie wątku…",
@@ -14423,6 +14429,8 @@
   "7392e002e3dc1c0b": "Na dziś nie ma nic do wyświetlenia",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",
   "cbc7efe9c3ed4ddc": "Nieprawidłowa specyfikacja interaktywnego interfejsu",
+  "18a8a8d731807cb1": "Udostępnianie wymaga publicznego adresu",
+  "3c4bb09bab2eae27": "Utworzony tutaj link otworzy się tylko na tym komputerze. Skonfiguruj adres dostępny dla innych lub wyślij kopię.",
   "739839fb69734b50": "Usunąć klucz AgentMail? Boty przestaną odbierać i wysyłać pocztę, dopóki nie dodasz go ponownie.",
   "739ae9d3715dd287": "Nie udało się skopiować wersji do schowka.",
   "739b5ad0a89443e9": "Brak innych zapisanych artefaktów",
@@ -18744,6 +18752,11 @@
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "9665db9756ab802e": ["Wygasa ", ["date"]],
   "ab95754868c76804": "Nie wygasa",
+  "3c62fd597f8aa03a": [
+    "Ten link otworzą tylko osoby, które mają dostęp do ",
+    ["host"],
+    ". Obejmuje przyszłe zmiany, dopóki nie wygaśnie lub go nie unieważnisz."
+  ],
   "e4c171adeb140d77": "Każdy, kto ma link, może zobaczyć ten artefakt i przyszłe zmiany, dopóki link nie wygaśnie lub go nie unieważnisz.",
   "24fe24ec261e98ca": "Czytelnicy widzą kod źródłowy. Aplikacja się nie uruchomi.",
   "e3d2dd045b3c88f2": "Wygasa",

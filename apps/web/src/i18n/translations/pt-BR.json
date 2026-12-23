@@ -518,6 +518,7 @@
   "04a8f96f32105e6a": "antes",
   "04abeda4a56d909d": "Outros repositórios...",
   "04b1e9e3f46c385d": "Copiar código-fonte",
+  "10c07c94093a4d82": "Não foi possível preparar uma cópia. Tente novamente.",
   "04c52ecff8426705": "Salve um arquivo a partir do qual outras pessoas podem criar o próprio bot. Você escolhe o que incluir.",
   "04c843c8b869cb4d": "Não foi possível carregar a última execução.",
   "04c97ae61f290b83": "Os chats paralelos começam após a primeira mensagem.",
@@ -3594,7 +3595,6 @@
   "208b09bf47d09af2": "HEAD desanexado: faça checkout de um branch antes de fazer push.",
   "208c11b4d2ec5097": "Ovo",
   "208cd56005579019": "Rotinas sugeridas",
-  "2090bb974ae2d254": "Este endereço só funciona neste dispositivo. Envie uma cópia em vez de usar o link.",
   "2095109f28cf40e5": "Pré-visualização do vídeo indisponível",
   "209af684ae725118": "Erro desconhecido de cursor do IndexedDB",
   "20b614f675f533d3": ["Arquivado em ", ["date"]],
@@ -7645,6 +7645,11 @@
   "4103b6b8e0ff3f46": "Há mais pessoas do que as listadas aqui.",
   "4105164e21ea3baf": "Monitor de energia do host",
   "410b646fa4ee1d9b": ["Versão ", ["version"], " · Somente leitura por 7 dias"],
+  "f39cda35a7fa61c3": [
+    "Só quem consegue acessar ",
+    ["host"],
+    " pode abrir este link. Essas pessoas veem cada versão salva, incluindo edições de bots e rotinas. O acesso termina em 7 dias ou quando você parar de compartilhar."
+  ],
   "410ca2b79a82f31f": [
     "Não foi possível carregar a saída: ",
     {
@@ -8684,6 +8689,7 @@
   "4951ced799fd3053": "Adicionar ação do projeto…",
   "4955a4f82baa0102": "Compartilhar artefato",
   "6a46665bf291e113": "Compartilhar",
+  "edbcc263f35d904f": "Enviar uma cópia",
   "4959f93cc44b0b17": "Caminhos no estilo Windows só são compatíveis com ambientes Windows.",
   "495adccdce09ec07": "Não foi possível revogar o dispositivo",
   "4963c6955bddfb92": "Carregando a thread…",
@@ -13665,6 +13671,8 @@
   "7392e002e3dc1c0b": "Nada para mostrar hoje",
   "7396d44bd1e6a2d7": "Limpar pesquisa",
   "cbc7efe9c3ed4ddc": "Especificação de interface interativa inválida",
+  "18a8a8d731807cb1": "Para compartilhar, é preciso um endereço público",
+  "3c4bb09bab2eae27": "Um link criado aqui só abriria neste computador. Configure um endereço que outras pessoas possam acessar ou envie uma cópia.",
   "739839fb69734b50": "Os bots param de receber e enviar correio até que você adicione um novamente.",
   "739ae9d3715dd287": "Falha ao copiar a versão para a área de transferência.",
   "739b5ad0a89443e9": "Não há outros artefatos salvos",
@@ -17793,6 +17801,11 @@
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Expira em ", ["date"]],
   "ab95754868c76804": "Nunca expira",
+  "3c62fd597f8aa03a": [
+    "Só quem consegue acessar ",
+    ["host"],
+    " pode abrir este link. Ele inclui edições futuras até expirar ou você revogá-lo."
+  ],
   "e4c171adeb140d77": "Qualquer pessoa com o link pode ver este artefato e as edições futuras até que o link expire ou você o revogue.",
   "24fe24ec261e98ca": "Os leitores veem o código-fonte. O aplicativo não será executado.",
   "e3d2dd045b3c88f2": "Expira",
