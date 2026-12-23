@@ -73,7 +73,7 @@ export const json = (body: unknown, status = 200) =>
 /** Holds the largest JSON a route accepts (an API description of a million characters). */
 const DEFAULT_MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-export const BODY_TOO_LARGE = json({ error: "body_too_large" }, 413);
+const BODY_TOO_LARGE = json({ error: "body_too_large" }, 413);
 
 /**
  * Reads a fork route's body within its `MaxBodySize`, or the default when it sets none. Past that

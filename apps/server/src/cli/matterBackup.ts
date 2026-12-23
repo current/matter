@@ -30,7 +30,7 @@ export class BackupError extends Schema.TaggedError<BackupError>()("BackupError"
 const isBackupError = Schema.is(BackupError);
 
 /** Copies the whole state folder. The caller holds its lock, so no file changes under the copy. */
-export async function copyStateDirectory(stateDir: string, destination: string): Promise<void> {
+async function copyStateDirectory(stateDir: string, destination: string): Promise<void> {
   const source = await NodeFSP.realpath(stateDir);
   const partial = `${destination}.partial`;
   await NodeFSP.mkdir(NodePath.dirname(destination), { recursive: true });

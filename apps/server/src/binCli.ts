@@ -321,7 +321,8 @@ function makeSubcommandEntries(
     },
     {
       name: "backup",
-      description: "Copy chats, settings, bots and files into a new folder.",
+      description:
+        "Copy chats, settings, bots and files into a new folder. Quit the desktop app first. Pauses and restarts the background service as needed.",
       load: () => import("./cli/matterBackup.ts").then((m) => m.backupCommand),
     },
     {
