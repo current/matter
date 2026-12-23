@@ -1,38 +1,28 @@
-# Product usage data and diagnostics
+# Privacy
 
-T3 Code sends lightweight product usage events and relay connection traces to keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
+Matter collects no usage data.
 
-## Product usage events
+The product analytics, relay connection traces and mobile crash reports that T3 Code sends are switched off in Matter on every client and on the server. There is no setting that turns them back on.
 
-The server sends usage events to `ingest.t3.codes` under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
+- **Startup crashes on the phone** stay on the phone. To share one, open **Settings → About → Diagnostics**, copy the report and add it to a [GitHub issue](https://github.com/current/matter/issues).
+- **Logs** stay on the machine that runs Matter.
 
-## Disable telemetry
+See also the [security policy](../../SECURITY.md) and the [license](../../LICENSE).
 
-- **Server / CLI**: Set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` before starting (`DO_NOT_TRACK=1` takes precedence). CI environments (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`) disable telemetry by default unless `T3CODE_TELEMETRY_ENABLED=true`.
-- **Desktop app**: Export `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` in your shell profile (macOS/Linux) or user environment variables (Windows) and restart.
-- **Managed policy**: Administrators can set `"telemetry": false` in [managed policy](./managed-policy.md#other-capabilities) for servers and desktop apps.
-- **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About T3 Code → Diagnostics**.
+## What still leaves your machine
 
-## Relay connection diagnostics
+- **Your agents.** Prompts, replies and the files an agent reads go from your machine to the provider you signed in to, such as Anthropic or OpenAI. Their privacy terms apply.
+- **Matter Connect.** If you sign in to reach your machine from elsewhere, a relay run by Matter's maintainer sets up the connection, and the traffic itself goes through a Cloudflare tunnel. Skip it if you connect over your own network or Tailscale.
+- **Agent activity.** **Settings → Sharing & access → Publish agent activity** sends project and thread titles, model names and turn status to that relay for [mobile notifications](./mobile-notifications.md). Turn it off on the machine that runs your agents.
+- **Add-ons and tools you connect**, such as email, Slack or phone calls, talk to the service you connect them to.
 
-T3 Connect sends connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom. Disabled by the server telemetry opt-outs above or by `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`.
+## Send traces to your own collector
 
-## Agent feedback
+You can send a machine's traces to your own OpenTelemetry receiver. Open **Settings → Maintenance → Diagnostics**, choose the environment, enter the OTLP HTTP endpoints (for example `http://localhost:4318/v1/traces`), save and restart the server. **Test** checks the connection.
 
-Ask your agent to report a T3 Code bug or missing capability to the T3 team. Choose how reports are sent in **Settings → Maintenance → Agent feedback**.
+`T3CODE_OTLP_*_URL` and the standard `OTEL_EXPORTER_OTLP_*` variables override saved endpoints. Saved endpoints are sent without headers. For a collector that needs headers, use one of these pairs:
 
-- **When I ask** (default) shows you a report when you ask for one. Nothing is sent until you approve it.
-- **Off** disables feedback tools and `t3 feedback`.
-- **Automatic** also lets agents report T3 Code problems on their own. These reports can include the problem kind, tool or command name, error code, provider, and model. They exclude report and conversation text. This mode enables `t3 feedback` CLI reporting (up to 10 reports per hour).
+- `T3CODE_OTLP_*_URL` with `T3CODE_OTLP_HEADERS`
+- `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` with the matching `OTEL_EXPORTER_OTLP_HEADERS`
 
-Approval cards show exact payloads (expected/actual/workaround, turn outline with no text, and optional **Include the conversation** up to 16 KB). File paths, usernames, hostnames, git remotes, and secret-like strings are scrubbed before saving, and reports use one-off random IDs. Inspect local reports with `t3 feedback list [--json]`.
-
-## Agent activity for mobile notifications
-
-**Settings → Sharing & access → Publish agent activity** sends project/thread titles, model names, and turn status to the T3 Connect relay for [mobile notifications and live activities](./mobile-notifications.md). This is independent of telemetry—turn it off directly on the host if you don't want it.
-
-## Export diagnostics to your own OpenTelemetry receiver
-
-Open **Settings → Maintenance → Diagnostics** (per environment) and enter OTLP HTTP endpoints (e.g. `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to verify connectivity.
-
-`T3CODE_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` env vars override saved settings (use `T3CODE_OTLP_HEADERS` / `T3CODE_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents for auth and protobuf). Saved endpoints are sent without headers (neither `T3CODE_OTLP_HEADERS` nor `OTEL_EXPORTER_OTLP_*HEADERS`). For a collector that needs auth headers, set its endpoint with `T3CODE_OTLP_*_URL` plus `T3CODE_OTLP_HEADERS`, or with `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` plus the matching `OTEL_EXPORTER_OTLP_[<SIGNAL>_]HEADERS`.
+Set `T3CODE_OTLP_PROTOCOL=http/protobuf` for protobuf.
