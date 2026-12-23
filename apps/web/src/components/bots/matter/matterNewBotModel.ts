@@ -28,12 +28,20 @@ export function newBotFallbackModel(
   fallback: ModelSelection | null,
 ): ModelSelection | null {
   const isAvailable = newBotModelAvailability(entries, models);
-  return (
-    preferredNewBotModel(
-      entries.filter((entry) => entry.enabled).map((entry) => entry.snapshot),
-      isAvailable,
-    ) ?? fallback
+  const preferred = preferredNewBotModel(
+    entries.filter((entry) => entry.enabled).map((entry) => entry.snapshot),
+    isAvailable,
   );
+  if (preferred || (fallback && isAvailable(fallback))) return preferred ?? fallback;
+  // The default can name a provider that isn't set up here. Take one that can run, as the host does.
+  const choices = entries.flatMap((entry) =>
+    entry.models.map((model) => ({
+      isDefault: model.isDefault === true,
+      selection: { instanceId: entry.instanceId, model: model.slug },
+    })),
+  );
+  const usable = choices.filter(({ selection }) => isAvailable(selection));
+  return (usable.find((choice) => choice.isDefault) ?? usable[0])?.selection ?? fallback;
 }
 
 /** Index once per catalog change. The picker checks each row on every search. */
