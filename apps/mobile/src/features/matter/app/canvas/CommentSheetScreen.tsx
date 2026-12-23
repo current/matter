@@ -12,7 +12,7 @@ import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } f
 import { useKeyboardState } from "react-native-keyboard-controller";
 
 import * as Dialog from "../../../../components/ui/Dialog";
-import { relativeTime } from "../../relativeTime";
+import { isJustNow, relativeTime } from "../../relativeTime";
 import { useThreadShell } from "../../../../state/entities";
 import {
   changeDesignComments,
@@ -284,7 +284,9 @@ export function CommentSheetScreen() {
             thread.status === "resolved"
               ? gt`Resolved. Reopen it to keep the conversation going.`
               : thread.askedAt
-                ? gt`Asked the agent ${{ time: relativeTime(thread.askedAt) }} ago.`
+                ? isJustNow(thread.askedAt)
+                  ? gt`Asked the agent just now.`
+                  : gt`Asked the agent ${{ time: relativeTime(thread.askedAt) }} ago.`
                 : undefined
           }
         >

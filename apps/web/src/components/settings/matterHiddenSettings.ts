@@ -5,6 +5,8 @@ const MATTER_HIDDEN_SETTING_IDS: ReadonlySet<string> = new Set([
   "boring-sidebar",
   "boring-sidebar-multiline",
   "panel-animations",
+  // Matter's sidebar draws no thread groups on web or desktop.
+  "thread-groups",
   "thread-group-tint",
 ]);
 

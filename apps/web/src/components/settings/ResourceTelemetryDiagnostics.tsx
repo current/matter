@@ -172,6 +172,7 @@ function SourceStatusBadge({
   const tone = presentation?.tone ?? sourceStatusTone(status);
   return (
     <span
+      data-mns-source-status=""
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-3xs font-semibold uppercase tracking-widest",
         tone === "neutral" && "border-border/70 bg-muted/45 text-muted-foreground",
@@ -239,7 +240,7 @@ function IconStat({
   tone?: "default" | "warning" | "danger";
 }) {
   return (
-    <div className="group min-w-0 px-4 py-4 sm:px-5">
+    <div data-mns-stat="" className="group min-w-0 px-4 py-4 sm:px-5">
       <div className="flex items-center gap-2 text-3xs font-semibold uppercase tracking-widest text-muted-foreground/70">
         <span className="text-muted-foreground/55 transition-colors group-hover:text-foreground/65">
           {icon}
@@ -588,7 +589,10 @@ function ProcessTable({
         hideScrollbars
         className="max-h-[min(68vh,48rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[1320px] table-fixed text-left text-xs">
+        <table
+          data-mns-table="monitor"
+          className="w-full min-w-[1320px] table-fixed text-left text-xs"
+        >
           <colgroup>
             <col className="w-[20%]" />
             <col className="w-[10%]" />
@@ -717,7 +721,10 @@ function HistoryProcessTable({
         hideScrollbars
         className="max-h-[28rem] w-full max-w-full"
       >
-        <table className="w-full min-w-[1020px] table-fixed text-left text-xs">
+        <table
+          data-mns-table="monitor-history"
+          className="w-full min-w-[1020px] table-fixed text-left text-xs"
+        >
           <colgroup>
             <col className="w-[24%]" />
             <col className="w-[11%]" />
@@ -821,7 +828,7 @@ function AttributionTable({
 }) {
   return (
     <div className="overflow-x-auto border-t border-border/60">
-      <table className="w-full min-w-[720px] table-fixed text-left text-xs">
+      <table data-mns-table="io" className="w-full min-w-[720px] table-fixed text-left text-xs">
         <colgroup>
           <col className="w-[22%]" />
           <col className="w-[28%]" />
@@ -1206,7 +1213,10 @@ function ResourceTelemetryDiagnosticsBody({
             </div>
           ) : null}
           {snapshot ? (
-            <div className="grid border-t border-border/60 bg-muted/10 md:grid-cols-3">
+            <div
+              data-mns-shares=""
+              className="grid border-t border-border/60 bg-muted/10 md:grid-cols-3"
+            >
               <AggregateCard
                 label={gt`Backend + agents`}
                 accentClass="bg-success/80"
