@@ -29,6 +29,7 @@ import { MText } from "../../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTint,
   useMatterTintFill,
@@ -216,6 +217,7 @@ function CapsuleButton(props: {
   readonly style?: ViewStyle;
 }) {
   const fill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const tintOnFill = useMatterTintOnFill();
   const filled = props.variant === "filled";
   const inactive = props.disabled === true || props.loading === true;
@@ -234,13 +236,13 @@ function CapsuleButton(props: {
       ]}
     >
       {props.loading ? (
-        <ActivityIndicator color={filled ? MatterColors.white : tintOnFill} />
+        <ActivityIndicator color={filled ? fillInk : tintOnFill} />
       ) : (
         <MText
           variant="body"
           weight="600"
           align="center"
-          style={{ color: filled ? MatterColors.white : tintOnFill }}
+          style={{ color: filled ? fillInk : tintOnFill }}
         >
           {props.title}
         </MText>

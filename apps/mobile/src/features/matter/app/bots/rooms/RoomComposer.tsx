@@ -49,7 +49,7 @@ import { GlassOpaqueContext } from "../../ui/GlassSurface";
 import { selectionHaptic, tapHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useMatterTint, useMatterTintFill } from "../../ui/tokens";
+import { MatterColors, useMatterFillInk, useMatterTint, useMatterTintFill } from "../../ui/tokens";
 import type { RoomDraftContext } from "../../api/matterBotRooms";
 import { RoomFileButton, RoomFileStrip, useRoomFiles } from "./RoomFiles";
 import { roomStopShortcut, type RoomSubmission } from "./roomSubmission";
@@ -180,6 +180,7 @@ export function RoomComposer({
   const gt = useGT();
   const tint = useMatterTint();
   const tintFill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
   const dark = useColorScheme() === "dark";
   const input = useRef<TextInputInstance>(null);
   const fixList = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -936,13 +937,13 @@ export function RoomComposer({
                   style={[styles.send, { backgroundColor: enabled ? tintFill : MatterColors.fill }]}
                 >
                   {props.sending ? (
-                    <ActivityIndicator size="small" color={MatterColors.white} />
+                    <ActivityIndicator size="small" color={fillInk} />
                   ) : (
                     <MSymbol
                       name={offerStop ? "stop.fill" : "arrow.up"}
                       size={15}
                       weight="bold"
-                      tintColor={enabled ? MatterColors.white : MatterColors.tertiaryLabel}
+                      tintColor={enabled ? fillInk : MatterColors.tertiaryLabel}
                     />
                   )}
                 </View>

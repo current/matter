@@ -14,15 +14,17 @@ Choices the types leave open:
 - `mic-ready.firstFrameAt` is the first frame's `capturedAt`.
 - `audibleAt` adds the default output device's latency + safety offset + IO buffer + stream latency.
 - `flush` fades the turn out over 5 ms inside one render cycle. A new `turnId` flushes every older turn. Audio of a flushed or ended turn is dropped.
-- With the mic on, playback and capture share one AVAudioEngine (voice processing needs the reply as its echo reference). Turning the mic on or off rebuilds the engine, a short gap if a reply is playing. The engine stops 1 s after the last capture or playback ends.
+- `error` ends the session and its message is shown to the user. What the helper can ride through goes to stderr.
+- With the mic on, playback and capture share one AVAudioEngine (voice processing needs the reply as its echo reference). `AudioHost.settle` compares the running engine with what is needed on the current default devices and builds a new one when they differ, so a mic turned on or off, AirPods in or out and an engine macOS stopped all take one path. A build that fails, delivers no audio or stops within 5 s is retried with growing waits; the last try goes without voice processing (`mic-ready.processingActive` is false, so the session takes turns). An idle engine stops after 1 s, one with the mic at once.
+- While a password field has secure input, the hotkey ignores holds: ⌥-letter can't be told from one.
 
 ## Build and test
 
 ```sh
 node matter/voice-native/build.mjs            # → matter/voice-native/build/<arch>/matter-voice
-node matter/voice-native/test-harness.mjs     # about 2 minutes, 60 s of it measuring idle CPU
+node matter/voice-native/test-harness.mjs     # about a minute, 20 s of it measuring idle CPU
 ```
 
-The harness never opens the mic or plays sound. Capture uses `start-capture` with `inject` (16 kHz mono WAVs from `~/.antimatter/voice-bench/corpus`). Playback runs through the hidden `--offline-render <out.wav> --script <script.json>` mode, which uses AVAudioEngine's offline manual rendering. It shares the playback core with the live path, and a virtual clock drives the commands. `--force-poll` tests the hotkey's poll fallback. `MATTER_VOICE_TRACE=1` prints the inject timer's and the stdout writer's own timing on stderr.
+The harness never opens the mic or makes a sound. Capture uses `start-capture` with `inject` (16 kHz mono WAVs it writes with `say -o`). Two replies go through the live engine at zero volume. The other playback checks run through the hidden `--offline-render <out.wav> --script <script.json>` mode, which uses AVAudioEngine's offline manual rendering. It shares the playback core with the live path, and a virtual clock drives the commands. `--force-poll` tests the hotkey's poll fallback. `MATTER_VOICE_TRACE=1` prints the inject timer's and the stdout writer's own timing on stderr.
 
 Real mic capture, speaker playback, voice processing, device changes and the hotkey gestures need a person at the Mac.

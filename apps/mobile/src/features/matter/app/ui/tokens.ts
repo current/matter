@@ -8,6 +8,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useControlTheme } from "../../../../components/ui/useControlTheme";
+import { DEFAULT_MOBILE_THEME_ID } from "../../../../lib/mobileTheme";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { layoutMarginForWidth, readableTint } from "./metrics";
@@ -37,6 +38,7 @@ export const MatterColors =
         orange: "#C65D00",
         red: "#D32F2F",
         blue: "#1976D2",
+        ink: PlatformColor("?android:attr/textColorPrimary"),
         indigo: "#5856D6",
         gray: "#757575",
         white: "#ffffff",
@@ -65,6 +67,8 @@ export const MatterColors =
         orange: PlatformColor("systemOrange"),
         red: PlatformColor("systemRed"),
         blue: PlatformColor("systemBlue"),
+        /** The mark's ink, for marks no theme colours: the unread dot, a found message's ring. */
+        ink: DynamicColorIOS({ light: "#1A1A1C", dark: "#EDEDEF" }),
         indigo: PlatformColor("systemIndigo"),
         gray: PlatformColor("systemGray"),
         white: "#ffffff",
@@ -87,15 +91,32 @@ export function useMatterTintOnFill(): string {
   return readableTint(theme.colors["--color-primary"], theme.colorScheme, "tintedFill");
 }
 
-/** The accent as a fill white words read on at 4.5:1: a sent bubble in a bot's chat. */
-export function useMatterTintBubble(): string {
-  const theme = useControlTheme();
-  return readableTint(theme.colors["--color-primary"], theme.colorScheme, "whiteWords");
-}
-
-/** The accent unchanged, for fills that carry white words (a filled button). */
+/** The accent unchanged, for fills (a filled button). Words and glyphs on it take `useMatterFillInk`. */
 export function useMatterTintFill(): string {
   return useControlTheme().colors["--color-primary"];
+}
+
+/** Words, glyphs and spinners on `useMatterTintFill`. The default's fill is near-white in dark, so never white. */
+export function useMatterFillInk(): string {
+  return useControlTheme().colors["--color-primary-foreground"];
+}
+
+/** A switch's on track: a chosen theme's accent, else the system's green (undefined). */
+export function useMatterSwitchTrack(): { true: string | undefined; false: undefined } {
+  const tint = useMatterTint();
+  return {
+    true: useControlTheme().themeId === DEFAULT_MOBILE_THEME_ID ? undefined : tint,
+    false: undefined,
+  };
+}
+
+/** Pins over someone's design, where an ink mark would vanish: the web canvas's markup pink (matter/ink.css). */
+export function useMatterMarkup(): { readonly fill: string; readonly ink: string } {
+  const fill = useMatterTintFill();
+  const ink = useMatterFillInk();
+  return useControlTheme().themeId === DEFAULT_MOBILE_THEME_ID
+    ? { fill: "#D0007B", ink: "#FFFFFF" }
+    : { fill, ink };
 }
 
 /**

@@ -563,6 +563,36 @@ const approval = recording([
   },
 ]);
 
+/** A bot that asks before it goes on, for its Talk. */
+const asking = recording([
+  {
+    type: "emit_inbound",
+    frame: {
+      kind: "request",
+      method: "elicitation/create",
+      params: {
+        sessionId: "<session-id>",
+        mode: "form",
+        message: "Where should the build go?",
+        requestedSchema: {
+          type: "object",
+          title: "Where should the build go?",
+          properties: {
+            target: {
+              type: "string",
+              title: "Target",
+              description: "Where should the build go?",
+              enum: ["Staging", "Production"],
+            },
+          },
+          required: ["target"],
+        },
+      },
+    },
+  },
+  say("Thanks. The build is on its way."),
+]);
+
 // One failure put right by a later run of the same command, and one that is still there.
 const failedStep = recording([
   tool("read", "Read src/auth/login.ts", "export async function login() {}"),
@@ -593,6 +623,7 @@ export const RECORDINGS = {
     nova,
     short,
     approval,
+    asking,
   },
   v2: { subagents, "subagents-many": subagentsMany },
 };

@@ -12,7 +12,7 @@ import { matterPhoneActions } from "../api/matterPhone";
 import { errorHaptic, tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { useMatterFillInk, useMatterTintFill } from "../ui/tokens";
 import { CallQuietText } from "./CallParts";
 import { formatCallClock } from "./phoneCalls";
 
@@ -193,6 +193,7 @@ function PlayDisc(props: {
   readonly onPress: () => void;
 }) {
   const fill = useMatterTintFill();
+  const ink = useMatterFillInk();
   return (
     <Pressable
       accessibilityRole="button"
@@ -203,9 +204,9 @@ function PlayDisc(props: {
       style={({ pressed }) => [styles.disc, { backgroundColor: fill, opacity: pressed ? 0.7 : 1 }]}
     >
       {props.busy ? (
-        <ActivityIndicator size="small" color={MatterColors.white} />
+        <ActivityIndicator size="small" color={ink} />
       ) : (
-        <MSymbol name={props.symbol} size={17} tintColor={MatterColors.white} />
+        <MSymbol name={props.symbol} size={17} tintColor={ink} />
       )}
     </Pressable>
   );

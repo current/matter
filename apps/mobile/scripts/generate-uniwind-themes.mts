@@ -63,9 +63,6 @@ const ADAPTIVE_COLORS: Readonly<Record<string, readonly [light: string, dark: st
   "--color-adaptive-amber-800-200": [color("amber", 800), color("amber", 200)],
   "--color-adaptive-blue-50-blue-400-a14": [color("blue", 50), color("blue", 400, 0.14)],
   "--color-adaptive-blue-300-a50-blue-400-a28": [color("blue", 300, 0.5), color("blue", 400, 0.28)],
-  "--color-adaptive-blue-500-a20-blue-400-a15": [color("blue", 500, 0.2), color("blue", 400, 0.15)],
-  "--color-adaptive-blue-500-400": [color("blue", 500), color("blue", 400)],
-  "--color-adaptive-blue-600-400": [color("blue", 600), color("blue", 400)],
   "--color-adaptive-black-a10-a25": [
     color("black", undefined, 0.1),
     color("black", undefined, 0.25),

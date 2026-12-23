@@ -11,12 +11,7 @@ import { OptionKey, QuestionStepper, SubmitButton } from "../chat/cards/Question
 import { useChatTranscript } from "../chat/ChatTranscriptContext";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
-import {
-  MatterColors,
-  useAccessibilityTextSize,
-  useMatterGlyphScale,
-  useMatterTint,
-} from "../ui/tokens";
+import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { asideErrorMessage } from "./asideCopy";
 import { openAsideQuestion, useAsideList } from "./asideStore";
 
@@ -42,7 +37,6 @@ function AsideQuestion(props: {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const tint = useMatterTint();
   const transcript = useChatTranscript();
   const machine = useAsideList().machines.find(
     (entry) => entry.environmentId === props.environmentId,
@@ -89,7 +83,6 @@ function AsideQuestion(props: {
     <CardSurface>
       <CardHeader
         symbol="questionmark"
-        tint={tint}
         title={title}
         caption={topic}
         trailing={

@@ -105,11 +105,14 @@ export const layer = Layer.effectDiscard(
           environment.processArch,
           "matter-voice",
         );
-    if (!(yield* fileSystem.exists(helperPath).pipe(Effect.orElseSucceed(() => false)))) {
+    // The helper needs macOS 15 (Darwin 24) and Matter runs from macOS 13: there it would never start.
+    const tooOld = Number.parseInt(yield* HostProcess.KernelRelease, 10) < 24;
+    if (tooOld || !(yield* fileSystem.exists(helperPath).pipe(Effect.orElseSucceed(() => false)))) {
       yield* Effect.logInfo(
-        "Voice Mode helper is not built; the renderer keeps the browser pipeline.",
+        "Voice Mode helper can't run; the renderer keeps the browser pipeline.",
         {
           helperPath,
+          tooOld,
         },
       );
       Electron.ipcMain.handle(VOICE_RUNTIME_COMMAND_CHANNEL, async (event) => {
@@ -120,7 +123,9 @@ export const layer = Layer.effectDiscard(
         return {
           available: false,
           ok: false,
-          error: "Install the Matter voice helper to enable Global Voice Mode.",
+          error: tooOld
+            ? "Global Voice Mode needs macOS 15 or later."
+            : "Global Voice Mode isn't part of this build of Matter.",
           status: null,
         };
       });
@@ -248,6 +253,8 @@ export const layer = Layer.effectDiscard(
     const suspend = (reason: string) => {
       suspended.add(reason);
       globalVoice.suspend();
+      // A chat's session too: nobody can see or end an open microphone on a locked or sleeping Mac.
+      bridge.stop();
     };
     const resume = (reason: string) => {
       suspended.delete(reason);

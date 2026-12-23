@@ -65,9 +65,7 @@ export interface VoiceRuntimeNativeModule {
   setMuted(muted: boolean): void;
   stopSpeech(): void;
   cancelWork(taskId: string): void;
-  cancel(): void;
   cancelLaunch(): void;
-  pttEnd(): void;
   prewarmOrb(style: string): void;
   readonly supportsLiveActivities?: boolean;
   presentActivity(content: VoiceActivityContent & { label: string; startedAt: number }): void;
@@ -145,6 +143,9 @@ export interface VoiceModeControllerDeps<TConn extends { readonly environmentId:
 const TRANSCRIPT_SAVE_DELAY_MS = 800;
 const IDLE_CHECK_MS = 30_000;
 const ACTIVITY_CAPTION_EVERY_MS = 1000;
+/** A start waits 10 s for its machine: Control Center can launch the app from nothing. */
+const CONNECTION_POLL_MS = 250;
+const CONNECTION_POLLS = 40;
 const RECONNECT_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 5_000] as const;
 
 export function voiceReconnectDelayMs(attempt: number): number {
@@ -428,25 +429,28 @@ export function createVoiceModeController<TConn extends { readonly environmentId
 
   async function connect(scope: VoiceModeScope, epoch: number) {
     if (devRuntimeUrl) return startNative(devRuntimeUrl, scope, epoch);
-    const prepared = sessionConnection(scope);
+    let prepared = sessionConnection(scope);
+    for (let poll = 0; !prepared && poll < CONNECTION_POLLS; poll += 1) {
+      await new Promise((resolve) => setTimeout(resolve, CONNECTION_POLL_MS));
+      if (epoch !== generation || !snapshot.runtime.open) return;
+      prepared = sessionConnection(scope);
+    }
     if (!prepared) {
-      if (epoch === generation) {
-        commit(
-          reduceVoiceRuntime(
-            snapshot.runtime,
-            {
-              type: "error",
-              epoch,
-              fatal: true,
-              message:
-                scope.threadId === null
-                  ? deps.messages.connectToMachine()
-                  : deps.messages.connectToChatMachine(),
-            },
-            now(),
-          ),
-        );
-      }
+      commit(
+        reduceVoiceRuntime(
+          snapshot.runtime,
+          {
+            type: "error",
+            epoch,
+            fatal: true,
+            message:
+              scope.threadId === null
+                ? deps.messages.connectToMachine()
+                : deps.messages.connectToChatMachine(),
+          },
+          now(),
+        ),
+      );
       return;
     }
     clearInitialConnectWork();

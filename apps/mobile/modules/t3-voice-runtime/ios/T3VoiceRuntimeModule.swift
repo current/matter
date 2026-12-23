@@ -14,6 +14,8 @@ public class T3VoiceRuntimeModule: Module {
     /// False when the build left out the widget extension: no Live Activities, no widgets.
     Constant("supportsLiveActivities") { LiveActivitySupport.available }
 
+    OnCreate { VoiceActivityLink.clearStale() }
+
     OnStartObserving("onVoiceIntent") {
       VoiceIntentInbox.listen { [weak self] action in
         self?.sendEvent("onVoiceIntent", ["action": action])
@@ -83,9 +85,7 @@ public class T3VoiceRuntimeModule: Module {
     Function("setMuted") { (muted: Bool) in self.runtime.setMuted(muted) }
     Function("stopSpeech") { self.runtime.stopSpeech() }
     Function("cancelWork") { (taskId: String) in self.runtime.cancelWork(taskId) }
-    Function("cancel") { self.runtime.cancel() }
     Function("cancelLaunch") { self.runtime.cancelLaunch() }
-    Function("pttEnd") { self.runtime.pttEnd() }
 
     OnDestroy {
       self.runtime.stop()

@@ -28,7 +28,7 @@ import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useMatterTintBubble } from "../ui/tokens";
+import { MatterColors, useMatterFillInk, useMatterTintFill } from "../ui/tokens";
 import {
   COMPOSER_CHIP_TEXT_MAX_SCALE,
   botPillGlyphSize,
@@ -506,13 +506,14 @@ export function ComposerCircle(props: {
   const pillAccent = accent ? { fill: accent.bubble, ink: accent.ink } : null;
   const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
   const busy = props.busy === true;
-  const voiceFill = useMatterTintBubble();
+  const voiceFill = useMatterTintFill();
+  const voiceInk = useMatterFillInk();
   const look = composerCircleLook({
     kind,
     disabled: props.disabled,
     busy,
     dark,
-    voiceFill,
+    voice: { fill: voiceFill, ink: voiceInk },
     pill,
     pillAccent,
   });

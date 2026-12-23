@@ -24,6 +24,7 @@ import * as AgentActivityPublisher from "./agentActivity/AgentActivityPublisher.
 import * as IdentityProvider from "./auth/IdentityProvider.ts";
 import * as RelayConfiguration from "./Config.ts";
 import * as RelayDb from "./db.ts";
+import { isManagedEndpointHostname } from "./deploymentConfig.ts";
 import * as HostRequests from "./environments/HostRequests.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
 import * as RelayRuntime from "./runtime.ts";
@@ -32,6 +33,9 @@ import * as InProcessQueues from "./standalone/inProcessQueues.ts";
 import * as LocalHookInbox from "./standalone/localHookInbox.ts";
 import * as StandaloneKeys from "./standalone/standaloneKeys.ts";
 import * as StandaloneTelemetry from "./standalone/standaloneTelemetry.ts";
+import * as TunnelDns from "./standalone/tunnelDns.ts";
+
+const NAMESPACE = "matter";
 
 const secret = (name: string) => Config.NonEmptyString(name).pipe(Config.map(Redacted.make));
 
@@ -147,10 +151,17 @@ const main = Effect.gen(function* () {
   const port = yield* Config.Port("PORT").pipe(Config.withDefault(3888));
   const directory = yield* Config.NonEmptyString("RELAY_DATA_DIR");
   const origin = yield* parsePublicOrigin(yield* Config.URL("RELAY_PUBLIC_ORIGIN"));
+  const zoneName = yield* Config.NonEmptyString("RELAY_TUNNEL_ZONE_NAME");
+  const tunnelDns = TunnelDns.make({
+    zoneName,
+    isTunnel: (hostname) =>
+      hostname.startsWith(`${NAMESPACE}-`) && isManagedEndpointHostname(hostname, zoneName),
+  });
   const cloudflare = CloudflareDirect.layer({
     apiToken: yield* secret("CLOUDFLARE_API_TOKEN"),
     accountId: yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID"),
     zoneId: yield* Config.NonEmptyString("CLOUDFLARE_TUNNEL_ZONE_ID"),
+    published: tunnelDns.published,
   });
   const apnsEnabled = yield* Config.Boolean("APNS_ENABLED").pipe(Config.withDefault(false));
   const fcmServiceAccount = Option.getOrUndefined(
@@ -163,8 +174,8 @@ const main = Effect.gen(function* () {
   const config = RelayConfiguration.layer({
     ...(shareOrigin ? { shareOrigin: (yield* parsePublicOrigin(shareOrigin)).origin } : {}),
     relayIssuer: origin.origin,
-    managedEndpointBaseDomain: yield* Config.NonEmptyString("RELAY_TUNNEL_ZONE_NAME"),
-    managedEndpointNamespace: "matter",
+    managedEndpointBaseDomain: zoneName,
+    managedEndpointNamespace: NAMESPACE,
     defaultManagedTunnelLimit: yield* maxTunnelsPerUser,
     managedEndpointCleanupMode: "enabled",
     legacyManagedEndpointCleanupMode: "off",
@@ -187,7 +198,7 @@ const main = Effect.gen(function* () {
   const boundaries = Layer.mergeAll(
     IdentityProvider.layerClerk,
     cloudflare,
-    NodeHttpClient.layerUndiciOptions({ allowH2: true }),
+    NodeHttpClient.layerUndiciOptions({ allowH2: true, connect: { lookup: tunnelDns.lookup } }),
   ).pipe(Layer.provideMerge(layerDb), Layer.provideMerge(config));
   const context = yield* Layer.build(boundaries);
   const handle = yield* makeHttpEffect(directory).pipe(Effect.provide(context));

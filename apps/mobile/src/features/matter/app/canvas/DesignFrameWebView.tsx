@@ -8,6 +8,7 @@ import { useControlTheme } from "../../../../components/ui/useControlTheme";
 import { webViewDecelerationRate } from "../../../../lib/webViewDecelerationRate";
 import { loadDesignAssets } from "../api/matterDesign";
 import { MSymbol } from "../ui/MSymbol";
+import type { useMatterMarkup } from "../ui/tokens";
 import type { DesignPin } from "./canvasPresentation";
 import {
   designFrameAssetIds,
@@ -221,10 +222,12 @@ document.addEventListener("touchend",function(){
 document.addEventListener("touchcancel",function(){cancel();start=null;},{passive:true});
 })();true;`;
 
-function pinStyles(tint: string): string {
+type PinMarkup = ReturnType<typeof useMatterMarkup>;
+
+function pinStyles(markup: PinMarkup): string {
   return `.pins{position:absolute;inset:0;pointer-events:none;}
 .pin{position:absolute;pointer-events:auto!important;min-width:28px;height:28px;padding:0 7px;border-radius:14px;
-background:${tint};color:#fff;font:600 13px/28px -apple-system,system-ui,sans-serif;text-align:center;
+background:${markup.fill};color:${markup.ink};font:600 13px/28px -apple-system,system-ui,sans-serif;text-align:center;
 box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.28);transform:translate(-50%,-50%) scale(var(--pin,1));}
 .pin.unread::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:5px;background:#ff3b30;box-shadow:0 0 0 2px #fff;}`;
 }
@@ -242,7 +245,7 @@ export function DesignFrameViewer(props: {
   /** The visible room for the frame, under the bars. */
   readonly box: { readonly width: number; readonly height: number };
   readonly background: ColorValue;
-  readonly tint: string;
+  readonly markup: PinMarkup;
   readonly pins: ReadonlyArray<DesignPin & { readonly a11y: string }>;
   readonly accessibilityLabel: string;
   readonly onPressPin: (threadId: string) => void;
@@ -279,7 +282,7 @@ export function DesignFrameViewer(props: {
     },
     appDark,
     layerIds: true,
-    extraCss: pinStyles(props.tint),
+    extraCss: pinStyles(props.markup),
   });
   const onMessage = (event: WebViewMessageEvent) => {
     const message = readViewerMessage(event.nativeEvent.data);

@@ -99,7 +99,6 @@ final class PlaybackCore: @unchecked Sendable {
   /// server-side end marker will never arrive cannot hold `playingTurn >= 0` in rebuffering.
   func resetOrphanedPlayback() {
     playingTurn.store(-1, ordering: .relaxed)
-    lastPlaybackEndedAtMs.store(0, ordering: .relaxed)
     targetGain.store(1)
     send(PlaybackCommand(kind: .reset, turn: 0, index: writePosition))
   }
@@ -152,50 +151,16 @@ final class PlaybackCore: @unchecked Sendable {
             // Cut short while dry: still report the stall, up to the flush.
             posted = post(.stalled, turn, stalledAt, stallMs: startMs - stalledAt) || posted
           }
-          if started && !rebuffering && !cutShort && !paused.load(ordering: .relaxed) {
-            // Fade what this cycle would have played over 5 ms instead of clicking.
-            var r = ring.readIndex.load(ordering: .relaxed)
-            let available = ring.writeIndex.load(ordering: .acquiring) - r
-            let n = min(frames, PlaybackCore.flushFadeFrames, available)
-            for i in 0..<n {
-              out[i] = ring.at(r + i) * gain * Float(n - i) / Float(n)
-            }
-            r += n
-            played += n
-            ring.readIndex.store(r, ordering: .releasing)
-            written = n
-          }
-          let r = ring.readIndex.load(ordering: .relaxed)
-          if command.index > r { ring.readIndex.store(command.index, ordering: .releasing) }
+          if !cutShort { written = silence(out, frames: frames, dropTo: command.index, startMs: startMs) }
           cutShort = true
-          active = false
-          playingTurn.store(-1, ordering: .relaxed)
-          lastPlaybackEndedAtMs.store(Int64(startMs + Double(written) * PlaybackCore.msPerFrame), ordering: .relaxed)
-          playedFrames.store(played, ordering: .relaxed)
-          targetGain.store(1)
-          gain = 1
-          rampTarget = 1
-          rampStep = 0
         }
         let flushedPlayed = command.turn == turn ? played : 0
         posted = post(.flushed, command.turn, startMs + Double(written) * PlaybackCore.msPerFrame, played: flushedPlayed) || posted
       case .reset:
-        let r = ring.readIndex.load(ordering: .relaxed)
-        if command.index > r { ring.readIndex.store(command.index, ordering: .releasing) }
-        active = false
-        started = false
-        ended = false
-        rebuffering = false
-        stalledAt = -1
-        played = 0
-        cutShort = true
-        playingTurn.store(-1, ordering: .relaxed)
-        lastPlaybackEndedAtMs.store(0, ordering: .relaxed)
-        playedFrames.store(0, ordering: .relaxed)
-        targetGain.store(1)
-        gain = 1
-        rampTarget = 1
-        rampStep = 0
+        if active && !cutShort {
+          written = silence(out, frames: frames, dropTo: command.index, startMs: startMs)
+          cutShort = true
+        }
       }
     }
 
@@ -226,6 +191,9 @@ final class PlaybackCore: @unchecked Sendable {
           rebuffering = false
           posted = post(.stalled, turn, stalledAt, stallMs: startMs - stalledAt) || posted
           stalledAt = -1
+          // It stopped mid-word: ramp back in rather than click.
+          gain = 0
+          rampTarget = 0
         }
       } else {
         fill(out, from: 0, to: frames, level: 0)
@@ -250,6 +218,11 @@ final class PlaybackCore: @unchecked Sendable {
       out[i] = sample
       energy += sample * sample
     }
+    if n < frames && !ended {
+      // Running dry mid-word: fade the last samples out rather than cut them off.
+      let fade = min(n, PlaybackCore.flushFadeFrames)
+      for i in 0..<fade { out[n - 1 - i] *= Float(i) / Float(fade) }
+    }
     r += n
     played += n
     ring.readIndex.store(r, ordering: .releasing)
@@ -263,6 +236,28 @@ final class PlaybackCore: @unchecked Sendable {
       stalledAt = startMs + Double(n) * PlaybackCore.msPerFrame
     }
     if posted { eventsPosted?() }
+  }
+
+  /// Ends the current turn: fades what this cycle would have played over 5 ms instead of clicking,
+  /// drops the rest up to `dropTo`, and returns how much of `out` the fade filled.
+  private func silence(
+    _ out: UnsafeMutablePointer<Float>, frames: Int, dropTo index: Int, startMs: Double
+  ) -> Int {
+    var r = ring.readIndex.load(ordering: .relaxed)
+    var n = 0
+    if started && !rebuffering && !paused.load(ordering: .relaxed) {
+      n = min(frames, PlaybackCore.flushFadeFrames, ring.writeIndex.load(ordering: .acquiring) - r)
+      for i in 0..<n { out[i] = ring.at(r + i) * gain * Float(n - i) / Float(n) }
+    }
+    r += n
+    played += n
+    ring.readIndex.store(max(r, index), ordering: .releasing)
+    active = false
+    playingTurn.store(-1, ordering: .relaxed)
+    lastPlaybackEndedAtMs.store(Int64(startMs + Double(n) * PlaybackCore.msPerFrame), ordering: .relaxed)
+    playedFrames.store(played, ordering: .relaxed)
+    targetGain.store(1)
+    return n
   }
 
   private func finish(at: Double) -> Bool {

@@ -238,7 +238,11 @@ export function TableCard({ card }: BotCardViewProps<"table">) {
                   typeof value === "string" &&
                   /^https?:\/\//.test(value) ? (
                     <Pressable onPress={() => void openCardUrl(value)}>
-                      <MText variant="subheadline" numberOfLines={2} style={{ color: tint }}>
+                      <MText
+                        variant="subheadline"
+                        numberOfLines={2}
+                        style={{ color: tint, textDecorationLine: "underline" }}
+                      >
                         {text}
                       </MText>
                     </Pressable>
@@ -1441,7 +1445,10 @@ export function ContactCard({ card }: BotCardViewProps<"contact">) {
   const [copied, copy] = useCopy();
   const row = (key: string, label: string, value: string, url: string | null) => (
     <CardField key={key} label={label} onPress={url ? () => void openCardUrl(url) : undefined}>
-      <MText variant="subheadline" style={url ? { color: tint } : undefined}>
+      <MText
+        variant="subheadline"
+        style={url ? { color: tint, textDecorationLine: "underline" } : undefined}
+      >
         {value}
       </MText>
     </CardField>

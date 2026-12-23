@@ -19,7 +19,7 @@ import { useShellChrome } from "../navigation/shellChrome";
 import { useSidebarSurface } from "../navigation/shellPalette";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
-import { GlassControl } from "../ui/GlassMaterial";
+import { GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
@@ -247,6 +247,7 @@ export function CrewFooter({
   bottom: number;
 }) {
   const tint = useMatterTint();
+  const platter = useGlassPlatter();
   const stacked = useAccessibilityTextSize();
   return (
     <View
@@ -263,6 +264,7 @@ export function CrewFooter({
             style={({ pressed }) => [
               styles.action,
               stacked && styles.stacked,
+              nav.selected && { backgroundColor: platter },
               { opacity: pressed ? 0.55 : 1 },
             ]}
             onPress={() => {
@@ -351,6 +353,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     minHeight: 44,
+    borderRadius: 22,
+    borderCurve: "continuous",
     paddingHorizontal: 2,
     gap: 5,
   },

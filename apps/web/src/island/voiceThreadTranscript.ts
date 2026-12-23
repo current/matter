@@ -23,12 +23,13 @@ interface TranscriptMessage {
   readonly text: string;
   readonly at: string;
   readonly cut?: true;
-  /** Words still being heard when Voice stopped; kept on this device only, marked unsent. */
+  /** Words that reached nobody; kept on this device only, marked unsent. */
   readonly lost?: true;
 }
 
 const EMPTY: ReadonlyArray<ChatMessage> = [];
-const LIVE_ID = "voice:live";
+/** The bubble that grows while you speak. */
+export const VOICE_LIVE_ID = "voice:live";
 const SAVE_DELAY_MS = 800;
 
 const byThread = new Map<string, ReadonlyArray<TranscriptMessage>>();
@@ -142,6 +143,7 @@ function scheduleSave(threadId: string, message: TranscriptMessage) {
     setTimeout(() => {
       saveTimers.delete(key);
       const latest = byThread.get(threadId)?.find((item) => item.id === message.id) ?? message;
+      if (latest.lost) return;
       void request(threadId, "/api/mattr/voice-assistant/thread-transcript", {
         method: "POST",
         body: JSON.stringify({ threadId, message: latest }),
@@ -177,7 +179,7 @@ function mirrorLiveTurns() {
       cutAt.set(reply.id, spokenFrom.has(reply.id) ? (shownChars.get(reply.id) ?? 0) : 0);
   }
   wasInterrupted = state.interrupted;
-  const liveText = state.liveTranscript?.trim() ?? "";
+  const liveText = (state.liveTranscript || state.sendingWords)?.trim() ?? "";
   const nextLive =
     liveText && scope
       ? {
@@ -274,7 +276,9 @@ async function load(environmentId: string, threadId: string) {
 
 /** A cut reply or lost words end where they stopped, with a note saying so. */
 function cutText(text: string, note: string): string {
-  return `${text.trim().replace(/[\s.,;:!?…]+$/u, "")}…\n\n*${note}*`;
+  const words = text.trim();
+  const shown = /[.!?]$/u.test(words) ? words : `${words.replace(/[\s,;:…]+$/u, "")}…`;
+  return `${shown}\n\n*${note}*`;
 }
 
 interface Notes {
@@ -294,7 +298,7 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
   const saved = byThread.get(threadId) ?? [];
   const messages: ReadonlyArray<TranscriptMessage> =
     live?.threadId === threadId
-      ? [...saved, { id: LIVE_ID, role: "user", text: live.text, at: live.at }]
+      ? [...saved, { id: VOICE_LIVE_ID, role: "user", text: live.text, at: live.at }]
       : saved;
   const view =
     messages.length === 0

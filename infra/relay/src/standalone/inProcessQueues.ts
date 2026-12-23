@@ -12,6 +12,7 @@ import * as ApnsDeliveryQueue from "../agentActivity/ApnsDeliveryQueue.ts";
 import * as FcmDeliveryQueueConsumer from "../agentActivity/FcmDeliveryQueueConsumer.ts";
 import * as FcmDeliveryQueueSender from "../agentActivity/FcmDeliveryQueueSender.ts";
 import * as ManagedEndpointReleaseQueue from "../environments/ManagedEndpointReleaseQueue.ts";
+import * as MatterDnsRecords from "../environments/MatterDnsRecords.ts";
 import * as RelayRuntime from "../runtime.ts";
 
 type Message = Cloudflare.Queues.Message<unknown>;
@@ -87,6 +88,13 @@ export const make = Effect.gen(function* () {
     yield* release.start;
     yield* RelayRuntime.runRelayCronTunnelReaper.pipe(
       Effect.repeat(Schedule.spaced("1 minute")),
+      Effect.forkScoped,
+    );
+    yield* MatterDnsRecords.MatterDnsRecords.use((records) => records.sweep).pipe(
+      Effect.tap((freed) =>
+        freed.idle + freed.low > 0 ? Effect.logInfo("Freed idle DNS records", freed) : Effect.void,
+      ),
+      Effect.repeat(Schedule.spaced("1 hour")),
       Effect.forkScoped,
     );
     yield* Effect.all(

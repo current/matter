@@ -28,6 +28,7 @@ import {
   readableColumn,
   useAccessibilityTextSize,
   useMatterGlyphScale,
+  useMatterSwitchTrack,
   useMatterTint,
   usePageMargins,
 } from "./tokens";
@@ -234,7 +235,10 @@ export function MRow(props: MRowProps) {
       ) : null}
       {props.leading ? <View style={dimmed}>{props.leading}</View> : null}
       <View style={styles.text} onLayout={onTextLayout}>
-        <MText style={{ color: titleColor }}>{props.title}</MText>
+        {/* The default tint is ink like the labels, so weight tells an action row from a plain one. */}
+        <MText weight={props.action ? "500" : undefined} style={{ color: titleColor }}>
+          {props.title}
+        </MText>
         {props.subtitle ? (
           <MText
             variant="footnote"
@@ -323,7 +327,7 @@ export function MSwitchRow(props: {
   readonly disabled?: boolean;
   readonly onValueChange: (value: boolean) => void;
 }) {
-  const tint = useMatterTint();
+  const track = useMatterSwitchTrack();
   const onTextLayout = useMatterRowTextEdge();
   return (
     <View
@@ -352,7 +356,7 @@ export function MSwitchRow(props: {
         value={props.value}
         disabled={props.disabled}
         onValueChange={props.onValueChange}
-        trackColor={{ true: tint, false: undefined }}
+        trackColor={track}
         style={styles.switch}
       />
     </View>

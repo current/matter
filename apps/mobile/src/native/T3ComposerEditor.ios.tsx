@@ -393,7 +393,7 @@ export function ComposerEditor({
       }
       contentInsetVertical={contentInsetVertical}
       maxLines={props.maxLines ?? 4}
-      caretColor={props.caretColor ?? ""}
+      caretColor={props.caretColor ?? theme["--color-primary-text"]}
       editable={props.editable ?? true}
       readOnly={props.readOnly ?? false}
       enterBehavior={props.enterBehavior ?? DEFAULT_COMPOSER_ENTER_BEHAVIOR}

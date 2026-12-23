@@ -152,11 +152,7 @@ function SideChatLane(props: {
     for (const { title } of props.chats) titles.set(title, (titles.get(title) ?? 0) + 1);
   }
   const needs = props.chats.map(resolveThreadRequest);
-  const attention = needs.includes("approval")
-    ? MatterColors.orange
-    : needs.some((request) => request !== null)
-      ? MatterColors.blue
-      : null;
+  const attention = needs.some((request) => request !== null) ? MatterColors.orange : null;
   const label = gt`Side chats`;
 
   const ground = useChatGround().rgb;

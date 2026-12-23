@@ -302,6 +302,7 @@ export function EmailDraftCard({
   const supports = matterBotEmailDraftSupports(payload.from);
   const files = supports.attachments ? (payload.attachments ?? []) : [];
   const bcc = payload.bcc ?? [];
+  const tint = useMatterTint();
   const [expanded, setExpanded] = useState(false);
   const can = (action: (typeof actions)[number]) => actions.includes(action);
   const waiting = busy !== null;
@@ -352,7 +353,7 @@ export function EmailDraftCard({
           weight="600"
           accessibilityRole="button"
           onPress={() => setExpanded((value) => !value)}
-          style={{ color: MatterColors.blue }}
+          style={{ color: tint }}
         >
           {expanded ? gt`Show Less` : gt`Show More`}
         </MText>
