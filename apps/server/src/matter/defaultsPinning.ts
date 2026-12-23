@@ -18,7 +18,28 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
  * Legacy server defaults pinned once for existing installs when a default changes for new installs.
  * Each item adds one entry with a unique ID so commits can be taken or dropped independently.
  */
-export const SERVER_DEFAULT_PINS: readonly ObjectDefaultPin[] = [];
+export const SERVER_DEFAULT_PINS: readonly ObjectDefaultPin[] = [
+  {
+    id: "storage-cleanup-worktree-after-days-v1",
+    path: ["storageCleanup", "worktreeAfterDays"],
+    legacyDefault: 14,
+  },
+  {
+    id: "storage-cleanup-worktree-settled-after-days-v1",
+    path: ["storageCleanup", "worktreeSettledAfterDays"],
+    legacyDefault: 2,
+  },
+  {
+    id: "storage-cleanup-worktree-on-merge-v1",
+    path: ["storageCleanup", "worktreeOnMerge"],
+    legacyDefault: true,
+  },
+  {
+    id: "storage-cleanup-worktree-on-delete-v1",
+    path: ["storageCleanup", "worktreeOnDelete"],
+    legacyDefault: true,
+  },
+];
 
 // Files created only by prior user activity or Matter state (never during clean server startup
 // before `ServerSettingsService.start`, unlike `statev2.sqlite`, `server-runtime.json`,

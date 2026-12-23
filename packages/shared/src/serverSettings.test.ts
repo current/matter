@@ -98,7 +98,7 @@ describe("serverSettings helpers", () => {
 
   it("changes a cleanup rule without replacing the machine's other rules", () => {
     const enabled = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      storageCleanup: { worktreeAfterDays: 8, worktreeOnMerge: false, logsAfterDays: 30 },
+      storageCleanup: { worktreeAfterDays: 8, worktreeOnMerge: true, logsAfterDays: 30 },
     });
     expect(
       applyServerSettingsPatch(enabled, {
@@ -106,9 +106,9 @@ describe("serverSettings helpers", () => {
       }).storageCleanup,
     ).toEqual({
       worktreeAfterDays: null,
-      worktreeSettledAfterDays: 2,
-      worktreeOnMerge: false,
-      worktreeOnDelete: true,
+      worktreeSettledAfterDays: null,
+      worktreeOnMerge: true,
+      worktreeOnDelete: false,
       worktreeUnchanged: false,
       worktreeKeepWhen: "uncommitted-changes",
       browserArtifactsAfterDays: null,

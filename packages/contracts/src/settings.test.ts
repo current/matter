@@ -39,13 +39,13 @@ const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("storage cleanup settings", () => {
-  it("cleans up worktrees by default without a legacy cleanup mode", () => {
+  it("leaves automatic worktree cleanup off by default without a legacy cleanup mode", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
     expect(decodeServerSettings({}).storageCleanup).toEqual({
-      worktreeAfterDays: 14,
-      worktreeSettledAfterDays: 2,
-      worktreeOnMerge: true,
-      worktreeOnDelete: true,
+      worktreeAfterDays: null,
+      worktreeSettledAfterDays: null,
+      worktreeOnMerge: false,
+      worktreeOnDelete: false,
       worktreeUnchanged: false,
       worktreeKeepWhen: "uncommitted-changes",
       browserArtifactsAfterDays: null,
