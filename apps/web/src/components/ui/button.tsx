@@ -102,6 +102,8 @@ function Button({ className, variant, size, render, ...props }: ButtonProps) {
     "data-slot": "button",
     "data-variant": variant ?? "default",
     "data-size": size?.startsWith("icon") ? size : undefined,
+    "data-mk-button": variant ?? "default",
+    "data-mk-size": size ?? "default",
     type: typeValue,
   };
 

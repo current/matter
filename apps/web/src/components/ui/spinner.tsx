@@ -34,6 +34,7 @@ function Spinner({
       ref={observeVisibleAnimation}
       className={cn(spinnerVariants({ size, tone }), className)}
       role="status"
+      data-mk-spinner=""
       {...props}
     />
   );

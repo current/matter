@@ -24,7 +24,7 @@ export function matterShellPlugin(): Plugin[] {
             `import { startMatterPanelAnimations } from "./matterPanelAnimations";\nstartMatterPanelAnimations();\n` +
             `document.documentElement.dataset.matterNative = "";\n` +
             `if (/mac/i.test(navigator.platform)) document.documentElement.dataset.matterMac = "";\n` +
-            `${code}\nimport "../../../matter/shell.css";\n`,
+            `${code}\nimport "../../../matter/shell.css";\nimport "./controlsLab/lab";\n`,
           map: null,
         };
       },
