@@ -332,9 +332,10 @@ jobs:
           echo "MATTER_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           echo "MATTER_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      # build:desktop:bundle skips compiling t3-apple-speech (which dist:desktop:artifact
-      # compiles once for staging), and T3CODE_WEB_SOURCEMAP=false skips .map files that
-      # electron-builder strips from app.asar. On a Rust cache miss, cargo runs in parallel.
+      # build:desktop:bundle skips compiling t3-apple-speech and matter-voice (which
+      # dist:desktop:artifact compiles once for staging), and T3CODE_WEB_SOURCEMAP=false
+      # skips .map files that electron-builder strips from app.asar. On a Rust cache miss,
+      # cargo runs in parallel.
       - name: Build bundles and native helpers
         if: steps.merge.outputs.skip != 'true'
         env:

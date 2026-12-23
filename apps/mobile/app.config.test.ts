@@ -77,6 +77,7 @@ it.each([
   expect(config.scheme).toMatch(/^t3code/);
   expect(config.ios?.infoPlist?.NSLocalNetworkUsageDescription).toContain("Matter");
   expect(JSON.stringify(config.ios?.infoPlist)).not.toContain("T3 Code");
+  expect(JSON.stringify(config.plugins)).not.toContain("T3 Code");
   expect(config.icon).toContain("assets/nightly/nightly-ios-1024.png");
   expect(config.ios?.icon).toContain("assets/matter/MatterDark.icon");
   expect(config.plugins).toContain("./plugins/withMatterAppIcon.cjs");
