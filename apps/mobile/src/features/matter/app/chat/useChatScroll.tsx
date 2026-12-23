@@ -1,6 +1,7 @@
 import type { KeyboardChatScrollViewProps } from "react-native-keyboard-controller";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
 import {
+  chatAnswerLimit,
   chatAnswerRest,
   chatScroll,
   chatScrollTuning,
@@ -35,7 +36,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { endAnchorMove, NO_END_ANCHOR_MOVE } from "./chatEndAnchor";
-import type { ChatEndState } from "./ChatMotionHeight";
+import { afterCommitMount, type ChatEndState } from "./ChatMotionHeight";
 import { useMatterMotion } from "./chatMotion";
 import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
@@ -133,7 +134,18 @@ function useNativeAnchor() {
   const holdsEnd = anchor?.holdsEnd;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread's controller what the list was handed
   useLayoutEffect(() => {
-    holdsEnd?.set(atEnd);
+    if (atEnd) {
+      holdsEnd?.set(true);
+      return;
+    }
+    // UIKit holds the end until it has mounted this commit.
+    let live = true;
+    afterCommitMount(() => {
+      if (live) holdsEnd?.set(false);
+    });
+    return () => {
+      live = false;
+    };
   }, [holdsEnd, atEnd]);
   const first = rowAt !== null && rowKey !== null ? Math.max(1, rowAt(rowKey)) : 1;
   return anchor ? { minIndexForVisible: atEnd ? anchor.end : first } : undefined;
@@ -292,6 +304,8 @@ export function useChatScroll(options: {
   column?: number;
   reflow?: (key: string, share: number, from: number, to: number) => number;
   onPill: (pill: ChatScrollState["pill"]) => void;
+  /** Whether a waiting card is taller than its page, so the notices over the composer give way. */
+  onCramped?: (cramped: boolean) => void;
   onDrag?: () => void;
   onHistory?: (event: NativeScrollEvent, begin: boolean) => void;
 }) {
@@ -317,6 +331,7 @@ export function useChatScroll(options: {
     column = 0,
     reflow,
     onPill,
+    onCramped,
     onHistory,
     onDrag,
   } = options;
@@ -350,6 +365,8 @@ export function useChatScroll(options: {
   const doubted = useSharedValue(false);
   const heldRow = useSharedValue<string | null>(null);
   const rewrapWait = useSharedValue(0);
+  /** The page's height when a waiting card outgrew it; 0 while none does. */
+  const cramped = useSharedValue(0);
   const unread = useSharedValue<string | null>(null);
   const tick = useSharedValue(0);
   const resume = useSharedValue(0);
@@ -381,6 +398,9 @@ export function useChatScroll(options: {
   const visibility = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
   const { user, answer, kind, queued, steered } = rows;
+  // Read by the UI thread as they commit. A busy JS thread can leave its reactions on an older
+  // render's values for hundreds of milliseconds, in which the chat would follow past an answer.
+  const facts = useSharedValue({ user, answer, kind, queued, steered });
   const wake = () => {
     "worklet";
     if (scheduled.get() || !mounted.get()) return;
@@ -398,6 +418,7 @@ export function useChatScroll(options: {
       (!active && state.get().viewport > 0 && pending.get() !== "finish")
     )
       return;
+    const { user, answer, kind, queued, steered } = facts.get();
     const list = measure(scrollRef);
     const start = measure(head);
     const last = measure(marker);
@@ -501,6 +522,7 @@ export function useChatScroll(options: {
       liftMs: SENT_RISE_MS,
       needsInput,
       card: box(card),
+      kept: end.kept.get(),
       anchorDelta:
         readingTarget !== null
           ? readingTarget - before.top
@@ -549,6 +571,31 @@ export function useChatScroll(options: {
         ? "end"
         : "first",
     );
+    // What the list still holds counts until UIKit has let go, however late that is.
+    const footer = box("footer");
+    const kept = box("kept");
+    end.replyLimit.set(
+      footer && kept && (holdsEnd.get() || nativeAnchor.get() === "end")
+        ? chatAnswerLimit(next, frame, kept.top - footer.top)
+        : null,
+    );
+    end.keeps.set(
+      kept !== undefined &&
+        working &&
+        !reduced &&
+        next.mode === "FOLLOW" &&
+        bottom > 0 &&
+        !frame.card &&
+        !before.cardVisible,
+    );
+    // The room a notice gives up must not bring it back, so only a taller page or the answer does.
+    const wasCramped = cramped.get();
+    const outgrown = !!frame.card && frame.card.height > viewport;
+    const roomier = viewport - wasCramped > chatScrollTuning.replyRoom;
+    if (wasCramped > 0 ? !frame.card || (roomier && !outgrown) : outgrown) {
+      cramped.set(wasCramped > 0 ? 0 : viewport);
+      if (onCramped) runOnJS(onCramped)(wasCramped === 0);
+    }
     if (next.pill !== before.pill || event === "restore" || event === "unread")
       runOnJS(onPill)(next.pill);
     if (!held || !old || old.top + old.height <= next.top || old.top > next.top) {
@@ -648,6 +695,12 @@ export function useChatScroll(options: {
   }, [key, mounted, state, anchor, place, committedAt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- send committed row identities and native layout events to the UI thread
   useLayoutEffect(() => {
+    const { user, answer, kind, queued, steered } = rows;
+    runOnUI(() => {
+      "worklet";
+      facts.set({ user, answer, kind, queued, steered });
+      end.reply.set(kind === "work" ? null : answer);
+    })();
     if (!ready || !loaded) return;
     if (!active && previous.current) {
       runOnUI(() => {
@@ -674,7 +727,7 @@ export function useChatScroll(options: {
       if (!active && state.get().mode === "LIFTING") pending.set("finish");
       update();
     })();
-  }, [rows, active, ready, loaded, pending, unread, state, update, key]);
+  }, [rows, active, ready, loaded, pending, unread, state, update, key, facts, end]);
   useAnimatedReaction(
     () => tick.get() + resume.get(),
     () => update(),
@@ -687,6 +740,7 @@ export function useChatScroll(options: {
       contentTop.get(),
       end.latest.get(),
       end.release.get(),
+      holdsEnd.get() ? 1 : 0,
     ],
     (next, prev) => {
       if (prev && next[4] !== prev[4]) {

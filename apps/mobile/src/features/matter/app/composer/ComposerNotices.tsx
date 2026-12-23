@@ -5,7 +5,7 @@ import { formatDateTimeShort } from "@t3tools/shared/usageFormat";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   Linking,
@@ -230,6 +230,9 @@ function UsageLimitsPanel(props: {
   );
 }
 
+/** A card waiting for an answer needs the whole page, and says itself that its machine is away. */
+export const CrampedChatContext = createContext(false);
+
 /**
  * The machine this composer writes to can't be reached, and what happens to a message sent now.
  * The chat's dock shows it alone while a question stands in for the composer.
@@ -239,9 +242,11 @@ export function MachineAwayNotice(props: { readonly environmentId: EnvironmentId
   // The Duo folded and held sideways has room for the chat only if the notice is one line.
   const short = useWindowDimensions().height < SHORT_PAGE;
   // Its words by value: Folded keeps a new value, and the hook hands a new object every render.
-  const words = away && JSON.stringify([away.title, away.detail, away.retry?.label ?? null]);
+  const cramped = use(CrampedChatContext);
+  const words =
+    away && !cramped && JSON.stringify([away.title, away.detail, away.retry?.label ?? null]);
   return (
-    <Folded value={words}>
+    <Folded value={words || null}>
       {(shown) => {
         const [title, detail, retry] = JSON.parse(shown) as [string, string, string | null];
         return (

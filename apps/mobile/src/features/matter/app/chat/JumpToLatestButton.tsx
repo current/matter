@@ -1,6 +1,6 @@
 import { useJumpLabel } from "./useJumpLabel";
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
-import { use, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
@@ -14,7 +14,6 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassControl } from "../ui/GlassMaterial";
-import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { tapHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MSymbol } from "../ui/MSymbol";
@@ -37,7 +36,6 @@ export function JumpToLatestButton(props: {
   readonly compact?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
-  const { reduced } = useMatterMotion();
   const visible = props.pill !== null;
   // A leaving pill keeps the label it had.
   const [lastPill, setLastPill] = useState(props.pill);
@@ -45,42 +43,12 @@ export function JumpToLatestButton(props: {
   const label = useJumpLabel(props.pill ?? lastPill);
   const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
   const frame = { minWidth: size, height: size };
-  const parentOpaque = use(GlassOpaqueContext);
   const [mounted, setMounted] = useState(visible);
-  const [glassOpaque, setGlassOpaque] = useState(visible);
   if (visible && !mounted) setMounted(true);
-  if (!visible && glassOpaque) setGlassOpaque(false);
-
-  const opacity = useSharedValue(visible ? 1 : 0);
-  const scale = useSharedValue(visible || reduced ? 1 : 0.9);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives visibility opacity and scale transitions when visible changes
-  useEffect(() => {
-    if (!mounted && !visible) return;
-    opacity.set(
-      withTiming(visible ? 1 : 0, JUMP_FADE, (finished) => {
-        "worklet";
-        if (!finished) return;
-        if (visible) scheduleOnRN(setGlassOpaque, true);
-        else scheduleOnRN(setMounted, false);
-      }),
-    );
-    scale.set(
-      reduced
-        ? 1
-        : withSpring(visible ? 1 : 0.9, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
-    );
-  }, [mounted, opacity, reduced, scale, visible]);
-
-  const presence = useAnimatedStyle(() => ({
-    opacity: opacity.get(),
-    transform: [{ scale: scale.get() }],
-  }));
-
   return (
-    <Animated.View pointerEvents={visible ? "auto" : "none"} style={[frame, props.style, presence]}>
+    <View pointerEvents={visible ? "auto" : "none"} style={[frame, props.style]}>
       {mounted ? (
-        <GlassOpaqueContext value={parentOpaque && glassOpaque}>
+        <JumpPresence visible={visible} onGone={setMounted}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
@@ -105,10 +73,44 @@ export function JumpToLatestButton(props: {
               />
             </GlassControl>
           </Pressable>
-        </GlassOpaqueContext>
+        </JumpPresence>
       ) : null}
-    </Animated.View>
+    </View>
   );
+}
+
+/**
+ * Mounts whole and grows into place: UIKit skips glass under a fading parent, so a pill that faded
+ * in was bare words over the reply until its fade ended. Leaving, it fades with its glass.
+ */
+function JumpPresence(props: {
+  readonly visible: boolean;
+  readonly onGone: (mounted: false) => void;
+  readonly children: ReactNode;
+}) {
+  const { visible, onGone } = props;
+  const { reduced } = useMatterMotion();
+  const opacity = useSharedValue(1);
+  const scale = useSharedValue(reduced ? 1 : 0.9);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the pill's native scale and fade when it shows or leaves
+  useEffect(() => {
+    opacity.set(
+      withTiming(visible ? 1 : 0, JUMP_FADE, (finished) => {
+        "worklet";
+        if (finished && !visible) scheduleOnRN(onGone, false);
+      }),
+    );
+    scale.set(
+      reduced
+        ? 1
+        : withSpring(visible ? 1 : 0.9, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
+    );
+  }, [onGone, opacity, reduced, scale, visible]);
+  const presence = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    transform: [{ scale: scale.get() }],
+  }));
+  return <Animated.View style={presence}>{props.children}</Animated.View>;
 }
 
 /**

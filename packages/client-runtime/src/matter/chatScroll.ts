@@ -9,6 +9,10 @@ export const chatScrollTuning = {
   pillLeave: 32,
   bottom: 8,
   underCard: 80,
+  /** A card this much taller than its page slips its heading under the bar to keep its buttons free. */
+  cardSlip: 40,
+  /** With more of a card than this in view, the pill would say what it says and lie on its buttons. */
+  cardShown: 64,
   remote: 300,
   quietMs: 1000,
 } as const;
@@ -56,6 +60,8 @@ export type ChatScrollFrame = {
   enabled?: boolean | undefined;
   anchorDelta?: number | undefined;
   card?: Box | undefined;
+  /** How much of the end is room that folded steps left for the turn's next rows. */
+  kept?: number | undefined;
 };
 
 export type ChatScrollEvent =
@@ -123,12 +129,32 @@ export function chatLiftEase(progress: number): number {
   return spring(progress) / spring(1);
 }
 
+// Above its callers: a worklet captures the functions it calls as the module runs.
+function answerPeek(viewport: number): number {
+  "worklet";
+  return Math.min(chatScrollTuning.peek, viewport * chatScrollTuning.share);
+}
+
 /** The offset a growing answer stops at, so its first line stays on the page. */
 export function chatAnswerRest(frame: ChatScrollFrame): number {
   "worklet";
   const words = frame.kind === "answer" || frame.kind === "prose";
   if (!words || frame.answerTop === undefined) return Infinity;
-  return frame.answerTop - Math.min(chatScrollTuning.peek, frame.viewport * chatScrollTuning.share);
+  return frame.answerTop - answerPeek(frame.viewport);
+}
+
+/**
+ * How tall an answer may be while its adapter holds the end natively, with `below` under it: any
+ * taller would carry its first line past `chatAnswerRest`. Null when it follows without a stop.
+ */
+export function chatAnswerLimit(
+  state: ChatScrollState,
+  frame: ChatScrollFrame,
+  below: number,
+): number | null {
+  "worklet";
+  if (state.explicitFollow || state.messageId === null || frame.enabled === false) return null;
+  return Math.max(0, frame.viewport - answerPeek(frame.viewport) - below);
 }
 
 function present(s: ChatScrollState, f: ChatScrollFrame) {
@@ -139,9 +165,11 @@ function present(s: ChatScrollState, f: ChatScrollFrame) {
     s.room = Math.max(0, -hidden);
   }
   if (hidden <= chatScrollTuning.bottom) s.unread = false;
+  const cardShows = !!f.card && s.top + f.viewport - f.card.top > chatScrollTuning.cardShown;
   s.pill =
     s.mode === "LIFTING" ||
-    hidden <= (s.pill === null ? chatScrollTuning.pill : chatScrollTuning.pillLeave)
+    cardShows ||
+    hidden - (f.kept ?? 0) <= (s.pill === null ? chatScrollTuning.pill : chatScrollTuning.pillLeave)
       ? null
       : f.needsInput
         ? "input"
@@ -164,7 +192,7 @@ export function chatScroll(
   const tuning = chatScrollTuning;
   const viewport = frame.viewport;
   const bottom = Math.max(0, frame.end - viewport);
-  const peek = Math.min(tuning.peek, viewport * tuning.share);
+  const peek = answerPeek(viewport);
   const message = frame.message;
   const delta = frame.anchorDelta ?? 0;
   const first = !previous.viewport;
@@ -356,10 +384,13 @@ export function chatScroll(
   }
   if (frame.card) {
     const card = frame.card;
+    const over = card.height - viewport;
     state.top =
-      card.height > viewport || card.top < state.top
-        ? card.top
-        : Math.max(state.top, card.top + card.height - viewport);
+      over > 0
+        ? card.top + (over <= tuning.cardSlip ? over : 0)
+        : card.top < state.top
+          ? card.top
+          : Math.max(state.top, card.top + over);
     // The status line under a card belongs with it: covered, it would lift the page once answered.
     if (frame.end - card.top - card.height <= tuning.underCard)
       state.top = Math.max(state.top, Math.min(card.top, bottom));

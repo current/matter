@@ -63,6 +63,13 @@ function pixelCeil(height: number): number {
   "worklet";
   return Math.ceil(height * PIXEL_RATIO - 0.01) / PIXEL_RATIO;
 }
+
+/** A row's height, held to `ChatEndState.replyLimit` while it is the answer being followed. */
+function drawnHeight(height: number, follows: boolean, limit: number | null | undefined): number {
+  "worklet";
+  return follows && limit != null ? Math.min(height, limit) : height;
+}
+
 /** How long a leaving shell's content takes to fade while its height springs shut. */
 const FADE_OUT_MS = 160;
 /** How long after a row starts leaving the content arriving in its place starts to fade in. */
@@ -120,6 +127,17 @@ export interface ChatEndState {
    * offset on top of the anchor's move, so the end would land below the screen.
    */
   readonly relayoutTail: SharedValue<number>;
+  /**
+   * How tall the row `reply` may be drawn while UIKit holds the end: past it, a stalled frame's
+   * growth would carry the reply beyond the offset it stops at. Null while nothing bounds it.
+   */
+  readonly replyLimit: SharedValue<number | null>;
+  /** The answer being followed. */
+  readonly reply: SharedValue<string | null>;
+  /** Whether rows that shut leave their room under the status line, for the turn's next rows. */
+  readonly keeps: SharedValue<boolean>;
+  /** That room: it opens and is taken in the frames the rows shut and grow. */
+  readonly kept: SharedValue<number>;
   /** The rows as the flat Duo's sidebar slides. */
   readonly slide: ChatSlideState;
   /** How many shells are springing open toward more content: a reply still revealing. */
@@ -142,6 +160,10 @@ export function makeChatEndState(): ChatEndState {
     leavingUntil: makeMutable(0),
     relayout: makeMutable(0),
     relayoutTail: makeMutable(0),
+    replyLimit: makeMutable<number | null>(null),
+    reply: makeMutable<string | null>(null),
+    keeps: makeMutable(false),
+    kept: makeMutable(0),
     slide: makeChatSlideState(),
     revealing: makeMutable(0),
   };
@@ -370,6 +392,8 @@ const ChatShellSwapContext = createContext<ChatShellSwap | null>(null);
  * content fades; Reduce Motion fades and snaps.
  */
 export function ChatShell(props: {
+  /** The row it holds, for `ChatEndState.reply`. */
+  readonly id?: string;
   readonly style?: React.ComponentProps<typeof Animated.View>["style"];
   readonly open?: boolean;
   /** Grows open and fades in: a row that arrived while the chat showed. */
@@ -380,7 +404,7 @@ export function ChatShell(props: {
 }) {
   const { reduced } = useMatterMotion();
   const end = use(ChatEndContext);
-  const { onClosed } = props;
+  const { onClosed, id } = props;
   const open = props.open ?? true;
   const [startsHidden] = useState(() => props.appear === true || !open);
   const [motion] = useState(() => ({ height: makeMutable(startsHidden ? 0 : NOT_MEASURED) }));
@@ -516,8 +540,18 @@ export function ChatShell(props: {
 
         if (!isOpen && onClosed) runOnJS(onClosed)();
       };
+      const room = {
+        step: (delta: number) => {
+          "worklet";
+          const kept = end.kept.get();
+          if (delta < 0 ? end.keeps.get() : kept > 0) end.kept.set(Math.max(0, kept - delta));
+        },
+        cut: () => {
+          "worklet";
+        },
+      };
       motion.height.set(
-        withSteadyClock(withSpring(to, SHELL_SPRING, done), undefined, SHELL_STEP, true),
+        withSteadyClock(withSpring(to, SHELL_SPRING, done), room, SHELL_STEP, true),
       );
     });
   };
@@ -583,8 +617,12 @@ export function ChatShell(props: {
     });
   };
 
+  // Each style reads these itself: Reanimated runs a style again only for the values its own
+  // closure names, and one read inside a helper would leave the row at an old height.
+  const reply = end?.reply;
+  const replyLimit = end?.replyLimit;
   const clip = useAnimatedStyle(() => {
-    const height = motion.height.get();
+    const height = drawnHeight(motion.height.get(), reply?.get() === id, replyLimit?.get());
     return {
       height: height === NOT_MEASURED ? ("auto" as const) : Math.max(0, height),
       // Free, the row is as tall as its content, and a bubble on its way can reach past both.
@@ -593,7 +631,7 @@ export function ChatShell(props: {
     };
   });
   const edge = useAnimatedStyle(() => {
-    const height = motion.height.get();
+    const height = drawnHeight(motion.height.get(), reply?.get() === id, replyLimit?.get());
     const hidden = height === NOT_MEASURED ? 0 : content.get() - height;
     return { opacity: Math.min(1, Math.max(0, hidden / SOFT_EDGE)) };
   });

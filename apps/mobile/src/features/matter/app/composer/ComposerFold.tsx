@@ -55,13 +55,16 @@ export function ComposerFold(props: {
   readonly fade?: boolean;
   readonly anchor?: "top" | "bottom";
   readonly style?: StyleProp<ViewStyle>;
+  /** Holds the fold's height frame by frame, for a caller that moves with it on the UI thread. */
+  readonly height?: SharedValue<number>;
 }) {
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(props.open);
   const [mountedOpen] = useState(props.open);
   if (props.open && !mounted) setMounted(true);
   const measured = useSharedValue(-1);
-  const height = useSharedValue(0);
+  const ownHeight = useSharedValue(0);
+  const height = props.height ?? ownHeight;
   const drive = useRef<FoldDriveState>({ measuredHeight: -1, settled: false, lastTarget: -1 });
   const open = props.open;
 
