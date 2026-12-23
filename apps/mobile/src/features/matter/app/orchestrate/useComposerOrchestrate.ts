@@ -1,10 +1,16 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { matterOrchestrateOffered } from "@t3tools/client-runtime/matter/orchestrator-asks";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { Alert } from "react-native";
 
+import { useEnvironmentServerConfig } from "../../../../state/entities";
 import { errorHaptic } from "../ui/haptics";
-import { setMatterOrchestratorEnabled, useMatterOrchestratorThread } from "./orchestratorStore";
+import {
+  setMatterOrchestratorEnabled,
+  useMachineOrchestrates,
+  useMatterOrchestratorThread,
+} from "./orchestratorStore";
 
 /** Orchestrate as the composer offers it: the + menu's row, `/orchestrate` and the chip. */
 export interface ComposerOrchestrate {
@@ -24,6 +30,17 @@ function useFailureNotice() {
   };
 }
 
+/** Settings → Labs on the chat's machine decides whether Orchestrate shows at all. */
+function useOrchestrateOffered(environmentId: EnvironmentId | null, enabled: boolean): boolean {
+  const config = useEnvironmentServerConfig(environmentId);
+  const machineOrchestrates = useMachineOrchestrates(environmentId);
+  return matterOrchestrateOffered({
+    setting: config?.settings.matterOrchestrateEnabled,
+    threadOrchestrates: enabled,
+    machineOrchestrates,
+  });
+}
+
 /** An existing chat's Orchestrate, saved on its machine at once. Null while it can't change. */
 export function useThreadOrchestrate(
   ref: ScopedThreadRef,
@@ -32,7 +49,8 @@ export function useThreadOrchestrate(
   const notify = useFailureNotice();
   const enabled =
     useMatterOrchestratorThread(ref, { refreshKey: options.refreshKey })?.enabled === true;
-  if (!options.available) return null;
+  const offered = useOrchestrateOffered(ref.environmentId, enabled);
+  if (!options.available || !offered) return null;
   return {
     enabled,
     set: async (next) => {
@@ -70,13 +88,14 @@ function setDraftPending(draftKey: string, enabled: boolean) {
 
 export function useDraftOrchestrate(
   draftKey: string | null,
-  available: boolean,
+  options: { readonly environmentId: EnvironmentId | null; readonly available: boolean },
 ): ComposerOrchestrate | null {
   const enabled = useSyncExternalStore(
     subscribe,
     () => draftKey !== null && pendingDrafts.has(draftKey),
   );
-  if (draftKey === null || !available) return null;
+  const offered = useOrchestrateOffered(options.environmentId, enabled);
+  if (draftKey === null || !options.available || !offered) return null;
   return {
     enabled,
     set: async (next) => {

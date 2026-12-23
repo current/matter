@@ -96,7 +96,10 @@ export function useDraftComposerSource(input: {
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const hasOperateScope = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const draft = useComposerDraft(flow.draftKey);
-  const orchestrate = useDraftOrchestrate(flow.draftKey, environmentConnected && hasOperateScope);
+  const orchestrate = useDraftOrchestrate(flow.draftKey, {
+    environmentId,
+    available: environmentConnected && hasOperateScope,
+  });
   const applyDraftOrchestrate = useApplyDraftOrchestrate();
 
   const isScratch = (project: EnvironmentProject) =>

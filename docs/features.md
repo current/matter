@@ -46,7 +46,7 @@ Switch modes with `Shift+Tab`, the mode menu in the model picker, or `/plan`, `/
 
 - In plan mode the agent uses its provider's own plan mode. The plan arrives as a card with its to-dos and an Approve button. Approving automatically after 30 seconds is optional.
 - In goal mode you describe an outcome. Codex, Claude, OpenCode and Antigravity run it as their own `/goal`.
-- Orchestrate is a switch per thread, in the mode menu or with `/orchestrate`. The agent plans and delegates to subagents instead of editing files itself. Each message you send is listed under Your asks until the agent has dealt with it.
+- Orchestrate is experimental and off until you turn it on in Settings → Labs. It is then a switch per thread, in the mode menu or with `/orchestrate`. The agent plans and delegates to subagents instead of editing files itself. Each message you send is listed under Your asks until the agent has dealt with it.
 
 ## Accounts and usage
 

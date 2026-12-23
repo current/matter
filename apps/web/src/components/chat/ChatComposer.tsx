@@ -4968,7 +4968,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         nativeGoals: matterMode.nativeGoals,
         nativeGoalStarted: matterMode.nativeGoalStarted,
         setInteractionMode: setMatterModeStable,
-        setOrchestrate: setOrchestrateStable,
+        ...(matterOrchestrate.offered ? { setOrchestrate: setOrchestrateStable } : {}),
         planImplementation:
           planImplementationId !== null && planImplementationPrompt !== null
             ? { planId: planImplementationId, prompt: planImplementationPrompt }
@@ -5063,6 +5063,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       compactThreadContextStable,
       matterMode.mode,
       matterMode.planSupported,
+      matterOrchestrate.offered,
       matterMode.nativeGoals,
       matterMode.nativeGoalStarted,
       setMatterModeStable,
