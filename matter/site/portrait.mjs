@@ -42,7 +42,7 @@ try {
       colorScheme,
       deviceScaleFactor,
     });
-    await page.goto(`http://127.0.0.1:${PORT}/`);
+    await page.goto(`http://127.0.0.1:${PORT}/drafts/a`);
     await page.waitForFunction(() => document.querySelector(".cube")?.dataset.stop === "1.000");
     await page.waitForTimeout(500);
     return page;

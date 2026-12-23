@@ -9,6 +9,9 @@ import * as NodeZlib from "node:zlib";
 
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "../../packages/shared/src/matterMark.ts";
 
+// The page at matter.pm: "a" the cube, "b" the conversation, "c" one sentence.
+const FRONT = "a";
+
 const here = import.meta.dirname;
 const root = NodePath.dirname(NodePath.dirname(here));
 const dist = NodePath.join(here, "dist");
@@ -23,20 +26,6 @@ const [geist] = NodeFS.globSync(
   { cwd: root },
 );
 if (!geist) throw new Error("Geist is missing. Run `vp i` in the repository first.");
-
-/** /privacy and /terms, whose words live beside the sharing service. One with no file yet is left
- * out, links included. */
-const TEXTS = [
-  { name: "privacy", title: "Privacy" },
-  { name: "terms", title: "Terms" },
-].flatMap((text) => {
-  const file = NodePath.join(
-    process.env.MATTER_LEGAL ?? NodePath.join(root, "infra/share/legal"),
-    `${text.name}.md`,
-  );
-  return NodeFS.existsSync(file) ? [{ ...text, markdown: NodeFS.readFileSync(file, "utf8") }] : [];
-});
-const texts = TEXTS.map(({ name, title }) => `<a href="/${name}">${title}</a>`).join("\n");
 
 const mark = `<svg viewBox="${MATTER_MARK_VIEW_BOX}" width="23" height="25" aria-hidden="true"><path fill="currentColor" d="${MATTER_MARK_PATH}"/></svg>`;
 const install = `<button class="command" type="button"><code>${COMMAND.replace("--cask", "<i>--cask</i>")}</code><span aria-live="polite">Copy</span></button>`;
@@ -88,7 +77,6 @@ const piece = (name) =>
 function fill(source) {
   return source
     .replaceAll(/\{\{include:([^}]+)\}\}/g, (_, name) => fill(read("src", name).toString()))
-    .replaceAll("{{texts}}", texts)
     .replaceAll(/\{\{asset:([^}]+)\}\}/g, (_, name) => asset(name))
     .replaceAll(/\{\{picture:([^|}]+)\|([^}]+)\}\}/g, (_, name, alt) => picture(name, alt))
     .replaceAll(/\{\{piece:([\w-]+)\}\}/g, (_, name) => piece(name))
@@ -114,46 +102,45 @@ function page(source, stylesheet) {
 NodeFS.rmSync(dist, { recursive: true, force: true });
 NodeFS.mkdirSync(NodePath.join(dist, "assets"), { recursive: true });
 NodeFS.cpSync(NodePath.join(here, "public"), dist, { recursive: true });
-for (const file of ["index.html", "404.html"])
-  NodeFS.writeFileSync(NodePath.join(dist, file), page(read("src", file).toString(), "site.css"));
+NodeFS.mkdirSync(NodePath.join(dist, "drafts"));
+const write = (name, html) => NodeFS.writeFileSync(NodePath.join(dist, `${name}.html`), html);
 
-if (TEXTS.length > 0) {
-  const [marked] = NodeFS.globSync(
-    "node_modules/.pnpm/marked@*/node_modules/marked/lib/marked.esm.js",
-    { cwd: root },
-  )
-    .toSorted((a, b) => a.localeCompare(b, "en", { numeric: true }))
-    .toReversed();
-  const { parse } = await import(NodePath.join(root, marked));
-  for (const { name, title, markdown } of TEXTS)
-    NodeFS.writeFileSync(
-      NodePath.join(dist, `${name}.html`),
-      page(read("src/text.html").toString(), "site.css")
-        .replaceAll("{{name}}", name)
-        .replaceAll("{{title}}", title)
-        .replace("{{text}}", () => parse(markdown)),
-    );
-  const map = NodePath.join(dist, "sitemap.xml");
-  NodeFS.writeFileSync(
-    map,
-    NodeFS.readFileSync(map, "utf8").replace(
-      "</urlset>",
-      `${TEXTS.map(({ name }) => `  <url><loc>https://matter.pm/${name}</loc></url>\n`).join("")}</urlset>`,
+const FRONTS = {
+  a: ["index.html", "site.css"],
+  b: ["../drafts/b.html", "../drafts/b.css"],
+  c: ["../drafts/c.html", "../drafts/c.css"],
+};
+for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
+  const html = page(read("src", file).toString(), stylesheet);
+  write(
+    `drafts/${name}`,
+    html.replace(
+      "{{head}}",
+      `<title>Matter, front page ${name.toUpperCase()}</title><meta name="robots" content="noindex" />`,
     ),
   );
+  if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
 }
+write("404", page(read("src/404.html").toString(), "site.css"));
 
-// The two directions not picked, at ?v=b and ?v=c. Delete drafts/, this block and the two lines
-// in src/site.js that read `v` once one is chosen.
-const drafts = NodePath.join(here, "drafts");
-if (NodeFS.existsSync(drafts)) {
-  NodeFS.mkdirSync(NodePath.join(dist, "assets/drafts"));
-  for (const file of NodeFS.globSync("*.html", { cwd: drafts }))
-    NodeFS.writeFileSync(
-      NodePath.join(dist, "assets/drafts", file),
-      page(read("drafts", file).toString(), `../drafts/${file.replace(".html", ".css")}`),
-    );
-}
+const [marked] = NodeFS.globSync(
+  "node_modules/.pnpm/marked@*/node_modules/marked/lib/marked.esm.js",
+  { cwd: root },
+)
+  .toSorted((a, b) => a.localeCompare(b, "en", { numeric: true }))
+  .toReversed();
+const { parse } = await import(NodePath.join(root, marked));
+for (const [name, title] of [
+  ["privacy", "Privacy"],
+  ["terms", "Terms"],
+])
+  write(
+    name,
+    page(read("src/text.html").toString(), "site.css")
+      .replaceAll("{{name}}", name)
+      .replaceAll("{{title}}", title)
+      .replace("{{text}}", () => parse(read(`legal/${name}.md`).toString())),
+  );
 
 const headers = NodePath.join(dist, "_headers");
 NodeFS.writeFileSync(

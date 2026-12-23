@@ -91,6 +91,11 @@ h1 svg {
   font-style: normal;
   white-space: nowrap;
 }
+footer {
+  display: flex;
+  gap: 26px;
+  padding: 0 3vw 36px;
+}
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 4px;
@@ -98,6 +103,9 @@ h1 svg {
 @media (max-width: 820px) {
   main {
     padding: 20px;
+  }
+  footer {
+    padding-inline: 20px;
   }
   .piece {
     height: auto;

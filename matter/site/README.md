@@ -2,18 +2,18 @@
 
 The landing page. Plain HTML, CSS and two small scripts, with no framework, outside requests or trackers. The page is built around the logo: a cube whose speech cutout holds the app, and which turns to a new face as you scroll.
 
-| Path             | What it is                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `src/index.html` | The page and its words                                                                     |
-| `src/site.css`   | Its styles, inlined at build                                                               |
-| `src/cube.js`    | The cube: one shader, drawn only while something moves                                     |
-| `src/text.html`  | `/privacy` and `/terms`, from `infra/share/legal/*.md`; a missing file leaves its page out |
-| `images/`        | Real pictures of the app, light and dark                                                   |
-| `drafts/`        | The two directions not picked, at `?v=b` and `?v=c`                                        |
-| `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture                 |
-| `build.mjs`      | Writes `dist/`                                                                             |
-| `shoot.mjs`      | Takes the app's pictures again with `matter/ui-shot.mjs` and its `site-*` scenes           |
-| `portrait.mjs`   | Takes the share picture and the still cube from the built page                             |
+| Path             | What it is                                                                       |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `src/index.html` | The page and its words                                                           |
+| `src/site.css`   | Its styles, inlined at build                                                     |
+| `src/cube.js`    | The cube: one shader, drawn only while something moves                           |
+| `src/text.html`  | `/privacy` and `/terms`, from the Markdown in `legal/`                           |
+| `images/`        | Real pictures of the app, light and dark                                         |
+| `drafts/`        | Front pages B and C; `FRONT` in `build.mjs` picks which is at `/`                |
+| `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture       |
+| `build.mjs`      | Writes `dist/`                                                                   |
+| `shoot.mjs`      | Takes the app's pictures again with `matter/ui-shot.mjs` and its `site-*` scenes |
+| `portrait.mjs`   | Takes the share picture and the still cube from the built page                   |
 
 ## Look at it
 
@@ -21,7 +21,7 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 node matter/site/build.mjs --serve
 ```
 
-It serves <http://127.0.0.1:4173> until you press Ctrl+C. The directions not picked are at <http://127.0.0.1:4173/?v=b> and <http://127.0.0.1:4173/?v=c>.
+It serves <http://127.0.0.1:4173> until you press Ctrl+C. All three front pages open at `/?v=a`, `/?v=b` and `/?v=c`, whichever one is at `/`.
 
 ## Take the pictures again
 
@@ -54,10 +54,12 @@ Then check it:
 ```bash
 curl -sI https://matter.pm | grep -i content-security-policy
 curl -s -o /dev/null -w '%{http_code}\n' https://matter.pm/nothing-here   # 404
+curl -s -o /dev/null -w '%{http_code}\n' https://matter.pm/terms          # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://matter.pm/privacy        # 200
 ```
 
 To go back to an earlier version: `npx wrangler rollback --config matter/site/wrangler.jsonc`.
 
-## Remove the drafts
+## Pick the front page
 
-Once a direction is picked, delete `drafts/`, the `drafts` block and `piece` in `build.mjs`, the two `draft` lines in `src/site.js`, and the `Disallow` line in `public/robots.txt`.
+Set `FRONT` in `build.mjs` to `"a"` (the cube), `"b"` (the conversation) or `"c"` (one sentence), then build and publish. The other two stay at `/?v=…`, out of search.
