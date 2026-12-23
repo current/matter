@@ -1010,7 +1010,11 @@ const make = Effect.gen(function* () {
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.orElseSucceed(() => null),
           );
-          if (!allowed.rules) return yield* new CardSendFailed({ message: "", uncertain: false });
+          if (!allowed.rules)
+            return yield* new CardSendFailed({
+              message: "Could not check sending rules for this draft. Try sending again in a moment.",
+              uncertain: false,
+            });
           sendingAt = yield* after(card.updatedAt);
           yield* write({ ...card, state: "sending", updatedAt: sendingAt } as MatterBotCard).pipe(
             Effect.mapError(
