@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import {
   localIsoDate,
@@ -606,7 +607,7 @@ function AgentGroup(props: {
         setStarting(false);
         Dialog.alert(
           gt`Could not start the agent`,
-          error instanceof Error ? error.message : describeMatterTaskError(error, m),
+          formatMatterError(error, describeMatterTaskError(error, m)),
         );
       },
     );

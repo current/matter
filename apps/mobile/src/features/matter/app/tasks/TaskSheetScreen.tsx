@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
@@ -793,7 +794,7 @@ function AgentSection(props: {
         errorHaptic();
         Dialog.alert(
           gt`Couldn’t Start the Agent`,
-          error instanceof Error ? error.message : describeMatterTaskError(error, m),
+          formatMatterError(error, describeMatterTaskError(error, m)),
         );
       },
     );

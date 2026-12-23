@@ -1,3 +1,4 @@
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import type { useGT } from "gt-react-native";
 
 import { isMatterBotsRequestError, isMatterBotsUnreachable } from "../api/matterBots";
@@ -11,7 +12,7 @@ export function describeBotError(error: unknown, gt: ReturnType<typeof useGT>): 
     if (error.status === 409) return gt`It changed somewhere else. Reload it and try again.`;
   }
   if (isMatterBotsUnreachable(error)) return gt`The machine couldn’t be reached.`;
-  return gt`Something went wrong. Try again.`;
+  return formatMatterError(error, gt`Something went wrong. Try again.`);
 }
 
 export function describeArtifactError(error: unknown, gt: ReturnType<typeof useGT>): string {

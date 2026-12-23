@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { isSourceControlProviderOffered } from "@t3tools/client-runtime/operations/projects";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -50,12 +51,17 @@ const hasToken = (token: SettingsSecretValue | undefined) =>
 
 const saveFailure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
   const error = squashAtomCommandFailure(result);
-  return error instanceof Error ? error.message : m(msg("The settings could not be saved."));
+  return (
+    (error instanceof Error ? errorDisplayMessage(error, m) : undefined) ??
+    formatMatterError(error, m(msg("The settings could not be saved.")))
+  );
 };
 
 const causeMessage = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
-  return error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : String(error);
+  return (
+    (error instanceof Error ? errorDisplayMessage(error, m) : undefined) ?? formatMatterError(error)
+  );
 };
 
 const OpenGlyph = () => (

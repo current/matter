@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { formatMatterError } from "@t3tools/client-runtime/matter/plain-error";
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
@@ -340,7 +341,7 @@ function EnvironmentTasks(props: {
   const report = (title: string, result: AtomCommandResult<unknown, unknown>) => {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       errorHaptic();
-      Dialog.alert(title, String(squashAtomCommandFailure(result)));
+      Dialog.alert(title, formatMatterError(squashAtomCommandFailure(result)));
       return false;
     }
     return result._tag === "Success";
