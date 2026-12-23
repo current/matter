@@ -8,6 +8,7 @@ import {
   type SecretReference,
   type ServerProvider,
   type ServerProviderUpdateState,
+  isClaudeCodeDriver,
 } from "@t3tools/contracts";
 import type { ProviderDriverError } from "./Errors.ts";
 import * as Cause from "effect/Cause";
@@ -292,7 +293,7 @@ const shouldRetainMissingProviderModels = (provider: ServerProvider): boolean =>
     return true;
   }
 
-  if (provider.driver === ProviderDriverKind.make("claudeAgent")) {
+  if (isClaudeCodeDriver(provider.driver)) {
     // Claude Code keeps one gateway model cache per Claude home, for one base URL at a time, so a
     // ready probe can omit this instance's gateway models after another instance or a terminal
     // `claude` on a different gateway rewrote that cache.

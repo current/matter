@@ -118,6 +118,6 @@ describe("claude-cloud add-on", () => {
     expect(ask.split("\n")).toHaveLength(6);
     // Agents own the runs they launch, as a subagent's parent does.
     expect(auto).toContain("You own the runs you launch");
-    expect(auto).toContain("`claude_cloud_respond`");
+    expect(auto).toContain("completion wakes you");
   });
 });

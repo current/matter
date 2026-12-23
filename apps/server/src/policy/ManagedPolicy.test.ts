@@ -463,6 +463,36 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
     }),
   );
 
+  it.effect("runs Claude Cloud only when a policy allows it and Claude", () =>
+    Effect.gen(function* () {
+      const cloud = ProviderDriverKind.make("claudeCloud");
+      const under = Effect.fnUntraced(function* (allowedDrivers: ReadonlyArray<string>) {
+        const { summary, providers } = yield* loadFrom(
+          JSON.stringify({
+            schemaVersion: 1,
+            organization: "Example Corp",
+            limits: { providers: { allowedDrivers } },
+          }),
+        );
+        return {
+          reason: disallowedDriverReason(summary, cloud),
+          runs: providers.isDriverAllowed(cloud),
+        };
+      });
+      const refused = {
+        reason: "Example Corp's policy does not allow the Claude Cloud provider.",
+        runs: false,
+      };
+      // Written before Claude Cloud existed, so its administrator never agreed to it.
+      assert.deepEqual(yield* under(["claudeAgent", "codex"]), refused);
+      assert.deepEqual(yield* under(["claudeCloud", "codex"]), refused);
+      assert.deepEqual(yield* under(["claudeAgent", "claudeCloud"]), {
+        reason: undefined,
+        runs: true,
+      });
+    }),
+  );
+
   it.effect("clears disallowed speech cleanup model selections under allowedDrivers", () =>
     Effect.gen(function* () {
       const policy = yield* loadFrom(

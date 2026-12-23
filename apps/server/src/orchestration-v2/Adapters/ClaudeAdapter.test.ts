@@ -10810,6 +10810,30 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps a stopped foreground subagent stopped when its interrupted call returns", () =>
+    Effect.gen(function* () {
+      const ids = { taskId: "stopped-agent", toolUseId: "toolu-stopped-agent" };
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Run one subagent.");
+      for (const frame of [
+        subagentStarted(ids),
+        F.taskNotification({ ...ids, status: "stopped", summary: "Run sleep command" }),
+        F.toolResult({
+          toolUseId: ids.toolUseId,
+          content: "[Request interrupted by user for tool use]",
+          isError: true,
+        }),
+        F.result({ result: "It was stopped." }),
+      ])
+        yield* h.claude.emitTo(0, frame);
+      yield* h.awaitTerminal(1);
+      assert.strictEqual(
+        h.harness.eventsOf("subagent.updated").at(-1)?.subagent.status,
+        "cancelled",
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("streams a background subagent's work while the root turn is idle", () =>
     Effect.gen(function* () {
       const TASK_ID = "task-live-idle";
@@ -12452,7 +12476,9 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
             F.assistantText("The linter has run."),
             stopHookFeedback(undefined, "./check.sh", "Run the tests."),
             F.assistantText("The tests pass."),
-            F.result({ result: "The tests pass." }),
+            stopHookFeedback(undefined, "command hook", "There are uncommitted changes."),
+            F.assistantText("Committed."),
+            F.result({ result: "Committed." }),
           ]);
           assert.equal((yield* h.awaitTerminal(1)).status, "completed");
           assert.deepEqual(stopHookEffects(h.harness.events()), [
@@ -12462,6 +12488,8 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
             "Stop hook asked Claude to continue: [./check.sh]: Run the linter.",
             "final answer: The linter has run.",
             "Stop hook asked Claude to continue: [./check.sh]: Run the tests.",
+            "final answer: The tests pass.",
+            "Reminded to commit: [command hook]: There are uncommitted changes.",
           ]);
         }).pipe(Effect.provide(layerAdapterTest)),
     );

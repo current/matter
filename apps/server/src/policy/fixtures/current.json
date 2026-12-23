@@ -20,6 +20,7 @@
     "claudeSideAnswersEnabled": { "value": true, "locked": true },
     "matterSharedMcpScopes": { "value": {}, "locked": true },
     "customShareDomain": { "value": null, "locked": true },
+    "matterArtifactLinkHost": { "value": "computer", "locked": true },
     "addProjectBaseDirectory": { "value": "", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
@@ -181,6 +182,7 @@
       "allowedDrivers": [
         "codex",
         "claudeAgent",
+        "claudeCloud",
         "cursor",
         "fx",
         "opencode",

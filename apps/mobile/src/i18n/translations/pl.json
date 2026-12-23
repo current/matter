@@ -5554,6 +5554,7 @@
   "547f96861c267f10": "Odczytano plik",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " więcej"],
   "571efb12978c1c17": ["Kontekst skompaktowany po ", ["age"], " bezczynności"],
+  "14a63d397963bbc1": "Przypomniano o commicie",
   "812f4df4864ba0f4": "Polecenie",
   "2f7cc468e7ae06d8": ["Zmieniono ", ["fileName"]],
   "d4471bc42477dbff": "Przeszukano internet",
@@ -12280,5 +12281,9 @@
   "0309905444899d4f": "Serwery Matter nie odpowiedziały, więc strona nadal pokazuje starszą wersję.",
   "75dce4d8be3c28ea": ["Z: ", ["name"]],
   "20f0a0028bca6329": "Z innego komputera",
-  "a0b3080d9cc527bd": "Otwiera się z tego komputera"
+  "a0b3080d9cc527bd": "Otwiera się z tego komputera",
+  "16e40e92071df9f5": "Ponownie połączono z Claude Cloud",
+  "5ab8e1a443c97479": "Nie udało się połączyć z Claude Cloud",
+  "386e9674fc2cdcce": "Nie można połączyć się z Claude Cloud. Próby trwają.",
+  "540042b55452a424": "Nie można połączyć się z Claude Cloud, aby go zatrzymać. Próby trwają."
 }

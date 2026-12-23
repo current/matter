@@ -1,3 +1,4 @@
+import { isClaudeCodeDriver } from "@t3tools/contracts";
 import type {
   OrchestrationV2TurnItem,
   ProviderInstanceId,
@@ -886,7 +887,7 @@ const make = Effect.gen(function* () {
       const restoring = "resetAt" in item;
       const instance = restoring ? yield* instances.getInstance(instanceId) : undefined;
       // Claude can report a known account limit alongside an undated model limit.
-      if (restoring && !item.resetAt && instance?.driverKind !== "claudeAgent") return;
+      if (restoring && !item.resetAt && !isClaudeCodeDriver(instance?.driverKind)) return;
       const checkQuota =
         restoring ||
         reset > now ||

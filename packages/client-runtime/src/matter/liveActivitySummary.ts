@@ -16,6 +16,7 @@ import { resolveMatterToolName, resolveT3McpToolId } from "@t3tools/shared/t3Mcp
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { mSource, msg, type M } from "gt-i18n";
 
+import { turnItemIsWorkspacePreparation } from "../state/turnItemPresentation.ts";
 import { commandProgramName } from "../work-log/commandLabel.ts";
 import { matterSubagentDetail } from "./subagentRows.ts";
 
@@ -476,6 +477,11 @@ function toolSummary(item: Item, m: M): LiveActivitySummary | null {
       return dynamicPhrase(item, m);
     case "subagent":
       return delegation(item.progress, item.title, m);
+    // A warning the provider opens a turn with, until the first real step.
+    case "system_notice":
+      return item.level === "warning"
+        ? { phrase: item.message.split(/(?<=\.)\s/u)[0]!.replace(/\.$/u, ""), quality: "tool" }
+        : null;
     default:
       return null;
   }
@@ -512,6 +518,7 @@ export function deriveLiveActivitySummary(
   for (let i = items.length - 1; i >= 0; i -= 1) {
     const item = items[i]!.item;
     if (run && item.runId && item.runId !== run) break;
+    if (turnItemIsWorkspacePreparation(item)) continue;
     const active =
       item.status === "running" || item.status === "pending" || item.status === "waiting";
 

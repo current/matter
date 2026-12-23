@@ -5123,6 +5123,7 @@
   "547f96861c267f10": "Archivo leído",
   "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
   "571efb12978c1c17": ["Contexto compactado tras ", ["age"], " de inactividad"],
+  "14a63d397963bbc1": "Se recordó hacer commit",
   "812f4df4864ba0f4": "Comando",
   "2f7cc468e7ae06d8": ["Se cambió ", ["fileName"]],
   "d4471bc42477dbff": "Se buscó en la web",
@@ -11572,5 +11573,9 @@
   "0309905444899d4f": "Los servidores de Matter no respondieron, así que la página sigue mostrando la versión anterior.",
   "75dce4d8be3c28ea": ["De ", ["name"]],
   "20f0a0028bca6329": "Desde otro ordenador",
-  "a0b3080d9cc527bd": "Se abre desde este ordenador"
+  "a0b3080d9cc527bd": "Se abre desde este ordenador",
+  "16e40e92071df9f5": "Conectado de nuevo a Claude Cloud",
+  "5ab8e1a443c97479": "No se pudo conectar con Claude Cloud",
+  "386e9674fc2cdcce": "No se puede conectar con Claude Cloud. Se sigue intentando.",
+  "540042b55452a424": "No se puede conectar con Claude Cloud para detenerlo. Se sigue intentando."
 }

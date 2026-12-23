@@ -1,141 +1,114 @@
 import {
-  CLAUDE_CLOUD_ADDON_ID,
-  CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
-  ClaudeCloudEffort,
+  CLAUDE_CLOUD_DRIVER_KIND,
+  claudeCloudAccountInstanceId,
+  claudeCloudInstanceId,
+  type EnvironmentId,
+  isClaudeCodeDriver,
   type ModelSelection,
-  type ProjectId,
-  ProviderDriverKind,
-  type RuntimeMode,
+  type ProviderInstanceId,
+  RuntimeMode,
+  type ServerProvider,
 } from "@t3tools/contracts";
-import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
-import { useNavigate } from "@tanstack/react-router";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { CloudMachineIcon } from "../EnvironmentMachineIcon";
-import { type ComponentProps, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 
-import { fetchClaudeCloudStatus, launchClaudeCloudSession } from "../../addons/claudeCloudApi";
-import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
-import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
-import {
-  type ComposerThreadTarget,
-  DraftId,
-  useComposerDraftStore,
-} from "../../composerDraftStore";
-import {
-  claudeCloudPermissionChoice,
-  claudeCloudPermissionRequest,
-} from "../cloud/claudeCloudCopy";
-import { cloudErrorText, refreshClaudeCloudSessions } from "../cloud/claudeCloudStore";
-import { ComposerContextPermissions } from "../ComposerContextPermissions";
+import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { readEnvironmentProviders, useEnvironmentProviders } from "../../state/environments";
+import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import { MenuRadioItem } from "../ui/menu";
 import { SelectItem } from "../ui/select";
-import { toastManager } from "../ui/toast";
 
 /**
- * Cloud as the third workspace of a new chat, beside Local and Worktree: the draft's first send
- * launches a Claude Cloud session in the draft's project and opens it as that chat. Upstream's
- * `EnvMode` stays `local | worktree`, so the choice, and the cloud permission level picked for it,
- * live here per draft, in `localStorage` like the draft itself, so a reload keeps them.
+ * Cloud as the third workspace of a new chat, beside Local and Worktree. A Claude Cloud account is
+ * a provider like any other, so picking Cloud here picks the chat's Claude account and model there.
  */
 export const MATTER_CLOUD_WORKSPACE_VALUE = "cloud";
-const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
-const STORAGE_KEY = "mattr:composer:cloud-drafts:v1";
-const EFFORTS: ReadonlySet<string> = new Set(ClaudeCloudEffort.literals);
 
-/** A draft set to Cloud, and the level picked for it (null: the add-on's default). */
-type CloudDrafts = Readonly<Record<string, { readonly permission: RuntimeMode | null }>>;
+const isCloudProvider = (provider: ServerProvider) =>
+  provider.driver === CLAUDE_CLOUD_DRIVER_KIND && provider.enabled;
 
-const isPermission = (value: unknown): value is RuntimeMode =>
-  value === "approval-required" ||
-  value === "auto-accept-edits" ||
-  value === "auto" ||
-  value === "full-access";
+const isCloudInstance = (instanceId: ProviderInstanceId | null | undefined) =>
+  instanceId != null && claudeCloudAccountInstanceId(instanceId) !== undefined;
 
-function readDrafts(): CloudDrafts {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-    if (typeof parsed !== "object" || parsed === null) return {};
-    const drafts: Record<string, { permission: RuntimeMode | null }> = {};
-    for (const [draftId, entry] of Object.entries(parsed)) {
-      const permission: unknown = Reflect.get(Object(entry), "permission");
-      drafts[draftId] = { permission: isPermission(permission) ? permission : null };
-    }
-    return drafts;
-  } catch {
-    return {};
+const draftProviders = (draftId: DraftId): ReadonlyArray<ServerProvider> => {
+  const environmentId = useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId;
+  return environmentId === undefined ? [] : (readEnvironmentProviders(environmentId) ?? []);
+};
+
+function shownSelection(draftId: DraftId): ModelSelection | null {
+  const draft = useComposerDraftStore.getState().getComposerDraft(draftId);
+  return draft?.activeProvider == null
+    ? null
+    : (draft.modelSelectionByProvider[draft.activeProvider] ?? null);
+}
+
+/** The same model on another account, or that account's default when it doesn't offer it. */
+function selectionOn(provider: ServerProvider, from: ModelSelection | null): ModelSelection | null {
+  if (from !== null && provider.models.some((model) => model.slug === from.model)) {
+    return { ...from, instanceId: provider.instanceId };
   }
+  const model = provider.models.find((entry) => entry.isDefault === true) ?? provider.models[0];
+  return model === undefined ? null : { instanceId: provider.instanceId, model: model.slug };
 }
 
-let cloudDrafts: CloudDrafts | null = null;
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-const getCloudDrafts = (): CloudDrafts => (cloudDrafts ??= readDrafts());
-
-function writeDrafts(next: CloudDrafts) {
-  // Drafts sent or discarded since leave the record, so it never outgrows the open drafts.
-  const { getDraftSession } = useComposerDraftStore.getState();
-  const kept = Object.fromEntries(
-    Object.entries(next).filter(([draftId]) => getDraftSession(DraftId.make(draftId)) !== null),
-  );
-  cloudDrafts = kept;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
-  } catch {
-    // Storage full or off: the choice lasts for this page.
-  }
-  for (const listener of listeners) listener();
-}
-
-function setCloudDraft(draftId: string, selected: boolean) {
-  const drafts = getCloudDrafts();
-  if (draftId in drafts === selected) return;
-  const { [draftId]: _dropped, ...rest } = drafts;
-  writeDrafts(selected ? { ...rest, [draftId]: { permission: null } } : rest);
-}
-
-function setCloudDraftPermission(draftId: string, permission: RuntimeMode) {
-  const drafts = getCloudDrafts();
-  if (!(draftId in drafts)) return;
-  writeDrafts({ ...drafts, [draftId]: { permission } });
+function pick(draftId: DraftId, provider: ServerProvider | undefined): boolean {
+  const selection = provider === undefined ? null : selectionOn(provider, shownSelection(draftId));
+  if (selection === null) return false;
+  useComposerDraftStore
+    .getState()
+    .setModelSelection(draftId, selection, { explicit: true, replaceOptions: true });
+  return true;
 }
 
 /** Sets a new chat's workspace to Cloud, as picking it in the under-tray does. */
-export function selectMatterCloudWorkspace(draftId: DraftId): void {
-  setCloudDraft(draftId, true);
+export function selectMatterCloudWorkspace(draftId: DraftId): boolean {
+  const current = shownSelection(draftId)?.instanceId;
+  if (isCloudInstance(current)) return true;
+  const providers = draftProviders(draftId);
+  const cloud = providers.filter(isCloudProvider);
+  const onClaude = providers.some(
+    ({ instanceId, driver }) => instanceId === current && isClaudeCodeDriver(driver),
+  );
+  const own =
+    onClaude && current !== undefined
+      ? cloud.find(({ instanceId }) => instanceId === claudeCloudInstanceId(current))
+      : undefined;
+  return pick(draftId, own ?? cloud[0]);
 }
 
-// The add-on's default level, read once per server: it changes only in Settings.
-const defaultPermissions = new WeakMap<MatterApiConfig, RuntimeMode>();
-const defaultPermissionReads = new WeakMap<MatterApiConfig, Promise<void>>();
+function leaveMatterCloudWorkspace(draftId: DraftId): void {
+  const current = shownSelection(draftId)?.instanceId;
+  const account = current === undefined ? undefined : claudeCloudAccountInstanceId(current);
+  if (account === undefined) return;
+  pick(
+    draftId,
+    draftProviders(draftId).find(({ instanceId }) => instanceId === account),
+  );
+}
 
-function readDefaultPermission(config: MatterApiConfig) {
-  if (!defaultPermissionReads.has(config)) {
-    defaultPermissionReads.set(
-      config,
-      fetchClaudeCloudStatus(config).then(
-        ({ settings }) => {
-          defaultPermissions.set(
-            config,
-            claudeCloudPermissionChoice(settings.permissionLevel, settings.fullAccess),
-          );
-          for (const listener of listeners) listener();
-        },
-        () => {
-          // Read again next time Cloud is shown.
-          defaultPermissionReads.delete(config);
-        },
-      ),
-    );
+// Drafts an older Matter kept as Cloud, with the permission level picked for each.
+const STORAGE_KEY = "mattr:composer:cloud-drafts:v1";
+const isRuntimeMode = Schema.is(RuntimeMode);
+
+function carryCloudDraft(draftId: DraftId): void {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    if (typeof stored !== "object" || stored === null || !(draftId in stored)) return;
+    if (!selectMatterCloudWorkspace(draftId)) return;
+    const { [draftId]: entry, ...rest } = stored as Record<string, unknown>;
+    const permission: unknown = Reflect.get(Object(entry), "permission");
+    if (isRuntimeMode(permission)) {
+      useComposerDraftStore.getState().setRuntimeMode(draftId, permission);
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+  } catch {
+    // Storage off or unreadable: the draft keeps the workspace it shows.
   }
 }
 
 export interface MatterCloudWorkspace {
-  /** Cloud is on offer: a new chat in a project, with the Claude Cloud add-on on. */
+  /** Cloud is on offer: a new chat on a computer with a Claude Cloud account. */
   readonly offered: boolean;
   readonly selected: boolean;
   /** Takes a workspace pick. True when it was Cloud and nothing else should handle it. */
@@ -143,61 +116,34 @@ export interface MatterCloudWorkspace {
 }
 
 export function useMatterCloudWorkspace(draftId: DraftId | null | undefined): MatterCloudWorkspace {
-  const enabled = useIsAddonEnabled(CLAUDE_CLOUD_ADDON_ID);
-  const drafts = useSyncExternalStore(subscribe, getCloudDrafts, getCloudDrafts);
-  const offered = enabled && draftId != null;
-  const selected = offered && draftId in drafts;
+  const environmentId = useComposerDraftStore(
+    (store): EnvironmentId | undefined =>
+      (draftId == null ? null : store.getDraftSession(draftId))?.environmentId,
+  );
+  const selected = useComposerDraftStore(
+    (store) => draftId != null && isCloudInstance(store.getComposerDraft(draftId)?.activeProvider),
+  );
+  const providers = useEnvironmentProviders();
+  const available =
+    environmentId !== undefined &&
+    (providers.get(environmentId)?.some((provider) => isCloudProvider(provider)) ?? false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves a draft an older Matter stored as Cloud onto the cloud account once the computer lists it
+  useEffect(() => {
+    if (available && draftId != null) carryCloudDraft(draftId);
+  }, [available, draftId]);
   return {
-    offered,
+    offered: draftId != null && (available || selected),
     selected,
     choose: (value) => {
       if (draftId == null) return false;
-      const cloud = offered && value === MATTER_CLOUD_WORKSPACE_VALUE;
-      setCloudDraft(draftId, cloud);
-      return cloud;
+      if (value === MATTER_CLOUD_WORKSPACE_VALUE) {
+        selectMatterCloudWorkspace(draftId);
+        return true;
+      }
+      leaveMatterCloudWorkspace(draftId);
+      return false;
     },
   };
-}
-
-/**
- * The level a Cloud draft launches with: the one picked in its permissions menu, else the
- * add-on's (Auto, or Full access when Settings says so), else Auto until that has loaded.
- */
-function useCloudDraftPermission(draftId: DraftId | null): RuntimeMode {
-  const config = useMatterApiConfig();
-  const drafts = useSyncExternalStore(subscribe, getCloudDrafts, getCloudDrafts);
-  const picked = draftId === null ? null : (drafts[draftId]?.permission ?? null);
-  if (picked === null && config !== null) readDefaultPermission(config);
-  return (
-    picked ??
-    (config === null ? undefined : defaultPermissions.get(config)) ??
-    CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL
-  );
-}
-
-type PermissionsProps = ComponentProps<typeof ComposerContextPermissions>;
-
-/**
- * The under-tray's permissions control. While the draft is set to Cloud it offers the cloud
- * levels and shows the one the session will launch with, which is what Send passes.
- */
-export function MatterComposerContextPermissions({
-  draftId,
-  ...props
-}: PermissionsProps & { readonly draftId?: DraftId | null }) {
-  const cloud = useMatterCloudWorkspace(draftId);
-  const permission = useCloudDraftPermission(cloud.selected ? (draftId ?? null) : null);
-  if (!cloud.selected || draftId == null) return <ComposerContextPermissions {...props} />;
-  return (
-    <ComposerContextPermissions
-      environmentId={props.environmentId}
-      cwd={props.cwd}
-      runtimeMode={permission}
-      supportedRuntimeModes={undefined}
-      instanceId={undefined}
-      onRuntimeModeChange={(mode) => setCloudDraftPermission(draftId, mode)}
-    />
-  );
 }
 
 export function MatterCloudWorkspaceLabel({
@@ -232,80 +178,4 @@ export function MatterCloudWorkspaceRadioItem({ offered }: { offered: boolean })
       <MatterCloudWorkspaceLabel />
     </MenuRadioItem>
   );
-}
-
-/** What the composer had picked when Send was pressed. */
-export interface MatterCloudSendChoice {
-  readonly driver: ProviderDriverKind | null;
-  readonly modelSelection: ModelSelection | null;
-}
-
-/**
- * The composer's send for a draft set to Cloud: launches the session with the prompt, the
- * cloud permission level the under-tray shows, the composer's Claude account, model and effort,
- * and opens it. Returns false when the draft isn't set to Cloud, so the normal send runs.
- */
-export function useMatterCloudDraftSend(input: {
-  readonly draftId: DraftId | null;
-  readonly composerDraftTarget: ComposerThreadTarget;
-  readonly projectId: ProjectId | null;
-}): (prompt: string, choice: MatterCloudSendChoice) => boolean {
-  const gt = useGT();
-  const config = useMatterApiConfig();
-  const navigate = useNavigate();
-  const workspace = useMatterCloudWorkspace(input.draftId);
-  const permission = useCloudDraftPermission(workspace.selected ? input.draftId : null);
-  const setPrompt = useComposerDraftStore((store) => store.setPrompt);
-  return (prompt, { driver, modelSelection }) => {
-    if (!workspace.selected || input.draftId === null) return false;
-    const text = prompt.trim();
-    if (text === "" || config === null || input.projectId === null) return true;
-    // A cloud session runs Claude only; launching on another model would mislabel the chat.
-    if (driver !== null && driver !== CLAUDE_DRIVER) {
-      toastManager.add({
-        type: "warning",
-        title: gt`Claude Cloud runs Claude models only`,
-        description: gt`Pick a Claude model, or switch the workspace to Local or Worktree.`,
-      });
-      return true;
-    }
-    const { draftId, composerDraftTarget, projectId } = input;
-    setPrompt(composerDraftTarget, "");
-    const toastId = toastManager.add({ type: "loading", title: gt`Starting a cloud session…` });
-    const effort = getModelSelectionStringOptionValue(modelSelection, "effort");
-    void launchClaudeCloudSession(config, {
-      prompt: text,
-      projectId,
-      ...claudeCloudPermissionRequest(permission),
-      ...(driver === CLAUDE_DRIVER && modelSelection !== null
-        ? { instanceId: modelSelection.instanceId, model: modelSelection.model }
-        : {}),
-      ...(effort !== undefined && EFFORTS.has(effort)
-        ? { effort: effort as ClaudeCloudEffort }
-        : {}),
-    }).then(
-      async (result) => {
-        toastManager.close(toastId);
-        for (const warning of result.warnings) toastManager.add({ type: "info", title: warning });
-        setCloudDraft(draftId, false);
-        refreshClaudeCloudSessions();
-        await navigate({
-          to: "/cloud/$sessionId",
-          params: { sessionId: result.session.id },
-          search: { instanceId: result.session.instanceId },
-        });
-      },
-      (cause: unknown) => {
-        toastManager.close(toastId);
-        const current = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
-        if ((current?.prompt ?? "").trim() === "") setPrompt(composerDraftTarget, prompt);
-        toastManager.add({
-          type: "error",
-          title: gt`Couldn't start the cloud session`,
-          description: cloudErrorText(cause),
-        });
-      },
-    );
-    return true;
-  };
 }

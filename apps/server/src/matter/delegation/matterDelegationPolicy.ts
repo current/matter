@@ -1,4 +1,6 @@
 import {
+  CLAUDE_CLOUD_DRIVER_KIND,
+  claudeCloudAccountInstanceId,
   isProviderAvailable,
   type OrchestratorMcpProviderCapability,
   type ProviderInstanceId,
@@ -38,7 +40,9 @@ export const matterDelegationExcludes = (
   instanceId: ProviderInstanceId,
 ): boolean =>
   settings.mattrMultiProviderDelegation &&
-  settings.mattrDelegationExcludedInstanceIds.includes(instanceId);
+  settings.mattrDelegationExcludedInstanceIds.includes(
+    claudeCloudAccountInstanceId(instanceId) ?? instanceId,
+  );
 
 /** An account billed per use needs a tick in the pool, except as the account the caller runs on. */
 export const matterDelegationNeedsOptIn = (
@@ -80,7 +84,8 @@ export function withMatterDelegationRanks<
   if (!matterDelegationRanksByPace(settings)) return result;
   const eligible = new Set(
     result.providers
-      .filter((entry) => entry.canRunChildTask)
+      // A cloud instance spends its account's limits and has its own offload advice.
+      .filter((entry) => entry.canRunChildTask && entry.driverKind !== CLAUDE_CLOUD_DRIVER_KIND)
       .map((entry) => entry.providerInstanceId),
   );
   const byPace = rankByUsagePace(
@@ -153,7 +158,12 @@ export function matterDelegationPool(
   );
   return {
     pool: providers
-      .filter((provider) => isDelegationReady(provider) && !excluded.includes(provider))
+      .filter(
+        (provider) =>
+          isDelegationReady(provider) &&
+          provider.driver !== CLAUDE_CLOUD_DRIVER_KIND &&
+          !excluded.includes(provider),
+      )
       .map((provider) => provider.instanceId),
     excluded: excluded.map((provider) => provider.instanceId),
   };

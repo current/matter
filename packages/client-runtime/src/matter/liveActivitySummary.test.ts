@@ -396,6 +396,7 @@ describe("live activity phrases", () => {
     expect(phrase([plan("Testing on mobile"), read, gap])).toBe("Testing on mobile");
     expect(phrase([read, gap, gap, gap])).toBeNull();
     expect(phrase([{ ...read, runId: RunId.make("old") }, gap])).toBeNull();
+    expect(phrase([{ ...command("Preparing workspace"), status: "completed" }, gap])).toBeNull();
     expect(
       phrase([
         read,
