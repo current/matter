@@ -122,6 +122,7 @@ import {
   RightPanelTabBar,
   type PreviewPanelMode,
 } from "./preview/PreviewPanelShell";
+import { MatterWorkspaceControlsRoom } from "./chat/MatterWorkspaceControlsRoom.matter";
 import { FaviconImage } from "./preview/PreviewFaviconIcon";
 import { previewBridge } from "./preview/previewBridge";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -1759,7 +1760,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     >
       <RightPanelTabBar
         ownsDesktopTitleBar={ownsDesktopTitleBar}
-        reserveControls={props.mode === "inline" && !props.layoutControls}
         maximized={props.mode === "inline" && props.maximized}
       >
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
@@ -1981,14 +1981,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           ) : null}
         </div>
         {props.layoutControls}
-        {ownsDesktopTitleBar && !props.layoutControls ? (
-          <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
-        ) : null}
-        {ownsDesktopTitleBar ? (
-          <span
-            aria-hidden
-            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
-          />
+        {props.mode === "inline" && !props.layoutControls ? (
+          <MatterWorkspaceControlsRoom closing={props.open === false} />
         ) : null}
       </RightPanelTabBar>
       {/* Positioned for the document panels kept behind the selected tab. */}
