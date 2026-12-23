@@ -70,3 +70,22 @@ it("charges escaped search fields to the same expansion budget as displayed text
   expect(list("item => item.name.includes(stage)", data)).not.toBeNull();
   expect(list("item => item.stage.includes(stage)", data)).toBeNull();
 });
+
+const dot = "data:image/webp;base64,UklGRhoAAABXRUJQ";
+
+it("shows only pictures inside the page, in the app and on a shared link", () => {
+  const page = `<main><h1>Trip</h1><img src="${dot}" alt="Map"><img src="${dot}">
+    <img alt="Remote" src="https://example.invalid/x.png" srcset="https://example.invalid 2x">
+    <img alt="Script" src="javascript:run()">
+    <img alt="Vector" src="data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9InJ1bigpIi8+">
+    <img alt="Page" src="data:text/html;base64,PHA+"></main>`;
+  for (const build of [buildArtifactDocument, buildReaderArtifactDocument]) {
+    for (const kind of ["html", "react"] as const) {
+      const { srcDoc } = build(kind, kind === "html" ? page : page.replaceAll('">', '" />'))!;
+      expect(srcDoc.split(`src="${dot}"`)).toHaveLength(3);
+      expect(srcDoc.match(/\ssrc="/g)).toHaveLength(2);
+      expect(srcDoc).not.toMatch(/srcset|example\.invalid|javascript:|svg\+xml|text\/html/);
+      expect(srcDoc).toContain("; img-src data:; script-src");
+    }
+  }
+});

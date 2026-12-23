@@ -1,4 +1,7 @@
-import { buildReaderArtifactDocument } from "@t3tools/shared/matterArtifactDocument";
+import {
+  ARTIFACT_MEDIA_POLICY,
+  buildReaderArtifactDocument,
+} from "@t3tools/shared/matterArtifactDocument";
 import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 
 const escapeAttribute = (value: string) =>
@@ -15,7 +18,7 @@ export function prepareArtifactPreview(kind: "html" | "react", content: string) 
 
     // srcdoc inherits this policy too. Only the shared reader's fixed controls can run,
     // inside an opaque frame with no forms, popups, downloads or parent navigation.
-    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src ${frame.scriptHash ?? "'none'"}`;
+    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'unsafe-inline'; ${ARTIFACT_MEDIA_POLICY}; script-src ${frame.scriptHash ?? "'none'"}`;
     const html = `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width,initial-scale=1">

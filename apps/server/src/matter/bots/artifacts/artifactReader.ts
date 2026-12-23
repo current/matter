@@ -1,6 +1,9 @@
 import type { MatterBotArtifactDetail } from "@t3tools/contracts";
 import { parseMarkdownWithMath } from "@t3tools/shared/markdownMath";
-import { buildReaderArtifactDocument } from "@t3tools/shared/matterArtifactDocument";
+import {
+  ARTIFACT_MEDIA_POLICY,
+  buildReaderArtifactDocument,
+} from "@t3tools/shared/matterArtifactDocument";
 import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMark";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -262,7 +265,9 @@ export const renderReaderPage = Effect.gen(function* () {
     const sandbox = uiSpec
       ? "allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
       : "allow-scripts allow-downloads";
-    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox ${sandbox}; style-src ${sheets.join(" ")}; script-src ${scripts.join(" ")}`;
+    // The framed page inherits this policy, so its pictures need the same permission here.
+    const media = preview ? ` ${ARTIFACT_MEDIA_POLICY};` : "";
+    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox ${sandbox}; style-src ${sheets.join(" ")};${media} script-src ${scripts.join(" ")}`;
     const title = escape(revision.title);
     const meta = `${title} · v${version} · ${revision.followLatest ? "Follows latest" : "Fixed snapshot"}`;
     const stem = revision.title.replace(/[^\p{L}\p{M}\p{N}_ ()-]+/gu, " ").trim();

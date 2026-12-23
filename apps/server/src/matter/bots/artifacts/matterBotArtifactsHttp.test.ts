@@ -782,7 +782,10 @@ it.effect(
       const policy = page.headers.get("content-security-policy")!;
       expect(policy).toContain("default-src 'none'");
       expect(policy).toContain("sandbox allow-scripts allow-downloads;");
-      expect(policy).not.toMatch(/allow-same-origin|unsafe-|data:|blob:|https?:/);
+      expect(policy).toContain("; img-src data:;");
+      expect(policy.replace("img-src data:", "")).not.toMatch(
+        /allow-same-origin|unsafe-|data:|blob:|https?:/,
+      );
       const outer = elements(parse(html));
       const iframe = outer.find((node) => node.tagName === "iframe")!;
       expect(iframe.attrs).toContainEqual({ name: "sandbox", value: "allow-scripts" });
@@ -887,7 +890,7 @@ it.effect("renders only inert Markdown formatting and preserves the exact downlo
     const policy = page.headers.get("content-security-policy");
     expect(policy).toContain("default-src 'none'");
     expect(policy).toContain("script-src 'sha256-");
-    expect(policy).not.toMatch(/allow-same-origin|unsafe-inline/);
+    expect(policy).not.toMatch(/allow-same-origin|unsafe-inline|img-src/);
     const html = yield* Effect.promise(() => page.text());
     expect(html).toContain("<h3>Notes</h3>");
     expect(html).toContain("<strong>Ready</strong>");

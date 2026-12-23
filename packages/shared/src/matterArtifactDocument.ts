@@ -81,7 +81,9 @@ function prepareArtifact(kind: "html" | "react", content: string, mode: "editor"
     if (
       mode === "reader" &&
       tag === "img" &&
-      !node.attrs.some(({ name, value }) => name === "alt" && value.trim())
+      !node.attrs.some(({ name, value }) =>
+        name === "src" ? allowedAttribute(tag, name, value) : name === "alt" && value.trim(),
+      )
     )
       return false;
     if (
@@ -110,7 +112,7 @@ function prepareArtifact(kind: "html" | "react", content: string, mode: "editor"
       const { name, value, namespace } = attr;
       if (namespace || !allowedAttribute(tag, name, value)) return false;
       if (mode === "reader") {
-        if (name === "src" || name === "data-matter-style") return false;
+        if (name === "data-matter-style") return false;
         if (name === "style") {
           attr.name = "data-matter-style";
           attr.value = String(count);
@@ -158,15 +160,18 @@ export function buildArtifactDocument(
   const script = nonce ? `'nonce-${nonce}'` : "'none'";
   return frameDocument(
     source,
-    `style-src 'unsafe-inline'; img-src data:; script-src ${script}`,
+    `style-src 'unsafe-inline'; ${ARTIFACT_MEDIA_POLICY}; script-src ${script}`,
     nonce,
   );
 }
 
+/** Pictures a page may show: inline ones only. The page around a shared frame needs it too. */
+export const ARTIFACT_MEDIA_POLICY = "img-src data:";
+
 const cspHash = (value: string) => `'sha256-${btoa(String.fromCharCode(...sha256(value)))}'`;
 
 // srcdoc inherits the reader's hash-only CSP. Fold style attributes and blocks into one
-// stylesheet so the header stays bounded without allowing arbitrary inline styles or images.
+// stylesheet so the header stays bounded without allowing arbitrary inline styles.
 export function buildReaderArtifactDocument(
   kind: "html" | "react",
   content: string,
@@ -181,6 +186,6 @@ export function buildReaderArtifactDocument(
     ...(bridge ? [cspHash(bridge)] : []),
   ];
   const scriptHash = scriptHashes.length ? scriptHashes.join(" ") : null;
-  const policy = `style-src ${styleHash ?? "'none'"}; script-src ${scriptHash ?? "'none'"}`;
+  const policy = `style-src ${styleHash ?? "'none'"}; ${ARTIFACT_MEDIA_POLICY}; script-src ${scriptHash ?? "'none'"}`;
   return { ...frameDocument(source, policy, undefined, bridge), styleHash, scriptHash };
 }
