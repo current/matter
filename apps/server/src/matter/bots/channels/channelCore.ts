@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date-in-effect, effecttsgo/try-catch-in-effect-gen, effecttsgo/global-json-in-effect, effecttsgo/effect-fn-opportunity -- A parameterized factory keeps its dependencies explicit rather than becoming a zero-argument service constructor; token files are JSON written owner-only and atomically.
 import * as NodeCrypto from "node:crypto";
-import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import type { MatterBotChannelStatus, OrchestrationV2Run, RunId } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -19,6 +18,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import { autoReplyRuleFor, createRuleTables } from "../cards/cardRules.ts";
+import * as StateFile from "../../stateFile.ts";
 import * as Service from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
 
@@ -273,58 +273,44 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
       ),
     );
 
-    const readSecrets = Effect.tryPromise({
-      try: async (): Promise<Record<string, SecretEntry>> => {
-        try {
-          const raw = JSON.parse(await NodeFSP.readFile(tokenFile, "utf8")) as Record<
-            string,
-            Partial<SecretEntry>
-          >;
-          return Object.fromEntries(
-            Object.entries(raw).flatMap(([botId, entry]) =>
-              typeof entry.token === "string" && entry.token
-                ? [
-                    [
-                      botId,
-                      {
-                        token: entry.token,
-                        hookSecret:
-                          typeof entry.hookSecret === "string" && entry.hookSecret
-                            ? entry.hookSecret
-                            : NodeCrypto.randomBytes(24).toString("hex"),
-                        ...(typeof entry.accountId === "string" && entry.accountId
-                          ? { accountId: entry.accountId }
-                          : {}),
-                      },
-                    ],
-                  ]
-                : [],
-            ),
-          );
-        } catch {
-          return {};
-        }
-      },
-      catch: storage,
+    const secretsFile = yield* StateFile.makeNode<Record<string, SecretEntry>>({
+      filePath: tokenFile,
+      empty: {},
+      decode: (json) =>
+        Object.fromEntries(
+          Object.entries(json as Record<string, Partial<SecretEntry>>).flatMap(([botId, entry]) =>
+            typeof entry.token === "string" && entry.token
+              ? [
+                  [
+                    botId,
+                    {
+                      token: entry.token,
+                      hookSecret:
+                        typeof entry.hookSecret === "string" && entry.hookSecret
+                          ? entry.hookSecret
+                          : NodeCrypto.randomBytes(24).toString("hex"),
+                      ...(typeof entry.accountId === "string" && entry.accountId
+                        ? { accountId: entry.accountId }
+                        : {}),
+                    },
+                  ],
+                ]
+              : [],
+          ),
+        ),
     });
+    const secretsError = (error: StateFile.StateFileError) =>
+      new MatterBotChannelError({ reason: "storage", detail: error.message });
+    // A copy: callers edit it, and `empty` is shared.
+    const readSecrets = secretsFile.read.pipe(
+      Effect.map((secrets) => ({ ...secrets })),
+      Effect.mapError(secretsError),
+    );
     const writeSecrets = (secrets: Record<string, SecretEntry>) =>
-      Effect.tryPromise({
-        try: async () => {
-          if (Object.keys(secrets).length === 0)
-            return void (await NodeFSP.rm(tokenFile, { force: true }));
-          const temp = `${tokenFile}.${NodeCrypto.randomUUID()}`;
-          try {
-            await NodeFSP.writeFile(temp, JSON.stringify(secrets) + "\n", {
-              flag: "wx",
-              mode: 0o600,
-            });
-            await NodeFSP.rename(temp, tokenFile);
-          } finally {
-            await NodeFSP.rm(temp, { force: true });
-          }
-        },
-        catch: storage,
-      });
+      (Object.keys(secrets).length === 0
+        ? secretsFile.remove
+        : secretsFile.write(JSON.stringify(secrets) + "\n")
+      ).pipe(Effect.mapError(secretsError));
 
     const settingsRow = Effect.fn("MatterBotChannel.settingsRow")(function* (botId: string) {
       const [row] =
