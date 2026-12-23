@@ -26,7 +26,7 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 ## Motion
 
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
+The sidebar, the right panel, and the terminal drawer slide open and closed. Turn off **Settings → Appearance → Animate panels** to make them switch instantly. They also switch instantly while your system asks for reduced motion.
 
 ## Custom themes
 
