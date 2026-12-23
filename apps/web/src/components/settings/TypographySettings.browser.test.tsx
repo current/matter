@@ -7,6 +7,7 @@ import "~/index.css";
 import { act, fakeTimers, render } from "../../../test/render";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { removeLocalStorageItem } from "../../hooks/useLocalStorage";
+import { isMacPlatform } from "../../lib/utils";
 import {
   applyMatterUiFont,
   DEFAULT_MATTER_UI_FONT,
@@ -106,8 +107,9 @@ describe("TypographySection", () => {
     // Only one curated UI font radiogroup exists, and it lives inside Typography.
     const fontGroups = screen.getByRole("radiogroup", { name: "Interface font" }).elements();
     expect(fontGroups).toHaveLength(1);
+    // SF Pro comes with macOS only, so other systems don't list it.
     expect(document.querySelectorAll("[data-matter-ui-font-option]")).toHaveLength(
-      MATTER_UI_FONTS.length,
+      isMacPlatform(navigator.platform) ? MATTER_UI_FONTS.length : MATTER_UI_FONTS.length - 1,
     );
     expect(document.querySelector("#matter-ui-font")).toBeNull();
     expect(document.querySelector("#typography #interface-font")).not.toBeNull();

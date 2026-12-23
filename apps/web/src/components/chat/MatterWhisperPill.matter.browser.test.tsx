@@ -703,15 +703,17 @@ describe("MatterWhisperPill", () => {
     expectRectMatch(pill.getBoundingClientRect(), row2.getBoundingClientRect());
     expect(readRadii(pill)).toEqual({ tl: "8px", tr: "8px", bl: "8px", br: "8px" });
 
-    // Moving the pointer out of the tray fades the pill out cleanly without scheduling extra frames.
-    rafSpy.mockClear();
+    // Moving the pointer out of the tray fades the pill out cleanly without another glide. Base UI
+    // schedules frames of its own for a row's tooltip, so watch the pill rather than every frame.
+    const glides = new MutationObserver(() => undefined);
+    glides.observe(pill, { attributeFilter: ["data-gliding"] });
     await page
       .elementLocator(screen.container.querySelector("[data-slot='composer-host']")!)
       .hover();
     expect(pill.dataset.visible).toBeUndefined();
     expect(whisperRow.dataset.hoverGlide).toBeUndefined();
     await expect.poll(() => Number(getComputedStyle(pill).opacity)).toBe(0);
-    expect(rafSpy).not.toHaveBeenCalled();
+    expect(glides.takeRecords()).toEqual([]);
 
     // Pill shape concentric top corners (17px) are mirrored 1:1 on re-entry.
     document.documentElement.dataset.matterComposerShape = "pill";

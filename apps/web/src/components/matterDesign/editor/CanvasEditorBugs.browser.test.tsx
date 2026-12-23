@@ -247,7 +247,11 @@ describe("canvas editor bugs", () => {
     try {
       select([{ kind: "layer", frameId: "f1", layerId: "a" }]);
       await nextFrame();
-      const row = document.querySelector('[data-layer-row="layer:f1:b"]')!;
+      const row = await vi.waitFor(() => {
+        const found = document.querySelector('[data-layer-row="layer:f1:b"]');
+        expect(found).not.toBeNull();
+        return found!;
+      });
       row.dispatchEvent(
         new MouseEvent("contextmenu", {
           bubbles: true,

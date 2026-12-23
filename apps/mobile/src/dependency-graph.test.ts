@@ -2,7 +2,10 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-/** Dynamic imports cannot create Metro initialization cycles: they resolve after both modules initialize. */
+/**
+ * Dynamic imports cannot create Metro initialization cycles: they resolve after both modules initialize.
+ * Neither can type-only imports, which Babel removes.
+ */
 
 const SOURCE_ROOT = __dirname;
 
@@ -74,9 +77,11 @@ interface ParsedImport {
 function parseImports(source: string): ParsedImport[] {
   const parsed: ParsedImport[] = [];
   const staticRe = /(?:^|\n)\s*(?:import|export)[\s\S]*?from\s+["']([^"']+)["']/g;
+  const typeOnlyRe = /^\s*(?:import|export)\s+type\s+[\w*{][^=;"']*from/;
   const bareRe = /(?:^|\n)\s*import\s+["']([^"']+)["']/g;
   const dynamicRe = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
   for (const match of source.matchAll(staticRe)) {
+    if (typeOnlyRe.test(match[0])) continue;
     parsed.push({ specifier: match[1]!, isDynamic: false });
   }
   for (const match of source.matchAll(bareRe)) {
