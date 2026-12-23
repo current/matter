@@ -340,7 +340,6 @@
   "02a653303ed085cc": "prestes a acordar",
   "02a71092f364ea98": "Assistente de planejamento",
   "02a9a9ff42e37247": "um ambiente vinculado",
-  "02b46c0369b573ca": "Entrar com uma chave de acesso",
   "02b82ec3605c17f1": "Asteria (brilhante)",
   "02c2801b9dccd002": "quaisquer arquivos locais alterações sem commit arquivos rastreados editados ignorados env saída de build limpeza",
   "02c340f8d0bb7649": "Atual",
@@ -1334,7 +1333,6 @@
   "0be86227fb4a7c00": [["model"], " (indisponível)"],
   "0beaafddbbdc15ea": "O provedor falhou nas verificações de inicialização.",
   "0bed21a7a207eca1": "Alinhamento",
-  "0bf62ec4a057e34d": "Não foi possível entrar",
   "0bf893cf81f4d690": "Iniciar uma thread do T3",
   "0bfd940ca0057c26": "rolar",
   "0bfeccb3889fefd7": "Comentar",
@@ -5632,7 +5630,6 @@
   "324e032b346e5dd0": "A URL DPoP é inválida.",
   "3251afd79525a3fd": "Exigir assinatura",
   "32579446d2d58b56": "Mostrar no mapa",
-  "32597d36fc24d5f2": "Tente novamente ou pule por enquanto.",
   "325de97987514769": "Rolar abas para a direita",
   "3260726e13a6882b": "Instale o T3 Code no seu celular e entre no T3 Connect para receber notificações push e Live Activities.",
   "32608a6fee155058": "Ocioso",
@@ -20541,7 +20538,6 @@
     " para usar o ditado do OpenRouter."
   ],
   "ac1779e153e2402e": "Sem uso",
-  "ac1c9d60f51adb0b": "Entrar com e-mail",
   "ac242b57dbfa5259": "Gerenciar tarefas agendadas",
   "ac28bbb4be426483": [["item"], " voltou ao seu lugar."],
   "ac298836b1483a1a": [
@@ -28517,7 +28513,6 @@
   "ede61c8c0ccd2063": "Pensando",
   "edeee12c4f26b552": ["Modo de página (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Excluir a instância ", ["instanceId"]],
-  "edf393ff951b533a": "Boas-vindas ao T3 Code",
   "edf6969e56e3b571": "Falha ao desconectar.",
   "edfb4e1dda239c75": [
     "Esta sessão pode ver os provedores de ",
@@ -29961,7 +29956,6 @@
   "f923541a08f4c838": "queda",
   "f923e3ed6cf7fd31": "Adiar thread",
   "f92d9132f7b85d1a": "Carregando etapas…",
-  "f932a5c20cca3fa7": "Entre abaixo para ter a melhor experiência",
   "f9365a94ba556723": [
     [
       "count",

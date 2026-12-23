@@ -352,7 +352,6 @@
   "02a653303ed085cc": "zaraz się obudzi",
   "02a71092f364ea98": "Asystent planowania",
   "02a9a9ff42e37247": "powiązane środowisko",
-  "02b46c0369b573ca": "Zaloguj się kluczem dostępu",
   "02b82ec3605c17f1": "Asteria (jasna)",
   "02c2801b9dccd002": "każde lokalne pliki niezacommitowane zmiany edytowane pliki śledzone pliki ignorowane środowisko wyniki kompilacji czyszczenie",
   "02c340f8d0bb7649": "Bieżący",
@@ -1401,7 +1400,6 @@
   "0be86227fb4a7c00": [["model"], " (niedostępny)"],
   "0beaafddbbdc15ea": "Dostawca nie przeszedł sprawdzeń startowych.",
   "0bed21a7a207eca1": "Dostosowanie",
-  "0bf62ec4a057e34d": "Nie udało się zalogować",
   "0bf893cf81f4d690": "Uruchom wątek T3",
   "0bfd940ca0057c26": "przewiń",
   "0bfeccb3889fefd7": "Skomentuj",
@@ -5891,7 +5889,6 @@
   "324e032b346e5dd0": "Adres URL DPoP jest nieprawidłowy.",
   "3251afd79525a3fd": "Wymagaj podpisu",
   "32579446d2d58b56": "Pokaż na mapie",
-  "32597d36fc24d5f2": "Spróbuj ponownie lub pomiń na razie.",
   "325de97987514769": "Przewiń karty w prawo",
   "3260726e13a6882b": "Zainstaluj T3 Code na telefonie i zaloguj się do T3 Connect, aby otrzymywać powiadomienia push i Live Activities.",
   "32608a6fee155058": "Bezczynne",
@@ -21631,7 +21628,6 @@
     " aby korzystać z dyktowania OpenRouter."
   ],
   "ac1779e153e2402e": "Nieużywane",
-  "ac1c9d60f51adb0b": "Zaloguj się przez e-mail",
   "ac242b57dbfa5259": "Zarządzaj zaplanowanymi zadaniami",
   "ac28bbb4be426483": [["item"], " wrócił na swoje miejsce."],
   "ac298836b1483a1a": [
@@ -30144,7 +30140,6 @@
   "ede61c8c0ccd2063": "Myślenie",
   "edeee12c4f26b552": ["Tryb strony (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Usuń instancję ", ["instanceId"]],
-  "edf393ff951b533a": "Witamy w T3 Code",
   "edf6969e56e3b571": "Nie udało się rozłączyć.",
   "edfb4e1dda239c75": [
     "Ta sesja może wyświetlać dostawców ",
@@ -31647,7 +31642,6 @@
   "f923541a08f4c838": "spadek",
   "f923e3ed6cf7fd31": "Uśpij wątek",
   "f92d9132f7b85d1a": "Wczytywanie kroków…",
-  "f932a5c20cca3fa7": "Zaloguj się poniżej, aby w pełni korzystać z aplikacji",
   "f9365a94ba556723": [
     [
       "count",

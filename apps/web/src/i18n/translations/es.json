@@ -338,7 +338,6 @@
   "02a653303ed085cc": "a punto de despertar",
   "02a71092f364ea98": "Asistente de planificación",
   "02a9a9ff42e37247": "un entorno vinculado",
-  "02b46c0369b573ca": "Iniciar sesión con una llave de acceso",
   "02b82ec3605c17f1": "Asteria (luminosa)",
   "02c2801b9dccd002": "cualquier archivos locales cambios sin commit archivos con seguimiento editados ignorados env salida de compilación limpieza",
   "02c340f8d0bb7649": "Actual",
@@ -1334,7 +1333,6 @@
   "0be86227fb4a7c00": [["model"], " (no disponible)"],
   "0beaafddbbdc15ea": "El proveedor no superó sus comprobaciones de inicio.",
   "0bed21a7a207eca1": "Alineación",
-  "0bf62ec4a057e34d": "No se pudo iniciar sesión",
   "0bf893cf81f4d690": "Iniciar un hilo de T3",
   "0bfd940ca0057c26": "desplazar",
   "0bfeccb3889fefd7": "Comentar",
@@ -5645,7 +5643,6 @@
   "324e032b346e5dd0": "La URL de DPoP no es válida.",
   "3251afd79525a3fd": "Exigir firma",
   "32579446d2d58b56": "Mostrar en el mapa",
-  "32597d36fc24d5f2": "Inténtalo de nuevo u omítelo por ahora.",
   "325de97987514769": "Desplazar pestañas a la derecha",
   "3260726e13a6882b": "Instala T3 Code en tu teléfono e inicia sesión en T3 Connect para recibir notificaciones push y Actividades en directo.",
   "32608a6fee155058": "Inactivo",
@@ -20567,7 +20564,6 @@
     " para usar el dictado con OpenRouter."
   ],
   "ac1779e153e2402e": "Sin usar",
-  "ac1c9d60f51adb0b": "Iniciar sesión con correo electrónico",
   "ac242b57dbfa5259": "Gestionar tareas programadas",
   "ac28bbb4be426483": [["item"], " vuelve a su lugar."],
   "ac298836b1483a1a": [
@@ -28549,7 +28545,6 @@
   "ede61c8c0ccd2063": "Pensando",
   "edeee12c4f26b552": ["Modo de página (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Eliminar la instancia ", ["instanceId"]],
-  "edf393ff951b533a": "Te damos la bienvenida a T3 Code",
   "edf6969e56e3b571": "No se pudo desconectar.",
   "edfb4e1dda239c75": [
     "Esta sesión puede ver los proveedores de ",
@@ -29989,7 +29984,6 @@
   "f923541a08f4c838": "baja",
   "f923e3ed6cf7fd31": "Posponer hilo",
   "f92d9132f7b85d1a": "Cargando pasos…",
-  "f932a5c20cca3fa7": "Inicia sesión abajo para disfrutar de la mejor experiencia",
   "f9365a94ba556723": [
     [
       "count",

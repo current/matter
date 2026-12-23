@@ -335,7 +335,6 @@
   "02a653303ed085cc": "about to wake",
   "02a71092f364ea98": "Planner",
   "02a9a9ff42e37247": "a linked environment",
-  "02b46c0369b573ca": "Sign in with a passkey",
   "02b82ec3605c17f1": "Asteria (bright)",
   "02c2801b9dccd002": "any local files uncommitted changes edited tracked files ignored env build output cleanup",
   "02c340f8d0bb7649": "Current",
@@ -1336,7 +1335,6 @@
   "0be86227fb4a7c00": [["model"], " (Unavailable)"],
   "0beaafddbbdc15ea": "The provider failed its startup checks.",
   "0bed21a7a207eca1": "Alignment",
-  "0bf62ec4a057e34d": "Could not sign in",
   "0bf893cf81f4d690": "Start a T3 thread",
   "0bfd940ca0057c26": "scroll",
   "0bfeccb3889fefd7": "Comment",
@@ -5578,7 +5576,6 @@
   "324e032b346e5dd0": "DPoP URL is invalid.",
   "3251afd79525a3fd": "Require signature",
   "32579446d2d58b56": "Show on map",
-  "32597d36fc24d5f2": "Try again, or skip for now.",
   "325de97987514769": "Scroll tabs right",
   "3260726e13a6882b": "Install T3 Code on your phone and sign in to T3 Connect to get push notifications and Live Activities.",
   "32608a6fee155058": "Idle",
@@ -20243,7 +20240,6 @@
     " to use OpenRouter dictation."
   ],
   "ac1779e153e2402e": "Not in use",
-  "ac1c9d60f51adb0b": "Sign in with email",
   "ac242b57dbfa5259": "Manage scheduled tasks",
   "ac28bbb4be426483": [["item"], " is back in its place."],
   "ac298836b1483a1a": [
@@ -28116,7 +28112,6 @@
   "ede61c8c0ccd2063": "Thinking",
   "edeee12c4f26b552": ["Page mode (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Delete instance ", ["instanceId"]],
-  "edf393ff951b533a": "Welcome to T3 Code",
   "edf6969e56e3b571": "Failed to disconnect.",
   "edfb4e1dda239c75": [
     "This session can view ",
@@ -29514,7 +29509,6 @@
   "f923541a08f4c838": "down",
   "f923e3ed6cf7fd31": "Snooze thread",
   "f92d9132f7b85d1a": "Loading steps…",
-  "f932a5c20cca3fa7": "Sign in below for the best experience",
   "f9365a94ba556723": [
     [
       "count",

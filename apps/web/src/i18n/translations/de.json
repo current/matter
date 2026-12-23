@@ -339,7 +339,6 @@
   "02a653303ed085cc": "wacht gleich auf",
   "02a71092f364ea98": "Planer",
   "02a9a9ff42e37247": "einer verknüpften Umgebung",
-  "02b46c0369b573ca": "Mit einem Passkey anmelden",
   "02b82ec3605c17f1": "Asteria (hell)",
   "02c2801b9dccd002": "alle lokalen dateien nicht committete änderungen bearbeitet verfolgt ignoriert env build-ausgabe bereinigung aufräumen",
   "02c340f8d0bb7649": "Aktuell",
@@ -1342,7 +1341,6 @@
   "0be86227fb4a7c00": [["model"], " (nicht verfügbar)"],
   "0beaafddbbdc15ea": "Der Anbieter hat seine Startprüfungen nicht bestanden.",
   "0bed21a7a207eca1": "Ausrichtung",
-  "0bf62ec4a057e34d": "Anmeldung fehlgeschlagen",
   "0bf893cf81f4d690": "T3-Thread starten",
   "0bfd940ca0057c26": "scrollen",
   "0bfeccb3889fefd7": "Kommentieren",
@@ -5630,7 +5628,6 @@
   "324e032b346e5dd0": "Die DPoP-URL ist ungültig.",
   "3251afd79525a3fd": "Signatur verlangen",
   "32579446d2d58b56": "Auf der Karte zeigen",
-  "32597d36fc24d5f2": "Versuche es erneut oder überspringe es vorerst.",
   "325de97987514769": "Tabs nach rechts scrollen",
   "3260726e13a6882b": "Installiere T3 Code auf deinem Smartphone und melde dich bei T3 Connect an, um Push-Benachrichtigungen und Live-Aktivitäten zu erhalten.",
   "32608a6fee155058": "Inaktiv",
@@ -20549,7 +20546,6 @@
     ", um OpenRouter-Diktat zu nutzen."
   ],
   "ac1779e153e2402e": "Nicht in Verwendung",
-  "ac1c9d60f51adb0b": "Mit E-Mail anmelden",
   "ac242b57dbfa5259": "Geplante Aufgaben verwalten",
   "ac28bbb4be426483": [["item"], " ist wieder an seinem Platz."],
   "ac298836b1483a1a": [
@@ -28600,7 +28596,6 @@
   "ede61c8c0ccd2063": "Denkt nach",
   "edeee12c4f26b552": ["Seitenmodus (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Instanz ", ["instanceId"], " löschen"],
-  "edf393ff951b533a": "Willkommen bei T3 Code",
   "edf6969e56e3b571": "Trennen fehlgeschlagen.",
   "edfb4e1dda239c75": [
     "Diese Sitzung kann die Anbieter von ",
@@ -30040,7 +30035,6 @@
   "f923541a08f4c838": "gesunken",
   "f923e3ed6cf7fd31": "Thread zurückstellen",
   "f92d9132f7b85d1a": "Schritte werden geladen…",
-  "f932a5c20cca3fa7": "Melde dich unten an, um T3 Code optimal zu nutzen",
   "f9365a94ba556723": [
     [
       "count",

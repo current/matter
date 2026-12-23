@@ -338,7 +338,6 @@
   "02a653303ed085cc": "vaknar strax",
   "02a71092f364ea98": "Planerare",
   "02a9a9ff42e37247": "en länkad miljö",
-  "02b46c0369b573ca": "Logga in med en nyckel",
   "02b82ec3605c17f1": "Asteria (ljus)",
   "02c2801b9dccd002": "alla lokala filer ocommittade ändringar redigerade spårade filer ignorerade env byggutdata rensning uncommitted cleanup",
   "02c340f8d0bb7649": "Aktuellt",
@@ -1325,7 +1324,6 @@
   "0be86227fb4a7c00": [["model"], " (inte tillgänglig)"],
   "0beaafddbbdc15ea": "Leverantören klarade inte sina startkontroller.",
   "0bed21a7a207eca1": "Justering",
-  "0bf62ec4a057e34d": "Det gick inte att logga in",
   "0bf893cf81f4d690": "Starta en T3-tråd",
   "0bfd940ca0057c26": "scrolla",
   "0bfeccb3889fefd7": "Kommentar",
@@ -5613,7 +5611,6 @@
   "324e032b346e5dd0": "DPoP-URL:en är ogiltig.",
   "3251afd79525a3fd": "Kräv signatur",
   "32579446d2d58b56": "Visa på kartan",
-  "32597d36fc24d5f2": "Försök igen eller hoppa över nu.",
   "325de97987514769": "Rulla flikar åt höger",
   "3260726e13a6882b": "Installera T3 Code på telefonen och logga in på T3 Connect för att få push-aviseringar och liveaktiviteter.",
   "32608a6fee155058": "Inaktiv",
@@ -20379,7 +20376,6 @@
     " för att använda diktering med OpenRouter."
   ],
   "ac1779e153e2402e": "Används inte",
-  "ac1c9d60f51adb0b": "Logga in med e-post",
   "ac242b57dbfa5259": "Hantera schemalagda uppgifter",
   "ac28bbb4be426483": [["item"], " är tillbaka på sin plats."],
   "ac298836b1483a1a": [
@@ -28323,7 +28319,6 @@
   "ede61c8c0ccd2063": "Tänker",
   "edeee12c4f26b552": ["Sidläge (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Ta bort instansen ", ["instanceId"]],
-  "edf393ff951b533a": "Välkommen till T3 Code",
   "edf6969e56e3b571": "Det gick inte att koppla från.",
   "edfb4e1dda239c75": [
     "Den här sessionen kan visa leverantörerna för ",
@@ -29739,7 +29734,6 @@
   "f923541a08f4c838": "ner",
   "f923e3ed6cf7fd31": "Snooza tråd",
   "f92d9132f7b85d1a": "Läser in steg…",
-  "f932a5c20cca3fa7": "Logga in nedan för bästa upplevelse",
   "f9365a94ba556723": [
     [
       "count",

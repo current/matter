@@ -346,7 +346,6 @@
   "02a653303ed085cc": "réveil imminent",
   "02a71092f364ea98": "Assistant d’organisation",
   "02a9a9ff42e37247": "un environnement associé",
-  "02b46c0369b573ca": "Se connecter avec une clé d’accès",
   "02b82ec3605c17f1": "Asteria (voix claire)",
   "02c2801b9dccd002": "tous fichiers locaux modifications non commitées fichiers suivis modifiés ignorés env sortie de build nettoyage",
   "02c340f8d0bb7649": "Actuel",
@@ -1358,7 +1357,6 @@
   "0be86227fb4a7c00": [["model"], " (indisponible)"],
   "0beaafddbbdc15ea": "Le fournisseur a échoué à ses vérifications de démarrage.",
   "0bed21a7a207eca1": "Alignement",
-  "0bf62ec4a057e34d": "Connexion impossible",
   "0bf893cf81f4d690": "Démarrer un fil T3",
   "0bfd940ca0057c26": "défiler",
   "0bfeccb3889fefd7": "Commenter",
@@ -5663,7 +5661,6 @@
   "324e032b346e5dd0": "L’URL DPoP n’est pas valide.",
   "3251afd79525a3fd": "Exiger une signature",
   "32579446d2d58b56": "Afficher sur la carte",
-  "32597d36fc24d5f2": "Réessayez ou passez cette étape pour l’instant.",
   "325de97987514769": "Faire défiler les onglets vers la droite",
   "3260726e13a6882b": "Installez T3 Code sur votre téléphone et connectez-vous à T3 Connect pour recevoir les notifications push et les Activités en direct.",
   "32608a6fee155058": "Inactif",
@@ -20615,7 +20612,6 @@
     " pour utiliser la dictée OpenRouter."
   ],
   "ac1779e153e2402e": "Non utilisée",
-  "ac1c9d60f51adb0b": "Se connecter par e-mail",
   "ac242b57dbfa5259": "Gérer les tâches planifiées",
   "ac28bbb4be426483": [["item"], " est revenu à sa place."],
   "ac298836b1483a1a": [
@@ -28634,7 +28630,6 @@
   "ede61c8c0ccd2063": "Réflexion",
   "edeee12c4f26b552": ["Mode de page (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Supprimer l’instance ", ["instanceId"]],
-  "edf393ff951b533a": "Bienvenue dans T3 Code",
   "edf6969e56e3b571": "Échec de la déconnexion.",
   "edfb4e1dda239c75": [
     "Cette session peut afficher les fournisseurs de ",
@@ -30082,7 +30077,6 @@
   "f923541a08f4c838": "en baisse",
   "f923e3ed6cf7fd31": "Reporter le fil",
   "f92d9132f7b85d1a": "Chargement des étapes…",
-  "f932a5c20cca3fa7": "Connectez-vous ci-dessous pour une expérience optimale",
   "f9365a94ba556723": [
     [
       "count",
