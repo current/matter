@@ -50,6 +50,8 @@ interface Fold {
   edge: ((now: number) => { readonly x: number; readonly v: number }) | null;
   playing: Animation[];
   moving: HTMLElement[];
+  /** Cells of opening rows, which the pointer passes through. */
+  opening: HTMLElement[];
   /** How the list last placed the rows under the line, once they are drawn. */
   drawn: string | null;
 }
@@ -100,7 +102,13 @@ function edgeOf(places: Places, line: Place, inside: ReadonlySet<string>) {
   return below === Infinity ? end : below;
 }
 
+function endOpening(at: Fold) {
+  for (const cell of at.opening) cell.style.pointerEvents = "";
+  at.opening = [];
+}
+
 function clear(at: Fold) {
+  endOpening(at);
   for (const animation of at.playing) animation.cancel();
   for (const cell of at.moving) stopRow(cell);
   for (const { cell } of at.ghosts) cell.remove();
@@ -136,6 +144,7 @@ export function noteFoldToggle(view: ChatScrollView, scroller: HTMLElement | nul
       edge: null,
       playing: [],
       moving: [],
+      opening: [],
       drawn: null,
     };
   }
@@ -224,6 +233,7 @@ function draw(at: Fold) {
   };
   for (const animation of at.playing) animation.cancel();
   for (const cell of at.moving) stopRow(cell);
+  endOpening(at);
   at.playing = [];
   at.moving = [];
 
@@ -277,18 +287,24 @@ function draw(at: Fold) {
     const top = place.top - line.top;
     if (top <= 0) continue;
     if (!at.inside.has(id)) carry(place.cell, edge);
-    else if (top < room) uncover(place, top);
+    else if (top < room) {
+      // Its cell starts out over the line, which would lose its hover.
+      place.cell.style.pointerEvents = "none";
+      at.opening.push(place.cell);
+      uncover(place, top);
+    }
   }
   for (const ghost of at.ghosts) {
     if (ghost.inside) uncover(ghost, ghost.top);
     else carry(ghost.cell, ghost.edge);
   }
-  // Everything is on one spring, so any of them ends the copies.
+  // Everything is on one spring, so any of them ends the fold.
   const done = at.playing[0];
   done?.addEventListener("finish", () => {
     if (at.playing[0] !== done) return;
     for (const { cell } of at.ghosts) cell.remove();
     at.ghosts = [];
+    endOpening(at);
   });
 }
 
