@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
@@ -100,7 +101,7 @@ it.effect("writes, lists and reads the caller's revisions", () =>
           Layer.mergeAll(
             Layer.succeed(McpInvocationContext, scope("coding")),
             liveThreadsLayer,
-            Artifacts.layer.pipe(Layer.provide(Sqlite.layerMemory)),
+            Artifacts.layer.pipe(Layer.provide([Sqlite.layerMemory, NodeCrypto.layer])),
           ),
         ),
       ),
