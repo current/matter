@@ -63,6 +63,13 @@ function pixelCeil(height: number): number {
   "worklet";
   return Math.ceil(height * PIXEL_RATIO - 0.01) / PIXEL_RATIO;
 }
+
+/** A row's height, held to `ChatEndState.replyLimit` while it is the answer being followed. */
+function drawnHeight(height: number, follows: boolean, limit: number | null | undefined): number {
+  "worklet";
+  return follows && limit != null ? Math.min(height, limit) : height;
+}
+
 /** How long a leaving shell's content takes to fade while its height springs shut. */
 const FADE_OUT_MS = 160;
 /** How long after a row starts leaving the content arriving in its place starts to fade in. */
@@ -610,15 +617,12 @@ export function ChatShell(props: {
     });
   };
 
-  const drawn = () => {
-    "worklet";
-    const height = motion.height.get();
-    const limit =
-      end === null || id === undefined || end.reply.get() !== id ? null : end.replyLimit.get();
-    return limit === null ? height : Math.min(height, limit);
-  };
+  // Each style reads these itself: Reanimated runs a style again only for the values its own
+  // closure names, and one read inside a helper would leave the row at an old height.
+  const reply = end?.reply;
+  const replyLimit = end?.replyLimit;
   const clip = useAnimatedStyle(() => {
-    const height = drawn();
+    const height = drawnHeight(motion.height.get(), reply?.get() === id, replyLimit?.get());
     return {
       height: height === NOT_MEASURED ? ("auto" as const) : Math.max(0, height),
       // Free, the row is as tall as its content, and a bubble on its way can reach past both.
@@ -627,7 +631,7 @@ export function ChatShell(props: {
     };
   });
   const edge = useAnimatedStyle(() => {
-    const height = drawn();
+    const height = drawnHeight(motion.height.get(), reply?.get() === id, replyLimit?.get());
     const hidden = height === NOT_MEASURED ? 0 : content.get() - height;
     return { opacity: Math.min(1, Math.max(0, hidden / SOFT_EDGE)) };
   });

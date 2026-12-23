@@ -18,7 +18,7 @@ import {
   isProviderNativeSubagentThread,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
   KeyboardStickyView,
@@ -29,6 +29,7 @@ import Animated, {
   FadeInDown,
   FadeOut,
   ReduceMotion,
+  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
@@ -78,7 +79,15 @@ import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
 
-function QueuedMessage({ thread, busy }: { thread: ScopedThreadRef; busy: boolean }) {
+function QueuedMessage({
+  thread,
+  busy,
+  height,
+}: {
+  thread: ScopedThreadRef;
+  busy: boolean;
+  height: SharedValue<number>;
+}) {
   const navigation = useNavigation();
   const { detailRef } = useChatCreationDetail(thread);
   const queue = useAtomValue(
@@ -99,7 +108,7 @@ function QueuedMessage({ thread, busy }: { thread: ScopedThreadRef; busy: boolea
   const [shown, setShown] = useState(text);
   if (text !== null && text !== shown) setShown(text);
   return (
-    <ComposerFold open={text !== null} anchor="bottom">
+    <ComposerFold open={text !== null} anchor="bottom" height={height}>
       <QueuedPreview
         text={text ?? shown ?? ""}
         onPress={first ? () => navigation.navigate("ThreadQueue", thread) : undefined}
@@ -223,6 +232,25 @@ export function ChatComposerDock(props: {
   const keyboardShown = useKeyboardState((state) => state.isVisible);
   const voiceHere = useVoiceModeInChat(thread.environmentId, thread.threadId);
 
+  // The queued line leaves while a turn streams, when layout events reach a busy JS thread late and
+  // the chat would drop by the whole line at once. So the dock is measured without the line, whose
+  // height joins on the UI thread as it animates.
+  const { contentInsetEndAdjustment } = props;
+  const queuedHeight = useSharedValue(0);
+  const restHeight = useSharedValue(-1);
+  const restParts = useRef<{ above?: number; below?: number }>({});
+  const measureRest = (part: "above" | "below") => (event: LayoutChangeEvent) => {
+    restParts.current[part] = event.nativeEvent.layout.height;
+    const { above, below } = restParts.current;
+    if (above !== undefined && below !== undefined) restHeight.set(above + below);
+  };
+  useAnimatedReaction(
+    () => (pad > 0 || restHeight.get() < 0 ? null : restHeight.get() + queuedHeight.get()),
+    (height) => {
+      if (height !== null) contentInsetEndAdjustment.set(height);
+    },
+  );
+
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
     reportFailure: false,
@@ -262,8 +290,7 @@ export function ChatComposerDock(props: {
     const { height } = event.nativeEvent.layout;
     // The pad's height says nothing about the dock's in any other pose.
     if (pad === 0) dockHeights.set(scopedThreadKey(thread.environmentId, thread.threadId), height);
-    if (height === props.contentInsetEndAdjustment.get()) return;
-    props.contentInsetEndAdjustment.set(height);
+    else contentInsetEndAdjustment.set(height);
   };
 
   const workRoom = stage !== null && !composerHidden;
@@ -310,138 +337,154 @@ export function ChatComposerDock(props: {
           style={[styles.overlay, pad > 0 ? styles.grow : null]}
         >
           {workRoom ? null : jump}
-          <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
-            <ThreadHandoffCard thread={shell} />
-          </View>
-          <UsageLimitRecoveryCard
-            key={shell.latestRun?.runId}
-            thread={shell}
-            environmentId={thread.environmentId}
-          />
-          {missingWorkspace ? (
-            <View style={[composerColumn, styles.centred, { paddingHorizontal: margin }]}>
-              <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
+          <View pointerEvents="box-none" onLayout={measureRest("above")}>
+            <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
+              <ThreadHandoffCard thread={shell} />
             </View>
-          ) : null}
-          <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
-          <MatterMergeSettlePrompt
-            thread={shell}
-            serverConfig={serverConfig}
-            canOperateThread={canOperateThread}
-          />
-          {/* Package C's cards answer these in the transcript; until one is registered, the
-                classic cards answer them here. */}
-          {activeApproval !== null && MATTER_CHAT_CARDS.approval_request === undefined ? (
-            <Animated.View style={styles.request} entering={PANEL_ENTERING} exiting={PANEL_EXITING}>
-              <PendingApprovalCard
-                environmentId={thread.environmentId}
-                canOperateThread={canOperateThread}
-                approval={activeApproval}
-                respondingApprovalId={requests.respondingApprovalId}
-                onRespond={requests.onRespondToApproval}
-              />
-            </Animated.View>
-          ) : null}
-          {activeUserInput !== null && MATTER_CHAT_CARDS.user_input_request === undefined ? (
-            <Animated.View
-              style={[styles.request, { paddingBottom: composerBottomInset }]}
-              entering={PANEL_ENTERING}
-              exiting={PANEL_EXITING}
-            >
-              <PendingUserInputCard
-                environmentId={thread.environmentId}
-                threadId={thread.threadId}
-                workspaceRoot={selectedThreadCwd}
-                canOperateThread={canOperateThread}
-                pendingUserInput={activeUserInput}
-                maxHeight={userInputMaxHeight}
-                collapsed={userInputCollapsed}
-                onToggleCollapsed={() => setUserInputCollapsed((value) => !value)}
-                onStopThread={stopThread}
-                cardProgress={userInputProgress}
-                cardCoverage={userInputCoverage}
-                drafts={requests.activePendingUserInputDrafts}
-                answers={requests.activePendingUserInputAnswers}
-                respondingUserInputId={requests.respondingUserInputId}
-                onSelectOption={requests.onSelectUserInputOption}
-                onChangeCustomAnswer={requests.onChangeUserInputCustomAnswer}
-                onSubmit={requests.onSubmitUserInput}
-                onDismiss={requests.onDismissUserInput}
-              />
-            </Animated.View>
-          ) : null}
-          <LiveCallLane thread={thread} />
-          <QueuedMessage thread={thread} busy={threadRuntimeIsActive(shell.runtime ?? null)} />
-          {replyActive ? null : (
-            <OrchestrateAsksLane thread={thread} latestRun={shell.latestRun ?? null} />
-          )}
-          {replyActive ? null : (
-            <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
-              <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
-              <ChatWorkPill
-                environmentId={thread.environmentId}
-                threadId={thread.threadId}
-                subagents={turnSubagents?.subagents ?? []}
-                backgroundTasks={shell.pendingBackgroundTasks}
-                providers={serverConfig?.providers}
-                stop={{
-                  enabled: canOperateThread,
-                  pending: stopPending,
-                  run: () => void stopBackgroundWork(),
-                }}
-              />
-              {workRoom ? null : working}
-            </View>
-          )}
-          {workRoom ? (
-            // Always there, so a turn starting or ending never moves the transcript.
-            <View pointerEvents="box-none" style={styles.workRoom}>
-              <Animated.View pointerEvents="box-none" style={workingStyle}>
-                {replyActive ? null : working}
-              </Animated.View>
-              <View pointerEvents="box-none" style={[styles.stageJump, { right: reach.right }]}>
-                {jump}
+            <UsageLimitRecoveryCard
+              key={shell.latestRun?.runId}
+              thread={shell}
+              environmentId={thread.environmentId}
+            />
+            {missingWorkspace ? (
+              <View style={[composerColumn, styles.centred, { paddingHorizontal: margin }]}>
+                <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
               </View>
-            </View>
-          ) : null}
-          <View
-            pointerEvents={passes}
-            style={pad > 0 ? styles.grow : null}
-            onLayout={(event) => {
-              if (!composerHidden && !subagent && pad === 0 && !bot?.direct)
-                composerHeight = event.nativeEvent.layout.height;
-            }}
-          >
-            {workRoom ? <StageComposerFade /> : <KeyboardGapFade progress={keyboard.progress} />}
-            <View
-              pointerEvents={passes}
-              style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}
-            >
-              {subagent ? (
-                <SubagentBar thread={thread} shell={shell} providers={serverConfig?.providers} />
-              ) : (
-                <MatterChatComposer
-                  paneKey={props.pane + ":" + threadKey}
+            ) : null}
+            <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
+            <MatterMergeSettlePrompt
+              thread={shell}
+              serverConfig={serverConfig}
+              canOperateThread={canOperateThread}
+            />
+            {/* Package C's cards answer these in the transcript; until one is registered, the
+                classic cards answer them here. */}
+            {activeApproval !== null && MATTER_CHAT_CARDS.approval_request === undefined ? (
+              <Animated.View
+                style={styles.request}
+                entering={PANEL_ENTERING}
+                exiting={PANEL_EXITING}
+              >
+                <PendingApprovalCard
+                  environmentId={thread.environmentId}
+                  canOperateThread={canOperateThread}
+                  approval={activeApproval}
+                  respondingApprovalId={requests.respondingApprovalId}
+                  onRespond={requests.onRespondToApproval}
+                />
+              </Animated.View>
+            ) : null}
+            {activeUserInput !== null && MATTER_CHAT_CARDS.user_input_request === undefined ? (
+              <Animated.View
+                style={[styles.request, { paddingBottom: composerBottomInset }]}
+                entering={PANEL_ENTERING}
+                exiting={PANEL_EXITING}
+              >
+                <PendingUserInputCard
                   environmentId={thread.environmentId}
                   threadId={thread.threadId}
-                  readOnly={!canOperateThread}
-                  hidden={composerHidden}
-                  grow={pad > 0}
-                  jump={voiceJump ? { pill, onPress: props.onJumpToLatest } : undefined}
+                  workspaceRoot={selectedThreadCwd}
+                  canOperateThread={canOperateThread}
+                  pendingUserInput={activeUserInput}
+                  maxHeight={userInputMaxHeight}
+                  collapsed={userInputCollapsed}
+                  onToggleCollapsed={() => setUserInputCollapsed((value) => !value)}
+                  onStopThread={stopThread}
+                  cardProgress={userInputProgress}
+                  cardCoverage={userInputCoverage}
+                  drafts={requests.activePendingUserInputDrafts}
+                  answers={requests.activePendingUserInputAnswers}
+                  respondingUserInputId={requests.respondingUserInputId}
+                  onSelectOption={requests.onSelectUserInputOption}
+                  onChangeCustomAnswer={requests.onChangeUserInputCustomAnswer}
+                  onSubmit={requests.onSubmitUserInput}
+                  onDismiss={requests.onDismissUserInput}
                 />
-              )}
-            </View>
+              </Animated.View>
+            ) : null}
+            <LiveCallLane thread={thread} />
           </View>
-          {composerHidden ? (
-            <View style={[composerColumn, styles.centred, { paddingHorizontal: margin }]}>
-              <MachineAwayNotice environmentId={thread.environmentId} />
+          <QueuedMessage
+            thread={thread}
+            busy={threadRuntimeIsActive(shell.runtime ?? null)}
+            height={queuedHeight}
+          />
+          <View
+            pointerEvents="box-none"
+            onLayout={measureRest("below")}
+            style={pad > 0 ? styles.grow : null}
+          >
+            {replyActive ? null : (
+              <OrchestrateAsksLane thread={thread} latestRun={shell.latestRun ?? null} />
+            )}
+            {replyActive ? null : (
+              <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
+                <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
+                <ChatWorkPill
+                  environmentId={thread.environmentId}
+                  threadId={thread.threadId}
+                  subagents={turnSubagents?.subagents ?? []}
+                  backgroundTasks={shell.pendingBackgroundTasks}
+                  providers={serverConfig?.providers}
+                  stop={{
+                    enabled: canOperateThread,
+                    pending: stopPending,
+                    run: () => void stopBackgroundWork(),
+                  }}
+                />
+                {workRoom ? null : working}
+              </View>
+            )}
+            {workRoom ? (
+              // Always there, so a turn starting or ending never moves the transcript.
+              <View pointerEvents="box-none" style={styles.workRoom}>
+                <Animated.View pointerEvents="box-none" style={workingStyle}>
+                  {replyActive ? null : working}
+                </Animated.View>
+                <View pointerEvents="box-none" style={[styles.stageJump, { right: reach.right }]}>
+                  {jump}
+                </View>
+              </View>
+            ) : null}
+            <View
+              pointerEvents={passes}
+              style={pad > 0 ? styles.grow : null}
+              onLayout={(event) => {
+                if (!composerHidden && !subagent && pad === 0 && !bot?.direct)
+                  composerHeight = event.nativeEvent.layout.height;
+              }}
+            >
+              {workRoom ? <StageComposerFade /> : <KeyboardGapFade progress={keyboard.progress} />}
+              <View
+                pointerEvents={passes}
+                style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}
+              >
+                {subagent ? (
+                  <SubagentBar thread={thread} shell={shell} providers={serverConfig?.providers} />
+                ) : (
+                  <MatterChatComposer
+                    paneKey={props.pane + ":" + threadKey}
+                    environmentId={thread.environmentId}
+                    threadId={thread.threadId}
+                    readOnly={!canOperateThread}
+                    hidden={composerHidden}
+                    grow={pad > 0}
+                    jump={voiceJump ? { pill, onPress: props.onJumpToLatest } : undefined}
+                  />
+                )}
+              </View>
             </View>
-          ) : null}
-          {questionHasExit && !handedOff ? (
-            // The question answers in the transcript, whose end keeps the composer's gap to the
-            // screen's edge, clear of the home indicator.
-            <View style={{ height: restPadding }} />
-          ) : null}
+            {composerHidden ? (
+              <View style={[composerColumn, styles.centred, { paddingHorizontal: margin }]}>
+                <MachineAwayNotice environmentId={thread.environmentId} />
+              </View>
+            ) : null}
+            {questionHasExit && !handedOff ? (
+              // The question answers in the transcript, whose end keeps the composer's gap to the
+              // screen's edge, clear of the home indicator.
+              <View style={{ height: restPadding }} />
+            ) : null}
+          </View>
         </View>
       </Animated.View>
     </KeyboardStickyView>
