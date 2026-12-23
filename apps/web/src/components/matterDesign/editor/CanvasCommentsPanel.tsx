@@ -2,7 +2,7 @@ import type { CanvasCommentThread, CanvasWork } from "@t3tools/contracts";
 import { useState } from "react";
 import { useGT, useMessages } from "gt-react";
 import { FunnelIcon } from "../icons";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
 import { IconButton } from "../ui/icon-button";
@@ -279,7 +279,7 @@ function CommentRow({
                     className="size-1.5 rounded-full bg-primary"
                   />
                 )}
-                {formatRelativeTimeLabel(lastActivity(thread), undefined, messages)}
+                {formatRelativeTimeLabel(lastActivity(thread), messages)}
               </span>
             )}
           </div>

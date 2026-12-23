@@ -57,6 +57,7 @@ import { useOrchestrationCommand } from "../../../state/use-orchestration-comman
 import { useUiStateStore } from "../../../uiStateStore";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterApiConfig } from "../../../addons/matterApi";
+import { readNewThreadProjectRef } from "../../../lib/newThreadProject";
 import { renameCloudSession } from "../../cloud/cloudSessionCommands";
 import { useMatterCloudChatItems } from "../../cloud/useMatterCloudChats.matter";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
@@ -368,7 +369,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
       else openCommandPalette({ open: "new-thread-in" });
       return;
     }
-    void handleNewThread(projectRef);
+    void handleNewThread(readNewThreadProjectRef(projectRef));
   };
 
   const cloudConfig = useMatterApiConfig();

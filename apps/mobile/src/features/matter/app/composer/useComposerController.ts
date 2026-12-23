@@ -337,6 +337,13 @@ export function useComposerController(input: {
     onChangeDraftMessage(text);
     if (draftKey !== null) offerToSecurePastedKeys(previous, text);
   };
+  // Mentions name any model for the agent, not only the ones this thread can switch to.
+  const modelOptions = buildModelOptions(
+    source.serverConfig,
+    modelSelection,
+    undefined,
+    source.projectId,
+  );
   const composerMenu = useComposerCommandMenu({
     draftMessage: draft.text,
     ownerKey: draftKey,
@@ -360,13 +367,7 @@ export function useComposerController(input: {
       ? { onUsageLimits: openUsageLimits }
       : {}),
     onOpenModelPicker: () => source.model.openOptions?.(),
-    // Mentions name any model for the agent, not only the ones this thread can switch to.
-    modelOptions: buildModelOptions(
-      source.serverConfig,
-      modelSelection,
-      undefined,
-      source.projectId,
-    ),
+    modelOptions,
     modelProviders: source.serverConfig?.providers,
     ...(thread?.freshSession ? { onFreshSession: thread.freshSession } : {}),
     onForkLatest: thread?.onForkLatest,
@@ -423,8 +424,17 @@ export function useComposerController(input: {
     ownerKey: draftKey,
     recordingHandler:
       acceptsAudio && rawAudioEnabled && draftKey !== null
-        ? (uri, { signal }) =>
+        ? (uri, { signal, durationMillis }) =>
             attachVoiceRecording({
+              driver: provider?.driver,
+              selectableModels: modelOptions
+                .filter((option) => !option.isHidden)
+                .map((option) => ({
+                  driver: option.providerDriver,
+                  supportsAudioInput: option.supportsAudioInput,
+                })),
+              capabilities: source.serverConfig?.environment.capabilities,
+              durationMillis,
               draftKey,
               uri,
               signal,

@@ -22,12 +22,14 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 
 import { scopedProjectKey } from "../../../lib/scopedEntities";
 import {
-  resolveThreadListRowStatus,
-  threadHasUnseenCompletion,
   threadListRowsAreEqual,
-  type ThreadListRowItem,
   type ThreadListThreadRow,
-} from "../../threads/threadList";
+} from "@t3tools/client-runtime/state/thread-list";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import type { ThreadListRowItem } from "../../threads/threadList";
 
 export interface MatterTimelineSectionListItem {
   readonly type: "matter-timeline-section";
@@ -110,7 +112,7 @@ export function buildMatterTimelineItems(input: {
         input.nowIso,
         {
           status: resolveThreadListRowStatus(thread),
-          unread: threadHasUnseenCompletion(thread),
+          unread: hasUnseenCompletion(thread),
         },
       ),
     ];

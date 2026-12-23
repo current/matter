@@ -27,7 +27,8 @@ import { cn, randomUUID } from "~/lib/utils";
 import { useConnectedEnvironmentIds, useEnvironment, useEnvironments } from "~/state/environments";
 import { useDebouncedValue } from "~/state/queries";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatFullTimestamp, formatRelativeTime } from "~/timestampFormat";
+import { formatFullTimestamp } from "~/timestampFormat";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 
 import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { MatterInsetPage } from "../MatterInsetPage";
@@ -492,7 +493,7 @@ export default function CanvasLibraryView() {
           />
         }
       >
-        {formatRelativeTime(work.updatedAt, undefined, messages)?.value}
+        {formatCompactRelativeTime(work.updatedAt, messages)}
       </TooltipTrigger>
       <TooltipPopup side="bottom">
         {formatFullTimestamp(work.updatedAt, timestampFormat)}

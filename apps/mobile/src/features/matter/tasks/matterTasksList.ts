@@ -19,7 +19,7 @@ import type {
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
-import { resolveThreadListRowStatus } from "../../threads/threadList";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import { isMatterTasksApiError, isMatterTasksUnreachable } from "./matterTasksWire";
 
 /** A task with the environment whose server keeps it: each server holds its own list. */

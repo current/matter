@@ -35,6 +35,7 @@ const baseOptions: MarkdownIslandOptions = {
   variant: "0",
   isIsland: (node) => node.tagName === "pre" || node.tagName === "a",
   staticElement: (node) => node,
+  islandInputs: [],
 };
 
 function classesOf(node: Element): string[] {

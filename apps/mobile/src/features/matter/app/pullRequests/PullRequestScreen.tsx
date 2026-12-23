@@ -15,7 +15,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { composerPullRequests } from "../../../../state/pull-requests";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { usePullToRefresh } from "../../../../state/use-pull-to-refresh";

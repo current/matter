@@ -17,6 +17,8 @@ import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { MatterDirectReactions } from "./MatterDirectReactions.matter";
 import { useWithoutQueuedSideAnswers } from "./MatterSideAnswer.matter";
+import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { ThreadTimelinePdf } from "./ThreadTimelinePdf.matter";
 import type { ReadPdfDraft } from "../files/pdfPageDraft";
@@ -85,6 +87,9 @@ export function ThreadTimeline({
   ) : (
     <MessagesTimeline {...props} />
   );
+  const linked = (
+    <FileLinkOpenerContext value={openFileLinkFromChat}>{timeline}</FileLinkOpenerContext>
+  );
   if (
     draftEntries ||
     !threadDetailRef ||
@@ -94,14 +99,14 @@ export function ThreadTimeline({
     ) ||
     scopedThreadKey(threadDetailRef) !== props.routeThreadKey
   )
-    return timeline;
+    return linked;
   return (
     <MatterDirectReactions
       thread={threadDetailRef}
       items={visibleTurnItems}
       syncing={syncing || detailLoading}
     >
-      {timeline}
+      {linked}
     </MatterDirectReactions>
   );
 }

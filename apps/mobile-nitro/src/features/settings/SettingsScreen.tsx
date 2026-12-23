@@ -109,6 +109,10 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "ScheduledTasks":
     case "ScheduledTask":
       return "scheduled-tasks";
+    case "Tools":
+    case "McpServer":
+    case "McpServerVariable":
+      return "tools";
     case "HomeWidgets":
       return "home-widgets";
     case "Projects":
@@ -158,6 +162,7 @@ function settingsSections(input: {
   readonly accountLoaded: boolean;
   readonly noServerTargets: boolean;
   readonly hasAgentFeedback: boolean;
+  readonly hasToolsSettings: boolean;
   readonly m: MessageResolver;
 }): ReadonlyArray<SettingsListSection> {
   const m = input.m;
@@ -247,6 +252,8 @@ function settingsSections(input: {
           icon: "paintbrush",
           title: m(msg("Appearance")),
           terms: [
+            msg("Color scheme"),
+            msg("Themes"),
             msg({ context: "settings search keyword" })`show usage consumed`,
             msg({ context: "settings search keyword" })`usage limits`,
             msg({ context: "settings search keyword" })`usage bars`,
@@ -322,6 +329,8 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`queue`,
             msg({ context: "settings search keyword" })`steer`,
             msg({ context: "settings search keyword" })`while the agent is running`,
+            msg("Opening threads"),
+            msg("Open threads at your last message"),
             msg({ context: "settings search keyword" })`scroll to new messages`,
             msg({ context: "settings search keyword" })`scrolling`,
             msg({ context: "settings search keyword" })`attachments`,
@@ -360,6 +369,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`dictation`,
             msg({ context: "settings search keyword" })`transcription`,
             msg({ context: "settings search keyword" })`transcription model`,
+            msg("Local model"),
             msg({ context: "settings search keyword" })`on-device`,
           ],
           open: openPage("Voice"),
@@ -398,6 +408,9 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`browser access`,
             msg({ context: "settings search keyword" })`side answers`,
             msg({ context: "settings search keyword" })`quick answers`,
+            msg({ context: "settings search keyword" })`suggest next prompt`,
+            msg({ context: "settings search keyword" })`tab complete`,
+            msg({ context: "settings search keyword" })`autocomplete`,
             msg({ context: "settings search keyword" })`auto-settle`,
           ],
           open: serverPage("threads"),
@@ -415,6 +428,26 @@ function settingsSections(input: {
           ],
           open: openPage("ScheduledTasks"),
         },
+        ...(input.hasToolsSettings
+          ? [
+              {
+                id: "tools",
+                icon: "wrench.and.screwdriver",
+                title: m(msg("Tools")),
+                disabled: noServer,
+                terms: [
+                  "mcp",
+                  msg({ context: "settings search keyword" })`MCP servers`,
+                  msg({ context: "settings search keyword" })`sign in`,
+                  msg({ context: "settings search keyword" })`sign out`,
+                  "oauth",
+                  msg({ context: "settings search keyword" })`gateway`,
+                  msg({ context: "settings search keyword" })`connector`,
+                ],
+                open: openPage("Tools"),
+              },
+            ]
+          : []),
         {
           id: "home-widgets",
           icon: "square.grid.2x2",
@@ -502,6 +535,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`linked environments`,
             msg({ context: "settings search keyword" })`fast worktree checkout`,
             msg({ context: "settings search keyword" })`background compaction`,
+            msg("Delete old tool calls"),
           ],
           open: openPage("Labs"),
         },
@@ -567,7 +601,7 @@ export function SettingsScreen() {
       ? m(msg("Sign in"))
       : (account.email ?? m(msg("Signed in")));
   const environmentCount = catalog.entries.size;
-  const { noServerTargets, hasAgentFeedback } = environmentMenu;
+  const { noServerTargets, hasAgentFeedback, hasToolsSettings } = environmentMenu;
   const allSections = useMemo(
     () =>
       settingsSections({
@@ -577,6 +611,7 @@ export function SettingsScreen() {
         accountLoaded,
         noServerTargets,
         hasAgentFeedback,
+        hasToolsSettings,
         m,
       }),
     [
@@ -586,6 +621,7 @@ export function SettingsScreen() {
       accountLoaded,
       noServerTargets,
       hasAgentFeedback,
+      hasToolsSettings,
       m,
     ],
   );

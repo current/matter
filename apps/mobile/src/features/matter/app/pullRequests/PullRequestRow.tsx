@@ -4,7 +4,7 @@ import type { SFSymbol } from "expo-symbols";
 import { memo, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import {
   pullRequestListReviewStatus,
   type EnvironmentPullRequestListEntry,

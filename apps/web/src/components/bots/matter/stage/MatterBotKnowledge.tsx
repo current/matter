@@ -21,7 +21,7 @@ import { useRef, useState } from "react";
 
 import type { MatterApiConfig } from "../../../../addons/matterApi";
 import { useDebouncedValue } from "../../../../state/queries";
-import { formatRelativeTimeLabel } from "../../../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
 import { Button } from "../../../ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "../../../ui/empty";
@@ -73,7 +73,7 @@ function KnowledgeFile({
         : matterBotsApi.readMemory(config, botId, file.path),
   );
   const excerpt = read.data?.file.sha256 === file.sha256 ? firstLine(read.data.content) : "";
-  const updated = formatRelativeTimeLabel(file.updatedAt, undefined, messages);
+  const updated = formatRelativeTimeLabel(file.updatedAt, messages);
   return (
     <li>
       <button

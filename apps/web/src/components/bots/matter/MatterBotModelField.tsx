@@ -15,7 +15,7 @@ import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../../state/server
 import { ProviderModelPicker } from "../../chat/ProviderModelPicker";
 import { TraitsPicker } from "../../chat/TraitsPicker";
 import { getTriggerDisplayModelName } from "../../chat/providerIconUtils";
-import { scheduledTaskDefaultModel } from "../../settings/scheduledTasksSettings.logic";
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../../settings/settingsLayout";
 import { newBotFallbackModel } from "./matterNewBotModel";
 
@@ -48,7 +48,7 @@ export function useMatterBotModelChoices(
     fallback: newBotFallbackModel(
       entries,
       models,
-      scheduledTaskDefaultModel(settings, project, entries),
+      scheduledTaskDefaultModel({ settings, providers }, project),
     ),
   };
 }
