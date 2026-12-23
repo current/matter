@@ -1,5 +1,6 @@
 import type { SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
+import { claudeCloudTypedText } from "../claudeCloudTranscript.ts";
 import type { ClaudeCloudEvent, ClaudeCloudThreadBinding } from "./claudeCloudThreadBackend.ts";
 
 /** The API can store an event moments after later ones, so every read overlaps the last minute. */
@@ -103,6 +104,13 @@ export const claudeCloudSdkMessage = (
 /** The CLI posts the launch prompt under its own uuid, before anything else in the session. */
 export const isLaunchPrompt = (event: ClaudeCloudEvent): boolean =>
   isTypedPrompt(event) && event.client_platform === "claude_code_cli";
+
+/** What Matter wraps around the user's words for the session, on this machine or another. */
+const MATTER_NOTE = /^<matter_note>[\s\S]*?<\/matter_note>\s*/;
+
+/** The words of a message the user typed into the session, or null when nobody typed this event. */
+export const typedPromptText = (event: ClaudeCloudEvent): string | null =>
+  isTypedPrompt(event) ? text(claudeCloudTypedText(event)?.replace(MATTER_NOTE, "").trim()) : null;
 
 export interface CloudPrompt {
   readonly text: string;

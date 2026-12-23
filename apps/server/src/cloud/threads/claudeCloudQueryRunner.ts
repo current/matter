@@ -38,12 +38,14 @@ import {
   eventUuid,
   isLaunchPrompt,
   splitPrompt,
+  typedPromptText,
   type EventMark,
 } from "./claudeCloudEvents.ts";
-import type {
-  ClaudeCloudEvent,
-  ClaudeCloudThreadBackend,
-  ClaudeCloudThreadBinding,
+import {
+  claudeCloudReaders,
+  type ClaudeCloudEvent,
+  type ClaudeCloudThreadBackend,
+  type ClaudeCloudThreadBinding,
 } from "./claudeCloudThreadBackend.ts";
 import { makeClaudeCloudTurns, makeOpenToolCalls } from "./claudeCloudTurns.ts";
 
@@ -59,6 +61,8 @@ const STOP_WAIT_MS = 8_000;
 const UNREAD_PROMPT_MS = 120_000;
 /** How long a turn left open waits for the thread to take it up again before it is read anyway. */
 const ADOPT_WAIT_MS = 10_000;
+/** How long reading stops at a message typed elsewhere while the thread takes it in. */
+const TAKE_PROMPT_MS = 30_000;
 
 /** Linux takes at most 128 KB in one argument, and a character can be four bytes. */
 const MAX_CLI_PROMPT_CHARS = 30_000;
@@ -160,6 +164,9 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let closed = false;
     let ownBranch: string | null = null;
     let firstRead = true;
+    /** A message typed on claude.ai: what follows it is read once the thread has it as its own. */
+    let typedElsewhere: { uuid: string; text: string; since: number } | null = null;
+    const passed = new Set<string>();
 
     const save = Effect.suspend(() =>
       backend.writeBinding({
@@ -334,8 +341,22 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const deliver: Array<SDKMessage> = [];
       const added: Array<EventMark> = [];
       let { skipToResult, launchPrompt } = binding;
+      const now = yield* Clock.currentTimeMillis;
+      const consumed: Array<ClaudeCloudEvent> = [];
       for (const event of fresh) {
         const id = eventUuid(event)!;
+        const isLaunch = launchPrompt?.remote === null && isLaunchPrompt(event);
+        const typed =
+          skipToResult || isLaunch || passed.has(id) || turns.knows(event)
+            ? null
+            : typedPromptText(event);
+        if (typed !== null) {
+          if (typedElsewhere?.uuid !== id) typedElsewhere = { uuid: id, text: typed, since: now };
+          if (now - typedElsewhere.since < TAKE_PROMPT_MS) break;
+          passed.add(id);
+          typedElsewhere = null;
+        }
+        consumed.push(event);
         seen.add(id);
         const mark = eventMark(event);
         if (mark !== null) added.push(mark);
@@ -343,7 +364,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           skipToResult = event.type !== "result";
           continue;
         }
-        if (launchPrompt?.remote === null && isLaunchPrompt(event)) {
+        if (isLaunch && launchPrompt !== null) {
           launchPrompt = { offered: launchPrompt.offered, remote: id };
         }
         track(event);
@@ -376,9 +397,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         yield* backend.syncWorkspace({ threadId: input.threadId, sessionId, instanceId });
       }
       yield* Queue.offerAll(messages, deliver);
-      yield* followRequests(fresh);
-      yield* save;
-      return fresh.length;
+      yield* followRequests(consumed);
+      if (consumed.length > 0) yield* save;
+      if (typedElsewhere !== null) {
+        yield* backend.takePrompt({ threadId: input.threadId, ...typedElsewhere });
+      }
+      return consumed.length;
     });
 
     const readOnce = reading.withPermit(Effect.suspend(read));
@@ -409,7 +433,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           lastEventAt = now;
           settledReads = 0;
         }
-        if (turnActive || runningTasks.size > 0 || outcome.success > 0) {
+        if (turnActive || runningTasks.size > 0 || outcome.success > 0 || typedElsewhere !== null) {
           yield* Effect.sleep(now - lastEventAt > QUIET_AFTER_MS ? QUIET_POLL_MS : LIVE_POLL_MS);
           continue;
         }
@@ -609,6 +633,22 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
 
     const offering = yield* Semaphore.make(1);
 
+    /** The thread's own copy of a message typed on claude.ai, which the session already has. */
+    const takesTyped = (message: SDKUserMessage, offered: string): boolean => {
+      if (typedElsewhere === null || !splitPrompt(message).text.includes(typedElsewhere.text)) {
+        return false;
+      }
+      turns.posted(typedElsewhere.uuid, offered);
+      typedElsewhere = null;
+      return true;
+    };
+
+    const lookAgain = Effect.suspend(() => {
+      settledReads = 0;
+      return awake.open.pipe(Effect.asVoid);
+    });
+    claudeCloudReaders.add(nativeThreadId, lookAgain);
+
     yield* poll.pipe(Effect.forkIn(scope));
     // Work the session did while nobody was reading, such as across a restart, arrives first.
     let adoptable =
@@ -639,6 +679,14 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
                 binding = { ...binding, launchPrompt: { ...binding.launchPrompt, offered } };
               }
             } else {
+              // Someone may have written on claude.ai since the last read.
+              if (!turnActive && typedElsewhere === null) yield* readOnce.pipe(Effect.ignore);
+              if (takesTyped(message, offered)) {
+                adoptable = false;
+                onQueued?.();
+                yield* wake(true);
+                return yield* save;
+              }
               yield* configure();
               const rules = yield* askRules();
               if (rules.length > 0) yield* post("offer", rules);
@@ -729,6 +777,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         unsupported("callMcpTool", "A cloud session's MCP tools can't be called from here."),
       listPermissionRules: Effect.succeed([]),
       interrupt: Effect.gen(function* () {
+        if (typedElsewhere !== null) passed.add(typedElsewhere.uuid);
+        typedElsewhere = null;
         if (binding.sessionId === null || !turnActive) return;
         yield* post("interrupt", [interruptEvent({ requestId: yield* uuid, uuid: yield* uuid })]);
         // The adapter closes right after this; reading the interrupted turn's end here keeps it
@@ -743,6 +793,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       close: Effect.suspend(() => {
         if (closed) return Effect.void;
         closed = true;
+        claudeCloudReaders.remove(nativeThreadId, lookAgain);
         return save.pipe(
           Effect.andThen(Scope.close(scope, Exit.void)),
           Effect.andThen(Queue.end(messages)),

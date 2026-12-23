@@ -102,6 +102,12 @@ export interface ClaudeCloudThreadBackend {
     readonly instanceId: ProviderInstanceId;
     readonly events: ReadonlyArray<Record<string, unknown>>;
   }) => Effect.Effect<void, ClaudeCloudError>;
+  /** Adds a message the user typed on claude.ai or their phone to the thread, once. */
+  readonly takePrompt: (input: {
+    readonly threadId: ThreadId;
+    readonly uuid: string;
+    readonly text: string;
+  }) => Effect.Effect<void>;
   readonly rename: (input: {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
@@ -129,6 +135,19 @@ export const noteClaudeCloudBinding = (binding: ClaudeCloudThreadBinding): void 
 
 export const claudeCloudThreadOf = (sessionId: string): string | undefined =>
   threadsBySession.get(sessionId);
+
+/** Wakes the open reader of a thread's session, by native thread id. */
+const readers = new Map<string, Effect.Effect<void>>();
+
+export const claudeCloudReaders = {
+  add: (nativeThreadId: string, wake: Effect.Effect<void>): void => {
+    readers.set(nativeThreadId, wake);
+  },
+  remove: (nativeThreadId: string, wake: Effect.Effect<void>): void => {
+    if (readers.get(nativeThreadId) === wake) readers.delete(nativeThreadId);
+  },
+  get: (nativeThreadId: string): Effect.Effect<void> | undefined => readers.get(nativeThreadId),
+};
 
 let registered: ClaudeCloudThreadBackend | null = null;
 

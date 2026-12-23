@@ -83,7 +83,10 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     const sent = [...unread.values()].filter(
       (prompt) => !prompt.logged && prompt.text !== undefined,
     );
-    return sent.find((prompt) => prompt.text === text) ?? sent[0];
+    return (
+      sent.find((prompt) => prompt.text === text) ??
+      (String(event.client_platform).startsWith("claude_code") ? sent[0] : undefined)
+    );
   };
 
   const takeLogged = () => {
@@ -131,6 +134,9 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     withdrawn: (uuid: string) => {
       unread.delete(uuid);
     },
+    /** Whether the thread itself sent this prompt, whichever uuid the session gave it. */
+    knows: (event: ClaudeCloudEvent) =>
+      typeof event.uuid === "string" && promptOf(event, event.uuid) !== undefined,
     waiting: () => [...unread.values()].map((prompt) => prompt.offered),
     abandon: () => {
       const abandoned = [...unread.values()].map((prompt) => prompt.offered);

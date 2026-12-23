@@ -1,4 +1,4 @@
-import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts";
+import { CLAUDE_CLOUD_ADDON_ID, CommandId, MessageId, type ThreadId } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,6 +10,7 @@ import * as Stream from "effect/Stream";
 
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../config.ts";
+import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ClaudeCloudService from "../ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
 import { setClaudeCloudInstancesEnabled } from "./claudeCloudInstances.ts";
@@ -28,6 +29,7 @@ const make = Effect.gen(function* () {
   const cloud = yield* ClaudeCloudService.ClaudeCloudService;
   const sessions = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
   const workspace = yield* ClaudeCloudWorkspace.make;
+  const threads = yield* ThreadManagement.ThreadManagementService;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -70,6 +72,34 @@ const make = Effect.gen(function* () {
       Effect.asVoid,
     );
 
+  const takePrompt = Effect.fnUntraced(
+    function* (input: {
+      readonly threadId: ThreadId;
+      readonly uuid: string;
+      readonly text: string;
+    }) {
+      const shell = yield* threads.getThreadShell(input.threadId);
+      if (shell === null) return;
+      // Both ids come from the session's own event, so a repeat finds the first one's receipt.
+      const id = `claude-cloud-prompt:${input.uuid}`;
+      yield* threads.sendToThread({
+        projectId: shell.projectId,
+        commandId: CommandId.make(id),
+        threadId: input.threadId,
+        messageId: MessageId.make(id),
+        text: input.text,
+        attachments: [],
+        mode: "auto",
+        createdBy: "user",
+        creationSource: "server",
+      });
+    },
+    (effect, { threadId }) =>
+      Effect.catchCause(effect, (cause) =>
+        Effect.logWarning("claude-cloud.prompt-not-taken", { threadId, cause }),
+      ),
+  );
+
   const addons = yield* AddonConfigService.AddonConfigService;
   yield* setClaudeCloudInstancesEnabled(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID));
   yield* addons.changes.pipe(
@@ -89,6 +119,7 @@ const make = Effect.gen(function* () {
           sessions.listEventsAfter(input).pipe(Effect.map((page) => page.events)),
         sendPrompt: (input) => cloud.sendFollowUp(input).pipe(Effect.asVoid),
         postEvents: sessions.postSessionEvents,
+        takePrompt,
         rename: sessions.renameSession,
         ownBranch: (input) => sessions.getSession(input).pipe(Effect.map(({ branch }) => branch)),
         delegationRefusal: (instanceId) =>

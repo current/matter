@@ -30,6 +30,7 @@ const makeCloud = () => {
   const log: Array<ClaudeCloudEvent> = [];
   const posted: Array<Record<string, unknown>> = [];
   const bindings = new Map<string, ClaudeCloudThreadBinding>();
+  const taken = new Map<string, string>();
   let launchFailure: string | null = null;
   const add = (...events: ReadonlyArray<Record<string, unknown>>) => {
     for (const event of events) {
@@ -81,6 +82,7 @@ const makeCloud = () => {
         add(event);
       }),
     delegationRefusal: () => Effect.succeed(null),
+    takePrompt: ({ uuid, text }) => Effect.sync(() => void taken.set(uuid, text)),
     rename: () => Effect.void,
     ownBranch: () => Effect.succeed("claude/work"),
     answersPrompts: Effect.succeed(true),
@@ -91,6 +93,7 @@ const makeCloud = () => {
   return {
     backend,
     posted,
+    taken,
     add,
     failLaunch: (message: string | null) => {
       launchFailure = message;
@@ -421,6 +424,61 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       yield* later.query.offer(prompt(FIRST, CONTINUE_PROMPT));
       expect(cloud.posted.length).toBe(posted + 1);
       yield* later.query.close;
+    }),
+  );
+
+  it.effect(
+    "gives the thread a message typed on claude.ai, then reads its turn as that one's",
+    () =>
+      Effect.gen(function* () {
+        const cloud = makeCloud();
+        const { query, messages, settle } = yield* openQuery(cloud);
+        yield* query.offer(prompt(FIRST, "Start"));
+        cloud.add(init, said("Started."), launchResult);
+        yield* settle;
+        const typed = {
+          type: "user",
+          uuid: "typed",
+          client_platform: "web_claude_ai",
+          message: { role: "user", content: "And from my phone" },
+        };
+        cloud.add(typed, init, said("Answered."), peerResult);
+        yield* settle;
+        expect([...cloud.taken]).toEqual([["typed", "And from my phone"]]);
+        expect(texts(messages)).toEqual(["Started."]);
+
+        const posted = cloud.posted.length;
+        yield* query.offer(prompt(NEXT, "Context\n\nAnd from my phone"));
+        yield* settle;
+        expect(cloud.posted.length).toBe(posted);
+        expect(texts(messages)).toEqual(["Started.", "Answered."]);
+        expect(echoes(results(messages)[1])).toEqual([NEXT]);
+        yield* query.close;
+      }),
+  );
+
+  it.effect("finds a message typed while the thread was closed before it sends its own", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, launchResult);
+      yield* before.settle;
+      yield* before.query.close;
+      cloud.add(
+        { type: "user", uuid: "typed", message: { role: "user", content: "Elsewhere" } },
+        init,
+        said("Answered."),
+        peerResult,
+      );
+
+      const after = yield* openQuery(cloud, { resume: true });
+      const posted = cloud.posted.length;
+      yield* after.query.offer(prompt(NEXT, "Elsewhere"));
+      yield* after.settle;
+      expect(cloud.posted.length).toBe(posted);
+      expect(echoes(results(after.messages)[0])).toEqual([NEXT]);
+      yield* after.query.close;
     }),
   );
 

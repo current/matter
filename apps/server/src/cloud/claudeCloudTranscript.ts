@@ -434,6 +434,19 @@ function userMessageText(content: unknown): string | undefined {
   return Array.from({ length: images }, (_, index) => `[Image #${index + 1}]`).join(" ");
 }
 
+/** What the user typed in this event, or undefined for anything the CLI put there itself. */
+export function claudeCloudTypedText(event: unknown): string | undefined {
+  if (
+    get(event, "isMeta") === true ||
+    get(event, "isSynthetic") === true ||
+    get(event, "isReplay") === true ||
+    get(event, "isCompactSummary") === true
+  ) {
+    return undefined;
+  }
+  return userMessageText(get(get(event, "message"), "content"));
+}
+
 function terminalResultError(reason: unknown): string | undefined {
   switch (reason) {
     case "api_error":
@@ -1149,15 +1162,7 @@ export function mapClaudeCloudEvents(input: {
         }
         if (results.length > 0) continue;
       }
-      if (
-        get(event, "isMeta") === true ||
-        get(event, "isSynthetic") === true ||
-        get(event, "isReplay") === true ||
-        get(event, "isCompactSummary") === true
-      ) {
-        continue;
-      }
-      const text = userMessageText(content);
+      const text = claudeCloudTypedText(event);
       if (text === undefined) continue;
       if (turnStartIndex <= lastResultIndex) {
         turnStartIndex = index;
