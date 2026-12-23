@@ -44,6 +44,7 @@ import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepA
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { isShellLessPage } from "../components/sidebar/mainAppLocation";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
+import { DesktopHostRequestNotice } from "../components/cloud/HostRequests";
 import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
@@ -61,7 +62,10 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useUiStateStore } from "../uiStateStore";
 import { configureClientTracing } from "../observability/clientTracing";
-import { resolveInitialServerAuthGateState } from "../environments/primary";
+import {
+  primaryEnvironmentErrorText,
+  resolveInitialServerAuthGateState,
+} from "../environments/primary";
 import { GUEST_PAGE_PATH } from "../guestPage";
 import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
 import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
@@ -224,6 +228,7 @@ function RootRouteBranch() {
       <ThreadWorkspaceDialogHost />
       <ProjectCloneToastCoordinator />
       <ConnectDeviceApprovalCoordinator />
+      {isElectron ? <DesktopHostRequestNotice /> : null}
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
@@ -339,7 +344,7 @@ function CopyErrorButton({ report }: { report: string }) {
 }
 
 function errorMessage(error: unknown, m: M): string | null {
-  const detail = errorDisplayMessage(error, m);
+  const detail = primaryEnvironmentErrorText(error, m) ?? errorDisplayMessage(error, m);
   if (detail !== null) return detail;
 
   if (typeof error === "string" && error.trim().length > 0) {

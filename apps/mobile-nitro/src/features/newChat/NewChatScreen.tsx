@@ -368,7 +368,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   };
 
   const [headingBefore = "", headingAfter = ""] = m(
-    msg`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`,
+    msg`What should we work on in ${{ project: HEADING_PROJECT_SLOT }}?`,
   ).split(HEADING_PROJECT_SLOT);
   // The sentence breaks before its last word, so that word leads the project's line.
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
@@ -634,13 +634,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
             paddingBottom: 8,
           }}
         >
-          <ProjectCloneBanner
-            clone={clone}
-            project={project}
-            onRemoved={() =>
-              updateNewChat({ projectId: null, baseBranch: null, repositories: null })
-            }
-          />
+          <ProjectCloneBanner clone={clone} project={project} />
         </View>
       ) : null}
       {threadRef === null || project === null ? null : (

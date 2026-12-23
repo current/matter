@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PaletteIcon } from "lucide-react";
 
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { MatterInsetPage } from "../MatterInsetPage";
 import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 
@@ -33,7 +34,11 @@ export function MatterDesignLocked({ locked }: { locked: boolean }) {
             </T>
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">{gt`Loading canvas…`}</p>
+          <ComputerUnavailable
+            environment={null}
+            none={gt`Connect a computer to open Matter Design.`}
+            loading={<p className="text-sm text-muted-foreground">{gt`Loading canvas…`}</p>}
+          />
         )}
       </div>
     </MatterInsetPage>

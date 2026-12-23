@@ -152,7 +152,7 @@ interface LibraryFilters {
   readonly sort: MatterVoiceLibrarySort;
 }
 
-type LoadState = "loading" | "ready" | "error" | "unavailable" | "outdated";
+type LoadState = "loading" | "offline" | "ready" | "error" | "unavailable" | "outdated";
 
 interface LibraryResults {
   readonly query: string;
@@ -292,7 +292,7 @@ function LibraryBrowser({
   const current = results?.query === query ? results : null;
   // While a new query loads, the last results stay up under the field's busy mark.
   const voices = current ? current.voices : results?.state === "ready" ? results.voices : [];
-  const loadState: LoadState = current?.state ?? "loading";
+  const loadState: LoadState = current?.state ?? (config ? "loading" : "offline");
   const active = activeState.query === query ? activeState.index : 0;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the machine for the first page whenever the query changes
@@ -405,6 +405,12 @@ function LibraryBrowser({
         glyph="warning"
         title={gt`Update Matter on this computer`}
         description={gt`The Matter server Voice Mode uses is too old to search the Voice Library.`}
+      />
+    ) : loadState === "offline" ? (
+      <LibraryNote
+        glyph="warning"
+        title={gt`Couldn't search the Voice Library`}
+        description={gt`Matter can't reach the computer Voice Mode uses. The voices show once it is back.`}
       />
     ) : loadState === "error" ? (
       <LibraryNote

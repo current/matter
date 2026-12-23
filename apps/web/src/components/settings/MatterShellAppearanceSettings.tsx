@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts/settings";
 import { SHELL_COLOR_PRESETS } from "../../../../../matter/shellTint";
 import { isElectron } from "../../env";
-import { isMacPlatform } from "../../lib/utils";
+import { isMacPlatform, isWindowsPlatform } from "../../lib/utils";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { DEFAULT_MATTER_GOOEY_VOICE, useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
@@ -42,10 +42,23 @@ const SHELL_MATERIAL_LABELS: Record<ShellMaterial, string | Msg> = {
   "liquid-glass": msg({ context: "window shell material" })`Liquid Glass`,
 };
 
+const WINDOWS_MICA_LABEL = msg({ context: "window shell material on Windows" })`Mica`;
+
 const SHELL_GLASS_STYLE_LABELS: Record<ShellGlassStyle, string | Msg> = {
   regular: msg({ context: "Liquid Glass style" })`Regular`,
   clear: msg({ context: "Liquid Glass style" })`Clear`,
 };
+
+/** Linux paints a solid window and browsers have none, so only these two can pick a material. */
+function supportsShellMaterial() {
+  return isElectron && (isMacPlatform(navigator.platform) || isWindowsPlatform(navigator.platform));
+}
+
+function shellMaterialLabel(material: ShellMaterial): string | Msg {
+  return material === "liquid-glass" && isWindowsPlatform(navigator.platform)
+    ? WINDOWS_MICA_LABEL
+    : SHELL_MATERIAL_LABELS[material];
+}
 
 function isShellMaterial(value: unknown): value is ShellMaterial {
   return (
@@ -57,7 +70,7 @@ function isShellGlassStyle(value: unknown): value is ShellGlassStyle {
   return value === "regular" || value === "clear";
 }
 
-/** The window's look in one pick, plus the Dock icon on a Mac. Browsers have neither. */
+/** The window's look in one pick, plus the Dock icon on a Mac. Browsers and Linux have neither. */
 export function MatterWindowSettings() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -65,7 +78,7 @@ export function MatterWindowSettings() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const material = settings.shellMaterial;
-  if (!isElectron) return null;
+  if (!supportsShellMaterial()) return null;
   return (
     <SettingsSection title={gt`Window`} hideTitle>
       <SettingsRow
@@ -92,11 +105,11 @@ export function MatterWindowSettings() {
               }}
             >
               <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Window material`}>
-                <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
+                <SelectValue>{m(shellMaterialLabel(material))}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {(["solid", "transparent", "blur", "liquid-glass"] as const).map((value) => {
-                  const label = m(SHELL_MATERIAL_LABELS[value]);
+                  const label = m(shellMaterialLabel(value));
                   return (
                     <SelectItem key={value} value={value}>
                       {value === DEFAULT_UNIFIED_SETTINGS.shellMaterial
@@ -125,14 +138,14 @@ export function MatterWindowDetailSettings() {
   const updateSettings = useUpdateScopedSettings();
   const material = settings.shellMaterial;
   // Blur amount and glass style drive macOS-only native calls; Windows maps materials to
-  // acrylic and mica, which have no such knobs.
+  // acrylic and mica, which have no such knobs; Linux desktop paints a solid background.
   const isMacDesktop = isElectron && isMacPlatform(navigator.platform);
   const shellColor = settings.shellColor;
   const isCustomColor =
     shellColor !== null && !SHELL_COLOR_PRESETS.some((preset) => preset.color === shellColor);
   return (
     <>
-      {isElectron && material !== "solid" ? (
+      {supportsShellMaterial() && material !== "solid" ? (
         <SettingsRow
           {...searchableSetting("setting-shell-transparency")}
           description={gt`How much of your desktop shows through the frame and sidebar.`}

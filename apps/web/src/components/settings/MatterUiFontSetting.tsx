@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 
 import { isFontFamilyAvailable } from "../../appearanceFonts";
+import { isMacPlatform } from "../../lib/utils";
 import {
   applyMatterUiFont,
   DEFAULT_MATTER_UI_FONT,
@@ -48,6 +49,13 @@ export function MatterUiFontSetting({
     applyMatterUiFont(document.documentElement, value);
     setFont(value);
   };
+  // SF Pro Text ships with Macs, so elsewhere it shows only while it is the saved pick.
+  const isMac = isMacPlatform(navigator.platform);
+  const visibleFonts = isMac
+    ? MATTER_UI_FONTS
+    : MATTER_UI_FONTS.filter(
+        (definition) => definition.id !== "sf-pro-text" || font === "sf-pro-text",
+      );
 
   return (
     <SettingsRow
@@ -82,7 +90,7 @@ export function MatterUiFontSetting({
               <SelectValue>{nameOf(matterUiFontDefinition(font))}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
-              {MATTER_UI_FONTS.map((definition) => (
+              {visibleFonts.map((definition) => (
                 <MatterUiFontItem
                   key={definition.id}
                   definition={definition}

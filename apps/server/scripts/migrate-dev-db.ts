@@ -21,6 +21,7 @@ import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import { rebuildMessageSearch } from "../src/orchestration-v2/messageSearchIndex.ts";
 import { runMigrations } from "../src/persistence/Migrations.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { LIVE_HOME_DIR_NAMES, resolveMatterHome } from "@t3tools/shared/matterHome";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 export class MigrateDevDbNotInWorktreeError extends Schema.TaggedError<MigrateDevDbNotInWorktreeError>()(
@@ -37,7 +38,7 @@ export class MigrateDevDbSharedHomeError extends Schema.TaggedError<MigrateDevDb
   {},
 ) {
   override get message(): string {
-    return "Refusing to rebuild the shared ~/.t3 database. Use an isolated --base-dir.";
+    return "Refusing to rebuild a live install's database. Use an isolated --base-dir.";
   }
 }
 
@@ -404,16 +405,20 @@ export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(fun
       Effect.map((info) => Option.map(info.ino, (ino) => `${info.dev}:${ino}`)),
       Effect.orElseSucceed(() => Option.none<string>()),
     );
-  const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".t3"));
-  const liveDatabase = path.join(sharedHome, "userdata", "statev2.sqlite");
-  const [target, live] = yield* Effect.all([resolve(databasePath), resolve(liveDatabase)]);
+  const liveDatabases = (
+    options.sharedHome === undefined
+      ? LIVE_HOME_DIR_NAMES.map((name) => path.join(NodeOS.homedir(), name))
+      : [options.sharedHome]
+  ).map((home) => path.join(path.resolve(home), "userdata", "statev2.sqlite"));
+  const target = yield* resolve(databasePath);
+  const live = yield* Effect.forEach(liveDatabases, resolve);
   const targetIdentity = yield* identity(target);
   const liveIdentities = yield* Effect.forEach(
-    [liveDatabase, `${liveDatabase}-wal`, `${liveDatabase}-shm`],
+    liveDatabases.flatMap((file) => [file, `${file}-wal`, `${file}-shm`]),
     identity,
   );
   if (
-    comparable(target) === comparable(live) ||
+    live.some((file) => comparable(target) === comparable(file)) ||
     (Option.isSome(targetIdentity) &&
       liveIdentities.some(
         (candidate) => Option.isSome(candidate) && candidate.value === targetIdentity.value,
@@ -631,7 +636,13 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".t3"));
+  const sharedHome = path.resolve(
+    options.sharedHome ??
+      resolveMatterHome({
+        homeDirectory: NodeOS.homedir(),
+        platform: yield* HostProcess.Platform,
+      }),
+  );
   const sourcePath = path.resolve(
     input.source ?? path.join(sharedHome, "userdata", "statev2.sqlite"),
   );
@@ -794,7 +805,7 @@ export const migrateDevDbCommand = Command.make(
     ),
     source: Flag.String("source").pipe(
       Flag.optional,
-      Flag.withDescription("Source database. Defaults to ~/.t3/userdata/statev2.sqlite."),
+      Flag.withDescription("Source database. Defaults to the live install's database."),
     ),
     dropResumable: Flag.String("drop-resumable").pipe(
       Flag.optional,
@@ -832,7 +843,7 @@ export const migrateDevDbCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    "Rebuild the worktree dev database from a pruned snapshot of the real ~/.t3 data, then run migrations.",
+    "Rebuild the worktree dev database from a pruned snapshot of the live install, then run migrations.",
   ),
 );
 

@@ -8,6 +8,7 @@ import {
   type MatterBotComputerThumbnail,
   type MatterBotDesktopAction,
   type MatterDesktopArchiveRequest,
+  type MatterDesktopDeleteRequest,
   type MatterDesktopTransfer,
   ThreadId,
 } from "@t3tools/contracts";
@@ -49,6 +50,7 @@ import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDeskto
 import { launchWorkspace, type BotWorkspace } from "./BotWorkspace.ts";
 import {
   archiveDesktopDocuments,
+  deleteDesktopDocument,
   desktopDocumentsDirectory,
   listDesktopDocuments,
   getDesktopDocument,
@@ -406,6 +408,11 @@ const make = Effect.gen(function* () {
           return yield* new MatterBotError({ reason: "conflict" });
         if ((take && current.controller === session) || (!take && current.controller === null))
           return null;
+        const [asked] = yield* sql<{
+          site_thread: string | null;
+        }>`SELECT site_thread FROM matter_bot_computers WHERE bot_id=${id}`.pipe(
+          Effect.mapError(storage),
+        );
         yield* haltViews(id);
         disconnected.delete(id);
         yield* sql`INSERT INTO matter_bot_computers(bot_id,controller) VALUES(${id},${take ? session : null})
@@ -433,12 +440,13 @@ const make = Effect.gen(function* () {
         });
         // The stored site outlives a restart; the in-memory hold does not.
         const site = take ? null : (current.site ?? held?.site ?? null);
-        return site ? { site, at: now } : null;
+        const thread = asked?.site_thread;
+        return site ? { site, at: now, thread: thread ? ThreadId.make(thread) : null } : null;
       }).pipe(Effect.uninterruptible),
     );
     if (signedIn)
       yield* bots
-        .computerSignedIn(id, signedIn.site, `signin:${signedIn.at}`)
+        .computerSignedIn(id, signedIn.site, `signin:${signedIn.at}`, signedIn.thread)
         .pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("bot computer sign-in notice failed", { id, cause }),
@@ -542,7 +550,9 @@ const make = Effect.gen(function* () {
       }),
     );
   });
-  const run = <A, E, R>(bot: MatterBot, action: Effect.Effect<A, E, R>) =>
+  /** The chat each bot last drove its computer from. */
+  const drivers = new Map<string, ThreadId>();
+  const run = <A, E, R>(bot: MatterBot, action: Effect.Effect<A, E, R>, threadId?: ThreadId) =>
     locked(bot.id)(
       Effect.gen(function* () {
         yield* allowed(bot.id);
@@ -554,6 +564,7 @@ const make = Effect.gen(function* () {
               : "A person controls this bot’s computer. Waiting for Give back.",
             reason: "humanControl",
           });
+        if (threadId) drivers.set(bot.id, threadId);
         const running = active.get(bot.id);
         if (running) {
           if ([...running.viewers].some((viewer) => viewer.controller)) {
@@ -628,20 +639,22 @@ const make = Effect.gen(function* () {
   const documents = <A>(
     id: string,
     operation: (dir: string) => Promise<A>,
-    uploadingSession?: string,
+    changingSession?: string,
+    // The browser saves its downloads here with or without desktop apps.
+    allow: (id: string) => Effect.Effect<unknown, MatterBotError> = allowed,
   ) =>
     locked(id)(
       Effect.gen(function* () {
-        yield* allowedApps(id);
-        if (uploadingSession) {
+        yield* allow(id);
+        if (changingSession) {
           const { controller } = yield* state(id);
-          if (controller && controller !== uploadingSession)
+          if (controller && controller !== changingSession)
             return yield* new MatterBotError({ reason: "conflict" });
         }
         const result = yield* documentIO(async () =>
           operation(await desktopDocumentsDirectory(config.stateDir, id)),
         ).pipe(Effect.uninterruptible);
-        yield* allowedApps(id);
+        yield* allow(id);
         return result;
       }),
     );
@@ -673,6 +686,7 @@ const make = Effect.gen(function* () {
   const desktopAction = Effect.fn("BotComputer.desktopAction")(function* (
     bot: MatterBot,
     action: MatterBotDesktopAction,
+    threadId?: ThreadId,
   ) {
     return yield* run(
       bot,
@@ -687,6 +701,7 @@ const make = Effect.gen(function* () {
         yield* allowedApps(bot.id);
         return result;
       }),
+      threadId,
     );
   });
   const signIn = Effect.fn("BotComputer.signIn")(function* (id: string, site: string) {
@@ -698,7 +713,7 @@ const make = Effect.gen(function* () {
     )
       return;
     const [held] =
-      yield* sql`INSERT INTO matter_bot_computers(bot_id,site,site_at) VALUES(${id},${site},${DateTime.formatIso(yield* DateTime.now)}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site, site_at=COALESCE(CASE WHEN site IS NULL THEN NULL ELSE site_at END, excluded.site_at) WHERE controller IS NULL RETURNING bot_id`.pipe(
+      yield* sql`INSERT INTO matter_bot_computers(bot_id,site,site_at,site_thread) VALUES(${id},${site},${DateTime.formatIso(yield* DateTime.now)},${drivers.get(id) ?? null}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site, site_thread=CASE WHEN site IS NULL THEN excluded.site_thread ELSE site_thread END, site_at=COALESCE(CASE WHEN site IS NULL THEN NULL ELSE site_at END, excluded.site_at) WHERE controller IS NULL RETURNING bot_id`.pipe(
         Effect.mapError(storage),
       );
     const live = active.get(id);
@@ -883,12 +898,21 @@ const make = Effect.gen(function* () {
     documentTransferAvailable: transfer.available,
     moveDocuments,
     archiveDocuments,
-    listDocuments: (id: string, forExport = false) =>
-      documents(id, (dir) => listDesktopDocuments(dir, forExport)),
+    listDocuments: Effect.fn("BotComputer.listDocuments")(function* (
+      id: string,
+      forExport = false,
+    ) {
+      const list = yield* documents(id, (dir) => listDesktopDocuments(dir, forExport));
+      if (!list.canExportArchive) return list;
+      // A ZIP needs desktop apps, as an upload does.
+      return { ...list, canExportArchive: yield* Effect.isSuccess(allowedApps(id)) };
+    }),
     downloadDocument: (id: string, name: string) =>
       documents(id, (dir) => getDesktopDocument(dir, name)),
     uploadDocument: (id: string, session: string, input: MatterDesktopTransfer) =>
-      documents(id, (dir) => putDesktopDocument(dir, input), session),
+      documents(id, (dir) => putDesktopDocument(dir, input), session, allowedApps),
+    deleteDocument: (id: string, session: string, input: MatterDesktopDeleteRequest) =>
+      documents(id, (dir) => deleteDesktopDocument(dir, input), session),
     desktopAppsAvailable: bots.desktopAppsAvailable,
     forThread: (thread: string) => bots.ownerForThread(ThreadId.make(thread)),
   };

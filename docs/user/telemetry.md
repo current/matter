@@ -6,6 +6,7 @@ The product analytics, relay connection traces and mobile crash reports that T3 
 
 - **Startup crashes on the phone** stay on the phone. To share one, open **Settings → About → Diagnostics**, copy the report and add it to a [GitHub issue](https://github.com/current/matter/issues).
 - **Logs** stay on the machine that runs Matter.
+- **Agent feedback** is off too, and agents aren't offered a way to file reports. Reports saved by an earlier version stay on your computer; `t3 feedback list` shows them.
 
 See also the [security policy](../../SECURITY.md) and the [license](../../LICENSE).
 

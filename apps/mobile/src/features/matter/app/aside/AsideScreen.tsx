@@ -15,7 +15,7 @@ import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { BotStatusMark } from "../bots/BotRow";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";

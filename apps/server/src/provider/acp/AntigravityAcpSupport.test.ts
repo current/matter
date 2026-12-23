@@ -1,11 +1,9 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ChildProcessSpawner } from "effect/process";
 import { describe, expect, it } from "@effect/vitest";
 import { ANTIGRAVITY_DEFAULT_MODEL, type ChatAttachment } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
@@ -775,7 +773,7 @@ describe("readAntigravityProfileMcpNames", () => {
         // agy keeps both copies of a same-named server and renames the second `echoes_<hash>`.
         const expected = botScoped ? [t3, echoes, other] : [t3, other];
         expect(sessionNews).toEqual([expected, expected, [t3, echoes]]);
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("polls profile MCP early before settling to 250ms", () =>

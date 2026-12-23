@@ -8,6 +8,7 @@ import {
 import { T, useGT } from "gt-react";
 import { CheckIcon, CopyIcon, ShieldAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { matterErrorText } from "./matterErrorText";
 
 import { Alert, AlertDescription } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
@@ -22,7 +23,7 @@ const parsePort = (raw: string) => {
 };
 
 /**
- * Devin Bot's connection card in Settings → Add-ons: the loopback debug port, the command that
+ * Devin Bot's connection card in Settings → Bots and add-ons: the loopback debug port, the command that
  * reopens Devin with it, and a connection test. Matter never launches or restarts Devin.
  */
 export function DevinBotAddonSettings({
@@ -68,7 +69,7 @@ export function DevinBotAddonSettings({
         setSavedPort(devinBotCdpPortFromConfig(saved));
         setDraft(null);
       } catch (error) {
-        setSaveError(error instanceof Error ? error.message : String(error));
+        setSaveError(matterErrorText(error));
         return;
       }
     }

@@ -4,8 +4,8 @@ import {
   turnItemNeedsDetailFetch,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
-import { viewedImageMarkdownSource } from "@t3tools/client-runtime/work-log/presentation";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { viewedImageMarkdownSource } from "@t3tools/shared/markdownLinks";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
 import { part, plural, useGT, useMessages } from "gt-react-native";
@@ -111,8 +111,10 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const counts = item.type === "file_change" ? changeCounts(item) : null;
   const exit =
     item.type === "command_execution" && item.exitCode !== undefined && item.exitCode !== 0
-      ? item.exitCode
-      : null;
+      ? gt({ context: "a command's nonzero exit code" })`exit ${{ code: item.exitCode }}`
+      : failed
+        ? gt({ context: "a step of the agent's work" })`failed`
+        : null;
 
   return (
     <View>
@@ -121,7 +123,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
         accessibilityState={opens ? { expanded: open } : undefined}
         accessibilityLabel={[
           label,
-          failed ? gt({ context: "a work step that failed" })`Failed` : null,
+          failed ? gt({ context: "a work step that failed" })`Failed` : exit,
           counts
             ? gt`${plural(
                 { count: counts.additions },
@@ -176,7 +178,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
         ) : null}
         {exit !== null && !open ? (
           <MText variant="footnote" tabular color="red" style={styles.trailing}>
-            {gt({ context: "a command's nonzero exit code" })`exit ${{ code: exit }}`}
+            {exit}
           </MText>
         ) : null}
       </Pressable>

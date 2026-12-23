@@ -32,8 +32,8 @@ const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
 Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
-        status-rows-running, side-answers, bot, bot-running, bot-landing, bot-room, bot-room-live,
-        settings, pins (pinned chats from two projects; start the app with this scene)
+        status-rows-running, failed-step, side-answers, bot, bot-running, bot-landing, bot-room,
+        bot-room-live, settings, pins (pinned chats from two projects; start the app with this scene)
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -636,6 +636,12 @@ async function seed({ request, server, project, pinsProject, database }) {
       return id;
     }),
   );
+  const failedStep = thread(
+    "Fix the login form",
+    "replay-v1",
+    "failed-step",
+    "Fix the login form and run the tests.",
+  );
   const sideAnswers = thread(
     "Tidy the exports",
     "replay-v1",
@@ -709,6 +715,7 @@ async function seed({ request, server, project, pinsProject, database }) {
       "status-rows-mixed": [`/${environmentId}/${statusRowsMixed}`, "One agent is done"],
       "status-rows-running": [`/${environmentId}/${statusRowsRunning}`, "Everything checks out"],
       "side-answers": [`/${environmentId}/${await sideAnswers}`, "18 mm on every side"],
+      "failed-step": [`/${environmentId}/${await failedStep}`, "Two tests still need work"],
       bot: [`/bots/matter/${rex.id}`, "I can tag the release"],
       "bot-running": [`/bots/matter/${juno.id}`, "Starting with the changes"],
       // Each message sent here lands a reply and ends the run: film it with --do.

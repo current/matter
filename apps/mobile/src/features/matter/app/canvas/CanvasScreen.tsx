@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useDesignLibrary } from "../api/matterDesign";
 import { useMatterNavigation } from "../navigation/matterRoutes";

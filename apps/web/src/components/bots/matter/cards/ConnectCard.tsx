@@ -4,6 +4,7 @@ import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   matterBotMcpPreset,
+  matterBotPresetNeedsClient,
 } from "@t3tools/contracts";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useMatterApiConfig } from "../../../../addons/matterApi";
@@ -29,10 +30,12 @@ export function ConnectCard({
   const config = useMatterApiConfig(environmentId);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const settings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const preset =
+  const known =
     config && manage && settings && actions.includes("dismiss")
       ? matterBotMcpPreset(server)
       : undefined;
+  // Whether these can sign in depends on the computer's own key, which Connections explains.
+  const preset = known && !matterBotPresetNeedsClient(known) ? known : undefined;
   const { connect, pending, panel, error } = usePresetConnect(config, botId);
   const open = card.state === "open";
   const target = connectCardTarget(server);
@@ -59,7 +62,7 @@ export function ConnectCard({
     : calendar
       ? gt`You choose which calendars it can see. Nothing goes on your calendar until you click Add.`
       : target.kind === "google"
-        ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
+        ? gt`This uses your own Google key. Connections has the sign-in and the setup steps.`
         : target.kind === "api"
           ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
           : gt`The bot asks for access to ${{ server }}.`;

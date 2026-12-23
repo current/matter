@@ -248,7 +248,7 @@ export const make = Effect.gen(function* () {
           e.reason === "inbox_limit" || (e.reason !== "unauthorized" && account.length >= 3)
             ? new MatterBotEmailError({
                 reason: "inbox_limit",
-                detail: `AgentMail's free plan allows 3 inboxes and this account has ${account.length}. Delete one in Settings → Add-ons → Bot Email, or upgrade the plan.`,
+                detail: `AgentMail's free plan allows 3 inboxes and this account has ${account.length}. Delete one in Settings → Bots and add-ons → Bot Email, or upgrade the plan.`,
               })
             : e,
         ),

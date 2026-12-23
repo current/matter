@@ -6,7 +6,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { useMemo } from "react";
 
 import { useThreadListShelfPreferences } from "../../threads/use-thread-list-shelf-preferences";
-import type { ThreadListLayout, ThreadListRowItem } from "../../threads/threadList";
+import type { ThreadListLayout } from "@t3tools/client-runtime/state/thread-list";
+import type { ThreadListRowItem } from "../../threads/threadList";
 import {
   arrangeMatterTimelineList,
   buildMatterTimelineItems,

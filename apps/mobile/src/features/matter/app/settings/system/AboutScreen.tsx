@@ -1,4 +1,5 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { MATTER_ISSUES_URL } from "@t3tools/shared/matterLinks";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { useGT } from "gt-react-native";
@@ -6,6 +7,7 @@ import { useRef, useState } from "react";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useDeadlinePassed } from "../../../../../lib/clock";
+import { tryOpenExternalUrl } from "../../../../../lib/openExternalUrl";
 import {
   type AppUpdateCheckState,
   isAppUpdateCheckAvailable,
@@ -47,6 +49,15 @@ export function AboutScreen() {
         <MRow title={gt`Diagnostics`} onPress={() => navigation.navigate("Diagnostics")} />
         <MRow title={gt`Licenses`} onPress={() => navigation.navigate("Licenses")} />
         <MRow title={gt`Legal`} onPress={() => navigation.navigate("Legal")} />
+      </MSection>
+      <MSection footer={gt`Kept on your computer. Report bugs on GitHub.`}>
+        <MRow title={gt`Agent Feedback`} value={gt`Off`} />
+        <MRow
+          title={gt`Report a Bug`}
+          action
+          accessory="none"
+          onPress={() => void tryOpenExternalUrl(MATTER_ISSUES_URL)}
+        />
       </MSection>
     </MGroupedScreen>
   );

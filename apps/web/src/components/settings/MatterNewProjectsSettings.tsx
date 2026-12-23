@@ -42,6 +42,7 @@ export function MatterNewProjectsSettings() {
           <DraftInput
             size="sm"
             className="w-full sm:w-72"
+            dir="ltr"
             value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
             onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
             normalizeDraft={resolvePastedPath}

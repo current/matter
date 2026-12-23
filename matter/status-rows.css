@@ -88,6 +88,32 @@
   opacity: 1;
 }
 
+/* A failed step kept in view: its cross, its words, why, then the way to its output. */
+[data-matter-status-rows]
+  [data-matter-failed-step]
+  [data-matter-wl-glyph]
+  svg:not(.opacity-70, .opacity-70 *) {
+  color: var(--destructive-foreground);
+  opacity: 1;
+  filter: none;
+}
+[data-matter-status-rows]
+  [data-matter-failed-step]
+  > [data-matter-wl-line]
+  > [data-matter-failed-reason] {
+  flex: none;
+  margin-inline-start: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--destructive-foreground);
+}
+[data-matter-status-rows]
+  [data-matter-failed-step]
+  > [data-matter-wl-line]
+  > [data-matter-wl-chevron] {
+  opacity: 1;
+}
+
 /* ---------- compaction ---------- */
 
 @media (hover: hover) {

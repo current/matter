@@ -18,14 +18,19 @@ import {
   Rows3Icon,
 } from "lucide-react";
 import { useState, type MouseEvent } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
+import { environmentCatalog } from "~/connection/catalog";
 import { useClientSettings } from "~/hooks/useSettings";
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
-import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
+import { useConnectedEnvironmentIds, useEnvironment, useEnvironments } from "~/state/environments";
 import { useDebouncedValue } from "~/state/queries";
-import { formatFullTimestamp, formatRelativeTime } from "~/timestampFormat";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { formatFullTimestamp } from "~/timestampFormat";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { MatterInsetPage } from "../MatterInsetPage";
 import { Button } from "../ui/button";
 import {
@@ -235,9 +240,11 @@ type DialogState = { kind: "work" | "folder"; id: string };
  */
 export default function CanvasLibraryView() {
   const gt = useGT();
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const messages = useMessages();
   const navigate = useNavigate();
   const cache = useCanvasCache();
+  const environment = useEnvironment(cache.environmentId);
   const connection = useCanvasLibrary();
   const projects = useCanvasProjects();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -314,7 +321,7 @@ export default function CanvasLibraryView() {
     toastManager.add({
       type: "error",
       title: failedTitle,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
   const action = async (failedTitle: string, run: () => Promise<unknown>) => {
     if (busy) return;
@@ -486,7 +493,7 @@ export default function CanvasLibraryView() {
           />
         }
       >
-        {formatRelativeTime(work.updatedAt, undefined, messages)?.value}
+        {formatCompactRelativeTime(work.updatedAt, messages)}
       </TooltipTrigger>
       <TooltipPopup side="bottom">
         {formatFullTimestamp(work.updatedAt, timestampFormat)}
@@ -655,20 +662,33 @@ export default function CanvasLibraryView() {
               )}
             </div>
           )}
-          {(query.isError || connection.disconnected) && (
+          {connection.disconnected && data === undefined ? (
+            <ComputerUnavailable
+              environment={environment}
+              offline={gt`It may be asleep. Your designs are safe there.`}
+            />
+          ) : query.isError || connection.disconnected ? (
             <div
               className="flex items-center gap-3 text-sm text-destructive-foreground"
               role="alert"
             >
               {connection.disconnected
-                ? gt`Matter Design updates unavailable. Reconnecting…`
+                ? gt`This computer is offline. These are the designs it last sent.`
                 : gt`Could not load this canvas.`}
-              <Button variant="outline" size="compact" onClick={() => void query.refetch()}>
-                {gt`Retry`}
+              <Button
+                variant="outline"
+                size="compact"
+                onClick={() =>
+                  connection.disconnected && cache.environmentId
+                    ? void retryNow(cache.environmentId)
+                    : void query.refetch()
+                }
+              >
+                {connection.disconnected ? gt`Try again` : gt`Retry`}
               </Button>
             </div>
-          )}
-          {!connection.supported && (
+          ) : null}
+          {!connection.supported && !connection.disconnected && (
             <p className="py-12 text-center text-sm text-muted-foreground" role="status">
               {connection.negotiating
                 ? gt`Loading canvas…`

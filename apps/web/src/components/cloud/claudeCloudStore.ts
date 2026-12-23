@@ -12,6 +12,7 @@ import {
   fetchClaudeCloudTranscript,
 } from "../../addons/claudeCloudApi";
 import { MatterApiError, type MatterApiConfig } from "../../addons/matterApi";
+import { matterErrorText } from "../../addons/matterErrorText";
 import {
   cloudTranscriptPollDelay,
   isCloudSessionActive,
@@ -27,8 +28,7 @@ import {
 const isMatterApiError = Schema.is(MatterApiError);
 
 export function cloudErrorText(cause: unknown): string {
-  if (isMatterApiError(cause)) return cause.detail ?? cause.code;
-  return cause instanceof Error ? cause.message : String(cause);
+  return matterErrorText(cause);
 }
 
 const listeners = new Set<() => void>();

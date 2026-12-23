@@ -33,7 +33,7 @@ import { useThreadListNow } from "../../../threads/use-thread-list-now";
 import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
-} from "../../../threads/threadList";
+} from "@t3tools/client-runtime/state/thread-list";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";

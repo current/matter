@@ -15,6 +15,7 @@ import { runtimeConnectionErrorText } from "../connection/environmentStatusText"
 import { AppBar } from "../../components/ui/AppBar";
 import { ThreadId } from "@t3tools/contracts";
 
+import { refusedForAgentSetup } from "../matter/agentSetup";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
@@ -69,6 +70,7 @@ import {
   scheduleUnusedComposerAttachmentCleanup,
 } from "../../state/use-composer-drafts";
 import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { useProjectClone } from "../../state/projectClones";
 import { projectEnvironment } from "../../state/projects";
 import { sourceControlEnvironment } from "../../state/sourceControl";
@@ -522,7 +524,7 @@ export function NewTaskDraftScreen(props: {
       return;
     }
     if (selection.kind === "select") {
-      setProject(selection.project);
+      setProject(readNewThreadProject(selection.project));
       return;
     }
     if (selection.kind === "dismiss") {
@@ -668,13 +670,25 @@ export function NewTaskDraftScreen(props: {
 
     if (
       attachmentBlockReason !== null ||
-      !modelSelection ||
       (modeSend.text.trim().length === 0 && draft.attachments.length === 0) ||
       flow.submitting ||
       (workspaceMode === "worktree" && flow.isGitRepo && !selectedBranchName)
     ) {
       return null;
     }
+    if (
+      environmentConnected &&
+      refusedForAgentSetup({
+        config: selectedEnvironmentServerConfig,
+        selection: modelSelection,
+        projectId: selectedProject.id,
+        environmentId: selectedProject.environmentId,
+        resolve: m,
+      })
+    ) {
+      return null;
+    }
+    if (!modelSelection) return null;
     if (
       environmentConnected &&
       isModelSelectionUnavailable(
@@ -818,7 +832,7 @@ export function NewTaskDraftScreen(props: {
       <T>The shared content is no longer in the inbox. You can continue editing this task draft.</T>
     </Text>
   ) : null;
-  const headingParts = gt`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`.split(
+  const headingParts = gt`What should we work on in ${{ project: HEADING_PROJECT_SLOT }}?`.split(
     HEADING_PROJECT_SLOT,
   );
   const headingBefore = headingParts[0] ?? "";

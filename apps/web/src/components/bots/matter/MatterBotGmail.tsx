@@ -99,7 +99,7 @@ export function gmailErrorText(
           ? gt`That Gmail account was already disconnected.`
           : gt`That Gmail account or bot no longer exists.`;
     case "sign_in":
-      return gt`Check the Gmail connection in your agent or MCP server, then try again.`;
+      return gt`Check the Gmail MCP server, then try again.`;
     case "unavailable":
       return gt`Couldn't reach the Gmail connector. Try again.`;
     case "storage":

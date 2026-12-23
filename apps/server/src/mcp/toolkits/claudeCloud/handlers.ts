@@ -34,7 +34,7 @@ const OPEN_PROMPT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const OPEN_PROMPT_READS_MAX = 5;
 
 const DELEGATION_OFF =
-  "The user turned off agent delegation to Claude Cloud in Settings → Add-ons. Run the work locally.";
+  "The user turned off agent delegation to Claude Cloud in Settings → Bots and add-ons. Run the work locally.";
 
 /** Refuses every tool but status while the add-on is off or agents may not delegate. */
 const requireDelegation = Effect.gen(function* () {
@@ -44,7 +44,7 @@ const requireDelegation = Effect.gen(function* () {
     return yield* new OrchestratorMcpFailure({
       code: "capability_denied",
       message:
-        "The claude-cloud add-on is disabled. The user can turn it on in Settings → Add-ons.",
+        "The claude-cloud add-on is disabled. The user can turn it on in Settings → Bots and add-ons.",
     });
   }
   if (status.settings.agentDelegationMode === "off") {
@@ -144,7 +144,7 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
           message:
-            "The claude-cloud add-on is disabled. The user can turn it on in Settings → Add-ons.",
+            "The claude-cloud add-on is disabled. The user can turn it on in Settings → Bots and add-ons.",
         });
       }
       const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;

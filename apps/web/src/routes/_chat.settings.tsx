@@ -1,10 +1,10 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Link, Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, RotateCcwIcon } from "lucide-react";
+import { ComputerUnavailable } from "../components/matter/ComputerUnavailable";
 import { Button } from "../components/ui/button";
-import { Spinner } from "../components/ui/spinner";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { botConnectionReviewLink } from "../components/bots/matter/matterBotConnectionNavigation";
@@ -19,7 +19,10 @@ import {
 import { useEnvironments } from "../state/environments";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
 import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeSentence";
-import { SettingsPageContainer } from "../components/settings/settingsLayout";
+import {
+  SettingsLoadingNotice,
+  SettingsPageContainer,
+} from "../components/settings/settingsLayout";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
   redirectSettingsEntry,
@@ -136,22 +139,18 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   if (scope.kind === "environment" && configPending) {
     return (
       <SettingsPageContainer>
-        <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner size="sm" tone="muted" aria-hidden />
-          <T>Loading…</T>
-        </p>
+        <SettingsLoadingNotice />
       </SettingsPageContainer>
     );
   }
   if (scope.kind === "environment" && connectedEnvironments.length === 0) {
     return (
-      <SettingsPageContainer>
-        <p className="text-sm text-muted-foreground">
-          <T>
-            Reconnect <Var>{scope.label}</Var> to change its settings.
-          </T>
-        </p>
-      </SettingsPageContainer>
+      <ComputerUnavailable
+        environment={
+          environments.find((entry) => entry.environmentId === scope.environmentId) ?? null
+        }
+        offline={gt`It may be asleep. Its settings can change once it is back.`}
+      />
     );
   }
   return children;

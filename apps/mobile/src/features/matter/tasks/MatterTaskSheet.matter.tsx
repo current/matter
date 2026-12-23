@@ -166,7 +166,7 @@ function NewTaskSheet(props: {
       title={gt`New task`}
       onClose={props.onClose}
       dismissDisabled={saving}
-      confirmAction={{
+      confirm={{
         label: gt({ context: "header button, save a new task" })`Add`,
         disabled: !canAdd,
         onPress: add,
@@ -604,10 +604,7 @@ function AgentGroup(props: {
       },
       (error: unknown) => {
         setStarting(false);
-        Dialog.alert(
-          gt`Could not start the agent`,
-          error instanceof Error ? error.message : describeMatterTaskError(error, m),
-        );
+        Dialog.alert(gt`Could not start the agent`, describeMatterTaskError(error, m));
       },
     );
   };

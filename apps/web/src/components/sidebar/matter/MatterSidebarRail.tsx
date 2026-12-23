@@ -1,6 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `msr-*` classes come from the fork stylesheet matter/sidebar-rail.css, which loads outside Tailwind. */
 import { useAtomValue } from "@effect/atom-react";
-import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useRef, type ReactNode } from "react";
@@ -16,15 +15,13 @@ import { MatterLiveText } from "../../matter/MatterLiveText";
 import { DesignGlyph, useMatterDesignEnabled } from "../../matterDesign/matterDesignEntry";
 import { MATTER_DESIGN_PATH, isMatterDesignPage } from "../../matterDesign/matterDesignRoutes";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
+import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useSidebar } from "../../ui/sidebar";
 import { useNavigateToMainApp } from "../mainAppLocation";
-import {
-  runNextAttention,
-  startMatterNewThread,
-  useMatterNeedsYouCount,
-} from "./MatterAttentionCycling.matter";
+import { startMatterNewThread } from "./MatterAttentionCycling.matter";
 import { CrewRailFaces } from "./MatterCrewBots";
 import { MatterRailPins, useRailRoom } from "./MatterRailPins";
+import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { useMatterSidebarMorph } from "./matterSidebarMorph";
 import { useCrewBots } from "./MatterRailParts";
 import { MatterTip } from "./MatterSidebarParts";
@@ -33,6 +30,7 @@ import {
   ChecklistGlyph,
   ClockGlyph,
   ComposeGlyph,
+  FolderPlusGlyph,
   GearGlyph,
   InboxGlyph,
   PullRequestOpenGlyph,
@@ -99,7 +97,6 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
   const room = useRailRoom(railRef);
   useMatterSidebarMorph(railRef, open);
   const gt = useGT();
-  const inbox = useDecisionInboxEnabled();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const issuesSupported = useIssuesSupported();
   const pullRequestsSupported = usePullRequestsSupported();
@@ -108,15 +105,17 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const designEnabled = useMatterDesignEnabled();
-  const needsCount = useMatterNeedsYouCount();
+  const needsCount = useNeedsYouCount();
   const badgePresence = useMatterPresence(
     needsCount > 0 ? [needsCount > 99 ? "99+" : String(needsCount)] : [],
     () => "needs",
   );
   const crew = useCrewBots();
   const { setOpen } = useSidebar();
-  const issuesShown = issuesSupported && !hiddenEntries.includes("issues");
-  const pullRequestsShown = pullRequestsSupported && !hiddenEntries.includes("pullRequests");
+  const quiet = useMatterQuietSidebar();
+  const issuesShown = !quiet && issuesSupported && !hiddenEntries.includes("issues");
+  const pullRequestsShown =
+    !quiet && pullRequestsSupported && !hiddenEntries.includes("pullRequests");
   const onAutomations = pathname === "/settings/scheduled-tasks";
   const onSettings = pathname.startsWith("/settings") && !onAutomations;
 
@@ -151,9 +150,8 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
         spokenLabel={
           needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
         }
-        current={inbox && pathname === "/needs-you"}
-        shortcut={inbox ? null : shortcutLabelForCommand(keybindings, "thread.nextAttention")}
-        onClick={inbox ? () => void navigate({ to: "/needs-you" }) : runNextAttention}
+        current={pathname === "/needs-you"}
+        onClick={() => void navigate({ to: "/needs-you" })}
       >
         <InboxGlyph data-matter-morph-id="needs" />
         {badgePresence.entries.map((entry) => (
@@ -183,13 +181,22 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
         ))}
       </RailItem>
       <span className="msr-sep" aria-hidden />
-      <RailItem
-        label={gt`Tasks`}
-        current={pathname === "/tasks"}
-        onClick={() => void navigate({ to: "/tasks" })}
-      >
-        <ChecklistGlyph data-matter-morph-id="tasks" />
-      </RailItem>
+      {quiet ? (
+        <RailItem
+          label={gt`Add project`}
+          onClick={() => openCommandPalette({ open: "add-project" })}
+        >
+          <FolderPlusGlyph data-matter-morph-id="add-project" />
+        </RailItem>
+      ) : (
+        <RailItem
+          label={gt`Tasks`}
+          current={pathname === "/tasks"}
+          onClick={() => void navigate({ to: "/tasks" })}
+        >
+          <ChecklistGlyph data-matter-morph-id="tasks" />
+        </RailItem>
+      )}
       {designEnabled ? (
         <RailItem
           label={gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`}
@@ -219,13 +226,15 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
           <PullRequestOpenGlyph data-matter-morph-id="pull-requests" />
         </RailItem>
       ) : null}
-      <RailItem
-        label={gt`Automations`}
-        current={onAutomations}
-        onClick={() => void navigate({ to: "/settings/scheduled-tasks" })}
-      >
-        <ClockGlyph data-matter-morph-id="automations" />
-      </RailItem>
+      {quiet ? null : (
+        <RailItem
+          label={gt`Automations`}
+          current={onAutomations}
+          onClick={() => void navigate({ to: "/settings/scheduled-tasks" })}
+        >
+          <ClockGlyph data-matter-morph-id="automations" />
+        </RailItem>
+      )}
       <CrewRailFaces
         rows={crew.rows}
         loaded={crew.loaded}
@@ -235,7 +244,9 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
       />
       <MatterRailPins
         room={room}
-        pageCount={2 + Number(designEnabled) + Number(issuesShown) + Number(pullRequestsShown)}
+        pageCount={
+          (quiet ? 1 : 2) + Number(designEnabled) + Number(issuesShown) + Number(pullRequestsShown)
+        }
         crewCount={crew.rows.length}
         onMore={() => setOpen(true)}
       />

@@ -33,7 +33,7 @@ import { useThreadListActions } from "../../../home/useThreadListActions";
 import {
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
-} from "../../../threads/threadList";
+} from "@t3tools/client-runtime/state/thread-list";
 import { markMatterThreadRead } from "../../timeline/matterMarkRead";
 import type { MatterColorName } from "../ui/tokens";
 
@@ -365,15 +365,13 @@ export function useChatRowActions() {
         return setCustomSnooze(thread);
     }
     if (!id.startsWith("snooze:")) return;
-    const selection = resolveThreadListSnoozeMenuSelection(
-      {
-        event: id,
-        displayedPresets: snoozePresets(thread),
-        now: new Date(),
-        presets: environments.snoozePresetsByEnvironmentId.get(thread.environmentId),
-      },
-      m,
-    );
+    const selection = resolveThreadListSnoozeMenuSelection({
+      event: id,
+      displayedPresets: snoozePresets(thread),
+      now: new Date(),
+      presets: environments.snoozePresetsByEnvironmentId.get(thread.environmentId),
+      resolve: m,
+    });
     if (selection._tag === "selected") {
       void actions.snoozeThread(thread, selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {

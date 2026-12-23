@@ -283,8 +283,16 @@ function StageSession({
         config={config}
         path={session.path}
         allowUpload={seat !== "another-device"}
+        apps
       />
     </>
+  ) : state?.documents ? (
+    <MatterComputerDocuments
+      config={config}
+      path={session.path}
+      allowUpload={seat !== "another-device"}
+      apps={false}
+    />
   ) : null;
   return (
     <div

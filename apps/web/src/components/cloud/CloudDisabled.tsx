@@ -17,7 +17,11 @@ export function CloudDisabled() {
             <T>Turn on the Claude Cloud add-on in Settings to open cloud sessions here.</T>
           </EmptyDescription>
         </EmptyHeader>
-        <Button size="sm" variant="outline" render={<Link to="/settings/addons" />}>
+        <Button
+          size="sm"
+          variant="outline"
+          render={<Link to="/settings/addons" hash="addon-claude-cloud" />}
+        >
           <T>Add-on settings</T>
         </Button>
       </Empty>

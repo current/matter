@@ -4,11 +4,11 @@ import {
   type ServerConfig,
 } from "@t3tools/contracts";
 
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useProjects } from "../../../../../state/entities";
 import {
   changeDraftProject,
-  scheduledTaskDefaultModel,
   type ScheduledTaskDraft,
 } from "../../../../settings/scheduledTaskDraft";
 

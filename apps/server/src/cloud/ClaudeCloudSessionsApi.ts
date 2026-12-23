@@ -390,6 +390,19 @@ const eventUuid = (event: Readonly<Record<string, unknown>>): string | null =>
   nonEmpty(typeof event.uuid === "string" ? event.uuid : null);
 
 // Events the transcript never shows; dropping them at ingest keeps cached sessions small.
+/** More sessions and prompts than are ever watched at once (200 are tracked). */
+const REMEMBERED_MAX = 1_000;
+const dropOldest = <K>(
+  kept: { readonly size: number; keys(): Iterator<K>; delete(key: K): boolean },
+  max: number,
+) => {
+  while (kept.size > max) {
+    const oldest = kept.keys().next();
+    if (oldest.done) return;
+    kept.delete(oldest.value);
+  }
+};
+
 const NOISE_EVENT_TYPES = new Set(["env_manager_log", "tool_progress", "rate_limit_event"]);
 const NOISE_SYSTEM_SUBTYPES = new Set(["status", "hook_started", "hook_response"]);
 const isTranscriptNoise = (event: Readonly<Record<string, unknown>>): boolean =>
@@ -607,6 +620,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       if (current.get(sessionId) === instanceId) return current;
       const next = new Map(current);
       next.set(sessionId, instanceId);
+      dropOldest(next, REMEMBERED_MAX);
       return next;
     });
 
@@ -1291,7 +1305,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     if (!(yield* willAutoAnswer(entry, tracked, pending.requestId))) return response;
     // Matter is answering it: answer now rather than on the watcher's next check, and show no
     // Deny/Allow banner meanwhile. The journal line replaces it once the answer is in.
-    yield* autoAnswer(tracked).pipe(Effect.ignore, Effect.forkDetach);
+    yield* autoAnswer(tracked).pipe(Effect.ignore, Effect.forkIn(serviceScope));
     return { ...response, pendingRequest: null };
   });
 
@@ -1472,6 +1486,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     if (existing !== undefined) return existing;
     const created = Semaphore.makeUnsafe(1);
     autoAnswerLocks.set(id, created);
+    dropOldest(autoAnswerLocks, REMEMBERED_MAX);
     return created;
   };
 
@@ -1532,6 +1547,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         if (answers.length === 0) return unchanged;
         const keys = answers.map((answer) => `${id}:${answer.requestId}`);
         for (const key of keys) autoAnswering.add(key);
+        dropOldest(autoAnswering, REMEMBERED_MAX);
         const posted = yield* accountFor(entry.instanceId).pipe(
           Effect.flatMap((account) =>
             postEvents(
@@ -1546,6 +1562,12 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
               ),
             ),
           ),
+          // Cut off before anything was journaled: the next pass answers what is still open.
+          Effect.onInterrupt(() =>
+            Effect.sync(() => {
+              for (const key of keys) autoAnswering.delete(key);
+            }),
+          ),
           Effect.result,
         );
         if (posted._tag === "Failure") {
@@ -1557,6 +1579,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
               retryAt: now + (AUTO_ANSWER_RETRY_MS[count - 1] ?? Number.POSITIVE_INFINITY),
             });
           }
+          dropOldest(autoAnswerFailures, REMEMBERED_MAX);
           yield* Effect.logWarning("Matter couldn't allow a Claude Cloud permission prompt.", {
             sessionId: id,
             requestIds: answers.map((answer) => answer.requestId),

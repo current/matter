@@ -36,7 +36,7 @@ import {
   WrapTextIcon,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { IconButton } from "../ui/icon-button";
 import {
   Menu,
@@ -433,7 +433,11 @@ function Rotate90Button({ model }: { model: InspectorModel }) {
   return (
     <IconButton
       label={gt`Rotate 90°`}
-      tooltip={gt`Rotate 90° clockwise (⌥ for counterclockwise)`}
+      tooltip={
+        isMacPlatform(navigator.platform)
+          ? gt`Rotate 90° clockwise (⌥ for counterclockwise)`
+          : gt`Rotate 90° clockwise (Alt for counterclockwise)`
+      }
       className="text-muted-foreground"
       onClick={(event) => {
         const step = event.altKey ? -90 : 90;

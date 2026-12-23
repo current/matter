@@ -105,6 +105,7 @@ export function SearchScreen() {
     environmentLabelsById: NO_ENVIRONMENT_LABELS,
     environmentIds,
     projectRefs: null,
+    selectedThreadKey: null,
     query: scope === "chats" ? "" : trimmed,
   });
 

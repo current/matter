@@ -8,6 +8,7 @@
     "mcp-tool-use:regrade": "node mcp-tool-use/regrade.ts",
     "mcp-tool-use:compare": "node mcp-tool-use/compare-arms.ts",
     "decision-inbox": "node decision-inbox/run.ts",
+    "thread-search": "node thread-search/run.ts",
     "thread-titles": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts thread-titles/run.ts",
     "pr-content": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts pr-content/run.ts",
     "prompt-suggestions": "node prompt-suggestions/run.ts",
@@ -15,8 +16,7 @@
     "voice-cleanup": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts voice-cleanup/run.ts",
     "test-signal": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts test-signal/run.ts",
     "workflow-authoring": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts workflow-authoring/run.ts",
-    "design-agent": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts design-agent/run.ts",
-    "test": "vp test run --config ../vite.config.ts --dir ."
+    "design-agent": "node --env-file-if-exists=../.env --import ./shared/matterEvalsKey.ts design-agent/run.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

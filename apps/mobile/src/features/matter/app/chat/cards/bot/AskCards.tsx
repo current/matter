@@ -16,6 +16,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   matterBotMcpPreset,
+  matterBotPresetNeedsClient,
 } from "@t3tools/contracts";
 import { useEnvironmentScope } from "../../../../../../state/session";
 import type {
@@ -842,8 +843,10 @@ export function ConnectCard({
   const { server, reason } = card.payload;
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const settings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const preset =
+  const known =
     manage && settings && actions.includes("dismiss") ? matterBotMcpPreset(server) : undefined;
+  // Whether these can sign in depends on the machine's own key, which Connections explains.
+  const preset = known && !matterBotPresetNeedsClient(known) ? known : undefined;
   const { connect, pending, panel } = useBotPresetConnect({ environmentId, botId: card.botId });
   const target = connectCardTarget(server);
   const openLabel =
@@ -857,7 +860,7 @@ export function ConnectCard({
   const metaText = preset
     ? gt`The bot asks for access to ${{ server: preset.name }}.`
     : target.kind === "google"
-      ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
+      ? gt`This uses your own Google key. Connections has the sign-in and the setup steps.`
       : target.kind === "api"
         ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
         : gt`Allowing ${{ server }} in Connections lets the bot use its tools from its next session.`;

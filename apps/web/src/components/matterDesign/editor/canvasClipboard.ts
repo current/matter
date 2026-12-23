@@ -19,9 +19,11 @@ import {
   serializeDesignLayers,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { Option, Schema } from "effect";
+import { msg, mSource as m } from "gt-react";
 import { blobToBase64, rewriteDesignFontFamily } from "~/components/matterDesign/lib/designCanvas";
 import { randomUUID } from "~/lib/utils";
 import type { CanvasCommands } from "./canvasCommands";
+import { showCanvasToast } from "./canvasToasts";
 import { pasteFigma, readFigmaPaste } from "./figmaPaste";
 import type { FigmaPaste } from "../lib/figmaToHtml";
 import type { CanvasEditorApi } from "./CanvasEditorContext";
@@ -342,11 +344,17 @@ export function readPaste(
  * HTML flavour unsanitized where the browser allows it, so the embedded tree survives.
  */
 export async function readClipboard(): Promise<ClipboardContent | null> {
+  // Browsers offer no clipboard on a plain http address.
+  const clipboard: Clipboard | undefined = navigator.clipboard;
+  if (!clipboard) {
+    showCanvasToast(m(msg("Use the paste shortcut here instead.")), "info");
+    return null;
+  }
   const files: File[] = [];
   const strings = new Map<string, string>();
   try {
     const items = await (
-      navigator.clipboard.read as (options?: { unsanitized?: string[] }) => Promise<ClipboardItems>
+      clipboard.read as (options?: { unsanitized?: string[] }) => Promise<ClipboardItems>
     )({ unsanitized: ["text/html"] });
     for (const item of items)
       for (const type of item.types) {
@@ -356,7 +364,7 @@ export async function readClipboard(): Promise<ClipboardContent | null> {
           strings.set(type, await blob.text());
       }
   } catch {
-    const text = await navigator.clipboard.readText().catch(() => "");
+    const text = await clipboard.readText().catch(() => "");
     if (text) strings.set("text/plain", text);
   }
   return readPaste({

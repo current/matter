@@ -10,10 +10,11 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Spinner } from "../components/ui/spinner";
 import { toastManager } from "../components/ui/toast";
+import { AddonCardStatus } from "./AddonCardStatus";
 import { useMatterApiConfig } from "./matterApi";
 
 /**
- * Bot Email's card in Settings → Add-ons: the AgentMail key (write-only; the server never returns
+ * Bot Email's card in Settings → Bots and add-ons: the AgentMail key (write-only; the server never returns
  * it) and every inbox on the account, so a retired bot's inbox can still be deleted.
  */
 export function BotEmailAddonSettings({ canWrite }: { canWrite: boolean }) {
@@ -75,11 +76,13 @@ export function BotEmailAddonSettings({ canWrite }: { canWrite: boolean }) {
     }
   };
 
-  if (!account.data)
-    return account.error ? (
-      <p className="text-xs text-muted-foreground">{matterBotErrorMessage(account.error)}</p>
-    ) : (
-      <Spinner className="size-4" />
+  if (!config || !account.data)
+    return (
+      <AddonCardStatus
+        loading={gt`Loading Bot Email…`}
+        error={account.error ? matterBotErrorMessage(account.error) : null}
+        onRetry={() => setReloads((count) => count + 1)}
+      />
     );
   const list = inboxes.data ?? [];
   return (

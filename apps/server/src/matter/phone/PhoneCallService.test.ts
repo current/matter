@@ -4,6 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodePath from "node:path";
 
+import { WebSocket } from "@effect/platform-node/NodeWS";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it, vi } from "@effect/vitest";
 import { MATTER_PHONE_ADDON_ID, ThreadId, type PhoneCall } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as VoiceTtsService from "../../voiceAssistant/VoiceTtsService.ts";
+import { lamlSignature } from "./laml.ts";
 import * as Phone from "./PhoneCallService.ts";
 import type { PhoneEngineOptions, PhoneVoiceEngine } from "./phoneVoiceAgent.ts";
 
@@ -344,6 +346,64 @@ it.live("the call listener closes with the service", () =>
           const next = NodeNet.createServer().once("error", reject);
           next.listen(port, "127.0.0.1", () => next.close(() => resolve()));
         }),
+    );
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
+);
+
+it.live("only the call's own signed stream reaches the assistant", () =>
+  Effect.gen(function* () {
+    const port = yield* Effect.promise(freePort);
+    const provider = fakeSignalWire(port);
+    const started: string[] = [];
+    const makeEngine: Phone.PhoneTimings["makeEngine"] = (engine, options) => ({
+      ...scriptedEngine(engine, options),
+      start: () => void started.push("engine"),
+    });
+    yield* Effect.gen(function* () {
+      yield* configure(port);
+      const addons = yield* AddonConfigService.AddonConfigService;
+      yield* addons.updateConfig(MATTER_PHONE_ADDON_ID, { provider: "twilio" });
+      yield* (yield* Phone.PhoneCallService).place(CALL);
+      const path = `/media/${provider.state.webhookToken}`;
+      /** The status the handshake is refused with, or the open socket. */
+      const connect = (signed: string | null) =>
+        new Promise<number | WebSocket>((resolve, reject) => {
+          const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`, {
+            headers: signed
+              ? { "x-twilio-signature": lamlSignature("not-a-real-token", signed, {}) }
+              : {},
+          });
+          socket.once("open", () => resolve(socket));
+          socket.once("unexpected-response", (request, response) => {
+            request.destroy();
+            resolve(response.statusCode ?? 0);
+          });
+          socket.once("error", reject);
+        });
+      const stream = (socket: WebSocket, callSid: string) =>
+        socket.send(JSON.stringify({ event: "start", start: { streamSid: "MZ1", callSid } }));
+      const url = `ws://127.0.0.1:${port}${path}`;
+      yield* Effect.promise(async () => {
+        expect(await connect(null)).toBe(404);
+        expect(await connect("ws://elsewhere.test/media")).toBe(404);
+        const other = (await connect(url)) as WebSocket;
+        const closed = new Promise((resolve) => other.once("close", resolve));
+        stream(other, "CA-other");
+        await closed;
+        expect(started).toEqual([]);
+        await expect
+          .poll(async () => {
+            const own = await connect(url);
+            if (typeof own === "number") return own;
+            stream(own, SID);
+            return "open";
+          })
+          .toBe("open");
+        await expect.poll(() => started).toEqual(["engine"]);
+      });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(service(port, { makeEngine }).pipe(Layer.provideMerge(home()))),
     );
   }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
 );
@@ -2022,6 +2082,30 @@ it.live("a result isn't posted while the note that it is about to be can't be sa
     },
   );
 });
+
+it.live("a recording goes with its call once the call is off the record", () =>
+  afterRestart(
+    [
+      savedCall({ id: "oldest", status: "completed", endedAt: RECENT, hasRecording: true }),
+      ...Array.from({ length: 199 }, (_, index) =>
+        savedCall({ id: `call-${index}`, status: "completed", endedAt: RECENT }),
+      ),
+      owedCall("newest"),
+    ],
+    (_provider, stateDir) => {
+      const recordings = NodePath.join(stateDir, "matter-phone-recordings");
+      NodeFS.mkdirSync(recordings);
+      for (const id of ["oldest", "call-0", "gone"])
+        NodeFS.writeFileSync(NodePath.join(recordings, `${id}.wav`), "RIFF");
+    },
+    (_phone, stateDir) =>
+      Effect.promise(() =>
+        expect
+          .poll(() => NodeFSP.readdir(NodePath.join(stateDir, "matter-phone-recordings")))
+          .toEqual(["call-0.wav"]),
+      ),
+  ),
+);
 
 it.live("a thread unarchived while Matter runs gets the result it was owed", () =>
   afterRestart(

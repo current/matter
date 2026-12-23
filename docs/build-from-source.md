@@ -45,6 +45,33 @@ vp run dev
 
 Process monitoring needs [Rust](https://rustup.rs). Without it, everything else still runs.
 
+## Run the server on Linux
+
+Build the server and web app once, then start them:
+
+```sh
+vp run --filter t3 build
+node apps/server/dist/bin.mjs serve
+```
+
+To pair a device, run `node apps/server/dist/bin.mjs pair` in the same checkout.
+
+The [Linux host guide](../matter/bot-computer/README.md) sets up a service that starts with the machine.
+
+### Where your data lives
+
+A new install keeps its data in `~/.matter`, or `~/.antimatter` on a Mac. It never uses the `~/.t3` folder of a T3 Code install on the same machine. If you already run Matter from `~/.t3`, it stays there and nothing is moved. To choose a folder yourself, pass `--base-dir` or set `T3CODE_HOME`.
+
+### Update it
+
+The server doesn't update itself, because Matter has no server downloads yet. In the checkout, run the commands below, then restart the server:
+
+```sh
+git pull --ff-only
+vp i --frozen-lockfile
+vp run --filter t3 build
+```
+
 ## Package the Mac app
 
 You need the Xcode Command Line Tools and Rust:
@@ -60,7 +87,7 @@ Then build a DMG into `release/`:
 vp run dist:desktop:dmg:arm64 --build-version 0.1.17-nightly.20261223.1
 ```
 
-Use `dist:desktop:dmg:x64` for an Intel Mac. Put today's date in the version and keep the `-nightly.YYYYMMDD.N` ending. The build script only names the app Matter when it sees that ending. Without it, you get an app called T3 Code (Beta).
+Use `dist:desktop:dmg:x64` for an Intel Mac. Put today's date in the version and keep the `-nightly.YYYYMMDD.N` ending. Without it, the app takes itself for a stable release.
 
 The app is unsigned and doesn't update itself. If you move the DMG to another Mac, macOS may block the first launch. Clear the flag on that Mac:
 

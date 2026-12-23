@@ -20,7 +20,7 @@ import {
   phoneResultUpdateMessageId,
   phoneSetupMissing,
   type AddonRuntimeStatus,
-  type PhoneCall,
+  PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
   type PhoneFunnelStatus,
@@ -31,6 +31,7 @@ import {
   type PhoneTransferState,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -42,6 +43,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -50,8 +52,10 @@ import * as Socket from "effect/socket/Socket";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
 
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
+import { readBody } from "../../bots/matterHttp.ts";
 import * as ServerConfig from "../../config.ts";
 import * as StateFile from "../stateFile.ts";
+import { writeFileDurably } from "../writeFileDurably.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -70,6 +74,7 @@ import {
   hangupTwiml,
   isLamlUnanswered,
   isValidLamlSignature,
+  mediaSignatureUrls,
   LAML_REQUEST_MS,
   makeLamlClient,
   startCallerIdVerification,
@@ -101,6 +106,8 @@ const SECRETS_FILE = "matter-phone-secrets.json";
 const RECORDINGS_DIR = "matter-phone-recordings";
 const MAX_STORED_CALLS = 200;
 const MAX_TRANSCRIPT_LINES = 600;
+/** The provider's webhooks are short forms. */
+const WEBHOOK_MAX_BYTES = 64 * 1024;
 
 export class PhoneError extends Schema.TaggedError<PhoneError>()("PhoneError", {
   reason: Schema.Literals([
@@ -132,6 +139,7 @@ export interface PlaceCallInput {
   readonly callerId?: string | undefined;
 }
 
+const callEntries = { key: "calls", decode: Schema.decodeUnknownSync(PhoneCall) };
 interface StoredCall extends PhoneCall {
   readonly callSid?: string | null;
   /** The SID the provider gave the call after Take over's redirect, when it gave a new one. */
@@ -598,6 +606,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (!Array.isArray(calls)) throw new Error("No calls.");
       return calls as StoredCall[];
     },
+    entries: callEntries,
   });
   const loaded = yield* Effect.result(callsFile.read);
   // Calls that couldn't be read stay as they are on disk: nothing is saved over them.
@@ -692,17 +701,50 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   }
   const live = new Map<string, LiveCall>();
   const byToken = new Map<string, LiveCall>();
+  const filing = new Set<string>();
   /** Ended calls whose transfer is unsettled: their token still takes the leg's callback. */
   const awaitingLeg = new Map<string, LiveCall>();
 
   let saveSoon: ReturnType<typeof setTimeout> | null = null;
+  /** Takes the oldest calls past the limit off the record, never one that still has work to do. */
+  const evictOldest = () => {
+    const evicted: string[] = [];
+    for (let i = 0; i < stored.length && stored.length > MAX_STORED_CALLS;) {
+      const { id, resultPosted } = stored[i]!;
+      if (live.has(id) || filing.has(id) || unsettled.has(id) || resultPosted === false) i++;
+      else evicted.push(...stored.splice(i, 1).map((call) => call.id));
+    }
+    return evicted;
+  };
   const write = writeLock.withPermit(
-    Effect.suspend(() =>
-      callsError
-        ? Effect.fail(callsError)
-        : callsFile.write(JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) })),
-    ),
+    Effect.suspend(() => {
+      if (callsError) return Effect.fail(callsError);
+      const evicted = evictOldest();
+      return callsFile.write(JSON.stringify({ calls: stored })).pipe(
+        Effect.andThen(
+          Effect.promise(async () => {
+            for (const id of evicted)
+              await NodeFSP.rm(recordingPath(id), { force: true }).catch(() => undefined);
+          }),
+        ),
+      );
+    }),
   );
+  // Recordings of calls taken off the record earlier. With a calls file missing or set aside, the
+  // recordings are all that is left of its calls, so nothing is deleted.
+  yield* Effect.promise(async () => {
+    const recordings = await NodeFSP.readdir(recordingsDir).catch(() => []);
+    if (callsError || recordings.length === 0) return;
+    const saved = await NodeFSP.readFile(callsPath, "utf8").catch(() => null);
+    const siblings = await NodeFSP.readdir(stateDir);
+    if (saved === null || siblings.some((name) => name.startsWith(`${CALLS_FILE}.corrupt-`)))
+      return;
+    for (const name of recordings) {
+      const id = name.endsWith(".wav") ? name.slice(0, -".wav".length) : null;
+      if (id && !saved.includes(JSON.stringify(id)))
+        await NodeFSP.rm(recordingPath(id), { force: true }).catch(() => undefined);
+    }
+  }).pipe(Effect.forkScoped);
   const persist = () => runFork(write.pipe(Effect.ignoreCause));
   /** Whether the calls as they are now reached the disk. */
   const saved = () =>
@@ -751,7 +793,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!(yield* enabled))
       return yield* fail(
         "disabled",
-        "The Phone Calls add-on is off. Turn it on in Settings → Add-ons.",
+        "The Phone Calls add-on is off. Turn it on in Settings → Bots and add-ons.",
       );
   });
   const loadSettings = addons.getConfig(MATTER_PHONE_ADDON_ID).pipe(
@@ -821,7 +863,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!token || !settings.accountId || (settings.provider === "signalwire" && !settings.space))
       return yield* fail(
         "not_configured",
-        "Phone Calls isn't set up: add the provider account and token in Settings → Add-ons → Phone Calls.",
+        "Phone Calls isn't set up: add the provider account and token in Settings → Bots and add-ons → Phone Calls.",
       );
     return {
       settings,
@@ -1257,7 +1299,6 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     );
 
   /** Calls still being filed (summary, recording, a leg's last word): their result isn't ready. */
-  const filing = new Set<string>();
   /** Calls whose thread couldn't take a message (archived, deleted): tried again in a while. */
   const unreachable = new Set<string>();
   let unreachableRetry: ReturnType<typeof setTimeout> | null = null;
@@ -1520,9 +1561,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       }
       if (entry.recorder.seconds >= 1) {
         const saved = await NodeFSP.mkdir(recordingsDir, { recursive: true, mode: 0o700 })
-          .then(() =>
-            NodeFSP.writeFile(recordingPath(entry.call.id), entry.recorder.wav(), { mode: 0o600 }),
-          )
+          .then(() => writeFileDurably(recordingPath(entry.call.id), entry.recorder.wav()))
           .then(() => true)
           .catch((error: unknown) => {
             log("recording not saved", { callId: entry.call.id, error: String(error) });
@@ -1561,6 +1600,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   const bridgeMedia = (entry: LiveCall, sendFrame: (frame: string) => void, close: () => void) => {
     entry.sendMedia = sendFrame;
     entry.closeMedia = close;
+    let started = false;
     return {
       onFrame: (raw: string) => {
         let message: Record<string, unknown>;
@@ -1571,6 +1611,13 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         }
         if (message.event === "start") {
           const start = message.start as Record<string, unknown> | undefined;
+          // As on the webhooks: a stream that names another call is not this one's.
+          if (typeof start?.callSid === "string" && start.callSid !== entry.callSid) {
+            log("media stream refused: another call's", { callId: entry.call.id });
+            close();
+            return;
+          }
+          started = true;
           const streamSid = start?.streamSid ?? message.streamSid ?? message.stream_sid;
           entry.streamSid = typeof streamSid === "string" ? streamSid : null;
           log("media stream started", {
@@ -1582,7 +1629,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           });
           step(entry, { type: "stream-start" });
           void startAgent(entry);
-        } else if (message.event === "media") {
+        } else if (message.event === "media" && started) {
           const media = message.media as Record<string, unknown> | undefined;
           if (typeof media?.payload === "string" && media.track !== "outbound") {
             const audio = Buffer.from(media.payload, "base64");
@@ -1807,25 +1854,25 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   const readForm = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const text = yield* request.text.pipe(Effect.orElseSucceed(() => ""));
+    const text = yield* readBody(request.text).pipe(
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(WEBHOOK_MAX_BYTES)),
+      Effect.orElseSucceed(() => ""),
+    );
     return Object.fromEntries(new URLSearchParams(text)) as Record<string, string>;
   });
 
   /** The provider's signature, checked when present; the per-call token is required regardless. */
   const signatureOk = Effect.fn("PhoneCallService.signatureOk")(function* (
     entry: LiveCall,
-    path: string,
+    urls: ReadonlyArray<string>,
     params: Record<string, string>,
   ) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const signature =
       request.headers["x-twilio-signature"] ?? request.headers["x-signalwire-signature"];
     if (!signature) return entry.credentials.provider !== "twilio";
-    const valid = isValidLamlSignature(
-      entry.credentials.token,
-      `${entry.publicBaseUrl}${path}`,
-      params,
-      signature,
+    const valid = urls.some((url) =>
+      isValidLamlSignature(entry.credentials.token, url, params, signature),
     );
     // SignalWire signs with a separate signing key Matter doesn't store; its token gate stays.
     return valid || entry.credentials.provider === "signalwire";
@@ -1844,7 +1891,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const entry = token ? byToken.get(token) : undefined;
         if (!entry) return forbidden;
         const params = yield* readForm;
-        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (!(yield* signatureOk(entry, [`${entry.publicBaseUrl}${path}`], params)))
+          return forbidden;
         if (params.CallSid && params.CallSid !== entry.callSid) return forbidden;
         log("answered, connecting media", { callId: entry.call.id });
         void startAgent(entry);
@@ -1862,7 +1910,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const entry = token ? byToken.get(token) : undefined;
         if (!entry) return HttpServerResponse.empty({ status: 204 });
         const params = yield* readForm;
-        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (!(yield* signatureOk(entry, [`${entry.publicBaseUrl}${path}`], params)))
+          return forbidden;
         if (params.CallSid && !ownSid(entry, params.CallSid)) return forbidden;
         const status = (params.CallStatus ?? "").toLowerCase();
         if (status) {
@@ -1894,7 +1943,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const entry = token ? (byToken.get(token) ?? awaitingLeg.get(token)) : undefined;
         if (!entry) return HttpServerResponse.empty({ status: 204 });
         const params = yield* readForm;
-        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (!(yield* signatureOk(entry, [`${entry.publicBaseUrl}${path}`], params)))
+          return forbidden;
         // The action carries the call's own SID and the leg's as DialCallSid; the leg's callbacks
         // carry their own and the call's as their parent. One leg per call: another's is refused,
         // and a callback has to name the call (by a SID that is its own) or the leg already known.
@@ -1956,6 +2006,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const token = tokenOf(path, "/media/");
         const entry = token ? byToken.get(token) : undefined;
         if (!entry || request.headers.upgrade?.toLowerCase() !== "websocket" || entry.sendMedia)
+          return forbidden;
+        if (!(yield* signatureOk(entry, mediaSignatureUrls(entry.publicBaseUrl, path), {})))
           return forbidden;
         const socket = yield* request.upgrade;
         const outgoing = yield* Queue.unbounded<string | null>();
@@ -2045,7 +2097,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       return yield* fail(
         "not_configured",
         funnel.detail ??
-          "Set a public URL or turn on Tailscale Funnel in Settings → Add-ons → Phone Calls.",
+          "Set a public URL or turn on Tailscale Funnel in Settings → Bots and add-ons → Phone Calls.",
       );
     if (!funnel.on) {
       funnel = yield* setFunnel(true);
@@ -2060,7 +2112,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!settings.consentAcceptedAt)
       return yield* fail(
         "consent_required",
-        "Accept the phone call terms once in Settings → Add-ons → Phone Calls before the first call.",
+        "Accept the phone call terms once in Settings → Bots and add-ons → Phone Calls before the first call.",
       );
     const checked = checkPhoneNumber(input.to);
     if (!checked.ok) return yield* fail("blocked", PHONE_BLOCKED_REASON[checked.reason]);
@@ -2071,7 +2123,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!callerId)
       return yield* fail(
         "not_configured",
-        "Set the number calls come from in Settings → Add-ons → Phone Calls.",
+        "Set the number calls come from in Settings → Bots and add-ons → Phone Calls.",
       );
     const allowed = [settings.fromNumber, ...settings.callerIds.map((entry) => entry.number)];
     if (!allowed.includes(callerId))
@@ -2088,7 +2140,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       return yield* fail(
         "not_configured",
         settings.engine === "gemini"
-          ? "Add a Google AI key for Gemini Live in Settings → Add-ons → Phone Calls."
+          ? "Add a Google AI key for Gemini Live in Settings → Bots and add-ons → Phone Calls."
           : "Add a Deepgram key in Settings → Voice to place calls.",
       );
     return { to: checked.e164, callerId, callerName: settings.callerName.trim() || "the user" };
@@ -2296,7 +2348,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!target)
       return yield* fail(
         "not_configured",
-        "Verify your own number in Settings → Add-ons → Phone Calls to take over calls.",
+        "Verify your own number in Settings → Bots and add-ons → Phone Calls to take over calls.",
       );
     if (!entry.callSid || entry.call.answeredAt === null)
       return yield* fail("not_live", "The call hasn't been answered yet.");

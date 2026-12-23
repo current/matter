@@ -688,10 +688,12 @@ export function useMatterPinnedDrag(
     readonly over: string | null;
     readonly edge: "before" | "after";
   } | null>(null);
+  // Cloud chats have no pin order to write.
+  const reorderable = pinned.filter((entry) => entry.cloud == null).length;
   return (item: MatterThreadItem) => {
-    if (pinned.length < 2 || model.renamingKey === item.key) return {};
+    if (reorderable < 2 || model.renamingKey === item.key) return {};
     if (!pinned.some((entry) => entry.key === item.key)) return {};
-    const draggable = canOperate(item);
+    const draggable = item.cloud == null && canOperate(item);
     const dropping = drag !== null && drag.over === item.key && drag.key !== item.key;
     return {
       draggable,

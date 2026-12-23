@@ -8,7 +8,8 @@ import {
 } from "@t3tools/contracts";
 import { foldSearchText } from "@t3tools/shared/path";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
-import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
+import { NeedsYouSidebarRow } from "../../needsYou/NeedsYouSidebarRow";
+import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
 import { CheckIcon, FolderPlusIcon, LayersIcon, ServerIcon, SettingsIcon } from "lucide-react";
@@ -49,6 +50,7 @@ import { MenuSearchInput } from "../../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { SidebarEnvironmentFilter } from "../SidebarEnvironmentFilter";
+import { MatterWorktreeSpaceNotice } from "../../matter/worktreeSpace/MatterWorktreeSpaceNotice";
 import { SidebarHostPressureWarning } from "../SidebarHostPressureWarning";
 import { SidebarThreadHostPressureIcon } from "../SidebarThreadHostPressure";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
@@ -110,6 +112,7 @@ import {
   ClockGlyph,
   CloseGlyph,
   ComposeGlyph,
+  FolderPlusGlyph,
   GearGlyph,
   HelpGlyph,
   InboxGlyph,
@@ -157,6 +160,7 @@ import {
   timelineSectionRows,
   timelineSubagentRows,
 } from "./matterThreadNavigation.logic";
+import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { useMatterThreadAdvance } from "./useMatterThreadAdvance";
@@ -182,7 +186,7 @@ const METER_LIMIT = 5;
 const NO_CLOUD_RUNS: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>> = new Map();
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
-  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, button.mcb-head-fold";
+  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, a.mcb-head-link, button.mcb-head-fold";
 
 const PR_GLYPH: Record<MatterPullRequestState, typeof PullRequestOpenGlyph> = {
   open: PullRequestOpenGlyph,
@@ -1249,10 +1253,8 @@ function TimelineSection({
             <ChevronGlyph className="mts-cr" />
           </button>
         ) : (
-          <>
-            <span>{label}</span>
-            <span className="mlf-count">{count}</span>
-          </>
+          // Only Needs you never folds. Its button holds the count, which takes in more than chats.
+          <span>{label}</span>
         )}
       </h3>
       {bodyOpen ? (
@@ -1548,7 +1550,7 @@ export function MatterTimelineSidebar({
   routeReveal?: SidebarRouteReveal | undefined;
 }) {
   const gt = useGT();
-  const inbox = useDecisionInboxEnabled();
+  const needsYouCount = useNeedsYouCount();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const issuesSupported = useIssuesSupported();
   const pullRequestsSupported = usePullRequestsSupported();
@@ -1684,7 +1686,6 @@ export function MatterTimelineSidebar({
     jumpLabels,
   };
   const needsRows = needsYouRows(items, needsChildParents);
-  const needsCount = needsRows.length + crew.needsCount;
   const needsByProject = new Map<string, number>();
   for (const item of needsRows) {
     if (item.projectKey === null) continue;
@@ -1702,6 +1703,9 @@ export function MatterTimelineSidebar({
     items.find((item) => item.key === activeThreadKey)?.projectKey ??
     activeChild?.projectKey ??
     null;
+  const quiet = useMatterQuietSidebar();
+  const [startedQuiet] = useState(quiet);
+  const nothingYet = quiet && sections.length === 0 && filter === "all" && !filteredEnvironments;
   const newThreadHint = shortcutLabelForCommand(keybindings, "chat.new");
   const searchHint = shortcutLabelForCommand(keybindings, "commandPalette.toggle");
   const onSettings = pathname.startsWith("/settings") && pathname !== "/settings/scheduled-tasks";
@@ -1727,37 +1731,31 @@ export function MatterTimelineSidebar({
             <SearchGlyph data-matter-morph-id="search" />
           </button>
         </MatterTip>
-        <MatterTip
-          label={
-            inbox
-              ? gt`Needs you`
-              : filter === "needs"
-                ? gt`Show all threads`
-                : needsCount > 0
-                  ? gt`Show only what needs you`
-                  : gt`Nothing needs you`
-          }
-        >
+        <MatterTip label={needsYouCount > 0 ? gt`Needs you` : gt`Nothing needs you`}>
           <button
             type="button"
             className="mts-ib"
             aria-label={
-              needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
+              needsYouCount > 0 ? gt`Needs you, ${{ count: needsYouCount }} waiting` : gt`Needs you`
             }
-            aria-pressed={inbox ? pathname === "/needs-you" : filter === "needs"}
-            data-has-needs={needsCount > 0 ? "" : undefined}
-            onClick={() =>
-              inbox
-                ? go(() => void navigate({ to: "/needs-you" }))
-                : setFilter((current) => (current === "needs" ? "all" : "needs"))
-            }
+            aria-pressed={pathname === "/needs-you"}
+            onClick={() => go(() => void navigate({ to: "/needs-you" }))}
           >
             <InboxGlyph data-matter-morph-id="needs" />
+            {needsYouCount > 0 ? (
+              <span className="mts-badge" aria-hidden>
+                {needsYouCount > 99 ? "99+" : needsYouCount}
+              </span>
+            ) : null}
           </button>
         </MatterTip>
       </div>
 
-      <nav className="mts-nav" aria-label={gt`Sidebar navigation`}>
+      <nav
+        className="mts-nav"
+        aria-label={gt`Sidebar navigation`}
+        data-arriving={startedQuiet && !quiet ? "" : undefined}
+      >
         <button
           type="button"
           className="mts-ni"
@@ -1768,22 +1766,33 @@ export function MatterTimelineSidebar({
           <span>{gt`New thread`}</span>
           {newThreadHint ? <kbd className="mts-kbd">{newThreadHint}</kbd> : null}
         </button>
-        <button
-          type="button"
-          className="mts-ni"
-          aria-current={pathname === "/tasks" ? "page" : undefined}
-          onClick={() => go(() => void navigate({ to: "/tasks" }))}
-        >
-          <ChecklistGlyph data-matter-morph-id="tasks" />
-          <span>{gt`Tasks`}</span>
-        </button>
+        {quiet ? (
+          <button
+            type="button"
+            className="mts-ni"
+            onClick={() => go(() => openCommandPalette({ open: "add-project" }))}
+          >
+            <FolderPlusGlyph data-matter-morph-id="add-project" />
+            <span>{gt`Add project`}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mts-ni"
+            aria-current={pathname === "/tasks" ? "page" : undefined}
+            onClick={() => go(() => void navigate({ to: "/tasks" }))}
+          >
+            <ChecklistGlyph data-matter-morph-id="tasks" />
+            <span>{gt`Tasks`}</span>
+          </button>
+        )}
         <MatterDesignNavItem
           className="mts-ni"
           pathname={pathname}
           go={go}
           icon={<DesignGlyph data-matter-morph-id="design" />}
         />
-        {issuesSupported && !hiddenEntries.includes("issues") ? (
+        {!quiet && issuesSupported && !hiddenEntries.includes("issues") ? (
           <button
             type="button"
             className="mts-ni"
@@ -1796,7 +1805,7 @@ export function MatterTimelineSidebar({
             <span>{gt({ context: "sidebar link to the list of issues" })`Issues`}</span>
           </button>
         ) : null}
-        {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+        {!quiet && pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
           <button
             type="button"
             className="mts-ni"
@@ -1815,18 +1824,20 @@ export function MatterTimelineSidebar({
             <span>{gt`Pull requests`}</span>
           </button>
         ) : null}
-        <button
-          type="button"
-          className="mts-ni"
-          aria-current={pathname === "/settings/scheduled-tasks" ? "page" : undefined}
-          onClick={() => go(() => void navigate({ to: "/settings/scheduled-tasks" }))}
-        >
-          <ClockGlyph data-matter-morph-id="automations" />
-          <span>{gt`Automations`}</span>
-        </button>
+        {quiet ? null : (
+          <button
+            type="button"
+            className="mts-ni"
+            aria-current={pathname === "/settings/scheduled-tasks" ? "page" : undefined}
+            onClick={() => go(() => void navigate({ to: "/settings/scheduled-tasks" }))}
+          >
+            <ClockGlyph data-matter-morph-id="automations" />
+            <span>{gt`Automations`}</span>
+          </button>
+        )}
       </nav>
 
-      <div className="mts-act">
+      <div className="mts-act" hidden={nothingYet}>
         <ProjectScopeMenu
           scopeName={scopeName}
           projectFilter={projectFilter}
@@ -1948,6 +1959,7 @@ export function MatterTimelineSidebar({
       </div>
 
       <div ref={observeScrollFade} className="mts-list" onKeyDown={moveRowFocus}>
+        {projectFilter === null ? <NeedsYouSidebarRow /> : null}
         <MatterCrew crew={crew} needsOnly={filter === "needs"} nowMs={nowMs} />
         {needsElsewhere > 0 ? (
           <button
@@ -2008,7 +2020,7 @@ export function MatterTimelineSidebar({
             />
           );
         })}
-        {sections.length === 0 && (filter !== "needs" || crew.needsCount === 0) ? (
+        {!nothingYet && sections.length === 0 && (filter !== "needs" || crew.needsCount === 0) ? (
           <div className="mlf-empty">
             <p className="mfs-empty">
               {filter === "needs" ? (
@@ -2068,6 +2080,7 @@ export function MatterTimelineSidebar({
 
       <div className="mfs-notices">
         <SidebarProviderUpdatePill />
+        <MatterWorktreeSpaceNotice />
         <SidebarUpdateArchitectureWarning />
         <SidebarThreadUndoNotice />
       </div>

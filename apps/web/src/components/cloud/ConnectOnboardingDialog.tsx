@@ -117,8 +117,9 @@ function ConfiguredConnectOnboardingDialog() {
   const [requestedAccount, setRequestedAccount] = useState<string | null>(null);
   const [openForAccount, setOpenForAccount] = useState<string | null>(null);
   const [step, setStep] = useState<OnboardingStep>("devices");
-  const [exposeEnvironment, setExposeEnvironment] = useState(true);
-  const [publishAgentActivity, setPublishAgentActivity] = useState(true);
+  // Matter: sharing this computer is never ticked for the person; only an existing link fills these.
+  const [exposeEnvironment, setExposeEnvironment] = useState(false);
+  const [publishAgentActivity, setPublishAgentActivity] = useState(false);
   const [requireDeviceApproval, setRequireDeviceApproval] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
@@ -160,8 +161,8 @@ function ConfiguredConnectOnboardingDialog() {
     } else if (sessionScopesKnown && publishStepDecided) {
       setRequestedAccount(null);
       setPrefilledFromLinkState(false);
-      setExposeEnvironment(true);
-      setPublishAgentActivity(true);
+      setExposeEnvironment(false);
+      setPublishAgentActivity(false);
       setRequireDeviceApproval(false);
       setDontShowAgain(false);
       setStep(canManageRelay && controller.linkState.target !== null ? "publish" : "devices");
@@ -198,7 +199,7 @@ function ConfiguredConnectOnboardingDialog() {
   };
 
   const applyPublishSelection = async () => {
-    if (isApplying) return;
+    if (isApplying || linkStateData === null || controller.linkState.error !== null) return;
     // Onboarding only turns approval on; turning it off stays in Settings. Publishing waits
     // for the save, so a failed save cannot leave the machine reachable without approval.
     if (requireDeviceApproval && !deviceApprovalRequired) {
@@ -216,7 +217,6 @@ function ConfiguredConnectOnboardingDialog() {
       setStep("devices");
       return;
     }
-    if (linkStateData === null || controller.linkState.error !== null) return;
     // Onboarding only enables links; both toggles off must preserve existing links.
     if (!exposeEnvironment && !publishAgentActivity) {
       setStep("devices");
@@ -320,7 +320,12 @@ function ConfiguredConnectOnboardingDialog() {
                 <T>Not now</T>
               </Button>
               <Button
-                disabled={isApplying || !canManageRelay || linkStateData === null}
+                disabled={
+                  isApplying ||
+                  !canManageRelay ||
+                  linkStateData === null ||
+                  controller.linkState.error !== null
+                }
                 onClick={() => void applyPublishSelection()}
               >
                 {isApplying ? gt`Enabling…` : gt`Continue`}

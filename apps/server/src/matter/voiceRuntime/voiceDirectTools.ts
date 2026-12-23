@@ -326,9 +326,9 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 export const NO_EMAIL_CONNECTED_SPOKEN =
-  "No Gmail or Mail account is connected on this host yet. Connect Gmail in a bot's Integrations first.";
+  "No Gmail or Mail account is connected on this host yet. Connect Gmail in a bot's Connections first.";
 export const NO_CALENDAR_CONNECTED_SPOKEN =
-  "No Google or Apple Calendar is connected on this host yet. Connect Google Calendar in a bot's Integrations first.";
+  "No Google or Apple Calendar is connected on this host yet. Connect Google Calendar in a bot's Connections first.";
 
 export const makeVoiceDirectTools = Effect.gen(function* () {
   const botStore = Option.getOrUndefined(yield* Effect.serviceOption(MatterBotStore));

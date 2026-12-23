@@ -1,3 +1,4 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { useAtomValue } from "@effect/atom-react";
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import { useFocusEffect } from "@react-navigation/native";
@@ -340,7 +341,7 @@ function EnvironmentTasks(props: {
   const report = (title: string, result: AtomCommandResult<unknown, unknown>) => {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       errorHaptic();
-      Dialog.alert(title, String(squashAtomCommandFailure(result)));
+      Dialog.alert(title, plainErrorText(squashAtomCommandFailure(result), m));
       return false;
     }
     return result._tag === "Success";

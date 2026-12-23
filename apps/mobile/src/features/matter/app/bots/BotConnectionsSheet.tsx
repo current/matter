@@ -22,6 +22,7 @@ import {
   validateApiConnectorDraft,
   type ApiConnectorValidationError,
 } from "@t3tools/shared/matterBotConnections";
+import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, useEffect, useRef } from "react";
@@ -124,7 +125,6 @@ export function BotConnectionsSheet() {
       operate={operate && settings}
       settings={settings}
       initialServer={params.server}
-      initialView={params.initialView}
     />
   );
 }
@@ -134,13 +134,11 @@ function ConnectionStack({
   operate,
   settings,
   initialServer,
-  initialView,
 }: {
   readonly entry: MachineBot;
   readonly operate: boolean;
   readonly settings: boolean;
   readonly initialServer?: string | undefined;
-  readonly initialView?: "integrations" | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -176,9 +174,7 @@ function ConnectionStack({
   const unavailable = <BotConnectionsStatus {...mcp} header={gt`Connections`} />;
   return (
     <ShellBarItemsContext value={null}>
-      <Stack.Navigator
-        initialRouteName={initialView === "integrations" ? "PresetApps" : "Connections"}
-      >
+      <Stack.Navigator initialRouteName="Connections">
         <Stack.Screen
           name="Connections"
           options={{
@@ -238,38 +234,28 @@ function ConnectionStack({
               </MSection>
               {state && operate && bot.enabled ? (
                 <MSection
-                  header={gt`Add Connector`}
+                  header={gt`Add Connection`}
                   footer={
                     initialTarget?.kind === "google"
-                      ? gt`Requested from chat: connect Google below.`
+                      ? gt`Requested from chat: connect ${{ app: initialTarget.service === "gmail" ? "Gmail" : "Google Calendar" }} under Apps.`
                       : initialTarget?.kind === "api"
                         ? gt`Requested from chat: add an HTTP / API connector below.`
                         : undefined
                   }
                 >
                   <MRow
-                    title={gt`Integrations`}
-                    subtitle={gt`Gmail, Calendar, Slack, Notion & 80+ apps`}
+                    title={gt`Apps`}
+                    subtitle={gt`Gmail, Google Calendar, Notion, Linear and more`}
                     icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
                     onPress={() => {
                       Keyboard.dismiss();
-                      stack.push("PresetApps");
-                    }}
-                  />
-                  <MRow
-                    title={gt`Connect Google`}
-                    subtitle={
-                      state.googleConfigured
-                        ? gt`Gmail or Google Calendar`
-                        : gt`Google OAuth isn’t configured on this machine`
-                    }
-                    icon={{ name: "envelope.fill", tile: MatterColors.blue }}
-                    onPress={() => {
-                      Keyboard.dismiss();
                       stack.push(
-                        "GoogleSetup",
+                        "PresetApps",
                         initialTarget?.kind === "google"
-                          ? { service: initialTarget.service }
+                          ? {
+                              query:
+                                initialTarget.service === "gmail" ? "Gmail" : "Google Calendar",
+                            }
                           : undefined,
                       );
                     }}
@@ -311,13 +297,6 @@ function ConnectionStack({
                       />
                     );
                   })}
-                  {state?.googleConfigured && operate && bot.enabled ? (
-                    <MRow
-                      action
-                      title={gt`Sign In with Google`}
-                      onPress={() => stack.push("GoogleSetup", { service: "gmail" })}
-                    />
-                  ) : null}
                 </BotConnectionsGmail>
               ) : (
                 <MSection header={gt`Gmail`}>
@@ -387,23 +366,7 @@ function ConnectionStack({
             </MGroupedScreen>
           )}
         </Stack.Screen>
-        <Stack.Screen
-          name="PresetApps"
-          options={{
-            ...pageOptions(gt`Integrations`),
-            unstable_headerRightItems: () =>
-              initialView === "integrations"
-                ? [
-                    {
-                      type: "button",
-                      label: gt`Done`,
-                      variant: "done",
-                      onPress: () => navigation.goBack(),
-                    },
-                  ]
-                : [],
-          }}
-        >
+        <Stack.Screen name="PresetApps" options={pageOptions(gt`Apps`)}>
           {({ route, navigation: stack }) => (
             <MGroupedScreen
               keyboard
@@ -413,9 +376,8 @@ function ConnectionStack({
                 <BotPresetApps
                   initialQuery={route.params?.query ?? ""}
                   owner={owner}
-                  connections={state.connections}
+                  state={state}
                   disabled={mcp.busy}
-                  googleConfigured={state.googleConfigured === true}
                   presetsEnabled={manage && state.presetInstall === true}
                   onConnectGoogle={(service) => {
                     Keyboard.dismiss();
@@ -838,7 +800,7 @@ function ServerDetail({
             action
             title={
               info.kind === "mcp"
-                ? gt`1-Click Apps`
+                ? gt`Reconnect in Apps`
                 : info.kind === "google"
                   ? gt`Reconnect Google`
                   : gt`Reinstall API Connector`
@@ -1128,8 +1090,19 @@ function GoogleSetupScreen({
     return (
       <MSection>
         <MRow
-          title={gt`Google OAuth Unavailable`}
-          subtitle={gt`Set the Google OAuth client credentials on ${{ host }} to connect Gmail or Google Calendar directly.`}
+          title={gt`Uses Your Own Google Key`}
+          subtitle={gt`Matter has no Google key of its own. You make one for free in Google Cloud and save it on ${{ host }}. You do this once, and it works for both Gmail and Google Calendar.`}
+          subtitleLines={8}
+        />
+        <MRow
+          action
+          title={gt`Step-by-Step Guide`}
+          accessory="none"
+          onPress={() =>
+            void Linking.openURL(MATTER_GOOGLE_GUIDE_URL).catch((cause: unknown) =>
+              Dialog.alert(gt`Step-by-Step Guide`, describeBotError(cause, gt)),
+            )
+          }
         />
       </MSection>
     );

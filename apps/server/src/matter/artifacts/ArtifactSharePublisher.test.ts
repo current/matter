@@ -146,7 +146,10 @@ it.effect("refreshes only active chat links and keeps a failed refresh retryable
       });
     yield* update(1);
     expect(fetch).not.toHaveBeenCalled();
-    const link = yield* shares.create("thread", id, { expectedVersion: 2, slug: "report" });
+    const { token: _token, ...link } = yield* shares.create("thread", id, {
+      expectedVersion: 2,
+      slug: "report",
+    });
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE matter_chat_artifact_shares SET follow_latest=0 WHERE artifact_id=${id}`;
     yield* update(2);
@@ -186,6 +189,26 @@ it.effect("refreshes only active chat links and keeps a failed refresh retryable
     yield* update(5);
     expect(fetch).not.toHaveBeenCalled();
   }).pipe(Effect.provide(services)),
+);
+
+it.effect("keeps links working that were saved before their tokens were hashed", () =>
+  Effect.gen(function* () {
+    const { calls } = yield* endpoint;
+    const sql = yield* SqlClient.SqlClient;
+    const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+    const shares = yield* ChatShares.MatterChatArtifactShares;
+    const { id } = yield* artifacts.create("thread", first);
+    const { token } = yield* shares.create("thread", id, { expectedVersion: 1 });
+    const saved = sql<{ token: string }>`SELECT token FROM matter_chat_artifact_shares`;
+    expect((yield* saved)[0]?.token).not.toContain(token);
+    yield* sql`UPDATE matter_chat_artifact_shares SET token=${token},publish_key=NULL`;
+    // The next launch.
+    yield* Layer.build(Layer.fresh(ChatArtifacts.layer));
+    expect((yield* saved)[0]?.token).not.toContain(token);
+    expect((yield* shares.resolve(token, false)).content).toBe("First");
+    yield* shares.revoke("thread", id);
+    expect(calls().at(-1)).toMatchObject({ method: "DELETE", body: { keys: ["t/" + token] } });
+  }).pipe(Effect.scoped, Effect.provide(services)),
 );
 
 it.effect(
@@ -401,5 +424,14 @@ it.effect("takes a deleted chat's pages down, including a page its subagent shar
     yield* shares.revokeDeletedChats();
     expect(calls()).toHaveLength(sent);
     expect(new Set(yield* shares.linkedChats())).toEqual(new Set(["kept", "guest"]));
+
+    expect(yield* shares.purgeDeletedChats()).toEqual(new Set(["chat"]));
+    expect((yield* artifacts.list()).map((artifact) => artifact.threadId).toSorted()).toEqual([
+      "child",
+      "kept",
+    ]);
+    expect(yield* sql`SELECT DISTINCT artifact_id FROM matter_chat_artifact_versions`).toHaveLength(
+      2,
+    );
   }).pipe(Effect.provide(services)),
 );

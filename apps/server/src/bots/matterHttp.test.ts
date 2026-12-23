@@ -155,3 +155,13 @@ it.effect("tells only signed-in callers whether an add-on is on", () =>
     expect(yield* request("GET phone/settings", ["orchestration:read"])).toBe(404);
   }).pipe(Effect.scoped),
 );
+
+it.effect("answers a body past the limit with 413", () =>
+  Effect.gen(function* () {
+    const request = yield* setup();
+    const body = { objective: "x".repeat(4 * 1024 * 1024) };
+    expect(yield* request("PUT phone/settings", ["settings:write", "providers:manage"], body)).toBe(
+      413,
+    );
+  }).pipe(Effect.scoped),
+);

@@ -1,9 +1,5 @@
-import {
-  type AgentFeedbackMode,
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-} from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { AuthSettingsWriteScope, isManagedSettingPath } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
 
 import { useEnvironments } from "../../../../../state/environments";
 import { serverEnvironment } from "../../../../../state/server";
@@ -12,30 +8,10 @@ import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { LabsNavigationSection } from "../../navigation/NavigationSettingSection";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MCheckRow } from "../kit/MSettingsRows";
 
 type MachineBetaSetting = "fastWorktreeCheckout" | "matterOrchestrateEnabled";
-type MachineBetaCapability = "fastWorktreeCheckout" | "agentFeedback";
 
-const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
-  readonly mode: AgentFeedbackMode;
-  readonly label: string;
-  readonly description: string;
-}> = [
-  { mode: "off", label: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
-  {
-    mode: "on-request",
-    label: msg("When I Ask"),
-    description: msg("When you ask, you see a short report and send it if you approve."),
-  },
-  {
-    mode: "auto",
-    label: msg("Automatic"),
-    description: msg("Agents also report T3 Code problems they hit on their own."),
-  },
-];
-
-function useSupportingMachines(capability: MachineBetaCapability) {
+function useSupportingMachines(capability: "fastWorktreeCheckout") {
   const { environments } = useEnvironments();
   return environments.filter(
     (environment) =>
@@ -51,7 +27,6 @@ function useSupportingMachines(capability: MachineBetaCapability) {
 export function LabsScreen() {
   const gt = useGT();
   const fastCheckout = useSupportingMachines("fastWorktreeCheckout");
-  const feedback = useSupportingMachines("agentFeedback");
   const orchestrate = useEnvironments().environments.filter(
     (environment) =>
       environment.connection.phase === "connected" && environment.serverConfig !== null,
@@ -71,7 +46,6 @@ export function LabsScreen() {
         setting="fastWorktreeCheckout"
         description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
       />
-      <AgentFeedbackSections machines={feedback} />
     </MGroupedScreen>
   );
 }
@@ -115,55 +89,4 @@ function MachineBetaSection(props: {
       })}
     </MSection>
   );
-}
-
-function AgentFeedbackSections(props: { readonly machines: Machines }) {
-  const gt = useGT();
-  const messages = useMessages();
-  const { machines } = props;
-  const writable = useEnvironmentsWithScope(machines, AuthSettingsWriteScope);
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
-    label: "agentFeedback beta update",
-    reportFailure: true,
-  });
-  const explanation = gt`Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.`;
-  return machines.map((environment, index) => {
-    const policy = environment.serverConfig?.managedPolicy;
-    const managed = isManagedSettingPath(policy, "agentFeedback");
-    const mode = environment.serverConfig?.settings.agentFeedback.mode;
-    const last = index === machines.length - 1;
-    const footer = [
-      managed ? gt`Managed by ${{ organization: policy?.organization }}.` : null,
-      last ? explanation : null,
-    ]
-      .filter((part) => part !== null)
-      .join(" ");
-    return (
-      <MSection
-        key={environment.environmentId}
-        header={
-          machines.length === 1
-            ? gt`Beta: Agent Feedback`
-            : gt`Beta: Agent Feedback · ${{ label: environment.label }}`
-        }
-        footer={footer || undefined}
-      >
-        {AGENT_FEEDBACK_CHOICES.map((choice) => (
-          <MCheckRow
-            key={choice.mode}
-            title={messages(choice.label)}
-            subtitle={messages(choice.description)}
-            checked={mode === choice.mode}
-            disabled={managed || !writable.has(environment.environmentId)}
-            onPress={() =>
-              void updateSettings({
-                environmentId: environment.environmentId,
-                input: { patch: { agentFeedback: { mode: choice.mode } } },
-              })
-            }
-          />
-        ))}
-      </MSection>
-    );
-  });
 }

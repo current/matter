@@ -16,6 +16,7 @@ import { useMatterNavigation, type SettingsStackParamList } from "../navigation/
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { UnusedWorktreesSection } from "./UnusedWorktreesScreen";
 
 /**
  * Keeping machines healthy: database space to reclaim, each machine's Matter and provider
@@ -56,6 +57,7 @@ export function MaintenanceScreen() {
           (target) => target.serverConfig.environment.capabilities.databaseStorage === true,
         )}
       />
+      <UnusedWorktreesSection targets={selectedTargets} />
       <MSection
         header={gt`Software Updates`}
         footer={gt`Check for and install Matter and provider updates on each machine.`}

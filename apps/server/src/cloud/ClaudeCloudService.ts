@@ -118,7 +118,7 @@ const fail = (code: ClaudeCloudErrorCode, message: string) =>
   Effect.fail(new ClaudeCloudError({ code, message }));
 
 const DISABLED_MESSAGE =
-  "The claude-cloud add-on is disabled. The user can turn it on in Settings → Add-ons.";
+  "The claude-cloud add-on is disabled. The user can turn it on in Settings → Bots and add-ons.";
 
 const StoredSessionsFile = Schema.Struct({
   version: Schema.Literal(1),
@@ -127,6 +127,10 @@ const StoredSessionsFile = Schema.Struct({
 type StoredSessionsFile = typeof StoredSessionsFile.Type;
 const StoredSessionsJson = fromJsonStringPretty(StoredSessionsFile);
 const decodeStoredSessions = Schema.decodeUnknownSync(StoredSessionsFile);
+const sessionEntries = {
+  key: "sessions",
+  decode: Schema.decodeUnknownSync(TrackedClaudeCloudSession),
+};
 const encodeStoredSessions = Schema.encodeEffect(StoredSessionsJson);
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 
@@ -339,6 +343,7 @@ export const make = Effect.gen(function* () {
     filePath: path.join(serverConfig.stateDir, CLAUDE_CLOUD_SESSIONS_FILENAME),
     empty: { version: 1, sessions: [] },
     decode: decodeStoredSessions,
+    entries: sessionEntries,
   });
   const storageError = (error: StateFile.StateFileError) =>
     new ClaudeCloudError({ code: "cli_failed", message: error.message });
@@ -619,7 +624,7 @@ export const make = Effect.gen(function* () {
       return yield* fail(
         "account_not_ready",
         (yield* claudeInstances).length > 0
-          ? "Every Claude account is kept out of automatic picks. Choose one under Account for cloud sessions in Settings → Add-ons."
+          ? "Every Claude account is kept out of automatic picks. Choose one under Account for cloud sessions in Settings → Bots and add-ons."
           : "No Claude instance is set up.",
       );
     }
@@ -1342,7 +1347,7 @@ export const make = Effect.gen(function* () {
     if (accounts.length === 0) {
       return {
         kind: "enabled_unconfigured",
-        detail: "Check your Claude accounts in Settings → Add-ons.",
+        detail: "Check your Claude accounts in Settings → Bots and add-ons.",
       } satisfies AddonRuntimeStatus;
     }
     if (accounts.some((account) => account.ready))

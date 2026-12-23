@@ -6,9 +6,17 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
-import { DownloadIcon, FolderIcon, PaperclipIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  FolderIcon,
+  PaperclipIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
+import { requestConfirmDialog } from "../../../confirmDialog";
 import { useRenderedAppearance } from "../../../hooks/useTheme";
 import { useFormattingLocale } from "../../../i18n/I18nProvider";
 import { readEnvironment } from "../../../state/environments";
@@ -53,8 +61,15 @@ function fileContent(file: File) {
   });
 }
 
-type Props = { config: MatterApiConfig; path: string; allowUpload: boolean };
-export function MatterComputerDocuments({ config, path, allowUpload }: Props) {
+type Props = {
+  config: MatterApiConfig;
+  path: string;
+  /** This device may change the folder: no other device has control. */
+  allowUpload: boolean;
+  /** Desktop apps share the folder. Without them it holds what the browser downloads. */
+  apps: boolean;
+};
+export function MatterComputerDocuments({ config, path, allowUpload, apps }: Props) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   return (
@@ -74,6 +89,7 @@ export function MatterComputerDocuments({ config, path, allowUpload }: Props) {
           config={config}
           path={path + "/documents"}
           allowUpload={allowUpload}
+          apps={apps}
           onClose={() => setOpen(false)}
         />
       )}
@@ -81,7 +97,7 @@ export function MatterComputerDocuments({ config, path, allowUpload }: Props) {
   );
 }
 
-function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => void }) {
+function Files({ config, path, allowUpload, apps, onClose }: Props & { onClose: () => void }) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const messages = useMessages();
@@ -172,6 +188,40 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
     locked.current = false;
     setPending(null);
   };
+  const remove = async (file: MatterDesktopFile) => {
+    if (locked.current || !file.revision) return;
+    const { name } = file;
+    const text = gt`Delete “${{ name }}” from this bot’s computer? This can’t be undone.`;
+    const confirmed =
+      (await requestConfirmDialog(text, {
+        confirmLabel: gt`Delete`,
+        variant: "destructive",
+      })) ?? window.confirm(text);
+    if (!confirmed || locked.current) return;
+    locked.current = true;
+    setPending("delete/" + name);
+    showError("");
+    try {
+      await matterApiRequest(config, path + "/delete", {
+        method: "POST",
+        body: { name, revision: file.revision },
+      });
+      refresh();
+    } catch (cause) {
+      const status = apiFailure(cause) ? cause.status : 0;
+      // Someone else may have deleted or changed it: show the folder as it is now.
+      if (status === 404 || status === 409) reload((n) => n + 1);
+      showError(
+        status === 404
+          ? gt`That file is already gone.`
+          : status === 409
+            ? gt`The file changed, or another device has control. Check the list and try again.`
+            : gt`Couldn’t delete the file. Refresh Documents and check the connection.`,
+      );
+    }
+    locked.current = false;
+    setPending(null);
+  };
   if (archive) {
     return (
       <MatterBotDocumentArchive
@@ -223,7 +273,11 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
               </Button>
             )}
           </div>
-          <DialogDescription>{gt`These files stay on this bot’s computer when it sleeps. Transfer documents or images up to 8 MB each.`}</DialogDescription>
+          <DialogDescription>
+            {apps
+              ? gt`These files stay on this bot’s computer when it sleeps. Transfer documents or images up to 8 MB each.`
+              : gt`Documents and images the bot downloads in its browser stay here when its computer sleeps.`}
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           {list.loading && !list.data ? (
@@ -277,6 +331,17 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
                       </Button>
                     </>
                   )}
+                  {list.data?.canDelete === true && file.revision && (
+                    <Button
+                      variant="ghost-muted"
+                      size="icon-sm"
+                      aria-label={gt`Delete ${{ name: file.name }}`}
+                      disabled={!allowUpload || pending !== null || list.loading}
+                      onClick={() => void remove(file)}
+                    >
+                      {pending === "delete/" + file.name ? <Spinner /> : <Trash2Icon />}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -287,12 +352,20 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
                   <FolderIcon />
                 </EmptyMedia>
                 <EmptyTitle>{gt`No documents yet`}</EmptyTitle>
-                <EmptyDescription>{gt`Save a file in Documents from a desktop app or upload one here.`}</EmptyDescription>
+                <EmptyDescription>
+                  {apps
+                    ? gt`Save a file in Documents from a desktop app or upload one here.`
+                    : gt`Files the bot downloads in its browser show up here.`}
+                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           )}
           {list.data?.truncated && (
-            <p className="mt-2 text-sm text-muted-foreground">{gt`Only some files are shown. Open Desktop apps to see the whole folder.`}</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {apps
+                ? gt`Only some files are shown. Open Desktop apps to see the whole folder.`
+                : gt`Only some files are shown.`}
+            </p>
           )}
           {error && (
             <p className="mt-2 text-sm text-destructive" role="alert">
@@ -320,15 +393,17 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
           >
             {list.loading ? <Spinner /> : <RefreshCwIcon />}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!allowUpload || pending !== null}
-            onClick={() => input.current?.click()}
-          >
-            {pending === "" ? <Spinner /> : <UploadIcon />}
-            {gt`Upload file`}
-          </Button>
+          {apps && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!allowUpload || pending !== null}
+              onClick={() => input.current?.click()}
+            >
+              {pending === "" ? <Spinner /> : <UploadIcon />}
+              {gt`Upload file`}
+            </Button>
+          )}
           <input
             ref={picker}
             type="file"
@@ -366,31 +441,35 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
               event.currentTarget.value = "";
             }}
           />
-          <Button
-            size="sm"
-            variant="outline"
-            className="me-auto"
-            disabled={
-              !allowUpload ||
-              !target ||
-              pending !== null ||
-              list.loading ||
-              !list.data ||
-              !!list.error
-            }
-            onClick={() => {
-              const input = picker.current;
-              if (!input || !target) return;
-              if (!("webkitdirectory" in input)) {
-                showError(gt`This browser can only upload individual files.`);
-                return;
+          {apps ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="me-auto"
+              disabled={
+                !allowUpload ||
+                !target ||
+                pending !== null ||
+                list.loading ||
+                !list.data ||
+                !!list.error
               }
-              showError("");
-              picking.current = target.reviewSignal();
-              input.webkitdirectory = true;
-              input.click();
-            }}
-          >{gt`Choose folder…`}</Button>
+              onClick={() => {
+                const input = picker.current;
+                if (!input || !target) return;
+                if (!("webkitdirectory" in input)) {
+                  showError(gt`This browser can only upload individual files.`);
+                  return;
+                }
+                showError("");
+                picking.current = target.reviewSignal();
+                input.webkitdirectory = true;
+                input.click();
+              }}
+            >{gt`Choose folder…`}</Button>
+          ) : (
+            <span className="me-auto" />
+          )}
           <Button size="sm" disabled={pending !== null} onClick={onClose}>{gt`Done`}</Button>
         </DialogFooter>
       </DialogPopup>

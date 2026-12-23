@@ -4,13 +4,20 @@
 import { MATTER_SHARED_MCP_PATH_PREFIX } from "@t3tools/contracts";
 import { resolveAgentTools } from "../../mcp/resolveAgentTools.ts";
 import { sharedMcpScope } from "@t3tools/shared/matterSharedMcp";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  HttpIncomingMessage,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 
 import { parseBearerToken } from "../../auth/EnvironmentAuth.ts";
+import { readBody } from "../../bots/matterHttp.ts";
 import * as McpSessionRegistry from "../../mcp/McpSessionRegistry.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import { requestUrl } from "../../requestUrl.ts";
@@ -93,11 +100,9 @@ const makeHandler = Effect.gen(function* () {
       });
     }
 
-    if (Number(request.headers["content-length"] ?? "0") > MAX_REQUEST_BYTES) {
-      return HttpServerResponse.empty({ status: 413 });
-    }
-    const text = yield* request.text;
-    if (text.length > MAX_REQUEST_BYTES) return HttpServerResponse.empty({ status: 413 });
+    const text = yield* readBody(request.text).pipe(
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(MAX_REQUEST_BYTES)),
+    );
     const body = decodeJson(text);
     if (Option.isNone(body)) {
       return HttpServerResponse.jsonUnsafe(

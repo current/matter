@@ -27,7 +27,7 @@ export function botInboxChatLink(item: Pick<BotInboxItem, "bot" | "botId" | "thr
   });
 }
 
-function approvalTitle(kind: string, appName: string | undefined, gt: Gt): string {
+export function approvalTitle(kind: string, appName: string | undefined, gt: Gt): string {
   if (appName) return appName;
   switch (kind) {
     case "command":

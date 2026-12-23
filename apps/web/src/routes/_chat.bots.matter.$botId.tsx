@@ -1,5 +1,5 @@
 import type { EnvironmentId, MatterBotMemoryOwnerScope } from "@t3tools/contracts";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { MatterBotHostUnavailable } from "../components/bots/matter/MatterBotHostUnavailable";
 
 import { MatterBotPage, type MatterBotTab } from "../components/bots/matter/MatterBotPage";
@@ -26,7 +26,6 @@ const TABS = new Set([
   "routines",
   "calls",
   "settings",
-  "health",
 ]);
 
 function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
@@ -55,7 +54,7 @@ function MatterBotRoute() {
   const { botId } = Route.useParams();
   const { environmentId, invalidHost, tab, file, line, scope, topic } = Route.useSearch();
   const host = useMatterBotHost(invalidHost ? null : environmentId);
-  const canRecover = host.status === "disconnected" && (tab === "health" || tab === "overview");
+  const canRecover = host.status === "disconnected" && tab === "overview";
   if (host.status !== "enabled" && !canRecover) {
     return <MatterBotHostUnavailable host={host} />;
   }
@@ -75,5 +74,10 @@ function MatterBotRoute() {
 
 export const Route = createFileRoute("/_chat/bots/matter/$botId")({
   validateSearch: matterBotSearch,
+  beforeLoad: ({ location }) => {
+    // Health was a tab here before it moved to the Bots page.
+    if (new URLSearchParams(location.searchStr).get("tab") === "health")
+      throw redirect({ to: "/bots", replace: true });
+  },
   component: MatterBotRoute,
 });

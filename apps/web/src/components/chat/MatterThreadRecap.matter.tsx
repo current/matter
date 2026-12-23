@@ -9,7 +9,7 @@ import {
   matterRecapProblemIsFinal,
 } from "@t3tools/client-runtime/matter/thread-recap";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -20,7 +20,9 @@ import {
 } from "../../addons/matterApi";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useQuietThreadShell } from "../../state/entities";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { useEnvironments } from "../../state/environments";
+import { useComputerReach } from "../matter/ComputerUnavailable";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -96,12 +98,22 @@ function MatterThreadRecapDialog(props: {
   readonly title: string | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const config = useMatterApiConfig(props.threadRef.environmentId);
   const shell = useQuietThreadShell(props.threadRef);
   const thread = shell ?? (props.title === null ? null : { title: props.title });
-  const [view, setView] = useState<RecapView>({ phase: "loading", stale: null });
+  const [loadedView, setView] = useState<RecapView>({ phase: "loading", stale: null });
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const threadId = props.threadRef.threadId;
+  const { environments } = useEnvironments();
+  const reach = useComputerReach(
+    environments.find((entry) => entry.environmentId === props.threadRef.environmentId) ?? null,
+  );
+  // A recap already read stays up; one still loading can't arrive while the computer is away.
+  const view: RecapView =
+    config === null && reach !== "connecting" && loadedView.phase === "loading"
+      ? { phase: "error", problem: "offline", stale: loadedView.stale }
+      : loadedView;
   // The request in flight, so closing the dialog or retrying drops a late answer.
   const requestRef = useRef<AbortController | null>(null);
 
@@ -137,7 +149,7 @@ function MatterThreadRecapDialog(props: {
         ? gt`Reading the thread…`
         : gt`Updating with the newest messages…`
       : view.phase === "ready"
-        ? gt`Updated ${{ age: formatRelativeTimeLabel(view.recap.generatedAt) }}`
+        ? gt`Updated ${{ age: formatRelativeTimeLabel(view.recap.generatedAt, m) }}`
         : null;
 
   return (
@@ -210,6 +222,7 @@ function MatterThreadRecapDialog(props: {
             <Button
               variant="outline"
               size="sm"
+              disabled={config === null}
               onClick={() => {
                 if (config === null) return;
                 requestRef.current?.abort();

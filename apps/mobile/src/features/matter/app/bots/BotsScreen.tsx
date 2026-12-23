@@ -47,11 +47,11 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { setBotPinned, useBotPins } from "./botPins";
 import { BotDayBrief } from "./BotDayBrief";
-import { BotFleetHealth } from "./BotFleetHealth";
+import { BotHealth } from "./BotHealth";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
 
-/** One roster across machines. A row opens its bot's main chat where chats open here. */
+/** One roster across machines, with their day and health. A row opens its bot's main chat where chats open here. */
 export function BotsScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation();
@@ -345,15 +345,6 @@ export function BotsScreen() {
       keyboard
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
-      {!term && empty === null ? (
-        <BotDayBrief
-          machines={hosts.flatMap((id) =>
-            online.has(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
-          )}
-          bots={bots}
-          generation={generation}
-        />
-      ) : null}
       {empty ?? (
         <MSection>
           {rows.map(({ key, entry, activity, reason, pinned }) => (
@@ -375,6 +366,24 @@ export function BotsScreen() {
           ))}
         </MSection>
       )}
+      {!term && empty === null ? (
+        <BotDayBrief
+          machines={hosts.flatMap((id) =>
+            online.has(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
+          )}
+          bots={bots}
+          generation={generation}
+        />
+      ) : null}
+      {!term ? (
+        <BotHealth
+          machines={machines
+            .filter((machine) => online.has(machine.environmentId))
+            .map(({ environmentId: id }) => ({ value: id, label: labels.get(id)! }))}
+          hasBots={(id) => hosts.includes(id)}
+          generation={generation}
+        />
+      ) : null}
       {!term &&
       empty === null &&
       (canRoom || rooms.rooms.length > 0 || rooms.archived.length > 0) ? (
@@ -426,17 +435,6 @@ export function BotsScreen() {
           ) : null}
         </MSection>
       ) : null}
-      {!term &&
-        machines
-          .filter((machine) => online.has(machine.environmentId))
-          .map((machine) => (
-            <BotFleetHealth
-              key={machine.environmentId}
-              environmentId={machine.environmentId}
-              label={machine.label}
-              generation={generation}
-            />
-          ))}
       {!term && roster.failed.length > 0 && bots.length > 0 ? (
         <MSection
           footer={gt`Couldn’t reach ${{ machines: roster.failed.join(", ") }}. Bots there show as they last were.`}

@@ -2,6 +2,8 @@ import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
 } from "@t3tools/shared/relayAuth";
+import type { TelemetryTier } from "@t3tools/contracts";
+import { makeConsent } from "@t3tools/shared/relayTracing";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 
@@ -71,6 +73,10 @@ export function resolveCloudPublicConfig(): CloudPublicConfig {
   };
 }
 
+// Matter sends no T3 telemetry, so consent is never given and no tier is ever above `off`.
+export const relayTracingConsent = makeConsent(() => false);
+export const getClientTelemetryTier = (): TelemetryTier => "off";
+export const getClientLabs = (): ReadonlyArray<string> => [];
 export function setServerRelayTelemetry(_allowed: boolean | null): void {}
 
 export function relayTelemetryEnabled(): boolean | null {

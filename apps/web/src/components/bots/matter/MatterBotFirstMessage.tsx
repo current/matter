@@ -41,6 +41,7 @@ import {
   useComposerThreadDraft,
 } from "../../../composerDraftStore";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
+import { useTextareaAutosize } from "../../../hooks/useTextareaAutosize.matter";
 import { randomUUID } from "../../../lib/utils";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
@@ -273,6 +274,7 @@ function FirstMessageForm({
   )?.value;
   const draftRef = botFirstDraftRef(environmentId, bot);
   const text = useComposerThreadDraft(draftRef).prompt;
+  useTextareaAutosize(field);
   const files = useBotFirstFiles(environmentId, bot.id);
   const hasFiles = files.length > 0;
   const setText = (value: string) => useComposerDraftStore.getState().setPrompt(draftRef, value);

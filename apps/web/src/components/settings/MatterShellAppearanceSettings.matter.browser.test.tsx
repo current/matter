@@ -42,6 +42,7 @@ Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: 
 import {
   MatterGooeyVoiceSetting,
   MatterWindowDetailSettings,
+  MatterWindowSettings,
 } from "./MatterShellAppearanceSettings";
 
 async function renderSettings(settings: Partial<ClientSettings> = {}) {
@@ -74,6 +75,32 @@ describe("Window and voice button settings", () => {
     await userEvent.fill(blur, "25");
     expect(state.updateSettings).toHaveBeenLastCalledWith({ shellBlur: 25 });
     expect(document.querySelector('[data-testid="shell-glass-style"]')).toBeNull();
+  });
+
+  it("offers Mica on Windows and no material on Linux", async () => {
+    state.settings = { shellMaterial: "liquid-glass" };
+    const platform = vi.spyOn(navigator, "platform", "get");
+    using _platform = { [Symbol.dispose]: () => platform.mockRestore() };
+    const windowSettings = (
+      <>
+        <MatterWindowSettings />
+        <MatterWindowDetailSettings />
+      </>
+    );
+    {
+      platform.mockReturnValue("Win32");
+      await using _screen = await render(windowSettings, { router: false });
+      await expect
+        .element(page.getByRole("combobox", { name: "Window material" }))
+        .toHaveTextContent("Mica");
+      await expect.element(page.getByRole("slider", { name: "Window transparency" })).toBeVisible();
+      expect(document.querySelector('[data-testid="shell-glass-style"]')).toBeNull();
+    }
+    platform.mockReturnValue("Linux x86_64");
+    await using _screen = await render(windowSettings, { router: false });
+    await expect.element(page.getByRole("group", { name: "Window color" })).toBeVisible();
+    expect(document.querySelector('[data-testid="shell-material"]')).toBeNull();
+    expect(document.querySelector('[data-testid="setting-shell-transparency"]')).toBeNull();
   });
 
   it("shows the glass style for Liquid Glass, without a blur amount", async () => {

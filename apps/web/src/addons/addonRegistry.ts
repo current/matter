@@ -37,6 +37,13 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       app_unavailable: msg("Grok Bot app not installed"),
     },
   },
+  "matter-bots": {
+    title: msg("Matter Bots"),
+    description: msg(
+      "Run persistent teammates on this environment with their own memory and automations.",
+    ),
+    Icon: BotIcon,
+  },
   "matter-email": {
     title: msg("Bot Email"),
     description: msg(

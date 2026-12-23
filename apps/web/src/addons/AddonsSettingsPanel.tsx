@@ -37,7 +37,7 @@ const GROUP_OF_CATEGORY: Record<AddonCategory, keyof typeof GROUP_TITLES> = {
 const ADDONS_PAGE = "/settings/addons";
 
 /**
- * Settings → Add-ons: turn optional features on or off, grouped as Bots, Cloud and Tools.
+ * Settings → Bots and add-ons: turn optional features on or off, grouped as Bots, Cloud and Tools.
  * Off means no UI and no background work; an add-on's own settings open under its row.
  */
 export function AddonsSettingsPanel() {
@@ -84,9 +84,15 @@ export function AddonsSettingsPanel() {
         </SettingsSection>
       ))}
       {registry.error ? (
-        <p className="px-3 text-sm text-destructive-foreground sm:px-4" role="alert">
-          {gt`Could not reach the server's add-on settings: ${{ error: registry.error }}`}
-        </p>
+        <div
+          className="flex flex-wrap items-center gap-2 px-3 text-sm text-destructive-foreground sm:px-4"
+          role="alert"
+        >
+          <span>{gt`Could not reach the server's add-on settings: ${{ error: registry.error }}`}</span>
+          <Button size="xs" variant="outline" onClick={() => void registry.reload()}>
+            {gt`Retry`}
+          </Button>
+        </div>
       ) : null}
     </SettingsPageContainer>
   );

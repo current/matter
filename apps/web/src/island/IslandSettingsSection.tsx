@@ -474,7 +474,7 @@ export function IslandSettingsSection() {
   const settings = useIslandSettings();
   const globalVoice = useGlobalSettings();
   const [previewListening, setPreviewListening] = useState(false);
-  if (!islandBridge) return null;
+  if (!islandBridge || !isMacPlatform(navigator.platform)) return null;
   const activeShortcut =
     SHORTCUT_OPTIONS.find((item) => item.value === settings.shortcut) ?? SHORTCUT_OPTIONS[0]!;
 
@@ -654,12 +654,14 @@ export function VoiceAssistantSettingsSections({
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
   const matterConfig = useMatterApiConfig(targetEnvironmentId);
 
+  const [serverMacosAvailable, setServerMacosAvailable] = useState<boolean | null>(null);
   const canManageSharedKeys = useEnvironmentScope(targetEnvironmentId, AuthSettingsWriteScope);
   const serverConfig = useEnvironment(targetEnvironmentId)?.serverConfig;
   const sharesVoice = serverConfig?.environment.capabilities.matterSharedVoice === true;
   const speechKeys = serverConfig?.settings?.cloudSpeechCredentials;
   const hasOpenRouterKey = Boolean(speechKeys?.openrouter);
   const hasElevenLabsKey = Boolean(speechKeys?.elevenlabs);
+  const macosAvailable = serverMacosAvailable ?? serverConfig?.environment.platform.os === "darwin";
   const voiceModeReady = useVoiceModeReady();
 
   // Null until the server answers, so a machine that has its keys never flashes as unset.
@@ -709,6 +711,9 @@ export function VoiceAssistantSettingsSections({
           llm: keys.llm || hasOpenRouterKey,
         });
         setElevenlabsKeysDiffer(info.elevenlabsKeysDiffer === true);
+        if (typeof info.macosAvailable === "boolean") {
+          setServerMacosAvailable(info.macosAvailable);
+        }
         // The phone may have picked the voice on the server; adopt it so the next sync from
         // here doesn't put back the old one.
         const server = info.preferences;
@@ -855,8 +860,12 @@ export function VoiceAssistantSettingsSections({
 
   const activeDefaultMode =
     DEFAULT_MODE_OPTIONS.find((item) => item.value === va.defaultMode) ?? DEFAULT_MODE_OPTIONS[0]!;
+  const visibleTtsProviderOptions = TTS_PROVIDER_OPTIONS.filter(
+    (option) => option.value !== "macos" || macosAvailable || va.ttsProvider === "macos",
+  );
   const activeTtsProvider =
-    TTS_PROVIDER_OPTIONS.find((item) => item.value === va.ttsProvider) ?? TTS_PROVIDER_OPTIONS[0]!;
+    visibleTtsProviderOptions.find((item) => item.value === va.ttsProvider) ??
+    visibleTtsProviderOptions[0]!;
 
   const showVoicePicker =
     va.ttsProvider === "auto" || va.ttsProvider === "deepgram" || va.ttsProvider === "openai";
@@ -921,7 +930,7 @@ export function VoiceAssistantSettingsSections({
     </p>
   ) : null;
 
-  const mac = Boolean(window.desktopBridge?.island);
+  const mac = Boolean(window.desktopBridge?.island) && isMacPlatform(navigator.platform);
   const deepgramKeyRow = (
     <VoiceKeyRow
       {...keyRowProps("deepgram")}
@@ -1553,7 +1562,11 @@ export function VoiceAssistantSettingsSections({
           >
             <SettingsRow
               {...searchableSetting("matter-voice-tts-provider")}
-              description={gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key, else your Mac’s own voice.`}
+              description={
+                macosAvailable
+                  ? gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key, else your Mac’s own voice.`
+                  : gt`What Voice Mode speaks with, here and on your iPhone. Auto takes the first one that has a key.`
+              }
               resetAction={
                 va.ttsProvider !== DEFAULT_VOICE_ASSISTANT_SETTINGS.ttsProvider ? (
                   <SettingResetButton
@@ -1580,7 +1593,7 @@ export function VoiceAssistantSettingsSections({
                       <SelectValue>{messages(activeTtsProvider.label)}</SelectValue>
                     </SelectTrigger>
                     <SelectPopup align="end" alignItemWithTrigger={false}>
-                      {TTS_PROVIDER_OPTIONS.map((option) => (
+                      {visibleTtsProviderOptions.map((option) => (
                         <SelectItem key={option.value} value={option.value}>
                           {messages(option.label)}
                         </SelectItem>

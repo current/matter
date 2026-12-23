@@ -3,9 +3,12 @@ import { msg, useGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 
 import { mSource as m } from "gt-react";
+import { matterErrorText } from "../../addons/matterErrorText";
 import { cn } from "~/lib/utils";
 import { useDebouncedValue } from "~/state/queries";
 
+import { useEnvironment } from "~/state/environments";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -39,7 +42,7 @@ export function showCanvasArchiveUndo(
       toastManager.add({
         type: "error",
         title: input.failedTitle,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: matterErrorText(cause),
       });
       return false;
     }
@@ -142,6 +145,14 @@ export function CanvasStatus({
   onRetry?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const environment = useEnvironment(useCanvasCache().environmentId);
+  if (connection.disconnected)
+    return (
+      <ComputerUnavailable
+        environment={environment}
+        offline={gt`It may be asleep. Your designs are safe there.`}
+      />
+    );
   if (error && onRetry)
     return (
       <div
@@ -184,7 +195,7 @@ export function useCanvasWorkArchiving(workId: string, reload: () => Promise<unk
       toastManager.add({
         type: "error",
         title: gt`Could not save the change. Retry before leaving.`,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: matterErrorText(cause),
       });
     }
   };
@@ -254,7 +265,7 @@ function CanvasWorkTitle({
             toastManager.add({
               type: "error",
               title: gt`Could not save the change. Retry before leaving.`,
-              description: cause instanceof Error ? cause.message : undefined,
+              description: matterErrorText(cause),
             });
             throw cause;
           }

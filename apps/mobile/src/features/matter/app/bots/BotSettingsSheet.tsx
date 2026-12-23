@@ -233,19 +233,8 @@ function BotSettingsForm(props: {
           onPress={() => navigation.push("BotPermissions", { environmentId, botId: bot.id })}
         />
         <MRow
-          title={gt`Integrations`}
-          subtitle={gt`Gmail, Calendar, Slack, Notion & more`}
-          icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
-          onPress={() =>
-            navigation.push("BotConnections", {
-              environmentId,
-              botId: bot.id,
-              initialView: "integrations",
-            })
-          }
-        />
-        <MRow
           title={gt`Connections`}
+          subtitle={gt`Apps, Google accounts, MCP servers and APIs`}
           icon={{ name: "link", tile: MatterColors.blue }}
           onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}
         />
@@ -600,7 +589,7 @@ function BotTurnCap({
         subtitle={[
           progress,
           reason,
-          waiting && gt`Waiting routines keep their retry times. See Fleet health for details.`,
+          waiting && gt`Waiting routines keep their retry times. See Bots for details.`,
         ]
           .filter(Boolean)
           .join("\n")}

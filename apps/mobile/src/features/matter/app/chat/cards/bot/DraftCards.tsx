@@ -386,6 +386,15 @@ export function EmailDraftCard({
               disabled: waiting,
               onPress: () => void act({ action: "send", ...rules.flags }),
             },
+            !can("send") &&
+              can("save_draft") && {
+                key: "save_draft",
+                title: gt`Save as Draft`,
+                variant: "filled",
+                loading: busy === "save_draft",
+                disabled: waiting,
+                onPress: () => void act({ action: "save_draft" }),
+              },
           ]}
         />
       </View>
@@ -534,12 +543,12 @@ export function MessageDraftCard({
   );
 }
 
-/** Save as Draft and Discard, kept behind "…" so Edit and Send stay the card's only buttons. */
+/** Save as Draft (beside a Send) and Discard, kept behind "…" so Edit and Send stay the card's only buttons. */
 function DraftMoreMenu(props: Pick<BotCardViewProps<"email_draft">, "actions" | "act">) {
   const gt = useGT();
   const scheme = useColorScheme();
   const menu = [
-    props.actions.includes("save_draft")
+    props.actions.includes("send") && props.actions.includes("save_draft")
       ? { id: "save_draft", title: gt`Save as Draft`, image: "tray.and.arrow.down" }
       : null,
     props.actions.includes("discard")

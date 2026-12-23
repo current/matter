@@ -46,6 +46,7 @@ import {
   workEntryFileLabel,
   toolGroupSummaryKind,
   contextCompactionTokenCounts,
+  latestRunningWork,
   workEntriesViewedImages,
   type ToolGroupSummaryKind,
   type ViewedImage,
@@ -72,6 +73,7 @@ import {
   isOrchestrationV2WorkActive,
   type MessageId,
   type OrchestrationV2IdleCompaction,
+  type OrchestrationV2ThreadReference,
   type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
   type RunAttemptId,
@@ -100,6 +102,7 @@ import {
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
 import { isHostPath } from "@t3tools/shared/path";
+import { deriveFailedSteps, type FailedSteps } from "@t3tools/client-runtime/matter/failed-steps";
 import { MATTER_SUBAGENT_ROWS } from "./matterSubagentRowsMode.matter";
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
@@ -582,13 +585,34 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly openFoldId?: string | undefined;
   /** Matter: a fold row with no other status row beside it. */
   readonly alone?: boolean | undefined;
+  /** Matter: the failed steps this row stands for or holds. */
+  readonly failures?: RowFailures | undefined;
+  /** Matter: a failed step kept in view while the steps around it are folded. */
+  readonly failedStep?: boolean | undefined;
 };
+
+export interface RowFailures {
+  readonly count: number;
+  /** The ones that stay in view while the row is closed. */
+  readonly shown: ReadonlyArray<WorkLogEntry>;
+}
+
+function rowFailures(
+  { failed, shown }: FailedSteps,
+  entries: ReadonlyArray<WorkLogEntry>,
+): { readonly failures?: RowFailures } {
+  if (failed.size === 0) return {};
+  const count = entries.filter((entry) => failed.has(entry)).length;
+  return count === 0 ? {} : { failures: { count, shown: entries.filter((e) => shown.has(e)) } };
+}
 
 /** Matter: settled status rows drawn as one line (matterStatusRows.matter.ts). */
 export interface StatusLine {
   readonly id: string;
   readonly members: ReadonlyArray<MessagesTimelineRow>;
   readonly expanded: boolean;
+  /** Failed steps drawn under the closed line, so its words leave them out. */
+  readonly shownFailures?: number;
 }
 
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
@@ -599,6 +623,9 @@ export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number |
     case "event":
       return row.subagents?.at(-1)?.item.ordinal ?? row.projectedItem.item.ordinal;
     case "work":
+      // A failed step drawn under its fold is out of its place in history.
+      if (row.failedStep && row.id !== row.groupedEntries[0]?.id) return undefined;
+    // falls through
     case "work-live":
       return row.groupedEntries.findLast((entry) => entry.projectedItem)?.projectedItem?.item
         .ordinal;
@@ -765,6 +792,8 @@ type MessagesTimelineRowContent =
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       agentDisclosure?: AgentDisclosure | undefined;
       resourceSummary?: boolean;
+      /** On a stopped run's result, the thread whose agent asked for the stop. */
+      stoppedBy?: OrchestrationV2ThreadReference | undefined;
     }
   | {
       kind: "proposed-plan";
@@ -1387,9 +1416,11 @@ function deriveFoldRetainedAssistantEntryIds(
   for (const group of groupsByRunId.values()) {
     if (turnGroupIsStreaming(group)) continue;
     const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
+    const wakeIndexes = new Set(group.wakeSegments.map((segment) => segment.startIndex));
     const replies: TurnFoldReplyEntry[] = [];
     for (let index = 0; index <= group.entries.length; index += 1) {
       if (steerIndexes.has(index)) replies.push({ kind: "steer" });
+      if (wakeIndexes.has(index)) replies.push({ kind: "wake" });
       const entry = group.entries[index];
       const reply = entry === undefined ? null : timelineEntryToTurnFoldReplyEntry(entry);
       if (reply !== null) replies.push(reply);
@@ -2051,6 +2082,11 @@ export function deriveMessagesTimelineRows(
         availableRevertTurnCounts: input.availableRevertTurnCounts,
       })
     : new Map<MessageId, number>();
+  const failedSteps = deriveFailedSteps(
+    input.timelineEntries.flatMap((entry) =>
+      entry.kind === "work" ? [{ runId: entry.entry.runId ?? null, entry: entry.entry }] : [],
+    ),
+  );
   const nextRows: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
@@ -2306,8 +2342,8 @@ export function deriveMessagesTimelineRows(
   const latestVisibleToolEntry = visibleActiveToolEntries.findLast(
     (entry) => entry.entry.itemType !== "notification",
   );
-  const latestRunningToolEntry = visibleActiveToolEntries.findLast((entry) =>
-    workEntryIsActiveTurnActivity(entry.entry),
+  const latestRunningToolEntry = latestRunningWork(visibleActiveToolEntries, ({ entry }) =>
+    workEntryIsActiveTurnActivity(entry) ? entry : null,
   );
   const latestToolKeepsActivityLive =
     latestRunningToolEntry !== undefined ||
@@ -2339,6 +2375,10 @@ export function deriveMessagesTimelineRows(
             groupId,
             expanded: input.expandedWorkGroupIds?.has(groupId) ?? false,
             active: latestToolKeepsActivityLive,
+            ...rowFailures(
+              failedSteps,
+              visibleActiveToolEntries.map((entry) => entry.entry),
+            ),
             ...(latestThoughtEntry ? { thought: latestThoughtEntry.entry } : {}),
           };
         })()
@@ -2349,6 +2389,7 @@ export function deriveMessagesTimelineRows(
   // A bare `/compact` turn is the compaction itself: one compaction row stands in for its prompt
   // and working indicator, from the moment the turn starts. Likewise an answered "compact before
   // continuing?" question folds into the compaction it asked for.
+  const stoppedByRunId = new Map<RunId, OrchestrationV2ThreadReference>();
   const compactionRuns = new Map<RunId, OrchestrationV2IdleCompaction | undefined>();
   const compactedRunIds = new Set<RunId>();
   const pendingResumeCompactionAgeByRunId = new Map<RunId, string>();
@@ -2360,6 +2401,11 @@ export function deriveMessagesTimelineRows(
       isCompactionCommandMessage(entry.message)
     ) {
       compactionRuns.set(entry.message.runId, idleCompactionOf(entry.message));
+    } else if (entry.kind === "event") {
+      const { item } = entry.projectedItem;
+      if (item.type === "run_interrupt_request" && item.runId !== null && item.stoppedBy) {
+        stoppedByRunId.set(item.runId, item.stoppedBy);
+      }
     } else if (entry.kind === "work" && entry.entry.runId) {
       if (timelineEntryIsCompaction(entry)) {
         compactedRunIds.add(entry.entry.runId);
@@ -2442,6 +2488,7 @@ export function deriveMessagesTimelineRows(
     });
   };
   let hasActivityRow = false;
+  let lastCompactionRunId: RunId | null = null;
   const hasActiveCompaction =
     activeCompactionEntry !== undefined || (activeRunIsCompaction && !compactionRunFinished);
   const appendActiveWorkRows = () => {
@@ -2508,6 +2555,13 @@ export function deriveMessagesTimelineRows(
         label: turnFold.label,
         agents: agentsByRun.get(turnFold.runId),
         expanded,
+        ...rowFailures(
+          failedSteps,
+          [...turnFold.hiddenEntryIds].flatMap((id) => {
+            const entry = collapsedEntryIds.has(id) ? timelineEntryById.get(id) : undefined;
+            return entry?.kind === "work" ? [entry.entry] : [];
+          }),
+        ),
       });
     }
 
@@ -2583,7 +2637,7 @@ export function deriveMessagesTimelineRows(
         compaction.status !== "cancelled" &&
         compaction.status !== "interrupted" &&
         !isOrchestrationV2WorkActive(compaction.status);
-      nextRows.push({
+      const compactionRow: MessagesTimelineRow = {
         kind: "context-compaction",
         id: timelineEntry.id,
         historyEndOrdinal: timelineEntryHistoryOrdinal(timelineEntry),
@@ -2599,7 +2653,18 @@ export function deriveMessagesTimelineRows(
             ? contextCompactionTokenCounts(compaction, input.locale)
             : null,
         active,
-      });
+      };
+      const previousRow = nextRows.at(-1);
+      if (
+        previousRow?.kind === "context-compaction" &&
+        !previousRow.failed &&
+        lastCompactionRunId === (compactionRunId ?? null)
+      ) {
+        nextRows[nextRows.length - 1] = compactionRow;
+      } else {
+        nextRows.push(compactionRow);
+      }
+      lastCompactionRunId = compactionRunId ?? null;
       continue;
     }
 
@@ -2679,11 +2744,12 @@ export function deriveMessagesTimelineRows(
         ),
       );
       if (visibleGroupedEntries.length > 0) {
-        const activeInProgressToolEntries = visibleGroupedEntries.filter(workEntryIsInActiveRun);
-        if (activeInProgressToolEntries.length > 0) {
+        const latestActiveToolEntry = latestRunningWork(visibleGroupedEntries, (entry) =>
+          workEntryIsInActiveRun(entry) ? entry : null,
+        );
+        if (latestActiveToolEntry !== undefined) {
           const groupId = workGroupId(timelineEntry.id);
           const expanded = input.expandedWorkGroupIds?.has(groupId) ?? false;
-          const latestActiveToolEntry = activeInProgressToolEntries.at(-1)!;
           nextRows.push({
             kind: "work-live",
             id: `work-live:${timelineEntry.id}`,
@@ -2693,6 +2759,7 @@ export function deriveMessagesTimelineRows(
             groupId,
             expanded,
             active: true,
+            ...rowFailures(failedSteps, visibleGroupedEntries),
           });
           hasActivityRow = true;
           if (expanded) {
@@ -2717,6 +2784,7 @@ export function deriveMessagesTimelineRows(
             groupedEntries: visibleGroupedEntries,
             isExpandedToolGroup: false,
             ...(displayLabel === undefined ? {} : { displayLabel }),
+            ...rowFailures(failedSteps, visibleGroupedEntries),
           });
         } else {
           const groupId = workGroupId(timelineEntry.id);
@@ -2762,6 +2830,7 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
+            ...rowFailures(failedSteps, visibleGroupedEntries),
           });
           if (expanded) {
             nextRows.push(
@@ -2859,12 +2928,16 @@ export function deriveMessagesTimelineRows(
         };
         continue;
       }
+      const { item } = timelineEntry.projectedItem;
       nextRows.push({
         kind: "event",
         id: timelineEntry.id,
         createdAt: timelineEntry.createdAt,
         projectedItem: timelineEntry.projectedItem,
         agentDisclosure: agentDisclosures.get(timelineEntry.id),
+        ...(item.type === "run_interrupt_result" && item.runId !== null
+          ? { stoppedBy: stoppedByRunId.get(item.runId) }
+          : {}),
       });
       continue;
     }
@@ -2889,6 +2962,7 @@ export function deriveMessagesTimelineRows(
           tokenCounts: null,
           active: pending,
         });
+        lastCompactionRunId = compactionRunId;
       }
       continue;
     }
@@ -3025,6 +3099,7 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         groupId,
         expanded,
+        ...rowFailures(failedSteps, groupedEntries),
       });
       if (expanded) {
         nextRows.push(expandedWorkGroupRow(groupId, failedGroupAnchor.createdAt, groupedEntries));
@@ -3464,14 +3539,23 @@ function sameStatusLine(a: StatusLine | undefined, b: StatusLine | undefined): b
   return (
     a.id === b.id &&
     a.expanded === b.expanded &&
+    a.shownFailures === b.shownFailures &&
     a.members.length === b.members.length &&
     a.members.every((member, index) => member === b.members[index])
   );
 }
 
+// Reused entries keep their references; only redecoded or rebuilt entries need deep equality.
+function sameWorkEntries(a: ReadonlyArray<WorkLogEntry>, b: ReadonlyArray<WorkLogEntry>): boolean {
+  if (a.length === b.length && a.every((entry, index) => entry === b[index])) return true;
+  return Equal.equals(a, b);
+}
+
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
   if (a.kind !== b.kind || a.id !== b.id || a.gapClass !== b.gapClass) return false;
   if (a.openFoldId !== b.openFoldId || a.alone !== b.alone) return false;
+  if (a.failedStep !== b.failedStep || a.failures?.count !== b.failures?.count) return false;
+  if (!shallow(a.failures?.shown, b.failures?.shown)) return false;
 
   switch (a.kind) {
     case "status-line":
@@ -3545,7 +3629,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.images.length === bv.images.length &&
         a.images.every(
           (image, index) =>
-            image.path === bv.images[index]?.path && image.pending === bv.images[index]?.pending,
+            image.path === bv.images[index]?.path &&
+            image.pending === bv.images[index]?.pending &&
+            image.dimensions === bv.images[index]?.dimensions,
         )
       );
     }
@@ -3579,6 +3665,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.projectedItem === (b as typeof a).projectedItem &&
         a.resourceSummary === (b as typeof a).resourceSummary &&
+        a.stoppedBy === (b as typeof a).stoppedBy &&
         shallow(a.agentDisclosure, (b as typeof a).agentDisclosure) &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
       );
@@ -3589,7 +3676,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
         a.headerThoughtId === bw.headerThoughtId &&
-        Equal.equals(a.groupedEntries, bw.groupedEntries)
+        sameWorkEntries(a.groupedEntries, bw.groupedEntries)
       );
     }
 
@@ -3601,7 +3688,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.expanded === bw.expanded &&
         a.active === bw.active &&
         Equal.equals(a.entry, bw.entry) &&
-        Equal.equals(a.groupedEntries, bw.groupedEntries)
+        sameWorkEntries(a.groupedEntries, bw.groupedEntries)
       );
     }
 

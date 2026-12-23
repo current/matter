@@ -131,10 +131,12 @@ export const layer = Layer.unwrap(
     const shares = yield* Shares.MatterChatArtifactShares;
     const shareUrls = yield* makeShareUrls;
     const links = Effect.fnUntraced(function* (
-      s: Omit<MatterChatArtifactShare, "url" | "fallbackUrl">,
+      s: Omit<MatterChatArtifactShare, "url" | "fallbackUrl" | "token">,
+      token: string,
     ) {
-      const path = s.slug ? `/a/${s.slug}` : `/a/t/${s.token}`;
-      return { ...s, ...(yield* shareUrls(path, s.slug)) };
+      if (!s.slug && !token) return { ...s, token, url: "", fallbackUrl: "" };
+      const path = s.slug ? `/a/${s.slug}` : `/a/t/${token}`;
+      return { ...s, token, ...(yield* shareUrls(path, s.slug)) };
     });
     const browser = yield* PreviewBrowser;
     const serve = yield* publicReader;
@@ -279,14 +281,15 @@ export const layer = Layer.unwrap(
       route("GET", share, (t, id) =>
         Effect.gen(function* () {
           const s = yield* shares.status(t, id);
-          return json({ share: s ? yield* links(s) : null });
+          return json({ share: s ? yield* links(s, "") : null });
         }),
       ),
       route("POST", share, (t, id) =>
         Effect.gen(function* () {
           const input = yield* readJson(decodeShare);
           if (!input) return INVALID_REQUEST;
-          return json(yield* links(yield* shares.create(t, id, input)));
+          const { token, ...created } = yield* shares.create(t, id, input);
+          return json(yield* links(created, token));
         }),
       ),
       route("PATCH", share, (t, id) =>

@@ -23,6 +23,7 @@ import type {
 import { ClaudeCloudTranscriptResponse } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
+import { matterErrorText } from "./matterErrorText";
 
 import { type MatterApiConfig, matterApiRequest } from "./matterApi";
 
@@ -174,7 +175,7 @@ export async function settle<A>(
   try {
     return { ok: true, value: await request };
   } catch (cause) {
-    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
+    return { ok: false, error: matterErrorText(cause) };
   }
 }
 
