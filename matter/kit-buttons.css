@@ -13,20 +13,13 @@ html[data-matter-native] {
   --mk-btn-ink-hover: #343437;
   --mk-btn-ink-press: #000;
   --mk-btn-ink-on: #fff;
-  --mk-btn-r-mini: 6px;
-  --mk-btn-r-sm: 7px;
-  --mk-btn-r-md: 8px;
-  --mk-btn-r-lg: 11px;
   --mk-btn-primary: var(--mk-btn-ink-solid);
   --mk-btn-primary-hover: var(--mk-btn-ink-hover);
   --mk-btn-primary-press: var(--mk-btn-ink-press);
   --mk-btn-primary-ink: var(--mk-btn-ink-on);
-  --mk-btn-primary-shadow: none;
   --mk-btn-second: color-mix(in srgb, var(--foreground) 6.5%, transparent);
   --mk-btn-second-hover: color-mix(in srgb, var(--foreground) 10.5%, transparent);
   --mk-btn-second-press: color-mix(in srgb, var(--foreground) 16%, transparent);
-  --mk-btn-second-shadow: none;
-  --mk-btn-danger-shadow: none;
   --mk-btn-quiet-hover: color-mix(in srgb, var(--foreground) 6.5%, transparent);
   --mk-btn-quiet-press: color-mix(in srgb, var(--foreground) 12%, transparent);
   --mk-btn-link: var(--foreground);
@@ -60,8 +53,6 @@ html[data-matter-native] {
   --mk-btn-danger-ink: #a9141d;
   --mk-btn-danger: #c9252d;
   --mk-btn-warn-ink: var(--mk-warning-ink);
-  --mk-btn-corner: round;
-  --mk-btn-lift: 0px;
   --mk-btn-ring-w: 2px;
   --mk-btn-ring-gap: 2px;
   --mk-btn-ring: var(--ring);
@@ -82,14 +73,14 @@ html.dark[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
 html:not(.dark)[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
   --mk-btn-ring: var(--mk-accent);
 }
-/* Surfaces Chris already likes draw their own controls: composer, sidebar, status bar, ribbon. */
+/* The sidebar, status bar and fields draw their own controls, and the composer its glyph buttons. */
 html[data-matter-native]
   [data-mk-button]:not(
     [data-mk-button^="media"],
     [data-mk-button="overlay"],
     [data-mk-button="glass"],
     [data-slot="sidebar-trigger"],
-    [data-matter-composer] *,
+    [data-matter-composer] [data-mk-button^="ghost"],
     .mfs *,
     .mfs-menu *,
     [data-matter-sidebar-rail] *,
@@ -103,16 +94,11 @@ html[data-matter-native]
   --b-bg-press: var(--mk-btn-quiet-press);
   --b-fg: var(--mk-btn-ink);
   --b-icon: currentColor;
-  --b-shadow: none;
-  --b-shadow-hover: var(--b-shadow);
-  --b-shadow-press: var(--b-shadow);
-  --b-lift: 0px;
   border-color: transparent;
   background: var(--b-bg);
-  box-shadow: var(--b-shadow);
+  box-shadow: none;
   color: var(--b-fg);
   font-weight: var(--mk-btn-weight);
-  corner-shape: var(--mk-btn-corner);
   scale: none;
   transform: none;
   transition: none;
@@ -123,11 +109,9 @@ html[data-matter-native]
   }
   &:is(:hover, [data-popup-open], [data-pressed], [aria-pressed="true"]):not(:disabled) {
     background: var(--b-bg-hover);
-    box-shadow: var(--b-shadow-hover);
   }
   &:active:not(:disabled, [aria-disabled="true"]) {
     background: var(--b-bg-press);
-    box-shadow: var(--b-shadow-press);
   }
   &:focus-visible {
     outline: var(--mk-btn-ring-w) solid var(--mk-btn-ring);
@@ -149,10 +133,6 @@ html[data-matter-native]
     --b-bg-hover: var(--mk-btn-primary-hover);
     --b-bg-press: var(--mk-btn-primary-press);
     --b-fg: var(--mk-btn-primary-ink);
-    --b-shadow: var(--mk-btn-primary-shadow);
-    --b-shadow-hover: var(--mk-btn-primary-shadow-hover, var(--mk-btn-primary-shadow));
-    --b-shadow-press: var(--mk-btn-primary-shadow-press, var(--mk-btn-primary-shadow));
-    --b-lift: var(--mk-btn-lift);
   }
   &:is(
     [data-mk-button="outline"],
@@ -163,21 +143,13 @@ html[data-matter-native]
     --b-bg: var(--mk-btn-second);
     --b-bg-hover: var(--mk-btn-second-hover);
     --b-bg-press: var(--mk-btn-second-press);
-    --b-shadow: var(--mk-btn-second-shadow);
-    --b-shadow-hover: var(--mk-btn-second-shadow-hover, var(--mk-btn-second-shadow));
-    --b-shadow-press: var(--mk-btn-second-shadow-press, var(--mk-btn-second-shadow));
     --b-icon: color-mix(in srgb, var(--mk-btn-ink) 72%, transparent);
-    --b-lift: var(--mk-btn-lift);
   }
   &[data-mk-button="destructive"] {
     --b-bg: var(--mk-btn-danger);
-    --b-bg-hover: var(--mk-btn-danger-hover, color-mix(in oklab, var(--mk-btn-danger) 90%, black));
-    --b-bg-press: var(--mk-btn-danger-press, color-mix(in oklab, var(--mk-btn-danger) 80%, black));
+    --b-bg-hover: color-mix(in oklab, var(--mk-btn-danger) 90%, black);
+    --b-bg-press: color-mix(in oklab, var(--mk-btn-danger) 80%, black);
     --b-fg: #fff;
-    --b-shadow: var(--mk-btn-danger-shadow);
-    --b-shadow-hover: var(--mk-btn-danger-shadow-hover, var(--mk-btn-danger-shadow));
-    --b-shadow-press: var(--mk-btn-danger-shadow-press, var(--mk-btn-danger-shadow));
-    --b-lift: var(--mk-btn-lift);
   }
   &[data-mk-button="destructive-outline"] {
     --b-fg: var(--mk-btn-danger-ink);
@@ -191,8 +163,6 @@ html[data-matter-native]
     --b-icon: currentColor;
   }
   &:is([data-mk-button="ghost"], [data-mk-button^="ghost-"]) {
-    --b-shadow-hover: var(--mk-btn-quiet-shadow-hover, none);
-    --b-shadow-press: var(--mk-btn-quiet-shadow-press, none);
     --b-icon: color-mix(in srgb, var(--mk-btn-ink) 72%, transparent);
   }
   &[data-mk-button="ghost-muted"]:not(:hover, :active, [data-pressed], [aria-pressed="true"]) {
@@ -297,6 +267,28 @@ html[data-matter-native]
     &[data-mk-button="link"] {
       padding-inline: 0;
     }
+  }
+}
+
+/* A model picker outside the composer (Settings, bots, automations) is a secondary button. */
+html[data-matter-native] [data-chat-provider-model-picker]:not([data-matter-composer] *) {
+  border-color: transparent;
+  border-radius: var(--mk-btn-r-md);
+  background: var(--mk-btn-second);
+  box-shadow: none;
+  color: var(--mk-btn-ink);
+  &::before {
+    display: none;
+  }
+  &:is(:hover, [data-popup-open], [data-pressed]):not(:disabled) {
+    background: var(--mk-btn-second-hover);
+  }
+  &:active:not(:disabled) {
+    background: var(--mk-btn-second-press);
+  }
+  @media (min-width: 640px) {
+    padding-inline: 12px;
+    font-size: 13px;
   }
 }
 
