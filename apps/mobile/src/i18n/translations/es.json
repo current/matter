@@ -2682,6 +2682,7 @@
   "b6ce3d3b43671157": "Cuenta",
   "748868c96e771b99": "Selecciona un entorno para ver los límites.",
   "51aa0219340d940c": "Ningún proveedor de los entornos seleccionados informa de límites de suscripción.",
+  "bbc34dccd5ba873a": "No se puede acceder a los entornos seleccionados, así que no hay límites que mostrar.",
   "0feee62454e0bc13": [["labels"], " no pudo actualizar los límites. Se muestran los últimos valores conocidos."],
   "0ffc40a6b1b0d648": ["Gestionar el uso en ", ["host"]],
   "b8e877bba55ea3a9": "Coste",

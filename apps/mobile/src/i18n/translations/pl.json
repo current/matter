@@ -2695,6 +2695,7 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
+  "bbc34dccd5ba873a": "Wybrane środowiska są nieosiągalne, więc nie ma limitów do pokazania.",
   "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
   "0ffc40a6b1b0d648": ["Manage usage at ", ["host"]],
   "b8e877bba55ea3a9": "Koszt",

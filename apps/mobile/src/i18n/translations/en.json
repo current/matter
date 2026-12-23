@@ -2682,6 +2682,7 @@
   "b6ce3d3b43671157": "Account",
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
+  "bbc34dccd5ba873a": "The selected environments can’t be reached, so there are no limits to show.",
   "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
   "0ffc40a6b1b0d648": ["Manage usage at ", ["host"]],
   "b8e877bba55ea3a9": "Cost",

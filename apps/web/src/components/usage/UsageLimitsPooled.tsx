@@ -832,9 +832,12 @@ function PoolSection({
 export function UsageLimitsPooled({
   presentations,
   now,
+  empty,
 }: {
   readonly presentations: LimitPresentations;
   readonly now: number;
+  /** Stands in for the empty note when nothing could be read. */
+  readonly empty?: ReactNode;
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
@@ -853,11 +856,13 @@ export function UsageLimitsPooled({
       {pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          <T>No provider on the selected environments reports subscription limits.</T>
-        </p>
-      ) : null}
+      quotaSources.length === 0
+        ? (empty ?? (
+            <p className="text-sm text-muted-foreground">
+              <T>No provider on the selected environments reports subscription limits.</T>
+            </p>
+          ))
+        : null}
       <SegmentPopoverContext value={segmentPopover}>
         {pools.map((pool) => (
           <Fragment key={pool.driver}>

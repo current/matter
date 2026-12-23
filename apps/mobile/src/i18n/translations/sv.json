@@ -2682,6 +2682,7 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
+  "bbc34dccd5ba873a": "De valda miljöerna går inte att nå, så det finns inga gränser att visa.",
   "0feee62454e0bc13": [["labels"], " kunde inte uppdatera gränserna. Visar de senast kända värdena."],
   "0ffc40a6b1b0d648": ["Hantera användning på ", ["host"]],
   "b8e877bba55ea3a9": "Kostnad",

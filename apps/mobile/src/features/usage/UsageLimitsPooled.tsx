@@ -563,6 +563,7 @@ export function UsageLimitsSection({
     selectedEnvironmentIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
+  const reached = [...selected.values()].some(({ connection }) => connection.phase === "connected");
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
@@ -580,7 +581,9 @@ export function UsageLimitsSection({
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
-            : gt`No provider on the selected environments reports subscription limits.`}
+            : reached
+              ? gt`No provider on the selected environments reports subscription limits.`
+              : gt`The selected environments can’t be reached, so there are no limits to show.`}
         </Text>
       ) : null}
       {quotaSources.map((source) => (

@@ -2710,6 +2710,7 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
+  "bbc34dccd5ba873a": "Die ausgewählten Umgebungen sind nicht erreichbar, daher gibt es keine Limits anzuzeigen.",
   "0feee62454e0bc13": [["labels"], " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."],
   "0ffc40a6b1b0d648": ["Nutzung auf ", ["host"], " verwalten"],
   "b8e877bba55ea3a9": "Kosten",

@@ -2682,6 +2682,7 @@
   "b6ce3d3b43671157": "Conta",
   "748868c96e771b99": "Selecione um ambiente para ver os limites.",
   "51aa0219340d940c": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
+  "bbc34dccd5ba873a": "Não foi possível acessar os ambientes selecionados, então não há limites para mostrar.",
   "0feee62454e0bc13": [["labels"], " não conseguiu atualizar os limites. Mostrando os últimos valores conhecidos."],
   "0ffc40a6b1b0d648": ["Gerencie o uso em ", ["host"]],
   "b8e877bba55ea3a9": "Custo",
