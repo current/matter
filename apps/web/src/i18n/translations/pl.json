@@ -13057,6 +13057,13 @@
   "8a87fc86137536a5": "Arkusze",
   "397d7cee615a9376": [["count"], "+ stron"],
   "36e79f10e316305e": "Podgląd ograniczony do 1000 stron.",
+  "4fb5800c2b88a6f1": [
+    ["files", "plural", { "few": [0, " pliki"], "many": [0, " plików"], "one": [0, " plik"], "other": [0, " pliku"] }],
+    ", ",
+    ["additions", "plural", { "one": ["dodano: ", ["additions"]], "few": ["dodano: ", ["additions"]], "many": ["dodano: ", ["additions"]], "other": ["dodano: ", ["additions"]] }],
+    ", ",
+    ["deletions", "plural", { "one": ["usunięto: ", ["deletions"]], "few": ["usunięto: ", ["deletions"]], "many": ["usunięto: ", ["deletions"]], "other": ["usunięto: ", ["deletions"]] }]
+  ],
   "54be3592ceac7c09": [
     [
       "total",
@@ -13230,6 +13237,8 @@
   "22ad648f364e866c": ["Model ", ["company"], ", który czyta odpowiedzi na głos."],
   "46358e5ef2c56554": "Model do czytania na głos",
   "19e2a9ff13a49122": "Głos",
+  "4778aa0d02ff2402": "Usługa głosowa, której tryb głosowy używa tutaj i na iPhonie. Opcja automatyczna wybiera pierwszą usługę z kluczem, a jeśli żadna go nie ma, głos Maca.",
+  "f575d1297e49afc9": "Usługa głosowa, której tryb głosowy używa tutaj i na iPhonie. Opcja automatyczna wybiera pierwszą usługę z kluczem.",
   "eebf4c72cea52c81": "Pusta wartość oznacza domyślny głos dostawcy.",
   "3a00471c7a24c9ca": "Domyślny",
   "191adbb054026bc0": "Głos do czytania na głos",
@@ -13708,6 +13717,18 @@
   "0466b64254fa4f22": "powiadomienie dźwięk sygnał dzwonek subagent delegowanie zadanie gotowe audio",
   "046ad584d0210556": ["Uruchomić teraz „", ["title"], "”?"],
   "047f7cc06fae0e8d": "Zaktualizuj serwer Matter na tym komputerze, aby używać Matter Design.",
+  "0df0a679389a2c40": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nie udało się odczytać ", ["count"], " zapisanego zasobu. Jego pliki zostały zachowane."],
+        "few": ["Nie udało się odczytać ", ["count"], " zapisanych zasobów. Ich pliki zostały zachowane."],
+        "many": ["Nie udało się odczytać ", ["count"], " zapisanych zasobów. Ich pliki zostały zachowane."],
+        "other": ["Nie udało się odczytać ", ["count"], " zapisanego zasobu. Ich pliki zostały zachowane."]
+      }
+    ]
+  ],
   "04825aa2084175c7": "Przywróć domyślny materiał pola wiadomości",
   "0496ba8a837967d6": "Ukończono projekt",
   "049d75fbe3372a22": ["Testowanie ", ["file"]],
@@ -14186,7 +14207,6 @@
   "1e250a0d4195d554": "Oznaczenie konta",
   "1e37ead68eea295e": "Odrzucić niezapisane zmiany?",
   "1e4788879f53d62c": "Mnożenie",
-  "1e4b35ee539a5c6e": ["Zweryfikowano pliki w folderze Dokumenty (", ["copied"], " z ", ["total"], ")."],
   "1e59e3c345c33679": "Discord odpowiada na wiadomości prywatne, wzmianki i odpowiedzi. Przy pierwszym teście zapisz swoją nazwę użytkownika i wyślij @Bot hello na serwerze testowym.",
   "1e5bebcb9e5ea104": "Biblioteka zmieniona · Aktualizuj",
   "1e72b49bbeaa1153": "Przegląd planu",
@@ -14319,7 +14339,6 @@
   "248d44c1555e01ff": "Czarny",
   "2496b843bfa11ff6": ["Usuń wiersz ", ["row"], "…"],
   "249e84ac503bb427": "Notatki",
-  "24cfcff60967b37f": [["count", "plural", { "one": ["Jeszcze ", ["count"], " bot"], "few": ["Jeszcze ", ["count"], " boty"], "many": ["Jeszcze ", ["count"], " botów"], "other": ["Jeszcze ", ["count"], " bota"] }]],
   "24e08630db70efbe": "Przywrócić ramki zmienione w tej turze do stanu sprzed niej? Późniejsze zmiany w tych ramkach też zostaną zastąpione.",
   "24f401c210c579eb": "Brak wątków w tym tygodniu",
   "2504f35488c8cea0": ["Zalogowano się w ", ["site"], " na komputerze bota ", ["name"], " i oddano kontrolę"],
@@ -15111,7 +15130,6 @@
   "4b715d65a773423f": "Nie udało się przeszukać Biblioteki głosów",
   "4b72b8be48a8c35f": "Przywróć domyślną przejrzystość pola wiadomości",
   "4b7633215fa5791a": "Agenci widzą limity użycia",
-  "4b7dba63751d7dbf": [["count"], " z ", ["cap"], " tur dziś"],
   "4b913c7d6bac5048": "Dodaj zadanie",
   "4ba5a83fe8bab62e": [["state"], ". Otwórz wątek: ", ["title"]],
   "4bc4797bdda4a703": ["Min. ", ["temp"]],
@@ -15840,6 +15858,7 @@
   "739839fb69734b50": "Usunąć klucz AgentMail? Boty przestaną odbierać i wysyłać pocztę, dopóki nie dodasz go ponownie.",
   "739b5ad0a89443e9": "Brak innych zapisanych artefaktów",
   "739d6b3944a65455": "Nie udało się zapomnieć wpisu",
+  "1a38adce805e925c": [["count", "plural", { "one": ["Znaleziono ", ["count"], " wpis"], "few": ["Znaleziono ", ["count"], " wpisy"], "many": ["Znaleziono ", ["count"], " wpisów"], "other": ["Znaleziono ", ["count"], " wpisu"] }]],
   "73a64d38ba0d5e7c": "Przywróć kopię zapasową…",
   "73ae3c59e9843e4e": "To przypomnienie jest już zapisane.",
   "73b02b9ddc6e39c0": "Tryb głosowy",
@@ -15912,7 +15931,6 @@
   "76a9957bff41296f": "Wróć do plików",
   "76d6a34a480f041b": "Zapisano jako szkic",
   "76e4e28f35598d96": "Pokaż lub ukryj komentarze",
-  "7700642cfeb56c10": ["Przed zakończeniem ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
   "77090813627ba455": "Według harmonogramu",
   "7710d2ef11395176": ["W ", ["project"], ", z ", ["model"], "."],
   "7733dd4dd2f5ed35": "Pozostaje na tym komputerze.",
@@ -16107,7 +16125,6 @@
   "7e32ef71518515bb": "Aby zapytać jednego bota, wpisz jego identyfikator w formie @handle. Aby zapytać wszystkie aktywne boty, wpisz @all. Każdy członek pokoju może przeczytać rozmowę.",
   "7e4349b8f236707e": "Wybierz obsługiwany klawisz w połączeniu z Command, Control lub Option.",
   "7e4d240eadfecda7": "Kalendarze",
-  "7e5bfed98e8aa8b6": ["Pracujący subagenci: ", ["count"]],
   "7e7bfba8e3f95704": "iMessage",
   "7e8c1e45f024375d": ["Cofnij zapomnienie „", ["line"], "”"],
   "7e9336ef8b998884": "Nie udało się dodać tekstu strony do szkicu",
@@ -16119,7 +16136,6 @@
   "7f34034643453512": "Odpowiedzi się zmieniły. Przed ponowną próbą sprawdź ostatnią aktywność.",
   "7f3c96fb0cbe0533": ["Reset o ", ["time"]],
   "7f3e5dff6c93e8de": "Pokaż czat",
-  "7f41fb98a9af99b6": ["Nie udało się odczytać zapisanych zasobów: ", ["count"], ". Ich pliki zostały zachowane."],
   "7f5346790f858a38": "Dalej",
   "7f58e6e112acdb4e": "Zakres wykresu",
   "7f879e9053679146": "Imię lub nazwa (opcjonalnie)",
@@ -16915,6 +16931,7 @@
   "ffcfa2ffaee032f5": "Nie udało się otworzyć linku logowania Google.",
   "d2376b6eba8c3619": "Nie udało się zainstalować łącznika API",
   "a7e8bbf31b757396": "Pokaż mniej subagentów",
+  "4d76a833c0b7ca6d": [["count", "plural", { "one": ["Pokaż jeszcze ", ["count"], " działającego subagenta"], "few": ["Pokaż jeszcze ", ["count"], " działających subagentów"], "many": ["Pokaż jeszcze ", ["count"], " działających subagentów"], "other": ["Pokaż jeszcze ", ["count"], " działającego subagenta"] }]],
   "fb2d2e1e5df1ec7b": "Linki dla gości",
   "f518fe52f08d30bf": "Laboratorium",
   "a804b7dd849468fe": [["status", "select", { "other": "Odczytano płótno", "failed": "Nie udało się odczytać płótna", "inProgress": "Odczytywanie płótna" }]],
@@ -17163,7 +17180,6 @@
   "b4a42fbc9f84a5e6": "Wybrano",
   "b4be82e1eecc674d": "Coś innego…",
   "b4d703428369c811": ["Błędy w ciągu 24 godzin: ", ["count"]],
-  "b4dd87f8f1884ded": ["Pokaż jeszcze ", ["count"], " działających subagentów"],
   "b4ede24c3a307876": "Osobne dopełnienia",
   "b4ee5c6894931af3": "Małe litery",
   "b4f19dc343a59017": ["Do ", ["to"]],
@@ -17292,7 +17308,6 @@
   "bb15c71580415a1c": "Kalendarz",
   "bb188bec97eec852": [["name"], " prosi o zgodę"],
   "bb1a3c26d52dfa3e": ["„", ["title"], "” w wersji ", ["version"]],
-  "bb22671e07fb0699": [["files", "plural", { "few": [0, " pliki"], "many": [0, " plików"], "one": [0, " plik"], "other": [0, " pliku"] }], ", dodano: ", ["additions"], ", usunięto: ", ["deletions"]],
   "bb27a032f6c93d6e": "Hiszpański",
   "bb2a573fdf029110": [
     [
@@ -17466,7 +17481,6 @@
   "c436f08e9cfc184b": ["Maks. ", ["temp"]],
   "c4444bd200eb699d": "Działa w trybie Auto, a Matter zezwala na działania wewnątrz piaskownicy",
   "c45458479459e3f9": "Czat",
-  "c455d69d00c1b67f": ["Znaleziono wpisy: ", ["count"]],
   "c456815817c234c0": "Wspomnij bota lub wpisz @all, aby wysłać wiadomość.",
   "c456a41d000954a2": "Zbuduj wybrany projekt w kodzie",
   "c4573a97a60d3ffb": "Ten plik nie jest prawidłowym szablonem Matter, więc nic nie zostało użyte. Poproś osobę, która go udostępniła, o ponowny eksport.",
@@ -17649,6 +17663,7 @@
   "aeea0a349e13c2da": "Głos i dyktowanie",
   "ca27e40ab5764e34": "Wklej prostokątny zakres komórek oddzielonych tabulatorami. Każda komórka może zawierać tylko jeden wiersz tekstu.",
   "ca28f8d374c1d0c7": "Wietrznie",
+  "35aea945dab05cd1": [["count", "plural", { "one": ["Ocena ", ["rating"], " na 5, ", ["reviews"], " opinia"], "few": ["Ocena ", ["rating"], " na 5, ", ["reviews"], " opinie"], "many": ["Ocena ", ["rating"], " na 5, ", ["reviews"], " opinii"], "other": ["Ocena ", ["rating"], " na 5, ", ["reviews"], " opinii"] }]],
   "ca319b517b890f72": "Kopię zapasową możesz przywrócić w sekcji „Nowy bot”.",
   "ca66b9ef8fc42d5c": "Arcas (głęboki, męski)",
   "ca87360de8c1c633": "Edycja pliku",
@@ -17688,6 +17703,7 @@
   "cc5ef87e5e153630": "Data",
   "cc61c0e08d01bcfe": "Wszystkie",
   "cc694b0d1e54b3ba": "Brak wiadomości",
+  "8706bc491b26fbf8": [["count", "plural", { "one": ["Jeszcze ", ["count"], " bot"], "few": ["Jeszcze ", ["count"], " boty"], "many": ["Jeszcze ", ["count"], " botów"], "other": ["Jeszcze ", ["count"], " bota"] }]],
   "cc72bf6d2d0ff27e": ["Wstrzymaj bota ", ["name"], " w pokoju"],
   "cc7aa34dc5cd67b7": "Niezapisany szkic",
   "cc84de5aae856d4e": "Bez limitu",
@@ -17768,6 +17784,7 @@
   "d0c6197d9f36ace0": "Nie udało się odczytać pliku. Sprawdź, czy jest dostępny i zapisany w kodowaniu UTF-8.",
   "d0cb084e5026990f": "Przenieś tu sesję Claude Cloud…",
   "d0e159507ed027b2": "Czat Aside bez tytułu",
+  "edfd644221c8c149": [["count", "plural", { "one": [["count"], " subagent pracuje"], "few": [["count"], " subagenci pracują"], "many": [["count"], " subagentów pracuje"], "other": [["count"], " subagenta pracuje"] }]],
   "d0e591f300bfefff": "Logowanie",
   "d0e893e4abf30cd4": ["Pliki mogą łącznie zajmować najwyżej ", ["size"], "."],
   "d0f65f85a3982a22": "Przerwij",
@@ -18122,7 +18139,6 @@
   "e2bd47c7367a4282": "Interlinia",
   "e2c861ad176aadec": "Normalny",
   "e2d3c1a41b610b55": ["Domyślnie · ", ["model"]],
-  "e2d6948e9ae60807": ["Wstrzymano oryginalnego bota. Ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
   "e2d861a8820f73fa": "Anuluj przypomnienie",
   "e2dd867be0014d60": "Bursztynowy",
   "e2eb17816b6895e6": "Przywróć tę wersję, aby udostępnić ją za pomocą linku.",
@@ -18255,7 +18271,6 @@
   "ea0f39027818342d": "Odstępy",
   "ea11cc4b2e5853c4": "Co godzinę",
   "ea17609726f40792": "Kliknij, aby przejąć kontrolę",
-  "ea24839532a3234c": ["Zweryfikowane wersje artefaktów: ", ["copied"], " z ", ["total"], "."],
   "ea29fc4a7db8fde3": "Użycie narzędzi spoza listy wymaga zgody.",
   "ea3eb0a9a6a83e6b": "Szukanie konektorów kalendarza…",
   "ea4e1b1b62caaa1c": "Nie udało się otworzyć strony na żywo",
@@ -18610,6 +18625,54 @@
   "fb89bb17b5f87713": "Materiał pola wiadomości",
   "7c25a097fc9d872a": "Kształt pola wiadomości: jedna kompaktowa karta, miękka pigułka lub półka, która pod każdym czatem pokazuje gałąź, worktree i uprawnienia.",
   "fba7fe67f5ab49bc": "Nie udało się sprawdzić pamięci i artefaktów. Połącz się ponownie z komputerem źródłowym lub zaktualizuj na nim Matter.",
+  "1ecf88105fb6a83b": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Wstrzymano oryginalnego bota. Ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
+        "few": ["Wstrzymano oryginalnego bota. Ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
+        "many": ["Wstrzymano oryginalnego bota. Ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
+        "other": ["Wstrzymano oryginalnego bota. Ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."]
+      }
+    ]
+  ],
+  "1388525b07422152": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Przed zakończeniem ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
+        "few": ["Przed zakończeniem ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
+        "many": ["Przed zakończeniem ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."],
+        "other": ["Przed zakończeniem ponownie sprawdzono pliki (", ["copied"], " z ", ["total"], ")."]
+      }
+    ]
+  ],
+  "29f82f2f6d07e6d4": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Zweryfikowano pliki w folderze Dokumenty (", ["copied"], " z ", ["total"], ")."],
+        "few": ["Zweryfikowano pliki w folderze Dokumenty (", ["copied"], " z ", ["total"], ")."],
+        "many": ["Zweryfikowano pliki w folderze Dokumenty (", ["copied"], " z ", ["total"], ")."],
+        "other": ["Zweryfikowano pliki w folderze Dokumenty (", ["copied"], " z ", ["total"], ")."]
+      }
+    ]
+  ],
+  "2ec9f0920abfd228": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Zweryfikowane wersje artefaktów: ", ["copied"], " z ", ["total"], "."],
+        "few": ["Zweryfikowane wersje artefaktów: ", ["copied"], " z ", ["total"], "."],
+        "many": ["Zweryfikowane wersje artefaktów: ", ["copied"], " z ", ["total"], "."],
+        "other": ["Zweryfikowane wersje artefaktów: ", ["copied"], " z ", ["total"], "."]
+      }
+    ]
+  ],
   "fbb251a3b211f61b": ["Czeka na Twoją odpowiedź w Aside na ", ["host"]],
   "fbb9491855026bb4": ["Przy zdarzeniach (", ["count"], " rodz.)"],
   "fbc655951e0e2eca": "UDW",
@@ -18691,7 +18754,6 @@
   "ff1dc9526b911892": "Położenie obrysu",
   "ff240d7a3287c2f2": "Konfigurowanie worktree",
   "ff26a271f7667969": "Szukaj sesji w chmurze",
-  "ff27197dc742502b": ["Ocena ", ["rating"], " na 5, liczba opinii: ", ["count"]],
   "ff41ab697e726844": "Asystent Matter",
   "ff4af455fac31547": "Wyczyść",
   "aaed7473fa27f4f7": "Okno",
@@ -18723,6 +18785,7 @@
   "c8cab29cc209fa12": "Poproś osobę zarządzającą tym komputerem o konfigurację.",
   "51c671e20bebcad2": "Odrzuć konfigurację agenta",
   "88c04c4c6849d8a5": [["count", "plural", { "one": [["count"], " tura dziś"], "few": [["count"], " tury dziś"], "many": [["count"], " tur dziś"], "other": [["count"], " tury dziś"] }]],
+  "88ce0610fd58dfa7": [["cap", "plural", { "one": [["count"], " z ", ["cap"], " tury dziś"], "few": [["count"], " z ", ["cap"], " tur dziś"], "many": [["count"], " z ", ["cap"], " tur dziś"], "other": [["count"], " z ", ["cap"], " tury dziś"] }]],
   "95867bc1f9798000": "Może być uśpiony. Twoje zadania są tam bezpieczne.",
   "e15d9d335cc98aa8": "Połącz komputer, aby zobaczyć zadania.",
   "913c908aa5d48572": "Nie udało się wczytać zadań",
@@ -18959,8 +19022,6 @@
   "d72b53fa9a8b4356": ["Każdy, kto używa ", { "i": 1, "v": "v" }, " na ", { "t": "strong", "i": 2, "c": { "i": 3, "v": "v" } }, " do dyktowania, czytania na głos lub trybu głosowego, straci dostęp."],
   "e9411806e8ea60ba": ["Odtwarzane odpowiedzi są wysyłane do ", { "i": 1, "v": "v" }, " przez ", { "t": "strong", "i": 2, "c": { "i": 3, "v": "v" } }, ", co obciąża jego klucz API. Klucz jest wspólny z dyktowaniem i trybem głosowym."],
   "ed163e340497f064": "Głos Matter",
-  "ea126b163819b72b": "Czym mówi tryb głosowy, tutaj i na iPhonie. Automatycznie wybiera pierwszy z kluczem, a w innym razie głos Maca.",
-  "88d2df0f7d5dc86d": "Czym mówi tryb głosowy, tutaj i na iPhonie. Automatycznie wybiera pierwszy z kluczem.",
   "19d4b890532a5103": "Dodano",
   "facfa23082bc2bd2": "Zmień…",
   "0aa6a0e03473f66e": "Dodaj…",

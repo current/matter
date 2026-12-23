@@ -141,7 +141,7 @@ function MachineHealth({
                   detailColor="secondaryInk"
                   key={`cap:${bot.botId}`}
                   title={gt`Raise the daily cap`}
-                  subtitle={gt`${{ name: bot.name }} reached its daily cap of ${{ cap: problem.cap }} turns.`}
+                  subtitle={gt`${plural({ cap: problem.cap }, { one: part`${{ name: bot.name }} reached its daily cap of ${{ cap: problem.cap }} turn.`, other: part`${{ name: bot.name }} reached its daily cap of ${{ cap: problem.cap }} turns.` })}`}
                   onPress={() =>
                     setReviewCap({
                       id: bot.botId,

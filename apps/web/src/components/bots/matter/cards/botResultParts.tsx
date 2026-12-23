@@ -1,4 +1,4 @@
-import { useGT } from "gt-react";
+import { useGT, part, plural } from "gt-react";
 import { CheckIcon, CopyIcon, StarIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -90,7 +90,7 @@ export function Rating({ value, count }: { readonly value: number; readonly coun
       data-mbc-rating=""
       aria-label={
         count !== undefined
-          ? gt`Rated ${{ rating: shown }} out of 5 from ${{ count: count.toLocaleString() }} reviews`
+          ? gt`${plural({ count }, { one: part`Rated ${{ rating: shown }} out of 5 from ${{ reviews: count.toLocaleString() }} review`, other: part`Rated ${{ rating: shown }} out of 5 from ${{ reviews: count.toLocaleString() }} reviews` })}`
           : gt`Rated ${{ rating: shown }} out of 5`
       }
     >

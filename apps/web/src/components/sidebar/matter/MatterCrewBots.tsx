@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { botRestingLine } from "@t3tools/client-runtime/matter/bot-resting-line";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, part, plural } from "gt-react";
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { matterApiConfigFor } from "../../../addons/matterApi";
@@ -842,7 +842,7 @@ function CrewRailFacesList({
               className="msr-i mcb-rail-more"
               data-presence={entry.phase === "steady" ? undefined : entry.phase}
               inert={leaving || undefined}
-              aria-label={gt`${{ count: entry.item }} more bots`}
+              aria-label={gt`${plural({ count: entry.item }, { one: part`${{ count: entry.item }} more bot`, other: part`${{ count: entry.item }} more bots` })}`}
               onAnimationEnd={(event) => {
                 if (event.target !== event.currentTarget || entry.phase === "steady") return;
                 const expected = entry.phase === "enter" ? "mcb-rail-open" : "mcb-rail-close";

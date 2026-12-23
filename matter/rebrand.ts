@@ -40,6 +40,13 @@ const REPLACEMENTS: ReadonlyArray<
   ],
   [/\[T3:/g, () => "[Matter:"],
   [/(?<!https?:\/\/)\bt3\.chat\b/g, () => "Matter Chat"],
+  // Upstream copy that reads badly, reworded here so its files stay untouched.
+  [
+    /\bThis prompt had hidden characters, it may be malicious\b/g,
+    () => "This prompt had hidden characters and may be malicious",
+  ],
+  [/\b(Delete|Unpin) thread "this thread"\?/g, (_match, verb) => `${verb} this thread?`],
+  [/ settled hidden\)/g, () => " settled)"],
 ];
 
 const SERVER_NAME_REPLACEMENT: readonly [
@@ -533,7 +540,8 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 }
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
-const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b/i;
+const REBRANDABLE_CATALOG_ENTRY =
+  /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b|hidden characters, it|"this thread/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {

@@ -4,6 +4,7 @@ import {
   worktreeRemoveProblem,
   worktreeSpaceBytes,
 } from "@t3tools/client-runtime/matter/worktree-space";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import {
   EnvironmentId,
   MATTER_WORKTREE_UNUSED_DAYS,
@@ -16,7 +17,6 @@ import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
-import { relativeTime } from "../../relativeTime";
 import { matterBotsRequestWithStatus } from "../api/matterBots";
 import { useMachinesJson } from "../api/matterHttp";
 import type { SettingsStackParamList } from "../navigation/matterRoutes";
@@ -238,7 +238,7 @@ function WorktreeRow(props: {
     <MChecklistRow
       title={threadTitle ?? where}
       subtitle={[
-        [size, gt`Used ${{ when: relativeTime(lastUsedAt, now, m) }} ago`].join(" · "),
+        [size, gt`Used ${{ when: formatRelativeTimeLabel(lastUsedAt, m, now) }}`].join(" · "),
         [projectTitle, threadTitle === null ? gt`Chat deleted` : where].join(" · "),
         holds.length > 0 ? holds.join(" · ") : gt`No uncommitted or unpushed work`,
         ...(props.problem === null ? [] : [problems[props.problem]]),
