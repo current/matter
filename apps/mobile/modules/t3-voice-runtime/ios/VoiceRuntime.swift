@@ -1065,13 +1065,13 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       } else {
         clearBargeWatchdog(current, restoreGain: true)
       }
-      emitEpoch(
-        current.epoch,
-        [
-          "type": "error",
-          "message": message["message"] as? String ?? "Voice Mode stopped.",
-          "fatal": fatal,
-        ])
+      var event: [String: Any] = [
+        "type": "error",
+        "message": message["message"] as? String ?? "Voice Mode stopped.",
+        "fatal": fatal,
+      ]
+      event["code"] = message["code"] as? String
+      emitEpoch(current.epoch, event)
       if fatal { stopLocked(reason: "error", sendEndCall: false) }
     default:
       return
