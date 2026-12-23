@@ -52,6 +52,7 @@ import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { environmentThreadShells } from "../../../../state/threads";
 import { environmentSession, readEnvironmentScope } from "../../../../state/session";
+import { createSseReader } from "../phone/phoneCalls";
 import {
   botConversationTarget,
   botTopicCreator,
@@ -64,6 +65,7 @@ import {
   topicModelIdentity,
   topicModelRequest,
 } from "./matterBotTopicModels";
+import { closableFetch, closeResponse, readEventStream } from "./closableFetch";
 import { loadRosterCache, saveRosterCache } from "./matterBotsCache";
 import { newBotRequests, type NewBotRequest } from "./matterNewBotModel";
 
@@ -121,14 +123,14 @@ function authorizedRequest(environmentId: EnvironmentId, input: BotRequest, acce
         isUnauthorizedResponse: (response) => {
           if (response.status !== 401) return false;
           // The proof renewal path discards this response before the normal body reader runs.
-          void response.body?.cancel().catch(() => undefined);
+          closeResponse(response);
           return true;
         },
         send: ({ url, headers }) =>
           Effect.tryPromise({
             try: (signal) => {
               if (input.allowed && !input.allowed()) throw new Error("Conversation changed");
-              return expoFetch(url, {
+              return closableFetch(url, {
                 method: input.method,
                 redirect: "error",
                 ...(prepared.httpAuthorization === null ? { credentials: "include" as const } : {}),
@@ -140,7 +142,7 @@ function authorizedRequest(environmentId: EnvironmentId, input: BotRequest, acce
                 },
                 signal,
                 ...(body === undefined ? {} : { body }),
-              }) as unknown as Promise<Response>;
+              });
             },
             catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
           }),
@@ -172,7 +174,7 @@ export async function matterBotsDownload(
       Effect.filterOrFail(
         (response) => method === "GET" || response.ok,
         (response) => {
-          void response.body?.cancel().catch(() => undefined);
+          closeResponse(response);
           return new MatterBotsRequestError({ status: response.status, code: null });
         },
       ),
@@ -180,7 +182,7 @@ export async function matterBotsDownload(
         Effect.tryPromise({
           try: (signal) => input.read(response, signal),
           catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
-        }),
+        }).pipe(Effect.ensuring(Effect.sync(() => closeResponse(response)))),
       ),
       Effect.timeoutOrElse({
         duration: input.timeoutMs,
@@ -215,21 +217,26 @@ export async function matterBotsRequestWithStatus(
   return sendWithStatus(environmentId, input);
 }
 
-/** A GET whose body the caller reads itself (an event stream); `signal` ends both. */
+/**
+ * Follows an event stream until it ends, goes silent or `signal` aborts. `opened` runs once the
+ * machine has answered; it throws when the stream can't open or breaks.
+ */
 export async function matterBotsStream(
   environmentId: EnvironmentId,
   path: string,
   signal: AbortSignal,
-): Promise<Response> {
+  handlers: { readonly opened: () => void; readonly data: (data: string) => void },
+): Promise<void> {
   const response = await Effect.runPromise(
     authorizedRequest(environmentId, { method: "GET", path, signal }, "text/event-stream"),
     { signal },
   );
   if (!response.ok) {
-    void response.body?.cancel().catch(() => undefined);
+    closeResponse(response);
     throw new MatterBotsRequestError({ status: response.status, code: null });
   }
-  return response;
+  handlers.opened();
+  await readEventStream(response, signal, createSseReader(handlers.data));
 }
 
 async function sendWithStatus(environmentId: EnvironmentId, input: BotRequest) {
@@ -247,11 +254,9 @@ async function sendWithStatus(environmentId: EnvironmentId, input: BotRequest) {
           // A body that stalls after its headers is given up on like a machine that never answered.
           Effect.timeoutOrElse({
             duration: input.timeoutMs ?? TIMEOUT_MS,
-            orElse: () => {
-              void response.body?.cancel().catch(() => undefined);
-              return Effect.fail(new MatterBotsUnreachable({ message: "body_stalled" }));
-            },
+            orElse: () => Effect.fail(new MatterBotsUnreachable({ message: "body_stalled" })),
           }),
+          Effect.ensuring(Effect.sync(() => closeResponse(response))),
         ),
       ),
     ),

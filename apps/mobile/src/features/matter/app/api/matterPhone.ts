@@ -30,6 +30,7 @@ import {
   type MachineCall,
 } from "../phone/phoneCalls";
 import { isFixtureCall, watchPhoneCallFixture } from "../phone/phoneCallFixture";
+import { closableFetch, closeResponse, readEventStream } from "./closableFetch";
 import { matterBotsRequest } from "./matterBots";
 import type { useAddonMachines } from "./matterHttp";
 
@@ -82,7 +83,7 @@ async function open(
           send: ({ url, headers }) =>
             Effect.tryPromise({
               try: () =>
-                expoFetch(url, {
+                closableFetch(url, {
                   method: "GET",
                   redirect: "error",
                   ...(prepared.httpAuthorization === null
@@ -94,7 +95,7 @@ async function open(
                     accept,
                   },
                   signal,
-                }) as unknown as Promise<Response>,
+                }),
               catch: (cause) => new MatterPhoneUnreachable({ message: String(cause) }),
             }),
         }).pipe(
@@ -107,7 +108,10 @@ async function open(
     ),
     { signal },
   );
-  if (!response.ok) throw new MatterPhoneUnreachable({ message: `${path} (${response.status})` });
+  if (!response.ok) {
+    closeResponse(response);
+    throw new MatterPhoneUnreachable({ message: `${path} (${response.status})` });
+  }
   return response;
 }
 
@@ -191,32 +195,16 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", done, { once: true });
   });
 
-// The stream carries a ping every 20 s: this long with nothing at all and it is dead.
-const SILENCE_MS = 60_000;
-
 /** Reads the machine's event stream until it ends, goes silent, or `signal` aborts. */
-async function readEvents(environmentId: EnvironmentId, response: Response, signal: AbortSignal) {
-  const reader = response.body?.getReader();
-  if (!reader) return;
-  const cancel = () => void reader.cancel().catch(() => {});
-  signal.addEventListener("abort", cancel, { once: true });
-  const decoder = new TextDecoder();
-  const push = createSseReader((data) => {
-    const event = JSON.parse(data) as PhoneCallEvent;
-    if (event.type === "call") upsertNewer(environmentId, event.call);
-  });
-  try {
-    for (;;) {
-      // A dead connection held open would end live updates for good: closed, it is opened again.
-      const silent = setTimeout(cancel, SILENCE_MS);
-      const { done, value } = await reader.read().finally(() => clearTimeout(silent));
-      if (done) return;
-      push(decoder.decode(value, { stream: true }));
-    }
-  } finally {
-    signal.removeEventListener("abort", cancel);
-  }
-}
+const readEvents = (environmentId: EnvironmentId, response: Response, signal: AbortSignal) =>
+  readEventStream(
+    response,
+    signal,
+    createSseReader((data) => {
+      const event = JSON.parse(data) as PhoneCallEvent;
+      if (event.type === "call") upsertNewer(environmentId, event.call);
+    }),
+  );
 
 /** The machine's whole list, as it answers now. */
 async function readCalls(environmentId: EnvironmentId, signal: AbortSignal) {
@@ -247,7 +235,7 @@ async function watchMachine(environmentId: EnvironmentId, signal: AbortSignal) {
       failures += 1;
     } finally {
       // A stream the list's failure left unread is closed, not left open on the machine.
-      if (events?.body && !events.body.locked) void events.body.cancel().catch(() => {});
+      if (events) closeResponse(events);
     }
     if (signal.aborted) return;
     const listed = await readCalls(environmentId, signal).then(

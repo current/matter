@@ -2,7 +2,6 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { fetch as expoFetch } from "expo/fetch";
 
 import type {
   VoiceAssistantTurnRequest,
@@ -11,6 +10,7 @@ import type {
   VoiceSpeakRequest,
   VoiceTranscribeResponse,
 } from "../../../../../matter/voice-assistant/types";
+import { closableFetch, closeResponse } from "../matter/app/api/closableFetch";
 import { runSpeech } from "../voice-input/voiceDestination";
 import {
   createNdjsonReader,
@@ -86,7 +86,7 @@ export function createVoiceAssistantApi(prepared: PreparedConnection) {
     readonly contentType?: string;
     readonly accept?: string;
     readonly body?: BodyInit | undefined;
-    readonly read: (response: Response, url: string, signal: AbortSignal) => Promise<T>;
+    readonly read: (response: Response, url: string) => Promise<T>;
   }): Promise<T> => {
     let requestUrl = "";
     // Typed HTTP failures travel as values so callers see the original error, not a fiber wrapper.
@@ -101,7 +101,7 @@ export function createVoiceAssistantApi(prepared: PreparedConnection) {
           Effect.tryPromise({
             try: (abort) => {
               requestUrl = url;
-              return expoFetch(url, {
+              return closableFetch(url, {
                 method: input.method,
                 redirect: "error",
                 // Cookie-authenticated environments carry their session in the cookie jar.
@@ -114,19 +114,19 @@ export function createVoiceAssistantApi(prepared: PreparedConnection) {
                 },
                 signal: abort,
                 ...(input.body === undefined ? {} : { body: input.body }),
-              }) as unknown as Promise<Response>;
+              });
             },
             catch: (cause) => new VoiceRequestFailure({ cause }),
           }),
       }).pipe(
         Effect.flatMap((response) =>
           Effect.tryPromise({
-            try: async (abort) =>
+            try: async () =>
               response.ok
-                ? { value: await input.read(response, requestUrl, abort) }
+                ? { value: await input.read(response, requestUrl) }
                 : { failure: await failureOf(response) },
             catch: (cause) => new VoiceRequestFailure({ cause }),
-          }),
+          }).pipe(Effect.ensuring(Effect.sync(() => closeResponse(response)))),
         ),
       ),
       input.signal,
@@ -194,7 +194,7 @@ export function createVoiceAssistantApi(prepared: PreparedConnection) {
       }),
     /**
      * The turn with its spoken reply streamed as sentence audio. Resolves with the same response
-     * `turn` returns once the server sends `done`; aborting cancels the body read, which ends
+     * `turn` returns once the server sends `done`; aborting ends the request, which ends
      * the server's model and TTS calls.
      */
     turnStream: (
@@ -212,7 +212,7 @@ export function createVoiceAssistantApi(prepared: PreparedConnection) {
         contentType: "application/json",
         accept: "application/x-ndjson, application/json",
         body: JSON.stringify(request),
-        read: async (response, _url, abort) => {
+        read: async (response) => {
           const outcome: {
             done: VoiceAssistantTurnResponse | null;
             failure: string | null;
@@ -226,17 +226,11 @@ export function createVoiceAssistantApi(prepared: PreparedConnection) {
           if (!reader) {
             ndjson.push(await response.text());
           } else {
-            const cancel = () => void reader.cancel().catch(() => {});
-            abort.addEventListener("abort", cancel, { once: true });
             const decoder = new TextDecoder();
-            try {
-              for (;;) {
-                const { done: finished, value } = await reader.read();
-                if (finished) break;
-                ndjson.push(decoder.decode(value, { stream: true }));
-              }
-            } finally {
-              abort.removeEventListener("abort", cancel);
+            for (;;) {
+              const { done: finished, value } = await reader.read();
+              if (finished) break;
+              ndjson.push(decoder.decode(value, { stream: true }));
             }
           }
           ndjson.end();

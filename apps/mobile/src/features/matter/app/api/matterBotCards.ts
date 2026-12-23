@@ -13,10 +13,10 @@ import type {
   MatterBotRule,
   MatterBotRulesResponse,
 } from "@t3tools/contracts";
+import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { uuidv4 } from "../../../../lib/uuid";
-import { createSseReader } from "../phone/phoneCalls";
 import {
   matterBotsDownload,
   matterBotsRequest,
@@ -31,8 +31,6 @@ import {
 
 const cardsPath = (botId: string) => `/api/mattr/native-bots/${encodeURIComponent(botId)}/cards`;
 const rulesPath = (botId: string) => `/api/mattr/native-bots/${encodeURIComponent(botId)}/rules`;
-// The stream carries a ping every 20 s: this long with nothing at all and it is dead.
-const SILENCE_MS = 60_000;
 
 const stores = new Map<string, BotCardStore>();
 
@@ -50,26 +48,8 @@ function storeFor(environmentId: EnvironmentId, botId: string): BotCardStore {
       );
       return cards;
     },
-    events: async (signal, handlers) => {
-      const response = await matterBotsStream(environmentId, `${cardsPath(botId)}/events`, signal);
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("no_stream");
-      handlers.opened();
-      const cancel = () => void reader.cancel().catch(() => {});
-      signal.addEventListener("abort", cancel, { once: true });
-      const decoder = new TextDecoder();
-      const push = createSseReader(handlers.data);
-      try {
-        for (;;) {
-          const silent = setTimeout(cancel, SILENCE_MS);
-          const { done, value } = await reader.read().finally(() => clearTimeout(silent));
-          if (done) return;
-          push(decoder.decode(value, { stream: true }));
-        }
-      } finally {
-        signal.removeEventListener("abort", cancel);
-      }
-    },
+    events: (signal, handlers) =>
+      matterBotsStream(environmentId, `${cardsPath(botId)}/events`, signal, handlers),
     act: (card, body) =>
       matterBotsRequestWithStatus(environmentId, {
         method: "POST",
@@ -87,7 +67,7 @@ const LOADING: BotCardView = { card: null, load: "loading" };
 const noSubscribe = () => () => {};
 const loading = () => LOADING;
 
-/** The card as the host has it, live while mounted. */
+/** The card as the host has it, live while its page is in front. */
 export function useBotCard(
   environmentId: EnvironmentId | null,
   botId: string | null,
@@ -98,12 +78,14 @@ export function useBotCard(
     store ? store.subscribe : noSubscribe,
     store ? () => store.view(cardId) : loading,
   );
+  // Pages stay mounted under the one in front, and iOS allows a machine six connections in all.
+  const focused = useIsFocused();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the bot's card event stream open while a card is on screen
   useEffect(() => {
     if (!store) return;
     store.request(cardId);
-    return store.retain();
-  }, [store, cardId]);
+    return focused ? store.retain() : undefined;
+  }, [store, cardId, focused]);
   return view;
 }
 
