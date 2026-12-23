@@ -121,20 +121,37 @@ export function movedThreadCopyKeys(
   return new Set(departed.flatMap((copy) => (listed.has(copy.continuesAs) ? [copy.key] : [])));
 }
 
+type LineageThread = Pick<
+  EnvironmentThreadShell,
+  "id" | "environmentId" | "lineage" | "delegatedFrom" | "archivedAt"
+>;
+
+// Callers resolve every subagent against one list, which a search per step makes quadratic.
+const lineageIndexes = new WeakMap<readonly LineageThread[], ReadonlyMap<string, LineageThread>>();
+
+function lineageIndexOf(threads: readonly LineageThread[]) {
+  let index = lineageIndexes.get(threads);
+  if (index === undefined) {
+    const built = new Map<string, LineageThread>();
+    for (const thread of threads) {
+      const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+      if (!built.has(key)) built.set(key, thread);
+    }
+    index = built;
+    lineageIndexes.set(threads, index);
+  }
+  return index;
+}
+
 // Subagents, side chats and tasks delegated from a listed parent have no list row,
 // so an open one is represented by its nearest listed ancestor. A broken chain
 // (missing or archived parent, cycle) resolves to the thread itself, which then matches no row.
 export function resolveListedAncestorThreadRef(
   ref: ScopedThreadRef,
-  threads: readonly Pick<
-    EnvironmentThreadShell,
-    "id" | "environmentId" | "lineage" | "delegatedFrom" | "archivedAt"
-  >[],
+  threads: readonly LineageThread[],
 ): ScopedThreadRef {
-  const findThread = (target: ScopedThreadRef) =>
-    threads.find(
-      (thread) => thread.id === target.threadId && thread.environmentId === target.environmentId,
-    );
+  const index = lineageIndexOf(threads);
+  const findThread = (target: ScopedThreadRef) => index.get(threadKey(target));
   const visited = new Set<string>();
   let current = ref;
   let thread = findThread(current);
