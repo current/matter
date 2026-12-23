@@ -1,12 +1,12 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mob-*` classes come from the fork stylesheet matter/onboarding.css, which loads outside Tailwind. */
 import type { EnvironmentId, ServerProvider, ServerSettingsPatch } from "@t3tools/contracts";
-import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { CLAUDE_CLOUD_ADDON_ID, ServerSettingsError } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { T, useGT, useMessages, Var } from "gt-react";
+import * as Schema from "effect/Schema";
+import { T, useGT, Var } from "gt-react";
 import { CircleCheckIcon } from "lucide-react";
 import { type MouseEvent, useEffect, useId, useState } from "react";
 
@@ -31,8 +31,7 @@ const BOTS_ADDON = "matter-bots";
 const COMPACTION_DRIVERS = new Set<string>(["claudeAgent", "codex", "pi", "opencode"]);
 const SUGGESTION_DRIVERS = new Set<string>(["claudeAgent", "codex"]);
 
-/** What Chrome, Safari and Firefox call a request that never got through. */
-const UNREACHABLE = /failed to fetch|load failed|networkerror/i;
+const isSettingsError = Schema.is(ServerSettingsError);
 
 type ExtraId = "cloud" | "accounts" | "compaction" | "suggestions" | "bots" | "island";
 
@@ -42,7 +41,6 @@ export function useOnboardingExtras(
   readyAgents: ReadonlyArray<ServerProvider>,
 ) {
   const gt = useGT();
-  const m = useMessages();
   const config = useMatterApiConfig(environmentId);
   const addons = useAddonStore();
   const settings = useEnvironmentSettings(environmentId);
@@ -61,7 +59,6 @@ export function useOnboardingExtras(
     if (config !== null) void loadAddons(config);
   }, [config]);
 
-  const noAnswer = gt`This computer didn't answer. Try again.`;
   const report = (id: ExtraId, problem: string | null) =>
     setProblems((current) => ({ ...current, [id]: problem }));
 
@@ -75,8 +72,7 @@ export function useOnboardingExtras(
         if (config === null) return;
         report(id, null);
         await setAddonEnabled(config, addonId, on);
-        const { error } = getAddonStoreState();
-        report(id, error !== null && UNREACHABLE.test(error) ? noAnswer : error);
+        report(id, getAddonStoreState().error);
       },
     };
   };
@@ -89,7 +85,9 @@ export function useOnboardingExtras(
       const result = await persist({ environmentId, input: { patch: patch(next) } });
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
-      report(id, (error instanceof Error ? thrownErrorMessage(error, m) : null) ?? noAnswer);
+      // Every other settings error names an operation and a file.
+      const managed = isSettingsError(error) && error.operation === "write-managed-setting";
+      report(id, managed ? error.message : gt`Try again.`);
     },
   });
 
