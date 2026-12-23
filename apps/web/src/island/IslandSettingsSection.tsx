@@ -1,5 +1,6 @@
 import { voiceModeKeys, type VoiceModeKeys } from "@t3tools/client-runtime/matter/voice-runtime";
 import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
+import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { AuthSettingsWriteScope, MATTER_READ_ALOUD_VOICE } from "@t3tools/contracts";
 import { isMacPlatform } from "../lib/utils";
 import { useAtomValue } from "@effect/atom-react";
@@ -246,6 +247,27 @@ const KEY_NAMES: Record<CredentialProvider, string> = {
 /** The first key Voice Mode still needs, in the order Settings shows them. */
 const firstMissingKey = (keys: VoiceModeKeys): CredentialProvider | null =>
   !keys.elevenlabs ? "elevenlabs" : !keys.deepgram ? "deepgram" : !keys.llm ? "openrouter" : null;
+
+/** Saves or, when empty, removes a key, then says which keys Voice Mode has. */
+async function storeVoiceKey(
+  prepared: PreparedConnection,
+  provider: CredentialProvider,
+  key: string,
+  sharesVoice: boolean,
+) {
+  const api = buildVoiceApiConfig(prepared, window.location.origin);
+  // Deepgram's key is Voice Mode's alone, as ElevenLabs' was on servers from before it was shared.
+  if (provider === "deepgram" || (provider === "elevenlabs" && !sharesVoice)) {
+    const result = await postVoiceCredentials(
+      api,
+      provider === "elevenlabs" ? { elevenlabsApiKey: key } : { deepgramApiKey: key },
+    );
+    if (!result.ok) throw new Error(result.reason);
+  } else {
+    await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, key || null));
+  }
+  return { info: await fetchVoiceTtsInfo(api) };
+}
 
 /** One saved key: whether it is there, and a field to add, change or remove it. Never shows it. */
 function VoiceKeyRow({
@@ -747,34 +769,23 @@ export function VoiceAssistantSettingsSections({
 
   const saveKey = async (provider: CredentialProvider, nextKey: string) => {
     if (!prepared) return;
-    const api = buildVoiceApiConfig(prepared, window.location.origin);
     setSavingKey(provider);
     setKeyError(null);
-    try {
-      // Deepgram's key is Voice Mode's alone, as ElevenLabs' was on servers from before it was shared.
-      if (provider === "deepgram" || (provider === "elevenlabs" && !sharesVoice)) {
-        const result = await postVoiceCredentials(
-          api,
-          provider === "elevenlabs" ? { elevenlabsApiKey: nextKey } : { deepgramApiKey: nextKey },
-        );
-        if (!result.ok) throw new Error(result.reason);
-      } else {
-        await runEnvironmentSpeech(setCloudSpeechKey(prepared, provider, nextKey || null));
-        setSharedKeyRevision((revision) => revision + 1);
-      }
-      const info = await fetchVoiceTtsInfo(api);
-      const keys = info ? voiceModeKeys(info) : null;
-      if (keys) setSavedKeys(keys);
-      setElevenlabsKeysDiffer(info?.elevenlabsKeysDiffer === true);
-      setOpenKey(settingUp && nextKey && keys ? firstMissingKey(keys) : null);
-      window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
-    } catch {
+    const saved = await storeVoiceKey(prepared, provider, nextKey, sharesVoice).catch(() => null);
+    setSavingKey(null);
+    if (saved === null) {
       setKeyError({
         provider,
         text: gt`Couldn’t save this change. Check your connection and try again.`,
       });
+      return;
     }
-    setSavingKey(null);
+    const keys = saved.info && voiceModeKeys(saved.info);
+    if (keys) setSavedKeys(keys);
+    if (saved.info) setElevenlabsKeysDiffer(saved.info.elevenlabsKeysDiffer === true);
+    setSharedKeyRevision((revision) => revision + 1);
+    setOpenKey(settingUp && nextKey && keys ? firstMissingKey(keys) : null);
+    window.dispatchEvent(new Event(VOICE_CREDENTIALS_CHANGED_EVENT));
   };
 
   const keyRowProps = (provider: CredentialProvider) => ({
