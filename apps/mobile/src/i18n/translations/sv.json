@@ -13639,6 +13639,7 @@
   "391e76391af3a049": "Lägg till ett spårat repo i den här tråden",
   "303cd42c8d9bc7e3": "Lägg till en worktree av ett spårat repo",
   "562eeedc0de805fe": "Inga andra repon",
+  "175976b289f2d7f9": "Matter Design har stängts av på den här datorn. Aktivera det igen i Inställningar → Bottar och tillägg där.",
   "e290137d462c8040": "Flygande bäckasiner söka hwila på mjuka tuvor.",
   "db6e935f737ae3c0": "Meddelanden, etiketter och rubriker skalas med den här storleken.",
   "742e09370bcf1022": "Rendera matematik",
@@ -15617,7 +15618,6 @@
   "c968841a60050bf5": "Fäst",
   "b589f35e5c9fa802": ["Gren ", ["branch"]],
   "97f1b372c651e479": ["Pull request #", ["number"]],
-  "5f155af7f164baae": "Matter Design har stängts av på den här datorn. Aktivera det igen i Inställningar → Tillägg där.",
   "341590ad3ad976a7": "Dolda chattar",
   "f6eb68707c65ff9d": "Inga arkiverade chattar",
   "5dd9da04786d7cd0": "Arkiverade chattar finns här tills du återställer dem.",
@@ -15648,7 +15648,7 @@
   "0f6d03b1323bca27": "Något gick fel. Försök igen.",
   "50e3105ef74d71f6": "Aside är avstängt på den här datorn.",
   "db9590cc96015a26": "Aside är inte installerat på den här datorn.",
-  "7c7ba4a746eb91d1": "Öppna Inställningar → Tillägg → Aside på din Mac och aktivera att chattar sparas i Asides chattlista.",
+  "ce9fe3499ffcba7f": "Öppna Inställningar → Bottar och tillägg → Aside på din Mac och aktivera att chattar sparas i Asides chattlista.",
   "5e9649b8aa4854aa": "Aside kunde inte göra det. Försök igen.",
   "cadee3a4d3f7e2c4": "Asides chattar kan inte läsas just nu.",
   "78e80fd6987c1bd0": "Chatten är inte tillgänglig i Aside",
@@ -15678,7 +15678,7 @@
   "0a2f064509032aa4": "Läser in Aside-chattar …",
   "bd57a81e2febcdab": "Det gick inte att läsa in Aside-chattar",
   "8142ca0b37eb52ff": "No Mac with Aside",
-  "3dff02a80592be71": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.",
+  "c19b12d9b1d69b5b": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.",
   "246865d1b7ea3048": "Inga Aside-chattar",
   "cd7c6c90aa553d01": "Inga resultat",
   "24c7a845563e0fc2": "Det gick inte att uppdatera. Chattarna visas som de senast var.",
@@ -15698,7 +15698,7 @@
   "17ae49a1c53d1576": "Fortsätt redigera",
   "ccf58a9dbd667a56": "Släng",
   "fd291a189683b31e": "Aside är av",
-  "02de054ab034fd39": "Slå på Aside under Inställningar → Tillägg på en ansluten dator för att starta en chatt där.",
+  "43446790da542a8e": "Slå på Aside under Inställningar → Bottar och tillägg på en ansluten dator för att starta en chatt där.",
   "f9adfcd6e865f9f8": [["name"], " (standard)"],
   "39429f296da069c4": "Aside works in its own browser on your Mac and reports back here.",
   "9e0c0df5a9032580": ["Aside works in its own browser on ", ["host"], " and reports back here."],
@@ -16198,8 +16198,8 @@
     " och försök igen."
   ],
   "5b392428e0afb777": "Redan anslutet",
-  "fad0741851980c55": [
-    "Om du vill byta källa måste du först koppla från kontot under Inställningar → Tillägg → Matter Bots på ",
+  "b6787120f35ce552": [
+    "Om du vill byta källa måste du först koppla från kontot under Inställningar → Bottar och tillägg → Matter Bots på ",
     ["host"],
     ". Då förlorar alla bottar åtkomsten till kontot."
   ],
@@ -16477,7 +16477,7 @@
   "8241200f5c4b2a64": "Kan inte läggas till i ZIP-filen",
   "6dddf11a4e37a71c": "E-post för bottar är avstängd",
   "99ceaa130fccaae7": "Kunde inte läsa in e-posten",
-  "b36f25fae430ffc8": "[\"Slå på bot-e-post i Inställningar → Tillägg på datorn som kör \", [\"name\"], \".\"]",
+  "28783e3946532965": "[\"Slå på bot-e-post i Inställningar → Bottar och tillägg på datorn som kör \", [\"name\"], \".\"]",
   "d2a72b43384939f9": "Ingen inkorg",
   "d167c829b9d95d35": "[\"Ge \", [\"name\"], \" en inkorg från fliken E-post i Matter på din dator.\"]",
   "87b9a691320a0874": "E-post",
@@ -17005,7 +17005,7 @@
   ],
   "19a656f83c129310": ["Nya botar på ", ["host"], " · ", ["model"]],
   "f1c870dbd55e1b31": "Matter Bots är avstängt",
-  "8f0587729e52809a": "Aktivera Matter Bots under Inställningar → Add-ons på en ansluten dator för att lägga till en bot där.",
+  "6a05623ff7b24a97": "Aktivera Matter Bots under Inställningar → Bottar och tillägg på en ansluten dator för att lägga till en bot där.",
   "c09f6faa4f1b7468": "Mallen kan inte användas",
   "8703bb9168bf0331": "Ersätta ditt utkast?",
   "de9941dbbc8b94ef": "Mallen fyller i namn, ansikte och instruktioner.",
@@ -17065,7 +17065,7 @@
   ],
   "aa75fbca9003283d": ["Visar den senast lästa listan. ", ["error"]],
   "1a3cc4b384039274": "Matter Design är avstängt",
-  "e405010f587f52c0": "Aktivera Matter Design i Inställningar → Tillägg på datorn. Kom sedan tillbaka hit för att bläddra bland och kommentera dess designer.",
+  "632a8269fa7a21b7": "Aktivera Matter Design i Inställningar → Bottar och tillägg på datorn. Kom sedan tillbaka hit för att bläddra bland och kommentera dess designer.",
   "fe27d7dea47bc13f": "Inga designer än",
   "27bd382e065ba946": "Här visas designer som dina agenter skapar i Matter Design.",
   "a5ac201b5a699141": [
@@ -17556,8 +17556,8 @@
   "6f5520b17094f145": "Din kod stannar hemma",
   "46422cd7b7354dbb": "Agenterna körs på dina datorer med egna nycklar. Du styr dem från telefonen.",
   "e458d1a93048b1c8": "Telefonsamtal är avstängda",
-  "7195bec33cf1385e": [
-    "Aktivera Telefonsamtal i Inställningar → Tillägg på datorn där ",
+  "f02c44a58faaeeac": [
+    "Aktivera Telefonsamtal i Inställningar → Bottar och tillägg på datorn där ",
     ["name"],
     " körs."
   ],
@@ -17614,7 +17614,7 @@
   "d1bb510900fc456e": "Öppnar chatten där samtalet pågår",
   "07b7bbaa6277df2e": "Samtalet har redan avslutats eller så har ingen svarat än.",
   "e8ac23d2aef5dc9e": "Samtalet finns inte längre på datorn.",
-  "64cab18f9ea2e6be": "Bekräfta ditt nummer i Inställningar → Tillägg → Telefonsamtal på den datorn för att ta över samtal.",
+  "94d38e6a2a2316a4": "Bekräfta ditt nummer i Inställningar → Bottar och tillägg → Telefonsamtal på den datorn för att ta över samtal.",
   "ec744f3e24b9b68d": "Telefonitjänsten avvisade åtgärden. Försök igen.",
   "dca4ae0795dfcc46": "Telefonsamtal är avstängda på den datorn.",
   "ff215c75ada484bd": "Den här enheten har inte behörighet att styra samtal på den datorn.",
@@ -18458,10 +18458,10 @@
   "ee44f47ccc9731d7": ["Logga ut från ", ["provider"], "?"],
   "d10505589097173b": ["Ta bort ", ["method"], "?"],
   "cd080527ae8658d0": ["Tar bort den ofullständiga anslutningen från ", ["environment"], "."],
-  "fcf9b1ede7b4ee48": [
+  "71030e387521f267": [
     "Avstängd på ",
     ["machine"],
-    ". Slå på leverantören där i Matter under Inställningar → Leverantörer och logga sedan in här."
+    ". Slå på leverantören där i Matter under Inställningar → Agenter och konton och logga sedan in här."
   ],
   "04ebb0e1c14d0e1c": "Inloggning",
   "014249465c7f77b8": "Ange koden på inloggningssidan. Tryck på den för att kopiera.",

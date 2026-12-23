@@ -1161,6 +1161,7 @@
   "0a29678f5952bd2d": "droite latéral panneau diff modifications navigateur redimensionner taille chaque tous fils",
   "0a2a434b57753764": "Impossible d’activer la fusion automatique",
   "0a2db7d4ce2b5d3c": "Afficher l’inspecteur",
+  "bf816642be8d0219": "Matter Design est désactivé. Activez-le dans Paramètres → Bots et extensions.",
   "0a390286be34ef82": "Enregistrement",
   "0a3b48e9d137869d": "Raccourci enregistré",
   "0a3bd9db09d2ee46": "Utilisez votre raccourci depuis une autre app",
@@ -1922,6 +1923,7 @@
   "10f133661b6c6ca9": "Copier le lien : Panneau droit ou fil",
   "10f20fe7ed18a8e2": "Annuler la réponse",
   "1101a5eddb2993e3": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
+  "388078a2e474d701": "wsl windows",
   "1106b0d3d4ec3eb1": "Notes",
   "110701835f6a513a": "Depuis la mémoire",
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
@@ -3236,6 +3238,16 @@
   "1ce8ed8a85af072d": [["used"], " % utilisé · ", ["timeLeft"], " % de la fenêtre restant"],
   "1ced62d877f1e5f4": "Aucun fichier pris en charge trouvé.",
   "1cf185bf99a3d14b": "Exporter le canevas modifiable",
+  "e8e3d02caaf6c9d9": [
+    "Matter Design is off. Turn it on in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Bots and add-ons"
+    },
+    "."
+  ],
   "1cf1af1cc93ab96e": "Micro coupé",
   "1cf82eac83527dee": "Économie de batterie",
   "1cf9b18d5ab1518d": "Droits d’accès à MCP inconnus.",
@@ -7355,6 +7367,7 @@
   "3eea9d71e49b0c3f": ["Tâches ", ["done"], "/", ["total"]],
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
   "3ef2f40a87c9dfca": "Fils archivés",
+  "5559f1da63954687": "masquer masqués afficher chats",
   "3ef6796d2484c64f": "Donnez à l’hôte un libellé et des limites dans les plages indiquées.",
   "3ef72248aecef948": ["a duré ", ["duration"]],
   "3efe9c9d7cf33520": [
@@ -9503,7 +9516,6 @@
   ],
   "4fd6d2c6d75e015c": "Préparer le plan d’une FAQ",
   "4fd8d1d06b98fbbe": "Les agents peuvent lire l’utilisation restante et sont avertis lorsqu’ils délèguent à un compte épuisé.",
-  "4fdebe072951ff91": "Matter Bots est désactivé sur cet ordinateur. Activez-le dans Réglages → Modules complémentaires.",
   "4fe1804b08b1d639": "Connectez le jeton du bot Telegram fourni par BotFather. Il est stocké uniquement sur cet hôte et ne sera plus jamais affiché.",
   "4fe3f14368dcf0d5": ["Installez Git depuis ", ["url"], " ou avec votre gestionnaire de paquets."],
   "4feb18d51be76d7b": "Lister les environnements associés",
@@ -9675,6 +9687,7 @@
   "514aee17581b4ca3": "Îlot de l’encoche",
   "b05336177ab7215c": "matter island notch floating pill enable disable",
   "b218ce78b38539bf": "matter island global shortcut control option command shift space notch",
+  "cd7a60ee8342f10e": "Notifications de l’îlot",
   "515276a96c03e6f4": [
     "Cet environnement est géré par ",
     ["organization"],
@@ -10272,16 +10285,6 @@
   "561bc45095355cf1": "Aller au message",
   "561c7b30cbf698ec": "Dernière sélection",
   "562540d0003944f9": "Formes adaptées à la casse",
-  "5626c7217de4391e": [
-    "Matter Design est désactivé. Activez-le dans",
-    " ",
-    {
-      "c": "Settings → Add-ons",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "562e6d8722eaec1e": "Installation automatique indisponible. Définissez un chemin de binaire ou utilisez un autre environnement.",
   "562eeedc0de805fe": "Aucun autre dépôt",
   "56326b2519c57d6f": "Limitez les instructions à 8 000 caractères.",
@@ -10297,6 +10300,7 @@
   "5654e658c8e6145e": "Important",
   "5655eaf95aa81b92": "Vérifier la copie",
   "565ad40c7a8f73db": "Jauges d’utilisation",
+  "f2a5ac54d01fbcc6": "réduire les animations mouvement",
   "565d6dfb9d21f3f0": "Chargement des appels téléphoniques…",
   "565e362437d7ca22": "Associer un ticket",
   "5661952178e12a5b": "Couleur",
@@ -10671,6 +10675,7 @@
   "597e777d938cc3f1": "Exiger l’approbation des nouveaux appareils",
   "5980af7915ca477f": "Aucun fichier de modèle vocal n’a été trouvé à cet emplacement.",
   "5984818f07f6decd": "Animations de capture",
+  "8fb99f60edc64b72": "compte se connecter gemini grok build openai anthropic",
   "5986a583df122852": "Voir les accès",
   "59872434619c8cae": [["tooltip"], " : ", ["detail"]],
   "598f921a351773b1": "Consultez la rubrique Connexions du bot d’origine pour savoir quelles applications reconnecter.",
@@ -12336,6 +12341,7 @@
   "68c4f20c4faa73cb": "Rond",
   "68c7c2b2ff49a6a3": "Ce serveur n’accepte pas les pièces jointes pour le moment. Retirez les fichiers pour envoyer.",
   "68cb5aca87d53d1d": "bêta mcp serveur passerelle gateway connexion oauth jeton claude codex connecteur proxy",
+  "c85b258175cf6a69": "réinitialiser tous les réglages par défaut usine annuler les modifications",
   "68cefbce5ffdea09": ["Ouvrir ", ["host"]],
   "68cf86b677bed317": "Connexion",
   "68d06babb76ba79f": "À côté du nom",
@@ -12710,6 +12716,7 @@
   "6b283ade3bc91978": "Vérifications réussies",
   "6b39185e0cc76c28": "Extraction à partir de texte libre",
   "5cf4f114243dc882": "decision inbox prose extraction needs you questions completed replies",
+  "213ecc622edeffb9": "équilibrer rythme d’utilisation paiement à l’usage sous-agents par compte limite file",
   "6b3a48a11d11893b": "Valeur du jeton",
   "6b3d4217064fa954": ["Tous les jours à ", ["time"]],
   "6b3d4937bd201f1a": "Aucun environnement connecté",
@@ -13226,6 +13233,7 @@
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
   "6f1c7414253a4eeb": "Réouverture...",
   "6f260bda07e34519": "zone de saisie texte enrichi tiptap gras italique markdown stylé wysiwyg",
+  "e9f51c2bdfc4f5e3": "touche retour entrée",
   "6f2675f0185e0a7c": "Enregistrer à nouveau",
   "6f3a7b3922cc79e5": "Déjà sollicité",
   "6f4555929091e289": "Protéger la clé",
@@ -14565,6 +14573,7 @@
     ". Ce choix ne s’applique qu’à cet appareil."
   ],
   "7980d0b2268783f3": "envoyer microphone audio dictée destination parole voix stt transcription environnement machine consentement confidentialité cloud OpenAI Grok OpenRouter",
+  "f2db7fa04e150fc4": "vitesse de lecture ignorer les blocs de code minutage des mots surligner",
   "7989f0baf0758d24": [
     "L’app ",
     {
@@ -15260,6 +15269,7 @@
     ", ou laissez vide."
   ],
   "7e4349b8f236707e": "Choisissez une touche compatible avec Commande, Contrôle ou Option.",
+  "bbe32f0fb67a1e0a": "Raccourci du mode vocal",
   "7e478f4c3717ea92": ["Trop de copies de « ", ["label"], " »."],
   "7e4d1ce9725c2327": "Suivez un dépôt ou un dossier situé n’importe où sur la machine de ce projet.",
   "7e4d240eadfecda7": "Calendriers",
@@ -16607,6 +16617,11 @@
   "8b0bc449d361a888": "Archived in Aside",
   "8b0f4fd2fc72dc41": ["Du ", ["start"], " au ", ["end"]],
   "8b12805d7934c3aa": "Écoute dans",
+  "0d7e52defb8c102b": [
+    "Il répond aux mentions de l’app et aux messages privés qui commencent par ",
+    ["handle"],
+    ":. Les messages privés qui ne nomment aucun bot vont au bot choisi dans Réglages → Bots et extensions → Bot Slack. Dans les canaux choisis ici, il lit aussi les nouveaux messages hors fil."
+  ],
   "8b12cec191057d09": "Le texte sélectionné reste enregistré dans votre citation.",
   "8b13cec7d974839e": [["label"], ", sélectionnée"],
   "8b16abf8ce40a955": "Clonage du dépôt",
@@ -17926,6 +17941,7 @@
   "972c36d878aa534e": "Cette routine a changé. Rouvrez-la pour modifier les paramètres actuels.",
   "972dfd26fcd36eef": "Utiliser la couleur de canevas du thème",
   "97338960aeefa5d8": "Nettoyage des worktrees",
+  "319903989b346289": "espace disque",
   "9734646e5b74dc5a": "Code d’appairage refusé",
   "973682dea38b30bc": "Ouvrez manuellement Confidentialité et sécurité → Accès complet au disque.",
   "973951e9602b0769": "Redémarrer et lancer l’objectif",
@@ -17984,7 +18000,6 @@
     ["sources"],
     " environnements"
   ],
-  "97d2e1631d097cf6": "Matter Design est désactivé. Activez-le dans Paramètres → Modules complémentaires.",
   "97da9f198299a802": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
   "97e259062514b692": [["left"], " % restant"],
   "97e259b60e2c8d00": "Aperçu limité : ce document Word contient une relation de document non prise en charge.",
@@ -18448,7 +18463,6 @@
   ],
   "9bede76932d0f612": "Enregistré, mais il ne s’exécute pas encore.",
   "9befcf6f8dd63068": "Tous les détails du fil",
-  "9bf358cff09563ba": "Raccourci global",
   "9bf44fd3e146873c": "Toutes les polices",
   "9bf7e48e6694d2cf": ["Vérifiez que ", ["host"], " est allumé et en ligne."],
   "9bfb06fb47f757bb": ["et ", ["count"], " de plus"],
@@ -18976,7 +18990,6 @@
   "a00f790f49e96b07": "Non téléchargé",
   "a0115a6c72e4a254": "Les sessions sont facturées au compte Expo du projet. « Depuis le projet du fil » lit extra.eas.projectId dans la config de l’app du projet.",
   "a01f382e4d66de91": "Couleurs de la sélection",
-  "a01fd8764e48e049": "Raccourci global de Matter Island",
   "a0264063c718257f": "Épingler",
   "a028f8052d31d6a5": "Restaurer en tant que nouveau bot",
   "a03251d945b936ec": "Activer le retour à la ligne",
@@ -20572,6 +20585,7 @@
   "abc8f888a85445b0": "Copié en React",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "91fa19ca3500c238": "apparence thème clair sombre nuit système mode",
+  "b15b2e7c48608fde": "couleur d’accentuation",
   "abd263217b93c3fc": "Afficher dans Fichiers",
   "abd5341ff2ba557e": "Envoyer comme texte",
   "abd89e9eefedf11b": "Terminé",
@@ -22141,6 +22155,10 @@
     ]
   ],
   "b8bf2de6774922e1": "Approuver automatiquement les plans",
+  "cc44d16a4d9be075": "Rétablir les réglages par défaut",
+  "9a14154da49b430d": "Tout sur cet appareil est déjà réglé par défaut.",
+  "f5c83a160a68449a": "Réinitialise ce que vous avez modifié sur cet appareil. Vos machines, comptes et chats restent inchangés.",
+  "1f239fecd60de520": "Rétablir…",
   "30f2da2de4a96843": "Un message envoyé remonte vers le haut du chat et la réponse s’affiche en dessous. Si l’option est désactivée, le chat ne suit que lorsque vous êtes à la fin.",
   "4f04ce35e40d6673": "Réinitialiser « Faire défiler jusqu’aux nouveaux messages » par défaut",
   "d568084976ef3b7f": "Faire défiler jusqu’aux nouveaux messages",
@@ -23464,6 +23482,7 @@
   "c4828c33d09ed09c": "Avancer",
   "c484ae70b4ee7e0e": "Visuel de la voix",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
+  "f226badfc7ea3bc0": "plugins extensions exécuter les bots sur",
   "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
@@ -24455,6 +24474,7 @@
   ],
   "cc04703033388099": "Ouvre Matter Island au-dessus de toute application sans changer de Space. Maintenez la touche enfoncée pendant son ouverture pour dicter.",
   "b576b9c890b03bbe": "Réinitialiser « Raccourci global »",
+  "d6aea2362e4f371e": "Raccourci de l’îlot",
   "cc0b642bad761dcd": "Utilisée",
   "cc10e21581cfcf1b": "Limite d’âge non valide",
   "cc12394d7d358d10": ["Utiliser la version distante de ", ["ref"]],
@@ -25332,7 +25352,6 @@
   "d2ec244eb75fd586": "Artefacts du navigateur",
   "d2f2aa0fd4e21fc9": "tab complete autocomplétion complétion prédire prochain prompt message claude codex texte fantôme",
   "d2f39ec64132b7e1": "Utiliser la version enregistrée",
-  "d2f3ce904940395f": "État de l’agent dans l’encoche",
   "6e3c6c43de796c46": "agent status at the notch matter island peek working notifications",
   "d2f478e0faf524af": "Appeler",
   "d2f875f16df37c07": [
@@ -25575,6 +25594,7 @@
   "d50284c299c1045b": "Cyan",
   "d5028d0a82898ae7": "Revue",
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
+  "eb970f9b864473df": "notes de version nouveautés",
   "d5042c871aa6729a": "Activé",
   "d50466100b38d76a": "Associez une autre machine qui exécute T3 Code, comme un VPS, pour que les agents d’ici puissent y lancer et piloter des fils.",
   "d506b798402041ab": "Envoyer maintenant",
@@ -25807,11 +25827,6 @@
         "other": [0, " associations entrantes"]
       }
     ]
-  ],
-  "d6b49dc280639682": [
-    "Il répond aux mentions de l’app et aux messages privés qui commencent par ",
-    ["handle"],
-    ":. Les messages privés qui ne nomment aucun bot vont au bot choisi dans Réglages → Add-ons → Bot Slack. Dans les canaux choisis ici, il lit aussi les nouveaux messages hors fil."
   ],
   "d6b4c889d5826600": "Plusieurs modèles",
   "d6b607cda6d4b09c": "L’environnement a renvoyé une URL de média non valide.",
@@ -26243,6 +26258,7 @@
   "40b045a33de468f3": "Clé OpenRouter",
   "13d010eb6e100d75": "openrouter clé secret api jeton mode vocal modèle",
   "f14589e376f46104": "Sons de la voix et de la dictée",
+  "9fc5498d8a80d5fc": "muet couper le son silence",
   "da0d7255b1612f27": "Simuler un entretien",
   "da15b6249d6f5e8c": ["Désarchiver ", ["title"]],
   "da1b3bc9635dcdc8": "Les actions sont des commandes propres au projet que vous pouvez lancer depuis la barre supérieure ou des raccourcis clavier.",
@@ -26353,6 +26369,11 @@
     "Un connecteur a renvoyé deux fois la même adresse. Vérifiez les comptes sur ",
     ["host"],
     " et réessayez."
+  ],
+  "b6787120f35ce552": [
+    "Pour changer de source, déconnectez d’abord le compte dans Paramètres → Bots et extensions → Matter Bots sur ",
+    ["host"],
+    ". Tous les bots perdront alors l’accès à ce compte."
   ],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
   "db08c9b128e5f479": "Ouvrir Matter Island",
@@ -26708,6 +26729,7 @@
   "de770505be25f1ff": "Dossier",
   "de77a717df4b04a4": ["Mise à jour disponible : installez ", ["version"], "."],
   "de822d09ebefc307": ["Accès de ", ["name"], " à ", ["email"]],
+  "1573243139b8d36d": "Matter Bots est désactivé sur cet ordinateur. Activez-le dans Réglages → Bots et extensions.",
   "de83551dc1d3e27f": "ouvrir l'élément lié",
   "de88fdf186ec8b40": "Natif",
   "de892b127f9f696d": "Hors gamut",
@@ -29559,6 +29581,7 @@
   "f57c74a17a9aa941": "Non enregistré : un champ de mot de passe ou de code était à l’écran",
   "f57d3bd76279358a": "Comment les nouveaux worktrees remplissent les sous-modules git. Les projets et leur t3.json peuvent le remplacer.",
   "f57e88d07faef366": "sous-agent déléguer parallèle abonnement compte utilisation quota fournisseur",
+  "ad1d9a0c0f98ff95": "yolo contourner sandbox demander avant d’exécuter",
   "f57ea5fc5cc3c944": "Placer dans la corbeille",
   "f58539dda26ef3a3": "Fil déplacé",
   "f5891060a52467c2": ["L", ["start"], " à L", ["end"], " (avant)"],
@@ -30260,11 +30283,6 @@
   "facac2aab1b73939": [["title"], ", exécution cloud, requiert votre attention"],
   "faccc68f2b645483": "Impossible de démarrer l'agent",
   "fad02ca165bc267f": "Exécute ses propres étapes",
-  "fad0741851980c55": [
-    "Pour changer de source, déconnectez d’abord le compte dans Paramètres → Modules complémentaires → Matter Bots sur ",
-    ["host"],
-    ". Tous les bots perdront alors l’accès à ce compte."
-  ],
   "fad27a16da82f2b0": "Utilisez votre abonnement ChatGPT.",
   "faddd2cd3785f761": "Rien n’attend votre réponse.",
   "faea29c6ec734bc4": ["à ", ["names"]],
@@ -30694,6 +30712,7 @@
   "feafb761eec99045": "Toujours en cours.",
   "feb514c124a3fcc3": "Modèle ElevenLabs",
   "c27f58d49cae7fc8": "Identifiant de voix personnalisé",
+  "941b8120fbdf43b1": "elevenlabs voix coller personnelle clonée",
   "26a847f3f2e3bf5d": "Une voix ElevenLabs par son identifiant, à la place de celle choisie plus haut.",
   "ada0ca128ea2b10b": "Collez un identifiant de voix",
   "feb51d2aa0bc4416": "Nouveau projet",

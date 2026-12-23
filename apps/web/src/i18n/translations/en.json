@@ -1148,6 +1148,7 @@
   "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads",
   "0a2a434b57753764": "Could not turn on auto-merge",
   "0a2db7d4ce2b5d3c": "Show inspector",
+  "bf816642be8d0219": "Matter Design is off. Turn it on in Settings → Bots and add-ons.",
   "0a390286be34ef82": "Saving",
   "0a3b48e9d137869d": "Shortcut saved",
   "0a3bd9db09d2ee46": "Use your shortcut from another app",
@@ -1883,6 +1884,7 @@
   "10f133661b6c6ca9": "Copy Link: Right Panel or Thread",
   "10f20fe7ed18a8e2": "Cancel reply",
   "1101a5eddb2993e3": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
+  "388078a2e474d701": "wsl windows",
   "1106b0d3d4ec3eb1": "Notes",
   "110701835f6a513a": "From memory",
   "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
@@ -3180,6 +3182,16 @@
   "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
   "1ced62d877f1e5f4": "No supported files found.",
   "1cf185bf99a3d14b": "Export editable canvas",
+  "e8e3d02caaf6c9d9": [
+    "Matter Design is off. Turn it on in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Bots and add-ons"
+    },
+    "."
+  ],
   "1cf1af1cc93ab96e": "Muted",
   "1cf82eac83527dee": "Battery saver",
   "1cf9b18d5ab1518d": "MCP access is unknown.",
@@ -7237,6 +7249,7 @@
   "3eea9d71e49b0c3f": ["Tasks ", ["done"], "/", ["total"]],
   "3ef224a6d1edb064": "Could not check for updates",
   "3ef2f40a87c9dfca": "Archived threads",
+  "5559f1da63954687": "hide hidden unhide chats",
   "3ef6796d2484c64f": "Give the host a label and limits within the ranges shown.",
   "3ef72248aecef948": ["took ", ["duration"]],
   "3efe9c9d7cf33520": [
@@ -9343,7 +9356,6 @@
   ],
   "4fd6d2c6d75e015c": "Outline an FAQ",
   "4fd8d1d06b98fbbe": "Agents can read usage left and are warned when they delegate to a used-up account.",
-  "4fdebe072951ff91": "Matter Bots is off on this computer. Turn it on in Settings → Add-ons.",
   "4fe1804b08b1d639": "Connect the Telegram bot token from BotFather. It is stored only on this host and is never shown again.",
   "4fe3f14368dcf0d5": ["Install Git from ", ["url"], " or with your package manager."],
   "4feb18d51be76d7b": "List linked environments",
@@ -9515,6 +9527,7 @@
   "514aee17581b4ca3": "Notch island",
   "b05336177ab7215c": "matter island notch floating pill enable disable",
   "b218ce78b38539bf": "matter island global shortcut control option command shift space notch",
+  "cd7a60ee8342f10e": "Island notifications",
   "515276a96c03e6f4": [
     "This environment is managed by ",
     ["organization"],
@@ -10102,16 +10115,6 @@
   "561bc45095355cf1": "Jump to message",
   "561c7b30cbf698ec": "Last selected",
   "562540d0003944f9": "Case-sensitive forms",
-  "5626c7217de4391e": [
-    "Matter Design is off. Turn it on in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings → Add-ons"
-    },
-    "."
-  ],
   "562e6d8722eaec1e": "Automatic installation unavailable. Set a binary path or use another environment.",
   "562eeedc0de805fe": "No other repositories",
   "56326b2519c57d6f": "Shorten the instructions to 8,000 characters or less.",
@@ -10123,6 +10126,7 @@
   "5654e658c8e6145e": "Important",
   "5655eaf95aa81b92": "Review copy",
   "565ad40c7a8f73db": "Usage meters",
+  "f2a5ac54d01fbcc6": "reduce motion animations",
   "565d6dfb9d21f3f0": "Loading Phone Calls…",
   "565e362437d7ca22": "Link an issue",
   "5661952178e12a5b": "Color",
@@ -10477,6 +10481,7 @@
   "597e777d938cc3f1": "Require approval for new devices",
   "5980af7915ca477f": "No speech model file was found at that path.",
   "5984818f07f6decd": "Capture animations",
+  "8fb99f60edc64b72": "account log in gemini grok build openai anthropic",
   "5986a583df122852": "View access",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "598f921a351773b1": "Check the original bot’s Connections for apps to reconnect.",
@@ -12124,6 +12129,7 @@
   "68c4f20c4faa73cb": "Round",
   "68c7c2b2ff49a6a3": "This server does not accept file attachments right now. Remove the files to send.",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
+  "c85b258175cf6a69": "reset all settings to default factory undo changes",
   "68cefbce5ffdea09": ["Open ", ["host"]],
   "68cf86b677bed317": "Connecting",
   "68d06babb76ba79f": "Inline",
@@ -12488,6 +12494,7 @@
   "6b283ade3bc91978": "Checks passing",
   "6b39185e0cc76c28": "Prose extraction",
   "5cf4f114243dc882": "decision inbox prose extraction needs you questions completed replies",
+  "213ecc622edeffb9": "balance usage pace pay per use subagents per account limit queue",
   "6b3a48a11d11893b": "Token value",
   "6b3d4217064fa954": ["Daily at ", ["time"]],
   "6b3d4937bd201f1a": "No environment connected",
@@ -12993,6 +13000,7 @@
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "6f1c7414253a4eeb": "Un-settling...",
   "6f260bda07e34519": "composer rich text tiptap bold italic markdown styled wysiwyg",
+  "e9f51c2bdfc4f5e3": "return key",
   "6f2675f0185e0a7c": "Record again",
   "6f3a7b3922cc79e5": "Already asked",
   "6f4555929091e289": "Secure key",
@@ -14302,6 +14310,7 @@
     ". This choice applies only to this device."
   ],
   "7980d0b2268783f3": "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter",
+  "f2db7fa04e150fc4": "playback speed skip code blocks word timing highlight",
   "7989f0baf0758d24": [
     "The ",
     {
@@ -14971,6 +14980,7 @@
   "7e36fa960692e061": "Edit Simlock host",
   "7e3fe38a53ce718a": ["Enter whole minutes from 1 to ", ["max"], ", or leave it blank."],
   "7e4349b8f236707e": "Choose a supported key with Command, Control or Option.",
+  "bbe32f0fb67a1e0a": "Voice Mode shortcut",
   "7e478f4c3717ea92": ["Too many copies of \"", ["label"], "\"."],
   "7e4d1ce9725c2327": "Track a repository or folder anywhere on this project's machine.",
   "7e4d240eadfecda7": "Calendars",
@@ -16293,6 +16303,11 @@
   "8b0bc449d361a888": "Archived in Aside",
   "8b0f4fd2fc72dc41": [["start"], " to ", ["end"]],
   "8b12805d7934c3aa": "Listens in",
+  "0d7e52defb8c102b": [
+    "It answers mentions of the app and DMs to it that start with ",
+    ["handle"],
+    ":. DMs that name no bot go to the bot chosen in Settings → Bots and add-ons → Bot Slack. In channels you pick here, it also reads new top-level messages."
+  ],
   "8b12cec191057d09": "The selected text is still saved in your citation.",
   "8b13cec7d974839e": [["label"], ", selected"],
   "8b16abf8ce40a955": "Cloning repository",
@@ -17583,6 +17598,7 @@
   "972c36d878aa534e": "This routine changed. Reopen it to edit the latest settings.",
   "972dfd26fcd36eef": "Use the theme's canvas color",
   "97338960aeefa5d8": "Worktree cleanup",
+  "319903989b346289": "disk space",
   "9734646e5b74dc5a": "Pairing code refused",
   "973682dea38b30bc": "Open Privacy & Security → Full Disk Access manually.",
   "973951e9602b0769": "Restart and run goal",
@@ -17641,7 +17657,6 @@
     ["sources"],
     " environments"
   ],
-  "97d2e1631d097cf6": "Matter Design is off. Turn it on in Settings → Add-ons.",
   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
   "97e259062514b692": [["left"], "% left"],
   "97e259b60e2c8d00": "Preview limited: this Word document has an unsupported document relationship.",
@@ -18105,7 +18120,6 @@
   ],
   "9bede76932d0f612": "Saved, but it does not run yet.",
   "9befcf6f8dd63068": "All thread details",
-  "9bf358cff09563ba": "Global shortcut",
   "9bf44fd3e146873c": "All fonts",
   "9bf7e48e6694d2cf": ["Make sure ", ["host"], " is awake and online."],
   "9bfb06fb47f757bb": ["and ", ["count"], " more"],
@@ -18624,7 +18638,6 @@
   "a00f790f49e96b07": "Not downloaded",
   "a0115a6c72e4a254": "Sessions bill the project's Expo account. \"From the thread's project\" reads extra.eas.projectId from the project's app config.",
   "a01f382e4d66de91": "Selection colors",
-  "a01fd8764e48e049": "Island global shortcut",
   "a0264063c718257f": "Pin",
   "a028f8052d31d6a5": "Restore as a new bot",
   "a03251d945b936ec": "Enable line wrapping",
@@ -20199,6 +20212,7 @@
   "abc8f888a85445b0": "Copied as React",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "91fa19ca3500c238": "appearance theme light dark night system mode",
+  "b15b2e7c48608fde": "accent color",
   "abd263217b93c3fc": "Reveal in Files",
   "abd5341ff2ba557e": "Send as text",
   "abd89e9eefedf11b": "Done",
@@ -21723,6 +21737,10 @@
     ]
   ],
   "b8bf2de6774922e1": "Auto-approve plans",
+  "cc44d16a4d9be075": "Restore defaults",
+  "9a14154da49b430d": "Everything on this device is at its default.",
+  "f5c83a160a68449a": "Resets what you changed on this device. Your machines, accounts and chats stay as they are.",
+  "1f239fecd60de520": "Restore…",
   "30f2da2de4a96843": "A message you send moves near the top of the chat and the reply appears below it. When off, the chat only follows if you are at the end.",
   "4f04ce35e40d6673": "Reset scroll to new messages to default",
   "d568084976ef3b7f": "Scroll to new messages",
@@ -23021,6 +23039,7 @@
   "c4828c33d09ed09c": "Go forward",
   "c484ae70b4ee7e0e": "Voice visual",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
+  "f226badfc7ea3bc0": "plugins extensions run bots on",
   "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
@@ -24007,6 +24026,7 @@
   ],
   "cc04703033388099": "Opens the island over any app without switching Spaces. Hold the key while it is open to dictate.",
   "b576b9c890b03bbe": "Reset island shortcut to default",
+  "d6aea2362e4f371e": "Island shortcut",
   "cc0b642bad761dcd": "In use",
   "cc10e21581cfcf1b": "Invalid age limit",
   "cc12394d7d358d10": ["Use remote version of ", ["ref"]],
@@ -24874,7 +24894,6 @@
   "d2ec244eb75fd586": "Browser artifacts",
   "d2f2aa0fd4e21fc9": "tab complete autocomplete completion predict next prompt message claude codex ghost text",
   "d2f39ec64132b7e1": "Use saved version",
-  "d2f3ce904940395f": "Agent status at the notch",
   "6e3c6c43de796c46": "agent status at the notch matter island peek working notifications",
   "d2f478e0faf524af": "Call",
   "d2f875f16df37c07": [
@@ -25104,6 +25123,7 @@
   "d50284c299c1045b": "Cyan",
   "d5028d0a82898ae7": "Review",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
+  "eb970f9b864473df": "release notes what’s new",
   "d5042c871aa6729a": "Enabled",
   "d50466100b38d76a": "Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.",
   "d506b798402041ab": "Send now",
@@ -25333,11 +25353,6 @@
         "other": [0, " links in"]
       }
     ]
-  ],
-  "d6b49dc280639682": [
-    "It answers mentions of the app and DMs to it that start with ",
-    ["handle"],
-    ":. DMs that name no bot go to the bot chosen in Settings → Add-ons → Bot Slack. In channels you pick here, it also reads new top-level messages."
   ],
   "d6b4c889d5826600": "Multiple models",
   "d6b607cda6d4b09c": "The environment returned an invalid media URL.",
@@ -25766,6 +25781,7 @@
   "40b045a33de468f3": "OpenRouter key",
   "13d010eb6e100d75": "openrouter key secret api token voice mode model",
   "f14589e376f46104": "Voice and dictation sounds",
+  "9fc5498d8a80d5fc": "mute silence",
   "da0d7255b1612f27": "Practice an interview",
   "da15b6249d6f5e8c": ["Unarchive ", ["title"]],
   "da1b3bc9635dcdc8": "Actions are project-scoped commands you can run from the top bar or keybindings.",
@@ -25872,6 +25888,11 @@
     "A connector returned the same address twice. Check the accounts on ",
     ["host"],
     " and try again."
+  ],
+  "b6787120f35ce552": [
+    "To switch sources, disconnect the account in Settings → Bots and add-ons → Matter Bots on ",
+    ["host"],
+    " first. This removes access for all bots."
   ],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
   "db08c9b128e5f479": "Open Island",
@@ -26221,6 +26242,7 @@
   "de770505be25f1ff": "Folder",
   "de77a717df4b04a4": ["Update available: install ", ["version"], "."],
   "de822d09ebefc307": [["name"], "'s access to ", ["email"]],
+  "1573243139b8d36d": "Matter Bots is off on this computer. Turn it on in Settings → Bots and add-ons.",
   "de83551dc1d3e27f": "open linked item",
   "de88fdf186ec8b40": "Native",
   "de892b127f9f696d": "Out of gamut",
@@ -28999,6 +29021,7 @@
   "f57c74a17a9aa941": "Not recorded: a password or code field was on screen",
   "f57d3bd76279358a": "How new worktrees populate git submodules. Projects and their t3.json can override it.",
   "f57e88d07faef366": "subagent delegate parallel subscription account usage quota provider",
+  "ad1d9a0c0f98ff95": "yolo bypass sandbox ask before running",
   "f57ea5fc5cc3c944": "Move to Trash",
   "f58539dda26ef3a3": "Thread moved",
   "f5891060a52467c2": ["L", ["start"], " to L", ["end"], " (before)"],
@@ -29688,11 +29711,6 @@
   "facac2aab1b73939": [["title"], ", cloud run, needs you"],
   "faccc68f2b645483": "Could not start the agent",
   "fad02ca165bc267f": "Running its own steps",
-  "fad0741851980c55": [
-    "To switch sources, disconnect the account in Settings → Add-ons → Matter Bots on ",
-    ["host"],
-    " first. This removes access for all bots."
-  ],
   "fad27a16da82f2b0": "Use your ChatGPT subscription.",
   "faddd2cd3785f761": "Nothing waits on you.",
   "faea29c6ec734bc4": ["to ", ["names"]],
@@ -30117,6 +30135,7 @@
   "feafb761eec99045": "Still working on it.",
   "feb514c124a3fcc3": "ElevenLabs model",
   "c27f58d49cae7fc8": "Custom voice ID",
+  "941b8120fbdf43b1": "elevenlabs voice paste own cloned",
   "26a847f3f2e3bf5d": "An ElevenLabs voice by its ID, in place of the one picked above.",
   "ada0ca128ea2b10b": "Paste a voice ID",
   "feb51d2aa0bc4416": "New project",

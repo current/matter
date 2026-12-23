@@ -267,4 +267,41 @@ describe("searchSettings", () => {
       expect(getSettingsSearchTargetScope(desktopId)).not.toBeNull();
     }
   });
+
+  it("names every settings row of Matter's own from its search entry", () => {
+    const sources = import.meta.glob<string>(
+      [
+        "./*Matter*.tsx",
+        "./*.matter.tsx",
+        "../../island/IslandSettingsSection.tsx",
+        "!./*.test.tsx",
+      ],
+      { eager: true, import: "default", query: "?raw" },
+    );
+    expect(Object.keys(sources).length).toBeGreaterThan(20);
+    // A row with a title typed in place never reached search; use useSearchableSetting(id) instead.
+    const unsearchable = Object.entries(sources).flatMap(([file, source]) =>
+      [...source.matchAll(/<SettingsRow\s+title=\{(?:gt`|<T>)([^`<]+)/g)].map(
+        (row) => `${file}: ${row[1]}`,
+      ),
+    );
+    expect(unsearchable).toEqual([]);
+  });
+
+  it("answers the words people type", () => {
+    for (const [query, id] of [
+      ["accent color", "theme"],
+      ["reduce motion", "matter-panel-animations"],
+      ["pay per use", "matter-multi-provider-delegation"],
+      ["gemini", "providers"],
+      ["skip code blocks", "read-aloud"],
+      ["custom voice id", "matter-voice-custom-id"],
+    ] as const)
+      expect(
+        searchSettings(query).map((item) => item.id),
+        query,
+      ).toContain(id);
+    // Not ElevenLabs, whose name only contains the page's.
+    expect(searchSettings("labs")[0]?.to).toBe("/settings/labs");
+  });
 });

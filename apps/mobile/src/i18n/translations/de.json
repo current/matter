@@ -13807,6 +13807,7 @@
   "391e76391af3a049": "Ein verfolgtes Repository zu diesem Thread hinzufügen",
   "303cd42c8d9bc7e3": "Einen Worktree eines verfolgten Repositorys hinzufügen",
   "562eeedc0de805fe": "Keine weiteren Repositorys",
+  "175976b289f2d7f9": "Matter Design wurde auf diesem Rechner deaktiviert. Aktivieren Sie es dort unter „Einstellungen → Bots und Erweiterungen“ erneut.",
   "e290137d462c8040": "Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich.",
   "db6e935f737ae3c0": "Nachrichten, Labels und Überschriften skalieren mit dieser Größe.",
   "742e09370bcf1022": "Formeln darstellen",
@@ -15801,7 +15802,6 @@
   "c968841a60050bf5": "Angeheftet",
   "b589f35e5c9fa802": ["Branch ", ["branch"]],
   "97f1b372c651e479": ["Pull Request #", ["number"]],
-  "5f155af7f164baae": "Matter Design wurde auf diesem Rechner deaktiviert. Aktivieren Sie es dort unter „Einstellungen → Add-ons“ erneut.",
   "341590ad3ad976a7": "Ausgeblendete Chats",
   "f6eb68707c65ff9d": "Keine archivierten Chats",
   "5dd9da04786d7cd0": "Archivierte Chats bleiben hier, bis Sie sie aus dem Archiv holen.",
@@ -15832,7 +15832,7 @@
   "0f6d03b1323bca27": "Ein Fehler ist aufgetreten. Versuche es erneut.",
   "50e3105ef74d71f6": "Aside ist auf diesem Rechner ausgeschaltet.",
   "db9590cc96015a26": "Aside ist auf diesem Rechner nicht installiert.",
-  "7c7ba4a746eb91d1": "Öffne auf deinem Mac „Einstellungen“ → „Add-ons“ → „Aside“ und aktiviere das Speichern von Chats in der Chatliste von Aside.",
+  "ce9fe3499ffcba7f": "Öffne auf deinem Mac „Einstellungen“ → „Bots und Erweiterungen“ → „Aside“ und aktiviere das Speichern von Chats in der Chatliste von Aside.",
   "5e9649b8aa4854aa": "Aside konnte das nicht ausführen. Versuche es erneut.",
   "cadee3a4d3f7e2c4": "Die Chats von Aside können gerade nicht gelesen werden.",
   "78e80fd6987c1bd0": "Dieser Chat ist in Aside nicht verfügbar",
@@ -15862,7 +15862,7 @@
   "0a2f064509032aa4": "Aside-Chats werden geladen …",
   "bd57a81e2febcdab": "Aside-Chats konnten nicht geladen werden",
   "8142ca0b37eb52ff": "No Mac with Aside",
-  "3dff02a80592be71": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.",
+  "c19b12d9b1d69b5b": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.",
   "246865d1b7ea3048": "Keine Aside-Chats",
   "cd7c6c90aa553d01": "Keine Ergebnisse",
   "24c7a845563e0fc2": "Aktualisieren fehlgeschlagen. Diese Chats werden so angezeigt, wie sie zuletzt waren.",
@@ -15882,7 +15882,7 @@
   "17ae49a1c53d1576": "Weiter bearbeiten",
   "ccf58a9dbd667a56": "Verwerfen",
   "fd291a189683b31e": "Aside ist aus",
-  "02de054ab034fd39": "Schalte Aside unter Einstellungen → Add-ons auf einem verbundenen Rechner ein, um dort einen Chat zu starten.",
+  "43446790da542a8e": "Schalte Aside unter Einstellungen → Bots und Erweiterungen auf einem verbundenen Rechner ein, um dort einen Chat zu starten.",
   "f9adfcd6e865f9f8": [["name"], " (Standard)"],
   "39429f296da069c4": "Aside works in its own browser on your Mac and reports back here.",
   "9e0c0df5a9032580": ["Aside works in its own browser on ", ["host"], " and reports back here."],
@@ -16394,10 +16394,10 @@
     " und versuche es erneut."
   ],
   "5b392428e0afb777": "Bereits verbunden",
-  "fad0741851980c55": [
+  "b6787120f35ce552": [
     "Um die Quelle zu wechseln, trenne zuerst das Konto auf ",
     ["host"],
-    " unter „Einstellungen → Add-ons → Matter Bots“. Dadurch verlieren alle Bots den Zugriff."
+    " unter „Einstellungen → Bots und Erweiterungen → Matter Bots“. Dadurch verlieren alle Bots den Zugriff."
   ],
   "1b0dacf9d0a93fdd": "Erneut suchen",
   "ec6525b2fbd62bfa": [["connector"], " · Nur in der laufenden Sitzung"],
@@ -16679,8 +16679,8 @@
   "8241200f5c4b2a64": "Für ZIP-Dateien nicht verfügbar",
   "6dddf11a4e37a71c": "Bot-E-Mail ist deaktiviert",
   "99ceaa130fccaae7": "E-Mails konnten nicht geladen werden",
-  "b36f25fae430ffc8": [
-    "Aktivieren Sie Bot-E-Mail unter „Einstellungen → Add-ons“ auf dem Rechner, auf dem ",
+  "28783e3946532965": [
+    "Aktivieren Sie Bot-E-Mail unter „Einstellungen → Bots und Erweiterungen“ auf dem Rechner, auf dem ",
     ["name"],
     " läuft."
   ],
@@ -17226,7 +17226,7 @@
   ],
   "19a656f83c129310": ["Neue Bots auf ", ["host"], " · ", ["model"]],
   "f1c870dbd55e1b31": "Matter Bots ist deaktiviert",
-  "8f0587729e52809a": "Aktiviere Matter Bots unter „Einstellungen“ → „Add-ons“ auf einem verbundenen Rechner, um dort einen Bot hinzuzufügen.",
+  "6a05623ff7b24a97": "Aktiviere Matter Bots unter „Einstellungen“ → „Bots und Erweiterungen“ auf einem verbundenen Rechner, um dort einen Bot hinzuzufügen.",
   "c09f6faa4f1b7468": "Vorlage kann nicht verwendet werden",
   "8703bb9168bf0331": "Entwurf ersetzen?",
   "de9941dbbc8b94ef": "Die Vorlage füllt Name, Gesicht und Anweisungen aus.",
@@ -17284,7 +17284,7 @@
   ],
   "aa75fbca9003283d": ["Zeigt die zuletzt geladene Liste. ", ["error"]],
   "1a3cc4b384039274": "Matter Design ist deaktiviert",
-  "e405010f587f52c0": "Aktivieren Sie Matter Design unter „Einstellungen → Add-ons“ auf Ihrem Rechner. Kehren Sie dann hierher zurück, um Designs zu durchsuchen und zu kommentieren.",
+  "632a8269fa7a21b7": "Aktivieren Sie Matter Design unter „Einstellungen → Bots und Erweiterungen“ auf Ihrem Rechner. Kehren Sie dann hierher zurück, um Designs zu durchsuchen und zu kommentieren.",
   "fe27d7dea47bc13f": "Noch keine Designs",
   "27bd382e065ba946": "Hier erscheinen Designs, die Ihre Agenten in Matter Design erstellen.",
   "a5ac201b5a699141": [
@@ -17787,8 +17787,8 @@
   "6f5520b17094f145": "Ihr Code bleibt zu Hause",
   "46422cd7b7354dbb": "Die Agenten laufen mit eigenen Schlüsseln auf Ihren Rechnern. Auf diesem Telefon steuern Sie sie.",
   "e458d1a93048b1c8": "Telefonanrufe sind deaktiviert",
-  "7195bec33cf1385e": [
-    "Aktivieren Sie „Telefonanrufe“ unter „Einstellungen → Add-ons“ auf dem Rechner, auf dem ",
+  "f02c44a58faaeeac": [
+    "Aktivieren Sie „Telefonanrufe“ unter „Einstellungen → Bots und Erweiterungen“ auf dem Rechner, auf dem ",
     ["name"],
     " läuft."
   ],
@@ -17845,7 +17845,7 @@
   "d1bb510900fc456e": "Öffnet den Chat zum Anruf",
   "07b7bbaa6277df2e": "Der Anruf ist bereits beendet oder es hat noch niemand abgenommen.",
   "e8ac23d2aef5dc9e": "Der Anruf ist auf dem Rechner nicht mehr verfügbar.",
-  "64cab18f9ea2e6be": "Um Anrufe zu übernehmen, bestätigen Sie auf diesem Rechner Ihre eigene Nummer unter „Einstellungen → Add-ons → Telefonanrufe“.",
+  "94d38e6a2a2316a4": "Um Anrufe zu übernehmen, bestätigen Sie auf diesem Rechner Ihre eigene Nummer unter „Einstellungen → Bots und Erweiterungen → Telefonanrufe“.",
   "ec744f3e24b9b68d": "Der Telefondienst hat die Aktion abgelehnt. Versuchen Sie es erneut.",
   "dca4ae0795dfcc46": "Telefonanrufe sind auf diesem Rechner deaktiviert.",
   "ff215c75ada484bd": "Dieses Gerät darf Anrufe auf diesem Rechner nicht steuern.",
@@ -18703,10 +18703,10 @@
   "ee44f47ccc9731d7": ["Von ", ["provider"], " abmelden?"],
   "d10505589097173b": [["method"], " entfernen?"],
   "cd080527ae8658d0": ["Entfernt diese unvollständige Verbindung von ", ["environment"], "."],
-  "fcf9b1ede7b4ee48": [
+  "71030e387521f267": [
     "Auf ",
     ["machine"],
-    " deaktiviert. Aktivieren Sie den Anbieter dort in Matter unter „Einstellungen → Anbieter“ und melden Sie sich dann hier an."
+    " deaktiviert. Aktivieren Sie den Anbieter dort in Matter unter „Einstellungen → Agenten und Konten“ und melden Sie sich dann hier an."
   ],
   "04ebb0e1c14d0e1c": "Anmeldung",
   "014249465c7f77b8": "Geben Sie den Code auf der Anmeldeseite ein. Tippen Sie darauf, um ihn zu kopieren.",

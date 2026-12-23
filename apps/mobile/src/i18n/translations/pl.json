@@ -14828,6 +14828,7 @@
   "391e76391af3a049": "Dodaj śledzone repozytorium do tego wątku",
   "303cd42c8d9bc7e3": "Dodaj worktree śledzonego repozytorium",
   "562eeedc0de805fe": "Brak innych repozytoriów",
+  "175976b289f2d7f9": "Matter Design został wyłączony na tym komputerze. Włącz ją ponownie w Ustawienia → Boty i dodatki tutaj.",
   "e290137d462c8040": "Pchnąć w tę łódź jeża lub ośm skrzyń fig.",
   "db6e935f737ae3c0": "Wiadomości, etykiety i nagłówki skalują się z tym rozmiarem.",
   "742e09370bcf1022": "Renderowanie matematyki",
@@ -16879,7 +16880,6 @@
   "c968841a60050bf5": "Przypięte",
   "b589f35e5c9fa802": ["Oddział ", ["branch"]],
   "97f1b372c651e479": ["Prośba o wyciągnięcie #", ["number"]],
-  "5f155af7f164baae": "Matter Design został wyłączony na tym komputerze. Włącz ją ponownie w Ustawienia → Dodaj tutaj.",
   "341590ad3ad976a7": "Zarchiwizowane rozmowy",
   "f6eb68707c65ff9d": "Nie ma rozmów na temat porządku obrad",
   "5dd9da04786d7cd0": "Rozmowy, które załatwiasz, poczekaj tu, aż je rozgoryczysz.",
@@ -16910,7 +16910,7 @@
   "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
   "50e3105ef74d71f6": "Aside jest wyłączony na tym komputerze.",
   "db9590cc96015a26": "Aside nie jest zainstalowany na tym komputerze.",
-  "7c7ba4a746eb91d1": "Na Macu otwórz Ustawienia → Dodatki → Aside i włącz zapisywanie czatów na liście czatów Aside.",
+  "ce9fe3499ffcba7f": "Na Macu otwórz Ustawienia → Boty i dodatki → Aside i włącz zapisywanie czatów na liście czatów Aside.",
   "5e9649b8aa4854aa": "Aside nie mógł tego zrobić. Spróbuj ponownie.",
   "cadee3a4d3f7e2c4": "Nie można teraz odczytać czatów Aside.",
   "78e80fd6987c1bd0": "Ten czat jest niedostępny w Aside",
@@ -16940,7 +16940,7 @@
   "0a2f064509032aa4": "Wczytywanie czatów Aside…",
   "bd57a81e2febcdab": "Nie udało się wczytać czatów Aside",
   "8142ca0b37eb52ff": "No Mac with Aside",
-  "3dff02a80592be71": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.",
+  "c19b12d9b1d69b5b": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.",
   "246865d1b7ea3048": "Brak czatów Aside",
   "cd7c6c90aa553d01": "Brak wyników",
   "24c7a845563e0fc2": "Nie udało się odświeżyć. Te czaty są pokazane w ostatnim stanie.",
@@ -16960,7 +16960,7 @@
   "17ae49a1c53d1576": "Kontynuuj edycję",
   "ccf58a9dbd667a56": "Odrzuć",
   "fd291a189683b31e": "Aside jest wyłączony",
-  "02de054ab034fd39": "Włącz Aside w Ustawienia → Dodatki na połączonym komputerze, aby rozpocząć tam czat.",
+  "43446790da542a8e": "Włącz Aside w Ustawienia → Boty i dodatki na połączonym komputerze, aby rozpocząć tam czat.",
   "f9adfcd6e865f9f8": [["name"], " (domyślne)"],
   "39429f296da069c4": "Aside works in its own browser on your Mac and reports back here.",
   "9e0c0df5a9032580": ["Aside works in its own browser on ", ["host"], " and reports back here."],
@@ -17464,8 +17464,8 @@
     " i spróbuj ponownie."
   ],
   "5b392428e0afb777": "Konto jest już połączone",
-  "fad0741851980c55": [
-    "Aby zmienić źródło, najpierw odłącz konto w sekcji Ustawienia → Dodatki → Matter Bots na hoście ",
+  "b6787120f35ce552": [
+    "Aby zmienić źródło, najpierw odłącz konto w sekcji Ustawienia → Boty i dodatki → Matter Bots na hoście ",
     ["host"],
     ". Wszystkie boty utracą dostęp do tego konta."
   ],
@@ -17749,7 +17749,7 @@
   "8241200f5c4b2a64": "Nie można dodać do archiwum ZIP",
   "6dddf11a4e37a71c": "Poczta botów jest wyłączona",
   "99ceaa130fccaae7": "Nie można wczytać wiadomości e- mail",
-  "b36f25fae430ffc8": "[\"Włącz pocztę botów w Ustawienia → Dodatki na komputerze, na którym działa \", [\"name\"], \".\"]",
+  "28783e3946532965": "[\"Włącz pocztę botów w Ustawienia → Boty i dodatki na komputerze, na którym działa \", [\"name\"], \".\"]",
   "d2a72b43384939f9": "Brak skrzynki odbiorczej",
   "d167c829b9d95d35": "[\"Utwórz skrzynkę dla \", [\"name\"], \" na karcie E-mail w Matter na komputerze.\"]",
   "87b9a691320a0874": "Poczta",
@@ -18285,7 +18285,7 @@
   ],
   "19a656f83c129310": ["Nowe boty na ", ["host"], " · ", ["model"]],
   "f1c870dbd55e1b31": "Matter Bots jest wyłączone",
-  "8f0587729e52809a": "Włącz Matter Bots w Ustawienia → Add-ons na połączonej maszynie, aby dodać tam bota.",
+  "6a05623ff7b24a97": "Włącz Matter Bots w Ustawienia → Boty i dodatki na połączonej maszynie, aby dodać tam bota.",
   "c09f6faa4f1b7468": "Nie można użyć tego szablonu",
   "8703bb9168bf0331": "Zastąpić wersję roboczą?",
   "de9941dbbc8b94ef": "Szablon wypełni nazwę, twarz i instrukcje.",
@@ -18345,7 +18345,7 @@
   ],
   "aa75fbca9003283d": ["Wyświetlanie ostatniej listy odczytanych. ", ["error"]],
   "1a3cc4b384039274": "Matter Design jest wyłączony",
-  "e405010f587f52c0": "Włącz Matter Design w Ustawienia → Dodatki na komputerze, a następnie wróć, aby przeglądać i komentować jego projekty tutaj.",
+  "632a8269fa7a21b7": "Włącz Matter Design w Ustawienia → Boty i dodatki na komputerze, a następnie wróć, aby przeglądać i komentować jego projekty tutaj.",
   "fe27d7dea47bc13f": "Jeszcze nie ma żadnych wzorów",
   "27bd382e065ba946": "Projektuje, że twoi agenci się tu zjawili.",
   "a5ac201b5a699141": [
@@ -18844,8 +18844,8 @@
   "6f5520b17094f145": "Twój kod zostaje w domu.",
   "46422cd7b7354dbb": "Agenci działają na Twoich komputerach z własnymi kluczami. Ten telefon tylko nimi steruje.",
   "e458d1a93048b1c8": "Połączenia telefoniczne są wyłączone",
-  "7195bec33cf1385e": [
-    "Włącz Połączenia telefoniczne w Ustawieniach → Dodatki na komputerze, na którym działa ",
+  "f02c44a58faaeeac": [
+    "Włącz Połączenia telefoniczne w Ustawieniach → Boty i dodatki na komputerze, na którym działa ",
     ["name"],
     "."
   ],
@@ -18905,7 +18905,7 @@
   "d1bb510900fc456e": "Otwiera czat, w którym jest połączenie",
   "07b7bbaa6277df2e": "Połączenie już się zakończyło albo nikt jeszcze nie odebrał.",
   "e8ac23d2aef5dc9e": "Ten komputer nie ma już tego połączenia.",
-  "64cab18f9ea2e6be": "Aby przejmować połączenia, zweryfikuj własny numer w Ustawieniach → Dodatki → Połączenia telefoniczne na tamtym komputerze.",
+  "94d38e6a2a2316a4": "Aby przejmować połączenia, zweryfikuj własny numer w Ustawieniach → Boty i dodatki → Połączenia telefoniczne na tamtym komputerze.",
   "ec744f3e24b9b68d": "Usługa telefoniczna tego nie przyjęła. Spróbuj ponownie.",
   "dca4ae0795dfcc46": "Połączenia telefoniczne są wyłączone na tamtym komputerze.",
   "ff215c75ada484bd": "To urządzenie nie może sterować połączeniami na tamtym komputerze.",
@@ -19750,10 +19750,10 @@
   "ee44f47ccc9731d7": ["Wypisać się z ", ["provider"], "?"],
   "d10505589097173b": ["Usunąć ", ["method"], "?"],
   "cd080527ae8658d0": ["Usuwa to połączenie z ", ["environment"], "."],
-  "fcf9b1ede7b4ee48": [
+  "71030e387521f267": [
     "Wyłączono ",
     ["machine"],
-    ". Włącz to tam w Matter: Ustawienia → Dostawcy. Następnie zaloguj się tutaj."
+    ". Włącz to tam w Matter: Ustawienia → Agenci i konta. Następnie zaloguj się tutaj."
   ],
   "04ebb0e1c14d0e1c": "Zaloguj się",
   "014249465c7f77b8": "Wpisz kod na stronie logowania. Dotknij go, aby skopiować.",

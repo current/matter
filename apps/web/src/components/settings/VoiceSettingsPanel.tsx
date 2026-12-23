@@ -2246,7 +2246,7 @@ function GlobalVoiceSettings() {
                 }
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt`Global shortcut`}>
+              <SelectTrigger size="sm" aria-label={gt`Voice Mode shortcut`}>
                 <SelectValue>{custom ?? (selected === "off" ? gt`Off` : right)}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>

@@ -142,7 +142,7 @@ describe("Matter Design entry points", () => {
     void screen;
   });
 
-  it("lists Matter Design in Settings → Add-ons with its one-line description", async () => {
+  it("lists Matter Design in Settings → Bots and add-ons with its one-line description", async () => {
     using _server = await serve(false);
     await using screen = await render(
       <div className="bg-background p-4 text-foreground" style={{ width: 760 }} data-testid="panel">

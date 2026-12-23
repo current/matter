@@ -1201,6 +1201,7 @@
   "0a29678f5952bd2d": "prawy boczny panel diff zmiany przeglądarka zmiana rozmiaru rozmiar każdy wszystkie wątki",
   "0a2a434b57753764": "Nie udało się włączyć automatycznego scalania",
   "0a2db7d4ce2b5d3c": "Pokaż inspektora",
+  "bf816642be8d0219": "Matter Design jest wyłączone. Włącz go w Ustawienia → Boty i dodatki.",
   "0a390286be34ef82": "Zapisywanie",
   "0a3b48e9d137869d": "Zapisano skrót",
   "0a3bd9db09d2ee46": "Użyj swojego skrótu z innej aplikacji",
@@ -2010,6 +2011,7 @@
   "10f133661b6c6ca9": "Kopiuj link: Prawy panel lub wątek",
   "10f20fe7ed18a8e2": "Anuluj odpowiedź",
   "1101a5eddb2993e3": "maszyna glif panel boczny mac mini studio laptop pulpit serwer chmura vm",
+  "388078a2e474d701": "wsl windows",
   "1106b0d3d4ec3eb1": "Notatki",
   "110701835f6a513a": "Z pamięci",
   "1108860eb12b1a2c": "Proaktywnie otwieraj panele subagentów, pull requestów i zmian",
@@ -3356,6 +3358,16 @@
   "1ce8ed8a85af072d": ["Wykorzystano ", ["used"], "% · okna zostało ", ["timeLeft"], "%"],
   "1ced62d877f1e5f4": "Nie znaleziono obsługiwanych plików.",
   "1cf185bf99a3d14b": "Eksportuj edycyjne płótno",
+  "e8e3d02caaf6c9d9": [
+    "Matter Design is off. Turn it on in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Bots and add-ons"
+    },
+    "."
+  ],
   "1cf1af1cc93ab96e": "Wyciszone",
   "1cf82eac83527dee": "Oszczędzanie baterii",
   "1cf9b18d5ab1518d": "Nie wiadomo, czy bot ma dostęp do MCP.",
@@ -7678,6 +7690,7 @@
   "3eea9d71e49b0c3f": ["Zadania ", ["done"], "/", ["total"]],
   "3ef224a6d1edb064": "Nie udało się sprawdzić aktualizacji",
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
+  "5559f1da63954687": "ukryj ukryte pokaż czaty",
   "3ef6796d2484c64f": "Nadaj hostowi etykietę i limity w pokazanych zakresach.",
   "3ef72248aecef948": ["trwało ", ["duration"]],
   "3efe9c9d7cf33520": [
@@ -9958,7 +9971,6 @@
   ],
   "4fd6d2c6d75e015c": "Przygotuj zarys FAQ",
   "4fd8d1d06b98fbbe": "Agenci mogą czytać użycie lewo i są ostrzegani, gdy delegują one na używane konto.",
-  "4fdebe072951ff91": "Matter Bots jest wyłączone na tym komputerze. Włącz je w Ustawienia → Dodatki.",
   "4fe1804b08b1d639": "Podaj token bota Telegram z BotFather. Jest przechowywany tylko na tym hoście i nigdy więcej nie będzie pokazany.",
   "4fe3f14368dcf0d5": ["Zainstaluj Gita z ", ["url"], " albo menedżerem pakietów."],
   "4feb18d51be76d7b": "Wyświetl listę powiązanych środowisk",
@@ -10138,6 +10150,7 @@
   "514aee17581b4ca3": "Wyspa Notch",
   "b05336177ab7215c": "matter island notch floating pill enable disable",
   "b218ce78b38539bf": "matter island global shortcut control option command shift space notch",
+  "cd7a60ee8342f10e": "Powiadomienia wyspy",
   "515276a96c03e6f4": [
     "To środowisko jest zarządzane przez ",
     ["organization"],
@@ -10769,15 +10782,6 @@
   "561bc45095355cf1": "Przejdź do wiadomości",
   "561c7b30cbf698ec": "Ostatnio wybrane",
   "562540d0003944f9": "Formularze wrażliwe na przypadki",
-  "5626c7217de4391e": [
-    "Włącz to w ",
-    {
-      "c": "Settings → Add-ons",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "562e6d8722eaec1e": "Instalacja automatyczna jest niedostępna. Ustaw ścieżkę pliku binarnego albo użyj innego środowiska.",
   "562eeedc0de805fe": "Brak innych repozytoriów",
   "56326b2519c57d6f": "Skróć instrukcje do maksymalnie 8 000 znaków.",
@@ -10793,6 +10797,7 @@
   "5654e658c8e6145e": "Ważne",
   "5655eaf95aa81b92": "Sprawdź kopię",
   "565ad40c7a8f73db": "Mierniki wykorzystania",
+  "f2a5ac54d01fbcc6": "ogranicz ruch animacje",
   "565d6dfb9d21f3f0": "Wczytywanie połączeń telefonicznych…",
   "565e362437d7ca22": "Powiąż zgłoszenie",
   "5661952178e12a5b": "Kolor",
@@ -11164,6 +11169,7 @@
   "597e777d938cc3f1": "Wymagaj zatwierdzenia nowych urządzeń",
   "5980af7915ca477f": "Pod tą ścieżką nie znaleziono pliku modelu mowy.",
   "5984818f07f6decd": "Animacje przechwytywania",
+  "8fb99f60edc64b72": "konto zaloguj gemini grok build openai anthropic",
   "5986a583df122852": "Wyświetlanie dostępu",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "598f921a351773b1": "W sekcji „Połączenia” pierwotnego bota sprawdź, które aplikacje trzeba ponownie połączyć.",
@@ -12917,6 +12923,7 @@
   "68c4f20c4faa73cb": "Okrągły",
   "68c7c2b2ff49a6a3": "Ten serwer nie przyjmuje teraz załączników plików. Usuń pliki, aby wysłać.",
   "68cb5aca87d53d1d": "beta mcp serwer brama gateway logowanie oauth token claude codex konektor proxy",
+  "c85b258175cf6a69": "zresetuj wszystkie ustawienia domyślne fabryczne cofnij zmiany",
   "68cefbce5ffdea09": ["Otwórz ", ["host"]],
   "68cf86b677bed317": "Łączenie",
   "68d06babb76ba79f": "Obok nazwy",
@@ -13361,6 +13368,7 @@
   "6b283ade3bc91978": "Kontrole przechodzą",
   "6b39185e0cc76c28": "Wyodrębnianie z tekstu",
   "5cf4f114243dc882": "decision inbox prose extraction needs you questions completed replies",
+  "213ecc622edeffb9": "równoważ tempo użycia płatność za użycie subagenci na konto limit kolejka",
   "6b3a48a11d11893b": "Wartość tokenowa",
   "6b3d4217064fa954": ["Codziennie o ", ["time"]],
   "6b3d4937bd201f1a": "Brak połączonego środowiska",
@@ -13889,6 +13897,7 @@
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "6f1c7414253a4eeb": "Cofanie dokończenia...",
   "6f260bda07e34519": "composer rich text tiptap pogrubienie kursywa markdown stylizowany wysiwyg",
+  "e9f51c2bdfc4f5e3": "klawisz return enter",
   "6f2675f0185e0a7c": "Nagraj ponownie",
   "6f3a7b3922cc79e5": "Już poproszono",
   "6f4555929091e289": "Zabezpiecz klucz",
@@ -15281,6 +15290,7 @@
     ". Ten wybór dotyczy tylko tego urządzenia."
   ],
   "7980d0b2268783f3": "wyślij mikrofon audio dyktowanie cel mowa głos stt transkrypcja środowisko maszyna zgoda prywatność chmura OpenAI Grok OpenRouter",
+  "f2db7fa04e150fc4": "szybkość odtwarzania pomiń bloki kodu czas słów podświetlenie",
   "7989f0baf0758d24": [
     "Aplikacja ",
     {
@@ -16012,6 +16022,7 @@
   "7e36fa960692e061": "Edytuj hosta Simlock",
   "7e3fe38a53ce718a": ["Podaj pełne minuty od 1 do ", ["max"], " albo zostaw puste."],
   "7e4349b8f236707e": "Wybierz obsługiwany klawisz w połączeniu z Command, Control lub Option.",
+  "bbe32f0fb67a1e0a": "Skrót trybu głosowego",
   "7e478f4c3717ea92": ["Zbyt wiele kopii „", ["label"], "”."],
   "7e4d1ce9725c2327": "Śledź repozytorium lub folder w dowolnym miejscu na komputerze tego projektu.",
   "7e4d240eadfecda7": "Kalendarze",
@@ -17428,6 +17439,11 @@
   "8b0bc449d361a888": "Archived in Aside",
   "8b0f4fd2fc72dc41": [["start"], " do ", ["end"]],
   "8b12805d7934c3aa": "Słucha w",
+  "0d7e52defb8c102b": [
+    "Odpowiada na wzmianki aplikacji i wiadomości do niej zaczynające się od ",
+    ["handle"],
+    ":. Wiadomości bez nazwy bota trafiają do bota wybranego w Ustawienia → Boty i dodatki → Bot Slack. Na kanałach wybranych tutaj czyta też nowe wiadomości poza wątkami."
+  ],
   "8b12cec191057d09": "Zaznaczony tekst jest nadal zapisany w Twoim cytacie.",
   "8b13cec7d974839e": [["label"], ", zaznaczone"],
   "8b16abf8ce40a955": "Klonowanie repozytorium",
@@ -18792,6 +18808,7 @@
   "972c36d878aa534e": "Ta rutyna się zmieniła. Otwórz ją ponownie, aby edytować aktualne ustawienia.",
   "972dfd26fcd36eef": "Użyj koloru płótna motywu",
   "97338960aeefa5d8": "Czyszczenie worktree",
+  "319903989b346289": "miejsce na dysku",
   "9734646e5b74dc5a": "Odrzucono kod parowania",
   "973682dea38b30bc": "Otwórz ręcznie sekcję Prywatność i bezpieczeństwo → Pełny dostęp do dysku.",
   "973951e9602b0769": "Uruchom ponownie i wykonaj zadanie",
@@ -18851,7 +18868,6 @@
     ["sources"],
     " środowisk"
   ],
-  "97d2e1631d097cf6": "Matter Design jest wyłączone. Włącz go w Ustawienia → Dodatki.",
   "97da9f198299a802": "zrównoważony wydajność oszczędzanie baterii zaawansowane git fetch dostawca zdrowie odśwież host zasilanie monitor bezczynność zasady",
   "97e259062514b692": ["pozostało ", ["left"], "%"],
   "97e259b60e2c8d00": "Podgląd ograniczony: ten dokument programu Word ma nieobsługiwane powiązanie dokumentu.",
@@ -19332,7 +19348,6 @@
   ],
   "9bede76932d0f612": "Zapisane, ale jeszcze nie działa.",
   "9befcf6f8dd63068": "Wszystkie szczegóły wątku",
-  "9bf358cff09563ba": "Skrót globalny",
   "9bf44fd3e146873c": "Wszystkie czcionki",
   "9bf7e48e6694d2cf": ["Upewnij się, że ", ["host"], " nie śpi i jest online."],
   "9bfb06fb47f757bb": ["i ", ["count"], " więcej"],
@@ -19889,7 +19904,6 @@
   "a00f790f49e96b07": "Nie pobrano",
   "a0115a6c72e4a254": "Sesje obciążają konto Expo projektu. Opcja „Z projektu wątku” czyta extra.eas.projectId z konfiguracji aplikacji projektu.",
   "a01f382e4d66de91": "Kolory zaznaczania",
-  "a01fd8764e48e049": "Globalny skrót wyspowy",
   "a0264063c718257f": "Przypnij",
   "a028f8052d31d6a5": "Przywróć jako nowego bota",
   "a03251d945b936ec": "Włącz zawijanie wierszy",
@@ -21588,6 +21602,7 @@
   "abc8f888a85445b0": "Skopiowany jako React",
   "6f1dd6ac44655db1": "spoken updates completed failed threads voice mode",
   "91fa19ca3500c238": "wygląd motyw jasny ciemny noc system tryb",
+  "b15b2e7c48608fde": "kolor akcentu",
   "abd263217b93c3fc": "Pokaż w Plikach",
   "abd5341ff2ba557e": "Wyślij jako tekst",
   "abd89e9eefedf11b": "Gotowe",
@@ -23262,6 +23277,10 @@
     ]
   ],
   "b8bf2de6774922e1": "Plany automatycznego zbliżania",
+  "cc44d16a4d9be075": "Przywróć ustawienia domyślne",
+  "9a14154da49b430d": "Wszystko na tym urządzeniu ma ustawienia domyślne.",
+  "f5c83a160a68449a": "Resetuje to, co zmieniono na tym urządzeniu. Komputery, konta i czaty pozostają bez zmian.",
+  "1f239fecd60de520": "Przywróć…",
   "30f2da2de4a96843": "Wysłana wiadomość przesuwa się w pobliże góry czatu, a odpowiedź pojawia się pod nią. Po wyłączeniu czat przewija się tylko wtedy, gdy jesteś na końcu.",
   "4f04ce35e40d6673": "Przywróć domyślne ustawienie przewijania do nowych wiadomości",
   "d568084976ef3b7f": "Przewijaj do nowych wiadomości",
@@ -24717,6 +24736,7 @@
   "c4828c33d09ed09c": "Do przodu",
   "c484ae70b4ee7e0e": "Wizualny głos",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
+  "f226badfc7ea3bc0": "wtyczki rozszerzenia uruchamiaj boty na",
   "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
@@ -25763,6 +25783,7 @@
   ],
   "cc04703033388099": "Otwiera wyspę na dowolnej aplikacji bez przełączania spacji. Przytrzymaj klucz, gdy jest otwarty do dyktowania.",
   "b576b9c890b03bbe": "Przywróć domyślne: Skrót globalny",
+  "d6aea2362e4f371e": "Skrót wyspy",
   "cc0b642bad761dcd": "W użyciu",
   "cc10e21581cfcf1b": "Nieprawidłowy limit wieku",
   "cc12394d7d358d10": ["Użyj wersji remote dla ", ["ref"]],
@@ -26727,7 +26748,6 @@
   "d2ec244eb75fd586": "Artefakty przeglądarki",
   "d2f2aa0fd4e21fc9": "tab complete autouzupełnianie uzupełnianie przewiduj następny prompt wiadomość claude codex tekst widmo",
   "d2f39ec64132b7e1": "Użyj zapisanej wersji",
-  "d2f3ce904940395f": "Status agenta na początku",
   "6e3c6c43de796c46": "agent status at the notch matter island peek working notifications",
   "d2f478e0faf524af": "Zadzwoń",
   "d2f875f16df37c07": [
@@ -26970,6 +26990,7 @@
   "d50284c299c1045b": "Cyjan",
   "d5028d0a82898ae7": "Przegląd",
   "d503b7b5c884e329": "generowane tytuły wątków prompt własny styl nazewnictwo zmień nazwę wygeneruj ponownie",
+  "eb970f9b864473df": "informacje o wersji nowości",
   "d5042c871aa6729a": "Włączone",
   "d50466100b38d76a": "Powiąż inny komputer z uruchomionym T3 Code, np. VPS, aby agenci tutaj mogli tam uruchamiać wątki i sterować nimi.",
   "d506b798402041ab": "Wyślij teraz",
@@ -27208,11 +27229,6 @@
         "other": [0, " powiązań przychodzących"]
       }
     ]
-  ],
-  "d6b49dc280639682": [
-    "Odpowiada na wzmianki aplikacji i wiadomości do niej zaczynające się od ",
-    ["handle"],
-    ":. Wiadomości bez nazwy bota trafiają do bota wybranego w Ustawienia → Add-ons → Bot Slack. Na kanałach wybranych tutaj czyta też nowe wiadomości poza wątkami."
   ],
   "d6b4c889d5826600": "Wiele modeli",
   "d6b607cda6d4b09c": "Środowisko zwróciło nieprawidłowy adres URL multimediów.",
@@ -27651,6 +27667,7 @@
   "40b045a33de468f3": "Klucz OpenRouter",
   "13d010eb6e100d75": "openrouter klucz sekret api token tryb głosowy model",
   "f14589e376f46104": "Dźwięki głosu i dyktowania",
+  "9fc5498d8a80d5fc": "wycisz cisza",
   "da0d7255b1612f27": "Przećwicz ze mną rozmowę kwalifikacyjną",
   "da15b6249d6f5e8c": ["Przywróć ", ["title"], " z archiwum"],
   "da1b3bc9635dcdc8": "Działania to polecenia o zasięgu projektu, które możesz uruchamiać z górnego paska lub skrótów klawiszowych.",
@@ -27763,6 +27780,11 @@
     "Jeden z konektorów zwrócił dwukrotnie ten sam adres. Sprawdź konta na hoście ",
     ["host"],
     " i spróbuj ponownie."
+  ],
+  "b6787120f35ce552": [
+    "Aby zmienić źródło, najpierw odłącz konto w sekcji Ustawienia → Boty i dodatki → Matter Bots na hoście ",
+    ["host"],
+    ". Wszystkie boty utracą dostęp do tego konta."
   ],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
   "db08c9b128e5f479": "Otwórz Wyspę",
@@ -28169,6 +28191,7 @@
   "de770505be25f1ff": "Folder",
   "de77a717df4b04a4": ["Dostępna aktualizacja: zainstaluj ", ["version"], "."],
   "de822d09ebefc307": ["Dostęp ", ["name"], " do ", ["email"]],
+  "1573243139b8d36d": "Matter Bots jest wyłączone na tym komputerze. Włącz je w Ustawienia → Boty i dodatki.",
   "de83551dc1d3e27f": "otwórz powiązany element",
   "de88fdf186ec8b40": "Natywny",
   "de892b127f9f696d": "Z gamuty",
@@ -31082,6 +31105,7 @@
   "f57c74a17a9aa941": "Nie zapisano: na ekranie było pole hasła lub kodu",
   "f57d3bd76279358a": "Jak nowe worktree wypełniają submoduły gita. Projekty i ich t3.json mogą to nadpisać.",
   "f57e88d07faef366": "subagent deleguje równoległy rachunek abonamentowy dostawcy kwot wykorzystania",
+  "ad1d9a0c0f98ff95": "yolo pomiń sandbox pytaj przed uruchomieniem",
   "f57ea5fc5cc3c944": "Przenieś do kosza",
   "f58539dda26ef3a3": "Wątek przeniesiony",
   "f5891060a52467c2": ["L", ["start"], " do L", ["end"], " (przed)"],
@@ -31829,11 +31853,6 @@
   "facac2aab1b73939": [["title"], ", bieg w chmurze, potrzebuje cię"],
   "faccc68f2b645483": "Nie udało się uruchomić agenta",
   "fad02ca165bc267f": "Wykonuje własne kroki",
-  "fad0741851980c55": [
-    "Aby zmienić źródło, najpierw odłącz konto w sekcji Ustawienia → Dodatki → Matter Bots na hoście ",
-    ["host"],
-    ". Wszystkie boty utracą dostęp do tego konta."
-  ],
   "fad27a16da82f2b0": "Skorzystaj ze swojej subskrypcji ChatGPT.",
   "faddd2cd3785f761": "Nic nie czeka na Ciebie.",
   "faea29c6ec734bc4": ["do ", ["names"]],
@@ -32312,6 +32331,7 @@
   "feafb761eec99045": "Wciąż nad tym pracuję.",
   "feb514c124a3fcc3": "Model ElevenLabs",
   "c27f58d49cae7fc8": "Własny identyfikator głosu",
+  "941b8120fbdf43b1": "elevenlabs głos wklej własny sklonowany",
   "26a847f3f2e3bf5d": "Głos ElevenLabs podany przez ID zamiast wybranego powyżej.",
   "ada0ca128ea2b10b": "Wklej identyfikator głosu",
   "feb51d2aa0bc4416": "Nowy projekt",

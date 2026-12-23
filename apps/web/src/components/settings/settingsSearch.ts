@@ -260,6 +260,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/worktrees",
     scope: "project-defaults",
     searchTerms: [
+      msg("disk space"),
       msg("Automatic worktree cleanup"),
       msg("Delete worktrees with deleted threads"),
       msg("Delete merged worktrees"),
@@ -287,6 +288,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
+      msg("disk space"),
       msg(
         "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
       ),
@@ -354,7 +356,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Multi-provider delegation"),
     to: "/settings/threads",
     scope: "environment-defaults",
-    searchTerms: [msg("subagent delegate parallel subscription account usage quota provider")],
+    searchTerms: [
+      msg("balance usage pace pay per use subagents per account limit queue"),
+      msg("subagent delegate parallel subscription account usage quota provider"),
+    ],
     environmentOnly: true,
   },
   {
@@ -363,6 +368,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [
+      msg("yolo bypass sandbox ask before running"),
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
     ],
   },
@@ -387,7 +393,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island-shortcut",
     targetId: "matter-island",
-    title: msg("Global shortcut"),
+    title: msg("Island shortcut"),
     to: "/settings/notifications",
     desktopOnly: true,
     macOnly: true,
@@ -396,7 +402,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island-notifications",
     targetId: "matter-island",
-    title: msg("Agent status at the notch"),
+    title: msg("Island notifications"),
     to: "/settings/notifications",
     desktopOnly: true,
     macOnly: true,
@@ -417,6 +423,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Add-ons"),
     to: "/settings/addons",
     searchTerms: [
+      msg("plugins extensions run bots on"),
       msg(
         "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
       ),
@@ -431,7 +438,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-global-voice-shortcut",
-    title: msg("Global shortcut"),
+    title: msg("Voice Mode shortcut"),
     to: "/settings/voice",
     desktopOnly: true,
     macOnly: true,
@@ -532,6 +539,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("elevenlabs speaker boost clarity voice")],
   },
   {
+    id: "matter-voice-custom-id",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Custom voice ID"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs voice paste own cloned")],
+  },
+  {
     id: "matter-voice-elevenlabs-key",
     title: msg("ElevenLabs key"),
     to: "/settings/voice",
@@ -553,7 +567,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "matter-voice-sound-cues",
     title: msg("Voice and dictation sounds"),
     to: "/settings/voice",
-    searchTerms: [msg("audio cues dictation sound voice mode")],
+    searchTerms: [msg("mute silence"), msg("audio cues dictation sound voice mode")],
   },
   {
     id: "matter-voice-thinking-pulse",
@@ -610,7 +624,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "theme",
     title: msg("Theme"),
     to: "/settings/appearance",
-    searchTerms: [msg("appearance colors palette custom import")],
+    searchTerms: [msg("accent color"), msg("appearance colors palette custom import")],
     targetId: "appearance",
   },
   {
@@ -753,6 +767,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Streaming text"),
     to: "/settings/appearance",
     searchTerms: [
+      msg("reduce motion animations"),
       "streaming animation instant blur reveal soft fade rise settle smooth pace ink phrase",
     ],
   },
@@ -871,7 +886,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "matter-panel-animations",
     title: msg("Animate panels"),
     to: "/settings/appearance",
-    searchTerms: [msg("panel animations slide instant off sidebar motion duration transition")],
+    searchTerms: [
+      msg("reduce motion animations"),
+      msg("panel animations slide instant off sidebar motion duration transition"),
+    ],
   },
   {
     id: "environment-identification",
@@ -1112,6 +1130,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
+    id: "matter-restore-defaults",
+    title: msg("Restore defaults"),
+    to: "/settings/advanced",
+    searchTerms: [msg("reset all settings to default factory undo changes")],
+  },
+  {
     id: "matter-held-back-addons",
     title: msg("More add-ons"),
     to: "/settings/labs",
@@ -1163,6 +1187,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Read aloud"),
     to: "/settings/voice",
     searchTerms: [
+      msg("playback speed skip code blocks word timing highlight"),
       msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
     ],
   },
@@ -1332,7 +1357,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "agent-completion-sound",
     title: msg("Agent completion sound"),
     to: "/settings/notifications",
-    searchTerms: [msg("notification sound ding arp chime completion task finished audio")],
+    searchTerms: [
+      msg("mute silence"),
+      msg("notification sound ding arp chime completion task finished audio"),
+    ],
   },
   {
     id: "subagent-completion-sound",
@@ -1419,7 +1447,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "send-shortcut",
     title: msg("Send shortcut"),
     to: "/settings/chat",
-    searchTerms: [msg("enter return command ctrl multiline prompt new line composer")],
+    searchTerms: [
+      msg("return key"),
+      msg("enter return command ctrl multiline prompt new line composer"),
+    ],
   },
   {
     id: "resize-image-attachments",
@@ -1611,7 +1642,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "app-version",
     title: msg("Version"),
     to: "/settings/about",
-    searchTerms: [msg("about check for updates download install upgrade release")],
+    searchTerms: [
+      msg("release notes what’s new"),
+      msg("about check for updates download install upgrade release"),
+    ],
   },
   {
     id: "update-track",
@@ -1750,6 +1784,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
+      msg("account log in gemini grok build openai anthropic"),
       msg("ChatGPT account"),
       msg(
         "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
@@ -2077,7 +2112,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "local-environment",
     title: msg("Local environment"),
     to: "/settings/connections",
-    searchTerms: [msg("turn off on disable enable local server agents remote only restart")],
+    searchTerms: [
+      msg("wsl windows"),
+      msg("turn off on disable enable local server agents remote only restart"),
+    ],
     desktopOnly: true,
   },
   {
@@ -2242,7 +2280,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "archive",
     title: msg("Archived threads"),
     to: "/settings/archived",
-    searchTerms: [msg("restore reopen deleted history projects")],
+    searchTerms: [msg("hide hidden unhide chats"), msg("restore reopen deleted history projects")],
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
@@ -2484,7 +2522,15 @@ export function searchSettings(
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
+      const pageLabels = [
+        SETTINGS_SECTION_LABELS[item.to],
+        translate(SETTINGS_SECTION_LABELS[item.to]),
+        mSource(navLabel),
+        displayedNavLabel,
+      ];
       const rank = Math.max(
+        // A page's name lists that page before settings elsewhere that only contain the word.
+        pageLabels.some((label) => normalizeSearchText(label) === normalizedQuery) ? 3.5 : 0,
         titleMatchRank(title, normalizedQuery, queryTokens),
         titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
         fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,

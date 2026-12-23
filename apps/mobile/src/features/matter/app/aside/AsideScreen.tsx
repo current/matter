@@ -142,7 +142,7 @@ export function AsideScreen() {
           page
           symbol="globe"
           title={gt`No Mac with Aside`}
-          description={gt`Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.`}
+          description={gt`Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.`}
         />
       );
     }

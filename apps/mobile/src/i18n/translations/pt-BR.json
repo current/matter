@@ -13758,6 +13758,7 @@
   "391e76391af3a049": "Adicionar um repositório rastreado a esta thread",
   "303cd42c8d9bc7e3": "Adicionar um worktree de um repositório rastreado",
   "562eeedc0de805fe": "Nenhum outro repositório",
+  "175976b289f2d7f9": "Matter Design foi desligado nesta máquina. Ligue-o novamente em Configurações → Bots e complementos lá.",
   "e290137d462c8040": "Um pequeno jabuti xereta viu dez cegonhas felizes.",
   "db6e935f737ae3c0": "Mensagens, rótulos e títulos acompanham este tamanho.",
   "742e09370bcf1022": "Renderizar matemática",
@@ -15753,7 +15754,6 @@
   "c968841a60050bf5": "Fixadas",
   "b589f35e5c9fa802": ["Filial ", ["branch"]],
   "97f1b372c651e479": ["Pedido de pull ", ["number"]],
-  "5f155af7f164baae": "Matter Design foi desligado nesta máquina. Ligue-o novamente em Configurações  Complementos lá.",
   "341590ad3ad976a7": "Chats Arquivado",
   "f6eb68707c65ff9d": "Chats Não settled",
   "5dd9da04786d7cd0": "Bate-papos você resolver esperar aqui até que você desconcertar-los.",
@@ -15784,7 +15784,7 @@
   "0f6d03b1323bca27": "Algo deu errado. Tente novamente.",
   "50e3105ef74d71f6": "O Aside está desativado nesta máquina.",
   "db9590cc96015a26": "O Aside não está instalado nesta máquina.",
-  "7c7ba4a746eb91d1": "No Mac, abra Ajustes → Complementos → Aside e ative a opção de salvar conversas na lista do Aside.",
+  "ce9fe3499ffcba7f": "No Mac, abra Ajustes → Bots e complementos → Aside e ative a opção de salvar conversas na lista do Aside.",
   "5e9649b8aa4854aa": "O Aside não conseguiu fazer isso. Tente novamente.",
   "cadee3a4d3f7e2c4": "Não é possível ler os chats do Aside agora.",
   "78e80fd6987c1bd0": "Este chat não está disponível no Aside",
@@ -15814,7 +15814,7 @@
   "0a2f064509032aa4": "Carregando chats do Aside…",
   "bd57a81e2febcdab": "Não foi possível carregar os chats do Aside",
   "8142ca0b37eb52ff": "No Mac with Aside",
-  "3dff02a80592be71": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.",
+  "c19b12d9b1d69b5b": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.",
   "246865d1b7ea3048": "Nenhum chat do Aside",
   "cd7c6c90aa553d01": "Sem Resultados",
   "24c7a845563e0fc2": "Não foi possível atualizar. Estes chats aparecem como estavam.",
@@ -15834,7 +15834,7 @@
   "17ae49a1c53d1576": "Continuar editando",
   "ccf58a9dbd667a56": "Descartar",
   "fd291a189683b31e": "O Aside está desativado",
-  "02de054ab034fd39": "Ative o Aside em Ajustes → Complementos em uma máquina conectada para iniciar um chat nela.",
+  "43446790da542a8e": "Ative o Aside em Ajustes → Bots e complementos em uma máquina conectada para iniciar um chat nela.",
   "f9adfcd6e865f9f8": [["name"], " (padrão)"],
   "39429f296da069c4": "Aside works in its own browser on your Mac and reports back here.",
   "9e0c0df5a9032580": ["Aside works in its own browser on ", ["host"], " and reports back here."],
@@ -16334,8 +16334,8 @@
     " e tente novamente."
   ],
   "5b392428e0afb777": "Conta já conectada",
-  "fad0741851980c55": [
-    "Para mudar de origem, primeiro desconecte a conta em Configurações → Complementos → Matter Bots em ",
+  "b6787120f35ce552": [
+    "Para mudar de origem, primeiro desconecte a conta em Configurações → Bots e complementos → Matter Bots em ",
     ["host"],
     ". Isso remove o acesso de todos os bots."
   ],
@@ -16619,8 +16619,8 @@
   "8241200f5c4b2a64": "Não é possível incluir no ZIP",
   "6dddf11a4e37a71c": "E-mail Bot está desligado",
   "99ceaa130fccaae7": "Não foi possível carregar e-mail",
-  "b36f25fae430ffc8": [
-    "Ative o Bot Email em Configurações → Complementos na máquina que roda ",
+  "28783e3946532965": [
+    "Ative o Bot Email em Configurações → Bots e complementos na máquina que roda ",
     ["name"],
     "."
   ],
@@ -17157,7 +17157,7 @@
   ],
   "19a656f83c129310": ["Novos bots em ", ["host"], " · ", ["model"]],
   "f1c870dbd55e1b31": "Matter Bots está desativado",
-  "8f0587729e52809a": "Ative Matter Bots em Configurações → Add-ons em uma máquina conectada para adicionar um bot nela.",
+  "6a05623ff7b24a97": "Ative Matter Bots em Configurações → Bots e complementos em uma máquina conectada para adicionar um bot nela.",
   "c09f6faa4f1b7468": "Não é possível usar este modelo",
   "8703bb9168bf0331": "Substituir seu rascunho?",
   "de9941dbbc8b94ef": "O modelo preenche o nome, o rosto e as instruções.",
@@ -17217,7 +17217,7 @@
   ],
   "aa75fbca9003283d": ["Mostrando a última lista lida. ", ["error"]],
   "1a3cc4b384039274": "Matter Design está desligado",
-  "e405010f587f52c0": "Ligue Matter Design em Configurações  Complementos em sua máquina, em seguida, volte para navegar e comentar sobre seus projetos aqui.",
+  "632a8269fa7a21b7": "Ligue Matter Design em Configurações → Bots e complementos em sua máquina, em seguida, volte para navegar e comentar sobre seus projetos aqui.",
   "fe27d7dea47bc13f": "Ainda não há designs",
   "27bd382e065ba946": "Designs que seus agentes fazem em Matter Design aparecem aqui.",
   "a5ac201b5a699141": [
@@ -17708,8 +17708,8 @@
   "6f5520b17094f145": "Seu código fica em casa",
   "46422cd7b7354dbb": "Os agentes funcionam nas suas máquinas, com as suas próprias chaves. Este telefone só dirige.",
   "e458d1a93048b1c8": "Chamadas telefônicas estão desligadas",
-  "7195bec33cf1385e": [
-    "Ligue as Chamadas de Telefone em Configurações  Complementos na máquina que executa ",
+  "f02c44a58faaeeac": [
+    "Ligue as Chamadas de Telefone em Configurações → Bots e complementos na máquina que executa ",
     ["name"],
     "."
   ],
@@ -17766,7 +17766,7 @@
   "d1bb510900fc456e": "Abre o chat em que a chamada está",
   "07b7bbaa6277df2e": "A ligação já terminou, ou ninguém respondeu ainda.",
   "e8ac23d2aef5dc9e": "A máquina já não tem esta chamada.",
-  "64cab18f9ea2e6be": "Para assumir as chamadas, verifique seu próprio número em Configurações  Complementos  Chamadas telefônicas nessa máquina.",
+  "94d38e6a2a2316a4": "Para assumir as chamadas, verifique seu próprio número em Configurações → Bots e complementos → Chamadas telefônicas nessa máquina.",
   "ec744f3e24b9b68d": "O serviço de telefone não aceitou isso. Tente novamente.",
   "dca4ae0795dfcc46": "As chamadas telefónicas estão desligadas nessa máquina.",
   "ff215c75ada484bd": "Este dispositivo não tem permissão para controlar chamadas naquela máquina.",
@@ -18601,10 +18601,10 @@
   "ee44f47ccc9731d7": ["Saiu o sinal de ", ["provider"], "?"],
   "d10505589097173b": ["Remover ", ["method"], "?"],
   "cd080527ae8658d0": ["Remove esta conexão incompleta de ", ["environment"], "."],
-  "fcf9b1ede7b4ee48": [
+  "71030e387521f267": [
     "Desligado em ",
     ["machine"],
-    ". Ligue-o lá em Matter: Configurações  Provedores. Em seguida, entre aqui."
+    ". Ligue-o lá em Matter: Configurações → Agentes e contas. Em seguida, entre aqui."
   ],
   "04ebb0e1c14d0e1c": "Entrar",
   "014249465c7f77b8": "Digite o código na página de login. Toque nele para copiar.",

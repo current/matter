@@ -13811,6 +13811,7 @@
   "391e76391af3a049": "Ajouter un dépôt suivi à ce fil",
   "303cd42c8d9bc7e3": "Ajouter un worktree d’un dépôt suivi",
   "562eeedc0de805fe": "Aucun autre dépôt",
+  "175976b289f2d7f9": "Matter Design a été désactivé sur cette machine. Réactivez-le dans Paramètres → Bots et extensions sur cette machine.",
   "e290137d462c8040": "Portez ce vieux whisky au juge blond qui fume.",
   "db6e935f737ae3c0": "Les messages, libellés et titres s’adaptent à cette taille.",
   "742e09370bcf1022": "Afficher les formules",
@@ -15814,7 +15815,6 @@
   "c968841a60050bf5": "Épinglés",
   "b589f35e5c9fa802": ["Branche ", ["branch"]],
   "97f1b372c651e479": ["Pull request n°", ["number"]],
-  "5f155af7f164baae": "Matter Design a été désactivé sur cette machine. Réactivez-le dans Paramètres → Modules complémentaires sur cette machine.",
   "341590ad3ad976a7": "Discussions archivées",
   "f6eb68707c65ff9d": "Aucune discussion archivée",
   "5dd9da04786d7cd0": "Les discussions archivées restent ici jusqu’à leur désarchivage.",
@@ -15845,7 +15845,7 @@
   "0f6d03b1323bca27": "Une erreur s’est produite. Réessayez.",
   "50e3105ef74d71f6": "Aside est désactivé sur cette machine.",
   "db9590cc96015a26": "Aside n’est pas installé sur cette machine.",
-  "7c7ba4a746eb91d1": "Sur votre Mac, ouvrez Réglages → Modules complémentaires → Aside et activez l’enregistrement des discussions dans la liste d’Aside.",
+  "ce9fe3499ffcba7f": "Sur votre Mac, ouvrez Réglages → Bots et extensions → Aside et activez l’enregistrement des discussions dans la liste d’Aside.",
   "5e9649b8aa4854aa": "Aside n’a pas pu le faire. Réessayez.",
   "cadee3a4d3f7e2c4": "Les chats d’Aside sont illisibles pour le moment.",
   "78e80fd6987c1bd0": "Cette conversation est indisponible dans Aside",
@@ -15875,7 +15875,7 @@
   "0a2f064509032aa4": "Chargement des chats Aside…",
   "bd57a81e2febcdab": "Impossible de charger les chats Aside",
   "8142ca0b37eb52ff": "No Mac with Aside",
-  "3dff02a80592be71": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.",
+  "c19b12d9b1d69b5b": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.",
   "246865d1b7ea3048": "Aucun chat Aside",
   "cd7c6c90aa553d01": "Aucun résultat",
   "24c7a845563e0fc2": "Actualisation impossible. Ces chats s’affichent tels qu’ils étaient.",
@@ -15895,7 +15895,7 @@
   "17ae49a1c53d1576": "Continuer la modification",
   "ccf58a9dbd667a56": "Abandonner",
   "fd291a189683b31e": "Aside est désactivé",
-  "02de054ab034fd39": "Activez Aside dans Réglages → Modules sur une machine connectée pour y lancer un chat.",
+  "43446790da542a8e": "Activez Aside dans Réglages → Bots et extensions sur une machine connectée pour y lancer un chat.",
   "f9adfcd6e865f9f8": [["name"], " (par défaut)"],
   "39429f296da069c4": "Aside works in its own browser on your Mac and reports back here.",
   "9e0c0df5a9032580": ["Aside works in its own browser on ", ["host"], " and reports back here."],
@@ -16407,8 +16407,8 @@
     " et réessayez."
   ],
   "5b392428e0afb777": "Déjà connecté",
-  "fad0741851980c55": [
-    "Pour changer de source, déconnectez d’abord le compte dans Paramètres → Modules complémentaires → Matter Bots sur ",
+  "b6787120f35ce552": [
+    "Pour changer de source, déconnectez d’abord le compte dans Paramètres → Bots et extensions → Matter Bots sur ",
     ["host"],
     ". Tous les bots perdront alors l’accès à ce compte."
   ],
@@ -16692,8 +16692,8 @@
   "8241200f5c4b2a64": "Ajout au ZIP impossible",
   "6dddf11a4e37a71c": "Bot Email est désactivé",
   "99ceaa130fccaae7": "Impossible de charger l’e-mail",
-  "b36f25fae430ffc8": [
-    "Activez Bot Email dans Paramètres → Modules complémentaires sur la machine qui exécute ",
+  "28783e3946532965": [
+    "Activez Bot Email dans Paramètres → Bots et extensions sur la machine qui exécute ",
     ["name"],
     "."
   ],
@@ -17231,7 +17231,7 @@
   ],
   "19a656f83c129310": ["Nouveaux bots sur ", ["host"], " · ", ["model"]],
   "f1c870dbd55e1b31": "Matter Bots est désactivé",
-  "8f0587729e52809a": "Activez Matter Bots dans Paramètres → Add-ons sur une machine connectée pour y ajouter un bot.",
+  "6a05623ff7b24a97": "Activez Matter Bots dans Paramètres → Bots et extensions sur une machine connectée pour y ajouter un bot.",
   "c09f6faa4f1b7468": "Impossible d’utiliser ce modèle",
   "8703bb9168bf0331": "Remplacer votre brouillon ?",
   "de9941dbbc8b94ef": "Le modèle remplit le nom, le visage et les instructions.",
@@ -17291,7 +17291,7 @@
   ],
   "aa75fbca9003283d": ["Dernière liste lue. ", ["error"]],
   "1a3cc4b384039274": "Matter Design est désactivé",
-  "e405010f587f52c0": "Activez Matter Design dans Paramètres → Modules complémentaires sur votre machine, puis revenez ici pour parcourir et commenter ses designs.",
+  "632a8269fa7a21b7": "Activez Matter Design dans Paramètres → Bots et extensions sur votre machine, puis revenez ici pour parcourir et commenter ses designs.",
   "fe27d7dea47bc13f": "Aucun design pour le moment",
   "27bd382e065ba946": "Les designs que vos agents créent dans Matter Design s’affichent ici.",
   "a5ac201b5a699141": [
@@ -17786,8 +17786,8 @@
   "6f5520b17094f145": "Votre code reste chez vous",
   "46422cd7b7354dbb": "Les agents s’exécutent sur vos machines avec leurs propres clés. Ce téléphone sert à les piloter.",
   "e458d1a93048b1c8": "Les appels téléphoniques sont désactivés",
-  "7195bec33cf1385e": [
-    "Activez Appels téléphoniques dans Paramètres → Modules complémentaires sur la machine qui exécute ",
+  "f02c44a58faaeeac": [
+    "Activez Appels téléphoniques dans Paramètres → Bots et extensions sur la machine qui exécute ",
     ["name"],
     "."
   ],
@@ -17847,7 +17847,7 @@
   "d1bb510900fc456e": "Ouvre la discussion associé à l’appel",
   "07b7bbaa6277df2e": "L’appel a déjà pris fin ou personne n’a encore répondu.",
   "e8ac23d2aef5dc9e": "Cet appel ne figure plus sur la machine.",
-  "64cab18f9ea2e6be": "Pour reprendre des appels, vérifiez votre propre numéro dans Paramètres → Modules complémentaires → Appels téléphoniques sur cette machine.",
+  "94d38e6a2a2316a4": "Pour reprendre des appels, vérifiez votre propre numéro dans Paramètres → Bots et extensions → Appels téléphoniques sur cette machine.",
   "ec744f3e24b9b68d": "Le service téléphonique a refusé l’opération. Réessayez.",
   "dca4ae0795dfcc46": "Les appels téléphoniques sont désactivés sur cette machine.",
   "ff215c75ada484bd": "Cet appareil n’est pas autorisé à contrôler les appels sur cette machine.",
@@ -18684,10 +18684,10 @@
   "ee44f47ccc9731d7": ["Se déconnecter de ", ["provider"], "?"],
   "d10505589097173b": ["Supprimer ", ["method"], "?"],
   "cd080527ae8658d0": ["Supprime cette connexion incomplète de ", ["environment"], "."],
-  "fcf9b1ede7b4ee48": [
+  "71030e387521f267": [
     "Désactivé sur ",
     ["machine"],
-    ". Activez-le là-bas dans Matter → Paramètres → Fournisseurs. Connectez-vous ensuite ici."
+    ". Activez-le là-bas dans Matter → Paramètres → Agents et comptes. Connectez-vous ensuite ici."
   ],
   "04ebb0e1c14d0e1c": "Connexion",
   "014249465c7f77b8": "Saisissez le code sur la page de connexion. Appuyez dessus pour le copier.",

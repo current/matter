@@ -1,3 +1,4 @@
+import { MatterRestoreDefaults } from "./MatterRestoreDefaults";
 import { SettingsDestinations } from "./SettingsDestinations";
 import { SettingsPageContainer } from "./settingsLayout";
 
@@ -13,6 +14,7 @@ export function MatterAdvancedSettings() {
         described
         pages={["/settings/secrets", "/settings/maintenance", "/settings/labs"]}
       />
+      <MatterRestoreDefaults />
     </SettingsPageContainer>
   );
 }

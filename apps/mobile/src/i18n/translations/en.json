@@ -13541,6 +13541,7 @@
   "391e76391af3a049": "Add a tracked repository to this thread",
   "303cd42c8d9bc7e3": "Add a worktree of a tracked repository",
   "562eeedc0de805fe": "No other repositories",
+  "175976b289f2d7f9": "Matter Design was turned off on this machine. Turn it back on in Settings → Bots and add-ons there.",
   "e290137d462c8040": "The quick brown fox jumps over the lazy dog.",
   "db6e935f737ae3c0": "Messages, labels, and headings scale with this size.",
   "742e09370bcf1022": "Render math",
@@ -15520,7 +15521,6 @@
   "c968841a60050bf5": "Pinned",
   "b589f35e5c9fa802": ["Branch ", ["branch"]],
   "97f1b372c651e479": ["Pull request #", ["number"]],
-  "5f155af7f164baae": "Matter Design was turned off on this machine. Turn it back on in Settings → Add-ons there.",
   "341590ad3ad976a7": "Archived Chats",
   "f6eb68707c65ff9d": "No Settled Chats",
   "5dd9da04786d7cd0": "Chats you settle wait here until you unsettle them.",
@@ -15551,7 +15551,7 @@
   "0f6d03b1323bca27": "Something went wrong. Try again.",
   "50e3105ef74d71f6": "Aside is turned off on this machine.",
   "db9590cc96015a26": "Aside isn’t installed on this machine.",
-  "7c7ba4a746eb91d1": "On your Mac, open Settings → Add-ons → Aside and turn on saving chats in Aside’s chat list.",
+  "ce9fe3499ffcba7f": "On your Mac, open Settings → Bots and add-ons → Aside and turn on saving chats in Aside’s chat list.",
   "5e9649b8aa4854aa": "Aside couldn’t do that. Try again.",
   "cadee3a4d3f7e2c4": "Aside’s chats can’t be read right now.",
   "78e80fd6987c1bd0": "This chat is unavailable in Aside",
@@ -15581,7 +15581,7 @@
   "0a2f064509032aa4": "Loading Aside chats…",
   "bd57a81e2febcdab": "Couldn’t Load Aside Chats",
   "8142ca0b37eb52ff": "No Mac with Aside",
-  "3dff02a80592be71": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.",
+  "c19b12d9b1d69b5b": "Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Bots and add-ons.",
   "246865d1b7ea3048": "No Aside Chats",
   "cd7c6c90aa553d01": "No Results",
   "24c7a845563e0fc2": "Couldn’t refresh. These chats show as they last were.",
@@ -15601,7 +15601,7 @@
   "17ae49a1c53d1576": "Keep Editing",
   "ccf58a9dbd667a56": "Discard",
   "fd291a189683b31e": "Aside Is Off",
-  "02de054ab034fd39": "Turn on Aside in Settings → Add-ons on a connected machine to start a chat there.",
+  "43446790da542a8e": "Turn on Aside in Settings → Bots and add-ons on a connected machine to start a chat there.",
   "f9adfcd6e865f9f8": [["name"], " (Default)"],
   "39429f296da069c4": "Aside works in its own browser on your Mac and reports back here.",
   "9e0c0df5a9032580": ["Aside works in its own browser on ", ["host"], " and reports back here."],
@@ -16093,8 +16093,8 @@
     " and try again."
   ],
   "5b392428e0afb777": "Already Connected",
-  "fad0741851980c55": [
-    "To switch sources, disconnect the account in Settings → Add-ons → Matter Bots on ",
+  "b6787120f35ce552": [
+    "To switch sources, disconnect the account in Settings → Bots and add-ons → Matter Bots on ",
     ["host"],
     " first. This removes access for all bots."
   ],
@@ -16368,8 +16368,8 @@
   "8241200f5c4b2a64": "Unavailable for ZIP",
   "6dddf11a4e37a71c": "Bot Email Is Off",
   "99ceaa130fccaae7": "Couldn’t Load Email",
-  "b36f25fae430ffc8": [
-    "Turn on Bot Email in Settings → Add-ons on the machine that runs ",
+  "28783e3946532965": [
+    "Turn on Bot Email in Settings → Bots and add-ons on the machine that runs ",
     ["name"],
     "."
   ],
@@ -16896,7 +16896,7 @@
   ],
   "19a656f83c129310": ["New bots on ", ["host"], " · ", ["model"]],
   "f1c870dbd55e1b31": "Matter Bots Is Off",
-  "8f0587729e52809a": "Turn on Matter Bots in Settings → Add-ons on a connected machine to add a bot there.",
+  "6a05623ff7b24a97": "Turn on Matter Bots in Settings → Bots and add-ons on a connected machine to add a bot there.",
   "c09f6faa4f1b7468": "Can’t Use This Template",
   "8703bb9168bf0331": "Replace Your Draft?",
   "de9941dbbc8b94ef": "The template fills in the name, face and instructions.",
@@ -16956,7 +16956,7 @@
   ],
   "aa75fbca9003283d": ["Showing the last list read. ", ["error"]],
   "1a3cc4b384039274": "Matter Design Is Off",
-  "e405010f587f52c0": "Turn on Matter Design in Settings → Add-ons on your machine, then come back to browse and comment on its designs here.",
+  "632a8269fa7a21b7": "Turn on Matter Design in Settings → Bots and add-ons on your machine, then come back to browse and comment on its designs here.",
   "fe27d7dea47bc13f": "No Designs Yet",
   "27bd382e065ba946": "Designs your agents make in Matter Design show up here.",
   "a5ac201b5a699141": [
@@ -17447,8 +17447,8 @@
   "6f5520b17094f145": "Your code stays home",
   "46422cd7b7354dbb": "Agents run on your machines, with their own keys. This phone only steers.",
   "e458d1a93048b1c8": "Phone Calls Is Off",
-  "7195bec33cf1385e": [
-    "Turn on Phone Calls in Settings → Add-ons on the machine that runs ",
+  "f02c44a58faaeeac": [
+    "Turn on Phone Calls in Settings → Bots and add-ons on the machine that runs ",
     ["name"],
     "."
   ],
@@ -17505,7 +17505,7 @@
   "d1bb510900fc456e": "Opens the chat the call is in",
   "07b7bbaa6277df2e": "The call has already ended, or nobody has answered yet.",
   "e8ac23d2aef5dc9e": "The machine no longer has this call.",
-  "64cab18f9ea2e6be": "To take over calls, verify your own number in Settings → Add-ons → Phone Calls on that machine.",
+  "94d38e6a2a2316a4": "To take over calls, verify your own number in Settings → Bots and add-ons → Phone Calls on that machine.",
   "ec744f3e24b9b68d": "The phone service didn’t accept that. Try again.",
   "dca4ae0795dfcc46": "Phone Calls is turned off on that machine.",
   "ff215c75ada484bd": "This device isn’t allowed to control calls on that machine.",
@@ -18354,10 +18354,10 @@
   "ee44f47ccc9731d7": ["Sign Out of ", ["provider"], "?"],
   "d10505589097173b": ["Remove ", ["method"], "?"],
   "cd080527ae8658d0": ["Removes this incomplete connection from ", ["environment"], "."],
-  "fcf9b1ede7b4ee48": [
+  "71030e387521f267": [
     "Turned off on ",
     ["machine"],
-    ". Turn it on there in Matter: Settings → Providers. Then sign in here."
+    ". Turn it on there in Matter: Settings → Agents and accounts. Then sign in here."
   ],
   "04ebb0e1c14d0e1c": "Sign-In",
   "014249465c7f77b8": "Enter the code on the sign-in page. Tap it to copy.",

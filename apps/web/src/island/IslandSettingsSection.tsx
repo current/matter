@@ -500,7 +500,7 @@ export function IslandSettingsSection() {
                   if (value) updateIslandSettings({ shortcut: value as IslandShortcutMode });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt`Island global shortcut`}>
+                <SelectTrigger size="sm" aria-label={gt`Island shortcut`}>
                   <SelectValue>{messages(activeShortcut.label)}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1620,7 +1620,7 @@ export function VoiceAssistantSettingsSections({
                   }
                 />
                 <SettingsRow
-                  title={gt`Custom voice ID`}
+                  {...searchableSetting("matter-voice-custom-id")}
                   description={gt`An ElevenLabs voice by its ID, in place of the one picked above.`}
                 >
                   <div className="mt-3 flex flex-wrap items-center gap-2">
