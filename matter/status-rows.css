@@ -1,7 +1,8 @@
 /* Settings → Appearance → Status rows. Every status row in the timeline is a glyph, words, then its
    time and chevron right behind them; details wait after those for hover or focus, so showing them
    moves nothing. "One line" also folds neighbouring rows (matterStatusRows.matter.ts). Bot chats and
-   upstream's tests carry no attribute and keep their rows. */
+   upstream's tests carry no attribute and keep their rows. A row is one text size throughout, so
+   its parts share a baseline; only their ink sets the time and details back. */
 
 [data-matter-status-rows] {
   --msr-lane: 14px;
@@ -42,6 +43,7 @@
   order: 1;
   min-width: 0;
   margin-inline: 8px 0;
+  font-size: 13px;
   text-align: start;
 }
 [data-matter-status-rows] [data-matter-wl-line] > [data-matter-wl-chevron] {
@@ -59,7 +61,7 @@
   flex: 0 1000 auto;
   margin-inline: 8px 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 20px;
   color: var(--matter-wl-time-ink);
 }
@@ -127,7 +129,9 @@
 }
 [data-matter-status-rows] [data-matter-subagent-state] {
   order: 1;
+  gap: 0.3em;
   margin-inline: 8px 0;
+  font-size: 13px;
 }
 [data-matter-status-rows] [data-matter-subagent-state] [data-matter-subagent-time] {
   display: inline;
@@ -155,29 +159,36 @@
 }
 [data-matter-status-rows]
   :is([data-matter-subagent-chevron], [data-matter-subagent-text] ~ [data-matter-wl-chevron]) {
-  order: 2;
+  order: 3;
   margin-inline-start: 2px;
 }
-[data-matter-status-rows] [data-matter-subagent-meta],
-[data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention]) {
-  order: 3;
+/* Where it runs finishes the phrase: "Started 7:05 PM on <machine>". */
+[data-matter-status-rows] [data-matter-subagent-meta] {
+  order: 2;
   min-width: 0;
   flex: 0 1000 auto;
+  margin-inline-start: 0.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--matter-wl-time-ink);
+}
+[data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention]) {
+  order: 4;
+  min-width: 0;
+  flex: 1 1000 0;
   margin-inline-start: 6px;
   padding: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   opacity: 0;
 }
-[data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention]) {
-  flex: 1 1000 0;
-}
 [data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention])::before {
   content: none;
 }
 [data-matter-status-rows]
   [data-v2-item-type="subagent"]:is(:hover, :focus-visible)
-  :is([data-matter-subagent-meta], [data-matter-subagent-detail]) {
+  [data-matter-subagent-detail] {
   opacity: 1;
 }
 /* What a subagent waits for, and a running member's step, are its words. */
@@ -219,7 +230,7 @@
 [data-matter-status-rows] [data-timeline-row-kind="turn-fold"] [data-slot="tooltip-trigger"] {
   position: static;
   margin-inline: 4px 0;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--matter-wl-time-ink);
 }
 @media (hover: hover) {
@@ -258,7 +269,7 @@
   color: var(--matter-live-base);
 }
 [data-matter-status-rows] [data-timeline-row-kind="working"] [data-matter-shimmer-static] {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--matter-wl-time-ink);
 }
 /* The live row leads, so the step under it holds still on one line. */

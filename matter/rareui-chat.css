@@ -3,7 +3,7 @@
    screen: they follow `--visible-animation-state` from observeVisibleAnimation, and the row
    unmounts when the turn ends. SVG internals repaint on the main thread, so loops are stepped
    to about 30fps per keyframe segment. Swaps play once. Reduced motion shows the end state.
-   Matter "Tighter": a 13px label and 11px timer, 200 ms slide-and-unblur swaps, and the live label
+   Matter "Tighter": one 13px size for the label and timer, 200 ms slide-and-unblur swaps, and the live label
    glints (shimmer.css). */
 
 /* On the work rows' scale: a 2px inset, the glyph's 24px lane holding a 14px glyph in the work
@@ -37,9 +37,6 @@ html[data-matter-native] .matter-ais-icon svg {
 }
 .matter-ais-row .text-muted-foreground {
   color: var(--color-secondary-label);
-}
-.matter-ais [data-slot="matter-ai-status-timer"] {
-  font-size: 11px;
 }
 .matter-ais[data-active] [data-slot="matter-ai-status-label"] {
   color: var(--matter-live-base);
