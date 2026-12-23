@@ -484,6 +484,7 @@ export const layer = Layer.effect(
     };
     let currentSettings: IslandSettings = DEFAULT_ISLAND_SETTINGS;
     let shortcutsInitialized = false;
+    let sessionSuspended = false;
     let screenListenerAttached = false;
     let forcedOpen = false;
     let pendingHide = false;
@@ -884,7 +885,7 @@ export const layer = Layer.effect(
     const applyShortcuts = (settings: IslandSettings) => {
       shortcutsInitialized = true;
       stopShortcuts();
-      if (!settings.enabled) return;
+      if (!settings.enabled || sessionSuspended) return;
 
       // The poller also reports drags, but runs only for a modifier shortcut: no idle CPU otherwise.
       if (isMac && (settings.shortcut === "control" || settings.shortcut === "option")) {
@@ -983,6 +984,20 @@ export const layer = Layer.effect(
       ]).popup({ window: win });
     };
 
+    const onSessionSuspend = () => {
+      sessionSuspended = true;
+      stopShortcuts();
+    };
+    const onSessionResume = () => {
+      sessionSuspended = false;
+      if (shortcutsInitialized) applyShortcuts(currentSettings);
+    };
+
+    Electron.powerMonitor?.on("suspend", onSessionSuspend);
+    Electron.powerMonitor?.on("lock-screen", onSessionSuspend);
+    Electron.powerMonitor?.on("resume", onSessionResume);
+    Electron.powerMonitor?.on("unlock-screen", onSessionResume);
+
     Electron.ipcMain.on(ISLAND_ACTION_CHANNEL, onIslandAction);
     Electron.ipcMain.on(ISLAND_SET_MOUSE_PASSTHROUGH_CHANNEL, onMousePassthrough);
     Electron.ipcMain.on(ISLAND_FOCUS_WINDOW_CHANNEL, onFocusWindow);
@@ -996,6 +1011,10 @@ export const layer = Layer.effect(
         clearPendingHide();
         clearIslandHold();
         stopShortcuts();
+        Electron.powerMonitor?.removeListener("suspend", onSessionSuspend);
+        Electron.powerMonitor?.removeListener("lock-screen", onSessionSuspend);
+        Electron.powerMonitor?.removeListener("resume", onSessionResume);
+        Electron.powerMonitor?.removeListener("unlock-screen", onSessionResume);
         Electron.ipcMain.removeListener(ISLAND_ACTION_CHANNEL, onIslandAction);
         Electron.ipcMain.removeListener(ISLAND_SET_MOUSE_PASSTHROUGH_CHANNEL, onMousePassthrough);
         Electron.ipcMain.removeListener(ISLAND_FOCUS_WINDOW_CHANNEL, onFocusWindow);
