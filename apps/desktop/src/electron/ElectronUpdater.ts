@@ -17,6 +17,8 @@ import {
   MacUpdater,
 } from "electron-updater";
 
+import { keepOneUpdateFile } from "../matter/singleUpdateFile.ts";
+
 type AutoUpdater = typeof autoUpdater;
 type SpawnLog = (cmd: string, args?: Array<string>, ...rest: Array<unknown>) => Promise<boolean>;
 
@@ -348,6 +350,7 @@ export const make = ElectronUpdater.of({
   downloadUpdate: Effect.callback<void, ElectronUpdaterDownloadUpdateError>((resume) => {
     const channel = autoUpdater.channel;
     const token = new CancellationToken();
+    if (autoUpdater instanceof MacUpdater) keepOneUpdateFile(autoUpdater);
     const settled = Promise.try(() => autoUpdater.downloadUpdate(token)).then(
       () => resume(Effect.void),
       (cause) => resume(Effect.fail(new ElectronUpdaterDownloadUpdateError({ channel, cause }))),
