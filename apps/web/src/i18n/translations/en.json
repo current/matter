@@ -23058,7 +23058,7 @@
   "c4828c33d09ed09c": "Go forward",
   "c484ae70b4ee7e0e": "Voice visual",
   "aaff0556043587c2": "matter island voice visual wave notch dictation",
-  "46e0327bbd08bd66": "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
+  "49f65e9b2db5c5ce": "add-ons addons integrations optional features enable disable voice assistant bots gmail email calendar",
   "106d1d812c17eb51": "share domain custom url reverse proxy cloudflare tunnel artifacts slug",
   "456026f2be6d26e2": "global shortcut right option mac hands free voice mode",
   "6f0814e33e3b88f2": "talk to general assistant primary bot global voice mode",
@@ -30361,6 +30361,5 @@
   "3b5d25b31fbf05ec": "Lists add-ons that aren't ready for everyone, such as Grok Bot and Aside, in Bots & add-ons. Each stays off until you turn it on. Ones you already use are always listed.",
   "618967f3bd35af4b": "More add-ons",
   "39986fa96e310bfd": "beta experimental hidden add-ons addons grok bot devin aside phone calls",
-  "4814865c8f43196f": "add-ons addons integrations optional features enable disable voice assistant bots",
   "dcc1b3eae1dba001": "A design canvas beside your chats: agents draw layouts you can edit, comment on and export. Works best in the Mac app."
 }
