@@ -7,6 +7,8 @@ import type { TelemetryOwner } from "./Identify.ts";
 export class AnalyticsService extends Context.Service<
   AnalyticsService,
   {
+    /** Whether outbound telemetry delivery is active; false in Matter builds. */
+    readonly outboundEnabled?: boolean;
     /** Whether the event was queued to send; false when telemetry is off. */
     readonly record: (
       event: string,
@@ -31,6 +33,7 @@ export class AnalyticsService extends Context.Service<
 /** @public */
 export const make = Effect.succeed(
   AnalyticsService.of({
+    outboundEnabled: false,
     record: Effect.fn("AnalyticsService.record")(() => Effect.succeed(false)),
     flush: Effect.void,
     recordOwners: Effect.fn("AnalyticsService.recordOwners")(() => Effect.void),

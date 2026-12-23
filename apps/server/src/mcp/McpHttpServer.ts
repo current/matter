@@ -398,9 +398,14 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     { error: "linked_environments_off", message: linksDisabled },
     { status: 403, headers: { "cache-control": "no-store" } },
   );
+  const analytics = yield* Effect.serviceOption(AnalyticsService.AnalyticsService);
+  const feedbackDeliveryEnabled = Option.match(analytics, {
+    onNone: () => true,
+    onSome: (service) => service.outboundEnabled !== false,
+  });
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
-      agentFeedback: settings.agentFeedback.mode,
+      agentFeedback: feedbackDeliveryEnabled ? settings.agentFeedback.mode : ("off" as const),
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
     })),
