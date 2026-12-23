@@ -684,7 +684,11 @@ it.each([
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(width, 800);
     const original = environmentThreadShells.quietThreadShellAtom;
-    const title = Atom.make({ title: "Target", projectId: null });
+    const title = Atom.make({
+      title: "Target",
+      projectId: null,
+      modelSelection: { instanceId: "claudeAgent", model: "test" },
+    });
     using _shell = vi
       .spyOn(environmentThreadShells, "quietThreadShellAtom")
       .mockImplementation((ref) => (ref.threadId === id ? (title as never) : original(ref)));
