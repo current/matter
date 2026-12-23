@@ -2348,6 +2348,7 @@
     "). Usuń to połączenie i dodaj je ponownie."
   ],
   "14cba9a2080ebbc9": "Ten serwer nie obsługuje sprawdzania rejestru. Zaktualizuj go przed przełączeniem torów.",
+  "3a75b5fecfde6291": "Nie udało się sprawdzić wydań. Sprawdź połączenie i spróbuj ponownie.",
   "14cd6f85bcc8f391": "Godziny",
   "14d579e8d08575cc": "Przesyłanie wiadomości",
   "14d7040787001ddd": "Cień",
@@ -11563,7 +11564,6 @@
   "5d32a2f2dc3fa825": "Użyj domyślnej",
   "5d33c99fd54012f5": "Ten dokument zawiera nieprawidłową powtórzoną treść.",
   "5d342cbc0a787874": "ElevenLabs wzmocnienie głośnika",
-  "5d381e48fec89417": "Nie udało się sprawdzić rejestru npm tego środowiska. Sprawdź połączenie i ustawienia rejestru.",
   "5d389cb6fccc8743": "Zwiększ rozmiar czytania",
   "5d3d77350b09e739": "Rozmiar czcionki terminala",
   "5d3ec9d6b326fe06": "Nie udało się rozpocząć triażu",
@@ -20164,6 +20164,8 @@
   "a1f05362e8741905": "Wygląd",
   "a1fbf2422c588292": "Agent:",
   "a1fdf30827883729": ["Rodzina ", ["title"]],
+  "53e6fce9e8c71058": "Nie ma jeszcze wydania Stable. Do pierwszego aktualizacje pojawiają się w Nightly.",
+  "40daae5dd6dd6bb1": "Obecnie nie ma wydania Nightly, na które można przejść.",
   "a20376c23047994f": "Przesunięcie cienia X",
   "a2095e1dd5ceb0a2": "Maks",
   "a20baba0c6f9c47f": "Połącz środowisko",
@@ -30631,11 +30633,6 @@
   "f17acad47ad65898": "Potwierdzono",
   "f17da93535da7121": "Wiersze, których nauczył się bot",
   "f1822f458a7738b8": ["Zastąp: ", ["label"]],
-  "f185179de4cad4e1": [
-    "Nie udało się znaleźć najnowszego wydania ",
-    ["label"],
-    " w rejestrze npm tego środowiska."
-  ],
   "f18898795b277134": "Najpierw odpowiedz na pytanie albo je odrzuć, a następnie dodaj je do czatu.",
   "f192df1431dc553d": ["przeglągnięto w ", ["app"]],
   "f196ae267ebfc28d": "Przepustowość odczytu",

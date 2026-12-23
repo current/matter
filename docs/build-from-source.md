@@ -87,7 +87,7 @@ Then build a DMG into `release/`:
 vp run dist:desktop:dmg:arm64 --build-version 0.1.17-nightly.20261223.1
 ```
 
-Use `dist:desktop:dmg:x64` for an Intel Mac. Put today's date in the version and keep the `-nightly.YYYYMMDD.N` ending. The build script only names the app Matter when it sees that ending. Without it, you get an app called T3 Code (Beta).
+Use `dist:desktop:dmg:x64` for an Intel Mac. Put today's date in the version and keep the `-nightly.YYYYMMDD.N` ending. Without it, the app takes itself for a stable release.
 
 The app is unsigned and doesn't update itself. If you move the DMG to another Mac, macOS may block the first launch. Clear the flag on that Mac:
 

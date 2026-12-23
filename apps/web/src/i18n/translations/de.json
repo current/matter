@@ -2230,6 +2230,7 @@
     "). Entferne diese Verbindung und füge sie erneut hinzu."
   ],
   "14cba9a2080ebbc9": "Dieser Server unterstützt keine Registry-Abfragen. Aktualisiere ihn, bevor du den Kanal wechselst.",
+  "3a75b5fecfde6291": "Versionen konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
   "14cd6f85bcc8f391": "Stunden",
   "14d579e8d08575cc": "Nachricht wird gesendet",
   "14d7040787001ddd": "Schatten",
@@ -11022,7 +11023,6 @@
   "5d32a2f2dc3fa825": "Standard verwenden",
   "5d33c99fd54012f5": "Dieses Dokument enthält ungültige wiederholte Inhalte.",
   "5d342cbc0a787874": "Stimmverstärkung bei ElevenLabs",
-  "5d381e48fec89417": "Die npm-Registry dieser Umgebung konnte nicht geprüft werden. Prüfe die Verbindung und die Registry-Einstellungen.",
   "5d389cb6fccc8743": "Lesegröße erhöhen",
   "5d3d77350b09e739": "Schriftgröße im Terminal",
   "5d3ec9d6b326fe06": "Einordnung konnte nicht gestartet werden",
@@ -19160,6 +19160,8 @@
   "a1f05362e8741905": "Darstellung",
   "a1fbf2422c588292": "Agent:",
   "a1fdf30827883729": ["Schriftfamilie für ", ["title"]],
+  "53e6fce9e8c71058": "Es gibt noch keine Stable-Version. Bis zur ersten kommen Updates über Nightly.",
+  "40daae5dd6dd6bb1": "Derzeit gibt es keine Nightly-Version, zu der du wechseln kannst.",
   "a20376c23047994f": "X-Versatz des Schattens",
   "a2095e1dd5ceb0a2": "Max",
   "a20baba0c6f9c47f": "Umgebung verbinden",
@@ -29072,11 +29074,6 @@
   "f17acad47ad65898": "Du hast bestätigt",
   "f17da93535da7121": "Zeilen, die der Bot gelernt hat",
   "f1822f458a7738b8": [["label"], " ersetzen"],
-  "f185179de4cad4e1": [
-    "Die neueste Version von ",
-    ["label"],
-    " wurde in der npm-Registry dieser Umgebung nicht gefunden."
-  ],
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
   "f192df1431dc553d": ["in ", ["app"], " angesehen"],
   "f196ae267ebfc28d": "Lesedurchsatz",

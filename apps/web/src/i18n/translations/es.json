@@ -2229,6 +2229,7 @@
     "). Elimina esta conexión y vuelve a añadirla."
   ],
   "14cba9a2080ebbc9": "Este servidor no permite consultas al registro. Actualízalo antes de cambiar de canal.",
+  "3a75b5fecfde6291": "No se pudieron comprobar las versiones. Revisa la conexión e inténtalo de nuevo.",
   "14cd6f85bcc8f391": "Horas",
   "14d579e8d08575cc": "Enviando el mensaje",
   "14d7040787001ddd": "Sombra",
@@ -11033,7 +11034,6 @@
   "5d32a2f2dc3fa825": "Usar valor predeterminado",
   "5d33c99fd54012f5": "Este documento contiene contenido repetido no válido.",
   "5d342cbc0a787874": "Refuerzo de presencia vocal de ElevenLabs",
-  "5d381e48fec89417": "No se pudo comprobar el registro npm de este entorno. Revisa la conexión y los ajustes del registro.",
   "5d389cb6fccc8743": "Aumentar el tamaño de lectura",
   "5d3d77350b09e739": "Tamaño de la fuente de la terminal",
   "5d3ec9d6b326fe06": "No se pudo iniciar el análisis",
@@ -19183,6 +19183,8 @@
   "a1f05362e8741905": "Apariencia",
   "a1fbf2422c588292": "Agente:",
   "a1fdf30827883729": ["Familia de ", ["title"]],
+  "53e6fce9e8c71058": "Aún no hay ninguna versión Estable. Hasta la primera, las actualizaciones llegan por Nightly.",
+  "40daae5dd6dd6bb1": "Ahora mismo no hay ninguna versión Nightly a la que cambiar.",
   "a20376c23047994f": "Desplazamiento X de la sombra",
   "a2095e1dd5ceb0a2": "Máximo",
   "a20baba0c6f9c47f": "Conectar un entorno",
@@ -29020,11 +29022,6 @@
   "f17acad47ad65898": "Confirmaste",
   "f17da93535da7121": "Líneas que aprendió el bot",
   "f1822f458a7738b8": ["Reemplazar el ", ["label"]],
-  "f185179de4cad4e1": [
-    "No se encontró la última versión de ",
-    ["label"],
-    " en el registro npm de este entorno."
-  ],
   "f18898795b277134": "Responde o descarta primero la pregunta y luego añádelo al chat.",
   "f192df1431dc553d": ["visto en ", ["app"]],
   "f196ae267ebfc28d": "Rendimiento de lectura",

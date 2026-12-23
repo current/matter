@@ -2213,6 +2213,7 @@
     "). Remove this connection and add it again."
   ],
   "14cba9a2080ebbc9": "This server does not support registry lookups. Update it before switching tracks.",
+  "3a75b5fecfde6291": "Could not check for releases. Check the connection and try again.",
   "14cd6f85bcc8f391": "Hours",
   "14d579e8d08575cc": "Submitting message",
   "14d7040787001ddd": "Shadow",
@@ -10861,7 +10862,6 @@
   "5d32a2f2dc3fa825": "Use default",
   "5d33c99fd54012f5": "This document contains invalid repeated content.",
   "5d342cbc0a787874": "ElevenLabs speaker boost",
-  "5d381e48fec89417": "Could not check this environment's npm registry. Check the connection and registry settings.",
   "5d389cb6fccc8743": "Increase reading size",
   "5d3d77350b09e739": "Terminal font size",
   "5d3ec9d6b326fe06": "Could not start triage",
@@ -18876,6 +18876,8 @@
   "a1f05362e8741905": "Appearance",
   "a1fbf2422c588292": "Agent:",
   "a1fdf30827883729": [["title"], " family"],
+  "53e6fce9e8c71058": "There is no Stable release yet. Until the first one, updates come on Nightly.",
+  "40daae5dd6dd6bb1": "There is no Nightly release to switch to right now.",
   "a20376c23047994f": "Shadow X offset",
   "a2095e1dd5ceb0a2": "Max",
   "a20baba0c6f9c47f": "Connect an environment",
@@ -28577,11 +28579,6 @@
   "f17acad47ad65898": "You confirmed",
   "f17da93535da7121": "Lines the bot learned",
   "f1822f458a7738b8": ["Replace the ", ["label"]],
-  "f185179de4cad4e1": [
-    "Could not find the latest ",
-    ["label"],
-    " release in this environment's npm registry."
-  ],
   "f18898795b277134": "Answer or dismiss the question first, then add it to chat.",
   "f192df1431dc553d": ["viewed in ", ["app"]],
   "f196ae267ebfc28d": "Read throughput",
