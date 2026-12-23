@@ -536,7 +536,8 @@ const subagentsMany = review(
 );
 
 const short = recording([say("Done. Nothing else needed changing.")]);
-const approval = recording([
+/** Asks before it runs a command, each turn anew. */
+const approvalTurn = [
   say("The script is ready. It needs your approval to run."),
   frame({
     sessionUpdate: "tool_call",
@@ -561,7 +562,41 @@ const approval = recording([
       },
     },
   },
-]);
+  frame({ sessionUpdate: "tool_call_update", toolCallId: "deploy", status: "completed" }),
+  say("Staging is live. The health check passed."),
+];
+const approval = recording(approvalTurn, approvalTurn);
+
+/** Asks where to go before it goes on, each turn anew. */
+const askingTurn = [
+  {
+    type: "emit_inbound",
+    frame: {
+      kind: "request",
+      method: "elicitation/create",
+      params: {
+        sessionId: "<session-id>",
+        mode: "form",
+        message: "Where should the build go?",
+        requestedSchema: {
+          type: "object",
+          title: "Where should the build go?",
+          properties: {
+            target: {
+              type: "string",
+              title: "Target",
+              description: "Where should the build go?",
+              enum: ["Staging", "Production"],
+            },
+          },
+          required: ["target"],
+        },
+      },
+    },
+  },
+  say("Thanks. The build is on its way."),
+];
+const asking = recording(askingTurn, askingTurn);
 
 // One failure put right by a later run of the same command, and one that is still there.
 const failedStep = recording([
@@ -593,6 +628,7 @@ export const RECORDINGS = {
     nova,
     short,
     approval,
+    asking,
   },
   v2: { subagents, "subagents-many": subagentsMany },
 };

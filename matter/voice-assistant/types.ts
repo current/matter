@@ -253,17 +253,32 @@ export interface VoiceAssistantToolResult {
   readonly projectId?: string | undefined;
 }
 
+/** A thread the words asked for, worked out but not started. */
+export interface VoiceThreadLaunch {
+  readonly projectId: string;
+  readonly prompt?: string | undefined;
+  readonly title?: string | undefined;
+  readonly useWorktree?: boolean | undefined;
+}
+
 export type VoiceAssistantClientAction =
   | { readonly type: "navigate-thread"; readonly environmentId: string; readonly threadId: string }
   | { readonly type: "navigate-route"; readonly to: string }
   | { readonly type: "focus-window" }
   | { readonly type: "insert-dictation"; readonly text: string; readonly autoSend?: boolean }
+  /** A tap on the phone's approval card; no spoken words ever decide a request. */
   | {
       readonly type: "respond-approval";
       readonly environmentId: string;
       readonly threadId: string;
       readonly requestId: string;
       readonly decision: "accept" | "acceptAlways" | "acceptForSession" | "decline" | "cancel";
+    }
+  /** Say `line`, leave a moment for "stop", then send the turn again with `launches`. */
+  | {
+      readonly type: "launch-thread";
+      readonly line: string;
+      readonly launches: ReadonlyArray<VoiceThreadLaunch>;
     }
   | {
       readonly type: "respond-question";
@@ -284,6 +299,10 @@ export interface VoiceAssistantTurnRequest {
   readonly mode: VoiceAssistantInteractionMode;
   readonly history: ReadonlyArray<VoiceAssistantHistoryMessage>;
   readonly context: VoiceWorkspaceContext;
+  /** This client says a launch line and waits for "stop"; older ones get their threads at once. */
+  readonly confirmLaunches?: boolean | undefined;
+  /** The launches this utterance asked for, now that nobody stopped them. No model runs. */
+  readonly launches?: ReadonlyArray<VoiceThreadLaunch> | undefined;
 }
 
 export interface VoiceAssistantTurnResponse {

@@ -13,14 +13,14 @@ For either one, click **Create link** under **Authorized clients** and open the 
 
 ## Add a machine to your window
 
-1. Open **Settings → Machines** and click **Add environment**. Matter calls a machine an environment in some places.
+1. Open **Settings → Machines** and click **Add machine**.
 2. Paste the pairing link from the other machine, or enter its address and code.
 
 A Linux machine needs a Matter server running from a checkout. The [Linux host guide](../../matter/bot-computer/README.md) sets one up as a service.
 
 ## Link two machines
 
-1. In **Settings → Machines**, open the machine whose agents should reach the other one and find **Linked environments**.
+1. In **Settings → Machines**, open the machine whose agents should reach the other one and find **Linked machines**.
 2. Click **Link** and pick the other machine, or enter its address and a pairing code.
 3. If the other machine's agents should reach back, tick the box that links it back.
 

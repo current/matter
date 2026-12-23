@@ -31,7 +31,7 @@ import { errorHaptic, successHaptic } from "../../../ui/haptics";
 import { DisclosureChevron, useAccessibilityLines } from "../../DisclosureChevron";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
-import { MatterColors, useMatterTint } from "../../../ui/tokens";
+import { MatterColors } from "../../../ui/tokens";
 import { useBotChat } from "../../bot/BotChatContext";
 import { CardHeader, CardSurface } from "../cardSurface";
 import { useOperateAccess } from "../operateAccess";
@@ -85,7 +85,6 @@ export function BotCard(props: {
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const accent = useMatterTint();
   const bot = useBotChat();
   const { card, load } = useBotCard(props.environmentId, bot?.id ?? null, props.cardRef.cardId);
   if (card) return <LiveCard card={card} environmentId={props.environmentId} />;
@@ -95,7 +94,7 @@ export function BotCard(props: {
     <CardSurface style={styles.card} accessibilityLabel={kindLabel(props.cardRef.kind, gt)}>
       <CardHeader
         symbol={KIND_SYMBOL[props.cardRef.kind]}
-        tint={kindTint(props.cardRef.kind, accent)}
+        tint={kindTint(props.cardRef.kind)}
         title={kindLabel(props.cardRef.kind, gt)}
       />
       {note ? (
@@ -119,7 +118,6 @@ function LiveCard({
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const accent = useMatterTint();
   const access = useOperateAccess(environmentId);
   const [busy, setBusy] = useState<MatterBotCardActionName | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -155,7 +153,7 @@ function LiveCard({
         tint={
           card.kind === "message_draft"
             ? CHANNEL_GLYPH[card.payload.channel].tint
-            : kindTint(card.kind, accent)
+            : kindTint(card.kind)
         }
         title={title}
         caption={subtitle(card, gt)}

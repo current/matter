@@ -49,7 +49,6 @@ struct MatterVoice {
         "matter-voice: apps \(Int(scannedAt - launchedAt)) ms, hello \(Int(Clock.epochMs() - launchedAt)) ms after main\n".data(using: .utf8)!)
     }
 
-
     let actions = Actions(writer: writer, catalog: { catalog })
     actions.prepare()
     controller.actions = actions
@@ -67,9 +66,9 @@ struct MatterVoice {
     eventThread.qualityOfService = .userInteractive
     eventThread.start()
 
-    controller.audio = AudioHost(playback: playback, sink: sink, writer: writer) {
-      controller.queue.async { controller.engineConfigurationChanged() }
-    }
+    controller.audio = AudioHost(
+      playback: playback, sink: sink, queue: controller.queue, onStarted: { controller.measureLatencies() },
+      onFailed: { controller.audioFailed($0) })
 
     FrameReader(
       onFrame: { kind, payload in
@@ -85,7 +84,11 @@ struct MatterVoice {
           writer.sendError("unexpected frame kind \(kind)")
         }
       },
-      onClose: { controller.queue.async { controller.shutdown() } }
+      onClose: {
+        // Main is gone. Stop cleanly, but never outlive it because an audio call hangs.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
+        controller.queue.async { controller.shutdown() }
+      }
     ).start()
 
     dispatchMain()

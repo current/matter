@@ -1205,9 +1205,9 @@ const make = Effect.gen(function* () {
       });
 
       if (requested !== "auto") {
+        // Without that provider's key, whichever one has a key speaks rather than none.
         const result = yield* speakWith(requested);
-        if (!result) return yield* new VoiceTtsUnavailableError({ reason: "no-provider" });
-        return { ...result, provider: requested };
+        if (result) return { ...result, provider: requested };
       }
 
       let lastError: VoiceTtsSynthesisError | null = null;

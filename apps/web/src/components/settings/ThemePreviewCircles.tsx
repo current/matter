@@ -47,7 +47,6 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
     accentSurface: "#f4f4f5",
     messageSurface: "#e4e4e7",
     ...SHARED_STANDARD_THEME_PREVIEW_COLORS.light,
-    messageAction: "#1a1a1c",
   },
   dark: {
     sidebar: "#141416",
@@ -55,7 +54,6 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
     accentSurface: "#27272a",
     messageSurface: "#27272a",
     ...SHARED_STANDARD_THEME_PREVIEW_COLORS.dark,
-    messageAction: "#ededef",
   },
 };
 

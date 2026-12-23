@@ -43,6 +43,7 @@ import * as ManagedEndpointAllocations from "./environments/ManagedEndpointAlloc
 import * as ManagedEndpointConnectorTokens from "./environments/ManagedEndpointConnectorTokens.ts";
 import * as ManagedEndpointProvider from "./environments/ManagedEndpointProvider.ts";
 import * as ManagedEndpointReaper from "./environments/ManagedEndpointReaper.ts";
+import * as MatterDnsRecords from "./environments/MatterDnsRecords.ts";
 import * as ManagedTunnelLimits from "./environments/ManagedTunnelLimits.ts";
 import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
@@ -112,6 +113,7 @@ export const layerRelayRuntime = Layer.empty.pipe(
     ),
   ),
   Layer.provideMerge(ManagedEndpointProvider.layer),
+  Layer.provideMerge(MatterDnsRecords.layer),
   Layer.provideMerge(DpopProofs.layer),
   Layer.provideMerge(ApnsDeliveries.layer),
   Layer.provideMerge(

@@ -594,6 +594,8 @@ describe("VoiceRuntimeSession synthetic regression", () => {
   }) {
     let clock = 1_000;
     let fluxHandler: ((event: VoiceFluxTurnEvent) => void) | null = null;
+    let dropFlux: ((reason: string) => void) | null = null;
+    let micFrames = 0;
     let workspaceCalls = 0;
     const snapshots = options.snapshots ?? [];
     const replies = [...(options.replies ?? [])];
@@ -638,11 +640,14 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       sendAudio: (turnId) => audioTurns.push(turnId),
       log: () => undefined,
       now: () => clock,
-      connectFlux: (_opts, onTurn) => {
+      connectFlux: (_opts, onTurn, onClose) => {
         fluxHandler = onTurn;
+        dropFlux = onClose;
         return {
           ready: Promise.resolve(clock),
-          send: () => undefined,
+          send: () => {
+            micFrames++;
+          },
           forceEndTurn: () => undefined,
           close: () => undefined,
         };
@@ -716,6 +721,8 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       flux: (event: VoiceFluxTurnEvent["event"], transcript: string) => {
         fluxHandler?.({ event, transcript, at: clock });
       },
+      dropFlux: () => dropFlux?.("closed 1006"),
+      micFrames: () => micFrames,
       flushMicrotasks,
     };
   }
@@ -884,6 +891,87 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       h.session.close();
     }
   });
+  describe("words and launches across pauses, drops and coughs", () => {
+    const finals = (sent: ReadonlyArray<VoiceRuntimeServerMessage>) =>
+      sent.flatMap((message) =>
+        message.type === "transcript" && message.kind === "final" ? [message.text] : [],
+      );
+
+    it("keeps the words heard when recognition drops, and joins what follows", async () => {
+      vi.useFakeTimers();
+      try {
+        const h = createHarness({});
+        h.flux("StartOfTurn", "What is the");
+        h.flux("Update", "What is the capital");
+        h.dropFlux();
+        h.advance(400);
+        await vi.advanceTimersByTimeAsync(400);
+        h.flux("StartOfTurn", "of Australia");
+        h.flux("EndOfTurn", "of Australia?");
+        assert.deepStrictEqual(finals(h.sent), ["What is the capital of Australia?"]);
+        assert.isFalse(h.sent.some((message) => message.type === "error"));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("answers a held turn that only noise followed, and still hears it while taking turns", async () => {
+      vi.useFakeTimers();
+      try {
+        const h = createHarness({
+          voice: { ...MATTER_VOICE_START_FIXTURE, mode: "takeTurns", bargeIn: false },
+        });
+        h.flux("EndOfTurn", "Tell me about the");
+        const before = h.micFrames();
+        h.session.onMicAudio(new Uint8Array(640));
+        assert.strictEqual(h.micFrames(), before + 1);
+        h.flux("StartOfTurn", "");
+        h.flux("EndOfTurn", "");
+        assert.deepStrictEqual(finals(h.sent), ["Tell me about the"]);
+        h.flux("Update", "Next");
+        const last = h.sent.findLast((message) => message.type === "transcript");
+        assert.strictEqual(last?.type === "transcript" ? last.text : null, "Next");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each(["cough", "stop"])("a %s before a launch", async (sound) => {
+      vi.useFakeTimers();
+      try {
+        const h = createHarness({
+          replies: [{ toolCall: { name: "delegate_to_agent", args: { task: "Fix the login" } } }],
+        });
+        const wait = async (ms: number) => {
+          h.advance(ms);
+          await vi.advanceTimersByTimeAsync(ms);
+        };
+        h.flux("EndOfTurn", "Start a thread to fix the login");
+        await wait(500);
+        // A long line may take longer than any fixed limit to be spoken.
+        await wait(9_000);
+        const spoken = h.sent.findLast((message) => message.type === "end-of-turn-audio");
+        assert.strictEqual(spoken?.type, "end-of-turn-audio");
+        h.session.onClientMessage({
+          type: "playback",
+          turnId: 1,
+          event: "drained",
+          at: h.now(),
+          playedMs: 2_000,
+        });
+        await wait(1_900);
+        assert.lengthOf(h.launched, 0);
+        h.session.onClientMessage({ type: "speech-start", at: h.now() });
+        await wait(800);
+        if (sound === "stop") h.flux("Update", "Stop");
+        await wait(2_000);
+        assert.lengthOf(h.launched, sound === "stop" ? 0 : 1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it("resolves noise once and consumes a delayed acknowledgement", async () => {
     vi.useFakeTimers();
     const h = createHarness({});

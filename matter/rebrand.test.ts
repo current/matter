@@ -15,6 +15,8 @@ import {
   rebrandTerminologyText,
   rewriteMessageTemplates,
 } from "./rebrand";
+import { OTHER_ENVIRONMENT, rebrandMachineServerText } from "./machineCopy";
+import { isSearchTerms, machineTerms, translateMachineTerms } from "./machineTerms";
 import { rebrandTimelineServerText } from "../apps/web/src/components/chat/matterRebrandTimelineText";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "..");
@@ -44,6 +46,39 @@ function messageTemplateText(code: string, file: string, word: RegExp): string[]
   });
   return texts;
 }
+
+/** Every literal piece of a catalog message, plural branches included, never a value's name. */
+function messageTexts(node: unknown): string[] {
+  if (typeof node === "string") return [node];
+  if (Array.isArray(node)) {
+    return node.flatMap((item) => {
+      if (!Array.isArray(item)) return messageTexts(item);
+      const [, kind, branches] = item as unknown[];
+      return typeof kind === "string"
+        ? Object.values(branches as object).flatMap(messageTexts)
+        : [];
+    });
+  }
+  if (typeof node !== "object" || node === null || "v" in node) return [];
+  const { c, d } = node as { c?: unknown; d?: { b?: object } };
+  return [...messageTexts(c), ...Object.values(d?.b ?? {}).flatMap(messageTexts)];
+}
+
+const OLD_WORDS = [
+  ["de", /umgebung/i],
+  ["es", /entorno/i],
+  ["fr", /environnement/i],
+  ["ja", /環境/],
+  ["ko", /환경/],
+  ["pl", /środowisk/i],
+  ["pt-BR", /ambiente/i],
+  ["ru", /окружени/i],
+  ["sv", /miljö/i],
+  ["zh", /环境/],
+] as const;
+/** The same word where English keeps "environment": variables, and an executable's own. */
+const OTHER_SENSES =
+  /Umgebungsvariable\p{L}*|Argumente und Umgebung|variables? de entorno|argumentos y su entorno|variables? d’environnement|arguments et son environnement|環境変数|引数と環境|환경\s*변수|인수와 환경|zmienn\p{L}* środowiskow\p{L}*|argumenty i środowisko|variáve(?:l|is) de ambiente|argumentos e o ambiente|переменн\p{L}* окружения|аргументы и окружение|miljövariab\p{L}*|argument och miljö|环境变量|参数和环境/giu;
 
 describe("matter/rebrand", () => {
   it("rewrites before GT's compiler, whose transform is ordered pre and hashes message templates", () => {
@@ -227,6 +262,97 @@ describe("matter/rebrand", () => {
       expect(isNew).toBeTypeOf("string");
       expect(isNew).not.toMatch(/Aufgabe|задач|タスク/);
     }
+  });
+
+  it("calls upstream's environments machines, and leaves the word's other senses alone", () => {
+    const shown = (text: string) => rebrandTerminologyText(rebrandCopy(text));
+    for (const [upstream, matter] of [
+      ["Add an environment before creating a task.", "Add a machine before creating a task."],
+      ["This environment is not connected.", "This machine is not connected."],
+      ["Choose a project in this environment.", "Choose a project on this machine."],
+      [
+        "Update this provider on the environment's machine.",
+        "Update this provider on the machine.",
+      ],
+      ["Switch it on again in Environments.", "Switch it on again in Machines."],
+      ["Environment variables override these settings.", undefined],
+      ["Remove CURSOR_API_KEY from this provider's environment.", undefined],
+      ["Hello {environment}", undefined],
+      ["Turn off local environment?", "Turn off agents on this computer?"],
+    ] as const) {
+      expect(shown(upstream)).toBe(matter ?? upstream);
+    }
+    const source = `const environment = env.environment; gt({ context: "environment name" })\`On \${{ environment }}, an environment\`;`;
+    expect(rebrandSource(source, "/repo/apps/web/src/components/Any.tsx")).toBe(
+      `const environment = env.environment; gt({ context: "environment name" })\`On \${{ environment }}, a machine\`;`,
+    );
+    expect(
+      rebrandMachineServerText(
+        "The linked environment refused it. conda environment base: an environment variable is unset in this environment.",
+      ),
+    ).toBe(
+      "The linked machine refused it. conda environment base: an environment variable is unset on this machine.",
+    );
+  });
+
+  it.each(["web", "mobile", "desktop"])(
+    "shows no message in the %s catalog that still says environment for a machine",
+    (app) => {
+      const translations = NodePath.join(REPO_ROOT, `apps/${app}/src/i18n/translations`);
+      const english = Object.entries(
+        JSON.parse(NodeFS.readFileSync(NodePath.join(translations, "en.json"), "utf8")),
+      );
+      // A new upstream sentence lands here with its key: give machineCopy.ts a rule, or
+      // machineTerms.ts its own wording.
+      const left = (text: string) =>
+        /(?<!\{)\benvironments?\b(?!\})/i.test(
+          rebrandTerminologyText(rebrandCopy(text)).replace(OTHER_ENVIRONMENT, ""),
+        ) && !isSearchTerms(text);
+      const renamed: string[] = [];
+      const leftovers = english.flatMap(([key, message]) => {
+        const texts = messageTexts(message);
+        if (texts.some((text) => machineTerms(rebrandCopy(text)) !== null)) renamed.push(key);
+        return texts.filter(left).map((text) => `${key}: ${text}`);
+      });
+      expect(leftovers).toEqual([]);
+      expect(renamed.length).toBeGreaterThan(0);
+
+      for (const [locale, word] of OLD_WORDS) {
+        const file = NodePath.join(translations, `${locale}.json`);
+        if (!NodeFS.existsSync(file)) continue;
+        const catalog = JSON.parse(NodeFS.readFileSync(file, "utf8")) as Record<string, unknown>;
+        const stale = renamed.flatMap((key) =>
+          messageTexts(catalog[key])
+            .map((text) => translateMachineTerms(locale, text))
+            .filter((text) => word.test(text.replace(OTHER_SENSES, "")))
+            .map((text) => `${locale} ${key}: ${text}`),
+        );
+        expect(stale).toEqual([]);
+      }
+    },
+  );
+
+  it("translates a renamed message across the values in it", () => {
+    const translations = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations");
+    const translated = (locale: string, source: unknown) => {
+      const file = NodePath.join(translations, `${locale}.json`);
+      const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+      return catalog[gtHashCatalogEntry({ source, dataFormat: "MESSAGE_TREE" })];
+    };
+    const notConnected = ["Machine ", ["environmentId"], " is not connected."];
+    expect(translated("es", notConnected)).toEqual([
+      "La máquina ",
+      ["environmentId"],
+      " no está conectada.",
+    ]);
+    expect(translated("ru", notConnected)).toEqual([
+      "Компьютер ",
+      ["environmentId"],
+      " не подключён.",
+    ]);
+    expect(translated("de", "Turn off agents on this computer?")).toBe(
+      "Agenten auf diesem Computer ausschalten?",
+    );
   });
 
   it("rewords upstream copy that reads badly, with its translations", () => {
@@ -453,6 +579,7 @@ describe("matter/rebrand", () => {
     const source = NodeFS.readFileSync(translatablePath, "utf8");
     const transformed = rebrandSource(source, translatablePath);
     expect(transformed).toContain("function __matterRebrandServerError");
+    expect(transformed).toContain("return __matterMachineText(result);");
     expect(transformed).toContain("? __matterRebrandServerError(error.message)");
     expect(transformed).toContain(
       "return text === undefined ? __matterRebrandServerError(error.message) : resolveMarkedText(text, resolve);",
@@ -707,11 +834,11 @@ describe("matter/rebrand desktop copy", () => {
 
     // T3 Code -> Matter in a context changes the key of text that never named the product.
     const environmentKey = gtHashCatalogEntry({
-      source: "Environment",
+      source: "Machine",
       context: "a Matter server to pick",
       dataFormat: "MESSAGE_TREE",
     });
-    expect(webDe[environmentKey]).toBe("Umgebung");
+    expect(webDe[environmentKey]).toBe("Rechner");
 
     // T3 Code -> Matter (JSX <T>)
     const phoneKey = gtHashCatalogEntry({

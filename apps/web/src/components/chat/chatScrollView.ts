@@ -18,6 +18,8 @@ export interface ChatScrollRow {
   /** Set on user messages; survives the optimistic row becoming the server's. */
   readonly messageId?: string | undefined;
   readonly guest?: { readonly name: string; readonly text: string } | undefined;
+  /** Your words while you say them; another message takes their place once they are sent. */
+  readonly speaking?: boolean | undefined;
   /** How much an answer says, so one that grew while the chat was closed counts as new. */
   readonly length?: number | undefined;
   /** Keeps its id as it moves to the newest work, so it can't tell what is new. */
@@ -205,6 +207,7 @@ export function createChatScrollView(pane = "main") {
     rowTop: number;
   } | null = null;
   let seenUsers = new Set<string>();
+  let speaking = false;
   let sending: {
     readonly id: string;
     readonly event: "send" | "retry" | "open";
@@ -567,6 +570,12 @@ export function createChatScrollView(pane = "main") {
     const top = dom.scroller.scrollTop;
     const moved = top - written;
     if (Math.abs(moved) < 1) return;
+    const max = dom.scroller.scrollHeight - dom.scroller.clientHeight;
+    if (max < written && top >= max - 1) {
+      // The page got shorter than our place and the browser pulled it back: not the reader.
+      written = top;
+      return;
+    }
     reveal?.abort();
     takeOver();
     state = chatScroll(
@@ -802,6 +811,7 @@ export function createChatScrollView(pane = "main") {
     placing = null;
     entering = null;
     seenUsers = new Set();
+    speaking = false;
     queued.clear();
     own.clear();
     pendingGuests.clear();
@@ -973,6 +983,14 @@ export function createChatScrollView(pane = "main") {
           }
         }
       }
+      const said = users.find((row) => row.speaking);
+      if (said && !speaking && !baseline && state.mode !== "FREE") {
+        // Yours like what you type, but said to a chat you may be reading further up.
+        const id = said.messageId ?? said.id;
+        own.add(id);
+        sending = { id, event: "send", since: null };
+      }
+      speaking = said !== undefined;
       const started = fresh.find((id) => queued.has(id));
       if (started !== undefined) entering = { id: started, event: "dequeue" };
       else if (fresh.length > 0 && !fresh.some((id) => own.has(id))) {

@@ -20,7 +20,8 @@ import {
   VoiceTranscript,
   VoiceWorkTray,
   voiceOrbStill,
-  voiceStateHasAction,
+  voiceSpeechStoppable,
+  voiceStateNeedsYou,
 } from "./VoiceControls";
 import { opticalTop, voiceLayout, voiceOrbSize } from "./voiceLayout";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
@@ -176,11 +177,17 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     // The upper half stands facing you with the orb and the words; the lower half lies on the
     // table under your hands with the active work tray and controls.
     const upper = { width: frame.width - inset.left - inset.right, height: fold.start - inset.top };
+    // At the largest text sizes the caption gives up lines before it reaches the crease.
+    const line = 25 * scale;
+    const lines = Math.max(
+      1,
+      Math.min(CAPTION_LINES, Math.floor((upper.height - 120 - stateRoom) / line)),
+    );
     const size = voiceOrbSize(
-      { width: upper.width, height: upper.height - stateRoom - captionHeight - 24 },
+      { width: upper.width, height: upper.height - stateRoom - lines * line - 24 },
       0.85,
     );
-    const group = size + stateRoom + captionHeight;
+    const group = size + stateRoom + lines * line;
     const lowerHeight = Math.max(0, frame.height - fold.end - inset.bottom);
     const tabletopTrayMaxHeight = hasWork
       ? Math.max(
@@ -207,7 +214,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
           {orb(size)}
           <VoiceStateLine snapshot={snapshot} room={STATE_ROOM} withAction={false} />
           <View style={styles.caption}>
-            <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
+            <VoiceCaption view={snapshot.view} lines={lines} />
           </View>
         </View>
         <View
@@ -323,15 +330,15 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const shown = size + below - ACTION_ROOM * scale;
   return (
     <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
-      {/* At the largest text sizes the group is taller than the screen; Mute and End stay in reach. */}
+      {/* At the largest text sizes the orb and words scroll; Mute and End stay put under them. */}
       <ScrollView
         bounces={false}
+        style={styles.phoneWords}
         contentContainerStyle={{
           alignItems: "center",
           alignSelf: "center",
           width: column,
           paddingTop: inset.top + opticalTop(middle, shown),
-          paddingBottom: inset.bottom,
         }}
       >
         {orb(size)}
@@ -348,9 +355,10 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
             />
           </View>
         ) : null}
-        <View style={{ height: PAIR_GAP }} />
-        <PairedControls snapshot={snapshot} />
       </ScrollView>
+      <View style={{ paddingTop: PAIR_GAP, paddingBottom: inset.bottom }}>
+        <PairedControls snapshot={snapshot} />
+      </View>
     </View>
   );
 }
@@ -442,7 +450,7 @@ function PairedControls(props: { readonly snapshot: VoiceModeSnapshot }) {
 }
 
 function ActionOrRoute(props: { readonly snapshot: VoiceModeSnapshot }) {
-  return voiceStateHasAction(props.snapshot) ? (
+  return voiceStateNeedsYou(props.snapshot) || voiceSpeechStoppable(props.snapshot) ? (
     <VoiceStateAction snapshot={props.snapshot} />
   ) : (
     <RouteChip snapshot={props.snapshot} />
@@ -476,6 +484,7 @@ const styles = StyleSheet.create({
   },
   stack: { position: "absolute", alignItems: "center" },
   caption: { alignSelf: "stretch", paddingHorizontal: 28 },
+  phoneWords: { flexGrow: 0, flexShrink: 1 },
   phoneTray: { marginTop: WORK_TRAY_MARGIN },
   tabletopTray: { alignSelf: "stretch", maxWidth: 440 },
   page: { position: "absolute", paddingHorizontal: 28, gap: 12 },

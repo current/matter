@@ -12,16 +12,36 @@ enum SystemInfo {
     }
   }
 
+  /// 0 when the Mac has none.
+  static func defaultDevice(input: Bool) -> AudioDeviceID {
+    var device = AudioDeviceID(0)
+    _ = read(
+      AudioObjectID(kAudioObjectSystemObject), defaultDeviceSelector(input: input),
+      kAudioObjectPropertyScopeGlobal, &device)
+    return device
+  }
+
+  /// Calls back on `queue` for the life of the process.
+  static func onDefaultDeviceChange(queue: DispatchQueue, _ changed: @escaping () -> Void) {
+    for input in [true, false] {
+      var address = AudioObjectPropertyAddress(
+        mSelector: defaultDeviceSelector(input: input), mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue) { _, _ in
+        changed()
+      }
+    }
+  }
+
+  private static func defaultDeviceSelector(input: Bool) -> AudioObjectPropertySelector {
+    input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice
+  }
+
   /// Default device latency to the speaker (or from the mic): device latency + safety offset +
   /// IO buffer + stream latency, in ms. Reads properties only; no IO starts.
   static func defaultDeviceLatencyMs(input: Bool) -> Double {
-    var device = AudioDeviceID(0)
-    guard
-      read(
-        AudioObjectID(kAudioObjectSystemObject),
-        input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice,
-        kAudioObjectPropertyScopeGlobal, &device), device != 0
-    else { return 0 }
+    let device = defaultDevice(input: input)
+    guard device != 0 else { return 0 }
     let scope = input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput
     var rate = Float64(0)
     guard read(device, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, &rate), rate > 0

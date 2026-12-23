@@ -524,3 +524,74 @@ it.each([true, false])(
     });
   },
 );
+
+it("keeps a reply's sound out of the microphone after echo cancellation goes, for as long as the new output takes", async () => {
+  vi.useFakeTimers();
+  try {
+    using h = setup();
+    const send = (event: Parameters<typeof encodeVoiceJsonFrame>[0]) =>
+      h.stdout.emit("data", encodeVoiceJsonFrame(event));
+    const micReady = (processingActive: boolean) =>
+      ({
+        type: "mic-ready",
+        requestedAt: Number.MAX_SAFE_INTEGER,
+        engineStartedAt: 0,
+        firstFrameAt: 1,
+        source: "mic",
+        processingActive,
+      }) as const;
+    h.bridge.start({ mode: "handsfree" });
+    await Promise.resolve();
+    const socket = h.sockets[0]!;
+    socket.dispatchEvent(new Event("open"));
+    socket.receive({ type: "ready", voice: readyKey });
+    send(micReady(true));
+    const reply = new Uint8Array(8);
+    new DataView(reply.buffer).setUint32(0, 1, true);
+    socket.dispatchEvent(new MessageEvent("message", { data: reply.buffer }));
+    const heard = () => {
+      const before = socket.sent.length;
+      h.mic();
+      return socket.sent.length > before;
+    };
+    expect(heard()).toBe(true);
+    send(micReady(false));
+    send({ type: "playback", turnId: 1, event: "started", at: 1, audibleAt: 301, playedMs: 0 });
+    expect(heard()).toBe(false);
+    send({ type: "playback", turnId: 1, event: "drained", at: 2, playedMs: 100 });
+    await vi.advanceTimersByTimeAsync(850);
+    expect(heard()).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(heard()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("blames the microphone, not the server, when the microphone is what never came", async () => {
+  vi.useFakeTimers();
+  try {
+    using h = setup();
+    const hello = {
+      type: "hello",
+      version: "test",
+      hotkey: "off",
+      outputLatencyMs: 12,
+      inputLatencyMs: 5,
+      micPermission: "granted",
+      apps: [],
+      reportsProcessing: true,
+    } as const;
+    h.bridge.start({ mode: "handsfree" });
+    h.stdout.emit("data", encodeVoiceJsonFrame(hello));
+    await Promise.resolve();
+    h.sockets[0]!.dispatchEvent(new Event("open"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(h.legacy).toHaveBeenCalledWith({
+      type: "error",
+      message: "The microphone isn't responding. Check the input in Sound settings.",
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -41,6 +41,7 @@ import { MText } from "../../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTint,
   useMatterTintFill,
@@ -226,7 +227,7 @@ function PendingSecretForm(props: {
 
   return (
     <CardSurface>
-      <CardHeader symbol="key.fill" tint={tint} title={item.label} />
+      <CardHeader symbol="key.fill" title={item.label} />
       {item.reason.trim() ? (
         <MText variant="subheadline" selectable>
           {item.reason}
@@ -488,6 +489,7 @@ function SaveButton(props: {
   readonly onPress: () => void;
 }) {
   const fill = useMatterTintFill();
+  const ink = useMatterFillInk();
   return (
     <Pressable
       accessibilityRole="button"
@@ -503,8 +505,8 @@ function SaveButton(props: {
         },
       ]}
     >
-      {props.loading ? <ActivityIndicator color={MatterColors.white} /> : null}
-      <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
+      {props.loading ? <ActivityIndicator color={ink} /> : null}
+      <MText variant="body" weight="600" style={{ color: ink }}>
         {props.title}
       </MText>
     </Pressable>

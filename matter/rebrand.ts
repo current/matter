@@ -12,6 +12,7 @@ import {
   translateAutomationTerms,
 } from "./automationTerms.ts";
 import { rebrandLinks } from "./linkRules.ts";
+import { machineTerms, rebrandMachineText, translateMachineTerms } from "./machineTerms.ts";
 
 // Rewrites upstream's product names in the client bundle at build time, so the rebrand
 // covers every new upstream string without editing (and conflicting with) upstream files.
@@ -147,10 +148,9 @@ export interface RebrandTerminologyOptions {
 }
 
 /**
- * Chain-renames user-facing terminology:
- * 1. Upstream's thread "Archive" -> "Hide" / "Hidden" (skipping ZIP and project archives).
- * 2. Upstream's thread "Settle" -> "Archive" / "Archived".
- * 3. Scheduled tasks and bot routines -> "Automations" (automationTerms.ts).
+ * Chain-renames user-facing terminology: the thread "Archive" to "Hide" (never ZIP or project
+ * archives), then "Settle" to "Archive", scheduled tasks and routines to "Automations"
+ * (automationTerms.ts) and "environment" to "machine" (machineCopy.ts, machineTerms.ts).
  */
 export function rebrandTerminologyText(
   text: string,
@@ -181,7 +181,7 @@ export function rebrandTerminologyText(
     }
   }
 
-  return rebrandAutomationText(result, options.isScheduledTaskFile);
+  return rebrandMachineText(rebrandAutomationText(result, options.isScheduledTaskFile));
 }
 
 /** Rewrites plain text segments inside a `<T>...</T>` body without touching `{...}` or child tags. */
@@ -419,9 +419,10 @@ export function rewriteMessageTemplates(
   return output + code.slice(cursor);
 }
 
-const TERMINOLOGY_WORD = /archiv|settl|routine|schedul/i;
+const TERMINOLOGY_WORD = /archiv|settl|routine|schedul|environment/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
+import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";
 function __matterRebrandServerError(text: string): string {
   let result = text
     .replace(/\\bT3(\\s+)Connect\\b/g, "Matter$1Connect")
@@ -446,7 +447,7 @@ function __matterRebrandServerError(text: string): string {
       .replace(/\\bthen settle\\b/g, "then archive")
       .replace(/\\bbefore settlement\\b/g, "before archiving");
   }
-  return result;
+  return __matterMachineText(result);
 }
 `;
 
@@ -541,7 +542,7 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
 const REBRANDABLE_CATALOG_ENTRY =
-  /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b|hidden characters, it|"this thread/i;
+  /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b|environment|hidden characters, it|"this thread/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {
@@ -750,11 +751,17 @@ function collectSourceContexts(translationsDir: string): ReadonlySet<string> {
   return contexts;
 }
 
+interface CatalogTerms {
+  readonly automation: ReturnType<typeof automationTerms>;
+  readonly machine: ReturnType<typeof machineTerms>;
+}
+const NO_TERMS: CatalogTerms = { automation: null, machine: null };
+
 interface CatalogAlias {
   readonly oldKey: string;
   readonly newKey: string;
-  /** The automation words the translation needs renamed. */
-  readonly terms: ReturnType<typeof automationTerms>;
+  /** What the translation needs renamed. */
+  readonly terms: CatalogTerms;
 }
 
 const catalogAliasCache = new Map<
@@ -806,24 +813,27 @@ function getCatalogKeyAliases(translationsDir: string): {
   });
   if (Object.hasOwn(enCatalog, archivedChatsKey)) {
     const newKey = gtHashCatalogEntry({ source: "Hidden", dataFormat: "MESSAGE_TREE" });
-    aliases.push({ oldKey: archivedChatsKey, newKey, terms: null });
+    aliases.push({ oldKey: archivedChatsKey, newKey, terms: NO_TERMS });
   }
+  const rebrandProductNames = (text: string) => rebrandCopy(text);
   const transforms: ReadonlyArray<(text: string) => string> = [
     (text) => rebrandTerminologyText(rebrandCopy(text)),
     (text) => rebrandTerminologyText(rebrandCopy(text), { skipArchiveToHide: true }),
-    (text) => rebrandCopy(text),
+    rebrandProductNames,
   ];
   const scheduledTaskFileTransform = (text: string) =>
     rebrandTerminologyText(rebrandCopy(text), { isScheduledTaskFile: true });
   /** The strongest rename any text in the entry needs. */
   const termsIn = (enValue: unknown, dataFormat: "MESSAGE_TREE" | "JSX", isTaskFile: boolean) => {
-    let terms: ReturnType<typeof automationTerms> = null;
+    let automation: CatalogTerms["automation"] = null;
+    let machine: CatalogTerms["machine"] = null;
     rebrandCatalogNode(enValue, dataFormat, (text) => {
       const found = automationTerms(text, isTaskFile);
-      if (terms !== "task") terms = found ?? terms;
+      if (automation !== "task") automation = found ?? automation;
+      machine ??= machineTerms(rebrandCopy(text));
       return text;
     });
-    return terms;
+    return { automation, machine } satisfies CatalogTerms;
   };
 
   for (const [oldKey, enValue] of Object.entries(enCatalog)) {
@@ -861,7 +871,7 @@ function getCatalogKeyAliases(translationsDir: string): {
     const newContext = context && rebrandCopy(context);
 
     const seen = new Set<string>([oldKey]);
-    const emitVariant = (variant: unknown, terms: CatalogAlias["terms"] = null, list = aliases) => {
+    const emitVariant = (variant: unknown, terms: CatalogTerms, list = aliases) => {
       if (variant === enValue && newContext === context) return;
       const newKey = gtHashCatalogEntry({
         source: variant,
@@ -882,7 +892,9 @@ function getCatalogKeyAliases(translationsDir: string): {
     if (rebrandable) rebrandCatalogNode(enValue, dataFormat, hides);
     const named = termsIn(enValue, dataFormat, false);
     for (const transform of transforms) {
-      emitVariant(rebrandCatalogNode(enValue, dataFormat, transform), named);
+      // The last one is copy no terminology reaches, so it keeps upstream's word.
+      const terms = transform === rebrandProductNames ? { ...named, machine: null } : named;
+      emitVariant(rebrandCatalogNode(enValue, dataFormat, transform), terms);
     }
     emitVariant(
       rebrandCatalogNode(enValue, dataFormat, scheduledTaskFileTransform),
@@ -893,7 +905,7 @@ function getCatalogKeyAliases(translationsDir: string): {
         rebrandCatalogNode(enValue, dataFormat, (text) =>
           rebrandTerminologyText(rebrandCopy(text), { isSettingsNavTitle: true }),
         ),
-        null,
+        NO_TERMS,
         navTitleAliases,
       );
     }
@@ -998,6 +1010,40 @@ function rebrandCatalogValue(node: unknown, transform: (text: string) => string)
   return node;
 }
 
+/**
+ * Rewrites a translation a sentence at a time, each value in it shown to `transform` as `{h0}`: a
+ * word's gender or case can follow from one on the other side of a name.
+ */
+function rebrandCatalogSentence(node: unknown, transform: (text: string) => string): unknown {
+  const branches = (record: object) =>
+    Object.fromEntries(
+      Object.entries(record).map(([key, value]) => [key, rebrandCatalogSentence(value, transform)]),
+    );
+  const hole = (item: unknown): unknown => {
+    if (Array.isArray(item)) {
+      const [name, kind, options, ...rest] = item as unknown[];
+      return typeof kind === "string" && typeof options === "object" && options !== null
+        ? [name, kind, branches(options), ...rest]
+        : item;
+    }
+    if (typeof item !== "object" || item === null || "v" in item) return item;
+    const { c, d } = item as { c?: unknown; d?: { b?: object } };
+    return {
+      ...item,
+      ...(c === undefined ? null : { c: rebrandCatalogSentence(c, transform) }),
+      ...(d?.b ? { d: { ...d, b: branches(d.b) } } : null),
+    };
+  };
+  if (typeof node === "string") return transform(node);
+  if (!Array.isArray(node)) return hole(node);
+  const parts = node.map((item) => (typeof item === "string" ? item : hole(item)));
+  const sentence = parts.map((part, index) => (typeof part === "string" ? part : `{h${index}}`));
+  return transform(sentence.join(""))
+    .split(/\{h(\d+)\}/)
+    .map((piece, index) => (index % 2 === 1 ? parts[Number(piece)] : piece))
+    .filter((piece) => piece !== "");
+}
+
 export function rebrandTranslationCatalog(code: string, filePath: string): string {
   if (!code.trimStart().startsWith("{")) return rebrandCatalogText(code);
   let catalog: Record<string, unknown>;
@@ -1022,11 +1068,17 @@ export function rebrandTranslationCatalog(code: string, filePath: string): strin
     // Upstream's own "Archive thread" now reads Hide, so "Settle thread" takes over its key.
     const takesOver = hiddenKeys.has(newKey) && !hiddenKeys.has(oldKey);
     if (Object.hasOwn(catalog, newKey) && !takesOver) continue;
-    catalog[newKey] = terms
-      ? rebrandCatalogValue(upstream[oldKey], (text) =>
-          translateAutomationTerms(locale, text, terms),
-        )
-      : upstream[oldKey];
+    const { automation, machine } = terms;
+    let value = upstream[oldKey];
+    if (automation) {
+      value = rebrandCatalogValue(value, (text) =>
+        translateAutomationTerms(locale, text, automation),
+      );
+    }
+    if (machine) {
+      value = rebrandCatalogSentence(value, (text) => translateMachineTerms(locale, text, machine));
+    }
+    catalog[newKey] = value;
     changed = true;
   }
   return changed ? JSON.stringify(catalog) : code;

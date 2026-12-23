@@ -38,7 +38,13 @@ import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace, useLayoutMargin, useMatterTintBubble } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useLayoutMargin,
+  useMatterFillInk,
+  useMatterTintFill,
+} from "../ui/tokens";
 import {
   BOT_BUBBLE_INSET_X,
   BOT_BUBBLE_INSET_Y,
@@ -121,7 +127,8 @@ function FocusedReplyBody(props: {
   const bot = useBotChat();
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const botAccent = useBotChatAccent();
-  const tintBubble = useMatterTintBubble();
+  const tintBubble = useMatterTintFill();
+  const tintBubbleInk = useMatterFillInk();
   const sentPreference = useSentBubbleColor();
   const reduced = useReducedMotion();
   const parentOpaque = use(GlassOpaqueContext);
@@ -154,7 +161,7 @@ function FocusedReplyBody(props: {
   const userInk = isUser
     ? sentPreference !== null
       ? MatterColors.white
-      : (botAccent?.ink ?? (bot !== null ? MatterColors.white : null))
+      : (botAccent?.ink ?? (bot !== null ? tintBubbleInk : null))
     : null;
   const maxBubbleHeight = Math.max(88, Math.min(220, Math.round(windowHeight * 0.28)));
   const fontSize = Math.round((bot?.direct ? 15 : 17) * scale);

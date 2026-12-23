@@ -120,6 +120,13 @@ Deployment and Clerk configuration live in the [Connect setup runbook](../operat
   ([`ManagedEndpointProvider.ts`](../../infra/relay/src/environments/ManagedEndpointProvider.ts)).
 - Idle tunnel reclamation deletes only tunnels whose host has registered recovery (and never
   unallocated orphans) so hosts that cannot self-heal are left alone.
+- The standalone relay also frees the DNS record of a computer that has been away for two weeks, or
+  sooner (longest away first) once 80% of the zone's record quota is used: that quota, not the
+  tunnel quota, caps how many computers can be linked
+  ([`MatterDnsRecords.ts`](../../infra/relay/src/environments/MatterDnsRecords.ts)). The hostname
+  never changes. A resolver asked about a freed name remembers "not found" for 30 minutes, which
+  Cloudflare's free plan can't lower, so nobody may ask early: the relay looks tunnel names up at the
+  zone's own nameservers, and answers a returning host only once they show the new record.
 
 ## Host requests
 

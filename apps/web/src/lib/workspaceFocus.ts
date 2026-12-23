@@ -168,8 +168,13 @@ export function createWorkspaceFocusController(doc: Document) {
     ).find((element) =>
       nested && !standsInFor(element, area) ? usable(element) : belongs(element),
     );
+    // Matter: Voice Mode's orb stands before the composer and is not its first control. A question
+    // card that takes the field away would hand it the keyboard, and Space would pause listening.
     const fallback = Array.from(area.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
-      (element) => element.tabIndex >= 0 && belongs(element),
+      (element) =>
+        element.tabIndex >= 0 &&
+        !element.closest("[data-matter-voice-orb-slot]") &&
+        belongs(element),
     );
     // Panel surfaces may unmount when hidden. Recover the same named control when
     // it mounts again, without sharing focus history between different surface tabs.

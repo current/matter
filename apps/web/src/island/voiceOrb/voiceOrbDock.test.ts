@@ -6,9 +6,12 @@ const box = (top: number, bottom: number, hidden = false) => ({
   getBoundingClientRect: () => ({ bottom, height: bottom - top }),
   hasAttribute: (name: string) => hidden && name === "aria-hidden",
 });
-/** The footer's two spacers: the composer's inset, then a small gap. */
+/** What the footer keeps under the chat: the composer's inset, then the scroll room. */
 const spacers = (from: number, inset: number) => [
-  box(from, from + inset, true),
+  {
+    ...box(from, from + inset),
+    hasAttribute: (name: string) => name === "data-chat-scroll-inset",
+  },
   box(from + inset, from + inset + 16, true),
 ];
 
@@ -57,7 +60,11 @@ describe("chatRunsUnderOrb", () => {
       children,
     });
     // The footer as the page has it: a wrapper, then what it shows, then the composer's inset.
-    const parts = [node(584, 584, false), node(584, 824, true), node(824, 840, true)];
+    const inset = {
+      ...node(584, 824, false),
+      hasAttribute: (name: string) => name === "data-chat-scroll-inset",
+    };
+    const parts = [node(584, 584, false), inset, node(824, 840, true)];
     const footer = node(584, 840, false, [node(584, 840, false, parts)]);
     const rows = [box(300, 584)];
     const scroller = {

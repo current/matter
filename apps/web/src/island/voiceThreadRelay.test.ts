@@ -18,6 +18,7 @@ import {
   speechSections,
   submitQuickBriefing,
   submitVoiceAssistantUtterance,
+  toggleVoiceAssistantHandsFree,
   toggleVoiceAssistantMute,
 } from "./voiceAssistantStore";
 import * as nativeRuntime from "./voiceNativeRuntime";
@@ -324,6 +325,32 @@ describe("voice thread relay (a bot's Talk)", () => {
       );
     } finally {
       native.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("stays paused when a second start was waiting for the microphone", async () => {
+    // Held for as long as the microphone is, as the browser's lock is.
+    let held: Promise<unknown> | undefined;
+    const request = async (_name: string, _options: unknown, run: (lock: object) => unknown) => {
+      await Promise.resolve();
+      held = Promise.resolve(run({}));
+      return held;
+    };
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("navigator", { locks: { request } });
+    try {
+      handMic({ spoken: [] });
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+      openThreadVoiceMode(BOT_THREAD);
+      openThreadVoiceMode(BOT_THREAD);
+      await settle();
+      expect(getVoiceAssistantState().handsFreeActive).toBe(true);
+      toggleVoiceAssistantHandsFree();
+      await held;
+      await settle();
+      expect(getVoiceAssistantState()).toMatchObject({ handsFreeActive: false, paused: true });
+    } finally {
       vi.unstubAllGlobals();
     }
   });
@@ -685,6 +712,19 @@ describe("voice thread relay (a bot's Talk)", () => {
     await settle();
     const unsent = getVoiceAssistantState().recentTurns.filter((turn) => turn.unsent);
     expect(unsent.map((turn) => turn.text).toSorted()).toEqual(["deploy it", "now"]);
+  });
+
+  it("keeps words the bot's host never got, and the session with them", async () => {
+    connect({ spoken: [] });
+    const send = vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")));
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    expect(getVoiceAssistantState()).toMatchObject({
+      relayStatus: null,
+      recentTurns: [{ text: "deploy it", unsent: true }],
+    });
+    expect(getVoiceAssistantState().error).not.toContain("fetch");
   });
 
   it("keeps the words and says where to answer when the bot's host refuses them", async () => {

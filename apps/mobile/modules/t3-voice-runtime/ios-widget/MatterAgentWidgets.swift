@@ -59,7 +59,7 @@ struct ProjectTile: View {
 }
 
 /// The sidebar's leading mark: orange waits on you, red failed, a green ring runs, a dotted green
-/// ring waits on background work, blue is unread.
+/// ring waits on background work, the ink is unread.
 struct ChatStateMark: View {
   let state: String
   var size: CGFloat = 8
@@ -69,7 +69,7 @@ struct ChatStateMark: View {
       switch state {
       case "needs": Circle().fill(Color(uiColor: .systemOrange))
       case "failed": Circle().fill(Color(uiColor: .systemRed))
-      case "unread": Circle().fill(Color(uiColor: .systemBlue))
+      case "unread": Circle().fill(.primary)
       case "running":
         Circle().strokeBorder(Color(uiColor: .systemGreen), lineWidth: size * 0.25)
       case "waiting":
@@ -421,7 +421,7 @@ enum UsageTone {
   static func color(_ left: Double) -> Color {
     if left <= 10 { return Color(uiColor: .systemRed) }
     if left <= 25 { return Color(uiColor: .systemOrange) }
-    return Color(uiColor: .systemBlue)
+    return .primary
   }
 }
 

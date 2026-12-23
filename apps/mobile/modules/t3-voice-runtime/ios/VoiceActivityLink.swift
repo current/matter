@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Shows the running session in the Dynamic Island and on the Lock Screen. The app target
 /// implements it (`MatterVoiceActivityBridge`), next to the ActivityKit types the widget shares.
@@ -17,6 +18,11 @@ public enum VoiceActivityLink {
     return type.init() as? VoiceActivityPresenting
   }()
 
+  /// Ends an activity left on the Lock Screen by a session that crashed.
+  static func clearStale() {
+    DispatchQueue.main.async { _ = presenter }
+  }
+
   public static func present(_ content: [String: Any]) {
     DispatchQueue.main.async { presenter?.present(content) }
   }
@@ -33,7 +39,10 @@ public enum VoiceActivityLink {
     }
   }
 
+  fileprivate static let dismissals = Atomic<Int>(0)
+
   public static func dismiss() {
+    dismissals.add(1, ordering: .relaxed)
     DispatchQueue.main.async { presenter?.dismiss() }
   }
 }
@@ -56,6 +65,22 @@ public final class VoiceIntentInbox {
     }
     lock.unlock()
     deliver(action)
+  }
+
+  /// Whether the session's audio engine runs.
+  static let audioRunning = Atomic<Bool>(false)
+
+  /// iOS may suspend the app once the start intent returns, so it waits here until the microphone
+  /// runs or the session gave up (its Live Activity went); an intent has 30 s in all.
+  public static func startAndWait() async {
+    let before = VoiceActivityLink.dismissals.load(ordering: .relaxed)
+    post("start")
+    for _ in 0..<100 {
+      if audioRunning.load(ordering: .relaxed) || VoiceActivityLink.dismissals.load(ordering: .relaxed) != before {
+        return
+      }
+      try? await Task.sleep(for: .milliseconds(200))
+    }
   }
 
   static func listen(_ handler: ((String) -> Void)?) {

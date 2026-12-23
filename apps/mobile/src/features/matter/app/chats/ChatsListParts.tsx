@@ -39,9 +39,9 @@ import { NeedsYouBadge } from "../ui/NeedsYouBadge";
 import {
   MatterColors,
   MatterSpace,
+  type PageMargins,
   useMatterGlyphScale,
   useMatterTint,
-  type PageMargins,
 } from "../ui/tokens";
 import { chatRowTextInset } from "./ChatRow";
 import type { ChatsListEntry } from "./chatsTimeline";
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
     minHeight: MatterSpace.hit,
   },
   sectionPressed: { opacity: 0.6 },
-  sectionUnread: { borderRadius: 999, backgroundColor: MatterColors.blue },
+  sectionUnread: { borderRadius: 999, backgroundColor: MatterColors.ink },
   more: { minHeight: MatterSpace.hit, justifyContent: "center", paddingVertical: 11 },
   filterLine: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 6 },
   filterMenu: { flexShrink: 1 },
