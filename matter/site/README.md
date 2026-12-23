@@ -9,6 +9,7 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 | `src/cube.js`    | The cube: one shader, drawn only while something moves                           |
 | `src/text.html`  | `/privacy` and `/terms`, from the Markdown in `legal/`                           |
 | `images/`        | Real pictures of the app, light and dark                                         |
+| `src/dusk/`      | Front page `dusk`: one photograph, then plain dark ground                        |
 | `drafts/`        | Front pages B and C; `FRONT` in `build.mjs` picks which is at `/`                |
 | `public/`        | Files copied as they are: headers, robots, sitemap, icon and share picture       |
 | `build.mjs`      | Writes `dist/`                                                                   |
@@ -21,7 +22,7 @@ The landing page. Plain HTML, CSS and two small scripts, with no framework, outs
 node matter/site/build.mjs --serve
 ```
 
-It serves <http://127.0.0.1:4173> until you press Ctrl+C. All three front pages open at `/?v=a`, `/?v=b` and `/?v=c`, whichever one is at `/`.
+It serves <http://127.0.0.1:4173> until you press Ctrl+C. Every front page opens at `/?v=a`, `/?v=b`, `/?v=c` or `/?v=dusk`, whichever one is at `/`. `--single dusk` also writes that page as one file, `dist/dusk-single.html`. `src/dusk/pictures.mjs` prepares its pictures.
 
 ## Take the pictures again
 

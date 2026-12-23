@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {{head}}
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#141414" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="{{asset:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{asset:dusk/page.js}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    {{include:dusk/marks.html}}
+
+    <header>
+      <div class="wrap">
+        <a class="home" href="/" aria-label="Matter">{{mark}}<span>Matter</span></a>
+        <nav aria-label="Site">
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="{{repo}}">GitHub</a>
+          <a class="get" href="#install">Install</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="first">
+        <picture class="room">
+          <source
+            srcset="{{asset:dusk/desk-night-narrow.avif}}"
+            media="(max-width: 820px)"
+            type="image/avif"
+          />
+          <img
+            src="{{asset:dusk/desk-night.avif}}"
+            width="1860"
+            height="846"
+            alt="An old wooden desk by a window at night. The laptop on it is closed, and the phone beside it shows one small amber light."
+            fetchpriority="high"
+          />
+        </picture>
+        <div class="wrap">
+          <div class="say">
+            <h1>Run your coding agents side by&nbsp;side</h1>
+            <p>
+              Matter is a free, open-source Mac app for Claude Code, Codex, Cursor and others, on
+              the subscriptions you already pay for.
+            </p>
+            {{install}}
+          </div>
+          <picture class="window">
+            <source
+              srcset="{{asset:dusk/window-narrow.avif}}"
+              media="(max-width: 820px)"
+              type="image/avif"
+            />
+            <img
+              src="{{asset:dusk/window.avif}}"
+              width="2400"
+              height="1592"
+              alt="Matter. The sidebar lists one thread under Needs you, two that are working and five from today. The open chat reports three new crop presets for an avatar editor."
+            />
+          </picture>
+        </div>
+      </section>
+
+      <section class="agents wrap">
+        <h2>Bring the agents you already use</h2>
+        <ul>
+          <li>
+            <svg><use href="#claude" /></svg>Claude Code
+          </li>
+          <li>
+            <svg><use href="#codex" /></svg>Codex
+          </li>
+          <li>
+            <svg><use href="#cursor" /></svg>Cursor
+          </li>
+          <li>
+            <svg><use href="#opencode" /></svg>OpenCode
+          </li>
+          <li>
+            <svg><use href="#grok" /></svg>Grok Build
+          </li>
+          <li>
+            <img src="{{asset:dusk/antigravity.webp}}" width="18" height="18" alt="" />Antigravity
+          </li>
+          <li>
+            <svg><use href="#kiro" /></svg>Kiro
+          </li>
+          <li>
+            <svg><use href="#pi" /></svg>Pi
+          </li>
+          <li>
+            <svg><use href="#muse" /></svg>Muse Code
+          </li>
+          <li>
+            <svg><use href="#fx" /></svg>fx
+          </li>
+        </ul>
+      </section>
+
+      <section class="feature wrap">
+        <div class="say">
+          <h2>What needs&nbsp;you comes&nbsp;first</h2>
+          <p>
+            Questions, approvals and failed runs wait at the top of the list. You can answer this
+            one.
+          </p>
+        </div>
+        <div class="panel">
+          <div class="card ask" data-ask>
+            <div class="row">
+              <svg><use href="#claude" /></svg>
+              <b>Persist sign-in sessions</b>
+              <span class="state" data-state role="status"><i class="dot"></i>Question</span>
+            </div>
+            <div class="question">
+              <p id="where">Where should sign-in sessions live?</p>
+              <div role="group" aria-labelledby="where">
+                <button type="button"><kbd>A</kbd>Postgres<span>The database you run</span></button>
+                <button type="button"><kbd>B</kbd>Redis<span>One more service</span></button>
+                <button type="button">
+                  <kbd>C</kbd>Signed cookies<span>Nothing to store</span>
+                </button>
+              </div>
+            </div>
+            <div class="row">
+              <svg><use href="#codex" /></svg>
+              <b>Speed up large uploads</b>
+              <span class="state">Working</span>
+            </div>
+            <div class="row">
+              <svg><use href="#cursor" /></svg>
+              <b>Fix the flaky upload test</b>
+              <span class="state">Working</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="feature wrap">
+        <div class="say">
+          <h2>One agent can split the&nbsp;work</h2>
+          <p>
+            Ask for subagents and Matter spreads them over your accounts, starting with the one that
+            has the most usage to spend before its limit resets.
+          </p>
+        </div>
+        <div class="panel">
+          <div class="tree" data-tree>
+            <div class="card row">
+              <svg><use href="#claude" /></svg>
+              <b>Review the 2.4 release</b>
+              <span class="state" data-lead>4 subagents</span>
+            </div>
+            <ul>
+              <li class="card row">
+                <svg><use href="#codex" /></svg>
+                <b>Check the booking API</b>
+                <span class="state">Working</span>
+              </li>
+              <li class="card row">
+                <svg><use href="#cursor" /></svg>
+                <b>Find the slow tests</b>
+                <span class="state">Working</span>
+              </li>
+              <li class="card row">
+                <svg><use href="#claude" /></svg>
+                <b>Go through the calendar</b>
+                <span class="state">Working</span>
+              </li>
+              <li class="card row">
+                <svg><use href="#codex" /></svg>
+                <b>Draft the release notes</b>
+                <span class="state">Working</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="feature wrap">
+        <div class="say">
+          <h2>When one runs out, another continues</h2>
+          <p>
+            Matter moves the chat to an account with usage left. It asks first, until you choose
+            Always switch.
+          </p>
+        </div>
+        <div class="panel">
+          <div class="limit" data-limit>
+            <div class="card account">
+              <p>
+                <svg><use href="#claude" /></svg><b>Claude personal</b><span>0% left</span>
+              </p>
+              <div class="meter"><i class="full"></i></div>
+              <div class="slot"></div>
+            </div>
+            <div class="card account">
+              <p>
+                <svg><use href="#claude" /></svg><b>Claude work</b><span>69% left</span>
+              </p>
+              <div class="meter"><i class="some"></i></div>
+              <div class="slot"></div>
+            </div>
+            <div class="job">
+              <span>Draft the release notes</span>
+              <button type="button" data-switch>Always switch</button>
+              <em>Working</em>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pair wrap">
+        <div>
+          <div class="panel">
+            <div class="phone" data-approve>
+              <p class="where"><i class="dot"></i><b>Deploy the new cache</b></p>
+              <p>The tests pass. Staging is next, and that needs your OK.</p>
+              <div class="card">
+                <code>scripts/deploy.sh staging</code>
+                <div class="buttons">
+                  <button type="button">Decline</button>
+                  <button type="button" class="main">Approve</button>
+                </div>
+                <p class="done" role="status"></p>
+              </div>
+            </div>
+          </div>
+          <h2>Answer from your phone</h2>
+          <p>
+            Pair its browser with your Mac by scanning a code. The agents keep running on the Mac.
+          </p>
+        </div>
+        <div>
+          <div class="panel">
+            <div class="bot">
+              <p class="where">
+                <svg><use href="#rex" /></svg><b>Rex</b><span>Every weekday</span>
+              </p>
+              <p class="card">
+                Two of the three pull requests for 2.4 are approved. The winter rates still need a
+                look from you.
+              </p>
+            </div>
+          </div>
+          <h2>Give a bot the routine</h2>
+          <p>
+            It keeps its own memory and works on a schedule. Bots are an add-on, off until you turn
+            them on.
+          </p>
+        </div>
+      </section>
+
+      <section class="last wrap" id="install">
+        <div class="day">
+          <img
+            src="{{asset:dusk/desk-morning.avif}}"
+            width="1860"
+            height="846"
+            loading="lazy"
+            decoding="async"
+            alt="The same desk by day, with a mug on it. The phone’s amber light is still on."
+          />
+          <div class="say">
+            <h2>Install Matter</h2>
+            <p>
+              You need Apple silicon, macOS 13 or later, and a coding agent that’s signed in. The
+              mug is optional.
+            </p>
+            {{install}}
+            <p class="small">
+              Matter isn’t notarized by Apple. Homebrew clears the quarantine flag for you; with the
+              DMG you <a href="{{repo}}#install">clear it yourself</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          {{mark}}<span
+            >Made by <a href="https://christopherdahl.com/about">Christopher Dahl</a></span
+          >
+        </p>
+        <nav aria-label="More">
+          <a href="{{repo}}">GitHub</a>
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+        </nav>
+        <p class="small">
+          Matter is an unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>,
+          not affiliated with or endorsed by its makers.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
