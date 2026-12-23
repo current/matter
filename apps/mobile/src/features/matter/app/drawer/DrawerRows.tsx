@@ -244,6 +244,11 @@ export function SidebarSectionHeader(props: {
   readonly tone?: "needs" | "active";
   readonly first?: boolean;
   readonly onToggle?: () => void;
+  /** While projects are ordered by hand: a long press moves this one a place. */
+  readonly moves?: {
+    readonly up: (() => void) | undefined;
+    readonly down: (() => void) | undefined;
+  };
   readonly trailing?: ReactNode;
 }) {
   const gt = useGT();
@@ -288,9 +293,14 @@ export function SidebarSectionHeader(props: {
     .filter(Boolean)
     .join(", ");
   const headerToneColor = props.tone === "needs" ? needsInk(dark) : undefined;
+  const moves = [
+    { id: "up", title: gt`Move Up`, image: "arrow.up", run: props.moves?.up },
+    { id: "down", title: gt`Move Down`, image: "arrow.down", run: props.moves?.down },
+  ].filter((move) => move.run !== undefined);
+  const move = (id: string) => moves.find((entry) => entry.id === id)?.run?.();
   // The fold's button lies under the words, so a trailing control (the filter's chip) stays its
   // own VoiceOver element instead of being swallowed by the header's.
-  return (
+  const header = (
     <View
       style={[
         styles.header,
@@ -325,6 +335,8 @@ export function SidebarSectionHeader(props: {
           // React Native names only the open state.
           accessibilityValue={props.open ? undefined : { text: gt`collapsed` }}
           onPress={props.onToggle}
+          accessibilityActions={moves.map(({ id, title }) => ({ name: id, label: title }))}
+          onAccessibilityAction={(event) => move(event.nativeEvent.actionName)}
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
           style={StyleSheet.absoluteFill}
@@ -380,6 +392,18 @@ export function SidebarSectionHeader(props: {
         ) : null}
       </View>
     </View>
+  );
+  if (moves.length === 0) return header;
+  return (
+    <AccessibleMenuView
+      actions={moves.map(({ id, title, image }) => ({ id, title, image }))}
+      title={props.title}
+      themeVariant={dark ? "dark" : "light"}
+      shouldOpenOnLongPress
+      onPressAction={({ nativeEvent }) => move(nativeEvent.event)}
+    >
+      {header}
+    </AccessibleMenuView>
   );
 }
 

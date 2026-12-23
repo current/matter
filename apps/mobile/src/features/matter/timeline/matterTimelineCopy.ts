@@ -7,7 +7,8 @@ import { msg, type Msg } from "gt-react-native";
 import type { MessageResolver } from "../../../i18n/messages";
 import type { MatterTimelineRowInfo } from "./matterTimelineList";
 
-const SECTION_LABEL: Record<Exclude<MatterTimelineSectionKind, "month">, string | Msg> = {
+/** This list files by activity only, so the other groupings' sections never reach it. */
+const SECTION_LABEL: Partial<Record<MatterTimelineSectionKind, string | Msg>> = {
   needs: msg({ context: "thread list section, threads waiting on the user" })`Needs you`,
   pinned: msg({ context: "thread list section" })`Pinned`,
   working: msg({
@@ -31,7 +32,7 @@ export function matterTimelineSectionLabel(
   resolve: MessageResolver,
 ): string {
   if (section.kind !== "month" || section.monthStartMs === null) {
-    return resolve(SECTION_LABEL[section.kind === "month" ? "days30" : section.kind]);
+    return resolve(SECTION_LABEL[section.kind === "month" ? "days30" : section.kind] ?? "");
   }
   return new Intl.DateTimeFormat(
     locale,

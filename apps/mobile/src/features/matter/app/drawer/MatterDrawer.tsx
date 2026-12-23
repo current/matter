@@ -1,3 +1,9 @@
+import {
+  effectiveTimelineGrouping,
+  MATTER_PROJECT_SORTS,
+  moveInOrder,
+  type MatterProjectSort,
+} from "@t3tools/client-runtime/matter/timeline-feed";
 import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
@@ -81,6 +87,12 @@ import { CrewFooter, SidebarCrew } from "./SidebarCrew";
 import { SidebarDestinations } from "./SidebarDestinations";
 import { SidebarFoot } from "./SidebarFoot";
 import { SidebarHeader, SidebarIconButton } from "./SidebarHeader";
+import {
+  DRAWER_GROUPINGS,
+  setSidebarView,
+  useSidebarView,
+  type DrawerGrouping,
+} from "./sidebarView";
 import type { SidebarNav } from "./SidebarRail";
 
 /** A pinned column this narrow keeps a 16pt content edge, as UIKit's margins do; else 20. */
@@ -162,32 +174,73 @@ export function MatterDrawer() {
   const { folds } = useMatterTimelineFolds();
   const crew =
     Platform.OS === "ios" && chrome.sections.includes("BotsTab") && !chrome.botMode && !chrome.zen;
-  const grouping = (folds[BY_PROJECT_FOLD] ?? (crew && !pushes)) ? "project" : "activity";
+  const view = useSidebarView();
+  // A device that chose here before there were more ways keeps that choice.
+  const savedGrouping: DrawerGrouping =
+    view.grouping ?? ((folds[BY_PROJECT_FOLD] ?? (crew && !pushes)) ? "project" : "activity");
+  const machineCount = filter.environmentId === null ? filter.environments.length : 1;
+  const grouping =
+    savedGrouping === "machine"
+      ? (effectiveTimelineGrouping("machine", { projectScoped: false, machineCount }) as
+          | "machine"
+          | "activity")
+      : savedGrouping;
+  const groupingTitles: Record<DrawerGrouping, string> = {
+    activity: gt({ context: "group sidebar chats by" })`Activity`,
+    project: gt({ context: "group sidebar chats by" })`Project`,
+    status: gt({ context: "group sidebar chats by" })`Status`,
+    machine: gt({ context: "group sidebar chats by" })`Machine`,
+  };
+  const projectSortTitles: Record<MatterProjectSort, string> = {
+    recent: gt({ context: "order projects by" })`Recent Activity`,
+    name: gt({ context: "order projects by" })`Name`,
+    manual: gt({ context: "the user orders projects by hand" })`Manual`,
+  };
   const filterMenu = {
     actions: [
       {
         id: "group",
         title: gt`Group By`,
         displayInline: true,
-        subactions: [
-          {
-            id: "group:activity",
-            title: gt({ context: "group sidebar chats by" })`Activity`,
-            state: grouping === "activity" ? "on" : "off",
-          },
-          {
-            id: "group:project",
-            title: gt({ context: "group sidebar chats by" })`Project`,
-            state: grouping === "project" ? "on" : "off",
-          },
-        ],
+        subactions: DRAWER_GROUPINGS.filter(
+          (choice) => choice !== "machine" || filter.environments.length > 1,
+        ).map((choice) => ({
+          id: `group:${choice}`,
+          title: groupingTitles[choice],
+          state: grouping === choice ? ("on" as const) : ("off" as const),
+        })),
       },
+      ...(grouping === "project"
+        ? [
+            {
+              id: "project-sort",
+              title: gt`Order Projects By`,
+              displayInline: true,
+              subactions: MATTER_PROJECT_SORTS.map((choice) => ({
+                id: `project-sort:${choice}`,
+                title: projectSortTitles[choice],
+                state: view.projectSort === choice ? ("on" as const) : ("off" as const),
+              })),
+            },
+          ]
+        : []),
       ...chatsFilterMenu.actions,
     ] satisfies ReadonlyArray<MenuAction>,
     onPick: (id: string) => {
-      if (!id.startsWith("group:")) return chatsFilterMenu.onPick(id);
+      const groupBy = DRAWER_GROUPINGS.find((choice) => id === `group:${choice}`);
+      const projectSort = MATTER_PROJECT_SORTS.find((choice) => id === `project-sort:${choice}`);
+      if (groupBy === undefined && projectSort === undefined) return chatsFilterMenu.onPick(id);
       selectionHaptic();
-      setMatterTimelineFold(BY_PROJECT_FOLD, id === "group:project");
+      if (groupBy !== undefined) setSidebarView({ grouping: groupBy });
+      if (projectSort !== undefined) {
+        setSidebarView({
+          projectSort,
+          // By hand starts from the order on screen, so choosing it moves nothing.
+          ...(projectSort === "manual" && view.projectOrder.length === 0
+            ? { projectOrder: drawnProjects }
+            : {}),
+        });
+      }
     },
   };
   const { items, nowMs, shellByKey, projectByKey } = timeline;
@@ -206,14 +259,48 @@ export function MatterDrawer() {
         nowMs,
         folds,
         grouping,
+        projectSort: view.projectSort,
+        projectOrder: view.projectOrder,
+        machineOrder: filter.environments.map((environment) => environment.environmentId),
         projectFolders: crew,
         projectChatLimit: crew && !filter.active ? PROJECT_CHAT_LIMIT : undefined,
         selectedKey,
         shells: shellByKey,
         replies,
       }),
-    [crew, pushes, filter.active, scoped, nowMs, folds, grouping, selectedKey, shellByKey, replies],
+    [
+      crew,
+      pushes,
+      filter.active,
+      filter.environments,
+      scoped,
+      nowMs,
+      folds,
+      grouping,
+      view,
+      selectedKey,
+      shellByKey,
+      replies,
+    ],
   );
+  const drawnProjects = entries.flatMap((entry) => (entry.type === "project" ? [entry.key] : []));
+  // By hand, a project's long press moves it one place; a phone has no room to drag a tall group.
+  const projectMoves = (key: string) => {
+    if (grouping !== "project" || view.projectSort !== "manual") return undefined;
+    const at = drawnProjects.indexOf(key);
+    const beside = (step: -1 | 1) => {
+      const target = drawnProjects[at + step];
+      if (target === undefined) return undefined;
+      return () => {
+        selectionHaptic();
+        const edge = step === 1 ? "after" : "before";
+        setSidebarView({
+          projectOrder: moveInOrder(view.projectOrder, drawnProjects, key, target, edge),
+        });
+      };
+    };
+    return { up: beside(-1), down: beside(1) };
+  };
   usePublishChatOrder(entries);
   // Nothing at all to list: the list gives way to the system's empty state.
   const noChats = entries.length === 0;
@@ -229,6 +316,10 @@ export function MatterDrawer() {
     yesterday: gt({ context: "sidebar section" })`Yesterday`,
     week: gt({ context: "sidebar section" })`Previous 7 Days`,
     earlier: gt({ context: "sidebar section: chats older than a week" })`Earlier`,
+    unread: gt({ context: "sidebar section: finished chats nobody has opened" })`New Replies`,
+    review: gt({ context: "sidebar section: chats with an open pull request" })`In Review`,
+    rest: gt({ context: "sidebar section: chats that need nothing" })`Everything Else`,
+    machine: gt`Unknown Machine`,
     recents: gt`Recents`,
   };
   const rowActions = useChatRowActions();
@@ -412,7 +503,7 @@ export function MatterDrawer() {
       title: grouping === "project" ? gt`Recents` : gt`Projects`,
       icon: grouping === "project" ? "bubble.left.and.bubble.right" : "folder",
       selected: false,
-      onPress: () => setMatterTimelineFold(BY_PROJECT_FOLD, grouping !== "project"),
+      onPress: () => setSidebarView({ grouping: grouping === "project" ? "activity" : "project" }),
     },
     ...navs.filter((nav) => nav.key === "UsageTab" || nav.key === "ArchivedTab"),
   ];
@@ -531,7 +622,7 @@ export function MatterDrawer() {
           data={noChats ? [] : entries}
           estimatedItemSize={landscape ? 86 : pushes ? 74 : 42}
           onScrollBeginDrag={closeOpenChatRow}
-          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}:${landscape}`}
+          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}:${JSON.stringify(view)}:${landscape}`}
           recycleItems={false}
           keyExtractor={(entry) => entry.key}
           contentContainerStyle={{
@@ -633,7 +724,11 @@ export function MatterDrawer() {
               const open = entry.open;
               return (
                 <SidebarSectionHeader
-                  title={sectionTitle[entry.kind]}
+                  title={
+                    filter.environments.find(
+                      (environment) => environment.environmentId === entry.environmentId,
+                    )?.label ?? sectionTitle[entry.kind]
+                  }
                   edge={edge}
                   open={open ?? undefined}
                   count={entry.count}
@@ -652,7 +747,7 @@ export function MatterDrawer() {
                       ? undefined
                       : () => {
                           selectionHaptic();
-                          setMatterTimelineFold(entry.key, !open);
+                          setMatterTimelineFold(entry.fold, !open);
                         }
                   }
                   trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
@@ -674,6 +769,7 @@ export function MatterDrawer() {
                   workingSubagents={entry.workingSubagents}
                   selected={entry.hasSelected}
                   first={entry.first}
+                  moves={projectMoves(entry.key)}
                   onToggle={() => {
                     selectionHaptic();
                     setMatterTimelineFold(entry.key, !entry.open);

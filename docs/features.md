@@ -29,7 +29,7 @@ A new Matter on a computer with T3 Code offers to import from it during setup an
   </picture>
 </p>
 
-The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge.
+The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. The view menu can group threads by project, status or machine instead, or show one plain list. Projects go by recent activity, by name, or in an order you drag them into, and a folded project still shows when something in it is working or waiting on you. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge.
 
 The Needs you page gathers everything waiting on you, from every connected computer: chats with a question, an approval or a failed run, your bots' cards and sign-ins, decisions, and workflows that ask or are paused. You can answer most of it right there. The count is the same in the sidebar, on the page and on the Dock or tab badge.
 

@@ -1,6 +1,10 @@
 import {
   buildTimelineSections,
+  firstTimelineRows,
   isTimelineSectionOpen,
+  timelineProjectExpandKey,
+  timelineProjectSectionId,
+  type MatterProjectSort,
   type MatterThreadItem,
   type MatterTimelineSection,
 } from "@t3tools/client-runtime/matter/timeline-feed";
@@ -19,6 +23,7 @@ import {
   type ChatRowTime,
   type LatestReply,
 } from "./chatPreview";
+import type { DrawerGrouping } from "./sidebarView";
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
 
@@ -38,7 +43,7 @@ export type DrawerChatEntry = ChatEntry & {
   readonly lastInGroup: boolean;
 };
 
-/** The sidebar's sections: the Mac Timeline's by activity, or Pinned and Recents by project. */
+/** The sidebar's sections: the Mac Timeline's, or Pinned and Recents by project. */
 export type DrawerSectionKind =
   | "needs"
   | "pinned"
@@ -47,16 +52,21 @@ export type DrawerSectionKind =
   | "yesterday"
   | "week"
   | "earlier"
+  | "unread"
+  | "review"
+  | "rest"
+  | "machine"
   | "recents";
-
-export type DrawerGrouping = "activity" | "project";
 
 export type DrawerChatsEntry =
   | {
       readonly type: "section";
-      /** Also its fold's key. */
       readonly key: string;
+      /** Where its fold is saved: each grouping keeps its own. */
+      readonly fold: string;
       readonly kind: DrawerSectionKind;
+      /** The machine a machine section stands for. */
+      readonly environmentId: string | null;
       /** Null for a section that never folds. */
       readonly open: boolean | null;
       readonly count: number;
@@ -105,6 +115,10 @@ const ACTIVITY_KIND: Partial<Record<MatterTimelineSection["kind"], DrawerSection
   week: "week",
   days30: "earlier",
   month: "earlier",
+  unread: "unread",
+  review: "review",
+  rest: "rest",
+  machine: "machine",
 };
 
 /**
@@ -183,44 +197,10 @@ export function workingSubagentCounts(
 }
 
 /** The fold key of a project's section; each project folds on its own. */
-export function projectFold(projectKey: string | null): string {
-  return `project:${projectKey ?? "none"}`;
-}
+export const projectFold = timelineProjectSectionId;
 
 /** The fold key tracking whether a dense project's capped chat list is expanded. */
-export function projectExpandFold(projectKey: string | null): string {
-  return `project-all:${projectKey ?? "none"}`;
-}
-
-function selectVisibleProjectChats(input: {
-  readonly chats: ReadonlyArray<MatterThreadItem>;
-  readonly limit: number;
-  readonly selectedKey: string | null | undefined;
-  readonly needsChildParents: ReadonlySet<string>;
-  readonly children: ReadonlyMap<string, ReadonlyArray<MatterThreadItem>>;
-  readonly subagentCounts: ReadonlyMap<string, number>;
-}): ReadonlyArray<MatterThreadItem> {
-  if (input.chats.length <= input.limit) return input.chats;
-  const kept = new Set<string>();
-  for (const chat of input.chats) {
-    const active =
-      chat.attention === "needs" ||
-      chat.attention === "running" ||
-      input.needsChildParents.has(chat.key) ||
-      (input.children.get(chat.key)?.length ?? 0) > 0 ||
-      (input.subagentCounts.get(chat.key) ?? 0) > 0;
-    const selected =
-      input.selectedKey != null &&
-      (chat.key === input.selectedKey ||
-        (input.children.get(chat.key) ?? []).some((child) => child.key === input.selectedKey));
-    if (active || selected) kept.add(chat.key);
-  }
-  for (const chat of input.chats) {
-    if (kept.size >= input.limit) break;
-    kept.add(chat.key);
-  }
-  return input.chats.filter((chat) => kept.has(chat.key));
-}
+export const projectExpandFold = timelineProjectExpandKey;
 
 /**
  * By activity, the Mac Timeline's sections (older days join Earlier). By project, Pinned then
@@ -232,6 +212,9 @@ export function buildDrawerChats(input: {
   readonly nowMs: number;
   readonly folds: Readonly<Record<string, boolean>>;
   readonly grouping?: DrawerGrouping;
+  readonly projectSort?: MatterProjectSort;
+  readonly projectOrder?: ReadonlyArray<string>;
+  readonly machineOrder?: ReadonlyArray<string>;
   readonly flat?: boolean;
   readonly projectFolders?: boolean;
   readonly projectChatLimit?: number;
@@ -239,12 +222,24 @@ export function buildDrawerChats(input: {
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
 }): ReadonlyArray<DrawerChatsEntry> {
-  const open = (fold: string) => input.folds[fold] ?? true;
   const needsChildParents = parentsWaitingOnChildren(input.items);
-  const sections = buildTimelineSections(
-    input.items.filter((item) => item.parentKey === null),
-    { nowMs: input.nowMs, sort: "updated", projectFilter: null, filter: "all", needsChildParents },
-  );
+  const grouping = input.grouping ?? "activity";
+  const topLevel = input.items.filter((item) => item.parentKey === null);
+  const sectionsBy = (by: DrawerGrouping) =>
+    buildTimelineSections(topLevel, {
+      nowMs: input.nowMs,
+      sort: "updated",
+      projectFilter: null,
+      filter: "all",
+      needsChildParents,
+      grouping: by,
+      projectSort: input.projectSort,
+      projectOrder: input.projectOrder,
+      machineOrder: input.machineOrder,
+      // The Needs You row over the list counts them, so by project a chat keeps its place.
+      needsInProjects: true,
+    });
+  const sections = sectionsBy(grouping);
   const children = activeChildrenByRoot(input.items);
   const subagentCounts = workingSubagentCounts(input.items, input.shells);
   const entry = (
@@ -303,7 +298,7 @@ export function buildDrawerChats(input: {
     }
     return { count: items.length, activeCount, unreadCount };
   };
-  if (input.grouping !== "project") {
+  if (grouping !== "project") {
     if (input.flat) {
       return sections.flatMap((section) =>
         ACTIVITY_KIND[section.kind] === undefined
@@ -314,7 +309,9 @@ export function buildDrawerChats(input: {
     const entries: DrawerChatsEntry[] = [];
     const groupedSections: Array<{
       readonly id: string;
+      readonly fold: string;
       readonly kind: DrawerSectionKind;
+      readonly environmentId: string | null;
       readonly open: boolean | null;
       readonly showing: boolean;
       readonly items: MatterThreadItem[];
@@ -323,15 +320,18 @@ export function buildDrawerChats(input: {
       const kind = ACTIVITY_KIND[section.kind];
       if (kind === undefined) continue;
       const previous = groupedSections.at(-1);
-      if (previous !== undefined && previous.kind === kind) {
+      if (previous !== undefined && previous.kind === kind && kind !== "machine") {
         previous.items.push(...section.items);
         continue;
       }
       const id = kind === "earlier" ? "earlier" : section.kind;
-      const showing = isTimelineSectionOpen({ ...section, id }, input.folds);
+      const fold = kind === "earlier" ? id : section.foldKey;
+      const showing = isTimelineSectionOpen({ ...section, id, foldKey: fold }, input.folds);
       groupedSections.push({
         id,
+        fold,
         kind,
+        environmentId: section.kind === "machine" ? section.groupKey : null,
         open: section.foldable ? showing : null,
         showing,
         items: [...section.items],
@@ -341,7 +341,9 @@ export function buildDrawerChats(input: {
       entries.push({
         type: "section",
         key: section.id,
+        fold: section.fold,
         kind: section.kind,
+        environmentId: section.environmentId,
         open: section.open,
         ...sectionStats(section.items),
         first: index === 0,
@@ -352,42 +354,34 @@ export function buildDrawerChats(input: {
     }
     return entries;
   }
-  const pinned = sections.filter((section) => section.kind === "pinned").flatMap((s) => s.items);
-  const recents = sections
-    .filter(
-      (section) =>
-        section.kind !== "pinned" && section.kind !== "snoozed" && section.kind !== "settled",
-    )
-    .flatMap((section) => section.items);
+  const pinnedSection = sections.find((section) => section.kind === "pinned");
+  const projects = sections.filter((section) => section.kind === "project");
+  const recents = projects.flatMap((section) => section.items);
+  const pinnedOpen =
+    pinnedSection !== undefined && isTimelineSectionOpen(pinnedSection, input.folds);
   const pinnedEntries: ReadonlyArray<DrawerChatsEntry> =
-    pinned.length > 0
-      ? [
+    pinnedSection === undefined
+      ? []
+      : [
           {
             type: "section",
             key: PINNED_FOLD,
+            fold: pinnedSection.foldKey,
             kind: "pinned",
-            open: open(PINNED_FOLD),
-            ...sectionStats(pinned),
+            environmentId: null,
+            open: pinnedOpen,
+            ...sectionStats(pinnedSection.items),
             first: true,
           },
-          ...(open(PINNED_FOLD) ? pinned.flatMap((item) => rows(item, true, false)) : []),
-        ]
-      : [];
-
-  const projects = new Map<string, Array<MatterThreadItem>>();
-  for (const item of recents) {
-    const fold = projectFold(item.projectKey);
-    const chats = projects.get(fold);
-    if (chats) chats.push(item);
-    else projects.set(fold, [item]);
-  }
-  const shared = [...projects.values()].some(
-    (chats) => chats.length > 1 && chats[0]!.projectKey !== null,
-  );
+          ...(pinnedOpen ? pinnedSection.items.flatMap((item) => rows(item, true, false)) : []),
+        ];
+  const shared = projects.some((section) => section.items.length > 1 && section.groupKey !== null);
   const recentsHeader = (first: boolean): DrawerChatsEntry => ({
     type: "section",
     key: "recents",
+    fold: "recents",
     kind: "recents",
+    environmentId: null,
     open: null,
     ...sectionStats(recents),
     first,
@@ -396,16 +390,19 @@ export function buildDrawerChats(input: {
     return [
       ...pinnedEntries,
       ...(recents.length > 0 ? [recentsHeader(pinnedEntries.length === 0)] : []),
-      ...recents.flatMap((item) => rows(item, false, false)),
+      // With no project to head, the chats read by activity.
+      ...sectionsBy("activity")
+        .filter((section) => section.kind !== "pinned" && ACTIVITY_KIND[section.kind] !== undefined)
+        .flatMap((section) => section.items.flatMap((item) => rows(item, false, false))),
     ];
   }
-  const leadsAlone = !input.projectFolders && [...projects.values()][0]!.length < 2;
+  const leadsAlone = !input.projectFolders && projects[0]!.items.length < 2;
   const entries: DrawerChatsEntry[] = [
     ...pinnedEntries,
     // A lone chat leading Recents would otherwise sit under Pinned with no header of its own.
     ...(leadsAlone ? [recentsHeader(pinnedEntries.length === 0)] : []),
   ];
-  for (const [fold, chats] of projects) {
+  for (const { id: fold, items: chats, ...section } of projects) {
     const first = chats[0]!;
     if (!input.projectFolders && chats.length < 2) {
       entries.push(...rows(first, false, false));
@@ -430,7 +427,7 @@ export function buildDrawerChats(input: {
         hasSelected = true;
       }
     }
-    const isOpen = open(fold);
+    const isOpen = isTimelineSectionOpen({ ...section, id: fold }, input.folds);
     entries.push({
       type: "project",
       key: fold,
@@ -450,16 +447,21 @@ export function buildDrawerChats(input: {
     const expandKey = projectExpandFold(first.projectKey);
     const expanded = input.folds[expandKey] === true;
     const visible =
-      limit !== undefined && !expanded && chats.length > limit
-        ? selectVisibleProjectChats({
+      limit === undefined || expanded
+        ? chats
+        : firstTimelineRows(
             chats,
             limit,
-            selectedKey: input.selectedKey,
-            needsChildParents,
-            children,
-            subagentCounts,
-          })
-        : chats;
+            (chat) =>
+              chat.attention === "needs" ||
+              chat.attention === "running" ||
+              needsChildParents.has(chat.key) ||
+              (children.get(chat.key)?.length ?? 0) > 0 ||
+              (subagentCounts.get(chat.key) ?? 0) > 0 ||
+              (input.selectedKey != null &&
+                (chat.key === input.selectedKey ||
+                  (children.get(chat.key) ?? []).some((child) => child.key === input.selectedKey))),
+          );
     const hidden = chats.length - visible.length;
     const showToggle = limit !== undefined && chats.length > limit && (hidden > 0 || expanded);
     visible.forEach((chat, index) => {

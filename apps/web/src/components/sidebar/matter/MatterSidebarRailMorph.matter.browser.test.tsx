@@ -208,6 +208,7 @@ function createSidebarModel(): MatterSidebarModel {
     actions: {
       openThread: vi.fn(),
       newThread: vi.fn(),
+      newScratchThread: vi.fn(),
       openThreadMenu: vi.fn(),
       openProjectMenu: vi.fn(),
       closeMenu: vi.fn(),
