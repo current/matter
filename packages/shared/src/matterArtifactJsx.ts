@@ -215,7 +215,9 @@ export function artifactJsx(source: string) {
   const template = source
     .slice(start.index + start[0].length, source.lastIndexOf(">") + 1)
     .replaceAll(/<\/?(?:React\.Fragment)?>/g, "")
-    .replaceAll(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "");
+    .replaceAll(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "")
+    // HTML has no self-closing players: what follows one would become its hidden fallback.
+    .replaceAll(/<(audio|video)\b([^<>]*?)\/>/g, "<$1$2></$1>");
   const repeat =
     /\{\s*(\w+|\[[^\]]*\])(?:\s*\.filter\(([^{};]{1,512}?)\))?\s*\.map\(\s*\(?\s*(\w+)(?:\s*,\s*(\w+))?\s*\)?\s*=>\s*\(?\s*(<[\s\S]*?>)\s*\)?\s*\)\s*\}/g;
   let offset = 0;

@@ -8506,7 +8506,6 @@
   "7cb2b3c26f240fe7": "Esta página precisa de conteúdo HTML visível que funcione sem scripts nem arquivos externos. Você pode ler o código-fonte abaixo.",
   "c018bf0a539c08e2": "Abrir pré-visualização offline",
   "0a32bc665fe0eb1c": "Não foi possível carregar a pré-visualização. Você pode ler o código-fonte abaixo.",
-  "f75a6c05dee9b163": "Os scripts do app e as solicitações de rede estão bloqueados. As alterações são descartadas ao encerrar a pré-visualização.",
   "66a3e63667db1365": "Não foi possível compartilhar o link",
   "0be225cd3b069790": "O link está ativo. Tente compartilhá-lo novamente ou revogue-o.",
   "eef2b1d706dab9d6": "Não foi possível criar o link",
@@ -8550,7 +8549,6 @@
   "a73c5662697a96ad": "Criar um link somente leitura?",
   "69f2ae91789ef808": "Quem tiver o link atual continuará com acesso pelo mesmo endereço. Altere ou apague o nome personalizado do link para desativar esse endereço.",
   "dd971f0128742494": "O link antigo deixará de funcionar imediatamente.",
-  "24472e41711286df": "As alterações são temporárias",
   "b35f3e01cce70c76": "Redefinir",
   "b6257a7a9b24763c": "Encerrar pré-visualização",
   "aa90fd74546e9c5d": "Volta ao código-fonte.",
@@ -11485,5 +11483,16 @@
   "37c44c4a7d92c39f": "Funciona onde o endereço deste ambiente for acessível, por exemplo pelo Tailscale ou pelo seu próprio proxy.",
   "36cb054086de5ff0": "Esta versão não envia notificações.",
   "aeb1ecf0fde1234b": "Em vez disso, emparelhe máquinas na sua rede ou tailnet.",
-  "e248401459eaaae7": "Pareie com o Matter no seu computador pela sua rede ou tailnet."
+  "e248401459eaaae7": "Pareie com o Matter no seu computador pela sua rede ou tailnet.",
+  "5503690784ea03c2": "Mantenha o texto abaixo de 256 KB, e abaixo de 3 MB com imagens e som.",
+  "59ae1d41c11f5f6a": "Os scripts do app e as solicitações de rede estão bloqueados. O que você marcar e digitar fica neste dispositivo.",
+  "54b0aecfd6ed15d3": "As respostas ficam neste dispositivo",
+  "2d32050f4c0c4e6b": "Recomeçar",
+  "e4a65a04d05cfe43": "Recomeçar?",
+  "cadbb0a2f53df19a": "Isso apaga o que você marcou e digitou nesta página.",
+  "60ac88a7d3be5875": "Adicionado ao rascunho. Leia antes de enviar.",
+  "2809aeaf6482b9b8": "Sua resposta",
+  "92b5f80fea8d401a": "Não foi possível compartilhar o artefato",
+  "b32264bd4b1b47e4": ["Compartilhar ", ["title"]],
+  "7d89b43d01065193": "Termine de editar a mensagem na fila antes de adicionar texto ao rascunho."
 }

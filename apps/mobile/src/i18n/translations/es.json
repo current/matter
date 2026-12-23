@@ -8542,7 +8542,6 @@
   "7cb2b3c26f240fe7": "Esta página necesita contenido HTML visible que funcione sin scripts ni archivos externos. Puedes consultar el código fuente más abajo.",
   "c018bf0a539c08e2": "Abrir vista previa sin conexión",
   "0a32bc665fe0eb1c": "No se pudo cargar la vista previa. Puedes consultar el código fuente más abajo.",
-  "f75a6c05dee9b163": "Los scripts de la app y las solicitudes de red están bloqueados. Los cambios se pierden al detener la vista previa.",
   "66a3e63667db1365": "No se pudo compartir el enlace",
   "0be225cd3b069790": "El enlace está activo. Vuelve a intentar compartirlo o revócalo.",
   "eef2b1d706dab9d6": "No se pudo crear el enlace",
@@ -8586,7 +8585,6 @@
   "a73c5662697a96ad": "¿Crear un enlace de solo lectura?",
   "69f2ae91789ef808": "Quienes tengan el enlace actual conservarán el acceso en la misma dirección. Cambia o borra el nombre del enlace para desactivar esa dirección.",
   "dd971f0128742494": "El enlace anterior dejará de funcionar de inmediato.",
-  "24472e41711286df": "Los cambios son temporales",
   "b35f3e01cce70c76": "Restablecer",
   "b6257a7a9b24763c": "Detener vista previa",
   "aa90fd74546e9c5d": "Vuelve al código fuente.",
@@ -11524,5 +11522,16 @@
   "37c44c4a7d92c39f": "Funciona donde se pueda acceder a la dirección de este entorno, por ejemplo a través de Tailscale o de tu propio proxy.",
   "36cb054086de5ff0": "Esta versión no envía notificaciones.",
   "aeb1ecf0fde1234b": "Empareja las máquinas mediante tu red o tailnet.",
-  "e248401459eaaae7": "Vincúlate con Matter en tu ordenador por tu red o tailnet."
+  "e248401459eaaae7": "Vincúlate con Matter en tu ordenador por tu red o tailnet.",
+  "5503690784ea03c2": "El texto debe ocupar menos de 256 KB, y menos de 3 MB con imágenes y sonido.",
+  "59ae1d41c11f5f6a": "Los scripts de la app y las solicitudes de red están bloqueados. Lo que marques y escribas se queda en este dispositivo.",
+  "54b0aecfd6ed15d3": "Las respuestas se quedan en este dispositivo",
+  "2d32050f4c0c4e6b": "Empezar de nuevo",
+  "e4a65a04d05cfe43": "¿Empezar de nuevo?",
+  "cadbb0a2f53df19a": "Se borrará lo que marcaste y escribiste en esta página.",
+  "60ac88a7d3be5875": "Añadido al borrador. Léelo antes de enviarlo.",
+  "2809aeaf6482b9b8": "Tu respuesta",
+  "92b5f80fea8d401a": "No se pudo compartir el artefacto",
+  "b32264bd4b1b47e4": ["Compartir ", ["title"]],
+  "7d89b43d01065193": "Termina de editar el mensaje en cola antes de añadir texto al borrador."
 }

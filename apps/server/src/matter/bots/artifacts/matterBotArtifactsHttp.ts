@@ -143,7 +143,7 @@ export const layer = Layer.unwrap(
           // Pausing stops the agent. Operators still manage its files and stage transfers.
           return yield* handle(bot.id, artifactId ?? "");
         }).pipe(
-          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(2 * 1024 * 1024)),
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(6 * 1024 * 1024)),
           Effect.catchTags({
             MatterBotError: ({ reason }) =>
               Effect.succeed(json({ error: reason }, status[reason] ?? 500)),

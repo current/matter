@@ -344,8 +344,6 @@ it("keeps a split app draft and selection on resize and requires consent for eac
   expect(source.element()).toBe(editor);
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([6, 13]);
   expect(frame.element()).toBe(running);
-  await button("Reset").click();
-  expect(frame.element()).not.toBe(running);
   await button("Stop preview").click();
   await expect.element(frame).not.toBeInTheDocument();
   await expect.element(source).toHaveValue(draft);

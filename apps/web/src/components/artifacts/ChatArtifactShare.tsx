@@ -34,24 +34,22 @@ interface Props {
   canShare: boolean;
 }
 
-export function ChatArtifactShare(
-  props: Props & { compact?: boolean; content?: string | undefined },
-) {
+export function ChatArtifactShare(props: Props & { card?: boolean; content?: string | undefined }) {
   const gt = useGT();
   return (
     <Popover>
       <PopoverTrigger
         render={
           <Button
-            size={props.compact ? "icon-sm" : "compact"}
-            variant={props.compact ? "ghost-muted" : "outline"}
+            size={props.card ? "sm" : "compact"}
+            variant="outline"
             aria-label={gt`Share artifact`}
             title={gt`Share artifact`}
           />
         }
       >
         <ShareIcon />
-        {props.compact ? null : gt`Share`}
+        {gt`Share`}
       </PopoverTrigger>
       <PopoverPopup width="md" align="end" touchBackdrop>
         <div className="grid gap-3 text-xs leading-relaxed text-muted-foreground">
@@ -223,9 +221,6 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
               ? gt`Only people who can reach ${{ host: new URL(origin).host }} can open this link. It includes future edits until it expires or you revoke it.`
               : gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}
           </p>
-          {item.kind !== "doc" && item.kind !== "ui" ? (
-            <p>{gt`Readers see the source code. The app won’t run.`}</p>
-          ) : null}
           <SlugField
             origin={origin}
             domain={domain}

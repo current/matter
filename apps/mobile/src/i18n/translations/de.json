@@ -8706,7 +8706,6 @@
   "7cb2b3c26f240fe7": "Diese Seite braucht sichtbare HTML-Inhalte, die ohne Skripte oder externe Dateien funktionieren. Den Quelltext findest du unten.",
   "c018bf0a539c08e2": "Offline-Vorschau öffnen",
   "0a32bc665fe0eb1c": "Die Vorschau konnte nicht geladen werden. Den Quelltext findest du unten.",
-  "f75a6c05dee9b163": "App-Skripte und Netzwerkanfragen sind blockiert. Beim Beenden der Vorschau gehen Änderungen verloren.",
   "66a3e63667db1365": "Link konnte nicht geteilt werden",
   "0be225cd3b069790": "Der Link ist aktiv. Versuche erneut, ihn zu teilen, oder widerrufe ihn.",
   "eef2b1d706dab9d6": "Link konnte nicht erstellt werden",
@@ -8750,7 +8749,6 @@
   "a73c5662697a96ad": "Link nur zum Lesen erstellen?",
   "69f2ae91789ef808": "Alle mit dem aktuellen Link behalten unter derselben Adresse Zugriff. Ändere oder lösche die Kurzadresse, um die bisherige Adresse zu deaktivieren.",
   "dd971f0128742494": "Der alte Link funktioniert ab sofort nicht mehr.",
-  "24472e41711286df": "Änderungen sind nur vorübergehend",
   "b35f3e01cce70c76": "Zurücksetzen",
   "b6257a7a9b24763c": "Vorschau beenden",
   "aa90fd74546e9c5d": "Kehrt zum Quelltext zurück.",
@@ -11685,5 +11683,16 @@
   "37c44c4a7d92c39f": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy.",
   "36cb054086de5ff0": "Diese Version sendet keine Benachrichtigungen.",
   "aeb1ecf0fde1234b": "Kopple Rechner stattdessen über dein Netzwerk oder Tailnet.",
-  "e248401459eaaae7": "Kopple dich mit Matter auf deinem Computer: über dein Netzwerk oder Tailnet."
+  "e248401459eaaae7": "Kopple dich mit Matter auf deinem Computer: über dein Netzwerk oder Tailnet.",
+  "5503690784ea03c2": "Halte den Text unter 256 KB und mit Bildern und Ton unter 3 MB.",
+  "59ae1d41c11f5f6a": "App-Skripte und Netzwerkanfragen sind blockiert. Was du auswählst und eingibst, bleibt auf diesem Gerät.",
+  "54b0aecfd6ed15d3": "Antworten bleiben auf diesem Gerät",
+  "2d32050f4c0c4e6b": "Neu beginnen",
+  "e4a65a04d05cfe43": "Neu beginnen?",
+  "cadbb0a2f53df19a": "Dadurch wird gelöscht, was du auf dieser Seite ausgewählt und eingegeben hast.",
+  "60ac88a7d3be5875": "Zum Entwurf hinzugefügt. Lies ihn vor dem Senden durch.",
+  "2809aeaf6482b9b8": "Deine Antwort",
+  "92b5f80fea8d401a": "Artefakt konnte nicht geteilt werden",
+  "b32264bd4b1b47e4": [["title"], " teilen"],
+  "7d89b43d01065193": "Schließe die Bearbeitung der Nachricht in der Warteschlange ab, bevor du deinem Entwurf Text hinzufügst."
 }

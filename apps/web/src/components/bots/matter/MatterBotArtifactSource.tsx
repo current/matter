@@ -1,4 +1,5 @@
 import type { MatterBotArtifact } from "@t3tools/contracts";
+import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";
 import { useGT } from "gt-react";
 import {
   BoldIcon,
@@ -10,7 +11,7 @@ import {
   ListOrderedIcon,
   TextQuoteIcon,
 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { cn } from "../../../lib/utils";
 import { Button } from "../../ui/button";
@@ -87,11 +88,12 @@ export function MatterBotArtifactSource({
 }) {
   const gt = useGT();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [view] = useState(artifactSourceView);
   const format = (style: Format) => {
     const editor = ref.current;
     if (!editor || readOnly || kind !== "doc") return;
     formatSelection(editor, style);
-    onChange(editor.value);
+    onChange(view.edited(editor.value));
   };
   const tools = [
     ["heading", Heading2Icon, gt`Heading`],
@@ -142,7 +144,7 @@ export function MatterBotArtifactSource({
           "min-h-24 flex-1 resize-none bg-transparent p-4 text-sm leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/40",
           kind !== "doc" && "font-mono",
         )}
-        value={content}
+        value={view.show(content)}
         placeholder={
           kind === "doc"
             ? gt`Write in Markdown…`
@@ -152,7 +154,7 @@ export function MatterBotArtifactSource({
                 ? gt`Enter JSON UI spec…`
                 : gt`Enter React source…`
         }
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(view.edited(event.target.value))}
         onKeyDown={(event) => {
           if (
             kind !== "doc" ||

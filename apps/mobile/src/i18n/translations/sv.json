@@ -8302,7 +8302,6 @@
   "7cb2b3c26f240fe7": "Den här sidan behöver synligt HTML-innehåll som fungerar utan skript eller externa filer. Du kan läsa källkoden nedan.",
   "c018bf0a539c08e2": "Öppna förhandsvisning offline",
   "0a32bc665fe0eb1c": "Kunde inte läsa in förhandsvisningen. Du kan läsa källkoden nedan.",
-  "f75a6c05dee9b163": "Appskript och nätverksbegäranden blockeras. Ändringarna försvinner när du stoppar förhandsvisningen.",
   "66a3e63667db1365": "Det gick inte att dela länken",
   "0be225cd3b069790": "Länken är aktiv. Försök dela den igen eller återkalla den.",
   "eef2b1d706dab9d6": "Det gick inte att skapa länken",
@@ -8346,7 +8345,6 @@
   "a73c5662697a96ad": "Skapa en länk för enbart läsning?",
   "69f2ae91789ef808": "Alla som har länken behåller åtkomsten på samma adress. Ändra eller rensa det egna länknamnet för att inaktivera adressen.",
   "dd971f0128742494": "Den gamla länken slutar fungera direkt.",
-  "24472e41711286df": "Ändringarna är tillfälliga",
   "b35f3e01cce70c76": "Återställ",
   "b6257a7a9b24763c": "Stoppa förhandsvisningen",
   "aa90fd74546e9c5d": "Återgår till källkoden.",
@@ -11277,5 +11275,16 @@
   "37c44c4a7d92c39f": "Fungerar där den här miljöns adress kan nås, till exempel via Tailscale eller din egen proxy.",
   "36cb054086de5ff0": "Den här versionen skickar inga aviseringar.",
   "aeb1ecf0fde1234b": "Parkoppla datorer via ditt nätverk eller tailnet i stället.",
-  "e248401459eaaae7": "Parkoppla med Matter på din dator via ditt nätverk eller tailnet."
+  "e248401459eaaae7": "Parkoppla med Matter på din dator via ditt nätverk eller tailnet.",
+  "5503690784ea03c2": "Håll texten under 256 KB, och under 3 MB med bilder och ljud.",
+  "59ae1d41c11f5f6a": "Appskript och nätverksbegäranden blockeras. Det du väljer och skriver stannar på den här enheten.",
+  "54b0aecfd6ed15d3": "Svaren stannar på den här enheten",
+  "2d32050f4c0c4e6b": "Börja om",
+  "e4a65a04d05cfe43": "Börja om?",
+  "cadbb0a2f53df19a": "Det du har valt och skrivit på den här sidan rensas.",
+  "60ac88a7d3be5875": "Tillagt i utkastet. Läs igenom det innan du skickar.",
+  "2809aeaf6482b9b8": "Ditt svar",
+  "92b5f80fea8d401a": "Kunde inte dela artefakten",
+  "b32264bd4b1b47e4": ["Dela ", ["title"]],
+  "7d89b43d01065193": "Redigera klart meddelandet i kön innan du lägger till text i utkastet."
 }

@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, PositiveInt, ThreadId } from "./baseSchemas.ts";
+import { IsoDateTime, PositiveInt, RunId, ThreadId } from "./baseSchemas.ts";
 import {
   MatterBotArtifact,
   MatterBotArtifactCreateRequest,
@@ -18,6 +18,14 @@ export const MatterChatArtifactVersion = Schema.Struct({
   updatedAt: IsoDateTime,
 });
 export type MatterChatArtifactVersion = typeof MatterChatArtifactVersion.Type;
+/** A turn whose agent saved the artifact, and what its card in the chat shows. */
+export const MatterChatArtifactTurn = Schema.Struct({
+  runId: RunId,
+  version: PositiveInt,
+  title: MatterBotArtifact.fields.title,
+  excerpt: Schema.String,
+});
+export type MatterChatArtifactTurn = typeof MatterChatArtifactTurn.Type;
 export const MatterChatArtifact = Schema.Struct({
   ...MatterChatArtifactVersion.fields,
   id: MatterBotArtifact.fields.id,
@@ -25,6 +33,8 @@ export const MatterChatArtifact = Schema.Struct({
   kind: MatterBotArtifact.fields.kind,
   createdAt: IsoDateTime,
   trashedAt: Schema.NullOr(IsoDateTime),
+  /** In a chat's list only, newest first. Absent on older hosts, whose cards come from tool calls. */
+  turns: Schema.optionalKey(Schema.Array(MatterChatArtifactTurn)),
 });
 export type MatterChatArtifact = typeof MatterChatArtifact.Type;
 export const MatterChatArtifactDetail = Schema.Struct({

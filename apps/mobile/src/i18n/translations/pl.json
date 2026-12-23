@@ -9223,7 +9223,6 @@
   "7cb2b3c26f240fe7": "Ta strona wymaga kodu HTML, który wyświetla treść bez skryptów i plików zewnętrznych. Poniżej możesz przeczytać kod źródłowy.",
   "c018bf0a539c08e2": "Otwórz podgląd offline",
   "0a32bc665fe0eb1c": "Nie udało się wczytać podglądu. Poniżej możesz przeczytać kod źródłowy.",
-  "f75a6c05dee9b163": "Skrypty aplikacji i żądania sieciowe są zablokowane. Po zatrzymaniu podglądu zmiany znikną.",
   "66a3e63667db1365": "Nie udało się udostępnić linku",
   "0be225cd3b069790": "Link jest aktywny. Spróbuj udostępnić go ponownie lub go unieważnij.",
   "eef2b1d706dab9d6": "Nie udało się utworzyć linku",
@@ -9267,7 +9266,6 @@
   "a73c5662697a96ad": "Utworzyć link tylko do odczytu?",
   "69f2ae91789ef808": "Osoby mające obecny link zachowają dostęp pod tym samym adresem. Aby wyłączyć ten adres, zmień lub usuń własną nazwę linku.",
   "dd971f0128742494": "Stary link natychmiast przestanie działać.",
-  "24472e41711286df": "Zmiany są tymczasowe",
   "b35f3e01cce70c76": "Resetuj",
   "b6257a7a9b24763c": "Zatrzymaj podgląd",
   "aa90fd74546e9c5d": "Wraca do kodu źródłowego.",
@@ -12232,5 +12230,16 @@
   "37c44c4a7d92c39f": "Działa wszędzie tam, gdzie dostępny jest adres tego środowiska, na przykład przez Tailscale lub własne proxy.",
   "36cb054086de5ff0": "Ta wersja nie wysyła powiadomień.",
   "aeb1ecf0fde1234b": "Zamiast tego sparuj komputery w swojej sieci lub tailnecie.",
-  "e248401459eaaae7": "Połącz się z Matter na komputerze przez sieć lokalną lub tailnet."
+  "e248401459eaaae7": "Połącz się z Matter na komputerze przez sieć lokalną lub tailnet.",
+  "5503690784ea03c2": "Tekst musi mieć mniej niż 256 KB, a razem z obrazami i dźwiękiem mniej niż 3 MB.",
+  "59ae1d41c11f5f6a": "Skrypty aplikacji i żądania sieciowe są zablokowane. To, co zaznaczysz i wpiszesz, zostaje na tym urządzeniu.",
+  "54b0aecfd6ed15d3": "Odpowiedzi zostają na tym urządzeniu",
+  "2d32050f4c0c4e6b": "Zacznij od nowa",
+  "e4a65a04d05cfe43": "Zacząć od nowa?",
+  "cadbb0a2f53df19a": "To usunie wszystko, co zaznaczono i wpisano na tej stronie.",
+  "60ac88a7d3be5875": "Dodano do szkicu. Przeczytaj go przed wysłaniem.",
+  "2809aeaf6482b9b8": "Twoja odpowiedź",
+  "92b5f80fea8d401a": "Nie udało się udostępnić artefaktu",
+  "b32264bd4b1b47e4": ["Udostępnij ", ["title"]],
+  "7d89b43d01065193": "Zanim dodasz tekst do szkicu, dokończ edycję wiadomości w kolejce."
 }

@@ -59,6 +59,8 @@ export const isChatArtifactWrite = (name: string | null | undefined) =>
   /(?:^|[^a-z0-9])matter_artifact_(?:create|update)(?:\s+(?:complete|completed))?\s*$/i.test(
     name ?? "",
   );
+// OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
+const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
 
 interface CompactToolOutput {
   artifact?: typeof artifactRef.Type;
@@ -238,7 +240,11 @@ export function compactDynamicToolOutput(
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
-    if (!result.failed && isChatArtifactWrite(toolName) && isArtifactRef(data.artifact)) {
+    if (
+      !result.failed &&
+      (isChatArtifactWrite(toolName) || toolName === OPENCODE_CODE_MODE_TOOL_NAME) &&
+      isArtifactRef(data.artifact)
+    ) {
       const { id, threadId, version, title, kind } = data.artifact;
       output.artifact = { id, threadId, version, title, kind };
     }
@@ -309,8 +315,18 @@ export function compactDynamicToolOutput(
   return Object.keys(output).length === 0 ? undefined : output;
 }
 
-// OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
-const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
+/** The saved version a chat artifact write reported, or null for a write that lost it. */
+export function chatArtifactFromToolItem(
+  item: { readonly toolName: string | null | undefined; readonly output?: unknown },
+  threadId: string,
+): NonNullable<CompactToolOutput["artifact"]> | null | undefined {
+  const write = isChatArtifactWrite(item.toolName);
+  if (!write && item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output, item.toolName);
+  if (output?.isError || (output?.artifact && output.artifact.threadId !== threadId))
+    return undefined;
+  return output?.artifact ?? (write ? null : undefined);
+}
 
 export function htmlRenderFromToolItem(item: {
   readonly toolName: string | null | undefined;

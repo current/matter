@@ -1,4 +1,5 @@
 import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import { foldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
 import type { ArtifactRevision } from "@t3tools/shared/matterArtifactComparison";
 import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
@@ -159,7 +160,7 @@ export function ArtifactChanges({
             <details key={side} className="space-y-2">
               <summary className="w-fit cursor-pointer font-medium">{label}</summary>
               <pre className="rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text">
-                {revision.content || <i>{gt`Empty`}</i>}
+                {foldArtifactMedia(revision.content).text || <i>{gt`Empty`}</i>}
               </pre>
             </details>
           ))}

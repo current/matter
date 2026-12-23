@@ -8562,7 +8562,6 @@
   "7cb2b3c26f240fe7": "Cette page doit contenir du HTML qui s’affiche sans scripts ni fichiers externes. Vous pouvez consulter le code source ci-dessous.",
   "c018bf0a539c08e2": "Ouvrir l’aperçu hors ligne",
   "0a32bc665fe0eb1c": "Impossible de charger l’aperçu. Vous pouvez consulter le code source ci-dessous.",
-  "f75a6c05dee9b163": "Les scripts de l’app et les requêtes réseau sont bloqués. Les modifications sont perdues à l’arrêt de l’aperçu.",
   "66a3e63667db1365": "Impossible de partager le lien",
   "0be225cd3b069790": "Le lien est actif. Réessayez de le partager ou révoquez-le.",
   "eef2b1d706dab9d6": "Impossible de créer le lien",
@@ -8606,7 +8605,6 @@
   "a73c5662697a96ad": "Créer un lien en lecture seule ?",
   "69f2ae91789ef808": "Toute personne disposant du lien actuel conservera son accès à la même adresse. Modifiez ou effacez le nom du lien pour désactiver cette adresse.",
   "dd971f0128742494": "L’ancien lien cessera immédiatement de fonctionner.",
-  "24472e41711286df": "Les modifications sont temporaires",
   "b35f3e01cce70c76": "Réinitialiser",
   "b6257a7a9b24763c": "Arrêter l’aperçu",
   "aa90fd74546e9c5d": "Revient au code source.",
@@ -11544,5 +11542,16 @@
   "37c44c4a7d92c39f": "Fonctionne partout où l’adresse de cet environnement est joignable, par exemple via Tailscale ou votre propre proxy.",
   "36cb054086de5ff0": "Cette version n’envoie pas de notifications.",
   "aeb1ecf0fde1234b": "Jumelez plutôt les machines sur votre réseau ou tailnet.",
-  "e248401459eaaae7": "Associez-vous à Matter sur votre ordinateur via votre réseau ou votre tailnet."
+  "e248401459eaaae7": "Associez-vous à Matter sur votre ordinateur via votre réseau ou votre tailnet.",
+  "5503690784ea03c2": "Le texte doit rester sous 256 KB, et sous 3 MB avec les images et les sons.",
+  "59ae1d41c11f5f6a": "Les scripts de l’app et les requêtes réseau sont bloqués. Ce que vous cochez et saisissez reste sur cet appareil.",
+  "54b0aecfd6ed15d3": "Les réponses restent sur cet appareil",
+  "2d32050f4c0c4e6b": "Recommencer",
+  "e4a65a04d05cfe43": "Recommencer ?",
+  "cadbb0a2f53df19a": "Ce que vous avez coché et saisi sur cette page sera effacé.",
+  "60ac88a7d3be5875": "Ajouté à votre brouillon. Relisez-le avant de l’envoyer.",
+  "2809aeaf6482b9b8": "Votre réponse",
+  "92b5f80fea8d401a": "Impossible de partager l’artefact",
+  "b32264bd4b1b47e4": ["Partager ", ["title"]],
+  "7d89b43d01065193": "Terminez de modifier le message en file d’attente avant d’ajouter du texte à votre brouillon."
 }
