@@ -5,6 +5,8 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import type { Plugin } from "vite-plus";
 
+import { rebrandLinks } from "./linkRules.ts";
+
 // Rewrites upstream's product names in the client bundle at build time, so the rebrand
 // covers every new upstream string without editing (and conflicting with) upstream files.
 // JSX can wrap a name across lines; keeping its newlines keeps line numbers and spacing.
@@ -502,7 +504,7 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
 export function rebrandCopy(text: string, options?: { readonly skipServerName?: boolean }): string {
   const replaced = REPLACEMENTS.reduce(
     (result, [pattern, replacement]) => result.replace(pattern, replacement),
-    text,
+    rebrandLinks(text),
   );
   const withServer = options?.skipServerName
     ? replaced
@@ -949,10 +951,12 @@ function rebrandClientSpecialCases(code: string, filePath: string): string {
     next = next.replace("\\x1b[1;36mt3code\\x1b[0m", "\\x1b[1;36mmatter\\x1b[0m");
   }
   if (/\/threadRowPreviewThreads\.ts$/.test(filePath)) {
-    next = next.replace(
-      'project("preview-project-app", "t3code", "T3", "blue")',
-      'project("preview-project-app", "matter", "M", "blue")',
-    );
+    next = next
+      .replace(
+        'project("preview-project-app", "t3code", "T3", "blue")',
+        'project("preview-project-app", "matter", "M", "blue")',
+      )
+      .replaceAll("pingdotgg/t3code", "current/matter");
   }
   if (/\/SettingsThreadRowsRouteScreen\.tsx$/.test(filePath)) {
     next = next
