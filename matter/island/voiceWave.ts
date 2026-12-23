@@ -12,17 +12,18 @@ export type VoiceWaveState =
 export const VOICE_WAVE_VERT =
   "attribute vec2 aPos; void main(){ gl_Position=vec4(aPos,0.0,1.0); }";
 
+/** Draws listening and speaking in light instead of ink. */
+const VOICE_WAVE_COLOUR = false;
+
 /**
  * Lengths are in points. The middle of the line is now, and what was heard runs out along it.
- * Listening draws open lines; speaking fills the core and leaves the outer line cut free of it;
- * thinking sends one swell back and forth; connecting is only the line's points; an error breaks
- * the line and colours it, the one state that has a colour.
+ * The two halves of a voice never mirror each other: a symmetric lens reads as an eye or lips.
  */
 export const VOICE_WAVE_FRAG = `precision highp float;
-uniform vec4 uFrame;    // width, height, pixels per point, seconds
+${VOICE_WAVE_COLOUR ? "#define COLOUR\n" : ""}uniform vec4 uFrame;    // width, height, pixels per point, seconds
 uniform vec4 uStates;   // how much of: idle, connecting, listening, thinking
 uniform vec4 uVoice;    // how much of: speaking, error; loudness: now, held
-uniform vec2 uLook;     // on a dark ground, seconds in this state
+uniform vec3 uLook;     // on a dark ground, seconds in this state, how far the voice has carried
 uniform vec4 uTrail[2]; // loudness from now (the middle) to 0.6 s ago (the ends)
 
 float cover(float d){ return clamp(0.5 - d*uFrame.z, 0.0, 1.0); }
@@ -35,19 +36,36 @@ vec4 spline(vec4 t){
   return (outer*outer*outer - 4.0*inner*inner*inner)/6.0;
 }
 
-float trail(float at){
-  return dot(uTrail[0], spline(at - vec4(0.0, 1.0, 2.0, 3.0)))
-       + dot(uTrail[1], spline(at - vec4(4.0, 5.0, 6.0, 7.0)));
+float heard(float d){
+  float at = min(d, 1.0)*7.0;
+  return smoothstep(0.0, 0.5, d)*(dot(uTrail[0], spline(at - vec4(0.0, 1.0, 2.0, 3.0)))
+                                + dot(uTrail[1], spline(at - vec4(4.0, 5.0, 6.0, 7.0))));
 }
 
-float swell(float x, float reach){
-  float d = abs(x)/reach;
-  float v = bell(d/0.32)*(0.65*uVoice.z + 0.35*uVoice.w)
-          + bell(d/0.50)*0.5*trail(min(d, 1.0)*7.0)*smoothstep(0.0, 0.5, d);
-  v = (1.0 - exp(-0.9*v))/0.5934;
-  float open = (0.15 + 0.015*sin(uFrame.w*1.7))*uStates.z + 0.2*uVoice.x;
-  float h = (v*(1.0 - open) + open*bell(d/0.34))*(uStates.z + uVoice.x);
+// The outer line's height above (side 1) or below (-1). A voice leans the two crests apart, and
+// what was heard runs right above and left below, so they never mirror each other into an eye or
+// a mouth.
+float drift(float side){ return (side*(0.16 + 0.06*uVoice.w) + 0.10*uVoice.w*sin(3.14159*uLook.z))*uStates.z; }
+
+float swell(float x, float reach, float side, float past){
+  float d = abs(x/reach - drift(side));
+  float h = 0.0;
+  if (uStates.z > 0.002) {
+    float v = bell(d/0.32)*(0.65*uVoice.z + 0.35*uVoice.w) + bell(d/0.50)*0.7*past*smoothstep(-0.35, 0.35, side*x/reach);
+    v = (1.0 - exp(-0.9*v))/0.5934;
+    float open = 0.15 + 0.015*sin(uFrame.w*1.7);
+    h = (v*(1.0 - open) + open*bell(d/0.34))*uStates.z;
+  }
   return h + 0.46*bell((x - sin(uLook.y*2.1)*reach*0.56)/(reach*0.2))*uStates.w;
+}
+
+// How far the spoken stroke stands above and below the line.
+vec2 stroke(float x, float reach){
+  float t = x/reach;
+  float d = abs(t);
+  float v = (0.2 + 0.69*uVoice.z + 0.37*uVoice.w)*bell(d/0.44) + bell(d/0.55)*0.4*heard(d);
+  v = min((1.0 - exp(-1.3*v))/0.7275, 1.0);
+  return v*(0.55 + 0.45*cos(6.28319*(1.2*t - uLook.z) + vec2(0.0, 2.4)));
 }
 
 void main(){
@@ -55,31 +73,66 @@ void main(){
   float reach = 0.5*uFrame.x - 1.0;
   float height = min(0.5*uFrame.y - 1.5, 0.33*uFrame.x);
   float big = smoothstep(24.0, 120.0, uFrame.y);
-  float stroke = mix(0.6, 1.2, big);
+  float thin = mix(0.6, 1.2, big);
   float d = abs(p.x)/reach;
-
-  float y = abs(p.y + sign(p.x)*mix(1.5, 5.0, big)*uVoice.y);
-  float h = height*swell(p.x, reach);
-  // The empty ground above the lines needs no slope.
-  float slope = y > h + 8.0 ? 0.0 : (height*swell(p.x + 0.5, reach) - h)*2.0;
   float a = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float k = 1.0 - 0.36*float(i);
-    float away = (y - h*k)/sqrt(1.0 + slope*slope*k*k);
-    a = max(a, cover(abs(away) - stroke)*(1.0 - 0.24*float(i)*(1.0 - uVoice.x)));
-    if (i == 1) a = max(a, cover(away)*uVoice.x);
-  }
-  a *= mix(1.0, smoothstep(0.08, 0.08 + 1.0/reach, d), uVoice.y);
+  vec3 ink = mix(vec3(0.102, 0.102, 0.11), vec3(0.961, 0.961, 0.969), uLook.x);
+#ifdef COLOUR
+  vec3 cool = mix(vec3(0.20, 0.43, 0.76), vec3(0.56, 0.76, 1.0), uLook.x);
+  vec3 warm = mix(vec3(0.83, 0.44, 0.28), vec3(1.0, 0.76, 0.60), uLook.x);
+  vec3 light = ink;
+#endif
 
-  if (uStates.y > 0.0) {
+  if (uVoice.x < 0.998) {
+    float y = p.y + sign(p.x)*mix(1.5, 5.0, big)*uVoice.y;
+    float side = y < 0.0 ? -1.0 : 1.0;
+    y = abs(y);
+    float past = uStates.z > 0.002 ? heard(abs(p.x/reach - drift(side))) : 0.0;
+    float h = height*swell(p.x, reach, side, past);
+    // The trail moves too gently to matter to the slope.
+    float slope = (height*swell(p.x + 0.5, reach, side, past) - h)*2.0;
+    for (int i = 0; i < 3; i++) {
+      float k = 1.0 - 0.5*float(i);
+      float away = abs(y - h*k)/sqrt(1.0 + slope*slope*k*k);
+      a = max(a, cover(away - thin)*(1.0 - 0.22*float(i)));
+    }
+#ifdef COLOUR
+    float loud = smoothstep(0.15, 0.6, h/height)*uStates.z;
+    a = max(a, 0.16*loud*cover(y - h)*y/max(h, 1.0));
+    light = mix(ink, side > 0.0 ? warm : cool, loud*smoothstep(0.0, 0.4, y/max(h, 1.0)));
+#endif
+    a *= mix(1.0, smoothstep(0.08, 0.08 + 1.0/reach, d), uVoice.y)*(1.0 - uVoice.x);
+  }
+
+  if (uVoice.x > 0.002) {
+    vec2 edge = height*stroke(p.x, reach);
+    vec2 slope = (height*stroke(p.x + 0.5, reach) - edge)*2.0;
+    float up = step(0.0, p.y);
+    float steep = mix(slope.y, slope.x, up);
+    float body = cover((abs(p.y) - mix(edge.y, edge.x, up) - thin)/sqrt(1.0 + steep*steep));
+    float lean = 0.5*(slope.x - slope.y);
+    float spine = (p.y - 0.5*(edge.x - edge.y))/sqrt(1.0 + lean*lean);
+    body *= 1.0 - cover(abs(spine) - 0.8*thin)*smoothstep(4.0*thin, 9.0*thin, edge.x + edge.y);
+    a = max(a, body*uVoice.x);
+#ifdef COLOUR
+    float hue = 2.0*spine/max(edge.x + edge.y, 1.0) + 0.5*sin(6.28319*(0.5*p.x/reach - uLook.z));
+    light = mix(light, mix(cool, warm, smoothstep(-0.8, 0.8, hue)), uVoice.x);
+#endif
+  }
+
+  if (uStates.y > 0.002) {
     float pitch = max(5.0, 0.055*uFrame.x);
     float at = floor(p.x/pitch + 0.5)*pitch;
     float lit = 0.28 + 0.72*pow(0.5 + 0.5*cos(abs(at)/reach*4.2 - uLook.y*4.6), 3.0);
-    a = mix(a, cover(length(vec2(p.x - at, p.y)) - 1.8*stroke)*lit, uStates.y);
+    a = mix(a, cover(length(vec2(p.x - at, p.y)) - 1.8*thin)*lit, uStates.y);
   }
 
   a *= (1.0 - smoothstep(0.74, 1.0, d))*(1.0 - 0.5*uStates.x);
-  vec3 ink = mix(vec3(0.102, 0.102, 0.11), vec3(0.961, 0.961, 0.969), uLook.x);
+#ifdef COLOUR
+  // Soft light over a wide area would band without a little grain.
+  a = clamp(a + step(0.004, a)*(fract(52.98*fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5)/255.0, 0.0, 1.0);
+  ink = light;
+#endif
   vec3 red = mix(vec3(0.769, 0.137, 0.106), vec3(1.0, 0.373, 0.341), uLook.x);
   gl_FragColor = vec4(mix(ink, red, uVoice.y)*a, a);
 }`;
@@ -114,6 +167,7 @@ export function voiceWaveRuntime(vert: string, frag: string) {
     let clock = 0;
     let breath = 0;
     let since = 0;
+    let travel = 0;
     let now = 0;
     let held = 0;
     let past = 0;
@@ -144,6 +198,7 @@ export function voiceWaveRuntime(vert: string, frag: string) {
       shown = input.state;
       if (input.still) {
         now = held = past = input.state === "speaking" ? 0.45 : 0;
+        travel = 0.4;
         heard = [];
         trail.fill(past);
       } else {
@@ -152,6 +207,8 @@ export function voiceWaveRuntime(vert: string, frag: string) {
         now = follow(now, goal, 42, 11);
         held = follow(held, goal, 14, 3.2);
         past = follow(past, now, 45, 45);
+        // The louder the voice, the faster it carries; the shader's cycles meet again at 2.
+        if (!rest) travel = (travel + dt * (0.75 + 0.9 * now)) % 2;
         heard.unshift({ at: clock, level: past });
         while (heard.length > 2 && heard[heard.length - 2]!.at < clock - TRAIL_SECONDS) heard.pop();
         let i = 0;
@@ -182,6 +239,7 @@ export function voiceWaveRuntime(vert: string, frag: string) {
         held,
         breath,
         since,
+        travel,
         /** Nothing will change until the input does. */
         settled: input.still || (rest && !moving && held < 0.002 && now < 0.002),
       };
@@ -256,7 +314,7 @@ export function voiceWaveRuntime(vert: string, frag: string) {
         context.uniform4f(uniforms.frame, width, height, scale, frame.breath);
         context.uniform4f(uniforms.states, idle, connecting, listening, thinking);
         context.uniform4f(uniforms.voice, speaking, error, frame.now, frame.held);
-        context.uniform2f(uniforms.look, dark ? 1 : 0, frame.since);
+        context.uniform3f(uniforms.look, dark ? 1 : 0, frame.since, frame.travel);
         context.uniform4fv(uniforms.trail, frame.trail);
         context.drawArrays(context.TRIANGLES, 0, 3);
       },

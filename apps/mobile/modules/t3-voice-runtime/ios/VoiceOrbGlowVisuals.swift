@@ -147,6 +147,7 @@ final class VoiceOrbWave: VoiceOrbVisual {
   private var clock = 0.0
   private var breath = 0.0
   private var since = 0.0
+  private var travel = 0.0
   private var now = 0.0
   private var held = 0.0
   private var past = 0.0
@@ -177,6 +178,7 @@ final class VoiceOrbWave: VoiceOrbVisual {
     since = rest || input.still ? 1.2 : shown == state ? since + dt : 0
     shown = state
     if input.still {
+      travel = 0.4
       past = state == .speaking ? 0.45 : 0
       now = past
       held = past
@@ -188,6 +190,8 @@ final class VoiceOrbWave: VoiceOrbVisual {
       now = follow(now, goal, 42, 11)
       held = follow(held, goal, 14, 3.2)
       past = follow(past, now, 45, 45)
+      // The louder the voice, the faster it carries; the shader's cycles meet again at 2.
+      if !rest { travel = (travel + dt * (0.75 + 0.9 * now)).truncatingRemainder(dividingBy: 2) }
       heard.insert((at: clock, level: past), at: 0)
       while heard.count > 2 && heard[heard.count - 2].at < clock - Self.trailSeconds { heard.removeLast() }
       var i = 0
@@ -223,7 +227,7 @@ final class VoiceOrbWave: VoiceOrbVisual {
     let width = max(4, min((input.diameter * 1.65).rounded(), input.viewSize.x))
     let height = max(4, min(input.diameter, input.viewSize.y))
     params[0] = voiceOrbVec(width, height, breath, since)
-    params[3] = voiceOrbVec(input.dark ? 1 : 0)
+    params[3] = voiceOrbVec(input.dark ? 1 : 0, travel)
     return VoiceOrbOverlay()
   }
 }
