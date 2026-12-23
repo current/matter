@@ -219,7 +219,7 @@ export function useMatterBotComputerSession({
     const controller = new AbortController();
     let refreshing = false;
     const check = () => {
-      if (refreshing) return;
+      if (refreshing || document.visibilityState === "hidden") return;
       refreshing = true;
       void checkOwner(controller.signal, revision).finally(() => {
         refreshing = false;
