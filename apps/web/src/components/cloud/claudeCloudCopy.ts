@@ -1,7 +1,6 @@
 import type {
   ClaudeCloudOffloadPolicy,
   ClaudeCloudPermissionLevel,
-  ClaudeCloudPermissionMode,
   ClaudeCloudPromptAnswering,
   ClaudeCloudSessionState,
 } from "@t3tools/contracts";
@@ -13,16 +12,6 @@ export const CLAUDE_CLOUD_STATE_LABELS: Readonly<Record<ClaudeCloudSessionState,
   idle: msg("Idle"),
   failed: msg("Failed"),
   archived: msg("Archived"),
-};
-
-export const CLAUDE_CLOUD_STATE_BADGE: Readonly<
-  Record<ClaudeCloudSessionState, "info" | "warning" | "outline" | "error" | "secondary">
-> = {
-  running: "info",
-  needs_input: "warning",
-  idle: "outline",
-  failed: "error",
-  archived: "secondary",
 };
 
 export const CLAUDE_CLOUD_OFFLOAD_POLICY_ORDER: ReadonlyArray<ClaudeCloudOffloadPolicy> = [
@@ -123,16 +112,4 @@ export const CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS: Readonly<
     "Matter allows edits, reads and local commands itself. Each answer shows in the session.",
   ),
   ask: msg("Sessions wait until you or the chat's agent answer."),
-};
-
-/** A session's reported mode in the composer's words; claude.ai can also set Plan and Don't ask. */
-export const CLAUDE_CLOUD_PERMISSION_MODE_LABELS: Readonly<
-  Record<ClaudeCloudPermissionMode, string | Msg>
-> = {
-  default: msg({ context: "permission mode, agent asks before acting" })`Supervised`,
-  acceptEdits: msg("Auto-accept edits"),
-  auto: msg({ context: "permission mode, provider approves routine actions" })`Auto`,
-  bypassPermissions: msg("Full access"),
-  plan: msg({ context: "Claude Cloud permission mode, read-only planning" })`Plan`,
-  dontAsk: msg({ context: "Claude Cloud permission mode, refuses whatever would ask" })`Don't ask`,
 };

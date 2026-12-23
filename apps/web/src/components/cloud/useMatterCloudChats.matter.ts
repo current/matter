@@ -1,6 +1,5 @@
 import {
   buildMatterCloudChatItems,
-  cloudChatProject,
   githubRepositoryOf,
   type MatterCloudChatProject,
 } from "@t3tools/client-runtime/matter/cloud-chats";
@@ -10,18 +9,17 @@ import type {
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import {
   CLAUDE_CLOUD_ADDON_ID,
-  type ClaudeCloudRemoteSession,
+  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { useEffect } from "react";
 
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
-import { useProjects } from "../../state/entities";
+import { useProjects, useQuietThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { retainClaudeCloudSessions, useClaudeCloudSessionsState } from "./claudeCloudStore";
-import { useCloudChatMarks } from "./cloudChatMarks";
-import { useCloudRunChats } from "./useMatterCloudRuns.matter";
+import { carryCloudChatMarks, getCloudChatMarks } from "./cloudChatMarks";
 
 const NO_ITEMS: ReadonlyArray<MatterThreadItem> = [];
 
@@ -35,31 +33,9 @@ function repositoryOfShell(shell: ProjectShell): string | null {
     : githubRepositoryOf(identity.canonicalKey);
 }
 
-/** The local project a cloud session belongs to, as its chat header and Bring it back show it. */
-export function useCloudSessionProject(
-  session: Pick<ClaudeCloudRemoteSession, "repository" | "tracked"> | null,
-): ProjectShell | null {
-  const environmentId = usePrimaryEnvironmentId();
-  const shells = useProjects();
-  if (session === null) return null;
-  const candidates = shells
-    .filter((shell) => shell.environmentId === environmentId)
-    .map((shell) => {
-      const repository = repositoryOfShell(shell);
-      return {
-        key: `${shell.environmentId}:${shell.id}`,
-        name: shell.title,
-        projectIds: [shell.id],
-        repositories: repository === null ? [] : [repository],
-        shell,
-      };
-    });
-  return cloudChatProject(session, candidates)?.shell ?? null;
-}
-
 /**
- * Every Claude Cloud session that is a chat of its own, as Timeline items, while the add-on is
- * on. The sidebar holds the account's list at its background pace (what Crew's row read before).
+ * Every Claude Cloud session that has no thread yet, as Timeline items, while the add-on is on.
+ * The sidebar holds the accounts' list at its background pace.
  */
 export function useMatterCloudChatItems(
   projects: ReadonlyArray<
@@ -69,15 +45,24 @@ export function useMatterCloudChatItems(
   const enabled = useIsAddonEnabled(CLAUDE_CLOUD_ADDON_ID);
   const config = useMatterApiConfig();
   const state = useClaudeCloudSessionsState();
-  const marks = useCloudChatMarks();
-  const chatFor = useCloudRunChats();
   const environmentId = usePrimaryEnvironmentId();
   const shells = useProjects();
+  const threads = useQuietThreadShells();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the server's cloud session list fresh at the sidebar's background pace while the add-on is on
   useEffect(() => {
     if (!enabled || config === null) return;
     return retainClaudeCloudSessions(config, { background: true });
   }, [enabled, config]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands this device's old pins and read marks to the server once the session list says which are left
+  useEffect(() => {
+    if (!enabled || config === null || state.sessions === null) return;
+    const sessionIds = threads.flatMap((thread) =>
+      thread.environmentId === environmentId && thread.id.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)
+        ? [thread.id.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length)]
+        : [],
+    );
+    void carryCloudChatMarks(config, state.sessions, sessionIds);
+  }, [enabled, config, state.sessions, threads, environmentId]);
   if (!enabled) return NO_ITEMS;
   const repositoryOf = new Map<string, string | null>();
   for (const shell of shells) {
@@ -94,10 +79,18 @@ export function useMatterCloudChatItems(
       return repository ? [repository] : [];
     }),
   }));
+  const threadIds = new Set<string>();
+  const listed = new Set<string>();
+  for (const thread of threads) {
+    if (thread.environmentId !== environmentId) continue;
+    threadIds.add(thread.id);
+    if (thread.archivedAt === null && thread.settledAt === null) listed.add(thread.id);
+  }
+  // A session just opened is a thread before the next read of the list leaves it out.
   return buildMatterCloudChatItems(state.sessions, {
     environmentId,
     projects: cloudProjects,
-    marks,
-    chatFor,
-  });
+    marks: getCloudChatMarks(),
+    isListedChat: (threadId) => listed.has(threadId),
+  }).filter((item) => !threadIds.has(item.ref.threadId));
 }

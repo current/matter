@@ -268,10 +268,7 @@ import {
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
-import {
-  MatterComposerContextPermissions as ComposerContextPermissions,
-  useMatterCloudWorkspace,
-} from "./chat/matterCloudWorkspace.matter";
+import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
@@ -2257,9 +2254,8 @@ export default function ChatView(props: ChatViewProps) {
     showEnvironmentIndicator: showComposerEnvironmentIndicator,
   });
   const matterTray = useMatterComposerTray(showComposerContextStrip);
-  // A single card leaves permissions to the model picker, which can't offer Cloud's levels.
-  const cloudDraftSelected = useMatterCloudWorkspace(draftId).selected;
-  const permissionsInStrip = showComposerContextStrip && (matterTray.shelf || cloudDraftSelected);
+  // A single card leaves permissions to the model picker.
+  const permissionsInStrip = showComposerContextStrip && matterTray.shelf;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -5063,7 +5059,6 @@ export default function ChatView(props: ChatViewProps) {
                                   trailing={
                                     permissionsInStrip ? (
                                       <ComposerContextPermissions
-                                        draftId={draftId}
                                         environmentId={environmentId}
                                         runtimeMode={runtimeMode}
                                         supportedRuntimeModes={draftSupportedRuntimeModes(

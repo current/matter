@@ -15,7 +15,6 @@ const state = vi.hoisted(() => ({
   servers: [] as unknown[],
   providers: [] as unknown[],
   interrupts: [] as unknown[],
-  cloudRuns: [] as unknown[],
   approvalsAtom: null as unknown,
   questions: [] as ReadonlyArray<ChildThreadUserInput>,
 }));
@@ -26,6 +25,9 @@ vi.mock(import("~/state/environments"), async (importOriginal) => ({
     id === "remote" && state.connected
       ? { label: "Matter Cloud 2", connection: { phase: "connected" } }
       : null) as never,
+  useEnvironmentConnected: ((id: string) => id === "remote" && state.connected) as never,
+  useEnvironmentLabel: ((id: string) =>
+    id === "remote" && state.connected ? "Matter Cloud 2" : null) as never,
   useEnvironmentProviders: (() =>
     new Map([
       ["environment", state.providers],
@@ -45,10 +47,6 @@ vi.mock(import("~/hooks/useMatterLiveActivity"), () => ({
     state.connected && ref?.environmentId === "remote" && ref.threadId === "child"
       ? "Searching codebase"
       : null,
-}));
-vi.mock(import("../cloud/useMatterCloudRuns.matter"), () => ({
-  useMatterCloudRuns: (() => state.cloudRuns) as never,
-  useMatterCloudRunNudge: () => {},
 }));
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -157,7 +155,6 @@ function withStyles() {
       state.servers = [];
       state.providers = [];
       state.interrupts = [];
-      state.cloudRuns = [];
       state.approvalsAtom = null;
       state.questions = [];
       document.documentElement.classList.remove("dark");
@@ -326,43 +323,6 @@ describe("MatterWhisperPill", () => {
     await page.getByRole("button", { name: "Lineage: 1 running" }).click();
     await page.getByRole("button", { name: "Stop all" }).click();
     expect(onStop).toHaveBeenCalledTimes(1);
-  });
-
-  it("lists the chat's live cloud runs, leading with one that needs you", async () => {
-    using _styles = withStyles();
-    const cloudRun = (id: string, title: string, state: string, threadId = THREAD) => ({
-      id,
-      title,
-      state,
-      sourceThreadId: threadId,
-      instanceId: "claudeAgent",
-      needsAction: null,
-      // The user launched it, so a waiting run is theirs to answer.
-      waitsOn: state === "needs_input" ? "user" : null,
-      startedAt: new Date(NOW - 7 * 60_000).toISOString(),
-      updatedAt: new Date(NOW).toISOString(),
-    });
-    state.cloudRuns = [
-      cloudRun("cse_build", "Full test suite", "running"),
-      cloudRun("cse_ask", "Schema question", "needs_input"),
-      cloudRun("cse_other", "Another chat's run", "running", ThreadId.make("other")),
-    ];
-    await using screen = await render(shelf());
-    await expect.element(screen.getByText("7m")).toBeVisible();
-    await expect.element(screen.getByText("Schema question")).toBeVisible();
-    const avatar = screen.container.querySelector<HTMLElement>("[data-matter-whisper-avatar]");
-    expect(avatar?.hasAttribute("data-cloud")).toBe(true);
-    expect(avatar?.hasAttribute("data-needs")).toBe(true);
-    await page.getByRole("button", { name: "Lineage: 1 needs you · 1 running" }).click();
-    const ask = page.getByRole("link", { name: "Schema question, cloud run, needs you" });
-    await expect.element(ask).toHaveAttribute("href", "/cloud/cse_ask?instanceId=claudeAgent");
-    const lines = document.querySelectorAll("[data-matter-live-line][data-kind='cloud']");
-    expect(Array.from(lines, (line) => line.getAttribute("data-state"))).toEqual([
-      "needs_input",
-      "running",
-    ]);
-    await page.getByRole("link", { name: "Full test suite, cloud run" }).click();
-    expect(readMatterLineagePopover().threadKey).toBeNull();
   });
 
   it("shows running dev servers by port, in dark mode too", async () => {

@@ -1,9 +1,3 @@
-import {
-  groupMatterCloudRuns,
-  matterCloudRunWork,
-  withCloudRunsNeedingUser,
-  type MatterCloudRun,
-} from "@t3tools/client-runtime/matter/cloud-runs";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useDecisionIndex } from "../../decisions/decisionHosts";
 import { matterBotChat, withInboxDecisions } from "@t3tools/client-runtime/matter/timeline-feed";
@@ -59,9 +53,8 @@ import { useUiStateStore } from "../../../uiStateStore";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { readNewThreadProjectRef } from "../../../lib/newThreadProject";
-import { renameCloudSession } from "../../cloud/cloudSessionCommands";
+import { openClaudeCloudSession, settle } from "../../../addons/claudeCloudApi";
 import { useMatterCloudChatItems } from "../../cloud/useMatterCloudChats.matter";
-import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
 import { useMatterOrchestratorSummaries } from "../../chat/matterOrchestrator.matter";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
@@ -111,8 +104,6 @@ export interface MatterSidebarModel {
   readonly items: ReadonlyArray<MatterThreadItem>;
   /** Subagents and delegated tasks, which the rail nests under their listed ancestor. */
   readonly children: ReadonlyArray<MatterChildItem>;
-  /** Claude Cloud runs a chat started that still run or wait, keyed by the row they nest under. */
-  readonly cloudRuns: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>>;
   readonly projects: ReadonlyArray<MatterSidebarProject>;
   readonly activeThreadKey: string | null;
   readonly nowMs: number;
@@ -170,7 +161,6 @@ export function useMatterSidebarModel({
   const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
   const providersByEnvironment = useEnvironmentProviders();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const cloudRunList = useMatterCloudRuns();
   const orchestratorSummaries = useMatterOrchestratorSummaries(
     [...new Set(threads.map((thread) => thread.environmentId))].toSorted(),
   );
@@ -179,7 +169,7 @@ export function useMatterSidebarModel({
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   // Crew's own pages select their Crew row, not the thread they opened over.
   const crewPage = useLocation({
-    select: ({ pathname }) => /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname),
+    select: ({ pathname }) => /^\/(bots|aside|needs-you)\/?$/.test(pathname),
   });
   // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
   const botPage = useMatch({
@@ -274,49 +264,19 @@ export function useMatterSidebarModel({
     threads,
   );
   const childItems = withNativeSubagentWork(listedChildren, workingNativeSubagentKeys(threads));
-  // Cloud sessions belong to the primary environment's server, like the rest of Matter's API.
-  const cloudThreadKey = (threadId: ThreadId) =>
-    primaryEnvironmentId === null
-      ? ""
-      : scopedThreadKey(scopeThreadRef(primaryEnvironmentId, threadId));
-  const listedKeys = new Set(listedItems.map((item) => item.key));
-  const ancestorOf = new Map(childItems.map((child) => [child.key, child.ancestorKey]));
-  const cloudRuns = groupMatterCloudRuns(cloudRunList, (threadId) => {
-    const key = cloudThreadKey(threadId);
-    if (listedKeys.has(key)) return key;
-    return ancestorOf.get(key) ?? null;
-  });
-  const workingSince = workingDescendantSince(
-    [...listedItems, ...childItems],
-    matterCloudRunWork(cloudRunList, cloudThreadKey),
-  );
-  // A chat whose cloud run waits on the user (its agent left it) needs you, as for a subagent.
+  const workingSince = workingDescendantSince([...listedItems, ...childItems]);
   // An Orchestrate lead's pending decision needs you too, even while it keeps working.
   const index = useDecisionIndex();
   const items = withInboxDecisions(
     [
-      ...withOrchestratorAsks(
-        withCloudRunsNeedingUser(
-          withDescendantWork(listedItems, workingSince),
-          cloudRunList,
-          cloudThreadKey,
-        ),
-        orchestratorSummaries,
-      ),
-      // Cloud sessions that are chats of their own; ones a chat launched nest under it instead.
+      ...withOrchestratorAsks(withDescendantWork(listedItems, workingSince), orchestratorSummaries),
+      // Cloud sessions with no thread yet; opening one makes it a thread like the rest.
       ...cloudChatItems.filter((item) => !excludedEnvironmentIds.has(item.ref.environmentId)),
     ],
     index,
   );
   const children = withInboxDecisions(
-    withOrchestratorAsks(
-      withCloudRunsNeedingUser(
-        withDescendantWork(childItems, workingSince),
-        cloudRunList,
-        cloudThreadKey,
-      ),
-      orchestratorSummaries,
-    ),
+    withOrchestratorAsks(withDescendantWork(childItems, workingSince), orchestratorSummaries),
     index,
   );
 
@@ -404,6 +364,13 @@ export function useMatterSidebarModel({
     setRenamingKey(item.key);
   };
   const commitRename = (item: MatterThreadItem, title: string) => {
+    const rename = async (threadId: ThreadId, title: string) => {
+      const result = await updateThreadMetadata({
+        environmentId: item.ref.environmentId,
+        input: { threadId, title },
+      });
+      reportFailure(gt`Failed to rename thread`, result);
+    };
     setRenamingKey(null);
     const trimmed = title.trim();
     if (trimmed.length === 0) {
@@ -411,25 +378,31 @@ export function useMatterSidebarModel({
       return;
     }
     if (trimmed === item.title) return;
-    if (item.cloud != null) {
+    const { cloud } = item;
+    if (cloud != null) {
       if (cloudConfig === null) return;
-      void renameCloudSession(cloudConfig, item.cloud, trimmed, {
-        renameFailed: gt`Failed to rename thread`,
-      });
+      void (async () => {
+        // A name belongs to the thread, which sends it on to claude.ai.
+        const opened = await settle(
+          openClaudeCloudSession(cloudConfig, cloud.sessionId, { instanceId: cloud.instanceId }),
+        );
+        if (opened.ok) return rename(opened.value.threadId, trimmed);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Failed to rename thread`,
+            description: opened.error,
+          }),
+        );
+      })();
       return;
     }
     if (!readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)) return;
-    void (async () => {
-      const result = await updateThreadMetadata({
-        environmentId: item.ref.environmentId,
-        input: { threadId: item.ref.threadId, title: trimmed },
-      });
-      reportFailure(gt`Failed to rename thread`, result);
-    })();
+    void rename(item.ref.threadId, trimmed);
   };
 
   const reorderPinned = (orderedKeys: ReadonlyArray<string>, movedKey: string) => {
-    // Cloud chats pin on this device only and keep pin order by when they were pinned.
+    // A cloud session with no thread has no pin order to write.
     const pinned = new Map(
       items
         .filter((item) => item.pinned && item.cloud == null)
@@ -462,7 +435,6 @@ export function useMatterSidebarModel({
   return {
     items,
     children,
-    cloudRuns,
     projects,
     activeThreadKey: cloudPage
       ? primaryEnvironmentId === null

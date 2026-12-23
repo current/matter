@@ -298,7 +298,17 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
             const threadId = ThreadId.make(bound);
             const known = yield* Effect.option(threads.getThreadRecords(threadId, []));
             if (Option.isSome(known)) {
-              if (known.value.thread.deletedAt === null) return threadId;
+              if (known.value.thread.deletedAt === null) {
+                if (input.pinned === true && (known.value.thread.pinnedAt ?? null) === null) {
+                  // One id per session, so an unpin since then stands.
+                  yield* threads.dispatch({
+                    type: "thread.pin",
+                    commandId: CommandId.make(`claude-cloud:pin:${input.sessionId}`),
+                    threadId,
+                  });
+                }
+                return threadId;
+              }
               return yield* notFound("This cloud session's chat was deleted.");
             }
           }

@@ -1,4 +1,4 @@
-import type { TransitionEvent } from "react";
+import type { AnimationEvent, TransitionEvent } from "react";
 
 import { attachPresenceMotion, type MatterPresencePhase } from "../../../lib/matterPresence";
 
@@ -91,4 +91,15 @@ export function onPresenceTransitionEnd(
   // React hands transitioncancel over as a plain event, without propertyName.
   if (!PRESENCE_TRANSITION_PROPS.has(event.nativeEvent.propertyName)) return;
   if (!hasPresenceTransition(event.currentTarget)) done();
+}
+
+/** Finishes a nested Timeline row's presence once its own open or close animation ends. */
+export function onTimelineSubRowAnimationEnd(
+  event: AnimationEvent<HTMLLIElement>,
+  phase: MatterPresencePhase | undefined,
+  onPresenceEnd?: (phase: "enter" | "exit") => void,
+): void {
+  if (event.target !== event.currentTarget) return;
+  if (phase === "exit" && event.animationName === "mts-sub-close") onPresenceEnd?.("exit");
+  else if (phase === "enter" && event.animationName === "mts-sub-open") onPresenceEnd?.("enter");
 }

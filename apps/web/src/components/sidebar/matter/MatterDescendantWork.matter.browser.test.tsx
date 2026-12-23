@@ -114,7 +114,6 @@ function model(children: ReadonlyArray<MatterChildItem>): MatterSidebarModel {
   return {
     items: withDescendantWork([parent], since),
     children: withDescendantWork(children, since),
-    cloudRuns: new Map(),
     projects: [MATTER],
     activeThreadKey: null,
     nowMs: Date.parse(NOW_ISO),

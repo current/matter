@@ -7,17 +7,12 @@ import {
 } from "@t3tools/contracts";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
-import {
-  cloudRunOwnerChat,
-  matterCloudRunWaitsOn,
-  type MatterCloudRunChatLookup,
-} from "./cloudRuns.ts";
 import type { MatterProjectRef, MatterThreadItem } from "./timelineFeed.ts";
 
 /**
- * Claude Cloud sessions as Timeline chat rows. A run a listed chat launched nests under that chat
- * instead, and one brought back is its local thread now. Claude's API has no pins or read marks
- * Matter can write, so each device keeps its own (`MatterCloudChatMarks`).
+ * Claude Cloud sessions that have no thread yet, as Timeline rows: ones started on claude.ai or a
+ * phone, and ones an older Matter kept outside its threads. Opening one makes it a thread under
+ * the same id (`cloudChatThreadId`), and the server stops listing it.
  */
 
 export type MatterCloudChatSession = Pick<
@@ -35,27 +30,24 @@ export type MatterCloudChatSession = Pick<
 > & {
   readonly tracked: Pick<
     NonNullable<ClaudeCloudRemoteSession["tracked"]>,
-    "sourceThreadId" | "teleportedThreadId" | "lastMessageAt" | "projectId"
+    "sourceThreadId" | "teleportedThreadId" | "projectId"
   > | null;
 };
 
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 
-/** The synthetic thread id a cloud chat's row and route key carry. */
+/** The id of the thread a session becomes when it is opened, which its row carries before that. */
 export function cloudChatThreadId(sessionId: string): ThreadId {
   return ThreadId.make(`${CLAUDE_CLOUD_THREAD_ID_PREFIX}${sessionId}`);
 }
 
-/** The session behind a cloud chat's thread id, or null for an ordinary thread. */
-export function cloudChatSessionId(threadId: string): string | null {
-  return threadId.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)
-    ? threadId.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length) || null
-    : null;
-}
-
 // ── Per-device marks ───────────────────────────────────────────────────────────────────────
 
-/** Each value is when the mark was made, or for `seen` the newest update this device showed. */
+/**
+ * What an older Matter kept per device, since Claude's API has no pins or read marks. Threads hold
+ * both now, so these are only read, to carry them over. Each value is when the mark was made, or
+ * for `seen` the newest update this device showed.
+ */
 export interface MatterCloudChatMarks {
   readonly seen: Readonly<Record<string, string>>;
   readonly unread: Readonly<Record<string, string>>;
@@ -68,8 +60,6 @@ export const EMPTY_MATTER_CLOUD_CHAT_MARKS: MatterCloudChatMarks = {
   unread: {},
   pinned: {},
 };
-const MARKS_KEPT = 500;
-
 function parseRecord(value: unknown): Record<string, string> {
   if (typeof value !== "object" || value === null) return {};
   const record: Record<string, string> = {};
@@ -89,58 +79,6 @@ export function parseMatterCloudChatMarks(value: unknown): MatterCloudChatMarks 
   };
 }
 
-/** Keeps the newest marks, so a long-lived device doesn't grow the record forever. */
-function capped(record: Record<string, string>): Record<string, string> {
-  const entries = Object.entries(record);
-  if (entries.length <= MARKS_KEPT) return record;
-  return Object.fromEntries(
-    entries.sort((left, right) => right[1].localeCompare(left[1])).slice(0, MARKS_KEPT),
-  );
-}
-
-function without(record: Readonly<Record<string, string>>, key: string) {
-  if (!(key in record)) return record;
-  const { [key]: _removed, ...rest } = record;
-  return rest;
-}
-
-/** Shown on this device up to `updatedAt`, which also clears a Mark as unread. */
-export function withCloudChatSeen(
-  marks: MatterCloudChatMarks,
-  sessionId: string,
-  updatedAt: string,
-): MatterCloudChatMarks {
-  const known = marks.seen[sessionId];
-  if (known !== undefined && known >= updatedAt && !(sessionId in marks.unread)) return marks;
-  return {
-    ...marks,
-    seen: capped({ ...marks.seen, [sessionId]: known && known > updatedAt ? known : updatedAt }),
-    unread: without(marks.unread, sessionId),
-  };
-}
-
-export function withCloudChatUnread(
-  marks: MatterCloudChatMarks,
-  sessionId: string,
-  at: string,
-): MatterCloudChatMarks {
-  return { ...marks, unread: capped({ ...marks.unread, [sessionId]: at }) };
-}
-
-export function withCloudChatPinned(
-  marks: MatterCloudChatMarks,
-  sessionId: string,
-  pinnedAt: string | null,
-): MatterCloudChatMarks {
-  return {
-    ...marks,
-    pinned:
-      pinnedAt === null
-        ? without(marks.pinned, sessionId)
-        : capped({ ...marks.pinned, [sessionId]: pinnedAt }),
-  };
-}
-
 /**
  * Bold until shown: claude.ai's own unread flag, unless this device has shown that update since;
  * or Mark as unread on this device.
@@ -153,6 +91,17 @@ export function isCloudChatUnread(
   if (!session.unread || session.state === "archived") return false;
   const seen = marks.seen[session.id];
   return seen === undefined || seen < session.updatedAt;
+}
+
+/** The sessions this device pinned or marked unread, which a thread has to exist to hold. */
+export function markedCloudChats<S extends Pick<MatterCloudChatSession, "id" | "state">>(
+  sessions: ReadonlyArray<S>,
+  marks: MatterCloudChatMarks,
+): ReadonlyArray<S> {
+  return sessions.filter(
+    (session) =>
+      session.state !== "archived" && (session.id in marks.pinned || session.id in marks.unread),
+  );
 }
 
 // ── Projects ───────────────────────────────────────────────────────────────────────────────
@@ -194,37 +143,21 @@ export function githubRepositoryOf(value: string | null | undefined): string | n
 
 // ── Rows ───────────────────────────────────────────────────────────────────────────────────
 
-/**
- * The sessions that are chats of their own: not brought back into a local thread, and not a run
- * a listed chat launched, which nests under that chat as its subagent.
- */
-function isTopLevelCloudChat(
-  session: Pick<MatterCloudChatSession, "state" | "updatedAt" | "tracked">,
-  chatFor: MatterCloudRunChatLookup,
-): boolean {
-  if (session.tracked?.teleportedThreadId != null) return false;
-  return cloudRunOwnerChat(session, chatFor) === null;
-}
-
 /** One cloud session as a Timeline item, read the way a thread's row reads. */
 function buildMatterCloudChatItem(
   session: MatterCloudChatSession,
   options: {
     readonly environmentId: EnvironmentId;
     readonly project: MatterProjectRef | null;
-    /** The local project a Bring it back lands in; the launch's own project first. */
-    readonly projectId?: string | null;
     readonly marks: MatterCloudChatMarks;
-    readonly chatFor: MatterCloudRunChatLookup;
   },
 ): MatterThreadItem {
   const ref = scopeThreadRef(options.environmentId, cloudChatThreadId(session.id));
   const unread = isCloudChatUnread(session, options.marks);
-  const waitsOn = matterCloudRunWaitsOn(session, options.chatFor);
   const attention: MatterThreadItem["attention"] =
-    waitsOn === "user"
+    session.state === "needs_input"
       ? "needs"
-      : session.state === "running" || waitsOn === "agent"
+      : session.state === "running"
         ? "running"
         : session.state === "failed" || unread
           ? "review"
@@ -247,9 +180,8 @@ function buildMatterCloudChatItem(
     settledAt: session.state === "archived" ? session.updatedAt : null,
     snoozed: false,
     activityAt: session.updatedAt,
-    // The list carries no turn start: Matter's last message to it, else the session's start.
-    runningSince:
-      attention === "running" ? (session.tracked?.lastMessageAt ?? session.createdAt) : null,
+    // The list carries no turn start.
+    runningSince: attention === "running" ? session.createdAt : null,
     waitsOnBackground: false,
     providerName: null,
     driver: CLAUDE_DRIVER,
@@ -264,52 +196,35 @@ function buildMatterCloudChatItem(
       instanceId: session.instanceId,
       url: session.url,
       state: session.state,
-      projectId: session.tracked?.projectId ?? options.projectId ?? null,
     },
   };
 }
 
-/** Every cloud session that is a chat of its own, as Timeline items. */
+/**
+ * Every session without a thread, as Timeline items, but for one an older Matter brought back into
+ * a local thread and a finished run of a chat that is still listed.
+ */
 export function buildMatterCloudChatItems<P extends MatterCloudChatProject>(
   sessions: ReadonlyArray<MatterCloudChatSession> | null,
   options: {
     readonly environmentId: EnvironmentId | null;
     readonly projects: ReadonlyArray<P>;
     readonly marks: MatterCloudChatMarks;
-    readonly chatFor: MatterCloudRunChatLookup;
+    readonly isListedChat: (threadId: ThreadId) => boolean;
   },
 ): ReadonlyArray<MatterThreadItem> {
   const environmentId = options.environmentId;
   if (sessions === null || environmentId === null) return [];
   return sessions
-    .filter((session) => isTopLevelCloudChat(session, options.chatFor))
-    .map((session) => {
-      const project = cloudChatProject(session, options.projects);
-      return buildMatterCloudChatItem(session, {
+    .filter(({ tracked }) => {
+      if (tracked?.teleportedThreadId != null) return false;
+      return tracked?.sourceThreadId == null || !options.isListedChat(tracked.sourceThreadId);
+    })
+    .map((session) =>
+      buildMatterCloudChatItem(session, {
         environmentId,
-        project,
-        projectId: project?.projectIds[0] ?? null,
+        project: cloudChatProject(session, options.projects),
         marks: options.marks,
-        chatFor: options.chatFor,
-      });
-    });
-}
-
-/** What a cloud chat's row menu offers, by the session's state. Absent, never disabled. */
-export interface MatterCloudChatActions {
-  readonly stop: boolean;
-  readonly bringBack: boolean;
-  readonly archive: boolean;
-  readonly unarchive: boolean;
-}
-
-export function matterCloudChatActions(
-  state: MatterCloudChatSession["state"],
-): MatterCloudChatActions {
-  return {
-    stop: state === "running" || state === "needs_input",
-    bringBack: state !== "archived",
-    archive: state !== "archived",
-    unarchive: state === "archived",
-  };
+      }),
+    );
 }

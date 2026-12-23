@@ -96,7 +96,6 @@ function model(overrides: Partial<MatterSidebarModel> = {}): MatterSidebarModel 
   return {
     items,
     children: [],
-    cloudRuns: new Map(),
     projects: [MATTER, LILT],
     activeThreadKey: items[1]!.key,
     nowMs: Date.parse(NOW_ISO),
@@ -398,11 +397,6 @@ describe("Crew", () => {
     // Cloud sessions are Timeline chat rows, never a Crew row or restore chip.
     expect(screen.container.querySelector("[data-matter-crew-restore]")).toBeNull();
     expect(screen.container.querySelector('[data-matter-crew-parent="cloud"]')).toBeNull();
-
-    // The header's … still reaches the Claude Cloud list; Aside lives in its own row.
-    await crew.getByRole("button", { name: "More bot pages" }).click();
-    await expect.element(page.getByRole("menuitem", { name: "Claude Cloud" })).toBeVisible();
-    await expect.element(page.getByRole("menuitem", { name: "Aside" })).not.toBeInTheDocument();
   });
 
   it("nests Aside chats at work under its row, and never a cloud session", async () => {

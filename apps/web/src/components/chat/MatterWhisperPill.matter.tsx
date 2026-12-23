@@ -1,4 +1,3 @@
-import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
@@ -9,11 +8,6 @@ import {
 } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupMatterAsks } from "@t3tools/client-runtime/matter/orchestrator-asks";
-import {
-  matterCloudRunNudgeKey,
-  matterCloudRunsForThread,
-  type MatterCloudRun,
-} from "@t3tools/client-runtime/matter/cloud-runs";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -26,7 +20,7 @@ import {
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   BotIcon,
@@ -55,7 +49,7 @@ import {
   useQuietThreadShell,
   useThreadRelationshipShells,
 } from "../../state/entities";
-import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
@@ -65,7 +59,6 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { useMatterCloudRunNudge, useMatterCloudRuns } from "../cloud/useMatterCloudRuns.matter";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import { MatterStatusText } from "../matter/MatterStatusText";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -138,19 +131,11 @@ export function useMatterLineageModel(props: LineageThreadProps) {
     (thread) =>
       thread.lineage.sideChat === true && thread.lineage.parentThreadId === props.threadId,
   ).length;
-  // Cloud sessions live on the primary environment's server, so only its chats start them.
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const allCloudRuns = useMatterCloudRuns();
-  const cloudRuns =
-    primaryEnvironmentId === props.environmentId
-      ? matterCloudRunsForThread(allCloudRuns, props.threadId)
-      : [];
   return {
     ref,
     threadKey: scopedThreadKey(ref),
     rows,
     commands: props.backgroundWork.tasks.filter((task) => task.kind !== "subagent"),
-    cloudRuns,
     previousCount: countMatterPreviousAgents(subagents),
     sideChatCount,
   };
@@ -349,76 +334,6 @@ function LineageRow(props: {
   );
 }
 
-/** A Claude Cloud run this chat started: opens its session page; only claude.ai can stop it. */
-function CloudRunLineageRow({
-  run,
-  presence,
-  onPresenceEnd,
-}: {
-  readonly run: MatterCloudRun;
-  readonly presence: MatterPresencePhase;
-  readonly onPresenceEnd: (phase: MatterPresencePhase) => void;
-}) {
-  const gt = useGT();
-  const needsInput = run.waitsOn === "user";
-  const leaving = presence === "exit";
-  const statusText = needsInput
-    ? gt`Needs you`
-    : run.waitsOn === "agent"
-      ? gt`Waiting on this chat`
-      : gt`Running`;
-  return (
-    <li
-      ref={(element) =>
-        attachPresenceMotion(
-          element,
-          presence === "enter" ? "open" : leaving ? "close" : null,
-          presence === "enter" ? "mln-row-open" : "mln-row-close",
-          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
-          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
-        )
-      }
-      data-matter-lineage-row
-      data-kind="cloud"
-      data-state={run.state}
-      data-presence={presence === "steady" ? undefined : presence}
-      inert={leaving || undefined}
-      aria-hidden={leaving || undefined}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && presence !== "steady") {
-          onPresenceEnd(presence);
-        }
-      }}
-    >
-      <Link
-        to="/cloud/$sessionId"
-        params={{ sessionId: run.id }}
-        search={{ instanceId: run.instanceId }}
-        data-matter-lineage-row-open
-        aria-label={
-          needsInput
-            ? gt`${{ title: run.title }}, cloud run, needs you`
-            : gt`${{ title: run.title }}, cloud run`
-        }
-        onClick={() => closeMatterLineagePopover()}
-      >
-        <CloudMachineIcon aria-hidden data-matter-lineage-row-glyph />
-        <span data-matter-lineage-row-title>{run.title}</span>
-        <MatterLiveText
-          data-matter-lineage-row-meta=""
-          data-tone={needsInput ? "needs" : undefined}
-          text={statusText}
-          live={!needsInput && run.waitsOn !== "agent" && !leaving}
-          hold={leaving}
-        />
-        <span data-matter-lineage-row-time>
-          <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
-        </span>
-      </Link>
-    </li>
-  );
-}
-
 function LineageFooterLink(props: {
   readonly icon: ReactNode;
   readonly label: ReactNode;
@@ -546,24 +461,17 @@ export function MatterLineagePopoverContent(
   const providersByEnvironment = useEnvironmentProviders();
   const providers = providersByEnvironment.get(props.environmentId);
   const providerEntries = deriveProviderInstanceEntries(providers ?? []);
-  const { rows, cloudRuns, previousCount, sideChatCount } = props.model;
+  const { rows, previousCount, sideChatCount } = props.model;
   const { canInterrupt, stoppingKeys, stopRow, canStopAll, stopAll, stoppingAll } =
     useMatterLineageStops({ ...props, rows });
   const queuedCount = rows.filter((row) => row.waitingForAccount).length;
-  const runningCount = rows.length + cloudRuns.length - queuedCount;
-  const needsYouCount = cloudRuns.filter((run) => run.waitsOn === "user").length;
+  const runningCount = rows.length - queuedCount;
   const drilldownTitle = useMatterLineageViewTitle(props.view === "main" ? "previous" : props.view);
-  const lineageEntries = [
-    ...cloudRuns.map((run) => ({ kind: "cloud" as const, key: `cloud:${run.id}`, run })),
-    ...rows.map((row) => ({ kind: "row" as const, key: `row:${row.key}`, row })),
-  ];
-  const lineagePresence = useMatterPresence(lineageEntries, (item) => item.key);
+  const lineagePresence = useMatterPresence(rows, (row) => row.key);
   const lineageBaseTitle =
-    needsYouCount > 0
-      ? gt`Lineage · ${{ needs: needsYouCount }} needs you · ${{ running: runningCount - needsYouCount }} running`
-      : runningCount > 0
-        ? gt`Lineage · ${{ running: runningCount }} running`
-        : gt({ context: "heading of the subagents popover" })`Lineage`;
+    runningCount > 0
+      ? gt`Lineage · ${{ running: runningCount }} running`
+      : gt({ context: "heading of the subagents popover" })`Lineage`;
   const lineageTitle =
     queuedCount > 0
       ? `${lineageBaseTitle} · ${gt`${{ count: queuedCount }} queued`}`
@@ -616,42 +524,24 @@ export function MatterLineagePopoverContent(
       </div>
       {lineagePresence.entries.length > 0 ? (
         <ul data-matter-lineage-rows aria-label={gt`Running agents`}>
-          {lineagePresence.entries.map((entry) =>
-            entry.item.kind === "cloud" ? (
-              <CloudRunLineageRow
-                key={entry.key}
-                run={entry.item.run}
-                presence={entry.phase}
-                onPresenceEnd={(phase) =>
-                  phase === "exit"
-                    ? lineagePresence.exited(entry.key)
-                    : lineagePresence.entered(entry.key)
-                }
-              />
-            ) : (
-              <LineageRow
-                key={entry.key}
-                row={entry.item.row}
-                environmentId={props.environmentId}
-                parentThreadId={props.threadId}
-                {...whisperProviders(
-                  entry.item.row,
-                  providersByEnvironment,
-                  providers,
-                  providerEntries,
-                )}
-                stopping={stoppingKeys.has(entry.item.row.key)}
-                stopDisabled={!canInterrupt || stoppingKeys.has(entry.item.row.key)}
-                onStop={(target) => void stopRow(target)}
-                presence={entry.phase}
-                onPresenceEnd={(phase) =>
-                  phase === "exit"
-                    ? lineagePresence.exited(entry.key)
-                    : lineagePresence.entered(entry.key)
-                }
-              />
-            ),
-          )}
+          {lineagePresence.entries.map((entry) => (
+            <LineageRow
+              key={entry.key}
+              row={entry.item}
+              environmentId={props.environmentId}
+              parentThreadId={props.threadId}
+              {...whisperProviders(entry.item, providersByEnvironment, providers, providerEntries)}
+              stopping={stoppingKeys.has(entry.item.key)}
+              stopDisabled={!canInterrupt || stoppingKeys.has(entry.item.key)}
+              onStop={(target) => void stopRow(target)}
+              presence={entry.phase}
+              onPresenceEnd={(phase) =>
+                phase === "exit"
+                  ? lineagePresence.exited(entry.key)
+                  : lineagePresence.entered(entry.key)
+              }
+            />
+          ))}
         </ul>
       ) : (
         <p data-matter-lineage-empty>
@@ -1119,86 +1009,6 @@ function LiveLine(props: {
   );
 }
 
-function LiveCloudLine({
-  run,
-  presence,
-  onPresenceEnd,
-  ghost,
-}: {
-  readonly run: MatterCloudRun;
-  readonly presence: MatterPresencePhase;
-  readonly onPresenceEnd: (phase: MatterPresencePhase) => void;
-  readonly ghost?: boolean;
-}) {
-  const gt = useGT();
-  const needsInput = run.waitsOn === "user";
-  const leaving = presence === "exit";
-  const isGhost = leaving || ghost === true;
-  const stepText = needsInput
-    ? gt`Needs you`
-    : run.waitsOn === "agent"
-      ? gt`Waiting on this chat`
-      : gt`Running`;
-  return (
-    <li
-      ref={(element) =>
-        attachPresenceMotion(
-          element,
-          presence === "enter" ? "open" : leaving ? "close" : null,
-          presence === "enter" ? "mlr-line-open" : "mlr-line-close",
-          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
-          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
-        )
-      }
-      data-matter-live-item=""
-      data-matter-live-line={isGhost ? undefined : ""}
-      data-kind="cloud"
-      data-state={run.state}
-      data-presence={presence === "steady" ? undefined : presence}
-      data-matter-height-self={presence === "steady" ? undefined : ""}
-      inert={leaving || undefined}
-      aria-hidden={leaving || undefined}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && presence !== "steady") {
-          onPresenceEnd(presence);
-        }
-      }}
-    >
-      <div data-matter-live-clip="">
-        <div data-matter-live-line-main>
-          <Link
-            to="/cloud/$sessionId"
-            params={{ sessionId: run.id }}
-            search={{ instanceId: run.instanceId }}
-            data-matter-live-line-open
-            aria-label={
-              needsInput
-                ? gt`${{ title: run.title }}, cloud run, needs you`
-                : gt`${{ title: run.title }}, cloud run`
-            }
-            onClick={() => closeMatterLineagePopover()}
-          >
-            <CloudMachineIcon aria-hidden data-matter-live-glyph />
-            <span data-matter-live-line-title>{run.title}</span>
-            <MatterStatusText
-              data-matter-live-line-step=""
-              data-tone={needsInput ? "needs" : undefined}
-              text={stepText}
-              live={!needsInput && run.waitsOn !== "agent" && !isGhost}
-              hold={isGhost}
-              band
-            />
-            <span data-matter-live-line-time>
-              <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
-            </span>
-          </Link>
-          <span aria-hidden data-matter-live-line-stop-slot />
-        </div>
-      </div>
-    </li>
-  );
-}
-
 /** A footer link that opens one of the details card's panels in a kit popover above it. */
 function LiveFooterDrill(props: {
   readonly environmentId: EnvironmentId;
@@ -1272,7 +1082,6 @@ const MATTER_ASKS_LIVE_RUN: ReadonlySet<string> = new Set([
 type OpenLineItem =
   | { readonly kind: "approval"; readonly key: string; readonly entry: ChildThreadApproval }
   | { readonly kind: "question"; readonly key: string; readonly entry: ChildThreadUserInput }
-  | { readonly kind: "cloud"; readonly key: string; readonly run: MatterCloudRun }
   | { readonly kind: "row"; readonly key: string; readonly row: MatterWhisperRow };
 
 function WhisperOpenLines(props: {
@@ -1331,17 +1140,6 @@ function WhisperOpenLines(props: {
             />
           );
         }
-        if (item.kind === "cloud") {
-          return (
-            <LiveCloudLine
-              key={entry.key}
-              run={item.run}
-              presence={entry.phase}
-              onPresenceEnd={onPresenceEnd}
-              ghost={props.ghost}
-            />
-          );
-        }
         return (
           <LiveLine
             key={entry.key}
@@ -1389,7 +1187,6 @@ interface WhisperPillSnapshot {
   readonly leadStepLive: boolean;
   readonly hasLead: boolean;
   readonly avatars: ReadonlyArray<{ readonly row: MatterWhisperRow; readonly zIndex: number }>;
-  readonly cloudRuns: ReadonlyArray<MatterCloudRun>;
   readonly openLineItems: ReadonlyArray<OpenLineItem>;
   readonly requestRows: ReadonlyMap<string, MatterWhisperRow>;
   readonly askGroups: ReturnType<typeof groupMatterAsks> | null;
@@ -1416,17 +1213,16 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const providerEntries = deriveProviderInstanceEntries(providers ?? []);
   const popover = useMatterLineagePopover();
   const scrollPosition = useRef(0);
-  const { rows, cloudRuns, previousCount, sideChatCount } = model;
+  const { rows, previousCount, sideChatCount } = model;
   const stops = useMatterLineageStops({ ...props, rows });
   const latestRun = useQuietThreadShell(model.ref)?.latestRun ?? null;
-  useMatterCloudRunNudge(model.threadKey, matterCloudRunNudgeKey(latestRun));
   const orchestrator = useMatterOrchestratorThread(model.ref, {
-    refreshKey: matterCloudRunNudgeKey(latestRun),
+    refreshKey: latestRun === null ? "" : `${latestRun.runId}:${latestRun.status}`,
     live: latestRun !== null && MATTER_ASKS_LIVE_RUN.has(latestRun.status),
   });
   const askGroups = orchestrator?.enabled === true ? groupMatterAsks(orchestrator.asks) : null;
   const openAsks = askGroups?.open.length ?? 0;
-  const runningCount = rows.length + cloudRuns.length;
+  const runningCount = rows.length;
   const active =
     openAsks > 0 ||
     approvals.length > 0 ||
@@ -1444,23 +1240,15 @@ export function MatterWhisperPill(props: LineageThreadProps) {
 
   const expanded = open || approvals.length > 0;
   const agents = rows.filter((row) => row.kind === "subagent");
-  const agentsOnly =
-    !expanded && (agents.length > 0 || cloudRuns.length > 0 || questions.length > 0);
+  const agentsOnly = !expanded && (agents.length > 0 || questions.length > 0);
   const visibleRows = agentsOnly ? agents : rows;
   const firstStep = useWhisperStep(props.environmentId, visibleRows[0]);
   let activeSnapshot: WhisperPillSnapshot | null = null;
   if (active) {
     const forcedOpen = approvals.length > 0;
-    const oldest = [
-      oldestMatterWhisperStart(visibleRows),
-      ...cloudRuns.map((run) => Date.parse(run.startedAt)),
-    ]
-      .filter((start): start is number => start !== null && Number.isFinite(start))
-      .reduce<number | null>((min, start) => (min === null || start < min ? start : min), null);
+    const oldest = oldestMatterWhisperStart(visibleRows);
     const needsYouCount =
-      approvals.length +
-      new Set(questions.map((entry) => entry.thread.threadId)).size +
-      cloudRuns.filter((run) => run.waitsOn === "user").length;
+      approvals.length + new Set(questions.map((entry) => entry.thread.threadId)).size;
     const requested = new Set([
       ...approvals.map((entry) => scopedThreadKey(entry.thread)),
       ...questions.map((entry) => scopedThreadKey(entry.thread)),
@@ -1482,10 +1270,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             return false;
           });
     const queuedCount = linesWithoutApproval.filter((row) => row.waitingForAccount).length;
-    const othersRunning =
-      linesWithoutApproval.length -
-      queuedCount +
-      cloudRuns.filter((run) => run.waitsOn !== "user").length;
+    const othersRunning = linesWithoutApproval.length - queuedCount;
     const serverLabel =
       servers.length > 0
         ? gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`
@@ -1533,43 +1318,14 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             .filter(Boolean)
             .join(" · ")
         : "";
-    const cloudLead =
-      cloudRuns.find((run) => run.waitsOn === "user") ??
-      (visibleRows.length === 0 ? cloudRuns[0] : undefined);
     const questionLead = questions[0];
-    const lead =
-      cloudLead === undefined && questionLead === undefined ? (visibleRows[0] ?? null) : null;
-    const hasLead = questionLead !== undefined || lead !== null || cloudLead !== undefined;
+    const lead = questionLead === undefined ? (visibleRows[0] ?? null) : null;
+    const hasLead = questionLead !== undefined || lead !== null;
     const leadTitle =
-      questionLead !== undefined
-        ? questionLead.title
-        : lead !== null
-          ? lead.title
-          : cloudLead !== undefined
-            ? cloudLead.title
-            : label;
-    const leadStep =
-      questionLead !== undefined
-        ? gt`Asks you`
-        : lead !== null
-          ? firstStep
-          : cloudLead !== undefined
-            ? cloudLead.waitsOn === "user"
-              ? gt`Needs you`
-              : cloudLead.waitsOn === "agent"
-                ? gt`Waiting on this chat`
-                : gt`Running`
-            : null;
-    const leadStepTone: "needs" | undefined =
-      questionLead !== undefined || (cloudLead !== undefined && cloudLead.waitsOn === "user")
-        ? "needs"
-        : undefined;
-    const leadStepLive =
-      lead !== null
-        ? firstStep !== null && !lead.waitingForAccount
-        : cloudLead !== undefined
-          ? cloudLead.waitsOn === null
-          : false;
+      questionLead !== undefined ? questionLead.title : lead !== null ? lead.title : label;
+    const leadStep = questionLead !== undefined ? gt`Asks you` : lead !== null ? firstStep : null;
+    const leadStepTone: "needs" | undefined = questionLead !== undefined ? "needs" : undefined;
+    const leadStepLive = lead !== null && firstStep !== null && !lead.waitingForAccount;
     const avatars = stackMatterWhisperAvatars(
       uniqueMatterWhisperAgents(visibleRows, (row) =>
         row.kind === "subagent"
@@ -1599,7 +1355,6 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         key: JSON.stringify(["question", entry.thread.threadId, entry.userInput.requestId]),
         entry,
       })),
-      ...cloudRuns.map((run) => ({ kind: "cloud" as const, key: `cloud:${run.id}`, run })),
       ...linesWithoutApproval.map((row) => ({ kind: "row" as const, key: `row:${row.key}`, row })),
     ];
     activeSnapshot = {
@@ -1623,7 +1378,6 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             (row) => `${row.key}:${row.title}:${row.step ?? ""}:${row.waitingForAccount ? 1 : 0}`,
           )
           .join("|"),
-        cloudRuns.map((run) => `${run.id}:${run.state}:${run.waitsOn ?? ""}`).join("|"),
       ].join("\0"),
       threadKey: model.threadKey,
       expanded,
@@ -1645,7 +1399,6 @@ export function MatterWhisperPill(props: LineageThreadProps) {
       leadStepLive,
       hasLead,
       avatars,
-      cloudRuns,
       openLineItems,
       requestRows,
       askGroups,
@@ -1722,7 +1475,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     const serverChip = renderServerChip(data.servers);
     const content = (
       <>
-        {data.avatars.length > 0 || data.cloudRuns.length > 0 ? (
+        {data.avatars.length > 0 ? (
           <span data-matter-whisper-avatars aria-hidden>
             {data.avatars.map(({ row, zIndex }) => {
               const provider = providersByEnvironment
@@ -1750,16 +1503,6 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 </span>
               );
             })}
-            {data.cloudRuns.length > 0 ? (
-              <span
-                data-matter-whisper-avatar
-                data-cloud=""
-                data-needs={data.cloudRuns.some((run) => run.waitsOn === "user") || undefined}
-                style={{ zIndex: 0 }}
-              >
-                <CloudMachineIcon />
-              </span>
-            ) : null}
           </span>
         ) : null}
         <span data-matter-live-lead aria-hidden>

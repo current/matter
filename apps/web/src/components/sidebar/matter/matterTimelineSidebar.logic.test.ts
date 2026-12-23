@@ -118,22 +118,9 @@ describe("activeSubagentCounts", () => {
   const done = item("done child", { ...subagentOf("parent"), ...runtime("completed") });
 
   it("counts only running or waiting subagents", () => {
-    const counts = activeSubagentCounts(children(running, waiting, done), new Map());
+    const counts = activeSubagentCounts(children(running, waiting, done));
     expect(counts.get("local:parent")).toBe(2);
-    expect(activeSubagentCounts(children(done), new Map()).size).toBe(0);
-  });
-
-  it("adds the thread's own cloud runs and leaves idle threads out", () => {
-    const run = (source: string) => ({ sourceThreadId: ThreadId.make(source) });
-    const counts = activeSubagentCounts(
-      children(running, done),
-      new Map([
-        ["local:parent", [run("parent"), run("parent"), run("running child")]],
-        ["local:quiet", []],
-      ]),
-    );
-    expect(counts.get("local:parent")).toBe(3);
-    expect(counts.has("local:quiet")).toBe(false);
+    expect(activeSubagentCounts(children(done)).size).toBe(0);
   });
 
   it("counts a grandchild for its own parent only, as the Whisper Pill does", () => {
@@ -156,7 +143,7 @@ describe("activeSubagentCounts", () => {
       ],
     );
     expect(nested.map((entry) => entry.ancestorKey)).toEqual(["local:parent", "local:parent"]);
-    const counts = activeSubagentCounts(nested, new Map());
+    const counts = activeSubagentCounts(nested);
     expect(counts.get("local:parent")).toBe(1);
     expect(counts.get("local:child")).toBe(1);
   });

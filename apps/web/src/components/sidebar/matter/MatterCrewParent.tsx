@@ -18,7 +18,7 @@ import { useTimelineFolds } from "./matterTimelineFolds";
 export const CREW_NEST_LIMIT = 3;
 
 /**
- * One Crew row for a whole service (Claude Cloud, Aside), on the bot rows' two lines: its mark,
+ * One Crew row for a whole service (Aside), on the bot rows' two lines: its mark,
  * name and status column, then what waits, runs and is new. It opens the service's list page and
  * nests only sessions at work.
  */
@@ -44,7 +44,7 @@ export function MatterCrewParent({
 }: {
   /** Its fold's key under the Timeline's folds. */
   id: string;
-  to: "/cloud" | "/aside";
+  to: "/aside";
   kind: string;
   icon: ReactNode;
   title: string;

@@ -199,7 +199,6 @@ function createSidebarModel(): MatterSidebarModel {
   return {
     items: [item],
     children: [],
-    cloudRuns: new Map(),
     projects: [MATTER_PROJECT],
     activeThreadKey: null,
     nowMs: NOW_MS,

@@ -3,9 +3,6 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  CLOUD_ACTIVE_POLL_MS,
-  CLOUD_IDLE_POLL_MS,
-  cloudTranscriptPollDelay,
   mergeCloudTranscriptRows,
   pendingCloudEchoes,
   userItemIds,
@@ -112,15 +109,5 @@ describe("pendingCloudEchoes", () => {
       turnItems: [item("b", "user", "Ship it")],
     });
     expect(pendingCloudEchoes(echoes, next).map((entry) => entry.id)).toEqual(["2"]);
-  });
-});
-
-describe("cloudTranscriptPollDelay", () => {
-  it("polls fast while running, waiting on the user, or just after a send", () => {
-    expect(cloudTranscriptPollDelay({ state: "running" }, false)).toBe(CLOUD_ACTIVE_POLL_MS);
-    expect(cloudTranscriptPollDelay({ state: "needs_input" }, false)).toBe(CLOUD_ACTIVE_POLL_MS);
-    expect(cloudTranscriptPollDelay({ state: "idle" }, true)).toBe(CLOUD_ACTIVE_POLL_MS);
-    expect(cloudTranscriptPollDelay({ state: "idle" }, false)).toBe(CLOUD_IDLE_POLL_MS);
-    expect(cloudTranscriptPollDelay(null, false)).toBe(CLOUD_IDLE_POLL_MS);
   });
 });

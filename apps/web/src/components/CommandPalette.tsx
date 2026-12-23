@@ -69,8 +69,6 @@ import {
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
-  CloudDownloadIcon,
-  CloudUploadIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
   FolderGit2Icon,
@@ -98,7 +96,6 @@ import {
 } from "lucide-react";
 import { useVoiceModeReady } from "../island/useVoiceModeReady";
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
-import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
 import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
 import { useAsidePaletteItems } from "./aside/useAsidePaletteItems";
@@ -108,7 +105,6 @@ import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { useChatArtifactCommands } from "./artifacts/chatArtifactCommand";
 import { openThreadFind } from "./chat/threadFindStore";
 import { openMatterThreadRecap } from "./chat/matterThreadRecapStore";
-import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
@@ -2244,17 +2240,8 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  // Matter: a cloud chat's page recaps its session (`claude-cloud:<id>`) on the primary server.
-  const cloudRecapSessionId = /^\/cloud\/([^/]+)$/.exec(pathname)?.[1];
-  const recapRef = activeThread
-    ? scopeThreadRef(activeThread.environmentId, activeThread.id)
-    : cloudRecapSessionId !== undefined && primaryEnvironmentId !== null
-      ? scopeThreadRef(
-          primaryEnvironmentId,
-          cloudChatThreadId(decodeURIComponent(cloudRecapSessionId)),
-        )
-      : null;
-  if (recapRef !== null) {
+  if (activeThread) {
+    const recapRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
     actionItems.push({
       kind: "action",
       value: "action:matter-thread-recap",
@@ -2267,61 +2254,36 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  // Matter: Claude Cloud add-on; its API lives on the primary environment.
+  // Matter: a new chat set to the Claude Cloud workspace, and the sessions there are.
   if (claudeCloudEnabled) {
-    const cloudProject =
-      currentProjectEnvironmentId === primaryEnvironmentId &&
+    if (
       currentProject !== undefined &&
       !isScratchProject(currentProject, activeThreadServerConfig?.scratchWorkspaceRoot)
-        ? currentProject
-        : null;
-    const cloudProjectId = cloudProject?.id ?? null;
-    const cloudThreadId =
-      activeThread &&
-      activeThread.environmentId === primaryEnvironmentId &&
-      cloudProject !== null &&
-      activeThread.projectId === cloudProject.id
-        ? activeThread.id
-        : null;
-    actionItems.push({
-      kind: "action",
-      value: "action:claude-cloud-launch",
-      searchTerms: ["claude", "cloud", "offload", "remote", "vm", "tests", "send", "send to cloud"],
-      title: gt`Send to Claude Cloud…`,
-      icon: <CloudUploadIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        openClaudeCloudDialog({
-          mode: "launch",
-          projectId: cloudProjectId,
-          ...(cloudThreadId ? { threadId: cloudThreadId } : {}),
-        });
-      },
-    });
-    if (cloudProject !== null) {
+    ) {
       actionItems.push({
         kind: "action",
         value: "action:claude-cloud-new-chat",
-        searchTerms: ["claude", "cloud", "new", "chat", "thread", "remote", "vm"],
+        searchTerms: [
+          "claude",
+          "cloud",
+          "new",
+          "chat",
+          "thread",
+          "send",
+          "offload",
+          "remote",
+          "vm",
+        ],
         title: gt`New cloud chat`,
         icon: <CloudMachineIcon className={ITEM_ICON_CLASS} />,
         run: async () => {
           const draft = await handleNewThread(
-            scopeProjectRef(cloudProject.environmentId, cloudProject.id),
+            scopeProjectRef(currentProject.environmentId, currentProject.id),
           );
           if (draft !== null) selectMatterCloudWorkspace(draft.draftId);
         },
       });
     }
-    actionItems.push({
-      kind: "action",
-      value: "action:claude-cloud-teleport",
-      searchTerms: ["claude", "cloud", "teleport", "pull", "worktree", "import"],
-      title: gt`Teleport Claude Cloud session…`,
-      icon: <CloudDownloadIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        openClaudeCloudDialog({ mode: "teleport", projectId: cloudProjectId });
-      },
-    });
     if (claudeCloudSessionsItem) actionItems.push(claudeCloudSessionsItem);
   }
   actionItems.push(...asideItems);

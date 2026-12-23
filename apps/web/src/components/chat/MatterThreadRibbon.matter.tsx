@@ -23,9 +23,9 @@ import {
   type ReactNode,
 } from "react";
 
-import { openClaudeCloudDialog } from "../../addons/claudeCloudApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
+import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useClientSettings } from "../../hooks/useSettings";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import {
@@ -35,7 +35,6 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell, useServerConfigs } from "../../state/entities";
-import { usePrimaryEnvironmentId } from "../../state/environments";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import GitActionsControl from "../GitActionsControl";
@@ -61,6 +60,7 @@ import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
 import { MatterCommitMoreItems } from "./MatterCommitMoreItems.matter";
 import type { MatterCommitMenuHandle } from "./matterCommitMenu.matter";
+import { selectMatterCloudWorkspace } from "./matterCloudWorkspace.matter";
 import { openMatterThreadRecap } from "./matterThreadRecapStore";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import { MatterDesignRibbonItem } from "../matterDesign/matterDesignEntry";
@@ -401,10 +401,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
   const showAgents =
     !props.draftId &&
     (visible.lineage || visible.sideChats) &&
-    (lineage.previousCount > 0 ||
-      lineage.sideChatCount > 0 ||
-      lineage.rows.length > 0 ||
-      lineage.cloudRuns.length > 0);
+    (lineage.previousCount > 0 || lineage.sideChatCount > 0 || lineage.rows.length > 0);
   const lineagePopover = useMatterLineagePopover();
   const ribbonLineageOpen =
     showAgents &&
@@ -421,15 +418,18 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
     }
   }, [showAgents, lineagePopover.threadKey, lineagePopover.anchor, lineage.threadKey]);
   const claudeCloudEnabled = useIsAddonEnabled(CLAUDE_CLOUD_ADDON_ID);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const showSendToCloud =
+  const newThread = useNewThreadHandler();
+  const openCloudDraft = async () => {
+    const draft = await newThread(scopeProjectRef(props.environmentId, props.projectId));
+    if (draft !== null) selectMatterCloudWorkspace(draft.draftId);
+  };
+  const showNewCloudChat =
     claudeCloudEnabled &&
     props.isServerThread &&
     !props.draftId &&
     project !== null &&
     project.isScratch !== true &&
-    (serverConfig === undefined || !isScratchProject(project, serverConfig.scratchWorkspaceRoot)) &&
-    (primaryEnvironmentId === null || props.environmentId === primaryEnvironmentId);
+    (serverConfig === undefined || !isScratchProject(project, serverConfig.scratchWorkspaceRoot));
   const overflowPr = showPr && matterRibbonOverflows(density, "pr");
   const overflowDiff = showDiff && matterRibbonOverflows(density, "diff");
   const overflowCommit = showGitActions && folderIsRepo && matterRibbonOverflows(density, "git");
@@ -439,7 +439,7 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
     overflowPr ||
     showOpenIn ||
     (showScripts && props.activeProjectScripts !== undefined) ||
-    showSendToCloud;
+    showNewCloudChat;
   const activeThreadRef = threadRef;
   const openAllDetails = () =>
     useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", true);
@@ -600,19 +600,11 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
                 onDeleteScript={props.onDeleteProjectScript}
               />
             ) : null}
-            {showSendToCloud ? (
-              <MenuItem
-                onClick={() =>
-                  openClaudeCloudDialog({
-                    mode: "launch",
-                    projectId: props.projectId,
-                    threadId: props.threadId,
-                  })
-                }
-              >
+            {showNewCloudChat ? (
+              <MenuItem onClick={() => void openCloudDraft()}>
                 <CloudUploadIcon aria-hidden />
                 <MenuItemLabel>
-                  <T>Send to Claude Cloud…</T>
+                  <T>New cloud chat</T>
                 </MenuItemLabel>
               </MenuItem>
             ) : null}
