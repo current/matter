@@ -767,12 +767,24 @@ function RoomPage({
   return (
     <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
       {!config || !environmentId ? (
-        <RoomMessage title={gt`Connecting…`} />
+        <RoomMessage
+          title={
+            connection && connection.phase !== "connecting"
+              ? gt`This computer is offline`
+              : gt`Connecting…`
+          }
+          description={
+            connection && connection.phase !== "connecting"
+              ? gt`It may be asleep or off the network. Reconnect to open this room.`
+              : undefined
+          }
+        />
       ) : room.error && !detail ? (
         <RoomMessage
           warning
           title={gt`This room isn't available`}
           description={matterBotErrorMessage(room.error)}
+          onRetry={() => setRefresh((count) => count + 1)}
         />
       ) : !detail ? (
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
@@ -2715,11 +2727,14 @@ function RoomMessage({
   title,
   description,
   warning = false,
+  onRetry,
 }: {
   title: string;
-  description?: string;
+  description?: string | undefined;
   warning?: boolean;
+  onRetry?: () => void;
 }) {
+  const gt = useGT();
   return (
     <Empty className="flex-1" data-matter-content-unavailable={warning ? "warning" : ""}>
       <EmptyHeader>
@@ -2727,6 +2742,11 @@ function RoomMessage({
         <EmptyTitle>{title}</EmptyTitle>
         {description ? <EmptyDescription>{description}</EmptyDescription> : null}
       </EmptyHeader>
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {gt`Retry`}
+        </Button>
+      ) : null}
     </Empty>
   );
 }

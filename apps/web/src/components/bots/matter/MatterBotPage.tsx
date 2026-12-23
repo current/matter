@@ -17,6 +17,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { environmentCatalog } from "../../../connection/catalog";
 import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
 import {
   useEnvironment,
@@ -30,6 +31,7 @@ import {
   usePreparedConnection,
 } from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
+import { useAtomCommand } from "../../../state/use-atom-command";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
 import { Button } from "../../ui/button";
@@ -134,6 +136,7 @@ export function MatterBotPage({
   topic?: string | undefined;
 }) {
   const gt = useGT();
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const navigate = useNavigate();
   const openThreadPage = useOpenThreadPage();
   const primaryId = usePrimaryEnvironmentId();
@@ -521,10 +524,17 @@ export function MatterBotPage({
       <BotPageMessage
         title={
           host && host.connection.phase !== "connecting" && !connected
-            ? gt`Disconnected`
+            ? gt`${{ label: host.label }} is offline`
             : gt`Connecting…`
         }
-        description={host?.label ?? ""}
+        description={
+          host && host.connection.phase !== "connecting" && !connected
+            ? gt`It may be asleep or off the network. Reconnect to open this bot.`
+            : (host?.label ?? "")
+        }
+        {...(host && host.connection.phase !== "connecting" && !connected
+          ? { onRetry: () => void retryNow(host.environmentId), retryLabel: gt`Try again` }
+          : {})}
       />
     ) : query.error || (canRead && current && !bot) ? (
       <BotPageMessage
@@ -534,7 +544,10 @@ export function MatterBotPage({
         onRetry={reload}
       />
     ) : readDenied ? (
-      <BotPageMessage title={gt`Chat status unavailable`} />
+      <BotPageMessage
+        title={gt`No permission to view this bot`}
+        description={gt`This connection cannot read bot chats on this computer.`}
+      />
     ) : (
       <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
         <Spinner />
@@ -826,12 +839,14 @@ function BotPageMessage({
   description,
   warning = false,
   onRetry,
+  retryLabel,
   onMain,
 }: {
   title: string;
   description?: string;
   warning?: boolean;
   onRetry?: () => void;
+  retryLabel?: string;
   onMain?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -844,7 +859,9 @@ function BotPageMessage({
       </EmptyHeader>
       {onRetry && (
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={onRetry}>{gt`Retry`}</Button>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            {retryLabel ?? gt`Retry`}
+          </Button>
           {onMain && <Button size="sm" onClick={onMain}>{gt`Return to Main`}</Button>}
         </div>
       )}

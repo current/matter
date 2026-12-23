@@ -36,6 +36,7 @@ import { environmentThreadShells } from "../../../state/threads";
 import { formatDayAwareTimestamp } from "../../../timestampFormat";
 import { Button } from "../../ui/button";
 import { DialogDescription, DialogHeader, DialogPanel, DialogTitle } from "../../ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
@@ -83,10 +84,10 @@ export default function MatterBotDayBrief({
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const [selected, select] = useState(hosts.length === 1 ? hosts[0] : null);
+  const [selected, select] = useState(hosts[0] ?? null);
   const expired = useDeadlinePassed(selected?.expiresAt ?? null);
-  const host = selected && !expired && hosts.includes(selected) ? selected : null;
-  if (selected && !host) select(null);
+  const host = (selected && !expired && hosts.includes(selected) ? selected : hosts[0]) ?? null;
+  if (selected && !expired && !hosts.includes(selected)) select(hosts[0] ?? null);
   const [returnedAt, setReturnedAt] = useState(Date.now);
   const refresh = useStableCallback(() => setReturnedAt(Date.now()));
   const { visible } = useSyncExternalStore(subscribeDocumentActivity, getDocumentActivity);
@@ -107,7 +108,7 @@ export default function MatterBotDayBrief({
     hosts.some((other) => other !== item && other.label === item.label)
       ? `${item.label} · ${item.environmentId.slice(0, 8)}`
       : item.label;
-  const picker = hosts.length > 1 || !host;
+  const picker = hosts.length > 1;
   return (
     <>
       <DialogHeader>
@@ -131,7 +132,18 @@ export default function MatterBotDayBrief({
           </Select>
         ) : null}
       </DialogHeader>
-      {host && visible ? (
+      {hosts.length === 0 ? (
+        <DialogPanel>
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{gt`No connected bot computers`}</EmptyTitle>
+              <EmptyDescription>
+                {gt`Reconnect a computer running Matter Bots to see today's summary.`}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </DialogPanel>
+      ) : host && visible ? (
         <DialogPanel>
           <HostBrief
             key={JSON.stringify([

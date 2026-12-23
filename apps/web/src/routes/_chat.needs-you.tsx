@@ -1,5 +1,5 @@
 import { useDecisionInboxEnabled } from "../components/decisions/decisionHosts";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "../components/ui/empty";
 import { Button } from "../components/ui/button";
@@ -39,6 +39,21 @@ function DisabledInbox() {
   const gt = useGT();
   const ids = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
+  if (ids.length === 0) {
+    return (
+      <Empty className="h-full">
+        <EmptyHeader>
+          <EmptyTitle>{gt`No computer connected`}</EmptyTitle>
+          <EmptyDescription>
+            {gt`Reconnect a computer to see questions, approvals, and drafts waiting on you.`}
+          </EmptyDescription>
+        </EmptyHeader>
+        <Button size="sm" variant="outline" render={<Link to="/settings/connections" />}>
+          {gt`Open Machines`}
+        </Button>
+      </Empty>
+    );
+  }
   return (
     <Empty className="h-full">
       <EmptyHeader>

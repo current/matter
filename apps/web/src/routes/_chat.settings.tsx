@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Link, Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
@@ -16,7 +17,9 @@ import {
   SettingsScopeProvider,
   useSettingsScope,
 } from "../components/settings/SettingsScopeContext";
+import { environmentCatalog } from "../connection/catalog";
 import { useEnvironments } from "../state/environments";
+import { useAtomCommand } from "../state/use-atom-command";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
 import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeSentence";
 import { SettingsPageContainer } from "../components/settings/settingsLayout";
@@ -48,6 +51,34 @@ function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void })
         <T>Restore device defaults</T>
       </span>
     </Button>
+  );
+}
+
+function DisconnectedEnvironmentSettings({
+  label,
+  environmentId,
+}: {
+  label: string;
+  environmentId: EnvironmentId;
+}) {
+  const gt = useGT();
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
+  return (
+    <SettingsPageContainer>
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-sm text-muted-foreground">
+          {gt`${{ label }} is offline. It may be asleep or off the network. Reconnect to change its settings.`}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => void retryNow(environmentId)}>
+            {gt`Try again`}
+          </Button>
+          <Button size="sm" variant="ghost" render={<Link to="/settings/connections" />}>
+            {gt`Open Machines`}
+          </Button>
+        </div>
+      </div>
+    </SettingsPageContainer>
   );
 }
 
@@ -145,13 +176,10 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   }
   if (scope.kind === "environment" && connectedEnvironments.length === 0) {
     return (
-      <SettingsPageContainer>
-        <p className="text-sm text-muted-foreground">
-          <T>
-            Reconnect <Var>{scope.label}</Var> to change its settings.
-          </T>
-        </p>
-      </SettingsPageContainer>
+      <DisconnectedEnvironmentSettings
+        label={scope.label}
+        environmentId={scope.environmentId}
+      />
     );
   }
   return children;

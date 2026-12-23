@@ -593,8 +593,11 @@ export function IssuesPage() {
 
   const showTracker = groups.length > 1;
   const noneAnswered = list.answers.length === 0;
+  const capabilityKnown = environments.some((environment) => environment.serverConfig !== null);
 
-  const listBody: ReactNode = !issuesSupported ? (
+  const listBody: ReactNode = !capabilityKnown ? (
+    <PullRequestListGhost ariaLabel={gt`Loading issues`} />
+  ) : !issuesSupported ? (
     <PullRequestsUnavailableState
       icon={<IssueGlyph.issue />}
       title={gt`Issues unavailable`}
