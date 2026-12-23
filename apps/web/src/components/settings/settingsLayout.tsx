@@ -766,6 +766,7 @@ export function SettingsPageContainer({
   className,
   width = "readable",
   searchTargetFallbacks,
+  page,
 }: {
   /** Goes above the scope sentence. */
   banner?: ReactNode;
@@ -773,6 +774,8 @@ export function SettingsPageContainer({
   className?: string;
   width?: WorkspacePageWidth;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
+  /** Names a page whose layout is its own, for its stylesheet. */
+  page?: string;
 }) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
@@ -799,6 +802,7 @@ export function SettingsPageContainer({
       <div
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
+        data-mns-page={page}
       >
         <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
           {banner}
