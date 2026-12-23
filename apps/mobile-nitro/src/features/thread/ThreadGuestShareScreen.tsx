@@ -26,6 +26,7 @@ import { useState } from "react";
 import { useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -51,11 +52,11 @@ type CreateState =
   | { readonly status: "created"; readonly url: string; readonly share: ThreadGuestShare }
   | { readonly status: "failed"; readonly message: string };
 
-/** apps/mobile's useCanShareWithGuest: may create links here, with the Guest links beta on. */
+/** apps/mobile's useCanShareWithGuest: may create links here, with the Guest links beta on. Guests arrive through Connect. */
 export function useCanShareWithGuest(environmentId: EnvironmentId): boolean {
   const permitted = useAtomValue(serverEnvironment.createGuestShare.permissionAtom(environmentId));
   return useAtomValue(environmentServerConfigsAtom, (configs) =>
-    canShareWithGuest(permitted, configs.get(environmentId)),
+    canShareWithGuest(hasCloudPublicConfig && permitted, configs.get(environmentId)),
   );
 }
 

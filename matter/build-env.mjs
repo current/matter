@@ -1,25 +1,48 @@
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeUtil from "node:util";
 
-// Public build config shared by standalone builds, ship-local and Live UI.
+// Public build config shared by ship-local, live-main and Live UI.
 export const BUILD_ENV = {
   CSC_IDENTITY_AUTO_DISCOVERY: "false",
   T3CODE_DESKTOP_UPDATE_REPOSITORY: "current/matter",
-  T3CODE_CLERK_PUBLISHABLE_KEY: "pk_test_YmFsYW5jZWQtc3R1cmdlb24tNTMwOS5jbGVyay5hY2NvdW50cy5kZXYk",
-  T3CODE_CLERK_JWT_TEMPLATE: "t3-relay",
-  T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "xOFMMJnk7c6kfL78",
-  T3CODE_RELAY_URL: "https://connect.christopherdahl.dev",
 };
 
-// loadRepoEnv normalizes aliases. Keep a custom relay and its Clerk deployment together,
-// even if the checkout configured only part of one. An empty variable counts as unset.
+const CONNECT_KEYS = [
+  "T3CODE_RELAY_URL",
+  "T3CODE_CLERK_PUBLISHABLE_KEY",
+  "T3CODE_CLERK_JWT_TEMPLATE",
+  "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID",
+];
+
+// T3 Code's own service, which upstream's `.env.example` and workflows name.
+const isT3Relay = (url) => /^https?:\/\/([^/]*\.)?t3\.codes\.?([:/]|$)/i.test(url);
+
+/**
+ * The Matter Connect config a build carries: all four values, or none. Matter ships without Connect
+ * until it has a deployment of its own, and never signs anyone in to T3 Code's.
+ */
 export function connectBuildEnv(env) {
-  return env.T3CODE_RELAY_URL?.trim() ||
-    env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ||
-    env.T3CODE_CLERK_JWT_TEMPLATE?.trim() ||
-    env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim()
-    ? env
-    : BUILD_ENV;
+  const values = CONNECT_KEYS.map((key) => [key, env[key]?.trim() ?? ""]);
+  return values.every(([, value]) => value) && !isT3Relay(env.T3CODE_RELAY_URL.trim())
+    ? Object.fromEntries(values)
+    : {};
+}
+
+/** The maintainer's own Connect deployment, for builds made on this machine. Never committed. */
+export function localConnectEnv(
+  file = NodePath.join(NodeOS.homedir(), ".antimatter", "connect.env"),
+) {
+  if (!NodeFS.existsSync(file)) return {};
+  if (NodeFS.statSync(file).mode & 0o077)
+    throw new Error(`${file} can be read by other users. Run: chmod 600 ${file}`);
+  const env = connectBuildEnv(NodeUtil.parseEnv(NodeFS.readFileSync(file, "utf8")));
+  if (!Object.keys(env).length)
+    throw new Error(
+      `${file} needs ${CONNECT_KEYS.join(", ")}, and the relay can't be T3 Code's. Delete the file to build without Matter Connect.`,
+    );
+  return env;
 }
 
 /** The Node version of a checkout, for mise. Upstream bumps it in package.json, which CI reads too. */

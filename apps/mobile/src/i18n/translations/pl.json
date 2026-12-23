@@ -6863,7 +6863,6 @@
   "99d18c196f32dd0e": ["Ukryj ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Przenieś ", ["tab"], " wyżej"],
   "4f64e3b547e31a00": ["Przenieś ", ["tab"], " niżej"],
-  "2e6a07a7d9171845": ["Powiadomienia wymagają ", ["product"], " w tej wersji aplikacji."],
   "ef321515d35aa916": "Zainstaluj nowszą wersję aplikacji, aby włączyć powiadomienia",
   "a4003c18149ab034": "Powiadomienia agenta są niedostępne na tej platformie.",
   "5446e5374cd0f737": "Szukaj licencji open source",
@@ -10516,7 +10515,6 @@
   "6eb13cdd024712e3": [["size"], " GB"],
   "31ccaf2351fdea4d": "Kopiuje polecenie",
   "d17f8479bce15863": "Niedostępne w tej kompilacji",
-  "7e92a7cece8279fc": "Ta kompilacja Matter nie ma konfiguracji Matter Connect. Zamiast tego sparuj komputery w swojej sieci lub tailnecie.",
   "c7e2012857de25e5": "Łącz się ze swoimi komputerami z dowolnego miejsca przez zarządzany przekaźnik, bez konfigurowania sieci. Zaloguj się na konto, którego używają Twoje komputery.",
   "4b2f052438967d32": "Zaloguj się",
   "3d0bba253b6a347f": "Zalogowano",
@@ -12208,5 +12206,13 @@
   "c5cd56414758f370": "Zespół premiery",
   "2a135ee56b6ccdd5": "Boty rozmawiają ze sobą.",
   "8206d9936e4091b1": "Kalendarz może już je mieć. Sprawdź, zanim dodasz je ponownie.",
-  "0458d54a85e07585": ["Nie udało się dodać: ", ["reason"]]
+  "0458d54a85e07585": ["Nie udało się dodać: ", ["reason"]],
+  "9b7481a671812403": ["Ten komputer dodano przez ", ["product"], ", którego nie ma w tej wersji. Sparuj go ponownie za pomocą linku."],
+  "63a444e55de46084": ["Otwórz ", ["product"], ", aby zobaczyć swoich agentów"],
+  "7e64cfc5ca4bd5ce": ["Dodano przez ", ["product"], "."],
+  "7f0e9cdaa3da0311": "Tylko ten komputer może wywołać ten adres.",
+  "37c44c4a7d92c39f": "Działa wszędzie tam, gdzie dostępny jest adres tego środowiska, na przykład przez Tailscale lub własne proxy.",
+  "36cb054086de5ff0": "Ta wersja nie wysyła powiadomień.",
+  "aeb1ecf0fde1234b": "Zamiast tego sparuj komputery w swojej sieci lub tailnecie.",
+  "e248401459eaaae7": "Połącz się z Matter na komputerze przez sieć lokalną lub tailnet."
 }

@@ -58,7 +58,7 @@ function NotConfigured() {
         page
         symbol="globe"
         title={gt`Not Available in This Build`}
-        description={gt`This build of Matter has no Matter Connect configuration. Pair machines on your network or tailnet instead.`}
+        description={gt`Pair machines on your network or tailnet instead.`}
       />
     </MGroupedScreen>
   );

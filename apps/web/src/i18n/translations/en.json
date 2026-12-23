@@ -17619,5 +17619,10 @@
   "de80c9b17fd75d77": "Off for now. You can allow it in System Settings.",
   "8b3f3c14f3cfa17a": "What does this project do, and how do I run it?",
   "a299fb19caea288d": "Extras",
-  "8f145be87687edce": "Also show my usage limits. T3 Code reads each agent's sign-in to check them."
+  "8f145be87687edce": "Also show my usage limits. T3 Code reads each agent's sign-in to check them.",
+  "7f0e9cdaa3da0311": "Only this computer can call this address.",
+  "37c44c4a7d92c39f": "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy.",
+  "2cf4b6061d5d6ed5": "This machine was added through T3 Connect, which this version doesn't include. Pair it again with a link.",
+  "472aa278ccd3caf0": "Only this machine can connect.",
+  "d56e60dcdc872739": "Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. T3 Code will restart."
 }

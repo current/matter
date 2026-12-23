@@ -95,6 +95,7 @@ import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettin
 import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
+import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
@@ -1560,7 +1561,11 @@ function WebhookEndpointField({
       </p>
     );
   }
-  const { address: url, copyable, note } = webhookAddress(endpoint, httpBaseUrl, messages);
+  const {
+    address: url,
+    copyable,
+    note,
+  } = webhookAddress(endpoint, httpBaseUrl, hasCloudPublicConfig(), messages);
   const rotateUrl = async () => {
     const confirmed =
       (await requestConfirmDialog(

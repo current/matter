@@ -485,7 +485,8 @@ async function runDaemon() {
       step = "build";
       const buildEnvModule = NodeURL.pathToFileURL(NodePath.join(checkout, "matter/build-env.mjs"));
       buildEnvModule.search = commit;
-      const { BUILD_ENV } = await import(buildEnvModule.href);
+      // Absent in a commit from before the file was read.
+      const { BUILD_ENV, localConnectEnv } = await import(buildEnvModule.href);
       await runStep(
         "vp build",
         [
@@ -496,7 +497,10 @@ async function runDaemon() {
           NodePath.join(checkout, "node_modules/.bin/vp"),
           "build",
         ],
-        { cwd: NodePath.join(checkout, "apps/web"), env: buildEnv(BUILD_ENV, version) },
+        {
+          cwd: NodePath.join(checkout, "apps/web"),
+          env: buildEnv({ ...BUILD_ENV, ...localConnectEnv?.() }, version),
+        },
       );
       const built = Date.now();
       step = "headless check";

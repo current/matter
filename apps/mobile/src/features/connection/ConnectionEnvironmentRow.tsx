@@ -21,6 +21,7 @@ import { cn } from "../../lib/cn";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
+import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { ConnectionDiagnosisDetails, useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "./ConnectionFormField";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
@@ -256,7 +257,9 @@ export function ConnectionEnvironmentRow(props: {
           ) : null}
           {props.environment.isRelayManaged ? (
             <Text className="text-sm text-foreground-muted">
-              {gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`}
+              {hasCloudPublicConfig()
+                ? gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`
+                : gt`Added through ${{ product: "T3 Connect" }}.`}
             </Text>
           ) : (
             <ConnectionFormField

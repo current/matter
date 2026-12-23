@@ -67,7 +67,11 @@ export function WelcomeScreen() {
       <Feature
         symbol="desktopcomputer"
         title={gt`Your machines, anywhere`}
-        body={gt`Pair with Matter on your computer over your network, tailnet or Matter Connect.`}
+        body={
+          hasCloudPublicConfig()
+            ? gt`Pair with Matter on your computer over your network, tailnet or Matter Connect.`
+            : gt`Pair with Matter on your computer over your network or tailnet.`
+        }
       />
       <Feature
         symbol="bubble.left.and.text.bubble.right"

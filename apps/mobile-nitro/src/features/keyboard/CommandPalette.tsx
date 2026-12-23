@@ -60,6 +60,7 @@ import {
   ViewController,
 } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import {
   activeNavigationRouteAtom,
@@ -385,7 +386,7 @@ function OpenCommandPaletteContent() {
   // Selected, so a provider status push that replaces the config leaves the palette alone.
   const shareWithGuestAllowed = useAtomValue(
     serverEnvironment.configValueAtom(activeThreadRef?.environmentId ?? null),
-    (config) => canShareWithGuest(guestSharePermitted, config ?? undefined),
+    (config) => canShareWithGuest(hasCloudPublicConfig && guestSharePermitted, config ?? undefined),
   );
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
 

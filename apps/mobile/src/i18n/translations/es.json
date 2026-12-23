@@ -6349,7 +6349,6 @@
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Subir ", ["tab"]],
   "4f64e3b547e31a00": ["Bajar ", ["tab"]],
-  "2e6a07a7d9171845": ["Las notificaciones requieren ", ["product"], " en esta compilación de la app."],
   "ef321515d35aa916": "Instala una compilación más reciente de la app para activar las notificaciones",
   "a4003c18149ab034": "Las notificaciones de agentes no están disponibles en esta plataforma.",
   "5446e5374cd0f737": "Buscar licencias de código abierto",
@@ -9816,7 +9815,6 @@
   "6eb13cdd024712e3": [["size"], " GB"],
   "31ccaf2351fdea4d": "Copia el comando",
   "d17f8479bce15863": "No disponible en esta compilación",
-  "7e92a7cece8279fc": "Esta compilación de Matter no tiene configuración de Matter Connect. Empareja las máquinas mediante tu red o tailnet.",
   "c7e2012857de25e5": "Accede a tus máquinas desde cualquier lugar mediante el relé gestionado, sin configurar la red. Inicia sesión con la cuenta que usan tus máquinas.",
   "4b2f052438967d32": "Iniciar sesión",
   "3d0bba253b6a347f": "Sesión iniciada",
@@ -11500,5 +11498,13 @@
   "c5cd56414758f370": "Equipo de lanzamiento",
   "2a135ee56b6ccdd5": "Bots hablando entre sí.",
   "8206d9936e4091b1": "Puede que el calendario ya lo tenga. Compruébalo antes de volver a añadirlo.",
-  "0458d54a85e07585": ["No se pudo añadir: ", ["reason"]]
+  "0458d54a85e07585": ["No se pudo añadir: ", ["reason"]],
+  "9b7481a671812403": ["Esta máquina se añadió a través de ", ["product"], ", que esta versión no incluye. Emparéjala de nuevo con un enlace."],
+  "63a444e55de46084": ["Abre ", ["product"], " para ver tus agentes"],
+  "7e64cfc5ca4bd5ce": ["Añadida a través de ", ["product"], "."],
+  "7f0e9cdaa3da0311": "Solo este ordenador puede llamar a esta dirección.",
+  "37c44c4a7d92c39f": "Funciona donde se pueda acceder a la dirección de este entorno, por ejemplo a través de Tailscale o de tu propio proxy.",
+  "36cb054086de5ff0": "Esta versión no envía notificaciones.",
+  "aeb1ecf0fde1234b": "Empareja las máquinas mediante tu red o tailnet.",
+  "e248401459eaaae7": "Vincúlate con Matter en tu ordenador por tu red o tailnet."
 }

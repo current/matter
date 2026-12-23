@@ -12,6 +12,10 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
     T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID: process.env.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID,
     T3CODE_IOS_APPLE_TEAM_ID: process.env.T3CODE_IOS_APPLE_TEAM_ID,
     T3CODE_IOS_VOICE_ACTIVITY: process.env.T3CODE_IOS_VOICE_ACTIVITY,
+    T3CODE_RELAY_URL: process.env.T3CODE_RELAY_URL,
+    T3CODE_CLERK_PUBLISHABLE_KEY: process.env.T3CODE_CLERK_PUBLISHABLE_KEY,
+    T3CODE_CLERK_JWT_TEMPLATE: process.env.T3CODE_CLERK_JWT_TEMPLATE,
+    T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: process.env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID,
   }),
 }));
 
@@ -28,6 +32,10 @@ async function loadConfig(variant: string | undefined, env: Record<string, strin
     "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID",
     "T3CODE_IOS_APPLE_TEAM_ID",
     "T3CODE_IOS_VOICE_ACTIVITY",
+    "T3CODE_RELAY_URL",
+    "T3CODE_CLERK_PUBLISHABLE_KEY",
+    "T3CODE_CLERK_JWT_TEMPLATE",
+    "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID",
   ]) {
     vi.stubEnv(key, env[key] ?? "");
   }
@@ -166,16 +174,30 @@ it("rejects an invalid Personal Team bundle id", async () => {
   ).rejects.toThrow("T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID");
 });
 
-it("defaults relay and Clerk config from matter/build-env.mjs when unset", async () => {
-  const config = await loadConfig(undefined, {
+it("carries Matter Connect only with a whole deployment that isn't T3 Code's", async () => {
+  const deployment = {
     T3CODE_IOS_PERSONAL_TEAM: "1",
     T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+    T3CODE_RELAY_URL: "https://relay.example.com",
+    T3CODE_CLERK_PUBLISHABLE_KEY: "pk_test_example",
+    T3CODE_CLERK_JWT_TEMPLATE: "relay",
+    T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "client",
+  };
+  const configured = await loadConfig(undefined, deployment);
+  expect(configured.extra?.relay).toEqual({ url: "https://relay.example.com" });
+  expect(configured.extra?.clerk).toEqual({
+    publishableKey: "pk_test_example",
+    jwtTemplate: "relay",
   });
-  expect(config.extra?.relay?.url).toBe("https://connect.christopherdahl.dev");
-  expect(config.extra?.clerk?.publishableKey).toBe(
-    "pk_test_YmFsYW5jZWQtc3R1cmdlb24tNTMwOS5jbGVyay5hY2NvdW50cy5kZXYk",
-  );
-  expect(config.extra?.clerk?.jwtTemplate).toBe("t3-relay");
+
+  for (const partial of [
+    { T3CODE_CLERK_PUBLISHABLE_KEY: "" },
+    { T3CODE_RELAY_URL: "https://relay.t3.codes" },
+  ]) {
+    const off = await loadConfig(undefined, { ...deployment, ...partial });
+    expect(off.extra?.relay).toEqual({ url: null });
+    expect(off.extra?.clerk).toEqual({ publishableKey: null, jwtTemplate: null });
+  }
 });
 
 it("blackholes expo-observe and strips Axiom observability traces", async () => {

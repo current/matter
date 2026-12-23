@@ -6,11 +6,10 @@ One Matter window can show threads from several computers, such as your Mac and 
 
 Open **Settings → Machines → Sharing & access** on the machine that runs your agents, and pick one:
 
-- **Matter Connect** works from anywhere. Sign in with the same account on your other devices and they find this machine by themselves.
-- **Tailscale HTTPS** works if both devices are on your Tailscale network.
+- **Tailscale HTTPS** works from anywhere, if both devices are on your Tailscale network.
 - **Network access** works on the same local network. Turning it on restarts Matter.
 
-For the last two, click **Create link** under **Authorized clients** and open the link on the other device, or scan its QR code. You can revoke a device in the same place.
+For either one, click **Create link** under **Authorized clients** and open the link on the other device, or scan its QR code. You can revoke a device in the same place.
 
 ## Add a machine to your window
 

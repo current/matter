@@ -6501,7 +6501,6 @@
   "99d18c196f32dd0e": [["tab"], " ausblenden"],
   "93e4cb5e21ff0d3c": [["tab"], " nach oben verschieben"],
   "4f64e3b547e31a00": [["tab"], " nach unten verschieben"],
-  "2e6a07a7d9171845": ["Benachrichtigungen erfordern ", ["product"], " in diesem App-Build."],
   "ef321515d35aa916": "Installiere einen neueren App-Build, um Benachrichtigungen zu aktivieren",
   "a4003c18149ab034": "Agenten-Benachrichtigungen sind auf dieser Plattform nicht verfügbar.",
   "5446e5374cd0f737": "Open-Source-Lizenzen durchsuchen",
@@ -9980,7 +9979,6 @@
   "6eb13cdd024712e3": [["size"], " GB"],
   "31ccaf2351fdea4d": "Kopiert den Befehl",
   "d17f8479bce15863": "In dieser Version nicht verfügbar",
-  "7e92a7cece8279fc": "Diese Matter-Version ist ohne Matter Connect konfiguriert. Kopple Rechner über dein Netzwerk oder Tailnet.",
   "c7e2012857de25e5": "Erreiche deine Rechner von überall über das verwaltete Relay ohne Netzwerkeinrichtung. Melde dich mit dem Konto an, das deine Rechner verwenden.",
   "4b2f052438967d32": "Anmelden",
   "3d0bba253b6a347f": "Angemeldet",
@@ -11661,5 +11659,13 @@
   "c5cd56414758f370": "Launch-Team",
   "2a135ee56b6ccdd5": "Bots sprechen miteinander.",
   "8206d9936e4091b1": "Der Kalender hat den Termin vielleicht schon. Prüfe das, bevor du ihn erneut hinzufügst.",
-  "0458d54a85e07585": ["Konnte nicht hinzugefügt werden: ", ["reason"]]
+  "0458d54a85e07585": ["Konnte nicht hinzugefügt werden: ", ["reason"]],
+  "9b7481a671812403": ["Dieser Rechner wurde über ", ["product"], " hinzugefügt, das in dieser Version nicht enthalten ist. Kopple ihn erneut mit einem Link."],
+  "63a444e55de46084": ["Öffne ", ["product"], ", um deine Agenten zu sehen"],
+  "7e64cfc5ca4bd5ce": ["Über ", ["product"], " hinzugefügt."],
+  "7f0e9cdaa3da0311": "Nur dieser Computer kann diese Adresse aufrufen.",
+  "37c44c4a7d92c39f": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy.",
+  "36cb054086de5ff0": "Diese Version sendet keine Benachrichtigungen.",
+  "aeb1ecf0fde1234b": "Kopple Rechner stattdessen über dein Netzwerk oder Tailnet.",
+  "e248401459eaaae7": "Kopple dich mit Matter auf deinem Computer: über dein Netzwerk oder Tailnet."
 }

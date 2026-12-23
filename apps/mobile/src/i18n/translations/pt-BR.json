@@ -6313,7 +6313,6 @@
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Mover ", ["tab"], " para cima"],
   "4f64e3b547e31a00": ["Mover ", ["tab"], " para baixo"],
-  "2e6a07a7d9171845": ["As notificações exigem ", ["product"], " nesta build do app."],
   "ef321515d35aa916": "Instale uma build mais nova do app para ativar as notificações",
   "a4003c18149ab034": "As notificações de agentes não estão disponíveis nesta plataforma.",
   "5446e5374cd0f737": "Pesquisar licenças de código aberto",
@@ -9780,7 +9779,6 @@
   "6eb13cdd024712e3": [["size"], " GB"],
   "31ccaf2351fdea4d": "Copia o comando",
   "d17f8479bce15863": "Não disponível nesta build",
-  "7e92a7cece8279fc": "Esta build do Matter não tem configuração do Matter Connect. Emparelhe máquinas na sua rede ou tailnet.",
   "c7e2012857de25e5": "Acesse suas máquinas de qualquer lugar pelo relay gerenciado, sem configurar a rede. Entre com a conta que suas máquinas usam.",
   "4b2f052438967d32": "Entrar",
   "3d0bba253b6a347f": "Conectado",
@@ -11461,5 +11459,13 @@
   "c5cd56414758f370": "Equipe de lançamento",
   "2a135ee56b6ccdd5": "Bots conversando entre si.",
   "8206d9936e4091b1": "O calendário talvez já o tenha. Verifique antes de adicioná-lo de novo.",
-  "0458d54a85e07585": ["Não foi possível adicionar: ", ["reason"]]
+  "0458d54a85e07585": ["Não foi possível adicionar: ", ["reason"]],
+  "9b7481a671812403": ["Esta máquina foi adicionada pelo ", ["product"], ", que esta versão não inclui. Pareie-a novamente com um link."],
+  "63a444e55de46084": ["Abra o ", ["product"], " para ver seus agentes"],
+  "7e64cfc5ca4bd5ce": ["Adicionada pelo ", ["product"], "."],
+  "7f0e9cdaa3da0311": "Só este computador pode acessar este endereço.",
+  "37c44c4a7d92c39f": "Funciona onde o endereço deste ambiente for acessível, por exemplo pelo Tailscale ou pelo seu próprio proxy.",
+  "36cb054086de5ff0": "Esta versão não envia notificações.",
+  "aeb1ecf0fde1234b": "Em vez disso, emparelhe máquinas na sua rede ou tailnet.",
+  "e248401459eaaae7": "Pareie com o Matter no seu computador pela sua rede ou tailnet."
 }

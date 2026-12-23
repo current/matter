@@ -19,6 +19,7 @@ import { usePreparedConnection } from "../../../../../state/session";
 import { serverEnvironment } from "../../../../../state/server";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { errorHaptic } from "../../ui/haptics";
+import { hasCloudPublicConfig } from "../../../../cloud/publicConfig";
 import { MRow, MSection } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MMenuRow, MNoteRow } from "../kit/MSettingsRows";
@@ -209,7 +210,7 @@ function WebhookAddressSection(props: {
     preparedConnection._tag === "Some" ? preparedConnection.value.httpBaseUrl : null;
   const task = props.task;
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
-  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
+  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, hasCloudPublicConfig(), m) : null;
   return (
     <MSection
       header={gt`Webhook`}

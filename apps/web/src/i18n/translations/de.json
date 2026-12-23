@@ -18415,5 +18415,10 @@
   "de80c9b17fd75d77": "Vorerst aus. Du kannst es in den Systemeinstellungen erlauben.",
   "8b3f3c14f3cfa17a": "Was macht dieses Projekt, und wie führe ich es aus?",
   "a299fb19caea288d": "Extras",
-  "8f145be87687edce": "Auch meine Nutzungslimits anzeigen. T3 Code liest dafür die Anmeldung jedes Agenten."
+  "8f145be87687edce": "Auch meine Nutzungslimits anzeigen. T3 Code liest dafür die Anmeldung jedes Agenten.",
+  "7f0e9cdaa3da0311": "Nur dieser Computer kann diese Adresse aufrufen.",
+  "37c44c4a7d92c39f": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy.",
+  "2cf4b6061d5d6ed5": "Dieser Rechner wurde über T3 Connect hinzugefügt, das in dieser Version nicht enthalten ist. Kopple ihn erneut mit einem Link.",
+  "472aa278ccd3caf0": "Nur dieser Rechner kann sich verbinden.",
+  "d56e60dcdc872739": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tunnel wie Tailscale HTTPS funktionieren weiter. T3 Code wird neu gestartet."
 }

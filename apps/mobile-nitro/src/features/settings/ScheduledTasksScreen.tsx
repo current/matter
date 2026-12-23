@@ -57,6 +57,7 @@ import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m as mNow, type MessageResolver, useLocale, useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -1719,7 +1720,7 @@ function WebhookScheduleDetails(props: {
   const connection = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const httpBaseUrl = connection._tag === "Some" ? connection.value.httpBaseUrl : null;
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
-  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
+  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, hasCloudPublicConfig, m) : null;
   const rotate = async (id: ScheduledTask["id"]) => {
     const choice = await showAlert(
       m(msg("Rotate URL?")),

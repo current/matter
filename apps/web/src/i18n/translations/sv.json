@@ -17895,5 +17895,10 @@
   "de80c9b17fd75d77": "Av tills vidare. Du kan tillåta det i Systeminställningar.",
   "8b3f3c14f3cfa17a": "Vad gör det här projektet, och hur kör jag det?",
   "a299fb19caea288d": "Extra",
-  "8f145be87687edce": "Visa även mina användningsgränser. T3 Code läser varje agents inloggning för att kontrollera dem."
+  "8f145be87687edce": "Visa även mina användningsgränser. T3 Code läser varje agents inloggning för att kontrollera dem.",
+  "7f0e9cdaa3da0311": "Bara den här datorn kan anropa den här adressen.",
+  "37c44c4a7d92c39f": "Fungerar där den här miljöns adress kan nås, till exempel via Tailscale eller din egen proxy.",
+  "2cf4b6061d5d6ed5": "Den här datorn lades till via T3 Connect, som inte ingår i den här versionen. Parkoppla den igen med en länk.",
+  "472aa278ccd3caf0": "Endast den här datorn kan ansluta.",
+  "d56e60dcdc872739": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som Tailscale HTTPS, fortsätter att fungera. T3 Code startas om."
 }

@@ -341,10 +341,6 @@ jobs:
           APP_VERSION: ${{ env.VERSION }}
           T3CODE_WEB_SOURCEMAP: "false"
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
-          T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
-          T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.CLERK_JWT_TEMPLATE }}
-          T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.CLERK_CLI_OAUTH_CLIENT_ID }}
-          T3CODE_RELAY_URL: ${{ vars.RELAY_URL }}
           BUILD_RESOURCE_MONITOR: ${{ steps.resource_monitor_cache.outputs.cache-hit != 'true' }}
         run: |
           set -euo pipefail
@@ -371,10 +367,6 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
-          T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
-          T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.CLERK_JWT_TEMPLATE }}
-          T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.CLERK_CLI_OAUTH_CLIENT_ID }}
-          T3CODE_RELAY_URL: ${{ vars.RELAY_URL }}
           pnpm_config_prefer_offline: "true"
         run: |
           vp run dist:desktop:artifact \

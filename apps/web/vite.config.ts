@@ -416,7 +416,7 @@ export default defineConfig(({ command, mode }) => {
     (command === "build" && !builtDev
       ? resolveTaggedSourceVersion(`${import.meta.dirname}/../..`, pkg.version)
       : pkg.version);
-  const connectEnv = command === "build" && !builtDev ? connectBuildEnv(repoEnv) : repoEnv;
+  const connectEnv = connectBuildEnv(repoEnv);
   const configuredRelayUrl = connectEnv.T3CODE_RELAY_URL?.trim() || "";
   const configuredClerkPublishableKey = connectEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() || "";
   const configuredClerkJwtTemplate = connectEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim() || "";

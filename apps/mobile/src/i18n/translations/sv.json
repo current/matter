@@ -6119,7 +6119,6 @@
   "99d18c196f32dd0e": ["Dölj ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Flytta upp ", ["tab"]],
   "4f64e3b547e31a00": ["Flytta ned ", ["tab"]],
-  "2e6a07a7d9171845": ["Aviseringar kräver ", ["product"], " i den här appversionen."],
   "ef321515d35aa916": "Installera en nyare appversion för att aktivera aviseringar",
   "a4003c18149ab034": "Agentaviseringar är inte tillgängliga på den här plattformen.",
   "5446e5374cd0f737": "Sök licenser för öppen källkod",
@@ -9576,7 +9575,6 @@
   "6eb13cdd024712e3": [["size"], " GB"],
   "31ccaf2351fdea4d": "Kopierar kommandot",
   "d17f8479bce15863": "Inte tillgängligt i den här versionen",
-  "7e92a7cece8279fc": "Den här versionen av Matter har ingen Matter Connect-konfiguration. Parkoppla datorer via ditt nätverk eller tailnet.",
   "c7e2012857de25e5": "Nå dina datorer var du än är genom det hanterade reläet utan nätverkskonfiguration. Logga in på kontot som datorerna använder.",
   "4b2f052438967d32": "Logga in",
   "3d0bba253b6a347f": "Inloggad",
@@ -11253,5 +11251,13 @@
   "c5cd56414758f370": "Lanseringsteam",
   "2a135ee56b6ccdd5": "Bottar pratar med varandra.",
   "8206d9936e4091b1": "Kalendern kan redan ha den. Kontrollera innan du lägger till den igen.",
-  "0458d54a85e07585": ["Kunde inte lägga till: ", ["reason"]]
+  "0458d54a85e07585": ["Kunde inte lägga till: ", ["reason"]],
+  "9b7481a671812403": ["Den här datorn lades till via ", ["product"], ", som inte ingår i den här versionen. Parkoppla den igen med en länk."],
+  "63a444e55de46084": ["Öppna ", ["product"], " för att se dina agenter"],
+  "7e64cfc5ca4bd5ce": ["Tillagd via ", ["product"], "."],
+  "7f0e9cdaa3da0311": "Bara den här datorn kan anropa den här adressen.",
+  "37c44c4a7d92c39f": "Fungerar där den här miljöns adress kan nås, till exempel via Tailscale eller din egen proxy.",
+  "36cb054086de5ff0": "Den här versionen skickar inga aviseringar.",
+  "aeb1ecf0fde1234b": "Parkoppla datorer via ditt nätverk eller tailnet i stället.",
+  "e248401459eaaae7": "Parkoppla med Matter på din dator via ditt nätverk eller tailnet."
 }

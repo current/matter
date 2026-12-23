@@ -6,6 +6,7 @@ import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
+import { connectBuildEnv } from "../../matter/build-env.mjs";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { matterDesktopCopyPlugin } from "../../matter/rebrand.ts";
 
@@ -23,9 +24,11 @@ const devElectronCommand =
   NodeOS.platform() === "win32"
     ? "node scripts/dev-electron.mjs"
     : "exec node scripts/dev-electron.mjs";
-const clerkPublishableKey = repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
-const clerkJwtTemplate = repoEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim();
-const relayUrl = repoEnv.T3CODE_RELAY_URL?.trim();
+const {
+  T3CODE_CLERK_PUBLISHABLE_KEY: clerkPublishableKey,
+  T3CODE_CLERK_JWT_TEMPLATE: clerkJwtTemplate,
+  T3CODE_RELAY_URL: relayUrl,
+} = connectBuildEnv(repoEnv);
 const connectConfig: DesktopBridge["connectConfig"] =
   clerkPublishableKey && clerkJwtTemplate && relayUrl
     ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }

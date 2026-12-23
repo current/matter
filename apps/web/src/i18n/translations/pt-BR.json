@@ -18116,5 +18116,10 @@
   "de80c9b17fd75d77": "Desativado por enquanto. Você pode permitir nos Ajustes do Sistema.",
   "8b3f3c14f3cfa17a": "O que este projeto faz e como eu o executo?",
   "a299fb19caea288d": "Extras",
-  "8f145be87687edce": "Mostrar também meus limites de uso. O T3 Code lê o login de cada agente para verificá-los."
+  "8f145be87687edce": "Mostrar também meus limites de uso. O T3 Code lê o login de cada agente para verificá-los.",
+  "7f0e9cdaa3da0311": "Só este computador pode acessar este endereço.",
+  "37c44c4a7d92c39f": "Funciona onde o endereço deste ambiente for acessível, por exemplo pelo Tailscale ou pelo seu próprio proxy.",
+  "2cf4b6061d5d6ed5": "Esta máquina foi adicionada pelo T3 Connect, que esta versão não inclui. Pareie-a novamente com um link.",
+  "472aa278ccd3caf0": "Somente esta máquina pode se conectar.",
+  "d56e60dcdc872739": "Os dispositivos conectados pela sua rede local serão desconectados. Os túneis existentes, como Tailscale HTTPS, continuam funcionando. O T3 Code será reiniciado."
 }

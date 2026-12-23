@@ -45,7 +45,7 @@ import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 
 import { APP_VERSION } from "../branding";
-import { getClientLabs, getClientTelemetryTier } from "../cloud/publicConfig";
+import { getClientLabs, getClientTelemetryTier, hasCloudPublicConfig } from "../cloud/publicConfig";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 import {
@@ -439,7 +439,13 @@ const layerCapabilities = Layer.effectContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("Sign in to T3 Connect to connect this environment.")),
+            detail: hasCloudPublicConfig()
+              ? m(msg("Sign in to T3 Connect to connect this environment."))
+              : m(
+                  msg(
+                    "This machine was added through T3 Connect, which this version doesn't include. Pair it again with a link.",
+                  ),
+                ),
           });
         }
         const token = yield* session.readClerkToken().pipe(

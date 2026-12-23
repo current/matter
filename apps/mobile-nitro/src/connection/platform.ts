@@ -18,6 +18,7 @@ import { Platform } from "nitro-ui-core";
 
 import type { NetworkPath } from "app-t3platform";
 
+import { hasCloudPublicConfig } from "../cloud/config.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import {
   currentAppState,
@@ -141,7 +142,11 @@ const layerCapabilities = Layer.succeedContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: mNow(msg`Sign in to ${{ product: "T3 Connect" }} to connect this environment.`),
+            detail: mNow(
+              hasCloudPublicConfig
+                ? msg`Sign in to ${{ product: "T3 Connect" }} to connect this environment.`
+                : msg`This machine was added through ${{ product: "T3 Connect" }}, which this version doesn't include. Pair it again with a link.`,
+            ),
           });
         }
         const token = yield* session.readClerkToken().pipe(
