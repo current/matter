@@ -76,12 +76,28 @@ html[data-matter-native] [data-model-picker-effort] {
 /* Upstream stacks the effort column under the list at its max-sm breakpoint (Tailwind's
    `width < 40rem`), so the card's halves follow the same query. */
 @media (width < 40rem) {
+  [data-model-picker-effort] {
+    height: auto;
+    max-height: 13rem;
+  }
+  [data-model-picker-effort]:has([data-model-picker-no-effort]) {
+    display: none;
+  }
+  [data-model-picker-content]:has(~ [data-model-picker-effort] [data-model-picker-no-effort]) {
+    height: min(24rem, calc(var(--available-height, 70dvh) - 3.5rem));
+  }
   html[data-matter-native]
     [data-model-picker-content]:has(~ [data-model-picker-effort])
     [data-model-picker-list] {
     border-right: 1px solid var(--mc-card-line);
     border-radius: var(--mc-radius-card) var(--mc-radius-card) 0 0;
     clip-path: inset(-4px -4px 0 -4px);
+  }
+  html[data-matter-native]
+    [data-model-picker-content]:has(~ [data-model-picker-effort] [data-model-picker-no-effort])
+    [data-model-picker-list] {
+    border-radius: var(--mc-radius-card);
+    clip-path: none;
   }
   html[data-matter-native] [data-model-picker-effort] {
     border-left-color: var(--mc-card-line);

@@ -28,6 +28,14 @@
   transform: translateX(0);
 }
 
+@media (hover: none), (max-width: 640px) {
+  [data-matter-bot-header]:enabled [data-matter-bot-chevron] {
+    width: 16px;
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-bot-chevron] {
     transition:

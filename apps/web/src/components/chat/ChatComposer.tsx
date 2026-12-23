@@ -1516,8 +1516,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const hasMultilinePrompt = prompt.includes("\n") || hasWrappedPrompt;
   // A pending question stays expanded: its card moves into the banner dock,
   // so collapsing would leave the surface empty and squashed beneath it.
+  // Bot chats already render a single-row pill composer; collapsing hides their attach, mic and Talk buttons.
   const isComposerCollapsedMobile =
     isMobileViewport &&
+    !isBotChat &&
     keys.length === 0 &&
     !forceExpandedOnMobile &&
     !isComposerFocused &&
