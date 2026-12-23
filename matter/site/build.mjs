@@ -41,7 +41,8 @@ function asset(name) {
       /(from|import) "\.\/([\w-]+\.js)"/g,
       (_, word, file) => `${word} "${asset(file)}"`,
     );
-  } else bytes = read("images", name);
+  } else if (/^inside\/(fonts\/|grain)/.test(name)) bytes = read("src", name);
+  else bytes = read("images", name);
   const { name: stem, ext } = NodePath.parse(name);
   const url = `/assets/${stem}.${hash(bytes).digest("hex").slice(0, 10)}${ext}`;
   NodeFS.writeFileSync(NodePath.join(dist, url), bytes);
@@ -109,6 +110,7 @@ const FRONTS = {
   a: ["index.html", "site.css"],
   b: ["../drafts/b.html", "../drafts/b.css"],
   c: ["../drafts/c.html", "../drafts/c.css"],
+  inside: ["inside/index.html", "inside/inside.css"],
 };
 for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
   const html = page(read("src", file).toString(), stylesheet);
@@ -116,7 +118,7 @@ for (const [name, [file, stylesheet]] of Object.entries(FRONTS)) {
     `drafts/${name}`,
     html.replace(
       "{{head}}",
-      `<title>Matter, front page ${name.toUpperCase()}</title><meta name="robots" content="noindex" />`,
+      `<title>Matter, front page ${name}</title><meta name="robots" content="noindex" />`,
     ),
   );
   if (name === FRONT) write("index", html.replace("{{head}}", read("src/head.html").toString()));
@@ -141,6 +143,29 @@ for (const [name, title] of [
       .replaceAll("{{title}}", title)
       .replace("{{text}}", () => parse(read(`legal/${name}.md`).toString())),
   );
+
+// `--single=inside` also writes that front page as one file that opens by itself.
+for (const name of process.argv.flatMap((arg) => arg.match(/^--single=(\w+)$/)?.[1] ?? [])) {
+  const types = { ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml" };
+  const inline = (text) =>
+    text
+      .replaceAll(/<script type="module" src="([^"]+)"><\/script>/g, (_, url) => {
+        const script = (file) =>
+          NodeFS.readFileSync(NodePath.join(dist, file), "utf8").replaceAll(
+            /import "([^"]+)";/g,
+            (_match, next) => script(next),
+          );
+        return `<script type="module">${script(url)}</script>`;
+      })
+      .replaceAll(/\/assets\/[\w.-]+\.(?:woff2|webp|svg)|\/favicon\.svg/g, (url) => {
+        const bytes = NodeFS.readFileSync(NodePath.join(dist, url));
+        return `data:${types[NodePath.extname(url)]};base64,${bytes.toString("base64")}`;
+      });
+  NodeFS.writeFileSync(
+    NodePath.join(dist, `${name}.single.html`),
+    inline(NodeFS.readFileSync(NodePath.join(dist, `drafts/${name}.html`), "utf8")),
+  );
+}
 
 const headers = NodePath.join(dist, "_headers");
 NodeFS.writeFileSync(

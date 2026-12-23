@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {{head}}
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="{{asset:geist.woff2}}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <style>
+      {{style}}
+    </style>
+    <script type="module" src="{{asset:inside/inside.js}}"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    {{include:inside/icons.html}}
+
+    <header class="phone-top">
+      <a class="wordmark" href="#top"
+        ><svg><use href="#cube" /></svg>Matter</a
+      >
+      <a class="btn primary" href="#top">Install</a>
+      <details>
+        <summary aria-label="Menu">
+          <svg><use href="#menu" /></svg>
+        </summary>
+        <nav class="menu" aria-label="Menu">
+          <a href="#agents">Hand off the work</a>
+          <a href="#accounts">Keep going at a limit</a>
+          <hr />
+          <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+          <a href="{{repo}}/releases">Releases</a>
+          <a href="{{repo}}">GitHub</a>
+        </nav>
+      </details>
+    </header>
+
+    <aside class="side">
+      <a class="wordmark" href="#top"
+        ><svg><use href="#cube" /></svg>Matter</a
+      >
+      <nav class="card-nav" aria-label="Links">
+        <a class="ni" href="#top">
+          <svg><use href="#install" /></svg><span>Install</span><small>Free</small>
+        </a>
+        <a class="ni" href="{{repo}}/blob/main/docs/README.md"
+          ><svg><use href="#guides" /></svg><span>Guides</span></a
+        >
+        <a class="ni" href="{{repo}}/releases"
+          ><svg><use href="#releases" /></svg><span>Releases</span></a
+        >
+        <a class="ni" href="{{repo}}"
+          ><svg><use href="#github" /></svg><span>GitHub</span></a
+        >
+      </nav>
+      <nav class="rows" aria-labelledby="on-page">
+        <h2 id="on-page">On this page</h2>
+        <a class="row" href="#top" aria-current="true">
+          <span class="l1"
+            ><svg class="tile ink"><use href="#cube" /></svg><b>Every agent in one app</b></span
+          >
+          <span class="l2"><i></i><span>What Matter is</span></span>
+        </a>
+        <a class="row" href="#agents" data-row="agents">
+          <span class="l1"
+            ><svg class="tile"><use href="#harbor" /></svg><b>Hand off the work</b
+            ><small data-age>3m</small><svg class="spin"><use href="#spin" /></svg
+          ></span>
+          <span class="l2"
+            ><i
+              ><svg class="claude"><use href="#claude" /></svg></i
+            ><span>4 agents</span><em data-state>Working +4</em></span
+          >
+        </a>
+        <a class="row" href="#accounts" data-row="accounts">
+          <span class="l1"
+            ><svg class="tile"><use href="#mugshot" /></svg><b>Keep going at a limit</b
+            ><small data-age>1m</small><span class="dot needs"></span
+          ></span>
+          <span class="l2"
+            ><i
+              ><svg class="claude"><use href="#claude" /></svg></i
+            ><span>4 accounts</span><em class="needs" data-state>8% left</em></span
+          >
+        </a>
+        <span class="row">
+          <span class="l1"
+            ><svg class="tile"><use href="#ledger" /></svg><b>Answer what waits</b><small>2m</small
+            ><span class="dot needs"></span
+          ></span>
+          <span class="l2"
+            ><i
+              ><svg class="claude"><use href="#claude" /></svg></i
+            ><span>Every chat</span><em class="needs">Question</em></span
+          >
+        </span>
+        <span class="row">
+          <span class="l1"
+            ><svg class="tile"><use href="#harbor" /></svg><b>Approve from the notch</b
+            ><small>9m</small><span class="dot needs"></span
+          ></span>
+          <span class="l2"
+            ><i
+              ><svg><use href="#codex" /></svg></i
+            ><span>Any app</span><em class="needs">Approval</em></span
+          >
+        </span>
+        <span class="row">
+          <span class="l1"
+            ><svg class="tile"><use href="#harbor" /></svg><b>Give a bot a job</b
+            ><small>14m</small></span
+          >
+          <span class="l2"
+            ><i
+              ><svg class="claude"><use href="#claude" /></svg></i
+            ><span>Rex</span></span
+          >
+        </span>
+        <span class="row">
+          <span class="l1"
+            ><svg class="tile"><use href="#harbor" /></svg><b>Draw the screens first</b
+            ><small>31m</small></span
+          >
+          <span class="l2"
+            ><i
+              ><svg class="claude"><use href="#claude" /></svg></i
+            ><span>Matter Design</span></span
+          >
+        </span>
+        <span class="row">
+          <span class="l1"
+            ><svg class="tile"><use href="#pulse" /></svg><b>Answer from your phone</b
+            ><small>1h</small></span
+          >
+          <span class="l2"><i></i><span>Any browser</span></span>
+        </span>
+      </nav>
+      <div class="foot">
+        <div
+          class="meters"
+          role="img"
+          aria-label="Example usage: Claude 8% left, Cursor 53%, Codex 59%"
+        >
+          <span class="meter" data-meter="claude"
+            ><svg class="claude"><use href="#claude" /></svg><span data-left>8% left</span
+            ><i><b class="w8" data-bar></b></i
+          ></span>
+          <span class="meter"
+            ><svg><use href="#cursor" /></svg><span>53% left</span><i><b class="w53"></b></i
+          ></span>
+          <span class="meter"
+            ><svg><use href="#codex" /></svg><span>59% left</span><i><b class="w59"></b></i
+          ></span>
+        </div>
+        <div class="set">
+          <a href="/privacy"
+            ><svg><use href="#shield" /></svg>Privacy</a
+          >
+          <a href="{{repo}}/blob/main/docs/README.md" aria-label="Help"
+            ><svg><use href="#help" /></svg
+          ></a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="topbar">
+      <p>
+        <svg data-tile><use href="#cube" /></svg><b data-crumb>Every agent in one app</b>
+      </p>
+      <a class="btn" href="{{repo}}">GitHub</a>
+      <a class="btn primary" href="#top">Install</a>
+    </div>
+    <div class="frame" aria-hidden="true"></div>
+
+    <main id="main">
+      <section id="top" class="hero" data-title="Every agent in one app">
+        <h1>All your coding agents in one Mac app</h1>
+        <p class="lead">
+          Matter runs Claude Code, Codex, Cursor and others side by side, on the subscriptions you
+          already pay for. It’s free and open source.
+        </p>
+        <div class="composer install">
+          <button class="command" type="button" aria-label="Copy the install command">
+            <code>{{command}}</code>
+            <span class="bar">
+              <span class="note">For Apple silicon and macOS 13 or later</span>
+              <span class="copy" aria-live="polite">Copy</span>
+            </span>
+          </button>
+        </div>
+        <picture>
+          <source
+            srcset="{{asset:inside/hero-narrow-dark.webp}}"
+            media="(max-width: 640px) and (prefers-color-scheme: dark)"
+            width="880"
+            height="1520"
+          />
+          <source
+            srcset="{{asset:inside/hero-narrow-light.webp}}"
+            media="(max-width: 640px)"
+            width="880"
+            height="1520"
+          />
+          <source
+            srcset="{{asset:inside/hero-full-dark.webp}}"
+            media="(max-width: 1023px) and (prefers-color-scheme: dark)"
+            width="1800"
+            height="1170"
+          />
+          <source
+            srcset="{{asset:inside/hero-full-light.webp}}"
+            media="(max-width: 1023px)"
+            width="1800"
+            height="1170"
+          />
+          <source srcset="{{asset:inside/hero-dark.webp}}" media="(prefers-color-scheme: dark)" />
+          <img
+            src="{{asset:inside/hero-light.webp}}"
+            width="2080"
+            height="1562"
+            alt="A chat in Matter on a Mac. Claude asks where sign-in sessions should live and offers three answers."
+          />
+        </picture>
+      </section>
+
+      <section id="agents" class="agents" data-title="Hand off the work">
+        <div class="say">
+          <h2>One agent can hand the work to others</h2>
+          <p>
+            Ask for a few agents and the job splits across all your accounts. Here Claude leads, and
+            Codex, Cursor and a second Claude account do the review.
+          </p>
+          <p>
+            Accounts with the most usage to spend before their limits reset go first. You can leave
+            an account out, or stop any agent on its own line.
+          </p>
+          <button class="btn again" type="button" hidden>
+            <svg><use href="#again" /></svg>Run it again
+          </button>
+          <p class="runs">
+            <b>What it runs</b>
+            Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx
+            and any <a href="{{repo}}/blob/main/docs/user/providers-acp.md">ACP agent</a>, through
+            their own sign-ins.
+          </p>
+        </div>
+        <div class="chat" data-demo="agents">
+          <div class="log">
+            <p class="me">
+              Split the 2.4 review across a few agents and tell me what blocks the release.
+            </p>
+            <p class="work">
+              <span data-work class="live">Working for <b data-clock>3m 30s</b></span
+              ><svg><use href="#down" /></svg>
+            </p>
+            <p class="reply" data-first>Four agents are on it. I'll sum up as they finish.</p>
+            <p class="subs" data-subs>
+              <span class="marks"
+                ><svg><use href="#codex" /></svg><svg class="claude"><use href="#claude" /></svg
+                ><svg><use href="#cursor" /></svg></span
+              ><b>4 subagents</b
+              ><span class="names">Check the booking API, Go through the calendar, +2</span
+              ><span data-subs-state>Started 7:09 PM</span><svg><use href="#right" /></svg>
+            </p>
+            <p class="wait" data-wait>
+              <svg><use href="#users" /></svg
+              ><span class="live">Waiting on <span data-count>4</span> subagents</span>
+            </p>
+            <div class="reply sum" data-sum hidden>
+              <p>Two things block 2.4:</p>
+              <ul>
+                <li>
+                  A berth can be booked twice when two people tap at once. Codex wrote a failing
+                  test for it.
+                </li>
+                <li>The winter rates still need your approval.</li>
+              </ul>
+              <p>The calendar is fine, and the release notes are drafted.</p>
+            </div>
+          </div>
+          <div class="composer shelf">
+            <div class="whisper" data-whisper>
+              <div>
+                <p class="wh">
+                  <b><span data-count>4</span> running</b><span>· <span data-mins>3m</span></span
+                  ><svg><use href="#down" /></svg>
+                </p>
+                <ul>
+                  <li data-agent="notes">
+                    <span class="who"
+                      ><svg class="claude"><use href="#claude" /></svg><small>CW</small></span
+                    ><b>Draft the release notes</b><span class="step">Reading changelog md</span
+                    ><time>3m</time>
+                  </li>
+                  <li data-agent="tests">
+                    <span class="who"
+                      ><svg><use href="#cursor" /></svg></span
+                    ><b>Find the slow tests</b><span class="step">Reading booking test ts</span
+                    ><time>3m</time>
+                  </li>
+                  <li data-agent="calendar">
+                    <span class="who"
+                      ><svg class="claude"><use href="#claude" /></svg><small>CW</small></span
+                    ><b>Go through the calendar</b><span class="step">Checking calendar</span
+                    ><time>3m</time>
+                  </li>
+                  <li data-agent="api">
+                    <span class="who"
+                      ><svg><use href="#codex" /></svg></span
+                    ><b>Check the booking API</b><span class="step">Reading bookings ts</span
+                    ><time>3m</time>
+                  </li>
+                </ul>
+                <p class="wf">
+                  <span>Previous agents</span><span>Side chats</span
+                  ><span class="stop-all"><i></i>Stop all</span>
+                </p>
+              </div>
+            </div>
+            <div class="prompt">
+              <p>Ask anything. @ files, $ skills, / commands</p>
+              <div class="bar">
+                <svg><use href="#plus" /></svg><svg><use href="#at" /></svg
+                ><svg><use href="#slash" /></svg>
+                <span class="model"
+                  ><svg class="claude"><use href="#claude" /></svg>Opus 5.6</span
+                ><svg class="mic"><use href="#mic" /></svg
+                ><span class="send running" data-send
+                  ><svg><use href="#stop" /></svg><svg><use href="#up" /></svg
+                ></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="accounts"
+        class="accounts"
+        data-title="Keep going at a limit"
+        data-demo="accounts"
+      >
+        <div class="say">
+          <h2>A usage limit doesn’t have to stop you</h2>
+          <p>
+            Matter shows what is left on every account and when it resets. When the one you’re using
+            runs low, the composer offers another. It can also switch by itself, if you turn that
+            on.
+          </p>
+        </div>
+        <div class="limits">
+          <article data-account="claude" class="using">
+            <h3>
+              <svg class="claude"><use href="#claude" /></svg>Claude<small data-using>In use</small>
+            </h3>
+            <dl>
+              <div>
+                <dt>5-hour</dt>
+                <dd>Resets in 2 hr, 10 min</dd>
+                <dd data-left>8% left</dd>
+                <dd class="track"><i class="w8" data-bar></i></dd>
+              </div>
+              <div>
+                <dt>Weekly</dt>
+                <dd>Resets Sat 8:12 AM</dd>
+                <dd>42% left</dd>
+                <dd class="track"><i class="w42"></i></dd>
+              </div>
+            </dl>
+          </article>
+          <article data-account="work">
+            <h3>
+              <svg class="claude"><use href="#claude" /></svg>Claude work<small data-using
+                >In use</small
+              >
+            </h3>
+            <dl>
+              <div>
+                <dt>5-hour</dt>
+                <dd>Resets in 3 hr, 40 min</dd>
+                <dd>88% left</dd>
+                <dd class="track"><i class="w88"></i></dd>
+              </div>
+              <div>
+                <dt>Weekly</dt>
+                <dd>Resets Mon 5:12 PM</dd>
+                <dd>79% left</dd>
+                <dd class="track"><i class="w79"></i></dd>
+              </div>
+            </dl>
+          </article>
+          <article>
+            <h3>
+              <svg><use href="#codex" /></svg>Codex
+            </h3>
+            <dl>
+              <div>
+                <dt>5-hour</dt>
+                <dd>Resets in 1 hr, 20 min</dd>
+                <dd>78% left</dd>
+                <dd class="track"><i class="w78"></i></dd>
+              </div>
+              <div>
+                <dt>Weekly</dt>
+                <dd>Resets Sun 10:12 AM</dd>
+                <dd>59% left</dd>
+                <dd class="track"><i class="w59"></i></dd>
+              </div>
+            </dl>
+          </article>
+          <article>
+            <h3>
+              <svg><use href="#cursor" /></svg>Cursor
+            </h3>
+            <dl>
+              <div>
+                <dt>Monthly</dt>
+                <dd>Resets Jan 1</dd>
+                <dd>53% left</dd>
+                <dd class="track"><i class="w53"></i></dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+        <div class="composer limited" data-composer>
+          <div class="band" data-band>
+            <i></i>
+            <p role="status">
+              <b data-band-title>Claude 5-hour limit 8% left</b><span>resets 9:20 PM</span>
+            </p>
+            <button class="btn" type="button" data-switch>
+              <svg class="claude"><use href="#claude" /></svg>Send on Claude work
+            </button>
+          </div>
+          <div class="prompt">
+            <p class="typed">Add a custom ratio to the crop presets.</p>
+            <div class="bar">
+              <svg><use href="#plus" /></svg><svg><use href="#at" /></svg
+              ><svg><use href="#slash" /></svg>
+              <span class="model"
+                ><svg class="claude"><use href="#claude" /></svg><u data-second hidden></u>Opus
+                5.6</span
+              ><svg class="mic"><use href="#mic" /></svg
+              ><span class="send ready"
+                ><svg><use href="#up" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
