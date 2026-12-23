@@ -90,6 +90,97 @@ export const OWN_WORDING: Readonly<Record<string, OwnWording>> = {
       zh: "将另一台机器关联到此机器",
     },
   },
+  // Settings → Sidebar: Matter's own rows there group and order the list itself.
+  "Project grouping": {
+    en: "Combine matching repositories",
+    translations: {
+      de: "Gleiche Repositorys zusammenfassen",
+      es: "Combinar repositorios coincidentes",
+      fr: "Regrouper les dépôts identiques",
+      ja: "同じリポジトリをまとめる",
+      ko: "같은 저장소 묶기",
+      pl: "Łącz pasujące repozytoria",
+      "pt-BR": "Combinar repositórios correspondentes",
+      ru: "Объединять одинаковые репозитории",
+      sv: "Slå ihop matchande repon",
+      zh: "合并相同仓库",
+    },
+  },
+  "Project Grouping": {
+    en: "Combine matching repositories",
+    translations: {
+      de: "Gleiche Repositorys zusammenfassen",
+      es: "Combinar repositorios coincidentes",
+      fr: "Regrouper les dépôts identiques",
+      ja: "同じリポジトリをまとめる",
+      ko: "같은 저장소 묶기",
+      pl: "Łącz pasujące repozytoria",
+      "pt-BR": "Combinar repositórios correspondentes",
+      ru: "Объединять одинаковые репозитории",
+      sv: "Slå ihop matchande repon",
+      zh: "合并相同仓库",
+    },
+  },
+  "Combine matching repositories across machines.": {
+    en: "Show a repository that is on several machines as one project.",
+    translations: {
+      de: "Ein Repository, das auf mehreren Rechnern liegt, als ein Projekt anzeigen.",
+      es: "Muestra como un solo proyecto un repositorio que está en varias máquinas.",
+      fr: "Affiche comme un seul projet un dépôt présent sur plusieurs machines.",
+      ja: "複数のマシンにある同じリポジトリを 1 つのプロジェクトとして表示します。",
+      ko: "여러 머신에 있는 저장소를 하나의 프로젝트로 표시합니다.",
+      pl: "Pokazuj repozytorium znajdujące się na kilku komputerach jako jeden projekt.",
+      "pt-BR": "Mostra como um só projeto um repositório que está em várias máquinas.",
+      ru: "Показывать репозиторий, который есть на нескольких компьютерах, как один проект.",
+      sv: "Visa ett repo som finns på flera datorer som ett projekt.",
+      zh: "将位于多台机器上的同一仓库显示为一个项目。",
+    },
+  },
+  "Reset project grouping to default": {
+    en: "Reset combining matching repositories to default",
+    translations: {
+      de: "Zusammenfassen gleicher Repositorys auf Standard zurücksetzen",
+      es: "Restablecer la combinación de repositorios coincidentes al valor predeterminado",
+      fr: "Réinitialiser le regroupement des dépôts identiques à la valeur par défaut",
+      ja: "同じリポジトリをまとめる設定をデフォルトにリセット",
+      ko: "같은 저장소 묶기 기본값으로 재설정",
+      pl: "Zresetuj łączenie pasujących repozytoriów do domyślnego",
+      "pt-BR": "Redefinir a combinação de repositórios correspondentes para o padrão",
+      ru: "Сбросить объединение одинаковых репозиториев к значению по умолчанию",
+      sv: "Återställ ihopslagning av matchande repon till standard",
+      zh: "重置合并相同仓库为默认值",
+    },
+  },
+  "Project order": {
+    en: "Order in the project picker",
+    translations: {
+      de: "Reihenfolge in der Projektauswahl",
+      es: "Orden en el selector de proyectos",
+      fr: "Ordre dans le sélecteur de projets",
+      ja: "プロジェクト選択メニューでの並び順",
+      ko: "프로젝트 선택기 순서",
+      pl: "Kolejność w selektorze projektów",
+      "pt-BR": "Ordem no seletor de projetos",
+      ru: "Порядок в меню выбора проекта",
+      sv: "Ordning i projektväljaren",
+      zh: "项目选择器中的排序",
+    },
+  },
+  "Reset project order to default": {
+    en: "Reset project picker order to default",
+    translations: {
+      de: "Reihenfolge der Projektauswahl auf Standard zurücksetzen",
+      es: "Restablecer el orden del selector de proyectos al valor predeterminado",
+      fr: "Réinitialiser l’ordre du sélecteur de projets à la valeur par défaut",
+      ja: "プロジェクト選択メニューの並び順をデフォルトにリセット",
+      ko: "프로젝트 선택기 순서 기본값으로 재설정",
+      pl: "Zresetuj kolejność w selektorze projektów do domyślnej",
+      "pt-BR": "Redefinir a ordem do seletor de projetos para o padrão",
+      ru: "Сбросить порядок в меню выбора проекта к значению по умолчанию",
+      sv: "Återställ projektväljarens ordning till standard",
+      zh: "重置项目选择器排序为默认值",
+    },
+  },
 };
 
 /** Words the settings search and the command palette match, never shown: both names find a row. */
@@ -98,9 +189,9 @@ export const isSearchTerms = (text: string) =>
   SEARCH_TERMS.test(text) && text.split(" ").length >= 5 && !/\b(?:a|the|this|to|on)\b/.test(text);
 
 export function rebrandMachineText(text: string): string {
-  if (!/environment/i.test(text)) return text;
   const own = Object.hasOwn(OWN_WORDING, text) ? OWN_WORDING[text] : undefined;
   if (own) return own.en;
+  if (!/environment/i.test(text)) return text;
   return isSearchTerms(text) ? text : rebrandMachineWords(text);
 }
 

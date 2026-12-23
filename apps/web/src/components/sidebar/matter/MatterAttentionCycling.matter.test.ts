@@ -49,6 +49,7 @@ function model(
     actions: {
       openThread,
       newThread: vi.fn(),
+      newScratchThread: vi.fn(),
       openThreadMenu: vi.fn(),
       openProjectMenu: vi.fn(),
       closeMenu: vi.fn(),

@@ -12,7 +12,12 @@ import {
   translateAutomationTerms,
 } from "./automationTerms.ts";
 import { rebrandLinks } from "./linkRules.ts";
-import { machineTerms, rebrandMachineText, translateMachineTerms } from "./machineTerms.ts";
+import {
+  machineTerms,
+  OWN_WORDING,
+  rebrandMachineText,
+  translateMachineTerms,
+} from "./machineTerms.ts";
 
 // Rewrites upstream's product names in the client bundle at build time, so the rebrand
 // covers every new upstream string without editing (and conflicting with) upstream files.
@@ -444,7 +449,8 @@ export function rewriteMessageTemplates(
   return output + code.slice(cursor);
 }
 
-const TERMINOLOGY_WORD = /archiv|settl|routine|schedul|environment|Live Processes/i;
+const TERMINOLOGY_WORD =
+  /archiv|settl|routine|schedul|environment|Live Processes|project (?:grouping|order)/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";
@@ -864,7 +870,8 @@ function getCatalogKeyAliases(translationsDir: string): {
   for (const [oldKey, enValue] of Object.entries(enCatalog)) {
     const rebrandable =
       REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue)) ||
-      (typeof enValue === "string" && SENTENCE_CASE.has(enValue));
+      (typeof enValue === "string" &&
+        (SENTENCE_CASE.has(enValue) || Object.hasOwn(OWN_WORDING, enValue)));
     let dataFormat: "MESSAGE_TREE" | "JSX" | null = null;
     let context: string | undefined;
 

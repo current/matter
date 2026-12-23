@@ -1313,7 +1313,7 @@ interface TimelineGroupHeader {
 function TimelineSection({
   model,
   section,
-  all = section.items,
+  all: everyRow,
   open,
   onToggle,
   context,
@@ -1336,6 +1336,7 @@ function TimelineSection({
 }) {
   const gt = useGT();
   const label = sectionLabel(section, model.nowMs, gt, group?.name ?? null);
+  const all = everyRow ?? section.items;
   const count = totalCount ?? all.length;
   const footer = lastRow ?? null;
   const rows = timelineSectionRows(section.items, open, context.openRowKey);
@@ -1958,6 +1959,7 @@ export function MatterTimelineSidebar({
   const moveProject = (moved: string, target: string, edge: "before" | "after") =>
     setProjectOrder(moveInOrder(projectOrder, drawnProjects, moved, target, edge));
   const projectDrag = useMatterReorderDrag(PROJECT_DRAG_TYPE, moveProject);
+  const [projectMoved, setProjectMoved] = useState("");
   const groupHeader = (section: MatterTimelineSection): TimelineGroupHeader | null => {
     if (section.kind === "machine") {
       const machine = environments.find((entry) => entry.environmentId === section.groupKey);
@@ -2007,10 +2009,13 @@ export function MatterTimelineSidebar({
         ? {
             drag: projectDrag(section.id, true),
             onMove: (step: -1 | 1) => {
-              const target = drawnProjects[drawnProjects.indexOf(section.id) + step];
-              if (target !== undefined) {
-                moveProject(section.id, target, step === 1 ? "after" : "before");
-              }
+              const place = drawnProjects.indexOf(section.id) + step;
+              const target = drawnProjects[place];
+              if (target === undefined) return;
+              moveProject(section.id, target, step === 1 ? "after" : "before");
+              setProjectMoved(
+                gt`${{ project: name ?? gt`No project` }} moved to position ${{ position: place + 1 }} of ${{ total: drawnProjects.length }}`,
+              );
             },
           }
         : {}),
@@ -2313,6 +2318,11 @@ export function MatterTimelineSidebar({
         ) : null}
       </div>
 
+      {grouping === "project" && projectSort === "manual" ? (
+        <span role="status" className="sr-only">
+          {projectMoved}
+        </span>
+      ) : null}
       <div ref={observeScrollFade} className="mts-list" onKeyDown={moveRowFocus}>
         {projectFilter === null ? <NeedsYouSidebarRow /> : null}
         <MatterCrew crew={crew} needsOnly={filter === "needs"} nowMs={nowMs} />

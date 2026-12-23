@@ -1017,7 +1017,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/sidebar",
-    searchTerms: [msg("combine matching repositories environments sidebar")],
+    searchTerms: [
+      msg("combine matching repositories environments sidebar"),
+      msg("project grouping"),
+    ],
   },
   {
     id: "navigation-entries",
@@ -1029,7 +1032,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "project-order",
     title: msg("Project order"),
     to: "/settings/sidebar",
-    searchTerms: [msg("sort projects sidebar manual created recent")],
+    searchTerms: [msg("sort projects sidebar manual created recent"), msg("project order")],
   },
   {
     id: "snooze-options",
