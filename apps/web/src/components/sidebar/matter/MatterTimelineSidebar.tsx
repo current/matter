@@ -111,6 +111,7 @@ import {
   ClockGlyph,
   CloseGlyph,
   ComposeGlyph,
+  FolderPlusGlyph,
   GearGlyph,
   HelpGlyph,
   InboxGlyph,
@@ -158,6 +159,7 @@ import {
   timelineSectionRows,
   timelineSubagentRows,
 } from "./matterThreadNavigation.logic";
+import { useMatterQuietSidebar } from "./matterQuietSidebar";
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { useMatterThreadAdvance } from "./useMatterThreadAdvance";
@@ -1700,6 +1702,9 @@ export function MatterTimelineSidebar({
     items.find((item) => item.key === activeThreadKey)?.projectKey ??
     activeChild?.projectKey ??
     null;
+  const quiet = useMatterQuietSidebar();
+  const [startedQuiet] = useState(quiet);
+  const nothingYet = quiet && sections.length === 0 && filter === "all" && !filteredEnvironments;
   const newThreadHint = shortcutLabelForCommand(keybindings, "chat.new");
   const searchHint = shortcutLabelForCommand(keybindings, "commandPalette.toggle");
   const onSettings = pathname.startsWith("/settings") && pathname !== "/settings/scheduled-tasks";
@@ -1745,7 +1750,11 @@ export function MatterTimelineSidebar({
         </MatterTip>
       </div>
 
-      <nav className="mts-nav" aria-label={gt`Sidebar navigation`}>
+      <nav
+        className="mts-nav"
+        aria-label={gt`Sidebar navigation`}
+        data-arriving={startedQuiet && !quiet ? "" : undefined}
+      >
         <button
           type="button"
           className="mts-ni"
@@ -1756,22 +1765,33 @@ export function MatterTimelineSidebar({
           <span>{gt`New thread`}</span>
           {newThreadHint ? <kbd className="mts-kbd">{newThreadHint}</kbd> : null}
         </button>
-        <button
-          type="button"
-          className="mts-ni"
-          aria-current={pathname === "/tasks" ? "page" : undefined}
-          onClick={() => go(() => void navigate({ to: "/tasks" }))}
-        >
-          <ChecklistGlyph data-matter-morph-id="tasks" />
-          <span>{gt`Tasks`}</span>
-        </button>
+        {quiet ? (
+          <button
+            type="button"
+            className="mts-ni"
+            onClick={() => go(() => openCommandPalette({ open: "add-project" }))}
+          >
+            <FolderPlusGlyph data-matter-morph-id="add-project" />
+            <span>{gt`Add project`}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mts-ni"
+            aria-current={pathname === "/tasks" ? "page" : undefined}
+            onClick={() => go(() => void navigate({ to: "/tasks" }))}
+          >
+            <ChecklistGlyph data-matter-morph-id="tasks" />
+            <span>{gt`Tasks`}</span>
+          </button>
+        )}
         <MatterDesignNavItem
           className="mts-ni"
           pathname={pathname}
           go={go}
           icon={<DesignGlyph data-matter-morph-id="design" />}
         />
-        {issuesSupported && !hiddenEntries.includes("issues") ? (
+        {!quiet && issuesSupported && !hiddenEntries.includes("issues") ? (
           <button
             type="button"
             className="mts-ni"
@@ -1784,7 +1804,7 @@ export function MatterTimelineSidebar({
             <span>{gt({ context: "sidebar link to the list of issues" })`Issues`}</span>
           </button>
         ) : null}
-        {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+        {!quiet && pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
           <button
             type="button"
             className="mts-ni"
@@ -1803,18 +1823,20 @@ export function MatterTimelineSidebar({
             <span>{gt`Pull requests`}</span>
           </button>
         ) : null}
-        <button
-          type="button"
-          className="mts-ni"
-          aria-current={pathname === "/settings/scheduled-tasks" ? "page" : undefined}
-          onClick={() => go(() => void navigate({ to: "/settings/scheduled-tasks" }))}
-        >
-          <ClockGlyph data-matter-morph-id="automations" />
-          <span>{gt`Automations`}</span>
-        </button>
+        {quiet ? null : (
+          <button
+            type="button"
+            className="mts-ni"
+            aria-current={pathname === "/settings/scheduled-tasks" ? "page" : undefined}
+            onClick={() => go(() => void navigate({ to: "/settings/scheduled-tasks" }))}
+          >
+            <ClockGlyph data-matter-morph-id="automations" />
+            <span>{gt`Automations`}</span>
+          </button>
+        )}
       </nav>
 
-      <div className="mts-act">
+      <div className="mts-act" hidden={nothingYet}>
         <ProjectScopeMenu
           scopeName={scopeName}
           projectFilter={projectFilter}
@@ -1997,7 +2019,7 @@ export function MatterTimelineSidebar({
             />
           );
         })}
-        {sections.length === 0 && (filter !== "needs" || crew.needsCount === 0) ? (
+        {!nothingYet && sections.length === 0 && (filter !== "needs" || crew.needsCount === 0) ? (
           <div className="mlf-empty">
             <p className="mfs-empty">
               {filter === "needs" ? (

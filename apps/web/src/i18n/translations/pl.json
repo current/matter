@@ -352,7 +352,6 @@
   "02a653303ed085cc": "zaraz się obudzi",
   "02a71092f364ea98": "Asystent planowania",
   "02a9a9ff42e37247": "powiązane środowisko",
-  "02b46c0369b573ca": "Zaloguj się kluczem dostępu",
   "02b82ec3605c17f1": "Asteria (jasna)",
   "02c2801b9dccd002": "każde lokalne pliki niezacommitowane zmiany edytowane pliki śledzone pliki ignorowane środowisko wyniki kompilacji czyszczenie",
   "02c340f8d0bb7649": "Bieżący",
@@ -783,18 +782,6 @@
   "0694603d410049b0": "Więcej o tym bocie",
   "0694e0e11af3b700": "Zapisz skrót",
   "069652bc1fe584b3": ["Ostatnie uruchomienie ", ["time"]],
-  "88c04c4c6849d8a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tura dziś"],
-        "few": [["count"], " tury dziś"],
-        "many": [["count"], " tur dziś"],
-        "other": [["count"], " tury dziś"]
-      }
-    ]
-  ],
   "06982c843603cbbf": "Nakładka ramek elementów",
   "06a135ab75d733ca": "Ciężka praca w czasie odciążenia",
   "06a651fec1e45057": ["Nie udało się sprawdzić T3 Connect: ", ["detail"]],
@@ -1060,6 +1047,8 @@
   "08fe32f007e788f1": "Skonfiguruj ręcznie",
   "08fe3f80641d31db": "Wykonano checkout",
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
+  "14d075f0554b44f9": ["Nad czym mamy popracować w ", ["project"], "?"],
+  "a74eb96e6aa6c0f0": "Nad czym mamy popracować?",
   "09015c1f17899798": "T3 Code odczytuje też wszystkie pliki dołączone przez ten plik.",
   "0904dcf924daa4a7": ["Nie udało się wycofać ", ["name"]],
   "090e7070ddac5217": "Sprawdzanie aktualizacji…",
@@ -1301,9 +1290,6 @@
   "0b183e0210f2132e": ["Nie udało się przywrócić załącznika: ", ["name"]],
   "0b19e2c6b3bf3879": "Sesja ACP już zaimportowana",
   "0b1c10bc7d006bf1": "Kanban",
-  "95867bc1f9798000": "Może być uśpiony. Twoje zadania są tam bezpieczne.",
-  "e15d9d335cc98aa8": "Połącz komputer, aby zobaczyć zadania.",
-  "913c908aa5d48572": "Nie udało się wczytać zadań",
   "0b1e6f5608826387": "Wczytaj plik i porzuć moje zmiany",
   "0b22b1c734847fe6": [
     [
@@ -1416,7 +1402,6 @@
   "0be86227fb4a7c00": [["model"], " (niedostępny)"],
   "0beaafddbbdc15ea": "Dostawca nie przeszedł sprawdzeń startowych.",
   "0bed21a7a207eca1": "Dostosowanie",
-  "0bf62ec4a057e34d": "Nie udało się zalogować",
   "0bf893cf81f4d690": "Uruchom wątek T3",
   "0bfd940ca0057c26": "przewiń",
   "0bfeccb3889fefd7": "Skomentuj",
@@ -1875,28 +1860,6 @@
   "0f653542ff9c0cae": [["action"], " dla ", ["serverLabel"]],
   "0f6ba73e793b3561": ["Wyświetlono przez ", ["agent"]],
   "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
-  "85200727ae60003b": "Na komputerze brakuje miejsca na dysku. Zwolnij trochę i spróbuj ponownie.",
-  "5fa8ea5e13611fab": "Jeszcze nie ma odpowiedzi. Operacja może nadal trwać, więc sprawdź, zanim spróbujesz ponownie.",
-  "1017acd52cebb03e": "Nie udało się połączyć z komputerem. Może być uśpiony lub offline.",
-  "3274a61e0c4ec3bd": "To urządzenie nie ma na to uprawnień na tym komputerze.",
-  "48c32e8d2e4c2678": "Twoja sesja na tym komputerze wygasła. Połącz się ponownie.",
-  "922adb7d5f85a0b9": "Zaktualizuj Matter na tamtym komputerze, aby z tego korzystać.",
-  "caf688af7b66e39f": "Tego już tam nie ma. Odśwież, aby zobaczyć zmiany.",
-  "dba9c595e6ad6b62": "To jest wyłączone na tamtym komputerze. Włącz w Ustawienia > Dodatki.",
-  "6ac576305352108d": "Coś się zmieniło przed zapisaniem. Odśwież i spróbuj ponownie.",
-  "f814703d92d9a488": "To jest zbyt duże, aby wysłać.",
-  "437d1cf0282cc42f": "Zbyt wiele żądań. Poczekaj chwilę i spróbuj ponownie.",
-  "174747de80f61e09": "Komputer nie może teraz odpowiedzieć. Spróbuj ponownie za chwilę.",
-  "935deea56f8d911b": "Na tamtym komputerze coś poszło nie tak. Spróbuj ponownie.",
-  "6db3906efe66791e": "Komputer nie mógł tego zapisać. Spróbuj ponownie.",
-  "02d2736f7d6721ff": "Najpierw trzeba to skonfigurować. Sprawdź ustawienia na tamtym komputerze.",
-  "d0430a0913c09afe": "Połączona usługa tego nie ukończyła. Spróbuj ponownie za chwilę.",
-  "17c9e847093ac573": "Potrzebne narzędzie zatrzymało się przed końcem. Spróbuj ponownie.",
-  "40e19f21a44bf276": "Potrzebne narzędzie nie jest zainstalowane na tamtym komputerze.",
-  "b0157494efaa8016": "Najpierw zaakceptuj warunki w Ustawienia > Dodatki.",
-  "ac59ba89f45e791c": "Osiągnięto limit. Usuń coś i spróbuj ponownie.",
-  "b4ba31c56647c095": "To połączenie już się zakończyło.",
-  "f7517f7dfec22c82": "Ta nazwa jest już zajęta. Wybierz inną.",
   "0f76b72a688bd2b0": "Odśwież diagnostykę procesów",
   "0f789aa53e979191": "Unieważnianie…",
   "0f7bd4a3bc5eb8e5": "Status wątku, np. Pracuje lub Gotowe, pojawia się w miejscu czasu. Gdy czas jest ukryty, status zostaje na końcu górnej linii.",
@@ -2041,7 +2004,6 @@
   "10d51e27c7200d31": "Przenieś do osobnego okna",
   "10da7d087cc8511f": "Zamknij",
   "10daa080e8af2b4c": "Nie udało się zatwierdzić polecenia układu worktree.",
-  "39e584753eef9b97": [["label"], " jest offline. Ustawienia pojawią się, gdy wróci."],
   "10e85e82b54f8225": "Grad",
   "10ece99a3ab75b6a": "Helena (wyraźna)",
   "10f12314e3757c24": "Zamknij podgląd wideo",
@@ -2071,7 +2033,6 @@
   "111dbc8f88feacff": "Brak pasujących języków.",
   "11213168a44bd636": "Sprawdź, do kogo dotarła twoja wiadomość, a następnie wyślij ją ponownie.",
   "11231c8a87ed2e39": "Nie udało się zmienić bota od wiadomości prywatnych",
-  "3d5f481fab93da68": "Wczytywanie Bot Slack…",
   "112aa42155af0019": "Pytaj przed poleceniami i zmianami plików.",
   "112e982023432264": "Sekcje bibliotek",
   "113072211034fd8f": ["Wyszukiwanie ", ["query"]],
@@ -2555,7 +2516,6 @@
   "15eb78d09462585e": "Przewodnik po różnicach i wskazówki, co czytać uważnie.",
   "15ecf7229f8d57d7": "Założenia projektu",
   "15ee8bc75c1646fe": "Najpierw wybierz pull request",
-  "d79545aee1847273": "Połącz komputer, aby zobaczyć pull requesty.",
   "15ff0de995d2f414": "Brak własnych cen lub mapowań. Dodaj wiersz, aby je ustawić.",
   "16001dc86b606203": "Co się stało",
   "1606ea78606fccb5": "Nigdy",
@@ -2899,7 +2859,6 @@
     ["rounds"],
     "), jego odpowiedź czeka, a pokój się wstrzymuje."
   ],
-  "5e3d08146206be7e": "Może być uśpiony. Ten pokój jest tam bezpieczny.",
   "1894118c5ac15892": "Nazwa zmiennej",
   "189a7d2fecc4dc90": [
     [
@@ -3020,6 +2979,7 @@
   "197655ee40d5423a": "Otwórz stronę",
   "197f61aefe90ccb0": "Osad z elipsą",
   "197fffb8b81abaa2": "Łączenie ze Slackiem…",
+  "1981b20a6a3405ba": "Start a chat to work on this design with an agent.",
   "1982fcdabf3508e7": "T3 Code wyloguje Cię, chyba że inna konfiguracja korzysta z tego logowania.",
   "199401965e68b97b": "Usuń pomocnika przechwytywania",
   "19951ac86bb7bbd7": "Układ diff",
@@ -3395,7 +3355,6 @@
   "1ce8ed8a85af072d": ["Wykorzystano ", ["used"], "% · okna zostało ", ["timeLeft"], "%"],
   "1ced62d877f1e5f4": "Nie znaleziono obsługiwanych plików.",
   "1cf185bf99a3d14b": "Eksportuj edycyjne płótno",
-  "6cda0a17d93cfdde": "Połącz komputer, aby otworzyć Matter Design.",
   "1cf1af1cc93ab96e": "Wyciszone",
   "1cf82eac83527dee": "Oszczędzanie baterii",
   "1cf9b18d5ab1518d": "Nie wiadomo, czy bot ma dostęp do MCP.",
@@ -3534,15 +3493,6 @@
   "1e19a67bae375ed3": "Gradient lub wypełnianie tekstu obrazka stały się solidne kolory",
   "1e1c10648a3a7ecb": "Ten dokument tekstu sformatowanego ma zbyt dużo treści do podglądu.",
   "1e250a0d4195d554": "Oznaczenie konta",
-  "1e18623513a88c74": [
-    "Pozostaje na tym komputerze. Błędy zgłaszaj w serwisie ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "GitHub"
-    },
-    "."
-  ],
   "1e2bc318e2c6a87e": "Co się stało",
   "1e3375e17e0b0704": "Wymagane",
   "1e37ead68eea295e": "Odrzucić niezapisane zmiany?",
@@ -4062,7 +4012,6 @@
   "22b64f4a5b05269d": "Tworzenie...",
   "22bc67cd349cb76e": "Nie udało się zaktualizować backendu WSL.",
   "22bce906cfb793b2": "Nowy bot",
-  "80cb8c49ca3311e9": "Gotowy",
   "22c061bbf746d551": ["Upewnij się, że ", ["host"], " nie śpi i że działa na nim T3 Code."],
   "22c11a0a71dcce05": "Wykonano checkout tutaj",
   "22c2d1815cdc19fc": ["Otwórz w przeglądarce środowiska ", ["environment"]],
@@ -4121,7 +4070,6 @@
     ]
   ],
   "2345cd96590139e4": "Zamknij Grok Bota, uruchom to w Terminalu, aby otworzyć go ponownie z portem debugowania, a następnie przetestuj połączenie:",
-  "3a747e67cdbe8913": "Wczytywanie Phone Calls…",
   "23461ee9ffbb6b52": "Nie udało się zamknąć pytania.",
   "234f95bd63b6ac4c": "Monitorowanie witryny",
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątków",
@@ -4392,6 +4340,7 @@
   "25a3381da355603a": "Szukaj plików…",
   "25a4a012dd886310": "Ta nazwa jest już używana powyżej.",
   "25a62c0f3cb82bf9": "Wybierz agenta",
+  "94eb37fbbd99e3b0": "Inny",
   "25aabb11cf5057a7": "Testy",
   "25acf871e04fd9e1": ["Przeniesienie na ", ["machine"], " po zakończeniu tej tury"],
   "25b528c09feadf1d": "Wybierz projekt dla agenta do pracy w",
@@ -4528,7 +4477,6 @@
   "266da790de214c2f": ["Tabela ", ["number"]],
   "266f294dbd384a34": [["group"], ": ", ["count"], " środowisk bez powiązań, ", ["range"]],
   "2675095d9a2ff9e9": "Czaty Aside w toku",
-  "869cd04e06fe9fc0": "Nie udało się połączyć z Aside",
   "2677b2dcc81ecb76": "Pokaż źródło",
   "2682ac8c9cb59733": "Nie udało się przesłać. Dotknij, aby spróbować ponownie.",
   "268dae0b09025f0b": ["jutro o ", ["time"]],
@@ -4973,7 +4921,6 @@
     ["title"],
     " nie jest dostępne dla wybranego celu. Wybierz zakres, do którego należy, aby kontynuować."
   ],
-  "109be46a92c2ca49": "Może być uśpiony. Ustawienia będzie można zmienić, gdy wróci.",
   "2ae162803828606a": "Status",
   "2ae9cc7b1d916b40": "Menu",
   "2aed9f73e41e16ca": ["pobieranie ", ["percent"], "%"],
@@ -5933,7 +5880,6 @@
   "324e032b346e5dd0": "Adres URL DPoP jest nieprawidłowy.",
   "3251afd79525a3fd": "Wymagaj podpisu",
   "32579446d2d58b56": "Pokaż na mapie",
-  "32597d36fc24d5f2": "Spróbuj ponownie lub pomiń na razie.",
   "325de97987514769": "Przewiń karty w prawo",
   "3260726e13a6882b": "Zainstaluj T3 Code na telefonie i zaloguj się do T3 Connect, aby otrzymywać powiadomienia push i Live Activities.",
   "32608a6fee155058": "Bezczynne",
@@ -6003,8 +5949,6 @@
   "32eb4273c43a5e00": "Wybierz…",
   "32eb627b10b0c354": "podgląd przeglądarki skróty klawiszowe naciśnięcia klawiszy nakładka przechwytywanie",
   "32ee88d07db157b3": "Nie udało się wysłać notatki",
-  "106724988afed8de": "Brak uprawnień do wyświetlenia tego bota",
-  "7e7a2908dcf84406": "To urządzenie nie ma uprawnień do czytania czatów botów na tamtym komputerze.",
   "32f0bf2767460473": "Odśwież aplikację",
   "32f47785ff4bbcbc": "Przyszła sobota",
   "32f47ed89434ad8f": "Projekt",
@@ -6333,7 +6277,6 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
-  "9ed2e259bd1fd412": "Może być uśpiony. Twoje czaty Aside są tam bezpieczne.",
   "352f2af61f23c178": "Śnieg",
   "352f63986c28d1c6": "Nie udało się zweryfikować folderu Dokumenty. Przed ponowną próbą sprawdź oba komputery.",
   "35305496295eb206": "worktree",
@@ -6649,7 +6592,6 @@
   "379879dcccc4b8de": "Zainstaluj, zaloguj się, wklej kod.",
   "379d3b980dbe461c": "Uwzględniaj tekst aplikacji w snapshotach",
   "37b9a8bea64a962f": "Te pliki pozostaną na komputerze bota po jego uśpieniu. Możesz przesyłać dokumenty lub obrazy o rozmiarze do 8 MB każdy.",
-  "e94b88cfca068c18": "Dokumenty i obrazy, które bot pobiera w przeglądarce, zostają tutaj, gdy jego komputer jest uśpiony.",
   "37c2334897cd002b": ["Faza ", ["number"]],
   "37c363ef09a08a15": ["usunął etykietę ", ["label"]],
   "37c5c772522019f5": [
@@ -9228,11 +9170,6 @@
   "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
   "4a2528bddfc4b083": "Żądanie nie powiodło się.",
   "4a28b56ab348075e": "Włącz",
-  "b02ef35271ffc93d": "Może być uśpiony. To, co czeka na Ciebie, pojawi się, gdy wróci.",
-  "0296b926588b5939": "Połącz komputer, aby zobaczyć, co czeka na Ciebie.",
-  "59142a08c0bdee08": "Sprawdzanie twoich komputerów…",
-  "54c58f190bcf7c17": "Nie udało się sprawdzić wszystkich komputerów",
-  "9c0425517bc3c1b0": "Tutaj pojawiają się czaty, boty, decyzje i przepływy pracy, które na ciebie czekają.",
   "4a2910e1cc245da8": "Brak dostępnego dostawcy",
   "4a293e5eccd4847d": "Nie znaleziono referencji.",
   "4a29bb29589a92c0": "Połączenie z przeglądarką zostało odrzucone.",
@@ -9394,13 +9331,10 @@
   "4b615738deb70c94": "Zaktualizuj wszystkie",
   "4b6e7911bab62085": "W ustawieniach głosu wybierz aktualnego głównego bota lub przełącz na asystenta ogólnego.",
   "4b715d65a773423f": "Nie udało się przeszukać Voice Library",
-  "f721bc747f7d5659": "Matter nie może połączyć się z komputerem używanym w trybie głosowym. Głosy pojawią się, gdy wróci.",
   "4b72b8be48a8c35f": "Przywróć domyślne ustawienia przejrzystości kompozytora",
   "4b7633215fa5791a": "Agenci widzą ograniczenia użytkowania",
   "4b79ca149209a529": "Użyj ustawień czyszczenia worktree każdego komputera.",
   "4b7dba63751d7dbf": [["count"], " z ", ["cap"], " tur dziś"],
-  "5ed05240027442f0": "Kondycja",
-  "c0ea15700d69addf": "Wszystko w porządku",
   "4b7dbf58080ff51b": "Zmiana rozmiaru viewportu przeglądarki z dolnej krawędzi",
   "4b827101f8a6eebf": ["Aplikacja desktopowa ponownie uruchomiona na ", ["version"], "."],
   "4b8588ed7561704f": [
@@ -9510,7 +9444,6 @@
   "4c1690b0cf374017": [["title"], " (kopia)"],
   "4c20bbeb65e064d1": "Piątek",
   "4c31745bd7e9dc28": "Nie mogę wysłać decyzji.",
-  "022900589d616a01": "Nie udało się wysłać odpowiedzi.",
   "4c322a734555389a": "Najmniejszy",
   "4c34950054e6bfaf": "Skala szarości",
   "4c363d865e9f082e": "Wybierz projekt",
@@ -9920,10 +9853,6 @@
     ]
   ],
   "4f6a89c49c1a028a": "Nie udało się przesłać pliku. Odśwież folder Dokumenty i sprawdź połączenie.",
-  "24431f645de3fee5": ["Usunąć „", ["name"], "” z komputera tego bota? Tego nie można cofnąć."],
-  "202305ec9e339596": "Tego pliku już nie ma.",
-  "d3b64a48456443be": "Plik się zmienił albo steruje inne urządzenie. Sprawdź listę i spróbuj ponownie.",
-  "09c84f403324419b": "Nie udało się usunąć pliku. Odśwież Dokumenty i sprawdź połączenie.",
   "4f6d4b853f5e7adc": "Odłóż grupę",
   "4f6e53e33e923a3f": "Pokaż pełny komentarz",
   "4f6f8b15315d1da7": "Wystąpił błąd.",
@@ -11686,15 +11615,6 @@
   "5e1345a5470b935d": "Nie możesz sprawdzać sekretów w tym środowisku",
   "5e169fb3b957638c": "Zakres projektów",
   "5e187b57c02408b8": "Zgłoszenia przypisane do mnie",
-  "156127c50e085943": "Brak połączonego komputera",
-  "7dd21363cb66e0cf": "Połącz jakiś, aby kontynuować.",
-  "8abc98984d012167": "Sprawdź połączenie z internetem. Twoja praca jest bezpieczna na Twoim komputerze.",
-  "b147f0eee20736eb": [["label"], " jest tu wyłączony"],
-  "cc42d8d8f182d010": "Włącz go ponownie w sekcji Komputery, aby kontynuować.",
-  "2782af6eebc2207a": ["Nie udało się połączyć z ", ["label"]],
-  "3db9f96d00bf04b6": "Sprawdź go w sekcji Komputery.",
-  "965ed9039a50566f": "Może być uśpiony.",
-  "cf90ee426e291357": "Otwórz Komputery",
   "5e1bae93ab39df81": "Użycie na głównym czacie",
   "5e234c337a1af33b": "Jednorazowo nie jest tutaj dostępne",
   "5e24485f648d882d": "Nie znaleziono connectorów Gmaila.",
@@ -12432,7 +12352,6 @@
   "64481e76ed30c67f": "Dostępne",
   "644eb87a8989531d": [["name"], "Hex"],
   "644edc77b09ac50d": "Zarządzaj kontami",
-  "9b35e2e3658e084c": "Połącz komputer, na którym działają Twoje boty.",
   "64513ec98c90736a": "Dodaj host urządzenia",
   "645318050ff9cf71": "Myśl",
   "64565bcf0b25ff9e": "Konto Google i Gemini Enterprise korzystają z Twojego obecnego planu. Klucz API Gemini i Agent Platform naliczają opłaty za użycie na Twój klucz lub projekt Google Cloud.",
@@ -14003,6 +13922,18 @@
   "6fdf56bbb86a61ce": ["Automatyka ", ["count"]],
   "6fe02f72ebeedc56": "Konfiguruj",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
+  "36f33320e8e4028e": "Twój komputer",
+  "b14a4e2bcc0414b7": [
+    ["agent"],
+    ": znaleziono (",
+    ["computer"],
+    "), ale bez zalogowania. Wiadomość zostaje tutaj."
+  ],
+  "13016cf4d5d7584a": [
+    "Otwórz Matter na komputerze (",
+    ["computer"],
+    "), aby zainstalować agenta. Wiadomość zostaje tutaj."
+  ],
   "6fe3385a8943d5ae": [["host"], " rozłączył się."],
   "6fe6f36c8f891637": "Dni bezczynności przed automatycznym dokończeniem",
   "6fec51ceec4ac4c9": "Wyszukiwanie motywów...",
@@ -14380,7 +14311,6 @@
     ]
   ],
   "73106b0483bd0c27": [["label"], ", nieprzeczytane"],
-  "46ffa3863bc50be3": "Użyj tutaj skrótu klawiszowego do wklejania.",
   "731106995021d820": "Duplikuj",
   "7313b90e81b56d8a": "Kreskowane",
   "73141a97368ef69c": "Niższe wartości brzmią bardziej wyraziście; wyższe wartości są bardziej stabilne.",
@@ -14622,8 +14552,6 @@
   "74a10123b38df1e9": "Otwórz stronę, aby zrobić jej zrzut",
   "74a14e9c0f45ef09": "Wklej dane do pustych komórek, aby zachować istniejące wartości.",
   "74a2143d8e0d0a39": ["Nie udało się dodać: ", ["reason"]],
-  "01f800c3e05e6919": "Szkic może już być w skrzynce. Sprawdź, zanim zapiszesz go ponownie.",
-  "7cc2cbb1fe6e8187": ["Nie udało się zapisać szkicu: ", ["reason"]],
   "74a3058e993f7089": "Xcode i symulator iOS są dostępne.",
   "74a3b24efdb1d2f9": [
     "Odpowiedziałeś",
@@ -14798,7 +14726,6 @@
   "75906223e72ba19c": "Wklejone style",
   "7596b3ecbb5b5b89": "Klawisz Google AI",
   "759ac07d8f8dd5a1": "Więcej stron botów",
-  "8bc6e87b6afb38c0": "Otwórz Boty",
   "759c80b7c01e5a6c": "Nowy plik pamięci",
   "75a44bdd14d5f8f2": "Komentarz",
   "75aebd806f505fd2": "Nie udało się pobrać modelu",
@@ -16081,6 +16008,9 @@
   "7e735a3b67b2254b": "Żaden model nie odpowiada Twojemu językowi. Wybierz model albo zmień język w ustawieniach Głosu.",
   "7e7bfba8e3f95704": "iMessage",
   "7e82ef7092c343b4": "(gość)",
+  "4aa9ab54dbc6ca94": "Skonfiguruj agenta, aby to wysłać.",
+  "4549ca5cd46c491c": ["Zaloguj się do ", ["agent"], ", aby to wysłać."],
+  "765a0d65ba933504": ["Skonfiguruj ", ["agent"], ", aby to wysłać."],
   "7e8476e7306acabe": "Pozwolić temu projektowi uruchamiać jego własne polecenia worktree?",
   "7e8a1d4610743a59": "Resetuj domyślny workspace do wartości domyślnej",
   "7e8c1e45f024375d": ["Cofnij zapomnienie „", ["line"], "”"],
@@ -17589,7 +17519,6 @@
       }
     ]
   ],
-  "8c0b1d41a7ce30df": "Włącz dostawcę w Ustawieniach",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -18157,7 +18086,6 @@
   "90ede085404f5f71": "Nie udało się przygotować tego czatu do eksportu.",
   "90eecee7de5a621f": "Zaloguj się do T3 Connect przed powiązaniem T3 Chat.",
   "90f46dbf8782cfde": "Połącz",
-  "90f531e74be9f1ea": ["Co mamy zbudować w ", ["project"], "?"],
   "90fa21e9774ee466": "Naciśnij dwukrotnie prawy Option, aby rozmawiać bez użycia rąk w dowolnej aplikacji. Przytrzymaj przez 220 ms, aby mówić. Własny skrót przełącza tryb głośnomówiący. Dyktowanie ma osobny skrót (⌘⇧D).",
   "e72bc6d14f7489dd": "Przywróć domyślne: Skrót globalny",
   "90fb00d7799dd2a1": "Prześlij",
@@ -18282,7 +18210,6 @@
   "922ad738dc8c3f75": "Przechwyć okno i dołącz je do bieżącego szkicu.",
   "92313d40f9e4064b": ["Dzisiejsze tury (UTC) · ", ["progress"]],
   "3a1d6545e3f6fbf7": "Każde uruchomienie na głównym czacie lub na czacie podrzędnym liczy się raz, w chwili rozpoczęcia. Dotyczy to także rutyn i uruchomień zakończonych później niepowodzeniem.",
-  "ee43d84f4838cf0a": "Terminy ponownych prób dla oczekujących rutyn pozostają bez zmian. Szczegóły znajdziesz na stronie „Boty”.",
   "92331a279d905231": "Punkt końcowy logów",
   "923433741e1c10a2": "Połączono",
   "92347683e33e9f02": "Przekieruj na ten komputer, dla dowolnej aplikacji tutaj",
@@ -18477,7 +18404,6 @@
       }
     ]
   ],
-  "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "94745d08c731bde8": "Wczytywanie czcionki trwało zbyt długo.",
   "948d18ec5c7940d6": "Pokaż",
   "94906bc2c1703d86": "Konfiguracja Codex nie powiodła się. Spróbuj ponownie.",
@@ -19750,12 +19676,10 @@
     ]
   ],
   "9eb2dbf6073def42": "Zapisz",
-  "78d5f21f9c66fdce": "Wczytywanie Claude Cloud…",
   "9eb3c400bafa7f76": ["Wykres ceny ", ["symbol"], ", ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "Ikona",
   "9eb72afe6b556646": "Przejrzyj zmianę poniżej, a następnie zapisz swój skrót.",
   "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
-  "8010f76f4361d636": "Wstrzymana rutyna",
   "9ebfbb25fac124f7": "Oczekujące na działanie",
   "9ec40be10697b223": "Konfigurowanie worktree…",
   "9ec433045537acfc": "Sprawdź ponownie",
@@ -19840,7 +19764,6 @@
   "9f63780fba436eaf": ["Zasady ", ["organization"], " nie zezwalają na T3 Connect."],
   "9f6387a26c5fe74d": ["Odpowiedz na pytanie od ", ["name"]],
   "9f69134e21a5865e": "Wybierz środowisko, aby zobaczyć użycie.",
-  "c39fc3e230b0f6bf": "Otwórz Komputery",
   "9f6d295cdaf7958b": "Serwer tego środowiska nie obsługuje jeszcze zmieniania kolejności przypiętych wątków. Zaktualizuj serwer, aby zmieniać kolejność przypięć.",
   "9f6da3c4955bdd3a": "Nie rozpoczęto",
   "9f752a4c8096028a": "Fragmenty z pamięci",
@@ -20393,8 +20316,6 @@
   "a32bedfa7112003e": "Opcjonalny znacznik wyświetlany w selektorze.",
   "a32c4f3a09a999d8": "Nie udało się odczytać pliku. Wybierz szablon zapisany przez Matter.",
   "a335123c423df5da": "Następne sprawdzenie",
-  "0408fc0afac005ff": ["Dziś na ", ["computer"]],
-  "4933e9661c214125": ["Do zrobienia: ", ["count"]],
   "a338ec1b5745c745": [["count"], "s"],
   "a33947f17a81a235": "Zatwierdź",
   "a34017c7bb90d72b": "Użyj opcji Zrób snapshot z palety poleceń, aby wybrać okno.",
@@ -21204,7 +21125,6 @@
   "a8ada2e08c85bfec": ["Dokończ w ", ["host"], ". Ta strona zaktualizuje się, gdy skończysz."],
   "a8ae0f6522dda11b": "Akceptuj poniższe warunki",
   "a8ae410c17aa1caa": "Allow",
-  "e78409cc87ba8f4c": "Może być uśpiony. Sesja w chmurze działa dalej bez niego.",
   "a8b1857c458708aa": "Usunięcie tekstu",
   "a8b4dd002a1ff797": [
     [
@@ -21468,7 +21388,6 @@
   "baac030c9501b352": "Dodaj łącznik API",
   "aa2bccb8210fafaa": "Przekroczono limit czasu połączenia",
   "aa2f2488fa2af339": "Stan hosta",
-  "7ea38134882616f8": "Matter Bots jest wyłączone na tym komputerze.",
   "aa30e856573729b0": "Bloki kodu, diffy, podglądy plików i terminal.",
   "aa32886149a65e0e": "domyślny",
   "aa33f1bf18961089": "Zażądano przeglądu",
@@ -21629,7 +21548,6 @@
     " aby korzystać z dyktowania OpenRouter."
   ],
   "ac1779e153e2402e": "Nieużywane",
-  "ac1c9d60f51adb0b": "Zaloguj się przez e-mail",
   "ac242b57dbfa5259": "Zarządzaj zaplanowanymi zadaniami",
   "ac28bbb4be426483": [["item"], " wrócił na swoje miejsce."],
   "ac298836b1483a1a": [
@@ -22836,9 +22754,6 @@
   "b4d3e3d43fd03323": "Dysk",
   "b4d65967585aebbc": ["Przejdź do wiadomości: ", ["text"]],
   "b4d703428369c811": [["count"], " błędów w ciągu 24 godzin"],
-  "28d5a7d7a2a10f6d": ["Osiągnięto dzienny limit: ", ["cap"], ". Odnawia się o północy UTC."],
-  "70ad3b986384c76b": "Zwiększ limit…",
-  "1679172a7bbf9aa2": ["Czeka na odnowienie limitu użycia. Wznowienie: ", ["time"]],
   "b4daeec78d3aa287": ["Port ", ["port"], " na ", ["environment"]],
   "b4dc01021faf4127": "Powiąż to środowisko z T3 Connect, aby uzyskać publiczny adres URL.",
   "b4dd87f8f1884ded": ["Pokaż więcej działających subagentów ", ["count"]],
@@ -23091,8 +23006,6 @@
   ],
   "b745d481a18e6108": "Wył.",
   "b746ff89419e03ef": "Nowy katalog",
-  "dd4608434d04fa4c": "Może być uśpiony. Twoje projekty graficzne są tam bezpieczne.",
-  "3297b114569d0fa4": "Ten komputer jest offline. To projekty, które ostatnio wysłał.",
   "b74b7af65c40cb27": ["Głos Voice Mode (", ["name"], ")"],
   "b74bbfc9600eb015": "Stop (neutralny)",
   "b75105bef8f564a4": "Wyświetlanie pierwszych 1024 kolumn. Opcje Źródło i Zapisz zachowują każdą kolumnę.",
@@ -23659,8 +23572,6 @@
   "bbd1f0ff713dfe01": "Odblokuj",
   "bbdde7f1e9922194": "Ukryj ukończone",
   "bbe34284050132a0": "Otwórz utworzony wątek",
-  "4858ec16d99b6a65": ["wyjście ", ["code"]],
-  "c613d31cb53cde80": "niepowodzenie",
   "bbe74fb72b580e54": "Nie udało się dodać folderu",
   "bbf04c5214fca9bb": "Dostarczanie",
   "bbf692be592c65d3": [
@@ -25035,7 +24946,6 @@
   "c6fd2848c9e031cd": ["Wpis licencji ", ["number"], " nie jest obiektem."],
   "c70997735272aa6c": "Skopiuj token i sparuj z innego klienta, używając osiągalnego hosta tego backendu.",
   "c70a976de1e15652": "Jeszcze nie połączyłeś rozmów",
-  "ff2af4a446ede6c5": "Dodaj projekt, aby porozmawiać o tym projekcie graficznym z agentem.",
   "c70da95957fbc4d7": "Token API",
   "c711b55bc1500f08": "Steruj",
   "c71681d1aae665e8": "przez niedostępną maszynę",
@@ -25161,7 +25071,6 @@
     ]
   ],
   "c86cbdf8889a91b9": "Konfiguruj",
-  "b954a8d104c6f73d": "Sprawdzanie Aside…",
   "c86d858fa4ac7dba": "Konspekt dokumentu",
   "c8708b67ca7185a9": "Kliknięcie",
   "c870f332717d2183": "Nie udało się zalogować. Spróbuj ponownie.",
@@ -26711,6 +26620,8 @@
   "d2bbafbd1f0b3c3f": "Dostosuj",
   "d2c450be66287f70": "Przypięte projekty są pierwsze w selektorach projektów.",
   "d2c60c72dce56502": "Zaloguj się",
+  "c8cab29cc209fa12": "Poproś osobę zarządzającą tym komputerem o konfigurację.",
+  "51c671e20bebcad2": "Odrzuć konfigurację agenta",
   "d2c79b84220983ed": "Filtruj komentarze",
   "d2c9a067a5175e4c": "T3 Code nie mógł dodać projektu.",
   "d2d8a528eb05da39": "Do prawej",
@@ -29316,7 +29227,6 @@
   "e89641b1ab544173": "Nie udało się otworzyć tego arkusza.",
   "e89974d6fdbe5552": "Usuń z tego wątku",
   "e899a947a2091ee6": "Nazwa klucza",
-  "e89f7d6b263386e0": "Co mamy zbudować?",
   "e89f8f9a9c3783b1": ["Niedostępny · ", ["model"]],
   "e8a30e3f69a28c45": "Odepnij artefakt",
   "e8a547c694121ff3": ["Automatycznie (", ["language"], ")"],
@@ -30138,7 +30048,6 @@
   "ede61c8c0ccd2063": "Myślenie",
   "edeee12c4f26b552": ["Tryb strony (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Usuń instancję ", ["instanceId"]],
-  "edf393ff951b533a": "Witamy w T3 Code",
   "edf6969e56e3b571": "Nie udało się rozłączyć.",
   "edfb4e1dda239c75": [
     "Ta sesja może wyświetlać dostawców ",
@@ -30160,7 +30069,6 @@
   "ee013911cb499b1e": "Powiązano pull requesty",
   "ee028b4f46a2c336": "CPU",
   "ee07a37a7d4fa36f": "Nie udało się wczytać następnej strony.",
-  "61e36a292bd2eb08": "Połącz komputer, aby zobaczyć zgłoszenia.",
   "ee07cdc25d1562d0": "Zaktualizuj Codex",
   "ee09132fd00f7052": "w toku",
   "ee0fa654072fd5eb": "Wersja robocza odrzuciła ten załącznik (duplikat lub osiągnięto limit załączników).",
@@ -30416,7 +30324,6 @@
   "f013457581cc40f2": "Nadal czekamy, aż się wylogujesz i zalogujesz ponownie.",
   "f01602eaa3509e7f": "Argumenty",
   "f017662739db2d57": "Przywróć ten projekt z Archive, aby o nim porozmawiać.",
-  "1981b20a6a3405ba": "Start a chat to work on this design with an agent.",
   "f028016069ad2196": "Nie udało się wczytać tych różnic.",
   "f02a7d2cb457ef60": "Skopiowano nazwę gałęzi",
   "f02a82691ebf5309": ["Zobacz źródło ", ["name"]],
@@ -30528,8 +30435,6 @@
   "f0dee97ffafeeb7d": ["Wyświetl przywołany tekst asystenta: ", ["label"]],
   "f0e72f780902f355": "Adres URL pull requesta lub #42",
   "f0e90fac269930df": "Ścieżka bota",
-  "661c5c9b1b0419f3": "Może być uśpiony. Twoje boty i ich czaty są tam bezpieczne.",
-  "0e43683010f03982": ["Nie udało się połączyć z ", ["name"]],
   "f0e943bdf993c7da": "Z jego menu na pasku bocznym.",
   "f0ecab7a174a5038": "Inny termin zaproponowany przez Ciebie",
   "f0f10661820bdfea": "Skopiowano",
@@ -31152,18 +31057,6 @@
       }
     ]
   ],
-  "be25aaf74bd255cd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nieudany krok"],
-        "few": [["count"], " nieudane kroki"],
-        "many": [["count"], " nieudanych kroków"],
-        "other": [["count"], " nieudanego kroku"]
-      }
-    ]
-  ],
   "b564562c17a93232": [
     [
       "count",
@@ -31392,8 +31285,6 @@
   "f6c27c57a1184b52": "Link gościa",
   "f6c3b971288c4e32": "Edytuj przypomnienie",
   "f6c73c8195d48836": "Zapisz plik w folderze Dokumenty z poziomu aplikacji desktopowej lub prześlij go tutaj.",
-  "0b364c15d0a7a73a": "Pliki, które bot pobiera w przeglądarce, pojawiają się tutaj.",
-  "6bd3940731d49ab9": "Widoczne są tylko niektóre pliki.",
   "f6c8a58623c3a00c": ["Nie udało się uruchomić czyszczenia na ", ["label"]],
   "f6cda4f7a8ff1ba6": "Ukryj pliki testowe",
   "f6d06308dde2a062": "Kopiuj",
@@ -31442,7 +31333,6 @@
   "f7551c16659295e4": ["Komentarze (", ["count"], ")"],
   "f756f59e7851e007": "Wyzwalacz zdarzeniowy",
   "f766f7cc003d992e": "Give Aside a task or ask anything",
-  "0d60dd8c3151207c": [["label"], " jest offline"],
   "f76ea65218a25f9f": "Wymagana weryfikacja SSH",
   "f77ac1fe59643605": "Nagłówki muszą być prawidłowym JSON-em.",
   "f77d000c0710f066": "Włącz",
@@ -31639,7 +31529,6 @@
   "f923541a08f4c838": "spadek",
   "f923e3ed6cf7fd31": "Uśpij wątek",
   "f92d9132f7b85d1a": "Wczytywanie kroków…",
-  "f932a5c20cca3fa7": "Zaloguj się poniżej, aby w pełni korzystać z aplikacji",
   "f9365a94ba556723": [
     [
       "count",
@@ -31863,7 +31752,6 @@
   "fb333d76045b519b": "To urządzenie nie jest już dostępne. Otwórz je ponownie, aby kontynuować.",
   "fb3692e31c480e22": "Nagraj dźwięk",
   "fb3c2a0c1ae66a18": "Nie można usunąć skrzynki odbiorczej",
-  "684ef280f24b0a08": "Wczytywanie Bot Email…",
   "fb3d7fe2ca54e8d6": [
     [
       "status",
@@ -32589,6 +32477,202 @@
   "ecea5473fad0b6d2": "Link działa",
   "ec4c2fa23944ea1d": "Link wygasł. Poproś właściciela o nowy link.",
   "aede122eac89699e": "Każdy, kto ma ten link, może przeglądać ten wątek, dopóki link nie wygaśnie lub nie zatrzymasz udostępniania.",
+  "7a14c73617a58e4e": ["zostało ", ["percent"], "%, limit osiągnięty"],
+  "538e9d9e7b071154": ["zostało ", ["percent"], "%, blisko limitu"],
+  "149cfe3c4e215303": [["account"], " ", ["limit"], ": zostało ", ["percent"], "% limitu"],
+  "520afe41b22d8edf": [
+    ["provider"],
+    " ",
+    ["window"],
+    ": zostało ",
+    ["percent"],
+    "% (",
+    ["account"],
+    ")"
+  ],
+  "7a394a97cf7b831e": "użyto",
+  "5e206ced69aaa900": "pozostało",
+  "bd831a78e138f40e": "Znajdź projekt",
+  "fb17f286078b53e1": "Brak pasujących projektów",
+  "7f293b2001d3c37d": "Przeglądarka",
+  "188cdcdb190fe686": "Wymaga konfiguracji",
+  "45f12d00f731ab01": "Pozostałe narzędzia bota nadal działają.",
+  "4153df151740c23d": [
+    "Zaktualizuj ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agenta"],
+        "few": [["count"], " agentów"],
+        "many": [["count"], " agentów"],
+        "other": [["count"], " agenta"]
+      }
+    ]
+  ],
+  "9343e0e150a50e17": "Gotowe, zostaje na liście",
+  "11e8d1d42162569a": "Więcej",
+  "7d2f83803cbf7453": "Znika z listy, zostaje w ustawieniach",
+  "5c2106064b4fe43c": "Nie udało się wczytać tej części Matter",
+  "ba0b80981d23dcd6": "Sprawdź połączenie i przeładuj.",
+  "14a205db6b3c58fc": "Zbuduj aplikację na iPhone'a i iPada na Macu z Xcode albo otwórz Matter w przeglądarce telefonu, używając linku parowania z Ustawienia → Udostępnianie i dostęp.",
+  "f4fba3315e41a3a9": [
+    "Instalacje na Linuksie i serwerze:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "zobacz przewodnik serwera Matter"
+    },
+    "."
+  ],
+  "813245428b4318a6": [
+    "Po instalacji otwórz raz Matter, aby skonfigurować polecenie",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "t3"
+    },
+    ". Jeśli terminal go nie znajduje, sprawdź Ustawienia → Informacje."
+  ],
+  "639129ea6021298e": [
+    "Matter nie zbiera danych o użyciu.",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Przeczytaj o prywatności"
+    },
+    "."
+  ],
+  "cdb586e1a5710116": "Matter nie zbiera danych o użyciu.",
+  "499860ca38e0c4e4": "Prywatność",
+  "5ca33ac8ed60c838": "polityka prywatności telemetria analityka dane o użyciu śledzenie prawne",
+  "17a2f8bdbf219b8c": "Czytaj",
+  "affc83d83dc45a04": "Przewodnik instalacji",
+  "88c04c4c6849d8a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tura dziś"],
+        "few": [["count"], " tury dziś"],
+        "many": [["count"], " tur dziś"],
+        "other": [["count"], " tury dziś"]
+      }
+    ]
+  ],
+  "95867bc1f9798000": "Może być uśpiony. Twoje zadania są tam bezpieczne.",
+  "e15d9d335cc98aa8": "Połącz komputer, aby zobaczyć zadania.",
+  "913c908aa5d48572": "Nie udało się wczytać zadań",
+  "85200727ae60003b": "Na komputerze brakuje miejsca na dysku. Zwolnij trochę i spróbuj ponownie.",
+  "5fa8ea5e13611fab": "Jeszcze nie ma odpowiedzi. Operacja może nadal trwać, więc sprawdź, zanim spróbujesz ponownie.",
+  "1017acd52cebb03e": "Nie udało się połączyć z komputerem. Może być uśpiony lub offline.",
+  "3274a61e0c4ec3bd": "To urządzenie nie ma na to uprawnień na tym komputerze.",
+  "48c32e8d2e4c2678": "Twoja sesja na tym komputerze wygasła. Połącz się ponownie.",
+  "922adb7d5f85a0b9": "Zaktualizuj Matter na tamtym komputerze, aby z tego korzystać.",
+  "caf688af7b66e39f": "Tego już tam nie ma. Odśwież, aby zobaczyć zmiany.",
+  "dba9c595e6ad6b62": "To jest wyłączone na tamtym komputerze. Włącz w Ustawienia > Dodatki.",
+  "6ac576305352108d": "Coś się zmieniło przed zapisaniem. Odśwież i spróbuj ponownie.",
+  "f814703d92d9a488": "To jest zbyt duże, aby wysłać.",
+  "437d1cf0282cc42f": "Zbyt wiele żądań. Poczekaj chwilę i spróbuj ponownie.",
+  "174747de80f61e09": "Komputer nie może teraz odpowiedzieć. Spróbuj ponownie za chwilę.",
+  "935deea56f8d911b": "Na tamtym komputerze coś poszło nie tak. Spróbuj ponownie.",
+  "6db3906efe66791e": "Komputer nie mógł tego zapisać. Spróbuj ponownie.",
+  "02d2736f7d6721ff": "Najpierw trzeba to skonfigurować. Sprawdź ustawienia na tamtym komputerze.",
+  "d0430a0913c09afe": "Połączona usługa tego nie ukończyła. Spróbuj ponownie za chwilę.",
+  "17c9e847093ac573": "Potrzebne narzędzie zatrzymało się przed końcem. Spróbuj ponownie.",
+  "40e19f21a44bf276": "Potrzebne narzędzie nie jest zainstalowane na tamtym komputerze.",
+  "b0157494efaa8016": "Najpierw zaakceptuj warunki w Ustawienia > Dodatki.",
+  "ac59ba89f45e791c": "Osiągnięto limit. Usuń coś i spróbuj ponownie.",
+  "b4ba31c56647c095": "To połączenie już się zakończyło.",
+  "f7517f7dfec22c82": "Ta nazwa jest już zajęta. Wybierz inną.",
+  "39e584753eef9b97": [["label"], " jest offline. Ustawienia pojawią się, gdy wróci."],
+  "3d5f481fab93da68": "Wczytywanie Bot Slack…",
+  "d79545aee1847273": "Połącz komputer, aby zobaczyć pull requesty.",
+  "5e3d08146206be7e": "Może być uśpiony. Ten pokój jest tam bezpieczny.",
+  "6cda0a17d93cfdde": "Połącz komputer, aby otworzyć Matter Design.",
+  "1e18623513a88c74": [
+    "Pozostaje na tym komputerze. Błędy zgłaszaj w serwisie ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
+  "80cb8c49ca3311e9": "Gotowy",
+  "3a747e67cdbe8913": "Wczytywanie Phone Calls…",
+  "869cd04e06fe9fc0": "Nie udało się połączyć z Aside",
+  "109be46a92c2ca49": "Może być uśpiony. Ustawienia będzie można zmienić, gdy wróci.",
+  "106724988afed8de": "Brak uprawnień do wyświetlenia tego bota",
+  "7e7a2908dcf84406": "To urządzenie nie ma uprawnień do czytania czatów botów na tamtym komputerze.",
+  "9ed2e259bd1fd412": "Może być uśpiony. Twoje czaty Aside są tam bezpieczne.",
+  "e94b88cfca068c18": "Dokumenty i obrazy, które bot pobiera w przeglądarce, zostają tutaj, gdy jego komputer jest uśpiony.",
+  "b02ef35271ffc93d": "Może być uśpiony. To, co czeka na Ciebie, pojawi się, gdy wróci.",
+  "0296b926588b5939": "Połącz komputer, aby zobaczyć, co czeka na Ciebie.",
+  "59142a08c0bdee08": "Sprawdzanie twoich komputerów…",
+  "54c58f190bcf7c17": "Nie udało się sprawdzić wszystkich komputerów",
+  "9c0425517bc3c1b0": "Tutaj pojawiają się czaty, boty, decyzje i przepływy pracy, które na ciebie czekają.",
+  "f721bc747f7d5659": "Matter nie może połączyć się z komputerem używanym w trybie głosowym. Głosy pojawią się, gdy wróci.",
+  "5ed05240027442f0": "Kondycja",
+  "c0ea15700d69addf": "Wszystko w porządku",
+  "022900589d616a01": "Nie udało się wysłać odpowiedzi.",
+  "24431f645de3fee5": ["Usunąć „", ["name"], "” z komputera tego bota? Tego nie można cofnąć."],
+  "202305ec9e339596": "Tego pliku już nie ma.",
+  "d3b64a48456443be": "Plik się zmienił albo steruje inne urządzenie. Sprawdź listę i spróbuj ponownie.",
+  "09c84f403324419b": "Nie udało się usunąć pliku. Odśwież Dokumenty i sprawdź połączenie.",
+  "156127c50e085943": "Brak połączonego komputera",
+  "7dd21363cb66e0cf": "Połącz jakiś, aby kontynuować.",
+  "8abc98984d012167": "Sprawdź połączenie z internetem. Twoja praca jest bezpieczna na Twoim komputerze.",
+  "b147f0eee20736eb": [["label"], " jest tu wyłączony"],
+  "cc42d8d8f182d010": "Włącz go ponownie w sekcji Komputery, aby kontynuować.",
+  "2782af6eebc2207a": ["Nie udało się połączyć z ", ["label"]],
+  "3db9f96d00bf04b6": "Sprawdź go w sekcji Komputery.",
+  "965ed9039a50566f": "Może być uśpiony.",
+  "cf90ee426e291357": "Otwórz Komputery",
+  "9b35e2e3658e084c": "Połącz komputer, na którym działają Twoje boty.",
+  "46ffa3863bc50be3": "Użyj tutaj skrótu klawiszowego do wklejania.",
+  "01f800c3e05e6919": "Szkic może już być w skrzynce. Sprawdź, zanim zapiszesz go ponownie.",
+  "7cc2cbb1fe6e8187": ["Nie udało się zapisać szkicu: ", ["reason"]],
+  "8bc6e87b6afb38c0": "Otwórz Boty",
+  "ee43d84f4838cf0a": "Terminy ponownych prób dla oczekujących rutyn pozostają bez zmian. Szczegóły znajdziesz na stronie „Boty”.",
+  "78d5f21f9c66fdce": "Wczytywanie Claude Cloud…",
+  "8010f76f4361d636": "Wstrzymana rutyna",
+  "c39fc3e230b0f6bf": "Otwórz Komputery",
+  "0408fc0afac005ff": ["Dziś na ", ["computer"]],
+  "4933e9661c214125": ["Do zrobienia: ", ["count"]],
+  "e78409cc87ba8f4c": "Może być uśpiony. Sesja w chmurze działa dalej bez niego.",
+  "7ea38134882616f8": "Matter Bots jest wyłączone na tym komputerze.",
+  "28d5a7d7a2a10f6d": ["Osiągnięto dzienny limit: ", ["cap"], ". Odnawia się o północy UTC."],
+  "70ad3b986384c76b": "Zwiększ limit…",
+  "1679172a7bbf9aa2": ["Czeka na odnowienie limitu użycia. Wznowienie: ", ["time"]],
+  "dd4608434d04fa4c": "Może być uśpiony. Twoje projekty graficzne są tam bezpieczne.",
+  "3297b114569d0fa4": "Ten komputer jest offline. To projekty, które ostatnio wysłał.",
+  "4858ec16d99b6a65": ["wyjście ", ["code"]],
+  "c613d31cb53cde80": "niepowodzenie",
+  "ff2af4a446ede6c5": "Dodaj projekt, aby porozmawiać o tym projekcie graficznym z agentem.",
+  "b954a8d104c6f73d": "Sprawdzanie Aside…",
+  "61e36a292bd2eb08": "Połącz komputer, aby zobaczyć zgłoszenia.",
+  "661c5c9b1b0419f3": "Może być uśpiony. Twoje boty i ich czaty są tam bezpieczne.",
+  "0e43683010f03982": ["Nie udało się połączyć z ", ["name"]],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nieudany krok"],
+        "few": [["count"], " nieudane kroki"],
+        "many": [["count"], " nieudanych kroków"],
+        "other": [["count"], " nieudanego kroku"]
+      }
+    ]
+  ],
+  "0b364c15d0a7a73a": "Pliki, które bot pobiera w przeglądarce, pojawiają się tutaj.",
+  "6bd3940731d49ab9": "Widoczne są tylko niektóre pliki.",
+  "0d60dd8c3151207c": [["label"], " jest offline"],
+  "684ef280f24b0a08": "Wczytywanie Bot Email…",
   "3a75b5fecfde6291": "Nie udało się sprawdzić wydań. Sprawdź połączenie i spróbuj ponownie.",
   "3192ef91b1ad79c9": "Obróć o 90° w prawo (Alt, aby obrócić w lewo)",
   "53e6fce9e8c71058": "Nie ma jeszcze wydania Stable. Do pierwszego aktualizacje pojawiają się w Nightly.",
@@ -32667,79 +32751,5 @@
     ["command"],
     "` w katalogu z kodem Matter, a potem uruchom serwer ponownie z tymi samymi opcjami co zwykle."
   ],
-  "6bbb894bd70b0f55": "Silnik odpowiedzi asystenta i mówionych podsumowań wątków, na tym urządzeniu i w aplikacji Matter na iPhone’a. Tryb automatyczny używa ElevenLabs, jeśli jest skonfigurowany, potem Deepgram Aura-2, a następnie OpenAI TTS.",
-  "7a14c73617a58e4e": ["zostało ", ["percent"], "%, limit osiągnięty"],
-  "538e9d9e7b071154": ["zostało ", ["percent"], "%, blisko limitu"],
-  "149cfe3c4e215303": [["account"], " ", ["limit"], ": zostało ", ["percent"], "% limitu"],
-  "520afe41b22d8edf": [
-    ["provider"],
-    " ",
-    ["window"],
-    ": zostało ",
-    ["percent"],
-    "% (",
-    ["account"],
-    ")"
-  ],
-  "7a394a97cf7b831e": "użyto",
-  "5e206ced69aaa900": "pozostało",
-  "bd831a78e138f40e": "Znajdź projekt",
-  "fb17f286078b53e1": "Brak pasujących projektów",
-  "7f293b2001d3c37d": "Przeglądarka",
-  "188cdcdb190fe686": "Wymaga konfiguracji",
-  "45f12d00f731ab01": "Pozostałe narzędzia bota nadal działają.",
-  "4153df151740c23d": [
-    "Zaktualizuj ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agenta"],
-        "few": [["count"], " agentów"],
-        "many": [["count"], " agentów"],
-        "other": [["count"], " agenta"]
-      }
-    ]
-  ],
-  "9343e0e150a50e17": "Gotowe, zostaje na liście",
-  "11e8d1d42162569a": "Więcej",
-  "7d2f83803cbf7453": "Znika z listy, zostaje w ustawieniach",
-  "5c2106064b4fe43c": "Nie udało się wczytać tej części Matter",
-  "ba0b80981d23dcd6": "Sprawdź połączenie i przeładuj.",
-  "14a205db6b3c58fc": "Zbuduj aplikację na iPhone'a i iPada na Macu z Xcode albo otwórz Matter w przeglądarce telefonu, używając linku parowania z Ustawienia → Udostępnianie i dostęp.",
-  "f4fba3315e41a3a9": [
-    "Instalacje na Linuksie i serwerze:",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "zobacz przewodnik serwera Matter"
-    },
-    "."
-  ],
-  "813245428b4318a6": [
-    "Po instalacji otwórz raz Matter, aby skonfigurować polecenie",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". Jeśli terminal go nie znajduje, sprawdź Ustawienia → Informacje."
-  ],
-  "639129ea6021298e": [
-    "Matter nie zbiera danych o użyciu.",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Przeczytaj o prywatności"
-    },
-    "."
-  ],
-  "cdb586e1a5710116": "Matter nie zbiera danych o użyciu.",
-  "499860ca38e0c4e4": "Prywatność",
-  "5ca33ac8ed60c838": "polityka prywatności telemetria analityka dane o użyciu śledzenie prawne",
-  "17a2f8bdbf219b8c": "Czytaj",
-  "affc83d83dc45a04": "Przewodnik instalacji"
+  "6bbb894bd70b0f55": "Silnik odpowiedzi asystenta i mówionych podsumowań wątków, na tym urządzeniu i w aplikacji Matter na iPhone’a. Tryb automatyczny używa ElevenLabs, jeśli jest skonfigurowany, potem Deepgram Aura-2, a następnie OpenAI TTS."
 }

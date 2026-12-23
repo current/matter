@@ -83,6 +83,7 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { useIsSplitExpanded } from "../../navigation/splitView.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
+import { refusedForAgentSetup } from "./agentSetup.ts";
 import { useIOSChromePosture, usesLargeIOSComposerControls } from "../../ui/chromePosture.ts";
 
 import { openModelPicker, useModelSummary, useThreadPicks } from "../modelPicker/ModelPicker.tsx";
@@ -1446,6 +1447,22 @@ export const Composer = memo(function Composer(props: {
       sending.length === 0 &&
       keptAttachments.length === 0 &&
       (props.run === undefined || queuedEdit !== null || sendingReviewCommentIds.size === 0)
+    ) {
+      return;
+    }
+    if (
+      connected &&
+      queuedEdit === null &&
+      !redirectsApproval &&
+      !draftRunsLocally &&
+      controls?.busy !== true &&
+      refusedForAgentSetup({
+        environmentId,
+        config: picks.config,
+        selection: picks.selection,
+        projectId: picks.projectId,
+        resolve: m,
+      })
     ) {
       return;
     }

@@ -1,4 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
+import { parseScopedProjectKey, scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
   compactAge,
   timelineRaisesHand,
@@ -8,6 +10,7 @@ import {
   workingDescendantSince,
   workingNativeSubagentKeys,
 } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { matterBotFamilyBotId, type ScopedProjectRef, type ThreadId } from "@t3tools/contracts";
@@ -15,8 +18,10 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useGT, plural, part } from "gt-react";
 import { CheckIcon, ArrowRightIcon, GitBranchIcon, MonitorIcon } from "lucide-react";
 import { useState } from "react";
+import { Atom } from "effect/reactivity";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useDelegatedUnderParent, useQuietThreadShells } from "~/state/entities";
+import { environmentThreadShells } from "~/state/threads";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 import { WorktreeGlyph, SpinnerGlyph, WaitingGlyph } from "../sidebar/matter/MatterTimelineIcons";
@@ -34,9 +39,11 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 const card = "rounded-xl border border-border/60 bg-card";
 
-function useProjectThreads(project: ScopedProjectRef) {
-  const threads = useQuietThreadShells();
-  const delegatedUnderParent = useDelegatedUnderParent();
+function projectThreads(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  delegatedUnderParent: ReadonlySet<string>,
+  project: ScopedProjectRef,
+) {
   return filterVisibleThreadListThreads(
     threads.filter(
       (thread) =>
@@ -46,6 +53,28 @@ function useProjectThreads(project: ScopedProjectRef) {
     ),
     { delegatedUnderParent },
   );
+}
+
+function useProjectThreads(project: ScopedProjectRef) {
+  return projectThreads(useQuietThreadShells(), useDelegatedUnderParent(), project);
+}
+
+const NO_PROJECT = Atom.make(false);
+const projectHasThreadsAtom = Atom.family((key: string) => {
+  const project = parseScopedProjectKey(key);
+  return Atom.make(
+    (get) =>
+      project !== null &&
+      projectThreads(
+        get(environmentThreadShells.quietThreadShellsAtom),
+        get(environmentThreadShells.delegatedUnderParentAtom),
+        project,
+      ).length > 0,
+  );
+});
+
+export function useProjectHasThreads(project: ScopedProjectRef | null): boolean {
+  return useAtomValue(project ? projectHasThreadsAtom(scopedProjectKey(project)) : NO_PROJECT);
 }
 
 export function ProjectMetadata({

@@ -284,6 +284,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/agent-setup": {
+      "types": "./src/matter/agentSetup.ts",
+      "default": "./src/matter/agentSetup.ts"
+    },
     "./matter/turn-summary": {
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"

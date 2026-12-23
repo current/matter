@@ -111,6 +111,7 @@ import {
   deriveMatterMobileInteractionMode,
   resolveMatterMobileModeSend,
 } from "../features/matter/composer/matterComposerLogic";
+import { refusedForAgentSetup } from "../features/matter/agentSetup";
 import { takeMatterReplyForSend } from "../features/matter/replies/matterReplies";
 import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -830,6 +831,20 @@ export function useThreadComposerState(input: {
     ) {
       setFreshSessionPending(threadKey, true);
       clearComposerDraftContent(threadKey);
+      return null;
+    }
+    if (
+      beforeDispatch === undefined &&
+      !activeThreadBusy &&
+      selectedEnvironmentRuntime?.connectionState === "connected" &&
+      refusedForAgentSetup({
+        config: serverConfig,
+        selection: modelSelection,
+        projectId: thread.projectId,
+        environmentId: thread.environmentId,
+        resolve,
+      })
+    ) {
       return null;
     }
 
