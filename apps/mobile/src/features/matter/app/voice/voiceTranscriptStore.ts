@@ -2,13 +2,19 @@ import {
   createVoiceTranscriptStore,
   type VoiceThreadMessage,
 } from "@t3tools/client-runtime/matter/voice-transcript";
-import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2ProjectedTurnItem,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useEffect, useSyncExternalStore } from "react";
 
+import { appAtomRegistry } from "../../../../state/atom-registry";
 import { connectedEnvironmentIdsAtom } from "../../../../state/presentation";
-import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
+import { readableConnection } from "../api/matterHttp";
 import { voiceChatEntry, type VoiceNotes } from "./voiceChatEntries";
 import { readVoiceTranscript } from "./voiceRuntimeApi";
 
@@ -58,26 +64,33 @@ function entriesOf(
   return entries;
 }
 
+/** A machine reads as connected before its session settles, so a read waits for both. */
+const readableAtom = Atom.family((environmentId: EnvironmentId | null) =>
+  Atom.make(
+    (get) =>
+      environmentId !== null &&
+      get(connectedEnvironmentIdsAtom).includes(environmentId) &&
+      readableConnection(get, environmentId) !== null,
+  ),
+);
+
 /** What was said in a chat's Voice Mode, on this device or any other, as entries of its transcript. */
 export function useVoiceChatEntries(thread: ScopedThreadRef | null): ReadonlyArray<Entry> {
   const gt = useGT();
   const threadId = thread?.threadId ?? null;
   const environmentId = thread?.environmentId ?? null;
-  const connected = useAtomValue(
-    connectedEnvironmentIdsAtom,
-    (ids) => environmentId !== null && ids.includes(environmentId),
-  );
+  const readable = useAtomValue(readableAtom(environmentId));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the chat's saved voice turns from its machine as it opens, and again once that machine is back
   useEffect(() => {
-    if (threadId === null || !connected) return;
-    const prepared = pickVoiceConnection(environmentId);
+    if (threadId === null || environmentId === null || !readable) return;
+    const prepared = readableConnection((atom) => appAtomRegistry.get(atom), environmentId);
     if (!prepared) return;
     // A machine too old to keep them, or one that went away, leaves the chat as it is.
     void readVoiceTranscript(prepared, threadId).then(
       (messages) => voiceTranscript.add(threadId, messages),
       () => undefined,
     );
-  }, [environmentId, threadId, connected]);
+  }, [environmentId, threadId, readable]);
   const messages = useSyncExternalStore(voiceTranscript.subscribe, () =>
     threadId === null ? NO_MESSAGES : voiceTranscript.messages(threadId),
   );

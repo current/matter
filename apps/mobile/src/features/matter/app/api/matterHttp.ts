@@ -80,7 +80,7 @@ function fetchMatterJson<T>(prepared: PreparedConnection, path: string, signal: 
 }
 
 /** The prepared connection for a connected machine this device may read from. */
-function readableConnection(
+export function readableConnection(
   get: <A>(atom: Atom.Atom<A>) => A,
   environmentId: EnvironmentId,
 ): PreparedConnection | null {

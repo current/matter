@@ -298,11 +298,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const column = Math.min(frame.width - inset.left - inset.right, 440);
   const middle = frame.height - inset.top - inset.bottom;
   const baseBelow = stateRoom + captionHeight + PAIR_GAP + pairRoom;
-  const trayHeight = voiceWorkTrayHeight(
-    workCount,
-    Math.max(workRow, Math.min(middle - 120 - baseBelow - 24, middle * 0.3)),
-    workRow,
-  );
+  const trayRoom = Math.max(workRow, Math.min(middle - 120 - baseBelow, middle * 0.3));
+  const trayHeight = voiceWorkTrayHeight(workCount, trayRoom, workRow);
   const workRoom = trayHeight > 0 ? trayHeight + WORK_TRAY_MARGIN : 0;
   const below = baseBelow + workRoom;
   // A little under the pages' share of the width, so the sphere leaves the words room to lead.
@@ -330,7 +327,7 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
           <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
         </View>
         {workCount > 0 ? (
-          <View style={[styles.caption, styles.phoneTray]}>{tray(trayHeight)}</View>
+          <View style={[styles.caption, styles.phoneTray]}>{tray(trayRoom)}</View>
         ) : null}
       </ScrollView>
       <View style={{ paddingTop: PAIR_GAP, paddingBottom: inset.bottom }}>
