@@ -8,7 +8,15 @@ import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty";
 import type { ArtifactDocument } from "./matterArtifactDocument";
 
-type PreviewProps = { kind: "html" | "react"; content: string };
+interface PreviewProps {
+  kind: "html" | "react";
+  content: string;
+  /** A saved version the host holds back while this page runs. */
+  newer?: { version: number; content: string; onOpen: () => void } | undefined;
+  /** Tells the host to keep, or stop keeping, the content it passes. */
+  onHold?: (hold: boolean) => void;
+}
+type PreviewResult = ArtifactDocument | "loading" | "failed" | "unsupported";
 
 async function preparePreview(kind: PreviewProps["kind"], content: string) {
   try {
@@ -17,11 +25,6 @@ async function preparePreview(kind: PreviewProps["kind"], content: string) {
   } catch {
     return "failed";
   }
-}
-
-export function MatterArtifactPreview({ kind, content }: PreviewProps) {
-  // Consent belongs to this exact revision, including while the parser is loading.
-  return <PreviewRevision key={`${kind}:${content}`} kind={kind} content={content} />;
 }
 
 function downloadPreview(preview: ArtifactDocument, title: string) {
@@ -37,16 +40,31 @@ function downloadPreview(preview: ArtifactDocument, title: string) {
   downloadBlob(new Blob([page], { type: "text/html;charset=utf-8" }), "matter-preview.html");
 }
 
-function PreviewRevision({ kind, content }: PreviewProps) {
+export function MatterArtifactPreview({ kind, content, newer, onHold }: PreviewProps) {
   const gt = useGT();
   const [viewport, setViewport] = useState<"fit" | "desktop" | "mobile">("fit");
   const [reset, setReset] = useState(0);
-  const [preview, setPreview] = useState<
-    ArtifactDocument | "loading" | "failed" | "unsupported" | null
-  >(null);
+  const [opened, setOpened] = useState<{ content: string; result: PreviewResult } | null>(null);
+  // Consent belongs to this exact revision, including while the parser is loading.
+  if (opened && opened.content !== content) setOpened(null);
+  const preview = opened?.content === content ? opened.result : null;
   const open = async () => {
-    setPreview("loading");
-    setPreview(await preparePreview(kind, content));
+    const loading = { content, result: "loading" as const };
+    setOpened(loading);
+    onHold?.(true);
+    const result = await preparePreview(kind, content);
+    setOpened((latest) => (latest === loading ? { content, result } : latest));
+    if (typeof result === "string") onHold?.(false);
+  };
+  const openNewer = async (next: NonNullable<typeof newer>) => {
+    // The running page stays up until its replacement is ready.
+    const result = await preparePreview(kind, next.content);
+    setOpened({ content: next.content, result });
+    next.onOpen();
+  };
+  const stop = () => {
+    setOpened(null);
+    onHold?.(false);
   };
 
   if (preview && typeof preview === "object") {
@@ -64,6 +82,14 @@ function PreviewRevision({ kind, content }: PreviewProps) {
             ]}
           />
           <div className="ms-auto flex items-center gap-1.5">
+            <span role="status" className="text-xs text-muted-foreground">
+              {newer ? gt`Newer version ready` : null}
+            </span>
+            {newer ? (
+              <Button size="xs" variant="outline" onClick={() => void openNewer(newer)}>
+                {gt`Open version ${{ version: newer.version }}`}
+              </Button>
+            ) : null}
             <Button
               size="icon-xs"
               variant="ghost-muted"
@@ -77,7 +103,7 @@ function PreviewRevision({ kind, content }: PreviewProps) {
               <RotateCcwIcon aria-hidden />
               {gt`Reset`}
             </Button>
-            <Button size="xs" variant="outline" onClick={() => setPreview(null)}>
+            <Button size="xs" variant="outline" onClick={stop}>
               <SquareIcon aria-hidden />
               {gt`Stop preview`}
             </Button>
@@ -85,7 +111,7 @@ function PreviewRevision({ kind, content }: PreviewProps) {
         </div>
         <div className="@container flex min-h-0 flex-1 justify-center overflow-hidden bg-muted/40">
           <iframe
-            key={reset}
+            key={`${reset}:${content}`}
             title={gt`Preview`}
             sandbox={preview.sandbox}
             referrerPolicy="no-referrer"

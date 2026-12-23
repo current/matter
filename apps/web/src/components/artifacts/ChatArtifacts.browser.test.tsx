@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
+import ChatArtifactStudio from "./ChatArtifactStudio";
 import { ChatArtifactTurnCards, ChatArtifactTurnContext, useChatArtifacts } from "./ChatArtifacts";
+import { chatArtifactsApi } from "./chatArtifactsApi";
 import type { ChatArtifactTurnItemRow } from "./chatArtifactTurns";
 
 const THREAD_ID = ThreadId.make("thread-inline-1");
@@ -143,4 +145,57 @@ describe("ChatArtifacts inline turn anchoring", () => {
       fetchSpy.mockRestore();
     }
   });
+});
+
+it("keeps a running preview when a newer version is saved, until the user opens it", async () => {
+  const versions = ["First list", "Second list", "Third list"];
+  const api = {
+    ...chatArtifactsApi({ baseUrl: "https://matter.local", headers: {} }, THREAD_ID),
+    read: vi.fn(async (_id: string, _signal: AbortSignal, version = served) => ({
+      ...SAMPLE_ARTIFACT,
+      version,
+      content: `<p>${versions[version - 1]}</p>`,
+    })),
+  };
+  let served = 1;
+  const studio = (version: number) => {
+    served = version;
+    return (
+      <div className="flex h-96 w-[600px] flex-col bg-background text-foreground">
+        <ChatArtifactStudio
+          canLeave={{ current: null }}
+          workspace={{ api, domain: null, canShare: false }}
+          items={[{ ...SAMPLE_ARTIFACT, version }]}
+          id={SAMPLE_ARTIFACT.id}
+          open={() => {}}
+          close={() => {}}
+          refresh={() => {}}
+        />
+      </div>
+    );
+  };
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await using screen = await render(studio(1));
+  const frame = screen.getByTitle("Preview", { exact: true });
+  await button("Open preview").click();
+  await expect.element(frame).toBeVisible();
+  const running = frame.element();
+
+  await screen.rerender(studio(2));
+  await expect.element(button("Open version 2")).toBeVisible();
+  expect(frame.element()).toBe(running);
+  expect(running.getAttribute("srcdoc")).toContain(versions[0]);
+  await expect.element(screen.getByText("Version 1", { exact: true })).toBeVisible();
+
+  await button("Open version 2").click();
+  await expect.element(screen.getByText("Version 2", { exact: true })).toBeVisible();
+  expect(frame.element().getAttribute("srcdoc")).toContain(versions[1]);
+  expect(screen.getByText("Newer version ready").query()).toBeNull();
+
+  await screen.rerender(studio(3));
+  await expect.element(button("Open version 3")).toBeVisible();
+  await button("Stop preview").click();
+  await expect.element(screen.getByText("Version 3", { exact: true })).toBeVisible();
+  await expect.element(button("Open preview")).toBeVisible();
+  expect(frame.query()).toBeNull();
 });

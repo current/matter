@@ -67,7 +67,10 @@ export default function ChatArtifactStudio({
   const [mode, setMode] = useState<"preview" | "edit" | "history">("preview");
   const [draft, setDraft] = useState<MatterChatArtifactDetail | null>(null);
   const [conflict, setConflict] = useState<MatterChatArtifactDetail | null>(null);
-  const current = detail.data;
+  // The version whose preview is running. A newer one waits until the user opens it.
+  const [running, setRunning] = useState<MatterChatArtifactDetail | null>(null);
+  const latest = detail.data;
+  const current = running ?? latest;
   const confirmDiscard = async () => {
     if (!draft || (draft.title === current?.title && draft.content === current.content))
       return true;
@@ -157,11 +160,11 @@ export default function ChatArtifactStudio({
               title={gt`Move to Trash`}
               aria-label={gt`Move to Trash`}
               disabled={pending}
-              onClick={() => void remove(current)}
+              onClick={() => void remove(latest ?? current)}
             >
               <Trash2Icon />
             </Button>
-            <ChatArtifactShare {...workspace} item={current} />
+            <ChatArtifactShare {...workspace} item={latest ?? current} />
           </>
         ) : null}
         <Button
@@ -280,7 +283,8 @@ export default function ChatArtifactStudio({
                     { value: "history", label: gt`History` },
                   ]}
                   onChange={(next) => {
-                    if (next === "edit") setDraft(current);
+                    setRunning(null);
+                    if (next === "edit") setDraft(latest);
                     setMode(next);
                   }}
                 />
@@ -340,7 +344,20 @@ export default function ChatArtifactStudio({
               <JsonRenderArtifactView content={current.content} />
             </Suspense>
           ) : (
-            <MatterArtifactPreview kind={current.kind} content={current.content} />
+            <MatterArtifactPreview
+              kind={current.kind}
+              content={current.content}
+              onHold={(hold) => setRunning(hold ? current : null)}
+              newer={
+                running && latest && latest.version > running.version
+                  ? {
+                      version: latest.version,
+                      content: latest.content,
+                      onOpen: () => setRunning(latest),
+                    }
+                  : undefined
+              }
+            />
           )}
         </>
       )}
