@@ -4,14 +4,14 @@ Matter Island puts your agents in the Mac's notch. Voice Mode lets you talk to a
 
 ## Matter Island
 
-The Island is on by default in the Mac app. Its settings are in **Settings → Notifications → Matter Island**.
+Turn it on from the welcome page, or with **Notch island** in **Settings → Notifications → Matter Island**. It is in the Mac app only.
 
 - The notch shows how many agents are working or need you.
 - Hover over it to see the list and answer an approval.
 - Click it, or double-tap Control, to type a prompt or a task. Hold Control while it is open to dictate.
 - Drop files or links on it to send them to an agent.
 
-You can change the shortcut, or turn off **Notch island** if you don't want it.
+You can change the shortcut on the same settings page.
 
 ## Voice Mode
 
