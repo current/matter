@@ -163,7 +163,9 @@ export const make = Effect.gen(function* () {
   });
 
   const list = Effect.gen(function* () {
-    return sortTasks((yield* load()).tasks);
+    // A first read racing a write would cache the older file, and the next write would save it.
+    const file = (yield* Ref.get(cache)) ?? (yield* writeLock.withPermit(load()));
+    return sortTasks(file.tasks);
   }).pipe(Effect.withSpan("MatterTasksService.list"));
 
   const create = Effect.fn("MatterTasksService.create")(function* (
