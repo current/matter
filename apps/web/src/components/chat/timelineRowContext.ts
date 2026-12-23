@@ -145,6 +145,8 @@ export interface WorkGroupViewedImage {
 export const WorkGroupViewCtx = createContext<{
   state: WorkGroupViewState;
   viewedImages: ReadonlyArray<WorkGroupViewedImage>;
+  /** The thought the live row above the list already quotes. */
+  headerThoughtId: string | undefined;
 } | null>(null);
 
 export type TimelineWorkEntry = Extract<

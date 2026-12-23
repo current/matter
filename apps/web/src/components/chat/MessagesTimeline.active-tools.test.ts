@@ -45,6 +45,7 @@ describe("long active tool groups", () => {
       expect(details).toHaveLength(expanded ? 1 : 0);
       if (expanded) {
         expect(details[0]?.groupedEntries).toEqual(live?.groupedEntries);
+        expect(details[0]?.headerThoughtId).toBe("work-998");
       }
     },
   );

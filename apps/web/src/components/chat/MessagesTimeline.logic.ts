@@ -627,6 +627,8 @@ type MessagesTimelineRowContent =
       createdAt: string;
       groupedEntries: WorkLogEntry[];
       isExpandedToolGroup: boolean;
+      /** Matter: the thought the live row above already quotes. */
+      headerThoughtId?: string;
       displayLabel?: string;
     }
   | {
@@ -807,6 +809,7 @@ function expandedWorkGroupRow(
   groupId: string,
   createdAt: string,
   groupedEntries: WorkLogEntry[],
+  headerThoughtId?: string,
 ): Extract<MessagesTimelineRow, { kind: "work" }> {
   return {
     kind: "work",
@@ -814,6 +817,7 @@ function expandedWorkGroupRow(
     createdAt,
     groupedEntries,
     isExpandedToolGroup: true,
+    ...(headerThoughtId === undefined ? {} : { headerThoughtId }),
   };
 }
 
@@ -2426,6 +2430,7 @@ export function deriveMessagesTimelineRows(
           activeWorkRow.groupId,
           activeWorkRow.createdAt,
           activeWorkRow.groupedEntries,
+          activeWorkRow.thought?.id,
         ),
       );
     }
@@ -3548,6 +3553,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
+        a.headerThoughtId === bw.headerThoughtId &&
         Equal.equals(a.groupedEntries, bw.groupedEntries)
       );
     }

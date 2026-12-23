@@ -78,11 +78,13 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
   groupedEntries,
   isExpandedToolGroup,
+  headerThoughtId,
   displayLabel,
 }: {
   anchorKey: string;
   groupedEntries: Extract<MessagesTimelineRow, { kind: "work" }>["groupedEntries"];
   isExpandedToolGroup: boolean;
+  headerThoughtId?: string | undefined;
   displayLabel?: string | undefined;
 }) {
   const { workspaceRoot, routeThreadKey } = use(TimelineRowCtx);
@@ -102,6 +104,7 @@ export const WorkGroupSection = memo(function WorkGroupSection({
         anchorKey={anchorKey}
         entries={nonEmptyEntries}
         groupedEntries={groupedEntries}
+        headerThoughtId={headerThoughtId}
         workspaceRoot={workspaceRoot}
       />
     );
@@ -189,11 +192,13 @@ function ExpandedWorkGroupEntries({
   anchorKey,
   entries,
   groupedEntries,
+  headerThoughtId,
   workspaceRoot,
 }: {
   anchorKey: string;
   entries: TimelineWorkEntry[];
   groupedEntries: ReadonlyArray<TimelineWorkEntry>;
+  headerThoughtId: string | undefined;
   workspaceRoot: string | undefined;
 }) {
   const { workGroupViewState: viewState } = use(TimelineRowCtx);
@@ -221,6 +226,7 @@ function ExpandedWorkGroupEntries({
   const groupView = {
     state: viewState,
     viewedImages,
+    headerThoughtId,
   };
   const updateScrollFades = useStableCallback(() => {
     const element = listRef.current?.getScrollableNode();
@@ -744,7 +750,7 @@ export function LiveWorkEntryTimelineRow({
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   const thoughtLine =
-    !pendingApproval && row.thought && !row.expanded
+    !pendingApproval && row.thought
       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
       : "";
   const thoughtDisclosure = useMatterDisclosure(thoughtLine !== "");

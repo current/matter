@@ -1958,6 +1958,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
               anchorKey={row.id}
               groupedEntries={row.groupedEntries}
               isExpandedToolGroup={row.isExpandedToolGroup}
+              headerThoughtId={row.headerThoughtId}
               displayLabel={row.displayLabel}
             />
           ) : null}

@@ -279,10 +279,7 @@
   animation: none;
   -webkit-text-fill-color: currentColor;
 }
-[data-matter-status-rows]
-  [data-timeline-row-kind="work-live"]
-  [aria-expanded="false"]
-  .line-clamp-4 {
+[data-matter-status-rows] [data-timeline-row-kind="work-live"] .line-clamp-4 {
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }

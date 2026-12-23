@@ -482,6 +482,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     syncLayout();
   };
   const isReasoning = workEntry.itemType === "reasoning";
+  const quotedAbove = isReasoning && groupView?.headerThoughtId === workEntry.id;
   const durationMs = workEntryDurationMs(workEntry);
   const duration = durationMs === null ? null : formatDuration(durationMs, m);
   const thoughtLabel = duration ? gt`Thought for ${{ duration }}` : gt`Thought`;
@@ -839,7 +840,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               {isReasoning && !expanded && thoughtSummary !== undefined ? (
                 <>
                   <span data-matter-wl-verb>{thoughtLabel}</span>
-                  {thoughtSummary ? (
+                  {thoughtSummary && !quotedAbove ? (
                     <span data-matter-wl-target>
                       {" · "}
                       <ChatMarkdown
@@ -852,6 +853,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                     </span>
                   ) : null}
                 </>
+              ) : quotedAbove && !expanded ? (
+                gt`Thinking`
               ) : isReasoning && !expanded ? (
                 <ChatMarkdown
                   inline
