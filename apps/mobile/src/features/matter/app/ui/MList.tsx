@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  I18nManager,
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
@@ -36,21 +37,32 @@ const ROW_PADDING = 16;
 const ICON_GAP = 12;
 const PRESSED = MatterColors.pressed;
 
+interface RowTextLayout {
+  readonly x: number;
+  readonly width: number;
+  readonly offset: number;
+}
+
 /** Where each row's text starts, by row key, so the hairline under a row starts there. */
 const RowTextEdges = createContext<{
   readonly rowKey: string;
-  readonly report: (rowKey: string, x: number) => void;
+  readonly report: (rowKey: string, layout: RowTextLayout) => void;
+  readonly reportContainer: (rowKey: string, width: number) => void;
 } | null>(null);
 
 // Keyed by the row's own key, not its index: a row that moves keeps its layout and never
 // re-reports, so an index would hand it the edge of whichever row stood there before.
 function RowTextEdgeScope(props: {
   readonly rowKey: string;
-  readonly report: (rowKey: string, x: number) => void;
+  readonly report: (rowKey: string, layout: RowTextLayout) => void;
+  readonly reportContainer: (rowKey: string, width: number) => void;
   readonly children: ReactNode;
 }) {
-  const { rowKey, report } = props;
-  const value = useMemo(() => ({ rowKey, report }), [rowKey, report]);
+  const { rowKey, report, reportContainer } = props;
+  const value = useMemo(
+    () => ({ rowKey, report, reportContainer }),
+    [rowKey, report, reportContainer],
+  );
   return <RowTextEdges value={value}>{props.children}</RowTextEdges>;
 }
 
@@ -62,7 +74,18 @@ function RowTextEdgeScope(props: {
 export function useMatterRowTextEdge(offset = 0): ((event: LayoutChangeEvent) => void) | undefined {
   const edges = use(RowTextEdges);
   if (!edges) return undefined;
-  return (event) => edges.report(edges.rowKey, offset + event.nativeEvent.layout.x);
+  return (event) =>
+    edges.report(edges.rowKey, {
+      x: event.nativeEvent.layout.x,
+      width: event.nativeEvent.layout.width,
+      offset,
+    });
+}
+
+function useMatterRowContainerWidth(): ((event: LayoutChangeEvent) => void) | undefined {
+  const edges = use(RowTextEdges);
+  if (!edges) return undefined;
+  return (event) => edges.reportContainer(edges.rowKey, event.nativeEvent.layout.width);
 }
 
 /** An inset grouped section: a header, rounded rows split by hairlines, a footer. */
@@ -77,16 +100,44 @@ export function MSection(props: {
 }) {
   const margins = usePageMargins();
   const captionInk = props.captionInk ? { color: props.captionInk } : null;
-  const [textEdges, setTextEdges] = useState<Readonly<Record<string, number>>>({});
+  const [cardWidth, setCardWidth] = useState(0);
+  const [textLayouts, setTextLayouts] = useState<Readonly<Record<string, RowTextLayout>>>({});
+  const [containerWidths, setContainerWidths] = useState<Readonly<Record<string, number>>>({});
   const rows = Children.toArray(props.children)
     .filter(isValidElement)
     .map((row, index) => ({ row, key: String(row.key ?? index) }));
   const separatorInset = ROW_PADDING + (props.iconInset ? MatterSpace.iconTile + ICON_GAP : 0);
   const report = useCallback(
-    (rowKey: string, x: number) =>
-      setTextEdges((edges) => (edges[rowKey] === x ? edges : { ...edges, [rowKey]: x })),
+    (rowKey: string, layout: RowTextLayout) =>
+      setTextLayouts((layouts) => {
+        const prev = layouts[rowKey];
+        if (
+          prev &&
+          prev.x === layout.x &&
+          prev.width === layout.width &&
+          prev.offset === layout.offset
+        ) {
+          return layouts;
+        }
+        return { ...layouts, [rowKey]: layout };
+      }),
     [],
   );
+  const reportContainer = useCallback(
+    (rowKey: string, width: number) =>
+      setContainerWidths((widths) =>
+        widths[rowKey] === width ? widths : { ...widths, [rowKey]: width },
+      ),
+    [],
+  );
+  const leadingInsetFor = (rowKey: string): number => {
+    const layout = textLayouts[rowKey];
+    if (!layout) return separatorInset;
+    if (!I18nManager.isRTL) return layout.offset + layout.x;
+    const parentWidth = containerWidths[rowKey] ?? cardWidth;
+    if (parentWidth <= 0) return separatorInset;
+    return Math.max(0, parentWidth - (layout.x + layout.width) + layout.offset);
+  };
   return (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
       {props.header ? (
@@ -101,7 +152,13 @@ export function MSection(props: {
         </MText>
       ) : null}
       {rows.length > 0 ? (
-        <View style={styles.card}>
+        <View
+          style={styles.card}
+          onLayout={(event) => {
+            const width = event.nativeEvent.layout.width;
+            setCardWidth((prev) => (prev === width ? prev : width));
+          }}
+        >
           {rows.map(({ row, key }, index) => {
             const above = rows[index - 1];
             return (
@@ -110,11 +167,15 @@ export function MSection(props: {
                   <View
                     style={[
                       styles.separator,
-                      { marginLeft: textEdges[above.key] ?? separatorInset },
+                      { marginLeft: leadingInsetFor(above.key) },
                     ]}
                   />
                 ) : null}
-                <RowTextEdgeScope rowKey={key} report={report}>
+                <RowTextEdgeScope
+                  rowKey={key}
+                  report={report}
+                  reportContainer={reportContainer}
+                >
                   {row}
                 </RowTextEdgeScope>
               </Fragment>
@@ -224,6 +285,7 @@ export function MRow(props: MRowProps) {
   const splitAccessory = isValidElement(props.accessory);
   const [groupPressed, setGroupPressed] = useState(false);
   const onTextLayout = useMatterRowTextEdge(splitAccessory ? ROW_PADDING : 0);
+  const onGroupLayout = useMatterRowContainerWidth();
   const dimmed = props.disabled ? styles.dimmed : null;
   const main = (
     <>
@@ -278,12 +340,13 @@ export function MRow(props: MRowProps) {
             onPress={props.onPress}
             onPressIn={() => setGroupPressed(true)}
             onPressOut={() => setGroupPressed(false)}
+            onLayout={onGroupLayout}
             style={styles.group}
           >
             {main}
           </Pressable>
         ) : (
-          <View accessible style={styles.group}>
+          <View accessible onLayout={onGroupLayout} style={styles.group}>
             {main}
           </View>
         )}
