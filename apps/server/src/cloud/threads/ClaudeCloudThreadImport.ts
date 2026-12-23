@@ -73,6 +73,12 @@ const notFound = (message: string) =>
 export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
   backend: Pick<ClaudeCloudThreadBackend, "writeBinding" | "takePrompt"> & {
     readonly bindingOf: (sessionId: string) => Effect.Effect<ClaudeCloudThreadBinding | null>;
+    /** Brings the thread's worktree to its session's branch, making it the first time. */
+    readonly syncWorkspace: (session: {
+      readonly threadId: ThreadId;
+      readonly sessionId: string;
+      readonly instanceId: ProviderInstanceId;
+    }) => Effect.Effect<void>;
     /** Takes the branch a thread's launch put on GitHub off again. */
     readonly dropLaunchBranch: (threadId: ThreadId) => Effect.Effect<void>;
     /** Archives a session once Claude can be reached, stopping what it does; or no longer. */
@@ -293,6 +299,11 @@ export const make = Effect.fn("ClaudeCloudThreadImport.make")(function* (
       runtimePayload: {},
     });
     if (prompt !== null) yield* backend.takePrompt({ threadId, nativeThreadId, ...prompt });
+    if (!archived) {
+      yield* backend
+        .syncWorkspace({ threadId, sessionId: session.id, instanceId: session.instanceId })
+        .pipe(Effect.forkIn(scope));
+    }
     return threadId;
   });
 

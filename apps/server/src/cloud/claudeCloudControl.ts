@@ -59,42 +59,72 @@ const SANDBOX_TOOLS: ReadonlySet<string> = new Set([
 
 const WRITE_METHOD = String.raw`(?:POST|PUT|PATCH|DELETE)`;
 
+const words = (text: string): ReadonlyArray<string> => text.split(" ");
+
 /**
- * Bash commands that reach outside the sandbox or can't be undone: publishing, deploying,
- * merging, deleting repositories, sending requests that write, mail and remote shells. Tested
- * against a whole command, so a wrapper (`timeout 60 npm publish`) is caught too.
+ * Tools that publish, deploy or message, with the verbs that do it, or null when nearly all of
+ * them do. A block list: a tool that isn't here runs unasked, unlike git and `gh`.
  */
-const OUTWARD_COMMANDS: ReadonlyArray<RegExp> = [
-  /\b(?:npm|pnpm|yarn|bun)\b[^\n;&|]*\bpublish\b/,
-  /\bcargo\s+publish\b/,
-  /\btwine\s+upload\b/,
-  /\bglab\b/,
-  /\b(?:docker|docker-compose|podman|buildah|nerdctl)\b[^\n;&|]*(?:\b(?:push|login)\b|type=registry)/,
-  /\b(?:skopeo|crane|oras|helm)\s+(?:push|copy|cp)\b/,
-  /\bvercel\b/,
-  /\bnetlify\b[^\n;&|]*\bdeploy\b/,
-  /\bfly(?:ctl)?\s+deploy\b/,
-  /\bwrangler\s+(?:deploy|publish)\b/,
-  /\bterraform\s+(?:apply|destroy)\b/,
-  /\bkubectl\s+(?:apply|delete|create|replace|patch)\b/,
-  /\bhelm\s+(?:install|upgrade|uninstall|delete)\b/,
+const OUTWARD_TOOLS: ReadonlyMap<string, ReadonlySet<string> | null> = new Map(
+  (
+    [
+      [
+        "npm pnpm yarn bun npx bunx cargo gem uv poetry hatch flit twine lerna nx turbo make just task " +
+          "rake mvn gradle gradlew dotnet vsce ovsx jsr changeset @changesets/cli goreleaser eas",
+        "publish upload push deploy release version submit",
+      ],
+      ["docker docker-compose podman buildah nerdctl", "push login --push registry"],
+      ["skopeo crane oras", "push copy cp sync delete"],
+      [
+        "kubectl oc",
+        "apply delete create replace patch edit set scale rollout exec cp run expose drain cordon label annotate",
+      ],
+      ["helm helmfile", "install upgrade uninstall delete rollback push apply sync destroy"],
+      ["terraform tofu terragrunt pulumi cdk", "apply destroy import up deploy"],
+      ["fly flyctl", "deploy launch destroy secrets scale machine machines apps"],
+      ["netlify wrangler serverless sls sam eb surge", "deploy publish remove delete secret"],
+      [
+        "aws az gcloud gsutil doctl firebase heroku railway vercel glab gh-pages semantic-release " +
+          "release-it np fastlane ssh scp sftp ftp telnet nc ncat netcat socat mail mailx sendmail " +
+          "mutt http https xh xhs",
+        null,
+      ],
+    ] as const
+  ).flatMap(([tools, verbs]) =>
+    words(tools).map((tool) => [tool, verbs === null ? null : new Set(words(verbs))] as const),
+  ),
+);
+
+/** Whether an outward tool is named with one of its verbs anywhere after it. */
+function usesOutwardTool(text: string): boolean {
+  const said = text.split(/[\s;&|()<>"'`=,]+/);
+  return said.some((word, index) => {
+    if (word.includes("://")) return false;
+    const plain = word.replace(/(?<=.)@.*$/, "");
+    const tool = OUTWARD_TOOLS.has(plain) ? plain : plain.replace(/^.*\//, "");
+    const verbs = OUTWARD_TOOLS.get(tool);
+    if (verbs === undefined) return false;
+    if (verbs === null) return true;
+    return said.slice(index + 1).some((verb) => verb.split(":").some((part) => verbs.has(part)));
+  });
+}
+
+/** Requests that write, and copies to another machine. */
+const OUTWARD_REQUESTS: ReadonlyArray<RegExp> = [
   new RegExp(
-    String.raw`\b(?:curl|wget|http|https|xh)\b[^\n;&|]*(?:\s(?:-[A-Za-z]*X|--request)[\s=]*${WRITE_METHOD}\b|\s--method=${WRITE_METHOD}\b|\s(?:-d|-F|-T|--data\S*|--form\S*|--json|--upload-file|--post-data|--post-file)(?:[\s=]|$))`,
+    String.raw`\b(?:curl|wget)\b[^\n;&|]*(?:\s(?:-[A-Za-z]*X|--request)[\s=]*${WRITE_METHOD}\b|\s--method=${WRITE_METHOD}\b|\s(?:-d|-F|-T|--data\S*|--form\S*|--json|--upload-file|--post-data|--post-file)(?:[\s=]|$))`,
     "i",
   ),
   // Short flags run together (`-sd`, `-fsSF`); case matters here, so `-sSf` (fail on error) reads.
-  /\b(?:curl|xh)\b[^\n;&|]*\s-[A-Za-z]*[dFT](?:[\s=]|$)/,
-  /\b(?:mail|mailx|sendmail|mutt)\b/,
-  /\bssh\b/,
-  /\bscp\b/,
+  /\bcurl\b[^\n;&|]*\s-[A-Za-z]*[dFT](?:[\s=]|$)/,
+  // Bash writes the flag itself: `curl {-d,a=1}`.
+  /\b(?:curl|wget)\b[^\n;&|]*\s\{\S*,/,
   /\brsync\b[^\n;&|]*\s\S*:/,
-  /(?:^|[\s;&|(/])(?:aws|az|doctl|firebase|gcloud|gh-pages|gsutil|heroku|railway|s?ftp)\s/,
-  /\b(?:npm|pnpm|yarn|bun|make|just)\b[^\n;&|]*[\s:](?:deploy|release)\b/,
 ];
 
 /** What `gh` can do without changing anything on GitHub. */
 const GH_READ =
-  /^(?:(?:-R|--repo)[\s=]\s*\S+\s+)?(?:(?:pr|issue|run|release|repo|workflow|label|gist|cache|ruleset)\s+(?:view|list|status|diff|checks|watch|download|clone|checkout)\b|auth\s+status\b(?!.*\s(?:-t|--show-token)\b)|search\s|status\b|(?:--)?version\b|(?:--)?help\b)/;
+  /^(?:(?:-R|--repo)[\s=]\s*\S+\s+)?(?:(?:pr|issue|run|release|repo|workflow|label|gist|cache|ruleset)\s+(?:view|list|status|diff|checks|watch)\b|pr\s+checkout\b|(?:run|release)\s+download\b|(?:repo|gist)\s+clone\b|auth\s+status\b(?!.*\s(?:-t|--show-token)\b)|search\s|status\b|(?:--)?version\b|(?:--)?help\b)/;
 
 /** A request with fields is a POST unless a method says otherwise. */
 function isGitHubRead(args: ReadonlyArray<string>): boolean {
@@ -120,6 +150,17 @@ const GIT_LOCAL: ReadonlySet<string> = new Set(
   ).split(" "),
 );
 
+/**
+ * The flags each command that may run a program or reach a remote is allowed. Git takes any
+ * unambiguous start of a flag (`--u` is `--upload-pack`), so whatever isn't listed asks.
+ */
+const GIT_REMOTE_FLAG =
+  /^(?:-[bfnpqtv]|--(?:all|bare|branch|depth|exit-code|ff|ff-only|force|heads|no-checkout|no-edit|no-ff|no-rebase|no-recurse-submodules|no-tags|progress|prune|quiet|rebase|recurse-submodules|refs|single-branch|symref|tags|unshallow|verbose)|--(?:branch|deepen|depth|filter|rebase|shallow-since)=.*)$/;
+const GIT_REBASE_FLAG =
+  /^(?:-[iq]|--(?:abort|autosquash|autostash|continue|interactive|no-autostash|onto|quiet|root|skip)|--onto=.*)$/;
+const GIT_GREP_FLAG =
+  /^(?:-[EFGHILPcehilnovw]+|-[ABCm]\d*|--(?:cached|count|files-with-matches|ignore-case|line-number|name-only|untracked)|--)$/;
+
 function isGitInSandbox(args: ShellCommand["words"]): boolean {
   if (args[0]?.text === "--version") return args.length === 1;
   if (args[0]?.text === "--no-pager") return isGitInSandbox(args.slice(1));
@@ -128,16 +169,17 @@ function isGitInSandbox(args: ShellCommand["words"]): boolean {
   if (GIT_LOCAL.has(command)) return !args[0]!.expands;
   if (args.some((arg) => arg.expands)) return false;
   switch (command) {
-    // Flags that name a program to run, or settings for the new checkout.
     case "fetch":
     case "pull":
     case "clone":
     case "ls-remote":
-      return !rest.some((arg) => /^(?:-\w*[cu]|--(?:up|ex|co|te)|\w+::)/.test(arg));
+      return rest.every((arg) =>
+        arg.startsWith("-") ? GIT_REMOTE_FLAG.test(arg) : !/^\w+::/.test(arg),
+      );
     case "rebase":
-      return !rest.some((arg) => /^(?:-\w*x|--ex)/.test(arg));
+      return rest.every((arg) => !arg.startsWith("-") || GIT_REBASE_FLAG.test(arg));
     case "grep":
-      return !rest.some((arg) => /^(?:-\w*O|--op)/.test(arg));
+      return rest.every((arg) => !arg.startsWith("-") || GIT_GREP_FLAG.test(arg));
     case "remote":
       return /^(?:|-v|--verbose|(?:show|get-url)(?: .*)?)$/.test(rest.map(oneWord).join(" "));
     case "config":
@@ -171,7 +213,9 @@ function isOwnBranchPush({ words }: ShellCommand, ownBranch: string | null): boo
 
 /** Commands after which a `git push` on the same line may not be the one it looks like. */
 const CHANGES_SHELL =
-  /^(?:\.|source|alias|unalias|export|declare|typeset|local|readonly|unset|set|shopt|exec|trap|enable|hash|builtin|command|env|pushd|popd)$/;
+  /^(?:\.|source|alias|unalias|export|declare|typeset|local|readonly|unset|set|shopt|exec|trap|enable|hash|builtin|command|env|pushd|popd|let|read|mapfile|readarray|getopts)$/;
+/** What git reads its settings from, and where Bash looks for it. */
+const GIT_SETTINGS = /(?:^|[/=])\.git(?:config)?(?:\/|$)|\.config\/git\b|\bPATH\b/;
 /** Where a cloud session keeps its checkouts. */
 const CHECKOUT = /^\/home\/user\/[\w.-]*\w\/?$/;
 
@@ -190,15 +234,34 @@ const MAY_REACH_OUTSIDE: ReadonlyArray<RegExp> = [
 ];
 /** The same for a line Bash still expands: what it runs isn't written in it. */
 const RUNS_UNSEEN: ReadonlyArray<RegExp> = [
-  /(?:^|[;&|\n]|\b(?:do|then|else|exec|sudo|xargs)\s)\s*(?:\$|`)/,
   /[$`]\S*\s+push\b/,
   /\b(?:ba|da|k|z)?sh\s+(?:-\w+\s+)*-\w*c\b/,
   /\|\s*(?:sudo\s+)?(?:\S*\/)?(?:ba|da|k|z)?sh\b(?!\s+[^-\s])/,
   /\b(?:curl|wget|https?|xh)\b.*\s(?:-\w*X|--request|--method)[\s=]*\S*[$`]/,
 ];
 
+const RUNNERS = "env|command|exec|sudo|nohup|time|timeout|nice|xargs|builtin";
+const COMMAND_NAME = new RegExp(
+  String.raw`(?<=^|[;&|\n({\u0060]|\b(?:do|then|else|elif|if|while|until|${RUNNERS})\s)\s*` +
+    String.raw`(?:(?:-\S+|\d+[smh]?|\w+=\S*)\s+)*([^\s;&|()<>\u0060]+)`,
+  "g",
+);
+
+/** Whether Bash still has to work out the name of a command: `gi?`, `$TOOL`, `g"i"t`. */
+function buildsCommandName(line: string): boolean {
+  const bare = line
+    .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, "<<")
+    .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "\u0001");
+  return [...bare.matchAll(COMMAND_NAME)].some(
+    ([, name]) =>
+      /[$*?[\]{}\\\u0001]/.test(name!) &&
+      !/^(?:\w+(?:\[.*\])?\+?=.*|[{}]|\[\[?|\]\]?)$/.test(name!),
+  );
+}
+
 const mayReachOutside = (text: string) =>
-  [...MAY_REACH_OUTSIDE, ...OUTWARD_COMMANDS].some((pattern) => pattern.test(text));
+  usesOutwardTool(text) ||
+  [...MAY_REACH_OUTSIDE, ...OUTWARD_REQUESTS].some((pattern) => pattern.test(text));
 
 function staysInSandbox(command: ShellCommand): boolean {
   const name = nameOf(command);
@@ -218,18 +281,22 @@ function staysInSandbox(command: ShellCommand): boolean {
       return given.every((script) => !isOutwardBashCommand(script, null));
     }
   }
-  const words = command.words.map((word) => word.text);
-  return !mayReachOutside(words.join(" ")) && !mayReachOutside(lineOf(command));
+  if (new RegExp(`^(?:${RUNNERS})$`).test(name) && args.some((word) => word.expands)) return false;
+  return (
+    !mayReachOutside(command.words.map((word) => word.text).join(" ")) &&
+    !mayReachOutside(lineOf(command))
+  );
 }
 
 /** Asks by default: whatever can't be told apart for sure counts as leaving the sandbox. */
 function isOutwardBashCommand(line: string, ownBranch: string | null): boolean {
   const chain = parseShellChain(line);
   if (chain === null) {
-    const bare = line.replace(/\\\n/g, " ");
+    const bare = line.replace(/\\\n/g, "");
     const quoted = bare.replace(/"[^"]*"|'[^']*'/g, oneWord);
     const unquoted = bare.replace(/['"\\]/g, "");
     return (
+      buildsCommandName(bare) ||
       [bare, quoted, unquoted].some(mayReachOutside) ||
       RUNS_UNSEEN.some((pattern) => pattern.test(unquoted))
     );
@@ -252,7 +319,9 @@ function isOutwardBashCommand(line: string, ownBranch: string | null): boolean {
         command.settings.length > 0 ||
         CHANGES_SHELL.test(nameOf(command)) ||
         (nameOf(command) === "cd" && !CHECKOUT.test(command.words[1]?.text ?? "")) ||
-        command.words.some((word) => /(?:^|\/)\.git(?:\/|$)/.test(word.text)),
+        (nameOf(command) === "printf" && command.words[1]?.text.startsWith("-v") === true) ||
+        (!isOwnBranchPush(command, ownBranch) &&
+          command.words.some((word) => GIT_SETTINGS.test(word.text))),
     )
   );
 }

@@ -113,6 +113,7 @@ const ExternalMetadataSchema = Schema.Struct({
 const SessionSourceSchema = Schema.Struct({
   type: Schema.optional(Schema.NullOr(Schema.String)),
   url: Schema.optional(Schema.NullOr(Schema.String)),
+  revision: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 const SessionOutcomeSchema = Schema.Struct({
@@ -330,6 +331,9 @@ const mapRemoteSession = (input: {
     origin: nonEmpty(input.raw.origin),
     repository: extractRepository(input.raw),
     branch: extractBranch(input.raw, input.tracked),
+    baseBranch:
+      nonEmpty(input.raw.session_context?.sources?.[0]?.revision)?.replace(/^refs\/heads\//, "") ??
+      null,
     model:
       nonEmpty(input.raw.configured_model) ??
       nonEmpty(input.raw.session_context?.model) ??

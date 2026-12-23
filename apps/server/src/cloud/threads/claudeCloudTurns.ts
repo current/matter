@@ -56,7 +56,7 @@ const wordsOf = (text: string): Array<string> => [
   ...(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []),
 ];
 
-/** Whether a closing message only rewords the one before it: most words of the longer are shared. */
+/** Whether two prompts are one: most words of the longer are shared. */
 const saysTheSame = (left: string, right: string): boolean => {
   const rest = wordsOf(right);
   const length = Math.max(wordsOf(left).length, rest.length);
@@ -86,8 +86,8 @@ interface UnreadPrompt {
 /**
  * A session names the prompt a turn answers by the uuid the CLI gave it, and not at all when it was
  * posted. Those a turn doesn't name are read from the log's order, and all are named as the thread
- * knows them. It also hides the cloud CLI's WrapUp step, after which
- * the model says its closing message a second time.
+ * knows them. It also hides the cloud CLI's WrapUp step, and a closing message said again word for
+ * word after it.
  */
 export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) => {
   /** Posted prompts the log hasn't shown being read, oldest first, by the uuid the thread knows. */
@@ -100,6 +100,9 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
   const handbacks = new Set<unknown>();
   let lastText: string | null = null;
   let wrappedUp = false;
+  /** The turn's newest reply so far, and whether it was read before this was reopened. */
+  let reply = left?.reply ?? null;
+  let readBefore = reply !== null;
 
   const promptOf = (event: ClaudeCloudEvent, uuid: string): UnreadPrompt | undefined => {
     const posted = unread.get(uuid);
@@ -151,7 +154,7 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
       ? blocks.map((block) => block.text).join("")
       : null;
     if (said === null || said.length === 0) return false;
-    const repeated = wrappedUp && lastText !== null && saysTheSame(said, lastText);
+    const repeated = wrappedUp && said.trim() === lastText?.trim();
     lastText = said;
     return repeated;
   };
@@ -216,7 +219,10 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
     state: () => ({
       answering,
       unread: [...unread].map(([uuid, prompt]) => ({ uuid, ...prompt })),
+      reply,
     }),
+    /** The event of a reply read before this was reopened, if the turn has said nothing since. */
+    replyBefore: () => (readBefore ? reply : null),
     /** The message as the thread's adapter should see it, or null when it shouldn't. */
     read: (
       event: ClaudeCloudEvent,
@@ -237,12 +243,16 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
         answering = [];
         lastText = null;
         wrappedUp = false;
+        reply = null;
+        readBefore = false;
         const taken = takeLogged(echoedUuids(event));
         return message === null ? null : echoing(message, taken);
       }
       if (event.type === "result") {
         const echoed = message === null ? answering : [...echoedUuids(message), ...answering];
         answering = [];
+        reply = null;
+        readBefore = false;
         return message === null ? null : echoing(message, echoed);
       }
       if (!root) {
@@ -253,6 +263,10 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
         }
       }
       if (!root || message === null) return message;
+      if (event.type === "assistant" && blocksOf(event).some(({ type }) => type === "text")) {
+        reply = typeof event.uuid === "string" ? event.uuid : null;
+        readBefore = false;
+      }
       if (event.type === "user" && blocksOf(event).some((block) => block.type === "tool_result")) {
         sawToolResult = true;
       } else if (event.type === "assistant" && sawToolResult) {

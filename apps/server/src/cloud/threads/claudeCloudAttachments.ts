@@ -33,13 +33,16 @@ export interface CarriedPrompt {
  * A cloud session can't open a path on this computer, so its files are uploaded for it. Should
  * that fail, a text file goes into the message itself. Images and PDFs are blocks already.
  */
-export const carryAttachments = Effect.fnUntraced(function* (
+export const carryAttachments = Effect.fnUntraced(function* <E>(
   prompt: CloudPrompt,
   from: {
-    readonly upload: (path: string, name: string) => Effect.Effect<ClaudeCloudUploadedFile | null>;
+    readonly upload: (
+      path: string,
+      name: string,
+    ) => Effect.Effect<ClaudeCloudUploadedFile | null, E>;
     readonly read: (path: string) => Effect.Effect<string | null>;
   },
-) {
+): Effect.fn.Return<CarriedPrompt, E> {
   const blocks = {
     image: prompt.attachments.filter((block) => block.type === "image").length,
     document: prompt.attachments.filter((block) => block.type === "document").length,
@@ -71,7 +74,7 @@ export const carryAttachments = Effect.fnUntraced(function* (
     }
     text = text.replace(line, () => `[Attached ${type} "${name}" ${state}.]`);
   }
-  return { text, uploads, files: files.join("\n\n"), left } satisfies CarriedPrompt;
+  return { text, uploads, files: files.join("\n\n"), left };
 });
 
 /** Tells the user which files stayed here, or null. */

@@ -122,6 +122,7 @@ const chat = Effect.fnUntraced(function* (input: {
     writeBinding: () => Effect.void,
     takePrompt: ({ text }) => Effect.sync(() => void taken.push(text)),
     bindingOf: () => Effect.succeed(binding),
+    syncWorkspace: () => Effect.void,
     dropLaunchBranch: () => Effect.void,
     archiveLater: () => Effect.void,
     unarchiveLater: () => Effect.void,

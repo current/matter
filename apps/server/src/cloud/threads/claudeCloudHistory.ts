@@ -14,7 +14,6 @@ import * as NodeCrypto from "node:crypto"; // oxlint-disable-line effecttsgo/nod
 
 import { mapClaudeCloudEvents } from "../claudeCloudTranscript.ts";
 import { eventUuid, typedPromptText, withHandedBackReport } from "./claudeCloudEvents.ts";
-import { withoutStopHookSteps } from "./claudeCloudStopHook.ts";
 import type { ClaudeCloudEvent } from "./claudeCloudThreadBackend.ts";
 
 /** A thread's native id has to be a UUID, and the same one each time its session is opened. */
@@ -69,7 +68,7 @@ export const claudeCloudHistoryEvents = (input: {
 }): ReadonlyArray<OrchestrationV2DomainEvent> =>
   mapClaudeCloudEvents({
     sessionId: input.sessionId,
-    events: withoutStopHookSteps(input.events.map(withHandedBackReport)),
+    events: input.events.map(withHandedBackReport),
   }).flatMap((mapped, index) => {
     const at = mapped.updatedAt;
     const item = {

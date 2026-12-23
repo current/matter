@@ -38,6 +38,7 @@ const makeCloud = () => {
   const files = new Map<string, string>();
   const uploads = new Set<string>();
   const owed: Array<string> = [];
+  const kept = new Set<string>();
   let offline = false;
   const online = Effect.suspend(() =>
     offline
@@ -117,8 +118,10 @@ const makeCloud = () => {
         add(event);
       }),
     uploadAttachment: ({ path, name }) =>
-      Effect.sync(() =>
-        uploads.has(path) ? { file_uuid: `file-${name}`, file_name: name, file_size: 9 } : null,
+      online.pipe(
+        Effect.map(() =>
+          uploads.has(path) ? { file_uuid: `file-${name}`, file_name: name, file_size: 9 } : null,
+        ),
       ),
     readAttachment: (path) => Effect.succeed(files.get(path) ?? null),
     commitStyle: () => Effect.succeed({ author: null, attribution: null }),
@@ -127,6 +130,7 @@ const makeCloud = () => {
     noteCheckout: () => Effect.void,
     delegationRefusal: () => Effect.succeed(null),
     takePrompt: ({ uuid, text }) => Effect.sync(() => void taken.set(uuid, text)),
+    keptReply: (_, uuid) => Effect.sync(() => kept.has(uuid)),
     rename: () => Effect.void,
     ownBranch: () => Effect.succeed("claude/work"),
     answersPrompts: Effect.succeed(true),
@@ -142,6 +146,7 @@ const makeCloud = () => {
     files,
     uploads,
     owed,
+    kept,
     setOffline: (value: boolean) => {
       offline = value;
     },
@@ -313,64 +318,71 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
-  it.effect("keeps the answer when the Stop hook sends the session back to commit", () =>
-    Effect.gen(function* () {
-      const cloud = makeCloud();
-      const asked: Array<string> = [];
-      const { query, messages, settle } = yield* openQuery(cloud, {
-        options: {
-          permissionMode: "default",
-          canUseTool: (tool) => {
-            asked.push(tool);
-            return new Promise(() => {});
+  it.effect(
+    "shows everything a Stop hook leads to, and commits for a Supervised chat unasked",
+    () =>
+      Effect.gen(function* () {
+        const cloud = makeCloud();
+        const asked: Array<string> = [];
+        const { query, messages, settle } = yield* openQuery(cloud, {
+          options: {
+            permissionMode: "default",
+            canUseTool: (tool) => {
+              asked.push(tool);
+              return new Promise(() => {});
+            },
           },
-        },
-      });
-      const hook = {
-        type: "user",
-        isSynthetic: true,
-        hook_feedback: { event: "Stop", text_at: 20 },
-        message: { role: "user", content: [{ type: "text", text: "Commit and push." }] },
-      };
-      const runs = (id: string, command: string) => [
-        called(id, "Bash", { command }),
-        {
-          type: "control_request",
-          request_id: `ask-${id}`,
-          request: {
-            subtype: "can_use_tool",
-            tool_name: "Bash",
-            tool_use_id: id,
-            input: { command },
+        });
+        const hook = {
+          type: "user",
+          isSynthetic: true,
+          hook_feedback: { event: "Stop", text_at: 20 },
+          message: {
+            role: "user",
+            content: [{ type: "text", text: "Stop hook feedback:\n[command hook 1]: Commit." }],
           },
-        },
-      ];
-      const commit = `git add -A && git commit -m "$(cat <<'EOF'\nAdd notes\n\nIt's done; see #1\nEOF\n)" && git push -u origin claude/work`;
-      yield* query.offer(prompt(FIRST, "Start"));
-      cloud.add(init, said("The answer."), hook, ...runs("commit", commit));
-      yield* settle;
-      expect(asked).toEqual([]);
-      cloud.add(returned("commit"), said("Committed it."), {
-        ...launchResult,
-        result: "Committed it.",
-      });
-      yield* settle;
-      expect(texts(messages)).toEqual(["The answer."]);
-      expect(messages.slice(-2)).toMatchObject([
-        { subtype: "informational", content: "Committed and pushed to claude/work" },
-        { type: "result", result: "The answer." },
-      ]);
+        };
+        const runs = (id: string, command: string) => [
+          called(id, "Bash", { command }),
+          {
+            type: "control_request",
+            request_id: `ask-${id}`,
+            request: {
+              subtype: "can_use_tool",
+              tool_name: "Bash",
+              tool_use_id: id,
+              input: { command },
+            },
+          },
+        ];
+        const commit = `git add -A && git commit -m "$(cat <<'EOF'\nAdd notes\n\nIt's done; see #1\nEOF\n)" && git push -u origin claude/work`;
+        yield* query.offer(prompt(FIRST, "Start"));
+        cloud.add(init, said("The answer."), hook, ...runs("commit", commit));
+        yield* settle;
+        expect(asked).toEqual([]);
+        cloud.add(returned("commit"), said("Committed. Should I also open a pull request?"), {
+          ...launchResult,
+          result: "Committed. Should I also open a pull request?",
+        });
+        yield* settle;
+        expect(texts(messages)).toEqual([
+          "The answer.",
+          "Committed. Should I also open a pull request?",
+        ]);
+        expect(results(messages)).toMatchObject([
+          { result: "Committed. Should I also open a pull request?" },
+        ]);
 
-      // Anything beyond that is the turn going on: it shows, and it asks.
-      yield* query.offer(prompt(NEXT, "Again"));
-      cloud.add(init, said("Second."), hook, ...runs("force", "git push --force origin main"));
-      yield* settle;
-      expect(asked).toEqual(["Bash"]);
-      cloud.add(returned("force"), said("Forced it."), peerResult);
-      yield* settle;
-      expect(texts(messages)).toEqual(["The answer.", "Second.", "Forced it."]);
-      yield* query.close;
-    }),
+        // A push anywhere else is asked about as at any other time.
+        yield* query.offer(prompt(NEXT, "Again"));
+        cloud.add(init, said("Second."), hook, ...runs("force", "git push --force origin main"));
+        yield* settle;
+        expect(asked).toEqual(["Bash"]);
+        cloud.add(returned("force"), said("Forced it."), peerResult);
+        yield* settle;
+        expect(texts(messages).slice(2)).toEqual(["Second.", "Forced it."]);
+        yield* query.close;
+      }),
   );
 
   it.effect("ends the turn with the reason a launch failed, and launches again next time", () =>
@@ -622,6 +634,29 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect.each([
+    { kept: true, result: "" },
+    { kept: false, result: "The answer." },
+  ])("after a restart, a reply the thread kept ($kept) ends its turn as '$result'", (reply) =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const answer = { ...said("The answer."), uuid: "answer" };
+      const before = yield* openQuery(cloud);
+      yield* before.query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, answer);
+      yield* before.settle;
+      yield* before.query.close;
+
+      if (reply.kept) cloud.kept.add("answer");
+      const after = yield* openQuery(cloud, { resume: true });
+      yield* after.query.offer(prompt(NEXT, CONTINUE_PROMPT));
+      cloud.add({ ...launchResult, result: "The answer." });
+      yield* after.settle;
+      expect(results(after.messages)).toMatchObject([{ result: reply.result }]);
+      yield* after.query.close;
+    }),
+  );
+
   it.effect("takes up the running turn after a restart instead of prompting again", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();
@@ -742,6 +777,88 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       expect(texts(after.messages)).toEqual(["Here again."]);
       expect(results(after.messages)).toMatchObject([{ user_message_uuids: [NEXT] }]);
       yield* after.query.close;
+    }),
+  );
+
+  it.effect("stops a launch whose Stop came before the next message", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const started = yield* Deferred.make<void>();
+      const { launch } = cloud.backend;
+      Object.assign(cloud.backend, {
+        launch: (input: Parameters<typeof launch>[0]) =>
+          Deferred.await(started).pipe(Effect.andThen(launch(input))),
+      });
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      yield* query.interrupt;
+      const offered = yield* query.offer(prompt(NEXT, "This instead")).pipe(Effect.forkScoped);
+      yield* settle;
+      yield* Deferred.succeed(started, undefined);
+      yield* Fiber.join(offered);
+      const sent = cloud.posted.map(
+        ({ request, message }) =>
+          Reflect.get(Object(request), "subtype") ?? Reflect.get(Object(message), "content"),
+      );
+      expect(sent).toEqual(["interrupt", "This instead"]);
+      const next = cloud.posted.at(-1)!;
+      cloud.add(
+        { ...init, user_message_uuids: ["remote-first"] },
+        said("Started anyway."),
+        { ...launchResult, subtype: "error_during_execution" },
+        { ...init, user_message_uuids: [next.uuid] },
+        said("Done instead."),
+        { ...launchResult, user_message_uuids: [next.uuid] },
+      );
+      yield* settle;
+      expect(texts(messages)).toEqual(["Done instead."]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("stops a launch whose Stop came while its session was being set up", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { postEvents } = cloud.backend;
+      Object.assign(cloud.backend, {
+        commitStyle: () => Effect.succeed({ author: null, attribution: {} }),
+        postEvents: (input: Parameters<typeof postEvents>[0]) =>
+          Effect.sleep("1 second").pipe(Effect.andThen(postEvents(input))),
+      });
+      const { query } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      yield* TestClock.adjust("500 millis");
+      yield* query.interrupt;
+      yield* TestClock.adjust("5 seconds");
+      expect(cloud.posted.map(({ request }) => Reflect.get(Object(request), "subtype"))).toEqual([
+        "apply_flag_settings",
+        "interrupt",
+      ]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("stops a message whose Stop came while it was being sent", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, said("Started."), launchResult);
+      yield* settle;
+      const { sendPrompt } = cloud.backend;
+      Object.assign(cloud.backend, {
+        sendPrompt: (input: Parameters<typeof sendPrompt>[0]) =>
+          Effect.sleep("3 seconds").pipe(Effect.andThen(sendPrompt(input))),
+      });
+      const offered = yield* query.offer(prompt(NEXT, "Then this")).pipe(Effect.forkScoped);
+      yield* TestClock.adjust("1 second");
+      const stopping = yield* query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("40 seconds");
+      yield* Fiber.join(stopping);
+      yield* Fiber.join(offered);
+      expect(cloud.posted.at(-2)).toMatchObject({ message: { content: "Then this" } });
+      expect(cloud.posted.at(-1)).toMatchObject({ request: { subtype: "interrupt" } });
+      yield* query.close;
     }),
   );
 
@@ -886,6 +1003,26 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       yield* TestClock.adjust("40 seconds");
       yield* Fiber.join(offered);
       expect(cloud.posted.filter((event) => event.type === "user")).toHaveLength(1);
+
+      // A file waits as the words do, and neither goes without the other.
+      cloud.uploads.add("/state/attachments/big.log");
+      cloud.setOffline(true);
+      const file = '[Attached file "big.log" is saved at: /state/attachments/big.log]';
+      const withFile = yield* query
+        .offer(prompt(STEER, `Read it\n\n${file}`))
+        .pipe(Effect.forkScoped);
+      yield* TestClock.adjust("5 minutes");
+      expect(cloud.posted.filter((event) => event.type === "user")).toHaveLength(1);
+      cloud.setOffline(false);
+      yield* TestClock.adjust("40 seconds");
+      // The words' own answer is lost, as above.
+      cloud.setOffline(false);
+      yield* TestClock.adjust("40 seconds");
+      yield* Fiber.join(withFile);
+      expect(cloud.posted.filter((event) => event.type === "user").slice(1)).toMatchObject([
+        { file_attachments: [{ file_uuid: "file-big.log" }] },
+        { message: { content: expect.stringMatching(/^Read it/) } },
+      ]);
       yield* query.close;
     }),
   );
@@ -911,6 +1048,21 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       expect(cloud.owed).toEqual([]);
       yield* query.close;
       expect(cloud.owed).toEqual(["session_1"]);
+    }),
+  );
+
+  it.effect("keeps at a Stop Claude refuses for now", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, called("tool-1", "Bash"));
+      yield* settle;
+      cloud.refuse("Claude sessions API refused the change (HTTP 403).");
+      yield* query.interrupt.pipe(Effect.forkScoped);
+      yield* TestClock.adjust("30 seconds");
+      expect(cloud.owed).toEqual(["session_1"]);
+      yield* query.close;
     }),
   );
 
