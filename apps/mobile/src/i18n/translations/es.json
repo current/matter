@@ -15895,7 +15895,6 @@
   "675cc317ac643535": "Nueva conversación",
   "f728edabe6113a9e": "Crew",
   "3ad7b441ba5554f2": "Salas",
-  "d3c8dbb19150f18f": "Hoy",
   "385273b4f0f6e0ff": "Requiere tu atención",
   "ba51702f45fc088b": "Ahora",
   "45b9b0961aee2e5a": "No hay equipos",
@@ -15934,7 +15933,6 @@
   "f857341695188696": "Archivo de salas",
   "5c60c66007e91321": "Salas",
   "449d7c48b8113f6a": "Hoy",
-  "bd5250d0b2d18887": "Ninguna máquina en línea",
   "b15c2f145ef3c3b4": "Elegir un nombre",
   "e34e5b03b464565c": "Introduce un nombre de entre 1 y 100 caracteres para la conversación.",
   "317d056ff58b2dca": "No se pudo crear la conversación",
@@ -16605,6 +16603,7 @@
   "f02639b450fe3b6e": ["«Hoy» no está disponible en ", ["machine"], "."],
   "ffec08660d063e08": "Rutinas no disponibles",
   "7bc78cbeb84dd771": "Plazos de las tareas no disponibles",
+  "4933e9661c214125": [["count"], " pendientes"],
   "7428a0951af9376e": "En espera de respuesta",
   "560dadf7fc7d1114": "Abre una rutina para revisarla.",
   "7392e002e3dc1c0b": "No hay nada que mostrar hoy",
@@ -16673,11 +16672,22 @@
   "fa135143a68c39cb": "El responsable del proyecto necesita un proyecto en este equipo.",
   "0132d0975abe030a": "Un bot trabaja en la carpeta de su proyecto o, si no tiene, en una carpeta temporal.",
   "cebbc9b998ed9a0b": "Elegir…",
-  "860e94135cd9a926": "Estado de la flota",
-  "3bd16767c04d287a": "No hay bots en Crew en este host",
   "0ff5d7343860805e": "Host inaccesible",
   "0f2b9efb39707925": "No se pudo cargar el estado",
   "47f7cf211280e4c2": "Comprobando el host…",
+  "3d6b50f9e51361e0": "Todo en orden",
+  "75b655871c7f2665": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cosa por revisar"],
+        "many": [["count"], " cosas por revisar"],
+        "other": [["count"], " cosas por revisar"]
+      }
+    ]
+  ],
+  "b4d703428369c811": [["count"], " con error en 24 horas"],
   "c5cf222edc5b3bfb": "Bot restaurado",
   "3ee14d5a2dd7060f": [
     ["name"],
@@ -16704,12 +16714,11 @@
   "ea4152cc16800133": "Turnos hoy (UTC)",
   "cedb1e8aaeb600f5": [["count"], " · Sin límite"],
   "5340c840ebd3c271": [["count"], " de ", ["cap"]],
-  "30009cfa84048888": "Esperando el restablecimiento del uso",
-  "46119b67f9a0235a": ["Se reanuda ", ["time"]],
-  "c3d067503b300cdb": "Sugerencias",
   "c3c6e99d979a1d9b": "Revisar rutina en pausa",
   "1995b50077f43ac3": "Aumentar el límite diario",
   "14e8984436a49e0b": [["name"], " alcanzó su límite diario de ", ["cap"], " turnos."],
+  "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "1679172a7bbf9aa2": ["Espera a que se restablezca el uso. Se reanuda: ", ["time"]],
   "cfff21f1516f5540": "¿Aumentar el límite diario?",
   "daa2efc84a6e5742": [
     "¿Aumentar el límite diario de ",
@@ -17154,6 +17163,7 @@
   "ea1189e24b8dbc83": "Configuración predeterminada para los nuevos bots",
   "575b72eef0fef888": "Esfuerzo",
   "bfe26ebd9eb97d4f": "Predeterminado",
+  "92f5818a04279585": "Estado",
   "857347ecacceadcb": "Modelo no disponible",
   "36993e8222bbe325": "Conéctate con permisos para consultar y usar bots.",
   "89797cd8b837b8d4": "Volver a cargar la configuración predeterminada",

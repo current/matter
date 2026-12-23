@@ -27,7 +27,7 @@ function isBotStageSegment(view: BotPanelView): view is BotStageSegment {
 
 /**
  * The unified right panel beside a bot's chat: its computer, activity, library, and bot options
- * (settings, overview, memory, routines, email, calls, health, files). Closed until asked for;
+ * (settings, overview, memory, routines, email, calls, files). Closed until asked for;
  * below 880px it covers the chat, which stays mounted with its draft.
  */
 export function BotStage({

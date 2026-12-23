@@ -15932,7 +15932,6 @@
   "675cc317ac643535": "Neue Unterhaltung",
   "f728edabe6113a9e": "Crew",
   "3ad7b441ba5554f2": "Räume",
-  "d3c8dbb19150f18f": "Heute",
   "385273b4f0f6e0ff": "Ihre Eingabe erforderlich",
   "ba51702f45fc088b": "Jetzt",
   "45b9b0961aee2e5a": "Keine Rechner",
@@ -15971,7 +15970,6 @@
   "f857341695188696": "Raumarchiv",
   "5c60c66007e91321": "Räume",
   "449d7c48b8113f6a": "Heute",
-  "bd5250d0b2d18887": "Keine Rechner online",
   "b15c2f145ef3c3b4": "Namen wählen",
   "e34e5b03b464565c": "Gib einen Namen mit 1 bis 100 Zeichen für die Unterhaltung ein.",
   "317d056ff58b2dca": "Unterhaltung konnte nicht erstellt werden",
@@ -16657,6 +16655,7 @@
   "f02639b450fe3b6e": ["„Heute“ ist auf ", ["machine"], " nicht verfügbar."],
   "ffec08660d063e08": "Routinen nicht verfügbar",
   "7bc78cbeb84dd771": "Aufgabenfristen nicht verfügbar",
+  "4933e9661c214125": [["count"], " fällig"],
   "7428a0951af9376e": "Wartet auf Antwort",
   "560dadf7fc7d1114": "Öffnet eine Routine zur Überprüfung.",
   "7392e002e3dc1c0b": "Heute gibt es nichts anzuzeigen",
@@ -16737,11 +16736,21 @@
   "fa135143a68c39cb": "Ein Projektleiter benötigt ein Projekt auf diesem Computer.",
   "0132d0975abe030a": "Ein Bot arbeitet im Ordner seines Projekts oder, ohne Projekt, in einem temporären Ordner.",
   "cebbc9b998ed9a0b": "Auswählen…",
-  "860e94135cd9a926": "Flottenzustand",
-  "3bd16767c04d287a": "Keine Bots in der Crew auf diesem Host",
   "0ff5d7343860805e": "Host nicht erreichbar",
   "0f2b9efb39707925": "Zustand konnte nicht geladen werden",
   "47f7cf211280e4c2": "Host wird geprüft…",
+  "3d6b50f9e51361e0": "Alles in Ordnung",
+  "75b655871c7f2665": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Punkt zu prüfen"],
+        "other": [["count"], " Punkte zu prüfen"]
+      }
+    ]
+  ],
+  "b4d703428369c811": [["count"], " in 24 Stunden fehlgeschlagen"],
   "c5cf222edc5b3bfb": "Bot wiederhergestellt",
   "3ee14d5a2dd7060f": [
     ["name"],
@@ -16768,12 +16777,11 @@
   "ea4152cc16800133": "Durchgänge heute (UTC)",
   "cedb1e8aaeb600f5": [["count"], " · Kein Limit"],
   "5340c840ebd3c271": [["count"], " von ", ["cap"]],
-  "30009cfa84048888": "Warten auf Zurücksetzen der Nutzung",
-  "46119b67f9a0235a": ["Wird fortgesetzt: ", ["time"]],
-  "c3d067503b300cdb": "Vorschläge",
   "c3c6e99d979a1d9b": "Pausierte Routine prüfen",
   "1995b50077f43ac3": "Tageslimit erhöhen",
   "14e8984436a49e0b": [["name"], " hat sein Tageslimit von ", ["cap"], " Durchgängen erreicht."],
+  "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "1679172a7bbf9aa2": ["Wartet auf das Zurücksetzen der Nutzung. Weiter: ", ["time"]],
   "cfff21f1516f5540": "Tageslimit erhöhen?",
   "daa2efc84a6e5742": [
     "Tageslimit für ",
@@ -17214,6 +17222,7 @@
   "ea1189e24b8dbc83": "Standard für neue Bots",
   "575b72eef0fef888": "Denkaufwand",
   "bfe26ebd9eb97d4f": "Standard",
+  "92f5818a04279585": "Zustand",
   "857347ecacceadcb": "Modell nicht verfügbar",
   "36993e8222bbe325": "Verbinde dich mit den nötigen Rechten zum Anzeigen und Steuern von Bots.",
   "89797cd8b837b8d4": "Standardeinstellung neu laden",

@@ -75,7 +75,6 @@ import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { continueBotFirstDraft } from "./matterNewBot";
 import { MatterBotCalls } from "./MatterBotCalls";
-import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
 import { MatterBotIntegrationsDialog } from "./MatterBotIntegrationsDialog";
 import { MatterBotMemory } from "./MatterBotMemory";
 import { MatterBotKnowledge } from "./stage/MatterBotKnowledge";
@@ -116,8 +115,7 @@ export type MatterBotTab =
   | "email"
   | "routines"
   | "calls"
-  | "settings"
-  | "health";
+  | "settings";
 
 const STAGE_SEGMENTS: readonly BotStageSegment[] = ["computer", "activity", "library"];
 
@@ -248,19 +246,17 @@ export function MatterBotPage({
   const filesAvailable = canRead && !!mainThreadId;
   const sections = BOT_PAGE_SECTIONS.filter(
     (id) =>
-      (bot || id === "overview" || id === "health") &&
+      (bot || id === "overview") &&
       (id !== "files" || filesAvailable) &&
       (id !== "email" || emailOn) &&
       (id !== "calls" || showCalls),
   );
-  // The chat and the bot's own sections need the bot; Overview and Health can show without it.
+  // The chat and the bot's own sections need the bot; Overview can show without it.
   const ready =
     bot && config && hostId && connected && !query.error ? { bot, config, hostId } : null;
   const asked = tab === "chat" || tab === "computer" ? null : tab;
   const section =
-    asked && sections.includes(asked) && (ready || asked === "overview" || asked === "health")
-      ? asked
-      : null;
+    asked && sections.includes(asked) && (ready || asked === "overview") ? asked : null;
   const computerAvailable = !!bot?.enabled && !paused && canEdit;
   // The stage's sleep splash offers this only when the bot itself is paused, not its computer.
   const resumeBot =
@@ -513,8 +509,6 @@ export function MatterBotPage({
           }
         }}
       />
-    ) : activeSection === "health" ? (
-      <MatterBotFleetHealth />
     ) : !ready ? null : activeSection === "memory" ? (
       <MatterBotMemory
         key={JSON.stringify([memoryScope, memoryFile, memoryLine])}

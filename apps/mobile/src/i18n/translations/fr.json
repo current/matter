@@ -15945,7 +15945,6 @@
   "675cc317ac643535": "Nouvelle conversation",
   "f728edabe6113a9e": "Crew",
   "3ad7b441ba5554f2": "Salons",
-  "d3c8dbb19150f18f": "Aujourd’hui",
   "385273b4f0f6e0ff": "Requiert votre attention",
   "ba51702f45fc088b": "En cours",
   "45b9b0961aee2e5a": "Aucune machine",
@@ -15992,7 +15991,6 @@
   "f857341695188696": "Archives des salons",
   "5c60c66007e91321": "Salons",
   "449d7c48b8113f6a": "Aujourd’hui",
-  "bd5250d0b2d18887": "Aucune machine en ligne",
   "b15c2f145ef3c3b4": "Choisir un nom",
   "e34e5b03b464565c": "Saisissez un nom de conversation de 1 à 100 caractères.",
   "317d056ff58b2dca": "Impossible de créer la conversation",
@@ -16670,6 +16668,7 @@
   "f02639b450fe3b6e": ["« Aujourd’hui » n’est pas disponible sur ", ["machine"], "."],
   "ffec08660d063e08": "Routines indisponibles",
   "7bc78cbeb84dd771": "Échéances des tâches indisponibles",
+  "4933e9661c214125": [["count"], " à venir"],
   "7428a0951af9376e": "En attente de réponse",
   "560dadf7fc7d1114": "Ouvre une routine pour vous permettre de la vérifier.",
   "7392e002e3dc1c0b": "Rien à afficher aujourd’hui",
@@ -16742,11 +16741,22 @@
   "fa135143a68c39cb": "Le chef de projet a besoin d’un projet sur cet ordinateur.",
   "0132d0975abe030a": "Un bot travaille dans le dossier de son projet ou, à défaut, dans un dossier temporaire.",
   "cebbc9b998ed9a0b": "Choisir…",
-  "860e94135cd9a926": "État de la flotte",
-  "3bd16767c04d287a": "Aucun bot dans Crew sur cet hôte",
   "0ff5d7343860805e": "Hôte injoignable",
   "0f2b9efb39707925": "Impossible de charger l’état",
   "47f7cf211280e4c2": "Vérification de l’hôte…",
+  "3d6b50f9e51361e0": "Tout va bien",
+  "75b655871c7f2665": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " point à vérifier"],
+        "many": [["count"], " points à vérifier"],
+        "other": [["count"], " points à vérifier"]
+      }
+    ]
+  ],
+  "b4d703428369c811": [["count"], " échecs en 24 heures"],
   "c5cf222edc5b3bfb": "Bot restauré",
   "3ee14d5a2dd7060f": [
     ["name"],
@@ -16773,12 +16783,11 @@
   "ea4152cc16800133": "Tours aujourd’hui (UTC)",
   "cedb1e8aaeb600f5": [["count"], " · Sans limite"],
   "5340c840ebd3c271": [["count"], " sur ", ["cap"]],
-  "30009cfa84048888": "En attente de la réinitialisation de l’utilisation",
-  "46119b67f9a0235a": ["Reprise : ", ["time"]],
-  "c3d067503b300cdb": "Suggestions",
   "c3c6e99d979a1d9b": "Vérifier la routine en pause",
   "1995b50077f43ac3": "Augmenter la limite quotidienne",
   "14e8984436a49e0b": [["name"], " a atteint sa limite quotidienne de ", ["cap"], " tours."],
+  "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "1679172a7bbf9aa2": ["En attente de réinitialisation de l’utilisation. Reprise : ", ["time"]],
   "cfff21f1516f5540": "Augmenter la limite quotidienne ?",
   "daa2efc84a6e5742": [
     "Augmenter la limite quotidienne de ",
@@ -17219,6 +17228,7 @@
   "ea1189e24b8dbc83": "Réglage par défaut des nouveaux bots",
   "575b72eef0fef888": "Effort",
   "bfe26ebd9eb97d4f": "Par défaut",
+  "92f5818a04279585": "État",
   "857347ecacceadcb": "Modèle indisponible",
   "36993e8222bbe325": "Connectez-vous avec les autorisations nécessaires pour consulter et utiliser les bots.",
   "89797cd8b837b8d4": "Recharger le réglage par défaut",

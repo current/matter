@@ -738,6 +738,16 @@
   "0694603d410049b0": "More about this bot",
   "0694e0e11af3b700": "Save shortcut",
   "069652bc1fe584b3": ["Last run ", ["time"]],
+  "88c04c4c6849d8a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turn today"],
+        "other": [["count"], " turns today"]
+      }
+    ]
+  ],
   "06982c843603cbbf": "Overlay element frames",
   "06a135ab75d733ca": "Offload heavy work",
   "06a651fec1e45057": ["Could not check T3 Connect: ", ["detail"]],
@@ -1428,7 +1438,6 @@
   "0c77a4b58ee4661c": "Use light mode",
   "0c7c6c3323a52183": ["Write ", ["bytes"]],
   "0c7e161ff15a9cbb": "Detach",
-  "0c7ffc2dacea60c3": "Waiting routines keep their retry times. See Health for details.",
   "0c806b0d379af99e": "Show formatted Markdown as you type.",
   "0c8a3ff900193f6d": [
     "Sign in to ",
@@ -2814,7 +2823,6 @@
   "195f45e34fcbb18e": "Icon only",
   "1968340fef77df87": "Resolved",
   "196f10d90dcf0729": "Tools",
-  "196f2f7c0e117dca": "Health",
   "1970dd579f8318a4": "Processed tokens",
   "197655ee40d5423a": "Open page",
   "197f61aefe90ccb0": "Truncate with an ellipsis",
@@ -3778,6 +3786,7 @@
   "22b64f4a5b05269d": "Creating...",
   "22bc67cd349cb76e": "Failed to update WSL backend.",
   "22bce906cfb793b2": "New bot",
+  "80cb8c49ca3311e9": "Ready",
   "22c061bbf746d551": ["Make sure ", ["host"], " is awake and T3 Code is running on it."],
   "22c11a0a71dcce05": "Checked out here",
   "22c2d1815cdc19fc": ["Open in ", ["environment"], "'s browser"],
@@ -4864,14 +4873,6 @@
   "2cab47bc07d1607d": "Webhooks no longer held",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "2cad0f26be633e40": "Show resolved",
-  "2cb31008a851111b": [
-    ["name"],
-    " reached its daily cap. Raise it from ",
-    ["cap"],
-    " to ",
-    ["next"],
-    " turns."
-  ],
   "2cb8dac3fa962595": "Room",
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
   "2cc1ee6977e4b43a": "Approve the app on GitHub to finish signing in.",
@@ -5412,7 +5413,6 @@
       "v": "v"
     }
   ],
-  "30947a1cc878bdb6": "No changes suggested",
   "3099b310230e538b": "Deleting the thread also deletes this task.",
   "309a68dc21af399d": "Anyone",
   "309c0d506880df5e": [
@@ -6838,7 +6838,6 @@
   ],
   "3bcb3fc1a1c35db7": "Your session does not have permission to manage access.",
   "3bcdb4aa83c99ebf": "Value",
-  "3bd16767c04d287a": "No bots in Crew on this host",
   "3bd17825c03a079e": "Remove from this device",
   "3bd49cfd79716c62": "Books",
   "3bd99f4244a51051": "Update check failed.",
@@ -8801,6 +8800,8 @@
   "4b7633215fa5791a": "Agents see usage limits",
   "4b79ca149209a529": "Use each machine's worktree cleanup settings.",
   "4b7dba63751d7dbf": [["count"], " of ", ["cap"], " turns today"],
+  "5ed05240027442f0": "Health",
+  "c0ea15700d69addf": "All healthy",
   "4b7dbf58080ff51b": "Resize browser viewport from bottom edge",
   "4b827101f8a6eebf": ["Desktop app relaunched on ", ["version"], "."],
   "4b8588ed7561704f": [
@@ -10712,7 +10713,6 @@
   "5b64e8bec77304dd": "Run provider command",
   "5b6abd53629bad9c": "Saved as draft",
   "5b6e3b63f0dad1df": ["Enter ", ["source"], " repository (", ["hint"], ")"],
-  "5b6f02d2de2bd92c": [["count"], " turns today"],
   "5b705311db255000": "Connected",
   "5b70ee26739beb98": "Logical Read",
   "5b77aa0071e5b735": "Send",
@@ -12757,7 +12757,6 @@
   "6d55f7af5d5b5d2c": "Open",
   "6d59e1e516e53d17": "View licenses",
   "6d6454d444301bec": "React as text",
-  "6d67f965a43149e6": "Choose a computer",
   "6d68e5b480f74ad2": [
     "Could not load",
     " ",
@@ -13217,7 +13216,6 @@
       }
     ]
   ],
-  "716fadb2630dad2b": "Review the daily turn cap",
   "7174ec78d27b54d4": "More actions for this machine",
   "717fd012104018c8": "Archived",
   "71891fc6045ccfaf": "Toggle",
@@ -13815,6 +13813,7 @@
   "75906223e72ba19c": "Styles pasted",
   "7596b3ecbb5b5b89": "Google AI key",
   "759ac07d8f8dd5a1": "More bot pages",
+  "8bc6e87b6afb38c0": "Open Bots",
   "759c80b7c01e5a6c": "New memory file",
   "75a44bdd14d5f8f2": "Comment",
   "75aebd806f505fd2": "Could not download the model",
@@ -15647,7 +15646,6 @@
   "84f3d2cefc8d2a74": "Ask before deleting a thread and its chat history.",
   "84f46bbfb6d142e3": "Input",
   "84f4cf2931251360": "Send feedback to decline this request",
-  "84f5ec09d714b58a": "Health",
   "84f8299ec3ca6406": "Update available: install the latest provider version.",
   "84fa7d3765db7e84": "No threads yet",
   "84fa83b8efce4497": ["Inherited from ", ["environment"]],
@@ -15730,7 +15728,6 @@
     " to manage calendars."
   ],
   "8606cf0257c46069": ["Commit, push & ", ["shortLabel"]],
-  "860e94135cd9a926": "Fleet health",
   "860fdb206f13d343": "Departed",
   "8611834cf38bdc10": "Call recording",
   "861cbd07668127be": "Signed out",
@@ -17084,6 +17081,7 @@
   "922ad738dc8c3f75": "Capture a window and attach it to your current draft.",
   "92313d40f9e4064b": ["Turns today (UTC) · ", ["progress"]],
   "3a1d6545e3f6fbf7": "Each run in the main chat or a child chat counts once when it starts. This includes routines and runs that later fail.",
+  "ee43d84f4838cf0a": "Waiting routines keep their retry times. See Bots for details.",
   "92331a279d905231": "Logs endpoint",
   "923433741e1c10a2": "Connected",
   "92347683e33e9f02": "Forward to this machine, for any app here",
@@ -18087,7 +18085,6 @@
       }
     ]
   ],
-  "9b8bef64b4b9610a": "Crew",
   "9b8d730a3582217a": "This sign-in cannot continue",
   "9b947621373c1dcb": "Current link · Includes future edits",
   "9b9afa274b56257d": "Claude Cloud is turned off",
@@ -18491,6 +18488,7 @@
   "9eb4c2de6252d332": "Icon",
   "9eb72afe6b556646": "Review the change below, then save your shortcut.",
   "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "8010f76f4361d636": "Paused routine",
   "9ebfbb25fac124f7": "Awaiting action",
   "9ec40be10697b223": "Setting up worktree…",
   "9ec433045537acfc": "Check again",
@@ -19087,6 +19085,8 @@
   "a32bedfa7112003e": "Optional marker shown in the picker.",
   "a32c4f3a09a999d8": "Couldn’t read the file. Choose a template Matter saved.",
   "a335123c423df5da": "Next check",
+  "0408fc0afac005ff": ["Today on ", ["computer"]],
+  "4933e9661c214125": [["count"], " due"],
   "a338ec1b5745c745": [["count"], "s"],
   "a33947f17a81a235": "Approve",
   "a34017c7bb90d72b": "Use Take snapshot from the command palette to choose a window.",
@@ -19182,7 +19182,6 @@
   "a3d2819013fb5ad6": ["Runs on ", ["host"]],
   "a3db5fd6c4b955ec": "Back",
   "a3de7be51efc0bf0": "Its cookies and logins are deleted. Desktop tabs already open in this profile stay open until you close them; server browser tabs close now.",
-  "a3df64dd94b41f48": "Showing last known values",
   "a3eda37e8d337ebb": "Say a sentence. Cleanup is skipped, so you see exactly what the model heard.",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "a3f1cc14d6e2d568": "Matter needs Full Disk Access to read new messages and Automation to send them.",
@@ -21323,6 +21322,9 @@
   "b4d3e3d43fd03323": "Disk",
   "b4d65967585aebbc": ["Jump to message: ", ["text"]],
   "b4d703428369c811": [["count"], " failed in 24 hours"],
+  "28d5a7d7a2a10f6d": ["Reached its daily cap of ", ["cap"], ". It resets at midnight UTC."],
+  "70ad3b986384c76b": "Raise cap…",
+  "1679172a7bbf9aa2": ["Waiting for a usage reset. Resumes ", ["time"]],
   "b4daeec78d3aa287": ["Port ", ["port"], " on ", ["environment"]],
   "b4dc01021faf4127": "Link this environment to T3 Connect for a public URL.",
   "b4dd87f8f1884ded": ["Show ", ["count"], " more running subagents"],
@@ -21421,7 +21423,6 @@
   "b59d3237caf8d13d": "Call businesses for you. You approve each call before it dials.",
   "b59db11faa0ed7ac": "Unable to open preview",
   "b59e148b58063f63": "These cells could not be drawn. Try scrolling to another area.",
-  "b5a58e13d6cbb1ba": [["count"], " waiting for a usage reset"],
   "b5b1d34a29df2ce4": "Animate captured windows into your draft.",
   "b5b841f1f227da08": "Keep composer context visible in active threads",
   "b5be1c0e1fdaeff5": "Reset default browser appearance to default",
@@ -22907,7 +22908,6 @@
   "c3c28d3d785601ea": "Deepgram API key saved locally.",
   "c3c361654e12af03": "What it does and how. It reads this at the start of every run.",
   "c3c3ab27089186ab": ["You chose ", ["choice"]],
-  "c3c6e99d979a1d9b": "Review paused routine",
   "c3ca8935c08b8299": "Files",
   "c3d067503b300cdb": "Suggestions",
   "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
@@ -30201,7 +30201,6 @@
     ]
   ],
   "ff5390ce987074ee": "Environment is not connected.",
-  "ff55896f64e2040f": [["outcome"], " ", ["time"]],
   "ff56417bdb195448": ["Environment: ", ["environment"]],
   "ff5f1c260e87ecde": "Verify the backend is reachable from this browser, supports CORS for hosted clients, and is served over HTTPS when opening this page from HTTPS.",
   "ff62d4b1b4c6c1f3": "New replies",

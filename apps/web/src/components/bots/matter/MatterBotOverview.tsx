@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- The mk-row and mk-pill primitives come from matter/kit.css. */
+import { useNavigate } from "@tanstack/react-router";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/models";
@@ -128,6 +129,7 @@ export function MatterBotOverview({
         lastActivity(b.task) - lastActivity(a.task),
     )
     .slice(0, 3);
+  const navigate = useNavigate();
   const openRoutines = () => onTab("routines");
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const site = bot?.grants.browser && signInSite;
@@ -212,8 +214,8 @@ export function MatterBotOverview({
                 ? gt`Routines run while this computer is awake and Matter is running.`
                 : gt`Routines may still be running. Reconnect to check their status.`
             }
-            action={gt({ context: "bot page tab" })`Health`}
-            onClick={() => onTab("health")}
+            action={gt`All bots`}
+            onClick={() => void navigate({ to: "/bots" })}
           />
         </SettingsSection>
 

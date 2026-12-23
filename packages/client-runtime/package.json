@@ -348,6 +348,10 @@
       "types": "./src/matter/botTransfer.ts",
       "default": "./src/matter/botTransfer.ts"
     },
+    "./matter/bot-health": {
+      "types": "./src/matter/botHealth.ts",
+      "default": "./src/matter/botHealth.ts"
+    },
     "./matter/bot-watch": {
       "types": "./src/matter/botWatch.ts",
       "default": "./src/matter/botWatch.ts"

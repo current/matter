@@ -182,8 +182,8 @@ export const matterBotsApi = {
       ),
       signal ? { signal } : {},
     ),
-  health: (config: MatterApiConfig) =>
-    matterApiRequest<unknown>(config, BASE + "/health").then(
+  health: (config: MatterApiConfig, signal?: AbortSignal) =>
+    matterApiRequest<unknown>(config, BASE + "/health", signal ? { signal } : {}).then(
       Schema.decodeUnknownSync(MatterBotFleetHealthResponse),
     ),
   restore: (config: MatterApiConfig, id: string, input: MatterBotRestoreRequest) =>

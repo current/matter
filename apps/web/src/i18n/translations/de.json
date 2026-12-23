@@ -735,6 +735,16 @@
   "0694603d410049b0": "Mehr zu diesem Bot",
   "0694e0e11af3b700": "Tastenkürzel speichern",
   "069652bc1fe584b3": ["Letzter Lauf ", ["time"]],
+  "88c04c4c6849d8a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Zug heute"],
+        "other": [["count"], " Züge heute"]
+      }
+    ]
+  ],
   "06982c843603cbbf": "Elementrahmen einblenden",
   "06a135ab75d733ca": "Aufwendige Aufgaben auslagern",
   "06a651fec1e45057": ["T3 Connect konnte nicht geprüft werden: ", ["detail"]],
@@ -1430,7 +1440,6 @@
   "0c77a4b58ee4661c": "Hellen Modus verwenden",
   "0c7c6c3323a52183": ["Geschrieben ", ["bytes"]],
   "0c7e161ff15a9cbb": "Verknüpfung lösen",
-  "0c7ffc2dacea60c3": "Bei wartenden Routinen bleiben die Zeiten für erneute Versuche unverändert. Details findest du unter „Zustand“.",
   "0c806b0d379af99e": "Formatiertes Markdown beim Tippen anzeigen.",
   "0c8a3ff900193f6d": [
     "Melde dich auf ",
@@ -2835,7 +2844,6 @@
   "195f45e34fcbb18e": "Nur Symbol",
   "1968340fef77df87": "Aufgelöst",
   "196f10d90dcf0729": "Werkzeuge",
-  "196f2f7c0e117dca": "Zustand",
   "1970dd579f8318a4": "Verarbeitete Tokens",
   "197655ee40d5423a": "Seite öffnen",
   "197f61aefe90ccb0": "Mit Auslassungszeichen kürzen",
@@ -3814,6 +3822,7 @@
   "22b64f4a5b05269d": "Wird erstellt...",
   "22bc67cd349cb76e": "Das WSL-Backend konnte nicht aktualisiert werden.",
   "22bce906cfb793b2": "Neuer Bot",
+  "80cb8c49ca3311e9": "Bereit",
   "22c061bbf746d551": ["Stelle sicher, dass ", ["host"], " wach ist und T3 Code darauf läuft."],
   "22c11a0a71dcce05": "Hier ausgecheckt",
   "22c2d1815cdc19fc": ["Im Browser von ", ["environment"], " öffnen"],
@@ -4908,14 +4917,6 @@
   "2cab47bc07d1607d": "Webhooks werden nicht mehr zurückgehalten",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "2cad0f26be633e40": "Erledigte Kommentare anzeigen",
-  "2cb31008a851111b": [
-    ["name"],
-    " hat das Tageslimit erreicht. Erhöhen Sie es von ",
-    ["cap"],
-    " auf ",
-    ["next"],
-    " Durchgänge."
-  ],
   "2cb8dac3fa962595": "Raum",
   "2cbe9321e5d8acd4": "Inaktive Threads automatisch erledigen",
   "2cc1ee6977e4b43a": "Genehmige die App auf GitHub, um die Anmeldung abzuschließen.",
@@ -5463,7 +5464,6 @@
     },
     " öffnen"
   ],
-  "30947a1cc878bdb6": "Keine Änderungen vorgeschlagen",
   "3099b310230e538b": "Beim Löschen des Threads wird auch diese Aufgabe gelöscht.",
   "309a68dc21af399d": "Beliebig",
   "309c0d506880df5e": [
@@ -6907,7 +6907,6 @@
   ],
   "3bcb3fc1a1c35db7": "Deine Sitzung hat keine Berechtigung, den Zugriff zu verwalten.",
   "3bcdb4aa83c99ebf": "Wert",
-  "3bd16767c04d287a": "Keine Bots in der Crew auf diesem Host",
   "3bd17825c03a079e": "Von diesem Gerät entfernen",
   "3bd49cfd79716c62": "Bücher",
   "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
@@ -8929,6 +8928,8 @@
   "4b7633215fa5791a": "Agents sehen Nutzungslimits",
   "4b79ca149209a529": "Die Worktree-Bereinigungseinstellungen jedes Rechners verwenden.",
   "4b7dba63751d7dbf": [["count"], " von ", ["cap"], " Zügen heute"],
+  "5ed05240027442f0": "Zustand",
+  "c0ea15700d69addf": "Alles in Ordnung",
   "4b7dbf58080ff51b": "Browser-Viewport am unteren Rand skalieren",
   "4b827101f8a6eebf": ["Desktop-App mit ", ["version"], " neu gestartet."],
   "4b8588ed7561704f": [
@@ -10870,7 +10871,6 @@
   "5b64e8bec77304dd": "Anbieterbefehl ausführen",
   "5b6abd53629bad9c": "Als Entwurf gespeichert",
   "5b6e3b63f0dad1df": [["source"], "-Repository eingeben (", ["hint"], ")"],
-  "5b6f02d2de2bd92c": [["count"], " Züge heute"],
   "5b705311db255000": "Verbunden",
   "5b70ee26739beb98": "Logisch gelesen",
   "5b77aa0071e5b735": "Senden",
@@ -12954,7 +12954,6 @@
   "6d55f7af5d5b5d2c": "Öffnen",
   "6d59e1e516e53d17": "Lizenzen anzeigen",
   "6d6454d444301bec": "React als Text",
-  "6d67f965a43149e6": "Computer auswählen",
   "6d68e5b480f74ad2": [
     "Aktivität für",
     " ",
@@ -13424,7 +13423,6 @@
       }
     ]
   ],
-  "716fadb2630dad2b": "Tageslimit für Durchgänge prüfen",
   "7174ec78d27b54d4": "Weitere Aktionen für diesen Rechner",
   "717fd012104018c8": "Archiviert",
   "71891fc6045ccfaf": "Umschalten",
@@ -14027,6 +14025,7 @@
   "75906223e72ba19c": "Stile eingefügt",
   "7596b3ecbb5b5b89": "Google AI-Schlüssel",
   "759ac07d8f8dd5a1": "Weitere Bot-Seiten",
+  "8bc6e87b6afb38c0": "Bots öffnen",
   "759c80b7c01e5a6c": "Neue Gedächtnisdatei",
   "75a44bdd14d5f8f2": "Kommentieren",
   "75aebd806f505fd2": "Das Modell konnte nicht heruntergeladen werden",
@@ -15897,7 +15896,6 @@
   "84f3d2cefc8d2a74": "Vor dem Löschen eines Threads samt Chatverlauf nachfragen.",
   "84f46bbfb6d142e3": "Input",
   "84f4cf2931251360": "Sende Feedback, um diese Anfrage abzulehnen",
-  "84f5ec09d714b58a": "Zustand",
   "84f8299ec3ca6406": "Update verfügbar: installiere die neueste Anbieterversion.",
   "84fa7d3765db7e84": "Noch keine Threads",
   "84fa83b8efce4497": ["Von ", ["environment"], " übernommen"],
@@ -15982,7 +15980,6 @@
     " zu ändern, um Kalender zu verwalten."
   ],
   "8606cf0257c46069": ["Committen, pushen & ", ["shortLabel"]],
-  "860e94135cd9a926": "Flottenzustand",
   "860fdb206f13d343": "Abgeflogen",
   "8611834cf38bdc10": "Anrufaufzeichnung",
   "861cbd07668127be": "Abgemeldet",
@@ -17362,6 +17359,7 @@
   "922ad738dc8c3f75": "Ein Fenster aufnehmen und an deinen aktuellen Entwurf anhängen.",
   "92313d40f9e4064b": ["Runden heute (UTC) · ", ["progress"]],
   "3a1d6545e3f6fbf7": "Jeder Durchlauf im Hauptchat oder in einem untergeordneten Chat zählt beim Start einmal. Dazu gehören auch Routinen und Durchläufe, die später fehlschlagen.",
+  "ee43d84f4838cf0a": "Bei wartenden Routinen bleiben die Zeiten für erneute Versuche unverändert. Details findest du unter „Bots“.",
   "92331a279d905231": "Logs-Endpunkt",
   "923433741e1c10a2": "Verbunden",
   "92347683e33e9f02": "An diesen Rechner weiterleiten, für jede App hier",
@@ -18366,7 +18364,6 @@
       }
     ]
   ],
-  "9b8bef64b4b9610a": "Crew",
   "9b8d730a3582217a": "Diese Anmeldung kann nicht fortgesetzt werden",
   "9b947621373c1dcb": "Aktueller Link · Inklusive künftiger Änderungen",
   "9b9afa274b56257d": "Claude Cloud ist deaktiviert",
@@ -18778,6 +18775,7 @@
   "9eb4c2de6252d332": "Symbol",
   "9eb72afe6b556646": "Prüfe die Änderung unten und speichere dann dein Tastenkürzel.",
   "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "8010f76f4361d636": "Pausierte Routine",
   "9ebfbb25fac124f7": "Wartet auf Aktion",
   "9ec40be10697b223": "Worktree wird eingerichtet…",
   "9ec433045537acfc": "Erneut prüfen",
@@ -19379,6 +19377,8 @@
   "a32bedfa7112003e": "Optionale Markierung, die in der Auswahl angezeigt wird.",
   "a32c4f3a09a999d8": "Die Datei konnte nicht gelesen werden. Wähle eine Vorlage, die Matter gespeichert hat.",
   "a335123c423df5da": "Nächste Prüfung",
+  "0408fc0afac005ff": ["Heute auf ", ["computer"]],
+  "4933e9661c214125": [["count"], " fällig"],
   "a338ec1b5745c745": [["count"], " s"],
   "a33947f17a81a235": "Genehmigen",
   "a34017c7bb90d72b": "Verwende „Snapshot aufnehmen“ in der Befehlspalette, um ein Fenster zu wählen.",
@@ -19474,7 +19474,6 @@
   "a3d2819013fb5ad6": ["Läuft auf ", ["host"]],
   "a3db5fd6c4b955ec": "Zurück",
   "a3de7be51efc0bf0": "Seine Cookies und Anmeldungen werden gelöscht. Bereits geöffnete Desktop-Tabs in diesem Profil bleiben offen, bis du sie schließt; Server-Browser-Tabs werden sofort geschlossen.",
-  "a3df64dd94b41f48": "Zuletzt bekannte Werte werden angezeigt",
   "a3eda37e8d337ebb": "Sprich einen Satz. Die Bereinigung wird übersprungen, damit du genau siehst, was das Modell gehört hat.",
   "a3edb5a4f8bb2dce": "Fehler der Spracheingabe schließen",
   "a3f1cc14d6e2d568": "Matter benötigt Festplattenvollzugriff, um neue Nachrichten zu lesen, und Automation, um sie zu senden.",
@@ -21676,6 +21675,13 @@
   "b4d3e3d43fd03323": "Festplatte",
   "b4d65967585aebbc": ["Zur Nachricht springen: ", ["text"]],
   "b4d703428369c811": [["count"], " Fehler in 24 Stunden"],
+  "28d5a7d7a2a10f6d": [
+    "Tageslimit von ",
+    ["cap"],
+    " erreicht. Es wird um Mitternacht UTC zurückgesetzt."
+  ],
+  "70ad3b986384c76b": "Limit erhöhen…",
+  "1679172a7bbf9aa2": ["Wartet auf das Zurücksetzen der Nutzung. Weiter: ", ["time"]],
   "b4daeec78d3aa287": ["Port ", ["port"], " auf ", ["environment"]],
   "b4dc01021faf4127": "Verknüpfe diese Umgebung mit T3 Connect, um eine öffentliche URL zu erhalten.",
   "b4dd87f8f1884ded": ["", ["count"], " weitere aktive Subagenten anzeigen"],
@@ -21775,7 +21781,6 @@
   "b59d3237caf8d13d": "Ruft für Sie bei Unternehmen an. Jeder Anruf braucht vor dem Wählen Ihre Freigabe.",
   "b59db11faa0ed7ac": "Vorschau kann nicht geöffnet werden",
   "b59e148b58063f63": "Diese Zellen konnten nicht dargestellt werden. Scrolle zu einem anderen Bereich.",
-  "b5a58e13d6cbb1ba": [["count"], " warten auf das Zurücksetzen des Kontingents"],
   "b5b1d34a29df2ce4": "Aufgenommene Fenster animiert in deinen Entwurf übernehmen.",
   "b5b841f1f227da08": "Kontext des Eingabefelds in aktiven Threads sichtbar halten",
   "b5be1c0e1fdaeff5": "Standarddarstellung des Browsers auf Standard zurücksetzen",
@@ -23314,7 +23319,6 @@
   "c3c28d3d785601ea": "Deepgram-API-Schlüssel lokal gespeichert.",
   "c3c361654e12af03": "Was er tut und wie. Er liest dies zu Beginn jedes Laufs.",
   "c3c3ab27089186ab": ["Du hast ", ["choice"], " gewählt"],
-  "c3c6e99d979a1d9b": "Pausierte Routine prüfen",
   "c3ca8935c08b8299": "Dateien",
   "c3d067503b300cdb": "Vorschläge",
   "c3d6c8494c7d4b8f": "Das Konto-Kürzel, die Anmeldeadresse ohne https:// oder die ID, die op account list anzeigt.",
@@ -30743,7 +30747,6 @@
     ]
   ],
   "ff5390ce987074ee": "Umgebung ist nicht verbunden.",
-  "ff55896f64e2040f": [["outcome"], " ", ["time"]],
   "ff56417bdb195448": ["Umgebung: ", ["environment"]],
   "ff5f1c260e87ecde": "Prüfe, ob das Backend von diesem Browser aus erreichbar ist, CORS für gehostete Clients unterstützt und über HTTPS ausgeliefert wird, wenn du diese Seite über HTTPS öffnest.",
   "ff62d4b1b4c6c1f3": "Neue Antworten",

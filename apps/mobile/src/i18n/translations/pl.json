@@ -17010,7 +17010,6 @@
   "675cc317ac643535": "Nowa rozmowa",
   "f728edabe6113a9e": "Crew",
   "3ad7b441ba5554f2": "Pokoje",
-  "d3c8dbb19150f18f": "Dziś",
   "385273b4f0f6e0ff": "- Potrzebuje cię.",
   "ba51702f45fc088b": "Teraz",
   "45b9b0961aee2e5a": "Brak komputerów",
@@ -17053,7 +17052,6 @@
   "f857341695188696": "Archiwum pokoi",
   "5c60c66007e91321": "Pokoje",
   "449d7c48b8113f6a": "Dzisiaj",
-  "bd5250d0b2d18887": "Brak maszyn online",
   "b15c2f145ef3c3b4": "Wybierz nazwę",
   "e34e5b03b464565c": "Wpisz nazwę rozmowy o długości od 1 do 100 znaków.",
   "317d056ff58b2dca": "Nie udało się utworzyć rozmowy",
@@ -17727,6 +17725,7 @@
   "f02639b450fe3b6e": ["Widok „Dzisiaj” jest niedostępny na komputerze ", ["machine"], "."],
   "ffec08660d063e08": "Rutyny niedostępne",
   "7bc78cbeb84dd771": "Terminy zadań niedostępne",
+  "4933e9661c214125": ["Do zrobienia: ", ["count"]],
   "7428a0951af9376e": "Oczekiwanie na odpowiedź",
   "560dadf7fc7d1114": "Otwiera rutynę do przejrzenia.",
   "7392e002e3dc1c0b": "Na dziś nie ma nic do wyświetlenia",
@@ -17795,11 +17794,23 @@
   "fa135143a68c39cb": "Kierownik projektu potrzebuje projektu na tym komputerze.",
   "0132d0975abe030a": "Bot pracuje w folderze swojego projektu, a jeśli go nie ma – w folderze tymczasowym.",
   "cebbc9b998ed9a0b": "Wybierz…",
-  "860e94135cd9a926": "Kondycja floty",
-  "3bd16767c04d287a": "Brak botów w sekcji Crew na tym hoście",
   "0ff5d7343860805e": "Host nieosiągalny",
   "0f2b9efb39707925": "Nie udało się wczytać kondycji",
   "47f7cf211280e4c2": "Sprawdzanie hosta…",
+  "3d6b50f9e51361e0": "Wszystko w porządku",
+  "75b655871c7f2665": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " rzecz do sprawdzenia"],
+        "few": [["count"], " rzeczy do sprawdzenia"],
+        "many": [["count"], " rzeczy do sprawdzenia"],
+        "other": [["count"], " rzeczy do sprawdzenia"]
+      }
+    ]
+  ],
+  "b4d703428369c811": ["Nieudane w ciągu 24 godzin: ", ["count"]],
   "c5cf222edc5b3bfb": "Przywrócono bota",
   "3ee14d5a2dd7060f": [
     "Bot ",
@@ -17827,12 +17838,11 @@
   "ea4152cc16800133": "Tury dzisiaj (UTC)",
   "cedb1e8aaeb600f5": [["count"], " · bez limitu"],
   "5340c840ebd3c271": [["count"], " ", ["cap"]],
-  "30009cfa84048888": "Oczekiwanie na reset użycia",
-  "46119b67f9a0235a": ["Wznawia się ", ["time"]],
-  "c3d067503b300cdb": "Sugestie",
   "c3c6e99d979a1d9b": "Przejrzyj wstrzymaną rutynę",
   "1995b50077f43ac3": "Zwiększ dzienny limit",
   "14e8984436a49e0b": [["name"], " osiągnął dzienny limit ", ["cap"], " tur."],
+  "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "1679172a7bbf9aa2": ["Czeka na odnowienie limitu użycia. Wznowienie: ", ["time"]],
   "cfff21f1516f5540": "Zwiększyć dzienny limit?",
   "daa2efc84a6e5742": [
     "Zwiększyć dzienny limit dla ",
@@ -18273,6 +18283,7 @@
   "ea1189e24b8dbc83": "Ustawienia domyślne dla nowych botów",
   "575b72eef0fef888": "Poziom rozumowania",
   "bfe26ebd9eb97d4f": "Domyślny",
+  "92f5818a04279585": "Kondycja",
   "857347ecacceadcb": "Model niedostępny",
   "36993e8222bbe325": "Połącz się z uprawnieniami do wyświetlania i obsługi botów.",
   "89797cd8b837b8d4": "Wczytaj ponownie ustawienia domyślne",
