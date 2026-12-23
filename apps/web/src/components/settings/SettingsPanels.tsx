@@ -6,6 +6,7 @@ import { MatterNotificationSoundsSetting } from "./MatterNotificationSoundsSetti
 import { IslandSettingsSection } from "../../island/IslandSettingsSection";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { updateDeviceSettings, useClientSettings } from "../../hooks/useSettings";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
   useResizeImageAttachments,
@@ -29,6 +30,7 @@ import {
   type SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
 import {
+  DEFAULT_SERVER_SETTINGS,
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
@@ -95,6 +97,7 @@ import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { MatterClaudeSideAnswersSetting } from "./MatterClaudeSideAnswersSetting";
 import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSetting";
+import { useMatterSettingsRestore } from "./useMatterSettingsRestore";
 import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
 import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -504,8 +507,11 @@ export function useSettingsRestore(onRestored?: () => void) {
     themeHalves,
   } = useTheme();
   const [panelAnimations, setPanelAnimations] = useMatterPanelAnimationsSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
+  // Matter: a device action. Machine settings read as unchanged and are dropped from the write.
+  const clientSettings = useClientSettings();
+  const settings = { ...clientSettings, ...DEFAULT_SERVER_SETTINGS };
+  const updateSettings = updateDeviceSettings;
+  const { changedMatterLabels, restoreMatterDefaults } = useMatterSettingsRestore();
 
   const isTextGenerationModelDirty = !Equal.equals(
     settings.textGenerationModelSelection ?? null,
@@ -607,7 +613,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Shared panel width`]
       : []),
     ...getChangedTypographySettingLabels(settings, messages),
-    ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
+    ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout)) &&
+    !isMatterHiddenSetting("sidebar-row-layout")
       ? [gt`Sidebar thread rows`]
       : []),
     ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
@@ -701,6 +708,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.enableAgentBrowserAccess !== DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess
       ? [gt`Agent browser access`]
       : []),
+    ...changedMatterLabels,
   ];
 
   const restoreDefaults = async () => {
@@ -755,7 +763,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       notifyThemeRestoreFailure();
       return;
     }
-    updateSettings({
+    void updateSettings({
       appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
       diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme,
       chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth,
@@ -849,6 +857,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     setPanelAnimations(DEFAULT_MATTER_PANEL_ANIMATIONS);
     setHiddenNavigationEntries([]);
     setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS);
+    restoreMatterDefaults();
     onRestored?.();
   };
 

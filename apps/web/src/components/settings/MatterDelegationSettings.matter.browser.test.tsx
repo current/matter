@@ -59,6 +59,7 @@ function entry(id: string, displayName: string, enabled = true): ProviderInstanc
     driverKind: ProviderDriverKind.make("claudeAgent"),
     displayName,
     enabled,
+    snapshot: { instanceId: ProviderInstanceId.make(id), auth: { status: "authenticated" } },
   } as ProviderInstanceEntry;
 }
 

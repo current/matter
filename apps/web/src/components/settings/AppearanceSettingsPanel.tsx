@@ -387,6 +387,7 @@ export function AppearanceSettingsPanel() {
         <AdvancedSettings
           targetIds={[
             searchableSetting("html-preview-width").id,
+            searchableSetting("thread-details-items").id,
             searchableSetting("panel-animations").id,
             searchableSetting("matter-panel-animations").id,
             searchableSetting("environment-identification").id,

@@ -1,7 +1,12 @@
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { ensureClientSettingsHydrated, persistClientSettingsPatch } from "../../hooks/useSettings";
+import {
+  ensureClientSettingsHydrated,
+  getClientSettings,
+  persistClientSettingsPatch,
+  updateDeviceSettings,
+} from "../../hooks/useSettings";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 import { useSettingsRestore } from "./SettingsPanels";
 
@@ -39,4 +44,15 @@ it("leaves settings Matter hides out of Restore defaults' list of what it resets
   using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
   await using screen = await render(<RestoreCopy />);
   await vi.waitFor(() => expect(restoreList(screen)).toBe("Animate panels, Word wrap"));
+});
+
+it("restores Matter's own device preferences and never writes a machine's settings", async () => {
+  localStorage.setItem("mattr:account-mark:v1", JSON.stringify("color"));
+  using _env = { [Symbol.dispose]: () => localStorage.removeItem("mattr:account-mark:v1") };
+  await using screen = await render(<RestoreCopy />);
+  await vi.waitFor(() => expect(restoreList(screen)).toContain("Account mark"));
+
+  await updateDeviceSettings({ wordWrap: true, claudeSideAnswersEnabled: false });
+  expect(getClientSettings().wordWrap).toBe(true);
+  expect(getClientSettings()).not.toHaveProperty("claudeSideAnswersEnabled");
 });

@@ -1,3 +1,4 @@
+import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
@@ -9,7 +10,7 @@ import {
   unlockNotificationAudio,
 } from "../../threadNotifications";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
@@ -27,6 +28,16 @@ export function NotificationSettings() {
       {...searchableSetting("thread-notifications")}
       description={
         permissionMessage ?? gt`Get notified when a thread finishes, fails, or needs you.`
+      }
+      resetAction={
+        mode !== DEFAULT_UNIFIED_SETTINGS.notificationMode ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset thread notifications to default`}
+            onClick={() =>
+              updateSettings({ notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode })
+            }
+          />
+        ) : null
       }
       control={
         <Select
