@@ -13,6 +13,8 @@
   side by side, on the subscriptions you already pay for.
 </p>
 
+<p align="center"><a href="https://matter.pm">matter.pm</a></p>
+
 ```bash
 brew install --cask current/tap/matter
 ```
