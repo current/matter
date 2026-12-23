@@ -101,7 +101,7 @@ function LabsWarning({ targetHash }: { readonly targetHash: string }) {
           </p>
         </div>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={() => void navigate({ to: "/settings/general" })}>
+          <Button variant="outline" onClick={() => void navigate({ to: "/settings/advanced" })}>
             <T>Go back</T>
           </Button>
           <Button autoFocus onClick={() => void accept()}>

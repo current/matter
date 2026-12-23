@@ -17,6 +17,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { isMatterHiddenSetting } from "./matterHiddenSettings";
+import { MATTER_SETTINGS_SECTIONS } from "./matterSettingsSections";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -46,7 +47,9 @@ export type SettingsPath =
   | "/settings/maintenance"
   | "/settings/labs"
   | "/settings/about"
-  | "/settings/archived";
+  | "/settings/archived"
+  | "/settings/advanced"
+  | "/settings/usage-limits";
 
 export type SettingsSearchScope =
   | "environment"
@@ -137,6 +140,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/voice": msg("Voice"),
   "/settings/addons": msg("Add-ons"),
   "/settings/archived": msg("Archive"),
+  "/settings/advanced": msg("Advanced"),
+  "/settings/usage-limits": msg("Usage limits"),
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -144,8 +149,8 @@ export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> =
   ...SETTINGS_SECTION_LABELS,
   "/settings/connections": msg("Machines"),
   "/settings/keybindings": msg("Keyboard shortcuts"),
-  "/settings/providers": msg("Providers & models"),
-  "/settings/addons": msg("Bots & add-ons"),
+  "/settings/providers": msg("Agents and accounts"),
+  "/settings/addons": msg("Bots and add-ons"),
   "/settings/voice": msg("Voice & dictation"),
   "/settings/tools": msg("MCP servers"),
   "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
@@ -158,73 +163,13 @@ type SettingsNavGroup = {
   readonly paths: ReadonlyArray<SettingsPath>;
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
-const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
-  {
-    heading: msg("Preferences"),
-    headingHidden: true,
-    paths: [
-      "/settings/general",
-      "/settings/appearance",
-      "/settings/notifications",
-      "/settings/voice",
-    ],
-  },
-  {
-    heading: msg("Agents"),
-    paths: [
-      "/settings/providers",
-      "/settings/chat",
-      "/settings/threads",
-      "/settings/addons",
-      "/settings/tools",
-      "/settings/scheduled-tasks",
-    ],
-  },
-  {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/worktrees", "/settings/source-control"],
-  },
-  {
-    heading: msg("Tools"),
-    paths: ["/settings/browser", "/settings/devices"],
-  },
-  {
-    heading: msg("Advanced"),
-    paths: ["/settings/maintenance", "/settings/labs"],
-  },
+const SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+  { heading: msg("Settings"), headingHidden: true, paths: MATTER_SETTINGS_SECTIONS },
 ];
 
-/**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools when an environment has MCP servers to manage or the Labs gateway on.
- */
-export function settingsNavGroups(
-  hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
-) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
+export function settingsNavGroups() {
+  return SETTINGS_NAV_GROUPS;
 }
-
-const navGroupsWithout = (hidden: ReadonlySet<string>) =>
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
-
-/** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
-};
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -382,7 +327,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "fallback-available-accounts",
     title: msg("Switch to an account with usage left"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     scope: "environment-defaults",
     searchTerms: [msg("automatic account provider out of usage limit new threads")],
     environmentOnly: true,
@@ -660,7 +605,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "color-scheme",
     title: msg("Color scheme"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("appearance light dark system mode")],
   },
   {
@@ -778,19 +723,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-timeline-subagents",
     title: msg("Show active subagents"),
-    to: "/settings/appearance",
+    to: "/settings/sidebar",
     searchTerms: ["sidebar timeline nested running subagent tree children"],
   },
   {
     id: "matter-subagent-step-align",
     title: msg("Subagent status alignment"),
-    to: "/settings/appearance",
+    to: "/settings/sidebar",
     searchTerms: ["sidebar timeline inline right aligned subagent step status"],
   },
   {
     id: "matter-usage-meters",
     title: msg("Usage meters"),
-    to: "/settings/appearance",
+    to: "/settings/usage-limits",
     searchTerms: ["sidebar footer status bar quota limits provider meters"],
   },
   {
@@ -1021,19 +966,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "snooze-limited-threads",
     title: msg("Snooze until limits reset"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage quota rate limit reset wake recover continue")],
   },
   {
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
     id: "agent-usage-limits",
     title: msg("Agents see usage limits"),
-    to: "/settings/threads",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage quota rate limit remaining delegate subagent mcp")],
   },
   {
@@ -1410,7 +1355,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
-    to: "/settings/sidebar",
+    to: "/settings/usage-limits",
     searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
@@ -1567,14 +1512,14 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [msg("New projects"), msg("base directory folder browser path home")],
   },
   {
     id: "ghq-clone-layout",
     title: msg("Clone into host folders"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [
       msg("New projects"),
@@ -1810,7 +1755,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-providers",
     title: msg("Usage providers"),
-    to: "/settings/providers",
+    to: "/settings/usage-limits",
     searchTerms: [
       msg(
         "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
@@ -2330,6 +2275,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
+  "/settings/advanced": null,
+  "/settings/usage-limits": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
@@ -2342,6 +2289,9 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/appearance",
   "/settings/source-control",
   "/settings/connections",
+  "/settings/providers",
+  "/settings/sidebar",
+  "/settings/threads",
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
@@ -2351,6 +2301,8 @@ const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
   ["confirmations", "/settings/confirmations"],
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
+  ["usage-limits", "/settings/usage-limits"],
+  ["new-projects", "/settings/projects"],
   ["about", "/settings/about"],
 ]);
 

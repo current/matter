@@ -4739,16 +4739,16 @@
     "'s Settings → Labs to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " is no longer linked to ", ["label"]],
-  "3a6f11d4be6c0bfe": [
+  "c6d2448e0e73d9d9": [
     "Link it again in ",
     ["via"],
-    "'s Settings → Connections to read its threads from here."
+    "'s Settings → Machines to read its threads from here."
   ],
   "47719334d5ef34c0": ["The link from ", ["via"], " to ", ["label"], " expired"],
-  "35cbc86f31fe3919": [
+  "af2fefa039bb5e2d": [
     "Link it again in ",
     ["via"],
-    "'s Settings → Connections with a new pairing code."
+    "'s Settings → Machines with a new pairing code."
   ],
   "f77fafdba4d1a4d0": [["label"], " refused the read"],
   "0d6574bb41b3c877": ["This thread is no longer on ", ["label"]],
@@ -16147,14 +16147,14 @@
   "62b69e0e9556ac88": "Search Apps, Servers and Tools",
   "69405c95725aacf6": "Use the Gmail section above for inbox permissions. MCP servers have separate access.",
   "c8eacc9ce501bc96": "No Matching Servers",
-  "1450ec2d5759eef8": "To add an app, configure its server in Settings → Tools on the bot’s machine.",
+  "4ceef3928091f6ca": "To add an app, configure its server in Settings → MCP servers on the bot’s machine.",
   "284ab9bdf5fbd815": "No connections yet",
-  "cf1e380fe62d33c8": "Configure servers in Settings → Tools on this machine.",
+  "8c8ccdda62b79ac2": "Configure servers in Settings → MCP servers on this machine.",
   "55eff57b08c19e30": "Reconnect Google account",
   "8cb7fada929704b8": "Sign in to list tools",
   "c8abd182de62cf53": "Couldn’t refresh tools",
   "20b2578734360400": "Other MCP Servers",
-  "070adab687f52a5a": "Turned off in Settings → Tools",
+  "cc1e4b959b23a824": "Turned off in Settings → MCP servers",
   "713dc180f544f3c0": "Couldn’t Check Health",
   "06dec0f129303323": "Unlisted tools follow the bot’s approval mode.",
   "96c9b5732d993ec8": "New tools marked read-only run without asking. Other new tools ask first.",
@@ -16200,7 +16200,7 @@
   "3de808a42731477b": "If this is the last Off rule, providers without per-tool controls may get the whole server, even with Ask selected.",
   "5458bfcb3b96d16f": "Save Rule",
   "23e72380b97baefb": "Show More Tools",
-  "2fb01c9c64039df6": "Sign in under Settings → Tools, then check again.",
+  "d3d1dc47f7d31b51": "Sign in under Settings → MCP servers, then check again.",
   "090ffbee8abb64b0": "No access was granted. Check the server on the bot’s machine.",
   "2025fd116821118b": ["First ", ["count"], " of ", ["total"], " tools"],
   "9da5854fc2e6dc65": ["Tools listed · ", ["count"]],
@@ -16255,7 +16255,7 @@
   "aed0a7c805cb166e": "Whole server allowed",
   "57a100c0012e1690": "Grant saved · No tools listed",
   "e8db466743a8fdb8": ["Allow ", ["allow"], " · Ask ", ["ask"], " · Off ", ["off"]],
-  "6b390d6309669318": "Sign in under Settings → Tools on the bot’s machine, then refresh tools.",
+  "5a9f131b97d1fdf9": "Sign in under Settings → MCP servers on the bot’s machine, then refresh tools.",
   "dc1311da72137726": "The server took too long to respond.",
   "d02bfb0c6263f36a": "The server stopped before it listed its tools.",
   "e50a0e3c93b1cec9": "The bot’s machine couldn’t reach the server.",

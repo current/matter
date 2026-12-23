@@ -13,7 +13,6 @@ import {
 import { SHELL_COLOR_PRESETS } from "../../../../../matter/shellTint";
 import { isElectron } from "../../env";
 import { isMacPlatform } from "../../lib/utils";
-import { MatterSidebarSettings } from "../sidebar/matter/MatterSidebarSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { DEFAULT_MATTER_GOOEY_VOICE, useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
@@ -299,11 +298,8 @@ export function MatterShellAppearanceSettings() {
           }
         />
       </SettingsSection>
-      <SettingsSection title={gt`Sidebar`}>
-        <MatterSidebarSettings />
-        <MatterAccountMarkSetting />
-      </SettingsSection>
       <SettingsSection title={gt`Chat`}>
+        <MatterAccountMarkSetting />
         <MatterAiStatusSetting />
         <MatterStatusRowsSetting />
         <MatterStreamAnimationSetting />

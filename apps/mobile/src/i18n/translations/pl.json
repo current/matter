@@ -4975,14 +4975,14 @@
     ", aby czytać wątki na maszynach, z którymi się łączy."
   ],
   "8c390d604223f58f": [["via"], " nie jest już połączony z ", ["label"]],
-  "3a6f11d4be6c0bfe": [
-    "Połącz ponownie w Ustawienia → Połączenia na ",
+  "c6d2448e0e73d9d9": [
+    "Połącz ponownie w Ustawienia → Komputery na ",
     ["via"],
     ", aby czytać stąd jego wątki."
   ],
   "47719334d5ef34c0": ["Link z ", ["via"], " do ", ["label"], " wygasł"],
-  "35cbc86f31fe3919": [
-    "Połącz ponownie w Ustawienia → Połączenia na ",
+  "af2fefa039bb5e2d": [
+    "Połącz ponownie w Ustawienia → Komputery na ",
     ["via"],
     " z nowym kodem parowania."
   ],
@@ -17518,14 +17518,14 @@
   "62b69e0e9556ac88": "Szukaj aplikacji, serwerów i narzędzi",
   "69405c95725aacf6": "Uprawnienia do skrzynki odbiorczej ustaw w sekcji Gmail powyżej. Dostęp do serwerów MCP przyznaje się osobno.",
   "c8eacc9ce501bc96": "Brak pasujących serwerów",
-  "1450ec2d5759eef8": "Aby dodać aplikację, skonfiguruj jej serwer w sekcji Ustawienia → Narzędzia na komputerze bota.",
+  "4ceef3928091f6ca": "Aby dodać aplikację, skonfiguruj jej serwer w sekcji Ustawienia → Serwery MCP na komputerze bota.",
   "284ab9bdf5fbd815": "Brak połączeń",
-  "cf1e380fe62d33c8": "Skonfiguruj serwery w sekcji Ustawienia → Narzędzia na tym komputerze.",
+  "8c8ccdda62b79ac2": "Skonfiguruj serwery w sekcji Ustawienia → Serwery MCP na tym komputerze.",
   "55eff57b08c19e30": "Połącz ponownie konto Google",
   "8cb7fada929704b8": "Zaloguj się, aby wyświetlić listę narzędzi",
   "c8abd182de62cf53": "Nie udało się odświeżyć narzędzi",
   "20b2578734360400": "Inne serwery MCP",
-  "070adab687f52a5a": "Wyłączono w sekcji Ustawienia → Narzędzia",
+  "cc1e4b959b23a824": "Wyłączono w sekcji Ustawienia → Serwery MCP",
   "713dc180f544f3c0": "Nie udało się sprawdzić stanu",
   "06dec0f129303323": "W przypadku narzędzi spoza listy obowiązuje tryb zatwierdzania ustawiony dla bota.",
   "96c9b5732d993ec8": "Nowe narzędzia oznaczone jako tylko do odczytu działają bez pytania o zgodę. Pozostałe nowe narzędzia wymagają zgody.",
@@ -17571,7 +17571,7 @@
   "3de808a42731477b": "Jeśli to ostatnia reguła „Wyłączone”, dostawcy bez obsługi osobnych reguł dla każdego narzędzia mogą uzyskać dostęp do całego serwera, nawet jeśli wybierzesz „Pytaj”.",
   "5458bfcb3b96d16f": "Zapisz regułę",
   "23e72380b97baefb": "Pokaż więcej narzędzi",
-  "2fb01c9c64039df6": "Zaloguj się w sekcji Ustawienia → Narzędzia, a następnie sprawdź ponownie.",
+  "d3d1dc47f7d31b51": "Zaloguj się w sekcji Ustawienia → Serwery MCP, a następnie sprawdź ponownie.",
   "090ffbee8abb64b0": "Nie przyznano dostępu. Sprawdź serwer na komputerze bota.",
   "2025fd116821118b": ["Pierwsze ", ["count"], " z ", ["total"], " narzędzi"],
   "9da5854fc2e6dc65": ["Narzędzia na liście · ", ["count"]],
@@ -17630,7 +17630,7 @@
   "aed0a7c805cb166e": "Przyznano dostęp do całego serwera",
   "57a100c0012e1690": "Zapisano uprawnienie · Brak narzędzi na liście",
   "e8db466743a8fdb8": ["Zezwól ", ["allow"], " · Pytaj ", ["ask"], " · Wyłączone ", ["off"]],
-  "6b390d6309669318": "Zaloguj się w sekcji Ustawienia → Narzędzia na komputerze bota, a następnie odśwież narzędzia.",
+  "5a9f131b97d1fdf9": "Zaloguj się w sekcji Ustawienia → Serwery MCP na komputerze bota, a następnie odśwież narzędzia.",
   "dc1311da72137726": "Przekroczono czas oczekiwania na odpowiedź serwera.",
   "d02bfb0c6263f36a": "Serwer zakończył pracę przed zwróceniem listy narzędzi.",
   "e50a0e3c93b1cec9": "Komputer bota nie mógł połączyć się z serwerem.",

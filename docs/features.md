@@ -120,7 +120,7 @@ Matter Design is a beta add-on with a local design canvas beside your chats. It 
 
 ## Other add-ons
 
-Add-ons are off by default in Settings → Add-ons. One that is off shows nothing in the interface and runs nothing in the background.
+Add-ons are off by default in Settings → Bots and add-ons. One that is off shows nothing in the interface and runs nothing in the background.
 
 | Add-on                              | What it adds                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------- |

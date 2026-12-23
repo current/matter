@@ -10,6 +10,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../components/settings/settingsLayout";
+import { SettingsDestinations } from "../components/settings/SettingsDestinations";
 import { offeredAddonEntries } from "./addonStore";
 import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
 import { AsideAddonSettings } from "./AsideAddonSettings";
@@ -54,6 +55,7 @@ export function AddonsSettingsPanel() {
     .filter((group) => group.entries.length > 0);
   return (
     <SettingsPageContainer>
+      <SettingsDestinations pages={["/settings/scheduled-tasks"]} />
       {groups.map((group, index) => (
         <SettingsSection
           key={group.id}

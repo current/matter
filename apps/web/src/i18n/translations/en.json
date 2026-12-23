@@ -3853,6 +3853,7 @@
   "23604cafef636979": ["Most accurate in ", ["language"]],
   "2369e92930d2d529": "Edit from here?",
   "236a3358c0e50ed0": "General",
+  "018daec7b3221140": "Language and time",
   "236c1bc899ab6267": [
     "Comment on this ",
     [
@@ -4413,7 +4414,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Missing or off in Settings → Tools",
   "2871d7ead7da3488": "mobile push notifications live activities cloud tunnel",
   "460357914957c8d4": "Artifact sharing",
   "287c3a4af473530e": "Docs",
@@ -4526,6 +4526,8 @@
   "296e249a7bf86827": "New mode",
   "2972f2817ea47c52": "Connecting…",
   "29734778d22f151f": "Threads you put away, and how to bring them back.",
+  "67e11ad247fcde12": "Projects, code hosts, maintenance and experiments.",
+  "9e92f68dcfdc374c": "What happens when an account runs out, and which meters show.",
   "2974e73ecd67808c": "Account-specific home sharing the Codex state above.",
   "2986641f41a54a69": "Disable word wrap",
   "29896686c8f8f380": [["host"], " did not respond during connection setup."],
@@ -5268,7 +5270,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Sign in under Settings → Tools, then check again.",
   "2fb402f2177b704f": "Could not copy MCP URL",
   "2fb51cfdb4d12f03": "Choose a color",
   "2fb782bec62626a2": "Error text",
@@ -5361,11 +5362,6 @@
   "3056feb7053fb195": [["count"], " of 2–6"],
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "305dbd9eab931373": "Remove header",
-  "305f52dec9cc8d93": [
-    "To add a server or sign in, open Settings → Tools on ",
-    ["host"],
-    " with permission to manage providers and settings."
-  ],
   "1608c6664437c9cd": "Google service",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Access level",
@@ -5495,6 +5491,8 @@
   "314f73e9224b0f02": "Optional. Resolved separately on each environment.",
   "3151fa577f0a6433": "Failed",
   "3154808ccf9cb181": "Checking connections…",
+  "a39bf036b4eb77e6": "Missing or off in Settings → MCP servers",
+  "f315a76916a3ad2f": "Verify in Settings → MCP servers",
   "3156457de567e2e3": "Read-aloud speed",
   "3156e97be5954f86": "Current worktree",
   "3166aac59e03e6b1": "Commit changes",
@@ -5553,6 +5551,7 @@
   "32137d14e14a2f21": "Secure or remove pending keys before sending.",
   "3215341508714217": "Simulators, emulators, and the hosts that run them.",
   "321d4e7d718af677": "Shared MCP servers",
+  "382e1054b7b46817": "No command-line servers in Settings → MCP servers yet. Add the ones Claude or Codex load from their own config there to share them.",
   "321de757f3cb7b62": "Your own answer",
   "322059d6f238fa35": "Signed in, but the token saved below is used while it can be read.",
   "32225698b860a9e7": "Position",
@@ -6038,11 +6037,6 @@
   "35bde43752e9bb65": "This instance uses the shared Codex home directly.",
   "35c90162532fd2cc": "Roger (laid-back)",
   "35caf7a3c7b51ac3": "Resume now",
-  "35cbc86f31fe3919": [
-    "Link it again in ",
-    ["via"],
-    "'s Settings → Connections with a new pairing code."
-  ],
   "35d8256c1b3e02ba": "Add",
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "35e215c75ee4d42c": "Follow-ups",
@@ -6632,11 +6626,6 @@
   "3a69ee448176b476": ["Every ", ["count"], " hours"],
   "3a6b49a55f30b585": "This PDF took too long to load. Try again.",
   "3a6db4ed8fb7bb53": "Search fonts…",
-  "3a6f11d4be6c0bfe": [
-    "Link it again in ",
-    ["via"],
-    "'s Settings → Connections to read its threads from here."
-  ],
   "3a703b6967707a9a": "Unknown IndexedDB write error",
   "3a715cdd915d06c5": "Replay",
   "3a736de489f995bd": "Cost by type",
@@ -7304,6 +7293,7 @@
       "v": "v"
     }
   ],
+  "e3f1b6d00f69dab4": ["Usage providers on ", ["environmentLabel"]],
   "3f2d35c74165d3fb": [
     "We do not recommend managing multiple ",
     {
@@ -7716,6 +7706,7 @@
   "429183d24e43185d": "Main component",
   "42939dde597c8912": "Fold device",
   "42a2921a9d17e1c7": "Checking tools…",
+  "d3d1dc47f7d31b51": "Sign in under Settings → MCP servers, then check again.",
   "42a29c5954f76a27": [["account"], " can't run cloud sessions: ", ["detail"]],
   "42a37adef06e2621": "Skip",
   "42a45d7d7b15a0df": [
@@ -8360,6 +8351,11 @@
   "476fd625ccf17b09": "No environments connected",
   "47707c446d5d4f6b": "Skip for now",
   "47719334d5ef34c0": ["The link from ", ["via"], " to ", ["label"], " expired"],
+  "af2fefa039bb5e2d": [
+    "Link it again in ",
+    ["via"],
+    "'s Settings → Machines with a new pairing code."
+  ],
   "47767104cca3319b": "Edit workspace files and save plans to disk.",
   "477d148a74f0ac47": "File change approval",
   "477d4252dc7c3df4": "Folder path",
@@ -8798,6 +8794,7 @@
   "4b715d65a773423f": "Couldn't search the Voice Library",
   "4b72b8be48a8c35f": "Reset composer transparency to default",
   "4b7633215fa5791a": "Agents see usage limits",
+  "75a885034c1b1e80": "Meters",
   "4b79ca149209a529": "Use each machine's worktree cleanup settings.",
   "4b7dba63751d7dbf": [["count"], " of ", ["cap"], " turns today"],
   "4b7dbf58080ff51b": "Resize browser viewport from bottom edge",
@@ -10700,6 +10697,7 @@
   "5b56b7c5d024d2f2": "Loading output…",
   "5b5e1f0f58bc6344": "running",
   "5b5e3e8f824540d0": "Ship the agent.",
+  "0065ef4217ea1e45": "When a limit is reached",
   "5b5ed7a7a3fd3c62": "Goal set",
   "5b60debdda719afc": "Not answering right now.",
   "5b60f98020864bcb": "Default choice",
@@ -13009,7 +13007,6 @@
   "6f07262f55e55748": "Connected",
   "6f0b47519a5e3916": "Port forwarding needs the desktop app.",
   "6f0e108a57a89d78": "Pull requests unavailable",
-  "6f1526682b19d44e": "Verify in Settings → Tools",
   "6f176bfd1cc995af": "Provider",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "6f1c7414253a4eeb": "Un-settling...",
@@ -15662,7 +15659,6 @@
   "85474a0da7454f91": "Use your desktop's shortcut settings file. A custom --config or NIRI_CONFIG can change its location.",
   "854877f0d9daa54e": ["View project source for ", ["name"]],
   "854adcd3d73a8afe": "Optional features you can turn on and off.",
-  "854d2597ab53b8ec": "No command-line servers in Settings → Tools yet. Add the ones Claude or Codex load from their own config there to share them.",
   "854e3c9465690b5e": "Add Bcc recipients",
   "854fe94fefc3a156": "Terminal font preview",
   "855880dd1df18bb9": "Your dictionary",
@@ -16444,6 +16440,11 @@
   "8c20bada05b085a5": "Evens out bursts into a steady flow, with a caret",
   "8c3108dcb67ac4ec": ["Arrives ", ["date"]],
   "8c390d604223f58f": [["via"], " is no longer linked to ", ["label"]],
+  "c6d2448e0e73d9d9": [
+    "Link it again in ",
+    ["via"],
+    "'s Settings → Machines to read its threads from here."
+  ],
   "8c4150c0f6fbc055": "Move to left",
   "8c4411e98c9b2ba2": ["Paused at ", ["step"]],
   "8c4d63afc3ec27fc": "Running low on disk space",
@@ -18513,16 +18514,6 @@
   "9ee9e2e34986f8de": "Distribute horizontally",
   "9eef6c4b1c023fee": ["Enable ", ["title"]],
   "9ef2726ac855d0a6": [["name"], " sizing"],
-  "9ef396af4d247e04": [
-    "Use Gmail from a bot's running Codex or Claude Code session. For multiple bots or scheduled checks, add or enable a Gmail MCP server in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings → Tools"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Tool calls in chat",
   "9efc097d71d26e31": "Font sizes",
   "9effa1e1443e2ecd": "This workbook contains invalid worksheet structure.",
@@ -18635,6 +18626,16 @@
   "9fff0b93f46f5dc7": "Open file in preview browser",
   "a00152beb1dfb9b0": "Unsupported image type",
   "a00263b717132889": "Disconnect an account before changing its connector.",
+  "f16e1c42b3607199": [
+    "Use Gmail from a bot's running Codex or Claude Code session. For multiple bots or scheduled checks, add or enable a Gmail MCP server in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → MCP servers"
+    },
+    "."
+  ],
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "a004925201ea5f96": ["Terminal excerpt, ", ["label"]],
   "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
@@ -20173,7 +20174,6 @@
   "ab997b43212e2afa": "This device host no longer exists.",
   "ab9986fd0bdecd0c": ["Could not save ", ["path"]],
   "ab9e1df2e5b6ad0b": "T3 Connect is on, but other devices cannot reach this environment.",
-  "aba29d437ae25c42": "Preferences",
   "aba29e77e52bca46": "Delete",
   "aba2a272447af3df": "Interface font size",
   "aba2fe3ecdb4e1ed": [
@@ -23780,8 +23780,8 @@
   "ca2186d929e928bc": ["Remove ", ["name"]],
   "ca22903258f8a238": "Open in integrated browser",
   "ca238566fb4e2e4a": "Keyboard shortcuts",
-  "48768b51f1fdc2f4": "Providers & models",
-  "bf941cb6d8b8462e": "Bots & add-ons",
+  "0c78380d6b4a1768": "Agents and accounts",
+  "db3b02c0eb256106": "Bots and add-ons",
   "aeea0a349e13c2da": "Voice & dictation",
   "ca25a5a511f44f1f": [
     "Run ",
@@ -24291,7 +24291,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "ce5c81a41b72193a": "New task",
   "ce5ca2a15e248983": "Recent Threads: Previous",
-  "ce6315f29c853e40": "Run one copy of each command-line MCP server in Settings → Tools and let Claude and Codex chats share it, instead of starting a copy in every chat. Saves memory and makes new chats start faster. Open chats switch over when their agent restarts.",
   "ce6972cd8f367f64": ["Could not send ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Let the Device panel lease simulators and emulators from your own",
@@ -26504,6 +26503,7 @@
   "e134599f9e75ef5e": "Accent color hue",
   "e1361d3bf8b2d1fc": "[] maps over a list",
   "e138aaa54c3bffe8": "One per chat",
+  "a531a5e615fb3d64": "Run one copy of each command-line MCP server in Settings → MCP servers and let Claude and Codex chats share it, instead of starting a copy in every chat. Saves memory and makes new chats start faster. Open chats switch over when their agent restarts.",
   "e1406cb6c1428090": "Choose a valid date and time in the future.",
   "e141c49816ed7a1f": "Overridden for this project",
   "e147ee6a5a38e6cd": "Host",
@@ -28111,6 +28111,11 @@
     "Open Tools on ",
     ["host"],
     " to add a custom MCP server URL or command, then return here to grant access."
+  ],
+  "840abe642eab29a1": [
+    "To add a server or sign in, open Settings → MCP servers on ",
+    ["host"],
+    " with permission to manage providers and settings."
   ],
   "ede60430012b40b4": ["CPU peak ", ["percent"], "%"],
   "ede61c8c0ccd2063": "Thinking",

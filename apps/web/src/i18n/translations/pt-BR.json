@@ -3883,6 +3883,7 @@
   "23604cafef636979": ["Mais precisos em ", ["language"]],
   "2369e92930d2d529": "Editar a partir daqui?",
   "236a3358c0e50ed0": "Geral",
+  "018daec7b3221140": "Idioma e hora",
   "236c1bc899ab6267": [
     "Comentar ",
     [
@@ -4456,7 +4457,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Apps ausentes ou desativados em Configurações → Ferramentas",
   "2871d7ead7da3488": "celular notificações push live activities nuvem túnel",
   "460357914957c8d4": "Compartilhamento de artefatos",
   "287c3a4af473530e": "Docs",
@@ -4574,6 +4574,8 @@
   "296e249a7bf86827": "Novo modo",
   "2972f2817ea47c52": "Conectando…",
   "29734778d22f151f": "Threads você coloca de lado, e como trazê-los de volta.",
+  "67e11ad247fcde12": "Projetos, hospedagens de código, manutenção e experimentos.",
+  "9e92f68dcfdc374c": "O que acontece quando uma conta se esgota e quais medidores aparecem.",
   "2974e73ecd67808c": "Home específico da conta que compartilha o estado do Codex acima.",
   "2986641f41a54a69": "Desativar quebra automática",
   "29896686c8f8f380": [["host"], " não respondeu durante a configuração da conexão."],
@@ -5318,7 +5320,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Faça login em Configurações → Ferramentas e verifique novamente.",
   "2fb402f2177b704f": "Não foi possível copiar a URL do MCP",
   "2fb51cfdb4d12f03": "Escolha uma cor",
   "2fb782bec62626a2": "Texto de erro",
@@ -5411,11 +5412,6 @@
   "3056feb7053fb195": [["count"], " de 26"],
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
   "305dbd9eab931373": "Remover cabeçalho",
-  "305f52dec9cc8d93": [
-    "Para adicionar um servidor ou fazer login, abra Configurações → Ferramentas em ",
-    ["host"],
-    " com permissão para gerenciar provedores e configurações."
-  ],
   "1608c6664437c9cd": "Serviço do Google",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Nível de acesso",
@@ -5549,6 +5545,8 @@
   "314f73e9224b0f02": "Opcional. Resolvido separadamente em cada ambiente.",
   "3151fa577f0a6433": "Falhou",
   "3154808ccf9cb181": "Verificando conexões…",
+  "a39bf036b4eb77e6": "Apps ausentes ou desativados em Configurações → Servidores MCP",
+  "f315a76916a3ad2f": "Verifique em Configurações → Servidores MCP",
   "3156457de567e2e3": "Velocidade de leitura em voz alta",
   "3156e97be5954f86": "Worktree atual",
   "3166aac59e03e6b1": "Fazer commit das alterações",
@@ -5607,6 +5605,7 @@
   "32137d14e14a2f21": "Proteja ou remova as chaves pendentes antes de enviar.",
   "3215341508714217": "Simuladores, emuladores e os anfitriões que os executam.",
   "321d4e7d718af677": "Servidores MCP compartilhados",
+  "382e1054b7b46817": "Ainda não há servidores de linha de comando em Configurações → Servidores MCP. Adicione ali os que o Claude ou o Codex carregam da própria configuração para compartilhá-los.",
   "321de757f3cb7b62": "Sua própria resposta",
   "322059d6f238fa35": "Conectado, mas o token salvo abaixo é usado enquanto puder ser lido.",
   "32225698b860a9e7": "Posição",
@@ -6098,11 +6097,6 @@
   "35bde43752e9bb65": "Esta instância usa o home compartilhado do Codex diretamente.",
   "35c90162532fd2cc": "Roger (de costas)",
   "35caf7a3c7b51ac3": "Retomar agora",
-  "35cbc86f31fe3919": [
-    "Vincule novamente em Configurações → Conexões de ",
-    ["via"],
-    " com um novo código de pareamento."
-  ],
   "35d8256c1b3e02ba": "Adicionar",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "35e215c75ee4d42c": "Mensagens de acompanhamento",
@@ -6704,11 +6698,6 @@
   "3a69ee448176b476": ["A cada ", ["count"], " horas"],
   "3a6b49a55f30b585": "Este PDF demorou demais para carregar. Tente novamente.",
   "3a6db4ed8fb7bb53": "Pesquisar fontes…",
-  "3a6f11d4be6c0bfe": [
-    "Vincule novamente em Configurações → Conexões de ",
-    ["via"],
-    " para ler as threads dele daqui."
-  ],
   "3a703b6967707a9a": "Erro desconhecido de gravação do IndexedDB",
   "3a715cdd915d06c5": "Reproduzir",
   "3a736de489f995bd": "Custo por tipo",
@@ -7380,6 +7369,7 @@
       "v": "v"
     }
   ],
+  "e3f1b6d00f69dab4": ["Provedores de uso em ", ["environmentLabel"]],
   "3f2d35c74165d3fb": [
     "Não recomendamos gerenciar várias contas ",
     {
@@ -7805,6 +7795,7 @@
   "429183d24e43185d": "Componente principal",
   "42939dde597c8912": "Dobrar o dispositivo",
   "42a2921a9d17e1c7": "Verificando ferramentas…",
+  "d3d1dc47f7d31b51": "Faça login em Configurações → Servidores MCP e verifique novamente.",
   "42a29c5954f76a27": [["account"], " não pode executar sessões em nuvem: ", ["detail"]],
   "42a37adef06e2621": "Pular",
   "42a45d7d7b15a0df": [
@@ -8462,6 +8453,11 @@
   "476fd625ccf17b09": "Nenhum ambiente conectado",
   "47707c446d5d4f6b": "Pular por enquanto",
   "47719334d5ef34c0": ["O vínculo de ", ["via"], " com ", ["label"], " expirou"],
+  "af2fefa039bb5e2d": [
+    "Vincule novamente em Configurações → Máquinas de ",
+    ["via"],
+    " com um novo código de pareamento."
+  ],
   "47767104cca3319b": "Editar arquivos do workspace e salvar planos no disco.",
   "477d148a74f0ac47": "Aprovação de alteração de arquivo",
   "477d4252dc7c3df4": "Caminho da pasta",
@@ -8900,6 +8896,7 @@
   "4b715d65a773423f": "Não foi possível pesquisar a Voice Library",
   "4b72b8be48a8c35f": "Redefinir a transparência do compositor para o padrão",
   "4b7633215fa5791a": "Agentes veem os limites de uso",
+  "75a885034c1b1e80": "Medidores",
   "4b79ca149209a529": "Usa as configurações de limpeza de worktrees de cada máquina.",
   "4b7dba63751d7dbf": [["count"], " de ", ["cap"], " turnos hoje"],
   "4b7dbf58080ff51b": "Redimensionar a viewport do navegador pela borda inferior",
@@ -10825,6 +10822,7 @@
   "5b56b7c5d024d2f2": "Carregando a saída…",
   "5b5e1f0f58bc6344": "em execução",
   "5b5e3e8f824540d0": "Nave o agente.",
+  "0065ef4217ea1e45": "Quando um limite é atingido",
   "5b5ed7a7a3fd3c62": "Objetivo definido",
   "5b60debdda719afc": "Sem resposta no momento.",
   "5b60f98020864bcb": "Opção padrão",
@@ -13176,7 +13174,6 @@
   "6f07262f55e55748": "Conectado",
   "6f0b47519a5e3916": "O encaminhamento de portas precisa do app para desktop.",
   "6f0e108a57a89d78": "Pull requests indisponíveis",
-  "6f1526682b19d44e": "Verifique em Configurações → Ferramentas",
   "6f176bfd1cc995af": "Provedor",
   "6f1987ad33d55517": ["Saturação e brilho de ", ["label"]],
   "6f1c7414253a4eeb": "Reabrindo...",
@@ -15889,7 +15886,6 @@
   "85474a0da7454f91": "Use o arquivo de configuração de atalhos do seu desktop. Um --config personalizado ou NIRI_CONFIG pode mudar o local dele.",
   "854877f0d9daa54e": ["Ver o código-fonte do projeto ", ["name"]],
   "854adcd3d73a8afe": "Recursos opcionais que você pode ligar e desligar.",
-  "854d2597ab53b8ec": "Ainda não há servidores de linha de comando em Configurações → Ferramentas. Adicione ali os que o Claude ou o Codex carregam da própria configuração para compartilhá-los.",
   "854e3c9465690b5e": "Adicionar destinatários em Cco",
   "854fe94fefc3a156": "Pré-visualização da fonte do terminal",
   "855880dd1df18bb9": "Seu dicionário",
@@ -16696,6 +16692,11 @@
   "8c20bada05b085a5": "Evens evens rajadas em um fluxo constante, com um",
   "8c3108dcb67ac4ec": ["Chega em ", ["date"]],
   "8c390d604223f58f": [["via"], " não está mais vinculado a ", ["label"]],
+  "c6d2448e0e73d9d9": [
+    "Vincule novamente em Configurações → Máquinas de ",
+    ["via"],
+    " para ler as threads dele daqui."
+  ],
   "8c4150c0f6fbc055": "Mover para a esquerda",
   "8c4411e98c9b2ba2": ["Pausada em ", ["step"]],
   "8c4d63afc3ec27fc": "Pouco espaço em disco",
@@ -18783,16 +18784,6 @@
   "9ee9e2e34986f8de": "Distribuir horizontalmente",
   "9eef6c4b1c023fee": ["Ativar ", ["title"]],
   "9ef2726ac855d0a6": [["name"], " dimensionamento"],
-  "9ef396af4d247e04": [
-    "Use o Gmail em uma sessão do Codex ou do Claude Code em execução no bot. Para usar vários bots ou agendar verificações, adicione ou ative um servidor MCP do Gmail em",
-    " ",
-    {
-      "c": "Configurações → Ferramentas",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
   "9efc097d71d26e31": "Tamanhos da fonte",
   "9effa1e1443e2ecd": "Esta pasta de trabalho contém uma estrutura de planilha inválida.",
@@ -18909,6 +18900,16 @@
   "9fff0b93f46f5dc7": "Abrir o arquivo no navegador de pré-visualização",
   "a00152beb1dfb9b0": "Tipo de imagem não compatível",
   "a00263b717132889": "Antes de mudar o conector de uma conta, desconecte-a.",
+  "f16e1c42b3607199": [
+    "Use o Gmail em uma sessão do Codex ou do Claude Code em execução no bot. Para usar vários bots ou agendar verificações, adicione ou ative um servidor MCP do Gmail em",
+    " ",
+    {
+      "c": "Configurações → Servidores MCP",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
   "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
   "a004925201ea5f96": ["Trecho do terminal, ", ["label"]],
   "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
@@ -20471,7 +20472,6 @@
   "ab997b43212e2afa": "Este host de dispositivos não existe mais.",
   "ab9986fd0bdecd0c": ["Não foi possível salvar ", ["path"]],
   "ab9e1df2e5b6ad0b": "O T3 Connect está ativado, mas outros dispositivos não conseguem acessar este ambiente.",
-  "aba29d437ae25c42": "Preferências",
   "aba29e77e52bca46": "Excluir",
   "aba2a272447af3df": "Tamanho da fonte da interface",
   "aba2fe3ecdb4e1ed": [
@@ -24125,8 +24125,8 @@
   "ca2186d929e928bc": ["Remover ", ["name"]],
   "ca22903258f8a238": "Abrir no navegador integrado",
   "ca238566fb4e2e4a": "Atalhos de teclado",
-  "48768b51f1fdc2f4": "Provedores e modelos",
-  "bf941cb6d8b8462e": "Bots e complementos",
+  "0c78380d6b4a1768": "Agentes e contas",
+  "db3b02c0eb256106": "Bots e complementos",
   "aeea0a349e13c2da": "Voz e ditado",
   "ca25a5a511f44f1f": [
     "Executar ",
@@ -24636,7 +24636,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "ce5c81a41b72193a": "Nova tarefa",
   "ce5ca2a15e248983": "Threads recentes: anterior",
-  "ce6315f29c853e40": "Executa uma única cópia de cada servidor MCP de linha de comando em Configurações → Ferramentas e deixa os chats do Claude e do Codex a compartilharem, em vez de iniciar uma cópia em cada chat. Economiza memória e faz os chats novos começarem mais rápido. Chats abertos mudam quando o agente deles reinicia.",
   "ce6972cd8f367f64": ["Não foi possível enviar ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
@@ -26875,6 +26874,7 @@
   "e134599f9e75ef5e": "Matiz da cor de destaque",
   "e1361d3bf8b2d1fc": "[] mapas sobre uma lista",
   "e138aaa54c3bffe8": "Uma por chat",
+  "a531a5e615fb3d64": "Executa uma única cópia de cada servidor MCP de linha de comando em Configurações → Servidores MCP e deixa os chats do Claude e do Codex a compartilharem, em vez de iniciar uma cópia em cada chat. Economiza memória e faz os chats novos começarem mais rápido. Chats abertos mudam quando o agente deles reinicia.",
   "e1406cb6c1428090": "Escolha uma data e hora válidas no futuro.",
   "e141c49816ed7a1f": "Substituído neste projeto",
   "e147ee6a5a38e6cd": "Host",
@@ -28512,6 +28512,11 @@
     "Abra Ferramentas em ",
     ["host"],
     " para adicionar uma URL ou comando de servidor MCP personalizado e volte aqui para conceder acesso."
+  ],
+  "840abe642eab29a1": [
+    "Para adicionar um servidor ou fazer login, abra Configurações → Servidores MCP em ",
+    ["host"],
+    " com permissão para gerenciar provedores e configurações."
   ],
   "ede60430012b40b4": ["Pico de CPU ", ["percent"], "%"],
   "ede61c8c0ccd2063": "Pensando",

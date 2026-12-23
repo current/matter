@@ -4855,14 +4855,14 @@
     " pour lire les fils des machines qui lui sont associées."
   ],
   "8c390d604223f58f": [["via"], " n’est plus associé à ", ["label"]],
-  "3a6f11d4be6c0bfe": [
-    "Associez-le à nouveau dans Paramètres → Connexions de ",
+  "c6d2448e0e73d9d9": [
+    "Associez-le à nouveau dans Paramètres → Machines de ",
     ["via"],
     " pour lire ses fils d’ici."
   ],
   "47719334d5ef34c0": ["L’association de ", ["via"], " à ", ["label"], " a expiré"],
-  "35cbc86f31fe3919": [
-    "Associez-le à nouveau dans Paramètres → Connexions de ",
+  "af2fefa039bb5e2d": [
+    "Associez-le à nouveau dans Paramètres → Machines de ",
     ["via"],
     " avec un nouveau code d’appairage."
   ],
@@ -16461,14 +16461,14 @@
   "62b69e0e9556ac88": "Rechercher des applications, des serveurs et des outils",
   "69405c95725aacf6": "Utilisez la section Gmail ci-dessus pour gérer les autorisations d’accès à la boîte de réception. Les accès aux serveurs MCP se gèrent séparément.",
   "c8eacc9ce501bc96": "Aucun serveur correspondant",
-  "1450ec2d5759eef8": "Pour ajouter une application, configurez son serveur dans Paramètres → Outils sur la machine du bot.",
+  "4ceef3928091f6ca": "Pour ajouter une application, configurez son serveur dans Paramètres → Serveurs MCP sur la machine du bot.",
   "284ab9bdf5fbd815": "Aucune connexion pour le moment",
-  "cf1e380fe62d33c8": "Configurez les serveurs dans Paramètres → Outils sur cette machine.",
+  "8c8ccdda62b79ac2": "Configurez les serveurs dans Paramètres → Serveurs MCP sur cette machine.",
   "55eff57b08c19e30": "Reconnecter le compte Google",
   "8cb7fada929704b8": "Connectez-vous pour afficher la liste des outils",
   "c8abd182de62cf53": "Impossible d’actualiser les outils",
   "20b2578734360400": "Autres serveurs MCP",
-  "070adab687f52a5a": "Désactivé dans Paramètres → Outils",
+  "cc1e4b959b23a824": "Désactivé dans Paramètres → Serveurs MCP",
   "713dc180f544f3c0": "Impossible de vérifier l’état",
   "06dec0f129303323": "Les outils absents de la liste suivent le mode d’approbation du bot.",
   "96c9b5732d993ec8": "Les nouveaux outils marqués « Lecture seule » s’exécutent sans demander votre accord. Les autres nouveaux outils le demandent d’abord.",
@@ -16514,7 +16514,7 @@
   "3de808a42731477b": "S’il s’agit de la dernière règle « Désactivé », les fournisseurs sans contrôle par outil pourront avoir accès à tout le serveur, même si vous sélectionnez « Demander ».",
   "5458bfcb3b96d16f": "Enregistrer la règle",
   "23e72380b97baefb": "Afficher plus d’outils",
-  "2fb01c9c64039df6": "Connectez-vous dans Paramètres → Outils, puis relancez la vérification.",
+  "d3d1dc47f7d31b51": "Connectez-vous dans Paramètres → Serveurs MCP, puis relancez la vérification.",
   "090ffbee8abb64b0": "Aucun accès n’a été accordé. Vérifiez le serveur sur la machine du bot.",
   "2025fd116821118b": ["Les ", ["count"], " premiers outils sur ", ["total"]],
   "9da5854fc2e6dc65": ["Outils répertoriés · ", ["count"]],
@@ -16573,7 +16573,7 @@
   "aed0a7c805cb166e": "Accès à tout le serveur autorisé",
   "57a100c0012e1690": "Autorisation enregistrée · Aucun outil répertorié",
   "e8db466743a8fdb8": ["Autoriser ", ["allow"], " · Demander ", ["ask"], " · Désactivé ", ["off"]],
-  "6b390d6309669318": "Connectez-vous dans Paramètres → Outils sur la machine du bot, puis actualisez les outils.",
+  "5a9f131b97d1fdf9": "Connectez-vous dans Paramètres → Serveurs MCP sur la machine du bot, puis actualisez les outils.",
   "dc1311da72137726": "Le serveur a mis trop de temps à répondre.",
   "d02bfb0c6263f36a": "Le serveur s’est arrêté avant de fournir la liste de ses outils.",
   "e50a0e3c93b1cec9": "La machine du bot n’a pas pu joindre le serveur.",

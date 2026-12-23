@@ -45,6 +45,7 @@ import {
 } from "./ConnectionsSettings.logic";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useAccessEnvironment } from "./useAccessEnvironment";
+import { SettingsDestinations } from "./SettingsDestinations";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
@@ -1898,6 +1899,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
 
   return (
     <SettingsPageContainer>
+      <SettingsDestinations
+        pages={["/settings/access", "/settings/devices", "/settings/browser"]}
+      />
       {desktopBridge ? (
         <SettingsSection id="this-app" title={gt`This app`}>
           <LocalEnvironmentSetting />

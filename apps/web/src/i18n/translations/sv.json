@@ -3868,6 +3868,7 @@
   "23604cafef636979": ["Mest exakt på ", ["language"]],
   "2369e92930d2d529": "Redigera härifrån?",
   "236a3358c0e50ed0": "Allmänt",
+  "018daec7b3221140": "Språk och tid",
   "236c1bc899ab6267": [
     "Kommentera den här ",
     [
@@ -4436,7 +4437,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Appar som saknas eller är avstängda under Inställningar → Verktyg",
   "2871d7ead7da3488": "mobil pushaviseringar liveaktiviteter live activities moln tunnel",
   "460357914957c8d4": "Dela artefakter",
   "287c3a4af473530e": "Dokumentation",
@@ -4551,6 +4551,8 @@
   "296e249a7bf86827": "Nytt läge",
   "2972f2817ea47c52": "Ansluter…",
   "29734778d22f151f": "Arkiverade trådar och hur du tar tillbaka dem.",
+  "67e11ad247fcde12": "Projekt, kodvärdar, underhåll och experiment.",
+  "9e92f68dcfdc374c": "Vad som händer när ett konto tar slut och vilka mätare som visas.",
   "2974e73ecd67808c": "Kontospecifik hemkatalog som delar Codex-tillståndet ovan.",
   "2986641f41a54a69": "Inaktivera radbrytning",
   "29896686c8f8f380": [["host"], " svarade inte när anslutningen konfigurerades."],
@@ -5299,7 +5301,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Logga in under Inställningar → Verktyg och kontrollera sedan igen.",
   "2fb402f2177b704f": "Kunde inte kopiera MCP-URL",
   "2fb51cfdb4d12f03": "Välj en färg",
   "2fb782bec62626a2": "Feltext",
@@ -5392,11 +5393,6 @@
   "3056feb7053fb195": [["count"], " av 2–6"],
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "305dbd9eab931373": "Ta bort rubrik",
-  "305f52dec9cc8d93": [
-    "För att lägga till en server eller logga in öppnar du Inställningar → Verktyg på ",
-    ["host"],
-    ". Du behöver behörighet att hantera leverantörer och inställningar."
-  ],
   "1608c6664437c9cd": "Google-tjänst",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Åtkomstnivå",
@@ -5530,6 +5526,8 @@
   "314f73e9224b0f02": "Valfritt. Löses separat i varje miljö.",
   "3151fa577f0a6433": "Misslyckades",
   "3154808ccf9cb181": "Kontrollerar anslutningar…",
+  "a39bf036b4eb77e6": "Appar som saknas eller är avstängda under Inställningar → MCP-servrar",
+  "f315a76916a3ad2f": "Kontrollera under Inställningar → MCP-servrar",
   "3156457de567e2e3": "Uppläsningshastighet",
   "3156e97be5954f86": "Aktuell worktree",
   "3166aac59e03e6b1": "Committa ändringar",
@@ -5588,6 +5586,7 @@
   "32137d14e14a2f21": "Skydda eller ta bort väntande nycklar innan du skickar.",
   "3215341508714217": "Simulatorer, emulatorer och värdar som kör dem.",
   "321d4e7d718af677": "Delade MCP-servrar",
+  "382e1054b7b46817": "Inga kommandoradsservrar i Inställningar → MCP-servrar än. Lägg till de som Claude eller Codex läser från sin egen konfiguration där för att dela dem.",
   "321de757f3cb7b62": "Ditt eget svar",
   "322059d6f238fa35": "Inloggad, men token som sparats nedan används så länge den kan läsas.",
   "32225698b860a9e7": "Position",
@@ -6070,11 +6069,6 @@
   "35bde43752e9bb65": "Den här instansen använder den delade Codex-hemkatalogen direkt.",
   "35c90162532fd2cc": "Roger (avslappnad)",
   "35caf7a3c7b51ac3": "Återuppta nu",
-  "35cbc86f31fe3919": [
-    "Länka den igen i Inställningar → Anslutningar på ",
-    ["via"],
-    " med en ny parkopplingskod."
-  ],
   "35d8256c1b3e02ba": "Lägg till",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "35e215c75ee4d42c": "Uppföljningar",
@@ -6664,11 +6658,6 @@
   "3a69ee448176b476": ["Var ", ["count"], ":e timme"],
   "3a6b49a55f30b585": "Det tog för lång tid att läsa in PDF:en. Försök igen.",
   "3a6db4ed8fb7bb53": "Sök teckensnitt…",
-  "3a6f11d4be6c0bfe": [
-    "Länka den igen i Inställningar → Anslutningar på ",
-    ["via"],
-    " för att läsa dess trådar härifrån."
-  ],
   "3a703b6967707a9a": "Okänt skrivfel i IndexedDB",
   "3a715cdd915d06c5": "Spela upp",
   "3a736de489f995bd": "Kostnad per typ",
@@ -7343,6 +7332,7 @@
       "v": "v"
     }
   ],
+  "e3f1b6d00f69dab4": ["Användningsleverantörer på ", ["environmentLabel"]],
   "3f2d35c74165d3fb": [
     "Vi rekommenderar inte att du hanterar flera ",
     {
@@ -7761,6 +7751,7 @@
   "429183d24e43185d": "Huvudkomponent",
   "42939dde597c8912": "Vik enheten",
   "42a2921a9d17e1c7": "Kontrollerar verktyg…",
+  "d3d1dc47f7d31b51": "Logga in under Inställningar → MCP-servrar och kontrollera sedan igen.",
   "42a29c5954f76a27": [["account"], " kan inte köra molnsessioner: ", ["detail"]],
   "42a37adef06e2621": "Hoppa över",
   "42a45d7d7b15a0df": [
@@ -8414,6 +8405,11 @@
   "476fd625ccf17b09": "Inga miljöer anslutna",
   "47707c446d5d4f6b": "Hoppa över nu",
   "47719334d5ef34c0": ["Länken från ", ["via"], " till ", ["label"], " har gått ut"],
+  "af2fefa039bb5e2d": [
+    "Länka den igen i Inställningar → Datorer på ",
+    ["via"],
+    " med en ny parkopplingskod."
+  ],
   "47767104cca3319b": "Redigera filer i arbetsytan och spara planer på disk.",
   "477d148a74f0ac47": "Godkännande av filändring",
   "477d4252dc7c3df4": "Mappsökväg",
@@ -8852,6 +8848,7 @@
   "4b715d65a773423f": "Det gick inte att söka i Voice Library",
   "4b72b8be48a8c35f": "Återställ skrivfältets transparens till standard",
   "4b7633215fa5791a": "Agenter ser användningsgränser",
+  "75a885034c1b1e80": "Mätare",
   "4b79ca149209a529": "Använd varje dators inställningar för rensning av worktrees.",
   "4b7dba63751d7dbf": [["count"], " av ", ["cap"], " omgångar i dag"],
   "4b7dbf58080ff51b": "Ändra storlek på webbläsarens visningsyta från nederkanten",
@@ -10770,6 +10767,7 @@
   "5b56b7c5d024d2f2": "Läser in utdata…",
   "5b5e1f0f58bc6344": "körs",
   "5b5e3e8f824540d0": "Leverera agenten",
+  "0065ef4217ea1e45": "När en gräns nås",
   "5b5ed7a7a3fd3c62": "Mål satt",
   "5b60debdda719afc": "Svarar inte just nu.",
   "5b60f98020864bcb": "Standardval",
@@ -13103,7 +13101,6 @@
   "6f07262f55e55748": "Ansluten",
   "6f0b47519a5e3916": "Portvidarebefordring kräver skrivbordsappen.",
   "6f0e108a57a89d78": "Pull requests är inte tillgängliga",
-  "6f1526682b19d44e": "Kontrollera under Inställningar → Verktyg",
   "6f176bfd1cc995af": "Leverantör",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
   "6f1c7414253a4eeb": "Markerar som ej klar...",
@@ -15788,7 +15785,6 @@
   "85474a0da7454f91": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. En anpassad --config eller NIRI_CONFIG kan ändra dess plats.",
   "854877f0d9daa54e": ["Visa projektkällan för ", ["name"]],
   "854adcd3d73a8afe": "Valfria funktioner som du kan slå på och av.",
-  "854d2597ab53b8ec": "Inga kommandoradsservrar i Inställningar → Verktyg än. Lägg till de som Claude eller Codex läser från sin egen konfiguration där för att dela dem.",
   "854e3c9465690b5e": "Lägg till dolda kopiemottagare",
   "854fe94fefc3a156": "Förhandsvisning av terminalteckensnitt",
   "855880dd1df18bb9": "Din ordlista",
@@ -16576,6 +16572,11 @@
   "8c20bada05b085a5": "Jämnar ut textskurar till ett stadigt flöde med en markör",
   "8c3108dcb67ac4ec": ["Levereras ", ["date"]],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
+  "c6d2448e0e73d9d9": [
+    "Länka den igen i Inställningar → Datorer på ",
+    ["via"],
+    " för att läsa dess trådar härifrån."
+  ],
   "8c4150c0f6fbc055": "Flytta åt vänster",
   "8c4411e98c9b2ba2": ["Pausad vid ", ["step"]],
   "8c4d63afc3ec27fc": "Ont om diskutrymme",
@@ -18652,16 +18653,6 @@
   "9ee9e2e34986f8de": "Fördela vågrätt",
   "9eef6c4b1c023fee": ["Aktivera ", ["title"]],
   "9ef2726ac855d0a6": ["Storlek för ", ["name"], ""],
-  "9ef396af4d247e04": [
-    "Använd Gmail från en bots pågående session i Codex eller Claude Code. Om du vill använda flera bottar eller schemalägga kontroller lägger du till eller aktiverar en MCP-server för Gmail under",
-    " ",
-    {
-      "c": "Inställningar → Verktyg",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
   "9efc097d71d26e31": "Teckenstorlekar",
   "9effa1e1443e2ecd": "Den här arbetsboken innehåller en ogiltig bladstruktur.",
@@ -18781,6 +18772,16 @@
   "9fff0b93f46f5dc7": "Öppna filen i förhandsvisningens webbläsare",
   "a00152beb1dfb9b0": "Bildtypen stöds inte",
   "a00263b717132889": "Koppla från ett konto innan du byter anslutning för det.",
+  "f16e1c42b3607199": [
+    "Använd Gmail från en bots pågående session i Codex eller Claude Code. Om du vill använda flera bottar eller schemalägga kontroller lägger du till eller aktiverar en MCP-server för Gmail under",
+    " ",
+    {
+      "c": "Inställningar → MCP-servrar",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
   "a0027242afc82925": "Agenter skickar ingen återkoppling till T3-teamet.",
   "a004925201ea5f96": ["Terminalutdrag, ", ["label"]],
   "a00650204a67f954": "Bara en adress som T3 Connect hittat kan parkopplas direkt.",
@@ -20318,7 +20319,6 @@
   "ab997b43212e2afa": "Enhetsvärden finns inte längre.",
   "ab9986fd0bdecd0c": ["Det gick inte att spara ", ["path"]],
   "ab9e1df2e5b6ad0b": "T3 Connect är på, men andra enheter kan inte nå den här miljön.",
-  "aba29d437ae25c42": "Inställningar",
   "aba29e77e52bca46": "Ta bort",
   "aba2a272447af3df": "Teckenstorlek i gränssnittet",
   "aba2fe3ecdb4e1ed": [
@@ -23962,8 +23962,8 @@
   "ca2186d929e928bc": ["Ta bort ", ["name"]],
   "ca22903258f8a238": "Öppna i den integrerade webbläsaren",
   "ca238566fb4e2e4a": "Kortkommandon",
-  "48768b51f1fdc2f4": "Leverantörer och modeller",
-  "bf941cb6d8b8462e": "Bottar och tillägg",
+  "0c78380d6b4a1768": "Agenter och konton",
+  "db3b02c0eb256106": "Bottar och tillägg",
   "aeea0a349e13c2da": "Röst och diktering",
   "ca25a5a511f44f1f": [
     "Kör ",
@@ -24473,7 +24473,6 @@
   "ce5c14971ba74aae": [["label"], ": ", ["used"], " % använt"],
   "ce5c81a41b72193a": "Ny uppgift",
   "ce5ca2a15e248983": "Senaste trådar: föregående",
-  "ce6315f29c853e40": "Kör en enda kopia av varje kommandorads-MCP-server i Inställningar → Verktyg och låter Claude- och Codex-chattar dela den, i stället för att starta en kopia i varje chatt. Sparar minne och gör att nya chattar startar snabbare. Öppna chattar byter när deras agent startar om.",
   "ce6972cd8f367f64": ["Kunde inte skicka ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
@@ -26703,6 +26702,7 @@
   "e134599f9e75ef5e": "Accentfärgens nyans",
   "e1361d3bf8b2d1fc": "[] går igenom en lista",
   "e138aaa54c3bffe8": "En per chatt",
+  "a531a5e615fb3d64": "Kör en enda kopia av varje kommandorads-MCP-server i Inställningar → MCP-servrar och låter Claude- och Codex-chattar dela den, i stället för att starta en kopia i varje chatt. Sparar minne och gör att nya chattar startar snabbare. Öppna chattar byter när deras agent startar om.",
   "e1406cb6c1428090": "Välj ett giltigt datum och en giltig tid i framtiden.",
   "e141c49816ed7a1f": "Åsidosatt för det här projektet",
   "e147ee6a5a38e6cd": "Värd",
@@ -28318,6 +28318,11 @@
     "Öppna Verktyg på ",
     ["host"],
     " för att lägga till en anpassad MCP-serveradress eller ett kommando och återvänd sedan hit för att ge åtkomst."
+  ],
+  "840abe642eab29a1": [
+    "För att lägga till en server eller logga in öppnar du Inställningar → MCP-servrar på ",
+    ["host"],
+    ". Du behöver behörighet att hantera leverantörer och inställningar."
   ],
   "ede60430012b40b4": ["CPU topp ", ["percent"], " %"],
   "ede61c8c0ccd2063": "Tänker",

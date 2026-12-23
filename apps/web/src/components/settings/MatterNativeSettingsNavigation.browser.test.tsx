@@ -146,13 +146,14 @@ it("swaps heading and right content pane when clicking General -> Appearance -> 
     .toHaveAttribute("aria-current", "page");
   await expect.element(content.getByText("Typography")).toBeVisible();
 
-  await screen.getByRole("button", { name: "Notifications" }).click();
+  await screen.getByRole("button", { name: "General" }).click();
+  await content.getByRole("link", { name: "Notifications" }).click();
   await vi.waitFor(() => expect(window.location.pathname).toBe("/settings/notifications"));
   await expect
     .element(screen.getByRole("heading", { level: 1, name: "Notifications" }))
     .toBeVisible();
   await expect
-    .element(screen.getByRole("button", { name: "Notifications" }))
+    .element(screen.getByRole("button", { name: "General" }))
     .toHaveAttribute("aria-current", "page");
   await expect.element(content.getByText("In-app notifications")).toBeVisible();
 

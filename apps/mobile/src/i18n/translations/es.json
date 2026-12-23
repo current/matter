@@ -4829,14 +4829,14 @@
     " para leer hilos de las máquinas que vincula."
   ],
   "8c390d604223f58f": [["via"], " ya no está vinculado a ", ["label"]],
-  "3a6f11d4be6c0bfe": [
-    "Vuelve a vincularlo en Ajustes → Conexiones de ",
+  "c6d2448e0e73d9d9": [
+    "Vuelve a vincularlo en Ajustes → Máquinas de ",
     ["via"],
     " para leer sus hilos desde aquí."
   ],
   "47719334d5ef34c0": ["El vínculo de ", ["via"], " a ", ["label"], " ha caducado"],
-  "35cbc86f31fe3919": [
-    "Vuelve a vincularlo en Ajustes → Conexiones de ",
+  "af2fefa039bb5e2d": [
+    "Vuelve a vincularlo en Ajustes → Máquinas de ",
     ["via"],
     " con un código de emparejamiento nuevo."
   ],
@@ -16399,14 +16399,14 @@
   "62b69e0e9556ac88": "Buscar apps, servidores y herramientas",
   "69405c95725aacf6": "Usa la sección de Gmail de arriba para gestionar los permisos de la bandeja de entrada. El acceso a los servidores MCP se gestiona por separado.",
   "c8eacc9ce501bc96": "No hay servidores que coincidan con la búsqueda",
-  "1450ec2d5759eef8": "Para añadir una app, configura su servidor en Ajustes → Herramientas en la máquina del bot.",
+  "4ceef3928091f6ca": "Para añadir una app, configura su servidor en Ajustes → Servidores MCP en la máquina del bot.",
   "284ab9bdf5fbd815": "Aún no hay conexiones",
-  "cf1e380fe62d33c8": "Configura los servidores en Ajustes → Herramientas en esta máquina.",
+  "8c8ccdda62b79ac2": "Configura los servidores en Ajustes → Servidores MCP en esta máquina.",
   "55eff57b08c19e30": "Volver a conectar la cuenta de Google",
   "8cb7fada929704b8": "Inicia sesión para ver la lista de herramientas",
   "c8abd182de62cf53": "No se pudieron actualizar las herramientas",
   "20b2578734360400": "Otros servidores MCP",
-  "070adab687f52a5a": "Desactivado en Ajustes → Herramientas",
+  "cc1e4b959b23a824": "Desactivado en Ajustes → Servidores MCP",
   "713dc180f544f3c0": "No se pudo comprobar el estado",
   "06dec0f129303323": "Las herramientas que no figuran en la lista siguen el modo de aprobación del bot.",
   "96c9b5732d993ec8": "Las herramientas nuevas marcadas como de solo lectura se ejecutan sin pedir permiso. Las demás herramientas nuevas piden permiso antes de ejecutarse.",
@@ -16452,7 +16452,7 @@
   "3de808a42731477b": "Si esta es la última regla «Desactivado», los proveedores sin controles por herramienta podrían tener acceso a todo el servidor aunque elijas «Preguntar».",
   "5458bfcb3b96d16f": "Guardar regla",
   "23e72380b97baefb": "Mostrar más herramientas",
-  "2fb01c9c64039df6": "Inicia sesión en Ajustes → Herramientas y repite la comprobación.",
+  "d3d1dc47f7d31b51": "Inicia sesión en Ajustes → Servidores MCP y repite la comprobación.",
   "090ffbee8abb64b0": "No se concedió acceso. Comprueba el servidor en la máquina del bot.",
   "2025fd116821118b": ["Primeras ", ["count"], " herramientas de un total de ", ["total"]],
   "9da5854fc2e6dc65": ["Herramientas en la lista · ", ["count"]],
@@ -16514,7 +16514,7 @@
     " · Desactivado ",
     ["off"]
   ],
-  "6b390d6309669318": "Inicia sesión en Ajustes → Herramientas en la máquina del bot y actualiza las herramientas.",
+  "5a9f131b97d1fdf9": "Inicia sesión en Ajustes → Servidores MCP en la máquina del bot y actualiza las herramientas.",
   "dc1311da72137726": "El servidor tardó demasiado en responder.",
   "d02bfb0c6263f36a": "El servidor se detuvo antes de mostrar la lista de herramientas.",
   "e50a0e3c93b1cec9": "La máquina del bot no pudo conectarse al servidor.",

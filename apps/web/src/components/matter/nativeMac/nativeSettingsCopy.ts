@@ -8,6 +8,7 @@ import {
   FileDiffIcon,
   FlaskConicalIcon,
   FolderTreeIcon,
+  GaugeIcon,
   GitBranchIcon,
   GlobeIcon,
   InfoIcon,
@@ -24,6 +25,7 @@ import {
   ServerIcon,
   Settings2Icon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   SmartphoneIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -63,6 +65,8 @@ export const NATIVE_SECTION_ICONS: Readonly<
   "/settings/labs": FlaskConicalIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": EyeOffIcon,
+  "/settings/advanced": SlidersHorizontalIcon,
+  "/settings/usage-limits": GaugeIcon,
 };
 
 /** Drill-in pages that are not sections of their own (Diagnostics is one), titled like one. */
@@ -105,4 +109,6 @@ export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = 
   "/settings/labs": msg("Experiments that may change or go away."),
   "/settings/about": msg("Version, updates, and licenses."),
   "/settings/archived": msg("Threads you put away, and how to bring them back."),
+  "/settings/advanced": msg("Projects, code hosts, maintenance and experiments."),
+  "/settings/usage-limits": msg("What happens when an account runs out, and which meters show."),
 };

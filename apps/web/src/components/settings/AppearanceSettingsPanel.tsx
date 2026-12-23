@@ -33,6 +33,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
+import { SettingsDestinations } from "./SettingsDestinations";
 import { useSearchableSetting } from "./settingsSearch";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { MatterPanelAnimationsSetting } from "./MatterPanelAnimationsSetting";
@@ -174,6 +175,8 @@ export function AppearanceSettingsPanel() {
           />
         </div>
       </SettingsSection>
+
+      <SettingsDestinations pages={["/settings/sidebar"]} />
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <SettingsRow

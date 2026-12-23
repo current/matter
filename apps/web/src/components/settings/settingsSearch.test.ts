@@ -12,6 +12,7 @@ import {
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { settingsPageSection } from "./matterSettingsSections";
 
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
@@ -95,9 +96,31 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
+  it("puts every page behind one of the sidebar's sections", () => {
+    const sections = settingsNavGroups().flatMap((group) => group.paths);
+    for (const path of Object.keys(SETTINGS_NAV_LABELS) as Array<
+      keyof typeof SETTINGS_NAV_LABELS
+    >) {
+      expect(sections, path).toContain(settingsPageSection(path));
+    }
+  });
+
+  it("keeps saved links to moved rows working", () => {
+    for (const [from, hash, page] of [
+      ["general", "color-scheme", "appearance"],
+      ["threads", "auto-resume-limited-threads", "usage-limits"],
+      ["threads", "new-projects", "projects"],
+      ["providers", "usage-providers", "usage-limits"],
+      ["sidebar", "usage-limits-show-used", "usage-limits"],
+      ["appearance", "matter-usage-meters", "usage-limits"],
+      ["appearance", "matter-timeline-subagents", "sidebar"],
+    ] as const) {
+      expect(movedSettingsPath(`/settings/${from}`, hash), hash).toBe(`/settings/${page}`);
+    }
+  });
+
+  it("shows the Tools page in search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
       const searchPaths = searchSettings(
         "mcp",
         filterAvailableSettingsSearchItems({
@@ -110,7 +133,6 @@ describe("searchSettings", () => {
           hasMcpGatewayEnvironment: enabled,
         }),
       ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
       expect(searchPaths.includes("/settings/tools")).toBe(enabled);
     }
   });

@@ -4785,14 +4785,14 @@
     " för att läsa trådar på maskinerna den länkar till."
   ],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
-  "3a6f11d4be6c0bfe": [
-    "Länka den igen i Inställningar → Anslutningar på ",
+  "c6d2448e0e73d9d9": [
+    "Länka den igen i Inställningar → Datorer på ",
     ["via"],
     " för att läsa dess trådar härifrån."
   ],
   "47719334d5ef34c0": ["Länken från ", ["via"], " till ", ["label"], " har gått ut"],
-  "35cbc86f31fe3919": [
-    "Länka den igen i Inställningar → Anslutningar på ",
+  "af2fefa039bb5e2d": [
+    "Länka den igen i Inställningar → Datorer på ",
     ["via"],
     " med en ny parkopplingskod."
   ],
@@ -16252,14 +16252,14 @@
   "62b69e0e9556ac88": "Sök bland appar, servrar och verktyg",
   "69405c95725aacf6": "Hantera behörigheter för inkorgen i avsnittet Gmail ovan. Åtkomst till MCP-servrar hanteras separat.",
   "c8eacc9ce501bc96": "Inga matchande servrar",
-  "1450ec2d5759eef8": "Om du vill lägga till en app konfigurerar du dess server under Inställningar → Verktyg på bottens dator.",
+  "4ceef3928091f6ca": "Om du vill lägga till en app konfigurerar du dess server under Inställningar → MCP-servrar på bottens dator.",
   "284ab9bdf5fbd815": "Inga anslutningar ännu",
-  "cf1e380fe62d33c8": "Konfigurera servrar under Inställningar → Verktyg på den här datorn.",
+  "8c8ccdda62b79ac2": "Konfigurera servrar under Inställningar → MCP-servrar på den här datorn.",
   "55eff57b08c19e30": "Anslut Google-kontot igen",
   "8cb7fada929704b8": "Logga in för att visa verktygen",
   "c8abd182de62cf53": "Kunde inte uppdatera verktygslistan",
   "20b2578734360400": "Andra MCP-servrar",
-  "070adab687f52a5a": "Avstängd under Inställningar → Verktyg",
+  "cc1e4b959b23a824": "Avstängd under Inställningar → MCP-servrar",
   "713dc180f544f3c0": "Det gick inte att kontrollera status",
   "06dec0f129303323": "Verktyg som inte finns i listan följer bottens godkännandeläge.",
   "96c9b5732d993ec8": "Nya verktyg som är markerade för enbart läsning körs utan att fråga. Övriga nya verktyg frågar först.",
@@ -16305,7 +16305,7 @@
   "3de808a42731477b": "Om det här är det sista verktyget som är inställt på Av kan leverantörer utan stöd för regler per verktyg få åtkomst till hela servern, även om du väljer Fråga.",
   "5458bfcb3b96d16f": "Spara regel",
   "23e72380b97baefb": "Visa fler verktyg",
-  "2fb01c9c64039df6": "Logga in under Inställningar → Verktyg och kontrollera sedan igen.",
+  "d3d1dc47f7d31b51": "Logga in under Inställningar → MCP-servrar och kontrollera sedan igen.",
   "090ffbee8abb64b0": "Ingen åtkomst beviljades. Kontrollera servern på bottens dator.",
   "2025fd116821118b": ["De första ", ["count"], " av ", ["total"], " verktygen"],
   "9da5854fc2e6dc65": ["Listade verktyg · ", ["count"]],
@@ -16364,7 +16364,7 @@
   "aed0a7c805cb166e": "Åtkomst till hela servern",
   "57a100c0012e1690": "Behörigheten har sparats · Inga verktyg listade",
   "e8db466743a8fdb8": ["Tillåt ", ["allow"], " · Fråga ", ["ask"], " · Av ", ["off"]],
-  "6b390d6309669318": "Logga in under Inställningar → Verktyg på bottens dator och uppdatera sedan verktygslistan.",
+  "5a9f131b97d1fdf9": "Logga in under Inställningar → MCP-servrar på bottens dator och uppdatera sedan verktygslistan.",
   "dc1311da72137726": "Det tog för lång tid för servern att svara.",
   "d02bfb0c6263f36a": "Servern stoppades innan den hann lista sina verktyg.",
   "e50a0e3c93b1cec9": "Bottens dator kunde inte nå servern.",

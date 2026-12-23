@@ -27,10 +27,11 @@ import {
 } from "../../settings/settingsSearch";
 import { handleSettingsSectionKeyDown } from "../../settings/settingsSectionNavigation";
 import {
-  useAvailableSettingsSearchItems,
-  useHasMcpGatewayEnvironment,
-  useHasSecretProvidersEnvironment,
-} from "../../settings/useAvailableSettingsSearchItems";
+  settingsPageParent,
+  settingsPageSection,
+  settingsPageTrail,
+} from "../../settings/matterSettingsSections";
+import { useAvailableSettingsSearchItems } from "../../settings/useAvailableSettingsSearchItems";
 import { useSettingsSectionPrefetch } from "../../settings/useSettingsSectionPrefetch";
 import { useCloseAppModal } from "../../sidebar/mainAppLocation";
 import { SidebarInset } from "../../ui/sidebar";
@@ -44,18 +45,6 @@ import {
 // Same layers MatterInsetPage leaves Escape to.
 const ESCAPE_LAYER_SELECTOR =
   '[role="dialog"]:not([data-app-modal]), [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal])';
-
-const DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/diagnostics": "/settings/maintenance",
-  "/settings/sidebar": "/settings/general",
-  "/settings/confirmations": "/settings/general",
-  "/settings/keybindings": "/settings/general",
-  "/settings/about": "/settings/general",
-  "/settings/diffs": "/settings/source-control",
-  "/settings/snap-shot": "/settings/general",
-  "/settings/archived": "/settings/threads",
-  "/settings/open-source-licenses": "/settings/about",
-};
 
 export interface MatterNativeSettingsShellProps {
   /** The settings page on screen; a pending navigation's target is `navPathname`. */
@@ -194,9 +183,9 @@ export function MatterNativeSettingsShell({
   const titlePath = isSettingsPath(pathname) ? pathname : null;
   const detailCopy = NATIVE_DETAIL_PAGE_COPY[pathname];
   const subtitle = titlePath ? NATIVE_SECTION_SUBTITLES[titlePath] : detailCopy?.subtitle;
-  const parentPath = DETAIL_PAGE_PARENTS[pathname];
+  const parentPath = settingsPageParent(pathname);
   const backLabel = parentPath
-    ? gt`Back to ${{ section: m(SETTINGS_SECTION_LABELS[parentPath]) }}`
+    ? gt`Back to ${{ section: m(SETTINGS_NAV_LABELS[parentPath]) }}`
     : undefined;
 
   return (
@@ -308,15 +297,11 @@ function MatterNativeSettingsNav({
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const normalizedPathname = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  const parent = DETAIL_PAGE_PARENTS[normalizedPathname];
-  const activePath = parent ? (DETAIL_PAGE_PARENTS[parent] ?? parent) : normalizedPathname;
+  const activePath = settingsPageSection(normalizedPathname);
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const navGroups = settingsNavGroups(
-    useHasSecretProvidersEnvironment(),
-    useHasMcpGatewayEnvironment(),
-  );
+  const navGroups = settingsNavGroups();
   const results = searchSettings(query, useAvailableSettingsSearchItems(), m);
   const isSearching = query.trim().length > 0;
   const maxIndex = Math.max(results.length - 1, 0);
@@ -499,7 +484,11 @@ function MatterNativeSettingsNav({
                     <Icon aria-hidden />
                     <span className="mla-nav-result-text">
                       <span>{m(item.title)}</span>
-                      <span className="mla-nav-sub">{m(SETTINGS_NAV_LABELS[item.to])}</span>
+                      <span className="mla-nav-sub">
+                        {settingsPageTrail(item.to)
+                          .map((to) => m(SETTINGS_NAV_LABELS[to]))
+                          .join(" › ")}
+                      </span>
                     </span>
                   </div>
                 );

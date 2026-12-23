@@ -4,7 +4,7 @@ Matter Design is a canvas for interface designs. You and your agents work on the
 
 ## Try it
 
-1. Turn on **Matter Design** in **Settings → Bots & add-ons**. A **Design** row appears in the sidebar.
+1. Turn on **Matter Design** in **Settings → Bots and add-ons**. A **Design** row appears in the sidebar.
 2. Ask for a design in any chat, for example "show me three layouts for the billing page". The agent draws them on a canvas.
 3. Or open **Design**, click **New canvas** and draw. The keys are `F` for a frame, `R` for a rectangle, `T` for text, `P` for the pen and `C` for a comment.
 4. When a frame looks right, select it and run **Build selected design in code** from the command palette. The agent gets the frame's code, its design tokens and a screenshot.

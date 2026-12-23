@@ -286,7 +286,12 @@ html[data-matter-native][data-theme-id]:not([data-theme-id=""])
 }
 [data-matter-settings-host]
   .mla-nav
-  :is([data-destination$="/chat"], [data-destination$="/access"], [data-destination$="/diffs"]) {
+  :is(
+    [data-destination$="/chat"],
+    [data-destination$="/access"],
+    [data-destination$="/diffs"],
+    [data-destination$="/usage-limits"]
+  ) {
   --tile: #22b95d;
 }
 [data-matter-settings-host]

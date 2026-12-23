@@ -4093,6 +4093,7 @@
   "23604cafef636979": ["Najdokładniejszy w ", ["language"]],
   "2369e92930d2d529": "Edytować od tego miejsca?",
   "236a3358c0e50ed0": "Ogólne",
+  "018daec7b3221140": "Język i czas",
   "236c1bc899ab6267": [
     "Skomentuj ten ",
     [
@@ -4687,7 +4688,6 @@
     ["newHost"],
     "."
   ],
-  "28703acc640cd92d": "Brakujące lub wyłączone aplikacje w sekcji Ustawienia → Narzędzia",
   "2871d7ead7da3488": "mobilne powiadomienia push aktywności na żywo chmura tunel",
   "460357914957c8d4": "Udostępnianie artefaktów",
   "287c3a4af473530e": "Dokumentacja",
@@ -4805,6 +4805,8 @@
   "296e249a7bf86827": "Nowy tryb",
   "2972f2817ea47c52": "Łączenie…",
   "29734778d22f151f": "Wątki, które odkładasz i jak je przywrócić.",
+  "67e11ad247fcde12": "Projekty, serwisy z kodem, konserwacja i eksperymenty.",
+  "9e92f68dcfdc374c": "Co się dzieje, gdy konto wyczerpie limit, i które wskaźniki widać.",
   "2974e73ecd67808c": "Katalog domowy dla tego konta, współdzielący powyższy stan Codex.",
   "2986641f41a54a69": "Wyłącz zawijanie wierszy",
   "29896686c8f8f380": [["host"], " nie odpowiedział podczas konfigurowania połączenia."],
@@ -5565,7 +5567,6 @@
       }
     ]
   ],
-  "2fb01c9c64039df6": "Zaloguj się w sekcji Ustawienia → Narzędzia, a następnie sprawdź ponownie.",
   "2fb402f2177b704f": "Nie udało się skopiować adresu URL MCP",
   "2fb51cfdb4d12f03": "Wybierz kolor",
   "2fb782bec62626a2": "Tekst błędu",
@@ -5662,11 +5663,6 @@
   "3056feb7053fb195": [["count"], " z 2–6"],
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "305dbd9eab931373": "Usuń nagłówek",
-  "305f52dec9cc8d93": [
-    "Aby dodać serwer lub się zalogować, otwórz sekcję Ustawienia → Narzędzia na hoście ",
-    ["host"],
-    ". Potrzebujesz uprawnień do zarządzania dostawcami i ustawieniami."
-  ],
   "1608c6664437c9cd": "Usługa Google",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Poziom dostępu",
@@ -5804,6 +5800,8 @@
   "314f73e9224b0f02": "Opcjonalne. Rozwiązywane osobno na każdym środowisku.",
   "3151fa577f0a6433": "Nie powiodło się",
   "3154808ccf9cb181": "Sprawdzanie połączeń…",
+  "a39bf036b4eb77e6": "Brakujące lub wyłączone aplikacje w sekcji Ustawienia → Serwery MCP",
+  "f315a76916a3ad2f": "Sprawdź w sekcji Ustawienia → Serwery MCP",
   "3156457de567e2e3": "Szybkość czytania na głos",
   "3156e97be5954f86": "Bieżący worktree",
   "3166aac59e03e6b1": "Zcommituj zmiany",
@@ -5864,6 +5862,7 @@
   "32137d14e14a2f21": "Przed wysłaniem zabezpiecz lub usuń oczekujące klucze.",
   "3215341508714217": "Symulatory, emulatory i gospodarze, którzy je prowadzą.",
   "321d4e7d718af677": "Współdzielone serwery MCP",
+  "382e1054b7b46817": "W Ustawienia → Serwery MCP nie ma jeszcze serwerów wiersza poleceń. Dodaj tam te, które Claude lub Codex wczytują z własnej konfiguracji, aby je współdzielić.",
   "321de757f3cb7b62": "Twoja własna odpowiedź",
   "322059d6f238fa35": "Zalogowano, ale poniżej zapisany token jest używany, dopóki można go odczytać.",
   "32225698b860a9e7": "Pozycja",
@@ -6369,11 +6368,6 @@
   "35bde43752e9bb65": "Ta instancja korzysta bezpośrednio ze współdzielonego katalogu domowego Codex.",
   "35c90162532fd2cc": "Roger (wzmocniony)",
   "35caf7a3c7b51ac3": "Wznów teraz",
-  "35cbc86f31fe3919": [
-    "Powiąż go ponownie w Ustawieniach ",
-    ["via"],
-    " → Połączenia, używając nowego kodu parowania."
-  ],
   "35d8256c1b3e02ba": "Dodaj",
   "35dbd4fa0d95b57e": "Inne wpisy w tym zgrupowanym projekcie pozostają nietknięte.",
   "35e215c75ee4d42c": "Kontynuacje",
@@ -7004,11 +6998,6 @@
   "3a69ee448176b476": ["Co ", ["count"], " godz."],
   "3a6b49a55f30b585": "Wczytywanie tego pliku PDF trwało zbyt długo. Spróbuj ponownie.",
   "3a6db4ed8fb7bb53": "Szukaj czcionek…",
-  "3a6f11d4be6c0bfe": [
-    "Powiąż go ponownie w Ustawieniach ",
-    ["via"],
-    " → Połączenia, aby odczytywać jego wątki stąd."
-  ],
   "3a703b6967707a9a": "Nieznany błąd zapisu IndexedDB",
   "3a715cdd915d06c5": "Odtwórz",
   "3a736de489f995bd": "Koszt według typu",
@@ -7744,6 +7733,7 @@
       "v": "v"
     }
   ],
+  "e3f1b6d00f69dab4": ["Dostawcy użycia: ", ["environmentLabel"]],
   "3f2d35c74165d3fb": [
     "Nie zalecamy zarządzania wieloma kontami ",
     {
@@ -8178,6 +8168,7 @@
   "429183d24e43185d": "Główny składnik",
   "42939dde597c8912": "Złóż urządzenie",
   "42a2921a9d17e1c7": "Sprawdzanie narzędzi…",
+  "d3d1dc47f7d31b51": "Zaloguj się w sekcji Ustawienia → Serwery MCP, a następnie sprawdź ponownie.",
   "42a29c5954f76a27": [["account"], " nie można uruchomić sesji w chmurze: ", ["detail"]],
   "42a37adef06e2621": "Pomiń",
   "42a45d7d7b15a0df": [
@@ -8897,6 +8888,11 @@
   "476fd625ccf17b09": "Brak połączonych środowisk",
   "47707c446d5d4f6b": "Pomiń na razie",
   "47719334d5ef34c0": ["Powiązanie od ", ["via"], " do ", ["label"], " wygasło"],
+  "af2fefa039bb5e2d": [
+    "Powiąż go ponownie w Ustawieniach ",
+    ["via"],
+    " → Komputery, używając nowego kodu parowania."
+  ],
   "47767104cca3319b": "Edytowanie plików workspace i zapisywanie planów na dysku.",
   "477d148a74f0ac47": "Zatwierdzenie zmiany pliku",
   "477d4252dc7c3df4": "Ścieżka folderu",
@@ -9359,6 +9355,7 @@
   "4b715d65a773423f": "Nie udało się przeszukać Voice Library",
   "4b72b8be48a8c35f": "Przywróć domyślne ustawienia przejrzystości kompozytora",
   "4b7633215fa5791a": "Agenci widzą ograniczenia użytkowania",
+  "75a885034c1b1e80": "Wskaźniki",
   "4b79ca149209a529": "Użyj ustawień czyszczenia worktree każdego komputera.",
   "4b7dba63751d7dbf": [["count"], " z ", ["cap"], " tur dziś"],
   "4b7dbf58080ff51b": "Zmiana rozmiaru viewportu przeglądarki z dolnej krawędzi",
@@ -11397,6 +11394,7 @@
   "5b56b7c5d024d2f2": "Wczytywanie wyjścia…",
   "5b5e1f0f58bc6344": "działa",
   "5b5e3e8f824540d0": "Wyślijcie agenta.",
+  "0065ef4217ea1e45": "Po osiągnięciu limitu",
   "5b5ed7a7a3fd3c62": "Cel ustawiony",
   "5b60debdda719afc": "Teraz nie odpowiada.",
   "5b60f98020864bcb": "Wybór domyślny",
@@ -13904,7 +13902,6 @@
   "6f07262f55e55748": "Połączono",
   "6f0b47519a5e3916": "Przekierowanie portów wymaga aplikacji desktopowej.",
   "6f0e108a57a89d78": "Pull requesty niedostępne",
-  "6f1526682b19d44e": "Sprawdź w sekcji Ustawienia → Narzędzia",
   "6f176bfd1cc995af": "Dostawca",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "6f1c7414253a4eeb": "Cofanie dokończenia...",
@@ -16751,7 +16748,6 @@
   "85474a0da7454f91": "Użyj pliku ustawień skrótów Twojego pulpitu. Niestandardowy parametr --config albo NIRI_CONFIG może zmienić jego położenie.",
   "854877f0d9daa54e": ["Wyświetl źródło projektu: ", ["name"]],
   "854adcd3d73a8afe": "Opcjonalne funkcje można włączyć i wyłączyć.",
-  "854d2597ab53b8ec": "W Ustawienia → Narzędzia nie ma jeszcze serwerów wiersza poleceń. Dodaj tam te, które Claude lub Codex wczytują z własnej konfiguracji, aby je współdzielić.",
   "854e3c9465690b5e": "Dodaj odbiorców UDW",
   "854fe94fefc3a156": "Podgląd czcionki terminala",
   "855880dd1df18bb9": "Twój słownik",
@@ -17592,6 +17588,11 @@
   "8c20bada05b085a5": "Wyrównanie wyrywa się w stałym przepływie, z troską",
   "8c3108dcb67ac4ec": ["Dostawa ", ["date"]],
   "8c390d604223f58f": [["via"], " nie jest już powiązane z ", ["label"]],
+  "c6d2448e0e73d9d9": [
+    "Powiąż go ponownie w Ustawieniach ",
+    ["via"],
+    " → Komputery, aby odczytywać jego wątki stąd."
+  ],
   "8c4150c0f6fbc055": "Przenieś w lewo",
   "8c4411e98c9b2ba2": ["Wstrzymano na ", ["step"]],
   "8c4d63afc3ec27fc": "Mało miejsca na dysku",
@@ -19767,16 +19768,6 @@
   "9ee9e2e34986f8de": "Rozprosz poziomo",
   "9eef6c4b1c023fee": ["Włącz ", ["title"]],
   "9ef2726ac855d0a6": [["name"], " rozmiar"],
-  "9ef396af4d247e04": [
-    "Korzystaj z Gmaila w aktywnej sesji bota w Codex lub Claude Code. Aby korzystać z kilku botów lub zaplanować sprawdzanie poczty, dodaj lub włącz serwer MCP Gmaila w sekcji",
-    " ",
-    {
-      "c": "Ustawienia → Narzędzia",
-      "i": 1,
-      "t": "Link"
-    },
-    "."
-  ],
   "9ef3a733ac26bb62": "Wywołania narzędzi w czacie",
   "9efc097d71d26e31": "Rozmiary czcionek",
   "9effa1e1443e2ecd": "Ten skoroszyt zawiera nieprawidłową strukturę arkuszy.",
@@ -19899,6 +19890,16 @@
   "9fff0b93f46f5dc7": "Otwórz plik w przeglądarce podglądu",
   "a00152beb1dfb9b0": "Nieobsługiwany typ obrazu",
   "a00263b717132889": "Przed zmianą connectora konta rozłącz to konto.",
+  "f16e1c42b3607199": [
+    "Korzystaj z Gmaila w aktywnej sesji bota w Codex lub Claude Code. Aby korzystać z kilku botów lub zaplanować sprawdzanie poczty, dodaj lub włącz serwer MCP Gmaila w sekcji",
+    " ",
+    {
+      "c": "Ustawienia → Serwery MCP",
+      "i": 1,
+      "t": "Link"
+    },
+    "."
+  ],
   "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
   "a004925201ea5f96": ["Fragment terminala, ", ["label"]],
   "a00650204a67f954": "Bezpośrednio można sparować tylko adres znaleziony przez T3 Connect.",
@@ -21568,7 +21569,6 @@
   "ab997b43212e2afa": "Ten host urządzenia już nie istnieje.",
   "ab9986fd0bdecd0c": ["Nie udało się zapisać ", ["path"]],
   "ab9e1df2e5b6ad0b": "T3 Connect jest włączone, ale inne urządzenia nie mogą uzyskać dostępu do tego środowiska.",
-  "aba29d437ae25c42": "Preferencje",
   "aba29e77e52bca46": "Usuń",
   "aba2a272447af3df": "Rozmiar czcionki interfejsu",
   "aba2fe3ecdb4e1ed": [
@@ -25536,8 +25536,8 @@
   "ca2186d929e928bc": ["Usuń ", ["name"]],
   "ca22903258f8a238": "Otwórz w zintegrowanej przeglądarce",
   "ca238566fb4e2e4a": "Skróty klawiszowe",
-  "48768b51f1fdc2f4": "Dostawcy i modele",
-  "bf941cb6d8b8462e": "Boty i dodatki",
+  "0c78380d6b4a1768": "Agenci i konta",
+  "db3b02c0eb256106": "Boty i dodatki",
   "aeea0a349e13c2da": "Głos i dyktowanie",
   "ca25a5a511f44f1f": [
     "Uruchom ",
@@ -26061,7 +26061,6 @@
   "ce5c14971ba74aae": [["label"], ": wykorzystano ", ["used"], "%"],
   "ce5c81a41b72193a": "Nowe zadanie",
   "ce5ca2a15e248983": "Ostatnie wątki: Poprzedni",
-  "ce6315f29c853e40": "Uruchamia jedną kopię każdego serwera MCP wiersza poleceń z Ustawienia → Narzędzia i pozwala czatom Claude i Codex ją współdzielić, zamiast startować kopię w każdym czacie. Oszczędza pamięć, a nowe czaty startują szybciej. Otwarte czaty przełączą się po restarcie swojego agenta.",
   "ce6972cd8f367f64": ["Nie udało się wysłać ", ["signal"]],
   "ce6a3933a976ac7e": [
     "Pozwól panelowi urządzeń dzierżawić symulatory i emulatory z Twojej własnej",
@@ -28453,6 +28452,7 @@
   "e134599f9e75ef5e": "Odcień koloru akcentu",
   "e1361d3bf8b2d1fc": "[] mapy na liście",
   "e138aaa54c3bffe8": "Jedna na czat",
+  "a531a5e615fb3d64": "Uruchamia jedną kopię każdego serwera MCP wiersza poleceń z Ustawienia → Serwery MCP i pozwala czatom Claude i Codex ją współdzielić, zamiast startować kopię w każdym czacie. Oszczędza pamięć, a nowe czaty startują szybciej. Otwarte czaty przełączą się po restarcie swojego agenta.",
   "e1406cb6c1428090": "Wybierz prawidłową datę i godzinę w przyszłości.",
   "e141c49816ed7a1f": "Nadpisane dla tego projektu",
   "e147ee6a5a38e6cd": "Host",
@@ -30139,6 +30139,11 @@
     "Otwórz Narzędzia na ",
     ["host"],
     ", aby dodać adres URL lub polecenie własnego serwera MCP, a następnie wróć tutaj, aby przyznać dostęp."
+  ],
+  "840abe642eab29a1": [
+    "Aby dodać serwer lub się zalogować, otwórz sekcję Ustawienia → Serwery MCP na hoście ",
+    ["host"],
+    ". Potrzebujesz uprawnień do zarządzania dostawcami i ustawieniami."
   ],
   "ede60430012b40b4": ["Szczyt CPU ", ["percent"], "%"],
   "ede61c8c0ccd2063": "Myślenie",

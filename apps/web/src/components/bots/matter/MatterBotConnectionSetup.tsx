@@ -388,7 +388,7 @@ export function CustomServerSetup({
             <p className="min-w-0 flex-1">
               {canWrite
                 ? gt`Open Tools on ${{ host: host.label }} to add a custom MCP server URL or command, then return here to grant access.`
-                : gt`To add a server or sign in, open Settings → Tools on ${{ host: host.label }} with permission to manage providers and settings.`}
+                : gt`To add a server or sign in, open Settings → MCP servers on ${{ host: host.label }} with permission to manage providers and settings.`}
             </p>
             <HostToolsLink environmentId={host.environmentId} setup={setup} />
           </div>
@@ -816,7 +816,7 @@ function ConnectionForm({
               <p className="mt-1">
                 {canWrite
                   ? gt`Open Tools on ${{ host: host.label }}. Import a server from an agent or add its URL or command. Enable it, sign in if needed, then return here to grant access.`
-                  : gt`To add a server or sign in, open Settings → Tools on ${{ host: host.label }} with permission to manage providers and settings.`}
+                  : gt`To add a server or sign in, open Settings → MCP servers on ${{ host: host.label }} with permission to manage providers and settings.`}
               </p>
             </details>
           </>
@@ -1000,7 +1000,7 @@ function PreviewTools({ result }: { result: MatterBotConnectionPreview | "loadin
     return (
       <p role="status" className="py-1 text-xs">
         {result?.listErrorKind === "sign_in"
-          ? gt`Sign in under Settings → Tools, then check again.`
+          ? gt`Sign in under Settings → MCP servers, then check again.`
           : gt`Couldn’t list tools. No access was granted.`}
       </p>
     );

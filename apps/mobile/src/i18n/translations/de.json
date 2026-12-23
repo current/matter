@@ -4814,14 +4814,14 @@
     ", um Threads auf den damit verknüpften Rechnern zu lesen."
   ],
   "8c390d604223f58f": [["via"], " ist nicht mehr mit ", ["label"], " verknüpft"],
-  "3a6f11d4be6c0bfe": [
-    "Verknüpfe es erneut in den Einstellungen → Verbindungen von ",
+  "c6d2448e0e73d9d9": [
+    "Verknüpfe es erneut in den Einstellungen → Rechner von ",
     ["via"],
     ", um seine Threads von hier aus zu lesen."
   ],
   "47719334d5ef34c0": ["Die Verknüpfung von ", ["via"], " zu ", ["label"], " ist abgelaufen"],
-  "35cbc86f31fe3919": [
-    "Verknüpfe es erneut in den Einstellungen → Verbindungen von ",
+  "af2fefa039bb5e2d": [
+    "Verknüpfe es erneut in den Einstellungen → Rechner von ",
     ["via"],
     " mit einem neuen Kopplungscode."
   ],
@@ -16448,14 +16448,14 @@
   "62b69e0e9556ac88": "Apps, Server und Werkzeuge durchsuchen",
   "69405c95725aacf6": "Lege die Berechtigungen für den Posteingang oben im Abschnitt „Gmail“ fest. Für MCP-Server gelten separate Zugriffsrechte.",
   "c8eacc9ce501bc96": "Keine passenden Server",
-  "1450ec2d5759eef8": "Um eine App hinzuzufügen, richte ihren Server auf dem Rechner des Bots unter „Einstellungen → Werkzeuge“ ein.",
+  "4ceef3928091f6ca": "Um eine App hinzuzufügen, richte ihren Server auf dem Rechner des Bots unter „Einstellungen → MCP-Server“ ein.",
   "284ab9bdf5fbd815": "Noch keine Verbindungen",
-  "cf1e380fe62d33c8": "Richte die Server auf diesem Rechner unter „Einstellungen → Werkzeuge“ ein.",
+  "8c8ccdda62b79ac2": "Richte die Server auf diesem Rechner unter „Einstellungen → MCP-Server“ ein.",
   "55eff57b08c19e30": "Google-Konto erneut verbinden",
   "8cb7fada929704b8": "Anmelden, um Werkzeuge aufzulisten",
   "c8abd182de62cf53": "Werkzeuge konnten nicht aktualisiert werden",
   "20b2578734360400": "Weitere MCP-Server",
-  "070adab687f52a5a": "Unter „Einstellungen → Werkzeuge“ deaktiviert",
+  "cc1e4b959b23a824": "Unter „Einstellungen → MCP-Server“ deaktiviert",
   "713dc180f544f3c0": "Status konnte nicht geprüft werden",
   "06dec0f129303323": "Für nicht aufgeführte Werkzeuge gilt der Genehmigungsmodus des Bots.",
   "96c9b5732d993ec8": "Neue Werkzeuge mit der Kennzeichnung „Schreibgeschützt“ laufen ohne Rückfrage. Andere neue Werkzeuge fragen zuerst nach.",
@@ -16501,7 +16501,7 @@
   "3de808a42731477b": "Ist dies die letzte Regel mit „Aus“, können Anbieter ohne Einzelsteuerung für Werkzeuge Zugriff auf den ganzen Server erhalten, selbst wenn „Fragen“ ausgewählt ist.",
   "5458bfcb3b96d16f": "Regel speichern",
   "23e72380b97baefb": "Weitere Werkzeuge anzeigen",
-  "2fb01c9c64039df6": "Melde dich unter „Einstellungen → Werkzeuge“ an und prüfe dann erneut.",
+  "d3d1dc47f7d31b51": "Melde dich unter „Einstellungen → MCP-Server“ an und prüfe dann erneut.",
   "090ffbee8abb64b0": "Es wurde kein Zugriff gewährt. Prüfe den Server auf dem Rechner des Bots.",
   "2025fd116821118b": ["Die ersten ", ["count"], " von ", ["total"], " Werkzeugen"],
   "9da5854fc2e6dc65": ["Aufgeführte Werkzeuge · ", ["count"]],
@@ -16560,7 +16560,7 @@
   "aed0a7c805cb166e": "Ganzer Server erlaubt",
   "57a100c0012e1690": "Berechtigung gespeichert · Keine Werkzeuge aufgeführt",
   "e8db466743a8fdb8": ["Erlauben ", ["allow"], " · Fragen ", ["ask"], " · Aus ", ["off"]],
-  "6b390d6309669318": "Melde dich auf dem Rechner des Bots unter „Einstellungen → Werkzeuge“ an und aktualisiere dann die Werkzeuge.",
+  "5a9f131b97d1fdf9": "Melde dich auf dem Rechner des Bots unter „Einstellungen → MCP-Server“ an und aktualisiere dann die Werkzeuge.",
   "dc1311da72137726": "Der Server hat nicht rechtzeitig geantwortet.",
   "d02bfb0c6263f36a": "Der Server wurde beendet, bevor er seine Werkzeuge auflisten konnte.",
   "e50a0e3c93b1cec9": "Der Rechner des Bots konnte den Server nicht erreichen.",

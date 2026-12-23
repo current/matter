@@ -283,7 +283,7 @@ function GmailSettings({
                 hash="mcp-servers"
                 className="underline underline-offset-2"
               >
-                Settings → Tools
+                Settings → MCP servers
               </Link>
               .
             </T>
