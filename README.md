@@ -21,7 +21,7 @@ brew install --cask current/tap/matter
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/hero-dark.webp" />
     <source media="(prefers-color-scheme: light)" srcset="./matter/readme/hero-light.webp" />
-    <img src="./matter/readme/hero-dark.webp" width="100%" alt="Matter on macos: the timeline sidebar with a thread that needs you, a working thread and today's threads, beside a finished chat and the composer" />
+    <img src="./matter/readme/hero-dark.webp" width="100%" alt="Matter on macos: the timeline sidebar with a bot, two threads that need you, two working threads and today's threads, beside a finished chat and the composer" />
   </picture>
 </p>
 
