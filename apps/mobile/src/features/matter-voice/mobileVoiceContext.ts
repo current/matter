@@ -303,6 +303,8 @@ export async function executeVoiceClientAction(
     case "navigate-route":
     case "focus-window":
     case "insert-dictation":
+    // The session holds a launch itself.
+    case "launch-thread":
       return;
   }
 }

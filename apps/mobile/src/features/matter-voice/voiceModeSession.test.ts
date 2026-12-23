@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import type {
   VoiceAssistantTurnRequest,
@@ -203,17 +203,15 @@ describe("VoiceModeSession", () => {
 
   it("applies client actions and shows tool results as badges", async () => {
     const action = {
-      type: "respond-approval",
+      type: "navigate-thread",
       environmentId: "env-1",
       threadId: "t1",
-      requestId: "r1",
-      decision: "accept",
     } as const;
     const { session, listens, executeAction } = harness({
       turn: () =>
         reply({
           spokenReply: "",
-          toolResults: [{ tool: "approve", ok: true, summary: "Approved the command" }],
+          toolResults: [{ tool: "open", ok: true, summary: "Opened the thread" }],
           clientActions: [action],
         }),
     });
@@ -225,8 +223,53 @@ describe("VoiceModeSession", () => {
     await vi.waitFor(() => expect(listens).toHaveLength(2));
     expect(executeAction).toHaveBeenCalledWith(action);
     expect(session.getSnapshot().turns.at(-1)?.toolBadges).toMatchObject([
-      { label: "Approved the command", ok: true },
+      { label: "Opened the thread", ok: true },
     ]);
+    await session.stop();
+  });
+
+  it("starts a spoken launch only once its line has passed without a stop", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const launches = [{ projectId: "p1" }];
+    let line = 0;
+    const { session, listens, turns, executeAction } = harness({
+      turn: () =>
+        line++ % 2 === 0
+          ? reply({
+              spokenReply: "",
+              displayReply: "Starting a Claude thread. Say stop to cancel.",
+              clientActions: [
+                { type: "launch-thread", line: "Starting a Claude thread.", launches },
+                {
+                  type: "respond-approval",
+                  environmentId: "env-1",
+                  threadId: "t1",
+                  requestId: "r1",
+                  decision: "accept",
+                },
+              ],
+            })
+          : reply({ spokenReply: "", displayReply: "Started." }),
+    });
+    session.start();
+    await vi.waitFor(() => expect(listens).toHaveLength(1));
+    listens[0]!.resolve(speech);
+    await vi.waitFor(() => expect(listens).toHaveLength(2));
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ confirmLaunches: true });
+    expect(executeAction).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(turns).toHaveLength(2), { timeout: 4_000 });
+    expect(turns[1]).toMatchObject({ utterance: "what's running", launches });
+
+    // The next words ("approve it") come before the second line's time is up, so it never starts.
+    listens[1]!.resolve(speech);
+    await vi.waitFor(() => expect(listens).toHaveLength(3));
+    listens[2]!.resolve(speech);
+    await vi.waitFor(() => expect(turns).toHaveLength(4));
+    expect(turns[3]).toMatchObject({ utterance: "thanks" });
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(turns.filter((turn) => turn.launches)).toHaveLength(1);
     await session.stop();
   });
 
