@@ -7009,34 +7009,9 @@
   "f025ee16b10baf40": "Yes, in one place. I fixed it the same way and added a test for each case. Both pass.",
   "dde3a6f36853adfa": "Ask for changes",
   "289afc6b30bd4064": "Open a pull request with this fix",
-  "994985765c9d39a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " chat"],
-        "other": [["count"], " chats"]
-      }
-    ]
-  ],
-  "94643ddbdca06a7b": ["Coming from ", ["app"], "?"],
-  "fde1ad4e0aa4cb61": [["projects"], " and ", ["chats"], " will be copied when you finish."],
-  "0fce603cba317934": ["Starting fresh. ", ["app"], " stays as it is."],
-  "43cc7d3ddd65d7c9": [
-    "Bring over ",
-    ["projects"],
-    " and ",
-    ["chats"],
-    ". ",
-    ["app"],
-    " keeps its copy."
-  ],
   "620d226cb8912472": "Could not open that folder.",
   "3b89afbe41e33667": "Folder path",
   "a6bf50a2a55d9340": [["title"], " is open in Matter."],
-  "f510356291976f4f": "Undo",
-  "5fc35138b0ff1aea": "Start fresh",
-  "b48899f2e6128134": "Copy them",
   "68c36389358f63ef": "Open a folder",
   "7778bedb5ec3f265": "Any folder with code.",
   "eae58180a746ce5a": "Choose…",

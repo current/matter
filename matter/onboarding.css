@@ -308,32 +308,11 @@
 /* ---------- Projects ---------- */
 
 .mob-offer {
-  padding-block: 14px;
-}
-
-.mob-offer h2 {
-  font-size: 14px;
-  font-weight: 550;
-}
-
-.mob-offer p {
-  color: var(--mob-ink-2);
-  font-size: 13px;
-  line-height: 19px;
-}
-
-.mob-offer-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.mob-offer:has(> [role="status"]) {
-  display: flex;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) max-content;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  padding-block: 12px;
 }
 
 .mob-folder {
@@ -344,13 +323,13 @@
   align-items: center;
 }
 
-:is(.mob-folder-row > div, [data-welcome-find] > :nth-child(2)) > :first-child {
+:is(.mob-offer > div, .mob-folder-row > div, [data-welcome-find] > :nth-child(2)) > :first-child {
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
 }
 
-:is(.mob-folder-row > div, [data-welcome-find] > :nth-child(2)) > :last-child,
+:is(.mob-offer > div, .mob-folder-row > div, [data-welcome-find] > :nth-child(2)) > :last-child,
 .mob-sources [data-welcome-find] + label > :last-child {
   color: var(--mob-ink-2);
   font-size: 12.5px;

@@ -14,76 +14,47 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { part, plural, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, FolderPlusIcon } from "lucide-react";
+import { T, useGT, useMessages } from "gt-react";
+import { ArrowRightLeftIcon, CheckIcon, FolderPlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { newProjectId } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
-import { T3_CODE_NAME, type T3CodeImportOffer } from "../../onboarding/t3CodeImport.matter";
 import { readProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import {
+  type T3Import,
+  T3ImportButton,
+  T3ImportDescription,
+  useT3ImportTitle,
+} from "./MatterT3Import";
 import { RowIcon } from "./WelcomeAgentSetup";
 
-/** Offers to copy what T3 Code has on this computer. Null means the user has not answered. */
-export function T3CodeImportCard({
-  offer,
-  choice,
-  onChoose,
-}: {
-  readonly offer: T3CodeImportOffer;
-  readonly choice: "copy" | "fresh" | null;
-  readonly onChoose: (choice: "copy" | "fresh" | null) => void;
-}) {
-  const gt = useGT();
-  const app = T3_CODE_NAME;
-  const projects = gt`${plural(
-    { count: offer.projectCount },
-    {
-      one: part`${{ count: offer.projectCount }} project`,
-      other: part`${{ count: offer.projectCount }} projects`,
-    },
-  )}`;
-  const chats = gt`${plural(
-    { count: offer.chatCount },
-    {
-      one: part`${{ count: offer.chatCount }} chat`,
-      other: part`${{ count: offer.chatCount }} chats`,
-    },
-  )}`;
+/** What T3 Code has on this computer, and the button that copies it. */
+export function OnboardingT3Import({ t3Import }: { readonly t3Import: T3Import }) {
+  const { phase } = t3Import;
+  const title = useT3ImportTitle(phase);
+  if (phase === null || (phase.kind === "offer" && phase.offer.kind === "too-late")) return null;
   return (
-    <div className="mob-group mob-offer" role="group" aria-label={gt`Coming from ${{ app }}?`}>
-      {choice !== null ? (
-        <>
-          <p role="status">
-            {choice === "copy"
-              ? gt`${{ projects }} and ${{ chats }} will be copied when you finish.`
-              : gt`Starting fresh. ${{ app }} stays as it is.`}
-          </p>
-          <Button size="sm" variant="outline" onClick={() => onChoose(null)}>
-            <T>Undo</T>
-          </Button>
-        </>
-      ) : (
-        <>
-          <div>
-            <h2>{gt`Coming from ${{ app }}?`}</h2>
-            <p>{gt`Bring over ${{ projects }} and ${{ chats }}. ${{ app }} keeps its copy.`}</p>
-          </div>
-          <div className="mob-offer-actions">
-            <Button size="sm" variant="outline" onClick={() => onChoose("fresh")}>
-              <T>Start fresh</T>
-            </Button>
-            <Button size="sm" onClick={() => onChoose("copy")}>
-              <T>Copy them</T>
-            </Button>
-          </div>
-        </>
-      )}
+    <div className="mob-group mob-offer" role="group" aria-label={title}>
+      <RowIcon>
+        {phase.kind === "done" ? (
+          <CheckIcon className="size-4" />
+        ) : (
+          <ArrowRightLeftIcon className="size-4" />
+        )}
+      </RowIcon>
+      <div>
+        <p>{title}</p>
+        <p>
+          <T3ImportDescription phase={phase} />
+        </p>
+      </div>
+      <T3ImportButton {...t3Import} />
     </div>
   );
 }

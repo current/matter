@@ -5,10 +5,12 @@ import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { SidebarInset } from "../components/ui/sidebar";
 import { MatterOnboarding } from "../components/onboarding/MatterOnboarding.matter";
 import { openFromPreview } from "../components/onboarding/onboardingMotion.matter";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useProjects } from "../state/entities";
 import {
   useEnvironmentCatalogReady,
   useEnvironmentIdentities,
@@ -62,8 +64,17 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: ({ pathname }) => /^\/welcome\/?$/.test(pathname) });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
+  const hasProjects = useProjects().length > 0;
   if (waitingForCatalog) return null;
-  if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
+  if (environmentId === null) return <NoProjectsHero />;
+  if (!isWelcomeRoute || dismissed) {
+    // With a project a new chat is on its way, so this is its page before the chat is drawn.
+    return hasProjects ? (
+      <SidebarInset className="h-dvh min-h-0 overflow-hidden" />
+    ) : (
+      <NoProjectsHero />
+    );
+  }
   const onDone = async (projectRef?: ScopedProjectRef, prompt?: string) => {
     setDismissed(true);
     if (projectRef !== undefined) {

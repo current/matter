@@ -9,20 +9,22 @@ import { flushSync } from "react-dom";
 
 import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useLoadedAfterFirstScreen } from "../../lib/matterOnDemand";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import { t3CodeImportOffer } from "../../onboarding/t3CodeImport.matter";
 import { welcomeAgentState } from "../../onboarding/welcomePage.logic";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentIdentities } from "../../state/environments";
+import { ChatView } from "../chatViewSlot";
 import { T3Wordmark } from "../T3Wordmark";
 import { Button, InlineButton } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { useT3Import } from "./MatterT3Import";
 import { OnboardingExtras, useOnboardingExtras } from "./OnboardingExtras.matter";
 import { OnboardingLook } from "./OnboardingLook.matter";
 import { OnboardingPreview } from "./OnboardingPreview.matter";
 import { OnboardingScene } from "./onboardingMotion.matter";
-import { OpenFolderRow, T3CodeImportCard } from "./OnboardingProjects.matter";
+import { OnboardingT3Import, OpenFolderRow } from "./OnboardingProjects.matter";
 import {
   AgentsSection,
   FindProjectsSection,
@@ -52,12 +54,15 @@ export function MatterOnboarding({
   const completedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
   // Read once: finishing sets it, and the labels must not change on the way out.
   const [reopened] = useState(completedAt !== null);
-  const [step, setStep] = useState<Step>("agents");
+  const t3Import = useT3Import(environmentId);
+  const isCopying = t3Import.phase?.kind === "importing";
+  // A finished copy reloads the page, which comes back to where it was started.
+  const [step, setStep] = useState<Step>(
+    !reopened && t3Import.phase?.kind === "done" ? "projects" : "agents",
+  );
   const [scene] = useState(() => new OnboardingScene());
   const stackRef = useRef<HTMLDivElement | null>(null);
   const [addedProject, setAddedProject] = useState<ScopedProjectRef | null>(null);
-  const [t3Choice, setT3Choice] = useState<"copy" | "fresh" | null>(null);
-  const t3Offer = t3CodeImportOffer();
 
   const label =
     useEnvironmentIdentities().find((environment) => environment.environmentId === environmentId)
@@ -80,10 +85,14 @@ export function MatterOnboarding({
   });
   const { isImporting, newCount, selected } = welcomeImport;
   const router = useRouter();
+  const chatLoaded = useLoadedAfterFirstScreen(ChatView);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fills the router's chunk cache with the chat page, so the preview turns into the app without waiting for its code
   useEffect(() => {
-    void router.loadRouteChunk(router.routesById["/_chat"])?.catch(() => undefined);
-  }, [router]);
+    if (!chatLoaded) return;
+    for (const id of ["/_chat", "/_chat/draft/$draftId"] as const) {
+      void router.loadRouteChunk(router.routesById[id])?.catch(() => undefined);
+    }
+  }, [chatLoaded, router]);
   const openProjects = useProjects().filter(
     (project) => project.environmentId === environmentId && !isScratchProject(project, null),
   );
@@ -91,7 +100,6 @@ export function MatterOnboarding({
     ...new Set([
       ...openProjects.map((project) => project.title),
       ...selected.map((candidate) => candidate.title),
-      ...(t3Choice === "copy" ? (t3Offer?.projectNames ?? []) : []),
     ]),
   ];
 
@@ -161,7 +169,7 @@ export function MatterOnboarding({
             </nav>
             <InlineButton
               tone="muted"
-              disabled={isImporting}
+              disabled={isImporting || isCopying}
               onClick={() => void welcomeImport.finish()}
             >
               {reopened ? gt`Close` : gt`Skip setup`}
@@ -209,17 +217,11 @@ export function MatterOnboarding({
               title={gt`Open a project`}
               lead={gt`A project is a folder your agents work in. Matter keeps its chats together, and any that need you move to the top of the sidebar.`}
             >
-              {t3Offer === null ? null : (
-                <T3CodeImportCard
-                  offer={t3Offer}
-                  choice={t3Choice}
-                  onChoose={(choice) => scene.change(() => flushSync(() => setT3Choice(choice)))}
-                />
-              )}
+              <OnboardingT3Import t3Import={t3Import} />
               <div className="mob-group mob-sources">
                 <OpenFolderRow
                   environmentId={environmentId}
-                  disabled={isImporting}
+                  disabled={isImporting || isCopying}
                   onAdded={setAddedProject}
                 />
                 {welcomeImport.scanRequested ? (
@@ -233,7 +235,7 @@ export function MatterOnboarding({
                 ) : (
                   <FindProjectsSection
                     environmentId={environmentId}
-                    disabled={isImporting}
+                    disabled={isImporting || isCopying}
                     onFind={welcomeImport.requestScan}
                   />
                 )}
@@ -271,7 +273,7 @@ export function MatterOnboarding({
               </Button>
             </div>
             {next === undefined ? (
-              <Button disabled={isImporting} onClick={welcomeImport.start}>
+              <Button disabled={isImporting || isCopying} onClick={welcomeImport.start}>
                 {finishLabel}
               </Button>
             ) : step === "agents" && readyCount === 0 ? (
