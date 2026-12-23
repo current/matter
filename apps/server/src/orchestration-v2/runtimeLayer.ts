@@ -566,7 +566,7 @@ const layerNativeBotCards = MatterBotCards.layer.pipe(
     ),
   ),
 );
-export const layerBotCalendar = MatterBotCalendar.layer.pipe(
+const layerBotCalendar = MatterBotCalendar.layer.pipe(
   Layer.provide(CalendarSources.layer),
   Layer.provide(
     Layer.mergeAll(MatterBotStore.layer, MatterBotAddons.layer, MatterBotConnections.layer),

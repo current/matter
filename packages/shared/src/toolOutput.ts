@@ -54,7 +54,7 @@ interface ResultEnvelope {
 const { id, threadId, version, title, kind } = MatterChatArtifact.fields;
 const artifactRef = Schema.Struct({ id, threadId, version, title, kind });
 const isArtifactRef = Schema.is(artifactRef);
-export const isChatArtifactWrite = (name: string | null | undefined) =>
+const isChatArtifactWrite = (name: string | null | undefined) =>
   isMatterIntegrationTool(name ?? undefined) &&
   /(?:^|[^a-z0-9])matter_artifact_(?:create|update)(?:\s+(?:complete|completed))?\s*$/i.test(
     name ?? "",
