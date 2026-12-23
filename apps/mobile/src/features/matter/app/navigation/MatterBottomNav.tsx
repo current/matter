@@ -1,7 +1,7 @@
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { I18nManager, Pressable, StyleSheet, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   runOnJS,
@@ -73,7 +73,10 @@ export function MatterBottomNav(props: {
       transform: [{ translateY: reducedMotion ? 0 : hidden * sink }],
     };
   });
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pillX.get() }] }));
+  const rtl = I18nManager.isRTL;
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (rtl ? -1 : 1) * pillX.get() }],
+  }));
 
   return (
     <View
