@@ -1,3 +1,6 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 // Public build config shared by standalone builds, ship-local and Live UI.
 export const BUILD_ENV = {
   CSC_IDENTITY_AUTO_DISCOVERY: "false",
@@ -18,3 +21,7 @@ export function connectBuildEnv(env) {
     ? env
     : BUILD_ENV;
 }
+
+/** The Node version of a checkout, for mise. Upstream bumps it in package.json, which CI reads too. */
+export const nodeSpec = (checkout) =>
+  `node@${JSON.parse(NodeFS.readFileSync(NodePath.join(checkout, "package.json"), "utf8")).engines.node}`;

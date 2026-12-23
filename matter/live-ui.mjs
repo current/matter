@@ -10,14 +10,13 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-import { BUILD_ENV } from "./build-env.mjs";
+import { BUILD_ENV, nodeSpec } from "./build-env.mjs";
 
 const { values } = NodeUtil.parseArgs({
   options: { port: { type: "string", default: "5799" } },
 });
 
 const repoRoot = NodePath.resolve(import.meta.dirname, "..");
-const NODE = "node@26.13.1";
 // Installs updated through the update button keep the bundle's old file name.
 const APP_PLIST =
   ["/Applications/Matter.app", "/Applications/mattr.app"]
@@ -71,7 +70,9 @@ for (const key of [
 
 const vp = NodePath.join(repoRoot, "node_modules", ".bin", "vp");
 const hasMise = NodeChildProcess.spawnSync("mise", ["--version"], { stdio: "ignore" }).status === 0;
-const [command, args] = hasMise ? ["mise", ["exec", NODE, "--", vp, "dev"]] : [vp, ["dev"]];
+const [command, args] = hasMise
+  ? ["mise", ["exec", nodeSpec(repoRoot), "--", vp, "dev"]]
+  : [vp, ["dev"]];
 const child = NodeChildProcess.spawn(command, args, {
   cwd: NodePath.join(repoRoot, "apps", "web"),
   env,
