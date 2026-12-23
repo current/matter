@@ -514,6 +514,27 @@ export function canResumeThread(
   return !projection.runtimeRequests.some((request) => request.status === "pending");
 }
 
+/**
+ * Whether sending again could get past the failure the latest run ended on. Usage limits and a
+ * missing folder have their own way on, and a request that was refused would be refused again.
+ */
+export function canRetryFailedRun(
+  projection: Pick<ThreadStructure, "runs" | "turnItems" | "runtimeRequests">,
+): boolean {
+  const run = latestExecutedRun(projection.runs);
+  if (run?.status !== "failed" || run.unattended === true) return false;
+  if (projection.runtimeRequests.some((request) => request.status === "pending")) return false;
+  const failure = latestRootProviderFailure(run, projection.turnItems);
+  return (
+    failure === null ||
+    (failure.retryable !== false &&
+      failure.code !== WORKSPACE_MISSING_ERROR_CODE &&
+      (failure.class === "provider_error" ||
+        failure.class === "transport_error" ||
+        failure.class === "unknown"))
+  );
+}
+
 export function deriveThreadRuntime(
   projection: ThreadStructure & Pick<OrchestrationV2ThreadProjection, "updatedAt">,
 ): ThreadRuntimeSummary | null {

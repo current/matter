@@ -132,6 +132,7 @@ import {
 } from "@t3tools/contracts";
 import {
   canResumeThread,
+  canRetryFailedRun,
   deriveProviderSubagentStatus,
   deriveProviderExtensionStatuses,
   deriveReportedModelSelection,
@@ -1186,6 +1187,14 @@ export default function ChatView(props: ChatViewProps) {
     !botSendBlocked &&
     serverProjection !== null &&
     canResumeThread(serverProjection, resumableRunId, hasHeldQueuedRuns);
+  // While a queue is held, the composer's Resume is the way on.
+  const canRetry =
+    canOperateThread &&
+    !botSendBlocked &&
+    !isProviderSubagent &&
+    !hasHeldQueuedRuns &&
+    serverProjection !== null &&
+    canRetryFailedRun(serverProjection);
   // Workflow threads open with a script; their replacement plan lives on the parent's coordinator row.
   const workflowOpeningParentId =
     serverProjection === null
@@ -3770,13 +3779,14 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
-  const { onResume, isResuming } = useComposerResume({
+  const { onResume, onRetry, isResuming } = useComposerResume({
     environmentId,
     routeThreadKey,
     activeThread,
     resumableRunId,
     hasHeldQueuedRuns,
     canResume: canResume && missingWorkspace === null,
+    canRetry: canRetry && missingWorkspace === null,
     isSendBusy,
     isRevertingCheckpoint,
     threadDetailLoading,
@@ -3889,6 +3899,7 @@ export default function ChatView(props: ChatViewProps) {
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
   const onComposerResumeStable = useStableCallback(onResume);
+  const onRetryStable = useStableCallback(() => void onRetry());
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
@@ -4517,6 +4528,8 @@ export default function ChatView(props: ChatViewProps) {
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
               threadErrorBannerKey={threadErrorBannerKey}
+              onRetry={canRetry && threadErrorIsServerRuntimeError ? onRetryStable : undefined}
+              retrying={isResuming || isSendBusy || activeEnvironmentUnavailable}
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
             />
