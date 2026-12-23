@@ -16,6 +16,9 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
   /// A session changes something or ends within 10 minutes. An activity with nothing new for longer
   /// is a call that never came back, or an app that died; the widget then stops its clock.
   private static let staleAfter: TimeInterval = 15 * 60
+  /// iOS shows one of an app's activities in the island, the highest scored, and the first started
+  /// among equals. An open microphone outranks any chat (`MatterAgentActivityBridge` scores 0).
+  private static let relevance = 100.0
 
   private var activity: Activity<MatterVoiceAttributes>?
   /// Every ActivityKit call suspends, so each operation waits for the one before it.
@@ -68,7 +71,8 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
       muted: content["muted"] as? Bool ?? false)
     let startedAt = (content["startedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
     let preserveIfActive = content["preserveIfActive"] as? Bool == true
-    let content = ActivityContent(state: state, staleDate: .now + Self.staleAfter)
+    let content = ActivityContent(
+      state: state, staleDate: .now + Self.staleAfter, relevanceScore: Self.relevance)
     DispatchQueue.main.async {
       self.enqueue {
         defer { completion() }
