@@ -142,6 +142,7 @@ export function MatterKeyCommands(props: PropsWithChildren) {
         chrome.openSection("HomeTab");
         return;
       case "focusSearch":
+      case "commandPalette":
         openSearch();
         return;
       case "toggleSidebar":

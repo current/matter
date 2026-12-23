@@ -22,6 +22,7 @@ describe("enabledMatterKeyCommands", () => {
     expect(enabledMatterKeyCommands(HOME)).toEqual([
       "newTask",
       "focusSearch",
+      "commandPalette",
       "nextAttention",
       "toggleSidebar",
       "paletteNext",
