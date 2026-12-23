@@ -178,6 +178,9 @@ import {
   MATTER_DELEGATION_EXCLUDED_CONSTRAINT,
   matterDelegationExcludedMessage,
   matterDelegationExcludes,
+  matterDelegationNeedsOptIn,
+  matterDelegationPayPerUseMessage,
+  MATTER_DELEGATION_PAY_PER_USE_CONSTRAINT,
   matterUsageVisible,
   withMatterDelegationRanks,
 } from "../matter/delegation/matterDelegationPolicy.ts";
@@ -1928,14 +1931,24 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
   );
 
-  const assertMatterDelegationAllowed = (instanceId: ProviderInstanceId) =>
+  const assertMatterDelegationAllowed = (
+    instanceId: ProviderInstanceId,
+    providers: ReadonlyArray<ServerProvider>,
+    callerInstanceId: ProviderInstanceId,
+  ) =>
     serverSettings.getSettings.pipe(
       Effect.orElseSucceed(() => undefined),
-      Effect.flatMap((settings) =>
-        settings !== undefined && matterDelegationExcludes(settings, instanceId)
-          ? Effect.fail(failure("instance_excluded", matterDelegationExcludedMessage(instanceId)))
-          : Effect.void,
-      ),
+      Effect.flatMap((settings) => {
+        if (settings === undefined) return Effect.void;
+        if (matterDelegationExcludes(settings, instanceId))
+          return Effect.fail(
+            failure("instance_excluded", matterDelegationExcludedMessage(instanceId)),
+          );
+        const provider = providers.find((candidate) => candidate.instanceId === instanceId);
+        return matterDelegationNeedsOptIn(settings, provider, callerInstanceId)
+          ? Effect.fail(failure("instance_excluded", matterDelegationPayPerUseMessage(instanceId)))
+          : Effect.void;
+      }),
     );
 
   /** The folder the composer's model picker scans for this thread. */
@@ -3340,13 +3353,18 @@ const make = Effect.gen(function* () {
         interactionMode: limits.interactionMode,
         providers: providers.map((provider) => {
           // Snapshots list instances any project enables; delegate_task checks the caller's project.
-          const excludedFromDelegation = matterDelegationExcludes(settings, provider.instanceId);
+          const excludedByUser = matterDelegationExcludes(settings, provider.instanceId);
+          const needsOptIn =
+            !excludedByUser &&
+            matterDelegationNeedsOptIn(settings, provider, inherited?.instanceId);
+          const excludedFromDelegation = excludedByUser || needsOptIn;
           const constraints = [
             ...providerConstraints(
               enabledForCaller(provider) ? provider : { ...provider, enabled: false },
               orchestrationCapableInstanceIds.has(provider.instanceId),
             ),
-            ...(excludedFromDelegation ? [MATTER_DELEGATION_EXCLUDED_CONSTRAINT] : []),
+            ...(excludedByUser ? [MATTER_DELEGATION_EXCLUDED_CONSTRAINT] : []),
+            ...(needsOptIn ? [MATTER_DELEGATION_PAY_PER_USE_CONSTRAINT] : []),
           ];
           const isFavorite = (model: ServerProviderModel) =>
             (settings.favorites ?? []).some(
@@ -3497,7 +3515,11 @@ const make = Effect.gen(function* () {
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
       if (!isRetryOfAcceptedDelegation) {
-        yield* assertMatterDelegationAllowed(target.modelSelection.instanceId);
+        yield* assertMatterDelegationAllowed(
+          target.modelSelection.instanceId,
+          providers,
+          parent.thread.modelSelection.instanceId,
+        );
       }
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,

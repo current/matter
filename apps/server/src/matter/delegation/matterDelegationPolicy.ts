@@ -5,7 +5,7 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
-import { rankByUsagePace } from "@t3tools/shared/matterUsagePace";
+import { payPerUseNeedsOptIn, rankByUsagePace } from "@t3tools/shared/matterUsagePace";
 
 import { matterDelegationAtCapacity } from "./matterDelegationQueueHooks.ts";
 
@@ -15,10 +15,15 @@ type DelegationSettings = Pick<
   | "mattrMultiProviderDelegation"
   | "mattrDelegationExcludedInstanceIds"
   | "mattrDelegationBalanceByPace"
+  | "mattrDelegationAllowPayPerUse"
+  | "mattrDelegationAllowedPayPerUseInstanceIds"
 >;
 
 export const MATTER_DELEGATION_EXCLUDED_CONSTRAINT =
   "The user keeps this instance out of delegation; delegate_task to it fails with instance_excluded.";
+
+export const MATTER_DELEGATION_PAY_PER_USE_CONSTRAINT =
+  "This account is billed per use and the user has not added it to the delegation pool; delegate_task to it fails with instance_excluded.";
 
 /** Delegation spreads work by usage left, so agents see usage whenever it is on. */
 export const matterUsageVisible = (settings: DelegationSettings): boolean =>
@@ -26,11 +31,25 @@ export const matterUsageVisible = (settings: DelegationSettings): boolean =>
 
 /** Exclusions belong to multi-provider delegation; off restores upstream behavior. */
 export const matterDelegationExcludes = (
-  settings: DelegationSettings,
+  settings: Pick<
+    DelegationSettings,
+    "mattrMultiProviderDelegation" | "mattrDelegationExcludedInstanceIds"
+  >,
   instanceId: ProviderInstanceId,
 ): boolean =>
   settings.mattrMultiProviderDelegation &&
   settings.mattrDelegationExcludedInstanceIds.includes(instanceId);
+
+/** An account billed per use needs a tick in the pool, except as the account the caller runs on. */
+export const matterDelegationNeedsOptIn = (
+  settings: DelegationSettings,
+  provider: ServerProvider | undefined,
+  callerInstanceId: ProviderInstanceId | undefined,
+): boolean =>
+  settings.mattrMultiProviderDelegation &&
+  provider !== undefined &&
+  provider.instanceId !== callerInstanceId &&
+  payPerUseNeedsOptIn(settings, provider);
 
 /** Pace ranking belongs to multi-provider delegation, like exclusions. */
 const matterDelegationRanksByPace = (
@@ -100,6 +119,9 @@ export function withMatterDelegationRanks<
 export const matterDelegationExcludedMessage = (instanceId: ProviderInstanceId): string =>
   `The user excluded ${instanceId} from delegation in Settings → Threads. Pick another provider from orchestrator_capabilities, or do the work yourself; don't retry ${instanceId}.`;
 
+export const matterDelegationPayPerUseMessage = (instanceId: ProviderInstanceId): string =>
+  `${instanceId} is billed per use, and the user has not ticked it in the delegation pool in Settings → Threads. Pick another provider from orchestrator_capabilities, or do the work yourself; don't retry ${instanceId}.`;
+
 /** Instances a delegated child can start on right now: enabled, installed, healthy and signed in. */
 const isDelegationReady = (provider: ServerProvider): boolean =>
   provider.enabled &&
@@ -116,15 +138,24 @@ export interface MatterDelegationPool {
 
 export function matterDelegationPool(
   providers: ReadonlyArray<ServerProvider>,
-  settings: Pick<DelegationSettings, "mattrDelegationExcludedInstanceIds">,
+  settings: Pick<
+    DelegationSettings,
+    | "mattrDelegationExcludedInstanceIds"
+    | "mattrDelegationAllowPayPerUse"
+    | "mattrDelegationAllowedPayPerUseInstanceIds"
+  >,
 ): MatterDelegationPool {
   const excludedIds = new Set<string>(settings.mattrDelegationExcludedInstanceIds);
-  const ready = providers.filter(isDelegationReady).map((provider) => provider.instanceId);
+  const excluded = providers.filter(
+    (provider) =>
+      excludedIds.has(provider.instanceId) ||
+      (isDelegationReady(provider) && payPerUseNeedsOptIn(settings, provider)),
+  );
   return {
-    pool: ready.filter((instanceId) => !excludedIds.has(instanceId)),
-    excluded: providers
-      .map((provider) => provider.instanceId)
-      .filter((instanceId) => excludedIds.has(instanceId)),
+    pool: providers
+      .filter((provider) => isDelegationReady(provider) && !excluded.includes(provider))
+      .map((provider) => provider.instanceId),
+    excluded: excluded.map((provider) => provider.instanceId),
   };
 }
 
