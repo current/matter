@@ -26981,6 +26981,69 @@
   "e1c4765720caf75a": "Iniciar sesión en T3 Connect",
   "e1c877654d08f0ac": "Los agentes dejan de recibirlo de T3 Code.",
   "e1cbfabacf3ca870": "T3 Code reparte los subagentes en paralelo entre tus suscripciones usando la que tenga más cuota disponible.",
+  "70857f7f5396018a": "Copiando. Un historial largo puede tardar unos minutos.",
+  "14300183aa8c5f21": [
+    "Tus proyectos, chats, ajustes y atajos ya están aquí. Las claves guardadas, los servidores MCP y las programaciones se quedan en ",
+    ["app"],
+    ", así que vuelve a añadirlos en Ajustes."
+  ],
+  "67000195e51b4d0a": [
+    "Tus proyectos y chats ya están aquí. No se pudieron leer tus ajustes de ",
+    ["app"],
+    ", así que vuelve a configurarlos en Ajustes."
+  ],
+  "77f588215a9706f4": "No se copió nada. Inténtalo de nuevo.",
+  "c1637c409ee13b27": [
+    "Copia tus proyectos, chats, ajustes y atajos a Matter. ",
+    ["app"],
+    " conserva todo lo que tiene."
+  ],
+  "184c1f80f71590ea": "Solo funciona antes de tu primer proyecto o chat en Matter.",
+  "b35112231f7a9933": [
+    "Todavía hay un chat en marcha en ",
+    ["app"],
+    ". Deja que termine o detenlo allí y vuelve a comprobar."
+  ],
+  "fce330f5d0f73634": [
+    "Actualiza ",
+    ["app"],
+    " y ábrelo una vez para que termine de actualizar sus chats; luego vuelve a comprobar."
+  ],
+  "cdc501bc7b65bd08": [
+    "Tu ",
+    ["app"],
+    " es más reciente que esta versión de Matter. Actualiza Matter y vuelve a comprobar."
+  ],
+  "2d0acc115cd00975": ["Matter no puede leer los datos de ", ["app"], " en este ordenador."],
+  "3e638c53e1efef9a": ["Importado de ", ["app"]],
+  "f3083752eaf6a312": ["Importar de ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "many": [["count"], " de chats"],
+        "other": [["count"], " chats"]
+      }
+    ],
+    " en ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " proyecto"],
+        "many": [["count"], " de proyectos"],
+        "other": [["count"], " proyectos"]
+      }
+    ],
+    " en ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Cambio",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Se desconocen los permisos de MCP guardados.",
   "e1d8d85e5aa14824": [
@@ -29045,6 +29108,7 @@
     " de este proyecto prepara los hilos en worktrees con sus propios comandos. Se ejecutan en la máquina de este entorno con tus permisos y solo tal como se aprobaron aquí: un comando cuyo texto cambia necesita aprobación de nuevo."
   ],
   "f207560eef7a6e83": "Importando…",
+  "b16f79142eb479af": "Importar",
   "f21837892a7c1322": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
   "f21a2cf51b1d4f5b": "Worktree anterior",
   "f21c44a88106b37a": ["Conectar ", ["email"], " a través de ", ["connector"]],

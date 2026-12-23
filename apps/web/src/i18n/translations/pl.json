@@ -28529,6 +28529,71 @@
   "e1c4765720caf75a": "Zaloguj się do T3 Connect",
   "e1c877654d08f0ac": "Agenci przestają go dostawać od T3 Code.",
   "e1cbfabacf3ca870": "T3 Code rozrzuca równoległych subagentów na subskrypcjach jednocześnie, używając tego, co zostało najbardziej.",
+  "70857f7f5396018a": "Kopiowanie. Przy długiej historii może to potrwać kilka minut.",
+  "14300183aa8c5f21": [
+    "Twoje projekty, czaty, ustawienia i skróty już tu są. Zapisane klucze, serwery MCP i harmonogramy zostają w ",
+    ["app"],
+    ", więc dodaj je ponownie w Ustawieniach."
+  ],
+  "67000195e51b4d0a": [
+    "Twoje projekty i czaty już tu są. Nie udało się odczytać ustawień ",
+    ["app"],
+    ", więc skonfiguruj je ponownie w Ustawieniach."
+  ],
+  "77f588215a9706f4": "Nic nie skopiowano. Spróbuj ponownie.",
+  "c1637c409ee13b27": [
+    "Kopiuje projekty, czaty, ustawienia i skróty do Matter. ",
+    ["app"],
+    " zachowuje wszystko, co ma."
+  ],
+  "184c1f80f71590ea": "Działa tylko przed pierwszym projektem lub czatem w Matter.",
+  "b35112231f7a9933": [
+    "W ",
+    ["app"],
+    " nadal działa czat. Pozwól mu się skończyć lub zatrzymaj go tam, a potem sprawdź ponownie."
+  ],
+  "fce330f5d0f73634": [
+    "Zaktualizuj ",
+    ["app"],
+    " i otwórz raz, aby dokończyć aktualizację czatów, a potem sprawdź ponownie."
+  ],
+  "cdc501bc7b65bd08": [
+    "Twój ",
+    ["app"],
+    " jest nowszy niż ta wersja Matter. Zaktualizuj Matter, a potem sprawdź ponownie."
+  ],
+  "2d0acc115cd00975": ["Matter nie może odczytać danych ", ["app"], " na tym komputerze."],
+  "3e638c53e1efef9a": ["Zaimportowano z ", ["app"]],
+  "f3083752eaf6a312": ["Importuj z ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " czat"],
+        "few": [["count"], " czaty"],
+        "many": [["count"], " czatów"],
+        "other": [["count"], " czatu"]
+      }
+    ],
+    " w ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "few": [["count"], " projekty"],
+        "many": [["count"], " projektów"],
+        "other": [["count"], " projektu"]
+      }
+    ],
+    " w ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Przesiadka",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Nie wiadomo, jakie uprawnienia MCP zapisano.",
   "e1d8d85e5aa14824": [
@@ -30663,6 +30728,7 @@
     " własnymi poleceniami. Działają one na maszynie tego środowiska z Twoimi uprawnieniami i wyłącznie po zatwierdzeniu tutaj: polecenie, którego tekst się zmieni, wymaga ponownego zatwierdzenia."
   ],
   "f207560eef7a6e83": "Importowanie…",
+  "b16f79142eb479af": "Importuj",
   "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
   "f21a2cf51b1d4f5b": "Poprzedni worktree",
   "f21c44a88106b37a": ["Połącz konto ", ["email"], " za pomocą ", ["connector"]],

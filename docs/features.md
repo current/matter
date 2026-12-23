@@ -15,6 +15,10 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
 - [Other add-ons](#other-add-ons)
 - [Privacy](#privacy)
 
+## Coming from T3 Code
+
+A new Matter on a computer with T3 Code offers to import from it on the welcome page and in Settings → Projects. It copies your projects, chats, accounts, preferences and shortcuts, and T3 Code keeps everything it has. Saved keys, MCP servers and schedules are not copied. Import before you start your first chat in Matter, because it only fills an empty one.
+
 ## Threads that need you
 
 <p align="center">

@@ -27060,6 +27060,69 @@
   "e1c4765720caf75a": "Se connecter à T3 Connect",
   "e1c877654d08f0ac": "Les agents ne le reçoivent plus de T3 Code.",
   "e1cbfabacf3ca870": "T3 Code répartit les sous-agents parallèles entre vos abonnements en utilisant celui qui dispose du plus de quota.",
+  "70857f7f5396018a": "Copie en cours. Un long historique peut prendre quelques minutes.",
+  "14300183aa8c5f21": [
+    "Vos projets, discussions, réglages et raccourcis sont là. Les clés enregistrées, les serveurs MCP et les planifications restent dans ",
+    ["app"],
+    " ; ajoutez-les de nouveau dans les réglages."
+  ],
+  "67000195e51b4d0a": [
+    "Vos projets et discussions sont là. Vos réglages ",
+    ["app"],
+    " n’ont pas pu être lus ; configurez-les de nouveau dans les réglages."
+  ],
+  "77f588215a9706f4": "Rien n’a été copié. Réessayez.",
+  "c1637c409ee13b27": [
+    "Copie vos projets, discussions, réglages et raccourcis dans Matter. ",
+    ["app"],
+    " garde tout ce qu’il contient."
+  ],
+  "184c1f80f71590ea": "Cela n’est possible qu’avant votre premier projet ou votre première discussion dans Matter.",
+  "b35112231f7a9933": [
+    "Une discussion est encore en cours dans ",
+    ["app"],
+    ". Laissez-la se terminer ou arrêtez-la, puis vérifiez de nouveau."
+  ],
+  "fce330f5d0f73634": [
+    "Mettez ",
+    ["app"],
+    " à jour et ouvrez-le une fois pour qu’il termine la mise à jour de ses discussions, puis vérifiez de nouveau."
+  ],
+  "cdc501bc7b65bd08": [
+    "Votre ",
+    ["app"],
+    " est plus récent que cette version de Matter. Mettez Matter à jour, puis vérifiez de nouveau."
+  ],
+  "2d0acc115cd00975": ["Matter ne peut pas lire les données de ", ["app"], " sur cet ordinateur."],
+  "3e638c53e1efef9a": ["Importé depuis ", ["app"]],
+  "f3083752eaf6a312": ["Importer depuis ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " discussion"],
+        "many": [["count"], " de discussions"],
+        "other": [["count"], " discussions"]
+      }
+    ],
+    " dans ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projet"],
+        "many": [["count"], " de projets"],
+        "other": [["count"], " projets"]
+      }
+    ],
+    " dans ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Transition",
   "e1d1f5b504ae072f": ["Worktree : ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Liste des autorisations MCP enregistrées inconnue.",
   "e1d8d85e5aa14824": [
@@ -29143,6 +29206,7 @@
     " de ce projet prépare les fils en worktree avec ses propres commandes. Elles s’exécutent sur la machine de cet environnement avec vos autorisations, et uniquement telles qu’approuvées ici : une commande dont le texte change doit être approuvée de nouveau."
   ],
   "f207560eef7a6e83": "Import…",
+  "b16f79142eb479af": "Importer",
   "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
   "f21a2cf51b1d4f5b": "Worktree précédent",
   "f21c44a88106b37a": ["Connecter ", ["email"], " via ", ["connector"]],

@@ -114,6 +114,7 @@ import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { MatterClaudeCloudWelcome } from "./MatterClaudeCloudWelcome";
 import { MatterDelegationWelcome } from "./MatterDelegationWelcome";
+import { MatterT3ImportWelcome } from "./MatterT3Import";
 import {
   AgentRowLayout,
   ReadyMark,
@@ -337,6 +338,7 @@ export function WelcomePage({
               setupInstanceId={setupInstanceId}
               onImportSourceEnabled={() => scans[0]?.refresh()}
             />
+            <MatterT3ImportWelcome key={environmentId} environmentId={environmentId} />
             <MatterDelegationWelcome environmentId={environmentId} />
             <MatterClaudeCloudWelcome environmentId={environmentId} />
             {projectsOpen ? (

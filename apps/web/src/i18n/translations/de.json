@@ -27046,6 +27046,67 @@
   "e1c4765720caf75a": "Bei T3 Connect anmelden",
   "e1c877654d08f0ac": "Agenten erhalten ihn nicht mehr über T3 Code.",
   "e1cbfabacf3ca870": "T3 Code verteilt parallele Subagenten auf Ihre Abonnements und nutzt dabei die mit dem meisten verbleibenden Kontingent.",
+  "70857f7f5396018a": "Wird kopiert. Bei einem langen Verlauf kann das einige Minuten dauern.",
+  "14300183aa8c5f21": [
+    "Deine Projekte, Chats, Einstellungen und Tastenkürzel sind da. Gespeicherte Schlüssel, MCP-Server und Zeitpläne bleiben in ",
+    ["app"],
+    ". Füge sie in den Einstellungen neu hinzu."
+  ],
+  "67000195e51b4d0a": [
+    "Deine Projekte und Chats sind da. Deine ",
+    ["app"],
+    "-Einstellungen konnten nicht gelesen werden. Richte sie in den Einstellungen neu ein."
+  ],
+  "77f588215a9706f4": "Es wurde nichts kopiert. Versuche es erneut.",
+  "c1637c409ee13b27": [
+    "Kopiert deine Projekte, Chats, Einstellungen und Tastenkürzel nach Matter. ",
+    ["app"],
+    " behält alles, was es hat."
+  ],
+  "184c1f80f71590ea": "Das geht nur vor deinem ersten Projekt oder Chat in Matter.",
+  "b35112231f7a9933": [
+    "In ",
+    ["app"],
+    " läuft noch ein Chat. Lass ihn fertig werden oder stoppe ihn dort und prüfe dann erneut."
+  ],
+  "fce330f5d0f73634": [
+    "Aktualisiere ",
+    ["app"],
+    " und öffne es einmal, damit es seine Chats fertig aktualisieren kann. Prüfe dann erneut."
+  ],
+  "cdc501bc7b65bd08": [
+    "Dein ",
+    ["app"],
+    " ist neuer als diese Version von Matter. Aktualisiere Matter und prüfe dann erneut."
+  ],
+  "2d0acc115cd00975": ["Matter kann die ", ["app"], "-Daten auf diesem Computer nicht lesen."],
+  "3e638c53e1efef9a": ["Aus ", ["app"], " importiert"],
+  "f3083752eaf6a312": ["Aus ", ["app"], " importieren"],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat"],
+        "other": [["count"], " Chats"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Projekt"],
+        "other": [["count"], " Projekte"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Umstieg",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Die gespeicherten MCP-Berechtigungen sind unbekannt.",
   "e1d8d85e5aa14824": [
@@ -29104,6 +29165,7 @@
     " dieses Projekts richtet Worktree-Threads mit eigenen Befehlen ein. Sie laufen auf dem Rechner dieser Umgebung mit deinen Berechtigungen und nur so, wie sie hier genehmigt wurden: Ändert sich der Text eines Befehls, muss er erneut genehmigt werden."
   ],
   "f207560eef7a6e83": "Wird importiert…",
+  "b16f79142eb479af": "Importieren",
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "f21a2cf51b1d4f5b": "Vorheriger Worktree",
   "f21c44a88106b37a": [["email"], " über ", ["connector"], " verbinden"],

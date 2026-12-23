@@ -26575,6 +26575,67 @@
   "e1c4765720caf75a": "Sign in to T3 Connect",
   "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
   "e1cbfabacf3ca870": "T3 Code spreads parallel subagents across your subscriptions at once, using whichever has the most usage left.",
+  "70857f7f5396018a": "Copying. A long history can take a few minutes.",
+  "14300183aa8c5f21": [
+    "Your projects, chats, settings and shortcuts are here. Saved keys, MCP servers and schedules stay in ",
+    ["app"],
+    ", so add those again in Settings."
+  ],
+  "67000195e51b4d0a": [
+    "Your projects and chats are here. Your ",
+    ["app"],
+    " settings could not be read, so set those up again in Settings."
+  ],
+  "77f588215a9706f4": "Nothing was copied. Try again.",
+  "c1637c409ee13b27": [
+    "Copies your projects, chats, settings and shortcuts to Matter. ",
+    ["app"],
+    " keeps everything it has."
+  ],
+  "184c1f80f71590ea": "This works only before your first project or chat in Matter.",
+  "b35112231f7a9933": [
+    "A chat is still running in ",
+    ["app"],
+    ". Let it finish or stop it there, then check again."
+  ],
+  "fce330f5d0f73634": [
+    "Update ",
+    ["app"],
+    " and open it once so it can finish updating its chats, then check again."
+  ],
+  "cdc501bc7b65bd08": [
+    "Your ",
+    ["app"],
+    " is newer than this version of Matter. Update Matter, then check again."
+  ],
+  "2d0acc115cd00975": ["Matter can't read the ", ["app"], " data on this computer."],
+  "3e638c53e1efef9a": ["Imported from ", ["app"]],
+  "f3083752eaf6a312": ["Import from ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "other": [["count"], " chats"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project"],
+        "other": [["count"], " projects"]
+      }
+    ],
+    " in ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Switching",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Saved MCP grants are unknown.",
   "e1d8d85e5aa14824": [
@@ -28604,6 +28665,7 @@
     " sets up worktree threads with its own commands. They run on this environment's machine with your permissions, and only as approved here: a command whose text changes needs approval again."
   ],
   "f207560eef7a6e83": "Importing…",
+  "b16f79142eb479af": "Import",
   "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
   "f21a2cf51b1d4f5b": "Previous worktree",
   "f21c44a88106b37a": ["Connect ", ["email"], " via ", ["connector"]],

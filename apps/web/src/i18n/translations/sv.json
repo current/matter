@@ -26777,6 +26777,67 @@
   "e1c4765720caf75a": "Logga in på T3 Connect",
   "e1c877654d08f0ac": "Agenterna slutar få den från T3 Code.",
   "e1cbfabacf3ca870": "T3 Code fördelar parallella underagenter över dina abonnemang och använder dem med mest kvarvarande utrymme.",
+  "70857f7f5396018a": "Kopierar. En lång historik kan ta några minuter.",
+  "14300183aa8c5f21": [
+    "Dina projekt, chattar, inställningar och kortkommandon är här. Sparade nycklar, MCP-servrar och scheman stannar i ",
+    ["app"],
+    ", så lägg till dem igen i Inställningar."
+  ],
+  "67000195e51b4d0a": [
+    "Dina projekt och chattar är här. Dina inställningar i ",
+    ["app"],
+    " kunde inte läsas, så ställ in dem igen i Inställningar."
+  ],
+  "77f588215a9706f4": "Inget kopierades. Försök igen.",
+  "c1637c409ee13b27": [
+    "Kopierar dina projekt, chattar, inställningar och kortkommandon till Matter. ",
+    ["app"],
+    " behåller allt som finns där."
+  ],
+  "184c1f80f71590ea": "Det går bara före ditt första projekt eller din första chatt i Matter.",
+  "b35112231f7a9933": [
+    "En chatt körs fortfarande i ",
+    ["app"],
+    ". Låt den bli klar eller stoppa den där och kontrollera sedan igen."
+  ],
+  "fce330f5d0f73634": [
+    "Uppdatera ",
+    ["app"],
+    " och öppna appen en gång så att den kan uppdatera sina chattar. Kontrollera sedan igen."
+  ],
+  "cdc501bc7b65bd08": [
+    "Din ",
+    ["app"],
+    " är nyare än den här versionen av Matter. Uppdatera Matter och kontrollera sedan igen."
+  ],
+  "2d0acc115cd00975": ["Matter kan inte läsa data från ", ["app"], " på den här datorn."],
+  "3e638c53e1efef9a": ["Importerat från ", ["app"]],
+  "f3083752eaf6a312": ["Importera från ", ["app"]],
+  "eeae5a7c034a776d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chatt"],
+        "other": [["count"], " chattar"]
+      }
+    ],
+    " i ",
+    ["app"]
+  ],
+  "9650fc19e36794c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projekt"]
+      }
+    ],
+    " i ",
+    ["app"]
+  ],
+  "fc95d623b5365f5e": "Byte",
   "e1d1f5b504ae072f": ["Worktree: ", ["path"], " (", ["branch"], ")"],
   "e1d30684858a7142": "Det är okänt vilka MCP-behörigheter som har sparats.",
   "e1d8d85e5aa14824": [
@@ -28811,6 +28872,7 @@
     " förbereder worktree-trådar med egna kommandon. De körs på den här miljöns dator med dina behörigheter, och bara så som de godkänts här: ett kommando vars text ändras behöver godkännas igen."
   ],
   "f207560eef7a6e83": "Importerar…",
+  "b16f79142eb479af": "Importera",
   "f21837892a7c1322": "Se dina agenter, importera projekt och konfigurera din telefon.",
   "f21a2cf51b1d4f5b": "Föregående worktree",
   "f21c44a88106b37a": ["Anslut ", ["email"], " via ", ["connector"]],
