@@ -12,7 +12,11 @@ import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerL
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  isProviderNativeSubagentThread,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
@@ -66,6 +70,7 @@ import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { BotWorkingRow } from "./cards/AiStatusRow";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
+import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
 
@@ -212,6 +217,7 @@ export function ChatComposerDock(props: {
   const questionHasExit =
     pendingRequests === null ? shellAwaitsQuestion(shell) : questionHidesComposer(activeUserInput);
   const composerHidden = questionHasExit || handedOff;
+  const subagent = isProviderNativeSubagentThread(shell.source);
 
   const stopThread = () => {
     const runId = threadRuntimeHasInterruptibleRun(shell.runtime)
@@ -374,20 +380,24 @@ export function ChatComposerDock(props: {
           <View
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
-              if (!composerHidden && pad === 0 && !bot?.direct)
+              if (!composerHidden && !subagent && pad === 0 && !bot?.direct)
                 composerHeight = event.nativeEvent.layout.height;
             }}
           >
             {workRoom ? <StageComposerFade /> : null}
             <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
-              <MatterChatComposer
-                paneKey={props.pane + ":" + threadKey}
-                environmentId={thread.environmentId}
-                threadId={thread.threadId}
-                readOnly={!canOperateThread}
-                hidden={composerHidden}
-                grow={pad > 0}
-              />
+              {subagent ? (
+                <SubagentBar thread={thread} shell={shell} providers={serverConfig?.providers} />
+              ) : (
+                <MatterChatComposer
+                  paneKey={props.pane + ":" + threadKey}
+                  environmentId={thread.environmentId}
+                  threadId={thread.threadId}
+                  readOnly={!canOperateThread}
+                  hidden={composerHidden}
+                  grow={pad > 0}
+                />
+              )}
             </View>
           </View>
           {questionHasExit && !handedOff ? (

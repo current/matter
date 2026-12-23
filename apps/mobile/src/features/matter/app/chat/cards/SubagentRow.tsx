@@ -25,6 +25,10 @@ import type { MatterChatCardProps } from "./index";
 import { subagentBatch, type SubagentItem } from "./subagentBatch";
 import { useWorkLane } from "./workLane";
 
+// The transcript's frame around each card brings a row to 44pt, its slop included.
+const ROW_SLOP = 6;
+const ROW_HEIGHT = MatterSpace.hit - 2 * ROW_SLOP;
+
 /**
  * One subagent on one line: its provider's mark (in colour while it runs), its task and latest
  * word, and how long it took. A run of parallel subagents gets one summary line above the first.
@@ -63,8 +67,9 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
     item.startedAt && item.completedAt
       ? DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)
       : null;
+  // The coloured mark says it runs, and the pill over the composer counts and times the work.
   const trailing = running
-    ? gt({ context: "a subagent still working" })`Running`
+    ? null
     : tone === "failed"
       ? gt`Failed`
       : tone === "stopped"
@@ -86,9 +91,16 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
       ) : null}
       <Pressable
         accessibilityRole={opens ? "button" : undefined}
-        accessibilityLabel={[title, detail, trailing].filter(Boolean).join(", ")}
+        accessibilityLabel={[
+          title,
+          detail,
+          running ? gt({ context: "a subagent still working" })`Running` : trailing,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityHint={opens ? gt`Opens the subagent's chat` : undefined}
         disabled={!opens}
+        hitSlop={{ top: ROW_SLOP, bottom: ROW_SLOP }}
         onPress={() => {
           if (item.childThreadId === null) return;
           selectionHaptic();
@@ -155,8 +167,8 @@ function batchSummaryText(
 ): string {
   const counts = matterSubagentCounts(statuses);
   const parts = [gt`${{ count: statuses.length }} subagents`];
+  // Some still run: how many are done says the rest, as the Mac's batch row does.
   if (counts.done !== statuses.length) {
-    if (counts.running > 0) parts.push(gt`${{ count: counts.running }} running`);
     if (counts.done > 0) parts.push(gt`${{ count: counts.done }} done`);
     if (counts.failed > 0) parts.push(gt`${{ count: counts.failed }} failed`);
     if (counts.stopped > 0) parts.push(gt`${{ count: counts.stopped }} stopped`);
@@ -165,7 +177,7 @@ function batchSummaryText(
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", minHeight: MatterSpace.hit },
+  row: { flexDirection: "row", alignItems: "center", minHeight: ROW_HEIGHT },
   text: { flex: 1, minWidth: 0 },
   trailing: { flexShrink: 0 },
   batch: { paddingTop: 4, paddingBottom: 2 },

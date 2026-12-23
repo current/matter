@@ -8,6 +8,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   EnvironmentId,
+  isProviderNativeSubagentThread,
   MATTER_ROOM_THREAD_PREFIX,
   matterBotMainThreadId,
   matterRoomThreadBinding,
@@ -70,6 +71,7 @@ import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
 import { PlainGlassContext } from "../ui/GlassSurface";
 import { chatVisitTracker } from "./chatVisit";
+import { SUBAGENT_BAR_HEIGHT } from "./SubagentBar";
 
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
 export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
@@ -203,7 +205,9 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       shellAwaitsQuestion(shell) ? restPadding : null,
       botChat?.direct
         ? (stage ? DUO_STAGE.composer.height + DUO_STAGE.workRoom : COMPOSER_HIT) + restPadding
-        : null,
+        : shell !== null && isProviderNativeSubagentThread(shell.source)
+          ? SUBAGENT_BAR_HEIGHT + restPadding
+          : null,
     ),
   );
   const dockHeight = useSharedValue(openingComposerHeight);
@@ -284,10 +288,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
               </BotChatArtifacts>
               {!showsRailTitle ? (
                 capsuleBar && chrome?.sidebarFold ? (
-                  <ChatHeaderEdge
-                    height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44}
-                    deep={stage !== null}
-                  />
+                  <ChatHeaderEdge height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44} />
                 ) : (
                   <ChatHeaderEdge />
                 )

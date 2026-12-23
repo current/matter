@@ -1539,7 +1539,7 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   const m = useMessages();
   const transcript = useChatTranscript();
   const { group } = props;
-  const elapsedMs = group.endedAtMs - group.startedAtMs;
+  const elapsedMs = group.endedAtMs - group.startedAtMs - group.waitedMs;
   // Steps with no completion time (Aside's thoughts) span a millisecond; that is no duration.
   const label = group.earlier
     ? gt`Earlier work`

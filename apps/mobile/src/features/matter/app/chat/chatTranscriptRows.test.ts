@@ -7,6 +7,7 @@ import {
 import {
   MessageId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
@@ -239,6 +240,25 @@ describe("buildChatRows", () => {
     if (group.kind !== "work-group") throw new Error("expected a group");
     expect(group.group).toMatchObject({ key: "work:r", count: 2, live: false, open: false });
     expect(group.group.endedAtMs - group.group.startedAtMs).toBe(8_000);
+  });
+
+  it("counts the time a group's approval waited on the reader apart from its work", () => {
+    const asked: OrchestrationV2TurnItem = {
+      ...base("ask", 3),
+      type: "approval_request",
+      requestId: RuntimeRequestId.make("ask"),
+      requestKind: "command",
+      prompt: "Deploy?",
+      completedAt: base("ask", 8).startedAt,
+    };
+    const rows = buildChatRows(
+      entries([user("u", 0), reasoning("r", 1), asked, command("c", 9), assistant("a", 10)]),
+      [],
+      idle,
+    );
+    expect(rows.flatMap((row) => (row.kind === "work-group" ? [row.group.waitedMs] : []))).toEqual([
+      5_000,
+    ]);
   });
 
   it("opens the trailing group while the thread works, and keeps a reader's fold", () => {

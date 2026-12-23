@@ -15,7 +15,7 @@ import type { ThreadGitMenuProps } from "../../threads/ThreadGitControls";
 import {
   matterThreadDetail,
   jumpToMatterAttention,
-  useMatterAttentionWaiting,
+  useMatterAttentionRow,
 } from "../attention/useNextAttention";
 import { withMatterThreadMenuItems } from "./matterThreadHeaderMenu";
 
@@ -44,16 +44,19 @@ export function useMatterThreadHeader(
           threadId: ThreadId.make(String(git.threadId)),
         }
       : null;
-  const waiting = useMatterAttentionWaiting(target);
+  const attention = useMatterAttentionRow(target);
   const read = useEnvironmentScope(target?.environmentId ?? null, AuthOrchestrationReadScope);
   const operate = useEnvironmentScope(target?.environmentId ?? null, AuthOrchestrationOperateScope);
   const activity = activityMenu?.items ?? [];
   if (target === null && activity.length === 0) return { gitMenu, moreMenu: null };
   const items: AppBarMenuItem[] = [...activity];
-  if (target !== null && waiting > 0) {
+  if (target !== null && attention !== null) {
     items.push({
       id: "matter-next-attention",
-      title: gt`Next that needs you (${{ count: waiting }})`,
+      title:
+        attention === "unread"
+          ? gt`Next unread chat`
+          : gt`Next that needs you (${{ count: attention.needsYou }})`,
       icon: "bell.badge",
       onPress: () => {
         const { next } = jumpToMatterAttention(target);

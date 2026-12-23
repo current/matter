@@ -427,8 +427,8 @@ export function useThreadComposerSource(input: {
     redirectsApproval: approvalsRedirect,
     approvalPlaceholder: activeApproval
       ? activeApproval.supportsFeedback
-        ? gt`Send feedback to decline this request`
-        : gt`Send a message to decline and redirect the agent`
+        ? gt`Decline with feedback`
+        : gt`Decline with a message`
       : null,
     compactBeforeSend: composer.compactBeforeSend,
     hasCompactableConversation: hasCompactableConversation && !composer.isCompacting,

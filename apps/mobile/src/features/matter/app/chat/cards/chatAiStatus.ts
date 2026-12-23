@@ -111,6 +111,11 @@ export function chatAiStatusChangesAtOnce(from: MatterAiStatusPhase, to: MatterA
 
 const USER_WAITS: ReadonlySet<string> = new Set(["user_input_request", "approval_request"]);
 
+/** A question or approval, which waits on the reader for as long as it is open. */
+export function isUserWaitItem(item: OrchestrationV2TurnItem): boolean {
+  return USER_WAITS.has(item.type);
+}
+
 /** A request's open span in epoch ms; `endMs` is null while it still waits. */
 export interface ChatUserWaitSpan {
   readonly startMs: number;
@@ -161,7 +166,7 @@ export function chatUserWaitMs(
     if (to > from) spans.push([from, to]);
   };
   for (const { item } of entries) {
-    if (!USER_WAITS.has(item.type) || item.startedAt === null) continue;
+    if (!isUserWaitItem(item) || item.startedAt === null) continue;
     const ended = item.completedAt ?? (LIVE.has(item.status) ? null : item.updatedAt);
     add(
       DateTime.toEpochMillis(item.startedAt),
