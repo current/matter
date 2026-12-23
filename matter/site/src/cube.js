@@ -397,6 +397,8 @@ export function startCube() {
     let size = mix(from.size, to.size, ease(t)) * (1 - 0.24 * Math.max(turning, wild * 0.9));
     let x = mix(from.x, to.x, ease(t));
     let y = mix(from.y, to.y, t);
+    // On a phone it stays at the top of the screen while the sections pass under it.
+    if (narrow.matches && index > 0 && t < 1) y = Number(slots[index].dataset.rest);
 
     const text = words.map((say, which) => {
       const { top } = say.getBoundingClientRect();
@@ -432,12 +434,18 @@ export function startCube() {
     } else if (index === words.length - 2) {
       size = lesser(size, Math.max(0, text[index + 1].top - y - 26) / tall, height * 0.16);
     }
-    // On a phone the words pass the cube, so they are gone before they would touch it.
+    // On a phone the words go out line by line before they would touch the cube.
     for (const [which, { top, bottom }] of text.entries()) {
-      const apart = Math.max(top - y - tall * size, y - tall * size - bottom);
-      const passing = which === index && index > 0 ? 1 - clamp(t * 3) : 1;
-      const seen = narrow.matches ? Math.min(passing, clamp((apart - 4) / 18)) : 1;
-      words[which].style.opacity = seen.toFixed(2);
+      const { style } = words[which];
+      const under = y + tall * size;
+      const passes = which > 0 && which < text.length - 1;
+      const apart = Math.max(top - under, y - tall * size - bottom);
+      style.opacity = narrow.matches && !passes ? clamp((apart - 4) / 18).toFixed(2) : "";
+      const cut = Math.round(under + 4 - top + outlines[which].top);
+      style.maskImage =
+        narrow.matches && passes && top - under < 26
+          ? `linear-gradient(transparent ${cut}px, #000 ${cut + 22}px)`
+          : "";
     }
     const half = size / 2;
     const reach = half * 1.75;

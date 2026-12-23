@@ -377,21 +377,34 @@ footer .small {
     white-space: normal;
   }
   .faces article {
+    --side: min(100vw - 2 * var(--edge), 52svh);
     display: flex;
     flex-direction: column;
-    min-height: calc(100svh + 24svh);
+    min-height: 0;
+    padding-bottom: 88px;
   }
   .faces figure {
-    --side: min(100vw - 2 * var(--edge), 52svh);
+    --side: inherit;
     order: -1;
     align-self: center;
     top: 20px;
   }
   .faces .say {
-    top: calc(20px + min(100vw - 2 * var(--edge), 52svh) + 30px);
+    position: static;
     height: auto;
     padding: 0;
     margin-top: 30px;
+  }
+  /* The one cube stays put and the words pass under it, so each section starts where the last one's
+     words end. */
+  .turning .faces article + article {
+    margin-top: calc(-30px - var(--side));
+  }
+  .still .faces article:first-child {
+    margin-top: 64px;
+  }
+  .turning .install {
+    margin-top: calc(-170px - 40vw);
   }
   .install {
     grid-template-columns: minmax(0, 1fr);
