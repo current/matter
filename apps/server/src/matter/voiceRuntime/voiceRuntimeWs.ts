@@ -669,7 +669,7 @@ export function makeVoiceRuntimeRoute(
                         type: "error",
                         fatal: true,
                         message:
-                          "Voice session unavailable. Start a new English call or use clip transcription.",
+                          "Voice Mode couldn't pick this session up again. End it and start a new one.",
                       }),
                     );
                     return;
@@ -737,6 +737,14 @@ export function makeVoiceRuntimeRoute(
               const now = performance.now();
               if (now - lastActivity >= 600000) {
                 ended = true;
+                send({
+                  type: "error",
+                  fatal: true,
+                  code: "idle",
+                  message: "Voice Mode ended after 10 minutes without talking.",
+                });
+                // Writing it ends the session; a stuck socket ends here.
+                yield* Effect.sleep("5 seconds");
                 return;
               }
               if (!session && now - lastActivity > 10000) return;

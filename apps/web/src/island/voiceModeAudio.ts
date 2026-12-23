@@ -317,7 +317,7 @@ function watchInput(
 
 async function openHandsFreeMicrophone(microphoneId: string): Promise<MediaStream> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Microphone capture is not available in this browser.");
+    throw new Error(m(msg("This browser can't use a microphone here. Open Matter over HTTPS.")));
   }
   const baseAudio: MediaTrackConstraints = {
     echoCancellation: true,
@@ -336,6 +336,28 @@ async function openHandsFreeMicrophone(microphoneId: string): Promise<MediaStrea
     }
     return navigator.mediaDevices.getUserMedia({ audio: baseAudio });
   }
+}
+
+/** Why the microphone didn't open, in words that say what to do. */
+export function microphoneProblem(error: unknown): string {
+  switch (error instanceof Error ? error.name : "") {
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return m(msg("No microphone found. Connect one, then retry."));
+    case "NotReadableError":
+    case "AbortError":
+      return m(msg("Another app is using the microphone. Close it, then retry."));
+    case "Error":
+      return (error as Error).message;
+    default:
+      return m(msg("The microphone didn't open. Check it, then retry."));
+  }
+}
+
+/** False while the browser would still ask: then nothing else may wait on an open connection. */
+async function microphoneGranted(): Promise<boolean> {
+  const permission = await navigator.permissions?.query?.({ name: "microphone" }).catch(() => null);
+  return permission?.state === "granted";
 }
 
 /**
@@ -570,7 +592,10 @@ export function createHandsFreeVadCapture(
           (cause) => {
             if (!active) return;
             cleanup();
-            options.onError(m(msg("The microphone disconnected.")), cause);
+            options.onError(
+              m(msg("The microphone disconnected. Reconnect it, then retry.")),
+              cause,
+            );
           },
         );
 
@@ -586,11 +611,7 @@ export function createHandsFreeVadCapture(
         active = true;
       } catch (error) {
         cleanup();
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : "Could not access microphone for hands-free voice mode.";
-        options.onError(message, error);
+        options.onError(microphoneProblem(error), error);
         throw error;
       }
     },
@@ -768,6 +789,8 @@ export function createDeepgramFluxCapture(
 
   let ws: WebSocket | undefined;
   let stream: MediaStream | undefined;
+  /** Lets go of a microphone that opened before Flux did. */
+  let letGoOpening: (() => void) | undefined;
   let audioContext: AudioContext | undefined;
   let sourceNode: MediaStreamAudioSourceNode | undefined;
   let processorNode: ScriptProcessorNode | undefined;
@@ -837,6 +860,8 @@ export function createDeepgramFluxCapture(
     }
     inputWatch?.stop();
     inputWatch = undefined;
+    letGoOpening?.();
+    letGoOpening = undefined;
     if (stream) {
       for (const track of stream.getTracks()) track.stop();
       stream = undefined;
@@ -1011,20 +1036,52 @@ export function createDeepgramFluxCapture(
       intentionalStop = false;
       fellBack = false;
 
+      // The microphone and Flux open side by side, but Flux hangs up on a silent stream, so while
+      // the browser still asks for permission the answer comes first.
+      const microphone = (async () => {
+        const id = (await options.getMicrophoneId?.()) ?? "";
+        return { id, stream: await openHandsFreeMicrophone(id) };
+      })();
+      const letGo = () =>
+        void microphone.then(
+          (opened) => {
+            for (const track of opened.stream.getTracks()) track.stop();
+          },
+          () => undefined,
+        );
+      letGoOpening = letGo;
+      const refused = (error: unknown) => {
+        intentionalStop = true;
+        cleanupResources(true);
+        options.onError(microphoneProblem(error), error);
+      };
+      microphone.catch(() => undefined);
+      if (!(await microphoneGranted())) {
+        try {
+          await microphone;
+        } catch (error) {
+          if (token !== startToken || intentionalStop) return;
+          refused(error);
+          throw error;
+        }
+      }
+      if (token !== startToken || intentionalStop) return letGo();
+
       let wsUrl: string;
       try {
         const apiConfig = await options.getApiConfig();
-        if (token !== startToken || intentionalStop || fellBack) return;
+        if (token !== startToken || intentionalStop || fellBack) return letGo();
         wsUrl = await resolveFluxWebSocketUrl(
           apiConfig,
           options.fetchImpl,
           options.getEndpointPreset?.(),
         );
       } catch {
+        letGo();
         triggerFallback("flux_config_failed");
         return;
       }
-      if (token !== startToken || intentionalStop || fellBack) return;
+      if (token !== startToken || intentionalStop || fellBack) return letGo();
 
       const opened = await new Promise<boolean>((resolve) => {
         let settled = false;
@@ -1085,17 +1142,13 @@ export function createDeepgramFluxCapture(
         };
       });
 
-      if (!opened || token !== startToken || intentionalStop || fellBack) return;
+      if (!opened || token !== startToken || intentionalStop || fellBack) return letGo();
 
       try {
-        const microphoneId = (await options.getMicrophoneId?.()) ?? "";
-        if (token !== startToken || intentionalStop || fellBack) return;
-        const mediaStream = await openHandsFreeMicrophone(microphoneId);
-        if (token !== startToken || intentionalStop || fellBack) {
-          for (const track of mediaStream.getTracks()) track.stop();
-          return;
-        }
+        const { id: microphoneId, stream: mediaStream } = await microphone;
+        if (token !== startToken || intentionalStop || fellBack) return letGo();
         stream = mediaStream;
+        letGoOpening = undefined;
         options.onProcessing?.(
           stream.getAudioTracks?.()[0]?.getSettings?.().echoCancellation === true,
         );
@@ -1142,7 +1195,10 @@ export function createDeepgramFluxCapture(
             if (!active) return;
             intentionalStop = true;
             cleanupResources(true);
-            options.onError(m(msg("The microphone disconnected.")), cause);
+            options.onError(
+              m(msg("The microphone disconnected. Reconnect it, then retry.")),
+              cause,
+            );
           },
         );
 
@@ -1155,15 +1211,11 @@ export function createDeepgramFluxCapture(
           return;
         }
         active = true;
+        // Muted while it opened: the stream closes, as Mute does, and Unmute opens a new one.
+        if (muted) void capture.setMuted(true);
       } catch (error) {
         if (fellBack || intentionalStop) return;
-        intentionalStop = true;
-        cleanupResources(true);
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : "Could not access microphone for hands-free voice mode.";
-        options.onError(message, error);
+        refused(error);
         throw error;
       }
     },
@@ -1483,7 +1535,11 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     }, 33);
 
     return new Promise<VoicePlayback>((resolve) => {
+      // A browser with no voice installed neither starts nor fails.
+      const silent = setTimeout(() => finish("failed"), 3_000);
+      utterance.onstart = () => clearTimeout(silent);
       const finish = (playback: VoicePlayback) => {
+        clearTimeout(silent);
         if (resolvePending === finish) resolvePending = null;
         if (token === playbackToken) {
           stopMeter();

@@ -234,6 +234,30 @@ describe("createDeepgramFluxCapture", () => {
     },
   );
 
+  it("lets go of the microphone at once when stopped while Flux still connects", async () => {
+    FakeFluxSocket.connects = false;
+    const track = { stop: vi.fn() };
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+    });
+    const capture = createDeepgramFluxCapture({
+      getApiConfig: () => ({ baseUrl: "https://example.com" }),
+      webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+      onLevel: vi.fn(),
+      onSpeechStart: vi.fn(),
+      onLiveTranscript: vi.fn(),
+      onFinalTranscript: vi.fn(),
+      onFallbackToVad: vi.fn(),
+      onError: vi.fn(),
+    });
+    void capture.start();
+    await vi.waitFor(() => expect(FakeFluxSocket.all).toHaveLength(1));
+    capture.stop();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(track.stop).toHaveBeenCalled();
+  });
+
   it("retries a concurrent ended event and ignores frames from a dead replacement", async () => {
     vi.useFakeTimers();
     try {

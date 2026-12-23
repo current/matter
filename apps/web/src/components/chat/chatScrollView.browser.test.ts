@@ -224,6 +224,16 @@ describe("sending", () => {
     expect(chat.y("server")).toBeCloseTo(y, 0);
   });
 
+  it.each([33.3, 128.7])("keeps its place as the chat gets %ipx taller", async (more) => {
+    using chat = mountChat([...history, ["odd", "prose", 100.6]]);
+    await send(chat, "first", 60.3);
+    await atRest(chat);
+    // The browser pulls the scroll back before the room under the message grows to match.
+    chat.scroller.style.height = `${HEIGHT + more}px`;
+    await frames();
+    expect(chat.view.readState().mode).toBe("HOLD");
+  });
+
   it("holds the position when a send fails", async () => {
     using chat = mountChat(history);
     await frames();

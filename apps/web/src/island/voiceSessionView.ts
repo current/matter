@@ -45,7 +45,9 @@ function useVoiceScopedApproval(state: VoiceAssistantStoreState): VoiceSessionAp
 export function useVoiceSessionView(): VoiceSessionView {
   const state = useVoiceAssistantState();
   const approval = useVoiceScopedApproval(state);
-  const lastUser = state.recentTurns.findLast((turn) => turn.role === "user");
+  const lastUser = state.recentTurns.findLast(
+    (turn) => turn.role === "user" && turn.timestamp >= state.openedAt,
+  );
   return deriveVoiceSessionView({
     phase: state.phase,
     speaking: state.speaking,
@@ -68,7 +70,7 @@ export function useVoiceSessionView(): VoiceSessionView {
 /** The one-line label every surface shows for a state. */
 export function useVoiceSessionLabel(view: VoiceSessionView): string {
   const gt = useGT();
-  if (view.muted && (view.state === "listening" || view.state === "user-speaking"))
+  if (view.muted && ["listening", "user-speaking", "interrupted"].includes(view.state))
     return gt({ context: "Voice Mode status" })`Muted`;
   switch (view.state) {
     case "listening":
