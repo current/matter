@@ -789,7 +789,10 @@ html[data-theme-id] [data-matter-composer] {
 
 [data-matter-composer]
   [data-slot="composer-context-strip"]
-  > button[aria-haspopup="menu"][data-composer-context-control]:not([data-composer-shortcut]) {
+  > button[aria-haspopup="menu"][data-composer-context-control]:is(
+    [data-composer-context-permissions],
+    :not([data-composer-shortcut])
+  ) {
   order: -1;
   margin-inline-start: 0;
   color: var(--mc-amber);

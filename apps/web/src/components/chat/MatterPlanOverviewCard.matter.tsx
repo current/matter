@@ -8,6 +8,7 @@ import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { DownloadIcon, ListChecksIcon, Maximize2Icon, XIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import {
+  use,
   useEffect,
   useEffectEvent,
   useRef,
@@ -21,6 +22,8 @@ import {
   MATTER_PLAN_AUTO_APPROVE_SECONDS,
   useMatterPlanAutoApproveSetting,
 } from "../../matterPlanAutoApprove";
+import { useOwnerWindow } from "../../lib/ownerWindow";
+import { isInSideChatPane } from "../../lib/sideChatPane";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import {
@@ -34,6 +37,7 @@ import {
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AssistantCitationSource } from "./AssistantCitationSource";
+import { BackgroundThreadContext } from "./backgroundThread";
 import { findRevealRef } from "./markdownFindContext";
 import { matterAnimatedHeightRef } from "./matterCardMotion.matter";
 import {
@@ -45,6 +49,8 @@ const COLLAPSED_STEP_COUNT = 3;
 const COUNTDOWN_TICK_MS = 250;
 const RING_RADIUS = 6.5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const APPROVE_ENTER_BLOCKERS =
+  'select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]';
 
 // Persists across LegendList unmount/remount so scrolling never re-arms a disarmed plan.
 const disarmedAutoApprovePlanIds = new Set<string>();
@@ -102,7 +108,10 @@ export function MatterPlanOverviewCard({
   children,
 }: MatterPlanOverviewCardProps) {
   const gt = useGT();
+  const ownerDocument = useOwnerWindow().document;
+  const backgroundThread = use(BackgroundThreadContext);
   const [autoApproveSetting] = useMatterPlanAutoApproveSetting();
+  const articleRef = useRef<HTMLElement>(null);
   const planKey = planId ? `${environmentId}:${threadRef?.threadId ?? ""}:${planId}` : null;
   const [stepsExpanded, setStepsExpanded] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
@@ -189,8 +198,39 @@ export function MatterPlanOverviewCard({
       });
   };
 
+  const approveFromEnter = useEffectEvent(() => {
+    // Enter must not approve a plan the reader has scrolled away from.
+    const rect = articleRef.current?.getBoundingClientRect();
+    const viewport = ownerDocument.defaultView?.innerHeight ?? 0;
+    if (!canApprove || !rect || rect.bottom <= 0 || rect.top >= viewport) return false;
+    approve();
+    return true;
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener so Enter approves an actionable plan outside focused inputs and dialogs
+  useEffect(() => {
+    if (!canApprove || dialogOpen || backgroundThread) return;
+    const handler = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
+      if (event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)
+        return;
+      const target = event.target;
+      if (isInSideChatPane(target)) return;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      if (target instanceof HTMLElement && target.closest(APPROVE_ENTER_BLOCKERS)) return;
+      if (target instanceof HTMLElement && target.closest("button, a[href], summary")) return;
+      if (
+        ownerDocument.querySelector('[role="dialog"], [aria-modal="true"], [data-matter-questions]')
+      )
+        return;
+      if (approveFromEnter()) event.preventDefault();
+    };
+    ownerDocument.addEventListener("keydown", handler);
+    return () => ownerDocument.removeEventListener("keydown", handler);
+  }, [backgroundThread, canApprove, dialogOpen, ownerDocument]);
+
   return (
-    <article data-matter-plan="" aria-label={gt`Plan Overview`}>
+    <article ref={articleRef} data-matter-plan="" aria-label={gt`Plan Overview`}>
       <header data-matter-qp-header="">
         <span data-matter-qp-glyph="plan" aria-hidden>
           <ListChecksIcon />

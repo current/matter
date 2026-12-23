@@ -185,13 +185,14 @@ describe("MatterQuestionsCard", () => {
     await expect.element(screen.getByRole("button", { name: /Continue/ })).toBeDisabled();
   });
 
-  it("selects with A–I and 1–9 and advances a single-select question", async () => {
+  it("selects with A–I and 1–9 and goes on only with Enter", async () => {
     await using screen = await render(<Harness onSubmit={vi.fn()} onDismiss={vi.fn()} />);
     await expect.element(screen.getByText("1/3")).toBeVisible();
     await userEvent.keyboard("b");
     await expect
       .element(screen.getByRole("button", { name: "JWT bearer" }))
       .toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Enter}");
     await expect.element(screen.getByText("2/3")).toBeVisible();
     await expect.element(screen.getByText("Select all that apply")).toBeVisible();
 
@@ -231,7 +232,7 @@ describe("MatterQuestionsCard", () => {
     const onSubmit = vi.fn();
     await using screen = await render(<Harness onSubmit={onSubmit} onDismiss={vi.fn()} />);
     await expect.element(screen.getByText("1/3")).toBeVisible();
-    await userEvent.keyboard("a");
+    await userEvent.keyboard("a{Enter}");
     await expect.element(screen.getByText("2/3")).toBeVisible();
     await userEvent.keyboard("1");
     await screen.getByRole("button", { name: /Continue/ }).click();
@@ -257,6 +258,29 @@ describe("MatterQuestionsCard", () => {
       auth: { selectedOptionValues: ["Session cookies"] },
       flag: { customAnswer: "This is an example" },
     });
+  });
+
+  it("never answers for the user on a stray letter", async () => {
+    const onSubmit = vi.fn();
+    for (const [initialIndex, option, step] of [
+      [0, "Session cookies", "1/3"],
+      [2, "Yes - gradual rollout", "3/3"],
+    ] as const) {
+      await using screen = await render(
+        <Harness onSubmit={onSubmit} onDismiss={vi.fn()} initialIndex={initialIndex} />,
+      );
+      await expect.element(screen.getByText(step)).toBeVisible();
+      using _timers = fakeTimers();
+      await act(() => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+      });
+      await expect
+        .element(screen.getByRole("button", { name: option }))
+        .toHaveAttribute("aria-pressed", "true");
+      await act(() => vi.advanceTimersByTime(300));
+      await expect.element(screen.getByText(step)).toBeVisible();
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("Skip dismisses the request", async () => {
