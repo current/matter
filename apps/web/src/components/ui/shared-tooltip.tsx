@@ -15,6 +15,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { matterComposerTipAnchor } from "~/components/chat/matterComposerTip";
 import { cn } from "~/lib/utils";
 import {
   trackSafePolygon,
@@ -399,7 +400,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
           <TooltipPopup
             ref={popupRef}
             id={popupId}
-            anchor={state.positionAnchor ?? state.anchor}
+            anchor={state.positionAnchor ?? matterComposerTipAnchor(state.anchor)}
             side={state.side ?? "top"}
             align={state.align ?? "center"}
             sideOffset={state.sideOffset ?? 4}

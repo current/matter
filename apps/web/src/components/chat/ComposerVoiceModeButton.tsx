@@ -6,6 +6,7 @@ import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresent
 import { MatterVoiceModeIcon } from "./MatterComposerParts.matter";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { matterOpenComposerTipAnchor } from "./matterComposerTip";
 
 const keepFocus = (event: PointerEvent) => event.preventDefault();
 
@@ -42,7 +43,7 @@ export function ComposerVoiceModeButton(props: {
           </Button>
         }
       />
-      <TooltipPopup side="top">{gt`Voice mode`}</TooltipPopup>
+      <TooltipPopup side="top" anchor={matterOpenComposerTipAnchor}>{gt`Voice mode`}</TooltipPopup>
     </Tooltip>
   );
 }

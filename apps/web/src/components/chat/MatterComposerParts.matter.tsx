@@ -21,6 +21,7 @@ import { shouldShowComposerContextStrip } from "../BranchToolbar.logic";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { matterOpenComposerTipAnchor } from "./matterComposerTip";
 import { composerFloatingLayerProps } from "./composerEventScope";
 
 /** The final-choice composer's attach control: a plus, where upstream draws a paperclip. */
@@ -53,7 +54,7 @@ export function MatterComposerAttachButton({
         >
           <MatterPlusIcon />
         </TooltipTrigger>
-        <TooltipPopup>
+        <TooltipPopup anchor={matterOpenComposerTipAnchor}>
           <T>Attach files</T>
         </TooltipPopup>
       </Tooltip>
@@ -87,7 +88,7 @@ export function MatterComposerAttachButton({
         >
           <MatterPlusIcon />
         </TooltipTrigger>
-        <TooltipPopup>{label}</TooltipPopup>
+        <TooltipPopup anchor={matterOpenComposerTipAnchor}>{label}</TooltipPopup>
       </Tooltip>
       <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
         <MenuItem onClick={onOpenPicker}>
@@ -186,7 +187,7 @@ export function MatterComposerTriggerButtons({
       >
         {button.icon}
       </TooltipTrigger>
-      <TooltipPopup>{button.label}</TooltipPopup>
+      <TooltipPopup anchor={matterOpenComposerTipAnchor}>{button.label}</TooltipPopup>
     </Tooltip>
   ));
 }
@@ -380,7 +381,7 @@ export function MatterGooeyAnchor({
   actions,
 }: {
   readonly children: ReactNode;
-  /** The anchor's own name, shown beside it on hover in place of its tooltip. */
+  /** The anchor's own name, shown above the composer on hover in place of its tooltip. */
   readonly label: string;
   readonly actions: ReadonlyArray<MatterGooeyAction>;
 }) {
@@ -522,12 +523,16 @@ export function MatterGooeyAnchor({
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
-      <span data-matter-gooey-primary="" onPointerDownCapture={() => isOpen && closeMenu()}>
-        {children}
-        <span data-matter-gooey-label="" aria-hidden="true">
-          {label}
-        </span>
-      </span>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span data-matter-gooey-primary="" onPointerDownCapture={() => isOpen && closeMenu()} />
+          }
+        >
+          {children}
+        </TooltipTrigger>
+        <TooltipPopup anchor={matterOpenComposerTipAnchor}>{label}</TooltipPopup>
+      </Tooltip>
       {showOverlay ? (
         <span
           data-matter-gooey-stage=""
@@ -581,28 +586,31 @@ export function MatterGooeyAnchor({
 
           <div role="group" aria-label={gt`Voice actions`} data-matter-gooey-actions="">
             {actions.map((action, index) => (
-              <button
-                key={action.id}
-                type="button"
-                className="rounded-full"
-                data-matter-gooey-action={action.id}
-                aria-label={action.label}
-                disabled={action.disabled || phase === "closing"}
-                tabIndex={phase === "closing" ? -1 : 0}
-                style={stepStyle(index)}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (action.disabled || phase === "closing") return;
-                  action.onSelect();
-                  closeMenu();
-                }}
-              >
-                {action.icon}
-                <span data-matter-gooey-label="" aria-hidden="true">
-                  {action.label}
-                </span>
-              </button>
+              <Tooltip key={action.id}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="rounded-full"
+                      data-matter-gooey-action={action.id}
+                      aria-label={action.label}
+                      disabled={action.disabled || phase === "closing"}
+                      tabIndex={phase === "closing" ? -1 : 0}
+                      style={stepStyle(index)}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (action.disabled || phase === "closing") return;
+                        action.onSelect();
+                        closeMenu();
+                      }}
+                    />
+                  }
+                >
+                  {action.icon}
+                </TooltipTrigger>
+                <TooltipPopup anchor={matterOpenComposerTipAnchor}>{action.label}</TooltipPopup>
+              </Tooltip>
             ))}
           </div>
         </span>

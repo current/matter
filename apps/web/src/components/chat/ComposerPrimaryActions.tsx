@@ -32,6 +32,7 @@ import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresent
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { matterOpenComposerTipAnchor } from "./matterComposerTip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   alternateComposerDispatchAction,
@@ -585,7 +586,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const submit = (
     <Tooltip key="submit">
       <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
-      <TooltipPopup>{submitTooltip}</TooltipPopup>
+      <TooltipPopup anchor={matterOpenComposerTipAnchor}>{submitTooltip}</TooltipPopup>
     </Tooltip>
   );
   if (compactTokens === null || hideCompactToggle) {
