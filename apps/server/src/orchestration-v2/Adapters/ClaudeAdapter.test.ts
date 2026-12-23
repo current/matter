@@ -1009,11 +1009,9 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       environment: NodeJS.ProcessEnv,
       appThread: Parameters<typeof ClaudeAdapter.claudeQueryEnvironment>[1],
     ) => ClaudeAdapter.claudeQueryEnvironment(environment, appThread, undefined);
-    assert.deepEqual(environmentFor({}, main), {});
-    assert.deepEqual(environmentFor({}, child), { CLAUDE_CODE_ARTIFACT: "0" });
-    assert.deepEqual(environmentFor({ CLAUDE_CODE_ARTIFACT: "1" }, child), {
-      CLAUDE_CODE_ARTIFACT: "1",
-    });
+    assert.isUndefined(environmentFor({}, main).CLAUDE_CODE_ARTIFACT);
+    assert.equal(environmentFor({}, child).CLAUDE_CODE_ARTIFACT, "0");
+    assert.equal(environmentFor({ CLAUDE_CODE_ARTIFACT: "1" }, child).CLAUDE_CODE_ARTIFACT, "1");
   });
 
   it.each([

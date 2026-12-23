@@ -118,20 +118,20 @@ it("reports a name outside the bundled catalog only from a vendor list it can tr
   ] as const) {
     expect(label(driver, auth)).toBe(`custom:${driver}`);
   }
-  // Gemini 4 Neon is not in the bundled catalog: Antigravity lists it.
-  const neon = (type: string) =>
+  // This model is not in the bundled catalog: Antigravity lists it.
+  const early = (type: string) =>
     modelLabel(
       [
         {
-          ...provider("antigravity", "antigravity", [{ slug: "gemini-4-neon", isCustom: false }]),
+          ...provider("antigravity", "antigravity", [{ slug: "gemini-9-early", isCustom: false }]),
           ...signedIn(type),
         },
       ],
       "antigravity",
-      "gemini-4-neon-low",
+      "gemini-9-early-low",
     );
-  expect(neon("oauth-personal")).toBe("gemini-4-neon");
-  expect(neon("agent-platform")).toBe("custom:antigravity");
+  expect(early("oauth-personal")).toBe("gemini-9-early");
+  expect(early("agent-platform")).toBe("custom:antigravity");
   expect(label("cursor", { status: "ready" })).toBe("acme-private");
   // Another driver's list says nothing about this model.
   expect(

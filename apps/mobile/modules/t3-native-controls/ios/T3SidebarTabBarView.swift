@@ -119,7 +119,7 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
       "threads": "text.bubble", "workflows": "point.3.connected.trianglepath.dotted",
       "usage": "chart.bar.xaxis", "tasks": "checklist", "settings": "gearshape",
     ]
-    for tab in ["threads", "pullRequests", "issues", "workflows", "usage", "settings"] {
+    for tab in ["threads", "pullRequests", "issues", "workflows", "usage", "tasks", "settings"] {
       let icon = tab == "pullRequests" ? pullRequestIcon : tab == "issues" ? issueIcon : UIImage(systemName: symbols[tab] ?? "circle")
       let item = UITabBarItem(title: nil, image: tabIcon(icon), tag: 0)
       item.accessibilityIdentifier = "workspace-tab-\(tab)"

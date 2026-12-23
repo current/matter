@@ -9,7 +9,7 @@ import { connectBuildEnv } from "../../matter/build-env.mjs";
 import baseConfig from "../../vite.config.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
-import { matterServerCopyPlugin } from "../../matter/rebrand.ts";
+import { matterServerCopyPlugin, rebrandServerSource } from "../../matter/rebrand.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
@@ -27,10 +27,16 @@ const sourceDir = NodePath.join(import.meta.dirname, "src");
 const serverAssets = Object.fromEntries(
   NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
     .sort()
-    .map((file) => [
-      file.replaceAll("\\", "/"),
-      NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
-    ]),
+    .map((file) => {
+      const path = file.replaceAll("\\", "/");
+      return [
+        path,
+        rebrandServerSource(
+          NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
+          `/${path}`,
+        ),
+      ];
+    }),
 );
 
 const repoEnv = loadRepoEnv();
