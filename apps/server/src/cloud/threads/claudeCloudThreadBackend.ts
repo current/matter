@@ -35,7 +35,7 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
   ),
   /** A Stop whose turn had not ended when the thread let go; its leftovers are skipped. */
   skipToResult: Schema.Boolean,
-  /** Started outside Matter: its prompts are the user's until they pick a level in Matter. */
+  /** Started outside Matter: its prompts are the user's until they pick Full access. */
   asksUser: Schema.optionalKey(Schema.Boolean),
   /** Whom the session was last told to commit as; missing when Matter didn't start it. */
   author: Schema.optionalKey(Schema.String),
@@ -151,6 +151,7 @@ export interface ClaudeCloudThreadBackend {
   /** Adds a message the user typed on claude.ai or their phone to the thread, once. */
   readonly takePrompt: (input: {
     readonly threadId: ThreadId;
+    readonly nativeThreadId: string;
     readonly uuid: string;
     readonly text: string;
   }) => Effect.Effect<void>;
@@ -158,8 +159,11 @@ export interface ClaudeCloudThreadBackend {
   readonly openSession: (
     input: ClaudeCloudOpenRequest & { readonly sessionId: string },
   ) => Effect.Effect<ThreadId, ClaudeCloudError>;
-  /** A list read showed this session, which may have moved on without its thread. */
-  readonly noticeSession: (session: ClaudeCloudRemoteSession) => Effect.Effect<void>;
+  /**
+   * A list read showed this session, which may have moved on without its thread. Answers whether
+   * it has one: a session whose import was cut off is still to be opened.
+   */
+  readonly noticeSession: (session: ClaudeCloudRemoteSession) => Effect.Effect<boolean>;
   readonly rename: (input: {
     readonly sessionId: string;
     readonly instanceId: ProviderInstanceId;
@@ -256,8 +260,10 @@ export const prepareClaudeCloudWorkspace = (
 ): Effect.Effect<void> =>
   Effect.suspend(() => registered?.prepareWorkspace(threadId, runId) ?? Effect.void);
 
-export const noticeClaudeCloudSession = (session: ClaudeCloudRemoteSession): Effect.Effect<void> =>
-  Effect.suspend(() => registered?.noticeSession(session) ?? Effect.void);
+export const noticeClaudeCloudSession = (
+  session: ClaudeCloudRemoteSession,
+): Effect.Effect<boolean> =>
+  Effect.suspend(() => registered?.noticeSession(session) ?? Effect.succeed(true));
 
 /** Providers can open before the add-on's layer has started, so this waits a moment for it. */
 export const claudeCloudThreadBackend = Effect.gen(function* () {

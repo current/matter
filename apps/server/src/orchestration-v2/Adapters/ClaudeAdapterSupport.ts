@@ -265,6 +265,8 @@ export interface ClaudeAgentSdkQuerySession {
    * Closing this process ends it. Scans the host's ports, so ask only before closing.
    */
   readonly hasListeningServer: Effect.Effect<boolean>;
+  /** Matter: no session exists behind this query yet, though it was opened to resume one. */
+  readonly startedNothing?: () => boolean;
   /** User MCP servers left out after Claude never finished registering them. */
   readonly unavailableMcpServers?: ReadonlyArray<string>;
 }

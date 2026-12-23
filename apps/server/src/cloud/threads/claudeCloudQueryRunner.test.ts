@@ -45,6 +45,7 @@ const makeCloud = () => {
   );
   let launchFailure: string | null = null;
   let archived = false;
+  let refusal: string | null = null;
   const add = (...events: ReadonlyArray<Record<string, unknown>>) => {
     for (const event of events) {
       log.push({
@@ -58,7 +59,7 @@ const makeCloud = () => {
   const backend: ClaudeCloudThreadBackend = {
     prepareWorkspace: () => Effect.void,
     openSession: () => Effect.die("not opened here"),
-    noticeSession: () => Effect.void,
+    noticeSession: () => Effect.succeed(true),
     syncWorkspace: () => Effect.void,
     shareWorkspace: () => Effect.succeed({ forSession: null, forUser: null }),
     launch: ({ prompt }) =>
@@ -85,6 +86,9 @@ const makeCloud = () => {
         yield* online;
         if (archived) {
           return yield* new ClaudeCloudError({ code: "api_unavailable", message: "Not active." });
+        }
+        if (refusal !== null) {
+          return yield* new ClaudeCloudError({ code: "invalid_request", message: refusal });
         }
         // The API refuses an empty list.
         expect(events.length).toBeGreaterThan(0);
@@ -131,6 +135,7 @@ const makeCloud = () => {
   };
   return {
     backend,
+    bindings,
     posted,
     taken,
     files,
@@ -143,6 +148,9 @@ const makeCloud = () => {
     archive: () => {
       archived = true;
       add({ type: "control_request", request: { subtype: "end_session", reason: "archived" } });
+    },
+    refuse: (message: string) => {
+      refusal = message;
     },
     failLaunch: (message: string | null) => {
       launchFailure = message;
@@ -383,6 +391,34 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect("holds no conversation until a launch has made its session", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const runner = yield* makeClaudeCloudQueryRunner({
+        accountInstanceId: ProviderInstanceId.make("claudeAgent"),
+        backend: Effect.succeed(cloud.backend),
+      });
+      const { query, settle } = yield* openQuery(cloud);
+      let saved: boolean | null = null;
+      const { launch } = cloud.backend;
+      Object.assign(cloud.backend, {
+        launch: (input: Parameters<typeof launch>[0]) =>
+          // What a server that dies while the CLI starts leaves behind.
+          runner.hasConversation!(NATIVE).pipe(
+            Effect.orDie,
+            Effect.tap((known) => Effect.sync(() => (saved = known))),
+            Effect.andThen(launch(input)),
+          ),
+      });
+      yield* query.offer(prompt(FIRST, "Start"));
+      yield* settle;
+      expect(cloud.bindings.get(NATIVE)?.sessionId).toBe("session_1");
+      expect(saved).toBe(false);
+      expect(yield* runner.hasConversation!(NATIVE)).toBe(true);
+      yield* query.close;
+    }),
+  );
+
   it.effect("answers sandbox prompts itself and asks about the rest", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();
@@ -476,6 +512,72 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
 
       yield* query.setPermissionMode("auto");
       expect(rules().at(-1)).toEqual([]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("leaves the prompts of a session started on claude.ai to the user", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const first = yield* openQuery(cloud);
+      yield* first.query.offer(prompt(FIRST, "Start"));
+      cloud.add(init, launchResult);
+      yield* first.settle;
+      yield* first.query.close;
+      cloud.bindings.set(NATIVE, { ...cloud.bindings.get(NATIVE)!, asksUser: true });
+      const asked: Array<string> = [];
+      const { query, settle } = yield* openQuery(cloud, {
+        resume: true,
+        options: {
+          permissionMode: "auto",
+          canUseTool: (_tool, input) => {
+            asked.push(String(input.command));
+            return new Promise(() => {});
+          },
+        },
+      });
+      const asks = (command: string) => ({
+        type: "control_request",
+        request_id: command,
+        request: {
+          subtype: "can_use_tool",
+          tool_name: "Bash",
+          tool_use_id: command,
+          input: { command },
+        },
+      });
+      yield* query.offer(prompt(NEXT, "Go on"));
+      cloud.add(init, asks("make"));
+      yield* settle;
+      yield* query.setPermissionMode("plan");
+      yield* query.setPermissionMode("default");
+      cloud.add(asks("ls"));
+      yield* settle;
+      expect(asked).toEqual(["make", "ls"]);
+      yield* query.setPermissionMode("bypassPermissions");
+      cloud.add(asks("make test"));
+      yield* settle;
+      expect(asked).toEqual(["make", "ls"]);
+      yield* query.close;
+    }),
+  );
+
+  it.effect("says once why Claude refused an answer, and doesn't send it again", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(prompt(FIRST, "Start"));
+      cloud.refuse("Claude sessions API refused the change (HTTP 403).");
+      cloud.add(init, {
+        type: "control_request",
+        request_id: "safe",
+        request: { subtype: "can_use_tool", tool_name: "Bash", input: { command: "ls" } },
+      });
+      yield* settle;
+      yield* settle;
+      expect(messages.filter((message) => Reflect.get(message, "level") === "warning")).toEqual([
+        expect.objectContaining({ content: "Claude sessions API refused the change (HTTP 403)." }),
+      ]);
       yield* query.close;
     }),
   );

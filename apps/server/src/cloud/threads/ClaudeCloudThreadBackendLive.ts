@@ -27,6 +27,7 @@ import * as ClaudeCloudService from "../ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../ClaudeCloudSessionsApi.ts";
 import { setClaudeCloudInstancesEnabled } from "./claudeCloudInstances.ts";
 import * as ClaudeCloudThreadImport from "./ClaudeCloudThreadImport.ts";
+import { runsInClaudeCloudSession } from "./claudeCloudThreadSession.ts";
 import * as ClaudeCloudWorkspace from "./ClaudeCloudWorkspace.ts";
 import {
   claudeCloudNativeThreadOf,
@@ -142,8 +143,9 @@ const make = Effect.gen(function* () {
 
   const outbox = yield* makeClaudeCloudOutbox({
     file: path.join(stateDir, "claude-cloud-owed-stops.json"),
-    send: ({ sessionId, instanceId, id, archive }) => {
+    send: ({ sessionId, instanceId, id, archive, unarchive }) => {
       const session = { sessionId, instanceId };
+      if (unarchive === true) return sessions.setArchived({ ...session, archived: false });
       return sessions.getSession(session).pipe(
         Effect.flatMap(({ state }) =>
           state === "archived"
@@ -154,6 +156,10 @@ const make = Effect.gen(function* () {
                   events: [interruptEvent({ requestId: id, uuid: id })],
                 })
                 .pipe(
+                  Effect.catchIf(
+                    (error) => archive && error.refused === true,
+                    () => Effect.void,
+                  ),
                   Effect.andThen(
                     archive ? sessions.setArchived({ ...session, archived: true }) : Effect.void,
                   ),
@@ -222,11 +228,12 @@ const make = Effect.gen(function* () {
   const takePrompt = Effect.fnUntraced(
     function* (input: {
       readonly threadId: ThreadId;
+      readonly nativeThreadId: string;
       readonly uuid: string;
       readonly text: string;
     }) {
       const shell = yield* threads.getThreadShell(input.threadId);
-      if (shell === null) return;
+      if (shell === null || !(yield* runsInClaudeCloudSession(threads, input))) return;
       // Both ids come from the session's own event, so a repeat finds the first one's receipt.
       const id = typedPromptMessageId(input.uuid);
       yield* threads.sendToThread({
@@ -253,6 +260,15 @@ const make = Effect.gen(function* () {
     dropLaunchBranch: workspace.dropLaunchBranch,
     archiveLater: ({ sessionId, instanceId }) =>
       sessionId === null ? Effect.void : stopLater({ sessionId, instanceId }, true),
+    unarchiveLater: ({ sessionId, instanceId }) =>
+      sessionId === null
+        ? Effect.void
+        : randomUuidV4.pipe(
+            Effect.flatMap((id) =>
+              outbox.add({ sessionId, instanceId, id, archive: false, unarchive: true }),
+            ),
+          ),
+    owesUnarchive: outbox.owesUnarchive,
     keepSession: outbox.drop,
     forgetThread,
     bindingOf: (sessionId) => {

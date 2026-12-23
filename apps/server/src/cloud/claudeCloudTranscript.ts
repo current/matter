@@ -422,6 +422,7 @@ export const CLAUDE_CLOUD_REPEATS = "(This message follows once more, with its f
 
 const MATTER_ADDITIONS = [
   /<matter_note>[\s\S]*?<\/matter_note>/g,
+  /<claude_cloud_advice>[\s\S]*?<\/claude_cloud_advice>/g,
   /<attached_file name="[^"\n]*">[\s\S]*?<\/attached_file>/g,
   /^\s*\[(?:T3 Code|Matter): (?:the agent in|scheduled task|this message came through) [^\n]*\]/,
 ];

@@ -16,6 +16,8 @@ const Owed = Schema.Struct({
   id: Schema.String,
   /** A deleted chat's session is archived as well. */
   archive: Schema.Boolean,
+  /** The chat was unarchived, so its session comes back; there is nothing in it to stop. */
+  unarchive: Schema.optionalKey(Schema.Boolean),
 });
 export type ClaudeCloudOwed = typeof Owed.Type;
 
@@ -26,7 +28,7 @@ const encode = Schema.encodeSync(OwedJson);
 const FIRST_RETRY_MS = 5_000;
 const MAX_RETRY_MS = 5 * 60_000;
 
-/** Stops Claude couldn't be told about yet. They are kept on disk and sent once it answers. */
+/** What Claude couldn't be told about yet, kept on disk and sent once it answers. */
 export const makeClaudeCloudOutbox = Effect.fn("ClaudeCloudOutbox.make")(function* (input: {
   readonly file: string;
   readonly send: (owed: ClaudeCloudOwed) => Effect.Effect<void, ClaudeCloudError>;
@@ -61,8 +63,14 @@ export const makeClaudeCloudOutbox = Effect.fn("ClaudeCloudOutbox.make")(functio
             (error) => error.code === "not_found",
             () => Effect.void,
           ),
+          Effect.catchIf(
+            (error) => error.refused === true,
+            (error) =>
+              Effect.logWarning("claude-cloud.owed-refused", { sessionId, detail: error.message }),
+          ),
         );
-        owed.delete(sessionId);
+        // Something else may have come to be owed while this was sent.
+        if (owed.get(sessionId) === entry) owed.delete(sessionId);
         yield* save;
       }),
     );
@@ -84,12 +92,18 @@ export const makeClaudeCloudOutbox = Effect.fn("ClaudeCloudOutbox.make")(functio
 
   return {
     settle,
+    owesUnarchive: (sessionId: string) => owed.get(sessionId)?.unarchive === true,
     /** The chat came back, so its session stays. */
     drop: (sessionId: string) =>
       Effect.suspend(() => (owed.delete(sessionId) ? save : Effect.void)),
     add: Effect.fnUntraced(function* (entry: ClaudeCloudOwed) {
       const known = owed.get(entry.sessionId);
-      owed.set(entry.sessionId, { ...entry, archive: entry.archive || known?.archive === true });
+      // An archived session has nothing to stop, so a stop never takes the unarchive's place.
+      if (known?.unarchive === true && !entry.archive) return;
+      owed.set(entry.sessionId, {
+        ...entry,
+        archive: entry.unarchive !== true && (entry.archive || known?.archive === true),
+      });
       yield* save;
       yield* keepAt(entry.sessionId);
     }),
