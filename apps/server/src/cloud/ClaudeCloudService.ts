@@ -62,7 +62,7 @@ import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
-import { withoutMatterNotes } from "./threads/claudeCloudEvents.ts";
+import { withoutMatterAdditions } from "./claudeCloudTranscript.ts";
 import { claudeCloudOffloadAdvice, usageLimitReasons } from "./claudeCloudOffloadPolicy.ts";
 import {
   type ClaudeCloudTurnTarget,
@@ -978,7 +978,7 @@ export const make = Effect.gen(function* () {
     const sessionId = yield* startRemote({
       ...input,
       instance,
-      title: input.title ?? defaultTitle(withoutMatterNotes(input.prompt)),
+      title: input.title ?? defaultTitle(withoutMatterAdditions(input.prompt)),
     });
     return { sessionId, note: claudeCloudLeftOutNote(prepared) };
   });

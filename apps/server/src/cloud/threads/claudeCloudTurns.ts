@@ -52,6 +52,24 @@ export const makeOpenToolCalls = (left: ReadonlyArray<ClaudeCloudEvent> = []) =>
   return { follow, events: () => [...calls.values()] };
 };
 
+const wordsOf = (text: string): Array<string> => [
+  ...(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []),
+];
+
+/** Whether a closing message only rewords the one before it: most words of the longer are shared. */
+const saysTheSame = (left: string, right: string): boolean => {
+  const rest = wordsOf(right);
+  const length = Math.max(wordsOf(left).length, rest.length);
+  let shared = 0;
+  for (const word of wordsOf(left)) {
+    const at = rest.indexOf(word);
+    if (at === -1) continue;
+    rest.splice(at, 1);
+    shared += 1;
+  }
+  return length === 0 ? left === right : shared / length >= 0.8;
+};
+
 interface UnreadPrompt {
   readonly offered: string;
   logged: boolean;
@@ -129,18 +147,18 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
       ? blocks.map((block) => block.text).join("")
       : null;
     if (said === null || said.length === 0) return false;
-    const repeated = wrappedUp && said === lastText;
+    const repeated = wrappedUp && lastText !== null && saysTheSame(said, lastText);
     lastText = said;
     return repeated;
   };
 
   return {
-    /** `offered` is the prompt the thread sent; files a launch couldn't carry follow under it. */
+    /** `offered` is the prompt the thread knows it by. */
     posted: (uuid: string, offered = uuid) => {
       unread.set(uuid, { offered, logged: false });
     },
-    sent: (uuid: string, text: string, offered = uuid) => {
-      unread.set(uuid, { offered, logged: false, text: text.trim() });
+    sent: (offered: string, text: string) => {
+      unread.set(offered, { offered, logged: false, text: text.trim() });
     },
     /** Sent, and not in the session's log so far. */
     unseen: (uuid: string) => unread.get(uuid)?.logged === false,
@@ -221,8 +239,6 @@ export const makeClaudeCloudTurns = (left?: ClaudeCloudThreadBinding["turn"]) =>
       if (event.type === "result") {
         const echoed = message === null ? answering : [...echoedUuids(message), ...answering];
         answering = [];
-        // The launch prompt's files come as their own turn, which answers the same message.
-        if ([...unread.values()].some((waiting) => echoed.includes(waiting.offered))) return null;
         return message === null ? null : echoing(message, echoed);
       }
       if (!root || message === null) return message;

@@ -600,6 +600,35 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
     }),
   );
 
+  it.effect("answers a first message once, with the files its launch couldn't carry", () =>
+    Effect.gen(function* () {
+      const cloud = makeCloud();
+      cloud.files.set("/state/attachments/big.txt", "x".repeat(200_000));
+      const { query, messages, settle } = yield* openQuery(cloud);
+      yield* query.offer(
+        prompt(
+          FIRST,
+          'Read it\n\n[Attached file "big.txt" is saved at: /state/attachments/big.txt]',
+        ),
+      );
+      const whole = cloud.posted.at(-1)!;
+      expect(whole).toMatchObject({
+        message: { content: expect.stringMatching(/^Read it[^]*x{9}/) },
+      });
+      cloud.add(
+        { ...init, user_message_uuids: ["remote-first"] },
+        { ...launchResult, subtype: "error_during_execution", is_error: true },
+        { ...init, user_message_uuids: [whole.uuid] },
+        said("Read."),
+        { ...launchResult, user_message_uuids: [whole.uuid] },
+      );
+      yield* settle;
+      expect(texts(messages)).toEqual(["Read."]);
+      expect(results(messages).map(echoes)).toEqual([[whole.uuid, FIRST]]);
+      yield* query.close;
+    }),
+  );
+
   it.effect("keeps trying while Claude can't be reached, and sends nothing twice", () =>
     Effect.gen(function* () {
       const cloud = makeCloud();

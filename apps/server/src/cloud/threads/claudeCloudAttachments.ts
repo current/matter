@@ -64,4 +64,4 @@ export const carryAttachments = Effect.fnUntraced(function* (
 export const leftOutFilesNote = (left: ReadonlyArray<string>): string | null =>
   left.length === 0
     ? null
-    : `Claude Cloud didn't get ${left.join(", ")}. It takes images, PDFs up to 100 pages, and up to ${MAX_ATTACHED_TEXT_BYTES / 1024} KB of text files with a message.`;
+    : `Claude Cloud didn't get ${left.join(", ")}. It takes images, PDFs and up to ${MAX_ATTACHED_TEXT_BYTES / 1024} KB of text.`;

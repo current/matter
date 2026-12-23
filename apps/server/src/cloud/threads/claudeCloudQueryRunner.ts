@@ -22,6 +22,7 @@ import {
 } from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
 import type { ClaudeCloudError } from "../ClaudeCloudService.ts";
+import { CLAUDE_CLOUD_REPEATS } from "../claudeCloudTranscript.ts";
 import {
   applyEffortEvent,
   askRulesEvent,
@@ -193,7 +194,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     let owedStop: "wait" | "close" | "none" = "none";
     let mayDeferClose = false;
     let troubleSince: number | null = null;
-    let troubleShownAt = 0;
+    let troubleShownAt = Number.NEGATIVE_INFINITY;
     let troubleShown = 0;
     /** A message typed on claude.ai: what follows it is read once the thread has it as its own. */
     let typedElsewhere: { uuid: string; text: string; since: number } | null = null;
@@ -251,6 +252,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       troubleSince = null;
       if (troubleShown === 0) return;
       troubleShown = 0;
+      troubleShownAt = Number.NEGATIVE_INFINITY;
       yield* showReach(0);
     });
 
@@ -261,7 +263,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         const now = yield* Clock.currentTimeMillis;
         if (troubleSince === null || now - troubleSince < UNREACHABLE_AFTER_MS) continue;
         if (!turnActive && !delivering && owedStop === "none") continue;
-        if (troubleShown > 0 && now - troubleShownAt < UNREACHABLE_REPEAT_MS) continue;
+        if (now - troubleShownAt < UNREACHABLE_REPEAT_MS) continue;
         troubleShownAt = now;
         troubleShown += 1;
         yield* showReach(troubleShown);
@@ -288,7 +290,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           .pipe(Effect.result);
         if (posted._tag === "Success") return;
         if (FINAL_ERRORS.has(posted.failure.code) || (yield* isArchived)) return;
-        yield* Effect.sleep(retryDelay(failures));
+        yield* Effect.sleep(Math.min(QUIET_POLL_MS, retryDelay(failures)));
       }
     });
 
@@ -743,8 +745,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
         author: told ? `${author.name} <${author.email}>` : "",
       };
       yield* save;
-      const words = together(told ? claudeCloudAuthorNote(author) : null, text);
-      const whole = together(words, files);
+      const whole = together(text, files, told ? claudeCloudAuthorNote(author) : null);
       const fits = Buffer.byteLength(whole, "utf8") <= MAX_LAUNCH_TEXT_BYTES;
       const done = yield* Deferred.make<void>();
       launches.set(nativeThreadId, done);
@@ -756,13 +757,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             instanceId,
             cwd,
             title: str(input.options.title),
-            prompt:
-              fits && attachments.length === 0
-                ? whole
-                : together(
-                    fits ? whole : words,
-                    "(The attached files follow in the next message; wait for them.)",
-                  ),
+            prompt: fits && attachments.length === 0 ? whole : together(text, CLAUDE_CLOUD_REPEATS),
             permissionMode: cliPermissionMode(binding.permissionMode),
             model: binding.model ?? undefined,
             effort: binding.effort ?? undefined,
@@ -805,32 +800,41 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       if (note !== null) yield* warn(note);
       const leftOut = leftOutFilesNote(left);
       if (leftOut !== null) yield* warn(leftOut);
-      if (!fits) {
-        const id = yield* uuid;
-        yield* surely(
-          Effect.suspend(() => {
-            turns.sent(id, files, offered);
-            return backend.sendPrompt({ sessionId, instanceId, prompt: files });
-          }),
-          () => turns.unseen(id),
-        ).pipe(Effect.mapError(toRunnerError("offer")));
-      }
-      if (attachments.length > 0) {
-        const id = yield* uuid;
-        turns.posted(id, offered);
-        const event = {
-          type: "user",
-          uuid: id,
-          session_id: "",
-          parent_tool_use_id: null,
-          priority: "next",
-          message: { role: "user", content: attachments },
-        };
-        yield* surely(backend.postEvents({ sessionId, instanceId, events: [event] }), () =>
-          turns.unseen(id),
+      if (!fits || attachments.length > 0) {
+        // The launch's own turn would answer without the files, so it ends before it starts and the
+        // whole message follows as one.
+        binding = { ...binding, skipToResult: true };
+        yield* save;
+        const stop = interruptEvent({ requestId: yield* uuid, uuid: yield* uuid });
+        yield* post("launch", [stop]);
+        yield* surely(put(sessionId, message, offered, whole, attachments), () =>
+          turns.unseen(offered),
         ).pipe(Effect.mapError(toRunnerError("offer")));
       }
     });
+
+    /** The CLI carries text alone, so a message with images or PDFs is posted instead. */
+    const put = (
+      sessionId: string,
+      message: SDKUserMessage,
+      offered: string,
+      text: string,
+      attachments: ReadonlyArray<Record<string, unknown>>,
+    ) =>
+      Effect.suspend(() => {
+        if (attachments.length === 0) {
+          turns.sent(offered, text);
+          return backend.sendPrompt({ sessionId, instanceId, prompt: text });
+        }
+        turns.posted(offered);
+        const event = {
+          ...(message as unknown as Record<string, unknown>),
+          message: { role: "user", content: [...attachments, { type: "text", text }] },
+          uuid: offered,
+          session_id: "",
+        };
+        return backend.postEvents({ sessionId, instanceId, events: [event] });
+      });
 
     const configure = Effect.fnUntraced(function* () {
       if (binding.sessionId === null) return;
@@ -885,7 +889,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
 
     /**
      * The session takes only what the CLI sends as the user's own words, and runs slash commands
-     * only from there. The CLI carries text alone, so a message with images or PDFs is posted.
+     * only from there.
      */
     const send = Effect.fnUntraced(function* (message: SDKUserMessage, offered: string) {
       const sessionId = binding.sessionId!;
@@ -907,16 +911,10 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       const introduces = author !== null && signature !== binding.author;
       const text = together(
         shared.forSession,
-        introduces ? claudeCloudAuthorNote(author) : null,
         words,
         files,
+        introduces ? claudeCloudAuthorNote(author) : null,
       );
-      const event = {
-        ...(message as unknown as Record<string, unknown>),
-        message: { role: "user", content: [...attachments, { type: "text", text }] },
-        uuid: offered,
-        session_id: "",
-      };
       let tried = false;
       yield* surely(
         Effect.gen(function* () {
@@ -927,12 +925,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
             yield* backend.postEvents({ sessionId, instanceId, events: standing });
           }
           tried = true;
-          if (attachments.length > 0) {
-            turns.posted(offered);
-            return yield* backend.postEvents({ sessionId, instanceId, events: [event] });
-          }
-          turns.sent(offered, text);
-          yield* backend.sendPrompt({ sessionId, instanceId, prompt: text });
+          yield* put(sessionId, message, offered, text, attachments);
         }),
         () => !tried || turns.unseen(offered),
       ).pipe(Effect.mapError(toRunnerError("offer")));
@@ -976,6 +969,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     /** Keeps at a Stop until the session takes it, however long Claude can't be reached. */
     const halt = Effect.fnUntraced(function* (event: Record<string, unknown>) {
       yield* trying;
+      troubleShownAt = Number.NEGATIVE_INFINITY;
       yield* postUntilTaken([event]);
       yield* reached;
       if (yield* isArchived) turnActive = false;

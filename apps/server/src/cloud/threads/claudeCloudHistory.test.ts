@@ -47,6 +47,18 @@ describe("importing a session's history", () => {
     expect(settled.prompt).toBeNull();
   });
 
+  it("shows the user's words without what Matter added around them for the session", () => {
+    const added = [
+      "<matter_note>Pull first.</matter_note>",
+      "[Matter: this message came through Matter's tools, not from the user typing in this chat.]",
+      "Read it",
+      '<attached_file name="a.txt">\nline\n</attached_file>',
+      "<matter_note>Author commits as me.</matter_note>",
+    ].join("\n\n");
+    const live = splitClaudeCloudHistory([...finished, user("u2", 4, added)], true);
+    expect(live.prompt).toEqual({ uuid: "u2", text: "Read it" });
+  });
+
   it("reads a turn woken by background work from the message before it", () => {
     const woken = splitClaudeCloudHistory(
       [...finished, assistant("a2", 5, { type: "text", text: "It finished." })],

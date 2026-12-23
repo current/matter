@@ -417,6 +417,19 @@ function userMessageText(content: unknown): string | undefined {
   return Array.from({ length: images }, (_, index) => `[Image #${index + 1}]`).join(" ");
 }
 
+/** Ends a first message whose files need a second one, which repeats it whole. */
+export const CLAUDE_CLOUD_REPEATS = "(This message follows once more, with its files.)";
+
+const MATTER_ADDITIONS = [
+  /<matter_note>[\s\S]*?<\/matter_note>/g,
+  /<attached_file name="[^"\n]*">[\s\S]*?<\/attached_file>/g,
+  /^\s*\[(?:T3 Code|Matter): (?:the agent in|scheduled task|this message came through) [^\n]*\]/,
+];
+
+/** The user's own words in a message, without what Matter put around them for the session. */
+export const withoutMatterAdditions = (prompt: string): string =>
+  MATTER_ADDITIONS.reduce((text, added) => text.replace(added, ""), prompt).trim();
+
 /** What the user typed in this event, or undefined for anything the CLI put there itself. */
 export function claudeCloudTypedText(event: unknown): string | undefined {
   if (
@@ -427,7 +440,9 @@ export function claudeCloudTypedText(event: unknown): string | undefined {
   ) {
     return undefined;
   }
-  return userMessageText(get(get(event, "message"), "content"));
+  const text = userMessageText(get(get(event, "message"), "content"));
+  if (text === undefined || text.endsWith(CLAUDE_CLOUD_REPEATS)) return undefined;
+  return withoutMatterAdditions(text) || undefined;
 }
 
 function terminalResultError(reason: unknown): string | undefined {
