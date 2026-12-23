@@ -569,17 +569,18 @@ html[data-matter-composer-material="minimal"]
   cursor: default;
 }
 
-/* The free space sits after the title, so the step lines up beside the time. */
+/* Names lead and give way first; the step and the time share one trailing column, so every line's
+   step starts at the same place and every time ends at the same place. */
 [data-matter-live-line-open] [data-matter-live-line-title] {
-  margin-inline-end: auto;
+  flex: 1 1 0;
 }
 
-[data-matter-live-line-open] [data-matter-live-line-step].mst > .mst-text {
-  margin-inline-start: auto;
+[data-matter-live-line-open] [data-matter-live-line-step] {
+  flex: 0 0 min(45%, 260px);
 }
 
 [data-matter-live-line-open] [data-matter-live-line-time] {
-  min-width: 30px;
+  min-width: 46px;
   text-align: end;
 }
 

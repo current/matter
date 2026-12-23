@@ -325,21 +325,21 @@
 [data-matter-status-line] [data-tone="failed"] {
   color: var(--destructive-foreground);
 }
-[data-matter-live-line] {
+[data-matter-live-line]:not([data-matter-live-item]) {
   display: flex;
   min-width: 0;
   align-items: center;
 }
-[data-matter-live-line] > .border-b {
+[data-matter-live-line]:not([data-matter-live-item]) > .border-b {
   min-width: 0;
   border: 0;
 }
-[data-matter-live-line] > [data-matter-status-line] {
+[data-matter-live-line]:not([data-matter-live-item]) > [data-matter-status-line] {
   flex: 0 1 auto;
   margin-inline-start: 6px;
   padding: 0;
 }
-[data-matter-live-line] > [data-matter-status-line]::before {
+[data-matter-live-line]:not([data-matter-live-item]) > [data-matter-status-line]::before {
   content: "·";
 }
 
