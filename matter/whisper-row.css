@@ -198,10 +198,12 @@ html[data-matter-composer-material="minimal"]
   }
 
   /* Siblings that start together glint out of step. */
+  [data-matter-live-item]:nth-child(3n + 2) [data-matter-live-line-step].mst,
   [data-matter-live-item]:nth-child(3n + 2) [data-matter-live-line-step] > [data-matter-shimmer] {
     --matter-shimmer-phase: 0.44;
   }
 
+  [data-matter-live-item]:nth-child(3n) [data-matter-live-line-step].mst,
   [data-matter-live-item]:nth-child(3n) [data-matter-live-line-step] > [data-matter-shimmer] {
     --matter-shimmer-phase: 0.88;
   }
@@ -378,7 +380,7 @@ html[data-matter-composer-material="minimal"]
 }
 
 [data-matter-live-line-title]:not(.matter-live),
-[data-matter-live-line-step]:not(.matter-live) {
+[data-matter-live-line-step]:not(.matter-live, .mst) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -395,13 +397,16 @@ html[data-matter-composer-material="minimal"]
   color: var(--mlr-muted);
 }
 
+[data-matter-live-line-step].mst[data-mst-live],
 [data-matter-live-line-step] > [data-matter-shimmer] {
   color: var(--matter-live-base);
 }
 
 :is([data-matter-live-line-open], [data-matter-whisper-pill]):is(:hover, :focus-visible)
-  [data-matter-live-line-step]
-  > [data-matter-shimmer] {
+  :is(
+    [data-matter-live-line-step].mst[data-mst-live],
+    [data-matter-live-line-step] > [data-matter-shimmer]
+  ) {
   color: color-mix(in srgb, var(--mlr-ink) 72%, transparent);
 }
 
@@ -567,6 +572,10 @@ html[data-matter-composer-material="minimal"]
 /* The free space sits after the title, so the step lines up beside the time. */
 [data-matter-live-line-open] [data-matter-live-line-title] {
   margin-inline-end: auto;
+}
+
+[data-matter-live-line-open] [data-matter-live-line-step].mst > .mst-text {
+  margin-inline-start: auto;
 }
 
 [data-matter-live-line-open] [data-matter-live-line-time] {

@@ -23,7 +23,7 @@ export function MatterStatusText({
   readonly live?: boolean;
   /** While a row leaves: keep what is shown, since its item can briefly be an older one. */
   readonly hold?: boolean;
-  /** Glint with shimmer.css's band, which travels the phrase's width. */
+  /** Glint with shimmer.css's band, at one speed and period whatever the phrase. */
   readonly band?: boolean;
 }) {
   // The controller owns the text from here on: React must never write it again.

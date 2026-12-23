@@ -22,6 +22,10 @@ const GLINT_BEHIND = 80;
 // Steps from the grey to the full ink. Each is a copy of the words cut to a window that moves.
 const GLINT_STEPS = [1, 2, 3, 4, 5];
 
+// A pass is one length for every phrase, so new words never change the glint's pace or place. It
+// clears the widest line the stage draws.
+const GLINT_PASS = 720;
+
 // The glint's clock counts points and starts over only after hours, far past any turn.
 const GLINT_RUN = 10_000_000;
 
@@ -46,8 +50,6 @@ export function StageGlint(props: {
 function Glint(props: StatusTextOverProps) {
   const { width } = props;
   const run = useSharedValue(0);
-  // Where on the clock the current pass began, and how far a pass travels.
-  const pass = useSharedValue({ from: 0, distance: width + GLINT_AHEAD + GLINT_BEHIND });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the glint's UI-thread loop for as long as the words are up
   useEffect(() => {
     run.set(
@@ -59,20 +61,7 @@ function Glint(props: StatusTextOverProps) {
     );
     return () => cancelAnimation(run);
   }, [run]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the UI-thread loop the new phrase's width, keeping the glint where it is
-  useEffect(() => {
-    pass.modify((value) => {
-      "worklet";
-      const at = (run.get() - value.from) % value.distance;
-      value.from = run.get() - at;
-      value.distance = width + GLINT_AHEAD + GLINT_BEHIND;
-      return value;
-    });
-  }, [pass, run, width]);
-  const centre = useDerivedValue(() => {
-    const { from, distance } = pass.get();
-    return ((run.get() - from) % distance) - GLINT_AHEAD;
-  });
+  const centre = useDerivedValue(() => (run.get() % GLINT_PASS) - GLINT_AHEAD);
   return GLINT_STEPS.map((step) => (
     <GlintStep key={step} step={step} centre={centre} width={width}>
       <MText numberOfLines={1} style={[styles.words, { width, color: props.color }]}>

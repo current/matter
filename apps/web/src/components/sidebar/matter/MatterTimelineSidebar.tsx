@@ -160,6 +160,7 @@ import {
   useMatterPresence,
 } from "../../../lib/matterPresence";
 import { MatterLiveText } from "../../matter/MatterLiveText";
+import { MatterStatusText } from "../../matter/MatterStatusText";
 import { useMatterLiveActivity } from "../../../hooks/useMatterLiveActivity";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
@@ -523,8 +524,12 @@ function TimelineRow({
   const subagentTail =
     subagentCount > 0 && quietFor === null ? (
       <MatterTip label={subagentCountLabel(subagentCount, gt)} side="top">
-        <span className="mlf-sub-count" onClick={() => model.actions.openThread(item)}>
-          <MatterLiveText text={`+${subagentCount}`} hold={leaving} />
+        <span
+          className="mlf-sub-count"
+          data-matter-status-follow=""
+          onClick={() => model.actions.openThread(item)}
+        >
+          <MatterStatusText text={`+${subagentCount}`} live={!leaving} hold={leaving} />
         </span>
       </MatterTip>
     ) : null;
@@ -729,8 +734,14 @@ function TimelineRow({
             <WorktreeGlyph className="mts-mi" data-matter-workspace="worktree" />
           ) : null}
           {l2State !== null ? (
-            <span className="mlf-st" data-tone={l2State.tone}>
-              <MatterLiveText text={l2State.text} live={l2State.live && !leaving} hold={leaving} />
+            <span className="mlf-st" data-tone={l2State.tone} data-matter-status-scope="">
+              <MatterStatusText
+                text={l2State.text}
+                live={l2State.live && !leaving}
+                hold={leaving}
+                band
+                data-matter-status-follow=""
+              />
               {subagentTail}
             </span>
           ) : pr !== null && PrGlyph !== null ? (

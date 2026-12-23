@@ -126,13 +126,15 @@
   mask-image: none;
 }
 
-/* shimmer.css's band, for surfaces that opt in with data-mst-band: 12.8em/s across the phrase
-   (--mst-width, kept by the controller), then 7.7em of rest. */
+/* shimmer.css's band, for surfaces that opt in with data-mst-band. It repeats every 32em and moves
+   32em per period, so its place depends on the clock alone, never on the words or their width.
+   Keep the period in sync with BAND_PERIOD_MS. */
 @media (prefers-reduced-motion: no-preference) {
   .mst[data-mst-band][data-mst-live] {
     --mst-glint: var(--matter-shimmer-glint, var(--foreground));
-    animation: mst-band var(--matter-shimmer-time, 1.51s) linear
-      calc(var(--matter-shimmer-time, 1.51s) * var(--matter-shimmer-phase, 0) * -1) infinite;
+    --mst-band-time: 2.5s;
+    animation: mst-band var(--mst-band-time) linear
+      calc(var(--mst-band-time) * var(--matter-shimmer-phase, 0) * -1) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 
@@ -154,9 +156,9 @@
     background-position:
       calc(var(--mst-shim) - var(--mst-ox)) 0,
       0 0;
-    background-repeat: no-repeat;
+    background-repeat: repeat-x;
     background-size:
-      4.6em 100%,
+      32em 100%,
       100% 100%;
     -webkit-background-clip: text;
     background-clip: text;
@@ -169,7 +171,7 @@
     --mst-shim: -4.6em;
   }
   to {
-    --mst-shim: calc(var(--mst-width, 7em) + 7.7em);
+    --mst-shim: 27.4em;
   }
 }
 

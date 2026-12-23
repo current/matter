@@ -9,10 +9,10 @@ type Bezier = readonly [number, number, number, number];
 export const STATUS_TEXT_MOTION = {
   /** The front that wipes the old words away and reveals the new ones behind a glint. */
   sweep: {
-    minMs: 600,
-    maxMs: 950,
-    baseMs: 460,
-    msPerPx: 4.2,
+    minMs: 800,
+    maxMs: 1200,
+    baseMs: 610,
+    msPerPx: 5,
     easing: [0.3, 0.1, 0.6, 1] as Bezier,
     /** The soft edge between the old word and the new one. */
     edgePx: 28,
@@ -30,7 +30,7 @@ export const STATUS_TEXT_MOTION = {
    * A live phrase stays this long once its change has ended. Phrases that come and go meanwhile are
    * never shown; one that is no longer live (done, failed, needs you) waits for nothing.
    */
-  holdMs: 2000,
+  holdMs: 3000,
   /** Rows that change together start this far apart, in waves no longer than `spanMs`. */
   stagger: { stepMs: 70, spanMs: 490 },
   /** Reduced motion: the phrases cross-fade and nothing sweeps or glides. */

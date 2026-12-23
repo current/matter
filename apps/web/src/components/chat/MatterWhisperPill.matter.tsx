@@ -67,6 +67,7 @@ import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useMatterCloudRunNudge, useMatterCloudRuns } from "../cloud/useMatterCloudRuns.matter";
 import { MatterLiveText } from "../matter/MatterLiveText";
+import { MatterStatusText } from "../matter/MatterStatusText";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -1068,12 +1069,16 @@ function LiveLine(props: {
               />
               <span data-matter-live-line-title>{row.title}</span>
               {step !== null ? (
-                <MatterLiveText
-                  data-matter-live-line-step=""
-                  text={step}
-                  live={!row.remoteChild && !row.waitingForAccount && !isGhost}
-                  hold={isGhost}
-                />
+                <>
+                  <span className="sr-only">{step}</span>
+                  <MatterStatusText
+                    data-matter-live-line-step=""
+                    text={step}
+                    live={!row.remoteChild && !row.waitingForAccount && !isGhost}
+                    hold={isGhost}
+                    band
+                  />
+                </>
               ) : null}
               <span data-matter-live-line-time>
                 {row.waitingForAccount ? (
@@ -1175,12 +1180,13 @@ function LiveCloudLine({
           >
             <CloudMachineIcon aria-hidden data-matter-live-glyph />
             <span data-matter-live-line-title>{run.title}</span>
-            <MatterLiveText
+            <MatterStatusText
               data-matter-live-line-step=""
               data-tone={needsInput ? "needs" : undefined}
               text={stepText}
               live={!needsInput && run.waitsOn !== "agent" && !isGhost}
               hold={isGhost}
+              band
             />
             <span data-matter-live-line-time>
               <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
@@ -1759,12 +1765,15 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         <span data-matter-live-lead aria-hidden>
           <MatterLiveText data-matter-live-line-title="" text={data.leadTitle} hold={ghost} />
           {data.leadStep !== null ? (
-            <MatterLiveText
+            <MatterStatusText
+              // Another agent's step never waits its turn under this one's title.
+              key={data.leadTitle}
               data-matter-live-line-step=""
               data-tone={data.leadStepTone}
               text={data.leadStep}
               live={data.leadStepLive && !ghost}
               hold={ghost}
+              band
             />
           ) : null}
         </span>

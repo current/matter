@@ -363,8 +363,8 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
   max-width: 30%;
 }
 
-.mts.mlf .mts-l2 .mlf-st > .matter-live {
-  justify-items: end;
+.mts.mlf .mts-l2 .mlf-st > .mst > .mst-text {
+  margin-left: auto;
 }
 
 .mts.mlf .mlf-row .mts-l2 .mlf-st:is([data-tone="running"], [data-tone="background"]) {
@@ -388,11 +388,11 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mts.mlf .mlf-rows > li:nth-child(3n + 2) .mts-l2 .mlf-st [data-matter-shimmer] {
+  .mts.mlf .mlf-rows > li:nth-child(3n + 2) .mts-l2 .mlf-st > .mst {
     --matter-shimmer-phase: 0.44;
   }
 
-  .mts.mlf .mlf-rows > li:nth-child(3n) .mts-l2 .mlf-st [data-matter-shimmer] {
+  .mts.mlf .mlf-rows > li:nth-child(3n) .mts-l2 .mlf-st > .mst {
     --matter-shimmer-phase: 0.88;
   }
 }

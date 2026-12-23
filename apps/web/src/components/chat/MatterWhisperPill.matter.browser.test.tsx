@@ -204,7 +204,7 @@ describe("MatterWhisperPill", () => {
       expect(screen.container.querySelector("[data-matter-whisper-avatar] svg")).toBeTruthy();
       await page.getByRole("button", { name: "Lineage: 1 running" }).click();
       const row = page.getByRole("button", { name: /^Build remote/ });
-      await expect.element(row.getByText(phrase)).toBeVisible();
+      await expect.element(row.getByText(phrase).last()).toBeVisible();
       await expect
         .element(row)
         .toHaveAttribute(

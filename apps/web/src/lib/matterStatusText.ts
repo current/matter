@@ -10,12 +10,11 @@ import {
   type StatusTextPart,
 } from "@t3tools/client-runtime/matter/status-text";
 
-import { matterShimmerSeconds } from "./matterShimmer";
-import { observeResize } from "./observeResize";
-
 // status-text.css pads each word by this much.
 const PAD = 2;
 const GLIDE = "matter-status-glide";
+// status-text.css's --mst-band-time.
+const BAND_PERIOD_MS = 2500;
 
 interface Edges {
   readonly left: number;
@@ -136,44 +135,17 @@ function glide(
 }
 
 /**
- * status-text.css's band travels the phrase's width: keeps `--mst-width` and the period current,
- * and seeks the band so a new width neither jumps nor restarts it.
+ * Starts status-text.css's band where the clock has it, so a row that mounts again carries its
+ * glint on. Pinned, or a sibling row leaving would change the phase and jump the band.
  */
-function followWidth(root: HTMLElement, text: HTMLElement) {
-  const style = getComputedStyle(root);
-  const fontSize = Number.parseFloat(style.fontSize);
-  if (!(fontSize > 0)) return () => {};
-  // Pinned, as measureShimmer pins it: a sibling row leaving would otherwise jump the band.
+function pinBand(root: HTMLElement) {
+  const phase = getComputedStyle(root).getPropertyValue("--matter-shimmer-phase");
+  const now = performance.now() / BAND_PERIOD_MS;
   root.style.setProperty(
     "--matter-shimmer-phase",
-    style.getPropertyValue("--matter-shimmer-phase").trim() || "0",
+    (((Number.parseFloat(phase) || 0) + now) % 1).toFixed(4),
   );
-  let last = 0;
-  return observeResize(text, (entries) => {
-    const entry = entries.at(-1);
-    const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
-    if (width <= 0 || Math.abs(width - last) < 0.5) return;
-    last = width;
-    const band = root
-      .getAnimations()
-      .find(
-        (animation) => animation instanceof CSSAnimation && animation.animationName === "mst-band",
-      );
-    const was = band?.effect?.getComputedTiming();
-    root.style.setProperty("--mst-width", px(width));
-    root.style.setProperty(
-      "--matter-shimmer-time",
-      `${matterShimmerSeconds(width, fontSize).toFixed(3)}s`,
-    );
-    if (!band || typeof was?.progress !== "number") return;
-    // The band takes its new period from style; reading the style applies it.
-    void getComputedStyle(root).animationDuration;
-    const now = band.effect?.getComputedTiming();
-    if (!now || now.duration === was.duration) return;
-    // It moves at one speed, so the same time into its pass is the same place.
-    const at = was.progress * Number(was.duration);
-    band.currentTime = Number(now.delay) + (at < Number(now.duration) ? at : 0);
-  });
+  return () => root.style.removeProperty("--matter-shimmer-phase");
 }
 
 /**
@@ -182,6 +154,8 @@ function followWidth(root: HTMLElement, text: HTMLElement) {
  */
 function createController(root: HTMLElement, text: HTMLElement) {
   let shown = text.textContent ?? "";
+  /** How far the phrase's start has moved: the glint keeps its place on screen, not in the phrase. */
+  let origin = 0;
   let target = shown;
   let runs: ReadonlyArray<Animation> | null = null;
   /** The phrase `runs` is changing to. */
@@ -216,6 +190,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
     root.removeAttribute("data-mst-run");
     root.style.removeProperty("min-width");
     text.textContent = phrase;
+    text.style.setProperty("--mst-ox", px(origin));
     text.setAttribute("data-mst-ink", "");
   }
 
@@ -235,7 +210,11 @@ function createController(root: HTMLElement, text: HTMLElement) {
   function change(phrase: string, reduced: boolean): Change {
     const glints = live;
     const scope = root.closest("[data-matter-status-scope]");
-    const followers = scope ? [...scope.querySelectorAll("[data-matter-status-follow]")] : [];
+    const followers = scope
+      ? [...scope.querySelectorAll("[data-matter-status-follow]")].filter(
+          (element) => !element.contains(root),
+        )
+      : [];
     const pieces: Piece[] = [];
     let oldWords: ReadonlyArray<string> = [];
     let newWords: ReadonlyArray<string> = [];
@@ -332,12 +311,15 @@ function createController(root: HTMLElement, text: HTMLElement) {
           root.style.setProperty("min-width", px(oldWidth));
         }
 
+        const oldOrigin = origin;
+        origin += newText.left - oldText.left;
+
         let from = Infinity;
         let to = -Infinity;
         for (const piece of pieces) {
           const { part, element, now, was } = piece;
           if (!now) continue;
-          now.style.setProperty("--mst-ox", px(piece.left - PAD - newText.left));
+          now.style.setProperty("--mst-ox", px(origin + piece.left - PAD - newText.left));
           if (piece.right > piece.left) {
             from = Math.min(from, piece.left);
             to = Math.max(to, piece.right);
@@ -346,7 +328,7 @@ function createController(root: HTMLElement, text: HTMLElement) {
           const left = oldEdges[part.oldStart]!.left;
           const right = Math.min(oldEdges[part.oldEnd - 1]!.right, oldText.right);
           element.style.setProperty("--mst-off", px(left - piece.left));
-          was.style.setProperty("--mst-ox", px(left - PAD - oldText.left));
+          was.style.setProperty("--mst-ox", px(oldOrigin + left - PAD - oldText.left));
           if (oldCut >= 0 && part.oldEnd > oldCut) {
             was.setAttribute("data-mst-cut", "");
             was.style.setProperty("width", px(right - left));
@@ -384,7 +366,10 @@ function createController(root: HTMLElement, text: HTMLElement) {
             );
           } else {
             const old = oldEdges[part.oldStart]!.left;
-            const ink = { from: old - PAD - oldText.left, to: piece.left - PAD - newText.left };
+            const ink = {
+              from: oldOrigin + old - PAD - oldText.left,
+              to: origin + piece.left - PAD - newText.left,
+            };
             element.style.setProperty("--mst-ox", px(ink.to));
             const moving = glide(element, piece.left - old, sweepMs, waitMs, anchor, ink);
             if (moving) animations.push(moving);
@@ -437,16 +422,16 @@ function createController(root: HTMLElement, text: HTMLElement) {
 
 /**
  * Starts driving a `MatterStatusText` root and returns its cleanup. `data-mst-band` on the root
- * opts into the glint that follows the phrase's width.
+ * opts into the glint that crosses the phrase.
  */
 export function attachMatterStatusText(root: HTMLElement) {
   const text = root.firstElementChild;
   if (!(text instanceof HTMLElement)) return () => {};
   const controller = createController(root, text);
   controllers.set(root, controller);
-  const unfollow = root.hasAttribute("data-mst-band") ? followWidth(root, text) : undefined;
+  const unpin = root.hasAttribute("data-mst-band") ? pinBand(root) : undefined;
   return () => {
-    unfollow?.();
+    unpin?.();
     controller.destroy();
     controllers.delete(root);
   };
