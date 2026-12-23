@@ -342,11 +342,13 @@ export function readPaste(
  * HTML flavour unsanitized where the browser allows it, so the embedded tree survives.
  */
 export async function readClipboard(): Promise<ClipboardContent | null> {
+  const clipboard = navigator.clipboard;
+  if (!clipboard) return null;
   const files: File[] = [];
   const strings = new Map<string, string>();
   try {
     const items = await (
-      navigator.clipboard.read as (options?: { unsanitized?: string[] }) => Promise<ClipboardItems>
+      clipboard.read as (options?: { unsanitized?: string[] }) => Promise<ClipboardItems>
     )({ unsanitized: ["text/html"] });
     for (const item of items)
       for (const type of item.types) {
@@ -356,7 +358,7 @@ export async function readClipboard(): Promise<ClipboardContent | null> {
           strings.set(type, await blob.text());
       }
   } catch {
-    const text = await navigator.clipboard.readText().catch(() => "");
+    const text = await clipboard.readText().catch(() => "");
     if (text) strings.set("text/plain", text);
   }
   return readPaste({
