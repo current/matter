@@ -123,10 +123,6 @@ const make = Effect.gen(function* () {
     const fail = (stage: AccountDeletionFailed["stage"]) => (cause: unknown) =>
       new AccountDeletionFailed({ userId, stage, cause });
 
-    yield* SharePages.erase(userId).pipe(
-      Effect.provideContext(shareContext),
-      Effect.mapError(fail("erase-shared-pages")),
-    );
     // First, so no approval this account gave can hand a host a new link challenge.
     yield* db
       .delete(relayHostRequests)
@@ -271,6 +267,12 @@ const make = Effect.gen(function* () {
         Effect.mapError(fail("unlink-t3chat")),
       );
     }
+
+    // Last: the page host is a service of its own, and while it is down everything else still goes.
+    yield* SharePages.erase(userId).pipe(
+      Effect.provideContext(shareContext),
+      Effect.mapError(fail("erase-shared-pages")),
+    );
   });
 
   const request = Effect.fn("relay.account_deletion.request")(function* (input: {

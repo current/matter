@@ -130,6 +130,13 @@ describe("Spec: Account Deletion and Mobile Telemetry", () => {
         }),
         Story.ok(),
 
+        // The page host being down holds up nothing but its own pages, which the next sweep retries.
+        Story.do("page host goes down", ({ ctx }) =>
+          Effect.sync(() => {
+            ctx.http.shareHost.isDown = true;
+          }),
+        ),
+
         // Immediate cron deletes all user rows, tunnels, inbox, and T3 Chat, leaving survivor intact,
         // while keeping completedAt null until DPoP tokens expire.
         Story.cron(),
@@ -216,6 +223,11 @@ describe("Spec: Account Deletion and Mobile Telemetry", () => {
         ),
 
         // After tokens expire (+65m), transient email error records notifyFailedAt and retries once.
+        Story.do("page host comes back", ({ ctx }) =>
+          Effect.sync(() => {
+            ctx.http.shareHost.isDown = false;
+          }),
+        ),
         Story.advance("65 minutes"),
         Story.External.failNextEmail("smtp transient"),
         Story.cron(),

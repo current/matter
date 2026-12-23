@@ -565,6 +565,7 @@ const makeFakeExternalHttp = (
   const hostHookRequests = new Map<string, Array<RecordedExternalRequest>>();
   const t3ChatUnlinks: Array<string> = [];
   const shareErasures: Array<RecordedExternalRequest> = [];
+  const shareHost = { isDown: false };
   const t3ChatLinks = new Map<string, RelayT3ChatLink | null>();
   const hostResponders = new Map<
     string,
@@ -754,7 +755,10 @@ const makeFakeExternalHttp = (
       }
       if (parsed.origin === Crypto.TEST_SHARE_ORIGIN) {
         shareErasures.push(recorded);
-        return HttpClientResponse.fromWeb(request, jsonResponse({ erased: true }));
+        const answer = shareHost.isDown
+          ? new Response(null, { status: 503 })
+          : jsonResponse({ erased: true });
+        return HttpClientResponse.fromWeb(request, answer);
       }
       if (parsed.hostname === "axiom.example.test") {
         logBoundaryCall(`axiom ${request.method} ${parsed.pathname}`);
@@ -786,6 +790,7 @@ const makeFakeExternalHttp = (
     t3ChatLinks,
     t3ChatUnlinks,
     shareErasures,
+    shareHost,
     hostResponders,
     registerHost,
     setApnsResponder: (fn: typeof apnsResponder) => {
