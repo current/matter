@@ -57,7 +57,7 @@ export function MatterBotHostUnavailable({ host }: { host: UnavailableBotHost })
   );
 }
 
-export function MatterBotsDisabled() {
+function MatterBotsDisabled() {
   const gt = useGT();
   return (
     <SidebarInset className="h-dvh min-h-0">
