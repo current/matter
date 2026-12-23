@@ -12,7 +12,7 @@ import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } f
 import { useKeyboardState } from "react-native-keyboard-controller";
 
 import * as Dialog from "../../../../components/ui/Dialog";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { useThreadShell } from "../../../../state/entities";
 import {
   changeDesignComments,

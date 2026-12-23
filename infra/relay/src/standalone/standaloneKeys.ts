@@ -36,6 +36,9 @@ export const load = Effect.fn("StandaloneKeys.load")(function* (directory: strin
   const apnsDeliveryJobSigningSecret = yield* loadSecret(directory, "apns-job-secret", () =>
     NodeCrypto.randomBytes(32).toString("base64"),
   );
+  const managedEndpointConnectorTokenKey = yield* loadSecret(directory, "connector-token-key", () =>
+    NodeCrypto.randomBytes(32).toString("base64"),
+  );
   if (key.asymmetricKeyType !== "ed25519" || !Redacted.value(apnsDeliveryJobSigningSecret).trim()) {
     return yield* Effect.die("Invalid standalone relay signing material");
   }
@@ -43,5 +46,6 @@ export const load = Effect.fn("StandaloneKeys.load")(function* (directory: strin
     cloudMintPrivateKey,
     cloudMintPublicKey: key.export({ type: "spki", format: "pem" }).toString(),
     apnsDeliveryJobSigningSecret,
+    managedEndpointConnectorTokenKey,
   };
 });

@@ -24,7 +24,8 @@ import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
 import { useDebouncedValue } from "~/state/queries";
-import { formatFullTimestamp, formatRelativeTime } from "~/timestampFormat";
+import { formatFullTimestamp } from "~/timestampFormat";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 
 import { MatterInsetPage } from "../MatterInsetPage";
 import { Button } from "../ui/button";
@@ -486,7 +487,7 @@ export default function CanvasLibraryView() {
           />
         }
       >
-        {formatRelativeTime(work.updatedAt, undefined, messages)?.value}
+        {formatCompactRelativeTime(work.updatedAt, messages)}
       </TooltipTrigger>
       <TooltipPopup side="bottom">
         {formatFullTimestamp(work.updatedAt, timestampFormat)}

@@ -166,7 +166,7 @@ function NewTaskSheet(props: {
       title={gt`New task`}
       onClose={props.onClose}
       dismissDisabled={saving}
-      confirmAction={{
+      confirm={{
         label: gt({ context: "header button, save a new task" })`Add`,
         disabled: !canAdd,
         onPress: add,

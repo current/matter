@@ -444,6 +444,7 @@ export function AddEnvironmentDialog({
             <T>Host</T>
           </span>
           <Input
+            dir="ltr"
             value={savedBackendHost}
             onChange={(event) => changePairingField(event.target.value, setSavedBackendHost)}
             placeholder="backend.example.com"

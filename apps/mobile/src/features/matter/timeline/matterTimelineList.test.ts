@@ -3,7 +3,10 @@ import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/con
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadShellFixture } from "../../../test-fixtures";
-import { buildThreadListItems, buildThreadListRowItems } from "../../threads/threadList";
+import {
+  buildThreadListItems,
+  buildThreadListRowItems,
+} from "@t3tools/client-runtime/state/thread-list";
 import {
   arrangeMatterTimelineList,
   buildMatterTimelineItems,

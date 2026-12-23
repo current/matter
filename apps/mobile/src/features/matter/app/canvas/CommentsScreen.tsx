@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { useDesignWork } from "../api/matterDesign";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import { MEmptyState } from "../ui/MEmptyState";

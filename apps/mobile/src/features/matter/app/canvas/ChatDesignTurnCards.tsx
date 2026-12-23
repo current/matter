@@ -13,7 +13,7 @@ import { part, plural, useGT } from "gt-react-native";
 import { use, useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { relativeTime } from "../../../../lib/time";
+import { relativeTime } from "../../relativeTime";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useChatDesignActivity, useDesignWork } from "../api/matterDesign";
 import { useChatGround } from "../chat/chatColors";

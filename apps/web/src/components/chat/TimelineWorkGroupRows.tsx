@@ -41,6 +41,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
+import { textDirection, type TextDirection } from "~/textDirection";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import {
   TimelineRowCtx,
@@ -64,7 +65,11 @@ import {
   ReasoningTraceContent,
   SimpleWorkEntryRow,
 } from "./TimelineWorkEntryRow";
-import { sliceThoughtPreviewSource, thoughtPreviewMarkdown } from "./TimelineWorkEntryRow.logic";
+import {
+  sliceThoughtPreviewSource,
+  thoughtPreviewDirection,
+  thoughtPreviewMarkdown,
+} from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import {
@@ -473,7 +478,7 @@ export function WorkingTimelineRow({
   );
   const agents = row.agents;
   return (
-    <div className="border-b border-border/60 py-0.5">
+    <div className="border-b border-border/60 py-0.5 select-none">
       <div
         ref={observeVisibleAnimation}
         className={cn(
@@ -582,15 +587,16 @@ export function ThinkingTimelineRow({
   const live = ctx.pendingApprovals.size === 0;
   const isStreamingPreview =
     providerStartingLabel === null && row.label === undefined && liveAnswerPreview !== null;
+  const label =
+    (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
+    row.label ??
+    liveAnswerPreview ??
+    phrase ??
+    gt`Thinking`;
   const activity = (
     <LiveActivityRow
-      label={
-        (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
-        row.label ??
-        liveAnswerPreview ??
-        phrase ??
-        gt`Thinking`
-      }
+      label={label}
+      dir={textDirection(label)}
       iconName={row.label === undefined ? "brain" : "bot"}
       iconNode={
         providerStarting === null ? undefined : (
@@ -621,6 +627,7 @@ export function ThinkingTimelineRow({
 
 function LiveActivityRow({
   label,
+  dir,
   iconName,
   iconNode,
   toolIcon,
@@ -629,6 +636,8 @@ function LiveActivityRow({
   swap = true,
 }: {
   label: ReactNode;
+  /** The direction of a label the agent wrote. */
+  dir?: TextDirection | undefined;
   iconName?: WorkEntryIconName;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
@@ -646,6 +655,7 @@ function LiveActivityRow({
     >
       <LiveActivityContent
         label={label}
+        dir={dir}
         iconName={iconName}
         iconNode={iconNode}
         toolIcon={toolIcon}
@@ -660,6 +670,7 @@ function LiveActivityRow({
 
 function LiveActivityContent({
   label,
+  dir,
   iconName,
   iconNode,
   toolIcon,
@@ -669,6 +680,7 @@ function LiveActivityContent({
   swap = true,
 }: {
   label: ReactNode;
+  dir?: TextDirection | undefined;
   iconName: WorkEntryIconName | undefined;
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
@@ -709,11 +721,14 @@ function LiveActivityContent({
       }
       label={
         typeof label === "string" && swap ? (
-          <MatterLiveText text={label} live={active} />
+          <span className="block truncate" dir={dir}>
+            <MatterLiveText text={label} live={active} />
+          </span>
         ) : (
           <span
             ref={active ? measureShimmer : undefined}
             className="block truncate"
+            dir={dir}
             data-matter-shimmer={active || undefined}
           >
             {label}
@@ -751,7 +766,7 @@ export function LiveWorkEntryTimelineRow({
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   const thoughtLine =
     !pendingApproval && row.thought
-      ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
+      ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
       : "";
   const thoughtDisclosure = useMatterDisclosure(thoughtLine !== "");
   const [lastThoughtLine, setLastThoughtLine] = useState(thoughtLine);
@@ -766,6 +781,10 @@ export function LiveWorkEntryTimelineRow({
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
   const shownThoughtLine = thoughtLine || (thoughtDisclosure.present ? lastThoughtLine : "");
+  const thoughtPreview =
+    !thoughtIsStatus && row.entry.itemType === "reasoning"
+      ? sliceThoughtPreviewSource(row.entry.detail ?? label)
+      : null;
 
   return (
     <button
@@ -797,7 +816,10 @@ export function LiveWorkEntryTimelineRow({
                 </span>
               }
               label={
-                <span className="line-clamp-4">
+                <span
+                  className="line-clamp-4 w-fit text-start"
+                  dir={textDirection(shownThoughtLine)}
+                >
                   <ChatMarkdown
                     inline
                     text={escapeAsterisksOutsideMath(shownThoughtLine)}
@@ -820,10 +842,10 @@ export function LiveWorkEntryTimelineRow({
             ) : (
               gt`Thought`
             )
-          ) : row.entry.itemType === "reasoning" ? (
+          ) : thoughtPreview !== null ? (
             <ChatMarkdown
               inline
-              text={sliceThoughtPreviewSource(row.entry.detail ?? label)}
+              text={thoughtPreview}
               cwd={ctx.markdownCwd}
               parseRawHtml={false}
               extensions={
@@ -838,6 +860,7 @@ export function LiveWorkEntryTimelineRow({
             label
           )
         }
+        dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
         iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
