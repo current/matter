@@ -22,6 +22,12 @@ import {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
+import {
+  artifactPage,
+  botArtifactFiles,
+  foldPage,
+  unfoldPage,
+} from "../../../matter/artifacts/artifactPage.ts";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import { loadCaller } from "../../threadAccess.ts";
@@ -63,7 +69,9 @@ const failure = (error: Store.MatterBotError) =>
     message:
       error.reason === "invalid_request" && typeof error.cause === "string"
         ? error.cause
-        : `Matter Bot: ${error.reason}.`,
+        : error.reason === "limit"
+          ? "This bot is at a limit, such as 64 MB for all versions of its artifacts."
+          : `Matter Bot: ${error.reason}.`,
   });
 const caller = Effect.gen(function* () {
   const service = yield* Service.MatterBotService;
@@ -722,11 +730,18 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
     Effect.gen(function* () {
       const { bot, binding, service } = yield* own;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
+      const { caller } = yield* loadCaller();
       const runId = binding
         ? (yield* currentDiscussion(service, bot, binding.roomId)).run.id
-        : (yield* loadCaller()).caller?.activeRunId;
+        : caller?.activeRunId;
+      const { kind, title } = input;
+      const content = yield* artifactPage(input, yield* botArtifactFiles(bot.id, caller)).pipe(
+        Effect.flatMap((page) => unfoldPage(page, 0, () => Effect.die("no versions"))),
+      );
       return {
-        artifact: yield* artifacts.write(bot.id, input, runId).pipe(Effect.mapError(failure)),
+        artifact: yield* artifacts
+          .write(bot.id, { kind, title, content }, runId)
+          .pipe(Effect.mapError(failure)),
       };
     }),
   ),
@@ -742,7 +757,9 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       const { bot } = yield* personalBot;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
       return {
-        artifact: yield* artifacts.read(bot.id, artifactId, version).pipe(Effect.mapError(failure)),
+        artifact: yield* artifacts
+          .read(bot.id, artifactId, version)
+          .pipe(Effect.map(foldPage), Effect.mapError(failure)),
       };
     }),
   ),
@@ -751,9 +768,17 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       const { bot } = yield* personalBot;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
       const { caller } = yield* loadCaller();
+      const { artifactId, title, expectedVersion } = input;
+      const read = (version?: number) =>
+        artifacts.read(bot.id, artifactId, version).pipe(Effect.mapError(failure));
+      const { kind, version } = yield* read();
+      const content = yield* artifactPage(
+        { ...input, kind },
+        yield* botArtifactFiles(bot.id, caller),
+      ).pipe(Effect.flatMap((page) => unfoldPage(page, version, read)));
       return {
         artifact: yield* artifacts
-          .write(bot.id, input, caller?.activeRunId)
+          .write(bot.id, { artifactId, title, content, expectedVersion }, caller?.activeRunId)
           .pipe(
             Effect.mapError((error) =>
               error.reason === "forbidden"

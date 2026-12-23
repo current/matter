@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
 import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
+import { diffStatText } from "~/lib/diffStatText.matter";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
@@ -1913,7 +1914,7 @@ function CheckoutGitActionsControl({
               {resolvedChangesTotals ? (
                 <span
                   role="group"
-                  aria-label={gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`}
+                  aria-label={diffStatText(gt, changesTotals.insertions, changesTotals.deletions)}
                   className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums"
                 >
                   <span
@@ -2119,7 +2120,7 @@ function CheckoutGitActionsControl({
                                   aria-description={
                                     isExcluded
                                       ? undefined
-                                      : gt`${{ additions: file.insertions }} additions, ${{ deletions: file.deletions }} deletions`
+                                      : diffStatText(gt, file.insertions, file.deletions)
                                   }
                                   onClick={() =>
                                     isEditingFiles
@@ -2158,7 +2159,7 @@ function CheckoutGitActionsControl({
                     <div
                       data-matter-git-files-total=""
                       role="group"
-                      aria-label={gt`${{ additions: selectedInsertions }} additions, ${{ deletions: selectedDeletions }} deletions`}
+                      aria-label={diffStatText(gt, selectedInsertions, selectedDeletions)}
                       className="flex justify-end font-mono"
                     >
                       <span aria-hidden="true" className="text-diff-addition">

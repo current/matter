@@ -28,6 +28,10 @@ import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 import { useClientSettings } from "../../hooks/useSettings";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
+import {
+  onWorkspaceControlsChange,
+  workspaceControlsNear,
+} from "../../lib/matterWorkspaceControls";
 import { observeResize } from "../../lib/observeResize";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell, useServerConfigs } from "../../state/entities";
@@ -362,27 +366,15 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
     const root = rootRef.current;
     const header = root?.closest<HTMLElement>("[data-chat-header]");
     if (!root || !header) return;
-    const controls = header.ownerDocument.querySelector<HTMLElement>(
-      "[data-workspace-titlebar-controls]",
-    );
     const measure = () => {
       const style = getComputedStyle(header);
       const paddingLeft = Number.parseFloat(style.paddingLeft) || 0;
       const paddingRight = Number.parseFloat(style.paddingRight) || 0;
       // The window's panel toggles are fixed over the header's right end; keep the chips clear of them.
-      const activeControls =
-        controls?.isConnected === true
-          ? controls
-          : header.ownerDocument.querySelector<HTMLElement>("[data-workspace-titlebar-controls]");
-      const controlsRect = activeControls?.getBoundingClientRect();
-      const controlsVisible =
-        !props.rightPanelOpen &&
-        controlsRect !== undefined &&
-        controlsRect.width > 0 &&
-        controlsRect.height > 0;
+      const controlsRect = props.rightPanelOpen ? undefined : workspaceControlsNear(header);
       const headerRect = header.getBoundingClientRect();
       const contentRight = headerRect.right - paddingRight;
-      const controlsInset = controlsVisible ? Math.max(0, contentRight - controlsRect.left + 8) : 0;
+      const controlsInset = controlsRect ? Math.max(0, contentRight - controlsRect.left + 8) : 0;
       root.style.setProperty("--matter-ribbon-controls-inset", `${controlsInset}px`);
       // Width and padding animate together. Rounding only the width (clientWidth) can
       // briefly drop a chip at a density breakpoint, then bring it straight back.
@@ -392,8 +384,12 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
       setDensity(resolveMatterRibbonDensity(availableWidth));
     };
     measure();
-    const observed: Element[] = controls ? [header, controls] : [header];
-    return observeResize(observed, measure);
+    const stopHeader = observeResize(header, measure);
+    const stopControls = onWorkspaceControlsChange(measure);
+    return () => {
+      stopHeader();
+      stopControls();
+    };
   }, [props.rightPanelOpen]);
 
   const issues = thread?.issues ?? [];

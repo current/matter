@@ -1,6 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -9,7 +8,7 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { createContext, use, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -18,7 +17,8 @@ import {
   useEnvironmentScope,
   useEnvironmentSessionId,
 } from "../../../../state/session";
-import type { ArtifactOwner } from "../api/artifactClient";
+import { artifactClient, type ArtifactOwner } from "../api/artifactClient";
+import { knownArtifactExcerpt, loadArtifactExcerpt } from "../api/chatArtifacts";
 import { botArtifacts } from "../api/matterBotArtifacts";
 import type { MachineBot } from "../api/matterBots";
 import { useChatGround } from "../chat/chatColors";
@@ -29,6 +29,7 @@ import { MChevron, MRowTile } from "../ui/MList";
 import { MText } from "../ui/MText";
 import { artifactIcons } from "./artifactIcons";
 import { addBotArtifactFeedbackToDraft } from "./botDocumentDraft";
+import { describeArtifactError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
 type Revision = MatterBotArtifactTurn & Pick<MatterBotArtifact, "id" | "kind" | "botReadOnly">;
@@ -172,11 +173,22 @@ export function ArtifactVersion({
   const gt = useGT();
   const root = useMatterRootNavigation();
   const { card } = useChatGround();
-  const { kind, title, excerpt } = revision ?? {
-    title: gt`Artifacts`,
-    kind: "doc" as const,
-    excerpt: "",
-  };
+  const { kind, title } = revision ?? { title: gt`Artifacts`, kind: "doc" as const };
+  const excerpt = revision?.excerpt;
+  const known =
+    excerpt ?? (revision ? knownArtifactExcerpt(revision.id, revision.version) : undefined);
+  const { environmentId, threadId } = owner;
+  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const canShare = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const loaded = useBotRequest(
+    async () =>
+      revision && threadId
+        ? await loadArtifactExcerpt({ environmentId, threadId }, revision.id, revision.version)
+        : "",
+    read && known === undefined && revision !== null && owner.botId === undefined,
+    JSON.stringify([environmentId, threadId, revision?.id, revision?.version]),
+  );
+  const [sharing, setSharing] = useState(false);
   const type =
     kind === "doc"
       ? gt`Document`
@@ -185,12 +197,7 @@ export function ArtifactVersion({
         : kind === "ui"
           ? gt`Interactive UI`
           : gt`React App`;
-  const preview =
-    kind === "doc"
-      ? extractReplyExcerpt(excerpt ?? "").trim()
-      : kind === "ui"
-        ? extractMatterUiExcerpt(excerpt ?? "", title).trim()
-        : "";
+  const preview = extractReplyExcerpt(known ?? loaded.value ?? "").trim();
   const detail = !revision
     ? gt`Open`
     : [
@@ -200,52 +207,93 @@ export function ArtifactVersion({
       ]
         .filter(Boolean)
         .join(" · ");
+  const open = () => {
+    tapHaptic();
+    if (!revision) return root.navigate("BotArtifacts", owner);
+    root.navigate("BotArtifacts", {
+      ...owner,
+      screen: "Artifact",
+      initial: false,
+      params: { owner, id: revision.id, kind, version: revision.version },
+    });
+  };
+  const share = async (id: string) => {
+    tapHaptic();
+    setSharing(true);
+    try {
+      // A link shares the newest version, which this card may be behind.
+      const latest = await artifactClient(owner).read(id);
+      root.navigate("BotArtifacts", {
+        ...owner,
+        screen: "ArtifactLink",
+        initial: false,
+        params: { owner, id, title: latest.title, version: latest.version },
+      });
+    } catch (error) {
+      Dialog.alert(gt`Couldn’t Share the Artifact`, describeArtifactError(error, gt));
+    }
+    setSharing(false);
+  };
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[title, detail, preview].filter(Boolean).join(", ")}
-      accessibilityHint={revision ? gt`Opens this saved version of the artifact.` : undefined}
-      onPress={() => {
-        tapHaptic();
-        if (!revision) return root.navigate("BotArtifacts", owner);
-        root.navigate("BotArtifacts", {
-          ...owner,
-          screen: "Artifact",
-          initial: false,
-          params: { owner, id: revision.id, kind, version: revision.version },
-        });
-      }}
-      style={({ pressed }) => [styles.card, { backgroundColor: card, opacity: pressed ? 0.6 : 1 }]}
-    >
-      <MRowTile icon={artifactIcons[kind]} />
-      <View style={styles.words}>
-        <MText variant="headline" numberOfLines={2}>
-          {title}
-        </MText>
-        <MText variant="footnote" color="secondaryInk">
-          {detail}
-        </MText>
-        {preview ? (
-          <MText variant="subheadline" numberOfLines={2} style={styles.preview}>
-            {preview}
+    <View style={[styles.card, { backgroundColor: card }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[title, detail, preview].filter(Boolean).join(", ")}
+        accessibilityHint={revision ? gt`Opens this saved version of the artifact.` : undefined}
+        onPress={open}
+        style={({ pressed }) => [styles.lead, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <MRowTile icon={artifactIcons[kind]} />
+        <View style={styles.words}>
+          <MText variant="headline" numberOfLines={2}>
+            {title}
           </MText>
-        ) : null}
-      </View>
-      <MChevron />
-    </Pressable>
+          <MText variant="footnote" color="secondaryInk">
+            {detail}
+          </MText>
+          {preview ? (
+            <MText variant="subheadline" numberOfLines={2} style={styles.preview}>
+              {preview}
+            </MText>
+          ) : null}
+        </View>
+        {revision ? null : <MChevron />}
+      </Pressable>
+      {revision ? (
+        <View style={styles.actions}>
+          <MButton
+            size="small"
+            title={gt`Open`}
+            accessibilityLabel={gt`Open ${{ title }}`}
+            onPress={open}
+          />
+          {canShare ? (
+            <MButton
+              size="small"
+              variant="tinted"
+              icon="square.and.arrow.up"
+              title={gt`Share`}
+              accessibilityLabel={gt`Share ${{ title }}`}
+              loading={sharing}
+              onPress={() => void share(revision.id)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     marginTop: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
     padding: 14,
+    gap: 12,
     borderRadius: 18,
     borderCurve: "continuous",
   },
+  lead: { flexDirection: "row", alignItems: "center", gap: 12 },
   words: { flex: 1, gap: 2 },
   preview: { marginTop: 4 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

@@ -1,12 +1,7 @@
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { EnvironmentId, MatterChatArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import {
-  AppWindowIcon,
-  CodeXmlIcon,
-  FileTextIcon,
-  FolderOpenIcon,
-  LayoutDashboardIcon,
-} from "lucide-react";
+import { FolderOpenIcon } from "lucide-react";
 import {
   createContext,
   lazy,
@@ -30,10 +25,12 @@ import {
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Toggle } from "../ui/toggle";
+import { ArtifactCard } from "./ArtifactCard";
 import { ChatArtifactShare } from "./ChatArtifactShare";
 import {
   chatArtifactCardsByRun,
   readArtifactExcerpt,
+  type ChatArtifactCard,
   type ChatArtifactTurnItemRow,
 } from "./chatArtifactTurns";
 import { chatArtifactsApi, type ChatArtifactsApi } from "./chatArtifactsApi";
@@ -48,19 +45,12 @@ export interface ArtifactWorkspace {
 }
 
 export interface ChatArtifactTurnContextValue {
-  cardsByRun: ReadonlyMap<string, ReadonlyArray<MatterChatArtifact>>;
+  cardsByRun: ReadonlyMap<string, ReadonlyArray<ChatArtifactCard>>;
   workspace: ArtifactWorkspace;
   open: (id: string) => Promise<void>;
 }
 
 export const ChatArtifactTurnContext = createContext<ChatArtifactTurnContextValue | null>(null);
-
-const KIND_ICONS = {
-  doc: FileTextIcon,
-  html: CodeXmlIcon,
-  react: AppWindowIcon,
-  ui: LayoutDashboardIcon,
-};
 
 function Card({
   workspace,
@@ -68,54 +58,28 @@ function Card({
   open,
 }: {
   workspace: ArtifactWorkspace;
-  item: MatterChatArtifact;
+  item: ChatArtifactCard;
   open: () => void;
 }) {
-  const gt = useGT();
-  const detail = useMatterBotsQuery(JSON.stringify([item.id, item.version]), async (signal) => {
-    const { content } = await workspace.api.read(item.id, signal, item.version);
-    return { content, excerpt: await readArtifactExcerpt(content, item) };
-  });
-  const excerpt = detail.data?.excerpt ?? "";
-  const Icon = KIND_ICONS[item.kind];
+  // Older hosts leave the words for the client to read.
+  const detail = useMatterBotsQuery(
+    item.excerpt === undefined ? JSON.stringify([item.id, item.version]) : null,
+    async (signal) => {
+      const { content } = await workspace.api.read(item.id, signal, item.version);
+      return await readArtifactExcerpt(content, item);
+    },
+  );
   return (
-    <div className="flex min-w-0 max-w-xl items-center gap-1 rounded-xl border bg-card pe-2 text-card-foreground shadow-xs">
-      <button
-        type="button"
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 text-start hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        onClick={open}
-      >
-        <span
-          className={cn(
-            "grid size-10 shrink-0 place-items-center rounded-lg bg-current/10",
-            item.kind === "doc" && "text-(--mk-accent)",
-            item.kind === "html" && "text-(--mk-warning)",
-            item.kind === "react" && "text-(--mk-success)",
-            item.kind === "ui" && "text-info",
-          )}
-        >
-          <Icon className="size-5" aria-hidden="true" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-sm font-medium">{item.title}</span>
-          <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-2xs font-medium">
-              {item.kind === "doc"
-                ? gt`Markdown`
-                : item.kind === "html"
-                  ? gt`HTML`
-                  : item.kind === "ui"
-                    ? gt`Interactive UI`
-                    : gt`React`}{" "}
-              · {gt`v${{ version: item.version }}`}
-            </span>
-            {excerpt ? <span className="truncate">{excerpt}</span> : null}
-          </span>
-        </span>
-        <span className="text-xs font-medium text-(--mk-accent)">{gt`Open`}</span>
-      </button>
-      <ChatArtifactShare {...workspace} item={item} content={detail.data?.content} compact />
-    </div>
+    <ArtifactCard
+      kind={item.kind}
+      title={item.title}
+      version={item.version}
+      excerpt={
+        item.excerpt === undefined ? (detail.data ?? "") : extractReplyExcerpt(item.excerpt, 180)
+      }
+      onOpen={open}
+      share={<ChatArtifactShare {...workspace} item={item} content={undefined} card />}
+    />
   );
 }
 

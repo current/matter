@@ -192,3 +192,29 @@ export function chatArtifacts({ environmentId, threadId }: ScopedThreadRef) {
     },
   };
 }
+
+const cardExcerpts = new Map<string, string>();
+const cardLists = new Map<string, Promise<unknown>>();
+const cardKey = (id: string, version: number) => id + ":" + version;
+
+export const knownArtifactExcerpt = (id: string, version: number) =>
+  cardExcerpts.get(cardKey(id, version));
+
+/** The words a chat's cards show, read once for all the cards that ask together. */
+export async function loadArtifactExcerpt(thread: ScopedThreadRef, id: string, version: number) {
+  const key = JSON.stringify([thread.environmentId, thread.threadId]);
+  const pending =
+    cardLists.get(key) ??
+    chatArtifacts(thread)
+      .list()
+      .then((files) => {
+        if (cardExcerpts.size > 1000) cardExcerpts.clear();
+        for (const { id: file, turns } of files)
+          for (const turn of turns ?? [])
+            cardExcerpts.set(cardKey(file, turn.version), turn.excerpt);
+      })
+      .finally(() => cardLists.delete(key));
+  cardLists.set(key, pending);
+  await pending;
+  return knownArtifactExcerpt(id, version) ?? "";
+}

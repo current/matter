@@ -1,9 +1,11 @@
 import * as Digest from "effect/crypto/Digest";
 import * as Publisher from "../../artifacts/ArtifactSharePublisher.ts";
+import { artifactCardText } from "../../artifacts/artifactCardText.ts";
 import * as Option from "effect/Option";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Store from "../MatterBotStore.ts";
 import {
+  exceedsMatterArtifactLimit,
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   type MatterBotArtifact,
@@ -24,7 +26,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Database from "../MatterBotDatabase.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
 
-const maxContentBytes = 256 * 1024;
 const maxHistoryBytes = 64 * 1024 * 1024;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 
@@ -174,17 +175,21 @@ const make = Effect.gen(function* () {
     const items = yield* list(botId);
     if (!items.length) return items;
     // Bound the transcript metadata independently of the library and revision sizes.
-    const rows = yield* sql<MatterBotArtifactTurn & { id: string }>`
-      SELECT a.id, t.run_id AS runId, t.version, v.title,
-        CASE WHEN a.kind = 'doc' THEN substr(v.content,1,181) ELSE '' END AS excerpt
+    const rows = yield* sql<MatterBotArtifactTurn & Pick<MatterBotArtifact, "id" | "kind">>`
+      SELECT a.id, a.kind, t.run_id AS runId, t.version, v.title,
+        substr(v.content,1,CASE WHEN a.kind='doc' THEN 181 ELSE 8192 END) AS excerpt
       FROM matter_bot_artifacts a
       JOIN matter_bot_artifact_turns t ON t.artifact_id=a.id
       JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=t.version
       WHERE a.bot_id=${botId} ORDER BY t.rowid DESC LIMIT 256`.pipe(Effect.mapError(storage));
     const byId = new Map<string, MatterBotArtifactTurn[]>();
-    for (const { id, ...turn } of rows) {
+    for (const { id, kind, ...turn } of rows) {
       const entries = byId.get(id) ?? [];
-      entries.push({ ...turn, excerpt: turnExcerpt(turn.excerpt) });
+      const excerpt =
+        kind === "doc"
+          ? turn.excerpt
+          : artifactCardText({ kind, title: turn.title, content: turn.excerpt });
+      entries.push({ ...turn, excerpt: turnExcerpt(excerpt) });
       byId.set(id, entries);
     }
     return items.map((item) => (byId.has(item.id) ? { ...item, turns: byId.get(item.id)! } : item));
@@ -243,7 +248,7 @@ const make = Effect.gen(function* () {
       const contentBytes = Buffer.byteLength(content);
       // Reject text the SQLite driver would truncate or replace during UTF-8 conversion.
       if (
-        contentBytes > maxContentBytes ||
+        exceedsMatterArtifactLimit(content) ||
         [title, content].some((s) => !s.isWellFormed() || s.includes("\0"))
       ) {
         return yield* new MatterBotError({ reason: "invalid_request" });

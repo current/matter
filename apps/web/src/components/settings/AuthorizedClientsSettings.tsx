@@ -386,7 +386,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                   onClick={(event) => event.currentTarget.select()}
                 />
                 {isRevealValueUrl && isRevealValueQrShareable ? (
-                  <div className="flex justify-center rounded-xl border border-border/60 bg-muted/30 p-4">
+                  <div
+                    data-mns-qr="well"
+                    className="flex justify-center rounded-xl border border-border/60 bg-muted/30 p-4"
+                  >
                     <QRCodeSvg
                       value={revealValue}
                       size={132}

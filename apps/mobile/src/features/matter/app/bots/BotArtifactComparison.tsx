@@ -1,3 +1,4 @@
+import { foldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
 import type { ArtifactDetail } from "../api/artifactClient";
 import {
   type ArtifactRevision,
@@ -184,8 +185,8 @@ export function BotArtifactComparison(
             before.content.length + after.content.length > 32768 ? (
             <>
               <MRow title={gt`Open each source to compare the full text.`} />
-              <Source label={from} text={before.content} />
-              <Source label={to} text={after.content} />
+              <Source label={from} text={foldArtifactMedia(before.content).text} />
+              <Source label={to} text={foldArtifactMedia(after.content).text} />
             </>
           ) : (
             <View style={styles.change}>

@@ -2,12 +2,17 @@ import { ThreadManagementService } from "../../../orchestration-v2/ThreadManagem
 import {
   MatterChatArtifact,
   MatterChatArtifactDetail,
-  MatterChatArtifactCreateRequest,
-  MatterChatArtifactUpdateRequest,
+  MATTER_ARTIFACT_PAGE_RULES,
+  MATTER_ARTIFACT_REVISION_RULES,
+  MatterBotArtifactToolCreate,
+  MatterBotArtifactToolUpdate,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import { ServerConfig } from "../../../config.ts";
 import { MatterChatArtifacts } from "../../../matter/artifacts/MatterChatArtifacts.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 
@@ -16,23 +21,22 @@ const shared = {
   failureMode: "return" as const,
   dependencies: [ThreadManagementService, Invocation.McpInvocationContext, MatterChatArtifacts],
 };
+const write = {
+  ...shared,
+  dependencies: [...shared.dependencies, ServerConfig, FileSystem.FileSystem, Path.Path],
+};
 const result = Schema.Struct({ artifact: MatterChatArtifact });
 export const MatterArtifactsToolkit = Toolkit.make(
   Tool.make("matter_artifact_create", {
-    ...shared,
-    description:
-      "Save a shareable chat artifact (ui: json-render JSON spec, preferred for dashboards/tables/itineraries/calculators with instant preview; doc: Markdown document; html; react). Starts private until user clicks Share to publish a link. Returns ID and version.",
-    parameters: MatterChatArtifactCreateRequest,
+    ...write,
+    description: `Save a shareable chat artifact (ui: json-render JSON spec, preferred for dashboards/tables/itineraries/calculators with instant preview; doc: Markdown document; html; react). The chat shows a card with a preview, Open and Share, so don't repeat the content. Starts private until user clicks Share to publish a link. ${MATTER_ARTIFACT_PAGE_RULES} Returns ID and version.`,
+    parameters: MatterBotArtifactToolCreate,
     success: result,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_artifact_update", {
-    ...shared,
-    description:
-      "Save a new revision with the full title and content. An active share automatically refreshes at the same URL. This never creates or reactivates a link. Pass the version you read as expectedVersion. On conflict read again and reconcile edits.",
-    parameters: Schema.Struct({
-      artifactId: MatterChatArtifact.fields.id,
-      ...MatterChatArtifactUpdateRequest.fields,
-    }),
+    ...write,
+    description: `Save a new revision with the full title and content. An active share automatically refreshes at the same URL. This never creates or reactivates a link. Pass the version you read as expectedVersion. On conflict read again and reconcile edits. ${MATTER_ARTIFACT_REVISION_RULES}`,
+    parameters: MatterBotArtifactToolUpdate,
     success: result,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_artifact_read", {

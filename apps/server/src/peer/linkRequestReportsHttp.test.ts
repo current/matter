@@ -82,7 +82,10 @@ const serveBox = (environmentId: EnvironmentId, reports: boolean) =>
         Layer.mergeAll(
           threads,
           remote,
-          Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
+          Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({
+            eventLogId: "event-log",
+            holdsCursor: () => true,
+          }),
           Layer.mock(EventSink.EventSinkV2)({
             latestSequence: () => Effect.succeed(0),
             stream: () =>

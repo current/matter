@@ -165,7 +165,7 @@ export const layer = Layer.unwrap(
           if (!isThreadId(threadId)) return INVALID_REQUEST;
           return yield* handle(threadId, artifactId ?? "");
         }).pipe(
-          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(2097152)),
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(6 * 1024 * 1024)),
           Effect.catchTags({
             MatterBotError: ({ reason }) =>
               Effect.succeed(json({ error: reason }, statuses[reason] ?? 500)),
@@ -208,8 +208,9 @@ export const layer = Layer.unwrap(
       ),
       route("GET", base, (t) =>
         Effect.gen(function* () {
+          const trash = (yield* readQuery).get("trash") === "true";
           return json({
-            artifacts: yield* artifacts.list(t, (yield* readQuery).get("trash") === "true"),
+            artifacts: yield* trash ? artifacts.list(t, true) : artifacts.listWithTurns(t),
           });
         }),
       ),

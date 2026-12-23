@@ -122,6 +122,7 @@ import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore
 import { PopoverCreateHandle } from "../ui/popover";
 import { createChatCanvasStore } from "./canvasStore";
 import { ChatCanvas } from "./ChatCanvas";
+import { trackWorkspaceControls } from "../../lib/matterWorkspaceControls";
 import { MatterThreadRibbon } from "./MatterThreadRibbon.matter";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { closeMatterLineagePopover, writeMatterThreadRibbon } from "./matterThreadRibbon.logic";
@@ -216,6 +217,7 @@ function Ribbon({
     <div style={{ position: "relative", width }}>
       {controlsWidth > 0 ? (
         <div
+          ref={trackWorkspaceControls}
           data-workspace-titlebar-controls
           style={{
             position: "absolute",

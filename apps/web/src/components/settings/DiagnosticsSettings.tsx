@@ -89,7 +89,7 @@ export function StatBlock({
 }) {
   const gt = useGT();
   return (
-    <div className="min-w-0 border-border/60 px-4 py-3 sm:px-5">
+    <div data-mns-stat="" className="min-w-0 border-border/60 px-4 py-3 sm:px-5">
       <div className="flex min-w-0 items-center gap-1.5 text-2xs font-medium uppercase tracking-widest text-muted-foreground/70">
         <span className="min-w-0 truncate">{label}</span>
         {tooltip ? (
@@ -122,7 +122,7 @@ export function StatBlock({
 
 function StatsGrid({ children }: { children: ReactNode }) {
   return (
-    <div className="relative grid grid-cols-2 sm:grid-cols-4">
+    <div data-mns-stats="" className="relative grid grid-cols-2 sm:grid-cols-4">
       <span
         className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border/60"
         aria-hidden
@@ -149,11 +149,14 @@ function EmptyRows({ label }: { label: string }) {
 }
 
 function DiagnosticsTable({
+  rows,
   headers,
   children,
   minTableWidth = "min-w-[640px]",
   columnWidths,
 }: {
+  /** Names the row layout in matter/native-settings-5.css. */
+  rows: string;
   headers: ReadonlyArray<string>;
   children: ReactNode;
   minTableWidth?: string;
@@ -168,6 +171,7 @@ function DiagnosticsTable({
       className="w-full max-w-full"
     >
       <table
+        data-mns-table={rows}
         className={cn("w-full text-left text-xs", minTableWidth, columnWidths && "table-fixed")}
       >
         {columnWidths ? (
@@ -356,7 +360,10 @@ function ProcessDiagnosticsTable({
         hideScrollbars
         className="max-h-[min(64vh,44rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[1040px] table-fixed text-left text-xs">
+        <table
+          data-mns-table="processes"
+          className="w-full min-w-[1040px] table-fixed text-left text-xs"
+        >
           <colgroup>
             <col className="w-[24%]" />
             <col className="w-[8%]" />
@@ -589,7 +596,10 @@ function ProcessResourceHistoryTable({
         hideScrollbars
         className="max-h-[min(64vh,44rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[980px] table-fixed text-left text-xs">
+        <table
+          data-mns-table="history"
+          className="w-full min-w-[980px] table-fixed text-left text-xs"
+        >
           <colgroup>
             <col className="w-[24%]" />
             <col className="w-[10%]" />
@@ -986,7 +996,7 @@ function DiagnosticsSettingsBody() {
   }
 
   return (
-    <SettingsPageContainer width="expanded" className="gap-10">
+    <SettingsPageContainer width="expanded" page="diagnostics" className="gap-10">
       <ResourceTelemetryDiagnostics environmentId={environmentId} />
 
       <SettingsSection
@@ -1217,7 +1227,10 @@ function DiagnosticsSettingsBody() {
 
       <SettingsSection title={gt`Latest Failures`}>
         {data && data.latestFailures.length > 0 ? (
-          <DiagnosticsTable headers={[gt`Span`, gt`Cause`, gt`Duration`, gt`Ended`]}>
+          <DiagnosticsTable
+            rows="failures"
+            headers={[gt`Span`, gt`Cause`, gt`Duration`, gt`Ended`]}
+          >
             {data.latestFailures.map((failure) => (
               <tr key={`${failure.traceId}:${failure.spanId}`}>
                 <td className="px-4 py-3 align-top text-xs font-medium text-foreground first:sm:pl-5">
@@ -1245,6 +1258,7 @@ function DiagnosticsSettingsBody() {
       <SettingsSection title={gt`Most Common Failures`}>
         {data && data.commonFailures.length > 0 ? (
           <DiagnosticsTable
+            rows="common"
             headers={[gt`Span`, gt`Count`, gt`Cause`, gt`Last Seen`]}
             minTableWidth="min-w-[760px]"
           >
@@ -1277,6 +1291,7 @@ function DiagnosticsSettingsBody() {
       <SettingsSection title={gt`Slowest Spans`}>
         {data && data.slowestSpans.length > 0 ? (
           <DiagnosticsTable
+            rows="slow"
             headers={[gt`Span`, gt`Duration`, gt`Ended`, gt`Trace`]}
             minTableWidth="min-w-[900px]"
             columnWidths={["w-[44%]", "w-[14%]", "w-[12%]", "w-[30%]"]}
@@ -1312,7 +1327,10 @@ function DiagnosticsSettingsBody() {
             hideScrollbars
             className="w-full max-w-full"
           >
-            <table className="w-full min-w-[920px] table-fixed text-left text-xs">
+            <table
+              data-mns-table="logs"
+              className="w-full min-w-[920px] table-fixed text-left text-xs"
+            >
               <colgroup>
                 <col className="w-[11%]" />
                 <col className="w-[9%]" />
@@ -1381,6 +1399,7 @@ function DiagnosticsSettingsBody() {
       <SettingsSection title={gt`Top Span Names`}>
         {data && data.topSpansByCount.length > 0 ? (
           <DiagnosticsTable
+            rows="names"
             headers={[gt`Span`, gt`Count`, gt`Failures`, gt`Average`, gt`Max`]}
             minTableWidth="min-w-[760px]"
             columnWidths={["w-[48%]", "w-[13%]", "w-[13%]", "w-[13%]", "w-[13%]"]}

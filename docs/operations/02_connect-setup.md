@@ -23,7 +23,7 @@ Create a public OAuth application in Clerk (authorization code + PKCE):
 
 1. Redirect URI: `http://127.0.0.1:34338/callback`
 2. Scopes: `openid`, `profile`, `email`, `offline_access`
-3. Enable **Device authorization grant** (required for headless/SSH login; Clerk enables it per account on request).
+3. Enable **Device authorization grant** (required for headless/SSH login): `PATCH https://api.clerk.com/v1/oauth_applications/<id>` with `{"device_authorization_grant_enabled":true}`.
 4. Set `T3CODE_CLERK_CLI_OAUTH_CLIENT_ID` to its public client ID.
 
 ### JWT template
@@ -33,6 +33,14 @@ Create a Clerk JWT template named `t3-relay` with `{ "aud": "t3-code-relay" }`. 
 ### Desktop OAuth redirects
 
 Enable Clerk's Native API, add `t3code-dev://app/` and `t3code://app/` to the SSO redirect allowlist, and add `t3code-dev://app` and `t3code://app` to `allowed_origins` via `PATCH https://api.clerk.com/v1/instance` (preserving existing entries).
+
+### Allowed subdomains
+
+A production Clerk instance trusts every subdomain of its domain by default. Tunnels (and any other user content) live on subdomains of the relay's zone, so a page served from someone's machine could act on a signed-in visitor's session. Under Clerk **Domains > Allowed subdomains**, turn the restriction on and list only `accounts.<domain>`. Never add a tunnel hostname or a host that serves user content.
+
+### iOS native sign-in redirects
+
+Matter's Personal Team builds use their own bundle ids, so allow `com.current.antimatter.mobile://callback`, `com.current.antimatter.mobile.preview://callback` and `com.current.antimatter.mobile.dev://callback` in the same list as the Android callbacks below.
 
 ### Android native sign-in redirects
 

@@ -1,9 +1,11 @@
 import {
+  exceedsMatterArtifactLimit,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   MatterBotArtifactCreateRequest,
   MatterBotArtifactDetail,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { foldArtifactMedia } from "./matterArtifactMedia.ts";
 import { readTableDocument } from "./matterArtifactTable.ts";
 
 export type ArtifactRevision = Pick<MatterBotArtifactDetail, "kind" | "title" | "content">;
@@ -81,7 +83,10 @@ function compareCells(before: string, after: string) {
 }
 
 function sourceChanges(before: string, after: string, diffLines: LineDiff) {
-  const parts = diffLines(before, after, { maxEditLength: 240, timeout: 50 });
+  const parts = diffLines(foldArtifactMedia(before).text, foldArtifactMedia(after).text, {
+    maxEditLength: 240,
+    timeout: 50,
+  });
   let line = 1;
   return parts?.flatMap((part) => {
     const first = line;
@@ -134,7 +139,7 @@ function validText({ title, content }: ArtifactRevision) {
   return (
     !/[\0\uD800-\uDFFF]/u.test(title) &&
     !/[\0\uD800-\uDFFF]/u.test(content) &&
-    (content.length * 3 <= 262144 || new TextEncoder().encode(content).length <= 262144)
+    !exceedsMatterArtifactLimit(content)
   );
 }
 

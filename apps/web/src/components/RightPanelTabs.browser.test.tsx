@@ -8,6 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { act, render } from "../../test/render";
+import { WorkspaceTitlebarControls } from "./chat/PanelLayoutControls";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
@@ -298,4 +299,44 @@ it("closes the tab even when the pointer moves past the drag threshold", async (
   });
   expect(onMoveSurfaces).not.toHaveBeenCalled();
   expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
+});
+
+describe("floating panel buttons", () => {
+  it("never cover the tab strip's scroll buttons, whatever the cluster holds", async () => {
+    const files = ["one", "two", "three", "four", "five", "six"].map((name): RightPanelSurface => ({
+      id: `file:src/${name}-component.tsx`,
+      kind: "file",
+      relativePath: `src/${name}-component.tsx`,
+      revealLine: null,
+      revealRequestId: 1,
+    }));
+    const workspace = (width: number) => (
+      <div className="fixed inset-0 flex justify-end">
+        <WorkspaceTitlebarControls
+          showMaximizeControl
+          rightPanelOpen
+          animationsActive={false}
+          maximized={false}
+          onToggleMaximized={() => {}}
+          maximizeShortcutLabel={null}
+        >
+          <span style={{ width }} />
+        </WorkspaceTitlebarControls>
+        {panel(files[0]!, files, { open: true })}
+      </div>
+    );
+    const gap = () => {
+      const last = page.getByRole("button", { name: "Scroll tabs right" }).element();
+      const first = page.getByRole("button", { name: "Maximize panel" }).element();
+      return first.getBoundingClientRect().left - last.getBoundingClientRect().right;
+    };
+
+    await using screen = await render(workspace(60));
+    await expect.element(screen.getByRole("button", { name: "Scroll tabs right" })).toBeVisible();
+    const usual = gap();
+    expect(usual).toBeGreaterThan(0);
+
+    await screen.rerender(workspace(124));
+    await vi.waitFor(() => expect(gap()).toBeCloseTo(usual, 0));
+  });
 });

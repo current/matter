@@ -256,7 +256,13 @@ export type VoiceRuntimeServerMessage = (
       readonly model: string | null;
       readonly costUsd: number | null;
     }
-  | { readonly type: "error"; readonly message: string; readonly fatal: boolean }
+  /** `idle`: nobody spoke for ten minutes and the session ended itself; nothing went wrong. */
+  | {
+      readonly type: "error";
+      readonly message: string;
+      readonly fatal: boolean;
+      readonly code?: "idle";
+    }
 ) & {
   readonly sessionId?: string;
   readonly epoch?: number;
@@ -326,7 +332,10 @@ export type VoiceBridgeEvent =
   | { readonly type: "latency"; readonly turn: VoiceBridgeTurnLatency }
   /** Hotkey press to the Voice Mode bar's first painted frame. */
   | { readonly type: "overlay"; readonly hotkeyToOverlayMs: number }
-  | { readonly type: "error"; readonly message: string };
+  /** Nobody spoke for ten minutes. */
+  | { readonly type: "ended" }
+  /** `fatal: false`: one turn went wrong and the session goes on. */
+  | { readonly type: "error"; readonly message: string; readonly fatal?: boolean };
 
 const textEncoder = new TextEncoder();
 

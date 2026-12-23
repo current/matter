@@ -8,6 +8,7 @@ import {
 import { useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
+import { trackWorkspaceControls } from "~/lib/matterWorkspaceControls";
 import { cn } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
@@ -255,6 +256,9 @@ export function WorkspaceTitlebarControls(props: {
     return () => animation.cancel();
   }, [rightPanelOpen, maximized]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announces the mounted buttons to the headers under them
+  useLayoutEffect(() => trackWorkspaceControls(controlsRef.current), []);
+
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   return (
     <div
@@ -287,7 +291,7 @@ export function WorkspaceTitlebarControls(props: {
           />
         </span>
       ) : null}
-      <div className="pointer-events-auto flex h-full items-center">{props.children}</div>
+      <div className="pointer-events-auto flex h-full items-center gap-1">{props.children}</div>
     </div>
   );
 }

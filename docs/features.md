@@ -86,7 +86,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - The Commit button in the chat header commits, commits and pushes, or opens a pull request. It goes quiet when there is nothing to commit.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.
-- Artifacts are documents and app previews you can open from a chat, edit, compare across versions and share with a link.
+- Artifacts are documents and app previews you can open from a chat, edit, compare across versions and share with a link. They can hold pictures and sound, keep what you fill in on your device, and add your answer to the chat draft.
 
 ## Appearance
 

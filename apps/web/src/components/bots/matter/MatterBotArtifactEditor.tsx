@@ -1,4 +1,8 @@
-import type { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts";
+import {
+  exceedsMatterArtifactLimit,
+  type MatterBotArtifact,
+  type MatterBotArtifactDetail,
+} from "@t3tools/contracts";
 import { useBlocker } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
@@ -180,9 +184,7 @@ export function MatterBotArtifactEditor({
     artifactErrorCode(error) === "not_found" ||
     (dirty && !current && artifactErrorCode(read.error) === "not_found");
   const limit = artifactErrorCode(error) === "limit";
-  const maxBytes = 256 * 1024;
-  const tooLong =
-    content.length * 3 > maxBytes && new TextEncoder().encode(content).length > maxBytes;
+  const tooLong = exceedsMatterArtifactLimit(content);
   const discard = async () =>
     !dirty || (await confirmLoss(gt`Discard your unsaved changes?`, gt`Discard`));
   const editorTitle = useRef<HTMLHeadingElement>(null);
@@ -632,7 +634,7 @@ export function MatterBotArtifactEditor({
         >
           <span>
             {tooLong
-              ? gt`The maximum artifact size is 256 KB.`
+              ? gt`This is too long. An artifact holds 256 KB of text, or 3 MB with its pictures and sound.`
               : limit
                 ? gt`This bot has reached an artifact storage limit. Export your work before leaving.`
                 : missing
@@ -832,6 +834,12 @@ export function MatterBotArtifactEditor({
                     key={JSON.stringify([id, shown?.version])}
                     kind={kind}
                     content={content}
+                    id={id ?? undefined}
+                    chat={
+                      owner
+                        ? { threadRef: owner.threadRef, onAdded: owner.returnToChat }
+                        : undefined
+                    }
                   />
                 )}
               </div>

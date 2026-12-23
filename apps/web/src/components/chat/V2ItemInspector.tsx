@@ -1,4 +1,5 @@
 import { T, Var, useGT, useMessages } from "gt-react";
+import { diffStatText } from "~/lib/diffStatText.matter";
 import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type {
@@ -38,7 +39,11 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { FileReadResult } from "./FileReadResult";
 import { FileSearchResults } from "./FileSearchResults";
-import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
+import {
+  CommandOutputNotice,
+  CommandOutputPanel,
+  useCommandOutputStreaming,
+} from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
@@ -438,7 +443,12 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               resizable="full"
             />
           ) : (
-            <ToolOutput {...outputState} />
+            <>
+              <ToolOutput {...outputState} />
+              {item.savedOutputPath !== undefined ? (
+                <CommandOutputNotice path={item.savedOutputPath} />
+              ) : null}
+            </>
           )}
         </ShellCommandBlock>
       ) : null}
@@ -464,7 +474,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               {showFileChangeCounts ? (
                 <span
                   role="group"
-                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+                  aria-label={diffStatText(gt, item.additions ?? 0, item.deletions ?? 0)}
                 >
                   <span aria-hidden="true" className="text-diff-addition">
                     +{formatDiffCount(item.additions ?? 0)}

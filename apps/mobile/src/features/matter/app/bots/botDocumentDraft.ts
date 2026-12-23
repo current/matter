@@ -119,27 +119,37 @@ export async function addBotDocumentToDraft(
   }
 }
 
-export async function addBotArtifactFeedbackToDraft(
+/** Puts text at the end of a chat's draft. The person reads it there and sends it. */
+export async function addTextToDraft(
   { environmentId, threadId }: ScopedThreadRef,
-  artifact: Pick<MatterBotArtifact, "id" | "version">,
-  feedback: string,
-  stillAllowed: () => boolean,
+  text: string,
+  stillAllowed: () => boolean = () => true,
 ) {
   const key = scopedThreadKey(environmentId, threadId);
   const operation = startComposerDraftOperation(key);
   try {
     await waitForComposerDraftsLoaded();
-    if (operation.signal.aborted || !stillAllowed() || !feedback.trim()) return "cancelled";
+    if (operation.signal.aborted || !stillAllowed()) return "cancelled";
     if (getQueuedRunEdit(key)) return "editing";
-    const request = [
-      `Read Matter artifact ${artifact.id} with matter_bot_artifact_read. If the latest version is not ${artifact.version}, stop and tell me.`,
-      "Apply my feedback to the whole artifact.",
-      `Use matter_bot_artifact_update on the same artifact with expectedVersion ${artifact.version}. Stop on conflict.`,
-      feedback.trim(),
-    ].join("\n\n");
-    appendComposerDraftText(key, getComposerDraftSnapshot(key).text ? "\n\n" + request : request);
+    appendComposerDraftText(key, getComposerDraftSnapshot(key).text ? "\n\n" + text : text);
     return "added";
   } finally {
     operation.finish();
   }
+}
+
+export async function addBotArtifactFeedbackToDraft(
+  threadRef: ScopedThreadRef,
+  artifact: Pick<MatterBotArtifact, "id" | "version">,
+  feedback: string,
+  stillAllowed: () => boolean,
+) {
+  if (!feedback.trim()) return "cancelled";
+  const request = [
+    `Read Matter artifact ${artifact.id} with matter_bot_artifact_read. If the latest version is not ${artifact.version}, stop and tell me.`,
+    "Apply my feedback to the whole artifact.",
+    `Use matter_bot_artifact_update on the same artifact with expectedVersion ${artifact.version}. Stop on conflict.`,
+    feedback.trim(),
+  ].join("\n\n");
+  return addTextToDraft(threadRef, request, stillAllowed);
 }

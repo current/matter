@@ -3,7 +3,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { Pressable, PlatformColor, StyleSheet, View } from "react-native";
 
 import { useNowMinuteMs } from "../../../../../lib/clock";
-import { relativeTime } from "../../../relativeTime";
+import { isJustNow, relativeTime } from "../../../relativeTime";
 import { selectionHaptic } from "../../ui/haptics";
 import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
@@ -146,9 +146,16 @@ function WatchSections(props: {
   const watch = props.task?.matterTrigger?.type === "watch" ? props.task.matterWatch : undefined;
   const now = useNowMinuteMs(watch?.checkedAt != null);
   const status = watch?.checkedAt
-    ? watch.changedAt
-      ? gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago · changed ${{ changed: relativeTime(watch.changedAt, now, m) }} ago.`
-      : gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago. No change yet.`
+    ? [
+        isJustNow(watch.checkedAt, now)
+          ? gt`Checked just now`
+          : gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago`,
+        !watch.changedAt
+          ? gt`No change yet`
+          : isJustNow(watch.changedAt, now)
+            ? gt`Changed just now`
+            : gt`Changed ${{ changed: relativeTime(watch.changedAt, now, m) }} ago`,
+      ].join(" · ")
     : gt`The first check records what the page shows now. Later checks run the routine only when that changes, with both versions in the prompt.`;
   const how = gt`Matter fetches the address without a browser, asks only for changes and waits longer after errors. Put ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} or ${{ url: "{{watch.url}}" }} in the prompt to place the values yourself.`;
   // The explanation closes the editor: under Last Check when there is one, else under Page.

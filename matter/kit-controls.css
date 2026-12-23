@@ -635,3 +635,78 @@ output:has(+ :is(.settings-slider, .mk-slider)) {
     transform: translate(-50%, -50%);
   }
 }
+
+/* ---------- Inline alerts ---------- */
+
+/* A note in the page: one soft tint of its tone and no outline. With a glyph the glyph carries
+   the tone and the words stay in ink; without one the words carry it. Chat banners, sidebar
+   notices, a form's footnote and glass alerts draw their own. */
+html[data-matter-native]
+  :where(
+    [data-slot="alert"]:not(
+      .alert-glass,
+      [data-mns-form-note],
+      .chat-banner-lane *,
+      .mfs-notices *,
+      [data-matter-notice-list] *,
+      [data-matter-error-banner] *,
+      [data-matter-status-banner] *
+    )
+  ) {
+  --mk-alert-tone: var(--foreground);
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mk-alert-tone) 9%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 18px;
+
+  &:is([data-variant="default"], [data-variant="info"]) {
+    background: var(--mk-fill);
+  }
+  &[data-variant="error"] {
+    --mk-alert-tone: var(--destructive);
+  }
+  &[data-variant="warning"] {
+    --mk-alert-tone: var(--warning);
+  }
+  &[data-variant="success"] {
+    --mk-alert-tone: var(--mk-success);
+  }
+  [data-slot="alert-icon"] {
+    height: 18px;
+    align-self: flex-start;
+    color: var(--mk-alert-tone);
+  }
+  &:is([data-variant="default"], [data-variant="info"]) [data-slot="alert-icon"] {
+    color: color-mix(in srgb, var(--foreground) 60%, transparent);
+  }
+  [data-slot="alert-icon"] svg {
+    color: inherit;
+  }
+  [data-slot="alert-title"] {
+    color: var(--foreground);
+  }
+  [data-slot="alert-description"] {
+    color: color-mix(in srgb, var(--foreground) 74%, transparent);
+  }
+  &[data-variant="error"]
+    [data-slot="alert-row"]
+    > :first-child:not([data-slot="alert-icon"])
+    > [data-slot="alert-description"]:first-child {
+    color: var(--mk-btn-danger-ink);
+  }
+  &[data-variant="warning"]
+    [data-slot="alert-row"]
+    > :first-child:not([data-slot="alert-icon"])
+    > [data-slot="alert-description"]:first-child {
+    color: var(--mk-btn-warn-ink);
+  }
+  &[data-variant="success"]
+    [data-slot="alert-row"]
+    > :first-child:not([data-slot="alert-icon"])
+    > [data-slot="alert-description"]:first-child {
+    color: var(--success-foreground);
+  }
+}
