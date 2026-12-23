@@ -13737,6 +13737,8 @@
   "74a10123b38df1e9": "Öppna en sida för att ta en ögonblicksbild",
   "74a14e9c0f45ef09": "Klistra in i tomma celler för att behålla befintliga värden.",
   "74a2143d8e0d0a39": ["Kunde inte lägga till: ", ["reason"]],
+  "01f800c3e05e6919": "Utkastet kan redan finnas i brevlådan. Kontrollera innan du sparar det igen.",
+  "7cc2cbb1fe6e8187": ["Det gick inte att spara utkastet: ", ["reason"]],
   "74a3058e993f7089": "Xcode och iOS-simulatorn är tillgängliga.",
   "74a3b24efdb1d2f9": [
     "Du svarade",

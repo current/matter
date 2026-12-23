@@ -13845,6 +13845,8 @@
   "74a10123b38df1e9": "Öffne eine Seite, um einen Snapshot zu machen",
   "74a14e9c0f45ef09": "Füge die Daten in leere Zellen ein, um vorhandene Werte zu behalten.",
   "74a2143d8e0d0a39": ["Konnte nicht hinzugefügt werden: ", ["reason"]],
+  "01f800c3e05e6919": "Der Entwurf liegt vielleicht schon im Postfach. Prüfe das, bevor du ihn noch einmal speicherst.",
+  "7cc2cbb1fe6e8187": ["Entwurf konnte nicht gespeichert werden: ", ["reason"]],
   "74a3058e993f7089": "Xcode und iOS-Simulator sind verfügbar.",
   "74a3b24efdb1d2f9": [
     "Du hast",

@@ -19049,6 +19049,8 @@
   "b92a84939d1cf2c3": "Sim",
   "09915a7d6b8b23f4": "Não",
   "88874189a2026920": "Não foi possível carregar este cartão.",
+  "01f800c3e05e6919": "O rascunho talvez já esteja na caixa de e-mail. Confira antes de salvar de novo.",
+  "9bbbc5f85d00c6ae": ["Não foi possível salvar o rascunho: ", ["reason"]],
   "f9ce424a178350ff": "Talvez isso já tenha sido enviado. Verifique antes de enviar de novo.",
   "8919a0ddccb3ec90": ["Não foi possível enviar: ", ["reason"]],
   "fcb9462184c61351": "Mantida",

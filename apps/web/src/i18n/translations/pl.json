@@ -14585,6 +14585,8 @@
   "74a10123b38df1e9": "Otwórz stronę, aby zrobić jej zrzut",
   "74a14e9c0f45ef09": "Wklej dane do pustych komórek, aby zachować istniejące wartości.",
   "74a2143d8e0d0a39": ["Nie udało się dodać: ", ["reason"]],
+  "01f800c3e05e6919": "Szkic może już być w skrzynce. Sprawdź, zanim zapiszesz go ponownie.",
+  "7cc2cbb1fe6e8187": ["Nie udało się zapisać szkicu: ", ["reason"]],
   "74a3058e993f7089": "Xcode i symulator iOS są dostępne.",
   "74a3b24efdb1d2f9": [
     "Odpowiedziałeś",

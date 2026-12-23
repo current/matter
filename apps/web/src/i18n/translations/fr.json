@@ -13887,6 +13887,8 @@
   "74a10123b38df1e9": "Ouvrez une page pour la capturer",
   "74a14e9c0f45ef09": "Collez dans des cellules vides pour conserver les valeurs existantes.",
   "74a2143d8e0d0a39": ["Impossible d'ajouter : ", ["reason"]],
+  "01f800c3e05e6919": "Le brouillon est peut-être déjà dans la boîte mail. Vérifiez avant de l’enregistrer à nouveau.",
+  "7cc2cbb1fe6e8187": ["Impossible d’enregistrer le brouillon : ", ["reason"]],
   "74a3058e993f7089": "Xcode et le simulateur iOS sont disponibles.",
   "74a3b24efdb1d2f9": [
     "Vous avez répondu",

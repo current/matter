@@ -19076,6 +19076,8 @@
   "b92a84939d1cf2c3": "Sí",
   "09915a7d6b8b23f4": "No",
   "88874189a2026920": "No se pudo cargar esta tarjeta.",
+  "01f800c3e05e6919": "Puede que el borrador ya esté en el buzón. Compruébalo antes de guardarlo otra vez.",
+  "9bbbc5f85d00c6ae": ["No se pudo guardar el borrador: ", ["reason"]],
   "f9ce424a178350ff": "Puede que ya se haya enviado. Compruébalo antes de volver a enviarlo.",
   "8919a0ddccb3ec90": ["No se pudo enviar: ", ["reason"]],
   "fcb9462184c61351": "Conservada",

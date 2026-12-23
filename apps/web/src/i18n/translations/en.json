@@ -13639,6 +13639,8 @@
   "74a10123b38df1e9": "Open a page to snapshot it",
   "74a14e9c0f45ef09": "Paste into empty cells to keep existing values.",
   "74a2143d8e0d0a39": ["Couldn't add: ", ["reason"]],
+  "01f800c3e05e6919": "The draft may already be in the mailbox. Check before you save it again.",
+  "7cc2cbb1fe6e8187": ["Couldn't save the draft: ", ["reason"]],
   "74a3058e993f7089": "Xcode and iOS Simulator are available.",
   "74a3b24efdb1d2f9": [
     "You said",

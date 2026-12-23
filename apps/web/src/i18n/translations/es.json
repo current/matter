@@ -13855,6 +13855,8 @@
   "74a10123b38df1e9": "Abre una página para capturarla",
   "74a14e9c0f45ef09": "Pega los datos en celdas vacías para conservar los valores existentes.",
   "74a2143d8e0d0a39": ["No se pudo añadir: ", ["reason"]],
+  "01f800c3e05e6919": "Puede que el borrador ya esté en el buzón. Compruébalo antes de guardarlo otra vez.",
+  "7cc2cbb1fe6e8187": ["No se pudo guardar el borrador: ", ["reason"]],
   "74a3058e993f7089": "Xcode y el simulador de iOS están disponibles.",
   "74a3b24efdb1d2f9": [
     "Dijiste",
