@@ -1672,13 +1672,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 getItemType={getItemType}
                 renderItem={renderItem}
                 estimatedItemSize={90}
+                // About a screen: a flick covers more than the default 250 before rows can mount.
+                drawDistance={700}
                 // Legend needs a data refresh to mount new pins without a scroll event.
                 dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
                 {...(alwaysRender ? { alwaysRender } : {})}
                 onLoad={handleListLoad}
                 // The chat scroll controller alone moves this list.
                 maintainScrollAtEnd={false}
-                maintainVisibleContentPosition={false}
+                maintainVisibleContentPosition={{
+                  data: false,
+                  size: false,
+                  appHoldsPosition: true,
+                }}
                 onScroll={handleScroll}
                 onItemSizeChanged={scheduleMinimapRefresh}
                 onMetricsChange={handleListMetricsChange}

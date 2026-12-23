@@ -1663,6 +1663,7 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
   const hasVisibleBody = props.text.trim().length > 0 || props.quotes.length > 0;
   const { ref: contentRef, tallEnough: canCollapse } = useTallEnoughToFold(
     props.collapsible !== false && hasVisibleBody,
+    props.text,
   );
   const isCollapsed = canCollapse && !expanded;
   const showCollapseControl = canCollapse;
