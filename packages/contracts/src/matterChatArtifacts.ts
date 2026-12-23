@@ -40,6 +40,10 @@ export const MatterChatArtifactShareRequest = Schema.Struct({
   ),
 });
 export type MatterChatArtifactShareRequest = typeof MatterChatArtifactShareRequest.Type;
+/**
+ * The host keeps only a hash of `token`, so a link without a slug has its token and addresses only
+ * in the reply that creates it; its status sends them empty.
+ */
 export const MatterChatArtifactShare = Schema.Struct({
   url: Schema.String,
   fallbackUrl: Schema.String,

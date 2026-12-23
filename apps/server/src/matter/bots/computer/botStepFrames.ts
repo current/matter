@@ -14,6 +14,9 @@ import {
 import * as Schema from "effect/Schema";
 import type { Frame, Page } from "playwright-core";
 
+import { isNewerStateFile, readableEntries } from "../../stateFile.ts";
+import { writeFileDurably } from "../../writeFileDurably.ts";
+
 const STEP_FRAME_BYTES = 48 * 1024 * 1024;
 const RETENTION_MS = MATTER_BOT_COMPUTER_STEP_RETENTION_DAYS * 24 * 60 * 60_000;
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -37,6 +40,7 @@ export type StoredStep = typeof StoredStep.Type;
 const decodeIndex = Schema.decodeUnknownSync(
   Schema.Struct({ version: Schema.Literal(1), steps: Schema.Array(StoredStep) }),
 );
+const indexEntries = { key: "steps", decode: Schema.decodeUnknownSync(StoredStep) };
 
 const missing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -94,25 +98,16 @@ export function botStepFrames(
       if (missing(error)) return [];
       throw error;
     }
+    if (isNewerStateFile(raw)) throw new Error("A newer version of Matter saved these steps.");
     try {
-      return [...decodeIndex(JSON.parse(raw)).steps];
+      return [...decodeIndex(readableEntries(JSON.parse(raw), indexEntries).json).steps];
     } catch {
       await NodeFSP.rename(file, `${file}.corrupt-${NodeCrypto.randomUUID()}`);
       return [];
     }
   };
-  const save = async (dir: string, steps: readonly StoredStep[]) => {
-    const temp = NodePath.join(dir, `.write-${NodeCrypto.randomUUID()}`);
-    try {
-      await NodeFSP.writeFile(temp, JSON.stringify({ version: 1, steps }), {
-        flag: "wx",
-        mode: 0o600,
-      });
-      await NodeFSP.rename(temp, NodePath.join(dir, "index.json"));
-    } finally {
-      await NodeFSP.rm(temp, { force: true });
-    }
-  };
+  const save = (dir: string, steps: readonly StoredStep[]) =>
+    writeFileDurably(NodePath.join(dir, "index.json"), JSON.stringify({ version: 1, steps }));
   const retained = (steps: readonly StoredStep[]) => {
     const oldest = now() - RETENTION_MS;
     const kept: StoredStep[] = [];
@@ -155,7 +150,11 @@ export function botStepFrames(
         await NodeFSP.mkdir(dir, { recursive: true, mode: 0o700 });
         const id = NodeCrypto.randomUUID();
         const jpeg = capture.frame === "saved" ? capture.jpeg : undefined;
-        if (jpeg) await NodeFSP.writeFile(NodePath.join(dir, `${id}.jpg`), jpeg, { mode: 0o600 });
+        if (jpeg)
+          await NodeFSP.writeFile(NodePath.join(dir, `${id}.jpg`), jpeg, {
+            mode: 0o600,
+            flush: true,
+          });
         const entry: StoredStep = {
           ...step,
           id,

@@ -112,7 +112,7 @@ export const layer = Layer.unwrap(
       ),
       route("GET", `${bot}/messages/:messageId`, ({ id, messageId }) =>
         email
-          .readMessage(id ?? "", decodeURIComponent(messageId ?? ""))
+          .readMessage(id ?? "", messageId ?? "")
           .pipe(Effect.map((message) => json({ message }))),
       ),
       route("GET", `${bot}/drafts`, ({ id }) =>

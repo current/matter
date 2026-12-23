@@ -11431,5 +11431,32 @@
   "aa659135b75d5931": "Ocultar opções",
   "d04ac25ce50fa14b": "Mais opções",
   "1060532622f6b79e": "Rosto, modelo, projeto, arquivos",
-  "612a09b10c2e934d": "Isto usa sua própria chave do Google. O login e os passos de configuração ficam em Conexões."
+  "612a09b10c2e934d": "Isto usa sua própria chave do Google. O login e os passos de configuração ficam em Conexões.",
+  "fbaa2b86055db2f3": "Worktrees não usados",
+  "bf1b7615c645278b": "O Matter os mede cerca de uma vez por dia. Nada é excluído até você escolher.",
+  "82f0c232fb61a81a": "Ainda não medido",
+  "c8d56bf73b67a658": [["count", "plural", { "one": ["Excluir ", ["count"], " worktree?"], "other": ["Excluir ", ["count"], " worktrees?"] }]],
+  "56847af572f38385": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " arquivo sem commit é excluído para sempre, assim como os arquivos que o Git ignora, como .env. Os branches e commits permanecem."], "other": [["count"], " arquivos sem commit são excluídos para sempre, assim como os arquivos que o Git ignora, como .env. Os branches e commits permanecem."] }
+    ]
+  ],
+  "54f97bcf645cd487": "Os arquivos que o Git ignora, como .env, são excluídos para sempre. Os branches e commits permanecem.",
+  "951fae0a531b1582": "Nenhum worktree não usado",
+  "647b5820a42c5ffb": ["Nenhum chat os usou há ", ["days"], " dias. Escolha os que deseja excluir."],
+  "eb2609d3b0a99d85": ["Excluir ", ["count"], " (", ["size"], ")"],
+  "223b42d96bbfbadd": "Sem branch",
+  "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " arquivo sem commit"], "other": [["count"], " arquivos sem commit"] }]],
+  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " commit não enviado"], "other": [["count"], " commits não enviados"] }]],
+  "dd2ebe2c154b5fab": "Não excluído: não está mais onde estava.",
+  "179de86237bc98bd": "Não excluído: um chat ou terminal voltou a usá-lo.",
+  "e1538aca49e75171": "Não excluído: contém trabalho mais recente do que o mostrado aqui.",
+  "4c161798b4b5ee15": "Não excluído: contém um repositório ou commits que seriam perdidos.",
+  "c1159ac2dc02f935": "Não foi possível excluir. Tente novamente.",
+  "f27201be340972ae": "Tamanho desconhecido",
+  "d001e7cea58248f5": ["Usado há ", ["when"]],
+  "bda401d12132bf32": "Chat excluído",
+  "a34a45ee3e0c0d30": "Nenhum trabalho sem commit ou não enviado"
 }

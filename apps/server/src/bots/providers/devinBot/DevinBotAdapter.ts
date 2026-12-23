@@ -8,6 +8,7 @@ import {
   type BotPendingRequest,
   type BotProviderCapabilities,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -43,6 +44,9 @@ const DEVIN_BOT_PROVIDER_ID = "devin-bot";
 const DEFAULT_POLL_INTERVALS: BotProviderPollIntervals = { idleMs: 15_000, activeMs: 5_000 };
 /** Forward pages walked per sync; at 200 messages a page this covers very long sessions. */
 const MAX_PAGES_PER_SYNC = 50;
+const MAX_LIVE_CHILDREN = 20;
+const QUIET_CHILD_MS = 5 * 60_000;
+const QUIET_CHILD_SYNC_MS = 60_000;
 const CHILD_CONVERSATION_PREFIX = "session:";
 
 export const DEVIN_BOT_CAPABILITIES: BotProviderCapabilities = {
@@ -168,6 +172,9 @@ interface HistoryCache {
   readonly seen: Set<string>;
   /** The `after` cursor that produced the newest page; Devin returns no cursor past the end. */
   lastAfter: string | null;
+  syncedAt: number;
+  /** When it last said something or was opened. */
+  movedAt: number;
 }
 
 /** `boardId:ticketId`, so a response can find its ticket again after a restart. */
@@ -424,8 +431,15 @@ export const make = Effect.fn("DevinBotAdapter.make")(function* (
 
       /** Walks forward from the newest known page and returns the messages it hadn't seen. */
       const syncHistory = Effect.fn("DevinBotAdapter.syncHistory")(function* (devinId: string) {
-        const cache = histories.get(devinId) ?? { messages: [], seen: new Set(), lastAfter: null };
+        const cache = histories.get(devinId) ?? {
+          messages: [],
+          seen: new Set(),
+          lastAfter: null,
+          syncedAt: 0,
+          movedAt: 0,
+        };
         histories.set(devinId, cache);
+        cache.syncedAt = yield* Clock.currentTimeMillis;
         const added: Array<{ readonly message: DevinMessage; readonly seq: number }> = [];
         for (let page = 0; page < MAX_PAGES_PER_SYNC; page += 1) {
           const result = yield* call(transport.messages(devinId, cache.lastAfter));
@@ -438,6 +452,7 @@ export const make = Effect.fn("DevinBotAdapter.make")(function* (
           if (!result.hasNextPage || result.endCursor === null) break;
           cache.lastAfter = result.endCursor;
         }
+        if (added.length > 0) cache.movedAt = cache.syncedAt;
         return added;
       });
 
@@ -520,9 +535,13 @@ export const make = Effect.fn("DevinBotAdapter.make")(function* (
             yield* syncConversation(bot.id, devinId);
           }
         }
-        // Child sessions run on their own, so opened ones sync every tick.
-        for (const devinId of histories.keys()) {
+        // Child sessions run on their own, so opened ones sync every tick while they say something
+        // and once a minute after that.
+        const now = yield* Clock.currentTimeMillis;
+        for (const [devinId, cache] of histories) {
           if (next.bots.some((bot) => bot.session?.devinId === devinId)) continue;
+          if (now - cache.movedAt > QUIET_CHILD_MS && now - cache.syncedAt < QUIET_CHILD_SYNC_MS)
+            continue;
           yield* syncConversation(`${CHILD_CONVERSATION_PREFIX}${devinId}`, devinId);
         }
         previousBots = fingerprints;
@@ -576,9 +595,19 @@ export const make = Effect.fn("DevinBotAdapter.make")(function* (
           olderCursor,
           limit,
         }) {
-          const { devinId, botId } = yield* resolveConversation(conversationId);
-          if (olderCursor === null) yield* syncHistory(devinId);
+          const { devinId, botId, child } = yield* resolveConversation(conversationId);
+          if (olderCursor === null || !histories.has(devinId)) yield* syncHistory(devinId);
           const cache = histories.get(devinId);
+          if (child && cache) {
+            cache.movedAt = yield* Clock.currentTimeMillis;
+            // The most recently opened ones stay live; an older one syncs again when it is opened.
+            histories.delete(devinId);
+            histories.set(devinId, cache);
+            const children = [...histories.keys()].filter(
+              (id) => !snapshot.bots.some((bot) => bot.session?.devinId === id),
+            );
+            for (const id of children.slice(0, -MAX_LIVE_CHILDREN)) histories.delete(id);
+          }
           const all = cache?.messages ?? [];
           const parsed = olderCursor?.startsWith("idx:")
             ? Number(olderCursor.slice(4))

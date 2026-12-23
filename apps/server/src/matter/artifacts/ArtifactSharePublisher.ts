@@ -28,6 +28,8 @@ export class ArtifactSharePublisher extends Context.Service<
   {
     readonly publish: (snapshot: Snapshot) => Effect.Effect<boolean, MatterBotError>;
     readonly unpublish: (keys: ReadonlyArray<string>) => Effect.Effect<void, MatterBotError>;
+    /** Whether links are copied to a share domain now. */
+    readonly configured: Effect.Effect<boolean, MatterBotError>;
     readonly serialize: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   }
 >()("t3/matter/artifacts/ArtifactSharePublisher") {}
@@ -102,7 +104,12 @@ const make = Effect.gen(function* () {
     const unique = [...new Set(keys.filter((key) => key.trim()))];
     if (unique.length) yield* send("DELETE", unique);
   });
-  return ArtifactSharePublisher.of({ publish, unpublish, serialize: lock.withPermit });
+  return ArtifactSharePublisher.of({
+    publish,
+    unpublish,
+    configured: Effect.map(target, (destination) => destination !== null),
+    serialize: lock.withPermit,
+  });
 });
 export const layer = Layer.effect(ArtifactSharePublisher, make);
 
@@ -112,6 +119,7 @@ export const optional = Effect.map(
     ArtifactSharePublisher.of({
       publish: Effect.fn("ArtifactSharePublisher.publish")(() => Effect.succeed(false)),
       unpublish: Effect.fn("ArtifactSharePublisher.unpublish")(() => Effect.void),
+      configured: Effect.succeed(false),
       serialize: identity,
     }),
   ),

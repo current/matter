@@ -29,7 +29,8 @@ import { makeMemoryStore, createMemoryTables, storage } from "./memory/MatterBot
 import { botMemoryBudget } from "./memory/memoryBudget.ts";
 import { newBotsCheckInDaily } from "../defaults/matterInstallDefaults.ts";
 import * as ServerConfig from "../../config.ts";
-import { isNewerStateFile } from "../stateFile.ts";
+import { writeFileDurably } from "../writeFileDurably.ts";
+import { isNewerStateFile, keepUnreadableEntries, readableEntries } from "../stateFile.ts";
 
 export class MatterBotError extends Schema.TaggedError<MatterBotError>()("MatterBotError", {
   reason: Schema.Literals([
@@ -68,21 +69,12 @@ const disk = <A>(operation: () => Promise<A>) =>
   }).pipe(Effect.uninterruptible);
 const registry = Schema.Struct({ version: Schema.Literal(1), bots: Schema.Array(MatterBot) });
 const decodeRegistry = Schema.decodeUnknownSync(registry);
+const registryEntries = { key: "bots", decode: Schema.decodeUnknownSync(MatterBot) };
 const validPath = MATTER_BOT_MEMORY_PATH_PATTERN;
 const validSharedPath = MATTER_BOT_SHARED_MEMORY_PATH_PATTERN;
 const folders = ["topics", "playbooks", "journal"] as const;
 const missing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
-
-async function atomicWrite(file: string, content: string) {
-  const temp = NodePath.join(NodePath.dirname(file), `.write-${NodeCrypto.randomUUID()}`);
-  try {
-    await NodeFSP.writeFile(temp, content, { flag: "wx", mode: 0o600, flush: true });
-    await NodeFSP.rename(temp, file);
-  } finally {
-    await NodeFSP.rm(temp, { force: true });
-  }
-}
 
 export const make = Effect.gen(function* () {
   const { stateDir } = yield* ServerConfig.ServerConfig;
@@ -90,6 +82,8 @@ export const make = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   const file = NodePath.join(root, "bots.json");
   let cache: readonly MatterBot[] | undefined;
+  /** Bots this version can't read, saved back untouched. */
+  let unreadable: ReturnType<typeof readableEntries>["unreadable"] = null;
 
   async function directory(dir: string, create = false) {
     if (create)
@@ -180,20 +174,24 @@ export const make = Effect.gen(function* () {
       if (missing(error)) return (cache = []);
       throw error;
     }
+    // Left in place, so going back to the newer Matter finds its bots.
+    if (isNewerStateFile(raw)) throw new MatterBotError({ reason: "storage" });
     try {
-      return (cache = decodeRegistry(JSON.parse(raw)).bots.map((bot) => ({
+      const file = readableEntries(JSON.parse(raw), registryEntries);
+      const bots = decodeRegistry(file.json).bots.map((bot) => ({
         replyMode: "messages" as const,
         ...bot,
-      })));
+      }));
+      unreadable = file.unreadable;
+      return (cache = bots);
     } catch {
-      // Left in place, so going back to the newer Matter finds its bots.
-      if (isNewerStateFile(raw)) throw new MatterBotError({ reason: "storage" });
       await NodeFSP.rename(file, `${file}.corrupt-${NodeCrypto.randomUUID()}`);
       return (cache = []);
     }
   }
   async function save(bots: readonly MatterBot[]) {
-    await atomicWrite(file, JSON.stringify({ version: 1, bots }, null, 2) + "\n");
+    const contents = JSON.stringify({ version: 1, bots }, null, 2) + "\n";
+    await writeFileDurably(file, keepUnreadableEntries(contents, registryEntries.key, unreadable));
     cache = bots;
   }
   async function find(id: string) {
@@ -292,11 +290,11 @@ export const make = Effect.gen(function* () {
           const dir = await memoryDir(id, true);
           try {
             for (const folder of folders) await directory(NodePath.join(dir, folder), true);
-            await atomicWrite(
+            await writeFileDurably(
               NodePath.join(dir, "IDENTITY.md"),
               matterBotIdentitySeed(bot.name, bot.rolePrompt),
             );
-            await atomicWrite(NodePath.join(dir, "MEMORY.md"), "# Memory\n");
+            await writeFileDurably(NodePath.join(dir, "MEMORY.md"), "# Memory\n");
             await save([...bots, bot]);
           } catch (error) {
             await NodeFSP.rm(NodePath.join(root, id), { recursive: true, force: true });
@@ -414,7 +412,7 @@ export const make = Effect.gen(function* () {
           const { target, stat } = await memoryPath(id, input.path);
           const previous = stat ? (await read(id, input.path)).file.sha256 : null;
           if (previous !== input.expectedSha256) throw new MatterBotError({ reason: "conflict" });
-          await atomicWrite(target, input.content);
+          await writeFileDurably(target, input.content);
           return (await read(id, input.path)).file;
         }),
       ),
@@ -621,7 +619,7 @@ export const make = Effect.gen(function* () {
           const { target, stat } = await memoryPath(id, `journal/${date}.md`);
           const before = stat ? await NodeFSP.readFile(target, "utf8") : "";
           if (!before.includes(marker))
-            await atomicWrite(target, before + `\n- ${line} ${marker}\n`);
+            await writeFileDurably(target, before + `\n- ${line} ${marker}\n`);
         }),
       ),
   );

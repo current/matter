@@ -33,6 +33,7 @@ The sidebar opens with Needs you: questions, approvals, plans and failed runs yo
 
 - `Cmd+Shift+U` jumps to the next chat waiting on you, then to finished chats you haven't opened.
 - Agent questions arrive as lettered options. Press a letter or number to pick one, or type your own answer.
+- When worktrees no chat has used for a week hold more than 5 GB, the sidebar says so. The list shows each one's size, branch, last use, and uncommitted or unpushed work. Nothing is picked for you.
 - The status bar under the page shows the open chat's machine, branch and context, plus each provider's usage.
 - The decision inbox is optional (Settings → Threads, on desktop and web). It collects screenshots, diffs, plans and drafts for review. It can also look for choices in new replies, and gives you five seconds to undo an answer to one of those.
 
