@@ -28,7 +28,7 @@ const EXAMPLE_AGENTS: ReadonlyArray<PreviewAgent> = [
   { driver: ProviderDriverKind.make("claudeAgent"), name: "Claude", ready: false },
   { driver: ProviderDriverKind.make("codex"), name: "Codex", ready: false },
 ];
-const PROJECT_COLORS = ["blue", "green", "orange", "violet"] as const;
+const PROJECT_COLORS = ["orange", "green", "violet"] as const;
 const PREVIEW_BOTS: ReadonlyArray<{
   readonly id: string;
   readonly name: string;

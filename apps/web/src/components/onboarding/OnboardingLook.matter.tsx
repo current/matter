@@ -21,17 +21,17 @@ import { changeLook } from "./onboardingMotion.matter";
 const FONT_CHOICES: ReadonlyArray<MatterUiFont> = ["geist", "inter", "ibm-plex-sans", "system"];
 const FONT_SAMPLE = "Ag";
 const DEFAULT_THEME_ID = "default";
-// The theme card's own colours for Matter are a drawing's; these are the ones index.css gives the app.
+// The theme card's own colours for Matter are a drawing's; these are the app's surfaces and its ink accent.
 const MATTER_COLORS = {
   light: {
     sidebar: "var(--color-zinc-50)",
     canvas: "var(--color-zinc-25)",
     messageSurface: "color-mix(in srgb, var(--color-zinc-200) 55%, var(--color-zinc-100))",
-    messageAction: "oklch(0.488 0.217 264)",
+    messageAction: "#1a1a1c",
   },
   dark: {
     messageSurface: "color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white))",
-    messageAction: "oklch(0.571 0.21 264)",
+    messageAction: "#ededef",
   },
 };
 const THEME_CARDS = [...STANDARD_THEME_CARDS, ...BUILT_IN_THEMES.map(getThemeCardDefinition)];

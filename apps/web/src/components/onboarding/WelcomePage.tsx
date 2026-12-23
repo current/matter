@@ -1065,7 +1065,7 @@ export function FindProjectsSection({
           />
         </RowIcon>
         <span className="text-muted-foreground">
-          <T>Read each agent's sign-in to show usage limits</T>
+          <T>Also show my usage limits. T3 Code reads each agent's sign-in to check them.</T>
         </span>
       </label>
     </WelcomeSection>

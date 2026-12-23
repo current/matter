@@ -360,8 +360,8 @@ const OPEN_FADE = { duration: 200, easing: "ease-out", fill: "both" } as const;
 /** Words behind the app's frame, which can be see-through. Its card covers the rest. */
 const FRAME_WORDS =
   ".mob-column, .mob-lights, .mob-sidebar :is(.mts-brand, .mts-ni, .mob-bots, .mob-rows), .mob-page-title, .mob-island";
-/** The app shows by now even if its page never reports in. */
-const OPEN_LIMIT_MS = 1_500;
+/** The app starts showing by now even if its page hasn't reported in, so the opening ends within a second. */
+const OPEN_LIMIT_MS = 650;
 
 /**
  * Turns the preview into the app. The page stays behind as an inert copy whose window grows to fill
