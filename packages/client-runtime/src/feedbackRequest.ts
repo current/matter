@@ -19,10 +19,9 @@ export function feedbackRequestDisplay(
   resolve: M = mSource,
 ): FeedbackRequestDisplay {
   switch (item.feedbackStatus) {
+    // Matter delivers no reports, so a card left waiting offers no Send.
     case "pending":
-      return visibility === "local"
-        ? { kind: "pending" }
-        : { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original thread")) };
+      return { kind: "answered", outcome: "not-sent", label: resolve(msg("Not sent")) };
     case "sent":
       return { kind: "answered", outcome: "sent", label: resolve(msg("Sent")) };
     case "declined":

@@ -335,7 +335,8 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
-      agentFeedback: true,
+      // Matter sends no feedback, so older clients hide their choice.
+      agentFeedback: false,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

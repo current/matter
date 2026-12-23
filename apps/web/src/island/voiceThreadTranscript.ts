@@ -1,10 +1,11 @@
-import { MessageId } from "@t3tools/contracts";
+import { type EnvironmentId, MessageId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { matterApiFetch } from "../addons/matterApi";
+import { readPreparedConnection } from "../state/session";
 import type { ChatMessage } from "../types";
-import { asMatterApiConfig } from "./voiceApiConfig";
+import { asMatterApiConfig, buildVoiceApiConfig } from "./voiceApiConfig";
 import {
   getVoiceApiConfig,
   getVoiceAssistantState,
@@ -13,7 +14,7 @@ import {
 } from "./voiceAssistantStore";
 
 // Voice Mode turns said in a chat land in its timeline as ordinary user and assistant messages,
-// as ChatGPT's in-chat voice does. The voice server keeps them per thread; this module mirrors the
+// as ChatGPT's in-chat voice does. The chat's own machine keeps them per thread; this module mirrors the
 // live turns in and loads the saved ones. They never reach the thread's agent.
 
 interface TranscriptMessage {
@@ -36,6 +37,7 @@ const loaded = new Set<string>();
 const listeners = new Set<() => void>();
 /** Which thread each live turn was said in, fixed when it first appears. */
 const turnThread = new Map<string, string>();
+const environmentOf = new Map<string, string>();
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let streamingId: string | null = null;
 /** Replies the user cut off, and how much of each had been shown when they did. */
@@ -113,10 +115,16 @@ function put(threadId: string, message: TranscriptMessage) {
 }
 
 async function request(
+  threadId: string,
   path: string,
   init?: { readonly method?: "GET" | "POST"; readonly body?: string },
 ): Promise<Response> {
-  const config = await getVoiceApiConfig();
+  const environmentId = environmentOf.get(threadId);
+  const prepared =
+    environmentId === undefined ? null : readPreparedConnection(environmentId as EnvironmentId);
+  const config = prepared
+    ? buildVoiceApiConfig(prepared, window.location.origin)
+    : await getVoiceApiConfig();
   const fetchImpl = getVoiceFetchOverride();
   return matterApiFetch(asMatterApiConfig(config), path, {
     ...(init?.method ? { method: init.method } : {}),
@@ -134,7 +142,7 @@ function scheduleSave(threadId: string, message: TranscriptMessage) {
     setTimeout(() => {
       saveTimers.delete(key);
       const latest = byThread.get(threadId)?.find((item) => item.id === message.id) ?? message;
-      void request("/api/mattr/voice-assistant/thread-transcript", {
+      void request(threadId, "/api/mattr/voice-assistant/thread-transcript", {
         method: "POST",
         body: JSON.stringify({ threadId, message: latest }),
       }).catch(() => undefined);
@@ -207,6 +215,7 @@ function mirrorLiveTurns() {
     if (threadId === undefined) {
       // A turn said with no chat in scope stays out of every timeline, even one opened later.
       threadId = scope?.threadId ?? "";
+      if (scope) environmentOf.set(scope.threadId, scope.environmentId);
       turnThread.set(turn.id, threadId);
     }
     if (threadId === "") continue;
@@ -241,11 +250,13 @@ function subscribe(listener: () => void) {
   };
 }
 
-async function load(threadId: string) {
+async function load(environmentId: string, threadId: string) {
   if (loaded.has(threadId)) return;
   loaded.add(threadId);
+  environmentOf.set(threadId, environmentId);
   try {
     const response = await request(
+      threadId,
       `/api/mattr/voice-assistant/thread-transcript?threadId=${encodeURIComponent(threadId)}`,
     );
     if (!response.ok) return;
@@ -306,14 +317,17 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
 }
 
 /** The chat's voice turns as timeline messages, loading the saved ones on first use. */
-export function useVoiceThreadMessages(threadId: string | null): ReadonlyArray<ChatMessage> {
+export function useVoiceThreadMessages(
+  environmentId: string,
+  threadId: string | null,
+): ReadonlyArray<ChatMessage> {
   const gt = useGT();
   const cut = gt({ context: "marks a spoken reply the user cut off" })`Interrupted`;
   const lost = gt({ context: "marks spoken words Voice Mode stopped before sending" })`Not sent`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the chat's saved voice turns from the voice server once
   useEffect(() => {
-    if (threadId !== null) void load(threadId);
-  }, [threadId]);
+    if (threadId !== null) void load(environmentId, threadId);
+  }, [environmentId, threadId]);
   return useSyncExternalStore(
     subscribe,
     () => (threadId === null ? EMPTY : toChatMessages(threadId, { cut, lost })),

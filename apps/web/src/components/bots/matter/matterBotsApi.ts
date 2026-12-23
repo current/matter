@@ -38,6 +38,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
+import { matterErrorText } from "../../../addons/matterErrorText";
 import { randomUUID } from "../../../lib/utils";
 
 const BASE = "/api/mattr/native-bots";
@@ -54,6 +55,7 @@ export const matterBotsApi = {
       method: "POST",
       body: input,
       signal: AbortSignal.timeout(60_000),
+      answerWithinMs: 60_000,
     }).then(Schema.decodeUnknownSync(MatterBotTemplateApplied)),
   /** One primary bot per computer; null unsets it. */
   setPrimary: (config: MatterApiConfig, botId: string | null) =>
@@ -319,7 +321,7 @@ export function isSharedMemoryUnsupported(error: unknown) {
 }
 
 export function matterBotErrorMessage(error: unknown): string {
-  return isMatterApiError(error) ? (error.detail ?? error.message) : String(error);
+  return matterErrorText(error);
 }
 
 /** Bumped after every write, so open views refetch what they show. */

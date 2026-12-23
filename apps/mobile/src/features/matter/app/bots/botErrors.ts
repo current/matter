@@ -1,3 +1,5 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
+import { mSource } from "gt-react-native";
 import type { useGT } from "gt-react-native";
 
 import { isMatterBotsRequestError, isMatterBotsUnreachable } from "../api/matterBots";
@@ -10,8 +12,10 @@ export function describeBotError(error: unknown, gt: ReturnType<typeof useGT>): 
     if (error.status === 403) return gt`This device isn’t allowed to change bots on that machine.`;
     if (error.status === 409) return gt`It changed somewhere else. Reload it and try again.`;
   }
-  if (isMatterBotsUnreachable(error)) return gt`The machine couldn’t be reached.`;
-  return gt`Something went wrong. Try again.`;
+  // A machine that took the request and is slow to answer may still be working on it.
+  if (isMatterBotsUnreachable(error) && error.message !== "body_stalled")
+    return gt`The machine couldn’t be reached.`;
+  return plainErrorText(error, mSource);
 }
 
 export function describeArtifactError(error: unknown, gt: ReturnType<typeof useGT>): string {

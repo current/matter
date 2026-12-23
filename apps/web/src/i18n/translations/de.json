@@ -1234,6 +1234,9 @@
   "0b183e0210f2132e": ["Anhang konnte nicht wiederhergestellt werden: ", ["name"]],
   "0b19e2c6b3bf3879": "ACP-Sitzung bereits importiert",
   "0b1c10bc7d006bf1": "Kanban",
+  "95867bc1f9798000": "Er ist vielleicht im Ruhezustand. Deine Aufgaben sind dort sicher.",
+  "e15d9d335cc98aa8": "Verbinde einen Computer, um deine Aufgaben zu sehen.",
+  "913c908aa5d48572": "Aufgaben konnten nicht geladen werden",
   "0b1e6f5608826387": "Datei laden und meine Änderungen verwerfen",
   "0b22b1c734847fe6": [
     [
@@ -1754,6 +1757,28 @@
   "0f653542ff9c0cae": [["action"], " für ", ["serverLabel"]],
   "0f6ba73e793b3561": ["Gesehen von ", ["agent"]],
   "0f6d03b1323bca27": "Etwas ist schiefgelaufen. Versuche es erneut.",
+  "85200727ae60003b": "Der Computer hat keinen Speicherplatz mehr. Gib etwas frei und versuche es erneut.",
+  "5fa8ea5e13611fab": "Noch keine Antwort. Es läuft vielleicht noch. Prüfe das, bevor du es erneut versuchst.",
+  "1017acd52cebb03e": "Der Computer ist nicht erreichbar. Er ist vielleicht im Ruhezustand oder offline.",
+  "3274a61e0c4ec3bd": "Dieses Gerät darf das auf diesem Computer nicht.",
+  "48c32e8d2e4c2678": "Deine Anmeldung an diesem Computer ist abgelaufen. Verbinde dich erneut.",
+  "922adb7d5f85a0b9": "Aktualisiere Matter auf diesem Computer, um das zu nutzen.",
+  "caf688af7b66e39f": "Das ist nicht mehr vorhanden. Lade neu, um die Änderungen zu sehen.",
+  "dba9c595e6ad6b62": "Das ist auf diesem Computer ausgeschaltet. Schalte es unter Einstellungen > Add-ons ein.",
+  "6ac576305352108d": "Etwas hat sich geändert, bevor gespeichert wurde. Lade neu und versuche es erneut.",
+  "f814703d92d9a488": "Das ist zu groß zum Senden.",
+  "437d1cf0282cc42f": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+  "174747de80f61e09": "Der Computer kann gerade nicht antworten. Versuche es gleich noch einmal.",
+  "935deea56f8d911b": "Auf diesem Computer ist etwas schiefgelaufen. Versuche es erneut.",
+  "6db3906efe66791e": "Der Computer konnte das nicht speichern. Versuche es erneut.",
+  "02d2736f7d6721ff": "Das muss zuerst eingerichtet werden. Prüfe die Einstellungen auf diesem Computer.",
+  "d0430a0913c09afe": "Der verbundene Dienst hat das nicht abgeschlossen. Versuche es gleich noch einmal.",
+  "17c9e847093ac573": "Das benötigte Werkzeug wurde vorzeitig beendet. Versuche es erneut.",
+  "40e19f21a44bf276": "Das benötigte Werkzeug ist auf diesem Computer nicht installiert.",
+  "b0157494efaa8016": "Akzeptiere zuerst die Bedingungen unter Einstellungen > Add-ons.",
+  "ac59ba89f45e791c": "Du hast das Limit erreicht. Entferne etwas und versuche es erneut.",
+  "b4ba31c56647c095": "Dieser Anruf ist nicht mehr aktiv.",
+  "f7517f7dfec22c82": "Dieser Name wird bereits verwendet. Wähle einen anderen.",
   "0f76b72a688bd2b0": "Prozessdiagnose aktualisieren",
   "0f789aa53e979191": "Wird widerrufen…",
   "0f7bd4a3bc5eb8e5": "Der Status eines Threads, etwa „Arbeitet“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
@@ -1891,6 +1916,10 @@
   "10d51e27c7200d31": "In separates Fenster auslagern",
   "10da7d087cc8511f": "Schließen",
   "10daa080e8af2b4c": "Der Worktree-Layout-Befehl konnte nicht genehmigt werden.",
+  "39e584753eef9b97": [
+    ["label"],
+    " ist offline. Die Einstellungen erscheinen, sobald er wieder da ist."
+  ],
   "10e85e82b54f8225": "Hagel",
   "10ece99a3ab75b6a": "Helena (deutliche Aussprache)",
   "10f12314e3757c24": "Videovorschau schließen",
@@ -1918,6 +1947,7 @@
   "111dbc8f88feacff": "Keine passenden Sprachen.",
   "11213168a44bd636": "Prüfen Sie, wer Ihre Nachricht jetzt erhält, und senden Sie sie erneut.",
   "11231c8a87ed2e39": "Der Bot für DMs konnte nicht geändert werden",
+  "3d5f481fab93da68": "Bot Slack wird geladen…",
   "112aa42155af0019": "Vor Befehlen und Dateiänderungen nachfragen.",
   "112e982023432264": "Bibliotheksabschnitte",
   "113072211034fd8f": ["Suche nach ", ["query"]],
@@ -2389,6 +2419,7 @@
   "15eb78d09462585e": "Ein Rundgang durch den Diff und was du genau lesen solltest.",
   "15ecf7229f8d57d7": "Projektsteckbrief",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
+  "d79545aee1847273": "Verbinde einen Computer, um deine Pull Requests zu sehen.",
   "15ff0de995d2f414": "Keine eigenen Preise oder Zuordnungen. Füge eine Zeile hinzu, um einen festzulegen.",
   "16001dc86b606203": "Was passiert ist",
   "1606ea78606fccb5": "Nie",
@@ -2723,6 +2754,7 @@
     ["rounds"],
     ") antworten soll, wartet seine Antwort und der Raum pausiert."
   ],
+  "5e3d08146206be7e": "Er ist vielleicht im Ruhezustand. Dieser Raum ist dort sicher.",
   "1894118c5ac15892": "Variablenname",
   "189a7d2fecc4dc90": [
     [
@@ -2840,7 +2872,6 @@
   "197655ee40d5423a": "Seite öffnen",
   "197f61aefe90ccb0": "Mit Auslassungszeichen kürzen",
   "197fffb8b81abaa2": "Verbinde mit Slack …",
-  "1981b20a6a3405ba": "Starten Sie einen Chat, um mit einem Agenten an diesem Design zu arbeiten.",
   "1982fcdabf3508e7": "T3 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
   "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "19951ac86bb7bbd7": "Diff-Layout",
@@ -3207,6 +3238,7 @@
   "1ce8ed8a85af072d": [["used"], " % verbraucht · ", ["timeLeft"], " % des Zeitfensters übrig"],
   "1ced62d877f1e5f4": "Keine unterstützten Dateien gefunden.",
   "1cf185bf99a3d14b": "Bearbeitbare Designfläche exportieren",
+  "6cda0a17d93cfdde": "Verbinde einen Computer, um Matter Design zu öffnen.",
   "1cf1af1cc93ab96e": "Stummgeschaltet",
   "1cf82eac83527dee": "Energiesparen",
   "1cf9b18d5ab1518d": "Der MCP-Zugriff ist unbekannt.",
@@ -3339,6 +3371,15 @@
   "1e19a67bae375ed3": "Textfüllungen mit Verläufen oder Bildern wurden in Vollfarben umgewandelt",
   "1e1c10648a3a7ecb": "Dieses Rich-Text-Dokument hat zu viel Inhalt für die Vorschau.",
   "1e250a0d4195d554": "Kontomarkierung",
+  "1e18623513a88c74": [
+    "Bleibt auf diesem Computer. Melde Fehler auf ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "GitHub"
+    },
+    "."
+  ],
   "1e2bc318e2c6a87e": "Tatsächlich passiert",
   "1e3375e17e0b0704": "Erforderlich",
   "1e37ead68eea295e": "Ungespeicherte Änderungen verwerfen?",
@@ -3870,6 +3911,7 @@
     ]
   ],
   "2345cd96590139e4": "Beenden Sie Grok Bot und führen Sie diesen Befehl im Terminal aus, um die App mit geöffnetem Debug-Port zu starten. Testen Sie dann die Verbindung:",
+  "3a747e67cdbe8913": "Phone Calls wird geladen…",
   "23461ee9ffbb6b52": "Die Frage konnte nicht geschlossen werden.",
   "234f95bd63b6ac4c": "Website-Überwachung",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
@@ -4247,6 +4289,7 @@
   "266da790de214c2f": ["Tabelle ", ["number"]],
   "266f294dbd384a34": [["group"], ": ", ["count"], " Umgebungen ohne Verknüpfungen, ", ["range"]],
   "2675095d9a2ff9e9": "Aktive Aside-Chats",
+  "869cd04e06fe9fc0": "Aside nicht erreichbar",
   "2677b2dcc81ecb76": "Quelltext anzeigen",
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
   "268dae0b09025f0b": ["morgen um ", ["time"]],
@@ -4681,6 +4724,7 @@
     ["title"],
     " ist für das ausgewählte Ziel nicht verfügbar. Wähle den zugehörigen Bereich, um fortzufahren."
   ],
+  "109be46a92c2ca49": "Er ist vielleicht im Ruhezustand. Seine Einstellungen lassen sich ändern, sobald er wieder da ist.",
   "2ae162803828606a": "Status",
   "2ae9cc7b1d916b40": "Speisekarte",
   "2aed9f73e41e16ca": ["Wird heruntergeladen ", ["percent"], " %"],
@@ -5697,6 +5741,8 @@
   "32eb4273c43a5e00": "Auswählen…",
   "32eb627b10b0c354": "browser vorschau tastenkürzel tastenanschläge overlay aufnahme",
   "32ee88d07db157b3": "Deine Notiz konnte nicht gesendet werden",
+  "106724988afed8de": "Keine Berechtigung, diesen Bot anzusehen",
+  "7e7a2908dcf84406": "Dieses Gerät darf Bot-Chats auf diesem Computer nicht lesen.",
   "32f0bf2767460473": "App neu laden",
   "32f47785ff4bbcbc": "Nächsten Samstag",
   "32f47ed89434ad8f": "Design",
@@ -6021,6 +6067,7 @@
     }
   ],
   "3528d4aac9f15af6": "Aside breadcrumb",
+  "9ed2e259bd1fd412": "Er ist vielleicht im Ruhezustand. Deine Aside-Chats sind dort sicher.",
   "352f2af61f23c178": "Schnee",
   "352f63986c28d1c6": "„Dokumente“ konnte nicht überprüft werden. Prüfe beide Computer, bevor du es erneut versuchst.",
   "35305496295eb206": "Worktree",
@@ -8771,6 +8818,8 @@
   "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "4a2528bddfc4b083": "Die Anfrage ist fehlgeschlagen.",
   "4a28b56ab348075e": "Aktivieren",
+  "b02ef35271ffc93d": "Er ist vielleicht im Ruhezustand. Was dich braucht, erscheint, sobald er wieder da ist.",
+  "0296b926588b5939": "Verbinde einen Computer, um zu sehen, was dich braucht.",
   "4a2910e1cc245da8": "Kein Anbieter verfügbar",
   "4a293e5eccd4847d": "Keine Refs gefunden.",
   "4a29bb29589a92c0": "Die Browserverbindung wurde abgelehnt.",
@@ -8923,6 +8972,7 @@
   "4b615738deb70c94": "Alle aktualisieren",
   "4b6e7911bab62085": "Wähle in den Spracheinstellungen den aktuellen primären Bot oder wechsle zum allgemeinen Assistenten.",
   "4b715d65a773423f": "Die Voice Library konnte nicht durchsucht werden",
+  "f721bc747f7d5659": "Matter erreicht den Computer nicht, den der Sprachmodus verwendet. Die Stimmen erscheinen, sobald er wieder da ist.",
   "4b72b8be48a8c35f": "Transparenz des Eingabefelds auf Standard zurücksetzen",
   "4b7633215fa5791a": "Agents sehen Nutzungslimits",
   "4b79ca149209a529": "Die Worktree-Bereinigungseinstellungen jedes Rechners verwenden.",
@@ -9032,6 +9082,7 @@
   "4c1690b0cf374017": [["title"], " (Kopie)"],
   "4c20bbeb65e064d1": "Freitag",
   "4c31745bd7e9dc28": "Die Entscheidung konnte nicht gesendet werden.",
+  "022900589d616a01": "Die Antwort konnte nicht gesendet werden.",
   "4c322a734555389a": "Kleinste",
   "4c34950054e6bfaf": "Graustufen",
   "4c363d865e9f082e": "Projekt wählen",
@@ -10268,7 +10319,6 @@
   "5654e658c8e6145e": "Wichtig",
   "5655eaf95aa81b92": "Kopie prüfen",
   "565ad40c7a8f73db": "Nutzungsanzeigen",
-  "565d6dfb9d21f3f0": "Telefonanrufe werden geladen…",
   "565e362437d7ca22": "Ein Issue verknüpfen",
   "5661952178e12a5b": "Farbe",
   "566344f3e35cbcd6": "Prüfe die Änderung unten, um dein Tastenkürzel zu entfernen.",
@@ -11112,6 +11162,15 @@
   "5e1345a5470b935d": "Du kannst in dieser Umgebung keine Geheimnisse prüfen",
   "5e169fb3b957638c": "Projektbereich",
   "5e187b57c02408b8": "Mir zugewiesene Issues",
+  "156127c50e085943": "Kein Computer verbunden",
+  "7dd21363cb66e0cf": "Verbinde einen, um fortzufahren.",
+  "8abc98984d012167": "Prüfe die Internetverbindung. Deine Arbeit ist auf deinem Computer sicher.",
+  "b147f0eee20736eb": [["label"], " ist hier ausgeschaltet"],
+  "cc42d8d8f182d010": "Schalte ihn unter Rechner wieder ein, um fortzufahren.",
+  "2782af6eebc2207a": ["Verbindung zu ", ["label"], " nicht möglich"],
+  "3db9f96d00bf04b6": "Prüfe ihn unter Rechner.",
+  "965ed9039a50566f": "Er ist vielleicht im Ruhezustand.",
+  "cf90ee426e291357": "Rechner öffnen",
   "5e1bae93ab39df81": "Nutzung im Hauptchat",
   "5e234c337a1af33b": "„Einmal“ ist hier nicht verfügbar",
   "5e24485f648d882d": "Keine Gmail-Connectors gefunden.",
@@ -11784,6 +11843,7 @@
   "64481e76ed30c67f": "Verfügbar",
   "644eb87a8989531d": [["name"], " Hexwert"],
   "644edc77b09ac50d": "Konten verwalten",
+  "9b35e2e3658e084c": "Verbinde den Computer, auf dem deine Bots laufen.",
   "64513ec98c90736a": "Geräte-Host hinzufügen",
   "645318050ff9cf71": "Gedanke",
   "64565bcf0b25ff9e": "Google-Konto und Gemini Enterprise nutzen deinen bestehenden Tarif. Gemini-API-Schlüssel und Agent Platform rechnen pro Nutzung über deinen Schlüssel oder dein Google-Cloud-Projekt ab.",
@@ -13616,6 +13676,7 @@
     ]
   ],
   "73106b0483bd0c27": [["label"], ", ungelesen"],
+  "46ffa3863bc50be3": "Verwende hier stattdessen das Tastenkürzel zum Einfügen.",
   "731106995021d820": "Duplizieren",
   "7313b90e81b56d8a": "Gestrichelt",
   "73141a97368ef69c": "Niedrigere Werte klingen ausdrucksstärker, höhere gleichmäßiger.",
@@ -16532,7 +16593,6 @@
   "8ab8ef3dc5c9ccbe": "Nur diese Änderungen werden gespeichert. Wir behalten eine Sicherung.",
   "8abb35a2b7c99f0a": "Bisherige Schritte",
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
-  "8ac13a498b26b43a": "Checking Aside…",
   "8ac3744ac74d19db": "Diese Umgebung akzeptiert einmalige Kopplungstokens. Kopplungslinks können diese Seite direkt öffnen, oder du fügst das Token hier ein.",
   "8ac7383058617d75": "Verfügbar",
   "8ac8be9426fd1abc": "ersetzt die ausstehenden Antworten",
@@ -18746,6 +18806,7 @@
     ]
   ],
   "9eb2dbf6073def42": "Speichern",
+  "78d5f21f9c66fdce": "Claude Cloud wird geladen…",
   "9eb3c400bafa7f76": ["Kurschart für ", ["symbol"], ", ", ["range"], ", ", ["trend"]],
   "9eb4c2de6252d332": "Symbol",
   "9eb72afe6b556646": "Prüfe die Änderung unten und speichere dann dein Tastenkürzel.",
@@ -18829,6 +18890,7 @@
   "9f63780fba436eaf": ["Die Richtlinie von ", ["organization"], " erlaubt T3 Connect nicht."],
   "9f6387a26c5fe74d": ["Frage von ", ["name"], " beantworten"],
   "9f69134e21a5865e": "Wähle eine Umgebung, um die Nutzung zu sehen.",
+  "c39fc3e230b0f6bf": "Rechner öffnen",
   "9f6d295cdaf7958b": "Der Server dieser Umgebung unterstützt das Umsortieren angehefteter Threads noch nicht. Aktualisiere den Server, um sie umzusortieren.",
   "9f6da3c4955bdd3a": "Nicht begonnen",
   "9f752a4c8096028a": "Passagen aus dem Gedächtnis",
@@ -18907,7 +18969,6 @@
   "9fff0b93f46f5dc7": "Datei im Vorschaubrowser öffnen",
   "a00152beb1dfb9b0": "Nicht unterstützter Bildtyp",
   "a00263b717132889": "Trenne die Verbindung zu einem Konto, bevor du dessen Connector wechselst.",
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
   "a004925201ea5f96": ["Terminal-Auszug, ", ["label"]],
   "a00650204a67f954": "Nur eine Adresse, die T3 Connect gefunden hat, kann direkt gekoppelt werden.",
   "a00d971844a867cc": "Bernstein",
@@ -19671,7 +19732,6 @@
   "a555a49e784942da": "Ebene auswählen",
   "a55af3e007ec44ec": "Hier erscheinen Dateien, die du hochlädst oder die der Bot teilt oder bearbeitet.",
   "a56008a20d8b5b26": "Weitere Kommentare laden",
-  "a5660eb857f3a3e2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
   "a5685cbc046dc83b": "Weiches Licht",
   "a5698640005f0bcd": "In Arbeit",
   "a56e633dfbfa5a62": "Wartet auf Antwort…",
@@ -20120,6 +20180,7 @@
   ],
   "a8ae0f6522dda11b": "Akzeptieren Sie die folgenden Bedingungen",
   "a8ae410c17aa1caa": "Allow",
+  "e78409cc87ba8f4c": "Er ist vielleicht im Ruhezustand. Die Cloud-Sitzung läuft ohne ihn weiter.",
   "a8b1857c458708aa": "Textkontur",
   "a8b4dd002a1ff797": [
     [
@@ -20367,6 +20428,7 @@
   ],
   "aa2bccb8210fafaa": "Zeitüberschreitung der Verbindung",
   "aa2f2488fa2af339": "Host-Status",
+  "7ea38134882616f8": "Matter Bots ist auf diesem Computer ausgeschaltet.",
   "aa30e856573729b0": "Codeblöcke, Diffs, Dateivorschauen und das Terminal.",
   "aa32886149a65e0e": "Standard",
   "aa33f1bf18961089": "Review angefordert",
@@ -21900,6 +21962,8 @@
   ],
   "b745d481a18e6108": "Aus",
   "b746ff89419e03ef": "Neuer Ordner",
+  "dd4608434d04fa4c": "Er ist vielleicht im Ruhezustand. Deine Entwürfe sind dort sicher.",
+  "3297b114569d0fa4": "Dieser Computer ist offline. Das sind die zuletzt gesendeten Entwürfe.",
   "b74b7af65c40cb27": ["Stimme des Sprachmodus (", ["name"], ")"],
   "b74bbfc9600eb015": "Alloy (neutral)",
   "b75105bef8f564a4": "Die ersten 1.024 Spalten werden angezeigt. Quelltext und Speichern behalten alle Spalten.",
@@ -22451,6 +22515,8 @@
   "bbd1f0ff713dfe01": "Entsperren",
   "bbdde7f1e9922194": "Erledigte ausblenden",
   "bbe34284050132a0": "Erstellten Thread öffnen",
+  "4858ec16d99b6a65": ["exit ", ["code"]],
+  "c613d31cb53cde80": "fehlgeschlagen",
   "bbe74fb72b580e54": "Ordner kann nicht hinzugefügt werden",
   "bbf04c5214fca9bb": "Zustellung",
   "bbf692be592c65d3": [
@@ -23707,6 +23773,7 @@
   "c6fd2848c9e031cd": ["Lizenzeintrag ", ["number"], " ist kein Objekt."],
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
   "c70a976de1e15652": "Noch keine verknüpften Chats",
+  "ff2af4a446ede6c5": "Füge ein Projekt hinzu, um mit einem Agenten über dieses Design zu chatten.",
   "c70da95957fbc4d7": "API-Token",
   "c711b55bc1500f08": "Umlenken",
   "c71681d1aae665e8": "über ein nicht verfügbares Gerät",
@@ -23832,6 +23899,7 @@
     ]
   ],
   "c86cbdf8889a91b9": "Konfigurieren",
+  "b954a8d104c6f73d": "Aside wird geprüft…",
   "c86d858fa4ac7dba": "Dokumentgliederung",
   "c8708b67ca7185a9": "Klick",
   "c870f332717d2183": "Anmeldung fehlgeschlagen. Versuche es erneut.",
@@ -23855,7 +23923,6 @@
     ["handle"],
     " pausiert. Beim nächsten Versuch wird erst die vorhandene Kopie geprüft und dann das Original pausiert."
   ],
-  "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
   "c88afa0588d3f7a7": "Entwurf öffnen",
   "c88c197f21703ff3": "Websuche",
   "c8931991393ed6ef": ["Rechtes Panel umschalten (", ["shortcut"], ")"],
@@ -24844,6 +24911,7 @@
   "cf1deab87ce46a07": "Subagent wartet",
   "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
   "cf2996a69cdbb072": "Ältere Entscheidungen",
+  "473a12642246b701": "Es wird geprüft, was dich braucht…",
   "cf29d70fe35f9529": "Auch Repositorys zurücksetzen",
   "cf2d0f7908e7e145": "Das Relay hat den DPoP-Nachweis abgelehnt.",
   "cf351d5d12aa11e4": "Bot",
@@ -26511,14 +26579,6 @@
   "dc7b9a7105f8a050": "Keine Reviews",
   "dc7dde9e5aa8c55e": "Agents schlagen fehl, sobald die Festplatte voll ist. Schaffe freien Speicherplatz oder entferne ungenutzte Worktrees.",
   "dc828161fb5bae3d": "Noch keine Aktivität.",
-  "dc82afec0b71a847": [
-    "Verbinde ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " neu, um die Einstellungen zu ändern."
-  ],
   "dc8379827614781d": "Anbieter werden aktualisiert",
   "dc854a4d33cabeee": "Als Standard festlegen…",
   "dc86c8aff6df73a3": ["Neuer Thread im aktuellen Projekt: Shift+Klick (", ["shortcut"], ")"],
@@ -28260,7 +28320,6 @@
   "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
   "eb7afc7a2ce7c6c0": "Wählen Sie, welche Anbieterlimits unten in der Seitenleiste erscheinen.",
   "eb7bc66b7b9b37bf": "Datenbank",
-  "eb7d5f3d1a368769": "Claude Cloud wird geladen…",
   "eb84517c95dccad2": "Submit",
   "eb8a04a7e7446253": "Gedrückte Tasten und Tastenkürzel in neuen Aufnahmen anzeigen. Passwortfelder sind ausgenommen.",
   "eb8ec851b8c14d3b": "„Dokumente“ wird geprüft…",
@@ -28601,6 +28660,7 @@
   "ee013911cb499b1e": "Verknüpfte Pull Requests",
   "ee028b4f46a2c336": "CPU",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
+  "61e36a292bd2eb08": "Verbinde einen Computer, um deine Issues zu sehen.",
   "ee07cdc25d1562d0": "Codex aktualisieren",
   "ee09132fd00f7052": "läuft",
   "ee0fa654072fd5eb": "Der Entwurf hat diesen Anhang abgelehnt (Duplikat oder Limit für Anhänge erreicht).",
@@ -28854,6 +28914,7 @@
   "f013457581cc40f2": "Es wird noch darauf gewartet, dass du dich ab- und wieder anmeldest.",
   "f01602eaa3509e7f": "Argumente",
   "f017662739db2d57": "Stellen Sie dieses Design aus dem Archiv wieder her, um darüber zu chatten.",
+  "1981b20a6a3405ba": "Start a chat to work on this design with an agent.",
   "f028016069ad2196": "Dieser Diff konnte nicht geladen werden.",
   "f02a7d2cb457ef60": "Branch-Name kopiert",
   "f02a82691ebf5309": ["Quelle von ", ["name"], " anzeigen"],
@@ -28965,6 +29026,8 @@
   "f0dee97ffafeeb7d": ["Zitierten Assistententext anzeigen: ", ["label"]],
   "f0e72f780902f355": "Pull-Request-URL oder #42",
   "f0e90fac269930df": "Bot-Navigationspfad",
+  "661c5c9b1b0419f3": "Er ist vielleicht im Ruhezustand. Deine Bots und ihre Chats sind dort sicher.",
+  "0e43683010f03982": [["name"], " nicht erreichbar"],
   "f0e943bdf993c7da": "Über sein Menü in der Seitenleiste.",
   "f0ecab7a174a5038": "Du hast eine andere Zeit vorgeschlagen",
   "f0f10661820bdfea": "Kopiert",
@@ -29309,7 +29372,6 @@
       }
     ]
   ],
-  "f3bab99c3035d8e4": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
   "f3bfed870ea52a08": "Claude Cloud refused the change",
   "f3cc37839360b474": "Zu erledigen",
   "f3ccff9ed3620d1d": ["Konnte nicht in ", ["editor"], " geöffnet werden"],
@@ -29563,6 +29625,16 @@
       }
     ]
   ],
+  "be25aaf74bd255cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Schritt fehlgeschlagen"],
+        "other": [["count"], " Schritte fehlgeschlagen"]
+      }
+    ]
+  ],
   "b564562c17a93232": [
     [
       "count",
@@ -29580,16 +29652,6 @@
       {
         "one": [["count"], " Befehl gestoppt"],
         "other": [["count"], " Befehle gestoppt"]
-      }
-    ]
-  ],
-  "f69d86995c69de98": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Schritt, fehlgeschlagen"],
-        "other": [["count"], " Schritte, einige fehlgeschlagen"]
       }
     ]
   ],
@@ -29827,6 +29889,7 @@
   "f7551c16659295e4": ["Kommentare (", ["count"], ")"],
   "f756f59e7851e007": "Ereignis als Auslöser",
   "f766f7cc003d992e": "Give Aside a task or ask anything",
+  "0d60dd8c3151207c": [["label"], " ist offline"],
   "f76ea65218a25f9f": "SSH-Verifizierung erforderlich",
   "f77ac1fe59643605": "Header müssen gültiges JSON sein.",
   "f77d000c0710f066": "Aktivieren",
@@ -30238,6 +30301,7 @@
   "fb333d76045b519b": "Dieses Gerät ist nicht mehr verfügbar. Öffne es erneut, um fortzufahren.",
   "fb3692e31c480e22": "Audio aufnehmen",
   "fb3c2a0c1ae66a18": "Postfach konnte nicht gelöscht werden",
+  "684ef280f24b0a08": "Bot Email wird geladen…",
   "fb3d7fe2ca54e8d6": [
     [
       "status",

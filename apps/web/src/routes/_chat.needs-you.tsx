@@ -2,6 +2,7 @@ import { useDecisionInboxEnabled } from "../components/decisions/decisionHosts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "../components/ui/empty";
+import { ComputerUnavailable } from "../components/matter/ComputerUnavailable";
 import { Button } from "../components/ui/button";
 import { useGT } from "gt-react";
 import { MatterInsetPage } from "../components/MatterInsetPage";
@@ -39,6 +40,14 @@ function DisabledInbox() {
   const gt = useGT();
   const ids = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
+  if (ids.length === 0) {
+    return (
+      <ComputerUnavailable
+        offline={gt`It may be asleep. What needs you shows once it is back.`}
+        none={gt`Connect a computer to see what needs you.`}
+      />
+    );
+  }
   return (
     <Empty className="h-full">
       <EmptyHeader>

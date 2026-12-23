@@ -28,7 +28,9 @@ import {
 import { Spinner } from "../components/ui/spinner";
 import { Switch } from "../components/ui/switch";
 import { cn } from "../lib/utils";
+import { AddonCardStatus } from "./AddonCardStatus";
 import { useMatterApiConfig } from "./matterApi";
+import { matterErrorText } from "./matterErrorText";
 import {
   confirmCallerIdVerification,
   getPhoneSettings,
@@ -41,7 +43,7 @@ import {
 const PROVIDER_NAMES = { signalwire: "SignalWire", twilio: "Twilio" } as const;
 const DEEPGRAM = "Deepgram";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => matterErrorText(error);
 
 /** Where a failed save or action shows its message: next to the control it came from. */
 type ErrorSlot =
@@ -164,22 +166,27 @@ export function PhoneAddonSettings({
     if (config === null) return;
     const controller = new AbortController();
     void getPhoneSettings(config, controller.signal)
-      .then(onLoaded)
+      .then((next) => {
+        setLoadError(null);
+        onLoaded(next);
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setLoadError(errorText(cause));
       });
     return () => controller.abort();
   }, [config]);
 
+  const retryLoad = () => {
+    if (config === null) return;
+    setLoadError(null);
+    void getPhoneSettings(config)
+      .then(applyState)
+      .catch((cause: unknown) => setLoadError(errorText(cause)));
+  };
+
   if (state === null) {
-    return loadError ? (
-      <p className="pb-3 text-xs text-destructive-foreground" role="alert">
-        {loadError}
-      </p>
-    ) : (
-      <p className="pb-3 text-xs text-muted-foreground" role="status">
-        <T>Loading Phone Calls…</T>
-      </p>
+    return (
+      <AddonCardStatus loading={gt`Loading Phone Calls…`} error={loadError} onRetry={retryLoad} />
     );
   }
 

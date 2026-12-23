@@ -1,3 +1,5 @@
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
+import { mSource } from "gt-react-native";
 import {
   canSendVoiceCommand,
   closeVoiceRuntime,
@@ -464,7 +466,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
             type: "error",
             epoch,
             fatal: true,
-            message: `${deps.messages.couldntConnectPrefix()} ${error instanceof Error ? error.message : String(error)}`,
+            message: `${deps.messages.couldntConnectPrefix()} ${plainErrorText(error, mSource)}`,
           },
           now(),
         ),

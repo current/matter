@@ -364,7 +364,7 @@ function CrewHeaderMenus({
   const [todayOpen, setTodayOpen] = useState(false);
   const [archivedHost, setArchivedHost] = useState<CrewHosts[number] | null>(null);
   const bots = roomHosts.length > 0;
-  const addsBots = openNewBot !== undefined || roomHost !== undefined;
+  const addsBots = openNewBot !== null || roomHost !== undefined;
   return (
     <span className="mfs-crew-acts">
       {addsBots || cloud ? (

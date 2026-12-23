@@ -57,6 +57,8 @@ import {
   createDeepgramFluxCapture,
   createHandsFreeVadCapture,
   createVoiceTtsPlayer,
+  openVoicePlayback,
+  unlockVoicePlayback,
   type HandsFreeVadCapture,
   type VoiceTtsApiConfig,
   type VoiceTtsPlayer,
@@ -1097,7 +1099,9 @@ export interface VoiceChunkPlayerOptions {
 
 /** Decodes each sentence as it arrives and schedules it right after the previous one. */
 function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunkPlayer {
-  const ctx = new AudioContext();
+  const lease = openVoicePlayback();
+  if (lease === null) throw new Error("AudioContext is unavailable.");
+  const ctx = lease.context;
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 256;
   analyser.connect(ctx.destination);
@@ -1107,6 +1111,7 @@ function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunk
   let nextStart = 0;
   let drained = false;
   let settled = false;
+  let held = false;
   let meter: ReturnType<typeof setInterval> | null = null;
   const { promise: done, resolve } = Promise.withResolvers<"finished" | "stopped">();
 
@@ -1116,7 +1121,8 @@ function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunk
     if (meter !== null) clearInterval(meter);
     meter = null;
     options.onOutputLevel(0);
-    void ctx.close().catch(() => undefined);
+    analyser.disconnect();
+    lease.release();
     resolve(outcome);
   };
   const maybeFinish = () => {
@@ -1140,6 +1146,9 @@ function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunk
       if (settled || drained) return;
       const decoding = ctx.decodeAudioData(bytes.slice().buffer).catch(() => null);
       chain = chain.then(async () => {
+        const running = await lease.ready;
+        // Sound the browser blocks never plays, so its turn ends instead of waiting on it.
+        if (!running && !held) settle("stopped");
         const buffer = await decoding;
         if (!buffer || settled) return;
         const source = ctx.createBufferSource();
@@ -1163,10 +1172,14 @@ function createWebAudioChunkPlayer(options: VoiceChunkPlayerOptions): VoiceChunk
       });
     },
     pause() {
-      if (!settled) void ctx.suspend().catch(() => undefined);
+      if (settled) return;
+      held = true;
+      void ctx.suspend().catch(() => undefined);
     },
     resume() {
-      if (!settled) void ctx.resume().catch(() => undefined);
+      if (settled) return;
+      held = false;
+      void ctx.resume().catch(() => undefined);
     },
     stop() {
       for (const source of sources) {
@@ -2054,6 +2067,7 @@ export function setVoiceModeOpen(
       openThreadVoiceMode(scope, options);
       return;
     }
+    unlockVoicePlayback();
     emit({ sessionOpen: true, mode: "voice-mode", scopedThread: null, originThread: null });
     playMatterAudioCue("voice-mode-open");
     requestAutoStart(options);
@@ -2086,6 +2100,7 @@ export function openThreadVoiceMode(
     return;
   }
 
+  unlockVoicePlayback();
   if (switchingScope && wasOpen) stopHandsFree({ silent: true });
   emit({
     sessionOpen: true,
@@ -2334,6 +2349,7 @@ async function startHandsFree(): Promise<void> {
     startingCapture === captureEpoch
   )
     return;
+  unlockVoicePlayback();
   if (typeof window === "undefined" || !globalThis.navigator?.locks) return startCapture();
   const epoch = captureEpoch;
   if (leaseRequest) await leaseRequest;

@@ -1,8 +1,9 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Link, Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, RotateCcwIcon } from "lucide-react";
+import { ComputerUnavailable } from "../components/matter/ComputerUnavailable";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
@@ -145,13 +146,12 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
   }
   if (scope.kind === "environment" && connectedEnvironments.length === 0) {
     return (
-      <SettingsPageContainer>
-        <p className="text-sm text-muted-foreground">
-          <T>
-            Reconnect <Var>{scope.label}</Var> to change its settings.
-          </T>
-        </p>
-      </SettingsPageContainer>
+      <ComputerUnavailable
+        environment={
+          environments.find((entry) => entry.environmentId === scope.environmentId) ?? null
+        }
+        offline={gt`It may be asleep. Its settings can change once it is back.`}
+      />
     );
   }
   return children;

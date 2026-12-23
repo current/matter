@@ -79,6 +79,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - While you dictate, light rises in the composer with your voice. **Settings → Appearance → Dictation glow** switches it to a dithered look or off.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
+- Finished steps fold into one line. A step that failed stays under it in red, one click from its output.
 - The Commit button in the chat header commits, commits and pushes, or opens a pull request. It goes quiet when there is nothing to commit.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.

@@ -456,6 +456,14 @@
       "types": "./src/matter/threadMenu.ts",
       "default": "./src/matter/threadMenu.ts"
     },
+    "./matter/failed-steps": {
+      "types": "./src/matter/failedSteps.ts",
+      "default": "./src/matter/failedSteps.ts"
+    },
+    "./matter/plain-error": {
+      "types": "./src/matter/plainError.ts",
+      "default": "./src/matter/plainError.ts"
+    },
     "./matter/guest-link-end": {
       "types": "./src/matter/guestLinkEnd.ts",
       "default": "./src/matter/guestLinkEnd.ts"

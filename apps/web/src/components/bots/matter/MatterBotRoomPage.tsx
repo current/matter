@@ -82,6 +82,7 @@ import {
 import { composerRequiresModifier } from "../../../composer-logic";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { useMatterLiveActivity } from "../../../hooks/useMatterLiveActivity";
+import { useTextareaAutosize } from "../../../hooks/useTextareaAutosize.matter";
 import { useClientSettings, useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
 import { useScrollToNewMessagesSetting } from "../../../scrollToNewMessages";
@@ -89,6 +90,7 @@ import { cn, isMacPlatform } from "../../../lib/utils";
 import { registerCommands } from "../../../shortcuts/dispatcher";
 import { TextFieldSpeechControls } from "../../../speech/useTextFieldSpeech";
 import ChatMarkdown from "../../ChatMarkdown";
+import { ComputerUnavailable } from "../../matter/ComputerUnavailable";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
@@ -292,7 +294,8 @@ function RoomPage({
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  const connection = useEnvironment(environmentId)?.connection;
+  const environment = useEnvironment(environmentId);
+  const connection = environment?.connection;
   const connected = connection?.phase === "connected" && !connection.awaitingApproval;
   const live = useEnvironmentShellStatus(environmentId) === "live";
   const source =
@@ -767,12 +770,16 @@ function RoomPage({
   return (
     <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
       {!config || !environmentId ? (
-        <RoomMessage title={gt`Connecting…`} />
+        <ComputerUnavailable
+          environment={environment}
+          offline={gt`It may be asleep. This room is safe there.`}
+        />
       ) : room.error && !detail ? (
         <RoomMessage
           warning
           title={gt`This room isn't available`}
           description={matterBotErrorMessage(room.error)}
+          onRetry={() => setRefresh((count) => count + 1)}
         />
       ) : !detail ? (
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
@@ -2075,6 +2082,7 @@ function RoomComposer({
     onMentioning(true);
     return () => onMentioning(false);
   }, [mentioning, onMentioning]);
+  useTextareaAutosize(input);
   const body = text.trim();
   const needsModifier = composerRequiresModifier(
     useEnvironmentSettings(environmentId, (settings) => settings.sendShortcut),
@@ -2715,11 +2723,14 @@ function RoomMessage({
   title,
   description,
   warning = false,
+  onRetry,
 }: {
   title: string;
-  description?: string;
+  description?: string | undefined;
   warning?: boolean;
+  onRetry?: () => void;
 }) {
+  const gt = useGT();
   return (
     <Empty className="flex-1" data-matter-content-unavailable={warning ? "warning" : ""}>
       <EmptyHeader>
@@ -2727,6 +2738,11 @@ function RoomMessage({
         <EmptyTitle>{title}</EmptyTitle>
         {description ? <EmptyDescription>{description}</EmptyDescription> : null}
       </EmptyHeader>
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {gt`Retry`}
+        </Button>
+      ) : null}
     </Empty>
   );
 }

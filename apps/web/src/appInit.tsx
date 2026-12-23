@@ -9,6 +9,7 @@ import { createBrowserHistory, createHashHistory } from "@tanstack/react-router"
 import * as Schema from "effect/Schema";
 import { getMessages, msg, onLocaleChange } from "gt-react";
 
+import { startMatterErrorText } from "./addons/matterErrorText";
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyMatterShellAppearance } from "./matterShellAppearance";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
@@ -310,6 +311,7 @@ export function startAppServices(): AppRouter {
 
   startClientAppearance();
   startI18n();
+  startMatterErrorText();
   void whenLocaleReady().then(() => startDocumentTitle(router));
   startKeybindingsUpdateToasts();
   startThreadNotifications(appAtomRegistry, router);

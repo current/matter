@@ -10,6 +10,7 @@ import {
   takeSideAnswers,
 } from "@t3tools/client-runtime/matter/side-answer";
 import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
+import { deriveFailedSteps } from "@t3tools/client-runtime/matter/failed-steps";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import { MessageId, type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -20,6 +21,7 @@ import {
   isMatterBotCardItem,
   isMatterBotCardReceipt,
 } from "./bot/botChatRows";
+import { chatWorkEntry } from "./chatWorkLabel";
 
 export type ChatTurnEntry = OrchestrationV2ProjectedTurnItem;
 type TurnItem = ChatTurnEntry["item"];
@@ -66,8 +68,9 @@ export interface ChatWorkGroup {
   readonly earlier?: boolean;
   /** Source item IDs of deferred-work anchors whose omitted steps load when expanded. */
   readonly deferredWorkItemIds?: ReadonlyArray<string>;
-  /** A bot chat's activity line: its steps by phase (`encodeBotActivity`) and how many failed. */
+  /** A bot chat's activity line: its steps by phase (`encodeBotActivity`). */
   readonly activity?: string;
+  /** How many of its steps failed: said on the line in a bot chat, kept in view under it elsewhere. */
   readonly failed?: number;
 }
 
@@ -318,6 +321,12 @@ export function buildChatTranscriptRows(
     lastReply = null;
   };
 
+  const failedSteps = deriveFailedSteps(
+    entries.flatMap(({ item }) =>
+      isWorkLogItem(item) ? [{ runId: item.runId, entry: chatWorkEntry(item) }] : [],
+    ),
+  );
+
   const flushRun = (trailing: boolean, nextItem?: TurnItem) => {
     if (run.length === 0) return;
     const chunks = splitWorkRun(run, trailing && options.working);
@@ -353,6 +362,7 @@ export function buildChatTranscriptRows(
         nextItem.runId === first.runId
           ? itemStartMs(nextItem)
           : null;
+      const failed = chunk.filter(({ item }) => failedSteps.failed.has(chatWorkEntry(item))).length;
       const group: ChatWorkGroup = {
         key,
         count: chunk.reduce((total, entry) => total + (entry.item.deferredWork?.itemCount ?? 1), 0),
@@ -374,20 +384,27 @@ export function buildChatTranscriptRows(
                       return phase === null ? [] : [phase];
                     }),
                   ),
-              failed: chunk.filter((entry) => entry.item.status === "failed").length,
             }),
+        ...(bot !== null || failed > 0 ? { failed } : {}),
       };
       if (trailing && isLastChunk && live) liveGroup = group;
       unowned.push(group);
       rows.push({ kind: "work-group", key, group });
-      if (open && !hasDeferred) {
-        chunk.forEach((entry, index) =>
+      const steps = hasDeferred
+        ? []
+        : open
+          ? chunk
+          : bot === null && !hideWork
+            ? chunk.filter(({ item }) => failedSteps.shown.has(chatWorkEntry(item)))
+            : [];
+      if (steps.length > 0) {
+        steps.forEach((entry, index) =>
           rows.push({
             kind: "work",
             key: `item:${entry.item.id}`,
             entry,
             groupKey: key,
-            last: index === chunk.length - 1,
+            last: index === steps.length - 1,
           }),
         );
       }
@@ -808,7 +825,12 @@ export function arrivedRowKeys(
     ...hiddenBefore,
     ...previous.flatMap((row) => (row.kind === "work-group" ? [row.key] : [])),
   ]);
-  for (const row of previous) if (row.kind === "work") folded.delete(row.groupKey);
+  // A folded group's failed steps show already; the rest still grow in when it unfolds.
+  const openGroups = new Set(
+    previous.flatMap((row) => (row.kind === "work-group" && row.group.open ? [row.key] : [])),
+  );
+  for (const row of previous)
+    if (row.kind === "work" && openGroups.has(row.groupKey)) folded.delete(row.groupKey);
   // With nothing in common (a first load) only a sent message is new at the end.
   const firstSeen = next.findIndex((row) => seen.has(row.key));
   const result = new Set<string>();

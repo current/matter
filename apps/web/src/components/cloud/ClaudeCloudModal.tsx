@@ -12,6 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var, plural, part } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import {
   type ClaudeCloudDialogMode,
@@ -53,7 +54,7 @@ import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => matterErrorText(error);
 
 /** Mounted once in the chat layout; renders nothing unless the add-on is on and the dialog open. */
 export function ClaudeCloudModalHost() {

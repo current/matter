@@ -1,3 +1,4 @@
+import { matterErrorText } from "../../../addons/matterErrorText";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
@@ -335,7 +336,7 @@ function CopyColorButton({ format, text }: { format: string; text: string }) {
       toastManager.add({
         type: "error",
         title: gt`Copy failed`,
-        description: cause.message,
+        description: matterErrorText(cause),
       }),
   });
   const label = isCopied ? gt`Copied ${{ value0: format }}` : gt`Copy as ${{ format }}`;

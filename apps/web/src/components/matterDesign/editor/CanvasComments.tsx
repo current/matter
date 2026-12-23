@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { useGT, useMessages } from "gt-react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 import { Cancel01Icon, MoreHorizontalIcon, ResolveIcon, RestoreIcon, SendIcon } from "../icons";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
@@ -158,7 +159,7 @@ export function useCanvasCommentActions() {
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
   /** Saves one change and publishes the new work; throws on failure. */
   const change = async (operation: CommentOperation) => {

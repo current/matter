@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { useMatterBotHostIds } from "../components/bots/matter/matterBotHosts";
+import { useMatterBotHostsState } from "../components/bots/matter/matterBotHosts";
 import { MatterInsetPage } from "../components/MatterInsetPage";
 import { MatterBotFleetHealth } from "../components/bots/matter/MatterBotFleetHealth";
-import { MatterBotsDisabled } from "../components/bots/matter/MatterBotHostUnavailable";
+import { MatterBotHostUnavailable } from "../components/bots/matter/MatterBotHostUnavailable";
 
 function FleetPage() {
   const gt = useGT();
-  const enabled = useMatterBotHostIds().length > 0;
-  if (!enabled) return <MatterBotsDisabled />;
+  const hosts = useMatterBotHostsState();
+  if (hosts.status !== "enabled") return <MatterBotHostUnavailable host={hosts} />;
   return (
     <MatterInsetPage label={gt`Fleet health`} breadcrumb={gt`Crew`}>
       <MatterBotFleetHealth />

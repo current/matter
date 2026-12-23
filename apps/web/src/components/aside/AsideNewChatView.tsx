@@ -127,7 +127,10 @@ export function AsideNewChatView() {
           },
         ];
 
-  const hostLabel = usePrimaryEnvironment()?.label ?? null;
+  const primaryEnvironment = usePrimaryEnvironment();
+  const hostLabel = primaryEnvironment?.label ?? null;
+  const phase = primaryEnvironment?.connection.phase;
+  const offline = config === null && phase !== undefined && phase !== "connecting";
   const controls = { options, choices, onChange: setChoices };
   const composer = (
     <AsideComposer
@@ -136,7 +139,13 @@ export function AsideNewChatView() {
       onDraftChange={setDraft}
       textareaRef={textareaRef}
       placeholder={gt`Give Aside a task or ask anything`}
-      disabledReason={config === null ? gt`Connecting…` : null}
+      disabledReason={
+        config === null
+          ? offline && hostLabel !== null
+            ? gt`${{ label: hostLabel }} is offline`
+            : gt`Connecting…`
+          : null
+      }
       running={false}
       stopping={false}
       sending={launching !== null}
@@ -148,7 +157,9 @@ export function AsideNewChatView() {
           <span data-aside-host="">
             {hostLabel === null ? gt`Aside` : gt`Aside on ${{ host: shortHostLabel(hostLabel) }}`}
           </span>
-          {optionsStatus === "ready" ? (
+          {offline ? (
+            <span data-aside-permission-pending="">{gt`Offline`}</span>
+          ) : optionsStatus === "ready" ? (
             <AsidePermissionControl {...controls} />
           ) : optionsStatus === "loading" ? (
             <span data-aside-permission-pending="">{gt`Reading folder access…`}</span>

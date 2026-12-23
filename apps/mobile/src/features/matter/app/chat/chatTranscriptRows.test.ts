@@ -207,6 +207,27 @@ describe("buildChatRows", () => {
     ]);
   });
 
+  it("keeps a failed step in view under the group its steps are folded into", () => {
+    const failed: OrchestrationV2TurnItem = {
+      ...base("failed", 2),
+      type: "command_execution",
+      input: "pnpm test",
+      status: "failed",
+      exitCode: 1,
+    };
+    const turn = entries([user("u", 0), command("ok", 1), failed, assistant("a", 3)]);
+    expect(buildChatRows(turn, [], idle).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:ok",
+      "item:failed",
+      "item:a",
+    ]);
+    expect(buildChatRows(turn, [], { ...idle, hideWork: true }).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "item:a",
+    ]);
+  });
+
   it("folds a run of work into one group that spans its steps", () => {
     const rows = buildChatRows(
       entries([user("u", 0), reasoning("r", 1), command("c", 9), assistant("a", 10)]),

@@ -27,11 +27,13 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { endWithoutAnimation, type MatterPresencePhase } from "../../lib/matterPresence";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useTextareaAutosize } from "../../hooks/useTextareaAutosize.matter";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
   Menu,
@@ -132,7 +134,7 @@ export function TaskInspector({
       }}
     >
       <div className="mtk-inspector-head">
-        <TaskTitleField key={shown.id} task={shown} onCommit={(title) => update({ title })} />
+        <TaskTitleField key={shown.id} task={shown} onCommit={(title) => save({ title })} />
         <button
           type="button"
           className="mtk-icon-button"
@@ -142,7 +144,7 @@ export function TaskInspector({
           <XIcon aria-hidden />
         </button>
       </div>
-      <TaskNoteField key={`note-${shown.id}`} task={shown} onCommit={(note) => update({ note })} />
+      <TaskNoteField key={`note-${shown.id}`} task={shown} onCommit={(note) => save({ note })} />
       {shown.createdByThreadRef ? <TaskFiledBy threadRef={shown.createdByThreadRef} /> : null}
       <div className="mtk-inspector-tools">
         <TaskSchedulePicker task={shown} onChange={update} />
@@ -186,28 +188,46 @@ function TaskFiledBy({ threadRef }: { readonly threadRef: MatterTaskThreadRef })
   );
 }
 
+/**
+ * Text typed over a saved value. Until something is typed the field follows the saved value, so
+ * a change made elsewhere shows and a mere blur never writes an old copy back. A failed save
+ * keeps what was typed.
+ */
+function useTypedOver(saved: string, onCommit: (value: string) => Promise<boolean>) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return {
+    value: typed ?? saved,
+    type: setTyped,
+    commit: (value: string | null) => {
+      if (typed === null) return;
+      if (value === null || value === saved) {
+        setTyped(null);
+        return;
+      }
+      void onCommit(value).then((ok) => {
+        if (ok) setTyped((current) => (current === typed ? null : current));
+      });
+    },
+  };
+}
+
 function TaskTitleField({
   task,
   onCommit,
 }: {
   readonly task: MatterTask;
-  readonly onCommit: (title: string) => void;
+  readonly onCommit: (title: string) => Promise<boolean>;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState(task.title);
-  const commit = () => {
-    const title = draft.trim();
-    if (title.length === 0) setDraft(task.title);
-    else if (title !== task.title) onCommit(title);
-  };
+  const title = useTypedOver(task.title, onCommit);
   return (
     <input
       className="mtk-inspector-title"
       aria-label={gt`Task title`}
-      value={draft}
+      value={title.value}
       maxLength={MATTER_TASK_TITLE_MAX_LENGTH}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
+      onChange={(event) => title.type(event.target.value)}
+      onBlur={() => title.commit(title.value.trim() || null)}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
@@ -223,22 +243,23 @@ function TaskNoteField({
   onCommit,
 }: {
   readonly task: MatterTask;
-  readonly onCommit: (note: string) => void;
+  readonly onCommit: (note: string) => Promise<boolean>;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState(task.note);
+  const note = useTypedOver(task.note, onCommit);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useTextareaAutosize(field);
   return (
     <textarea
+      ref={field}
       className="mtk-inspector-note"
       aria-label={gt`Note`}
       placeholder={gt`Add a note`}
-      value={draft}
+      value={note.value}
       maxLength={MATTER_TASK_NOTE_MAX_LENGTH}
       rows={1}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        if (draft !== task.note) onCommit(draft);
-      }}
+      onChange={(event) => note.type(event.target.value)}
+      onBlur={() => note.commit(note.value)}
     />
   );
 }
@@ -542,7 +563,7 @@ function TaskAgentSection({
       toastManager.add({
         type: "error",
         title: gt`Could not start the agent`,
-        description: outcome.error instanceof Error ? outcome.error.message : undefined,
+        description: matterErrorText(outcome.error),
       });
       return;
     }
