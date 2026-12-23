@@ -160,7 +160,7 @@ export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
 export const MAX_MATTER_DELEGATION_PER_ACCOUNT = 8;
-const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 0;
+const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 3;
 export const MatterDelegationMaxPerAccount = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: MAX_MATTER_DELEGATION_PER_ACCOUNT }),
 );
@@ -1636,6 +1636,14 @@ export const ServerSettings = Schema.Struct({
   mattrDelegationExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  /** Matter: whether accounts billed per use join delegation without being ticked one by one. */
+  mattrDelegationAllowPayPerUse: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  /** Matter: the accounts billed per use that the user ticked in the delegation pool. */
+  mattrDelegationAllowedPayPerUseInstanceIds: Schema.Array(ProviderInstanceId).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   /** Matter: delegation prefers instances with the most usage left per hour until reset. */
   mattrDelegationBalanceByPace: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -1882,6 +1890,10 @@ export const DEFAULT_SERVER_SETTINGS: ServerSettings = Schema.decodeSync(ServerS
 export const ServerSettingsFullWire = ServerSettings.mapFields((fields) => ({
   ...fields,
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // Servers without this key delegate to accounts billed per use.
+  mattrDelegationAllowPayPerUse: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
 }));
 
 export const SparseServerSettings = Schema.Record(Schema.String, Schema.Unknown);
@@ -2031,6 +2043,7 @@ function hydrateSparseEncodedServerSettings(sparse: SparseServerSettings): Recor
   // Sparse replies decode through `ServerSettingsFullWire`, whose missing key means an old server.
   const hydrated: Record<string, unknown> = {
     promptSuggestionsEnabled: DEFAULT_SERVER_SETTINGS.promptSuggestionsEnabled,
+    mattrDelegationAllowPayPerUse: DEFAULT_SERVER_SETTINGS.mattrDelegationAllowPayPerUse,
     ...sparse,
   };
   for (const key of LEGACY_PROJECT_OVERRIDE_KEYS) {
@@ -2465,6 +2478,8 @@ export const ServerSettingsPatch = Schema.Struct({
   customShareDomain: Schema.optionalKey(Schema.NullOr(MatterArtifactShareOrigin)),
   mattrMultiProviderDelegation: Schema.optionalKey(Schema.Boolean),
   mattrDelegationExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
+  mattrDelegationAllowPayPerUse: Schema.optionalKey(Schema.Boolean),
+  mattrDelegationAllowedPayPerUseInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   mattrDelegationBalanceByPace: Schema.optionalKey(Schema.Boolean),
   mattrDelegationMaxPerAccount: Schema.optionalKey(MatterDelegationMaxPerAccount),
   /** Replaces each project's override set; null removes it. Omitted providerInstances retains its stored value. */

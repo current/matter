@@ -32,6 +32,16 @@ const KEPT_SETTINGS: ReadonlyArray<KeptSetting> = [
     path: ["fallbackToAvailableAccounts"],
     legacy: true,
   },
+  {
+    id: "mattrDelegationMaxPerAccount",
+    path: ["mattrDelegationMaxPerAccount"],
+    legacy: 0,
+  },
+  {
+    id: "mattrDelegationAllowPayPerUse",
+    path: ["mattrDelegationAllowPayPerUse"],
+    legacy: true,
+  },
 ];
 
 const NEW_INSTALL_IDS: ReadonlyArray<string> = KEPT_SETTINGS.map(({ id }) => id);
