@@ -103,6 +103,7 @@ export type ChatScrollState = {
   cardShows: boolean;
   /** The least the rows have reached since a card left; null once the end is followed again. */
   answeredEnd: number | null;
+  answerTop: number | undefined;
   lift: {
     start: number | null;
     from: number;
@@ -133,6 +134,7 @@ export function initialChatScroll(): ChatScrollState {
     cardVisible: false,
     cardShows: false,
     answeredEnd: null,
+    answerTop: undefined,
     lift: null,
   };
 }
@@ -229,6 +231,7 @@ export function chatScroll(
     kind: frame.kind ?? previous.kind,
     working: frame.working ?? previous.working,
     cardVisible: !!frame.card,
+    answerTop: frame.answerTop,
     answeredEnd:
       least === null || frame.card || (event !== "layout" && event !== "queue")
         ? null
@@ -466,8 +469,17 @@ export function chatScroll(
       (frame.end > previous.end + delta || covered)
     )
       state.mode = "FOLLOW";
-    if (state.mode === "FOLLOW" && follow() >= answerRest) {
-      state.top = Math.max(state.top, answerRest);
+    const target = follow();
+    if (state.mode === "FOLLOW" && target >= answerRest) {
+      // A reply that lands whole, or a keyboard over one, can pass that stop and still end with its
+      // first line on the page. Stopped short, what is under it would hide with no pill to say so.
+      // One that grows into it stops there.
+      const landed =
+        frame.answerTop !== undefined &&
+        (previous.answerTop === undefined || frame.answerTop > previous.answerTop + delta + 1);
+      const whole =
+        (landed || viewport < previous.viewport) && target <= (frame.answerTop ?? -Infinity);
+      state.top = Math.max(state.top, whole ? target : answerRest);
       state.mode = "ANSWER_HOLD";
     }
   }
