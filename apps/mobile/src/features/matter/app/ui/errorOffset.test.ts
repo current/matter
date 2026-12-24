@@ -15,14 +15,26 @@ describe("errorOffset", () => {
       { windowHeight: 466, barFoot: 70, keysTop: 210 },
     ])
       for (let errorFoot = 40; errorFoot < 1200; errorFoot += 10)
-        expect(footAt({ ...page, errorFoot, firstTop: errorFoot - 36 })).toBeLessThanOrEqual(
-          page.keysTop,
-        );
+        expect(
+          footAt({ ...page, errorFoot, firstTop: errorFoot - 36, formHeight: 1300 }),
+        ).toBeLessThanOrEqual(page.keysTop);
   });
 
   it("rests at the start when the error shows from there", () => {
     expect(
-      errorOffset({ errorFoot: 200, firstTop: 150, windowHeight: 874, barFoot: 90, keysTop: 480 }),
+      errorOffset({
+        errorFoot: 200,
+        firstTop: 150,
+        formHeight: 1300,
+        windowHeight: 874,
+        barFoot: 90,
+        keysTop: 480,
+      }),
     ).toBeNull();
+  });
+
+  it("stops at the form's end when the error is its last line", () => {
+    const page = { formHeight: 1200, windowHeight: 874, barFoot: 90, keysTop: 792 };
+    expect(errorOffset({ ...page, errorFoot: 1200, firstTop: 1160 })).toBe(8 + 1200 + 24 - 792);
   });
 });

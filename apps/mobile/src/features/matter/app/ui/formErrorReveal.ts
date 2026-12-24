@@ -35,11 +35,6 @@ export const FormErrorReveal = createContext<{
   readonly toStart: () => void;
 } | null>(null);
 
-// The first row rests below the bar at an offset above the list's start, where scrollTo can't go:
-// showing the list's first point takes it there.
-const showStart = (list: ComponentRef<typeof ScrollView> | null) =>
-  list?.scrollResponderZoomTo({ x: 0, y: 0, width: 1, height: 1, animated: true });
-
 /**
  * Brings a failed save's first error into view, above the keyboard, and moves VoiceOver to it. The
  * button that saves sits in the bar, and the error may be a screen below it. `scroll` goes on the
@@ -50,17 +45,18 @@ export function useFormErrorReveal() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const form = useRef<ComponentRef<typeof View>>(null);
   const [errorPlaces] = useState(() => new Set<FormErrorPlace>());
+  const viewportHeight = useWindowDimensions().height;
+  const barInset = useBarInset();
   const reveal = useMemo(
     () => ({
       attempt: failedSaves,
       found: (place: FormErrorPlace) => void errorPlaces.add(place),
       failed: () => setFailedSaves((count) => count + 1),
-      toStart: () => showStart(scroll.current),
+      // The first row rests below the bar, at an offset above the list's start.
+      toStart: () => scroll.current?.scrollTo({ y: -barInset, animated: true }),
     }),
-    [failedSaves, errorPlaces],
+    [failedSaves, errorPlaces, barInset],
   );
-  const viewportHeight = useWindowDimensions().height;
-  const barInset = useBarInset();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the first error after a failed save
   useEffect(() => {
     const places = [...errorPlaces];
@@ -82,17 +78,19 @@ export function useFormErrorReveal() {
         const last = first === field && !field.place.ownsError && line ? line : first;
         const list = scroll.current;
         // Both from the screen as it stands: a sheet starts lower than the window it is in.
-        list?.measureInWindow((_x, listTop, _width, height) => {
-          const offset = errorOffset({
-            errorFoot: last.bottom,
-            firstTop: first.top,
-            windowHeight: viewportHeight,
-            barFoot: barInset,
-            keysTop: Math.min(height, (Keyboard.metrics()?.screenY ?? Infinity) - listTop),
-          });
-          if (offset === null) showStart(list);
-          else list.scrollTo({ y: offset, animated: true });
-        });
+        list?.measureInWindow((_x, listTop, _width, height) =>
+          content.measure((_fx, _fy, _fw, formHeight) => {
+            const offset = errorOffset({
+              errorFoot: last.bottom,
+              firstTop: first.top,
+              formHeight,
+              windowHeight: viewportHeight,
+              barFoot: barInset,
+              keysTop: Math.min(height, (Keyboard.metrics()?.screenY ?? Infinity) - listTop),
+            });
+            list.scrollTo({ y: offset ?? -barInset, animated: true });
+          }),
+        );
         const node = findNodeHandle(first.place.control ?? first.place.view);
         if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
       });
