@@ -62,6 +62,7 @@ import { composerKeyboardOffset, useComposerRestPadding } from "../composer/Comp
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { CrampedChatContext } from "./crampedChat";
 import { CHAT_BAND } from "./ChatLiveLine";
+import { dockKeyboardMoves, makeDockKeyboard } from "./dockKeyboard";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
 import { ChatDeckBar } from "./ChatDeckBar";
@@ -220,10 +221,19 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const deck = useTabletopDeck();
   const openingRoom = Math.max(openingComposerHeight + TRANSCRIPT_DOCK_GAP, deck);
   const contentInsetEndAdjustment = useSharedValue(openingRoom);
-  useAnimatedReaction(
-    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deck),
-    (room) => contentInsetEndAdjustment.set(room),
-  );
+  const [dockKeyboard] = useState(makeDockKeyboard);
+  const dockRoom = () => {
+    "worklet";
+    const closed = dockKeyboard.up.get() ? dockKeyboard.row.get() : 0;
+    return Math.max(dockHeight.get() - closed + TRANSCRIPT_DOCK_GAP, deck);
+  };
+  useAnimatedReaction(dockRoom, (room) => contentInsetEndAdjustment.set(room));
+  // Before the chat's new place is worked out, so UIKit carries it there in the keyboard's one move.
+  const onKeyboard = (inset: number) => {
+    "worklet";
+    dockKeyboardMoves(dockKeyboard, inset);
+    contentInsetEndAdjustment.set(dockRoom());
+  };
   const keyboardOffset =
     deck > 0
       ? deck - COMPOSER_COLLAPSED_CHROME
@@ -289,6 +299,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                       onPreview={setPreview}
                       onPill={setPill}
                       onCramped={setCramped}
+                      onKeyboard={onKeyboard}
                     />
                   </BotChatAssignments>
                 </BotChatArtifacts>
@@ -336,6 +347,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                       pane={props.placement}
                       thread={thread}
                       contentInsetEndAdjustment={dockHeight}
+                      dockKeyboard={dockKeyboard}
                       pill={pill}
                       onJumpToLatest={latest}
                     />
