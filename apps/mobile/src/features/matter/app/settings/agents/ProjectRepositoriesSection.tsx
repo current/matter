@@ -1,4 +1,3 @@
-import { MenuView } from "@react-native-menu/menu";
 import {
   appendTrackedFolders,
   suggestedTrackedFolders,
@@ -25,6 +24,7 @@ import { projectEnvironment } from "../../../../../state/projects";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { useEnvironmentScope } from "../../../../../state/session";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { MRow, MSection } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 
@@ -146,7 +146,7 @@ export function ProjectRepositoriesSection(props: {
         );
         if (folder.discovered === true || !canEdit || isBusy) return row;
         return (
-          <MenuView
+          <AccessibleMenuView
             key={folder.path}
             title={folder.path}
             actions={[
@@ -163,7 +163,7 @@ export function ProjectRepositoriesSection(props: {
             onPressAction={() => remove(folder)}
           >
             {row}
-          </MenuView>
+          </AccessibleMenuView>
         );
       })}
       {suggested.map((folder) => (

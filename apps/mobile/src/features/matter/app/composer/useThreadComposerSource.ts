@@ -14,7 +14,6 @@ import {
 import {
   AuthOrchestrationOperateScope,
   clampManagedRuntimeMode,
-  MessageId,
   type EnvironmentId,
   type RuntimeMode,
   type ThreadId,
@@ -66,6 +65,7 @@ import { useThreadComposerState } from "../../../../state/use-thread-composer-st
 import { useQuietVisibleTurnItemsValue } from "../../../../state/use-thread-detail";
 import { useThreadSelection } from "../../../../state/use-thread-selection";
 import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/models";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useStartSideChat } from "../../../threads/useStartSideChat";
@@ -74,6 +74,7 @@ import { deriveMatterMobileInteractionMode } from "../../composer/matterComposer
 import { useHoldWhileRevealing } from "../chat/ChatMotionHeight";
 import { useMatterForkFromRun, watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { useThreadOrchestrate } from "../orchestrate/useComposerOrchestrate";
+import { questionTakesChoicesOnly } from "./composerLogic";
 import type { ComposerSource } from "./composerSource";
 
 /** Outside the hook, so a tool call that leaves the answer alone renders nothing. */
@@ -83,6 +84,8 @@ const selectHasCompactableMessage = (rows: ReadonlyArray<ThreadStructureVisibleT
       item.type === "user_message" &&
       ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
   );
+
+const resumes = createResendIds(uuidv4);
 
 /** What only an existing thread's composer has: its run, queue, notices and approvals. */
 export interface ComposerThreadState {
@@ -106,6 +109,8 @@ export interface ComposerThreadState {
   /** A send declines the open approval and redirects the agent, or answers it as feedback. */
   readonly redirectsApproval: boolean;
   readonly approvalPlaceholder: string | null;
+  /** An open question takes only its card's choices, so the field rests and keeps its draft. */
+  readonly choosesAbove: boolean;
   readonly compactBeforeSend: {
     readonly tokens: number;
     readonly keepFullHistory: boolean;
@@ -251,6 +256,7 @@ export function useThreadComposerSource(input: {
   const activeUserInput = requests.activePendingUserInput;
   const approvalsRedirect = requests.activePendingApprovals.length > 0 && activeUserInput === null;
   const queuedEdit = composer.queuedRunEdit;
+  const choosesAbove = queuedEdit === null && questionTakesChoicesOnly(activeUserInput);
   const freshSessionAvailable =
     canOperateThread &&
     queuedEdit === null &&
@@ -291,6 +297,7 @@ export function useThreadComposerSource(input: {
   };
 
   const resume = async () => {
+    const resumed = `${threadKey}:${composer.resumableRunId}`;
     await resumeThread({
       thread: shell,
       resumableRunId: composer.resumableRunId,
@@ -298,7 +305,8 @@ export function useThreadComposerSource(input: {
       runtimeMode: composer.runtimeMode ?? shell.runtimeMode,
       interactionMode: composer.interactionMode ?? shell.interactionMode,
       modelSelection: composer.modelSelection,
-      messageId: MessageId.make(uuidv4()),
+      ...resumes.take(resumed),
+      settled: (result) => resumes.settle(resumed, result),
       createdAt: new Date().toISOString(),
       setRuntimeMode: setRuntimeModeCommand,
       setInteractionMode: setInteractionModeCommand,
@@ -310,6 +318,7 @@ export function useThreadComposerSource(input: {
   // Sending to a thread with an approval open declines it and redirects the agent, as the classic
   // screen does; approval feedback goes back as the answer instead.
   const send: ComposerSource["send"] = async ({ followUp, stillSendable }) => {
+    if (choosesAbove) return { sent: false };
     const approvals = requests.activePendingApprovals;
     const beforeDispatch = approvalsRedirect
       ? async (text: string, hasAttachmentsOrContext: boolean) => {
@@ -439,6 +448,7 @@ export function useThreadComposerSource(input: {
         ? gt`Decline with feedback`
         : gt`Decline with a message`
       : null,
+    choosesAbove,
     compactBeforeSend: composer.compactBeforeSend,
     hasCompactableConversation: hasCompactableConversation && !composer.isCompacting,
     canForkCommand: canRunThreadCommand,

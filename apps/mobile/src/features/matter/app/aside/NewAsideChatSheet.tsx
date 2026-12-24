@@ -21,9 +21,10 @@ import { useComposerQuietInk } from "../composer/ComposerRow";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { fetchAsideLaunchOptions, postAsideLaunch } from "./asideApi";
@@ -126,16 +127,13 @@ export function NewAsideChatSheet() {
         },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: starting
-            ? gt`Starting…`
-            : gt({ context: "header button, launches a new Aside chat" })`Start`,
-          variant: canStart ? "done" : "plain",
-          tintColor: canStart ? tintFill : undefined,
-          disabled: !canStart,
+        confirmBarItem({
+          title: gt({ context: "header button, launches a new Aside chat" })`Start`,
+          enabled: canStart,
+          busy: starting,
+          fill: tintFill,
           onPress: () => start(),
-        },
+        }),
       ],
     });
   }, [navigation, gt, canStart, starting, start, tintFill]);
@@ -157,7 +155,7 @@ export function NewAsideChatSheet() {
   });
 
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   if (machine === null) {
     return (
       <MGroupedScreen>
@@ -206,7 +204,7 @@ export function NewAsideChatSheet() {
             : gt`Aside works in its own browser on ${{ host: hostName }} and reports back here.`
         }
       >
-        <View style={styles.textRow} onLayout={onTextLayout}>
+        <View style={styles.textRow} {...rowText}>
           <TextInput
             editable={!starting}
             accessibilityLabel={gt`Task for Aside`}

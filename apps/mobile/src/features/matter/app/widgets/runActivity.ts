@@ -15,10 +15,11 @@ import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
 import { type MessageResolver } from "../../../../i18n/messages";
-import { chatEntryFor, parentsWaitingOnChildren } from "../chats/chatsTimeline";
+import { chatEntries, parentsWaitingOnChildren } from "../chats/chatsTimeline";
 import { chatPreview, type ChatPreviewShell, type LatestReply } from "../drawer/chatPreview";
 import { chatPreviewText } from "../drawer/chatPreviewText";
 import { projectTile } from "../drawer/projectTile";
+import { matterStateWord } from "../ui/stateWords";
 
 const MATTER_BOT_MAIN_PREFIX = "matter-bot-";
 
@@ -232,6 +233,8 @@ export function runActivityContent(input: {
   readonly activityId?: string;
   /** Line two as the sidebar says it: what the chat waits on or is doing. */
   readonly preview: string | null;
+  /** The agent has sent nothing for a while: the rows' No activity, a bot's run included. */
+  readonly quiet?: boolean;
   /** The AI status phase's label, when the chat's items are loaded and it is answering. */
   readonly phaseLabel: string | null;
   readonly step: RunActivityStep | null;
@@ -253,7 +256,9 @@ export function runActivityContent(input: {
       provider: "",
       tile: projectTile(undefined),
       phase: "running",
-      status: resolve(msg({ context: "AI status" })`Working`),
+      status: input.quiet
+        ? matterStateWord("quiet", resolve)
+        : resolve(msg({ context: "AI status" })`Working`),
       step: null,
       startedAt,
       url: "",
@@ -312,6 +317,8 @@ export interface RunActivityFeedState {
   readonly shells: ReadonlyMap<string, ChatPreviewShell>;
   readonly projects: ReadonlyMap<string, Parameters<typeof projectTile>[0]>;
   readonly latestReplies: ReadonlyMap<string, LatestReply>;
+  /** Since when each running chat's agent has sent nothing, as the rows read it. */
+  readonly quietSince: ReadonlyMap<string, string>;
   readonly nowMs: number;
 }
 
@@ -365,12 +372,10 @@ function finishedFeedActivity(
   if (previous.bot) {
     if (selectedChatKey !== previous.chatKey) return null;
     if (!item) return finishedRunActivity(previous.content, "done", null);
-    const entry = chatEntryFor(item, {
-      nowMs: state.nowMs,
-      childNeedsYou: parentsWaitingOnChildren(state.items).has(item.key),
-      compact: true,
-      last: false,
-    });
+    const entry = chatEntries(state.items, state.nowMs, {
+      shells: state.shells,
+      replies: state.latestReplies,
+    }).entryFor(item, true);
     if (
       entry.state.tone === "running" ||
       entry.state.tone === "background" ||
@@ -386,19 +391,18 @@ function finishedFeedActivity(
     return finishedRunActivity(previous.content, failed ? "failed" : "done", null);
   }
   if (!item) return finishedRunActivity(previous.content, "done", null);
-  const entry = chatEntryFor(item, {
-    nowMs: state.nowMs,
-    childNeedsYou: parentsWaitingOnChildren(state.items).has(item.key),
-    compact: true,
-    last: false,
-  });
-  const preview = chatPreview({
-    state: entry.state,
-    item,
-    shell: state.shells.get(item.key),
-    reply: state.latestReplies.get(item.key) ?? null,
-  });
-  const failed = preview.kind === "failed" || preview.kind === "limited";
+  const entry = chatEntries(state.items, state.nowMs, {
+    shells: state.shells,
+    replies: state.latestReplies,
+  }).entryFor(item, true);
+  const { preview } = entry;
+  const shell = state.shells.get(item.key);
+  const failed =
+    preview.kind === "failed" ||
+    (preview.kind === "needs" && preview.needs === "limited") ||
+    // A failure already opened rests like any other chat.
+    shell?.latestRun?.status === "failed" ||
+    shell?.runtime?.status === "failed";
   return finishedRunActivity(
     previous.content,
     failed ? "failed" : "done",
@@ -482,6 +486,7 @@ export function createRunActivityFeed(deps: RunActivityFeedDeps): RunActivityFee
     if (chosen !== null) {
       const { item } = chosen;
       const shell = state.shells.get(item.key);
+      const quietFor = state.quietSince.get(item.key) ?? null;
       const startedAt = Date.parse(shell?.latestRun?.startedAt ?? "");
       if (chosen.bot) {
         const activityId =
@@ -498,6 +503,7 @@ export function createRunActivityFeed(deps: RunActivityFeedDeps): RunActivityFee
             chat: chosen,
             activityId,
             preview: null,
+            quiet: chosen.state.tone === "running" && quietFor !== null,
             phaseLabel: null,
             step: null,
             project: undefined,
@@ -512,11 +518,12 @@ export function createRunActivityFeed(deps: RunActivityFeedDeps): RunActivityFee
           item,
           shell,
           reply: null,
+          quietFor,
         });
         const entries = deps.readEntries();
-        // The phase replaces only the generic "responding": starting, queued or waiting say more.
+        // The phase replaces only the plain "Working": setting up or waiting say more.
         let phaseLabel = null;
-        if (preview.kind === "responding" && entries.length > 0) {
+        if (preview.kind === "working" && entries.length > 0) {
           const runId = shell?.runtime?.activeRunId ?? shell?.latestRun?.runId;
           const summary = runId
             ? deriveLiveActivitySummary(

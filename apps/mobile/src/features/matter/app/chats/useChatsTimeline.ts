@@ -18,6 +18,7 @@ import {
 } from "../../../../state/olderSettledShelf";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { threadListEnvironmentsAtom } from "../../../../state/presentation";
+import { environmentServerConfigsAtom } from "../../../../state/server";
 import { steadyNavigationThreadShellsAtom } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useLaunchingThreads } from "../../../../state/use-pending-new-tasks";
@@ -34,12 +35,19 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
+import { useLatestReplies } from "../drawer/latestReplies";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { buildHomeList, homeBotItems, type HomeBotRef } from "../homenav/homeList";
-import { buildChatsList, inChatsScope, type ChatsScope } from "./chatsTimeline";
+import {
+  buildChatsList,
+  inChatsScope,
+  type ChatRowSources,
+  type ChatsScope,
+  quietChats,
+} from "./chatsTimeline";
 
 const ALL: ChatsScope = { environmentId: null, projectKeys: null, projectRefs: null };
 
@@ -248,6 +256,21 @@ export function useChatsTimeline(
     ],
     [threads, projectNameByKey, now, orchestrator],
   );
+  const replies = useLatestReplies();
+  const configs = useAtomValue(environmentServerConfigsAtom);
+  const environments = useWorkspaceEnvironments();
+  const machineNames = useMemo(
+    () =>
+      new Map(environments.map((entry) => [entry.environmentId as string, entry.environmentLabel])),
+    [environments],
+  );
+  const sources = useMemo((): ChatRowSources => {
+    const quietSince = quietChats(shellByKey, configs);
+    for (const bot of bots ?? []) {
+      if (bot.quietSince) quietSince.set(bot.key, bot.quietSince);
+    }
+    return { shells: shellByKey, replies, quietSince, machineNames };
+  }, [shellByKey, replies, configs, machineNames, bots]);
   const { isListed, unloadedCount } = shelf;
   const { items, listedArchived, archivedTotal } = useMemo(() => {
     // A bot's conversations are listed by the bot, never as chats, archived ones included.
@@ -281,9 +304,10 @@ export function useChatsTimeline(
       items,
       nowMs: Date.parse(now),
       archived: { limit: archivedLimit, total: archivedTotal },
+      sources,
     };
     return home ? buildHomeList(input) : buildChatsList({ ...input, folds: listFolds });
-  }, [home, items, now, listFolds, archivedLimit, archivedTotal]);
+  }, [home, items, now, listFolds, archivedLimit, archivedTotal, sources]);
   const needsYouCount = entries.reduce(
     (count, entry) =>
       entry.type === "section" && entry.section.kind === "needs" ? count + entry.count : count,
@@ -293,6 +317,8 @@ export function useChatsTimeline(
     entries,
     /** Every chat, unfiltered, for search. */
     items: allItems,
+    /** What its rows read, for a list that arranges `items` itself. */
+    sources,
     shellByKey,
     nowMs: Date.parse(now),
     projectByKey,

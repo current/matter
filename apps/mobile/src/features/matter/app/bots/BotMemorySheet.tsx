@@ -11,7 +11,7 @@ import {
 import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -23,8 +23,10 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
@@ -185,9 +187,9 @@ function MemoryFileList(props: {
   }
   if (files.value === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} />
+      </MGroupedScreen>
     );
   }
   const recent = recentFiles(files.value);
@@ -240,7 +242,7 @@ function MemoryFileList(props: {
                 hour: "numeric",
                 minute: "2-digit",
               })}
-              icon={{ name: "doc.text.fill", tile: MatterColors.gray }}
+              icon={{ glyph: "file" }}
               onPress={() => props.onOpen(file.path, "personal")}
             />
           ))}
@@ -286,6 +288,7 @@ function MemoryFileEditor(props: {
   } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const loaded =
     base ??
     (file.value
@@ -353,6 +356,7 @@ function MemoryFileEditor(props: {
       destructive: true,
       onConfirm: () => {
         setSaving(true);
+        setRemoving(true);
         matterBotsActions
           .sharedMemoryDelete(entry.environmentId, path, {
             ...(loaded.revision !== null ? { expectedRevision: loaded.revision } : {}),
@@ -366,6 +370,7 @@ function MemoryFileEditor(props: {
             },
             (error: unknown) => {
               setSaving(false);
+              setRemoving(false);
               errorHaptic();
               Dialog.alert(gt`Couldn’t Delete the File`, describeBotError(error, gt));
             },
@@ -411,14 +416,15 @@ function MemoryFileEditor(props: {
             onPress: () => remove(),
           });
         }
-        items.push({
-          type: "button",
-          label: gt({ context: "save a memory file" })`Save`,
-          variant: dirty ? "done" : "plain",
-          tintColor: dirty ? tintFill : undefined,
-          disabled: !dirty || saving,
-          onPress: () => save(),
-        });
+        items.push(
+          confirmBarItem({
+            title: gt({ context: "save a memory file" })`Save`,
+            enabled: dirty && !saving,
+            busy: saving && !removing,
+            fill: tintFill,
+            onPress: () => save(),
+          }),
+        );
         return items;
       },
     });
@@ -429,6 +435,7 @@ function MemoryFileEditor(props: {
     isShared,
     dirty,
     saving,
+    removing,
     save,
     remove,
     canDelete,
@@ -455,9 +462,9 @@ function MemoryFileEditor(props: {
   }
   if (loaded === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} />
+      </MGroupedScreen>
     );
   }
   return (
@@ -488,12 +495,6 @@ function MemoryFileEditor(props: {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
   editor: { flex: 1, backgroundColor: MatterColors.background },
   input: {
     minHeight: 320,

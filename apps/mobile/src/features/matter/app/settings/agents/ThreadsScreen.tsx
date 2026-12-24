@@ -1,9 +1,3 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
-import {
-  changeThreadSwipe,
-  DEFAULT_THREAD_SWIPES,
-  THREAD_SWIPE_ACTIONS,
-} from "@t3tools/client-runtime/state/thread-list";
 import { useDevicePreferences } from "../appearance/useDevicePreferences";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -17,24 +11,21 @@ import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared
 import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 
 import { planAutoSettleSettingsSync } from "../../../../settings/autoSettleSettingsSync";
-import {
-  managedSettingReason,
-  uniformMobileSetting,
-} from "../../../../settings/settings-scoped-server";
+import { managedSettingReason } from "../../../../settings/settings-scoped-server";
 import {
   RUNTIME_MODE_CHOICES,
   withManagedRuntimeModeLimits,
 } from "../../../../threads/thread-settings-options";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
-import { MCheckRow, MMenuRow, MNoteRow } from "../kit/MSettingsRows";
+import { SettingsDestinations } from "../SettingsDestinations";
+import { MMenuRow, MNoteRow } from "../kit/MSettingsRows";
 import { useMatterServerSettings, type MatterServerSettings } from "../kit/useMatterServerSettings";
 import { useSettingsScopeMenu } from "../kit/useSettingsScopeMenu";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import {
-  choiceFooter,
-  MServerSwitchRow,
+  MServerSwitchSection,
   NoSettingsTargets,
   ServerSettingsHeader,
 } from "./ServerSettingsChrome";
@@ -43,9 +34,9 @@ const PROJECT_KEYS: readonly ProjectScopedServerSettingKey[] = [
   "defaultThreadEnvMode",
   "defaultRuntimeMode",
   "responseStreamingMode",
-  "enableAgentBrowserAccess",
   "sidebarAutoSettleOnMerge",
   "sidebarAutoSettleAfterDays",
+  "sidebarAutoSettleKeepPullRequests",
 ];
 
 const WORKSPACE_CHOICES: ReadonlyArray<{
@@ -61,12 +52,12 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   {
     mode: "local",
     label: msg("Current Checkout"),
-    description: msg("Start new threads in the existing workspace."),
+    description: msg("Start new chats in the existing workspace."),
   },
   {
     mode: "worktree",
     label: msg("New Worktree"),
-    description: msg("Give each new thread a separate checkout."),
+    description: msg("Give each new chat a separate checkout."),
   },
 ];
 
@@ -98,11 +89,23 @@ export function ThreadsScreen() {
   const m = useMessages();
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   useSettingsScopeMenu({ projects: true });
+  const { preferences, save } = useDevicePreferences();
   const settings = useMatterServerSettings(PROJECT_KEYS);
+  const lastProject = (
+    <MSection footer={gt`Start new chats in the last project you used on this device.`}>
+      <MSwitchRow
+        title={gt`Use Last Project`}
+        value={preferences !== null && preferences.useLastProjectForNewThreads !== false}
+        disabled={preferences === null}
+        onValueChange={(value) => save({ useLastProjectForNewThreads: value })}
+      />
+    </MSection>
+  );
   if (settings.targets.length === 0 || settings.reference === null) {
     return (
       <MGroupedScreen>
-        <SwipeSettings />
+        <SettingsDestinations pages={["Hidden"]} />
+        {lastProject}
         <NoSettingsTargets projectSelected={settings.projectSelected} />
       </MGroupedScreen>
     );
@@ -112,130 +115,118 @@ export function ThreadsScreen() {
     settings.targets.map((target) => target.environment.serverConfig.managedPolicy),
     m,
   );
-  const workspaceMixed = settings.isMixed("defaultThreadEnvMode");
+  const { projectSelected } = settings;
+  const delegating = settings.uniform("mattrMultiProviderDelegation");
   return (
     <MGroupedScreen>
       <ServerSettingsHeader settings={settings} />
-      <SwipeSettings />
-      <MSection
-        header={gt`Default Workspace`}
-        footer={choiceFooter(gt, settings, "defaultThreadEnvMode", workspaceMixed)}
-      >
-        {WORKSPACE_CHOICES.filter(
-          (choice) => choice.mode !== null || !settings.projectSelected,
-        ).map((choice) => (
-          <MCheckRow
-            key={choice.mode ?? "inherit"}
-            title={m(choice.label)}
-            subtitle={m(choice.description)}
-            checked={!workspaceMixed && settings.uniform("defaultThreadEnvMode") === choice.mode}
-            disabled={settings.disabledFor("defaultThreadEnvMode")}
-            onPress={() => settings.write({ defaultThreadEnvMode: choice.mode })}
-          />
-        ))}
-      </MSection>
-      <MSection
-        header={gt`Default Permissions`}
-        footer={choiceFooter(
-          gt,
-          settings,
-          "defaultRuntimeMode",
-          settings.uniform("defaultRuntimeMode") === null,
-        )}
-      >
-        {runtimeModeChoices.map((choice) => (
-          <MCheckRow
-            key={choice.mode}
-            title={m(choice.label)}
-            subtitle={choice.disabledReason ?? m(choice.description)}
-            checked={settings.uniform("defaultRuntimeMode") === choice.mode}
-            disabled={
-              settings.disabledFor("defaultRuntimeMode") || choice.disabledReason !== undefined
-            }
-            onPress={() => settings.write({ defaultRuntimeMode: choice.mode })}
-          />
-        ))}
-      </MSection>
-      <MSection
-        header={gt`Response Streaming`}
-        footer={choiceFooter(
-          gt,
-          settings,
-          "responseStreamingMode",
-          settings.uniform("responseStreamingMode") === null,
-        )}
-      >
-        {STREAMING_CHOICES.map((choice) => (
-          <MCheckRow
-            key={choice.mode}
-            title={m(choice.label)}
-            subtitle={m(choice.description)}
-            checked={settings.uniform("responseStreamingMode") === choice.mode}
-            disabled={settings.disabledFor("responseStreamingMode")}
-            onPress={() => settings.write({ responseStreamingMode: choice.mode })}
-          />
-        ))}
-      </MSection>
-      <MSection
-        header={gt`Preview Browser`}
-        footer={settings.managedSubtitle(
-          "enableAgentBrowserAccess",
-          gt`Allow agents to use the in-app preview browser.`,
-        )}
-      >
-        <MServerSwitchRow
-          settings={settings}
-          settingKey="enableAgentBrowserAccess"
-          title={gt`Agent Browser Access`}
-        />
-      </MSection>
-      {!settings.projectSelected ? (
+      {projectSelected ? null : <SettingsDestinations pages={["Hidden"]} />}
+      {projectSelected ? null : (
         <MSection
-          header={gt`Quick Answers`}
-          footer={settings.managedSubtitle(
-            "claudeSideAnswersEnabled",
-            gt`Get a quick answer when you ask something while Claude is busy. Uses a little extra of your Claude plan.`,
-          )}
-        >
-          <MServerSwitchRow
-            settings={settings}
-            settingKey="claudeSideAnswersEnabled"
-            title={gt`Answer While Claude Works`}
-          />
-        </MSection>
-      ) : null}
-      {!settings.projectSelected ? (
-        <MSection
-          header={gt`Background Compaction`}
-          footer={settings.managedSubtitle(
-            "backgroundCompactionEnabled",
-            m(backgroundCompactionDescription),
-          )}
-        >
-          <MServerSwitchRow
-            settings={settings}
-            settingKey="backgroundCompactionEnabled"
-            title={gt`Background Compaction`}
-          />
-        </MSection>
-      ) : null}
-      {!settings.projectSelected ? (
-        <MSection
-          footer={gt`Which accounts work moves onto when usage runs out, and how agents spread subagents across them.`}
+          header={gt`New Chats`}
+          footer={gt`Spread parallel subagents across all signed-in subscriptions based on remaining usage.`}
         >
           <MRow
-            title={gt`Accounts & Delegation`}
+            title={gt`Multi-Provider Delegation`}
+            value={delegating === null ? gt`Mixed` : delegating ? gt`On` : gt`Off`}
             onPress={() => navigation.navigate("Delegation")}
           />
         </MSection>
-      ) : null}
+      )}
+      <MSection
+        header={projectSelected ? gt`New Chats` : undefined}
+        footer={settings.managedSubtitle(
+          "defaultRuntimeMode",
+          projectSelected
+            ? gt`Permissions for new chats in this project.`
+            : gt`Default permissions for new chats. Projects can override them.`,
+        )}
+      >
+        <MMenuRow
+          title={gt`Permissions`}
+          choices={runtimeModeChoices.map((choice) => ({
+            value: choice.mode,
+            label: m(choice.label),
+            description: choice.disabledReason ?? m(choice.description),
+            disabled: choice.disabledReason !== undefined,
+          }))}
+          selected={settings.uniform("defaultRuntimeMode") ?? undefined}
+          disabled={settings.disabledFor("defaultRuntimeMode")}
+          onSelect={(mode) => settings.write({ defaultRuntimeMode: mode })}
+        />
+      </MSection>
+      <MSection
+        footer={settings.managedSubtitle(
+          "defaultThreadEnvMode",
+          projectSelected
+            ? gt`Where new chats in this project start.`
+            : gt`Where new chats start. Projects and their matter.json can override it.`,
+        )}
+      >
+        <MMenuRow
+          title={gt`Workspace`}
+          choices={WORKSPACE_CHOICES.filter(
+            (choice) => choice.mode !== null || !projectSelected,
+          ).map((choice) => ({
+            value: choice.mode,
+            label: m(choice.label),
+            description: m(choice.description),
+          }))}
+          selected={
+            settings.isMixed("defaultThreadEnvMode")
+              ? undefined
+              : settings.uniform("defaultThreadEnvMode")
+          }
+          disabled={settings.disabledFor("defaultThreadEnvMode")}
+          onSelect={(mode) => settings.write({ defaultThreadEnvMode: mode })}
+        />
+      </MSection>
+      {projectSelected ? null : lastProject}
       <AutoArchiveSections settings={settings} />
+      {projectSelected ? null : (
+        <MServerSwitchSection
+          header={gt`Text Generation`}
+          settings={settings}
+          settingKey="promptSuggestionsEnabled"
+          title={gt`Suggest Next Prompt`}
+          description={gt`Predict your next message after each answer and show it in the empty composer. Each prediction uses a little of a Claude or Codex plan.`}
+        />
+      )}
+      {projectSelected ? null : (
+        <MServerSwitchSection
+          settings={settings}
+          settingKey="matterLiveStatusNarrationEnabled"
+          title={gt`AI Live Status Narration`}
+          description={gt`On the selected environment, sends a redacted chat title and activity snippet to a fast account to summarize running agents (up to 60/day).`}
+        />
+      )}
+      {projectSelected ? null : (
+        <MServerSwitchSection
+          settings={settings}
+          settingKey="claudeSideAnswersEnabled"
+          title={gt`Answer Questions While Claude Works`}
+          description={gt`Get a quick answer when you ask something while Claude is busy. This uses a little extra of your Claude plan, and a message that steers Claude can wait up to 3 seconds.`}
+        />
+      )}
+      <MSection footer={settings.managed("responseStreamingMode")}>
+        <MMenuRow
+          title={gt`Response Streaming`}
+          choices={STREAMING_CHOICES.map((choice) => ({
+            value: choice.mode,
+            label: m(choice.label),
+            description: m(choice.description),
+          }))}
+          selected={settings.uniform("responseStreamingMode") ?? undefined}
+          disabled={settings.disabledFor("responseStreamingMode")}
+          onSelect={(mode) => settings.write({ responseStreamingMode: mode })}
+        />
+      </MSection>
     </MGroupedScreen>
   );
 }
 
 /**
- * Usage-limit and auto-archive settings. Only machines that sync shared settings store them, so
+ * Auto-archive settings. Only machines that sync shared settings store them, so
  * they read those machines while saving through the page's queue to every machine in scope.
  */
 function AutoArchiveSections(props: { readonly settings: MatterServerSettings }) {
@@ -260,22 +251,11 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
     })),
   );
   const disabledFor = (...keys: string[]) =>
-    !settings.canWrite || settings.pending || managedSettingReason(targets, keys) !== undefined;
-  const usageSwitch = (
-    key: "autoResumeLimitedThreads" | "snoozeLimitedThreads" | "agentUsageLimitsVisible",
-    title: string,
-  ) => {
-    const value = uniformMobileSetting(targets, key);
-    return (
-      <MSwitchRow
-        title={title}
-        subtitle={value === null && !settings.pending ? gt`Mixed` : null}
-        value={value === true}
-        disabled={disabledFor(key)}
-        onValueChange={(value) => settings.write({ [key]: value })}
-      />
-    );
-  };
+    !settings.canWrite || managedSettingReason(targets, keys) !== undefined;
+  const keepsPullRequests = settings.targets.every(
+    (target) =>
+      target.environment.serverConfig.environment.capabilities.threadAutoSettlementScope === true,
+  );
   const afterDays = reference.settings.sidebarAutoSettleAfterDays;
   const dayChoices = [...new Set([...DAY_PRESETS, ...(afterDays === null ? [] : [afterDays])])]
     .sort((left, right) => left - right)
@@ -288,54 +268,46 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
     }));
   return (
     <>
-      {!settings.projectSelected ? (
-        <>
-          <MSection
-            header={gt`Usage Limits`}
-            footer={gt`Resume chats automatically when their usage limits reset. You can cancel it in each chat.`}
-          >
-            {usageSwitch("autoResumeLimitedThreads", gt`Resume After Usage Limits`)}
-          </MSection>
-          <MSection
-            footer={gt`Snooze chats until their usage limits reset. Turn on Resume After Usage Limits to continue the agent after the reset.`}
-          >
-            {usageSwitch("snoozeLimitedThreads", gt`Snooze Until Limits Reset`)}
-          </MSection>
-          <MSection
-            footer={gt`Agents can read the usage left and are warned when they delegate to a used-up account.`}
-          >
-            {usageSwitch("agentUsageLimitsVisible", gt`Agents See Usage Limits`)}
-          </MSection>
-        </>
-      ) : null}
       <MSection
         header={gt`Auto-Settle`}
-        footer={gt`Settle a chat when its pull request merges, or after it has been inactive for a while. Find them later in Settled.`}
+        footer={gt`Settle a chat when its pull request merges. Closed pull requests still settle automatically.`}
       >
         <MSwitchRow
-          title={gt`Settle Merged Chats`}
+          title={gt`Auto-Settle Merged Chats`}
           value={reference.settings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => settings.write({ sidebarAutoSettleOnMerge: value })}
         />
+      </MSection>
+      <MSection footer={gt`Sidebar chats with no activity for this long settle automatically.`}>
         <MSwitchRow
-          title={gt`Settle Inactive Chats`}
+          title={gt`Auto-Settle Inactive Chats`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
             settings.write({ sidebarAutoSettleAfterDays: value ? AUTO_ARCHIVE_DEFAULT_DAYS : null })
           }
         />
-        {afterDays !== null ? (
+      </MSection>
+      {afterDays !== null ? (
+        <MSection footer={gt`Any new activity un-settles a chat automatically.`}>
           <MMenuRow
-            title={gt`Inactive For`}
+            title={gt`Days of Inactivity Before Auto-Settle`}
             choices={dayChoices}
             selected={afterDays}
             disabled={disabledFor("sidebarAutoSettleAfterDays")}
             onSelect={(days) => settings.write({ sidebarAutoSettleAfterDays: days })}
           />
-        ) : null}
-      </MSection>
+        </MSection>
+      ) : null}
+      {afterDays !== null && keepsPullRequests ? (
+        <MServerSwitchSection
+          settings={settings}
+          settingKey="sidebarAutoSettleKeepPullRequests"
+          title={gt`Keep Chats with a PR`}
+          description={gt`Inactivity does not settle chats with a pull request. Merge and close still do.`}
+        />
+      ) : null}
       {!settings.pending && mismatches.length > 0 ? (
         <MSection
           header={gt`Across Machines`}
@@ -354,47 +326,5 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         </MSection>
       ) : null}
     </>
-  );
-}
-
-function SwipeSettings() {
-  const gt = useGT();
-  const { preferences, ready, save } = useDevicePreferences();
-  const swipes = preferences?.threadSwipes ?? DEFAULT_THREAD_SWIPES;
-  const labels = {
-    settle: gt({ context: "verb, thread action" })`Settle`,
-    pin: gt({ context: "verb, thread action" })`Pin`,
-    "copy-thread": gt`Copy Chat`,
-    "mark-unread": gt`Mark unread`,
-    snooze: gt({ context: "verb, thread action" })`Snooze`,
-  };
-  return (
-    <MSection
-      header={gt`Swipe actions`}
-      footer={gt`A full swipe runs the first button. Snooze opens a time picker.`}
-    >
-      {(["full", "secondary"] as const).map((slot) => (
-        <MMenuRow
-          key={slot}
-          title={slot === "full" ? gt`Full Swipe` : gt`Second Button`}
-          disabled={!ready}
-          choices={THREAD_SWIPE_ACTIONS.filter((id) => slot === "full" || id !== swipes.full).map(
-            (value) => ({ value, label: labels[value] }),
-          )}
-          selected={swipes[slot]}
-          onSelect={(id) =>
-            save({
-              transform: (current) => ({
-                threadSwipes: changeThreadSwipe(
-                  current.threadSwipes ?? DEFAULT_THREAD_SWIPES,
-                  slot,
-                  id,
-                ),
-              }),
-            })
-          }
-        />
-      ))}
-    </MSection>
   );
 }

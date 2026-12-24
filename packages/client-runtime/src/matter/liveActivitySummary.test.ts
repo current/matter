@@ -383,6 +383,18 @@ describe("live activity phrases", () => {
     );
   });
 
+  it("keeps the running step while a message queued behind it has a run of its own", () => {
+    expect(
+      deriveLiveActivityPhrase({
+        ...projection([tool("Read", { file_path: "app.ts" })]),
+        runs: [
+          { id: runId, status: "running" },
+          { id: "queued", status: "queued" },
+        ],
+      }),
+    ).toBe("Reading app.ts");
+  });
+
   it("holds a recent tool only across a short gap within the same run", () => {
     const read = { ...tool("Read", { file_path: "app.ts" }), status: "completed" } as const;
     const gap = thought("**Check");

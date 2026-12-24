@@ -9,20 +9,7 @@ import {
   type MatterTimelineSection,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 
-import {
-  chatEntryFor,
-  parentsWaitingOnChildren,
-  type ChatsListEntry,
-} from "../chats/chatsTimeline";
-import {
-  chatPreview,
-  chatRowTime,
-  shellRunningSubagentCount,
-  type ChatPreview,
-  type ChatPreviewShell,
-  type ChatRowTime,
-  type LatestReply,
-} from "./chatPreview";
+import { chatEntries, type ChatRowSources, type ChatsListEntry } from "../chats/chatsTimeline";
 import type { DrawerGrouping } from "./sidebarView";
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
@@ -33,12 +20,6 @@ export type DrawerChatEntry = ChatEntry & {
   readonly grouped: boolean;
   /** A subagent or delegated task still working or waiting on you, under its chat. */
   readonly nested: boolean;
-  /** Line two: the latest reply, or what the chat waits on or is doing; or none. */
-  readonly preview: ChatPreview;
-  /** When the chat last moved, as the trailing edge dates it. */
-  readonly time: ChatRowTime | null;
-  /** Live working or waiting subagents under this chat (reconciled across shell and child threads). */
-  readonly workingSubagents: number;
   /** True on the final visible row inside a project folder so its guide rail terminates cleanly. */
   readonly lastInGroup: boolean;
 };
@@ -157,45 +138,6 @@ export function activeChildrenByRoot(
   return index;
 }
 
-/**
- * Live working or waiting subagent count per thread key, reconciling active child threads with
- * each shell's `runningSubagentCount` (or pending background subagents) without double-counting.
- */
-export function workingSubagentCounts(
-  items: ReadonlyArray<MatterThreadItem>,
-  shells?: ReadonlyMap<string, ChatPreviewShell>,
-): ReadonlyMap<string, number> {
-  const childrenByParent = new Map<string, MatterThreadItem[]>();
-  for (const item of items) {
-    if (item.parentKey === null) continue;
-    const bucket = childrenByParent.get(item.parentKey);
-    if (bucket) bucket.push(item);
-    else childrenByParent.set(item.parentKey, [item]);
-  }
-  const counts = new Map<string, number>();
-  const visiting = new Set<string>();
-  const countFor = (key: string): number => {
-    const cached = counts.get(key);
-    if (cached !== undefined) return cached;
-    if (visiting.has(key)) return 0;
-    visiting.add(key);
-    const children = childrenByParent.get(key) ?? [];
-    let directActive = 0;
-    let descendants = 0;
-    for (const child of children) {
-      if (child.attention === "running" || child.attention === "needs") directActive += 1;
-      descendants += countFor(child.key);
-    }
-    const own = Math.max(directActive, shellRunningSubagentCount(shells?.get(key)));
-    const total = own + descendants;
-    visiting.delete(key);
-    counts.set(key, total);
-    return total;
-  };
-  for (const item of items) countFor(item.key);
-  return counts;
-}
-
 /** The fold key of a project's section; each project folds on its own. */
 export const projectFold = timelineProjectSectionId;
 
@@ -219,10 +161,13 @@ export function buildDrawerChats(input: {
   readonly projectFolders?: boolean;
   readonly projectChatLimit?: number;
   readonly selectedKey?: string | null;
-  readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
-  readonly replies?: ReadonlyMap<string, LatestReply>;
+  readonly sources?: ChatRowSources;
 }): ReadonlyArray<DrawerChatsEntry> {
-  const needsChildParents = parentsWaitingOnChildren(input.items);
+  const {
+    waitingParents: needsChildParents,
+    counts: subagentCounts,
+    entryFor,
+  } = chatEntries(input.items, input.nowMs, input.sources);
   const grouping = input.grouping ?? "activity";
   const topLevel = input.items.filter((item) => item.parentKey === null);
   const sectionsBy = (by: DrawerGrouping) =>
@@ -241,7 +186,6 @@ export function buildDrawerChats(input: {
     });
   const sections = sectionsBy(grouping);
   const children = activeChildrenByRoot(input.items);
-  const subagentCounts = workingSubagentCounts(input.items, input.shells);
   const entry = (
     item: MatterThreadItem,
     pinned: boolean,
@@ -249,28 +193,13 @@ export function buildDrawerChats(input: {
     nested = false,
     lastInGroup = false,
   ): DrawerChatEntry => {
-    const workingSubagents = subagentCounts.get(item.key) ?? 0;
-    const chat = chatEntryFor(item, {
-      nowMs: input.nowMs,
-      childNeedsYou: needsChildParents.has(item.key),
-      compact: true,
-      last: false,
-    });
-    const preview = chatPreview({
-      state: chat.state,
-      item,
-      shell: input.shells?.get(item.key),
-      reply: input.replies?.get(item.key) ?? null,
-      workingSubagents,
-    });
+    const chat = entryFor(item, true);
     return {
       ...chat,
+      ...(nested ? { time: null } : {}),
       pinned,
       grouped,
       nested,
-      preview,
-      time: nested ? null : chatRowTime(item.activityAt, input.nowMs),
-      workingSubagents,
       lastInGroup,
     };
   };

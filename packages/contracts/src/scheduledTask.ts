@@ -441,6 +441,8 @@ export type ScheduledTaskDeleteInput = typeof ScheduledTaskDeleteInput.Type;
 
 export const ScheduledTaskRunNowInput = Schema.Struct({
   id: ScheduledTaskId,
+  /** Names one tap, so sending it again after a lost answer never starts a second run. */
+  clientRequestId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
 });
 export type ScheduledTaskRunNowInput = typeof ScheduledTaskRunNowInput.Type;
 

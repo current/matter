@@ -1,7 +1,6 @@
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
@@ -15,7 +14,14 @@ import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { MATTER_PILL_SPRING, usePressScale } from "../ui/motion";
 import { tapHaptic } from "../ui/haptics";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
+import { RAIL_CAPSULE, useRailHandoff } from "../navigation/railHandoff";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
+import {
+  useMachineTrouble,
+  useOpenMachines,
+  type MachineTrouble,
+} from "../machines/useMachineTrouble";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
 import { SIDEBAR_GLYPH } from "./DrawerRows";
@@ -27,13 +33,24 @@ export interface SidebarNav {
   readonly title: string;
   readonly selected: boolean;
   readonly badge?: number;
+  /** What is wrong behind it (Settings: a machine), worn as a badge and read by VoiceOver. */
+  readonly alert?: string | undefined;
   readonly onPress: () => void;
+}
+
+/** Settings while a machine is in trouble: badged, and a tap from elsewhere leads to Machines. */
+export function withMachineTrouble(
+  nav: SidebarNav,
+  trouble: MachineTrouble | null,
+  openMachines: () => void,
+): SidebarNav {
+  if (trouble === null) return nav;
+  return { ...nav, alert: trouble.text, onPress: nav.selected ? nav.onPress : openMachines };
 }
 
 const PRESSED = MatterColors.secondaryFill;
 const TAB_PITCH = 52;
-const KEYBOARD_SINK = 2 * TAB_PITCH;
-const CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
+const CAPSULE = RAIL_CAPSULE;
 
 export function DuoActionRail(props: {
   readonly side: "left" | "right";
@@ -44,15 +61,12 @@ export function DuoActionRail(props: {
   const inset = useDuoBottomBarInset() ?? CAPSULE / 2;
   const title = gt`New chat`;
   const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
-  const keyboard = useReanimatedKeyboardAnimation();
-  // The tabs' top stands above the keys, where the keyboard's own rail goes.
-  const sink = useAnimatedStyle(() => ({
-    transform: [{ translateY: keyboard.progress.get() * KEYBOARD_SINK }],
-  }));
+  const away = useRailHandoff("tabs", props.side);
+  const handoff = useAnimatedStyle(() => ({ transform: [{ translateX: away.get() }] }));
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.actions, { [props.side]: CAPSULE / 2, bottom: inset }, sink]}
+      style={[styles.actions, { [props.side]: CAPSULE / 2, bottom: inset }, handoff]}
     >
       <RailTabs navs={props.navs} />
       <Pressable
@@ -103,23 +117,30 @@ function RailIndicator({ index }: { readonly index: number }) {
 }
 
 function RailTabs(props: { readonly navs: ReadonlyArray<SidebarNav> }) {
-  const current = props.navs.findIndex((nav) => nav.selected);
+  const trouble = useMachineTrouble();
+  const openMachines = useOpenMachines();
+  const navs = props.navs.map((nav) =>
+    nav.key === "SettingsTab" ? withMachineTrouble(nav, trouble, openMachines) : nav,
+  );
+  const current = navs.findIndex((nav) => nav.selected);
   return (
     <GlassControl
       radius={CAPSULE / 2}
       style={styles.capsule}
-      overlay={props.navs.map((nav) => (
+      overlay={navs.map((nav) => (
         <View key={nav.key} style={styles.slot}>
           {nav.badge ? (
             <View style={styles.navBadge}>
               <NeedsYouBadge count={nav.badge} />
             </View>
+          ) : nav.alert ? (
+            <MachineTroubleBadge style={styles.navAlert} />
           ) : null}
         </View>
       ))}
     >
       {current >= 0 ? <RailIndicator index={current} /> : null}
-      {props.navs.map((nav) => (
+      {navs.map((nav) => (
         <RailNavButton key={nav.key} nav={nav} />
       ))}
     </GlassControl>
@@ -130,7 +151,7 @@ function RailNavButton({ nav }: { readonly nav: SidebarNav }) {
   const tint = useMatterTint();
   const press = usePressScale({ scale: 0.94 });
   const badgeText = useNeedsYouText(nav.badge ?? 0);
-  const label = [nav.title, badgeText].filter(Boolean).join(", ");
+  const label = [nav.title, badgeText, nav.alert].filter(Boolean).join(", ");
   return (
     <Pressable
       onPressIn={press.onPressIn}
@@ -173,5 +194,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   slot: { width: MatterSpace.hit, height: TAB_PITCH },
+  navAlert: { position: "absolute", right: 3, top: 6 },
   navBadge: { position: "absolute", right: -3, top: 2 },
 });

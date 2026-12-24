@@ -592,6 +592,7 @@ const MATTER_BOT_CARD_ASK_KINDS: ReadonlySet<MatterBotCardKind> = new Set([
 export type BotCardStatusKey =
   | "needs_you"
   | "sending"
+  | "adding"
   | "failed"
   | "expired"
   | "replaced"
@@ -606,6 +607,7 @@ export type BotCardStatusKey =
   | "confirmed"
   | "added"
   | "other_time"
+  | "reviewed"
   | "done";
 
 const PICK_KINDS: ReadonlySet<MatterBotCardKind> = new Set([
@@ -626,7 +628,7 @@ export function matterBotCardStatus(
         ? { key: "needs_you", tone: "warning" }
         : null;
     case "sending":
-      return { key: "sending", tone: "accent" };
+      return { key: card.kind === "event" ? "adding" : "sending", tone: "accent" };
     case "failed":
       return { key: "failed", tone: "danger" };
     case "expired":
@@ -662,6 +664,9 @@ export function matterBotCardStatus(
           return { key: "discarded", tone: "neutral" };
         case "dismiss":
           return { key: "dismissed", tone: "neutral" };
+        case "keep":
+        case "forget":
+          return { key: "reviewed", tone: "neutral" };
         default:
           return { key: "done", tone: "success" };
       }

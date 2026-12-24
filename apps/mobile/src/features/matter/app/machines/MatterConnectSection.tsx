@@ -14,7 +14,6 @@ import { MLeading } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MRow, MSection } from "../ui/MList";
 import { MStatusDot } from "../ui/MStatusDot";
-import { MatterColors } from "../ui/tokens";
 import {
   matterConnectMachineTone,
   resolveMatterConnectDiscoveryView,
@@ -65,7 +64,7 @@ function ConfiguredMatterConnectSection(props: MatterConnectSectionProps) {
     return (
       <MSection header={PRODUCT}>
         <MRow
-          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "person" }}
           title={gt`Sign in to ${{ product: PRODUCT }}`}
           subtitle={gt`Reach your machines from anywhere, no network setup.`}
           disabled={!isLoaded}

@@ -28,7 +28,7 @@ export function MoveDocuments({
       header={gt`Documents`}
       footer={
         available.truncated
-          ? gt`The computer returned a partial list. Only selected files will move.`
+          ? gt`The machine returned a partial list. Only selected files will move.`
           : gt`Up to 8 MB per file and 128 MB in total. Review checks each selected file on this device.`
       }
     >

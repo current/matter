@@ -6,6 +6,10 @@ import {
   botLandingChange,
   botLandingKind,
   botSpringAt,
+  NO_ROOM_ROWS,
+  pairRoomLanding,
+  roomLandingChange,
+  roomNotePlaces,
   type BotLandingRow,
 } from "./botLanding.ts";
 
@@ -122,5 +126,71 @@ describe("timing", () => {
     expect(botLandingChange(rested, settled, 200).left).toEqual(["a1"]);
     expect(botLandingChange(rested, settled, 5_000).left).toEqual([]);
     expect(botLandingChange(rested, settled).left).toEqual([]);
+  });
+});
+
+describe("pairRoomLanding", () => {
+  it("lands each reply out of its own bot's live row, the one answering that message first", () => {
+    const messages = [
+      { id: "m1", speaker: "user", parentId: null },
+      { id: "m2", speaker: "nova", parentId: "m1" },
+      { id: "m3", speaker: "rex", parentId: null },
+    ];
+    const row = (id: string, botId: string, messageId: string) => ({ id, botId, messageId });
+    const { landed, ended } = pairRoomLanding(["m2", "m3"], messages, [
+      row("d0", "nova", "m0"),
+      row("d1", "nova", "m1"),
+      row("d2", "juno", "m1"),
+    ]);
+    expect([...landed]).toEqual([
+      ["m2", "d1"],
+      ["m3", null],
+    ]);
+    expect(ended).toEqual(["d0", "d2"]);
+  });
+});
+
+describe("roomLandingChange", () => {
+  const post = (id: string, speaker: string) => ({ id, speaker, parentId: "m1" });
+  const row = (id: string, botId: string) => ({ id, botId, messageId: "m1" });
+  const asked = [post("m1", "user")];
+  const both = [row("d1", "nova"), row("d2", "rex")];
+
+  it("lands a watched reply beside the bots still answering, and moves nothing for history", () => {
+    const opened = roomLandingChange(NO_ROOM_ROWS, asked, both);
+    expect(opened.landing).toBeNull();
+    const answered = [...asked, post("m2", "rex")];
+    const next = roomLandingChange(opened.shown, answered, [both[0]!]);
+    expect([...next.landing!.landed]).toEqual([["m2", "d2"]]);
+    expect(next.landing!.ended).toEqual([]);
+    // Four replies at once are a sync.
+    const synced = [...asked, ...["a", "b", "c", "d"].map((id) => post(id, "nova"))];
+    expect(roomLandingChange(opened.shown, synced, []).landing).toBeNull();
+    // A bot that passes ends its row and lands nothing.
+    expect(roomLandingChange(next.shown, answered, []).landing).toEqual({
+      landed: new Map(),
+      ended: ["d1"],
+    });
+  });
+});
+
+describe("roomNotePlaces", () => {
+  const post = (id: string, speaker: string) => ({ id, speaker, parentId: null });
+  const asked = [post("m1", "user")];
+  const answered = [...asked, post("m2", "rex")];
+  const note = { id: "d1", messageId: "m1" };
+
+  it("puts a note in its bot's row's place unless something shown would move", () => {
+    const placed = { inPlace: new Set(["d1"]), under: -1 };
+    expect(roomNotePlaces(asked, [note], null, false)).toEqual(placed);
+    // Another bot's reply lands with it: it stood under the same live rows.
+    expect(roomNotePlaces(answered, [note], "m2", false)).toEqual(placed);
+    // That reply takes over the first row's face, which stays where it was.
+    expect(roomNotePlaces(answered, [note], "m2", true).inPlace.size).toBe(0);
+    // The reply was there before: the note comes in over it.
+    expect(roomNotePlaces(answered, [note], null, false)).toEqual({
+      inPlace: new Set(),
+      under: 0,
+    });
   });
 });

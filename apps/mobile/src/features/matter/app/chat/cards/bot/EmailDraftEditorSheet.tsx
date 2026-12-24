@@ -33,6 +33,7 @@ import { MEmptyState } from "../../../ui/MEmptyState";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
 import {
+  MATTER_HAIRLINE,
   MatterColors,
   useMatterGlyphScale,
   useMatterTint,
@@ -74,7 +75,7 @@ export function EmailDraftEditorSheet() {
           symbol="envelope"
           title={load === "loading" ? gt`Loading…` : gt`Draft Unavailable`}
           description={
-            load === "loading" ? undefined : gt`This draft is no longer on the bot’s computer.`
+            load === "loading" ? undefined : gt`This draft is no longer on the bot’s machine.`
           }
         />
       </View>
@@ -448,11 +449,7 @@ const styles = StyleSheet.create({
   // No lineHeight: UIKit places a field's text low in a set line height, off the label's baseline.
   rowLabel: { fontSize: 17 },
   rowInput: { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: 0 },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: MatterColors.separator,
-    marginLeft: 16,
-  },
+  separator: { ...MATTER_HAIRLINE, marginLeft: 16 },
   body: {
     fontSize: 17,
     lineHeight: 22,

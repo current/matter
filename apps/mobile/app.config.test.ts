@@ -201,6 +201,16 @@ it("carries Matter Connect only with a whole deployment that isn't T3 Code's", a
   }
 });
 
+it("leaves upstream's usage widget to Android, where Matter has none of its own", async () => {
+  const config = await loadConfig(undefined, {
+    T3CODE_IOS_APPLE_TEAM_ID: "ABCDE12345",
+  });
+  const plugin = config.plugins?.find(
+    (entry) => Array.isArray(entry) && entry[0] === "expo-widgets",
+  );
+  expect(plugin?.[1]).toMatchObject({ widgets: [{ name: "SubscriptionUsage", ios: null }] });
+});
+
 it("blackholes expo-observe and strips Axiom observability traces", async () => {
   const config = await loadConfig(undefined, {
     T3CODE_IOS_PERSONAL_TEAM: "1",

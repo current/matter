@@ -17,7 +17,6 @@ import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { useColorScheme } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
@@ -35,6 +34,7 @@ import {
   resolveThreadListSnoozePresets,
 } from "@t3tools/client-runtime/state/thread-list";
 import { markMatterThreadRead } from "../../timeline/matterMarkRead";
+import { matterSymbol } from "../ui/matterGlyphs";
 import type { MatterColorName } from "../ui/tokens";
 
 /** One tile behind a swiped row, as Mail draws them. */
@@ -80,12 +80,6 @@ const workspaceMoveEnvironmentIdsAtom = Atom.make((get) => {
   return allowed;
 }).pipe(Atom.withLabel("matter:chat-row-workspace-move-environments"));
 
-// UIKit draws a menu's symbols only when tinted, and the tint must be a plain colour.
-export function menuTint(dark: boolean, destructive = false) {
-  if (destructive) return dark ? "#FF453A" : "#FF3B30";
-  return dark ? "#FFFFFF" : "#000000";
-}
-
 /**
  * What a chat row offers and runs: the classic list's thread actions (archive, snooze, pin, read
  * state, rename, hide, delete), gated by what each machine supports and allows this device.
@@ -94,7 +88,6 @@ export function menuTint(dark: boolean, destructive = false) {
 export function useChatRowActions() {
   const gt = useGT();
   const m = useMessages();
-  const dark = useColorScheme() === "dark";
   const navigation = useNavigation();
   const actions = useThreadListActions();
   const swipes = useDevicePreferences().preferences?.threadSwipes ?? DEFAULT_THREAD_SWIPES;
@@ -151,33 +144,33 @@ export function useChatRowActions() {
         ? {
             id: "unpin",
             label: gt({ context: "verb, thread action" })`Unpin`,
-            symbol: "pin.slash",
+            symbol: matterSymbol("unpin"),
             color: "orange",
           }
         : {
             id: "pin",
             label: gt({ context: "verb, thread action" })`Pin`,
-            symbol: "pin",
+            symbol: matterSymbol("pin"),
             color: "orange",
           };
     const archive: ChatSwipeAction = !settles
       ? {
           id: "archive",
           label: gt({ context: "verb, thread action" })`Archive`,
-          symbol: "eye.slash",
+          symbol: matterSymbol("hide"),
           color: "gray",
         }
       : settled
         ? {
             id: "unsettle",
             label: gt({ context: "verb, thread action" })`Unsettle`,
-            symbol: "tray.and.arrow.up",
+            symbol: matterSymbol("unarchive"),
             color: "indigo",
           }
         : {
             id: "settle",
             label: gt({ context: "verb, thread action" })`Settle`,
-            symbol: "archivebox",
+            symbol: matterSymbol("archive"),
             color: "indigo",
           };
     const snooze: ChatSwipeAction | null = snoozed
@@ -191,7 +184,7 @@ export function useChatRowActions() {
         ? {
             id: "snooze",
             label: gt({ context: "verb, thread action" })`Snooze`,
-            symbol: "moon.zzz",
+            symbol: matterSymbol("snooze"),
             // Beside a grey Hide it takes Archive's colour, so the two tiles stay apart.
             color: settles ? "gray" : "indigo",
             menu: snoozeMenu,
@@ -210,11 +203,10 @@ export function useChatRowActions() {
       id: action.id,
       title: menuTitle(action),
       image: action.symbol,
-      imageColor: menuTint(dark),
       ...(action.id === "settle" ? { subtitle: gt`Done, keep in list` } : {}),
       ...(action.menu ? { subactions: [...action.menu] } : {}),
     });
-    const triage = only([pin, read, snooze, settles ? archive : null]).map(item);
+    const triage = only([pin, snooze, settles ? archive : null, read]).map(item);
     const canMoveWorkspace =
       workspaceMoveEnvironments.has(env) &&
       threadCanChangeProject(thread) &&
@@ -225,8 +217,7 @@ export function useChatRowActions() {
             {
               id: "rename",
               title: gt({ context: "verb, thread action" })`Rename`,
-              image: "pencil",
-              imageColor: menuTint(dark),
+              image: matterSymbol("rename"),
             },
           ]
         : []),
@@ -234,9 +225,8 @@ export function useChatRowActions() {
         ? [
             {
               id: "move-workspace",
-              title: gt`Move to project…`,
-              image: "folder",
-              imageColor: menuTint(dark),
+              title: gt`Move to Project…`,
+              image: "arrow.forward.folder",
               attributes: threadCanArchive(thread.runtime) ? undefined : { disabled: true },
             },
           ]
@@ -244,10 +234,14 @@ export function useChatRowActions() {
       ...(allowed.canOperateThread
         ? [
             {
+              id: "copy-thread",
+              title: gt`Copy Link`,
+              image: matterSymbol("link"),
+            },
+            {
               id: "copy-thread-id",
-              title: gt`Copy Thread ID`,
-              image: "doc.on.doc",
-              imageColor: menuTint(dark),
+              title: gt`Copy Chat ID`,
+              image: matterSymbol("copy"),
             },
           ]
         : []),
@@ -257,23 +251,20 @@ export function useChatRowActions() {
           {
             id: MATTER_MORE_MENU_ID,
             title: gt({ context: "submenu of rarer thread actions" })`More`,
-            image: "ellipsis",
-            imageColor: menuTint(dark),
+            image: matterSymbol("more"),
             subactions: [
               {
                 id: "archive",
                 title: gt({ context: "verb, thread action" })`Archive`,
                 subtitle: gt`Out of the list, kept in Hidden Chats`,
-                image: "eye.slash",
-                imageColor: menuTint(dark),
+                image: matterSymbol("hide"),
               },
             ],
           },
           {
             id: "delete",
             title: gt({ context: "verb, thread action" })`Delete`,
-            image: "trash",
-            imageColor: menuTint(dark, true),
+            image: matterSymbol("delete"),
             attributes: { destructive: true },
           },
         ]
@@ -293,7 +284,7 @@ export function useChatRowActions() {
       "mark-unread": read,
       "copy-thread": {
         id: "copy-thread",
-        label: gt`Copy thread`,
+        label: gt`Copy Chat`,
         symbol: "text.bubble",
         color: "blue",
       },
@@ -347,7 +338,7 @@ export function useChatRowActions() {
           m,
         );
         return void copyThreadReference(target).then((copied) => {
-          if (!copied) Dialog.alert(target.failureTitle, gt`Try copying this thread again.`);
+          if (!copied) Dialog.alert(target.failureTitle, gt`Try copying this chat again.`);
         });
       }
       case "snooze":
@@ -376,7 +367,7 @@ export function useChatRowActions() {
       void actions.snoozeThread(thread, selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {
       Dialog.alert(
-        gt`Could not snooze thread`,
+        gt`Could not snooze chat`,
         gt`That snooze time has passed. Choose another time.`,
       );
     }

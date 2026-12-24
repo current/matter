@@ -11,6 +11,7 @@ import { environmentPresentations } from "../../../../state/presentation";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
 import { machineStatus } from "../machines/machineStatus";
+import { useMachineTrouble } from "../machines/useMachineTrouble";
 import { tapHaptic } from "../ui/haptics";
 import { MRowTile } from "../ui/MList";
 import { MStatusDot } from "../ui/MStatusDot";
@@ -18,8 +19,10 @@ import { MText } from "../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  MatterTile,
   readableColumn,
   useAccessibilityTextSize,
+  useMatterTint,
   usePageMargins,
 } from "../ui/tokens";
 import { UsageGauge } from "../usage/UsageGauge";
@@ -36,6 +39,7 @@ export function BarSettingsHero(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const tint = useMatterTint();
   const margins = usePageMargins();
   const stacked = useAccessibilityTextSize();
   const focused = useIsFocused();
@@ -56,12 +60,15 @@ export function BarSettingsHero(props: {
       : machines.length === 1
         ? (lead?.environmentLabel ?? gt`Machine`)
         : gt`${{ count: machines.length }} Machines`;
+  const trouble = useMachineTrouble();
   const machineLine =
-    machines.length === 0
-      ? gt`Pair one to start`
-      : machines.length === 1
-        ? (status?.label ?? "")
-        : gt`${{ connected: connected.length }} connected`;
+    trouble !== null && machines.length > 0
+      ? trouble.short
+      : machines.length === 0
+        ? gt`Pair one to start`
+        : machines.length === 1
+          ? (status?.label ?? "")
+          : gt`${{ connected: connected.length }} connected`;
   const machineTone = connected.length > 0 ? "running" : (status?.tone ?? "offline");
 
   // The tightest window any provider has left, as the sidebar's footer meter reads it.
@@ -79,13 +86,9 @@ export function BarSettingsHero(props: {
   const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const percent = tightest ? Math.round(tightest.remaining) : null;
   const displayed = percent !== null ? usageLimitDisplayPercent(percent, showUsed) : null;
-  // As Settings → Battery: a limit nearly spent turns the meter and its words red.
+  // As on Usage: a limit nearly spent turns the meter and its words red.
   const alarm = percent !== null && percent <= 5;
-  const usageTone = alarm
-    ? MatterColors.red
-    : percent !== null && percent <= 25
-      ? MatterColors.orange
-      : MatterColors.green;
+  const low = !alarm && percent !== null && percent <= 25;
 
   return (
     <View
@@ -99,7 +102,7 @@ export function BarSettingsHero(props: {
       <HeroCard
         label={[machineTitle, machineLine].filter(Boolean).join(", ")}
         onPress={props.onMachines}
-        glyph={<MRowTile icon={{ name: "desktopcomputer", tile: MatterColors.blue }} />}
+        glyph={<MRowTile icon={{ glyph: "server", tile: MatterTile.blue }} />}
         title={machineTitle}
       >
         <View style={styles.state}>
@@ -118,7 +121,11 @@ export function BarSettingsHero(props: {
             : gt`Usage`
         }
         onPress={props.onUsage}
-        glyph={<MRowTile icon={{ name: "gauge.with.dots.needle.33percent", tile: usageTone }} />}
+        glyph={
+          <MRowTile
+            icon={{ glyph: "usageLimits", tone: alarm ? "failed" : low ? "needs" : undefined }}
+          />
+        }
         title={gt`Usage`}
       >
         {tightest && displayed !== null ? (
@@ -133,7 +140,10 @@ export function BarSettingsHero(props: {
                 : gt`${{ percent: displayed }}% left · ${{ window: tightest.label }}`}
             </MText>
             {/* An empty capacity gauge draws no fill at all; a red sliver keeps the alarm visible. */}
-            <UsageGauge value={Math.max(displayed / 100, alarm ? 0.03 : 0)} color={usageTone} />
+            <UsageGauge
+              value={Math.max(displayed / 100, alarm ? 0.03 : 0)}
+              color={alarm ? MatterColors.red : low ? MatterColors.orange : tint}
+            />
           </View>
         ) : (
           <MText variant="subheadline" color="secondaryInk" numberOfLines={1}>

@@ -9,11 +9,11 @@ import { environmentCatalog } from "../../../../connection/catalog";
 import { shouldHandleAppLink } from "../../../../lib/appLinking";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentShell } from "../../../../state/shell";
-import { whenMatterInterfaceKnown } from "../matterInterfaceStore";
+import { matterInterfaceShowing } from "../matterInterfaceStore";
 import { loadRosterCache } from "../api/matterBotsCache";
 import { loadLastChat, pendingLastChat } from "./lastChatStore";
 import { readHomeNavigation } from "./homeNavigation";
-import { getMatterNavigation, loadMatterNavigation } from "./matterNavigationStore";
+import { getMatterNavigation } from "./matterNavigationStore";
 import type { ChatParams } from "./matterRoutes";
 import { isSplitShell } from "./shellLayout";
 
@@ -49,19 +49,16 @@ export function startLaunchChatPreopen(startClassic: (() => () => void) | undefi
   };
 
   const start = async () => {
-    const saved = Promise.all([loadLastChat(), loadMatterNavigation()]);
+    const saved = loadLastChat();
     void loadRosterCache();
-    const [matter, url] = await Promise.all([
-      new Promise<boolean>(whenMatterInterfaceKnown),
-      Linking.getInitialURL(),
-    ]);
+    const url = await Linking.getInitialURL();
     if (stopped) return;
     if (url) {
       const { hasCloudPublicConfig } =
         require("../../../cloud/publicConfig") as typeof import("../../../cloud/publicConfig");
       if (shouldHandleAppLink(url, hasCloudPublicConfig())) return;
     }
-    if (!matter) {
+    if (!matterInterfaceShowing()) {
       unsubscribe = startClassic?.();
       return;
     }

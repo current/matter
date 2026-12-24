@@ -145,6 +145,7 @@ describe("how a call reads", () => {
     expect(outcomeTone(ended("partial"))).toBe("orange");
     expect(outcomeTone(ended("failed"))).toBe("red");
     expect(outcomeTone(ended("no-answer"))).toBe("gray");
+    expect(outcomeTone(ended("voicemail"))).toBe("gray");
     expect(outcomeTone(ended(null))).toBe("gray");
   });
 

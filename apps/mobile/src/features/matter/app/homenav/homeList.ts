@@ -1,7 +1,12 @@
-import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
+import {
+  timelineRaisesHand,
+  type MatterThreadItem,
+} from "@t3tools/client-runtime/matter/timeline-feed";
 import { matterBotMainThreadId } from "@t3tools/contracts";
 
-import { buildChatsList, type ChatsListEntry } from "../chats/chatsTimeline";
+import { buildChatsList, type ChatRowSources, type ChatsListEntry } from "../chats/chatsTimeline";
+
+type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
 
 /** A bot as the home page lists it: once, as itself. */
 export interface HomeBotRef {
@@ -10,6 +15,8 @@ export interface HomeBotRef {
   readonly botId: string;
   readonly environmentId: string;
   readonly name: string;
+  /** Since when its running chats have sent nothing, once that is long enough to say so. */
+  readonly quietSince?: string | null;
 }
 
 /**
@@ -35,6 +42,7 @@ export function homeBotItems(
     if (base === undefined) return [];
     const needs = family.find((item) => item.attention === "needs");
     const running = family.find((item) => item.attention === "running");
+    const unread = family.filter((item) => item.unread);
     const newest = family.reduce((left, right) =>
       Date.parse(right.activityAt) > Date.parse(left.activityAt) ? right : left,
     );
@@ -53,8 +61,10 @@ export function homeBotItems(
         needsKind: needs?.needsKind ?? null,
         runningSince: running?.runningSince ?? null,
         waitsOnBackground: running ? running.waitsOnBackground : false,
-        failed: newest.failed,
-        unread: family.some((item) => item.unread),
+        // A failure nobody has read is the bot's own whichever chat it is in; a read one is only
+        // while nothing else is unread, or that would raise the bot's hand for it.
+        failed: unread.some((item) => item.failed) || (unread.length === 0 && newest.failed),
+        unread: unread.length > 0,
         activityAt: newest.activityAt,
       },
     ];
@@ -62,47 +72,88 @@ export function homeBotItems(
 }
 
 /**
- * The home page's rows, as Messages lists conversations: one flat list with no headers, in the
- * Timeline's order (needs you, pinned, running, then newest first, then Snoozed and Archived), every
- * row on two lines. Archived ends in a "Show more" row while it holds more than it shows.
+ * The home page's rows, as Messages lists conversations: one flat list with no headers. Needs you
+ * and Pinned lead, Snoozed and Archived end it, and between them the newest activity comes first: a
+ * running chat isn't lifted over the one just used. Every row has two lines, and Archived ends in a
+ * "Show more" row while it holds more than it shows.
  */
 export function buildHomeList(input: {
   readonly items: ReadonlyArray<MatterThreadItem>;
   readonly nowMs: number;
   readonly archived?: { readonly limit: number; readonly total: number };
+  readonly sources?: ChatRowSources;
 }): ReadonlyArray<ChatsListEntry> {
-  return buildChatsList({ ...input, folds: "open" }).flatMap((entry): ChatsListEntry[] => {
-    if (entry.type === "section") return [];
-    return [entry.type === "chat" ? { ...entry, compact: false } : entry];
-  });
+  const lead: ChatsListEntry[] = [];
+  const recent: ChatEntry[] = [];
+  const away: ChatsListEntry[] = [];
+  let rows: Array<ChatsListEntry> = lead;
+  for (const entry of buildChatsList({ ...input, folds: "open" })) {
+    if (entry.type === "section") {
+      const { kind } = entry.section;
+      rows =
+        kind === "needs" || kind === "pinned"
+          ? lead
+          : kind === "snoozed" || kind === "settled"
+            ? away
+            : recent;
+    } else rows.push(entry.type === "chat" ? { ...entry, compact: false } : entry);
+  }
+  recent.sort(
+    (left, right) => Date.parse(right.item.activityAt) - Date.parse(left.item.activityAt),
+  );
+  return [...lead, ...recent, ...away];
+}
+
+/** How many waiting chats Home keeps in front once the rest fold. */
+const HOME_NEEDS_SHOWN = 3;
+/** A row that hides one chat takes the room of that chat, so it hides two at least. */
+const HOME_NEEDS_HIDDEN = 2;
+
+export type HomeEntry =
+  | ChatsListEntry
+  | {
+      readonly type: "needs-more";
+      readonly key: string;
+      /** The chats behind it. */
+      readonly folded: ReadonlySet<string>;
+    };
+
+const NO_PARENTS: ReadonlySet<string> = new Set();
+
+/**
+ * Home's list with only its newest waiting chats in front, so a morning's worth of them never
+ * pushes the chat just used off the first screen. Four all show. The row for the rest stays under
+ * the first three; open, the rest follow it.
+ */
+export function foldHomeNeeds(
+  entries: ReadonlyArray<ChatsListEntry>,
+  open: boolean,
+): ReadonlyArray<HomeEntry> {
+  // Needs you leads the list, so its rows are the ones before the first that doesn't wait.
+  const end = entries.findIndex(
+    (entry) =>
+      entry.type !== "chat" ||
+      (entry.state.tone !== "needs" && !timelineRaisesHand(entry.item, NO_PARENTS)),
+  );
+  const count = (end === -1 ? entries.length : end) - HOME_NEEDS_SHOWN;
+  if (count < HOME_NEEDS_HIDDEN) return entries;
+  const folded = new Set(
+    entries.slice(HOME_NEEDS_SHOWN, HOME_NEEDS_SHOWN + count).map((entry) => entry.key),
+  );
+  return [
+    ...entries.slice(0, HOME_NEEDS_SHOWN),
+    { type: "needs-more", key: "needs-more", folded },
+    ...entries.slice(open ? HOME_NEEDS_SHOWN : HOME_NEEDS_SHOWN + count),
+  ];
 }
 
 /**
  * The account disc's symbol: the first name's initial in a circle (SF Symbols draws a-z), else a
- * person, as an account button with no picture shows.
+ * person, as an account button with no picture shows. While a machine is in trouble it wears the
+ * system's badge, as Settings does for a full iPhone.
  */
-export function homeAccountSymbol(firstName: string | null): string {
+export function homeAccountSymbol(firstName: string | null, trouble = false): string {
+  if (trouble) return "person.crop.circle.badge.exclamationmark";
   const initial = firstName?.trim().normalize("NFD").charAt(0).toLowerCase() ?? "";
   return /^[a-z]$/.test(initial) ? `${initial}.circle` : "person.crop.circle";
-}
-
-export type HomeRowDay = "today" | "yesterday" | "week" | "year" | "older";
-
-/**
- * How Messages dates a row: the time today, then Yesterday, the weekday within a week, the month
- * and day this year, then a full date.
- */
-export function homeRowDay(activityAt: string, nowMs: number): HomeRowDay {
-  const then = new Date(activityAt);
-  const now = new Date(nowMs);
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const at = then.getTime();
-  if (at >= startOfToday) return "today";
-  const day = 24 * 60 * 60 * 1000;
-  // Calendar days, so a change to or from summer time never moves a row a day.
-  const startOfThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
-  const days = Math.round((startOfToday - startOfThen) / day);
-  if (days <= 1) return "yesterday";
-  if (days < 7) return "week";
-  return then.getFullYear() === now.getFullYear() ? "year" : "older";
 }

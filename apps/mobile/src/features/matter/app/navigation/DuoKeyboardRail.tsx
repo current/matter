@@ -10,16 +10,16 @@ import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
 import type { KeyboardRailItem } from "../../../../native/header-shell-items";
-import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GLASS_PLATTER, GlassLayer } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors, MatterSpace } from "../ui/tokens";
+import { RAIL_CAPSULE, useRailHandoff } from "./railHandoff";
 
 // Matches ComposerCard's KEYBOARD_GAP so the pill's bottom aligns with the composer above the keys.
 const KEYBOARD_GAP = 8;
 const ITEM_PITCH = 50;
-const CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
+const CAPSULE = RAIL_CAPSULE;
 const PRESSED = MatterColors.secondaryFill;
 
 export interface DuoKeyboardRailStore {
@@ -70,8 +70,9 @@ export function DuoKeyboardRail(props: {
 }) {
   const items = useSyncExternalStore(props.store.subscribe, props.store.getSnapshot);
   const keyboard = useReanimatedKeyboardAnimation();
+  const handoff = useRailHandoff("keys", props.side);
   const lift = useAnimatedStyle(() => ({
-    transform: [{ translateY: keyboard.height.get() }],
+    transform: [{ translateX: handoff.get() }, { translateY: keyboard.height.get() }],
   }));
   if (items === null || items.length === 0) return null;
   const lone = items.length === 1;
@@ -96,7 +97,7 @@ function RailControl(props: { readonly item: KeyboardRailItem; readonly lone: bo
   const glyph = renderIcon(item.icon, item.tintColor);
   if (item.type === "menu" && !item.disabled) {
     const run = new Map<string, () => void>();
-    const actions = convertMenuActions(item.menu.items, dark, run, "rail");
+    const actions = convertMenuActions(item.menu.items, run, "rail");
     return (
       <AccessibleMenuView
         accessible
@@ -170,7 +171,6 @@ type MenuElement = NativeStackHeaderItemMenu["menu"]["items"][number];
 
 function convertMenuActions(
   items: ReadonlyArray<MenuElement>,
-  dark: boolean,
   run: Map<string, () => void>,
   prefix: string,
 ): MenuAction[] {
@@ -179,7 +179,7 @@ function convertMenuActions(
     const id = `${prefix}:${index}`;
     const symbolName = item.icon?.type === "sfSymbol" ? item.icon.name : undefined;
     const destructive = "destructive" in item && item.destructive === true;
-    const image = symbolName ? { image: symbolName, imageColor: menuTint(dark, destructive) } : {};
+    const image = symbolName ? { image: symbolName } : {};
     if (item.type === "submenu") {
       return [
         {
@@ -187,7 +187,7 @@ function convertMenuActions(
           title: item.label ?? "",
           ...image,
           displayInline: item.inline === true,
-          subactions: convertMenuActions(item.items, dark, run, id),
+          subactions: convertMenuActions(item.items, run, id),
         },
       ];
     }

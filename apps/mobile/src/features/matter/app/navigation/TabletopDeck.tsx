@@ -10,10 +10,14 @@ import {
   type ColorValue,
 } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
-import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -51,8 +55,8 @@ export function useTabletopPad(): number {
  */
 export function TabletopDeck(props: {
   readonly ground: ColorValue;
-  /** A gradient from clear to the ground, for the soft edge above the crease. */
-  readonly fade?: string;
+  /** The soft edge above the crease: clear to the ground, once rows lie on past it. */
+  readonly fade?: { readonly gradient: string; readonly fromEnd: SharedValue<number> };
   /** The composer's column, margins included, so the bar's ends line up with the card's. */
   readonly column: number;
   readonly leading?: ReactNode;
@@ -82,16 +86,21 @@ export function TabletopDeck(props: {
     // Wait for the glass to dematerialize before fading its parent.
     opacity: barState === "opaque" ? 1 : tabletopBarOpacity(pad, -keyboard.height.get()),
   }));
+  const past = props.fade?.fromEnd;
+  const edge = useAnimatedStyle(() => ({
+    opacity: past ? Math.min(1, Math.max(0, past.get()) / TABLETOP_EDGE_FADE) : 0,
+  }));
   if (deck === 0) return null;
   const top = window.height - deck;
   return (
     <>
       {props.fade ? (
-        <View
+        <Animated.View
           pointerEvents="none"
           style={[
             styles.fade,
-            { top: top - TABLETOP_EDGE_FADE, experimental_backgroundImage: props.fade },
+            { top: top - TABLETOP_EDGE_FADE, experimental_backgroundImage: props.fade.gradient },
+            edge,
           ]}
         />
       ) : null}
@@ -171,7 +180,7 @@ export function TabletopMenu(props: {
   const dark = useColorScheme() === "dark";
   const width = use(ItemWidthContext);
   const run = new Map<string, () => void>();
-  const actions = menuActions(props.items, dark, run);
+  const actions = menuActions(props.items, run);
   return (
     <AccessibleMenuView
       accessible
@@ -193,14 +202,12 @@ export function TabletopMenu(props: {
 
 function menuActions(
   items: ReadonlyArray<AppBarMenuItem>,
-  dark: boolean,
   run: Map<string, () => void>,
 ): MenuAction[] {
   return items.map((item) => {
     const image = item.icon
       ? {
           image: item.icon,
-          imageColor: menuTint(dark, "destructive" in item && item.destructive === true),
         }
       : {};
     if ("items" in item) {
@@ -209,7 +216,7 @@ function menuActions(
         title: item.title ?? "",
         ...image,
         displayInline: item.inline === true,
-        subactions: menuActions(item.items, dark, run),
+        subactions: menuActions(item.items, run),
       };
     }
     run.set(item.id, item.onPress);

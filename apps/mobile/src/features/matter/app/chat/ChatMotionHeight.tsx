@@ -140,6 +140,10 @@ export interface ChatEndState {
   readonly kept: SharedValue<number>;
   /** The rows as the flat Duo's sidebar slides. */
   readonly slide: ChatSlideState;
+  /** The page can take the height the newest turn's steps give up, so its reply stays put. */
+  readonly takesFold: SharedValue<boolean>;
+  /** Those steps are off the top of a page at rest: they can fold with nobody seeing. */
+  readonly stepsAbove: SharedValue<boolean>;
   /** How many shells are springing open toward more content: a reply still revealing. */
   readonly revealing: SharedValue<number>;
 }
@@ -165,6 +169,8 @@ export function makeChatEndState(): ChatEndState {
     keeps: makeMutable(false),
     kept: makeMutable(0),
     slide: makeChatSlideState(),
+    takesFold: makeMutable(false),
+    stepsAbove: makeMutable(false),
     revealing: makeMutable(0),
   };
 }
@@ -471,7 +477,8 @@ export function ChatShell(props: {
     },
   );
 
-  const settle = (natural: number, isOpen: boolean) => {
+  /** `fades`: what it loses fades out first, under Reduce Motion before the height takes its size. */
+  const settle = (natural: number, isOpen: boolean, fades = !isOpen) => {
     "worklet";
     const to = isOpen ? natural : 0;
     const fade = isOpen ? 1 : 0;
@@ -504,10 +511,10 @@ export function ChatShell(props: {
       if (shrink) end.shrinking.set(Math.max(0, end.shrinking.get() - shrink));
     };
     if (reduced) {
-      // The fade plays first; the height then takes its size in one step.
+      // Content that left without a fade takes its room along, in one step either way.
       motion.height.set(
         withDelay(
-          shrink > 0 ? MATTER_REDUCED_FADE_MS : 0,
+          shrink > 0 && fades ? MATTER_REDUCED_FADE_MS : 0,
           withTiming(to, { duration: 0, reduceMotion: ReduceMotion.Never }, (finished) => {
             releaseSpace();
             if (!finished) return;
@@ -533,7 +540,9 @@ export function ChatShell(props: {
       const grows = isOpen && to > start;
       if (grows) end.revealing.set(end.revealing.get() + 1);
       const done = (finished?: boolean) => {
-        releaseSpace();
+        // The controller sees the last step a frame after it, and its room mounts in the next one:
+        // without this space until then, UIKit pulls a chat at its end down and back.
+        inFrame(() => inFrame(releaseSpace));
         if (grows) end.revealing.set(Math.max(0, end.revealing.get() - 1));
         if (!finished) return;
         end.layoutVersion.set(end.layoutVersion.get() + 1);
@@ -563,7 +572,7 @@ export function ChatShell(props: {
       const measured = pixelCeil(box.height);
       if (measured !== content.get()) {
         content.set(measured);
-        settle(measured, target.get() === 1);
+        settle(measured, target.get() === 1, true);
       }
     }
     // Queued after the spring's own start, so both land in one frame.

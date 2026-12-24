@@ -16,7 +16,6 @@ import { useSavedRemoteConnections } from "../../../../../state/use-remote-envir
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterColors } from "../../ui/tokens";
 
 /** What this iPhone keeps offline for each machine, and clearing it. */
 export function StorageScreen() {
@@ -96,7 +95,6 @@ export function StorageScreen() {
               name: ENVIRONMENT_MACHINE_SYMBOLS[
                 resolveEnvironmentMachineKind(serverConfigs.get(environment.environmentId) ?? null)
               ],
-              tile: MatterColors.gray,
             }}
             title={labelFor(environment)}
             value={formatBytes(environment.payloadBytes)}

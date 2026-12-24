@@ -12,6 +12,7 @@ import {
 } from "./ChatTranscriptContext";
 import { selectionHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
+import { SheetSides } from "../ui/SheetSides";
 import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
 
 /**
@@ -38,44 +39,47 @@ export function ChatSelectTextSheet(props: {
       onRequestClose={props.onClose}
     >
       <View style={styles.sheet}>
-        <View style={[styles.bar, { paddingHorizontal: transcript.margin }]}>
-          <MText
-            accessibilityRole="header"
-            variant="headline"
-            weight="600"
-            numberOfLines={1}
-            style={styles.title}
-          >
-            {gt`Select Text`}
-          </MText>
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => {
-              selectionHaptic();
-              props.onClose();
-            }}
-            style={({ pressed }) => [
-              styles.done,
-              { right: transcript.margin, opacity: pressed ? 0.5 : 1 },
-            ]}
-          >
-            <MText variant="body" weight="600" style={{ color: tint }}>
-              {gt`Done`}
+        <SheetSides>
+          <View style={[styles.bar, { paddingHorizontal: transcript.margin }]}>
+            <MText
+              accessibilityRole="header"
+              variant="headline"
+              weight="600"
+              numberOfLines={1}
+              style={styles.title}
+            >
+              {gt`Select Text`}
             </MText>
-          </Pressable>
-        </View>
-        <NativeScrollView
-          contentContainerStyle={[styles.content, { paddingHorizontal: transcript.margin }]}
-        >
-          <View style={{ width: "100%", maxWidth: columnWidth, alignSelf: "center" }}>
-            {shown === null ? null : (
-              <ChatAssistantMarkdown
-                markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}
-              />
-            )}
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                selectionHaptic();
+                props.onClose();
+              }}
+              style={({ pressed }) => [
+                styles.done,
+                { right: transcript.margin, opacity: pressed ? 0.5 : 1 },
+              ]}
+            >
+              <MText variant="body" weight="600" style={{ color: tint }}>
+                {gt`Done`}
+              </MText>
+            </Pressable>
           </View>
-        </NativeScrollView>
+          <NativeScrollView
+            contentContainerStyle={[styles.content, { paddingHorizontal: transcript.margin }]}
+          >
+            <View style={{ width: "100%", maxWidth: columnWidth, alignSelf: "center" }}>
+              {shown === null ? null : (
+                <ChatAssistantMarkdown
+                  blockMenus
+                  markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}
+                />
+              )}
+            </View>
+          </NativeScrollView>
+        </SheetSides>
       </View>
     </Modal>
   );

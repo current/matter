@@ -243,8 +243,19 @@ export function useMachinesJson<T>(path: string, reloadKey: number) {
   };
 }
 
+const addonChangesAtom = Atom.make(0).pipe(Atom.keepAlive);
+
+/** Asks the machines again after an add-on is turned on or off here, so its sections follow. */
+export function reloadAddonMachines() {
+  appAtomRegistry.set(addonChangesAtom, appAtomRegistry.get(addonChangesAtom) + 1);
+}
+
 export function useAddonMachines(reloadKey = 0) {
-  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
+  const changes = useAtomValue(addonChangesAtom);
+  const { loading, machines } = useMachinesJson<AddonListResponse>(
+    "/api/mattr/addons",
+    reloadKey + changes,
+  );
   return {
     loading,
     machines,

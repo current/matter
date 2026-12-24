@@ -536,7 +536,7 @@ describe("ScheduledTasksSettings", () => {
     await vi.waitFor(() =>
       expect(state.run).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
         environmentId,
-        input: { id: task.id },
+        input: { id: task.id, clientRequestId: expect.any(String) },
       }),
     );
   });

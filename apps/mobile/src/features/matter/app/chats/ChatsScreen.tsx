@@ -11,8 +11,9 @@ import { useIsFocused } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect, useState, type ReactElement } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from "react-native";
+import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { use, useLayoutEffect, useState, type ReactElement } from "react";
+import { StyleSheet, useWindowDimensions, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
@@ -22,26 +23,27 @@ import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import {
   useMatterNavigation,
-  useMatterRootNavigation,
   useMatterRoute,
   type ChatParams,
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
+import { useNotConnected, useOpenMachines } from "../machines/useMachineTrouble";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import { isRegularShell } from "../navigation/regularShell";
 import { useSidebarFolded, type SidebarFoldSource } from "../navigation/sidebarFold";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MSymbol } from "../ui/MSymbol";
-import { MText } from "../ui/MText";
 import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "./ChatRow";
+import { PageRows } from "./ChatRowLine";
+import { RowsOnScreenContext, useRowsOnScreen } from "./rowsOnScreen";
 import {
   ChatsFilterLine,
   chatsFilterName,
-  ChatsPressureNotice,
   ChatsSectionHeader,
   ChatsUndoNotice,
   ShowMoreRow,
@@ -65,7 +67,9 @@ export function ChatsScreen(props: {
 }) {
   const gt = useGT();
   const navigation = useMatterNavigation<ChatsStackParamList>();
-  const root = useMatterRootNavigation();
+  const openMachines = useOpenMachines();
+  const notConnected = useNotConnected();
+  const verticalBar = use(ShellChromeContext)?.verticalBar ?? false;
   const openChat = useOpenChat();
   const route = useMatterRoute<ChatsStackParamList, "Chats">();
   const window = useWindowDimensions();
@@ -76,9 +80,32 @@ export function ChatsScreen(props: {
   useLayoutEffect(() => {
     // Hosted in the drawer, the list is under another page's bar; only the Chats page sets it.
     // Under the Glass Bar, the bar's menu holds these sections.
-    if (route.name !== "Chats" || props.cards) return;
+    if (route.name !== "Chats") return;
+    // In the bar, which has the room: a notice over the rows would move them.
+    const status: NativeStackHeaderItem[] = notConnected
+      ? [
+          {
+            type: "button",
+            label: verticalBar ? "" : gt`Not connected`,
+            accessibilityLabel: gt`Not connected`,
+            accessibilityHint: gt`Showing saved chats. Check your machines.`,
+            ...(verticalBar
+              ? { icon: { type: "sfSymbol" as const, name: "wifi.exclamationmark" as const } }
+              : {}),
+            identifier: "chats-not-connected",
+            onPress: () => openMachines(),
+          },
+        ]
+      : [];
+    if (props.cards) {
+      navigation.setOptions({
+        unstable_headerRightItems: notConnected ? () => status : undefined,
+      });
+      return;
+    }
     navigation.setOptions({
       unstable_headerRightItems: () => [
+        ...status,
         {
           type: "menu",
           label: gt`More`,
@@ -128,18 +155,24 @@ export function ChatsScreen(props: {
                 type: "action",
                 label: gt`Machines`,
                 icon: { type: "sfSymbol", name: "desktopcomputer" },
-                onPress: () =>
-                  root.navigate("Main", {
-                    screen: "SettingsTab",
-                    params: { screen: "Machines", initial: false },
-                  }),
+                onPress: () => openMachines(),
               },
             ],
           },
         },
       ],
     });
-  }, [navigation, root, gt, route.name, hasBots, hasAside, props.cards]);
+  }, [
+    navigation,
+    openMachines,
+    gt,
+    route.name,
+    hasBots,
+    hasAside,
+    props.cards,
+    notConnected,
+    verticalBar,
+  ]);
 
   const open = (chat: ChatParams) => {
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
@@ -154,24 +187,29 @@ export function ChatsScreen(props: {
   const margin = useLayoutMargin();
   // Over the drawer's foot, or above the Chats page's foot, which already ends above the nav.
   const noticeBottom = inDrawer ? insets.bottom + 8 : 32;
+  const onScreen = useRowsOnScreen();
 
   return (
     <View style={styles.fill}>
-      <ChatsList
-        selected={props.onOpen ? (props.selected ?? null) : null}
-        onOpen={open}
-        header={props.header}
-        sidebar={props.onOpen != null && isRegularShell(window)}
-        ground={ground}
-        footer={inDrawer ? insets.bottom : 0}
-        cards={props.cards === true}
-      />
+      <PageRows onScreen={onScreen}>
+        <ChatsList
+          onViewableItemsChanged={onScreen.update}
+          selected={props.onOpen ? (props.selected ?? null) : null}
+          onOpen={open}
+          header={props.header}
+          sidebar={props.onOpen != null && isRegularShell(window)}
+          ground={ground}
+          footer={inDrawer ? insets.bottom : 0}
+          cards={props.cards === true}
+        />
+      </PageRows>
       <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
     </View>
   );
 }
 
 function ChatsList(props: {
+  readonly onViewableItemsChanged: ReturnType<typeof useRowsOnScreen>["update"];
   readonly selected: ChatParams | null;
   readonly onOpen: (chat: ChatParams) => void;
   readonly header?: ReactElement | undefined;
@@ -203,21 +241,23 @@ function ChatsList(props: {
   const selectedKey = props.selected
     ? `${props.selected.environmentId}:${props.selected.threadId}`
     : null;
-  const openEntry = (chat: ChatEntry) => {
+  const openEntry = useStableCallback((chat: ChatEntry) => {
     if (bulk.selectionMode) {
       const thread = shellByKey.get(chat.key);
       if (thread) bulk.toggleSelection(thread);
       return;
     }
     props.onOpen({ environmentId: chat.item.ref.environmentId, threadId: chat.item.ref.threadId });
-  };
-  const offline = connectionState !== "connected" && connectionState !== "connecting";
+  });
+  const runAction = useStableCallback(rowActions.run);
+  const selectThread = useStableCallback(bulk.startSelection);
   return (
     <>
       <LegendList
+        onViewableItemsChanged={props.onViewableItemsChanged}
         renderScrollComponent={NativeScrollView}
         data={entries}
-        estimatedItemSize={66}
+        estimatedItemSize={80}
         // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
         extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}`}
         recycleItems={false}
@@ -229,21 +269,25 @@ function ChatsList(props: {
         ListHeaderComponent={
           <>
             {props.header}
-            {offline ? <OfflineNotice /> : null}
-            <ChatsPressureNotice margin={margins.left} onOpenThread={props.onOpen} />
             {split ? (
-              <BarNowCards
-                entries={split.now}
-                projectByKey={projectByKey}
-                margins={margins}
-                onOpen={openEntry}
-              />
+              <RowsOnScreenContext value={null}>
+                <BarNowCards
+                  entries={split.now}
+                  projectByKey={projectByKey}
+                  margins={margins}
+                  onOpen={openEntry}
+                />
+              </RowsOnScreenContext>
             ) : null}
-            {empty ? null : <ChatsFilterLine filter={filter} margins={margins} />}
+            {empty && connectionState !== "connecting" ? null : (
+              <ChatsFilterLine filter={filter} margins={margins} />
+            )}
           </>
         }
         ListEmptyComponent={
-          empty ? (
+          empty && connectionState === "connecting" ? (
+            <ChatRowsLoading margins={margins} />
+          ) : empty ? (
             <View style={styles.empty}>
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
@@ -268,7 +312,7 @@ function ChatsList(props: {
             </View>
           ) : undefined
         }
-        renderItem={({ item: entry }) => {
+        renderItem={({ item: entry, index }) => {
           if (entry.type === "section") {
             return <ChatsSectionHeader entry={entry} margins={margins} nowMs={nowMs} />;
           }
@@ -286,6 +330,7 @@ function ChatsList(props: {
           const shell = shellByKey.get(entry.key);
           return (
             <ChatRow
+              separator={entries[index + 1]?.type === "chat"}
               entry={entry}
               margins={margins}
               ground={props.ground}
@@ -300,8 +345,8 @@ function ChatsList(props: {
               onOpen={openEntry}
               shell={shell}
               actionsFor={rowActions.actionsFor}
-              onAction={rowActions.run}
-              onSelectThread={bulk.startSelection}
+              onAction={runAction}
+              onSelectThread={selectThread}
             />
           );
         }}
@@ -325,51 +370,9 @@ function ChatsList(props: {
   );
 }
 
-export function OfflineNotice() {
-  const gt = useGT();
-  const root = useMatterRootNavigation();
-  const margins = usePageMargins();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() =>
-        root.navigate("Main", {
-          screen: "SettingsTab",
-          params: { screen: "Machines", initial: false },
-        })
-      }
-      style={({ pressed }) => [
-        styles.notice,
-        { marginLeft: margins.left, marginRight: margins.right, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <MSymbol name="wifi.exclamationmark" size={20} color="orange" />
-      <View style={styles.fill}>
-        <MText variant="subheadline" weight="600">
-          {gt`Not connected`}
-        </MText>
-        <MText variant="footnote" color="secondaryLabel">
-          {gt`Showing saved chats. Check your machines.`}
-        </MText>
-      </View>
-      <MSymbol name="chevron.forward" size={13} weight="semibold" color="tertiaryLabel" />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { paddingTop: 120 },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 14,
-    marginTop: 8,
-    borderRadius: 20,
-    borderCurve: "continuous",
-    backgroundColor: MatterColors.groupedCell,
-  },
 });
 
 export function useChatSelection(

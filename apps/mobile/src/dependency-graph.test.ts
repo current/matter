@@ -214,4 +214,16 @@ describe("mobile dependency graph", () => {
     expect(graph.files.length).toBeGreaterThan(500);
     expect(findCycles(graph)).toEqual([]);
   });
+
+  // UIKit draws a symbol without a colour clear, and only the wrapper gives every one a colour.
+  it("opens the iPhone app's native menus through AccessibleMenuView", () => {
+    const importers = collectSourceFiles(NodePath.join(SOURCE_ROOT, "features/matter/app"))
+      .filter((file) =>
+        parseImports(NodeFS.readFileSync(file, "utf8")).some(({ specifier }) =>
+          specifier.startsWith("@react-native-menu/menu"),
+        ),
+      )
+      .map((file) => NodePath.basename(file));
+    expect(importers).toEqual(["AccessibleMenuView.tsx"]);
+  });
 });

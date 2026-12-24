@@ -1,11 +1,7 @@
-import { useSyncExternalStore } from "react";
-
 import { useControlTheme } from "../../../../components/ui/useControlTheme";
-import { writeFileAtomically } from "../../../../lib/atomic-file";
+import { createDeviceChoice } from "./deviceChoice";
 import { readableTint } from "./metrics";
 
-// Its own file, like the other per-device Matter choices, so no upstream preferences field.
-const FILE_NAME = "matter-sent-bubble-color.json";
 const STORAGE_KEY = "mattr:sent-bubble-color:v1";
 
 export const SENT_BUBBLE_COLORS = ["default", "blue", "green"] as const;
@@ -18,62 +14,21 @@ const SYSTEM_HEX = {
   green: { light: "#34C759", dark: "#30D158" },
 } as const;
 
-type Snapshot = { readonly loaded: boolean; readonly value: SentBubbleColor };
+const sentBubbleColor = createDeviceChoice<SentBubbleColor>({
+  fileName: "matter-sent-bubble-color.json",
+  parse: (text) => {
+    if (text === null) return DEFAULT_COLOR;
+    const value: unknown = (JSON.parse(text) as Record<string, unknown> | null)?.[STORAGE_KEY];
+    return SENT_BUBBLE_COLORS.find((color) => color === value) ?? DEFAULT_COLOR;
+  },
+  serialize: (value) => JSON.stringify({ [STORAGE_KEY]: value }),
+  fallback: DEFAULT_COLOR,
+});
 
-let snapshot: Snapshot = { loaded: false, value: DEFAULT_COLOR };
-let loading: Promise<void> | null = null;
-let writing: Promise<void> = Promise.resolve();
-const listeners = new Set<() => void>();
+export const setSentBubbleColor = sentBubbleColor.set;
 
-function emit(next: Snapshot) {
-  snapshot = next;
-  for (const listener of listeners) listener();
-}
-
-async function storeFile() {
-  const { File, Paths } = await import("expo-file-system");
-  return new File(Paths.document, FILE_NAME);
-}
-
-function parseStored(text: string | null): SentBubbleColor {
-  if (text === null) return DEFAULT_COLOR;
-  const value: unknown = (JSON.parse(text) as Record<string, unknown> | null)?.[STORAGE_KEY];
-  return SENT_BUBBLE_COLORS.find((color) => color === value) ?? DEFAULT_COLOR;
-}
-
-function load() {
-  loading ??= storeFile()
-    .then(async (file) => parseStored(file.exists ? await file.text() : null))
-    .catch(() => DEFAULT_COLOR)
-    .then((value) => {
-      // A choice made before the file was read wins over the file.
-      if (!snapshot.loaded) emit({ loaded: true, value });
-    });
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  load();
-  return () => listeners.delete(listener);
-}
-
-const getSnapshot = () => snapshot;
-
-export function setSentBubbleColor(value: SentBubbleColor) {
-  if (snapshot.loaded && snapshot.value === value) return;
-  emit({ loaded: true, value });
-  const text = JSON.stringify({ [STORAGE_KEY]: value });
-  // One write at a time, so quick switches land in order.
-  writing = writing
-    .then(() => storeFile())
-    .then((file) => writeFileAtomically(file, text))
-    .catch(() => undefined);
-}
-
-/** This device's sent message color; `loaded` is false until the file has been read. */
-export function useSentBubbleColorSetting(): Snapshot {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
+/** This device's sent message color. */
+export const useSentBubbleColorSetting = sentBubbleColor.useChoice;
 
 /** The fill a color choice gives a sent bubble carrying white words; null keeps the default bubble. */
 export function sentBubbleFill(color: SentBubbleColor, scheme: "light" | "dark"): string | null {

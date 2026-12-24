@@ -3,7 +3,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resumeThread } from "./resumeThread.ts";
+import { RETRY_PROMPT, resumeThread } from "./resumeThread.ts";
 
 const runId = RunId.make("run-limited");
 const failure = AsyncResult.failure(Cause.fail(new Error("not connected")));
@@ -49,12 +49,35 @@ describe("resumeThread", () => {
     });
   });
 
+  it("sends a retry as a message of its own", async () => {
+    const { calls, base } = setup();
+    await resumeThread({ ...base, retry: true, resumableRunId: null, queueHeld: false });
+
+    expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
+    expect(calls[0]?.input).toMatchObject({ message: { text: RETRY_PROMPT } });
+    expect(calls[0]?.input).not.toHaveProperty("manualContinuationOfRunId");
+  });
+
   it("does not resume the queue when the continuation fails", async () => {
     const { calls, base } = setup({ startTurnFails: true });
     const result = await resumeThread({ ...base, resumableRunId: runId, queueHeld: true });
 
     expect(result).toBe(failure);
     expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
+  });
+
+  it("keeps the ids of a run that went on before the queue refused", async () => {
+    const { base } = setup();
+    const settled: unknown[] = [];
+    await resumeThread({
+      ...base,
+      resumableRunId: runId,
+      queueHeld: true,
+      settled: (result) => settled.push(result),
+      resumeQueue: async () => failure,
+    });
+
+    expect(settled).toEqual([]);
   });
 
   it("saves changed modes to the thread before continuing", async () => {

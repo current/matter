@@ -31,7 +31,7 @@ export function VoiceModeSettingsSection() {
       footer={
         voiceModeReady
           ? gt`What Voice Mode draws while you talk. Each visual moves with your voice and the reply, and holds still with Reduce Motion.`
-          : gt`Voice Mode needs three keys: ElevenLabs, Deepgram and OpenRouter. Add them in Matter on your computer, under Settings, Voice. It takes about 5 minutes. The button appears here after setup.`
+          : gt`Voice Mode needs three keys: ElevenLabs, Deepgram and OpenRouter. Add them in Matter on your machine, under Settings, Voice. It takes about 5 minutes. The button appears here after setup.`
       }
     >
       {VOICE_ORB_STYLES.map((style) => (

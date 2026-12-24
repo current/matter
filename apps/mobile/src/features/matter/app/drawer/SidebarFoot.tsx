@@ -1,38 +1,24 @@
-import { Button, Host, HStack, Image, Menu, Section, Text, Toggle } from "@expo/ui/swift-ui";
+import { Button, Host, Image, Menu, Section, Text, Toggle } from "@expo/ui/swift-ui";
 import {
-  accessibilityElement,
   accessibilityLabel,
-  background,
   buttonBorderShape,
   buttonStyle,
-  clipShape,
   frame,
   menuOrder,
-  padding,
 } from "@expo/ui/swift-ui/modifiers";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { useAccountFirstName } from "../homenav/accountName";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
+import type { MachineTrouble } from "../machines/useMachineTrouble";
 import { useGlassEffect } from "../ui/GlassSurface";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
 import { MatterColors } from "../ui/tokens";
 import type { SidebarNav } from "./SidebarRail";
-
-/** How a destination looks as a small app icon; the rest wear their own symbol on grey. */
-const TILES: Readonly<Record<string, { readonly fill: string; readonly symbol: SFSymbol }>> = {
-  BotsTab: { fill: "#FF9500", symbol: "person.2.fill" },
-  AsideTab: { fill: "#5856D6", symbol: "globe" },
-  CanvasTab: { fill: "#AF52DE", symbol: "square.on.square.dashed" },
-  UsageTab: { fill: "#34C759", symbol: "gauge.with.dots.needle.33percent" },
-  ArchivedTab: { fill: "#8E8E93", symbol: "archivebox.fill" },
-  TasksTab: { fill: "#007AFF", symbol: "list.bullet.clipboard.fill" },
-};
-const TILE = 17;
 
 /**
  * The Duo sidebar's foot: the account, which opens Settings, and one glass button holding the rest.
@@ -47,10 +33,13 @@ export function SidebarFoot(props: {
   readonly edge: number;
   readonly trailing: number;
   readonly bottom: number;
+  /** What is wrong with a machine: the account wears a badge, and leads there. */
+  readonly trouble: MachineTrouble | null;
   readonly onAccount: () => void;
 }) {
   const gt = useGT();
   const name = useAccountFirstName();
+  const notConnected = props.trouble?.kind === "not-connected";
   const dark = useColorScheme() === "dark";
   const glass = useGlassEffect();
   return (
@@ -63,14 +52,14 @@ export function SidebarFoot(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={name ? `${name}, ${gt`Settings`}` : gt`Settings`}
+        accessibilityLabel={[name, gt`Settings`, props.trouble?.text].filter(Boolean).join(", ")}
         onPress={() => {
           selectionHaptic();
           props.onAccount();
         }}
         style={({ pressed }) => [styles.account, { opacity: pressed ? 0.55 : 1 }]}
       >
-        <View style={[styles.disc, { backgroundColor: dark ? "#3A3F47" : "#D6D9DF" }]}>
+        <View style={styles.disc}>
           {name ? (
             <MText
               weight="600"
@@ -83,39 +72,25 @@ export function SidebarFoot(props: {
           ) : (
             <MSymbol name="person.fill" size={14} color="secondaryLabel" />
           )}
+          {props.trouble ? <MachineTroubleBadge style={styles.alert} /> : null}
         </View>
         <MText numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.name}>
-          {name ?? gt`Settings`}
+          {notConnected ? props.trouble.text : (name ?? gt`Settings`)}
         </MText>
       </Pressable>
       <Host key={glass.key} matchContents alignment="trailing" ignoreSafeArea="all">
         <Menu
           label={
-            <HStack
-              spacing={-5}
-              modifiers={[
-                padding({ horizontal: 0.7, vertical: 3.8 }),
-                accessibilityElement("ignore"),
-                accessibilityLabel(gt`More`),
-              ]}
-            >
-              {props.navs.slice(0, 3).map(({ key, icon }) => (
-                <Tile
-                  key={key}
-                  ink="#FFFFFF"
-                  {...(TILES[key] ?? { fill: "#8E8E93", symbol: icon })}
-                />
-              ))}
-              <Tile
-                symbol="ellipsis"
-                ink={dark ? "#EBEBF5" : "#636366"}
-                fill={dark ? "#48484A" : "#FFFFFF"}
-              />
-            </HStack>
+            <Image
+              systemName="square.grid.2x2"
+              size={19}
+              color={dark ? "#FFFFFF" : "#000000"}
+              modifiers={[frame({ width: 30, height: 30 }), accessibilityLabel(gt`More`)]}
+            />
           }
           modifiers={[
             buttonStyle("glass"),
-            buttonBorderShape("capsule"),
+            buttonBorderShape("circle"),
             menuOrder("fixed"),
             accessibilityLabel(gt`More`),
           ]}
@@ -155,22 +130,6 @@ export function SidebarFoot(props: {
   );
 }
 
-/** A destination as a small app icon, overlapping the one before it. */
-function Tile(props: { readonly symbol: SFSymbol; readonly ink: string; readonly fill: string }) {
-  return (
-    <Image
-      systemName={props.symbol}
-      size={8.5}
-      color={props.ink}
-      modifiers={[
-        frame({ width: TILE, height: TILE }),
-        background(props.fill),
-        clipShape("roundedRectangle", 4.5),
-      ]}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   foot: { flexDirection: "row", alignItems: "center", gap: 12 },
   account: {
@@ -185,9 +144,11 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
+    backgroundColor: MatterColors.fill,
     alignItems: "center",
     justifyContent: "center",
   },
+  alert: { position: "absolute", right: -4, bottom: -4 },
   initial: { fontSize: 13, lineHeight: 16 },
   name: { flexShrink: 1, fontSize: 17, color: MatterColors.label },
 });

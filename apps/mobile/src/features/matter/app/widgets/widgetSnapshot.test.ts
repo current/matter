@@ -95,7 +95,7 @@ describe("buildWidgetActivity", () => {
     expect(ask).toMatchObject({
       id: "env:ask",
       state: "needs",
-      line: "Needs your approval",
+      line: "Approval",
       tile: { symbol: "folder.fill", tint: "systemPurple" },
       url: "t3code://threads/env/ask",
       at: Date.parse(hoursAgo(1)),
@@ -107,6 +107,21 @@ describe("buildWidgetActivity", () => {
       project: null,
       tile: { symbol: "bubble.left.fill", tint: "systemGray" },
     });
+  });
+
+  it("says a silent run is quiet, and since when", () => {
+    const { rows, workingCount } = buildWidgetActivity({
+      items: [chat("a", { attention: "running", runningSince: hoursAgo(3) })],
+      nowMs: NOW_MS,
+      quietSince: new Map([["env:a", hoursAgo(1)]]),
+      chatUrl: (ref) => ref.threadId,
+    });
+    expect(rows[0]).toMatchObject({
+      state: "quiet",
+      line: "No activity",
+      at: Date.parse(hoursAgo(1)),
+    });
+    expect(workingCount).toBe(1);
   });
 
   it("keeps six rows", () => {

@@ -56,6 +56,7 @@ describe("withSteadyClock", () => {
     steady.onStart(steady, 0, 1000, null);
     steady.onFrame(steady, 1200);
     expect(steady.current).toBeCloseTo(3.33);
+    steady.onFrame(steady, 1209);
     steady.onFrame(steady, 1217);
     // Moving, it keeps to the wall's time.
     steady.onFrame(steady, 1317);

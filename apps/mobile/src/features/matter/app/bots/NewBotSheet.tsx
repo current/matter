@@ -48,11 +48,12 @@ import { matterBotsActions, useMatterBots } from "../api/matterBots";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { useMatterTintFill } from "../ui/tokens";
 import {
   BotAvatarSection,
   BotInstructionsField,
@@ -376,19 +377,18 @@ function NewBotForm({
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: created ? gt`Open Chat` : gt({ context: "header button, save a new bot" })`Add`,
-          variant: canAdd ? "done" : "plain",
-          tintColor: canAdd ? tintFill : undefined,
-          disabled: !canAdd,
+        confirmBarItem({
+          title: created ? gt`Open Chat` : gt({ context: "header button, save a new bot" })`Add`,
+          enabled: canAdd,
+          busy: saving,
+          fill: tintFill,
           onPress: () => {
             if (canAdd) void add(binding, selection, option);
           },
-        },
+        }),
       ],
     });
-  }, [navigation, gt, canAdd, add, tintFill, created, binding, selection, option]);
+  }, [navigation, gt, canAdd, saving, add, tintFill, created, binding, selection, option]);
 
   usePreventRemove(
     model.writing || (created ? attachments.length > 0 || saving : dirty),
@@ -542,8 +542,8 @@ function NewBotForm({
           {hostStatus.value ? (
             <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
               <MSwitchRow
-                title={gt`Daily Check-Ins`}
-                icon={{ name: "checkmark.circle.fill", tile: MatterColors.blue }}
+                title={gt`Daily check-ins`}
+                icon={{ glyph: "done" }}
                 value={dailyCheckIns ?? hostStatus.value.newBotsCheckInDaily ?? true}
                 disabled={!canOperate || saving}
                 onValueChange={setDailyCheckIns}
@@ -555,12 +555,12 @@ function NewBotForm({
       ) : null}
       {showOptions || created ? (
         <MSection
-          header={gt`First Message`}
+          header={gt`First message`}
           footer={gt`You can edit your first message and review attachments in chat before sending.`}
         >
           <TaskMenuRow
             title={gt({ context: "optional first message for a new bot" })`Draft`}
-            icon={{ name: "text.bubble.fill", tile: MatterColors.blue }}
+            icon={{ glyph: "messages" }}
             choices={[
               { value: "", label: gt({ context: "no first message for a bot" })`None` },
               ...(role === "custom" && template?.value.starters.length

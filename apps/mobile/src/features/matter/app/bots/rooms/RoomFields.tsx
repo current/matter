@@ -1,4 +1,4 @@
-import { Host, Stepper } from "@expo/ui/swift-ui";
+import { Stepper } from "@expo/ui/swift-ui";
 import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import {
   MATTER_BOT_ROOM_MAX_MEMBERS,
@@ -10,8 +10,9 @@ import { useGT } from "gt-react-native";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { selectionHaptic } from "../../ui/haptics";
+import { MNativeControl } from "../../ui/MNativeControl";
 import { MMenuRow } from "../../settings/kit/MSettingsRows";
-import { MSection, useMatterRowTextEdge } from "../../ui/MList";
+import { MSection, useMatterRowText } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -124,7 +125,7 @@ export function RoomFields(props: {
         footer={gt`After one of your messages, the room pauses at either limit until you tap Continue.`}
       >
         <StepperRow
-          title={gt`Bot Replies`}
+          title={gt`Replies per send`}
           value={draft.maxMessages}
           min={1}
           max={50}
@@ -132,7 +133,7 @@ export function RoomFields(props: {
           onChange={(maxMessages) => onChange({ maxMessages })}
         />
         <StepperRow
-          title={gt`Hand-Offs`}
+          title={gt`Rounds per send`}
           value={draft.maxRounds}
           min={1}
           max={10}
@@ -152,7 +153,7 @@ export function MemberRow(props: {
 }) {
   const tint = useMatterTint();
   const dark = useColorScheme() === "dark";
-  const onTextLayout = useMatterRowTextEdge();
+  const text = useMatterRowText();
   const { bot } = props;
   const gt = useGT();
   const detail = bot.enabled ? `@${bot.handle}` : `@${bot.handle} · ${gt`Paused`}`;
@@ -178,7 +179,7 @@ export function MemberRow(props: {
           ground={dark ? "#1C1C1E" : "#FFFFFF"}
         />
       </View>
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...text}>
         <MText color={props.disabled ? "tertiaryLabel" : "label"} numberOfLines={1}>
           {bot.name}
         </MText>
@@ -207,7 +208,6 @@ function StepperRow(props: {
   readonly disabled: boolean;
   readonly onChange: (value: number) => void;
 }) {
-  const tint = useMatterTint();
   return (
     <View style={styles.row}>
       <View style={styles.text}>
@@ -216,7 +216,7 @@ function StepperRow(props: {
       <MText color="secondaryLabel" style={styles.value}>
         {String(props.value)}
       </MText>
-      <Host matchContents seedColor={tint}>
+      <MNativeControl kind="stepper">
         <Stepper
           label={props.title}
           value={props.value}
@@ -230,7 +230,7 @@ function StepperRow(props: {
             props.onChange(Math.round(value));
           }}
         />
-      </Host>
+      </MNativeControl>
     </View>
   );
 }

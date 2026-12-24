@@ -9,6 +9,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 import { PlanSheet } from "./cards/PlanCard";
+import { BUBBLE_INSET_X, BUBBLE_INSET_Y } from "./bot/BotChatContext";
 import { BUBBLE_COLOR } from "./chatColors";
 import { useChatTranscript } from "./ChatTranscriptContext";
 
@@ -55,8 +56,8 @@ const styles = StyleSheet.create({
     maxWidth: "80%",
     gap: 6,
     minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: BUBBLE_INSET_X,
+    paddingVertical: BUBBLE_INSET_Y,
     borderRadius: 20,
     borderCurve: "continuous",
     backgroundColor: BUBBLE_COLOR,

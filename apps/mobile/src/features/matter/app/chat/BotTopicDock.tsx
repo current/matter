@@ -18,6 +18,7 @@ import { MButton } from "../ui/MButton";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
 import { useOpenDiscussion } from "./ChatRoomDeliveryRow";
+import { DockGround, JUMP_OVER_DOCK } from "./DockGround";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
 export function BotTopicFamily({
@@ -95,11 +96,8 @@ export function ReadOnlyBotDock({
       }}
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
-      <JumpToLatestButton
-        pill={pill}
-        onPress={onJumpToLatest}
-        style={{ position: "absolute", bottom: "100%", marginBottom: 16 }}
-      />
+      <DockGround raised={pill !== null} />
+      <JumpToLatestButton pill={pill} onPress={onJumpToLatest} style={JUMP_OVER_DOCK} />
       <View
         style={{
           flexDirection: discussionId ? "row" : "column",

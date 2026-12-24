@@ -22,7 +22,6 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import {
-  type LayoutChangeEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,6 +41,7 @@ import {
 import { errorHaptic, selectionHaptic, successHaptic, tapHaptic } from "../../../ui/haptics";
 import { MButton } from "../../../ui/MButton";
 import { MEmptyState } from "../../../ui/MEmptyState";
+import { MMeasured } from "../../../ui/MMeasured";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
 import { useMatterTextScale } from "../../../../kit/useMatterTextScale";
@@ -588,8 +588,8 @@ function comparisonValue(value: string | number | boolean | undefined, gt: Gt): 
 function useAlignedHeights() {
   const [heights, setHeights] = useState<Readonly<Record<string, number>>>({});
   return {
-    measure: (key: string) => (event: LayoutChangeEvent) => {
-      const height = Math.ceil(event.nativeEvent.layout.height);
+    measure: (key: string) => (size: { readonly height: number }) => {
+      const height = Math.ceil(size.height);
       setHeights((known) => (height > (known[key] ?? 0) ? { ...known, [key]: height } : known));
     },
     height: (key: string) => (heights[key] ? { minHeight: heights[key] } : null),
@@ -645,7 +645,7 @@ export function ComparisonCard({ card, actions, busy, act }: BotCardViewProps<"c
         ) : anyImage ? (
           <View style={styles.imageSpace} />
         ) : null}
-        <View onLayout={aligned.measure("head")} style={aligned.height("head")}>
+        <MMeasured onSize={aligned.measure("head")} style={aligned.height("head")}>
           {recommended ? (
             <MText variant="caption1" weight="700" style={{ color: tint }}>
               {gt`Recommended`}
@@ -657,15 +657,15 @@ export function ComparisonCard({ card, actions, busy, act }: BotCardViewProps<"c
               {option.subtitle}
             </MText>
           ) : null}
-        </View>
+        </MMeasured>
         {(rows ?? []).map((row) => {
           const value = option.values?.[row.key];
           return (
-            <View
+            <MMeasured
               key={row.key}
               accessible
               accessibilityLabel={`${row.label}, ${comparisonValue(value, gt)}`}
-              onLayout={aligned.measure(`r:${row.key}`)}
+              onSize={aligned.measure(`r:${row.key}`)}
               style={aligned.height(`r:${row.key}`)}
             >
               <MText variant="caption1" color="secondaryInk">
@@ -682,12 +682,12 @@ export function ComparisonCard({ card, actions, busy, act }: BotCardViewProps<"c
                   {comparisonValue(value, gt)}
                 </MText>
               )}
-            </View>
+            </MMeasured>
           );
         })}
         {anyPros ? (
-          <View
-            onLayout={aligned.measure("pros")}
+          <MMeasured
+            onSize={aligned.measure("pros")}
             style={[styles.bullets, aligned.height("pros")]}
             accessibilityLabel={gt({ context: "advantages of an option" })`Pros`}
           >
@@ -705,11 +705,11 @@ export function ComparisonCard({ card, actions, busy, act }: BotCardViewProps<"c
                 </MText>
               </View>
             ))}
-          </View>
+          </MMeasured>
         ) : null}
         {anyCons ? (
-          <View
-            onLayout={aligned.measure("cons")}
+          <MMeasured
+            onSize={aligned.measure("cons")}
             style={[styles.bullets, aligned.height("cons")]}
             accessibilityLabel={gt({ context: "drawbacks of an option" })`Cons`}
           >
@@ -727,7 +727,7 @@ export function ComparisonCard({ card, actions, busy, act }: BotCardViewProps<"c
                 </MText>
               </View>
             ))}
-          </View>
+          </MMeasured>
         ) : null}
         <View style={styles.columnFoot}>
           {option.url ? (

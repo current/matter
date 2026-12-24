@@ -200,6 +200,15 @@ describe("React Compiler coverage", () => {
     ).toEqual([true]);
   });
 
+  // The compiler knows a hook only by a name like useX. It cached `store.use()` like any other call,
+  // so the hook was skipped on later renders and React crashed. The hooks lint rule allows `use`.
+  it("calls no hook through a member named use", () => {
+    const callers = sourceFiles.filter((file) =>
+      /\.use\(\)/.test(NodeFS.readFileSync(NodePath.join(mobileRoot, file), "utf8")),
+    );
+    expect(callers).toEqual([]);
+  });
+
   it("lists only files that exist", () => {
     expect(Object.keys(KNOWN_BAILOUTS).filter((file) => !sourceFiles.includes(file))).toEqual([]);
   });

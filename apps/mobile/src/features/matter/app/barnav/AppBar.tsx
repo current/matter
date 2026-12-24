@@ -1,7 +1,8 @@
+import { chatRowTime, useChatRowTimeLabel } from "../chats/chatRowTime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { MATTER_MARK_PATH } from "@t3tools/shared/matterMark";
 import { requireNativeView } from "expo";
-import { useGT, useLocale } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { use, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -24,9 +25,8 @@ import type { BotModeFace, BotModeTarget } from "../botmode/botModeTypes";
 import { useAskBot } from "../botmode/useAskBot";
 import { useBotModeData } from "../botmode/useBotModeData";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
-import { chatRowTime } from "../drawer/chatPreview";
-import { chatRowTimeLabel } from "../drawer/DrawerRows";
 import { projectTile } from "../drawer/projectTile";
+import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
 import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
 import {
   ShellSideInsetsContext,
@@ -119,7 +119,6 @@ type BarTile = { readonly symbol: string; readonly tint: string };
 
 export function AppBar() {
   const gt = useGT();
-  const locale = useLocale();
   const chrome = useShellChrome();
   const glassStyle = useGlassStyle().value;
   const root = useMatterRootNavigation();
@@ -135,8 +134,9 @@ export function AppBar() {
   const openChat = useOpenChat();
   const { ask, busy } = useAskBot();
   const [query, setQuery] = useState("");
+  const trouble = useMachineTrouble();
+  const openMachines = useOpenMachines();
   const now = useNowMinuteMs();
-  const yesterday = gt({ context: "when a chat last moved" })`Yesterday`;
 
   // The disc's choice: a bot by key, or the Agent (null, and any bot that has since gone).
   const bot =
@@ -152,8 +152,8 @@ export function AppBar() {
     shown !== null && shown.environmentId === ref.environmentId && shown.threadId === ref.threadId;
   const section = chrome.section;
   const has = (name: MatterSection) => chrome.sections.includes(name);
-  const timeLabel = (time: number) =>
-    chatRowTimeLabel(chatRowTime(new Date(time).toISOString(), now), locale, yesterday);
+  const rowTime = useChatRowTimeLabel();
+  const timeLabel = (time: number) => rowTime(chatRowTime(new Date(time).toISOString(), now));
 
   const titles: Partial<Record<MatterSection, string>> = {
     ChatsTab: gt`Chats`,
@@ -191,7 +191,7 @@ export function AppBar() {
     sectionRow("TasksTab"),
     ...(has("PullRequestsTab") ? [sectionRow("PullRequestsTab")] : []),
     ...(has("CanvasTab") ? [sectionRow("CanvasTab")] : []),
-    sectionRow("SettingsTab"),
+    { ...sectionRow("SettingsTab"), subtitle: trouble?.short },
   ];
 
   const tileOf = (projectKey: string | null): BarTile => {
@@ -318,6 +318,7 @@ export function AppBar() {
       case "bot":
         return setBotModeBot(id === AGENT ? null : id);
       case "select":
+        if (id === "SettingsTab" && trouble) return openMachines();
         return id === "new" ? start() : show(id as MatterSection);
       case "action":
         if (id === "voice") return startBarVoice();

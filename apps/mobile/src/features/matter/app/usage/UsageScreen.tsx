@@ -3,8 +3,8 @@ import { MaskedView } from "@expo/ui/community/masked-view";
 import { useIsFocused } from "@react-navigation/native";
 import { paceOf, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
@@ -12,8 +12,8 @@ import { useNowMinuteMs } from "../../../../lib/clock";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
-import { MButton } from "../ui/MButton";
+import { MSegmented } from "../ui/MNativeControl";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -28,6 +28,7 @@ import {
   useMatterTint,
   usePageMargins,
 } from "../ui/tokens";
+import { MachinesAway } from "../tasks/MachinesAway";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { UsageGauge } from "./UsageGauge";
 import {
@@ -39,17 +40,65 @@ import {
 } from "./usageModel";
 import { useUsageRefresh } from "./useUsageRefresh";
 import { useUsageResetLabel } from "./useUsageResetLabel";
+import { useSpendPage, type SpendMetric, type UsagePage } from "./useSpendPage";
 
 const ROW_PADDING = 16;
 /** At or under this much left a window reads as nearly spent, in red and in words. */
 const CRITICAL_PERCENT = 5;
 const LOW_PERCENT = 25;
 
-/** Every provider's limits across the connected machines, per account, with resets. */
+type UsageView = SpendMetric | "limits";
+
+/** The view last looked at, kept while the app runs, as Health keeps a chart's range. */
+let lastView: UsageView = "limits";
+
+/**
+ * Usage as the Mac orders it, on the page Settings gives Battery and Screen Time: what it cost,
+ * what it processed, or what is left of every plan's limits.
+ */
 export function UsageScreen() {
   const gt = useGT();
-  const m = useMessages();
+  const margins = usePageMargins();
   const focused = useIsFocused();
+  const [view, setView] = useState<UsageView>(lastView);
+  const limits = useLimitsPage(focused, view === "limits");
+  const spend = useSpendPage(view === "limits" ? null : view, focused);
+  const page = view === "limits" ? limits : spend;
+  const choices: ReadonlyArray<{ readonly value: UsageView; readonly label: string }> = [
+    { value: "cost", label: gt({ context: "usage view tab" })`Cost` },
+    { value: "tokens", label: gt({ context: "usage view tab" })`Tokens` },
+    { value: "limits", label: gt({ context: "usage view tab, subscription limits" })`Limits` },
+  ];
+  return (
+    <MGroupedScreen
+      refreshControl={
+        page.refresh ? (
+          <RefreshControl refreshing={page.refreshing} onRefresh={page.refresh} />
+        ) : undefined
+      }
+    >
+      {page.refresh ? (
+        <View style={[readableColumn(margins), styles.views]}>
+          <MSegmented
+            label={gt`Show`}
+            choices={choices}
+            selected={view}
+            onSelect={(value) => {
+              lastView = value;
+              setView(value);
+            }}
+          />
+        </View>
+      ) : null}
+      {page.body}
+    </MGroupedScreen>
+  );
+}
+
+/** Every provider's limits across the connected machines, per account, with resets. */
+function useLimitsPage(focused: boolean, showing: boolean): UsagePage {
+  const gt = useGT();
+  const m = useMessages();
   const now = useNowMinuteMs(focused);
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
@@ -62,54 +111,25 @@ export function UsageScreen() {
   const usage = useUsageRefresh(
     machines.map(([environmentId]) => environmentId),
     connected.map(([environmentId]) => environmentId),
-    focused,
+    focused && showing,
   );
+  const page = (body: ReactNode): UsagePage => ({
+    refreshing: usage.refreshing,
+    refresh: machines.length === 0 ? null : () => void usage.refresh(),
+    body,
+  });
   const { sections, notices } = buildUsageSections(presentations, now, m);
   const empty = sections.length === 0 && notices.length === 0;
-  const refreshControl = (
-    <RefreshControl refreshing={usage.refreshing} onRefresh={() => void usage.refresh()} />
-  );
 
-  if (machines.length === 0) {
-    return (
-      <MGroupedScreen>
-        <MEmptyState
-          symbol="desktopcomputer"
-          title={gt`No Machines`}
-          description={gt`Add or turn on a machine to see its providers’ usage limits.`}
-        >
-          <ConnectMachineButton />
-        </MEmptyState>
-      </MGroupedScreen>
+  if (empty && connected.length === 0)
+    return page(
+      <MachinesAway
+        none={gt`Connect a machine to see its providers’ usage limits.`}
+        offline={gt`It may be asleep. Its usage limits come back when it is on.`}
+      />,
     );
-  }
-  if (empty && connected.length === 0) {
-    return (
-      <MGroupedScreen refreshControl={refreshControl}>
-        <MEmptyState
-          symbol="wifi.slash"
-          title={gt`No Machines Connected`}
-          description={gt`Usage limits show once one of your machines is reachable.`}
-        >
-          <ConnectMachineButton />
-        </MEmptyState>
-      </MGroupedScreen>
-    );
-  }
-  if (empty && connected.some(([, presentation]) => presentation.serverConfig === null)) {
-    return (
-      <MGroupedScreen refreshControl={refreshControl}>
-        <View
-          accessible
-          accessibilityLabel={gt`Loading Usage…`}
-          accessibilityLiveRegion="polite"
-          style={styles.loading}
-        >
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      </MGroupedScreen>
-    );
-  }
+  if (empty && connected.some(([, presentation]) => presentation.serverConfig === null))
+    return page(<MSkeletonSection face={null} rows={4} />);
 
   const notes: MachineNote[] = machines.flatMap(([environmentId, presentation]) => {
     const machine = presentation.entry.target.label;
@@ -129,8 +149,8 @@ export function UsageScreen() {
       ];
     return [];
   });
-  return (
-    <MGroupedScreen refreshControl={refreshControl}>
+  return page(
+    <>
       <MachineNotes notes={notes} />
       {empty ? (
         <MEmptyState
@@ -149,25 +169,7 @@ export function UsageScreen() {
           ))}
         </MSection>
       ) : null}
-    </MGroupedScreen>
-  );
-}
-
-function ConnectMachineButton() {
-  const gt = useGT();
-  const root = useMatterRootNavigation();
-  return (
-    <MButton
-      title={gt`Connect a Machine`}
-      size="small"
-      variant="tinted"
-      onPress={() =>
-        root.navigate("Main", {
-          screen: "SettingsTab",
-          params: { screen: "Machines", initial: false },
-        })
-      }
-    />
+    </>,
   );
 }
 
@@ -196,16 +198,16 @@ function UsageSection(props: { readonly section: UsageSectionModel; readonly now
 /** MSection's header, with the provider's mark in the header's ink before the name. */
 function UsageSectionHeader(props: { readonly title: string; readonly driver: string | null }) {
   const margins = usePageMargins();
-  const size = 15 * useMatterGlyphScale();
-  // The mark centres on the first line, so a name that wraps hangs from it.
-  const [firstLine, setFirstLine] = useState(size);
+  const scale = useMatterGlyphScale();
+  const size = 15 * scale;
   return (
     <View style={[styles.header, readableColumn(margins, ROW_PADDING)]}>
       {props.driver ? (
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={{ marginTop: Math.max(0, (firstLine - size) / 2) }}
+          // Centred on the first of the title's 20 pt lines, so a name that wraps hangs from it.
+          style={{ marginTop: 2.5 * scale }}
         >
           <MaskedView
             style={{ width: size, height: size }}
@@ -215,17 +217,7 @@ function UsageSectionHeader(props: { readonly title: string; readonly driver: st
           </MaskedView>
         </View>
       ) : null}
-      <MText
-        variant="subheadline"
-        weight="600"
-        color="secondaryLabel"
-        accessibilityRole="header"
-        style={styles.flex}
-        onTextLayout={(event) => {
-          const height = event.nativeEvent.lines[0]?.height;
-          if (height !== undefined && height !== firstLine) setFirstLine(height);
-        }}
-      >
+      <MText variant="sectionHeader" accessibilityRole="header" style={styles.flex}>
         {props.title}
       </MText>
     </View>
@@ -260,41 +252,37 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
       ? gt`Limit reached`
       : gt({ context: "a usage limit with 5% or less left" })`Almost used up`
     : null;
-  const details = [
-    resetLabel(window, props.now),
+  const reset = resetLabel(window, props.now);
+  const ahead =
     paceOf(window, props.now) === "ahead"
       ? gt({ context: "usage is being spent faster than time passes" })`Ahead of pace`
-      : null,
-  ].filter((part): part is string => part !== null);
+      : null;
   const color = critical ? MatterColors.red : remaining <= LOW_PERCENT ? MatterColors.orange : tint;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={[label, warning, ...details].filter(Boolean).join(", ")}
+      accessibilityLabel={[label, warning, reset, ahead].filter(Boolean).join(", ")}
       accessibilityValue={{ min: 0, max: 100, now: displayed, text: value }}
       style={[styles.row, styles.windowRow]}
     >
       <View style={stack ? null : styles.line}>
-        <MText style={stack ? null : styles.flex}>{label}</MText>
-        <MText
-          color={critical ? "red" : "secondaryLabel"}
-          weight={critical ? "600" : undefined}
-          tabular
-        >
-          {value}
-        </MText>
-      </View>
-      <UsageGauge value={displayed / 100} color={color} />
-      {warning || details.length > 0 ? (
-        <MText variant="footnote" color="secondaryLabel" tabular>
-          {warning ? (
-            <MText variant="footnote" color="red" weight="600">
-              {warning}
+        <MText style={stack ? null : styles.label}>{label}</MText>
+        <View style={stack ? null : styles.reading}>
+          {reset ? (
+            <MText variant="footnote" color="secondaryLabel" tabular>
+              {reset}
             </MText>
           ) : null}
-          {warning && details.length > 0 ? "\u00a0· " : ""}
-          {details.join("\u00a0· ")}
+          <MText variant="subheadline" color={critical ? "errorInk" : "label"} weight="600" tabular>
+            {value}
+          </MText>
+        </View>
+      </View>
+      <UsageGauge value={displayed / 100} color={color} />
+      {warning || ahead ? (
+        <MText variant="footnote" color={warning ? "errorInk" : "secondaryLabel"}>
+          {[warning, ahead].filter(Boolean).join("\u00a0· ")}
         </MText>
       ) : null}
     </View>
@@ -336,8 +324,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   windowRow: { gap: 8 },
-  line: { flexDirection: "row", alignItems: "baseline", gap: 12 },
+  // The reset and the figure share the label's line, and drop under it whole when they don't fit.
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 12 },
+  label: { flexGrow: 1, flexShrink: 1 },
+  reading: { flexDirection: "row", alignItems: "baseline", gap: 8, marginLeft: "auto" },
   noticeRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   flex: { flex: 1, minWidth: 0 },
-  loading: { paddingVertical: 96, alignItems: "center" },
+  views: { paddingBottom: 20 },
+  stretch: { alignSelf: "stretch" },
 });

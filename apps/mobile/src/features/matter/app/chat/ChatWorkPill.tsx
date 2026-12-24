@@ -1,5 +1,4 @@
 import { useMatterAgentMarks, useMatterWork, useOpenMatterWork } from "../../ribbon/useMatterWork";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import {
   oldestMatterWhisperStart,
@@ -39,15 +38,17 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
-import { useQuietThreadShell, useSideChats } from "../../../../state/entities";
+import { useSideChats } from "../../../../state/entities";
 import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
-import { COMPOSER_REDUCED_FADE_MS, COMPOSER_SPRING } from "../composer/composerMotion";
 import { composerCircleLook } from "../composer/composerLogic";
 import { useComposerQuietInk } from "../composer/ComposerRow";
 import { ComposerSurface } from "../composer/ComposerSurface";
 import { tapHaptic } from "../ui/haptics";
+import { matterSymbol, type MatterGlyphName } from "../ui/matterGlyphs";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPRING } from "../ui/motion";
+import { MStateMark } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
@@ -62,18 +63,18 @@ const STOP_DISC = 26;
 const PILL_EASE = Easing.out(Easing.cubic);
 // A segment arriving or leaving resizes the capsule on the composer's spring.
 const RESIZE = LinearTransition.springify()
-  .duration(COMPOSER_SPRING.duration)
-  .dampingRatio(COMPOSER_SPRING.dampingRatio)
+  .duration(MATTER_SPRING.duration)
+  .dampingRatio(MATTER_SPRING.dampingRatio)
   .reduceMotion(ReduceMotion.Never);
-const RESIZE_REDUCED = LinearTransition.duration(COMPOSER_REDUCED_FADE_MS)
+const RESIZE_REDUCED = LinearTransition.duration(MATTER_REDUCED_FADE_MS)
   .easing(PILL_EASE)
   .reduceMotion(ReduceMotion.Never);
 const LIST_IN = FadeIn.duration(180).easing(PILL_EASE).reduceMotion(ReduceMotion.Never);
 const LIST_OUT = FadeOut.duration(140).easing(PILL_EASE).reduceMotion(ReduceMotion.Never);
-const LIST_REDUCED_IN = FadeIn.duration(COMPOSER_REDUCED_FADE_MS)
+const LIST_REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS)
   .easing(PILL_EASE)
   .reduceMotion(ReduceMotion.Never);
-const LIST_REDUCED_OUT = FadeOut.duration(COMPOSER_REDUCED_FADE_MS)
+const LIST_REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS)
   .easing(PILL_EASE)
   .reduceMotion(ReduceMotion.Never);
 
@@ -83,33 +84,44 @@ interface PillContent {
   readonly canStop: boolean;
 }
 
-/**
- * It folds in and out inside the dock's measured height, so the transcript moves with it, and
- * keeps its last counts drawn while it folds away. What counts as running is decided in
- * `@t3tools/client-runtime/matter/whisper`.
- */
-export function ChatWorkPill(props: {
+interface ChatWork {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly work: PillContent | null;
+  /** Nothing above it keeps the time. */
+  readonly clock: boolean;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
+  readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
+}
+
+/** What runs beside the chat's own turn, by the rules in `@t3tools/client-runtime/matter/whisper`. */
+export function useChatWork(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly subagents: ReadonlyArray<OrchestrationV2Subagent>;
   readonly backgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
-  readonly providers: ReadonlyArray<ServerProvider> | undefined;
-  /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
-  readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
-}) {
+}): PillContent | null {
+  const { summary, servers } = useMatterWork(props);
+  if (summary.segments.length === 0) return null;
+  return {
+    summary,
+    serverPorts: servers.map((server) => server.port),
+    canStop: props.backgroundTasks.length > 0,
+  };
+}
+
+/**
+ * The glass capsule on the composer's leading edge. It folds in and out inside the dock's measured
+ * height, so the transcript moves with it, and keeps its last counts drawn while it folds away. It
+ * comes from behind the composer's edge: held in place, the fold would cut it across the middle.
+ */
+export function ChatWorkPill(props: ChatWork) {
+  const { work: current } = props;
   const margin = useLayoutMargin();
   const linked = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
   const sideChats = [...new Map(linked.map((chat) => [chat.id, chat])).values()];
   const hasSideChats = sideChats.length > 0;
-  const { summary, servers } = useMatterWork(props);
-  const active = summary.segments.length > 0;
-  const current: PillContent | null = active
-    ? {
-        summary,
-        serverPorts: servers.map((server) => server.port),
-        canStop: props.backgroundTasks.length > 0,
-      }
-    : null;
   // The last work stays drawn while the capsule folds away.
   const [shown, setShown] = useState(current);
   if (current !== null && (shown === null || pillKey(current) !== pillKey(shown))) {
@@ -120,7 +132,7 @@ export function ChatWorkPill(props: {
   const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold open={active || hasSideChats} anchor="bottom" fade={false}>
+    <ComposerFold open={current !== null || hasSideChats} anchor="top" fade={false}>
       {hasSideChats ? (
         <SideChatLane
           key={JSON.stringify([props.environmentId, props.threadId])}
@@ -153,7 +165,7 @@ function SideChatLane(props: {
     for (const { title } of props.chats) titles.set(title, (titles.get(title) ?? 0) + 1);
   }
   const needs = props.chats.map(resolveThreadRequest);
-  const attention = needs.some((request) => request !== null) ? MatterColors.orange : null;
+  const waits = needs.some((request) => request !== null);
   const label = gt`Side chats`;
 
   const ground = useChatGround().rgb;
@@ -208,11 +220,7 @@ function SideChatLane(props: {
             >
               <PillGlass>
                 <View style={styles.sideChat}>
-                  {attention ? (
-                    <View
-                      style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: attention }}
-                    />
-                  ) : null}
+                  {waits ? <MStateMark state="needs" size={7} /> : null}
                   <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
                     {label}
                   </MText>
@@ -299,19 +307,15 @@ function pillKey(content: PillContent): string {
   ]);
 }
 
-function PillCapsule(
-  props: Parameters<typeof ChatWorkPill>[0] & { readonly content: PillContent },
-) {
+function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
   const reduced = useReducedMotion();
   const resize = reduced ? RESIZE_REDUCED : RESIZE;
   const { summary, serverPorts, canStop } = props.content;
   const open = useOpenMatterWork(props);
-  // While the turn runs its status line keeps the time; a second clock here would differ from it.
-  const turnRuns = threadRuntimeIsActive(useQuietThreadShell(props)?.runtime ?? null);
   const direct = useBotChat()?.direct === true;
-  const oldestAgent = direct || turnRuns ? null : oldestMatterWhisperStart(summary.agents);
+  const oldestAgent = direct || !props.clock ? null : oldestMatterWhisperStart(summary.agents);
   const solo = summary.segments.length === 1;
   const stopLook = composerCircleLook({
     kind: "stop",
@@ -369,7 +373,7 @@ function PillCapsule(
           accessibilityHint={gt`Opens this chat's background work`}
           onPress={() => open(kind)}
         >
-          <Glyph name="terminal" />
+          <Thing name="terminal" />
           <Count>{solo ? gt`${{ count }} running` : String(count)}</Count>
         </Segment>
       );
@@ -384,7 +388,7 @@ function PillCapsule(
           accessibilityHint={gt`Opens the browser preview`}
           onPress={() => open(kind)}
         >
-          <Glyph name="network" />
+          <Thing name="server" />
           <Count>
             {solo
               ? gt`${plural(
@@ -411,7 +415,7 @@ function PillCapsule(
         accessibilityHint={gt`Opens scheduled tasks`}
         onPress={() => open(kind)}
       >
-        <Glyph name="calendar.badge.clock" />
+        <Thing name="automations" />
         <Count>{String(count)}</Count>
       </Segment>
     );
@@ -490,6 +494,11 @@ function Glyph(props: {
   );
 }
 
+/** What runs, in the symbol of the Mac's glyph for it. */
+function Thing(props: { readonly name: MatterGlyphName }) {
+  return <Glyph name={matterSymbol(props.name)} size={14} />;
+}
+
 function Count(props: { readonly children: ReactNode }) {
   return (
     <MText variant="subheadline" weight="500" tabular numberOfLines={1} maxFontSizeMultiplier={1.6}>
@@ -534,7 +543,7 @@ function AgentStack(props: {
             style={[styles.avatar, { zIndex: shown.length - index }, index > 0 && styles.overlap]}
           >
             {driver === null ? (
-              <Glyph name="person.2" />
+              <Thing name="subagent" />
             ) : (
               <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={14} />
             )}

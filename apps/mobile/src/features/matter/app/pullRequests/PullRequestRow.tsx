@@ -1,54 +1,41 @@
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import { pullRequestRowStatus } from "@t3tools/client-runtime/matter/pull-request-row";
+import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useMessages } from "gt-react-native";
-import type { SFSymbol } from "expo-symbols";
 import { memo, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
-import { relativeTime } from "../../relativeTime";
-import {
-  pullRequestListReviewStatus,
-  type EnvironmentPullRequestListEntry,
-} from "../../../pull-requests/pullRequestList";
+import type { EnvironmentPullRequestListEntry } from "../../../pull-requests/pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "../../../pull-requests/pullRequestLink";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
+import { matterSymbol } from "../ui/matterGlyphs";
+import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
+import { PULL_REQUEST_LOOK } from "../ui/pullRequestLook";
 import { MText } from "../ui/MText";
+import { MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
+import { MChevron, useMatterRowText } from "../ui/MList";
 import {
-  MatterSpace,
-  useAccessibilityTextSize,
-  useMatterGlyphScale,
-  type MatterColorName,
-} from "../ui/tokens";
-import { useMatterRowTextEdge } from "../ui/MList";
-import {
-  CHECKS_LOOK,
-  checksStateLabel,
   openInBrowser,
-  PULL_REQUEST_STATE_LOOK,
   pullRequestStateLabel,
   pullRequestVisualState,
+  ROW_STATUS_LOOK,
+  rowStatusLabel,
 } from "./pullRequestPresentation";
 
 const PRESSED = PlatformColor("systemGray4");
 
-const REVIEW_COLOR = {
-  "accent-danger-foreground": "red",
-  "accent-adaptive-emerald-600-400": "green",
-  "accent-warning-foreground": "orange",
-  "accent-icon-muted": "secondaryLabel",
-} as const satisfies Record<string, MatterColorName>;
-
 type RowAction = "open" | "browser" | "copy" | "share";
 
 /**
- * A pull request in the list: its state glyph, the title, and `repo #n · author · age` under it
- * (the author left out when it is the repository's owner).
- * Checks and review follow under it as a glyph and its words, so each state reads on its own.
+ * A pull request in the list: its state glyph and title, then its number, repository and the one
+ * thing it waits on, which takes a line of its own before it would cut the repository's name. The author, age, labels and line counts are on its own page.
  * A touch and hold opens the row's menu.
  */
 export const PullRequestRow = memo(function PullRequestRow(props: {
   readonly entry: EnvironmentPullRequestListEntry;
-  readonly now: number;
-  /** Set when several machines list pull requests. */
+  /** The repository's name in this list, with its owner where the name alone isn't enough. */
+  readonly repository: string;
+  /** Set when several machines list this repository. */
   readonly machine: string | null;
   readonly onOpen: (entry: EnvironmentPullRequestListEntry) => void;
 }) {
@@ -57,62 +44,27 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   const scheme = useColorScheme();
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const { entry } = props;
   const state = pullRequestVisualState(entry);
-  const look = PULL_REQUEST_STATE_LOOK[state];
+  const look = PULL_REQUEST_LOOK[state];
   const stateLabel = pullRequestStateLabel(state, m);
   // The row stays highlighted while its menu is open, so the menu reads as this row's.
   const [menuOpen, setMenuOpen] = useState(false);
-  const review = pullRequestListReviewStatus(entry, m);
-  const reviewShown = review && entry.state === "open" && review.tint !== "accent-icon-muted";
-  const checks = entry.checksState && entry.state === "open" ? entry.checksState : null;
-  const age = relativeTime(entry.updatedAt, props.now, m);
-  const owner = entry.repository.split("/")[0]?.toLowerCase();
-  const author = entry.author?.login.toLowerCase() === owner ? null : (entry.author?.login ?? null);
-  const detail = [
-    `${entry.repository} #${entry.number}`,
-    state === "draft" ? stateLabel : null,
-    author,
-    age,
-    props.machine,
-  ]
-    .filter(Boolean)
-    .join("\u00a0· ");
+  const waits = pullRequestRowStatus(entry);
+  const waitsLook = waits ? ROW_STATUS_LOOK[waits] : null;
+  const waitsLabel = waits ? rowStatusLabel(waits, entry.baseBranch, m) : stateLabel;
+  const place = (repository: string) =>
+    [`#${entry.number}`, repository, props.machine].filter(Boolean).join("\u00a0· ");
 
-  const status = [
-    checks
-      ? {
-          key: "checks",
-          ...CHECKS_LOOK[checks],
-          size: 15,
-          label: checksStateLabel(checks, m),
-        }
-      : null,
-    reviewShown
-      ? {
-          key: "review",
-          symbol: review.icon,
-          color: REVIEW_COLOR[review.tint],
-          size: 15,
-          label: review.accessibleLabel,
-        }
-      : null,
-  ].filter((item) => item !== null);
-
-  // UIKit draws these menus' symbols only when tinted, and only with a plain colour.
-  const menuIcon = (image: string) => ({
-    image,
-    imageColor: scheme === "dark" ? "#FFFFFF" : "#000000",
-  });
   const actions: MenuAction[] = [
     {
       id: "main",
       title: "",
       displayInline: true,
       subactions: [
-        { id: "open", title: gt`Open`, ...menuIcon("arrow.up.right.square") },
-        { id: "browser", title: gt`Open in Browser`, ...menuIcon("safari") },
+        { id: "open", title: gt`Open`, image: matterSymbol("pullRequests") },
+        { id: "browser", title: gt`Open in Browser`, image: matterSymbol("web") },
       ],
     },
     {
@@ -120,8 +72,8 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
       title: "",
       displayInline: true,
       subactions: [
-        { id: "copy", title: gt`Copy Link`, ...menuIcon("doc.on.doc") },
-        { id: "share", title: gt`Share…`, ...menuIcon("square.and.arrow.up") },
+        { id: "copy", title: gt`Copy Link`, image: matterSymbol("copy") },
+        { id: "share", title: gt`Share…`, image: matterSymbol("share") },
       ],
     },
   ];
@@ -133,7 +85,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   };
 
   return (
-    <MenuView
+    <AccessibleMenuView
       title={`${entry.repository} #${entry.number}`}
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
@@ -151,11 +103,8 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
         accessibilityLabel={[
           entry.title,
           stateLabel,
-          `${entry.repository} #${entry.number}`,
-          author,
-          age,
-          props.machine,
-          ...status.map((item) => item.label),
+          waits === null || waits === "draft" ? null : waitsLabel,
+          place(entry.repository),
         ]
           .filter(Boolean)
           .join(", ")}
@@ -175,24 +124,41 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           pressed || menuOpen ? { backgroundColor: PRESSED } : null,
         ]}
       >
-        <View style={[styles.glyph, { width: 22 * scale, paddingTop: 1 * scale }]}>
-          <MSymbol name={look.symbol} size={18 * scale} weight="medium" color={look.color} />
+        <View style={[styles.glyph, { width: 22 * scale, paddingTop: 2 * scale }]}>
+          <MGlyph name={look.glyph} size={18 * scale} color={look.ink} weight="medium" />
         </View>
-        <View style={styles.text} onLayout={onTextLayout}>
-          <MText numberOfLines={stacked ? undefined : 3}>{entry.title}</MText>
-          <MText variant="subheadline" color="secondaryLabel">
-            {detail}
+        <View style={styles.text} {...rowText}>
+          <MText variant="rowTitle" numberOfLines={stacked ? undefined : 2}>
+            {entry.title}
           </MText>
-          {status.length > 0 ? (
-            <View style={styles.status}>
-              {status.map((item) => (
-                <StatusWord key={item.key} item={item} size={item.size * scale} />
-              ))}
+          <View style={styles.line}>
+            <MText variant="rowDetail" numberOfLines={stacked ? undefined : 1} style={styles.place}>
+              {place(props.repository)}
+            </MText>
+            <View style={styles.state}>
+              {waitsLook ? (
+                <MSymbol
+                  name={waitsLook.symbol}
+                  size={13 * scale}
+                  weight="semibold"
+                  color={waitsLook.color}
+                />
+              ) : null}
+              <MText
+                variant="rowDetail"
+                numberOfLines={stacked ? undefined : 1}
+                style={styles.shrink}
+              >
+                {waitsLabel}
+              </MText>
             </View>
-          ) : null}
+          </View>
+        </View>
+        <View style={styles.chevron}>
+          <MChevron />
         </View>
       </Pressable>
-    </MenuView>
+    </AccessibleMenuView>
   );
 });
 
@@ -207,42 +173,15 @@ const styles = StyleSheet.create({
   },
   glyph: { alignItems: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  status: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4, paddingTop: 2 },
-  statusWord: { flexDirection: "row", alignItems: "flex-start", gap: 6, flexShrink: 1 },
-  statusText: { flexShrink: 1 },
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 },
+  place: { flexShrink: 1, minWidth: 0 },
+  state: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  chevron: { alignSelf: "center" },
 });
-
-/** A status glyph and its words; the glyph centres on the first line when the words wrap. */
-function StatusWord(props: {
-  readonly item: {
-    readonly symbol: SFSymbol;
-    readonly color: MatterColorName;
-    readonly label: string;
-  };
-  readonly size: number;
-}) {
-  const [firstLine, setFirstLine] = useState(props.size);
-  return (
-    <View style={styles.statusWord}>
-      <View style={{ marginTop: Math.max(0, (firstLine - props.size) / 2) }}>
-        <MSymbol
-          name={props.item.symbol}
-          size={props.size}
-          weight="semibold"
-          color={props.item.color}
-        />
-      </View>
-      <MText
-        variant="subheadline"
-        color="secondaryLabel"
-        style={styles.statusText}
-        onTextLayout={(event) => {
-          const height = event.nativeEvent.lines[0]?.height;
-          if (height !== undefined && height !== firstLine) setFirstLine(height);
-        }}
-      >
-        {props.item.label}
-      </MText>
-    </View>
-  );
-}

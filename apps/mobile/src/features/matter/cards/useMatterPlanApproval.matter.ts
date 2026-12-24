@@ -1,11 +1,7 @@
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  MessageId,
-  type EnvironmentId,
-  type PlanId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type EnvironmentId, type PlanId } from "@t3tools/contracts";
 
 import { scopedThreadKey } from "../../../lib/scopedEntities";
 import { uuidv4 } from "../../../lib/uuid";
@@ -19,6 +15,8 @@ import {
 } from "../../../state/use-thread-detail";
 import { useThreadSelection } from "../../../state/use-thread-selection";
 import { approveMatterPlanMobile, resolveMobileProposedPlanArtifact } from "./matterPlanApproval";
+
+const approvals = createResendIds(uuidv4);
 
 export type MatterPlanApproveResult = AtomCommandResult<unknown, unknown>;
 
@@ -62,18 +60,22 @@ export function useMatterProposedPlanApprove(input: {
   }
 
   const threadKey = scopedThreadKey(selectedThread.environmentId, selectedThread.id);
-  return (planMarkdown: string) =>
-    approveMatterPlanMobile({
+  const approval = `${threadKey}:${artifact.id}`;
+  return async (planMarkdown: string) => {
+    const result = await approveMatterPlanMobile({
       environmentId: selectedThread.environmentId,
       threadId: selectedThread.id,
       planId: artifact.id,
       planMarkdown,
       thread: selectedThread,
-      messageId: MessageId.make(uuidv4()),
+      ...approvals.take(approval),
       createdAt: new Date().toISOString(),
       clearDraftInteractionMode: () =>
         updateComposerDraftSettings(threadKey, { interactionMode: undefined }),
       setInteractionMode,
       startTurn,
     });
+    approvals.settle(approval, result);
+    return result;
+  };
 }

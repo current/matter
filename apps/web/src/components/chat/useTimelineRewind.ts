@@ -14,6 +14,7 @@ import {
   type ThreadId,
   type RunId,
 } from "@t3tools/contracts";
+import { createForkIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
@@ -23,7 +24,7 @@ import {
 import { readLocalApi } from "../../localApi";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
-import { newThreadId } from "~/lib/utils";
+import { randomUUID } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { threadEnvironment } from "../../state/threads";
@@ -38,6 +39,8 @@ import { rewindToMessage } from "./chatViewSend";
 import { makeThreadErrorSetter } from "../ChatView.logic";
 import { createNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { openChatLike } from "./editInNewChat.matter";
+const forks = createForkIds(randomUUID);
+
 interface TimelineRewindInput {
   readonly environmentId: EnvironmentId;
   readonly routeThreadRef: ScopedThreadRef;
@@ -133,11 +136,13 @@ export function useTimelineRewind(input: TimelineRewindInput) {
   ) => {
     if (!activeThread || activeEnvironmentUnavailable) return;
     const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
-    const targetThreadId = newThreadId();
+    const fork = `${environmentId}:${input.sourceThreadId}:${input.runId}:${edited?.id ?? ""}`;
+    const { commandId, threadId: targetThreadId } = forks.take(fork);
     const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
     const result = await forkThreadFromRun({
       environmentId,
       input: {
+        commandId,
         sourceThreadId: input.sourceThreadId,
         targetThreadId,
         runId: input.runId,
@@ -145,6 +150,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       },
     });
     if (result._tag === "Failure") {
+      await forks.failed(fork, result, async () => false);
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
@@ -154,6 +160,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       }
       return;
     }
+    forks.done(fork);
     const targetThreadReady = await waitForThreadShell(targetThreadRef);
     if (!targetThreadReady) {
       setThreadError(

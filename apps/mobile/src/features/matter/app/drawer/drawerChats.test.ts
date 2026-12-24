@@ -2,14 +2,9 @@ import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-f
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { workingSubagentCounts } from "../chats/chatsTimeline";
 import type { ChatPreviewShell } from "./chatPreview";
-import {
-  buildDrawerChats,
-  PINNED_FOLD,
-  projectExpandFold,
-  projectFold,
-  workingSubagentCounts,
-} from "./drawerChats";
+import { buildDrawerChats, PINNED_FOLD, projectExpandFold, projectFold } from "./drawerChats";
 
 const NOW_MS = Date.parse("2026-06-10T12:00:00.000Z");
 const hoursAgo = (hours: number) => new Date(NOW_MS - hours * 3_600_000).toISOString();
@@ -251,14 +246,16 @@ describe("drawer previews", () => {
       items,
       nowMs: NOW_MS,
       folds: {},
-      shells: new Map([
-        ["a", shell("run-2")],
-        ["b", shell("run-9")],
-      ]),
-      replies: new Map([
-        ["a", { runId: "run-2", text: "Added clamp next to sum." }],
-        ["b", { runId: "run-8", text: "An older answer." }],
-      ]),
+      sources: {
+        shells: new Map([
+          ["a", shell("run-2")],
+          ["b", shell("run-9")],
+        ]),
+        replies: new Map([
+          ["a", { runId: "run-2", text: "Added clamp next to sum." }],
+          ["b", { runId: "run-8", text: "An older answer." }],
+        ]),
+      },
     });
     const chats = entries.flatMap((entry) => (entry.type === "chat" ? [entry] : []));
     expect(chats.map((entry) => entry.preview)).toEqual([
@@ -274,7 +271,6 @@ describe("drawer previews", () => {
         runtime: { status: "running" },
         hasActionableProposedPlan: false,
         pendingBackgroundTasks: [],
-        blockedOnThreadWait: false,
         runningSubagentCount,
       }) as unknown as ChatPreviewShell;
     const items = [
@@ -285,15 +281,15 @@ describe("drawer previews", () => {
       chat("native-only", { attention: "running", runningSince: hoursAgo(1) }),
     ];
     const shells = new Map<string, ChatPreviewShell>([
-      // 1 listed child + 1 native subagent not in items = 2 direct, plus 1 grandchild under child-a = 3 total.
+      // 1 listed child + 1 native subagent not in items; the grandchild counts for child-a.
       ["parent", shell(2)],
       ["child-a", shell(1)],
       ["native-only", shell(3)],
     ]);
     const counts = workingSubagentCounts(items, shells);
-    expect(counts.get("parent")).toBe(3);
+    expect(counts.get("parent")).toBe(2);
     expect(counts.get("child-a")).toBe(1);
-    expect(counts.get("grandchild")).toBe(0);
+    expect(counts.has("grandchild")).toBe(false);
     expect(counts.get("native-only")).toBe(3);
 
     const entries = buildDrawerChats({
@@ -302,16 +298,14 @@ describe("drawer previews", () => {
       folds: {},
       grouping: "project",
       projectFolders: true,
-      shells,
+      sources: { shells },
     });
     const project = entries.find((entry) => entry.type === "project");
-    expect(project?.type === "project" ? project.workingSubagents : null).toBe(6);
+    expect(project?.type === "project" ? project.workingSubagents : null).toBe(5);
     const nativeRow = entries.find((entry) => entry.type === "chat" && entry.key === "native-only");
     expect(nativeRow?.type === "chat" ? nativeRow.workingSubagents : null).toBe(3);
     expect(nativeRow?.type === "chat" ? nativeRow.preview : null).toEqual({
-      kind: "responding",
-      provider: "Claude",
-      subagents: 3,
+      kind: "working",
     });
   });
 

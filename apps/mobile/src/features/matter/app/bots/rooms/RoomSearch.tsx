@@ -10,6 +10,7 @@ import { selectionHaptic } from "../../ui/haptics";
 import { MRow, MSection } from "../../ui/MList";
 import { GlassLayer } from "../../ui/GlassMaterial";
 import { MButton } from "../../ui/MButton";
+import { MMeasured } from "../../ui/MMeasured";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useLayoutMargin, useMatterTint } from "../../ui/tokens";
@@ -162,9 +163,9 @@ export function RoomSheet(props: {
       onRequestClose={props.onClose}
       onDismiss={props.onDismiss}
     >
-      <View
+      <MMeasured
         style={[styles.sheet, { paddingLeft, paddingRight }]}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        onSize={(size) => setWidth(size.width)}
         onAccessibilityEscape={props.onClose}
       >
         <View
@@ -188,7 +189,7 @@ export function RoomSheet(props: {
         >
           {props.children}
         </NativeScrollView>
-      </View>
+      </MMeasured>
     </Modal>
   );
 }

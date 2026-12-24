@@ -278,7 +278,7 @@ export function DraftAttachments(props: {
         </View>
       ))}
       {failed ? (
-        <CardNotice tone="danger">{gt`Couldn’t get ${{ name: failed }} from the bot’s computer.`}</CardNotice>
+        <CardNotice tone="danger">{gt`Couldn’t get ${{ name: failed }} from the bot’s machine.`}</CardNotice>
       ) : null}
     </View>
   );

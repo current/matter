@@ -105,6 +105,10 @@
       "types": "./src/matter/worktreeSpace.ts",
       "default": "./src/matter/worktreeSpace.ts"
     },
+    "./matter/turn-steps": {
+      "types": "./src/matter/turnSteps.ts",
+      "default": "./src/matter/turnSteps.ts"
+    },
     "./matter/turn-summary": {
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"
@@ -112,6 +116,10 @@
     "./matter/timeline-server-text": {
       "types": "./src/matter/timelineServerText.ts",
       "default": "./src/matter/timelineServerText.ts"
+    },
+    "./matter/failure-reason": {
+      "types": "./src/matter/failureReason.ts",
+      "default": "./src/matter/failureReason.ts"
     },
     "./matter/status-text": {
       "types": "./src/matter/statusText.ts",
@@ -144,6 +152,10 @@
     "./matter/bot-pins": {
       "types": "./src/matter/botPins.ts",
       "default": "./src/matter/botPins.ts"
+    },
+    "./matter/bot-digest": {
+      "types": "./src/matter/botDigest.ts",
+      "default": "./src/matter/botDigest.ts"
     },
     "./matter/bot-host": {
       "types": "./src/matter/botHost.ts",
@@ -188,6 +200,10 @@
     "./matter/bot-inbox": {
       "types": "./src/matter/botInbox.ts",
       "default": "./src/matter/botInbox.ts"
+    },
+    "./matter/addon-catalog": {
+      "types": "./src/matter/addonCatalog.ts",
+      "default": "./src/matter/addonCatalog.ts"
     },
     "./matter/needs-you": {
       "types": "./src/matter/needsYou.ts",
@@ -320,6 +336,14 @@
     "./matter/linked-chats": {
       "types": "./src/matter/linkedChats.ts",
       "default": "./src/matter/linkedChats.ts"
+    },
+    "./matter/pull-request-conversation": {
+      "types": "./src/matter/pullRequestConversation.ts",
+      "default": "./src/matter/pullRequestConversation.ts"
+    },
+    "./matter/pull-request-row": {
+      "types": "./src/matter/pullRequestRow.ts",
+      "default": "./src/matter/pullRequestRow.ts"
     },
     "./matter/tasks": {
       "types": "./src/matter/tasks.ts",
@@ -494,6 +518,18 @@
     "./provider-clients": "./src/providerClients.ts",
     "./provider-instance-ids": "./src/providerInstanceIds.ts",
     "./pull-request-references": "./src/pullRequestReferences.ts",
+    "./matter/scoped-settings": {
+      "types": "./src/matter/scopedSettings.ts",
+      "default": "./src/matter/scopedSettings.ts"
+    },
+    "./matter/settings-write-queue": {
+      "types": "./src/matter/settingsWriteQueue.ts",
+      "default": "./src/matter/settingsWriteQueue.ts"
+    },
+    "./matter/resend-ids": {
+      "types": "./src/matter/resendIds.ts",
+      "default": "./src/matter/resendIds.ts"
+    },
     "./matter/plan-approval": {
       "types": "./src/matter/planApproval.ts",
       "default": "./src/matter/planApproval.ts"

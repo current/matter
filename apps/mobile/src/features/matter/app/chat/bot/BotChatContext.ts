@@ -22,7 +22,8 @@ export function useBotChat(): BotChatPresentation | null {
 }
 
 const neutralTheme = matterBotChatTheme(null);
-const neutralBubble = { light: "#1c1c1c", dark: "rgba(245, 245, 245, 0.18)" };
+/** A sent bubble with no colour to take: the bot has none of its own, or a room has several bots. */
+export const NEUTRAL_SENT_BUBBLE = { light: "#1c1c1c", dark: "rgba(245, 245, 245, 0.18)" };
 
 export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
   const bot = useBotChat();
@@ -30,7 +31,7 @@ export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
   if (!bot?.direct) return null;
   const theme = matterBotChatTheme(bot.avatar);
   return theme === neutralTheme && surface === "bubble"
-    ? { bubble: neutralBubble[scheme], ink: "#ffffff" }
+    ? { bubble: NEUTRAL_SENT_BUBBLE[scheme], ink: "#ffffff" }
     : theme[scheme];
 }
 
@@ -51,8 +52,8 @@ export const BOT_AVATAR_GAP = 8;
 export const BOT_GUTTER = BOT_AVATAR_SIZE + BOT_AVATAR_GAP;
 /** A message bubble's text inset, which the avatar and name beside a bot's bubble line up with. */
 export const BUBBLE_INSET_X = 14;
-export const BUBBLE_INSET_Y = 9;
-/** A bot chat's bubbles keep Messages' insets, with 22pt text in a 38pt bubble. */
+/** Messages' own: 22pt text in a 38pt bubble. */
+export const BUBBLE_INSET_Y = 8;
 export const BOT_BUBBLE_INSET_X = 14;
 export const BOT_BUBBLE_INSET_Y = 8;
 /**

@@ -21,7 +21,7 @@ import type {
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { AppState } from "react-native";
-import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { isMatterBotsRequestError } from "../api/matterBots";
@@ -489,14 +489,20 @@ export function useAsideSession(
   return transcript ?? listed;
 }
 
-/** Subagents each open chat reported, by chat: the list's grouping nests them. */
+/** Subagents each open chat reported, by chat and in the machines' order: the list nests them. */
 export function useAsideReportedChildren(
-  environmentId: EnvironmentId,
-): ReadonlyMap<string, ReadonlyArray<AsideChild>> {
-  const snapshot = useSyncExternalStore(subscribeTranscripts, () =>
-    reportedChildren(environmentId),
-  );
-  return snapshot;
+  environmentIds: readonly EnvironmentId[],
+): readonly ReadonlyMap<string, ReadonlyArray<AsideChild>>[] {
+  const last = useRef<readonly ReadonlyMap<string, ReadonlyArray<AsideChild>>[]>([]);
+  return useSyncExternalStore(subscribeTranscripts, () => {
+    const next = environmentIds.map(reportedChildren);
+    if (
+      next.length !== last.current.length ||
+      next.some((children, index) => children !== last.current[index])
+    )
+      last.current = next;
+    return last.current;
+  });
 }
 
 const reportedCache = new Map<EnvironmentId, ReadonlyMap<string, ReadonlyArray<AsideChild>>>();

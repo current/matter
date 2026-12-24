@@ -865,7 +865,7 @@ export function ConnectCard({
       ? gt`This uses your own Google key. Connections has the sign-in and the setup steps.`
       : target.kind === "api"
         ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
-        : gt`Allowing ${{ server }} in Connections lets the bot use its tools from its next session.`;
+        : gt`The bot asks for access to ${{ server }}.`;
   return (
     <>
       <MText variant="body">{reason}</MText>

@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
@@ -10,14 +11,14 @@ import { useEffect, useId, useState } from "react";
 import { matterErrorText } from "../../../addons/matterErrorText";
 
 import { useEnvironmentSettings } from "~/hooks/useSettings";
-import { cn, newMessageId } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { modelLabel, resolveTaskAgentChoice, taskModelSelection } from "../../tasks/taskAgent";
-import { useStartTaskThread } from "../../tasks/useStartTaskThread";
+import { taskThreadDone, useStartTaskThread } from "../../tasks/useStartTaskThread";
 import { Button } from "../../ui/button";
 import {
   Dialog,
@@ -48,6 +49,8 @@ import {
 } from "./canvasHandoffStore";
 
 type Destination = "new" | "linked";
+
+const handoffs = createResendIds(randomUUID);
 
 const OPTION_CLASS_NAME =
   "flex items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors has-data-checked:border-foreground/40 has-data-checked:bg-accent";
@@ -195,8 +198,10 @@ function CanvasHandoffForm({
       screenshotAttached: image !== null,
     });
     const attachments = image ? [image] : [];
-    if (destination === "new" && project && choice)
-      return startTaskThread({
+    if (destination === "new" && project && choice) {
+      const startKey = `design:${environmentId}:${project.id}:${prompt.text}`;
+      const ref = await startTaskThread({
+        startKey,
         project,
         title: prompt.title,
         prompt: prompt.text,
@@ -206,12 +211,18 @@ function CanvasHandoffForm({
         workspaceMode: "worktree",
         attachments,
       });
+      taskThreadDone(startKey);
+      return ref;
+    }
     if (!chat) throw new Error(gt`Pick a linked chat.`);
+    const handoff = `${environmentId}:${chat.id}:${prompt.text}`;
+    const { commandId, messageId } = handoffs.take(handoff);
     const result = await startThreadTurn({
       environmentId,
       input: {
+        commandId,
         threadId: chat.id,
-        message: { messageId: newMessageId(), role: "user", text: prompt.text, attachments },
+        message: { messageId, role: "user", text: prompt.text, attachments },
         runtimeMode: chat.runtimeMode,
         interactionMode: chat.interactionMode,
         // A chat mid-turn finishes it first; the build follows.
@@ -219,6 +230,7 @@ function CanvasHandoffForm({
         createdAt: new Date().toISOString(),
       },
     });
+    handoffs.settle(handoff, result);
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);
     return scopeThreadRef(environmentId, chat.id);
   };

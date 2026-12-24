@@ -67,6 +67,7 @@ import {
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
 import { useChatMarkdownStyle } from "../chat/chatMarkdown";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -850,14 +851,15 @@ function Editor(
       });
     } else if (editing) {
       const done = !dirty && current !== null;
-      items.push({
-        type: "button",
-        label: done ? gt`Done` : busy ? gt`Saving…` : gt`Save`,
-        disabled: !done && !canSave,
-        variant: done || canSave ? "done" : "plain",
-        tintColor: done || canSave ? fill : undefined,
-        onPress: () => (done ? finishEditing(inputKey) : save(inputKey)),
-      });
+      items.push(
+        confirmBarItem({
+          title: done ? gt`Done` : gt`Save`,
+          enabled: done || canSave,
+          busy: busy && !done,
+          fill,
+          onPress: () => (done ? finishEditing(inputKey) : save(inputKey)),
+        }),
+      );
     } else {
       const history: NativeStackHeaderItemMenuAction[] =
         current && current.version > 1
@@ -1058,11 +1060,7 @@ function Editor(
                 ? gt`Edit Markdown`
                 : gt`View Document`
           }
-          icon={
-            tableIndex === null
-              ? { name: "tablecells", tile: MatterColors.green }
-              : { name: "doc.text.fill", tile: MatterColors.blue }
-          }
+          icon={tableIndex === null ? { name: "tablecells" } : { glyph: "file" }}
           accessory="none"
           disabled={busy || (tooLong && tableIndex === null)}
           onPress={() => setTableIndex(tableIndex === null ? 0 : null)}
@@ -1112,7 +1110,7 @@ function Editor(
         captionInk={MatterColors.secondaryInk}
         footer={
           comparison === "unsupported"
-            ? gt`This computer can’t verify bot access. You can still save a separate copy or load the latest version.`
+            ? gt`This machine can’t verify bot access. You can still save a separate copy or load the latest version.`
             : undefined
         }
       >
@@ -1370,7 +1368,7 @@ function SavedRevision(props: {
           ) : (
             <MRow
               action
-              icon={{ name: "play.fill", tile: MatterColors.blue }}
+              icon={{ glyph: "play" }}
               title={preview === "failed" ? gt`Try Again` : gt`Open Offline Preview`}
               subtitle={
                 preview === "failed"
@@ -1385,7 +1383,7 @@ function SavedRevision(props: {
         {kind !== "doc" && preview === null ? (
           <MRow
             title={showSource ? gt`Hide Source` : gt`View Source`}
-            icon={{ name: "chevron.left.forwardslash.chevron.right", tile: MatterColors.indigo }}
+            icon={{ name: "chevron.left.forwardslash.chevron.right" }}
             accessory="none"
             onPress={() => setShowSource((opened) => !opened)}
           />

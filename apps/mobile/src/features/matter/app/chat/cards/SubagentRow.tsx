@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  matterSubagentBatchNames,
   matterSubagentCounts,
   matterSubagentDetail,
   matterSubagentTone,
@@ -7,178 +8,228 @@ import {
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
-import { useGT, useMessages } from "gt-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ProviderIcon } from "../../../../../components/ProviderIcon";
-import { environmentThreadDetails } from "../../../../../state/threads";
+import { childThreadApprovalsAtom } from "../../../../../state/threads";
 import { useSubagentProvider } from "../../../../threads/SubagentRow";
 import { MatterProviderMark } from "../../../timeline/MatterProviderMark";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { useChatThread } from "../ChatThreadContext";
-import { useChatTranscript } from "../ChatTranscriptContext";
-import { selectionHaptic } from "../../ui/haptics";
-import { MSymbol } from "../../ui/MSymbol";
-import { MText } from "../../ui/MText";
-import { MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../../ui/tokens";
+import type { MatterColorName } from "../../ui/tokens";
+import { SettledRow } from "./SettledRow";
 import type { MatterChatCardProps } from "./index";
-import { subagentBatch, type SubagentItem } from "./subagentBatch";
 import { useWorkLane } from "./workLane";
 
-// The transcript's frame around each card brings a row to 44pt, its slop included.
-const ROW_SLOP = 6;
-const ROW_HEIGHT = MatterSpace.hit - 2 * ROW_SLOP;
+type TurnItem = MatterChatCardProps["entry"]["item"];
+export type SubagentItem = Extract<TurnItem, { type: "subagent" }>;
 
-/**
- * One subagent on one line: its provider's mark (in colour while it runs), its task and latest
- * word, and how long it took. A run of parallel subagents gets one summary line above the first.
- */
-export function SubagentRow(props: MatterChatCardProps) {
-  const item = props.entry.item;
-  if (item.type !== "subagent") return null;
-  return <SubagentLine item={item} />;
-}
+const clock = (at: DateTime.Utc) =>
+  new Date(DateTime.toEpochMillis(at)).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
-function SubagentLine(props: { readonly item: SubagentItem }) {
-  const gt = useGT();
-  const m = useMessages();
+/** The provider's mark, in colour only while its agent works. */
+function SubagentMark(props: { readonly item: SubagentItem; readonly live: boolean }) {
   const thread = useChatThread();
-  const openLinked = useOpenLinkedChat();
-  const scale = useMatterGlyphScale();
-  const large = useAccessibilityTextSize();
-  const { item } = props;
-  const { provider, driver } = useSubagentProvider(thread.environmentId, item);
-  // A string compares by value, so the row re-renders only when its own batch summary changes.
-  const batchSummary = useAtomValue(
-    useChatTranscript().externalEntries ??
-      environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
-    (entries) => {
-      const statuses = subagentBatch(entries, item.id);
-      return statuses === null ? null : batchSummaryText(statuses, gt);
-    },
-  );
-  const tone = matterSubagentTone(item.status);
-  const running = tone === "running";
-  const title = formatSubagentDisplayTitle(item.title?.trim() || gt`Subagent`);
-  const detail = running
-    ? matterSubagentDetail(item.progress, title)
-    : matterSubagentDetail(item.result ?? item.progress);
-  const durationMs =
-    item.startedAt && item.completedAt
-      ? DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)
-      : null;
-  // The coloured mark says it runs, and the pill over the composer counts and times the work.
-  const trailing = running
-    ? null
-    : tone === "failed"
-      ? gt`Failed`
-      : tone === "stopped"
-        ? gt`Stopped`
-        : durationMs !== null
-          ? formatDuration(Math.max(0, durationMs), m)
-          : null;
-  const { lane, gap } = useWorkLane();
-  // The provider mark fills the work log's glyph column, so titles start on the steps' edge.
-  const mark = lane;
-  const opens = item.childThreadId !== null;
-
+  const { provider, driver } = useSubagentProvider(thread.environmentId, props.item);
+  const { lane } = useWorkLane();
   return (
-    <View>
-      {batchSummary ? (
-        <MText variant="footnote" weight="600" color="secondaryLabel" style={styles.batch}>
-          {batchSummary}
-        </MText>
-      ) : null}
-      <Pressable
-        accessibilityRole={opens ? "button" : undefined}
-        accessibilityLabel={[
-          title,
-          detail,
-          running ? gt({ context: "a subagent still working" })`Running` : trailing,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        accessibilityHint={opens ? gt`Opens the subagent's chat` : undefined}
-        disabled={!opens}
-        hitSlop={{ top: ROW_SLOP, bottom: ROW_SLOP }}
-        onPress={() => {
-          if (item.childThreadId === null) return;
-          selectionHaptic();
-          openLinked({
-            environmentId: String(thread.environmentId),
-            threadId: String(item.childThreadId),
-          });
-        }}
-        style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
-      >
-        <View style={{ width: mark, height: mark }}>
-          {running ? (
-            <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={mark} />
-          ) : (
-            <MatterProviderMark
-              provider={driver}
-              iconUrl={provider?.iconUrl}
-              size={mark}
-              fillClassName="bg-foreground-muted"
-            />
-          )}
-        </View>
-        <MText
-          variant="subheadline"
-          color={running ? "label" : "secondaryLabel"}
-          numberOfLines={large ? 4 : 1}
-          style={styles.text}
-        >
-          <MText variant="subheadline" weight="500" color={running ? "label" : "secondaryLabel"}>
-            {title}
-          </MText>
-          {detail ? (
-            <MText variant="subheadline" color="secondaryLabel">
-              {`  ${detail}`}
-            </MText>
-          ) : null}
-        </MText>
-        {trailing ? (
-          <MText
-            variant="footnote"
-            tabular
-            color={tone === "failed" ? "red" : "secondaryLabel"}
-            style={styles.trailing}
-          >
-            {trailing}
-          </MText>
-        ) : null}
-        {opens ? (
-          <MSymbol
-            name="chevron.right"
-            size={12 * Math.min(scale, 1.5)}
-            weight="semibold"
-            color="tertiaryLabel"
-          />
-        ) : null}
-      </Pressable>
+    <View style={{ width: lane, height: lane }}>
+      {props.live ? (
+        <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={lane} />
+      ) : (
+        <MatterProviderMark
+          provider={driver}
+          iconUrl={provider?.iconUrl}
+          size={lane}
+          fillClassName="bg-foreground-muted"
+        />
+      )}
     </View>
   );
 }
 
-function batchSummaryText(
-  statuses: ReadonlyArray<SubagentItem["status"]>,
-  gt: ReturnType<typeof useGT>,
-): string {
-  const counts = matterSubagentCounts(statuses);
-  const parts = [gt`${{ count: statuses.length }} subagents`];
-  // Some still run: how many are done says the rest, as the Mac's batch row does.
-  if (counts.done !== statuses.length) {
-    if (counts.done > 0) parts.push(gt`${{ count: counts.done }} done`);
-    if (counts.failed > 0) parts.push(gt`${{ count: counts.failed }} failed`);
-    if (counts.stopped > 0) parts.push(gt`${{ count: counts.stopped }} stopped`);
-  }
-  return parts.join(" · ");
+/** The chat's children that wait on an approval, as one string so a row renders only on a change. */
+function useWaitingChildren(): (item: SubagentItem) => boolean {
+  const waiting = useAtomValue(childThreadApprovalsAtom(useChatThread()), (approvals) =>
+    approvals.map((entry) => entry.thread.threadId).join("\n"),
+  );
+  return (item) => item.childThreadId !== null && waiting.split("\n").includes(item.childThreadId);
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", minHeight: ROW_HEIGHT },
-  text: { flex: 1, minWidth: 0 },
-  trailing: { flexShrink: 0 },
-  batch: { paddingTop: 4, paddingBottom: 2 },
-});
+export function SubagentRow(props: MatterChatCardProps) {
+  const item = props.entry.item;
+  if (item.type !== "subagent") return null;
+  return <SubagentLine item={item} member={props.member === true} />;
+}
+
+/**
+ * One subagent on one line: its mark, its task, then when it started, how long it took or how it
+ * ended. In an open batch a running one also says its live step; alone, the pill over the
+ * composer says it. `event` draws the notice that it finished, with the time it did.
+ */
+export function SubagentLine(props: {
+  readonly item: SubagentItem;
+  readonly member?: boolean;
+  readonly event?: { readonly outcome: string; readonly at: DateTime.Utc };
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const thread = useChatThread();
+  const openLinked = useOpenLinkedChat();
+  const { item, event } = props;
+  const needsYou = useWaitingChildren()(item) && event === undefined;
+  const tone = matterSubagentTone(event ? outcomeStatus(event.outcome) : item.status);
+  const running = tone === "running";
+  const title = formatSubagentDisplayTitle(item.title?.trim() || gt`Subagent`);
+  const durationMs =
+    item.startedAt && item.completedAt
+      ? DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)
+      : null;
+  const word =
+    tone === "failed"
+      ? gt({ context: "subagent status" })`Failed`
+      : tone === "stopped"
+        ? gt({ context: "subagent status" })`Stopped`
+        : tone === "idle"
+          ? gt({ context: "subagent status" })`Idle`
+          : null;
+  const time = event
+    ? clock(event.at)
+    : running
+      ? props.member || item.startedAt === null
+        ? gt({ context: "subagent status" })`Running`
+        : `${gt({ context: "subagent status" })`Started`} ${clock(item.startedAt)}`
+      : durationMs === null
+        ? null
+        : formatDuration(Math.max(0, durationMs), m);
+  const state: { text: string; color?: MatterColorName } = needsYou
+    ? { text: gt`Needs approval`, color: "orange" }
+    : {
+        text: [word, time].filter(Boolean).join(" "),
+        ...(tone === "failed" ? { color: "red" as const } : {}),
+      };
+  const reply = running ? null : matterSubagentDetail(item.result ?? item.progress);
+  const child = item.childThreadId;
+  return (
+    <SettledRow
+      lead={<SubagentMark item={item} live={running} />}
+      label={title}
+      detail={props.member && running ? matterSubagentDetail(item.progress, title) : null}
+      state={state.text ? state : null}
+      accessibilityLabel={[title, state.text, reply].filter(Boolean).join(", ")}
+      accessibilityHint={child === null ? undefined : gt`Opens the subagent's chat`}
+      onPress={
+        child === null
+          ? undefined
+          : () =>
+              openLinked({ environmentId: String(thread.environmentId), threadId: String(child) })
+      }
+    />
+  );
+}
+
+function outcomeStatus(outcome: string): SubagentItem["status"] {
+  return outcome === "failed" ? "failed" : outcome === "cancelled" ? "cancelled" : "completed";
+}
+
+/** Subagents launched together, as one line that opens to a row for each. */
+export function SubagentBatchRow(props: {
+  readonly items: ReadonlyArray<SubagentItem>;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { items, open } = props;
+  const { gap } = useWorkLane();
+  const needsYou = useWaitingChildren();
+  const waiting = items.filter(needsYou).length;
+  const counts = matterSubagentCounts(items.map((item) => item.status));
+  const fallbackTitle = gt`Subagent`;
+  const names = matterSubagentBatchNames(
+    items.map((item) => formatSubagentDisplayTitle(item.title?.trim() || fallbackTitle)),
+    { fallbackTitle },
+  );
+  const starts = items.flatMap((item) => (item.startedAt ? [item.startedAt] : []));
+  const ends = items.flatMap((item) => (item.completedAt ? [item.completedAt] : []));
+  const startMs = Math.min(...starts.map(DateTime.toEpochMillis));
+  const first = starts.find((at) => DateTime.toEpochMillis(at) === startMs);
+  const settled = counts.done + counts.failed + counts.stopped;
+  const state: { text: string; color?: MatterColorName } | null =
+    waiting > 0
+      ? {
+          text: gt`${plural(
+            { count: waiting },
+            {
+              one: part`${{ count: waiting }} needs you`,
+              other: part`${{ count: waiting }} need you`,
+            },
+          )}`,
+          color: "orange",
+        }
+      : counts.failed > 0
+        ? { text: gt`${{ count: counts.failed }} failed`, color: "red" }
+        : counts.stopped > 0
+          ? { text: gt`${{ count: counts.stopped }} stopped` }
+          : settled > 0 && counts.running > 0
+            ? { text: gt`${{ done: settled }}/${{ total: items.length }} done` }
+            : first === undefined
+              ? null
+              : counts.running > 0
+                ? { text: `${gt({ context: "subagent status" })`Started`} ${clock(first)}` }
+                : ends.length === items.length
+                  ? {
+                      text: formatDuration(
+                        Math.max(0, Math.max(...ends.map(DateTime.toEpochMillis)) - startMs),
+                        m,
+                      ),
+                    }
+                  : null;
+  // One mark per provider in the batch, so four agents of one provider keep the words on the lane.
+  const marks = items
+    .filter(
+      (item, index) =>
+        items.findIndex((other) => other.providerInstanceId === item.providerInstanceId) === index,
+    )
+    .slice(0, 3);
+  return (
+    <SettledRow
+      lead={
+        <View style={[styles.marks, { gap: gap / 2 }]}>
+          {marks.map((item) => (
+            <SubagentMark
+              key={item.id}
+              item={item}
+              live={items.some(
+                (other) =>
+                  other.providerInstanceId === item.providerInstanceId &&
+                  matterSubagentTone(other.status) === "running",
+              )}
+            />
+          ))}
+        </View>
+      }
+      label={gt`${plural(
+        { count: items.length },
+        {
+          one: part`${{ count: items.length }} subagent`,
+          other: part`${{ count: items.length }} subagents`,
+        },
+      )}`}
+      detail={
+        open || names === null
+          ? null
+          : `· ${names.names}${names.overflow > 0 ? `, +${names.overflow}` : ""}`
+      }
+      state={state}
+      expanded={open}
+      onPress={props.onToggle}
+    />
+  );
+}
+
+const styles = StyleSheet.create({ marks: { flexDirection: "row" } });

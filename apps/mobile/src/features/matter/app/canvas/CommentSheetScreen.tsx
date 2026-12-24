@@ -21,9 +21,10 @@ import {
   useDesignWork,
 } from "../api/matterDesign";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
@@ -161,14 +162,13 @@ export function CommentSheetScreen() {
           { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
         ],
         unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-          {
-            type: "button",
-            label: gt({ context: "header button, post a new design comment" })`Post`,
-            variant: canSend ? "done" : "plain",
-            tintColor: canSend ? tintFill : undefined,
-            disabled: !canSend,
+          confirmBarItem({
+            title: gt({ context: "header button, post a new design comment" })`Post`,
+            enabled: canSend,
+            busy: saving,
+            fill: tintFill,
             onPress: () => send(),
-          },
+          }),
         ],
       });
       return;
@@ -185,19 +185,18 @@ export function CommentSheetScreen() {
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         trimmed.length > 0
           ? [
-              {
-                type: "button",
-                label:
+              confirmBarItem({
+                title:
                   ask && askChat !== null
                     ? gt({
                         context: "header button, reply to a design comment and ask its agent",
                       })`Send & Ask`
                     : gt({ context: "header button, reply to a design comment" })`Send`,
-                variant: canSend ? "done" : "plain",
-                tintColor: canSend ? tintFill : undefined,
-                disabled: !canSend,
+                enabled: canSend,
+                busy: saving,
+                fill: tintFill,
                 onPress: () => send(),
-              },
+              }),
             ]
           : thread
             ? [
@@ -329,9 +328,9 @@ export function CommentSheetScreen() {
 }
 
 function InputRow(props: { readonly children: React.ReactNode }) {
-  const onLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   return (
-    <View style={styles.inputRow} onLayout={onLayout}>
+    <View style={styles.inputRow} {...rowText}>
       {props.children}
     </View>
   );
@@ -351,9 +350,9 @@ function MessageRow(props: {
     message.author.kind === "user"
       ? gt({ context: "author of a design comment written by the user" })`You`
       : (chatTitle ?? gt({ context: "author of a design comment written by an agent" })`Agent`);
-  const onLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   return (
-    <View accessible style={styles.message} onLayout={onLayout}>
+    <View accessible style={styles.message} {...rowText}>
       <View style={styles.messageHead}>
         <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.author}>
           {author}

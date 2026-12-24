@@ -11,14 +11,7 @@ import {
   View,
   type ViewProps,
 } from "react-native";
-import Animated, {
-  type SharedValue,
-  useAnimatedReaction,
-  useAnimatedStyle,
-  useDerivedValue,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useChatGround } from "./chatColors";
 import {
   chatHeaderEdgeFallbackGradient,
@@ -27,11 +20,8 @@ import {
   TITLE_HEIGHT,
   resolveChatHeaderEdgeHeight,
 } from "./chatHeaderEdgeMetrics";
-import { ChatEndContext } from "./ChatMotionHeight";
-import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
-import { ChatTile } from "../drawer/DrawerRows";
 import { ProjectFace } from "../drawer/ProjectFace";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
@@ -69,16 +59,20 @@ export function useSideStatusBar() {
   return edge === "left" || edge === "right";
 }
 
+/**
+ * With every item in the Duo's side bar UIKit reports the page's empty top bar in some openings and
+ * not in others, which moved the title 24pt from one to the next: a phone's page never counts it.
+ */
+export const FOLDED_BAR = 0;
+
 // The split shell draws and measures the bot capsule outside the chat stack.
 export const BotTitleHeightContext = createContext<number | null>(null);
 
 export function RailChatTitle(props: {
   onHeight: (height: number) => void;
   thread: ScopedThreadRef;
-  dragging: SharedValue<boolean>;
-  momentum: SharedValue<boolean>;
 }) {
-  const { thread, dragging, momentum } = props;
+  const { thread } = props;
   const shell = useQuietThreadShell(thread);
   const project = useProject(
     shell?.projectId == null
@@ -86,55 +80,17 @@ export function RailChatTitle(props: {
       : { environmentId: thread.environmentId, projectId: shell.projectId },
   );
   const navigation = useNavigation();
-  const reader = useScreenReaderEnabled();
-  const end = use(ChatEndContext);
-  const hidden = useSharedValue(false);
-  const travel = useSharedValue(0);
   const margin = useLayoutMargin();
-  const top = railTitleTop(useChatBarInset());
   const split = use(ShellChromeContext)?.sidebarFold != null;
+  const bar = useChatBarInset();
+  const top = railTitleTop(split ? bar : FOLDED_BAR);
   const slide = use(PageContentWidthContext);
   // Keep the title's layout origin fixed through React commits, including rapid reversals.
   const edge = slide?.contentEdge;
   const sidebarWidth = slide?.openPaneWidth == null ? 0 : slide.shellWidth - slide.openPaneWidth;
   const centred = useHomeNavigation() || split;
-  useAnimatedReaction(
-    () => ({
-      y: Math.max(0, end?.scrollY.get() ?? 0),
-      pinned: end?.pinned.get() ?? true,
-      dragging: dragging.get(),
-      momentum: momentum.get(),
-      rising: end?.lifting.get() ?? false,
-    }),
-    (next, previous) => {
-      if (reader || next.rising) hidden.set(false);
-      if (reader || next.rising || !previous || (next.pinned && previous.pinned)) {
-        travel.set(0);
-        return;
-      }
-      const delta = next.y - previous.y;
-      if (!next.dragging && !next.momentum) {
-        if (previous.momentum || delta !== 0) travel.set(0);
-        return;
-      }
-      const distance = next.dragging && !previous.dragging ? 0 : travel.get();
-      // Momentum can finish a drag, but a spring back from an edge cannot reverse it.
-      if (!next.dragging && distance * delta <= 0) return;
-      const moved = distance * delta < 0 ? delta : distance + delta;
-      travel.set(moved);
-      if (Math.abs(moved) >= 8) hidden.set(moved > 0);
-    },
-  );
-  // Keep timing out of the transform array so it cannot defer the horizontal update.
-  const lift = useDerivedValue(() => {
-    const hide = !reader && hidden.get();
-    return withTiming(hide ? -top - 64 : 0, { duration: hide ? 145 : 185 });
-  });
-  const motion = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: split && edge ? (sidebarWidth - edge.get()) / 2 : 0 },
-      { translateY: lift.get() },
-    ],
+  const slideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: split && edge ? (sidebarWidth - edge.get()) / 2 : 0 }],
   }));
   if (!shell?.title) return <ChatHeaderEdge height={top + TITLE_HEIGHT} />;
   return (
@@ -147,10 +103,8 @@ export function RailChatTitle(props: {
           centred ? styles.centred : styles.title,
           split && edge && slide?.openPaneWidth != null
             ? { top, width: slide.openPaneWidth, left: 0 }
-            : centred
-              ? { top, left: margin, right: margin }
-              : { top, left: margin },
-          motion,
+            : { top, left: margin, right: margin },
+          slideStyle,
         ]}
       >
         <Pressable
@@ -159,10 +113,8 @@ export function RailChatTitle(props: {
           hitSlop={4}
           style={
             split && slide?.openPaneWidth != null
-              ? { maxWidth: slide.openPaneWidth * 0.7 }
-              : centred
-                ? styles.centredTitle
-                : undefined
+              ? { maxWidth: slide.openPaneWidth - 2 * margin }
+              : styles.wholeTitle
           }
           onPress={() => {
             Keyboard.dismiss();
@@ -179,7 +131,7 @@ export function RailChatTitle(props: {
               {centred ? (
                 <ProjectFace project={project ?? undefined} size={25} />
               ) : (
-                <ChatTile project={project ?? undefined} size={25} />
+                <ProjectFace project={project ?? undefined} size={25} />
               )}
               <MText
                 variant="subheadline"
@@ -211,18 +163,27 @@ export function ChatHeaderEdge(props: {
    * bar, whose title and subtitle stand straight on the chat.
    */
   readonly height?: number;
+  /** The flat Duo's bot stage: its blur alone. */
+  readonly bare?: boolean;
 }) {
   const ground = useChatGround();
   const appearance = useColorScheme() === "dark" ? "dark" : "light";
   const bar = useChatBarInset();
   const slide = use(PageContentWidthContext);
-  const totalHeight = resolveChatHeaderEdgeHeight(props.height ?? bar);
+  const sideBar = useSideStatusBar();
+  const held = props.height ?? bar;
+  const totalHeight = resolveChatHeaderEdgeHeight(held);
   if (totalHeight <= 0) return null;
   // A gesture may move the edge before React commits a new page width.
   const extra = slide?.openPaneWidth != null ? slide.shellWidth - slide.width + RAIL_BLEED : 0;
-  const edgeStyle = [styles.edge, { height: totalHeight }, extra > 0 ? { right: -extra } : null];
-  if (NativeTopEdgeBlur !== null) {
-    const blur = (
+  // Beside the Duo's bar the edge runs under it, or words blurred by it would end on a hard line.
+  const reach = sideBar && slide?.openPaneWidth == null ? RAIL_BLEED : 0;
+  const edgeStyle = [
+    styles.edge,
+    { height: totalHeight, left: -reach, right: -Math.max(extra, reach) },
+  ];
+  if (props.bare && NativeTopEdgeBlur !== null) {
+    return (
       <NativeTopEdgeBlur
         pointerEvents="none"
         accessibilityElementsHidden
@@ -233,20 +194,9 @@ export function ChatHeaderEdge(props: {
         style={edgeStyle}
       />
     );
-    if (props.height !== undefined) return blur;
-    return (
-      <>
-        {blur}
-        <View
-          pointerEvents="none"
-          style={[
-            ...edgeStyle,
-            { experimental_backgroundImage: chatHeaderTitleVeil(ground.rgb, bar) },
-          ]}
-        />
-      </>
-    );
   }
+  // No blur here: it smears a bubble's colour over the page beside it, and in dark greys the page.
+  // The chat only dissolves into the page, as it does over the composer.
   return (
     <View
       pointerEvents="none"
@@ -255,7 +205,9 @@ export function ChatHeaderEdge(props: {
       style={[
         ...edgeStyle,
         {
-          experimental_backgroundImage: chatHeaderEdgeFallbackGradient(ground.rgb, appearance),
+          experimental_backgroundImage: props.bare
+            ? chatHeaderEdgeFallbackGradient(ground.rgb, appearance)
+            : chatHeaderTitleVeil(ground.rgb, held),
         },
       ]}
     />
@@ -263,9 +215,9 @@ export function ChatHeaderEdge(props: {
 }
 
 const styles = StyleSheet.create({
-  title: { position: "absolute", maxWidth: "75%" },
+  title: { position: "absolute", alignItems: "flex-start" },
   centred: { position: "absolute", alignItems: "center" },
-  centredTitle: { maxWidth: "75%" },
+  wholeTitle: { maxWidth: "100%" },
   row: {
     minHeight: TITLE_HEIGHT,
     paddingHorizontal: 12,

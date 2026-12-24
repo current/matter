@@ -1,3 +1,10 @@
+import {
+  CHAT_ACTIVITY,
+  CHAT_PROSE,
+  CHAT_ROW_FOOT,
+  chatRowLead,
+  type ChatRowShape,
+} from "./chatSpacing";
 import { chatArtifactRevision, type ChatRevision } from "./chatArtifactRows";
 import { hideBotTurnItem } from "@t3tools/shared/orchestrationV2Timeline";
 import { sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
@@ -9,6 +16,14 @@ import {
   sideAnswerMessageId,
   takeSideAnswers,
 } from "@t3tools/client-runtime/matter/side-answer";
+import {
+  foldMatterTurnSteps,
+  matterStepsCount,
+  tallyMatterSteps,
+  withoutAnswerMessages,
+  type MatterStepsTally,
+  type MatterTurnSteps,
+} from "@t3tools/client-runtime/matter/turn-steps";
 import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import { MessageId, type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
@@ -41,6 +56,17 @@ export function isWorkLogItem(item: TurnItem): boolean {
   return WORK_LOG_TYPES.has(item.type);
 }
 
+/** What a chat says about itself between messages: quiet rows here, left out of a bot's chat. */
+const NOTICE_TYPES: ReadonlySet<string> = new Set([
+  "notification",
+  "compaction",
+  "error",
+  "run_interrupt_result",
+  "handoff",
+  "fork",
+  "thread_created",
+]);
+
 /** A message the outbox holds until the server takes it. */
 export interface ChatPendingMessage {
   readonly messageId: string;
@@ -60,11 +86,14 @@ export interface ChatWorkGroup {
   readonly count: number;
   readonly startedAtMs: number;
   readonly endedAtMs: number;
-  /** How much of that span a question or approval waited on the reader: not the agent's work. */
+  /** How much of that span the agent didn't work: a question or approval waited, or a wake did. */
   readonly waitedMs: number;
   /** A step is still running. */
   readonly live: boolean;
   readonly open: boolean;
+  /** How a settled turn's line opens; null when it holds only notices. Unset inside a turn. */
+  readonly label?: MatterTurnSteps["label"];
+  readonly tally: MatterStepsTally;
   /** Earlier deferred work inside a running turn, kept folded apart from its live steps. */
   readonly earlier?: boolean;
   /** Source item IDs of deferred-work anchors whose omitted steps load when expanded. */
@@ -86,6 +115,7 @@ export const STAGE_BUBBLE_GAP = 8;
 
 export function sentSpacing(row: ChatRow | undefined, bot = false, stage = false) {
   const sent = row?.kind === "user" || row?.kind === "pending" ? row : undefined;
+  if (!bot) return { paddingTop: row?.lead ?? 0, paddingBottom: CHAT_ROW_FOOT.sent };
   return {
     paddingTop:
       sent?.timeDividerMs !== undefined
@@ -97,13 +127,17 @@ export function sentSpacing(row: ChatRow | undefined, bot = false, stage = false
               ? STAGE_BUBBLE_GAP
               : 2
             : SENT_ROW_LEAD,
-    paddingBottom: stage ? 0 : bot || sent?.joinsNext ? 2 : 6,
+    paddingBottom: stage ? 0 : 2,
   };
 }
 
 export type ChatRow = {
   readonly timeDividerMs?: number;
   readonly afterCard?: true;
+  /** In an agent's chat, the padding above the row (`chatRowLead`). */
+  readonly lead?: number;
+  /** The open group that shows this row; a folded one leaves it out. */
+  readonly groupKey?: string;
 } & (
   | (SentSpacing & {
       readonly kind: "user";
@@ -143,6 +177,14 @@ export type ChatRow = {
   | {
       readonly kind: "card";
       readonly artifact?: ChatRevision;
+      /** Subagents launched together, whose rows (`groupKey`) show under this one while open. */
+      readonly batch?: {
+        readonly key: string;
+        readonly open: boolean;
+        readonly entries: ReadonlyArray<ChatTurnEntry>;
+      };
+      /** One of an open batch's rows. */
+      readonly member?: true;
       readonly key: string;
       readonly entry: ChatTurnEntry;
     }
@@ -187,6 +229,8 @@ export interface ChatRowOptions {
   readonly folds: ReadonlyMap<string, boolean>;
   /** The thread is working, so its trailing work group is live and open. */
   readonly working: boolean;
+  /** The newest turn has ended with no room to fold its steps, so they stay as they ran. */
+  readonly holdsSteps?: boolean;
   /**
    * Hide Work Details: a folded group drops its header when the reply after it owns it (a tap on
    * the reply unfolds it) or when it is the live one (the status line unfolds it), and the live
@@ -211,6 +255,8 @@ export interface ChatTranscriptRows {
   readonly live: ChatWorkGroup | null;
   /** Groups whose header is left out, so rows that join when one unfolds grow in. */
   readonly hidden: ReadonlySet<string>;
+  /** Messages a folded turn leaves out, with the group that shows each. */
+  readonly folded: ReadonlyMap<string, string>;
   /**
    * In a bot's chat, when its newest run of messages last spoke, while nothing the reader sent
    * follows it: a status line that soon after continues that run. Null otherwise.
@@ -220,6 +266,12 @@ export interface ChatTranscriptRows {
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
 const NO_GROUPS: ReadonlyArray<ChatWorkGroup> = [];
+const NO_TURN_STEPS: ReadonlyMap<string, MatterTurnSteps> = new Map();
+
+const sentMessageOf = (item: TurnItem) =>
+  item.type === "dynamic_tool" && item.status === "completed"
+    ? sentMessageFromToolItem(item)
+    : undefined;
 
 function itemStartMs(item: TurnItem): number {
   return DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
@@ -285,7 +337,7 @@ export function buildChatTranscriptRows(
 ): ChatTranscriptRows {
   // Side answers go back in under their messages once the turn's own rows stand.
   const side = takeSideAnswers(
-    allEntries,
+    withoutAnswerMessages(allEntries),
     (entry) => sideAnswerMessageId(entry.item),
     (entry) => (entry.item.type === "user_message" ? entry.item.messageId : null),
   );
@@ -299,7 +351,6 @@ export function buildChatTranscriptRows(
         return false;
       });
   const rows: ChatRow[] = [];
-  const delivered = new Set<string>();
   const bot = options.bot ?? null;
   const hideWork = options.hideWork === true;
   const hidden = new Set<string>();
@@ -321,6 +372,40 @@ export function buildChatTranscriptRows(
     lastReply = null;
   };
 
+  const undelivered = pending.filter(
+    (message) =>
+      !entries.some(
+        ({ item }) => item.type === "user_message" && item.messageId === message.messageId,
+      ),
+  );
+  // Until the server's copy of a new message lands, the turn above it is already over.
+  const newest = entries.at(-1)?.item;
+  const turnRuns =
+    options.working &&
+    !(
+      undelivered.length > 0 &&
+      newest?.type === "assistant_message" &&
+      !newest.streaming &&
+      newest.phase !== "commentary"
+    );
+  const artifactOf = (entry: ChatTurnEntry) =>
+    !bot && options.artifactThreadId
+      ? chatArtifactRevision(entry, options.artifactThreadId)
+      : undefined;
+  const turnSteps =
+    bot === null
+      ? foldMatterTurnSteps(entries, {
+          working: turnRuns,
+          holdsNewest: options.holdsSteps === true && undelivered.length === 0,
+          stays: (entry) =>
+            hideBotTurnItem(entry.item) ||
+            artifactOf(entry) !== undefined ||
+            (!isWorkLogItem(entry.item) && messageRow(entry, options) === null) ||
+            sentMessageOf(entry.item) !== undefined,
+        })
+      : NO_TURN_STEPS;
+  const folded = new Map<string, string>();
+
   const userWaits = entries.filter(({ item }) => isUserWaitItem(item));
 
   const flushRun = (trailing: boolean, nextItem?: TurnItem) => {
@@ -339,16 +424,7 @@ export function buildChatTranscriptRows(
         !earlier &&
         (chunk.some((entry) => RUNNING_STATUSES.has(entry.item.status)) ||
           (trailing && isLastChunk && options.working));
-      // Deferred groups always stay closed until the reader explicitly opens them.
-      const open =
-        options.folds.get(key) ??
-        (!earlier &&
-          !hasDeferred &&
-          trailing &&
-          isLastChunk &&
-          options.working &&
-          !hideWork &&
-          bot === null);
+      const open = options.folds.get(key) === true;
       const runEndedAtMs = Math.max(...chunk.map((entry) => itemEndMs(entry.item)));
       const sameRunNextStartMs =
         hasDeferred &&
@@ -369,6 +445,7 @@ export function buildChatTranscriptRows(
         waitedMs: chatUserWaitMs(userWaits, startedAtMs, endedAtMs),
         live,
         open,
+        tally: tallyMatterSteps(chunk.map((entry) => entry.item)),
         ...(earlier ? { earlier: true } : {}),
         ...(hasDeferred ? { deferredWorkItemIds } : {}),
         ...(bot === null
@@ -403,31 +480,63 @@ export function buildChatTranscriptRows(
     run = [];
   };
 
+  const openTurnSteps = (steps: MatterTurnSteps) => {
+    const deferred = entries.filter(
+      ({ item }) => item.deferredWork !== undefined && turnSteps.get(item.id) === steps,
+    );
+    const key = `work:${steps.anchorId}`;
+    const group: ChatWorkGroup = {
+      key,
+      count: steps.items.reduce((total, item) => total + (item.deferredWork?.itemCount ?? 1), 0),
+      startedAtMs: steps.startedAtMs,
+      endedAtMs: steps.endedAtMs,
+      waitedMs: steps.idleMs + chatUserWaitMs(userWaits, steps.startedAtMs, steps.endedAtMs),
+      live: false,
+      open: options.folds.get(key) === true,
+      label: steps.label,
+      tally: tallyMatterSteps(steps.items),
+      ...(deferred.length > 0
+        ? { deferredWorkItemIds: deferred.map((entry) => String(entry.sourceItemId)) }
+        : {}),
+    };
+    rows.push({ kind: "work-group", key, group });
+    // The turn's answer owns its steps, whichever reply comes first after them.
+    if (steps.replyId !== null) own(`item:${steps.replyId}`, [group]);
+  };
+
   for (const entry of entries) {
     const item = entry.item;
     if (hideBotTurnItem(item)) continue;
-    const artifact =
-      !bot && options.artifactThreadId
-        ? chatArtifactRevision(entry, options.artifactThreadId)
-        : undefined;
+    const artifact = artifactOf(entry);
     if (artifact !== undefined) {
       flushRun(false, item);
       rows.push({ kind: "card", key: `item:${item.id}`, entry, artifact });
       continue;
     }
-    const sentMessage =
-      item.type === "dynamic_tool" && item.status === "completed"
-        ? sentMessageFromToolItem(item)
-        : undefined;
+    const steps = turnSteps.get(item.id);
+    if (steps !== undefined) {
+      const groupKey = `work:${steps.anchorId}`;
+      if (steps.anchorId === item.id) openTurnSteps(steps);
+      if (options.folds.get(groupKey) !== true) {
+        if (item.type === "assistant_message") folded.set(item.messageId, groupKey);
+      } else if (item.deferredWork === undefined) {
+        const row = isWorkLogItem(item) ? null : messageRow(entry, options);
+        rows.push(
+          row === null
+            ? { kind: "work", key: `item:${item.id}`, entry, groupKey, last: false }
+            : { ...row, groupKey },
+        );
+      }
+      continue;
+    }
     if (
       isWorkLogItem(item) &&
-      sentMessage === undefined &&
+      sentMessageOf(item) === undefined &&
       !(bot !== null && isMatterBotCardItem(item))
     ) {
       run.push(entry);
       continue;
     }
-    if (item.type === "user_message") delivered.add(item.messageId);
     const row = messageRow(entry, options);
     if (row === null) continue;
     flushRun(false, item);
@@ -439,7 +548,6 @@ export function buildChatTranscriptRows(
     }
     rows.push(row);
   }
-  const undelivered = pending.filter((message) => !delivered.has(message.messageId));
   flushRun(undelivered.length === 0);
   endTurn();
   for (const message of undelivered) {
@@ -449,33 +557,32 @@ export function buildChatTranscriptRows(
   for (const entry of toQueued) rows.push(...sideAnswerRows(entry, false));
 
   // An owned group hides while folded, and so does the live one, which the status line unfolds.
-  // Work in a turn with no reply keeps its header, so nothing becomes unreachable.
+  // Work in a turn with no reply keeps its header, so nothing becomes unreachable. A running
+  // turn's line waits for a settled step to count: the status line shows the one that runs.
   const ownedKeys = new Set([...owned.values()].flat().map((group) => group.key));
   const botTail = { ms: null as number | null };
-  const visible = !hideWork
-    ? rows
-    : rows.flatMap((row): ChatRow[] => {
-        if (row.kind === "work-group") {
-          if (
-            !row.group.open &&
-            (ownedKeys.has(row.key) ||
-              row.group === liveGroup ||
-              (bot !== null && !row.group.failed))
-          ) {
-            hidden.add(row.key);
-            return [];
-          }
-          return [row];
-        }
-        if (row.kind === "assistant") {
-          const groups = owned.get(row.key);
-          return [groups === undefined ? row : { ...row, groups }];
-        }
-        return [row];
-      });
+  const visible = rows.flatMap((row): ChatRow[] => {
+    if (row.kind === "work-group") {
+      if (
+        !row.group.open &&
+        (hideWork
+          ? ownedKeys.has(row.key) || row.group === liveGroup || (bot !== null && !row.group.failed)
+          : bot === null && row.group === liveGroup && matterStepsCount(row.group.tally) === 0)
+      ) {
+        hidden.add(row.key);
+        return [];
+      }
+      return [row];
+    }
+    if (hideWork && row.kind === "assistant") {
+      const groups = owned.get(row.key);
+      return [groups === undefined ? row : { ...row, groups }];
+    }
+    return [row];
+  });
 
   const paired = placeSideAnswers(
-    visible,
+    bot === null ? batchSubagents(visible, options.folds) : visible,
     new Map(
       [...side.answers].map(([id, own]) => [id, own.flatMap((e) => sideAnswerRows(e, true))]),
     ),
@@ -484,12 +591,77 @@ export function buildChatTranscriptRows(
   );
   const shown =
     bot === null ? [...paired] : botRows(paired, liveGroup, hidden, botTail, bot.direct === true);
+  const marked = markSentRows(markFinalReplies(shown, options.working));
   return {
-    rows: markSentRows(markFinalReplies(shown, options.working)),
+    rows: bot === null ? marked.map((row, index) => spaced(row, marked[index - 1])) : marked,
     live: liveGroup,
     hidden,
+    folded,
     botTailMs: botTail.ms,
   };
+}
+
+const REQUEST_TYPES: ReadonlySet<string> = new Set([
+  "approval_request",
+  "user_input_request",
+  "secret_request",
+]);
+
+/** How a row counts for the space around it. */
+export function chatRowShape(row: ChatRow): ChatRowShape {
+  if (row.kind === "user" || row.kind === "pending") return "sent";
+  if (row.kind === "assistant") return "reply";
+  if (row.kind !== "card") return "activity";
+  if (row.artifact !== undefined) return "block";
+  const { type, status } = row.entry.item;
+  if (type === "subagent" || NOTICE_TYPES.has(type)) return "activity";
+  const settled = status !== "pending" && status !== "running" && status !== "waiting";
+  return REQUEST_TYPES.has(type) && settled ? "activity" : "block";
+}
+
+/** Each row's spaced copy, so a pass that changes nothing hands back the same rows. */
+const spacedRows = new WeakMap<ChatRow, ChatRow>();
+
+function spaced(row: ChatRow, above: ChatRow | undefined): ChatRow {
+  const joins = (row.kind === "user" || row.kind === "pending") && row.joinsPrevious === true;
+  const lead = chatRowLead(above ? chatRowShape(above) : null, chatRowShape(row), joins);
+  const kept = spacedRows.get(row);
+  if (kept?.lead === lead) return kept;
+  const next = { ...row, lead };
+  spacedRows.set(row, next);
+  return next;
+}
+
+/** Folds each run of two or more subagents into one row, which keeps the first one's place. */
+function batchSubagents(
+  rows: ReadonlyArray<ChatRow>,
+  folds: ReadonlyMap<string, boolean>,
+): ReadonlyArray<ChatRow> {
+  const isAgent = (row: ChatRow | undefined) =>
+    row?.kind === "card" && row.entry.item.type === "subagent";
+  const batched: ChatRow[] = [];
+  for (let index = 0; index < rows.length;) {
+    let end = index;
+    while (isAgent(rows[end])) end += 1;
+    const agents = rows.slice(index, end).flatMap((row) => (row.kind === "card" ? [row] : []));
+    const [first] = agents;
+    if (first === undefined || agents.length < 2) {
+      batched.push(...rows.slice(index, Math.max(end, index + 1)));
+      index = Math.max(end, index + 1);
+      continue;
+    }
+    const key = `agents:${first.entry.item.id}`;
+    const open = folds.get(key) === true;
+    batched.push({ ...first, batch: { key, open, entries: agents.map((row) => row.entry) } });
+    if (open) {
+      for (const { entry } of agents) {
+        const agent = `agent:${entry.item.id}`;
+        batched.push({ kind: "card", key: agent, entry, groupKey: key, member: true });
+      }
+    }
+    index = end;
+  }
+  return batched;
 }
 
 /**
@@ -652,6 +824,7 @@ const isFields = (value: unknown): value is Fields =>
 
 const sameGroupField = (x: unknown, y: unknown): boolean =>
   Object.is(x, y) ||
+  (isFields(x) && isFields(y) && sameFields(x, y, Object.is)) ||
   (Array.isArray(x) &&
     Array.isArray(y) &&
     x.length === y.length &&
@@ -726,6 +899,7 @@ function sideAnswerRows(entry: ChatTurnEntry, underItsMessage: boolean): ChatRow
 function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | null {
   const item = entry.item;
   if (item.type === "system_notice" && !isMatterReminder(item)) return null;
+  if (options.bot && NOTICE_TYPES.has(item.type)) return null;
   if (options.hasCard(item.type) || (options.bot && isMatterBotCardReceipt(item)))
     return { kind: "card", key: `item:${item.id}`, entry };
   if (item.type === "user_message") {
@@ -814,9 +988,15 @@ export function arrivedRowKeys(
   // Groups that showed folded or hidden: rows that join them are the reader's unfold.
   const folded = new Set([
     ...hiddenBefore,
-    ...previous.flatMap((row) => (row.kind === "work-group" ? [row.key] : [])),
+    ...previous.flatMap((row) =>
+      row.kind === "work-group"
+        ? [row.key]
+        : row.kind === "card" && row.batch !== undefined
+          ? [row.batch.key]
+          : [],
+    ),
   ]);
-  for (const row of previous) if (row.kind === "work") folded.delete(row.groupKey);
+  for (const row of previous) if (row.groupKey !== undefined) folded.delete(row.groupKey);
   // With nothing in common (a first load) only a sent message is new at the end.
   const firstSeen = next.findIndex((row) => seen.has(row.key));
   const result = new Set<string>();
@@ -826,7 +1006,7 @@ export function arrivedRowKeys(
       (row.kind === "pending" ||
         (firstSeen !== -1 &&
           index > firstSeen &&
-          ((row.kind === "work" && folded.has(row.groupKey)) ||
+          ((row.groupKey !== undefined && folded.has(row.groupKey)) ||
             (row.kind === "work-group" && folded.has(row.key)) ||
             nowMs - rowChangedMs(row) < SYNCED_AGE_MS)));
     if (arrived.has(row.key) || isNew) result.add(row.key);
@@ -838,11 +1018,9 @@ export function arrivedRowKeys(
 
 /** A body character's width in ems, set narrow so a guessed line count comes out short. */
 const LOW_CHAR_EM = 0.45;
-const BODY_SIZE = 17;
-const BODY_LINE = 22;
 
 function lowLineCount(text: string, width: number): number {
-  const perLine = Math.max(1, Math.floor(width / (BODY_SIZE * LOW_CHAR_EM)));
+  const perLine = Math.max(1, Math.floor(width / (CHAT_PROSE.fontSize * LOW_CHAR_EM)));
   let lines = 0;
   for (const paragraph of text.split("\n")) {
     lines += Math.max(1, Math.ceil(paragraph.length / perLine));
@@ -855,24 +1033,23 @@ function lowLineCount(text: string, width: number): number {
  * guesses need to fill it, so a short guess costs a row too many, never a gap.
  */
 export function lowRowHeight(row: ChatRow, columnWidth: number): number {
+  const shape = chatRowShape(row);
+  const space = row.lead === undefined ? 0 : row.lead + CHAT_ROW_FOOT[shape];
   switch (row.kind) {
     case "user":
-    case "pending": {
-      const { paddingTop, paddingBottom } = sentSpacing(row);
+    case "pending":
       return (
-        paddingTop +
-        paddingBottom +
-        BODY_LINE *
+        space +
+        CHAT_PROSE.lineHeight *
           lowLineCount(row.kind === "user" ? row.item.text : row.message.text, columnWidth)
       );
-    }
     case "assistant":
-      return BODY_LINE * lowLineCount(row.item.text, columnWidth);
+      return space + CHAT_PROSE.lineHeight * lowLineCount(row.item.text, columnWidth);
     case "card":
-      return 60;
+      return space + (shape === "block" ? 60 : CHAT_ACTIVITY.height);
     case "work-group":
     case "work":
-      return 24;
+      return space + CHAT_ACTIVITY.height;
   }
 }
 

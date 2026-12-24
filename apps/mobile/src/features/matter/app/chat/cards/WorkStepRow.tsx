@@ -12,6 +12,7 @@ import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CHAT_ACTIVITY } from "../chatSpacing";
 import { FilePreviewGallery } from "../../../../../components/ui/FilePreviewGallery";
 import type {
   FilePreviewItem,
@@ -35,7 +36,13 @@ import { selectionHaptic } from "../../ui/haptics";
 import { KEEPS_KEYBOARD } from "../../ui/keyboardGround";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useAccessibilityTextSize, useMatterTint } from "../../ui/tokens";
+import {
+  MATTER_HAIRLINE,
+  MatterColors,
+  MatterRadius,
+  useAccessibilityTextSize,
+  useMatterTint,
+} from "../../ui/tokens";
 import type { MatterChatCardProps } from "./index";
 import { MONO_MAX_SCALE, ScrollWell } from "./ScrollWell";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./workGlyph";
@@ -139,7 +146,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
           .filter(Boolean)
           .join(", ")}
         disabled={!opens}
-        hitSlop={{ top: 7, bottom: 7 }}
+        hitSlop={CHAT_ACTIVITY.slop}
         onPress={() => {
           selectionHaptic();
           setOpen((value) => !value);
@@ -283,11 +290,11 @@ function CommandDetail(props: {
             maxFontSizeMultiplier={MONO_MAX_SCALE}
             style={[styles.code, { color: MatterColors.label }]}
           >
-            <Text style={{ color: MatterColors.tertiaryLabel }}>$ </Text>
+            <Text style={{ color: MatterColors.secondaryLabel }}>$ </Text>
             {command}
           </Text>
         ) : null}
-        {command ? <View style={styles.wellRule} /> : null}
+        {command ? <View style={MATTER_HAIRLINE} /> : null}
         {streams ? <StreamedOutput entry={props.entry} /> : <FetchedOutput entry={props.entry} />}
       </Well>
       {exit !== undefined && exit !== 0 ? (
@@ -467,7 +474,7 @@ function QueryDetail(props: {
           {props.query}
         </Text>
       ) : null}
-      {props.query ? <View style={styles.wellRule} /> : null}
+      {props.query ? <View style={MATTER_HAIRLINE} /> : null}
       {props.output ? (
         <OutputText text={props.output} tone={props.failed ? "red" : undefined} />
       ) : (
@@ -627,7 +634,7 @@ function ToolDetail(props: {
           {call.argsText}
         </Text>
       ) : null}
-      {call.args || call.argsText ? <View style={styles.wellRule} /> : null}
+      {call.args || call.argsText ? <View style={MATTER_HAIRLINE} /> : null}
       {viewedPreview !== null || outputImages.length > 0 ? (
         <FilePreviewGallery value={galleryItems}>
           <View style={styles.media}>
@@ -695,16 +702,16 @@ function OutputText(props: { readonly text: string; readonly tone?: "red" }) {
 
 function OutputNote(props: { readonly text: string }) {
   return (
-    <MText variant="footnote" color="tertiaryLabel">
+    <MText variant="footnote" color="secondaryLabel">
       {props.text}
     </MText>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", minHeight: 30 },
+  row: { flexDirection: "row", alignItems: "center", minHeight: CHAT_ACTIVITY.height },
   glyph: { alignItems: "center" },
-  label: { flexShrink: 1, flexGrow: 1 },
+  label: { flexShrink: 1 },
   // A command reads as the terminal prints it, as in the well it opens and the Mac's work log.
   commandLabel: { fontFamily: MONO },
   trailing: { flexShrink: 0 },
@@ -712,13 +719,12 @@ const styles = StyleSheet.create({
   detail: { gap: 6 },
   files: { gap: 2 },
   well: {
-    borderRadius: 12,
+    borderRadius: MatterRadius.item,
     borderCurve: "continuous",
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 8,
   },
-  wellRule: { height: StyleSheet.hairlineWidth, backgroundColor: MatterColors.separator },
   media: { gap: 8 },
   pressed: { opacity: 0.65 },
   code: { fontFamily: MONO, fontSize: 13, lineHeight: 18 },

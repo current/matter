@@ -59,8 +59,9 @@ export function serverAccess(state: MatterBotConnectionsState, connection: Matte
   const server = state.servers.find((item) => item.name === connection.server);
   if (!server) return "missing";
   if (!server.enabled) return "disabled";
+  if (!state.perTool && connection.listErrorKind === "sign_in") return "sign_in";
+  if (connection.listError !== null && connection.tools.length === 0) return "unlisted";
   if (state.perTool) return "rules";
-  if (connection.listErrorKind === "sign_in") return "sign_in";
   return connection.tools.some((tool) => tool.mode === "off") ? "blocked" : "whole";
 }
 

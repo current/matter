@@ -22,7 +22,9 @@ export interface BotModeBot {
   /** Null for an image avatar, which the bar draws as a placeholder. */
   readonly face: BotModeFace | null;
   readonly activity: MatterBotActivity;
-  /** The activity in words: "Working", "Needs you", "Idle"… */
+  /** Since when a working bot has sent nothing, once that is long enough to say so. */
+  readonly quietSince: string | null;
+  /** The activity in words: "Working", "No activity", "Needs you", "Idle"… */
   readonly status: string;
   /** Its conversation's newest line: its host's word, else the reply this device has read. */
   readonly lastLine: string | null;

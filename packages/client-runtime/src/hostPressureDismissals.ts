@@ -121,6 +121,22 @@ export function shownHostPressureKinds(
   );
 }
 
+/** How long a problem goes on before a notice that nobody asked for says so. */
+const LASTING_MS = 5 * 60 * 1000;
+
+/** Leaves out a problem that only just began: a brief spike clears by itself. */
+export function lastingHostPressureKinds(
+  kinds: ReadonlyArray<HostPressureKind>,
+  pressure: HostPressure,
+  now: number,
+): ReadonlyArray<HostPressureKind> {
+  return kinds.filter((kind) => {
+    // An older server doesn't say when it began.
+    const since = episodeOf(pressure, kind);
+    return since === null || now - since >= LASTING_MS;
+  });
+}
+
 /** Without episode times the end of a problem is unknowable, so only timed hides are offered. */
 export function canHideHostPressureUntilClear(targets: ReadonlyArray<HostPressureTarget>): boolean {
   return targets.every((target) => target.pressure.severeSince !== undefined);

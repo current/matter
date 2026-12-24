@@ -5,13 +5,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { mSource as m } from "gt-react-native";
 import {
   chatPreview,
-  chatRowTime,
-  errorFirstLine,
   latestReplyFrom,
   shellRunningSubagentCount,
   type ChatPreviewShell,
 } from "./chatPreview";
-import { chatPreviewText } from "./chatPreviewText";
+import { chatPreviewText, chatStateWord } from "./chatPreviewText";
 
 function shell(overrides: Partial<Record<keyof ChatPreviewShell, unknown>> = {}): ChatPreviewShell {
   return {
@@ -19,124 +17,41 @@ function shell(overrides: Partial<Record<keyof ChatPreviewShell, unknown>> = {})
     runtime: null,
     hasActionableProposedPlan: false,
     pendingBackgroundTasks: [],
-    blockedOnThreadWait: false,
     ...overrides,
   } as unknown as ChatPreviewShell;
 }
 
 const idle: MatterTimelineRowState = { tone: "idle", age: "1h" };
 const running: MatterTimelineRowState = { tone: "running", elapsed: "2m" };
-const item = { providerName: "Claude" };
 const preview = (
   state: MatterTimelineRowState,
   thread: ChatPreviewShell | undefined = shell(),
   reply: { runId: string; text: string } | null = null,
-  workingSubagents?: number,
-) => chatPreview({ state, item, shell: thread, reply, workingSubagents });
+) => chatPreview({ state, item: {}, shell: thread, reply });
 
 describe("chatPreview", () => {
-  it("says what a chat waits on from you", () => {
-    expect(preview({ tone: "needs", kind: "approval", age: "1m" }).kind).toBe("approval");
-    expect(preview({ tone: "needs", kind: "input", age: "1m" }).kind).toBe("question");
-    expect(preview({ tone: "needs", kind: "request", age: "1m" }).kind).toBe("guest");
-    expect(preview({ tone: "needs", kind: "subagent", age: "1m" }).kind).toBe("subagent");
-    expect(preview({ tone: "needs", kind: "limited", age: "1m" }).kind).toBe("limited");
+  it("names every state with the Mac Timeline's word", () => {
+    const word = (state: MatterTimelineRowState) => chatStateWord(preview(state), m);
+    expect(word({ tone: "needs", kind: "approval", age: "1m" })).toBe("Approval");
+    expect(word({ tone: "needs", kind: "input", age: "1m" })).toBe("Question");
+    expect(word({ tone: "needs", kind: "request", age: "1m" })).toBe("Guest");
+    expect(word({ tone: "needs", kind: "subagent", age: "1m" })).toBe("Subagent");
+    expect(word({ tone: "needs", kind: "limited", age: "1m" })).toBe("Usage limit");
+    expect(word({ tone: "needs", kind: "decision", age: "1m", count: 2 })).toBe("2 decisions");
+    expect(word({ tone: "background", elapsed: "1m" })).toBe("Waiting");
+    expect(word(running)).toBe("Working");
+    expect(word(idle)).toBeNull();
   });
 
-  it("names what a running chat is doing as far as its shell tells", () => {
-    expect(preview(running)).toEqual({ kind: "responding", provider: "Claude" });
-    expect(preview(running, shell({ runtime: { status: "queued" } })).kind).toBe("queued");
-    expect(preview(running, shell({ runtime: { status: "starting" } })).kind).toBe("starting");
-    expect(
-      preview(running, shell({ latestRun: { runId: "r", status: "running", turnEnded: true } }))
-        .kind,
-    ).toBe("finishing");
-    const tasks = [
-      { taskId: "a", kind: "subagent" },
-      { taskId: "b", kind: "subagent" },
-    ];
-    expect(
-      preview({ tone: "background", elapsed: "1m" }, shell({ pendingBackgroundTasks: tasks })),
-    ).toEqual({ kind: "waiting", subagents: 2, commands: 0, other: 0 });
-    expect(
-      preview(running, shell({ runtime: { status: "running" }, blockedOnThreadWait: true })).kind,
-    ).toBe("waiting");
-  });
-
-  it("keeps live working subagent counts during parent responses and mixed background work", () => {
-    const respondingWithSubagents = preview(
-      running,
-      shell({
-        runtime: { status: "running" },
-        pendingBackgroundTasks: [],
-        runningSubagentCount: 2,
-      }),
-    );
-    expect(respondingWithSubagents).toEqual({
-      kind: "responding",
-      provider: "Claude",
-      subagents: 2,
-    });
-    expect(chatPreviewText(respondingWithSubagents, m)).toBe("Claude is responding… · 2 subagents");
-
-    const startingWithSubagent = preview(
-      running,
-      shell({ runtime: { status: "starting" }, runningSubagentCount: 1 }),
-    );
-    expect(chatPreviewText(startingWithSubagent, m)).toBe("Starting… · 1 subagent");
-
-    const finishingWithSubagents = preview(
-      running,
-      shell({ latestRun: { runId: "r", status: "running", turnEnded: true } }),
-      null,
-      3,
-    );
-    expect(chatPreviewText(finishingWithSubagents, m)).toBe("Wrapping up… · 3 subagents");
-
-    const blockedDuringParentRun = preview(
-      running,
-      shell({
-        runtime: { status: "running" },
-        blockedOnThreadWait: true,
-        pendingBackgroundTasks: [],
-        runningSubagentCount: 2,
-      }),
-    );
-    expect(blockedDuringParentRun).toEqual({
-      kind: "waiting",
-      subagents: 2,
-      commands: 0,
-      other: 0,
-    });
-    expect(chatPreviewText(blockedDuringParentRun, m)).toBe("Waiting on 2 subagents");
-
-    const mixedWork = preview(
-      { tone: "background", elapsed: "1m" },
-      shell({
-        runningSubagentCount: 2,
-        pendingBackgroundTasks: [
-          { taskId: "s1", kind: "subagent" },
-          { taskId: "s2", kind: "subagent" },
-          { taskId: "c1", kind: "command", awaited: true },
-        ],
-      }),
-    );
-    expect(mixedWork).toEqual({ kind: "waiting", subagents: 2, commands: 1, other: 0 });
-    expect(chatPreviewText(mixedWork, m)).toBe("Waiting on 2 subagents and 1 command");
-
-    const mixedThreeWays = preview(
-      { tone: "background", elapsed: "1m" },
-      shell({
-        pendingBackgroundTasks: [
-          { taskId: "s1", kind: "subagent" },
-          { taskId: "c1", kind: "command", awaited: true },
-          { taskId: "m1", kind: "monitor", awaited: true },
-        ],
-      }),
-    );
-    expect(chatPreviewText(mixedThreeWays, m)).toBe(
-      "Waiting on 1 subagent, 1 command and 1 background task",
-    );
+  it("says a run is setting up, or has gone quiet, instead of Working", () => {
+    const run = (item: Parameters<typeof chatPreview>[0]["item"], quietFor: string | null) =>
+      chatPreviewText(
+        chatPreview({ state: running, item, shell: shell(), reply: null, quietFor }),
+        m,
+      );
+    expect(run({ preparing: true }, null)).toBe("Setting up");
+    expect(run({ preparing: true, preparingWorktree: true }, null)).toBe("Setting up worktree");
+    expect(run({}, "6m")).toBe("No activity");
   });
 
   it("respects explicit runningSubagentCount=0 over stale pending tasks", () => {
@@ -160,21 +75,15 @@ describe("chatPreview", () => {
     ).toBe(1);
   });
 
-  it("keeps a failure's first line, seen or not, and a usage limit as the limit", () => {
+  it("gives an unread failure its reason, and none once it was seen", () => {
     const failed = shell({
       latestRun: { runId: "run-1", status: "failed" },
       runtime: { status: "failed", lastError: "\n  Provider exited (code 1)\nstack…" },
     });
-    expect(preview({ tone: "failed", age: "1m" }, failed)).toEqual({
-      kind: "failed",
-      error: "Provider exited (code 1)",
-    });
-    expect(preview(idle, failed).kind).toBe("failed");
-    const limited = shell({
-      latestRun: { runId: "run-1", status: "failed" },
-      runtime: { status: "failed", lastErrorClass: "usage_limit", lastError: "limit" },
-    });
-    expect(preview(idle, limited).kind).toBe("limited");
+    const unseen = preview({ tone: "failed", age: "1m" }, failed);
+    expect(unseen.kind).toBe("failed");
+    expect(chatPreviewText(unseen, m)).toBe("Failed · Provider exited (code 1)");
+    expect(preview(idle, failed)).toEqual({ kind: "none" });
   });
 
   it("puts a ready plan, then the read reply of the latest run, else no second line", () => {
@@ -215,26 +124,5 @@ describe("latestReplyFrom", () => {
       text: "Done. I added clamp next to sum.",
     });
     expect(latestReplyFrom([message({ text: "   " })])).toBeNull();
-  });
-});
-
-describe("chatRowTime", () => {
-  const now = new Date(2026, 5, 10, 15, 0).getTime();
-  const at = (...parts: [number, number, number]) =>
-    new Date(2026, parts[0], parts[1], parts[2]).toISOString();
-
-  it("dates today by the clock, then Yesterday, the weekday and the date", () => {
-    expect(chatRowTime(at(5, 10, 1), now)?.kind).toBe("time");
-    expect(chatRowTime(at(5, 9, 23), now)?.kind).toBe("yesterday");
-    expect(chatRowTime(at(5, 4, 12), now)?.kind).toBe("weekday");
-    expect(chatRowTime(at(5, 3, 12), now)?.kind).toBe("date");
-    expect(chatRowTime("not a date", now)).toBeNull();
-  });
-});
-
-describe("errorFirstLine", () => {
-  it("caps a long line", () => {
-    expect(errorFirstLine("x".repeat(300))?.length).toBe(140);
-    expect(errorFirstLine(null)).toBeNull();
   });
 });

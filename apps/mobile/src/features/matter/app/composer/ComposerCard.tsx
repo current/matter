@@ -46,7 +46,7 @@ import {
   COMPOSER_QUIET_INK,
   useComposerQuietInk,
 } from "./ComposerRow";
-import { COMPOSER_GROW_SPRING } from "./composerMotion";
+import { MATTER_QUICK_SPRING } from "../ui/motion";
 import { useBotChat } from "../chat/bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "../chat/bot/duoStage";
 import { ComposerSuggestions } from "./ComposerSuggestions";
@@ -58,6 +58,7 @@ import { useComposerMetrics, type ComposerMetrics } from "./useComposerMetrics";
 // ROW_FOOT under it, so as in Sleeve the placeholder's caps start 20pt down, row 2's centres sit
 // 25pt in from the bottom, and the empty card is 88.5pt tall.
 const CARD_PAD = 4;
+const FIELD_START = { start: 0, end: 0 };
 const ROW_TUCK = 6.5;
 const ROW_FOOT = 3;
 // The read-only card is one short line; at the card's 28pt corner it would read as a capsule.
@@ -458,6 +459,11 @@ function EditorRow(props: {
   // The native placeholder is one line; at the largest text sizes the full copy would truncate.
   const [placeholderWraps, setPlaceholderWraps] = useState(false);
   const approvalPlaceholder = controller.thread?.approvalPlaceholder ?? null;
+  const choosesAbove = controller.thread?.choosesAbove ?? false;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a question that rests the field also puts the native keyboard away
+  useEffect(() => {
+    if (choosesAbove) void editorRef.current?.blur();
+  }, [choosesAbove, editorRef]);
   const botChat = useBotChat();
   const botName = pill && controller.thread !== null ? botChat?.name.trim() || null : null;
   const shortPlaceholder = pill
@@ -474,16 +480,19 @@ function EditorRow(props: {
     : gt({ context: "composer" })`Ask Matter anything`;
   const placeholder =
     approvalPlaceholder ??
-    (props.replying
-      ? gt`Reply`
-      : props.voice
-        ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
-        : placeholderWraps || (pill && botName === null)
-          ? shortPlaceholder
-          : fullPlaceholder);
+    (choosesAbove
+      ? gt`Choose an option above`
+      : props.replying
+        ? gt`Reply`
+        : props.voice
+          ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
+          : placeholderWraps || (pill && botName === null)
+            ? shortPlaceholder
+            : fullPlaceholder);
   const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =
     approvalPlaceholder === null &&
+    !choosesAbove &&
     ghost === null &&
     controller.draft.text.length === 0 &&
     (!pill || botName !== null);
@@ -517,14 +526,17 @@ function EditorRow(props: {
             ? { onOpenAttachment: controller.attachments.openDocument }
             : {})}
           multiline
-          value={controller.draft.text}
+          value={choosesAbove ? "" : controller.draft.text}
+          editable={!choosesAbove}
           readOnly={!controller.editable}
           skills={controller.composerMenu.skills}
-          selection={controller.composerMenu.selection}
+          selection={choosesAbove ? FIELD_START : controller.composerMenu.selection}
           onChangeText={(text) => {
             if (controller.editable) controller.onEditorChangeText(text);
           }}
-          onSelectionChange={controller.composerMenu.onSelectionChange}
+          onSelectionChange={(selection) => {
+            if (!choosesAbove) controller.composerMenu.onSelectionChange(selection);
+          }}
           onPasteImages={controller.pasteImages}
           onPasteImagesPending={controller.addPendingImages}
           onPasteText={controller.pasteText}
@@ -814,7 +826,7 @@ function useFieldHeight(target: number) {
   const drive = (next: number) => {
     if (next === driven.current) return;
     driven.current = next;
-    height.set(reduced ? next : withSpring(next, COMPOSER_GROW_SPRING));
+    height.set(reduced ? next : withSpring(next, MATTER_QUICK_SPRING));
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows target changes the content-size event didn't drive (text size, window height)
   useEffect(() => drive(target));

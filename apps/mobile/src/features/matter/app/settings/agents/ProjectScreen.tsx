@@ -1,4 +1,4 @@
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   deriveProjectGroupLabel,
@@ -38,6 +38,7 @@ import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { homePath } from "../kit/homePath";
 import { MTextFieldRow } from "../kit/MSettingsRows";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
@@ -364,7 +365,7 @@ function ProjectContent(props: {
               : []),
           ];
           return (
-            <MenuView
+            <AccessibleMenuView
               key={`${member.environmentId}:${member.id}`}
               title={member.workspaceRoot}
               actions={actions}
@@ -388,7 +389,7 @@ function ProjectContent(props: {
                 subtitleLines={2}
                 accessory={<MSymbol name="ellipsis.circle" size={20} color="tertiaryLabel" />}
               />
-            </MenuView>
+            </AccessibleMenuView>
           );
         })}
       </MSection>

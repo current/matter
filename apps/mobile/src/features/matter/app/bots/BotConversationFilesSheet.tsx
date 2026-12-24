@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useFormattingLocale } from "../../../../i18n/formattingLocale";
@@ -56,6 +56,7 @@ import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection, type MRowProps } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
@@ -187,7 +188,7 @@ function FilesSheet({
   return (
     <MGroupedScreen>
       {!isReady || phase === "connecting" || (connected && checkingAccess) ? (
-        <ActivityIndicator style={{ marginTop: 64 }} />
+        <MSkeletonSection rows={4} />
       ) : !connected ? (
         <MEmptyState
           page
@@ -325,7 +326,7 @@ function ThreadFiles({
             title={status === "deleted" ? gt`Chat Unavailable` : gt`Couldn’t Sync Messages`}
           />
         ) : (
-          <ActivityIndicator style={{ marginTop: 64 }} />
+          <MSkeletonSection rows={4} />
         )}
       </MGroupedScreen>
     );
@@ -408,9 +409,7 @@ function ThreadFiles({
         <MSection>
           <MRow
             title={unavailable ? gt`Artifacts Unavailable` : gt`Couldn’t Load Artifacts`}
-            subtitle={
-              unavailable ? gt`Update Matter on the bot’s computer to use artifacts.` : null
-            }
+            subtitle={unavailable ? gt`Update Matter on the bot’s machine to use artifacts.` : null}
             accessory={
               unavailable ? (
                 "none"
@@ -428,7 +427,7 @@ function ThreadFiles({
       ) : null}
       {matches.length === 0 && missingArtifacts ? (
         references.error === null ? (
-          <ActivityIndicator style={{ marginTop: 24 }} />
+          <MSkeletonSection rows={4} />
         ) : null
       ) : entries.length === 0 ? (
         <MEmptyState
@@ -596,7 +595,7 @@ function ThreadFiles({
           <MButton
             variant="tinted"
             size="small"
-            title={failed ? gt`Try Again` : gt`Load Earlier Activity`}
+            title={gt`Load Earlier Activity`}
             loading={loading}
             onPress={() => void loadMore()}
           />
@@ -608,11 +607,11 @@ function ThreadFiles({
 }
 
 function fileIcon(mimeType: string): MRowProps["icon"] {
-  if (mimeType.startsWith("image/")) return { name: "photo.fill", tile: MatterColors.green };
-  if (mimeType.startsWith("video/")) return { name: "video.fill", tile: MatterColors.indigo };
-  if (mimeType.startsWith("audio/")) return { name: "waveform", tile: MatterColors.orange };
-  if (mimeType === "application/pdf") return { name: "doc.richtext.fill", tile: MatterColors.red };
-  return { name: "doc.text.fill", tile: MatterColors.blue };
+  if (mimeType.startsWith("image/")) return { glyph: "image" };
+  if (mimeType.startsWith("video/")) return { name: "video" };
+  if (mimeType.startsWith("audio/")) return { glyph: "sound" };
+  if (mimeType === "application/pdf") return { name: "doc.richtext" };
+  return { glyph: "file" };
 }
 
 async function shareCopy(file: BotConversationFile, signal: AbortSignal, allowed: () => boolean) {

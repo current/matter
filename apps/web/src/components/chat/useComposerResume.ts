@@ -7,6 +7,8 @@ import {
   type RunId,
   type RuntimeMode,
 } from "@t3tools/contracts";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
+import { RETRY_PROMPT } from "@t3tools/client-runtime/state/resume-thread";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
@@ -14,13 +16,15 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { useState } from "react";
-import { newMessageId } from "~/lib/utils";
+import { randomUUID } from "~/lib/utils";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import type { makeThreadErrorSetter } from "../ChatView.logic";
 import { draftSendState } from "./chatViewSend";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
+
+const resumes = createResendIds(randomUUID);
 
 interface ComposerResumeInput {
   readonly environmentId: EnvironmentId;
@@ -48,8 +52,6 @@ interface ComposerResumeInput {
   readonly clearUsageLimitsFor: ReturnType<typeof useUsageLimitsPanel>["clearFor"];
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
 }
-
-const RETRY_PROMPT = "Continue where you left off.";
 
 /**
  * Resumes an interrupted run and/or releases the turns held
@@ -128,16 +130,20 @@ export function useComposerResume(input: ComposerResumeInput) {
         interactionMode,
       });
       if (settingsResult._tag === "Failure") return settingsResult;
+      // One message for each run it gets past, however often it is pressed.
+      const resumed = `${routeThreadKey}:${mode}:${retry ? activeThread.latestRun?.runId : resumableRunId}`;
+      const { commandId, messageId } = resumes.take(resumed);
       const turnResult = await startThreadTurn({
         environmentId,
         input: {
+          commandId,
           threadId,
           ...(retry || resumableRunId === null
             ? {}
             : { manualContinuationOfRunId: resumableRunId }),
           ...(modelSelection ? { modelSelection } : {}),
           message: {
-            messageId: newMessageId(),
+            messageId,
             role: "user",
             text: retry ? RETRY_PROMPT : "",
             attachments: [],
@@ -147,9 +153,15 @@ export function useComposerResume(input: ComposerResumeInput) {
           dispatchMode: "start",
         },
       });
-      if (turnResult._tag === "Failure" || !hasHeldQueuedRuns) return turnResult;
+      if (turnResult._tag === "Failure" || !hasHeldQueuedRuns) {
+        resumes.settle(resumed, turnResult);
+        return turnResult;
+      }
       clearUsageLimitsFor(routeThreadKey);
-      return resumeThreadQueue({ environmentId, input: { threadId } });
+      const queueResult = await resumeThreadQueue({ environmentId, input: { threadId } });
+      // The run went on, so another press must find it even when the queue's answer was a no.
+      if (queueResult._tag === "Success") resumes.settle(resumed, queueResult);
+      return queueResult;
     };
     const result = await resume();
     if (result._tag === "Failure") {

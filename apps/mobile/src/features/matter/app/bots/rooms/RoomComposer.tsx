@@ -21,7 +21,6 @@ import {
   TextInput,
   useColorScheme,
   View,
-  type LayoutChangeEvent,
   type StyleProp,
   type TextInputInstance,
   type ViewStyle,
@@ -39,7 +38,7 @@ import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { ComposerDictationError } from "../../../../voice-input/ComposerDictationControl";
 import { ComposerDictation } from "../../composer/ComposerDictation";
-import { COMPOSER_REDUCED_FADE_MS } from "../../composer/composerMotion";
+import { MATTER_REDUCED_FADE_MS } from "../../ui/motion";
 import { botPillMetrics } from "../../composer/composerLogic";
 import {
   ComposerCircle,
@@ -54,6 +53,7 @@ import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { GlassLayer } from "../../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../../ui/GlassSurface";
 import { selectionHaptic, tapHaptic } from "../../ui/haptics";
+import { MMeasured } from "../../ui/MMeasured";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useMatterTint } from "../../ui/tokens";
@@ -93,6 +93,8 @@ const RADIUS = 22;
 /** The pill's corners once its draft wraps or it holds more than the field, as a bot chat's. */
 const GROWN_RADIUS = 18;
 const MAX_LINES = 6;
+/** Only a list's first row is measured. */
+const unread = () => {};
 
 /**
  * Keeps floating glass panels dematerialized until their entering fade reaches full opacity so
@@ -100,7 +102,6 @@ const MAX_LINES = 6;
  */
 function FloatingGlassPanel(props: {
   readonly fade: boolean;
-  readonly onLayout?: (event: LayoutChangeEvent) => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly children: ReactNode;
 }) {
@@ -108,7 +109,7 @@ function FloatingGlassPanel(props: {
   const parentOpaque = use(GlassOpaqueContext);
   const [entered, setEntered] = useState(!props.fade);
   const entering = props.fade
-    ? FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 160)
+    ? FadeIn.duration(reduced ? MATTER_REDUCED_FADE_MS : 160)
         .easing(Easing.out(Easing.cubic))
         .reduceMotion(ReduceMotion.Never)
         .withCallback((finished) => {
@@ -116,16 +117,11 @@ function FloatingGlassPanel(props: {
           if (finished) scheduleOnRN(setEntered, true);
         })
     : undefined;
-  const exiting = FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 120)
+  const exiting = FadeOut.duration(reduced ? MATTER_REDUCED_FADE_MS : 120)
     .easing(Easing.out(Easing.cubic))
     .reduceMotion(ReduceMotion.Never);
   return (
-    <Animated.View
-      onLayout={props.onLayout}
-      entering={entering}
-      exiting={exiting}
-      style={props.style}
-    >
+    <Animated.View entering={entering} exiting={exiting} style={props.style}>
       <GlassOpaqueContext value={parentOpaque && entered}>{props.children}</GlassOpaqueContext>
     </Animated.View>
   );
@@ -184,7 +180,7 @@ export function RoomComposer({
     unsent: ReadonlyArray<string>,
     context?: RoomDraftContext,
   ) => Promise<"sent" | "failed" | "unconfirmed">;
-  readonly onLayout: (event: LayoutChangeEvent) => void;
+  readonly onHeight: (height: number) => void;
 }) {
   const gt = useGT();
   const tint = useMatterTint();
@@ -217,8 +213,8 @@ export function RoomComposer({
     fix: 0,
     anyway: 0,
   });
-  const measures = (row: keyof typeof rows) => (event: LayoutChangeEvent) => {
-    const height = Math.ceil(event.nativeEvent.layout.height);
+  const measures = (row: keyof typeof rows) => (size: { readonly height: number }) => {
+    const height = Math.ceil(size.height);
     setRows((current) => (current[row] === height ? current : { ...current, [row]: height }));
   };
   const body = text.trim();
@@ -537,7 +533,7 @@ export function RoomComposer({
   const panels = dictation.active ? null : (
     <>
       {props.pending.length ? (
-        <View onLayout={measures("pending")}>
+        <MMeasured onSize={measures("pending")}>
           <GlassLayer radius={RADIUS} clip>
             {props.pending.map((item, index) => (
               <Pressable
@@ -569,48 +565,50 @@ export function RoomComposer({
               </Pressable>
             ))}
           </GlassLayer>
-        </View>
+        </MMeasured>
       ) : null}
       {unsent.length > 0 ? (
-        <FloatingGlassPanel fade={!scrolls} onLayout={measures("unsent")}>
-          <GlassLayer radius={RADIUS} clip>
-            <View accessible accessibilityRole="alert" style={styles.heldNote}>
-              <View style={styles.lead}>
-                <MSymbol
-                  name="exclamationmark.circle.fill"
-                  size={17}
-                  tintColor={MatterColors.red}
-                />
+        <FloatingGlassPanel fade={!scrolls}>
+          <MMeasured onSize={measures("unsent")}>
+            <GlassLayer radius={RADIUS} clip>
+              <View accessible accessibilityRole="alert" style={styles.heldNote}>
+                <View style={styles.lead}>
+                  <MSymbol
+                    name="exclamationmark.circle.fill"
+                    size={17}
+                    tintColor={MatterColors.red}
+                  />
+                </View>
+                <View style={styles.heldText}>
+                  <MText variant="subheadline" weight="600">
+                    {unsent.length === 1
+                      ? gt`Not sent`
+                      : gt`Not sent: ${{ count: unsent.length }} messages`}
+                  </MText>
+                  <MText variant="footnote" color="secondaryInk" numberOfLines={2}>
+                    {unsent[0]}
+                  </MText>
+                </View>
               </View>
-              <View style={styles.heldText}>
-                <MText variant="subheadline" weight="600">
-                  {unsent.length === 1
-                    ? gt`Not sent`
-                    : gt`Not sent: ${{ count: unsent.length }} messages`}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint={gt`Moves the unsent message to the field. What you have typed waits here in its place.`}
+                onPress={putBack}
+                style={({ pressed }) => [
+                  styles.option,
+                  styles.optionRule,
+                  pressed ? styles.optionPressed : null,
+                ]}
+              >
+                <View style={styles.lead}>
+                  <MSymbol name="arrow.uturn.backward.circle.fill" size={22} tintColor={tint} />
+                </View>
+                <MText weight="500" style={[styles.optionName, { color: tint }]}>
+                  {gt`Put Back in Message`}
                 </MText>
-                <MText variant="footnote" color="secondaryInk" numberOfLines={2}>
-                  {unsent[0]}
-                </MText>
-              </View>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint={gt`Moves the unsent message to the field. What you have typed waits here in its place.`}
-              onPress={putBack}
-              style={({ pressed }) => [
-                styles.option,
-                styles.optionRule,
-                pressed ? styles.optionPressed : null,
-              ]}
-            >
-              <View style={styles.lead}>
-                <MSymbol name="arrow.uturn.backward.circle.fill" size={22} tintColor={tint} />
-              </View>
-              <MText weight="500" style={[styles.optionName, { color: tint }]}>
-                {gt`Put Back in Message`}
-              </MText>
-            </Pressable>
-          </GlassLayer>
+              </Pressable>
+            </GlassLayer>
+          </MMeasured>
         </FloatingGlassPanel>
       ) : null}
       {options.length > 0 ? (
@@ -623,63 +621,65 @@ export function RoomComposer({
               style={{ maxHeight: mentionHeight }}
             >
               {options.map((option, index) => (
-                <Pressable
-                  key={option.handle}
-                  onLayout={index === 0 ? measures("mention") : undefined}
-                  accessibilityRole="menuitem"
-                  accessibilityLabel={`${option.label}, @${option.handle}`}
-                  onPress={() => complete(option.handle)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    index > 0 ? styles.optionRule : null,
-                    pressed ? styles.optionPressed : null,
-                  ]}
-                >
-                  {option.bot ? (
-                    <MatterBotAvatar
-                      avatar={option.bot.avatar}
-                      identity={option.bot.id}
-                      size={26}
-                      activity="idle"
-                      motion="static"
-                      ground={ground}
-                    />
-                  ) : (
-                    <RoomFaces bots={props.members} size={26} ground={ground} />
-                  )}
-                  <MText weight="500" numberOfLines={1} style={styles.optionName}>
-                    {option.label}
-                  </MText>
-                  <MText color="secondaryInk" numberOfLines={1}>
-                    {`@${option.handle}`}
-                  </MText>
-                </Pressable>
+                <MMeasured key={option.handle} onSize={index === 0 ? measures("mention") : unread}>
+                  <Pressable
+                    accessibilityRole="menuitem"
+                    accessibilityLabel={`${option.label}, @${option.handle}`}
+                    onPress={() => complete(option.handle)}
+                    style={({ pressed }) => [
+                      styles.option,
+                      index > 0 ? styles.optionRule : null,
+                      pressed ? styles.optionPressed : null,
+                    ]}
+                  >
+                    {option.bot ? (
+                      <MatterBotAvatar
+                        avatar={option.bot.avatar}
+                        identity={option.bot.id}
+                        size={26}
+                        activity="idle"
+                        motion="static"
+                        ground={ground}
+                      />
+                    ) : (
+                      <RoomFaces bots={props.members} size={26} ground={ground} />
+                    )}
+                    <MText weight="500" numberOfLines={1} style={styles.optionName}>
+                      {option.label}
+                    </MText>
+                    <MText color="secondaryInk" numberOfLines={1}>
+                      {`@${option.handle}`}
+                    </MText>
+                  </Pressable>
+                </MMeasured>
               ))}
             </ScrollView>
           </GlassLayer>
         </FloatingGlassPanel>
       ) : null}
       {outdated ? (
-        <FloatingGlassPanel fade={!scrolls} onLayout={measures("outdated")}>
-          <GlassLayer radius={RADIUS} clip>
-            <View accessible accessibilityRole="alert" style={styles.heldNote}>
-              <View style={styles.lead}>
-                <MSymbol
-                  name="exclamationmark.triangle.fill"
-                  size={17}
-                  tintColor={MatterColors.orange}
-                />
+        <FloatingGlassPanel fade={!scrolls}>
+          <MMeasured onSize={measures("outdated")}>
+            <GlassLayer radius={RADIUS} clip>
+              <View accessible accessibilityRole="alert" style={styles.heldNote}>
+                <View style={styles.lead}>
+                  <MSymbol
+                    name="exclamationmark.triangle.fill"
+                    size={17}
+                    tintColor={MatterColors.orange}
+                  />
+                </View>
+                <View style={styles.heldText}>
+                  <MText variant="subheadline" weight="600">
+                    {outdatedTitle}
+                  </MText>
+                  <MText variant="footnote" color="secondaryInk">
+                    {gt`It can’t check who a message reaches or which waiting replies it replaces. Update Matter there to send to this room.`}
+                  </MText>
+                </View>
               </View>
-              <View style={styles.heldText}>
-                <MText variant="subheadline" weight="600">
-                  {outdatedTitle}
-                </MText>
-                <MText variant="footnote" color="secondaryInk">
-                  {gt`It can’t check who a message reaches or which waiting replies it replaces. Update Matter there to send to this room.`}
-                </MText>
-              </View>
-            </View>
-          </GlassLayer>
+            </GlassLayer>
+          </MMeasured>
         </FloatingGlassPanel>
       ) : null}
       {held ? (
@@ -694,10 +694,10 @@ export function RoomComposer({
               onLayout={() => fixList.current?.flashScrollIndicators()}
               style={[styles.fixList, { maxHeight: fixHeight }]}
             >
-              <View
+              <MMeasured
                 accessible
                 accessibilityRole="alert"
-                onLayout={(event) => setNoteHeight(Math.round(event.nativeEvent.layout.height))}
+                onSize={(size) => setNoteHeight(Math.round(size.height))}
                 style={styles.heldNote}
               >
                 <View style={styles.lead}>
@@ -715,57 +715,58 @@ export function RoomComposer({
                     {heldDetail}
                   </MText>
                 </View>
-              </View>
+              </MMeasured>
               {fixes.map(({ from, bot }, index) => (
-                <Pressable
-                  key={from}
-                  onLayout={index === 0 ? measures("fix") : undefined}
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`Replace @${{ from }} with @${{ handle: bot.handle }}`}
-                  onPress={() => fix(from, bot.handle)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    styles.optionRule,
-                    pressed ? styles.optionPressed : null,
-                  ]}
-                >
-                  <MatterBotAvatar
-                    avatar={bot.avatar}
-                    identity={bot.id}
-                    size={26}
-                    activity="idle"
-                    motion="static"
-                    ground={ground}
-                  />
-                  <MText weight="500" numberOfLines={1} style={styles.optionName}>
-                    {gt`Use @${{ handle: bot.handle }}`}
-                  </MText>
-                  <MText color="secondaryInk" numberOfLines={1}>
-                    {bot.name}
-                  </MText>
-                </Pressable>
+                <MMeasured key={from} onSize={index === 0 ? measures("fix") : unread}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={gt`Replace @${{ from }} with @${{ handle: bot.handle }}`}
+                    onPress={() => fix(from, bot.handle)}
+                    style={({ pressed }) => [
+                      styles.option,
+                      styles.optionRule,
+                      pressed ? styles.optionPressed : null,
+                    ]}
+                  >
+                    <MatterBotAvatar
+                      avatar={bot.avatar}
+                      identity={bot.id}
+                      size={26}
+                      activity="idle"
+                      motion="static"
+                      ground={ground}
+                    />
+                    <MText weight="500" numberOfLines={1} style={styles.optionName}>
+                      {gt`Use @${{ handle: bot.handle }}`}
+                    </MText>
+                    <MText color="secondaryInk" numberOfLines={1}>
+                      {bot.name}
+                    </MText>
+                  </Pressable>
+                </MMeasured>
               ))}
             </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !sendable }}
-              disabled={!sendable}
-              onLayout={measures("anyway")}
-              onPress={() => send(true)}
-              style={({ pressed }) => [
-                styles.option,
-                styles.optionRule,
-                pressed ? styles.optionPressed : null,
-              ]}
-            >
-              <View style={styles.lead}>
-                <MSymbol name="arrow.up.circle.fill" size={22} tintColor={tint} />
-              </View>
-              {/* Every name shows, however many lines it takes: this row is the send. */}
-              <MText weight="500" style={[styles.optionName, { color: tint }]}>
-                {routing.everyone ? gt`Send to Everyone Anyway` : gt`Send to ${{ names }} Anyway`}
-              </MText>
-            </Pressable>
+            <MMeasured onSize={measures("anyway")}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !sendable }}
+                disabled={!sendable}
+                onPress={() => send(true)}
+                style={({ pressed }) => [
+                  styles.option,
+                  styles.optionRule,
+                  pressed ? styles.optionPressed : null,
+                ]}
+              >
+                <View style={styles.lead}>
+                  <MSymbol name="arrow.up.circle.fill" size={22} tintColor={tint} />
+                </View>
+                {/* Every name shows, however many lines it takes: this row is the send. */}
+                <MText weight="500" style={[styles.optionName, { color: tint }]}>
+                  {routing.everyone ? gt`Send to Everyone Anyway` : gt`Send to ${{ names }} Anyway`}
+                </MText>
+              </Pressable>
+            </MMeasured>
           </GlassLayer>
         </FloatingGlassPanel>
       ) : null}
@@ -798,9 +799,9 @@ export function RoomComposer({
         </View>
       )}
       {/* The card alone sets the log's end; the lists above it float over the log. */}
-      <View onLayout={props.onLayout}>
+      <MMeasured onSize={(size) => props.onHeight(size.height)}>
         <ComposerSurface radius={grown ? GROWN_RADIUS : pill.radius}>
-          <View onLayout={(event) => setGrown(event.nativeEvent.layout.height > pill.height + 0.5)}>
+          <MMeasured onSize={(size) => setGrown(size.height > pill.height + 0.5)}>
             {/* An empty field addresses no one yet; its placeholder says who hears a message. */}
             {body || contextual || nobody || !props.ready ? (
               <MText
@@ -808,7 +809,7 @@ export function RoomComposer({
                 style={[
                   styles.to,
                   // Label, not secondary: this is the line read before sending.
-                  { color: nobody && !needsMention ? MatterColors.orange : MatterColors.label },
+                  { color: nobody && !needsMention ? MatterColors.needsInk : MatterColors.label },
                 ]}
               >
                 {replaces ? `${to} · ${gt`replaces the waiting replies`}` : to}
@@ -852,7 +853,7 @@ export function RoomComposer({
                 variant="footnote"
                 color="secondaryInk"
                 style={styles.inset}
-              >{gt`Update this computer or remove the reply and attachments to send.`}</MText>
+              >{gt`Update this machine or remove the reply and attachments to send.`}</MText>
             ) : null}
             <ComposerDictationError
               error={dictation.voice.state.error}
@@ -981,9 +982,9 @@ export function RoomComposer({
                 onConfirm={dictation.stop}
               />
             ) : null}
-          </View>
+          </MMeasured>
         </ComposerSurface>
-      </View>
+      </MMeasured>
     </View>
   );
 }

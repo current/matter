@@ -633,3 +633,297 @@ export const RECORDINGS = {
   v2: { subagents, "subagents-many": subagentsMany },
 };
 export const LIVE_RUN_MS = LIVE_MS;
+
+/**
+ * The work pages' example data. Pull requests come from a code host and usage from the agents' own
+ * folders, neither of which a throwaway home has, so ui-shot answers these calls itself. Every
+ * function takes the call's payload; `at(hours)` is that long ago.
+ */
+export function workAnswers(projectId) {
+  const at = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const actor = (login, name, isBot = false) => ({ login, name, avatarUrl: null, isBot });
+  const [ada, sam, kit] = [
+    actor("ada-example", "Ada Example"),
+    actor("sam-example", "Sam Example"),
+    actor("kit-example", "Kit Example"),
+  ];
+  const lint = actor("lint-bot", "Lint", true);
+  const label = (name, color) => ({ name, color });
+  const LABELS = {
+    bug: label("bug", "d73a4a"),
+    design: label("design", "a371f7"),
+    docs: label("documentation", "0075ca"),
+    speed: label("performance", "fbca04"),
+  };
+  const url = (number) => `https://github.com/example/aurora/pull/${number}`;
+  const pr = (number, title, author, hours, more = {}) => ({
+    provider: "github",
+    host: "github.com",
+    viewer: ada.login,
+    projectId,
+    projectTitle: "Aurora",
+    repository: "example/aurora",
+    number,
+    title,
+    url: url(number),
+    author,
+    headBranch: title.toLowerCase().replaceAll(/[^a-z]+/g, "-"),
+    baseBranch: "main",
+    state: "open",
+    isDraft: false,
+    mergeability: "mergeable",
+    additions: 0,
+    deletions: 0,
+    createdAt: at(hours + 30),
+    updatedAt: at(hours),
+    viewerReviewRequested: false,
+    labels: [],
+    ...more,
+  });
+  const entries = [
+    pr(128, "Keep the export sheet open while files are written", ada, 0.4, {
+      checksState: "failing",
+      labels: [LABELS.bug, LABELS.design, LABELS.speed],
+    }),
+    pr(126, "Rename the share menu", ada, 5, {
+      checksState: "passing",
+      reviewDecision: "approved",
+      labels: [LABELS.design],
+    }),
+    pr(121, "Try a two-column inbox", ada, 50, { isDraft: true, checksState: "pending" }),
+    pr(127, "Load thumbnails only when they scroll into view", sam, 2, {
+      viewerReviewRequested: true,
+      reviewDecision: "review-required",
+      checksState: "passing",
+      labels: [LABELS.speed],
+    }),
+    pr(124, "Explain sync conflicts in the user guide", kit, 26, {
+      checksState: "passing",
+      mergeability: "conflicting",
+      labels: [LABELS.docs],
+    }),
+    pr(119, "Update the date picker", kit, 80, {
+      checksState: "passing",
+      reviewDecision: "changes-requested",
+    }),
+  ];
+  const COUNTS = { 128: [214, 38], 126: [12, 12], 121: [640, 85], 127: [96, 41], 124: [52, 3] };
+  const counts = (number) => {
+    const [additions, deletions] = COUNTS[number] ?? [18, 7];
+    return { additions, deletions };
+  };
+  const found = ({ number }) => entries.find((entry) => entry.number === number) ?? entries[0];
+  const check = (name, status, description = null) => ({
+    name,
+    status,
+    description,
+    url: `https://github.com/example/aurora/actions/${name.replaceAll(" ", "-")}`,
+  });
+  const checks = [
+    check("Unit tests", "success", "Successful in 2m"),
+    check("Browser tests", "failure", "2 tests failed"),
+    check("Type check", "success", "Successful in 48s"),
+    check("Preview", "pending", "Building"),
+    check("Nightly build", "skipped"),
+  ];
+  const comment = (id, author, hours, body, more = {}) => ({
+    id,
+    kind: "issue-comment",
+    author,
+    body,
+    createdAt: at(hours),
+    url: `${url(128)}#${id}`,
+    path: null,
+    reviewState: null,
+    ...more,
+  });
+  const inThread = (id, author, hours, body) => ({
+    id,
+    author,
+    body,
+    createdAt: at(hours),
+    url: `${url(128)}#${id}`,
+  });
+  const thread = (id, path, line, isResolved, comments) => ({
+    id,
+    path,
+    line,
+    side: "right",
+    isResolved,
+    isOutdated: false,
+    comments,
+  });
+  const days = ({ sinceDay, untilDay }) => {
+    const all = [];
+    for (let day = Date.parse(sinceDay); day <= Date.parse(untilDay); day += 86_400_000)
+      all.push(new Date(day).toISOString().slice(0, 10));
+    return all;
+  };
+  const MODELS = [
+    ["claude", "claude-opus-5-6", 7.2, 9_400_000],
+    ["codex", "gpt-6.2-sol", 3.1, 6_100_000],
+    ["antigravity", "gemini-4-neon", 0.9, 2_300_000],
+  ];
+  return {
+    "pullRequests.list": ({ state, involvement, query, filters }) => ({
+      viewers: { "github.com": ada.login },
+      providers: [
+        {
+          host: "github.com",
+          kind: "github",
+          searchesOnHost: true,
+          projectCount: 1,
+          projectIds: [projectId],
+          configured: true,
+          detail: null,
+        },
+      ],
+      entries: entries.filter(
+        (entry) =>
+          (state === "open" || state === "all") &&
+          (involvement !== "authored" || entry.author === ada) &&
+          (involvement !== "reviewing" || entry.viewerReviewRequested) &&
+          (filters?.labels ?? []).every((name) => entry.labels.some((has) => has.name === name)) &&
+          entry.title.toLowerCase().includes((query ?? "").toLowerCase()),
+      ),
+      errors: [],
+      truncated: false,
+      nextCursors: {},
+    }),
+    "pullRequests.listStats": ({ refs }) => ({
+      stats: refs.map(({ projectId, host, repository, number }) => ({
+        projectId,
+        host,
+        repository,
+        number,
+        ...counts(number),
+      })),
+    }),
+    "pullRequests.detail": (ref) => {
+      const {
+        host: _host,
+        viewerReviewRequested: _requested,
+        checksState: _checks,
+        ...entry
+      } = found(ref);
+      return {
+        ...entry,
+        ...counts(entry.number),
+        workspaceRoot: "/example/aurora",
+        body: "The sheet used to close as soon as the export started, so a failed file went unseen.\n\n- Keeps the sheet up until the last file is written\n- Names the file that failed, with **Try again** beside it",
+        changedFiles: 6,
+        headSha: "4f2c9d1a7b3e5f60718293a4b5c6d7e8f9012345",
+        mergedAt: null,
+        closedAt: null,
+        reviewers: [kit],
+        checks,
+        reviewDecision: entry.reviewDecision ?? "review-required",
+        mergeCapabilities: { merge: true, squash: true, rebase: true },
+        capabilities: {
+          diff: true,
+          comment: true,
+          actions: ["merge", "draft", "ready", "close"],
+          mergeMethods: ["squash", "merge", "rebase"],
+          search: true,
+          review: {
+            inlineComment: true,
+            reply: true,
+            resolve: true,
+            verdicts: ["comment", "approve", "request-changes"],
+          },
+          reviewers: { request: true, listCandidates: true },
+          labels: true,
+        },
+        viewerPermissions: {
+          actions: ["merge", "draft", "ready", "close"],
+          comment: true,
+          resolve: true,
+          verdicts: ["comment"],
+          requestReviewers: true,
+        },
+      };
+    },
+    "pullRequests.checks": () => ({ state: "open", checks }),
+    "pullRequests.activity": () => ({
+      comments: [
+        comment("comment-1", sam, 20, "Nice. Does the sheet stay up when the disk is full?"),
+        comment("comment-2", ada, 18, "It does. The row says so and keeps the other files going."),
+        comment("review-1", sam, 6, "One question on the retry, the rest reads well.", {
+          kind: "review",
+          reviewState: "CHANGES_REQUESTED",
+        }),
+        comment("comment-3", lint, 4, "2 warnings in `ExportSheet.tsx`."),
+      ],
+      commentCount: 7,
+      commentsTruncated: false,
+      reviewThreads: [
+        thread("thread-1", "src/export/ExportSheet.tsx", 84, false, [
+          inThread("line-1", sam, 6, "Should a second failure stop the retry?"),
+          inThread("line-2", ada, 3, "Yes, I'll cap it at one and say why."),
+        ]),
+        thread("thread-2", "src/export/writeFiles.ts", 21, true, [
+          inThread("line-3", kit, 9, "This name reads like it returns the files."),
+        ]),
+      ],
+      commits: [
+        { oid: "a1b2c3d4", messageHeadline: "Keep the sheet open", committedDate: at(30) },
+        { oid: "4f2c9d1a", messageHeadline: "Name the failed file", committedDate: at(12) },
+      ],
+    }),
+    "server.getUsageSummary": (input) => ({
+      contractVersion: 6,
+      readAt: at(0),
+      timeZone: input.timeZone,
+      sinceDay: input.sinceDay,
+      untilDay: input.untilDay,
+      buckets: days(input).flatMap((day, index) =>
+        MODELS.map(([provider, model, costUsd, tokens], place) => {
+          const size = 0.35 + Math.abs(Math.sin(index * 0.9 + place * 1.7));
+          const cost = costUsd * size;
+          const count = (share) => Math.round(tokens * size * share);
+          return {
+            day,
+            ...(input.resolution === "hour" ? { hourStart: at(1) } : {}),
+            provider,
+            model,
+            totals: {
+              uncachedInputTokens: count(0.09),
+              cachedInputTokens: count(0.82),
+              cacheCreationTokens: count(0.05),
+              outputTokens: count(0.04),
+              reasoningTokens: count(0.01),
+            },
+            costUsd: cost,
+            cacheSavingsUsd: cost * 2.6,
+            categoryCostUsd: {
+              input: cost * 0.2,
+              cacheRead: cost * 0.31,
+              cacheWrite: cost * 0.17,
+              output: cost * 0.32,
+            },
+            costSource: "modelPriced",
+            records: 40,
+            unpricedRecords: 0,
+            sessions: 2 + (index % 3),
+          };
+        }),
+      ),
+      sources: MODELS.map(([provider]) => ({
+        fingerprint: {
+          hostId: "studio",
+          provider,
+          resolvedHomePath: `/example/${provider}`,
+          volumeId: "1",
+        },
+        status: "ok",
+        scannedFiles: 24,
+        skippedFiles: 0,
+        malformedRecords: 0,
+        distinctSessions: 31,
+        message: null,
+      })),
+      pricing: { status: "fresh", source: "example", fetchedAt: at(1), knownModels: 3 },
+      scanDurationMs: 12,
+    }),
+  };
+}

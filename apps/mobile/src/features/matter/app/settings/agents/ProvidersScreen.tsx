@@ -14,6 +14,7 @@ import {
   type SettingsTarget,
 } from "../../../../settings/settings-environment-filter";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import { SettingsDestinations } from "../SettingsDestinations";
 import { MLeading, MNoteRow } from "../kit/MSettingsRows";
 import { MSymbol } from "../../ui/MSymbol";
 import { useSettingsScopeMenu } from "../kit/useSettingsScopeMenu";
@@ -38,6 +39,7 @@ export function ProvidersScreen() {
   if (selectedTargets.length === 0) {
     return (
       <MGroupedScreen>
+        <SettingsDestinations pages={["UsageLimits", "Usage"]} />
         <MEmptyState
           symbol="desktopcomputer"
           title={gt`No Connected Machine`}
@@ -48,6 +50,7 @@ export function ProvidersScreen() {
   }
   return (
     <MGroupedScreen>
+      <SettingsDestinations pages={["UsageLimits", "Usage"]} />
       {selectedTargets.map((environment) =>
         permitted.has(environment.environmentId) ? (
           <MachineProviders key={environment.environmentId} environment={environment} />

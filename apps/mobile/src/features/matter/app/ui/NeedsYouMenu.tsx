@@ -1,15 +1,16 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { useColorScheme } from "react-native";
 
 import { useMatterNeedsYouChats } from "../../attention/useNextAttention";
 import { useMatterBots } from "../api/matterBots";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
-import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "./AccessibleMenuView";
+import { matterSymbol } from "./matterGlyphs";
 import { useNeedsYouText } from "./NeedsYouBadge";
+import { matterStateWord } from "./stateWords";
 
 const MAX_ITEMS = 12;
 
@@ -34,10 +35,9 @@ export function NeedsYouMenu(props: {
     id: `computer/${environmentId}/${bot.id}`,
     title: bot.name,
     subtitle: gt`Sign in needed on ${{ site: bot.signInSite ?? "" }}`,
-    image: "desktopcomputer",
-    imageColor: menuTint(dark),
+    image: matterSymbol("machine"),
   }));
-  const failed = gt`Failed`;
+  const failed = matterStateWord("failed", useMessages());
   const waiting = gt`Waiting on you`;
   const botName = (chat: (typeof chats)[number]) =>
     chat.botId === null
@@ -50,8 +50,7 @@ export function NeedsYouMenu(props: {
     id: chat.key,
     title: botName(chat) ?? chat.title,
     subtitle: chat.failed ? failed : botName(chat) ? chat.title || waiting : waiting,
-    image: chat.failed ? "exclamationmark.triangle" : "hand.raised",
-    imageColor: menuTint(dark),
+    image: matterSymbol(chat.failed ? "warning" : "needsYou"),
   }));
   return (
     <AccessibleMenuView

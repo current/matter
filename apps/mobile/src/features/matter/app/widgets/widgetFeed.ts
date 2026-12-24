@@ -9,6 +9,7 @@ import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
+import { environmentServerConfigsAtom } from "../../../../state/server";
 import { environmentProjects } from "../../../../state/projects";
 import {
   environmentThreadDetails,
@@ -17,6 +18,7 @@ import {
 import { MATTER_AI_STATUS_LABELS } from "../../chat/matterAiStatus";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { chatAiStatusPhase } from "../chat/cards/chatAiStatus";
+import { quietChats } from "../chats/chatsTimeline";
 import { currentLatestReplies, subscribeLatestReplies } from "../drawer/latestReplies";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { matterNavigationRef } from "../navigation/matterLinking";
@@ -74,7 +76,8 @@ function readState() {
     }).values(),
   ];
   const shells = new Map(threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]));
-  return { threads, items, shells, projectByKey, nowMs };
+  const quietSince = quietChats(shells, appAtomRegistry.get(environmentServerConfigsAtom));
+  return { threads, items, shells, quietSince, projectByKey, nowMs };
 }
 
 function readFocusedChatKey(): string | null {
@@ -92,7 +95,7 @@ export function installMatterWidgetFeed(): () => void {
   let entriesAtom: Atom.Atom<ReadonlyArray<OrchestrationV2ProjectedTurnItem>> = NO_ENTRIES;
 
   const publishSnapshot = (force: boolean) => {
-    const { items, shells, projectByKey, nowMs } = readState();
+    const { items, shells, quietSince, projectByKey, nowMs } = readState();
     const presentations = appAtomRegistry.get(
       environmentPresentations.presentationsWithProvidersAtom,
     );
@@ -101,6 +104,7 @@ export function installMatterWidgetFeed(): () => void {
       nowMs,
       shells,
       replies: currentLatestReplies(),
+      quietSince,
       projects: projectByKey,
       presentations,
       machine: connectedMachineName(presentations.values()),
@@ -137,6 +141,7 @@ export function installMatterWidgetFeed(): () => void {
         shells: state.shells,
         projects: state.projectByKey,
         latestReplies: currentLatestReplies(),
+        quietSince: state.quietSince,
         nowMs: state.nowMs,
       };
     },
@@ -162,6 +167,8 @@ export function installMatterWidgetFeed(): () => void {
     appAtomRegistry.subscribe(steadyNavigationThreadShellsAtom, changed),
     appAtomRegistry.subscribe(matterOrchestratorSummariesAtom, changed),
     appAtomRegistry.subscribe(environmentProjects.projectsAtom, () => snapshot.request()),
+    // A machine reports its quiet runs with its config.
+    appAtomRegistry.subscribe(environmentServerConfigsAtom, changed),
     appAtomRegistry.subscribe(environmentPresentations.presentationsWithProvidersAtom, () =>
       snapshot.request(),
     ),

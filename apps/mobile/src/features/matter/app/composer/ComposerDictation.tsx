@@ -25,7 +25,7 @@ import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 import { useStageAccent } from "../chat/bot/duoStage";
 import { botPillGlyphSize, botPillMetrics, composerCircleLook } from "./composerLogic";
-import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
+import { MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerMetrics } from "./useComposerMetrics";
 
@@ -136,10 +136,10 @@ export function ComposerDictation(props: {
   });
   return (
     <Animated.View
-      entering={FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 160)
+      entering={FadeIn.duration(reduced ? MATTER_REDUCED_FADE_MS : 160)
         .easing(DICTATION_EASE)
         .reduceMotion(ReduceMotion.Never)}
-      exiting={FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 120)
+      exiting={FadeOut.duration(reduced ? MATTER_REDUCED_FADE_MS : 120)
         .easing(DICTATION_EASE)
         .reduceMotion(ReduceMotion.Never)}
       style={[styles.row, { minHeight: metrics.target }]}

@@ -1,5 +1,6 @@
 import { addonPresentation } from "~/addons/addonRegistry";
-import { offeredAddonEntries, useAddonStore } from "~/addons/addonStore";
+import { offeredAddonEntries } from "@t3tools/client-runtime/matter/addon-catalog";
+import { useAddonStore } from "~/addons/addonStore";
 import { hasToolsSettings } from "@t3tools/client-runtime/tools-settings";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";

@@ -101,6 +101,20 @@ export function chatAiStatusPhase(
 }
 
 /**
+ * The step whose words the line carries into the gap after it (`deriveLiveActivityPhrase` keeps the
+ * last three items'), so its glyph stays with them; null once the agent thinks aloud.
+ */
+export function chatCarriedPhase(
+  entries: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+): MatterAiStatusPhase | null {
+  for (const { item } of entries.slice(-3).reverse()) {
+    if (item.type === "reasoning" && item.text.trim() === "") continue;
+    return item.type === "reasoning" ? null : chatItemPhase(item);
+  }
+  return null;
+}
+
+/**
  * Whether the status shows a phase change at once instead of after the phase hold: a request
  * arriving needs the reader now, leaving one means they just answered it, and Thinking over a
  * reply already streaming would contradict the text on screen.

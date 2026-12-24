@@ -8,8 +8,6 @@ import { useGT } from "gt-react-native";
 
 import { MRow, MSection } from "../ui/MList";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
-import { MatterColors } from "../ui/tokens";
-
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6].map((day) => new Date(Date.UTC(2023, 0, 1 + day)));
 
 function useScheduleText() {
@@ -54,7 +52,7 @@ export function BotTemplateRows({
               key={`${routine.title}:${JSON.stringify(routine.schedule)}`}
               title={routine.title}
               subtitle={schedule(routine.schedule)}
-              icon={{ name: "clock.fill", tile: MatterColors.orange }}
+              icon={{ glyph: "automations" }}
             />
           ))}
         </MSection>
@@ -66,7 +64,7 @@ export function BotTemplateRows({
               key={file.path}
               title={file.path.slice("playbooks/".length).replace(/\.md$/, "")}
               value={gt`${{ count: Math.max(1, Math.round(new TextEncoder().encode(file.content).byteLength / 1024)) }} KB`}
-              icon={{ name: "book.closed.fill", tile: MatterColors.green }}
+              icon={{ name: "book.closed" }}
             />
           ))}
         </MSection>
@@ -104,7 +102,7 @@ export function NewBotTemplateSection({
     <>
       <MSection
         header={gt`Template`}
-        footer={gt`Templates never include memory, the journal, chats, permissions, models, accounts or sign-ins. You choose the computer, project and model.`}
+        footer={gt`Templates never include memory, the journal, chats, permissions, models, accounts or sign-ins. You choose the machine, project and model.`}
       >
         <MRow
           title={template.name}
@@ -121,7 +119,7 @@ export function NewBotTemplateSection({
                   />
                 ),
               }
-            : { icon: { name: "doc.on.doc.fill", tile: MatterColors.indigo } })}
+            : { icon: { glyph: "copy" } })}
         />
         <MRow
           title={gt`Choose Another Template…`}

@@ -8,7 +8,6 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { type EnvironmentId, type MatterBotRoom, matterBotRoomDefault } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
@@ -19,12 +18,14 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
+import { confirmBarItem } from "../../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
+import { MSkeletonSection } from "../../ui/MSkeleton";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterColors, useMatterTintFill } from "../../ui/tokens";
+import { useMatterTintFill } from "../../ui/tokens";
 import { describeBotError } from "../botErrors";
 import { useBotRequest } from "../useBotRequest";
 import { RoomFields, roomDraftReady, type RoomDraft } from "./RoomFields";
@@ -63,9 +64,7 @@ export function RoomSettingsSheet() {
             <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={room.reload} />
           </MEmptyState>
         ) : (
-          <View style={styles.loading}>
-            <ActivityIndicator color={MatterColors.secondaryLabel} />
-          </View>
+          <MSkeletonSection rows={4} face={{ size: 32, radius: 16 }} />
         )}
       </MGroupedScreen>
     );
@@ -107,6 +106,7 @@ function RoomSettingsForm(props: {
   };
   const [draft, setDraft] = useState<RoomDraft>(initial);
   const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const done = useRef(false);
   const dirty =
     draft.title !== initial.title ||
@@ -169,6 +169,7 @@ function RoomSettingsForm(props: {
           destructive: true,
           onConfirm: () => {
             setSaving(true);
+            setArchiving(true);
             matterBotRoomsActions.archive(environmentId, room.id).then(
               () => {
                 done.current = true;
@@ -181,6 +182,7 @@ function RoomSettingsForm(props: {
               },
               (error: unknown) => {
                 setSaving(false);
+                setArchiving(false);
                 errorHaptic();
                 Dialog.alert(gt`Couldn’t Archive the Room`, describeBotError(error, gt));
               },
@@ -196,17 +198,16 @@ function RoomSettingsForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: gt`Save`,
-          variant: canSave ? "done" : "plain",
-          tintColor: canSave ? tintFill : undefined,
-          disabled: !canSave,
+        confirmBarItem({
+          title: gt`Save`,
+          enabled: canSave,
+          busy: saving && !archiving,
+          fill: tintFill,
           onPress: () => save(),
-        },
+        }),
       ],
     });
-  }, [navigation, gt, canSave, save, tintFill]);
+  }, [navigation, gt, canSave, saving, archiving, save, tintFill]);
 
   usePreventRemove(dirty, ({ data }) => {
     if (done.current) {
@@ -247,7 +248,3 @@ function RoomSettingsForm(props: {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
-});

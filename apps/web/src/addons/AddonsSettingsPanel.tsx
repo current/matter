@@ -1,6 +1,11 @@
-import type { AddonCategory, AddonEntry } from "@t3tools/contracts";
+import {
+  addonGroups,
+  addonStatusLabel,
+  offeredAddonEntries,
+} from "@t3tools/client-runtime/matter/addon-catalog";
+import type { AddonEntry } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, msg, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "../hooks/useSettings";
 import { Button } from "../components/ui/button";
@@ -11,8 +16,7 @@ import {
   SettingsSection,
 } from "../components/settings/settingsLayout";
 import { SettingsDestinations } from "../components/settings/SettingsDestinations";
-import { offeredAddonEntries } from "./addonStore";
-import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
+import { addonPresentation } from "./addonRegistry";
 import { AsideAddonSettings } from "./AsideAddonSettings";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
 import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
@@ -23,16 +27,6 @@ import { BotSlackAddonSettings } from "./BotSlackAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
 import { PhoneAddonSettings } from "./PhoneAddonSettings";
 import { useAddonRegistry } from "./useAddonRegistry";
-
-const GROUP_TITLES = { bots: msg("Bots"), cloud: msg("Cloud"), tools: msg("Tools") };
-
-// Exhaustive, so a new category fails to compile instead of hiding its add-ons.
-const GROUP_OF_CATEGORY: Record<AddonCategory, keyof typeof GROUP_TITLES> = {
-  bots: "bots",
-  cloud: "cloud",
-  assistant: "tools",
-  design: "tools",
-};
 
 const ADDONS_PAGE = "/settings/addons";
 
@@ -45,14 +39,7 @@ export function AddonsSettingsPanel() {
   const m = useMessages();
   const registry = useAddonRegistry();
   const showHeldBack = useClientSettings((settings) => settings.matterHeldBackAddonsShown);
-  const offered = offeredAddonEntries(registry, showHeldBack);
-  const groups = Object.entries(GROUP_TITLES)
-    .map(([id, title]) => ({
-      id,
-      title,
-      entries: offered.filter((entry) => GROUP_OF_CATEGORY[entry.manifest.category] === id),
-    }))
-    .filter((group) => group.entries.length > 0);
+  const groups = addonGroups(offeredAddonEntries(registry, showHeldBack));
   return (
     <SettingsPageContainer>
       <SettingsDestinations pages={["/settings/scheduled-tasks"]} />
@@ -198,10 +185,7 @@ function AddonRow({
               data-addon-status={state.status.kind}
               className="text-xs whitespace-nowrap text-muted-foreground"
             >
-              {m(
-                presentation.statusLabels?.[state.status.kind] ??
-                  ADDON_STATUS_LABELS[state.status.kind],
-              )}
+              {m(addonStatusLabel(manifest, state.status.kind))}
             </span>
           ) : null}
           {showConfigure ? (

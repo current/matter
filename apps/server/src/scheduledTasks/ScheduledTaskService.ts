@@ -1559,6 +1559,7 @@ export const layer = Layer.effect(
         readonly dispatched: Ref.Ref<boolean>;
       },
       slot?: DateTime.DateTime,
+      requestId?: string,
     ) {
       // Read before reserving: nothing between the reservation and its release may fail.
       const startedAt = yield* localNow;
@@ -1585,6 +1586,12 @@ export const layer = Layer.effect(
           return { task, threadId: null, dispatchFailed: false };
         }
         const { task: active, pendingMessageId } = found;
+        if (requestId !== undefined) {
+          yield* sql`DELETE FROM matter_routine_run_requests
+            WHERE started_at < ${iso(DateTime.subtract(startedAt, { days: 1 }))}`;
+          yield* sql`INSERT OR REPLACE INTO matter_routine_run_requests(task_id, request_id, command_id, started_at)
+            VALUES(${task.id}, ${requestId}, ${commandId}, ${startedAtIso})`;
+        }
         if (
           webhook !== undefined &&
           (yield* sql`SELECT 1 FROM scheduled_task_webhook_pending WHERE delivery_id = ${webhook.deliveryId} AND state = 'completed'`.pipe(
@@ -2938,7 +2945,23 @@ export const layer = Layer.effect(
           taskId: input.id,
         });
       }
-      return yield* runTask(task, "manual").pipe(
+      const requestId = input.clientRequestId;
+      if (requestId !== undefined) {
+        const [earlier] = yield* sql<{ readonly thread_id: ThreadId | null }>`
+          SELECT r.aggregate_id AS thread_id FROM matter_routine_run_requests q
+          LEFT JOIN orchestration_command_receipts r
+            ON r.command_id = q.command_id AND r.status = 'accepted'
+          WHERE q.task_id = ${task.id} AND q.request_id = ${requestId}
+        `.pipe(
+          Effect.mapError((cause) =>
+            taskError("Could not run schedule task.", { taskId: input.id, cause }),
+          ),
+        );
+        // An earlier try that sent nothing, as when its connection dropped first, runs now.
+        if (earlier && (earlier.thread_id !== null || (yield* Ref.get(activeRuns)).has(task.id)))
+          return { task: yield* loadTask(task.id), threadId: earlier.thread_id };
+      }
+      return yield* runTask(task, "manual", undefined, undefined, requestId).pipe(
         Effect.mapError((cause) =>
           isScheduledTaskError(cause)
             ? cause

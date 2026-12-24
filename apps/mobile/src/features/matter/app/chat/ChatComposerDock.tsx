@@ -18,7 +18,7 @@ import {
   isProviderNativeSubagentThread,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
   KeyboardStickyView,
@@ -65,16 +65,23 @@ import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
 import { LiveCallLane } from "../phone/LiveCallLane";
-import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
+import {
+  useChatColumn,
+  useBarReach,
+  useLayoutMargin,
+  useAccessibilityTextSize,
+} from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useChatGround } from "./chatColors";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
-import { BotWorkingRow } from "./cards/AiStatusRow";
-import { ChatWorkPill } from "./ChatWorkPill";
-import { JumpToLatestButton } from "./JumpToLatestButton";
+import { ChatBand, CHAT_BAND, ChatLiveLine, useChatLine, useShownChatLine } from "./ChatLiveLine";
+import { DockGround } from "./DockGround";
+import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
+import { CrampedChatContext, SHORT_PAGE } from "./crampedChat";
+import { DockJump } from "./DockJump";
 import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
@@ -132,7 +139,9 @@ export function openingDockHeight(
   questionRoom: number | null,
   pillRoom: number | null,
 ): number {
-  return dockHeights.get(threadKey) ?? questionRoom ?? pillRoom ?? composerHeight ?? estimate;
+  const kept = dockHeights.get(threadKey);
+  if (kept !== undefined) return kept;
+  return CHAT_BAND.room + (questionRoom ?? pillRoom ?? composerHeight ?? estimate);
 }
 
 /**
@@ -174,7 +183,6 @@ export function ChatComposerDock(props: {
   readonly thread: ScopedThreadRef;
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
-  readonly fromEnd: SharedValue<number>;
   readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
 }) {
@@ -183,6 +191,7 @@ export function ChatComposerDock(props: {
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const replyActive = useMatterReply(threadKey) !== null;
   const windowHeight = useWindowDimensions().height;
+  const largeText = useAccessibilityTextSize();
   const layoutMargin = useLayoutMargin();
   const stage = useDuoStage();
   const margin = stage ? DUO_STAGE.composer.leading : layoutMargin;
@@ -219,17 +228,12 @@ export function ChatComposerDock(props: {
   const keyboard = useReanimatedKeyboardAnimation();
   // Always applied: Reanimated keeps the last height an animated style set after it leaves the
   // style, so the dock would stay the pad's height once the Duo unfolds.
-  const { fromEnd } = props;
-  // The stage's working row belongs to the transcript: it scrolls away under the composer.
-  const workingStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: Math.max(0, fromEnd.get()) }],
-    opacity: 1 - Math.min(1, Math.max(0, fromEnd.get()) / DUO_STAGE.workRoom),
-  }));
   const padStyle = useAnimatedStyle(() => ({
     minHeight: tabletopPadOverKeyboard(pad, -keyboard.height.get()),
   }));
   // The deck's bar holds the jump button while the keyboard is down.
   const keyboardShown = useKeyboardState((state) => state.isVisible);
+  const cramped = use(CrampedChatContext);
   const voiceHere = useVoiceModeInChat(thread.environmentId, thread.threadId);
 
   // The queued line leaves while a turn streams, when layout events reach a busy JS thread late and
@@ -239,17 +243,39 @@ export function ChatComposerDock(props: {
   const queuedHeight = useSharedValue(0);
   const restHeight = useSharedValue(-1);
   const restParts = useRef<{ above?: number; below?: number }>({});
+  const aboveHeight = useSharedValue(0);
+  const bandTop = useSharedValue(0);
   const measureRest = (part: "above" | "below") => (event: LayoutChangeEvent) => {
     restParts.current[part] = event.nativeEvent.layout.height;
     const { above, below } = restParts.current;
+    if (above !== undefined) aboveHeight.set(above);
     if (above !== undefined && below !== undefined) restHeight.set(above + below);
   };
+  const overBand = useDerivedValue(() => aboveHeight.get() + queuedHeight.get() + bandTop.get());
   useAnimatedReaction(
     () => (pad > 0 || restHeight.get() < 0 ? null : restHeight.get() + queuedHeight.get()),
     (height) => {
       if (height !== null) contentInsetEndAdjustment.set(height);
     },
   );
+
+  const work = useChatWork({
+    ...thread,
+    subagents: turnSubagents?.subagents ?? [],
+    backgroundTasks: shell?.pendingBackgroundTasks ?? [],
+  });
+  const awaitingUser =
+    pendingRequests === null
+      ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
+      : pendingRequests.approvals.length > 0 || pendingRequests.userInputs.length > 0;
+  const chatLine = useChatLine({
+    thread,
+    pane: props.pane,
+    shell,
+    awaitingUser,
+    pill: work !== null && work.summary.agents.length + work.summary.commands.length > 0,
+  });
+  const line = useShownChatLine(chatLine);
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
@@ -293,30 +319,17 @@ export function ChatComposerDock(props: {
     else contentInsetEndAdjustment.set(height);
   };
 
-  const workRoom = stage !== null && !composerHidden;
   const pill = !replyActive && (pad === 0 || keyboardShown) ? props.pill : null;
   // Voice Mode's stage holds the jump button while it runs here, clear of the orb.
-  const voiceJump = voiceHere && !composerHidden && !workRoom && pad === 0;
+  const voiceJump = voiceHere && !composerHidden && stage === null && pad === 0;
   // Over a chat scrolled up the stage is a bar, and the messages above it take their own touches.
   const passes = voiceJump ? "box-none" : "auto";
-  const jump = (
-    <JumpToLatestButton
-      pill={voiceJump ? null : pill}
-      onPress={props.onJumpToLatest}
-      compact={stage !== null}
-      style={workRoom ? undefined : styles.jump}
-    />
-  );
-  const working =
-    bot?.direct && !composerHidden ? (
-      <BotWorkingRow
-        bot={bot}
-        thread={thread}
-        shell={shell}
-        awaitingUser={activeApproval !== null || activeUserInput !== null}
-        margin={margin}
-      />
-    ) : null;
+  // A card waiting for an answer needs the page, so on a short one the row gives way first.
+  const covered = awaitingUser && (cramped || windowHeight < SHORT_PAGE);
+  const bandRoom =
+    handedOff || (cramped && composerHidden) ? 0 : stage ? DUO_STAGE.workRoom : CHAT_BAND.room;
+
+  const bandEmpty = line.shown === null && props.pill === null;
 
   return (
     <KeyboardStickyView
@@ -336,7 +349,12 @@ export function ChatComposerDock(props: {
           onLayout={measureOverlay}
           style={[styles.overlay, pad > 0 ? styles.grow : null]}
         >
-          {workRoom ? null : jump}
+          {pad > 0 || replyActive ? null : (
+            <DockGround
+              raised={props.pill !== null}
+              spare={{ room: bandEmpty ? bandRoom : 0, above: overBand }}
+            />
+          )}
           <View pointerEvents="box-none" onLayout={measureRest("above")}>
             <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
               <ThreadHandoffCard thread={shell} />
@@ -420,11 +438,44 @@ export function ChatComposerDock(props: {
             {replyActive ? null : (
               <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
                 <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
+              </View>
+            )}
+            <View
+              style={[composerColumn, styles.centred, styles.band]}
+              pointerEvents="box-none"
+              onLayout={(event) => bandTop.set(event.nativeEvent.layout.y)}
+            >
+              {bandRoom === 0 ? null : (
+                <ChatBand margin={margin} room={bandRoom}>
+                  {replyActive ? null : (
+                    <ChatLiveLine
+                      thread={thread}
+                      pane={props.pane}
+                      title={shell.title}
+                      line={line}
+                      onJump={props.pill === null ? null : props.onJumpToLatest}
+                      covered={covered}
+                    />
+                  )}
+                </ChatBand>
+              )}
+              {cramped && composerHidden ? null : (
+                <DockJump
+                  pill={voiceJump ? null : pill}
+                  onPress={props.onJumpToLatest}
+                  compact={stage !== null}
+                  over={line.shown !== null || bandRoom === 0}
+                  room={bandRoom}
+                  above={overBand}
+                />
+              )}
+            </View>
+            {replyActive ? null : (
+              <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
                 <ChatWorkPill
-                  environmentId={thread.environmentId}
-                  threadId={thread.threadId}
-                  subagents={turnSubagents?.subagents ?? []}
-                  backgroundTasks={shell.pendingBackgroundTasks}
+                  {...thread}
+                  work={work}
+                  clock={largeText || !line.shown?.startedAt}
                   providers={serverConfig?.providers}
                   stop={{
                     enabled: canOperateThread,
@@ -432,20 +483,8 @@ export function ChatComposerDock(props: {
                     run: () => void stopBackgroundWork(),
                   }}
                 />
-                {workRoom ? null : working}
               </View>
             )}
-            {workRoom ? (
-              // Always there, so a turn starting or ending never moves the transcript.
-              <View pointerEvents="box-none" style={styles.workRoom}>
-                <Animated.View pointerEvents="box-none" style={workingStyle}>
-                  {replyActive ? null : working}
-                </Animated.View>
-                <View pointerEvents="box-none" style={[styles.stageJump, { right: reach.right }]}>
-                  {jump}
-                </View>
-              </View>
-            ) : null}
             <View
               pointerEvents={passes}
               style={pad > 0 ? styles.grow : null}
@@ -454,7 +493,7 @@ export function ChatComposerDock(props: {
                   composerHeight = event.nativeEvent.layout.height;
               }}
             >
-              {workRoom ? <StageComposerFade /> : <KeyboardGapFade progress={keyboard.progress} />}
+              {pad > 0 || replyActive ? <KeyboardGapFade progress={keyboard.progress} /> : null}
               <View
                 pointerEvents={passes}
                 style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}
@@ -496,28 +535,6 @@ const GAP_FADE = 24;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 
-/** The words dissolve as they reach the pill's top edge, and nothing shows under it. */
-function StageComposerFade() {
-  const { rgb } = useChatGround();
-  const { above, stops } = DUO_STAGE.composerFade;
-  const gradient = stops.map(([at, alpha]) => `rgba(${rgb}, ${alpha}) ${at * 100}%`).join(", ");
-  return (
-    <View
-      pointerEvents="none"
-      // Past the dock, so the words don't show through the keyboard's glass either.
-      style={[StyleSheet.absoluteFill, { top: -above, bottom: -UNDER_KEYBOARD }]}
-    >
-      <View
-        style={{
-          height: 2 * above,
-          experimental_backgroundImage: `linear-gradient(to bottom, ${gradient})`,
-        }}
-      />
-      <View style={[styles.grow, { backgroundColor: `rgb(${rgb})` }]} />
-    </View>
-  );
-}
-
 /**
  * Over the keyboard, words scrolling under the card end behind it rather than showing again in the
  * gap below it and through the keys.
@@ -547,9 +564,7 @@ const styles = StyleSheet.create({
   overlay: { width: "100%" },
   grow: { flexGrow: 1 },
   centred: { alignSelf: "center" },
-  // Centred over the composer, clear of its corners and of what folds open above it.
-  jump: { position: "absolute", bottom: "100%", marginBottom: 16, alignSelf: "center" },
-  workRoom: { minHeight: DUO_STAGE.workRoom, justifyContent: "flex-end" },
-  stageJump: { position: "absolute", left: 0, bottom: 16, alignItems: "center" },
+  // The jump pill stands on what folds open under it.
+  band: { zIndex: 1 },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
 });

@@ -1,5 +1,6 @@
+import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
 import { AuthSettingsWriteScope, isManagedSettingPath } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 import { useEnvironments } from "../../../../../state/environments";
 import { serverEnvironment } from "../../../../../state/server";
@@ -9,7 +10,10 @@ import { LabsNavigationSection } from "../../navigation/NavigationSettingSection
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 
-type MachineBetaSetting = "fastWorktreeCheckout" | "matterOrchestrateEnabled";
+type MachineBetaSetting =
+  | "backgroundCompactionEnabled"
+  | "fastWorktreeCheckout"
+  | "matterOrchestrateEnabled";
 
 function useSupportingMachines(capability: "fastWorktreeCheckout") {
   const { environments } = useEnvironments();
@@ -27,7 +31,8 @@ function useSupportingMachines(capability: "fastWorktreeCheckout") {
 export function LabsScreen() {
   const gt = useGT();
   const fastCheckout = useSupportingMachines("fastWorktreeCheckout");
-  const orchestrate = useEnvironments().environments.filter(
+  const m = useMessages();
+  const connected = useEnvironments().environments.filter(
     (environment) =>
       environment.connection.phase === "connected" && environment.serverConfig !== null,
   );
@@ -36,9 +41,15 @@ export function LabsScreen() {
       <LabsNavigationSection />
       <MachineBetaSection
         title={gt`Orchestrate`}
-        machines={orchestrate}
+        machines={connected}
         setting="matterOrchestrateEnabled"
         description={gt`Adds Orchestrate to a chat’s + menu. The agent then plans, hands the work to subagents, and comes back to you with decisions. Chats that already orchestrate keep going when this is off.`}
+      />
+      <MachineBetaSection
+        title={gt`Background Compaction`}
+        machines={connected}
+        setting="backgroundCompactionEnabled"
+        description={m(backgroundCompactionDescription)}
       />
       <MachineBetaSection
         title={gt`Fast Worktree Checkout`}
@@ -67,7 +78,7 @@ function MachineBetaSection(props: {
   });
   if (machines.length === 0) return null;
   return (
-    <MSection header={gt`Beta: ${{ feature: props.title }}`} footer={props.description}>
+    <MSection header={props.title} footer={props.description}>
       {machines.map((environment) => {
         const policy = environment.serverConfig?.managedPolicy;
         const managed = isManagedSettingPath(policy, setting);

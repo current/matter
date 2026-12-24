@@ -1,7 +1,7 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildHomeList, homeAccountSymbol, homeBotItems, homeRowDay } from "./homeList";
+import { buildHomeList, foldHomeNeeds, homeAccountSymbol, homeBotItems } from "./homeList";
 
 function item(overrides: Partial<MatterThreadItem> & { readonly threadId: string }) {
   const { threadId, ...rest } = overrides;
@@ -89,20 +89,60 @@ describe("homeBotItems", () => {
   });
 });
 
-describe("homeRowDay", () => {
-  const now = new Date(2026, 11, 16, 15, 0).getTime();
-  it("dates rows as Messages does", () => {
-    expect(homeRowDay(new Date(2026, 11, 16, 0, 5).toISOString(), now)).toBe("today");
-    expect(homeRowDay(new Date(2026, 11, 15, 23, 55).toISOString(), now)).toBe("yesterday");
-    expect(homeRowDay(new Date(2026, 11, 10, 9, 0).toISOString(), now)).toBe("week");
-    expect(homeRowDay(new Date(2026, 11, 9, 9, 0).toISOString(), now)).toBe("year");
-    expect(homeRowDay(new Date(2025, 11, 20, 9, 0).toISOString(), now)).toBe("older");
+describe("foldHomeNeeds", () => {
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 16, 9, minutes)).toISOString();
+  const waiting = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      item({ threadId: `needs-${index}`, attention: "needs", activityAt: at(index) }),
+    );
+  const keys = (items: MatterThreadItem[], open: boolean) =>
+    foldHomeNeeds(buildHomeList({ items, nowMs: Date.UTC(2026, 11, 16, 15) }), open).map((entry) =>
+      entry.key.replace("env:", ""),
+    );
+
+  it("keeps the three newest waiting chats and the chat just used, and puts the rest behind a row", () => {
+    const items = [...waiting(5), item({ threadId: "used", activityAt: at(59) })];
+    const top = ["needs-4", "needs-3", "needs-2", "needs-more"];
+    expect(keys(items, false)).toEqual([...top, "used"]);
+    expect(keys(items, true)).toEqual([...top, "needs-1", "needs-0", "used"]);
+  });
+
+  it("never hides a single chat", () => {
+    expect(keys(waiting(4), false)).toEqual(["needs-3", "needs-2", "needs-1", "needs-0"]);
+  });
+
+  it("counts a failed run only until it is opened", () => {
+    const failed = item({ threadId: "failed", failed: true, unread: true, activityAt: at(30) });
+    expect(keys([...waiting(4), failed], false)).toEqual([
+      "failed",
+      "needs-3",
+      "needs-2",
+      "needs-more",
+    ]);
+    expect(keys([...waiting(4), { ...failed, unread: false }], false)).toEqual([
+      "needs-3",
+      "needs-2",
+      "needs-1",
+      "needs-0",
+      "failed",
+    ]);
+  });
+
+  it("drops a bot's read failure though another of its chats is unread", () => {
+    const [row] = homeBotItems(
+      [
+        item({ threadId: "matter-bot-rex", botId: "rex", failed: true, activityAt: at(9) }),
+        item({ threadId: "topic", botId: "rex", unread: true, activityAt: at(1) }),
+      ],
+      [rex],
+    );
+    expect(row).toMatchObject({ failed: false, unread: true });
   });
 });
 
 describe("buildHomeList", () => {
   const nowMs = Date.parse("2026-12-16T15:00:00.000Z");
-  it("lists every chat flat, needs you first, then pinned, then running, then newest", () => {
+  it("lists every chat flat, needs you first, then pinned, then by newest activity, running or not", () => {
     const rows = buildHomeList({
       items: [
         item({ threadId: "old", activityAt: "2026-10-01T10:00:00.000Z" }),
@@ -122,8 +162,8 @@ describe("buildHomeList", () => {
     expect(rows.map((row) => row.key)).toEqual([
       "env:needs",
       "env:pinned",
-      "env:running",
       "env:new",
+      "env:running",
       "env:old",
     ]);
     expect(rows.every((row) => row.type !== "chat" || !row.compact)).toBe(true);

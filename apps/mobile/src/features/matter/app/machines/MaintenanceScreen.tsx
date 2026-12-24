@@ -3,12 +3,16 @@ import { AuthProvidersManageScope } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 
+import { MATTER_ISSUES_URL } from "@t3tools/shared/matterLinks";
+import { tryOpenExternalUrl } from "../../../../lib/openExternalUrl";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { serverEnvironment } from "../../../../state/server";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import type { SettingsTarget } from "../../../settings/settings-environment-filter";
+import { MServerSwitchSection } from "../settings/agents/ServerSettingsChrome";
+import { SettingsDestination } from "../settings/SettingsDestinations";
 import { MNoteRow } from "../settings/kit/MSettingsRows";
 import { useMatterServerSettings } from "../settings/kit/useMatterServerSettings";
 import { useSettingsScopeMenu } from "../settings/kit/useSettingsScopeMenu";
@@ -35,6 +39,7 @@ export function MaintenanceScreen() {
   if (selectedTargets.length === 0) {
     return (
       <MGroupedScreen>
+        <DeviceSection />
         <MEmptyState
           symbol="wrench.and.screwdriver"
           title={gt`No Machines Connected`}
@@ -57,7 +62,6 @@ export function MaintenanceScreen() {
           (target) => target.serverConfig.environment.capabilities.databaseStorage === true,
         )}
       />
-      <UnusedWorktreesSection targets={selectedTargets} />
       <MSection
         header={gt`Software Updates`}
         footer={gt`Check for and install Matter and provider updates on each machine.`}
@@ -71,56 +75,64 @@ export function MaintenanceScreen() {
           />
         ))}
       </MSection>
+      <MServerSwitchSection
+        header={gt`Updates`}
+        settings={settings}
+        settingKey="enableProviderUpdateChecks"
+        title={gt`Provider Update Checks`}
+        description={gt`Check installed provider CLIs for newer available versions and fetch model catalog updates. When off, new models may not appear.`}
+      />
       <MSection
-        header={gt({
-          context: "settings section: what happens automatically around updates",
-        })`Automatic`}
+        footer={managedSubtitle(
+          "autoUpdateProviders",
+          gt`Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.`,
+        )}
       >
         <MSwitchRow
-          title={gt`Check Provider Updates`}
-          subtitle={managedSubtitle(
-            "enableProviderUpdateChecks",
-            gt`Look for newer provider CLIs and model catalogs. When off, new models may not appear.`,
-          )}
-          value={settings.uniform("enableProviderUpdateChecks") ?? false}
-          disabled={settings.disabledFor("enableProviderUpdateChecks")}
-          onValueChange={(value) => settings.write({ enableProviderUpdateChecks: value })}
-        />
-        <MSwitchRow
           title={gt`Automatically Update Provider CLIs`}
-          subtitle={managedSubtitle(
-            "autoUpdateProviders",
-            gt`Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.`,
-          )}
           value={settings.uniform("autoUpdateProviders") ?? false}
           disabled={settings.disabledFor("autoUpdateProviders") || !canManageProviders}
           onValueChange={(value) => settings.write({ autoUpdateProviders: value })}
         />
-        <MSwitchRow
-          title={gt`Continue After Restart`}
-          subtitle={managedSubtitle(
-            "continueThreadsAfterServerUpdate",
-            gt`Resume interrupted chats after an update or restart.`,
-          )}
-          value={settings.uniform("continueThreadsAfterServerUpdate") ?? false}
-          disabled={settings.disabledFor("continueThreadsAfterServerUpdate")}
-          onValueChange={(value) => settings.write({ continueThreadsAfterServerUpdate: value })}
-        />
       </MSection>
-      <MSection
-        footer={managedSubtitle(
-          "keepAwakeWhileAgentsWork",
-          gt`Stops the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
-        )}
-      >
-        <MSwitchRow
-          title={gt`Keep Awake While Agents Work`}
-          value={settings.uniform("keepAwakeWhileAgentsWork") ?? false}
-          disabled={settings.disabledFor("keepAwakeWhileAgentsWork")}
-          onValueChange={(value) => settings.write({ keepAwakeWhileAgentsWork: value })}
-        />
-      </MSection>
+      <MServerSwitchSection
+        settings={settings}
+        settingKey="continueThreadsAfterServerUpdate"
+        title={gt`Continue Chats After Restarts`}
+        description={gt`Automatically resume interrupted chats after an update, crash, or machine restart on the selected machines.`}
+      />
+      <MServerSwitchSection
+        header={gt`Background Activity`}
+        settings={settings}
+        settingKey="keepAwakeWhileAgentsWork"
+        title={gt`Keep Awake While Agents Work`}
+        description={gt`Stop the machine from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
+      />
+      <UnusedWorktreesSection targets={selectedTargets} />
+      <DeviceSection />
     </MGroupedScreen>
+  );
+}
+
+/** What this device keeps for itself, there with or without a machine. */
+function DeviceSection() {
+  const gt = useGT();
+  return (
+    <>
+      <MSection header={gt`This Device`} iconInset>
+        <SettingsDestination page="Storage" />
+        <SettingsDestination page="Diagnostics" />
+      </MSection>
+      <MSection footer={gt`Kept on your machine. Report bugs on GitHub.`}>
+        <MRow title={gt`Agent Feedback`} value={gt`Off`} />
+        <MRow
+          title={gt`Report a Bug`}
+          action
+          accessory="none"
+          onPress={() => void tryOpenExternalUrl(MATTER_ISSUES_URL)}
+        />
+      </MSection>
+    </>
   );
 }
 

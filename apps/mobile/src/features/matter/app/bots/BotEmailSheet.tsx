@@ -1,7 +1,6 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { isMatterBotsRequestError, matterBotsActions, useMachineBot } from "../api/matterBots";
 import {
@@ -10,9 +9,10 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
@@ -74,9 +74,9 @@ export function BotEmailSheet() {
   }
   if (mail.value === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} />
+      </MGroupedScreen>
     );
   }
   const inbox = mail.value.status.inbox;
@@ -86,7 +86,7 @@ export function BotEmailSheet() {
         <MEmptyState
           symbol="envelope"
           title={gt`No Inbox`}
-          description={gt`Give ${{ name }} an inbox from its Email tab in Matter on your computer.`}
+          description={gt`Give ${{ name }} an inbox from its Email tab in Matter on your machine.`}
         />
       </MGroupedScreen>
     );
@@ -115,10 +115,7 @@ export function BotEmailSheet() {
                 title={message.subject || gt`(no subject)`}
                 subtitle={`${who} · ${message.preview}`}
                 subtitleLines={2}
-                icon={{
-                  name: sent ? "paperplane" : "envelope",
-                  tile: sent ? MatterColors.indigo : MatterColors.blue,
-                }}
+                icon={sent ? { name: "paperplane" } : { glyph: "email" }}
               />
             );
           })
@@ -127,12 +124,3 @@ export function BotEmailSheet() {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
-});

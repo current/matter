@@ -16,7 +16,6 @@ import {
 } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
 
 import { RefreshControl } from "../../../../../components/ui/RefreshControl";
 import * as Dialog from "../../../../../components/ui/Dialog";
@@ -59,9 +58,9 @@ import {
 import { useRefreshBranchesOnFocus } from "../../../../threads/use-refresh-branches-on-focus";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MEmptyState } from "../../ui/MEmptyState";
+import { MSkeletonSection } from "../../ui/MSkeleton";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterColors } from "../../ui/tokens";
 import { MCheckRow, MMenuRow, MNoteRow } from "../kit/MSettingsRows";
 import type { ScheduledTaskSheetParamList } from "./routes";
 import { homePath } from "../kit/homePath";
@@ -115,11 +114,7 @@ function useBarSearch(placeholder: string): string {
 }
 
 function Loading() {
-  return (
-    <View style={{ paddingVertical: 24 }}>
-      <ActivityIndicator color={MatterColors.secondaryLabel} />
-    </View>
-  );
+  return <MSkeletonSection rows={4} lines={1} />;
 }
 
 export function ScheduledTaskProjectScreen() {

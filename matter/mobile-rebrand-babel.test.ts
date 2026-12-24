@@ -4,6 +4,8 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
+import { CHAT_WORDING } from "./chatTerms.ts";
+
 const MOBILE_ROOT = NodePath.resolve(import.meta.dirname, "../apps/mobile");
 const requireFromMobile = NodeModule.createRequire(NodePath.join(MOBILE_ROOT, "package.json"));
 const babel = requireFromMobile("@babel/core") as {
@@ -68,6 +70,30 @@ export function Row({ archivedAt }: { archivedAt: string }) {
     const source = `${header}export const a = msg\`Archive\`;\n`;
     expect(compile(source, true, "src/features/settings/SettingsRouteScreen.tsx")).toBe(
       compile(source.replace("Archive", "Hidden"), false),
+    );
+  });
+
+  it("calls a thread a chat in the sheets a chat's menu opens, as upstream writes them", () => {
+    const sources = [
+      "src/features/threads/ThreadGuestShareSheet.tsx",
+      "src/features/threads/ThreadHandoffSheet.tsx",
+      "../../packages/client-runtime/src/matter/guestLinkEnd.ts",
+    ].map((file) => {
+      const path = NodePath.join(MOBILE_ROOT, file);
+      return compile(NodeFS.readFileSync(path, "utf8"), true, file);
+    });
+    for (const [upstream, { en }] of Object.entries(CHAT_WORDING)) {
+      expect(sources.join("\n")).toContain(en);
+      const source = `${header}export const a = msg(${JSON.stringify(upstream)});`;
+      expect(compile(source, true)).toBe(compile(source, false));
+    }
+  });
+
+  it("lists the projects a chat can continue in by name, never by path", () => {
+    const file = "src/features/threads/useHandoffProject.tsx";
+    const source = NodeFS.readFileSync(NodePath.join(MOBILE_ROOT, file), "utf8");
+    expect(compile(source, true, file)).toContain(
+      "description={__matterProjectFolder(candidate, candidates)}",
     );
   });
 

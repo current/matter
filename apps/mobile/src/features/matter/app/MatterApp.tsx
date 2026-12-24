@@ -5,9 +5,13 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
 import { environmentCatalog } from "../../../connection/catalog";
+import {
+  holdLaunchSplashForWelcome,
+  releaseLaunchSplashForWelcome,
+} from "../../../lib/launch-splash";
 import { useMobileNavigationTheme } from "../../../lib/useMobileNavigationTheme";
 import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
 import { notePostureCoverPage } from "../../../native/posture-cover";
@@ -24,7 +28,7 @@ import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineS
 import {
   MATTER_INTERFACE_AVAILABLE,
   useMatterInterface,
-  whenMatterInterfaceKnown,
+  matterInterfaceShowing,
 } from "./matterInterfaceStore";
 import {
   flushMatterLinks,
@@ -53,6 +57,8 @@ const Root = createV5StackNavigator<MatterRootParamList>();
 
 function handleReady() {
   settleLaunchSplashHomeRows();
+  // A link can open another page over Welcome, or in its place, which then has nothing to wait for.
+  if (matterNavigationRef.getCurrentRoute()?.name !== "Welcome") releaseLaunchSplashForWelcome();
   handleStateChange(matterNavigationRef.getRootState());
   flushMatterLinks();
 }
@@ -80,6 +86,11 @@ export function MatterApp() {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const large = useLargeTitle();
   const ground = useChatGround().hex;
+  const welcomes = catalog.isReady && catalog.entries.size === 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the native launch splash up until Welcome has drawn; nothing once it is gone
+  useLayoutEffect(() => {
+    if (welcomes) holdLaunchSplashForWelcome();
+  }, [welcomes]);
   // The launch splash stays up while the saved machines load.
   if (!catalog.isReady) return null;
   const hasMachines = catalog.entries.size > 0;
@@ -172,15 +183,11 @@ export function MatterApp() {
   );
 }
 
-/**
- * Shows the new app or the classic one (`children`) by this device's choice. Nothing renders
- * until the choice is read; the launch splash covers that read.
- */
+/** Shows the new app or the classic one (`children`) by this device's choice. */
 export function MatterInterfaceGate(props: { readonly children: ReactNode }) {
-  const { loaded, value } = useMatterInterface();
+  const shown = useMatterInterface();
   if (!MATTER_INTERFACE_AVAILABLE) return props.children;
-  if (!loaded) return null;
-  return value === "matter" ? (
+  return shown === "matter" ? (
     <WindowSafeArea>
       <GlassSizeSettle>
         <MatterApp />
@@ -193,5 +200,6 @@ export function MatterInterfaceGate(props: { readonly children: ReactNode }) {
 
 /** In-app links (notification taps, quick actions) go to whichever interface is showing. */
 export function matterLinkToAppPath(href: string, classic: () => void) {
-  whenMatterInterfaceKnown((matter) => (matter ? linkToMatterPath(href) : classic()));
+  if (matterInterfaceShowing()) linkToMatterPath(href);
+  else classic();
 }

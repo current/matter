@@ -28,11 +28,11 @@ import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
 import { HomeScreen } from "../home/HomeScreen";
+import { useSaveAccountFirstName } from "../homenav/accountName";
 import { HomeNavPage } from "../homenav/HomeNavPage";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { PullRequestScreen } from "../pullRequests/PullRequestScreen";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
-import { pullRequestPages } from "../pullRequests/routes";
+import { pullRequestDetailPages, pullRequestPages } from "../pullRequests/routes";
 import { SearchScreen } from "../search/SearchScreen";
 import { MatterSettingsTab } from "../settings/MatterSettingsTab";
 import { MatterTasksTab } from "../tasks/routes";
@@ -53,7 +53,12 @@ import type {
   SearchStackParamList,
   UsageStackParamList,
 } from "./matterRoutes";
-import { pageOptions, rootPageOptions, useLargeTitle } from "./matterScreenOptions";
+import {
+  pageOptions,
+  rootPageOptions,
+  searchFieldOptions,
+  useLargeTitle,
+} from "./matterScreenOptions";
 import { pageSlideLayout } from "./PageSlideLayout";
 import { ShellSideInsetsContext } from "./shellChrome";
 
@@ -113,13 +118,12 @@ function PullRequestsTab() {
       <PullRequestsStack.Screen
         name="PullRequests"
         component={PullRequestsScreen}
-        options={rootPageOptions(gt`Pull Requests`, large)}
+        options={{
+          ...rootPageOptions(gt`Pull Requests`, large),
+          headerSearchBarOptions: searchFieldOptions(gt`Search Pull Requests`, large),
+        }}
       />
-      <PullRequestsStack.Screen
-        name="PullRequest"
-        component={PullRequestScreen}
-        options={pageOptions("")}
-      />
+      {pullRequestDetailPages(PullRequestsStack, gt)}
     </PullRequestsStack.Navigator>
   );
 }
@@ -201,6 +205,7 @@ export function MatterShell() {
   useLoadMatterPhone(manifests);
   useCallAnnouncements();
   useMatterWidgetFeed();
+  useSaveAccountFirstName();
   useLoadMatterOrchestrator();
   useOpenIncomingShares();
   const mode = useMatterNavigationMode();
@@ -211,8 +216,6 @@ export function MatterShell() {
   const tabletop = useTabletopDeck() > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native cover: only the shell lifts it, so only the shell turns it on
   useEffect(() => enablePostureCover("#F4F4F4", "#000000"), []);
-  // The stored choice is read in a moment; until then the shell waits rather than flip.
-  if (!mode.loaded) return null;
   const tabs = !wide && !mode.zen && !mode.bot && mode.value === "tabs";
   // The Glass Bar lands on Chats, a section of its own; Home is its New Chat.
   const bar = mode.bot;

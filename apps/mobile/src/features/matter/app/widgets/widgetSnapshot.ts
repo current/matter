@@ -3,7 +3,12 @@ import {
   buildTimelineSections,
   type MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { ScopedThreadRef, ServerProviderUsageWindow } from "@t3tools/contracts";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  defaultInstanceIdForDriver,
+  type ScopedThreadRef,
+  type ServerProviderUsageWindow,
+} from "@t3tools/contracts";
 import {
   collectLimitAccounts,
   remainingPercent,
@@ -14,8 +19,8 @@ import { msg, part, plural } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
 import { type MessageResolver } from "../../../../i18n/messages";
-import { chatEntryFor, parentsWaitingOnChildren } from "../chats/chatsTimeline";
-import { chatPreview, type ChatPreviewShell, type LatestReply } from "../drawer/chatPreview";
+import { chatEntries } from "../chats/chatsTimeline";
+import type { ChatPreviewShell, LatestReply } from "../drawer/chatPreview";
 import { chatPreviewText } from "../drawer/chatPreviewText";
 import { projectTile, type TileProject } from "../drawer/projectTile";
 
@@ -23,7 +28,14 @@ import { projectTile, type TileProject } from "../drawer/projectTile";
 export const WIDGET_SNAPSHOT_VERSION = 1;
 const ACTIVITY_ROWS = 6;
 
-export type WidgetChatState = "needs" | "failed" | "running" | "waiting" | "unread" | "idle";
+export type WidgetChatState =
+  | "needs"
+  | "failed"
+  | "running"
+  | "quiet"
+  | "waiting"
+  | "unread"
+  | "idle";
 
 export interface WidgetChatRow {
   readonly id: string;
@@ -118,15 +130,27 @@ export function buildWidgetActivity(input: {
   readonly nowMs: number;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
+  /** Since when a running chat has sent nothing, once that is long enough to say so. */
+  readonly quietSince?: ReadonlyMap<string, string>;
   readonly projects?: WidgetProjects;
   readonly chatUrl: (ref: ScopedThreadRef) => string;
   readonly resolve?: MessageResolver;
 }): WidgetSnapshot["activity"] {
   const resolve = input.resolve ?? m;
-  const needsChildParents = parentsWaitingOnChildren(input.items);
+  const { waitingParents, entryFor } = chatEntries(input.items, input.nowMs, {
+    shells: input.shells,
+    replies: input.replies,
+    quietSince: input.quietSince,
+  });
   const sections = buildTimelineSections(
     input.items.filter((item) => item.parentKey === null),
-    { nowMs: input.nowMs, sort: "updated", projectFilter: null, filter: "all", needsChildParents },
+    {
+      nowMs: input.nowMs,
+      sort: "updated",
+      projectFilter: null,
+      filter: "all",
+      needsChildParents: waitingParents,
+    },
   );
   const needs = sections.find((section) => section.kind === "needs")?.items ?? [];
   const rest = sections
@@ -142,26 +166,18 @@ export function buildWidgetActivity(input: {
     .filter((item) => item.attention !== "running")
     .sort((left, right) => activityMs(right) - activityMs(left));
   const rows = [...needs, ...running, ...others].slice(0, ACTIVITY_ROWS).map((item) => {
-    const entry = chatEntryFor(item, {
-      nowMs: input.nowMs,
-      childNeedsYou: needsChildParents.has(item.key),
-      compact: true,
-      last: false,
-    });
-    const preview = chatPreview({
-      state: entry.state,
-      item,
-      shell: input.shells?.get(item.key),
-      reply: input.replies?.get(item.key) ?? null,
-    });
+    const entry = entryFor(item, true);
+    const quietSince = entry.preview.kind === "quiet" ? input.quietSince?.get(item.key) : undefined;
     const state: WidgetChatState =
-      entry.state.tone === "background"
-        ? "waiting"
-        : entry.state.tone === "idle"
-          ? item.unread
-            ? "unread"
-            : "idle"
-          : entry.state.tone;
+      quietSince !== undefined
+        ? "quiet"
+        : entry.state.tone === "background"
+          ? "waiting"
+          : entry.state.tone === "idle"
+            ? item.unread
+              ? "unread"
+              : "idle"
+            : entry.state.tone;
     const live = state === "running" || state === "waiting";
     return {
       id: item.key,
@@ -172,8 +188,13 @@ export function buildWidgetActivity(input: {
         item.projectKey === null ? undefined : input.projects?.get(item.projectKey),
       ),
       state,
-      line: chatPreviewText(preview, resolve),
-      at: live ? runStart(item) : activityMs(item),
+      line: chatPreviewText(entry.preview, resolve),
+      at:
+        quietSince !== undefined
+          ? Date.parse(quietSince)
+          : live
+            ? runStart(item)
+            : activityMs(item),
       url: input.chatUrl(item.ref),
       ...(item.orchestrator === true ? { orchestrator: true } : {}),
     } satisfies WidgetChatRow;
@@ -208,11 +229,14 @@ export function usageWindowName(
 }
 
 // Widget snapshots must not persist account emails: initials stand in for one.
-function accountName(account: LimitAccount, resolve: MessageResolver): string {
+function accountName(account: LimitAccount): string {
   if (account.displayName && !account.displayName.includes("@")) return account.displayName;
   const email = account.email ?? account.displayName;
   if (!email?.includes("@"))
-    return resolve(msg({ context: "an unnamed provider account" })`Account`);
+    return resolveProviderInstanceDisplayName({
+      driver: account.driver,
+      instanceId: defaultInstanceIdForDriver(account.driver),
+    });
   const [local = "", domain = ""] = email.split("@");
   return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
 }
@@ -240,7 +264,7 @@ export function buildWidgetUsageAccounts(
       return [
         {
           id: account.key,
-          name: accountName(account, resolve),
+          name: accountName(account),
           driver: account.driver,
           left: remainingPercent(tightest),
           window: usageWindowName(tightest, resolve),
@@ -269,6 +293,7 @@ export function buildWidgetSnapshot(input: {
   readonly nowMs: number;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
+  readonly quietSince?: ReadonlyMap<string, string>;
   readonly projects?: WidgetProjects;
   readonly presentations: LimitPresentations;
   readonly machine: string | null;

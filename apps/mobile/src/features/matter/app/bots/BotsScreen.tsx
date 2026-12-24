@@ -5,6 +5,9 @@ import {
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { useAtomValue } from "@effect/atom-react";
+import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
+import { botDigests, NO_BOT_DIGEST } from "@t3tools/client-runtime/matter/bot-digest";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import {
   botNamesakes,
@@ -21,17 +24,18 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { useNowMinuteMs } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
+import { environmentServerConfigsAtom } from "../../../../state/server";
 import { useThreadShells } from "../../../../state/entities";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
-  botNeedsYouReason,
+  botQuietSince,
   liveBotActivity,
   matterBotsActions,
   useMatterBots,
@@ -41,16 +45,18 @@ import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms, type MachineRoom } from "../api/matterBotRooms";
 import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors } from "../ui/tokens";
 import { setBotPinned, useBotPins } from "./botPins";
 import { useBotRestingText } from "./useBotRestingText";
 import { BotDayBrief } from "./BotDayBrief";
 import { BotHealth } from "./BotHealth";
+import { CREW_FACE } from "./CrewRowContent";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
 
@@ -60,10 +66,14 @@ export function BotsScreen() {
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
+  const large = useLargeTitle();
   const roster = useMatterBots();
   const shells = useThreadShells();
   const inbox = useMatterBotInbox();
+  const configs = useAtomValue(environmentServerConfigsAtom);
   const resting = useBotRestingText();
+  const digests = botDigests(shells);
+  const nowMs = useNowMinuteMs();
   const [query, setQuery] = useState("");
   const pins = useBotPins();
   const environments = useWorkspaceEnvironments();
@@ -121,11 +131,7 @@ export function BotsScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placement: "stacked",
-        placeholder: gt`Search Bots`,
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        autoCapitalize: "none",
+        ...searchFieldOptions(gt`Search Bots`, large),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => setQuery(""),
       },
@@ -165,7 +171,7 @@ export function BotsScreen() {
                 },
               ],
     });
-  }, [navigation, gt, canAdd, canRoom, newBot, newRoom]);
+  }, [navigation, gt, large, canAdd, canRoom, newBot, newRoom]);
 
   const onRoomAction = useStableCallback((entry: MachineRoom, action: RoomRowAction) => {
     if (
@@ -198,7 +204,7 @@ export function BotsScreen() {
 
   const onAction = useStableCallback((entry: MachineBot, action: BotRowAction) => {
     if (action === "pin" || action === "unpin") {
-      void setBotPinned(botPinKey(entry.environmentId, entry.bot.id), action === "pin");
+      setBotPinned(botPinKey(entry.environmentId, entry.bot.id), action === "pin");
       return;
     }
     if (action === "primary" || action === "unprimary") {
@@ -283,7 +289,10 @@ export function BotsScreen() {
       activity: online.has(entry.environmentId)
         ? liveBotActivity(entry, shells, inbox)
         : ("offline" as const),
-      reason: botNeedsYouReason(entry, shells),
+      quiet:
+        botQuietSince(entry, shells, (shell) =>
+          quietRunSince(configs.get(shell.environmentId), shell),
+        ) !== null,
     }))
     .sort(
       (left, right) =>
@@ -308,9 +317,12 @@ export function BotsScreen() {
     }
     if (!roster.loaded && bots.length === 0) {
       return (
-        <View accessible accessibilityLabel={gt`Loading Bots…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
+        <MSkeletonSection
+          rows={4}
+          face={{ size: CREW_FACE, radius: CREW_FACE / 2 }}
+          title="rowTitle"
+          detail="rowDetail"
+        />
       );
     }
     if (bots.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
@@ -356,7 +368,7 @@ export function BotsScreen() {
     >
       {empty ?? (
         <MSection>
-          {rows.map(({ key, entry, activity, reason, pinned }) => (
+          {rows.map(({ key, entry, activity, quiet, pinned }) => (
             <BotRow
               key={key}
               pinned={pinned}
@@ -368,7 +380,9 @@ export function BotsScreen() {
               namesake={duplicates.has(key)}
               compactMachine={shortLabels.size === labels.size}
               activity={activity}
-              reason={reason}
+              quiet={quiet && activity === "working"}
+              digest={digests.get(key) ?? NO_BOT_DIGEST}
+              nowMs={nowMs}
               resting={resting(entry)}
               machine={several ? (labels.get(entry.environmentId) ?? entry.machineLabel) : null}
               onAction={onAction}
@@ -425,6 +439,7 @@ export function BotsScreen() {
                       )?.label ?? null)
                     : null
                 }
+                nowMs={nowMs}
                 onAction={onRoomAction}
               />
             );
@@ -465,7 +480,3 @@ const RANK: Record<MatterBotActivity, number> = {
   idle: 4,
   offline: 5,
 };
-
-const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
-});

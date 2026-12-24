@@ -31,7 +31,7 @@ import * as Stream from "effect/Stream";
 import { AtomRegistry } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, useColorScheme, View } from "react-native";
+import { AppState, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -97,12 +97,14 @@ import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MCheckmark, MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
-import { BotStatusMark, useBotStateWords } from "./BotRow";
+import { MStateMark } from "../ui/MStateMark";
+import { BOT_STATE, useBotStateWord } from "./CrewRowContent";
 import {
   botTopicDefault,
   needsBotDefault,
@@ -173,7 +175,7 @@ export function BotTopicsSheet() {
     return (
       <MGroupedScreen>
         {available && !synced && !hasError ? (
-          <ActivityIndicator style={{ marginTop: 64 }} />
+          <MSkeletonSection rows={4} face={null} />
         ) : (
           <MEmptyState
             page
@@ -820,7 +822,7 @@ function Conversations({
   if (!list.value || !main) {
     return (
       <MGroupedScreen>
-        <ActivityIndicator style={{ marginTop: 64 }} />
+        <MSkeletonSection rows={4} face={null} />
       </MGroupedScreen>
     );
   }
@@ -946,7 +948,7 @@ function ConversationRow(props: {
   const gt = useGT();
   const time = useRoomTime();
   const { shell, activity, selected, archived, onArchive } = props;
-  const words = useBotStateWords(activity, null);
+  const words = useBotStateWord(activity);
   const queued = useThreadQueuedCount(
     selected ? { environmentId: shell.environmentId, threadId: shell.id } : null,
   );
@@ -978,7 +980,7 @@ function ConversationRow(props: {
           <MCheckmark />
         ) : (
           <View style={{ width: 17, alignItems: "center" }}>
-            <BotStatusMark activity={activity} size={9} />
+            <MStateMark state={BOT_STATE[activity]} />
           </View>
         )
       }

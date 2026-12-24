@@ -1,7 +1,7 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { CanvasWorkSummary } from "@t3tools/contracts";
-import { part, plural, useGT } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
@@ -10,6 +10,7 @@ import { relativeTime } from "../../relativeTime";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useDesignLibrary } from "../api/matterDesign";
 import { useMatterNavigation } from "../navigation/matterRoutes";
+import { MachinesAway, useNoMachineConnected } from "../tasks/MachinesAway";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -47,6 +48,7 @@ export function CanvasScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const [pulled, setPulled] = useState(false);
   const library = useDesignLibrary(reloadKey);
+  const away = useNoMachineConnected();
   const { columns, cardWidth } = useCanvasGridColumns();
   const previewHeight = Math.round(cardWidth * 0.72);
   // Reads again on coming back, since the phone doesn't follow the canvas live.
@@ -130,6 +132,11 @@ export function CanvasScreen() {
     <View style={styles.loading}>
       <ActivityIndicator />
     </View>
+  ) : !library.hasDesignMachine && away ? (
+    <MachinesAway
+      none={gt`Connect a machine to see the designs on it.`}
+      offline={gt`It may be asleep. Your designs are safe there.`}
+    />
   ) : !library.hasDesignMachine ? (
     <MEmptyState
       page
@@ -182,6 +189,7 @@ function WorkCard(props: {
   readonly onPress: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { work } = props;
   const frames = gt`${plural(
     { count: work.frameCount },
@@ -192,7 +200,7 @@ function WorkCard(props: {
   )}`;
   const detail = gt({ context: "a design's frame count, then how long ago it changed" })`${{
     frames,
-  }} · ${{ time: relativeTime(work.updatedAt) }}`;
+  }} · ${{ time: relativeTime(work.updatedAt, undefined, m) }}`;
   const preview = work.preview;
   return (
     <CanvasCard

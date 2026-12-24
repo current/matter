@@ -394,7 +394,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
       ? [
           {
             id: "recap",
-            title: gt`Recap Thread`,
+            title: gt`Recap Chat`,
             icon: "text.alignleft",
             onPress: () => classic.navigate("MatterThreadRecap", target),
           },
@@ -438,8 +438,8 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
       ? [
           {
             id: "move-workspace",
-            title: gt`Move to project…`,
-            icon: "folder",
+            title: gt`Move to Project…`,
+            icon: "arrow.forward.folder",
             disabled: !threadCanArchive(shell.runtime),
             onPress: () =>
               classic.navigate("ThreadWorkspace", {

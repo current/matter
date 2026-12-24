@@ -1,5 +1,4 @@
 import { useAuth, useUser } from "@clerk/expo";
-import { MenuView } from "@react-native-menu/menu";
 import { errorDisplayMessage, findErrorTraceId } from "@t3tools/client-runtime/errors";
 import {
   deleteAccountLines,
@@ -33,6 +32,7 @@ import {
   useMatterRootNavigation,
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { clearConnectSignInEnded, useConnectSignInEnded } from "./connectSignInEnded";
 import { MButton } from "../ui/MButton";
@@ -42,7 +42,6 @@ import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterColors } from "../ui/tokens";
 
 const isReverificationHint = (error: unknown) =>
   typeof error === "object" &&
@@ -171,7 +170,7 @@ function ConfiguredMatterConnectScreen() {
     >
       <MSection>
         <MRow
-          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "person" }}
           title={name ?? email ?? gt`Signed In`}
           subtitle={name !== null ? email : null}
           accessibilityHint={gt`Opens your account: email, password and security`}
@@ -262,10 +261,10 @@ function RegisteredServers(props: {
     const message =
       cause instanceof Error
         ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : gt`Matter couldn’t remove the computer.`;
+        : gt`Matter couldn’t remove the machine.`;
     const traceId = findErrorTraceId(cause);
     Dialog.alert(
-      gt`Couldn’t Remove the Computer`,
+      gt`Couldn’t Remove the Machine`,
       traceId ? gt`${{ message }}\n\nTrace ID: ${{ traceId }}` : message,
       traceId
         ? [
@@ -297,7 +296,7 @@ function RegisteredServers(props: {
   );
   const loading = !servers.accountId || (servers.data === null && !servers.error);
   const header = gt`Registered Servers`;
-  const footer = gt`Computers linked to this account from their own Settings. Remove one to make room for another.`;
+  const footer = gt`Machines linked to this account from their own Settings. Remove one to make room for another.`;
   if (servers.error) {
     return (
       <MSection header={header} footer={servers.error}>
@@ -348,7 +347,7 @@ function RegisteredServers(props: {
             ? gt`Managed tunnel`
             : gt`Activity publishing only`;
         return (
-          <MenuView
+          <AccessibleMenuView
             key={environment.environmentId}
             actions={[
               {
@@ -381,7 +380,7 @@ function RegisteredServers(props: {
               subtitle={`${kind} · ${linked}`}
               accessory={deregistering === environment.environmentId ? "spinner" : "none"}
             />
-          </MenuView>
+          </AccessibleMenuView>
         );
       })}
     </MSection>

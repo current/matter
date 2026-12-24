@@ -101,7 +101,7 @@ export function MachineScreen() {
   const rename = () =>
     Dialog.prompt({
       title: gt`Rename Machine`,
-      message: gt`Leave it empty to use the computer's own name.`,
+      message: gt`Leave it empty to use the machine's own name.`,
       initialValue: machine.environmentLabel,
       confirmText: gt`Save`,
       onConfirm: (value) => {

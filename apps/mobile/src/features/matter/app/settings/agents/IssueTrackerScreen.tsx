@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import {
   boundIssueTrackerScopes,
   hasIssueTrackerTeams,
@@ -32,6 +32,7 @@ import { IssueTrackerMark } from "../../../../settings/components/IssueTrackerSe
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { MNoteRow, MTextFieldRow } from "../kit/MSettingsRows";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
@@ -345,7 +346,7 @@ function ProjectsSection(props: {
     );
     if (locked) return row;
     return (
-      <MenuView
+      <AccessibleMenuView
         key={project.id}
         title={gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`}
         actions={actions}
@@ -358,7 +359,7 @@ function ProjectsSection(props: {
         }}
       >
         {row}
-      </MenuView>
+      </AccessibleMenuView>
     );
   });
   return (

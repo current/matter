@@ -14,6 +14,8 @@ import Animated, {
 
 import { GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
+import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { tapHaptic } from "../ui/haptics";
 import { MATTER_PILL_SPRING, usePressScale } from "../ui/motion";
@@ -27,6 +29,10 @@ export interface BottomNavItem {
   readonly selectedIcon?: SFSymbol;
   /** Chats waiting on the user, drawn as UIKit's red badge on the icon. */
   readonly badge?: number;
+  /** Settings, which leads to Machines while one is in trouble. */
+  readonly machines?: boolean;
+  /** What is wrong behind it (Settings: a machine), worn as a badge and read by VoiceOver. */
+  readonly alert?: string | undefined;
 }
 
 /**
@@ -44,6 +50,8 @@ export function MatterBottomNav(props: {
   const gt = useGT();
   const platter = useGlassPlatter();
   const { metrics } = props;
+  const trouble = useMachineTrouble();
+  const openMachines = useOpenMachines();
   const reducedMotion = useReducedMotion();
   const keyboard = useReanimatedKeyboardAnimation();
   const pillLeft = bottomNavPillOffset(metrics, props.selectedIndex);
@@ -109,13 +117,14 @@ export function MatterBottomNav(props: {
             {props.items.map((item, index) => (
               <NavItem
                 key={item.key}
-                item={item}
+                item={item.machines && trouble ? { ...item, alert: trouble.text } : item}
                 selected={index === props.selectedIndex}
                 width={metrics.spacing}
                 iconSize={metrics.iconSize}
                 onPress={() => {
                   if (index !== props.selectedIndex) tapHaptic();
-                  props.onSelect(index);
+                  if (item.machines && trouble && index !== props.selectedIndex) openMachines();
+                  else props.onSelect(index);
                 }}
               />
             ))}
@@ -143,7 +152,7 @@ function NavItem(props: {
       // "Tab, 1 of 3" from the container's trait, and a badge as the item's value.
       accessibilityRole="button"
       accessibilityLabel={item.title}
-      accessibilityValue={badgeText ? { text: badgeText } : undefined}
+      accessibilityValue={(badgeText ?? item.alert) ? { text: badgeText ?? item.alert } : undefined}
       accessibilityState={{ selected }}
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={item.title}
@@ -163,6 +172,11 @@ function NavItem(props: {
           count={item.badge ?? 0}
           style={[styles.badge, { left: Math.round(props.iconSize * 0.62) + 3 }]}
         />
+        {item.alert ? (
+          <MachineTroubleBadge
+            style={[styles.badge, { left: Math.round(props.iconSize * 0.62) + 3 }]}
+          />
+        ) : null}
       </Animated.View>
     </Pressable>
   );

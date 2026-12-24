@@ -1,6 +1,5 @@
-import { Host, Picker, Slider, Text as SwiftText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import { Slider } from "@expo/ui/swift-ui";
+import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
@@ -14,8 +13,10 @@ import {
   type TextStyle,
 } from "react-native";
 
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic } from "../../ui/haptics";
-import type { MRowProps } from "../../ui/MList";
+import { MRowTile, type MRowIcon } from "../../ui/MList";
+import { MNativeControl, MSegmented } from "../../ui/MNativeControl";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -31,14 +32,6 @@ export interface MChoice<Value> {
   readonly disabled?: boolean;
 }
 
-function RowIcon(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
-  return (
-    <View style={[styles.tile, { backgroundColor: props.icon.tile }]}>
-      <MSymbol name={props.icon.name} size={17} tintColor={MatterColors.white} weight="medium" />
-    </View>
-  );
-}
-
 /**
  * A row whose value opens a pull-down menu, as Settings' pop-up rows do. `selected` null shows
  * "Mixed" (the scoped machines disagree) with no item checked.
@@ -46,7 +39,7 @@ function RowIcon(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
 export function MMenuRow<Value extends string | number | null>(props: {
   readonly title: string;
   readonly subtitle?: string | null;
-  readonly icon?: MRowProps["icon"];
+  readonly icon?: MRowIcon;
   readonly choices: readonly MChoice<Value>[];
   readonly selected: Value | undefined;
   /** Shown when nothing matches `selected`. Defaults to "Mixed". */
@@ -75,7 +68,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
       accessibilityState={{ disabled: props.disabled === true }}
       style={styles.row}
     >
-      {props.icon ? <RowIcon icon={props.icon} /> : null}
+      {props.icon ? <MRowTile icon={props.icon} /> : null}
       <View style={styles.text}>
         <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
         {props.subtitle ? (
@@ -103,7 +96,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
   );
   if (props.disabled) return row;
   return (
-    <MenuView
+    <AccessibleMenuView
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
       shouldOpenOnLongPress={false}
@@ -116,7 +109,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
       }}
     >
       {row}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 
@@ -126,7 +119,7 @@ export function MCheckRow(props: {
   /** Draws the title in its own face, for choices that preview a font. */
   readonly titleFontFamily?: string;
   readonly subtitle?: string | null;
-  readonly icon?: MRowProps["icon"];
+  readonly icon?: MRowIcon;
   readonly leading?: ReactNode;
   readonly checked: boolean;
   readonly disabled?: boolean;
@@ -145,7 +138,7 @@ export function MCheckRow(props: {
       }}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      {props.icon ? <RowIcon icon={props.icon} /> : null}
+      {props.icon ? <MRowTile icon={props.icon} /> : null}
       {props.leading}
       <View style={styles.text}>
         <MText
@@ -230,28 +223,16 @@ export function MSegmentedRow<Value extends string>(props: {
   readonly disabled?: boolean;
   readonly onSelect: (value: Value) => void;
 }) {
-  const tint = useMatterTint();
   return (
     <View style={styles.controlRow}>
       {props.title ? <MText>{props.title}</MText> : null}
-      <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-        <Picker
-          label={props.title}
-          selection={props.selected ?? null}
-          onSelectionChange={(value: Value | null) => {
-            if (value === null || props.disabled) return;
-            selectionHaptic();
-            props.onSelect(value);
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {props.choices.map((choice) => (
-            <SwiftText key={choice.value} modifiers={[tag(choice.value)]}>
-              {choice.label}
-            </SwiftText>
-          ))}
-        </Picker>
-      </Host>
+      <MSegmented
+        label={props.title}
+        choices={props.choices}
+        selected={props.selected}
+        disabled={props.disabled}
+        onSelect={props.onSelect}
+      />
     </View>
   );
 }
@@ -272,7 +253,6 @@ export function MSliderRow(props: {
   /** Called once the thumb is let go, so a write isn't sent for every step of a drag. */
   readonly onCommit: (value: number) => void;
 }) {
-  const tint = useMatterTint();
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? props.value;
   return (
@@ -306,25 +286,27 @@ export function MSliderRow(props: {
         {props.minSymbol ? (
           <MSymbol name={props.minSymbol} size={15} color="secondaryLabel" />
         ) : null}
-        <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-          <Slider
-            value={shown}
-            min={props.min}
-            max={props.max}
-            step={props.step}
-            onValueChange={(value) => {
-              if (props.disabled) return;
-              if (props.step !== undefined && value !== shown) selectionHaptic();
-              setDraft(value);
-            }}
-            onEditingChanged={(editing) => {
-              if (editing || draft === null) return;
-              const value = draft;
-              setDraft(null);
-              if (value !== props.value) props.onCommit(value);
-            }}
-          />
-        </Host>
+        <View style={styles.stretch}>
+          <MNativeControl kind="slider">
+            <Slider
+              value={shown}
+              min={props.min}
+              max={props.max}
+              step={props.step}
+              onValueChange={(value) => {
+                if (props.disabled) return;
+                if (props.step !== undefined && value !== shown) selectionHaptic();
+                setDraft(value);
+              }}
+              onEditingChanged={(editing) => {
+                if (editing || draft === null) return;
+                const value = draft;
+                setDraft(null);
+                if (value !== props.value) props.onCommit(value);
+              }}
+            />
+          </MNativeControl>
+        </View>
         {props.maxSymbol ? (
           <MSymbol name={props.maxSymbol} size={21} color="secondaryLabel" />
         ) : null}
@@ -434,14 +416,6 @@ const styles = StyleSheet.create({
   },
   noteRow: { alignItems: "flex-start" },
   multilineRow: { alignItems: "stretch" },
-  tile: {
-    width: MatterSpace.iconTile,
-    height: MatterSpace.iconTile,
-    borderRadius: MatterSpace.iconTileRadius,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   text: { flex: 1, minWidth: 0, gap: 1 },
   menuValue: {
     flexDirection: "row",

@@ -8,7 +8,6 @@ import {
 } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
 import { useMemo, useState } from "react";
-import { useColorScheme } from "react-native";
 
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -20,7 +19,8 @@ import {
   useArchivedThreadSnapshots,
 } from "../../../archive/useArchivedThreadSnapshots";
 import { useArchivedThreadListActions } from "../../../home/useThreadListActions";
-import { menuTint, type ChatRowActionSet } from "../chats/chatRowActions";
+import type { ChatRowActionSet } from "../chats/chatRowActions";
+import { matterSymbol } from "../ui/matterGlyphs";
 import { successHaptic } from "../ui/haptics";
 import { hiddenChatEntries } from "./archivedChats";
 
@@ -80,7 +80,6 @@ export function useHiddenChats() {
 /** A hidden chat offers Unhide and Delete, where its machine lets this device change chats. */
 export function useHiddenChatActions() {
   const gt = useGT();
-  const dark = useColorScheme() === "dark";
   const permissions = useAtomValue(threadRowPermissionsAtom);
   const { unarchiveThread, confirmDeleteThread } = useArchivedThreadListActions((thread) =>
     refreshArchivedThreadsForEnvironment(thread.environmentId),
@@ -92,12 +91,11 @@ export function useHiddenChatActions() {
     (permissions.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS).canOperateThread;
   const actionsFor = (): ChatRowActionSet => {
     const menu: MenuAction[] = [
-      { id: "unarchive", title: unhide, image: "eye", imageColor: menuTint(dark) },
+      { id: "unarchive", title: unhide, image: matterSymbol("unhide") },
       {
         id: "delete",
         title: remove,
-        image: "trash",
-        imageColor: menuTint(dark, true),
+        image: matterSymbol("delete"),
         attributes: { destructive: true },
       },
     ];
@@ -105,8 +103,8 @@ export function useHiddenChatActions() {
       fullSwipe: false,
       leading: [],
       trailing: [
-        { id: "unarchive", label: unhide, symbol: "eye", color: "indigo" },
-        { id: "delete", label: remove, symbol: "trash", color: "red" },
+        { id: "unarchive", label: unhide, symbol: matterSymbol("unhide"), color: "indigo" },
+        { id: "delete", label: remove, symbol: matterSymbol("delete"), color: "red" },
       ],
       menu,
     };

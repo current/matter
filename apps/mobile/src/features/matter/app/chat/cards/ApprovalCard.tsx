@@ -17,6 +17,7 @@ import { ApprovalPanel } from "./ApprovalPanel";
 import type { MatterChatCardProps } from "./index";
 import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
+import { UnansweredRequest } from "./UnansweredRequest";
 import { useApprovalResponder } from "./useApprovalResponder";
 
 type ApprovalItem = Extract<MatterChatCardProps["entry"]["item"], { type: "approval_request" }>;
@@ -93,7 +94,7 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
       return (
         <SettledRow
           symbol="checkmark.shield"
-          tone="green"
+          tone="secondary"
           label={gt({ context: "a settled approval the user allowed" })`Allowed`}
           detail={what}
         />
@@ -102,15 +103,14 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
       return (
         <SettledRow
           symbol="xmark.shield"
-          tone="red"
+          tone="secondary"
           label={gt({ context: "a settled approval the user denied" })`Denied`}
           detail={request?.feedback ? `${what}\n${request.feedback}` : what}
         />
       );
     case "expired":
-      return (
-        <SettledRow symbol="clock" tone="secondary" label={gt`Approval expired`} detail={what} />
-      );
+    case "cancelled":
+      return <UnansweredRequest item={props.item} status={outcome} what={what} />;
     case "closed":
       return (
         <SettledRow symbol="shield" tone="secondary" label={gt`Approval closed`} detail={what} />

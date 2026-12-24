@@ -127,13 +127,13 @@ export function BotMoveForm({
     : !validHandle
       ? gt`Use up to 64 lowercase letters, numbers or single hyphens.`
       : needProject && !project
-        ? gt`Choose the matching project on the destination computer.`
+        ? gt`Choose the matching project on the destination machine.`
         : !model
-          ? gt`Choose an available model on the destination computer.`
+          ? gt`Choose an available model on the destination machine.`
           : filesRequired && !canReadFiles
-            ? gt`Copying Documents requires permission to manage access on both computers.`
+            ? gt`Copying Documents requires permission to manage access on both machines.`
             : sourceTasks.error || targetTasks.error
-              ? gt`Couldn’t load routines on both computers.`
+              ? gt`Couldn’t load routines on both machines.`
               : !sourceTasks.successResult || !targetTasks.successResult
                 ? gt`Checking routines…`
                 : null;
@@ -165,7 +165,7 @@ export function BotMoveForm({
     if (!current() || !controller || controller.signal.aborted) return;
     Dialog.confirm({
       title: gt`Stop Moving This Bot?`,
-      message: gt`A write in progress may finish. Keep any copy paused and check both computers before retrying.`,
+      message: gt`A write in progress may finish. Keep any copy paused and check both machines before retrying.`,
       cancelText: gt`Keep Moving`,
       confirmText: gt`Stop Move`,
       destructive: true,
@@ -319,7 +319,7 @@ export function BotMoveForm({
       (id) => ({ id }),
       (error: unknown) => ({
         message: controller.signal.aborted
-          ? gt`Move stopped. Check both computers before trying again.`
+          ? gt`Move stopped. Check both machines before trying again.`
           : moveError(error, gt),
         staged,
       }),
@@ -347,14 +347,9 @@ export function BotMoveForm({
 
   const header = (
     <MSection iconInset>
+      <MRow icon={{ glyph: "machine" }} title={gt`From`} subtitle={label} accessory="none" />
       <MRow
-        icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
-        title={gt`From`}
-        subtitle={label}
-        accessory="none"
-      />
-      <MRow
-        icon={{ name: "arrow.right", tile: MatterColors.indigo }}
+        icon={{ name: "arrow.right" }}
         title={gt`To`}
         subtitle={target.label}
         {...(resume || plan || busy || result
@@ -378,7 +373,7 @@ export function BotMoveForm({
             <MRow
               title={gt`Both bots are paused.`}
               subtitle={gt`The copy of @${{ handle }} has a new Main chat and no permissions.`}
-              icon={{ name: "checkmark", tile: MatterColors.green }}
+              icon={{ glyph: "done", tone: "running" }}
             />
             <MRow
               title={gt`Open Destination Settings`}
@@ -412,7 +407,7 @@ export function BotMoveForm({
     return (
       <MGroupedScreen>
         {header}
-        <MSection header={bot.name} footer={gt`Keep Matter open and both computers connected.`}>
+        <MSection header={bot.name} footer={gt`Keep Matter open and both machines connected.`}>
           <MRow title={moveProgress(progress, gt)} accessory="spinner" />
           <MRow title={gt`Stop Move`} destructive onPress={stop} accessory="none" />
         </MSection>
@@ -456,7 +451,7 @@ export function BotMoveForm({
         footer={
           resume
             ? gt`Review the existing paused copy. Matter will verify saved work before continuing.`
-            : gt`Use an account on this computer. The original account and project folder won’t be copied.`
+            : gt`Use an account on this machine. The original account and project folder won’t be copied.`
         }
       >
         <FieldRow
@@ -507,7 +502,7 @@ export function BotMoveForm({
         header={gt`Files`}
         footer={
           !resume && bot.grants.desktopApps && !canReadFiles
-            ? gt`Copying Documents requires permission to manage access on both computers.`
+            ? gt`Copying Documents requires permission to manage access on both machines.`
             : undefined
         }
       >

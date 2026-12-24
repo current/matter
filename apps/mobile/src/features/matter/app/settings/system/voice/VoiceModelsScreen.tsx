@@ -3,7 +3,6 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { useEnvironments } from "../../../../../../state/environments";
 import { useVoiceModels } from "../../../../../settings/VoiceModelSection";
@@ -14,6 +13,7 @@ import {
   type SettingsStackParamList,
 } from "../../../navigation/matterRoutes";
 import { MEmptyState } from "../../../ui/MEmptyState";
+import { MSkeletonSection } from "../../../ui/MSkeleton";
 import { MSection } from "../../../ui/MList";
 import { MGroupedScreen } from "../../../ui/MScreen";
 import { VoiceModelRow } from "./voiceModelRows";
@@ -79,9 +79,7 @@ export function VoiceModelsScreen() {
           ))}
         </MSection>
       ) : voice.loading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator />
-        </View>
+        <MSkeletonSection rows={4} face={{ size: 22, radius: 11 }} />
       ) : (
         <MEmptyState
           symbol={needle ? "magnifyingglass" : "waveform"}
@@ -96,5 +94,3 @@ export function VoiceModelsScreen() {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({ loading: { paddingVertical: 32 } });

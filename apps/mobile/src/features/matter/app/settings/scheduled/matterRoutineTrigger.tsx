@@ -5,7 +5,7 @@ import { Pressable, PlatformColor, StyleSheet, View } from "react-native";
 import { useNowMinuteMs } from "../../../../../lib/clock";
 import { isJustNow, relativeTime } from "../../../relativeTime";
 import { selectionHaptic } from "../../ui/haptics";
-import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowText } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -336,7 +336,7 @@ function EventRow(props: {
   readonly onToggle: () => void;
 }) {
   const tint = useMatterTint();
-  const onTextLayout = useMatterRowTextEdge();
+  const text = useMatterRowText();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -350,7 +350,7 @@ function EventRow(props: {
       }}
       style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
     >
-      <View style={styles.grow} onLayout={onTextLayout}>
+      <View style={styles.grow} {...text}>
         <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
         <MText variant="footnote" color="secondaryLabel">
           {props.subtitle}

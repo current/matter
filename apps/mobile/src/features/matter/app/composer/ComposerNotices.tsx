@@ -17,6 +17,7 @@ import {
   View,
   type ColorValue,
 } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
@@ -236,8 +237,9 @@ function UsageLimitsPanel(props: {
  */
 export function MachineAwayNotice(props: { readonly environmentId: EnvironmentId | null }) {
   const away = useMachineAway(props.environmentId);
-  // The Duo folded and held sideways has room for the chat only if the notice is one line.
-  const short = useWindowDimensions().height < SHORT_PAGE;
+  // The Duo folded has room for the chat, held sideways or over the keyboard, only if this is one line.
+  const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
+  const short = useWindowDimensions().height - keyboard < SHORT_PAGE;
   // Its words by value: Folded keeps a new value, and the hook hands a new object every render.
   const cramped = use(CrampedChatContext);
   const words =

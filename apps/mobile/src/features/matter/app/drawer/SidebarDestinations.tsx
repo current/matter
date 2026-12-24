@@ -9,9 +9,11 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
+import { MMeasured } from "../ui/MMeasured";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
 import { SIDEBAR_GLYPH } from "./DrawerRows";
@@ -46,9 +48,9 @@ export function SidebarDestinations(props: {
   const size = width > 0 ? Math.min(MatterSpace.hit, Math.floor(inner / count)) : MatterSpace.hit;
   const hinted = hint ? props.items.find((nav) => nav.key === hint.key) : undefined;
   return (
-    <View
+    <MMeasured
       accessibilityRole="toolbar"
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onSize={(size) => setWidth(size.width)}
       style={[styles.row, { marginLeft: props.edge, marginRight: props.trailing }]}
     >
       <GlassControl
@@ -60,6 +62,8 @@ export function SidebarDestinations(props: {
               <View style={styles.badge}>
                 <NeedsYouBadge count={nav.badge} />
               </View>
+            ) : nav.alert ? (
+              <MachineTroubleBadge style={styles.alert} />
             ) : null}
           </View>
         ))}
@@ -111,7 +115,7 @@ export function SidebarDestinations(props: {
           </View>
         </Animated.View>
       ) : null}
-    </View>
+    </MMeasured>
   );
 }
 
@@ -125,7 +129,7 @@ function DestinationButton(props: {
   const platter = useGlassPlatter();
   const { nav } = props;
   const badgeText = useNeedsYouText(nav.badge ?? 0);
-  const label = [nav.title, badgeText].filter(Boolean).join(", ");
+  const label = [nav.title, badgeText, nav.alert].filter(Boolean).join(", ");
   return (
     <Pressable
       accessibilityRole="button"
@@ -176,6 +180,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   slot: { height: MatterSpace.hit },
+  alert: { position: "absolute", top: 4, right: 3 },
   badge: { position: "absolute", top: 0, right: -2 },
   hintLane: {
     position: "absolute",

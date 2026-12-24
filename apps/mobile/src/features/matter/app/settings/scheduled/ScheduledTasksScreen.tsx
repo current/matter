@@ -1,6 +1,7 @@
+import { runScheduledTaskOnce } from "../../../runScheduledTaskOnce";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { useAtomValue } from "@effect/atom-react";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
@@ -44,6 +45,7 @@ import {
 import { settingsTargetsForProject } from "../../../../settings/settings-environment-filter.logic";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { useOpenChat } from "../../navigation/useOpenChat";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -396,7 +398,7 @@ function EnvironmentTasks(props: {
       return operate(async () => {
         const ok = report(
           task.matterTrigger?.type === "gmail" ? gt`Could Not Check Gmail` : gt`Could Not Run Task`,
-          await runNow({ environmentId, input: { id: task.id } }),
+          await runScheduledTaskOnce(runNow, environmentId, task.id),
         );
         if (ok) successHaptic();
         return ok;
@@ -634,7 +636,7 @@ function TaskRow(props: {
   const theme = scheme === "dark" ? "dark" : "light";
 
   return (
-    <MenuView
+    <AccessibleMenuView
       actions={actions}
       themeVariant={theme}
       shouldOpenOnLongPress
@@ -693,7 +695,7 @@ function TaskRow(props: {
             ) : null}
           </View>
         </Pressable>
-        <MenuView
+        <AccessibleMenuView
           actions={actions}
           themeVariant={theme}
           shouldOpenOnLongPress={false}
@@ -708,9 +710,9 @@ function TaskRow(props: {
           >
             <MSymbol name="ellipsis.circle" size={22} tintColor={tint} />
           </View>
-        </MenuView>
+        </AccessibleMenuView>
       </View>
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 

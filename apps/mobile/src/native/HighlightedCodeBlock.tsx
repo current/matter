@@ -1,6 +1,6 @@
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, Text } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { MarkdownStyle } from "react-native-enriched-markdown";
 
 import { Menu } from "../components/ui/Menu";
@@ -51,6 +51,8 @@ export function HighlightedCodeBlock(props: {
   readonly scheme: HighlightScheme;
   readonly textStyle: NativeMarkdownTextStyle;
   readonly codeStyle: NonNullable<MarkdownStyle["codeBlock"]>;
+  /** Whether touch and hold opens the block's own copy menu. */
+  readonly menu: boolean;
 }) {
   const { code, codeStyle, textStyle } = props;
   const gt = useGT();
@@ -89,7 +91,9 @@ export function HighlightedCodeBlock(props: {
     </Text>
   );
   // Inside the scroller: on iOS an ancestor JS responder disables a ScrollView's panning.
-  const content = (
+  const content = !props.menu ? (
+    <View style={{ flexGrow: 1, padding: codeStyle.padding }}>{text}</View>
+  ) : (
     <Menu
       shouldOpenOnLongPress
       actions={CODE_MENU_ACTIONS.map((action) => ({ ...action, title: resolve(action.title) }))}

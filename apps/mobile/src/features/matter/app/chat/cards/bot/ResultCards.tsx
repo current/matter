@@ -32,8 +32,8 @@ import type {
 import * as Clipboard from "expo-clipboard";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, part, plural } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useState, type ReactElement } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Line, Path, Polyline } from "react-native-svg";
 
 import { botArtifacts } from "../../../api/matterBotArtifacts";
@@ -41,6 +41,7 @@ import { useMatterRootNavigation } from "../../../navigation/matterRoutes";
 import { selectionHaptic, successHaptic, tapHaptic } from "../../../ui/haptics";
 import { artifactIcons } from "../../../bots/artifactIcons";
 import { MRowTile } from "../../../ui/MList";
+import { MMeasured } from "../../../ui/MMeasured";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
 import {
@@ -157,15 +158,21 @@ export function TableCard({ card }: BotCardViewProps<"table">) {
   // A number column takes its widest cell's width in every row, so the figures line up.
   const [hugWidths, setHugWidths] = useState<Readonly<Record<string, number>>>({});
   const hugs = (column: MatterBotTableColumn) => !wide && numeric(column);
-  const measure = (column: MatterBotTableColumn) =>
-    hugs(column)
-      ? (event: LayoutChangeEvent) => {
-          const width = Math.ceil(event.nativeEvent.layout.width);
+  const measured = (column: MatterBotTableColumn, cell: ReactElement) =>
+    hugs(column) ? (
+      <MMeasured
+        onSize={(size) => {
+          const width = Math.ceil(size.width);
           setHugWidths((known) =>
             width > (known[column.key] ?? 0) ? { ...known, [column.key]: width } : known,
           );
-        }
-      : undefined;
+        }}
+      >
+        {cell}
+      </MMeasured>
+    ) : (
+      cell
+    );
   const cellStyle = (column: MatterBotTableColumn) => [
     wide ? styles.cellFixed : numeric(column) ? styles.cellHug : styles.cellFlex,
     numeric(column) ? styles.cellEnd : null,
@@ -207,15 +214,12 @@ export function TableCard({ card }: BotCardViewProps<"table">) {
       <View style={styles.tableRow}>
         {columns.map((column) => (
           <View key={column.key} style={cellStyle(column)}>
-            <MText
-              variant="footnote"
-              weight="600"
-              color="secondaryInk"
-              numberOfLines={2}
-              onLayout={measure(column)}
-            >
-              {column.label}
-            </MText>
+            {measured(
+              column,
+              <MText variant="footnote" weight="600" color="secondaryInk" numberOfLines={2}>
+                {column.label}
+              </MText>,
+            )}
           </View>
         ))}
       </View>
@@ -247,14 +251,12 @@ export function TableCard({ card }: BotCardViewProps<"table">) {
                       </MText>
                     </Pressable>
                   ) : (
-                    <MText
-                      variant="subheadline"
-                      tabular={numeric(column)}
-                      numberOfLines={3}
-                      onLayout={measure(column)}
-                    >
-                      {text}
-                    </MText>
+                    measured(
+                      column,
+                      <MText variant="subheadline" tabular={numeric(column)} numberOfLines={3}>
+                        {text}
+                      </MText>,
+                    )
                   )}
                 </View>
               );
@@ -715,7 +717,7 @@ function StatGrid(props: {
   const columns = Math.ceil(props.stats.length / Math.ceil(props.stats.length / most));
   const tile = width > 0 ? Math.floor((width - STAT_GAP * (columns - 1)) / columns) : undefined;
   return (
-    <View style={styles.stats} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <MMeasured style={styles.stats} onSize={(size) => setWidth(size.width)}>
       {props.stats.map((row) => (
         <View
           key={row.label}
@@ -731,7 +733,7 @@ function StatGrid(props: {
           </MText>
         </View>
       ))}
-    </View>
+    </MMeasured>
   );
 }
 
@@ -827,11 +829,11 @@ export function QuoteCard({ card }: BotCardViewProps<"quote">) {
         </CardMeta>
       ) : null}
       {shown ? (
-        <View
+        <MMeasured
           accessible
           accessibilityRole="image"
           accessibilityLabel={gt`${{ symbol: q.symbol }} price chart, ${{ range: shown.label }}, ${{ trend: trendWord }}`}
-          onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
+          onSize={(size) => setWidth(Math.floor(size.width))}
           style={{ height: CHART_H }}
         >
           {paths ? (
@@ -857,7 +859,7 @@ export function QuoteCard({ card }: BotCardViewProps<"quote">) {
               />
             </Svg>
           ) : null}
-        </View>
+        </MMeasured>
       ) : null}
       {shown && (shown.start || shown.end) ? (
         <View style={styles.chartEnds}>
@@ -1100,10 +1102,7 @@ export function ImagesCard({ card, environmentId }: BotCardViewProps<"images">) 
   const gap = 4;
   const side = width > 0 ? (width - gap * (columns - 1)) / columns : 0;
   return (
-    <View
-      onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
-      style={styles.grid}
-    >
+    <MMeasured onSize={(size) => setWidth(Math.floor(size.width))} style={styles.grid}>
       {side > 0
         ? shown.map((image, index) => {
             const more = hidden > 0 && index === shown.length - 1;
@@ -1141,7 +1140,7 @@ export function ImagesCard({ card, environmentId }: BotCardViewProps<"images">) 
             );
           })
         : null}
-    </View>
+    </MMeasured>
   );
 }
 

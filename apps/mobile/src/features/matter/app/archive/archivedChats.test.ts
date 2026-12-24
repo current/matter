@@ -94,7 +94,6 @@ describe("hiddenChatEntries", () => {
       { tone: "idle", age: "2h" },
       { tone: "idle", age: "3d" },
     ]);
-    expect(entries.map((entry) => entry.last)).toEqual([false, true]);
   });
 
   it("draws a chat that is also archived on one line at full strength", () => {

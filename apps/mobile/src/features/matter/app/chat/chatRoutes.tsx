@@ -20,7 +20,7 @@ import { ThreadGuestShareSheet } from "../../../threads/ThreadGuestShareSheet";
 import { ThreadHandoffSheet } from "../../../threads/ThreadHandoffSheet";
 import { ThreadPullRequestsSheet } from "../../../threads/ThreadPullRequestsSheet";
 import { ThreadQueueSheet } from "../../../threads/ThreadQueueControl";
-import { ThreadWorkspaceSheet } from "../../../threads/ThreadWorkspaceSheet";
+import { ChatMoveSheet } from "./ChatMoveSheet";
 import { VoiceScreen } from "../voice/VoiceScreen";
 import { voiceModeSupported } from "../voice/voiceModeStore";
 import { ExistingThreadSettingsRouteScreen } from "../../../threads/ThreadSettingsSheet";
@@ -88,7 +88,7 @@ export const CHAT_ROUTES = [
   },
   {
     name: "ThreadWorkspace",
-    component: ThreadWorkspaceSheet,
+    component: ChatMoveSheet,
     options: sheetRoute({ detent: 0.62, androidMaxDetent: 0.9 }),
   },
   { name: "GitOverview", component: GitOverviewSheet, options: sheetRoute({ detent: 0.55 }) },

@@ -1,6 +1,6 @@
 import { ReadAloudSection } from "../../../../../settings/ReadAloudSection";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { CLOUD_SPEECH_LABELS, type EnvironmentId } from "@t3tools/contracts";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
 import { AsyncResult } from "effect/reactivity";
@@ -39,6 +39,7 @@ import {
 } from "../../../../../voice-input/voiceDestination";
 import type { VoiceGrant } from "../../../../../voice-input/voiceGrantStorage";
 import { useMatterNavigation, type SettingsStackParamList } from "../../../navigation/matterRoutes";
+import { AccessibleMenuView } from "../../../ui/AccessibleMenuView";
 import { selectionHaptic } from "../../../ui/haptics";
 import { MRow, MSection, MSwitchRow } from "../../../ui/MList";
 import { VoiceModeSettingsSection } from "../../../voice/VoiceModeSettings";
@@ -171,7 +172,7 @@ export function VoiceScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt`Transcribe On`}
+        header={gt`Transcribe With`}
         footer={
           !grant && transcriber === null
             ? gt`Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.`
@@ -517,7 +518,7 @@ function MicrophoneRow(props: {
   );
   if (props.disabled) return row;
   return (
-    <MenuView
+    <AccessibleMenuView
       title={title}
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
@@ -526,7 +527,7 @@ function MicrophoneRow(props: {
       onPressAction={({ nativeEvent }) => run(nativeEvent.event)}
     >
       {row}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 

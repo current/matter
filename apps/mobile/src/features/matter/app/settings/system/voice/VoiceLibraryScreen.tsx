@@ -10,6 +10,7 @@ import {
   type SettingsStackParamList,
 } from "../../../navigation/matterRoutes";
 import { MEmptyState } from "../../../ui/MEmptyState";
+import { MSkeletonSection } from "../../../ui/MSkeleton";
 import { MRow, MSection } from "../../../ui/MList";
 import { MGroupedScreen } from "../../../ui/MScreen";
 import { MSymbol } from "../../../ui/MSymbol";
@@ -150,7 +151,7 @@ export function VoiceLibraryScreen() {
           page
           symbol="wifi.slash"
           title={gt`Not Connected`}
-          description={gt`Connect to the computer Voice Mode uses to search its Voice Library.`}
+          description={gt`Connect to the machine Voice Mode uses to search its Voice Library.`}
         />
       </MGroupedScreen>
     );
@@ -173,9 +174,7 @@ export function VoiceLibraryScreen() {
         description={gt`${{ machine: machine.label }} couldn't reach the Voice Library. Check the connection and try again.`}
       />
     ) : state === null ? (
-      <View style={styles.loading}>
-        <ActivityIndicator />
-      </View>
+      <MSkeletonSection rows={4} face={{ size: 28, radius: 14 }} />
     ) : voices.length === 0 ? (
       <MEmptyState
         page
@@ -240,6 +239,5 @@ export function VoiceLibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  loading: { paddingVertical: 32 },
   more: { paddingVertical: 16 },
 });

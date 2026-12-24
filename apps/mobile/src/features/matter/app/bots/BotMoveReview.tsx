@@ -184,18 +184,18 @@ const isDocumentMoveError = Schema.is(DocumentMoveError);
 export function moveError(error: unknown, gt: ReturnType<typeof useGT>) {
   if (isComputerMoveError(error)) {
     if (error.reason === "apps")
-      return gt`Save your work and close Desktop apps on the original computer first.`;
+      return gt`Save your work and close Desktop apps on the original machine first.`;
     if (error.reason === "control")
       return gt`Finish signing in and give control back to the bot before moving it.`;
-    return gt`Couldn’t check the original bot’s computer. Reconnect and try again.`;
+    return gt`Couldn’t check the original bot’s machine. Reconnect and try again.`;
   }
   if (isDocumentMoveError(error)) {
     if (error.reason === "conflict")
       return gt`A document with that name has different contents on the destination. No file was replaced.`;
-    return gt`Check the selected documents and Desktop apps access on both computers.`;
+    return gt`Check the selected documents and Desktop apps access on both machines.`;
   }
   if (isMatterBotsRequestError(error) && error.status === 409)
-    return gt`The handle may be taken, or the source has changed. Check both computers.`;
+    return gt`The handle may be taken, or the source has changed. Check both machines.`;
   return gt`Check both connections, the saved bot, its files and its routines before trying again.`;
 }
 

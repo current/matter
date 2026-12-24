@@ -57,9 +57,8 @@ import {
   MTextFieldRow,
   type MChoice,
 } from "../settings/kit/MSettingsRows";
-import { MRow, MSection } from "../ui/MList";
+import { MRow, MSection, type MRowIcon } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors } from "../ui/tokens";
 import { BotPresetApps } from "./BotPresetApps";
 import { BotConnectionsStatus } from "./BotConnectionsStatus";
 import { useConnectionResource } from "./BotConnectionsResource";
@@ -76,6 +75,8 @@ type ConnectionPages = {
 };
 type McpProviderInfo = ReturnType<typeof botMcpProviderInfo>;
 const Stack = createV5StackNavigator<ConnectionPages>();
+/** As often as the Mac asks whether a working session has ended. */
+const OLDER_RULES_POLL_MS = 5000;
 
 export function BotConnectionsSheet() {
   const gt = useGT();
@@ -153,6 +154,16 @@ function ConnectionStack({
   const mcp = useConnectionResource(() => botConnections.read(owner));
   const state = mcp.value;
   const provider = botMcpProviderInfo(driver, messages, state);
+  const older = state?.sessionOnOlderRules === true;
+  const recheck = useStableCallback(mcp.recheck);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the bot's host until its working session ends, which no event reports here
+  useEffect(() => {
+    if (!older) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void recheck();
+    }, OLDER_RULES_POLL_MS);
+    return () => clearInterval(timer);
+  }, [older, recheck]);
   const gmail = useBotGmail(owner, settings, !bot.enabled);
   const reload = () => {
     mcp.reload();
@@ -225,13 +236,26 @@ function ConnectionStack({
                     subtitle={gt`This device can view connections but can’t change them.`}
                   />
                 ) : null}
-                {state?.sessionOnOlderRules ? (
+                {older ? (
                   <MRow
-                    title={gt`Changes Apply to New Sessions`}
-                    subtitle={gt`A running session keeps its previous rules until it finishes. Pull down to check again.`}
+                    title={gt`${{ name: bot.name }} is working now`}
+                    subtitle={gt`Changes here apply from its next message after this work ends.`}
                   />
                 ) : null}
               </MSection>
+              {state ? (
+                <ServerList
+                  state={state}
+                  name={bot.name}
+                  provider={provider}
+                  open={(server) => {
+                    Keyboard.dismiss();
+                    stack.push("Server", { server });
+                  }}
+                />
+              ) : (
+                unavailable
+              )}
               {state && operate && bot.enabled ? (
                 <MSection
                   header={gt`Add Connection`}
@@ -246,7 +270,7 @@ function ConnectionStack({
                   <MRow
                     title={gt`Apps`}
                     subtitle={gt`Gmail, Google Calendar, Notion, Linear and more`}
-                    icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
+                    icon={{ glyph: "addons" }}
                     onPress={() => {
                       Keyboard.dismiss();
                       stack.push(
@@ -263,7 +287,7 @@ function ConnectionStack({
                   <MRow
                     title={gt`Add HTTP / API Connector`}
                     subtitle={gt`REST, OpenAPI, or GraphQL with encrypted credentials`}
-                    icon={{ name: "globe", tile: MatterColors.indigo }}
+                    icon={{ glyph: "browser" }}
                     onPress={() => {
                       Keyboard.dismiss();
                       stack.push("ApiSetup");
@@ -305,18 +329,6 @@ function ConnectionStack({
                     subtitle={gt`To view Gmail accounts, this device needs permission to change settings on the bot’s machine.`}
                   />
                 </MSection>
-              )}
-              {state ? (
-                <ServerList
-                  state={state}
-                  provider={provider}
-                  open={(server) => {
-                    Keyboard.dismiss();
-                    stack.push("Server", { server });
-                  }}
-                />
-              ) : (
-                unavailable
               )}
             </MGroupedScreen>
           )}
@@ -455,47 +467,70 @@ function ConnectionStack({
   );
 }
 
-function accessText(
+/** What the bot gets from a connection now: `state` is said only when something is in the way. */
+function accessWords(
   gt: ReturnType<typeof useGT>,
   state: MatterBotConnectionsState,
   connection: MatterBotConnection,
   provider: McpProviderInfo,
-) {
+): { readonly state: string | null; readonly detail: string } {
   const pending = state.serversOnOlderRules?.includes(connection.server);
   const access = serverAccess(state, connection);
   if (provider.savedOnly && access !== "missing" && access !== "disabled") {
-    return gt`Grant saved · Unsupported by this provider`;
+    return { state: gt`Not supported`, detail: gt`Grant saved` };
   }
+  const signIn = connection.listErrorKind === "sign_in" ? gt`Sign-in needed to list tools` : null;
   switch (access) {
     case "missing":
-      return gt`No longer configured on this machine`;
+      return { state: gt`Not available`, detail: gt`Removed from your MCP servers` };
     case "disabled":
-      return gt`Turned off in Settings → MCP servers`;
+      return { state: gt`Not available`, detail: gt`Turned off in your MCP servers` };
     case "sign_in":
-      return isHostManagedBotConnection(connection.server)
-        ? listingFailure(gt, connection)
-        : gt`Unavailable until you sign in on this machine`;
+      return { state: gt`Not available`, detail: gt`Needs sign-in` };
     case "blocked":
-      return pending
-        ? gt`Blocked in new sessions by an Off rule`
-        : gt`An Off rule blocks the whole server`;
+      return {
+        state: pending ? gt`Left out of new sessions` : gt`Left out`,
+        detail: gt`An Off rule blocks the whole server`,
+      };
+    case "unlisted":
+      return signIn
+        ? { state: signIn, detail: gt`Grant saved` }
+        : { state: null, detail: gt`Grant saved · Tools not listed` };
     case "whole":
-      return pending ? gt`Whole server allowed in new sessions` : gt`Whole server allowed`;
+      return {
+        state: null,
+        detail: pending ? gt`Whole server allowed in new sessions` : gt`Whole server allowed`,
+      };
     case "rules": {
-      if (!connection.tools.length) return gt`Grant saved · No tools listed`;
       const counts = { off: 0, ask: 0, allow: 0 };
       for (const tool of connection.tools) counts[tool.mode]++;
-      return gt`Allow ${{ allow: counts.allow }} · Ask ${{ ask: counts.ask }} · Off ${{ off: counts.off }}`;
+      const rules = gt`Allow ${{ allow: counts.allow }} · Ask ${{ ask: counts.ask }} · Off ${{ off: counts.off }}`;
+      return signIn
+        ? { state: signIn, detail: gt`Last list: ${{ rules }}` }
+        : { state: null, detail: rules };
     }
   }
+}
+
+/** The Mac's glyph for each kind of connection, amber while something is in the way. */
+function connectionGlyph(info: ReturnType<typeof describeBotConnection>, needs: boolean): MRowIcon {
+  const tone = needs ? { tone: "needs" as const } : {};
+  if (info.kind === "google" && info.googleService === "calendar")
+    return { name: "calendar", ...tone };
+  return {
+    glyph: info.kind === "google" ? "email" : info.kind === "api" ? "browser" : "addons",
+    ...tone,
+  };
 }
 
 function ServerList({
   state,
   provider,
+  name,
   open,
 }: {
   readonly state: MatterBotConnectionsState;
+  readonly name: string;
   readonly provider: McpProviderInfo;
   readonly open: (server: string) => void;
 }) {
@@ -524,7 +559,7 @@ function ServerList({
           {isGmailSearch(query) ? (
             <MRow
               title={gt`Gmail`}
-              subtitle={gt`Use the Gmail section above for inbox permissions. MCP servers have separate access.`}
+              subtitle={gt`Use the Gmail section below for inbox permissions. MCP servers have separate access.`}
             />
           ) : null}
           {!attached.length && !other.length ? (
@@ -540,37 +575,30 @@ function ServerList({
           {state.connections.length === 0 ? (
             <MRow
               title={gt`No connections yet`}
-              subtitle={
-                other.length === 0
-                  ? gt`Configure servers in Settings → MCP servers on this machine.`
-                  : null
-              }
+              subtitle={gt`Add an app, a Google account, an MCP server or an API that ${{ name }} may use.`}
             />
           ) : null}
           {attached.map((connection) => {
             const server = connection.server;
             const info = describeBotConnection(server);
             const access = serverAccess(state, connection);
+            const words = accessWords(gt, state, connection, provider);
             const issue =
               connection.listError !== null &&
+              connection.listErrorKind !== "sign_in" &&
               access !== "missing" &&
-              access !== "disabled" &&
-              (access !== "sign_in" || provider.savedOnly);
+              access !== "disabled";
             return (
               <MRow
                 key={server}
                 title={info.label}
+                icon={connectionGlyph(info, words.state !== null)}
+                detailColor="secondaryInk"
                 subtitle={[
                   info.detail,
-                  accessText(gt, state, connection, provider),
+                  [words.state, words.detail].filter(Boolean).join(" · "),
                   hint(evidence.get(server)),
-                  issue
-                    ? connection.listErrorKind === "sign_in"
-                      ? info.kind === "mcp"
-                        ? gt`Sign in to list tools`
-                        : listingFailure(gt, connection)
-                      : gt`Couldn’t refresh tools`
-                    : null,
+                  issue ? gt`Couldn’t refresh tools` : null,
                 ]
                   .filter(Boolean)
                   .join("\n")}
@@ -621,6 +649,12 @@ function listingFailure(gt: ReturnType<typeof useGT>, connection: MatterBotConne
 }
 
 const TOOL_PAGE_SIZE = 30;
+
+/** About the two lines the Mac shows of a tool's own description. */
+function shortDescription(text: string | null | undefined) {
+  const line = text?.replace(/\s+/g, " ").trim() ?? "";
+  return line.length > 120 ? `${line.slice(0, 119).trimEnd()}…` : line;
+}
 
 function ServerDetail({
   owner,
@@ -710,15 +744,20 @@ function ServerDetail({
   };
   const pending = state.serversOnOlderRules?.includes(server);
   const access = connection ? serverAccess(state, connection) : null;
+  const words = connection ? accessWords(gt, state, connection, provider) : null;
+  const headline = words?.state ?? words?.detail ?? gt`Not added`;
+  const blockers = connection?.tools.filter((tool) => tool.mode === "off") ?? [];
+  const blockedBy = blockers
+    .slice(0, 3)
+    .map((tool) => tool.title || tool.name)
+    .join(", ");
   const choices: readonly MChoice<MatterBotToolMode>[] = [
     {
-      value: "off",
-      label: gt`Off`,
-      description: provider.savedOnly
-        ? gt`Saved for other providers.`
-        : state.perTool
-          ? gt`Hide this tool.`
-          : gt`Stop Matter from sharing this server.`,
+      value: "allow",
+      label: gt`Allow`,
+      description: state.perTool
+        ? gt`Run without asking.`
+        : gt`Saved for models with per-tool rules.`,
     },
     {
       value: "ask",
@@ -728,11 +767,13 @@ function ServerDetail({
         : gt`Saved for models with per-tool rules.`,
     },
     {
-      value: "allow",
-      label: gt`Allow`,
-      description: state.perTool
-        ? gt`Run without asking.`
-        : gt`Saved for models with per-tool rules.`,
+      value: "off",
+      label: gt`Off`,
+      description: provider.savedOnly
+        ? gt`Saved for other providers.`
+        : state.perTool
+          ? gt`Hide this tool.`
+          : gt`Stop Matter from sharing this server.`,
     },
   ];
   const searchable = connection && connection.tools.length >= 8;
@@ -745,14 +786,30 @@ function ServerDetail({
     <>
       <MSection header={gt`Access for ${{ name }}`} footer={enabled ? guidance : provider.note}>
         <MRow
-          title={connection ? accessText(gt, state, connection, provider) : gt`Not Attached`}
+          title={headline}
+          icon={connectionGlyph(info, !!words?.state)}
+          detailColor="secondaryInk"
           accessory={busy ? "spinner" : "none"}
-          subtitle={
+          subtitle={[
+            words?.state ? words.detail : null,
             pending || (state.sessionOnOlderRules && !state.serversOnOlderRules)
-              ? gt`A running session still has older rules. Pull down to check again.`
-              : null
-          }
+              ? gt`Changes here apply from its next message after this work ends.`
+              : null,
+          ]
+            .filter(Boolean)
+            .join("\n")}
         />
+        {access === "blocked" && !provider.savedOnly ? (
+          <MRow
+            title={gt`Off Rules`}
+            detailColor="secondaryInk"
+            subtitle={
+              blockers.length > 3
+                ? gt`Matter leaves out ${{ server: info.label }} because of the Off setting on ${{ tools: blockedBy }} and ${{ count: blockers.length - 3 }} more.`
+                : gt`Matter leaves out ${{ server: info.label }} because of the Off setting on ${{ tools: blockedBy }}.`
+            }
+          />
+        ) : null}
         {paused ? (
           <MRow
             title={gt`Bot Paused`}
@@ -781,15 +838,9 @@ function ServerDetail({
         {connection && operate && !paused ? (
           <MRow
             action
-            title={
-              health === "checking"
-                ? gt`Checking Health…`
-                : health === true
-                  ? gt`Connection Ready · Check Again`
-                  : health === false
-                    ? gt`Needs Attention · Check Again`
-                    : gt`Check Health`
-            }
+            title={gt`Check Health`}
+            value={health === true ? gt`Ready` : health === false ? gt`Needs attention` : undefined}
+            detailColor="secondaryInk"
             disabled={busy || health === "checking"}
             accessory={health === "checking" ? "spinner" : "none"}
             onPress={() => void checkHealth()}
@@ -815,20 +866,20 @@ function ServerDetail({
             action
             disabled={busy || checking}
             accessory="none"
-            title={connection ? gt`Refresh Tools` : gt`Attach Server`}
+            title={connection ? gt`Refresh Tools` : gt`Add Connection`}
             onPress={() => {
               if (connection && state.perTool) return change({ kind: "refresh" });
               Dialog.confirm({
                 title: connection
                   ? gt`Refresh tools for ${{ server: info.label }}?`
-                  : gt`Attach ${{ server: info.label }} to ${{ name }}?`,
+                  : gt`Add ${{ server: info.label }} to ${{ name }}?`,
                 message: [
                   guidance,
                   connection
                     ? gt`If a blocked tool disappears, providers that accept whole servers may regain access.`
                     : gt`Matter saves the grant even if the server can’t list its tools.`,
                 ].join(" "),
-                confirmText: connection ? gt`Refresh Tools` : gt`Attach Server`,
+                confirmText: connection ? gt`Refresh Tools` : gt`Add Connection`,
                 onConfirm: () => change({ kind: connection ? "refresh" : "attach" }),
               });
             }}
@@ -839,12 +890,12 @@ function ServerDetail({
             destructive
             disabled={busy}
             accessory="none"
-            title={hostManaged ? gt`Remove Connection` : gt`Detach Server`}
+            title={gt`Remove Connection`}
             onPress={() =>
               Dialog.confirm({
                 title: gt`Remove ${{ server: info.label }} from ${{ name }}?`,
                 message: gt`This removes this bot’s saved grant and tool rules. A running session may keep access until it finishes.`,
-                confirmText: hostManaged ? gt`Remove Connection` : gt`Detach Server`,
+                confirmText: gt`Remove Connection`,
                 destructive: true,
                 onConfirm: () => change({ kind: "detach" }),
               })
@@ -880,10 +931,17 @@ function ServerDetail({
           {tools.length === 0 ? <MRow title={gt`No Matching Tools`} /> : null}
           {tools.slice(0, limit).map((tool) => {
             const available = paused
-              ? choices.slice(0, choices.findIndex((item) => item.value === tool.mode) + 1)
+              ? choices.slice(choices.findIndex((item) => item.value === tool.mode))
               : choices;
             const title = tool.title || tool.name;
-            const subtitle = tool.title && tool.title !== tool.name ? tool.name : null;
+            const subtitle = [
+              tool.title && tool.title !== tool.name ? tool.name : null,
+              [tool.readOnly ? gt`Read-only` : null, shortDescription(tool.description)]
+                .filter(Boolean)
+                .join(" · "),
+            ]
+              .filter(Boolean)
+              .join("\n");
             if (!operate || !enabled || access === "sign_in" || available.length === 1)
               return (
                 <MRow

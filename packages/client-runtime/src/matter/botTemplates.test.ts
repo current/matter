@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { botRestingLine } from "./botRestingLine.ts";
+import { botPreviewLine, botRestingLine } from "./botRestingLine.ts";
 import { botTemplateFile, botTemplateStarters, readBotTemplate } from "./botTemplates.ts";
 
 const template = {
@@ -65,5 +65,26 @@ describe("bot templates", () => {
       "2t-1t2j3lu 3d-8u1nmr 3d-1ethcuh 31-j3iqt8 3e-1cg0bin 3p-8bpg0b 3h-1hm6fvt 3i-1et105r 3m-vomox2 3q-ltsl93 3l-1pgb7b6 41-b5mn1z 3w-t0vh4y 3r-zr14gp 3q-pf32u1 43-1d4fxnv 3x-1dpgob3 3w-1m5a8v4 3p-1yszh3l 43-rga8yc 40-15u7spw";
     const lost = shipped.split(" ").filter((key) => botRestingLine(null, key)?.kind !== "preset");
     expect(lost).toEqual([]);
+  });
+});
+
+describe("botPreviewLine", () => {
+  it("ends before a late colon or dash, and leaves no punctuation before the ellipsis", () => {
+    expect(
+      botPreviewLine("Version 2.4 is ready except for one thing: the notes. Tests pass."),
+    ).toBe("Version 2.4 is ready except for one thing…");
+    expect(botPreviewLine("I read through all of the notes, then:…")).toBe(
+      "I read through all of the notes, then…",
+    );
+    expect(botPreviewLine("Run this:")).toBe("Run this…");
+  });
+
+  it("keeps an early colon, a time, a link and a whole sentence as written", () => {
+    for (const text of [
+      "Done: the build is green.",
+      "The nightly build now starts at 10:30 and links to https://example.com.",
+      "Shipped.",
+    ])
+      expect(botPreviewLine(text)).toBe(text);
   });
 });

@@ -29,7 +29,7 @@ const PROJECT_KEYS: readonly ProjectScopedServerSettingKey[] = [
   "removeAgentCreditsOnMerge",
 ];
 
-/** Hosts and issue trackers per machine, then how pull requests, the default branch and clones behave. */
+/** The Mac's order: how repositories behave, then each machine's hosts and issue trackers. */
 export function SourceControlScreen() {
   const gt = useGT();
   useSettingsScopeMenu({ projects: true });
@@ -45,6 +45,45 @@ export function SourceControlScreen() {
   return (
     <MGroupedScreen>
       <ServerSettingsHeader settings={settings} />
+      <MSection
+        header={gt`Repositories`}
+        footer={settings.managedSubtitle(
+          "defaultAutoPull",
+          gt`Keeps the default branch current when the checkout has no local changes or commits. Projects can override it.`,
+        )}
+      >
+        <MServerSwitchRow
+          settings={settings}
+          settingKey="defaultAutoPull"
+          title={gt`Automatically Pull`}
+        />
+      </MSection>
+      <MSection
+        footer={settings.managedSubtitle(
+          "removeAgentCreditsOnMerge",
+          gt`Remove recognized agent credits from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.`,
+        )}
+      >
+        <MServerSwitchRow
+          settings={settings}
+          settingKey="removeAgentCreditsOnMerge"
+          title={gt`Remove Agent Credits When Merging`}
+        />
+      </MSection>
+      <MSection
+        header={gt`Clones`}
+        footer={
+          settings.projectSelected
+            ? gt`A machine-wide setting. Choose All Projects in Applies To to change it.`
+            : gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`
+        }
+      >
+        <MServerSwitchRow
+          settings={settings}
+          settingKey="ghqCloneLayout"
+          title={gt`Clone Into Host Folders`}
+        />
+      </MSection>
       {settings.projectSelected
         ? null
         : machines.map((environment) => (
@@ -52,7 +91,9 @@ export function SourceControlScreen() {
               key={environment.environmentId}
               environment={environment}
               header={
-                machines.length > 1 ? gt`Hosts on ${{ environment: environment.label }}` : gt`Hosts`
+                machines.length > 1
+                  ? `${gt`Source Control Providers`} · ${environment.label}`
+                  : gt`Source Control Providers`
               }
             />
           ))}
@@ -71,46 +112,6 @@ export function SourceControlScreen() {
               />
             ) : null,
           )}
-      <MSection
-        header={gt`Pull Requests`}
-        footer={settings.managedSubtitle(
-          "removeAgentCreditsOnMerge",
-          gt`Remove recognized agent credits from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.`,
-        )}
-      >
-        <MServerSwitchRow
-          settings={settings}
-          settingKey="removeAgentCreditsOnMerge"
-          title={gt`Remove Agent Credits When Merging`}
-        />
-      </MSection>
-      <MSection
-        header={gt`Default Branch`}
-        footer={settings.managedSubtitle(
-          "defaultAutoPull",
-          gt`Keep the default branch current when there are no local changes.`,
-        )}
-      >
-        <MServerSwitchRow
-          settings={settings}
-          settingKey="defaultAutoPull"
-          title={gt`Automatically Pull`}
-        />
-      </MSection>
-      <MSection
-        header={gt`Clones`}
-        footer={
-          settings.projectSelected
-            ? gt`A machine-wide setting. Choose All Projects in Applies To to change it.`
-            : gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`
-        }
-      >
-        <MServerSwitchRow
-          settings={settings}
-          settingKey="ghqCloneLayout"
-          title={gt`Clone Into Host Folders`}
-        />
-      </MSection>
     </MGroupedScreen>
   );
 }

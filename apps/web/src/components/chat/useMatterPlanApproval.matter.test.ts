@@ -5,6 +5,7 @@ import {
   ThreadId,
   type OrchestrationV2PlanArtifact,
 } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -107,5 +108,31 @@ describe("approveMatterPlan", () => {
         sourceProposedPlan: { threadId: threadRef.threadId, planId: "plan-approve" },
       },
     });
+  });
+
+  it("sends the same message again after a lost answer", async () => {
+    const sent: Array<{ readonly commandId?: unknown; readonly messageId: unknown }> = [];
+    const answers = [AsyncResult.failure(Cause.interrupt()), AsyncResult.success(undefined)];
+    const approve = () =>
+      approveMatterPlan({
+        threadRef: {
+          environmentId: EnvironmentId.make("env-lost"),
+          threadId: ThreadId.make("thread-lost"),
+        },
+        planId: PlanId.make("plan-lost"),
+        planMarkdown: "# Plan",
+        thread: { interactionMode: "default", runtimeMode: "full-access" },
+        setInteractionMode: async () => AsyncResult.success(undefined),
+        startTurn: async ({ input }) => {
+          sent.push({ commandId: input.commandId, messageId: input.message.messageId });
+          return answers.shift() ?? AsyncResult.success(undefined);
+        },
+      });
+    await approve();
+    await approve();
+    await approve();
+    expect(sent[0]?.commandId).toBeDefined();
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[2]?.messageId).not.toBe(sent[0]?.messageId);
   });
 });

@@ -1,10 +1,17 @@
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
 import { useIsFocused } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
-import { LegendList } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useGT } from "gt-react-native";
-import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
-import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { Fragment, use, useEffectEvent, useLayoutEffect, useMemo } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+  type ColorValue,
+} from "react-native";
 import Svg, { Path } from "react-native-svg";
 import {
   MATTER_MARK_ASPECT,
@@ -21,9 +28,15 @@ import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/u
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
-import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
-import { ChatsPressureNotice, ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { useBotRestingText } from "../bots/useBotRestingText";
+import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { PageRows, type RowState } from "../chats/ChatRowLine";
+import { useRowsOnScreen } from "../chats/rowsOnScreen";
+import { botRowLine } from "../drawer/botRowLine";
+import { useChatSelection } from "../chats/ChatsScreen";
+import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
+import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -40,20 +53,31 @@ import {
 } from "../navigation/matterRoutes";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MATTER_STATE_INK } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
-import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterTile,
+  useAccessibilityTextSize,
+  useLayoutMargin,
+  usePageMargins,
+  useUnderBarReach,
+} from "../ui/tokens";
 import { useAccountFirstName } from "./accountName";
-import { homeAccountSymbol, type HomeBotRef } from "./homeList";
+import { HomeFoldedRow, HomeNeedsMoreRow, useHomeNeedsFold } from "./HomeNeedsMoreRow";
+import { foldHomeNeeds, homeAccountSymbol, type HomeBotRef, type HomeEntry } from "./homeList";
 
 type MenuAction = Extract<
   Extract<NativeStackHeaderItem, { type: "menu" }>["menu"]["items"][number],
   { type: "action" }
 >;
 
+/** A chat row's height at the default text size. */
+const ROW_ESTIMATE = 80;
 const HERO_FACE = 88;
-const ROW_FACE = 44;
+const HERO_FOOT = 18;
 
 /**
  * The Home navigation's root page, as Messages lays out a list of conversations: the primary
@@ -81,17 +105,57 @@ export function HomeNavPage() {
   const botsKey = JSON.stringify(
     crew
       .filter((bot) => bot !== primary)
-      .map((bot) => [rowKey(bot), bot.entry.bot.id, bot.entry.environmentId, bot.name]),
+      .map((bot) => [
+        rowKey(bot),
+        bot.entry.bot.id,
+        bot.entry.environmentId,
+        bot.name,
+        bot.quietSince,
+      ]),
   );
   const bots = useMemo(
     () =>
-      (JSON.parse(botsKey) as [string, string, string, string][]).map(
-        ([key, botId, environmentId, name]): HomeBotRef => ({ key, botId, environmentId, name }),
+      (JSON.parse(botsKey) as [string, string, string, string, string | null][]).map(
+        ([key, botId, environmentId, name, quietSince]): HomeBotRef => ({
+          key,
+          botId,
+          environmentId,
+          name,
+          quietSince,
+        }),
       ),
     [botsKey],
   );
   const timeline = useChatsTimeline(undefined, { bots });
-  const { entries, nowMs, projectByKey, shellByKey, archived } = timeline;
+  const primaryUnread =
+    primary !== null &&
+    timeline.items.some(
+      (item) =>
+        item.unread &&
+        item.botId === primary.entry.bot.id &&
+        item.ref.environmentId === primary.entry.environmentId,
+    );
+  const fold = useHomeNeedsFold();
+  const entries = useMemo(
+    () => foldHomeNeeds(timeline.entries, fold.lists),
+    [timeline.entries, fold.lists],
+  );
+  const moreAt = entries.findIndex((entry) => entry.type === "needs-more");
+  const more = entries[moreAt];
+  const folded = entries.filter(
+    (entry): entry is ChatEntry =>
+      entry.type === "chat" && more?.type === "needs-more" && more.folded.has(entry.key),
+  );
+  const { height } = useWindowDimensions();
+  const belowFold = fold.holdsBelow
+    ? entries
+        .slice(moreAt + 1 + folded.length)
+        .slice(0, Math.ceil(height / ROW_ESTIMATE) + 1)
+        .map((entry) => entry.key)
+    : [];
+  const { nowMs, projectByKey, shellByKey, archived } = timeline;
+
+  const restingText = useBotRestingText();
 
   const openWaiting = (ref: ScopedThreadRef) => {
     startOpeningEnvironmentThread(ref.environmentId, ref.threadId);
@@ -113,7 +177,15 @@ export function HomeNavPage() {
     navigation.navigate(name),
   );
   const hasCanvas = chrome?.sections.includes("CanvasTab") ?? false;
-  const accountSymbol = homeAccountSymbol(useAccountFirstName());
+  const machineTrouble = useMachineTrouble();
+  const trouble = machineTrouble?.text ?? null;
+  const accountSymbol = homeAccountSymbol(useAccountFirstName(), trouble !== null);
+  const openMachines = useOpenMachines();
+  // Machines says what is wrong and offers what helps; Back leads on to Settings.
+  const onAccount = useEffectEvent(() => {
+    if (trouble === null) return chrome?.openSection("SettingsTab");
+    openMachines();
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's items are native UIBarButtonItems, set through the navigator's options
   useLayoutEffect(() => {
@@ -193,10 +265,10 @@ export function HomeNavPage() {
       {
         type: "button",
         label: "",
-        accessibilityLabel: gt`Settings`,
+        accessibilityLabel: [gt`Settings`, trouble].filter(Boolean).join(", "),
         icon: { type: "sfSymbol", name: accountSymbol as never },
-        identifier: "home-settings",
-        onPress: () => onSection("SettingsTab"),
+        identifier: trouble === null ? "home-settings" : "home-settings-badged",
+        onPress: () => onAccount(),
       },
     ];
     const options: NativeStackNavigationOptions & {
@@ -210,10 +282,19 @@ export function HomeNavPage() {
       unstable_headerToolbarItems: () => toolbar,
     };
     navigation.setOptions(options);
-  }, [navigation, gt, hasBots, hasAside, hasCanvas, needsYou, needsYouText, accountSymbol]);
+  }, [
+    navigation,
+    gt,
+    hasBots,
+    hasAside,
+    hasCanvas,
+    needsYou,
+    needsYouText,
+    accountSymbol,
+    trouble,
+  ]);
 
   const { connectionState } = useWorkspaceConnectionState();
-  const offline = connectionState !== "connected" && connectionState !== "connecting";
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -221,7 +302,8 @@ export function HomeNavPage() {
     rowActions,
     useIsFocused(),
   );
-  const openEntry = (entry: ChatEntry) => {
+  // Stable, so a working chat's updates redraw its own row and no other.
+  const openEntry = useStableCallback((entry: ChatEntry) => {
     const bot = botByKey.get(entry.key);
     if (bot) {
       if (!bulk.selectionMode) openBot(bot);
@@ -233,135 +315,194 @@ export function HomeNavPage() {
       return;
     }
     openWaiting(botRef(entry.item.ref));
-  };
+  });
+  const runAction = useStableCallback(rowActions.run);
+  const selectThread = useStableCallback(bulk.startSelection);
   const ground = MatterColors.background;
   const margin = useLayoutMargin();
   const noticeBottom = 32;
+  const onScreen = useRowsOnScreen<HomeEntry>();
 
-  return (
-    <View style={styles.fill}>
-      <LegendList
-        renderScrollComponent={NativeScrollView}
-        data={entries}
-        estimatedItemSize={80}
-        // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
-        extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}:${botsKey}`}
-        recycleItems={false}
-        keyExtractor={(entry) => entry.key}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={reach.content}
-        onScrollBeginDrag={closeOpenChatRow}
-        style={[styles.fill, reach.frame]}
-        ListHeaderComponent={
-          <>
-            {primary ? (
-              <HomeHero bot={primary} onOpen={() => openBot(primary)} />
-            ) : (
-              <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
-            )}
-            {offline ? <OfflineNotice /> : null}
-            <ChatsPressureNotice margin={margins.left} onOpenThread={openChat} />
-          </>
-        }
-        ListEmptyComponent={
-          timeline.empty && crew.length === 0 ? (
-            <View style={styles.empty}>
-              <MEmptyState
-                symbol="bubble.left.and.bubble.right"
-                title={gt`No Chats Yet`}
-                description={gt`Chats you start on your machines show up here.`}
-              />
-            </View>
-          ) : undefined
-        }
-        renderItem={({ item: entry }) => {
-          // The home list has no section headers.
-          if (entry.type === "section") return null;
-          if (entry.type === "more") {
-            return (
-              <ShowMoreRow
-                hidden={entry.hidden}
-                loading={archived.loading}
-                failed={archived.failed}
-                margins={margins}
-                textInset={margins.left}
-                onPress={archived.showMore}
-              />
-            );
-          }
-          const bot = botByKey.get(entry.key);
-          if (bot) {
-            return (
-              <ChatRow
-                home
-                entry={entry}
-                margins={margins}
-                ground={ground}
-                project={undefined}
-                selected={false}
-                onOpen={openEntry}
-                leading={
-                  <MatterBotAvatar
-                    avatar={bot.entry.bot.avatar}
-                    identity={bot.entry.bot.id}
-                    size={ROW_FACE}
-                    activity={bot.activity}
-                    motion="static"
-                  />
-                }
-                // At rest the bot's last reply; while it works or waits, what it is doing.
-                detail={entry.state.tone === "idle" ? bot.detail : undefined}
-              />
-            );
-          }
-          const shell = shellByKey.get(entry.key);
-          return (
-            <ChatRow
-              home
-              entry={entry}
-              margins={margins}
-              ground={ground}
-              project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
-              selecting={bulk.selectionMode}
-              selected={
-                bulk.selectionMode &&
-                !!shell &&
-                bulk.selectedThreadKeys.has(threadSelectionKey(shell))
-              }
-              onOpen={openEntry}
-              shell={shell}
-              actionsFor={rowActions.actionsFor}
-              onAction={rowActions.run}
-              onSelectThread={bulk.startSelection}
-            />
-          );
+  const chatRow = (entry: ChatEntry, below: HomeEntry | undefined) => {
+    const shell = shellByKey.get(entry.key);
+    const bot = botByKey.get(entry.key);
+    return bot ? (
+      <ChatRow
+        separator={hasRowBelow(below)}
+        entry={entry}
+        margins={margins}
+        ground={ground}
+        project={undefined}
+        selected={false}
+        onOpen={openEntry}
+        bot={{
+          id: bot.entry.bot.id,
+          avatar: bot.entry.bot.avatar,
+          activity: bot.quietSince === null ? bot.activity : "idle",
+          ...botRowLine(bot, restingText(bot.entry)),
         }}
       />
-      {bulk.selectionMode ? <View style={styles.selection}>{bulk.selectionBar}</View> : null}
-      {rowActions.customSnooze ? (
-        <CustomSnoozeSheet
-          onClose={rowActions.closeCustomSnooze}
-          onSnooze={(until) => {
-            const thread = rowActions.customSnooze;
-            rowActions.closeCustomSnooze();
-            if (thread) rowActions.snooze(thread, until);
+    ) : (
+      <ChatRow
+        separator={hasRowBelow(below)}
+        entry={entry}
+        margins={margins}
+        ground={ground}
+        project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
+        selecting={bulk.selectionMode}
+        selected={
+          bulk.selectionMode && !!shell && bulk.selectedThreadKeys.has(threadSelectionKey(shell))
+        }
+        onOpen={openEntry}
+        shell={shell}
+        actionsFor={rowActions.actionsFor}
+        onAction={runAction}
+        onSelectThread={selectThread}
+      />
+    );
+  };
+
+  return (
+    <PageRows onScreen={onScreen}>
+      <View style={styles.fill}>
+        <AnimatedLegendList
+          onViewableItemsChanged={onScreen.update}
+          itemLayoutAnimation={fold.layout}
+          renderScrollComponent={NativeScrollView}
+          data={entries}
+          estimatedItemSize={ROW_ESTIMATE}
+          // Sizes are averaged by type, so a row not measured yet takes a chat's height at once.
+          getItemType={(entry) => entry.type}
+          alwaysRender={{ keys: belowFold }}
+          // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
+          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${fold.open}:${margins.left}:${margins.right}:${botsKey}`}
+          recycleItems={false}
+          keyExtractor={(entry) => entry.key}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={reach.content}
+          onScrollBeginDrag={closeOpenChatRow}
+          style={[styles.fill, reach.frame]}
+          ListHeaderComponent={
+            <View>
+              {primary ? (
+                <HomeHero
+                  bot={primary}
+                  line={botRowLine(primary, restingText(primary.entry))}
+                  unread={primaryUnread}
+                  onOpen={() => openBot(primary)}
+                />
+              ) : (
+                <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
+              )}
+              {machineTrouble?.kind === "not-connected" ? (
+                <HeroNotConnected
+                  ground={ground}
+                  text={machineTrouble.text}
+                  onOpen={openMachines}
+                />
+              ) : null}
+            </View>
+          }
+          ListEmptyComponent={
+            timeline.empty && connectionState === "connecting" ? (
+              <ChatRowsLoading margins={margins} />
+            ) : timeline.empty && crew.length === 0 ? (
+              <View style={styles.empty}>
+                <MEmptyState
+                  symbol="bubble.left.and.bubble.right"
+                  title={gt`No Chats Yet`}
+                  description={gt`Chats you start on your machines show up here.`}
+                />
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item: entry, index }: { item: HomeEntry; index: number }) => {
+            // The home list has no section headers.
+            if (entry.type === "section") return null;
+            if (entry.type === "needs-more") {
+              return (
+                <HomeNeedsMoreRow
+                  count={entry.folded.size}
+                  open={fold.open}
+                  margins={margins}
+                  leaving={
+                    fold.leaves
+                      ? folded.map((row, place) => (
+                          <Fragment key={row.key}>
+                            {chatRow(row, entries[moreAt + place + 2])}
+                          </Fragment>
+                        ))
+                      : null
+                  }
+                  onToggle={fold.toggle}
+                />
+              );
+            }
+            if (entry.type === "more") {
+              return (
+                <ShowMoreRow
+                  hidden={entry.hidden}
+                  loading={archived.loading}
+                  failed={archived.failed}
+                  margins={margins}
+                  onPress={archived.showMore}
+                />
+              );
+            }
+            const row = chatRow(entry, entries[index + 1]);
+            const place = folded.findIndex((row) => row.key === entry.key);
+            return place === -1 ? (
+              row
+            ) : (
+              <HomeFoldedRow arrives={fold.arrives} place={place} of={folded.length}>
+                {row}
+              </HomeFoldedRow>
+            );
           }}
         />
-      ) : null}
-      <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
-    </View>
+        {bulk.selectionMode ? <View style={styles.selection}>{bulk.selectionBar}</View> : null}
+        {rowActions.customSnooze ? (
+          <CustomSnoozeSheet
+            onClose={rowActions.closeCustomSnooze}
+            onSnooze={(until) => {
+              const thread = rowActions.customSnooze;
+              rowActions.closeCustomSnooze();
+              if (thread) rowActions.snooze(thread, until);
+            }}
+          />
+        ) : null}
+        <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
+      </View>
+    </PageRows>
   );
 }
 
-/** The primary bot's face and name, centred over the list; a tap opens its Main. */
-function HomeHero(props: { readonly bot: BotModeBot; readonly onOpen: () => void }) {
+/**
+ * The primary bot over the list: its face, its name, and under it what its row would say, in the
+ * same words and inks. The line is always there, so the list below never moves for it.
+ */
+function HomeHero(props: {
+  readonly bot: BotModeBot;
+  readonly line: { readonly text: string; readonly state: RowState | null };
+  readonly unread: boolean;
+  readonly onOpen: () => void;
+}) {
   const gt = useGT();
-  const { bot } = props;
+  const stacked = useAccessibilityTextSize();
+  const { bot, line, unread } = props;
   return (
     <View style={styles.hero}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[bot.name, gt`Primary bot`, bot.status].join(", ")}
+        accessibilityLabel={[
+          bot.name,
+          gt`Primary bot`,
+          line.state?.word,
+          unread ? gt`Unread` : null,
+          line.text,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityHint={gt`Opens the chat`}
         disabled={bot.chat === null}
         onPress={props.onOpen}
@@ -379,11 +520,51 @@ function HomeHero(props: { readonly bot: BotModeBot; readonly onOpen: () => void
             <MSymbol name="star.fill" size={13} weight="semibold" color="white" />
           </View>
         </View>
-        <MText variant="footnote" numberOfLines={1}>
-          {bot.name}
-        </MText>
+        <View style={styles.heroWords}>
+          <MText variant="rowTitle" weight={unread ? "600" : "500"} numberOfLines={1}>
+            {bot.name}
+          </MText>
+          <MText
+            variant="rowDetail"
+            weight={line.state ? "500" : undefined}
+            color={line.state ? MATTER_STATE_INK[line.state.state] : undefined}
+            align="center"
+            numberOfLines={stacked ? 3 : 1}
+          >
+            {line.state ? bot.detail : line.text}
+          </MText>
+        </View>
       </Pressable>
     </View>
+  );
+}
+
+/**
+ * "Not connected" on the hero's second line, over the words that rest there, so it comes and goes
+ * without moving a row. It leads to Machines.
+ */
+function HeroNotConnected(props: {
+  readonly ground: ColorValue;
+  readonly text: string;
+  readonly onOpen: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={gt`Showing saved chats. Check your machines.`}
+      hitSlop={{ top: 6, bottom: 16, left: 16, right: 16 }}
+      onPress={props.onOpen}
+      style={({ pressed }) => [
+        styles.notConnected,
+        { backgroundColor: props.ground, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <MText variant="rowDetail" weight="500" color="secondaryInk" align="center" numberOfLines={1}>
+        {props.text}
+      </MText>
+      <MSymbol name="chevron.forward" size={11} weight="semibold" color="secondaryLabel" />
+    </Pressable>
   );
 }
 
@@ -410,12 +591,22 @@ function AgentHero(props: { readonly onOpen: () => void }) {
             <Path fill={dark ? "#000000" : "#ffffff"} fillRule="evenodd" d={MATTER_MARK_PATH} />
           </Svg>
         </View>
-        <MText variant="footnote" numberOfLines={1}>
-          {name}
-        </MText>
+        <View style={styles.heroWords}>
+          <MText variant="rowTitle" weight="500" numberOfLines={1}>
+            {name}
+          </MText>
+          <MText variant="rowDetail" numberOfLines={1}>
+            {gt`New Chat`}
+          </MText>
+        </View>
       </Pressable>
     </View>
   );
+}
+
+/** Messages parts two rows with a hairline, and draws none under the last. */
+function hasRowBelow(next: HomeEntry | undefined): boolean {
+  return next?.type === "chat" || next?.type === "needs-more";
 }
 
 function rowKey(bot: BotModeBot): string {
@@ -436,7 +627,19 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { paddingTop: 120 },
   selection: { paddingHorizontal: 12 },
-  hero: { alignItems: "center", paddingTop: 8, paddingBottom: 18 },
+  hero: { alignItems: "center", paddingTop: 8, paddingBottom: HERO_FOOT },
+  // As wide as the hero's words, so none show beside it.
+  notConnected: {
+    position: "absolute",
+    bottom: HERO_FOOT,
+    alignSelf: "center",
+    minWidth: 300,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  heroWords: { alignItems: "center", gap: 1, maxWidth: 300 },
   heroButton: { alignItems: "center", gap: 8, paddingHorizontal: 16 },
   agentFace: {
     width: HERO_FACE,
@@ -454,7 +657,7 @@ const styles = StyleSheet.create({
     borderRadius: STAR / 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: MatterColors.orange,
+    backgroundColor: MatterTile.amber,
     borderWidth: 2,
     borderColor: MatterColors.background,
   },

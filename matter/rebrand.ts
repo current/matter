@@ -11,6 +11,7 @@ import {
   SCHEDULED_TASK_FILE,
   translateAutomationTerms,
 } from "./automationTerms.ts";
+import { CHAT_WORDING } from "./chatTerms.ts";
 import { rebrandLinks } from "./linkRules.ts";
 import {
   machineTerms,
@@ -450,7 +451,7 @@ export function rewriteMessageTemplates(
 }
 
 const TERMINOLOGY_WORD =
-  /archiv|settl|routine|schedul|environment|computer|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new/i;
+  /archiv|settl|routine|schedul|environment|computer|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new|in-app sign-in/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";
@@ -884,7 +885,9 @@ function getCatalogKeyAliases(translationsDir: string): {
     const rebrandable =
       REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue)) ||
       (typeof enValue === "string" &&
-        (SENTENCE_CASE.has(enValue) || Object.hasOwn(OWN_WORDING, enValue))) ||
+        (SENTENCE_CASE.has(enValue) ||
+          Object.hasOwn(OWN_WORDING, enValue) ||
+          Object.hasOwn(CHAT_WORDING, enValue))) ||
       // A sentence that ends in a value: "Give this URL to an agent running on this machine: {url}".
       (Array.isArray(enValue) &&
         typeof enValue[0] === "string" &&
@@ -920,6 +923,10 @@ function getCatalogKeyAliases(translationsDir: string): {
     }
     if (dataFormat === null || (!rebrandable && !context)) continue;
     const newContext = context && rebrandCopy(context);
+    const chat =
+      typeof enValue === "string" && Object.hasOwn(CHAT_WORDING, enValue)
+        ? CHAT_WORDING[enValue]
+        : undefined;
 
     const seen = new Set<string>([oldKey]);
     const emitVariant = (variant: unknown, terms: CatalogTerms, list = aliases) => {
@@ -941,6 +948,7 @@ function getCatalogKeyAliases(translationsDir: string): {
       return text;
     };
     if (rebrandable) rebrandCatalogNode(enValue, dataFormat, hides);
+    if (chat) emitVariant(chat.en, { automation: null, machine: chat });
     const named = termsIn(enValue, dataFormat, false);
     for (const transform of transforms) {
       // The last one is copy no terminology reaches, so it keeps upstream's word.
@@ -1293,6 +1301,10 @@ export function rebrandServerSource(code: string, filePath: string): string {
   }
   if (/\/t3ProjectFile\.ts$/.test(filePath)) {
     working = working.replace(" See https://t3.codes for documentation.", "");
+  }
+  // The approval button's label comes from the server; clients say it in the same words.
+  if (/\/(?:ClaudeAdapter|CodexMcpElicitation)\.ts$/.test(filePath)) {
+    working = working.replace('"Always allow this session"', '"Always allow in this chat"');
   }
   return rebrandCopy(working);
 }

@@ -959,6 +959,7 @@ function MatterShellNavigator({
                       icon: options.icon,
                       selectedIcon: options.selectedIcon,
                       badge: options.badge,
+                      machines: route.name === "SettingsTab",
                     };
                   })}
                   selectedIndex={state.index}

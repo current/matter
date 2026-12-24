@@ -17,24 +17,21 @@ export type SearchEntry =
       readonly type: "chat";
       readonly key: string;
       readonly item: MatterThreadItem;
-      readonly last: boolean;
     }
   | {
       readonly type: "message";
       readonly key: string;
       readonly hit: SearchMessageHit;
-      readonly last: boolean;
     }
   | { readonly type: "status"; readonly key: string; readonly kind: "searching" | "failed" };
 
 export type SearchHeaderKind = "recentSearches" | "recentChats" | "chats" | "messages";
 
-function rows<T>(
-  list: ReadonlyArray<T>,
-  make: (value: T, last: boolean) => SearchEntry,
-): SearchEntry[] {
-  return list.map((value, index) => make(value, index === list.length - 1));
-}
+const chatEntry = (item: MatterThreadItem): SearchEntry => ({
+  type: "chat",
+  key: `chat:${item.key}`,
+  item,
+});
 
 /**
  * The search page's rows. Before typing: recent searches, then recent chats. While typing:
@@ -66,12 +63,7 @@ export function buildSearchEntries(input: {
       ...(input.recentChats.length > 0
         ? [
             { type: "header", key: "header:recentChats", kind: "recentChats" } as const,
-            ...rows(input.recentChats, (item, last) => ({
-              type: "chat",
-              key: `chat:${item.key}`,
-              item,
-              last,
-            })),
+            ...input.recentChats.map(chatEntry),
           ]
         : []),
     ];
@@ -90,19 +82,15 @@ export function buildSearchEntries(input: {
           : [];
   return [
     ...(chats.length > 0
-      ? [
-          { type: "header", key: "header:chats", kind: "chats" } as const,
-          ...rows(chats, (item, last) => ({ type: "chat", key: `chat:${item.key}`, item, last })),
-        ]
+      ? [{ type: "header", key: "header:chats", kind: "chats" } as const, ...chats.map(chatEntry)]
       : []),
     ...(messages.length > 0 || status.length > 0
       ? [
           { type: "header", key: "header:messages", kind: "messages" } as const,
-          ...rows(messages, (hit, last) => ({
+          ...messages.map((hit): SearchEntry => ({
             type: "message",
             key: `message:${hit.item.key}`,
             hit,
-            last,
           })),
           ...status,
         ]

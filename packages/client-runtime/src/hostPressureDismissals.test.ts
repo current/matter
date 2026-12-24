@@ -7,7 +7,11 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { hideHostPressure, shownHostPressureKinds } from "./hostPressureDismissals.ts";
+import {
+  hideHostPressure,
+  lastingHostPressureKinds,
+  shownHostPressureKinds,
+} from "./hostPressureDismissals.ts";
 
 const studio = EnvironmentId.make("studio");
 const HOUR = 60 * 60 * 1000;
@@ -17,6 +21,20 @@ const machine = (overrides: Partial<HostPressure>) => {
 };
 
 describe("host pressure dismissals", () => {
+  it("leaves out a problem until it has lasted five minutes", () => {
+    const lasting = (overrides: Partial<HostPressure>) => {
+      const target = machine({ cpu: "severe", ...overrides });
+      return lastingHostPressureKinds(target.kinds, target.pressure, HOUR);
+    };
+    const since = (cpu: number) => ({
+      severeSince: { cpu },
+    });
+    expect(lasting(since(HOUR - 4 * 60_000))).toEqual([]);
+    expect(lasting(since(HOUR - 5 * 60_000))).toEqual(["cpu"]);
+    // An older server doesn't say when it began.
+    expect(lasting({})).toEqual(["cpu"]);
+  });
+
   it("hides until the problem clears, then shows its return", () => {
     const overloaded = machine({ cpu: "severe", severeSince: { cpu: 1_000 } });
     const hidden = hideHostPressure([], [overloaded], "untilClear", 5_000);

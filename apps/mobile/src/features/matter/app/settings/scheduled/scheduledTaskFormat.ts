@@ -11,9 +11,9 @@ export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 export const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 
 export const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
-  new_thread: msg("New Thread Each Run"),
-  fresh_session: msg("One Thread, Fresh Session"),
-  continue: msg("One Thread, Same Conversation"),
+  new_thread: msg("New Chat Each Run"),
+  fresh_session: msg("One Chat, Fresh Session"),
+  continue: msg("One Chat, Same Conversation"),
 };
 
 export const THREAD_MODES = ["new_thread", "fresh_session", "continue"] as const;

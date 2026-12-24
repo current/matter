@@ -10,7 +10,8 @@ export function useDevicePreferences() {
   const save = useAtomCommand(saveMobilePreferences);
   return {
     preferences: AsyncResult.isSuccess(result) ? result.value : null,
-    ready: AsyncResult.isSuccess(result) && !result.waiting,
+    // True while a save runs too, or every tap would dim the page for a moment.
+    ready: AsyncResult.isSuccess(result),
     save: (patch: Parameters<typeof save>[0]) => {
       void save(patch);
     },

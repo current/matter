@@ -1,6 +1,6 @@
-import { DatePicker, Host } from "@expo/ui/swift-ui";
+import { DatePicker } from "@expo/ui/swift-ui";
 import { datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { createContext, use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
@@ -20,8 +20,10 @@ import {
 } from "../../../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../../voice-input/voiceInputPresentation";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
+import { MNativeControl } from "../../ui/MNativeControl";
 import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint } from "../../ui/tokens";
 import { isWeekdays, repeatLabel, WEEK_DAYS, WEEKDAYS, weekdayLabel } from "./scheduledTaskFormat";
@@ -102,7 +104,7 @@ export function FieldRow(props: {
           props.stacked ? null : styles.inlineInput,
           {
             color: invalid
-              ? MatterColors.red
+              ? MatterColors.errorInk
               : props.disabled
                 ? MatterColors.tertiaryLabel
                 : MatterColors.label,
@@ -229,12 +231,19 @@ export function DateRow(props: {
   readonly disabled?: boolean;
   readonly onChange: (value: Date) => void;
 }) {
-  const tint = useMatterTint();
   return (
     <View style={styles.row}>
       <MText style={styles.grow}>{props.title}</MText>
       {props.trailing ? <MText color="secondaryLabel">{props.trailing}</MText> : null}
-      <Host matchContents seedColor={tint}>
+      <MNativeControl
+        kind={
+          props.components.length > 1
+            ? "dateTime"
+            : props.components[0] === "date"
+              ? "date"
+              : "time"
+        }
+      >
         <DatePicker
           title={props.title}
           selection={props.value}
@@ -244,7 +253,7 @@ export function DateRow(props: {
           }}
           modifiers={[datePickerStyle("compact"), labelsHidden()]}
         />
-      </Host>
+      </MNativeControl>
     </View>
   );
 }
@@ -316,7 +325,7 @@ export function RepeatRow(props: {
   );
   if (props.disabled) return row;
   return (
-    <MenuView
+    <AccessibleMenuView
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
       shouldOpenOnLongPress={false}
@@ -336,7 +345,7 @@ export function RepeatRow(props: {
       }}
     >
       {row}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 

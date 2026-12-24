@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { useSettingsEnvironmentFilter } from "../../../../settings/settings-environment-filter";
 import { useServerConfigs } from "../../../../../state/entities";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
-import { ChatTile } from "../../drawer/DrawerRows";
+import { ProjectFace } from "../../drawer/ProjectFace";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
@@ -60,7 +60,7 @@ export function ProjectsScreen() {
         leading={
           // The row already says the project's name; the icon's own label would repeat it.
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <ChatTile project={representative} size={MatterSpace.iconTile} />
+            <ProjectFace project={representative} size={MatterSpace.iconTile} />
           </View>
         }
         onPress={() => navigation.navigate("Project", { projectKey: group.key })}
