@@ -1,4 +1,5 @@
 import {
+  openingArrival,
   rememberSendingPane,
   scrollArrival,
   transcriptScrollRows,
@@ -1239,6 +1240,9 @@ describe("native scroll events", () => {
     expect(opened.user).toBeNull();
     expect(scrollArrival(opened, rows(asked), false)).toBe("layout");
     expect(scrollArrival(opened, rows([...asked, user("next", 3)]), false)).toBe("remote");
+    // A lone row of steps takes a new key as older steps join it.
+    const steps = rows([command("late", 9)]);
+    expect(scrollArrival(steps, rows([...asked, command("early", 3)]), false)).toBe("layout");
   });
   it("lifts a shared outbox row only in its sending pane", () => {
     const before = rows([]);
@@ -1247,6 +1251,28 @@ describe("native scroll events", () => {
     expect(scrollArrival(before, { ...after, local: true }, false, "pushed:thread")).toBe("layout");
     expect(scrollArrival(before, after, false, "page:thread")).toBe("send");
     expect(scrollArrival(after, after, false, "page:thread")).toBe("layout");
+  });
+  it("reads the rows of a first sync against what the chat opened with, whatever came before", () => {
+    const saved = rows([user("ask", 1), assistant("said", 2)]);
+    const synced = rows([user("ask", 1), assistant("said", 2), user("newer", 3), command("c", 4)]);
+    const cold = { opening: true, opened: null, holds: false };
+    const once = openingArrival({ ...cold, last: null }, synced);
+    const after = openingArrival({ ...cold, last: saved }, synced);
+    expect(once).toMatchObject({ event: "layout", again: false });
+    expect(after).toMatchObject({ event: "layout", again: true, opening: true });
+    expect(openingArrival({ ...cold, opening: false, last: saved }, synced).event).toBe("remote");
+    const warm = { opening: true, opened: saved, last: synced };
+    expect(openingArrival({ ...warm, holds: false }, synced)).toMatchObject({
+      event: "unread",
+      target: "msg:m-newer",
+    });
+    expect(openingArrival({ ...warm, holds: true }, synced).event).toBe("restore");
+    const sent = { ...synced, user: "msg:sent", local: true };
+    expect(openingArrival({ ...cold, last: synced }, sent)).toMatchObject({
+      event: "send",
+      again: false,
+      opening: false,
+    });
   });
   it("holds still when the server queues a message that waited in the chat", () => {
     const start = rows([user("ask", 1)]);

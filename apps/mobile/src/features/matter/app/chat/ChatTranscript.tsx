@@ -529,10 +529,13 @@ export function ChatTranscript({
   const [shownRows, setShownRows] = useState(built.rows);
   const rows = reuseChatRows(shownRows, built.rows);
   if (rows !== shownRows) setShownRows(rows);
+  // Rows that come with the first sync were in the chat before it opened, so they open with it.
+  const [synced, setSynced] = useState(false);
+  if (!synced && (status === "live" || status === "deleted")) setSynced(true);
   const [arrival, setArrival] = useState({ rows, hidden: built.hidden, arrived: NO_KEYS });
   if (arrival.rows !== rows) {
     // oxlint-disable-next-line react/purity -- Reads the clock only in the render-phase adjustment that runs when the rows change, to tell a sync from live rows.
-    const now = Date.now();
+    const now = synced ? Date.now() : Number.MAX_SAFE_INTEGER;
     setArrival({
       rows,
       hidden: built.hidden,
@@ -1068,6 +1071,7 @@ export function ChatTranscript({
   const footer = source ? !!source.cards : pendingIds.size > 0;
   // Separate names: one object holding refs beside plain values reads as a ref to React Compiler.
   const {
+    pageLeft,
     jump: jumpScroll,
     nativeAnchor,
     heldRow,
@@ -1089,6 +1093,7 @@ export function ChatTranscript({
     key: scrollKey,
     rows: metadata,
     ready: !holdsRows && !loading,
+    synced,
     active: focused && active,
     working,
     selected: selecting !== null,
@@ -1237,7 +1242,7 @@ export function ChatTranscript({
   const keptStyle = useAnimatedStyle(() => ({ height: end.kept.get() }));
 
   // A page its rows don't fill takes older ones by itself, one load at a time as each is laid out,
-  // until they do. Past `FILL_LOADS` in a row, or after a failure, the button asks for the rest.
+  // until they do, also when it is the rows that shrink. Past `FILL_LOADS` in a row, or after a failure, the button asks for the rest.
   const [fills, setFills] = useState(0);
   const canFill =
     visible &&
@@ -1255,34 +1260,32 @@ export function ChatTranscript({
     setFills(fills + 1);
     showEarlier();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rows once UIKit has mounted them, since only native layout knows whether they fill the page
+  const fillsPage = canFill && fills < FILL_LOADS;
+  const mountedFrom = useSharedValue<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits until UIKit has mounted the rows, since only native layout knows whether they fill the page
   useLayoutEffect(() => {
-    if (!canFill || fills >= FILL_LOADS) return;
+    if (!fillsPage) return;
     afterCommitMount(() =>
       runOnUI(() => {
         "worklet";
-        requestAnimationFrame(() => {
-          const start = measure(headRef);
-          const over = measure(headroomRef);
-          const last = measure(markerRef);
-          if (!start || !over || !last) return;
-          const page = viewport.height - topClearance - contentInsetEndAdjustment.get();
-          if (last.pageY - start.pageY - over.height < page) runOnJS(fill)(leading);
-        });
+        requestAnimationFrame(() => mountedFrom.set(leading));
       })(),
     );
-  }, [
-    canFill,
-    fills,
-    leading,
-    viewport.height,
-    topClearance,
-    contentInsetEndAdjustment,
-    headRef,
-    headroomRef,
-    markerRef,
-    fill,
-  ]);
+  }, [fillsPage, leading, mountedFrom]);
+  useAnimatedReaction(
+    () => {
+      if (!fillsPage || mountedFrom.get() !== leading || pageLeft.get() <= 0) return false;
+      const start = measure(headRef);
+      const over = measure(headroomRef);
+      const last = measure(markerRef);
+      if (!start || !over || !last) return false;
+      const page = viewport.height - topClearance - contentInsetEndAdjustment.get();
+      return last.pageY - start.pageY - over.height < page;
+    },
+    (short, before) => {
+      if (short && before !== true) runOnJS(fill)(leading);
+    },
+  );
 
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
   // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go. So does

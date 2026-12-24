@@ -12,6 +12,7 @@ import {
 import {
   createContext,
   use,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -40,7 +41,7 @@ import { afterCommitMount, type ChatEndState } from "./ChatMotionHeight";
 import { startStall } from "../ui/startStall";
 import { useMatterMotion } from "./chatMotion";
 import { SENT_RISE_MS } from "./SentRise";
-import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
+import { openingArrival, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
 
 // The title carries its own material. A second UIKit edge would blur the lines below it.
@@ -307,6 +308,8 @@ export function useChatScroll(options: {
   key: string;
   rows: ScrollRows;
   ready: boolean;
+  /** The chat's first sync has landed: until then every row was there before the chat opened. */
+  synced?: boolean;
   active: boolean;
   working: boolean;
   selected: boolean;
@@ -358,6 +361,7 @@ export function useChatScroll(options: {
     key,
     rows,
     ready,
+    synced = true,
     active,
     working,
     selected,
@@ -418,6 +422,9 @@ export function useChatScroll(options: {
   const aboveWait = useSharedValue(0);
   const aboveMoves = useSharedValue(false);
   const aboveTail = useSharedValue(0);
+  /** How much of the page the rows leave empty, room kept above them included. */
+  const pageLeft = useSharedValue(0);
+  const readerActed = useSharedValue(false);
   const pending = useSharedValue<ChatScrollEvent>("layout");
   const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
   /** How far a lift's clock runs behind, for the mount of its own commit that held its first frames. */
@@ -440,8 +447,16 @@ export function useChatScroll(options: {
   const ignoreMomentum = useSharedValue(false);
   const scheduled = useSharedValue(false);
   const mounted = useSharedValue(true);
-  const previous = useRef<ScrollRows | null>(saved?.rows ?? null);
-  const restoring = useRef(!!saved);
+  const opened = saved?.rows ?? null;
+  const holds = saved !== undefined && saved.state.mode !== "FOLLOW";
+  const previous = useRef<ScrollRows | null>(opened);
+  // The chat opens until its first sync has landed or the reader acts: whatever rows that brings, it
+  // comes to where it would have opened on all of them.
+  const opening = useRef(true);
+  const endOpening = useCallback(() => {
+    opening.current = false;
+  }, []);
+  const reopens = useSharedValue(false);
   const wrapped = useRef(saved?.handed ? null : column);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the line to hold through a new width, on the UI thread, wrapped to its column before the rows are measured
   useLayoutEffect(() => {
@@ -531,21 +546,31 @@ export function useChatScroll(options: {
     if (viewport <= 0) return;
     const top = offset ?? list.pageY + contentTop.get() - start.pageY;
     let before = state.get();
+    if (reopens.get()) {
+      reopens.set(false);
+      if (before.mode !== "FREE" && !input) {
+        before = initialChatScroll();
+        anchor.set(null);
+      }
+    }
     // Rows that leave some of the page empty with older ones to come stand at its foot, so those
     // join over them without moving them. The room above is set as the chat opens, takes another
-    // page or gets other rows, and goes once it is out of sight over rows that fill the page.
+    // page, gets other rows or, before the reader acts, loses some; it goes once it is out of
+    // sight over rows that fill the page.
     const stands = earlier || above.get() > 0 || aboveMoves.get();
     const over = stands ? (measure(headroom)?.height ?? 0) : 0;
     const page = viewport + end.insetBottom.get();
     const lacks = Math.max(0, page - (last.pageY - start.pageY - over));
     const height = list.height - contentTop.get();
+    pageLeft.set(lacks);
     const sized = abovePage.get();
     const heldBefore = anchor.get();
     // The composer still growing in as the chat opens scrolls it, as it does any chat at its end.
     const opens =
       Math.abs(sized.width - list.width) > 1 ||
       Math.abs(sized.height - height) > 1 ||
-      (heldBefore !== null && !registry.value[heldBefore.key]);
+      (heldBefore !== null && !registry.value[heldBefore.key]) ||
+      (!readerActed.get() && lacks > above.get() + 0.5);
     if (stands && !input && end.relayoutTail.get() === 0 && before.mode !== "LIFTING") {
       const placed =
         opens && (above.get() > 0 || (earlier && before.mode === "FOLLOW"))
@@ -973,22 +998,38 @@ export function useChatScroll(options: {
       })();
       return;
     }
-    const event =
-      restoring.current && state.get().mode !== "FOLLOW"
-        ? "restore"
-        : scrollArrival(previous.current, rows, restoring.current, key);
-    const target =
-      event === "unread" && previous.current ? unreadRow(previous.current, rows) : null;
+    const { event, target, again, ...arrival } = openingArrival(
+      { opening: opening.current, opened, last: previous.current, holds },
+      rows,
+      key,
+    );
     previous.current = rows;
-    restoring.current = false;
+    opening.current = arrival.opening && !synced;
     runOnUI(() => {
       "worklet";
       if (event !== "layout") pending.set(event);
+      if (again) reopens.set(true);
       if (target) unread.set(target);
       if (!active && state.get().mode === "LIFTING") pending.set("finish");
       update();
     })();
-  }, [rows, active, ready, loaded, pending, unread, state, update, key, facts, end]);
+  }, [
+    rows,
+    opened,
+    holds,
+    synced,
+    reopens,
+    active,
+    ready,
+    loaded,
+    pending,
+    unread,
+    state,
+    update,
+    key,
+    facts,
+    end,
+  ]);
   useAnimatedReaction(
     () => tick.get() + resume.get(),
     () => update(),
@@ -1018,6 +1059,8 @@ export function useChatScroll(options: {
     onBeginDrag(event) {
       ignoreMomentum.set(false);
       end.dragging.set(true);
+      readerActed.set(true);
+      runOnJS(endOpening)();
       if (onDrag) runOnJS(onDrag)();
       momentum.set(false);
       update("input", event.contentOffset.y);
@@ -1073,6 +1116,7 @@ export function useChatScroll(options: {
       scrollTo(scrollRef, 0, y, false);
     })();
   return {
+    pageLeft,
     jump,
     nativeAnchor,
     heldRow,

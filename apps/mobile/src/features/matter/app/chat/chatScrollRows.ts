@@ -76,13 +76,15 @@ export function unreadRow(before: ScrollRows, next: ScrollRows): string | null {
   return row === null || row === "end" ? row : row.id;
 }
 
-/** Whether a message came after everything shown before, rather than with older rows joining above. */
+/**
+ * Whether a message came after everything shown before, rather than with older rows joining above.
+ * A lone row of steps takes a new key as older steps join it, so with none known it came with those.
+ */
 function arrivedLast(before: ScrollRows, next: ScrollRows, id: string) {
+  if (before.rows.length === 0) return true;
   const known = new Set(before.rows.map((row) => row.id));
-  return (
-    next.rows.findIndex((row) => row.id === id) >
-    next.rows.findLastIndex((row) => known.has(row.id))
-  );
+  const last = next.rows.findLastIndex((row) => known.has(row.id));
+  return last >= 0 && next.rows.findIndex((row) => row.id === id) > last;
 }
 
 export function scrollArrival(
@@ -109,4 +111,35 @@ export function scrollArrival(
   }
   if (next.queued.some((key) => !before.queued.includes(key))) return "queue";
   return "layout";
+}
+
+/**
+ * What rows mean to a chat, by where it stood. Until its first sync lands it is still opening, and
+ * whatever rows that brings are read against those it `opened` with, never as arrivals: it comes to
+ * where it would have opened on all of them. A message the reader sends ends that.
+ */
+export function openingArrival(
+  chat: {
+    readonly opening: boolean;
+    /** The rows it showed when it was left; null for a first open. */
+    readonly opened: ScrollRows | null;
+    readonly last: ScrollRows | null;
+    /** It was left away from its end, so it opens on that place. */
+    readonly holds: boolean;
+  },
+  next: ScrollRows,
+  paneKey?: string,
+) {
+  const { opened, last } = chat;
+  const opens = chat.opening && !(next.local && last !== opened);
+  const from = opens ? opened : last;
+  const restored = opens && opened !== null;
+  const event = restored && chat.holds ? "restore" : scrollArrival(from, next, restored, paneKey);
+  return {
+    event,
+    target: event === "unread" && from ? unreadRow(from, next) : null,
+    /** It starts over, as if these were the first rows it had. */
+    again: opens && opened === null && last !== null,
+    opening: opens && !next.local,
+  };
 }
