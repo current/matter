@@ -153,6 +153,8 @@ export const ProviderAdapterTurnMessage = Schema.Struct({
   senderThreadId: OrchestrationV2ConversationMessage.fields.senderThreadId,
   /** Pending steers included in this prompt, in delivery order. */
   carriedSteerMessageIds: Schema.optional(Schema.Array(MessageId)),
+  /** A guest who can't see earlier work wrote this: nothing else may end up in its turn. */
+  hidesEarlier: Schema.optional(Schema.Literal(true)),
 });
 export type ProviderAdapterTurnMessage = typeof ProviderAdapterTurnMessage.Type;
 
@@ -603,6 +605,7 @@ export class ProviderAdapterEventStreamError extends Schema.TaggedError<Provider
 // Only fixed reasons reach failure messages; detail can contain private configuration.
 const ProviderAdapterFailureReason = Schema.Literals([
   "previous_turn_active",
+  "wake_running",
   "attachment_unreadable",
 ]);
 export type ProviderAdapterFailureReason = typeof ProviderAdapterFailureReason.Type;
@@ -961,6 +964,11 @@ export interface ProviderAdapterSessionRuntime {
     providerThread: OrchestrationV2ProviderThread,
     options?: { readonly includeSubagents?: boolean },
   ) => Effect.Effect<boolean>;
+  /**
+   * Whether the provider is in a turn it opened by itself that no run shows yet. Set it only if a
+   * message with `hidesEarlier` is refused with `wake_running` meanwhile.
+   */
+  readonly hasOpenWake?: (providerThread: OrchestrationV2ProviderThread) => Effect.Effect<boolean>;
   /**
    * Set only if all session background tasks and tool calls end with its process. Releasing the
    * session then clears its task roster and interrupts its open tool calls; otherwise threads

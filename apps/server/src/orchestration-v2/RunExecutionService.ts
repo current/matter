@@ -1,6 +1,7 @@
 import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
 import { streamingBotReply } from "../matter/bots/turns/silentReply.ts";
 import { botReply } from "../matter/bots/turns/botReply.ts";
+import { isWakeRunningError } from "../matter/guests/guestWakeGate.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -768,6 +769,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
     OrchestrationV2ProviderThread | undefined,
     ProviderAdapter.ProviderAdapterError
   >;
+  /** Puts the run back in the queue when the provider refused it with `wake_running`. */
+  readonly returnToQueue?: Effect.Effect<void, unknown>;
   readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
@@ -2883,6 +2886,16 @@ export const layer: Layer.Layer<
               Effect.raceFirst(touchMcpCredential.pipe(Effect.delay("1 hour"), Effect.forever)),
               Effect.forkDetach,
             ),
+          ),
+          Effect.catchIf(
+            (error) => input.returnToQueue !== undefined && isWakeRunningError(error),
+            () =>
+              launches
+                .finish(input.attempt.id, false)
+                .pipe(
+                  Effect.andThen(Fiber.interrupt(providerEventFiber)),
+                  Effect.andThen(input.returnToQueue ?? Effect.void),
+                ),
           ),
           Effect.catchCause((cause) =>
             Effect.logError("orchestration V2 provider turn start failed", {

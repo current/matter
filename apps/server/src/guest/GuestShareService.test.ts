@@ -2145,17 +2145,44 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
         scheduledTaskId: ScheduledTaskId.make("schedule:old"),
       });
       yield* reply(scheduled, "item:scheduled-reply", 2, "Scheduled reply");
-      const resumed = yield* hostTurn(
-        opened1,
-        "resumed",
-        "SECRET-lost work",
-        {
-          createdBy: "agent",
-          notification: { source: { kind: "system" }, outcome: "updated", summary: "SECRET-lost" },
-        },
-        { restartContinuationOfRunId: fresh.id },
-      );
-      yield* reply(resumed, "item:resumed-reply", 2, "Resumed reply");
+      // Work lost with the agent's process is noted on the newest run, whichever started it.
+      for (const [name, lost, text] of [
+        ["own", own.id, "Resumed reply"],
+        ["earlier", phone.id, "SECRET-resumed earlier"],
+        ["unnamed", undefined, "SECRET-resumed unnamed"],
+      ] as const) {
+        const ended = yield* hostTurn(
+          opened1,
+          `ended-${name}`,
+          `Ended ${name}`,
+          { createdBy: "user", creationSource: "web" },
+          {
+            restartCancelledBackgroundWork: [
+              { kind: "subagent", label: "SECRET-lost agent", runId: own.id },
+              {
+                kind: "subagent",
+                label: "SECRET-lost agent",
+                ...(lost === undefined ? {} : { runId: lost }),
+              },
+            ],
+          },
+        );
+        const resumed = yield* hostTurn(
+          opened1,
+          `resumed-${name}`,
+          "SECRET-lost work",
+          {
+            createdBy: "agent",
+            notification: {
+              source: { kind: "system" },
+              outcome: "updated",
+              summary: "SECRET-lost",
+            },
+          },
+          { restartContinuationOfRunId: ended.id },
+        );
+        yield* reply(resumed, `item:resumed-${name}`, 2, text);
+      }
 
       const reopened = yield* opened;
       const pages: Array<OrchestrationV2ThreadHistoryPage> = [];
@@ -2412,5 +2439,17 @@ it.effect("gives a guest who can't see the running turn a turn of their own", ()
     const sql = yield* SqlClient.SqlClient;
     const effects = yield* sql`SELECT payload_json FROM orchestration_v2_effect_outbox`;
     assert.notInclude(JSON.stringify(effects), "delegated-tasks.stop");
+
+    // A closed link sends nothing more, not even what already waited.
+    yield* patchRun(own, { status: "running", queueHeld: false, startedAt: now });
+    yield* guestShares.submit(session, { shareId, text: "Guest follow-up" }, []);
+    const waiting = yield* runOf((text) => text === "Guest follow-up");
+    assert.equal(waiting.status, "queued");
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close:waiting"),
+      threadId,
+    });
+    assert.equal((yield* runOf((text) => text === "Guest follow-up")).status, "cancelled");
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
