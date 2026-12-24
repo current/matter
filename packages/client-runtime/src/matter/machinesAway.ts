@@ -12,7 +12,7 @@ const RECONNECT_GRACE_MS = 2_000;
  * `dropped` is away only once it lasts. A machine still on its first way in is neither: nothing
  * says yet that it won't answer.
  */
-export function machineReach(
+function machineReach(
   presentation: Pick<EnvironmentPresentation, "connection" | "entry"> | null,
 ): "there" | "dropped" | "away" {
   if (presentation === null) return "there";
