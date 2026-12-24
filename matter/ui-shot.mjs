@@ -23,6 +23,7 @@ import {
   STATUS_ROW_TURNS,
   LIVE_RUN_MS,
   RECORDINGS,
+  workAnswers,
 } from "./ui-shot-recordings.mjs";
 
 const CHECKOUT = NodePath.dirname(import.meta.dirname);
@@ -33,7 +34,7 @@ const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
 Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
         status-rows-running, failed-step, side-answers, bot, bot-running, bot-landing, bot-room,
-        bot-room-live, settings, pins (pinned chats from two projects), approval, bot-approval,
+        bot-room-live, settings, pull-requests, pull-request, usage, pins (pinned chats from two projects), approval, bot-approval,
         question (a card waits on you), groups (a sidebar of four projects on two machines, with
         chats of every state); start the app with one of these five to have them
         (or --path </route> for any other page)
@@ -227,6 +228,7 @@ async function startApp({ scene, built }) {
     });
     const context = await browser.newContext({ baseURL: origin, reducedMotion: "no-preference" });
     context.setDefaultNavigationTimeout(90_000);
+    const work = await answerWorkPages(context);
     const page = await context.newPage();
     const up = (url) =>
       Promise.race([
@@ -254,6 +256,7 @@ async function startApp({ scene, built }) {
         project,
         pinsProject,
         database: NodePath.join(baseDir, "userdata/statev2.sqlite"),
+        work,
       }).finally(() => log("seeded")),
       compiling.then(async () => {
         await page.goto("/", { waitUntil: "load" });
@@ -376,6 +379,32 @@ async function openRpc(server, ticket) {
       waiting.set(String(id), { resolve, reject });
       socket.send(JSON.stringify({ _tag: "Request", id: String(id), tag, payload, headers: [] }));
     });
+}
+
+/**
+ * Answers the calls behind Pull requests and Usage with example data; the rest go to the server.
+ * The seed fills in the project they belong to.
+ */
+async function answerWorkPages(context) {
+  const work = { projectId: undefined };
+  await context.routeWebSocket(/\/ws\?/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((data) => {
+      const messages = [JSON.parse(data)].flat();
+      const answers = work.projectId === undefined ? {} : workAnswers(work.projectId);
+      const passed = messages.filter(({ _tag, id, tag, payload }) => {
+        if (_tag !== "Request" || answers[tag] === undefined) return true;
+        const value = answers[tag](payload);
+        socket.send(
+          JSON.stringify([{ _tag: "Exit", requestId: id, exit: { _tag: "Success", value } }]),
+        );
+        return false;
+      });
+      if (passed.length === messages.length) server.send(data);
+      else if (passed.length > 0) server.send(JSON.stringify(passed));
+    });
+  });
+  return work;
 }
 
 const OPEN_STATUSES = new Set(["running", "waiting"]);
@@ -712,7 +741,7 @@ async function seedGroups(studio, own, devbox) {
 }
 
 /** Chats, bots and a room, made through the app's own API. */
-async function seed({ request, server, project, pinsProject, database }) {
+async function seed({ request, server, project, pinsProject, database, work }) {
   const call = async (method, path, data) => {
     const response = await request.fetch(`${server}${path}`, { method, data });
     if (!response.ok())
@@ -736,6 +765,7 @@ async function seed({ request, server, project, pinsProject, database }) {
     return id;
   };
   const projectId = await createProject("Aurora", project);
+  work.projectId = projectId;
 
   // Until its first probe ends, a provider advertises only a placeholder model.
   const advertised = (run) => until("the replay provider's models", run, 60_000, 250);
@@ -926,6 +956,12 @@ async function seed({ request, server, project, pinsProject, database }) {
       "bot-room": [`/bots/matter/rooms/${room.id}`, "Support is quiet"],
       "bot-room-live": [`/bots/matter/rooms/${liveRoom.id}`, "Version 2.4 is ready"],
       settings: ["/settings/appearance", "Color scheme"],
+      "pull-requests": ["/pull-requests", "Rename the share menu"],
+      "pull-request": [
+        `/pull-requests?repository=example/aurora&number=128&selectedProjectId=${projectId}&selectedHost=github.com&selectedEnvironmentId=${environmentId}`,
+        "The sheet used to close",
+      ],
+      usage: ["/usage", "Limits"],
       ...(pinsProject === undefined
         ? {}
         : {
@@ -996,7 +1032,7 @@ async function open(app, path, options) {
   // A scene waits for its own words instead, since a live room never stops polling.
   if (app.dirty || options.path)
     await page.goto(path, { waitUntil: options.path ? "networkidle" : "load" });
-  else if (at.pathname !== path) {
+  else if (at.pathname + at.search !== path) {
     await page.evaluate((to) => {
       history.pushState(null, "", to);
       dispatchEvent(new PopStateEvent("popstate"));
@@ -1011,10 +1047,9 @@ const visible = (page, selector) => page.locator(selector).filter({ visible: tru
 async function settle(page, scene, words) {
   if (words) {
     // The sidebar quotes replies too, so a transcript's words count only in its rows.
-    const shown =
-      scene === "settings"
-        ? page.getByText(words)
-        : page.locator("[data-timeline-row-id]", { hasText: words });
+    const shown = ["settings", "pull-requests", "pull-request", "usage"].includes(scene)
+      ? page.getByText(words)
+      : page.locator("[data-timeline-row-id]", { hasText: words });
     await shown.filter({ visible: true }).first().waitFor({ timeout: 45_000 });
   }
   await page.evaluate(() => document.fonts.ready);
