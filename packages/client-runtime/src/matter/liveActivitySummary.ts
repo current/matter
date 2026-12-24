@@ -496,8 +496,11 @@ export function deriveLiveActivitySummary(
   title?: string,
   m: M = mSource,
 ): LiveActivitySummary | null {
-  const latest = projection.runs.at(-1);
-  if (latest?.status && latest.status !== "running" && latest.status !== "waiting") return null;
+  const works = (run: { readonly status?: string }) =>
+    !run.status || run.status === "running" || run.status === "waiting";
+  // A message queued behind the run has a run of its own, last in the list.
+  const latest = projection.runs.findLast(works);
+  if (latest === undefined && projection.runs.length > 0) return null;
   const run = latest?.id;
   const items = projection.visibleTurnItems;
 
