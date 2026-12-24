@@ -252,6 +252,7 @@ import {
   releasedGuestAttachmentIds,
   withoutGuestAttribution,
   decideGuestShareCommand,
+  guestLinkEnded,
   hidesEarlier,
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
@@ -1376,6 +1377,11 @@ function worktreeSetupPending(
     )
   );
 }
+
+const queuedMessageOf = (
+  projection: Pick<OrchestrationV2ThreadProjection, "messages">,
+  run: OrchestrationV2Run,
+) => projection.messages.find((message) => message.id === run.userMessageId);
 
 function nextQueuedRun(
   projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "messages">,
@@ -3149,6 +3155,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // notifications until the rewind waiter has reacquired the thread lock.
   const rewindStarts = new Map<ThreadId, { runId: RunId; selected: boolean }>();
 
+  const hasOpenWake = Effect.fnUntraced(function* (
+    projection: Pick<OrchestrationV2ThreadProjection, "providerThreads">,
+    providerThreadId: ProviderThreadId | null,
+  ) {
+    const providerThread = projection.providerThreads.find(({ id }) => id === providerThreadId);
+    if (providerThread?.providerSessionId == null) return false;
+    const session = yield* providerSessions
+      .get(providerThread.providerSessionId)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    if (Option.isNone(session) || session.value.hasOpenWake === undefined) return false;
+    return yield* session.value.hasOpenWake(providerThread);
+  });
+
+  const openWakeWaits = yield* FiberMap.make<ThreadId>();
+  // The wake's own run starts the queue as it ends; this covers a wake that never gets one.
+  const startAfterOpenWake = (threadId: ThreadId): Effect.Effect<void> =>
+    Effect.suspend(() => threadDispatch.withLock(threadId, startNextQueuedRun(threadId))).pipe(
+      Effect.delay("1 second"),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Failed to start a guest's queued run", { threadId, cause }),
+      ),
+      FiberMap.run(openWakeWaits, threadId),
+      Effect.asVoid,
+    );
+
   const startNextQueuedRunOnce = Effect.fn("Orchestrator.startNextQueuedRun")(
     function* (
       threadId: ThreadId,
@@ -3211,15 +3242,35 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : projection.runs.find(
               (run) => run.id === options.queuedRunId && run.status === "queued",
             );
+      const linkEnded = guestLinkEnded(projection.thread, yield* DateTime.now);
       while (
         storedQueuedRun !== undefined &&
-        isStalePullRequestWatchWake(projection, storedQueuedRun)
+        (isStalePullRequestWatchWake(projection, storedQueuedRun) ||
+          (options?.queuedRunId === undefined &&
+            linkEnded(queuedMessageOf(projection, storedQueuedRun))))
       ) {
         yield* writeSystemEvents(
           queuedRunCancellationEvents(projection, storedQueuedRun, yield* DateTime.now),
         );
         projection = yield* readCommandProjection(threadId, recentRuns);
         storedQueuedRun = nextQueuedRun(projection);
+      }
+      if (
+        storedQueuedRun !== undefined &&
+        isBlindGuestMessage(queuedMessageOf(projection, storedQueuedRun) ?? {}) &&
+        (yield* hasOpenWake(projection, storedQueuedRun.providerThreadId))
+      ) {
+        const wake = queuedRunsInDeliveryOrder(projection).find((run) => {
+          const message = queuedMessageOf(projection, run);
+          return (
+            run.queueHeld !== true &&
+            message !== undefined &&
+            isBufferedProviderNotification(message)
+          );
+        });
+        // Its run is on its way, or was cancelled while the provider goes on.
+        if (wake === undefined) return yield* startAfterOpenWake(threadId);
+        storedQueuedRun = wake;
       }
       // A wake that outlived some of its pull requests tells only the current ones.
       const currentWake =
@@ -4305,6 +4356,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const releaseUnattendedHolds = Effect.fn("Orchestrator.releaseUnattendedHolds")(function* (
     threadId: ThreadId,
     completedRunId: RunId,
+    onlyBlindGuests = false,
   ) {
     const held = yield* projectionStore.getHeldQueuedRuns(threadId);
     if (held.length === 0) return;
@@ -4331,9 +4383,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       messages
         .filter(
           (message) =>
-            message.createdBy !== "user" ||
-            message.scheduledTaskId !== undefined ||
-            isBlindGuestMessage(message),
+            isBlindGuestMessage(message) ||
+            (!onlyBlindGuests &&
+              (message.createdBy !== "user" || message.scheduledTaskId !== undefined)),
         )
         .map((message) => message.id),
     );
@@ -5535,6 +5587,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       payload: decided.success,
     });
     yield* releaseGuestAttachments(command, thread.guestShare, decided.success.guestShare, effects);
+    if (thread.guestShare == null || thread.guestShare.id === decided.success.guestShare?.id)
+      return;
+    // A closed or replaced link sends nothing more, so what still waits on it never starts.
+    const linkEnded = guestLinkEnded(decided.success, now);
+    const queued = yield* loadProjectionForCommand(
+      command,
+      ["runs", "messages", "nodes", "attempts"],
+      { messageRoles: ["user"], omitSettledLeafNodes: true },
+    );
+    for (const run of queued.runs) {
+      if (run.status !== "queued" || !linkEnded(queuedMessageOf(queued, run))) continue;
+      yield* emitQueuedRunCancellation({ command, events, projection: queued, run, now });
+    }
   });
 
   // Emitted before the message so the send and the status change commit together, and so
@@ -21413,6 +21478,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
   });
   const activated = (yield* ServerActivation) ?? Effect.void;
+  // Nothing else ends when the provider refuses a blind guest's run, or its hold is let go.
+  const startReturnedGuestRun = Effect.fn("Orchestrator.startReturnedGuestRun")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const message = yield* projectionStore.getRunMessage(threadId, runId);
+    if (message === undefined || !isBlindGuestMessage(message)) return;
+    yield* activated;
+    yield* threadDispatch.withLock(threadId, startNextQueuedRun(threadId));
+  });
   const handleRunUpdate = Effect.fn("Orchestrator.handleRunUpdate")(
     function* (stored: OrchestrationV2StoredEvent, afterCaptureFailure = false) {
       if (stored.event.type !== "run.updated") return;
@@ -21422,6 +21497,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // while writing child events, so nesting parent inside child would invert the order.
       // The keyed semaphores are neither reentrant nor deadlock-aware.
       const terminal = delegatedTaskTerminalStatus(run.status) !== null;
+      if (run.status === "queued" && run.queueHeld !== true) {
+        yield* startReturnedGuestRun(threadId, run.id);
+        if (run.delegatedTaskId === undefined) return;
+      }
       if (terminal) checkedSteers.delete(threadId);
       const awaitingCapture = terminal && (yield* awaitsCheckpointCapture(run));
       if (awaitingCapture) yield* reactAfterFailedCapture(stored);
@@ -21570,9 +21649,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const held = run.status === "queued" && run.queueHeld === true;
         if (String(stored.commandId).startsWith("command:runtime-reconcile:")) return held;
         return (
-          held ||
+          run.status === "queued" ||
           (run.delegatedTaskId !== undefined &&
-            (run.status === "queued" || run.status === "starting" || run.status === "waiting")) ||
+            (run.status === "starting" || run.status === "waiting")) ||
           run.status === "completed" ||
           run.status === "interrupted" ||
           run.status === "failed" ||
@@ -21903,6 +21982,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
         if (!runs.some((run) => run.restartContinuationOfRunId === sourceRunId)) {
           yield* endRestartLoad(threadId, sourceRunId);
+          // A blind guest's message waited for that continuation's end.
+          yield* threadDispatch.withLock(
+            threadId,
+            releaseUnattendedHolds(threadId, sourceRunId, true),
+          );
         }
       }
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);

@@ -119,7 +119,8 @@ import {
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import { claudeCloudTurnContext } from "../cloud/claudeCloudTurnContext.ts";
 import { prepareClaudeCloudWorkspace } from "../cloud/threads/claudeCloudThreadBackend.ts";
-import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
+import { isBlindGuestMessage, isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
+import { isWakeRunningError, returnToQueueEvents } from "../matter/guests/guestWakeGate.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -363,6 +364,7 @@ const refusedBeforePrompt = (error: unknown): boolean =>
   (isProviderAdapterProtocolError(error) &&
     error.driver === CLAUDE_PROVIDER &&
     error.detail === CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL) ||
+  isWakeRunningError(error) ||
   (Predicate.hasProperty(error, "cause") && refusedBeforePrompt(error.cause));
 
 // The provider may have acted on a request it never answered, so a retry could duplicate it.
@@ -4063,7 +4065,36 @@ export const layer: Layer.Layer<
             }),
           ),
         loadUnsettledWork: runControls.loadUnsettledWork,
+        returnToQueue: DateTime.now.pipe(
+          Effect.flatMap((returnedAt) =>
+            Effect.forEach(
+              returnToQueueEvents({
+                run,
+                attempt,
+                rootNode,
+                providerThread: runningProviderThread,
+                turnItems: projection.turnItems,
+                now: returnedAt,
+              }),
+              (event) =>
+                idAllocator.allocate
+                  .event({ threadId })
+                  .pipe(Effect.map((id) => ({ ...event, id }) as OrchestrationV2DomainEvent)),
+            ),
+          ),
+          Effect.flatMap((events) =>
+            eventSink.writeIfRunCurrent({
+              threadId,
+              runId: run.id,
+              activeAttemptId: attempt.id,
+              expectedStatus: "running",
+              events,
+            }),
+          ),
+          Effect.asVoid,
+        ),
         message: {
+          ...(isBlindGuestMessage(providerMessage) ? { hidesEarlier: true as const } : {}),
           messageId: message.id,
           text: userText,
           attachments: promptAttachments,

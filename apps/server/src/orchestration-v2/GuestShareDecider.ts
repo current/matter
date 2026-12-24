@@ -77,6 +77,17 @@ export function liveFullGuestShare(
   return Result.succeed({ ...share, guestName: resolvedName });
 }
 
+/** Whether the link a message came through is no longer the thread's, so it must not be sent. */
+export const guestLinkEnded =
+  (thread: Pick<OrchestrationV2AppThread, "guestShare">, now: DateTime.Utc) =>
+  (message: { readonly context?: OrchestrationMessageContext | undefined } | undefined) => {
+    const shareId = message?.context?.guest?.shareId;
+    const share = thread.guestShare ?? null;
+    return (
+      shareId !== undefined && (share === null || share.id !== shareId || isExpired(share, now))
+    );
+  };
+
 /** Tells the agent, through the message, that its sender can't see the chat's earlier messages. */
 export const hidesEarlier = (share: Pick<ThreadGuestShare, "hidesBefore">) =>
   share.hidesBefore === undefined ? {} : { hidesEarlier: true as const };

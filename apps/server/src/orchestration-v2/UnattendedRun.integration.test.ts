@@ -2,6 +2,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  EventId,
+  GuestMessageId,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -52,6 +54,8 @@ const withOrchestrator = <A, E, R>(
     readonly turns: Array<StartedTurn>;
     readonly responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput>;
     readonly threadId: ThreadId;
+    /** Whether the provider is in a turn it opened by itself, which refuses a blind guest's. */
+    readonly wake: { open: boolean };
   }) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
@@ -59,6 +63,7 @@ const withOrchestrator = <A, E, R>(
     const path = yield* Path.Path;
     const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-unattended-" });
     const turns: Array<StartedTurn> = [];
+    const wake = { open: false };
     const responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> = [];
     const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
       instanceId,
@@ -105,8 +110,22 @@ const withOrchestrator = <A, E, R>(
                 updatedAt: now,
               }),
             resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+            hasOpenWake: () => Effect.sync(() => wake.open),
             startTurn: (turn) =>
               Effect.gen(function* () {
+                if (wake.open && turn.message.hidesEarlier === true) {
+                  return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
+                    driver,
+                    threadId: turn.threadId,
+                    providerThreadId: turn.providerThread.id,
+                    runId: turn.runId,
+                    cause: new ProviderAdapter.ProviderAdapterProtocolError({
+                      driver,
+                      detail: "busy",
+                      reason: "wake_running",
+                    }),
+                  });
+                }
                 turns.push({ turn, events });
                 yield* Queue.offer(events, {
                   type: "provider_turn.updated",
@@ -159,7 +178,7 @@ const withOrchestrator = <A, E, R>(
         createdBy: "user",
         creationSource: "web",
       });
-      return yield* body({ turns, responses, threadId });
+      return yield* body({ turns, responses, threadId, wake });
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
@@ -611,6 +630,149 @@ it.live("an unattended message edited while queued becomes an attended turn", ()
         text: "Now do my work instead",
       });
       assert.isUndefined((yield* queued()).unattended);
+    }),
+  ),
+);
+
+it.live("runs the provider's own turn before a guest who can't see it", () =>
+  withOrchestrator("full-access", ({ turns, threadId, wake }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const say = (id: string, from: "guest" | "wake") =>
+        orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(id),
+          threadId,
+          messageId: MessageId.make(`message:${id}`),
+          text: id,
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          ...(from === "wake"
+            ? {
+                createdBy: "agent" as const,
+                creationSource: "provider" as const,
+                notification: {
+                  source: { kind: "background_task" as const },
+                  outcome: "completed" as const,
+                  summary: id,
+                },
+              }
+            : { createdBy: "user" as const, creationSource: "web" as const }),
+        });
+      // Only a link's own send can name a guest, so the stored message is given one here.
+      const askAsGuest = Effect.fn(function* (id: string) {
+        yield* say(id, "guest");
+        const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
+        const message = messages.find((candidate) => candidate.text === id)!;
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make(`event:guest:${id}`),
+              type: "message.updated",
+              threadId,
+              occurredAt: message.createdAt,
+              payload: {
+                ...message,
+                context: {
+                  version: 1,
+                  records: [],
+                  guest: {
+                    guestMessageId: GuestMessageId.make(id),
+                    name: "Sam",
+                    text: id,
+                    hidesEarlier: true,
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
+      const statusOf = (id: string) =>
+        orchestrator
+          .getThreadRecords(threadId, ["runs"])
+          .pipe(
+            Effect.map(
+              ({ runs }) => runs.find((run) => run.userMessageId === `message:${id}`)?.status,
+            ),
+          );
+      const started = () => turns.map(({ turn }) => String(turn.message.messageId).slice(8));
+      const startingTurn = <A, E, R>(act: Effect.Effect<A, E, R>) =>
+        Effect.gen(function* () {
+          const starting = yield* watch(
+            (event) => event.type === "run.updated" && event.payload.status === "starting",
+          );
+          const running = yield* turnRunning();
+          yield* act;
+          yield* Fiber.join(starting);
+          yield* worker.drain();
+          yield* Fiber.join(running);
+        });
+
+      // The guest asked first, but the wake is the turn the provider is in.
+      yield* send(threadId, "earlier", { createdBy: "user" });
+      yield* askAsGuest("guest");
+      yield* say("wake", "wake");
+      wake.open = true;
+      yield* startingTurn(endTurn(turns[0]!));
+      assert.deepEqual(started(), ["earlier", "wake"]);
+      assert.equal(yield* statusOf("guest"), "queued");
+      wake.open = false;
+      yield* startingTurn(endTurn(turns[1]!));
+      assert.deepEqual(started(), ["earlier", "wake", "guest"]);
+      yield* endTurn(turns[2]!);
+
+      // Refused as it starts, it goes back to the queue and on by itself, with nothing failed.
+      wake.open = true;
+      const returned = yield* watch(
+        (event) => event.type === "run.updated" && event.payload.status === "queued",
+      );
+      yield* askAsGuest("again");
+      yield* worker.drain();
+      yield* Fiber.join(returned);
+      assert.lengthOf(turns, 3);
+      yield* startingTurn(Effect.sync(() => void (wake.open = false)));
+      assert.deepEqual(started().slice(3), ["again"]);
+      yield* endTurn(turns[3]!);
+      const { turnItems } = yield* orchestrator.getThreadRecords(threadId, ["turnItems"]);
+      assert.isFalse(turnItems.some((item) => item.type === "error"));
+      assert.equal(yield* statusOf("again"), "completed");
+
+      // Held behind a restart's continuation, it goes on when that continuation is skipped.
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("owner"),
+        threadId,
+        messageId: MessageId.make("message:owner"),
+        text: "owner",
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+        dispatchMode: { type: "queue_after_active" },
+      });
+      yield* worker.drain();
+      yield* askAsGuest("held");
+      const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+      const sourceRun = runs.find((run) => run.userMessageId === "message:owner")!;
+      const heldRun = runs.find((run) => run.userMessageId === "message:held")!;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          { ...sourceRun, status: "interrupted" as const, completedAt: sourceRun.requestedAt },
+          { ...heldRun, queueHeld: true },
+        ].map((payload) => ({
+          id: EventId.make(`event:restart:${payload.id}`),
+          type: "run.updated" as const,
+          threadId,
+          runId: payload.id,
+          occurredAt: payload.requestedAt,
+          payload,
+        })),
+      });
+      yield* startingTurn(
+        orchestrator.recoverDelegatedTask(threadId, { sourceRunId: sourceRun.id }),
+      );
+      assert.equal(started().at(-1), "held");
     }),
   ),
 );

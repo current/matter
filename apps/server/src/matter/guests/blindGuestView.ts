@@ -43,6 +43,7 @@ import type {
   ProjectionRecordFilter,
   ProjectionRecords,
 } from "../../orchestration-v2/ProjectionStore.ts";
+import { isRestartNoteSource } from "../../orchestration-v2/RestartBackgroundNote.ts";
 import { encodeThreadHistoryCursor } from "../../orchestration-v2/threadHistoryPaging.ts";
 
 /** A generated or renamed title can tell the topic, so a blind link's guests never get one. */
@@ -219,6 +220,25 @@ export function makeBlindGuestView<E>(input: {
     return found;
   });
 
+  /**
+   * Work lost with the provider's process is noted on the newest run, whichever started it. A turn
+   * the loss cut off is carried on for itself; one that had ended goes on only about that work.
+   */
+  const lostWorkShown = Effect.fnUntraced(function* (id: RunId): Effect.fn.Return<boolean, E> {
+    // Read again: the note lands on the run after it ended.
+    const run = (yield* reads.getThreadRecords(threadId, ["runs"], { runIds: [id] })).runs.find(
+      (candidate) => candidate.id === id,
+    );
+    if (run === undefined) return false;
+    const { providerTurns } = yield* reads.getThreadRecords(threadId, ["providerTurns"], {
+      providerTurnAttemptIds: run.activeAttemptId === null ? [] : [run.activeAttemptId],
+    });
+    if (!isRestartNoteSource(run, providerTurns)) return true;
+    return yield* allRunsShown(
+      (run.restartCancelledBackgroundWork ?? []).map((work) => work.runId ?? null),
+    );
+  });
+
   const decideRun = Effect.fnUntraced(function* (
     run: OrchestrationV2Run,
   ): Effect.fn.Return<boolean, E> {
@@ -235,7 +255,10 @@ export function makeBlindGuestView<E>(input: {
       run.usageLimitContinuationOfRunId,
     ].filter(Predicate.isNotUndefined);
     // The host's words that carry a turn on can list older work it lost, so only the reply shows.
-    if (continued.length > 0) return yield* allRunsShown(continued);
+    if (continued.length > 0) {
+      for (const id of continued) if (!(yield* lostWorkShown(id))) return false;
+      return yield* allRunsShown(continued);
+    }
     if (run.sourcePlanRef !== undefined) {
       const { planId, threadId: planThreadId } = run.sourcePlanRef;
       if (planThreadId !== threadId) return false;

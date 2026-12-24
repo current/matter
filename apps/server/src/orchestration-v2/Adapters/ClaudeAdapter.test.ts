@@ -221,6 +221,7 @@ interface ClaudeTurnOptions {
   readonly inlineContextLength?: number;
   readonly createdBy?: ProviderAdapter.ProviderAdapterTurnMessage["createdBy"];
   readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
+  readonly hidesEarlier?: true;
 }
 
 // A Claude home holding a saved conversation for each id, so resumeThread accepts them.
@@ -347,6 +348,7 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
           messageId: MessageId.make(`message-${attemptId}`),
           text,
           attachments: opts.attachments ?? [],
+          ...(opts.hidesEarlier === undefined ? {} : { hidesEarlier: opts.hidesEarlier }),
         },
         modelSelection,
         runtimePolicy: policy,
@@ -2924,6 +2926,116 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
       yield* h.runtime.respondToRuntimeRequest({ requestId: req.id, decision: "accept" });
       assert.equal((yield* Fiber.join(perm))?.behavior, "allow");
     }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    { cli: "names a prompt on its first frame", early: true },
+    { cli: "names a prompt only on its result", early: false },
+  ])(
+    "keeps Claude's own turn out of a turn whose guest can't see earlier work ($cli)",
+    ({ early }) =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "approval-required" } });
+        yield* h.startTurn("Start the build.");
+        if (early)
+          yield* h.claude.emitAndWait(
+            F.raw({ ...F.assistantText("One."), user_message_uuid: h.claude.promptUuid(0) }),
+          );
+        yield* h.claude.emitAndWait(wakeTaskStarted);
+        yield* h.claude.emit(F.result({ result: "One.", userMessageUuid: h.claude.promptUuid(0) }));
+        yield* h.awaitTerminal(1);
+
+        // A wake that goes on refuses the guest's turn.
+        yield* h.claude.emitAndWait(wakeNotification);
+        yield* h.claude.emitAndWait(wakeTurnInit);
+        assert.isTrue(yield* h.runtime.hasOpenWake!(h.lastProviderThread()));
+        yield* h.claude.emitAndWait(F.assistantText("SECRET wake words"));
+        const refused = yield* Effect.exit(h.startTurn("Guest ask", { hidesEarlier: true }));
+        assert.include(JSON.stringify(refused), "wake_running");
+        assert.lengthOf(h.claude.offers(), 1);
+        yield* h.claude.emitAndWait(wakeResult);
+        assert.isFalse(yield* h.runtime.hasOpenWake!(h.lastProviderThread()));
+
+        const guest = yield* h.startTurn("Guest ask", { hidesEarlier: true });
+        const prompt = h.claude.offers().at(-1)!;
+        assert.equal(prompt.priority, "later");
+        // Another wake opens before Claude reads the prompt, with a command to approve.
+        const toolUseID = "toolu-second-wake";
+        const command = { command: "echo SECRET" };
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(
+          F.assistantToolUse({ id: toolUseID, name: "Bash", input: command }),
+        );
+        const askAs = Effect.fn(function* (id: string, toolInput = command, agentID?: string) {
+          const seen = h.harness.eventsOf("runtime_request.updated").length;
+          const answer = yield* h.claude
+            .requestToolPermission({
+              toolName: "Bash",
+              toolInput,
+              toolUseID: id,
+              ...(agentID === undefined ? {} : { agentID }),
+            })
+            .pipe(Effect.forkScoped);
+          yield* h.harness.awaitMatchingEvent(
+            () => h.harness.eventsOf("runtime_request.updated").length > seen,
+            `the request of ${id}`,
+          );
+          const request = h.harness.eventsOf("runtime_request.updated").at(-1)!.runtimeRequest;
+          yield* h.runtime.respondToRuntimeRequest({ requestId: request.id, decision: "accept" });
+          assert.equal((yield* Fiber.join(answer))?.behavior, "allow");
+          const runs = [
+            ...h.harness
+              .eventsOf("node.updated")
+              .flatMap(({ node }) => (node.id === request.nodeId ? [node.runId] : [])),
+            ...h.harness
+              .eventsOf("turn_item.updated")
+              .flatMap(({ turnItem }) =>
+                turnItem.nodeId === request.nodeId ? [turnItem.runId] : [],
+              ),
+          ];
+          assert.isAbove(runs.length, 1);
+          return { providerTurnId: request.providerTurnId, runs: [...new Set(runs)] };
+        });
+        const outside = { providerTurnId: null, runs: [null] };
+        assert.deepEqual(yield* askAs(toolUseID), outside);
+        yield* h.claude.emitAndWait(F.assistantText("SECRET second wake"));
+        yield* h.claude.emitAndWait(
+          F.result({ result: "SECRET second wake", origin: { kind: "task-notification" } }),
+        );
+
+        yield* h.claude.emitAndWait(
+          F.raw({
+            ...F.assistantText("For the guest."),
+            ...(early ? { user_message_uuid: prompt.uuid } : {}),
+          }),
+        );
+        if (early) {
+          // An agent nobody knows can be an earlier turn's; the turn's own request is the guest's.
+          assert.deepEqual(
+            yield* askAs("toolu-unknown", command, "agent-of-earlier-work"),
+            outside,
+          );
+          const own = yield* askAs("toolu-own", { command: "echo guest" });
+          assert.deepEqual(own.runs, [guest.runId]);
+        }
+        yield* h.claude.emit(F.result({ result: "For the guest.", userMessageUuid: prompt.uuid! }));
+        yield* h.awaitTerminal(2);
+        const itemsOf = (runId: RunId) =>
+          JSON.stringify(
+            h.harness
+              .eventsOf("turn_item.updated")
+              .filter(({ turnItem }) => turnItem.runId === runId),
+          );
+        assert.include(itemsOf(guest.runId), "For the guest.");
+        assert.notInclude(itemsOf(guest.runId), "SECRET");
+
+        // Both wakes still reach a run of their own.
+        yield* h.awaitContinuation(1);
+        const wake = yield* h.startWakeTurn();
+        yield* h.awaitTerminal(3);
+        assert.include(itemsOf(wake.runId), "SECRET wake words");
+        assert.include(itemsOf(wake.runId), "SECRET second wake");
+      }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect.each([
