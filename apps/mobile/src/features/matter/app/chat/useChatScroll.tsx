@@ -655,8 +655,11 @@ export function useChatScroll(options: {
     // The steps above a reply fold as its turn ends. It is what is being read by then, not the
     // message over them, so it is held from when it has landed.
     const reply = !anchored || kind === "work" || toggled ? undefined : box(answer);
+    const asked = reply && box(user);
     const replyShows =
       reply !== undefined &&
+      // A chat's first turn has nothing above it to bring down in the steps' place.
+      next.top >= reply.top - (asked ? asked.top + asked.height : 0) &&
       next.mode !== "LIFTING" &&
       reply.top >= next.top &&
       reply.top < next.top + viewport &&
