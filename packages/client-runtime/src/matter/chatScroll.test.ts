@@ -217,6 +217,23 @@ describe("reading and streaming", () => {
     expect(grown.end - grown.viewport).toBe(chatAnswerRest(grown));
     expect(chatAnswerLimit(step(work, {}, "latest"), grown, 40)).toBeNull();
   });
+  it("never cuts an answer the reader has scrolled to the end of", () => {
+    // The reopened chat rests at the start of an answer that ran on well below the page.
+    const read = { kind: "answer", working: false, answerTop: 6500, viewport: 1480 / 3 } as const;
+    const answer = { ...read, end: 8661.7, message: { ...message, top: 6500, height: 0 } };
+    let state = step(step(initialChatScroll(), { ...answer, end: 6400 }), answer, "unread");
+    expect(state.top).toBeCloseTo(6376.67);
+    const bottom = answer.end - answer.viewport;
+    state = step(state, { ...answer, top: state.top }, "input");
+    for (const top of [7400, bottom + 40, bottom + 16, bottom]) {
+      state = step(state, { ...answer, top }, "scroll");
+      const limit = chatAnswerLimit(state, { ...answer, now: 0, top }, 0);
+      if (limit !== null) expect(limit).toBeGreaterThanOrEqual(answer.end - answer.answerTop);
+      state = step(state, { ...answer, top });
+    }
+    expect(state).toMatchObject({ mode: "FOLLOW", explicitFollow: true });
+    expect(state.top).toBeCloseTo(bottom);
+  });
   it("does not steal a queued turn back from the reader", () => {
     const queued = step(start, { end: 6000 }, "queue");
     expect(step(queued, {}, "dequeue").mode).toBe("LIFTING");

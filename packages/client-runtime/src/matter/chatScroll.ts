@@ -144,8 +144,9 @@ export function chatAnswerRest(frame: ChatScrollFrame): number {
 }
 
 /**
- * How tall an answer may be while its adapter holds the end natively, with `below` under it: any
- * taller would carry its first line past `chatAnswerRest`. Null when it follows without a stop.
+ * How tall an answer may grow while its adapter holds the end natively, with `below` under it: any
+ * taller would carry its first line past `chatAnswerRest`. Never less than it already stands, or the
+ * chat would drop to the answer's start as the rest was cut away. Null when it follows without a stop.
  */
 export function chatAnswerLimit(
   state: ChatScrollState,
@@ -154,7 +155,10 @@ export function chatAnswerLimit(
 ): number | null {
   "worklet";
   if (state.explicitFollow || state.messageId === null || frame.enabled === false) return null;
-  return Math.max(0, frame.viewport - answerPeek(frame.viewport) - below);
+  const peek = answerPeek(frame.viewport);
+  const answerTop = chatAnswerRest(frame) + peek;
+  const stands = frame.end - (frame.kept ?? 0) - below - answerTop;
+  return Math.max(0, stands, frame.viewport - peek - below);
 }
 
 function present(s: ChatScrollState, f: ChatScrollFrame) {
@@ -242,7 +246,7 @@ export function chatScroll(
       state.top >= previous.top + delta &&
       bottom - state.top <= tuning.bottom
     ) {
-      state.mode = previous.room > 0 || state.top > bottom ? "HOLD" : "FOLLOW";
+      state.mode = state.top - bottom > 0.5 ? "HOLD" : "FOLLOW";
       state.explicitFollow = state.mode === "FOLLOW";
     }
     return present(state, frame);
