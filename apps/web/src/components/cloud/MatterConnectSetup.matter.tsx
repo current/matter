@@ -13,14 +13,14 @@ import {
 import { isRelayUrlMismatch } from "@t3tools/shared/relayUrl";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   CONNECT_ONBOARDING_OPT_OUT_STORAGE_KEY,
   ConnectOnboardingOptOutSchema,
   EMPTY_CONNECT_ONBOARDING_OPT_OUT_STATE,
 } from "~/cloud/connectOnboarding";
-import { useConnectSignInEnded } from "~/cloud/connectSignIn.matter";
+import { isConnectAccountSectionShown, useConnectSignInEnded } from "~/cloud/connectSignIn.matter";
 import { hasCloudPublicConfig, resolveCloudPublicConfig } from "~/cloud/publicConfig";
 import {
   readRelayClientInstallDialogState,
@@ -28,12 +28,10 @@ import {
   withRelayClientInstallApproved,
 } from "~/cloud/relayClientInstallDialog";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
-import { isShareSignInWaiting } from "~/cloud/useShareSignIn.matter";
-import { isElectron } from "~/env";
+import { isShareSignInWaiting } from "~/cloud/shareSignInWait.matter";
 import { isHostedStaticApp } from "~/hostedPairing";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useUpdatePrimarySettings } from "~/hooks/useSettings";
-import { isMacPlatform } from "~/lib/utils";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { useEnvironmentCanConfigureRelay, useEnvironmentScope } from "~/state/session";
@@ -80,9 +78,10 @@ function ConnectSignInWatch() {
   const [seen, setSeen] = useState(ended);
 
   const announce = useEffectEvent(() => {
+    if (isConnectAccountSectionShown()) return;
     toastManager.add({
       type: "warning",
-      title: gt`You’re signed out of Matter Connect`,
+      title: gt`You’re signed out of your Matter account`,
       description: signInEndedText(m),
       actionProps: { children: gt`Sign in`, onClick: openAuthPrompt },
     });
@@ -110,6 +109,7 @@ function ConnectSignInWatch() {
 }
 
 function ConnectSetupDialog() {
+  const gt = useGT();
   // A pending session must not look signed out, or finishing it would look like a new sign-in.
   const { isLoaded, isSignedIn, userId } = useAuth({ treatPendingAsSignedOut: false });
   const environmentId = usePrimaryEnvironmentId();
@@ -129,6 +129,9 @@ function ConnectSetupDialog() {
   const [account, setAccount] = useState<string | null | undefined>(undefined);
   const [requested, setRequested] = useState(false);
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"offer" | "on">("offer");
+  const [working, setWorking] = useState(false);
+  const windowClosed = useRef(false);
 
   if (isLoaded && !(isSignedIn && !userId)) {
     const next = isSignedIn && userId ? userId : null;
@@ -145,34 +148,67 @@ function ConnectSetupDialog() {
       controller.managedTunnelActive &&
       link.cloudUserId === account &&
       !isRelayUrlMismatch(link.relayUrl, resolveCloudPublicConfig().relayUrl);
-    if (!alreadyOn && !optOut.optOutAccounts.includes(account)) setOpen(true);
+    if (!alreadyOn && !optOut.optOutAccounts.includes(account)) {
+      setStep("offer");
+      setOpen(true);
+    }
   }
 
+  const start = () => {
+    windowClosed.current = false;
+    setWorking(true);
+  };
+  const finish = (result: TurnOnResult) => {
+    setWorking(false);
+    if (!windowClosed.current) {
+      if (result === "on") setStep("on");
+      return;
+    }
+    if (result === "on") {
+      toastManager.add({
+        type: "success",
+        title: gt`Matter Connect is on`,
+        description: gt`See this computer’s address in Settings → Machines → Sharing & access.`,
+      });
+    } else if (result !== "failed") {
+      toastManager.add({
+        type: "warning",
+        title: gt`Matter Connect isn’t on`,
+        description: gt`This account already has ${{ maxTunnels: result.limit }} computers on T3 Connect, the most it can have. Turn it off on one of them to add another.`,
+      });
+    }
+  };
+  const close = () => setOpen(false);
+
   return (
-    <DialogWindow open={open} onWindowClosed={() => setOpen(false)}>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogPopup className="max-w-lg" data-matter-connect-setup="">
-          <SetupSteps controller={controller} onClose={() => setOpen(false)} />
+    <DialogWindow
+      open={open}
+      onWindowClosed={() => {
+        windowClosed.current = true;
+        close();
+      }}
+    >
+      <Dialog open={open} onOpenChange={(next) => (next || !working) && setOpen(next)}>
+        <DialogPopup className="max-w-lg" data-matter-connect-setup="" showCloseButton={!working}>
+          {step === "offer" ? (
+            <OfferStep
+              controller={controller}
+              working={working}
+              onStart={start}
+              onFinish={finish}
+              onClose={close}
+            />
+          ) : (
+            <OnStep controller={controller} onClose={close} />
+          )}
         </DialogPopup>
       </Dialog>
     </DialogWindow>
   );
 }
 
-function SetupSteps({
-  controller,
-  onClose,
-}: {
-  readonly controller: ReturnType<typeof useCloudLinkController>;
-  readonly onClose: () => void;
-}) {
-  const [step, setStep] = useState<"offer" | "on">("offer");
-  return step === "offer" ? (
-    <OfferStep controller={controller} onClose={onClose} onTurnedOn={() => setStep("on")} />
-  ) : (
-    <OnStep controller={controller} onClose={onClose} />
-  );
-}
+/** A plain failure has said why already; a full account is only told apart by its limit. */
+type TurnOnResult = "on" | "failed" | { readonly limit: number };
 
 const INSTALL_STEPS: Record<RelayClientInstallProgressStage, string> = {
   checking: msg("Getting ready…"),
@@ -186,12 +222,16 @@ const INSTALL_STEPS: Record<RelayClientInstallProgressStage, string> = {
 
 function OfferStep({
   controller,
+  working,
+  onStart,
+  onFinish,
   onClose,
-  onTurnedOn,
 }: {
   readonly controller: ReturnType<typeof useCloudLinkController>;
+  readonly working: boolean;
+  readonly onStart: () => void;
+  readonly onFinish: (result: TurnOnResult) => void;
   readonly onClose: () => void;
-  readonly onTurnedOn: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -202,17 +242,15 @@ function OfferStep({
   );
   const approvalAlreadyOn = primary?.serverConfig?.settings.requireConnectDeviceApproval === true;
   const updateSettings = useUpdatePrimarySettings();
-  const [reach, setReach] = useState(true);
   const [activity, setActivity] = useState(controller.publishAgentActivity);
   const [approval, setApproval] = useState(approvalAlreadyOn);
-  const [working, setWorking] = useState(false);
   const install = useSyncExternalStore(
     subscribeRelayClientInstallDialog,
     readRelayClientInstallDialogState,
   );
 
   const turnOn = async () => {
-    setWorking(true);
+    onStart();
     // Saved first, so the computer is never reachable without the approval that was asked for.
     const approvalSaved =
       !approval ||
@@ -223,39 +261,39 @@ function OfferStep({
           { onSaved: () => resolve(true), onFailed: () => resolve(false) },
         ),
       ));
+    let result: TurnOnResult = "failed";
     const linked =
       approvalSaved &&
       (await withRelayClientInstallApproved(() =>
-        controller.reconcileCloudState({ managedTunnel: reach, publish: activity }),
+        controller.reconcileCloudState({ managedTunnel: true, publish: activity }, (limit) => {
+          result = { limit };
+        }),
       ));
-    setWorking(false);
-    if (!linked) return;
-    if (reach) onTurnedOn();
-    else onClose();
+    onFinish(linked ? "on" : result);
   };
 
   return (
     <>
       <DialogHeader>
         <DialogTitle>
-          {isElectron && isMacPlatform(navigator.platform)
-            ? gt`Reach this Mac from your other devices`
-            : gt`Reach this computer from your other devices`}
+          <T>Reach this computer from your other devices</T>
         </DialogTitle>
         <DialogDescription>
-          <T>Use your chats from a phone or another computer, wherever you are.</T>
+          <T>Use Matter on this computer from your phone or another computer.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         <div className="space-y-4">
-          <div className="divide-y rounded-xl border">
-            <SetupSwitch
-              title={gt`Matter Connect`}
-              description={gt`Gives this computer its own web address. Only devices you sign in or pair can open it.`}
-              checked={reach}
-              disabled={working}
-              onChange={setReach}
-            />
+          <div className="rounded-xl border px-3.5 py-2.5">
+            <p className="text-sm font-medium">
+              <T>Matter Connect</T>
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              <T>
+                Gives this computer its own web address. Only devices you sign in or pair get in.
+                They can read your chats, run agents and commands, and change files here.
+              </T>
+            </p>
           </div>
           <section className="space-y-1.5">
             <h3 className="px-3.5 text-xs text-muted-foreground">
@@ -272,7 +310,7 @@ function OfferStep({
               {canRequireApproval ? (
                 <SetupSwitch
                   title={gt`Approve new devices`}
-                  description={gt`A device that signs in to your account waits until you approve it.`}
+                  description={gt`A device that signs in to your account waits until you approve it here or on a device that’s already connected.`}
                   checked={approval}
                   disabled={working || approvalAlreadyOn}
                   onChange={setApproval}
@@ -280,32 +318,39 @@ function OfferStep({
               ) : null}
             </div>
           </section>
-          {controller.tunnelLimit !== null ? (
+          {working ? (
+            <p aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner className="size-3.5" />
+              {install.status === "installing" ? m(INSTALL_STEPS[install.stage]) : gt`Turning on…`}
+            </p>
+          ) : controller.tunnelLimit !== null ? (
             <MatterComputerLimit limit={controller.tunnelLimit} />
           ) : controller.operationError ? (
             <p role="alert" className="text-sm text-destructive">
               {controller.operationError}
             </p>
-          ) : working ? (
-            <p aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="size-3.5" />
-              {install.status === "installing" ? m(INSTALL_STEPS[install.stage]) : gt`Turning on…`}
-            </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              <T>
-                The first time, Matter also downloads cloudflared, Cloudflare’s connection tool.
-              </T>
+              {controller.otherAccount ? (
+                <T>
+                  Matter Connect is on here for another account. Turning it on moves this computer
+                  to yours.
+                </T>
+              ) : (
+                <T>
+                  The first time, Matter also downloads cloudflared, Cloudflare’s connection tool.
+                </T>
+              )}
             </p>
           )}
         </div>
       </DialogPanel>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={working} onClick={onClose}>
           <T>Not now</T>
         </Button>
         <DialogAction
-          disabled={working || (!reach && !activity) || controller.linkState.data === null}
+          disabled={working || controller.linkState.data === null}
           onClick={() => void turnOn()}
         >
           <T>Turn on</T>
@@ -372,7 +417,11 @@ function OnStep({
     <>
       <DialogHeader>
         <DialogTitle>
-          {reachable ? gt`Your other devices can reach this computer` : gt`Matter Connect is on`}
+          {reachable
+            ? gt`Your other devices can reach this computer`
+            : reachability?.status === "unreachable"
+              ? gt`Your other devices can’t reach this computer yet`
+              : gt`Matter Connect is on`}
         </DialogTitle>
         <DialogDescription>
           {reachable ? (
@@ -381,7 +430,7 @@ function OnStep({
               <T>Checked just now.</T>
             </span>
           ) : reachability?.status === "unreachable" ? (
-            [reachability.reason, reachability.hint].filter(Boolean).join(" ")
+            [reachability.reason, reachability.hint, reachability.fix].filter(Boolean).join(" ")
           ) : (
             <span className="flex items-center gap-1.5">
               <Spinner className="size-3.5" />
@@ -397,6 +446,9 @@ function OnStep({
             hostname={link.tunnelHostname}
           />
         ) : null}
+        <p className="mt-3 text-xs text-muted-foreground">
+          <T>Turn this off any time in Settings → Machines → Sharing & access.</T>
+        </p>
       </DialogPanel>
       <DialogFooter>
         <DialogAction onClick={onClose}>

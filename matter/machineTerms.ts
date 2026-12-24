@@ -2,9 +2,10 @@
 // messages that need their own wording. matter/machineCopy.ts holds the English word rules.
 // Each language uses the word its catalogs already had for "machine", so a term whose gender
 // differs changes the articles, adjectives and participles around it too.
+import { CONNECT_WORDING } from "./connectTerms.ts";
 import { rebrandMachineWords } from "./machineCopy.ts";
 
-interface OwnWording {
+export interface OwnWording {
   readonly en: string;
   readonly translations?: Readonly<Record<string, string>>;
 }
@@ -14,6 +15,7 @@ interface OwnWording {
  * An entry does nothing once upstream changes its sentence.
  */
 export const OWN_WORDING: Readonly<Record<string, OwnWording>> = {
+  ...CONNECT_WORDING,
   "Turn off local environment?": {
     en: "Turn off agents on this computer?",
     translations: {

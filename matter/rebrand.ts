@@ -450,7 +450,7 @@ export function rewriteMessageTemplates(
 }
 
 const TERMINOLOGY_WORD =
-  /archiv|settl|routine|schedul|environment|Live Processes|project (?:grouping|order)/i;
+  /archiv|settl|routine|schedul|environment|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";

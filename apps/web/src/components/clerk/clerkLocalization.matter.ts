@@ -1,17 +1,14 @@
 import type { ClerkProviderProps } from "@clerk/react";
+import { deleteAccountLines } from "@t3tools/client-runtime/matter/connect-session";
 import { type M, msg } from "gt-react";
 
-/** Clerk's own delete page says only that the account goes, so it says what Matter's privacy page says. */
-export const clerkLocalization = (m: M) =>
-  ({
-    userProfile: {
-      deletePage: {
-        messageLine1: m(
-          msg(
-            "This deletes your linked computers and their addresses, phones, notification settings and shared pages from our servers. We’ll email you when it’s done. Chats and files on your own computers and phones stay there.",
-          ),
-        ),
-        messageLine2: m(msg("This cannot be undone.")),
-      },
-    },
-  }) satisfies NonNullable<ClerkProviderProps["localization"]>;
+/** Clerk's own words where they are wrong for Matter: a first sign-in, and what deleting removes. */
+export const clerkLocalization = (m: M) => {
+  const subtitle = m(msg("Your account links this computer to your phone and other devices."));
+  const [removed, kept] = deleteAccountLines(m);
+  return {
+    signIn: { start: { subtitle } },
+    signUp: { start: { subtitle } },
+    userProfile: { deletePage: { messageLine1: removed, messageLine2: kept } },
+  } satisfies NonNullable<ClerkProviderProps["localization"]>;
+};

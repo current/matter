@@ -1,14 +1,19 @@
 import { useAuth, useClerk, useReverification, useUser } from "@clerk/react";
 import { isReverificationCancelledError } from "@clerk/react/errors";
-import { deleteAccountText, signInEndedText } from "@t3tools/client-runtime/matter/connect-session";
+import {
+  deleteAccountLines,
+  signInEndedText,
+} from "@t3tools/client-runtime/matter/connect-session";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useCloudLinkState, usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
 import {
   expectConnectSignOut,
+  noteConnectAccountGone,
   noteConnectSignedIn,
+  showConnectAccountSection,
   useConnectSignInEnded,
 } from "../../cloud/connectSignIn.matter";
 import { unlinkEnvironment } from "../../cloud/linkEnvironmentAtoms";
@@ -46,6 +51,8 @@ export function MatterConnectAccountSection() {
 function AccountSection() {
   const { isSignedIn } = useAuth();
   const ended = useConnectSignInEnded();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- while this section shows, the root leaves out its own notice that a sign-in ended
+  useEffect(showConnectAccountSection, []);
   if (isSignedIn) return <SignedInAccount />;
   return ended && isSignedIn === false ? <EndedAccount /> : null;
 }
@@ -62,7 +69,7 @@ function EndedAccount() {
         description={signInEndedText(useMessages())}
         control={
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={expectConnectSignOut}>
+            <Button size="sm" variant="outline" onClick={noteConnectAccountGone}>
               <T>Dismiss</T>
             </Button>
             <Button size="sm" variant="outline" onClick={openAuthPrompt}>
@@ -105,20 +112,28 @@ function SignedInAccount() {
   const signOut = async () => {
     const confirmed = await requestConfirmDialog(
       tunnelOn
-        ? gt`Sign out of Matter Connect?\nDevices you already paired can still reach this computer until you turn Matter Connect off. Your chats stay here.`
-        : gt`Sign out of Matter Connect?\nYour chats stay on this computer.`,
+        ? gt`Sign out of your Matter account?\nDevices you already paired can still reach this computer until you turn Matter Connect off. Your chats stay here.`
+        : gt`Sign out of your Matter account?\nYour chats stay on this computer.`,
       { confirmLabel: gt`Sign out` },
     );
     if (!confirmed) return;
     expectConnectSignOut();
     // The callback keeps Clerk from navigating, which would reload Matter and close Settings.
-    await clerk.signOut(() => undefined);
+    const result = await settlePromise(() => clerk.signOut(() => undefined));
+    if (result._tag === "Success") return;
+    noteConnectSignedIn();
+    console.error("[connect] Could not sign out", squashAtomCommandFailure(result));
+    toastManager.add({
+      type: "error",
+      title: gt`You’re still signed in`,
+      description: gt`Matter couldn’t sign you out. Check your connection and try again.`,
+    });
   };
 
   const confirmDelete = async () => {
     const confirmed = await requestConfirmDialog(
       `${gt`Delete your Matter account?`}
-${deleteAccountText(m)}`,
+${deleteAccountLines(m).join("\n\n")}`,
       { variant: "destructive", confirmLabel: gt`Delete account` },
     );
     if (!confirmed) return;
@@ -129,16 +144,27 @@ ${deleteAccountText(m)}`,
     setDeleting(false);
     if (result._tag === "Success") {
       // The relay drops the link with the account, so this computer lets go of its dead address.
+      let left = link.data === null;
       if (link.target !== null && link.data?.cloudUserId === user.id) {
-        await unlink({ target: link.target, clerkToken: null });
+        const unlinked = await unlink({ target: link.target, clerkToken: null });
+        left = unlinked._tag === "Failure";
         link.refresh();
       }
-      await clerk.signOut(() => undefined);
+      noteConnectAccountGone();
+      // Clerk already ended this session with the account, so a refusal here changes nothing.
+      await settlePromise(() => clerk.signOut(() => undefined));
       toastManager.add({
         type: "success",
         title: gt`Your account is deleted`,
         description: gt`We’ll email you when everything is off our servers.`,
       });
+      if (left) {
+        toastManager.add({
+          type: "warning",
+          title: gt`Matter Connect may still be on here`,
+          description: gt`Matter couldn’t turn it off with the account. Press Turn off in Settings → Machines → Sharing & access.`,
+        });
+      }
       return;
     }
     noteConnectSignedIn();

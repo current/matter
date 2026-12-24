@@ -8,18 +8,35 @@
     {{include:icons.html}}
     <style>
       {{style}}
+      .lost > * {
+        max-width: 640px;
+      }
+      .on-phone {
+        display: none;
+      }
+      @media (max-width: 600px) {
+        .on-phone {
+          display: block;
+        }
+        .on-computer {
+          display: none;
+        }
+      }
     </style>
   </head>
   <body>
     {{include:top.html}}
     <main id="main" class="lost">
-      <h1>Your account is ready. Go back to Matter.</h1>
+      <h1 class="on-computer">Your account is ready. Go back to Matter.</h1>
+      <h1 class="on-phone">Your account is ready. Go back to Matter on your computer.</h1>
       <p>
         It asks whether your other devices may reach your computer. If it still says Sign in, press
         that button and use the same account.
       </p>
-      <p><a class="push" href="t3code://app/">Open Matter</a></p>
-      <p>No Matter on this computer yet? <a href="/">Get it for your Mac</a>.</p>
+      <p class="on-computer"><a class="push" href="t3code://app/">Open Matter</a></p>
+      <p class="on-computer">
+        No Matter on this computer yet? <a href="/">Get it for your Mac</a>.
+      </p>
     </main>
     {{include:foot.html}}
   </body>

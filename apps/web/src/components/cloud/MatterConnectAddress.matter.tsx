@@ -87,9 +87,24 @@ export function MatterConnectAddress({
             <T>Matter couldn’t make a code. Try again.</T>
           </p>
         ) : created ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {gt`Code ${{ code: created.credential }}. It lets in one device and works until ${{ time: formatShortTimestamp(DateTime.formatIso(created.expiresAt), timestampFormat) }}.`}
-          </p>
+          <>
+            <p
+              data-broadcast-private
+              data-matter-connect-code=""
+              aria-label={gt`Code ${{ code: created.credential }}`}
+              className="font-mono text-sm font-medium select-all"
+            >
+              {created.credential.match(/.{1,4}/g)?.map((group, index) => (
+                // oxlint-disable-next-line react/no-array-index-key -- a code's groups never move
+                <span key={index} className="me-1.5">
+                  {group}
+                </span>
+              ))}
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {gt`Lets in one device, until ${{ time: formatShortTimestamp(DateTime.formatIso(created.expiresAt), timestampFormat) }}. Don’t share it.`}
+            </p>
+          </>
         ) : (
           <Skeleton shape="pill" className="h-3 w-40" />
         )}
@@ -100,7 +115,7 @@ export function MatterConnectAddress({
             disabled={url === null}
             onClick={() => url !== null && copyToClipboard(url, undefined)}
           >
-            {isCopied ? gt`Copied` : gt`Copy address`}
+            {isCopied ? gt`Copied` : gt`Copy sign-in link`}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void create()}>
             <T>New code</T>

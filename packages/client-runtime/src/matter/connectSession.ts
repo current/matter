@@ -41,10 +41,12 @@ export function endDeadConnectSession(clerk: ClerkSignIn): Promise<boolean> {
 export const signInEndedText = (m: M): string =>
   m(msg("The account was deleted, or its sign-in ended. Your chats are still here."));
 
-/** What the privacy page says deleting an account does. */
-export const deleteAccountText = (m: M): string =>
+/** What the privacy page says deleting an account does, and what it leaves alone. */
+export const deleteAccountLines = (m: M): readonly [removed: string, kept: string] => [
   m(
     msg(
-      "This deletes your linked computers and their addresses, phones, notification settings and shared pages from our servers, and it can’t be undone. We’ll email you when it’s done.\n\nChats and files on your own computers and phones stay there.",
+      "Your other devices can no longer reach your computers through Matter Connect, and pages you shared on our servers stop working. We delete your account, your list of computers and phones, and your notification settings. This can’t be undone. We’ll email you when it’s done.",
     ),
-  );
+  ),
+  m(msg("Chats and files on your own computers and phones stay there.")),
+];

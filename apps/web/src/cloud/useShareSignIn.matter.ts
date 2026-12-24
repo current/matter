@@ -13,12 +13,11 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useCloudLinkState } from "./cloudLinkState";
 import { linkEnvironment as linkEnvironmentAtom } from "./linkEnvironmentAtoms";
 import { resolveRelayClerkTokenOptions } from "./publicConfig";
-
-/** The computer a person pressed Sign in for. Signing in can close the dialog that asked. */
-let waitingFor: EnvironmentId | null = null;
-
-/** Signing in to publish a page is its own task, so it doesn't lead to setting up Connect. */
-export const isShareSignInWaiting = () => waitingFor !== null;
+import {
+  clearShareSignInWait,
+  isShareSignInWaitingFor,
+  waitForShareSignIn,
+} from "./shareSignInWait.matter";
 
 /**
  * Signs a computer in to Matter so it can publish pages. It links without a tunnel and leaves
@@ -33,7 +32,7 @@ export function useShareSignIn(environmentId: EnvironmentId, onSignedIn: () => v
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const link = async () => {
-    waitingFor = null;
+    clearShareSignInWait();
     setPending(true);
     setFailed(false);
     const token = await settlePromise(() => getToken(resolveRelayClerkTokenOptions()));
@@ -51,7 +50,7 @@ export function useShareSignIn(environmentId: EnvironmentId, onSignedIn: () => v
     }
   };
   const continueLink = useEffectEvent(() => {
-    if (waitingFor === environmentId) void link();
+    if (isShareSignInWaitingFor(environmentId)) void link();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sign-in finishes in Clerk's own window or in the browser
   useEffect(() => {
@@ -59,8 +58,8 @@ export function useShareSignIn(environmentId: EnvironmentId, onSignedIn: () => v
   }, [isSignedIn]);
   const signIn = () => {
     if (isSignedIn) return void link();
-    waitingFor = environmentId;
     openAuthPrompt();
+    waitForShareSignIn(environmentId);
   };
   return { signIn, pending, failed, canLink };
 }

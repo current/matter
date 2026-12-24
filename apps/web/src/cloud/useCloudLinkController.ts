@@ -60,7 +60,7 @@ function tunnelLimitFromLinkFailure(cause: unknown): number | null {
 
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const m = useMessages();
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn, userId } = useAuth();
   const clerk = useClerk();
   const refreshRelayEnvironments = useAtomCommand(relayEnvironmentDiscovery.refresh, {
     reportFailure: false,
@@ -115,8 +115,12 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const managedTunnelActive = linkData ? isManagedTunnelActive(linkData, relayProviderKind) : false;
   const managedTunnelOutOfSync =
     linkData !== null && !managedTunnelActive && isManagedTunnelActive(linkData, undefined);
-  const publishAgentActivity = cloudLinkState.data?.publishAgentActivity ?? false;
-  const holdWebhooksWhileOffline = cloudLinkState.data?.holdWebhooksWhileOffline ?? false;
+  // Matter: the server refuses to link over another account, whose choices don't carry over either.
+  const isOtherAccount = (state: typeof linkData) =>
+    Boolean(userId && state?.linked && state.cloudUserId && state.cloudUserId !== userId);
+  const otherAccount = isOtherAccount(linkData);
+  const publishAgentActivity = !otherAccount && (linkData?.publishAgentActivity ?? false);
+  const holdWebhooksWhileOffline = !otherAccount && (linkData?.holdWebhooksWhileOffline ?? false);
   const linked = !linkRevoked && (cloudLinkState.data?.linked ?? false);
   const relayMismatch =
     linked && isRelayUrlMismatch(linkData?.relayUrl ?? null, configuredRelayUrl);
@@ -126,9 +130,13 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const needsRelayConfiguration = (desired: CloudLinkDesiredState) =>
     !canConfigureRelay &&
     linkData !== null &&
-    cloudChangeReplacesLink(linkData, relayProviderKind, desired, configuredRelayUrl);
+    ((otherAccount && (desired.managedTunnel || desired.publish)) ||
+      cloudChangeReplacesLink(linkData, relayProviderKind, desired, configuredRelayUrl));
 
-  const reconcileCloudState = async (desired: CloudLinkDesiredState): Promise<boolean> => {
+  const reconcileCloudState = async (
+    desired: CloudLinkDesiredState,
+    onTunnelLimit?: (limit: number) => void,
+  ): Promise<boolean> => {
     setOperationError(null);
     setTunnelLimit(null);
     const target = cloudLinkState.target;
@@ -176,7 +184,11 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       // Unlink needs no relay token; failed token reads must still allow it.
       const unlinkResult = await unlinkEnvironment({
         target,
-        clerkToken: tokenResult._tag === "Success" ? (tokenResult.value ?? null) : null,
+        // Matter: only the account that linked it can take it off the relay.
+        clerkToken:
+          tokenResult._tag === "Success" && !isOtherAccount(currentLinkState)
+            ? (tokenResult.value ?? null)
+            : null,
         ...(unlinkMismatch ? { linkedRelayUrl: currentLinkState?.relayUrl ?? null } : {}),
       });
       refreshManagedTunnelUsage();
@@ -203,8 +215,9 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       if (tokenResult._tag === "Failure") {
         const cause = squashAtomCommandFailure(tokenResult);
         // Matter: signing out says why by itself, in place of Clerk's session error.
-        if (isEndedSession(cause)) await endDeadConnectSession(clerk);
-        else reportUpdateFailure(cause);
+        if (!isEndedSession(cause) || !(await endDeadConnectSession(clerk))) {
+          reportUpdateFailure(cause);
+        }
         return false;
       }
       const clerkToken = tokenResult.value;
@@ -216,7 +229,9 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         currentLinkState.relayUrl,
         configuredRelayUrl,
       );
+      const linkedToOtherAccount = isOtherAccount(currentLinkState);
       if (
+        linkedToOtherAccount ||
         cloudChangeReplacesLink(currentLinkState, relayProviderKind, desired, configuredRelayUrl)
       ) {
         if (!readEnvironmentCanConfigureRelay(environmentId)) {
@@ -231,8 +246,8 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
           );
           return false;
         }
-        // Clear a stale binding to another relay locally before linking onto the configured relay.
-        if (currentLinkState.linked && currentRelayMismatch) {
+        // Clear a stale binding to another relay or account locally before linking.
+        if (currentLinkState.linked && (currentRelayMismatch || linkedToOtherAccount)) {
           const unlinkResult = await unlinkEnvironment({
             target,
             clerkToken: null,
@@ -259,7 +274,10 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
             // The caller shows an upgrade prompt instead of an error.
             const limit = tunnelLimitFromLinkFailure(cause);
             if (limit === null) reportUpdateFailure(cause);
-            else setTunnelLimit(limit);
+            else {
+              setTunnelLimit(limit);
+              onTunnelLimit?.(limit);
+            }
           }
           cloudLinkState.refresh();
           return false;
@@ -299,6 +317,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     linkState: cloudLinkState,
     linked,
     linkRevoked,
+    otherAccount,
     relayMismatch,
     linkedRelayHost,
     configuredRelayHost,

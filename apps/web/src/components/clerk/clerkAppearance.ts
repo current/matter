@@ -9,7 +9,11 @@ const authFlowElements = {
 export const clerkAppearance = {
   // index.css orders this layer below components and utilities so the element classes below win.
   cssLayerName: "clerk",
-  options: { shimmer: false },
+  options: {
+    shimmer: false,
+    termsPageUrl: "https://matter.pm/terms",
+    privacyPageUrl: "https://matter.pm/privacy",
+  },
   variables: {
     borderRadius: "0.5rem",
     // Clerk reuses its primary color for filled buttons and bare links.

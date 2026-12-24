@@ -1,7 +1,10 @@
 import { useAuth, useUser } from "@clerk/expo";
 import { MenuView } from "@react-native-menu/menu";
 import { errorDisplayMessage, findErrorTraceId } from "@t3tools/client-runtime/errors";
-import { deleteAccountText, signInEndedText } from "@t3tools/client-runtime/matter/connect-session";
+import {
+  deleteAccountLines,
+  signInEndedText,
+} from "@t3tools/client-runtime/matter/connect-session";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -114,12 +117,24 @@ function ConfiguredMatterConnectScreen() {
     );
   }
 
+  const leave = async () => {
+    const result = await settlePromise(() => signOut());
+    if (result._tag === "Success") return;
+    console.error("[connect] Could not sign out", squashAtomCommandFailure(result));
+    errorHaptic();
+    Dialog.alert(
+      gt`You’re Still Signed In`,
+      gt`Matter couldn’t sign you out. Check your connection and try again.`,
+    );
+  };
+
   const deleteAccount = async () => {
     setDeleting(true);
     const result = await settlePromise(() => user?.delete() ?? Promise.resolve());
     setDeleting(false);
     if (result._tag === "Success") {
-      await signOut();
+      // Clerk already ended this session with the account, so a refusal here changes nothing.
+      await settlePromise(() => signOut());
       clearConnectSignInEnded();
       successHaptic();
       Dialog.alert(
@@ -172,11 +187,11 @@ function ConfiguredMatterConnectScreen() {
           accessory="none"
           onPress={() =>
             Dialog.confirm({
-              title: gt`Sign out of ${{ product: PRODUCT }}?`,
+              title: gt`Sign out of your Matter account?`,
               message: gt`Machines you reach through the relay stop syncing on this device until you sign in again. Machines on your network or tailnet keep working.`,
               confirmText: gt`Sign Out`,
               destructive: true,
-              onConfirm: () => void signOut(),
+              onConfirm: () => void leave(),
             })
           }
         />
@@ -188,7 +203,7 @@ function ConfiguredMatterConnectScreen() {
             if (deleting) return;
             void Dialog.confirm({
               title: gt`Delete your Matter account?`,
-              message: deleteAccountText(m),
+              message: deleteAccountLines(m).join("\n\n"),
               confirmText: gt`Delete Account`,
               destructive: true,
               onConfirm: () => void deleteAccount(),
@@ -247,10 +262,10 @@ function RegisteredServers(props: {
     const message =
       cause instanceof Error
         ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : gt`Could not deregister the server.`;
+        : gt`Matter couldn’t remove the computer.`;
     const traceId = findErrorTraceId(cause);
     Dialog.alert(
-      gt`Could not deregister server`,
+      gt`Couldn’t Remove the Computer`,
       traceId ? gt`${{ message }}\n\nTrace ID: ${{ traceId }}` : message,
       traceId
         ? [
@@ -266,9 +281,9 @@ function RegisteredServers(props: {
 
   const confirm = (environment: RelayClientEnvironmentRecord) =>
     Dialog.confirm({
-      title: gt`Deregister ${{ server: environment.label }}?`,
+      title: gt`Remove ${{ server: environment.label }}?`,
       message: gt`It's removed from this account: ${{ product: PRODUCT }} access is revoked, any managed tunnel is removed, and a host space becomes available. Connections on your network or tailnet don't change.`,
-      confirmText: gt`Deregister`,
+      confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => void run(environment),
     });
@@ -282,7 +297,7 @@ function RegisteredServers(props: {
   );
   const loading = !servers.accountId || (servers.data === null && !servers.error);
   const header = gt`Registered Servers`;
-  const footer = gt`Servers linked to this account from their own Settings. Deregister one to free a host space.`;
+  const footer = gt`Computers linked to this account from their own Settings. Remove one to make room for another.`;
   if (servers.error) {
     return (
       <MSection header={header} footer={servers.error}>
@@ -338,7 +353,7 @@ function RegisteredServers(props: {
             actions={[
               {
                 id: "deregister",
-                title: gt`Deregister…`,
+                title: gt`Remove…`,
                 image: "trash",
                 attributes: { destructive: true, disabled: deregistering !== null },
               },

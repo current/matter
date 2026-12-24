@@ -98,6 +98,22 @@ html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]),
   }
 }
 
+/* Clerk's dialogs: the same raised surface and app icon as the alerts, and the account sheet keeps
+   clear of the window's edges. */
+.dark .cl-modalContent {
+  --card: var(--popover);
+}
+.dark .cl-cardBox.dialog-glass {
+  border-color: var(--mk-pop-ring);
+  background: var(--mk-surface);
+}
+.cl-logoImage {
+  content: var(--matter-app-icon);
+}
+.cl-userProfile-root .cl-cardBox {
+  max-height: calc(100vh - 48px);
+}
+
 /* Phones get upstream's square bottom sheet. */
 @media (min-width: 640px) {
   :is(
