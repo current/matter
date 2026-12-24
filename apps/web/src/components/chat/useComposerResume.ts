@@ -7,6 +7,7 @@ import {
   type RunId,
   type RuntimeMode,
 } from "@t3tools/contracts";
+import { RETRY_PROMPT } from "@t3tools/client-runtime/state/resume-thread";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
@@ -48,8 +49,6 @@ interface ComposerResumeInput {
   readonly clearUsageLimitsFor: ReturnType<typeof useUsageLimitsPanel>["clearFor"];
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
 }
-
-const RETRY_PROMPT = "Continue where you left off.";
 
 /**
  * Resumes an interrupted run and/or releases the turns held

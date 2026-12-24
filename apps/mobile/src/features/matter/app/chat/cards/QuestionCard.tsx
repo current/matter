@@ -322,73 +322,80 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
       ) : access === "connecting" && away === null ? (
         <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
+      {/* One row while it fits; else Continue wraps onto a line of its own above, full width. */}
       <View style={styles.actions}>
-        {progress.total > 1 ? (
-          <QuestionStepper
-            index={progress.questionIndex}
-            total={progress.total}
-            onPrevious={progress.isFirstQuestion ? null : () => goTo(progress.questionIndex - 1)}
-            onNext={
-              progress.isLastQuestion || !progress.canAdvance
-                ? null
-                : () => goTo(progress.questionIndex + 1)
-            }
-          />
-        ) : null}
-        <View style={styles.flex} />
-        {input.dismissible ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={gt`Tells the agent you won't answer`}
-            disabled={locked}
-            hitSlop={8}
-            onPress={() => {
-              clearAdvance();
-              const pending = sendRequestAnswer(
-                thread,
-                requestId,
-                "answered",
-                requests.onDismissUserInput,
-              );
-              if (!pending) return;
-              selectionHaptic();
-              setFailedRequestId(null);
-              void pending.then((result) => {
-                if (result?._tag === "Failure") {
-                  errorHaptic();
-                  setFailedRequestId(requestId);
+        <View style={styles.leading}>
+          {progress.total > 1 ? (
+            <View style={styles.leadingEdge}>
+              <QuestionStepper
+                index={progress.questionIndex}
+                total={progress.total}
+                onPrevious={
+                  progress.isFirstQuestion ? null : () => goTo(progress.questionIndex - 1)
                 }
-              });
-            }}
-            style={({ pressed }) => [styles.skip, { opacity: locked ? 0.45 : pressed ? 0.6 : 1 }]}
-          >
-            <MText variant="body" style={{ color: tint }}>
-              {gt({ context: "button that dismisses the agent's questions" })`Skip`}
-            </MText>
-          </Pressable>
-        ) : null}
-        <SubmitButton
-          title={
-            showSent
-              ? sentTitle
-              : showSending
-                ? sendingTitle
-                : progress.isLastQuestion
-                  ? submitTitle
-                  : continueTitle
-          }
-          titles={
-            progress.total > 1
-              ? [continueTitle, submitTitle, sendingTitle, sentTitle]
-              : [submitTitle, sendingTitle, sentTitle]
-          }
-          sendingTitle={sendingTitle}
-          sentTitle={sentTitle}
-          loading={showSending}
-          sent={showSent}
-          disabled={!canContinue}
-          onPress={() => void submit()}
-        />
+                onNext={
+                  progress.isLastQuestion || !progress.canAdvance
+                    ? null
+                    : () => goTo(progress.questionIndex + 1)
+                }
+              />
+            </View>
+          ) : null}
+          {input.dismissible ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={gt`Tells the agent you won't answer`}
+              disabled={locked}
+              hitSlop={8}
+              onPress={() => {
+                clearAdvance();
+                const pending = sendRequestAnswer(
+                  thread,
+                  requestId,
+                  "answered",
+                  requests.onDismissUserInput,
+                );
+                if (!pending) return;
+                selectionHaptic();
+                setFailedRequestId(null);
+                void pending.then((result) => {
+                  if (result?._tag === "Failure") {
+                    errorHaptic();
+                    setFailedRequestId(requestId);
+                  }
+                });
+              }}
+              style={({ pressed }) => [styles.skip, { opacity: locked ? 0.45 : pressed ? 0.6 : 1 }]}
+            >
+              <MText variant="body" style={{ color: tint }}>
+                {gt({ context: "button that dismisses the agent's questions" })`Skip`}
+              </MText>
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={styles.send}>
+          <SubmitButton
+            title={
+              showSent
+                ? sentTitle
+                : showSending
+                  ? sendingTitle
+                  : progress.isLastQuestion
+                    ? submitTitle
+                    : continueTitle
+            }
+            titles={
+              progress.total > 1
+                ? [continueTitle, submitTitle, sentTitle]
+                : [submitTitle, sentTitle]
+            }
+            sentTitle={sentTitle}
+            loading={showSending}
+            sent={showSent}
+            disabled={!canContinue}
+            onPress={() => void submit()}
+          />
+        </View>
       </View>
     </CardSurface>
   );
@@ -414,6 +421,7 @@ export function QuestionStepper(props: {
       accessibilityLabel={label}
       accessibilityState={{ disabled: onPress === null }}
       disabled={onPress === null}
+      hitSlop={{ left: 4, right: 4 }}
       onPress={onPress ?? undefined}
       style={({ pressed }) => [
         styles.chevron,
@@ -535,14 +543,13 @@ function CustomAnswerRow(props: {
 }
 
 /**
- * Submit, then Sending… and Sent in the same place: the button keeps the width of its widest
+ * Submit, then a spinner and Sent in the same place: the button keeps the width of its widest
  * title (with that title's glyph), so it never jumps as the answer goes out.
  */
 export function SubmitButton(props: {
   readonly title: string;
   /** Every title the button can show, each with the glyph it shows beside it. */
   readonly titles: ReadonlyArray<string>;
-  readonly sendingTitle: string;
   readonly sentTitle: string;
   readonly loading: boolean;
   readonly sent: boolean;
@@ -553,9 +560,8 @@ export function SubmitButton(props: {
   const fill = useMatterTintFill();
   const ink = useMatterFillInk();
   const check = 15 * Math.min(scale, 1.6);
-  const content = (title: string, loading: boolean, sent: boolean) => (
+  const content = (title: string, sent: boolean) => (
     <>
-      {loading ? <ActivityIndicator color={ink} /> : null}
       {sent ? <MSymbol name="checkmark" size={check} weight="semibold" tintColor={ink} /> : null}
       <MText variant="body" weight="600" style={{ color: ink }}>
         {title}
@@ -586,10 +592,13 @@ export function SubmitButton(props: {
             importantForAccessibility="no-hide-descendants"
             style={styles.submitSizer}
           >
-            {content(title, title === props.sendingTitle, title === props.sentTitle)}
+            {content(title, title === props.sentTitle)}
           </View>
         ))}
-        <View style={styles.submitRow}>{content(props.title, props.loading, props.sent)}</View>
+        <View style={[styles.submitRow, props.loading && styles.hidden]}>
+          {content(props.loading ? props.titles[0]! : props.title, props.sent)}
+        </View>
+        {props.loading ? <ActivityIndicator color={ink} style={StyleSheet.absoluteFill} /> : null}
       </View>
     </Pressable>
   );
@@ -666,11 +675,20 @@ const styles = StyleSheet.create({
   stackedText: { alignSelf: "stretch", flexGrow: 0, flexBasis: "auto", gap: 2 },
   key: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
   input: { flex: 1, fontSize: 17, lineHeight: 22, paddingTop: 0, paddingBottom: 0, minHeight: 24 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
-  skip: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 4 },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 14,
+    rowGap: 4,
+    flexWrap: "wrap-reverse",
+  },
+  // Takes the row's spare width, so Continue only grows on a line of its own.
+  leading: { flexDirection: "row", alignItems: "center", flexGrow: 9999, gap: 8 },
+  send: { flexGrow: 1 },
+  skip: { minHeight: MatterSpace.hit, justifyContent: "center", marginLeft: "auto" },
   submit: {
     minHeight: MatterSpace.hit,
-    paddingHorizontal: 22,
+    paddingHorizontal: 18,
     borderRadius: 999,
     flexDirection: "row",
     alignItems: "center",
@@ -679,10 +697,13 @@ const styles = StyleSheet.create({
   },
   submitColumn: { alignItems: "center" },
   submitSizer: { flexDirection: "row", gap: 8, height: 0, opacity: 0, overflow: "hidden" },
+  hidden: { opacity: 0 },
   submitRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // The first chevron's glyph stands on the card's text edge.
+  leadingEdge: { marginLeft: -13 },
   stepper: { flexDirection: "row", alignItems: "center" },
   chevron: {
-    width: MatterSpace.hit,
+    width: 36,
     height: MatterSpace.hit,
     alignItems: "center",
     justifyContent: "center",

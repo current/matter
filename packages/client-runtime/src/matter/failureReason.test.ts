@@ -1,7 +1,7 @@
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
-import { failureReason, type RunFailure } from "./failureReason.ts";
+import { failureReason, failureRemedy, type RunFailure } from "./failureReason.ts";
 
 const why = (lastError: string | null, more: Partial<RunFailure> = {}) =>
   failureReason({ lastError, ...more }, mSource);
@@ -47,6 +47,19 @@ describe("failureReason", () => {
       "Claude Code 2.1.3 is too old",
     );
     expect(why("x".repeat(300))?.length).toBe(140);
+  });
+
+  it("names what sending again wouldn't fix", () => {
+    const remedy = (lastError: string, more: Partial<RunFailure> = {}) =>
+      failureRemedy({ lastError, ...more });
+    expect(remedy('The agent did not accept the model "gpt-9".')).toBe("model");
+    expect(remedy("Limit reached", { lastErrorClass: "usage_limit" })).toBe("model");
+    expect(remedy("Authentication failed.")).toBe("sign-in");
+    expect(
+      remedy(
+        "The provider session could not be opened. Check that the provider is installed and signed in, then retry the turn.",
+      ),
+    ).toBeNull();
   });
 
   it("says nothing when the error doesn't", () => {

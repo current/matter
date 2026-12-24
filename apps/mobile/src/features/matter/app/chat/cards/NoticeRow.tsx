@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
+import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import { resolveHandoffEndpoints } from "@t3tools/client-runtime/handoff";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
@@ -16,6 +17,7 @@ import type { SFSymbol } from "expo-symbols";
 import { serverEnvironment } from "../../../../../state/server";
 import { environmentThreadDetails } from "../../../../../state/threads";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
+import { FailedRow } from "./FailedRow";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import type { MatterChatCardProps } from "./index";
@@ -43,13 +45,14 @@ export function NoticeRow({ entry }: MatterChatCardProps) {
         />
       );
     case "error": {
+      if (item.status === "failed") return <FailedRow item={item} />;
       const { label, detail } = providerErrorPresentation(item, m, locale);
       return (
         <SettledRow
-          symbol={item.status === "failed" ? "exclamationmark.circle" : "arrow.clockwise"}
-          tone={item.status === "failed" ? "red" : "secondary"}
+          symbol="arrow.clockwise"
+          tone="secondary"
           label={label}
-          detail={detail}
+          detail={rebrandTimelineServerText(detail)}
         />
       );
     }
@@ -146,8 +149,8 @@ function NotificationRow({ item }: { readonly item: Of<"notification"> }) {
     <SettledRow
       symbol={NOTICE_GLYPHS[source.kind] ?? "bolt"}
       tone={item.outcome === "failed" ? "red" : "secondary"}
-      label={notificationLabel(item, m)}
-      detail={item.detail?.trim() || null}
+      label={rebrandTimelineServerText(notificationLabel(item, m))}
+      detail={rebrandTimelineServerText(item.detail?.trim() ?? "") || null}
     />
   );
 }
