@@ -1058,11 +1058,7 @@ function Editor(
                 ? gt`Edit Markdown`
                 : gt`View Document`
           }
-          icon={
-            tableIndex === null
-              ? { name: "tablecells", tile: MatterColors.green }
-              : { name: "doc.text.fill", tile: MatterColors.blue }
-          }
+          icon={tableIndex === null ? { name: "tablecells" } : { glyph: "file" }}
           accessory="none"
           disabled={busy || (tooLong && tableIndex === null)}
           onPress={() => setTableIndex(tableIndex === null ? 0 : null)}
@@ -1370,7 +1366,7 @@ function SavedRevision(props: {
           ) : (
             <MRow
               action
-              icon={{ name: "play.fill", tile: MatterColors.blue }}
+              icon={{ glyph: "play" }}
               title={preview === "failed" ? gt`Try Again` : gt`Open Offline Preview`}
               subtitle={
                 preview === "failed"
@@ -1385,7 +1381,7 @@ function SavedRevision(props: {
         {kind !== "doc" && preview === null ? (
           <MRow
             title={showSource ? gt`Hide Source` : gt`View Source`}
-            icon={{ name: "chevron.left.forwardslash.chevron.right", tile: MatterColors.indigo }}
+            icon={{ name: "chevron.left.forwardslash.chevron.right" }}
             accessory="none"
             onPress={() => setShowSource((opened) => !opened)}
           />

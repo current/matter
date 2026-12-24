@@ -58,6 +58,12 @@ export function useConnectionResource<T>(read: () => Promise<T>, enabled = true)
     failure,
     save: (write: () => Promise<T>) => run(write, value),
     reload: () => void run(),
+    /** Reads again with nothing to show for it: a failure keeps what is there. */
+    recheck: async () => {
+      if (!enabled || pending.current) return;
+      const result = await settleRequest(read);
+      if (result.ok && active.current && !pending.current) setValue(result.value);
+    },
     refresh: () => run(),
   };
 }

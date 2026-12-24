@@ -5,7 +5,6 @@ import { useGT } from "gt-react-native";
 
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
 import { MRow } from "../ui/MList";
-import { MatterColors } from "../ui/tokens";
 import { newBotEffort, newBotOption, withNewBotEffort } from "./newBotModel.logic";
 import type { useNewBotModel } from "./useNewBotModel";
 
@@ -83,7 +82,7 @@ export function useNewBotModelRows(
     <TaskMenuRow
       key={JSON.stringify([host, models.map((item) => item.value)])}
       title={gt`Model`}
-      icon={{ name: "cpu", tile: MatterColors.indigo }}
+      icon={{ glyph: "agents" }}
       choices={models}
       selected={useSaved ? "saved" : available ? (option?.key ?? "") : ""}
       disabled={locked || !choices.length}
@@ -99,7 +98,7 @@ export function useNewBotModelRows(
       <TaskMenuRow
         key={JSON.stringify([host, review?.projectId, option?.key, effort.id, effortValues])}
         title={gt({ context: "model reasoning effort" })`Effort`}
-        icon={{ name: "brain", tile: MatterColors.orange }}
+        icon={{ name: "brain" }}
         choices={[{ value: "", label: gt`Default` }, ...effortValues]}
         selected={String(selection.options?.find((item) => item.id === effort.id)?.value ?? "")}
         disabled={locked}

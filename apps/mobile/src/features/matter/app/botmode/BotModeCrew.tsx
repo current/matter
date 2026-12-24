@@ -1,4 +1,3 @@
-import type { MatterBotActivity } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import {
   use,
@@ -15,7 +14,6 @@ import {
   useColorScheme,
   useWindowDimensions,
   View,
-  type ColorValue,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,6 +25,7 @@ import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { botColorHex } from "../bots/avatar/spec";
 import { BotDayBrief } from "../bots/BotDayBrief";
 import { BotHealth } from "../bots/BotHealth";
+import { BOT_STATE } from "../bots/CrewRowContent";
 import { useChatGround } from "../chat/chatColors";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { ShellChromeContext } from "../navigation/shellChrome";
@@ -35,9 +34,11 @@ import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { tapHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MGlyph } from "../ui/MGlyph";
+import { MStateMark } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace, useMatterTint, usePageMargins } from "../ui/tokens";
+import { MatterColors, MatterSpace, menuTint, useMatterTint, usePageMargins } from "../ui/tokens";
 import { BAR_CARD } from "../barnav/BarNowCards";
 import { BOT_BAR, BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeBot } from "./botModeTypes";
@@ -47,7 +48,6 @@ const MARGIN = 12;
 const GAP = BAR_CARD.gap;
 const RADIUS = BAR_CARD.radius;
 const PAD = BAR_CARD.pad;
-const DOT = 7;
 /** The narrowest a card gets before the grid drops a column: two on a phone, three on the book. */
 const MIN_CARD = 150;
 const FACE = 0.52;
@@ -147,21 +147,6 @@ function cardGround(bot: BotModeBot, dark: boolean) {
   return dark
     ? mix(botColorHex(avatar.color), "#0B0B0C", 0.24)
     : mix(botColorHex(avatar.color), "#FFFFFF", 0.16);
-}
-
-function dotColor(activity: MatterBotActivity): ColorValue {
-  switch (activity) {
-    case "needs-you":
-      return MatterColors.orange;
-    case "working":
-    case "waiting":
-      return MatterColors.green;
-    case "failed":
-      return MatterColors.red;
-    case "idle":
-    case "offline":
-      return MatterColors.tertiaryLabel;
-  }
 }
 
 /** A guess at a card's height, only to pick the shorter column; the card lays itself out. */
@@ -419,7 +404,7 @@ function CrewCard(props: {
     }
   }
   // UIKit draws these symbols only when tinted, and only with a plain colour.
-  const imageColor = dark ? "#FFFFFF" : "#000000";
+  const imageColor = menuTint(dark);
   const act = (id: string) => {
     const action = menu.find((item) => item.id === id);
     if (action) props.onAction(bot, action.id);
@@ -466,11 +451,11 @@ function CrewCard(props: {
               {bot.name}
             </MText>
             {value.primary === true ? (
-              <MSymbol name="star.fill" size={13} color="secondaryLabel" />
+              <MGlyph name="primary" size={15} color="secondaryLabel" />
             ) : null}
           </View>
           <View style={styles.status}>
-            <View style={[styles.dot, { backgroundColor: dotColor(bot.activity) }]} />
+            <MStateMark state={BOT_STATE[bot.activity]} />
             <MText variant="footnote" color="secondaryInk" numberOfLines={1} style={styles.shrink}>
               {bot.status}
             </MText>
@@ -527,7 +512,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   status: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
   shrink: { flexShrink: 1 },
   newBot: {
     alignItems: "center",

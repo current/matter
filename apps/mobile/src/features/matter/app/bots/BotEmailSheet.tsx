@@ -115,10 +115,7 @@ export function BotEmailSheet() {
                 title={message.subject || gt`(no subject)`}
                 subtitle={`${who} · ${message.preview}`}
                 subtitleLines={2}
-                icon={{
-                  name: sent ? "paperplane" : "envelope",
-                  tile: sent ? MatterColors.indigo : MatterColors.blue,
-                }}
+                icon={sent ? { name: "paperplane" } : { glyph: "email" }}
               />
             );
           })

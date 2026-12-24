@@ -4,8 +4,13 @@ import {
   BOT_BUBBLE_INSET_X,
   BOT_BUBBLE_INSET_Y,
   BOT_GUTTER,
+  NEUTRAL_SENT_BUBBLE,
 } from "../../chat/bot/BotChatContext";
-import { BotMessageFrame } from "../../chat/bot/BotMessageFrame";
+import {
+  BOT_FACE_DROP,
+  BotMessageFrame,
+  type BotFrameLanding,
+} from "../../chat/bot/BotMessageFrame";
 import { chatScrollTuning, type ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { makeChatEndState } from "../../chat/ChatMotionHeight";
 import { CHAT_SCROLL_VIEW, ChatScrollRefContext } from "../../chat/useChatScroll";
@@ -17,6 +22,7 @@ import {
   roomRoot,
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
+import { deriveLiveActivityPhrase } from "@t3tools/client-runtime/matter/live-activity-summary";
 import type { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
 import { useAtomValue } from "@effect/atom-react";
@@ -40,7 +46,7 @@ import { imageMimeType } from "@t3tools/shared/image";
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import {
   Fragment,
   useEffect,
@@ -72,11 +78,9 @@ import {
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
 import Animated, {
-  Easing,
-  FadeIn,
-  ReduceMotion,
   useAnimatedRef,
   useAnimatedReaction,
+  useReducedMotion,
   useSharedValue,
   runOnJS,
 } from "react-native-reanimated";
@@ -138,7 +142,7 @@ import {
   matterBotsActions,
   useMatterBots,
 } from "../../api/matterBots";
-import { BUBBLE_COLOR, useChatGround } from "../../chat/chatColors";
+import { useChatGround } from "../../chat/chatColors";
 import { ChatHeaderEdge } from "../../chat/ChatHeaderEdge";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "../../chat/chatMarkdown";
 import {
@@ -154,9 +158,16 @@ import { MEmptyState } from "../../ui/MEmptyState";
 import { GlassControl, GlassLayer } from "../../ui/GlassMaterial";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
+import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
+import { MatterStatusText } from "../../ui/MatterStatusText";
 import { useSentBubbleColor } from "../../ui/messageBubbleColor";
-import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../../ui/tokens";
-import { useBotStateWords } from "../BotRow";
+import {
+  MatterColors,
+  PAGE_COLUMN,
+  useAccessibilityTextSize,
+  useLayoutMargin,
+  useMatterTint,
+} from "../../ui/tokens";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
@@ -187,6 +198,16 @@ import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
 import { shareRoomTranscript } from "./shareRoomTranscript";
 import { RoomBubble } from "./RoomBubble";
+import {
+  replyLanding,
+  ROOM_ROW_GLIDE,
+  RoomGhosts,
+  TYPING_IN,
+  useFollowGlide,
+  useRoomLanding,
+  type LiveRowPlace,
+  type LiveRowPlaces,
+} from "./roomLanding";
 import {
   botsOf,
   continuesRun,
@@ -462,14 +483,17 @@ function RoomSession({
       ? ""
       : archived
         ? gt`Archived`
-        : state === "paused"
-          ? gt`Paused`
-          : room.inFlight > 0
-            ? gt`Replies pending`
-            : child && room.discussion
-              ? room.discussion.roomTitle
-              : members.map((bot) => `@${bot.handle}`).join(" ");
-  const working = room !== null && !archived && room.inFlight > 0;
+        : state === "stopped"
+          ? gt`Stopped`
+          : // A cap can hold some replies while another bot is still answering: that room is working.
+            room.inFlight > 0
+            ? gt`Working`
+            : state === "paused"
+              ? gt`Paused`
+              : child && room.discussion
+                ? room.discussion.roomTitle
+                : members.map((bot) => `@${bot.handle}`).join(" ");
+  const working = room !== null && !archived && state !== "stopped" && room.inFlight > 0;
   const loaded = room !== null && !archived && canOperate;
   const controls = loaded && current ? room.controls : undefined;
   const replyRevision = detail.value?.replyRevision;
@@ -1009,7 +1033,13 @@ function RoomPage(props: {
   const [logWidth, setLogWidth] = useState<number | null>(null);
   const [composerHeight, setComposerHeight] = useState(64);
   const [searchHeight, setSearchHeight] = useState(92);
-  const dockHeight = search ? searchHeight : composerHeight;
+  const [noticeHeight, setNoticeHeight] = useState(NOTICE_HEIGHT);
+  const notice =
+    !search &&
+    room.archivedAt === null &&
+    props.onContinue !== undefined &&
+    (room.state === "paused" || room.state === "stopped");
+  const dockHeight = search ? searchHeight : composerHeight + (notice ? noticeHeight : 0);
   const focused = useIsFocused();
   const acknowledged = useRef(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Background refresh and reading older replies must not clear unread state.
@@ -1087,6 +1117,12 @@ function RoomPage(props: {
   const momentum = useSharedValue(false);
   const top = useSharedValue(barInset + 12);
   const bottom = useSharedValue(dockHeight + dockBottom + 12);
+  const glide = useFollowGlide();
+  const expectGlide = useStableCallback(glide.expect);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new heights, that the next follow makes way for a notice
+  useLayoutEffect(() => {
+    if (notice) expectGlide();
+  }, [notice, expectGlide]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the room's measured chrome to the UI thread
   useLayoutEffect(() => {
     top.set(barInset + 12);
@@ -1146,6 +1182,7 @@ function RoomPage(props: {
     momentum,
     anchored: false,
     onPill: setPill,
+    onFollow: glide.follow,
     onDrag: () => setPostJump(null),
   });
   // Retired bots are read only when the transcript names someone the machine no longer lists.
@@ -1551,7 +1588,7 @@ function RoomPage(props: {
 
   // The room between the bar and the card, less the keyboard: the composer's lists keep to it.
   const lift = keyboard > 0 ? Math.max(0, keyboard - (insets.bottom - 8)) : 0;
-  const maxStack = Math.max(0, windowHeight - barInset - 8 - lift - dockBottom - composerHeight);
+  const maxStack = Math.max(0, windowHeight - barInset - 8 - lift - dockBottom - dockHeight);
   const column = { width: "100%" as const, maxWidth: PAGE_COLUMN, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
@@ -1583,10 +1620,15 @@ function RoomPage(props: {
             >
               <View ref={headRef} collapsable={false} />
               <View
-                style={[column, styles.log]}
+                // As in Messages, a short conversation starts at the top, so nothing under it moves it.
+                style={[column, messages.length === 0 ? styles.log : null]}
                 onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
               >
                 <RoomLog
+                  glide={glide.style}
+                  onArrive={expectGlide}
+                  watched={props.current && focused && active && !search}
+                  noticed={notice}
                   reactions={props.reactions}
                   logWidth={logWidth}
                   postPins={props.postPins}
@@ -1611,7 +1653,6 @@ function RoomPage(props: {
                   members={props.members}
                   machineBots={props.machineBots}
                   environmentId={environmentId}
-                  onContinue={props.current ? props.onContinue : undefined}
                   onPreview={setPreview}
                 />
               </View>
@@ -1683,6 +1724,16 @@ function RoomPage(props: {
               onLayout={(event: LayoutChangeEvent) =>
                 setComposerHeight(Math.round(event.nativeEvent.layout.height))
               }
+            />
+          ) : null}
+          {notice ? (
+            <RoomNotice
+              room={room}
+              waiting={botsOf(
+                detail.deliveries.filter((delivery) => delivery.state === "held"),
+              ).flatMap((id) => props.machineBots.find((bot) => bot.id === id)?.name ?? [])}
+              onContinue={props.current ? props.onContinue : undefined}
+              onLayout={(event) => setNoticeHeight(Math.round(event.nativeEvent.layout.height))}
             />
           ) : null}
           {/* Keep drafts and attachments while searching or waiting for Restore. */}
@@ -1837,7 +1888,73 @@ function ArchivedBar(props: {
   );
 }
 
+/** A room notice's height until it is measured: its title, two lines and the gap under it. */
+const NOTICE_HEIGHT = 76;
+
+/** Why the room is quiet, over the field, where the draft that would wake it is written. */
+function RoomNotice(props: {
+  readonly room: MatterBotRoomDetail["room"];
+  /** The bots whose replies the cap holds. */
+  readonly waiting: readonly string[];
+  readonly onContinue: (() => void) | undefined;
+  readonly onLayout: (event: LayoutChangeEvent) => void;
+}) {
+  const gt = useGT();
+  const large = useAccessibilityTextSize();
+  const { room } = props;
+  const paused = room.state === "paused";
+  const lines = paused
+    ? [
+        // A message cap leaves the count at its limit; below it, only the round cap holds replies.
+        room.used >= room.maxMessages
+          ? gt`Reached Replies per send (${{ max: room.maxMessages }}).`
+          : gt`Reached Rounds per send (${{ max: room.maxRounds }}).`,
+        props.waiting.length > 0 ? gt`Waiting: ${{ names: props.waiting.join(", ") }}.` : null,
+        gt`Continue starts a new count.`,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : room.discussion?.linked
+      ? gt`Your next message starts this discussion again.`
+      : gt`Your next message starts the room again.`;
+  return (
+    <View style={styles.notice} onLayout={props.onLayout}>
+      <GlassLayer radius={22} style={[styles.archived, large ? styles.noticeStacked : null]}>
+        <MSymbol
+          name={paused ? "pause.fill" : "stop.fill"}
+          size={15}
+          tintColor={paused ? MatterColors.orange : MatterColors.secondaryLabel}
+        />
+        <View accessible accessibilityRole="alert" style={large ? null : styles.archivedText}>
+          <MText variant="subheadline" weight="600">
+            {paused ? gt`Paused` : gt`Stopped`}
+          </MText>
+          <MText variant="footnote" color="secondaryInk" numberOfLines={large ? undefined : 3}>
+            {lines}
+          </MText>
+        </View>
+        {paused && props.onContinue ? (
+          <MButton
+            title={gt`Continue`}
+            icon="play.fill"
+            variant="tinted"
+            size="small"
+            onPress={props.onContinue}
+          />
+        ) : null}
+      </GlassLayer>
+    </View>
+  );
+}
+
 function RoomLog(props: {
+  readonly glide: ReturnType<typeof useFollowGlide>["style"];
+  /** Before a new row is laid out. */
+  readonly onArrive: () => void;
+  /** The room is in front and up to date, so what arrives is seen arriving. */
+  readonly watched: boolean;
+  /** A notice stands over the field, in the room a row that left would keep. */
+  readonly noticed: boolean;
   readonly logWidth: number | null;
   readonly postPins: ReturnType<typeof roomPostPins>;
   readonly postJump: PostJump | null;
@@ -1855,7 +1972,6 @@ function RoomLog(props: {
   readonly members: ReadonlyArray<Bot>;
   readonly machineBots: ReadonlyArray<Bot>;
   readonly environmentId: EnvironmentId;
-  readonly onContinue: (() => void) | undefined;
   readonly onPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
@@ -1873,9 +1989,19 @@ function RoomLog(props: {
     room.archivedAt !== null || room.state === "stopped"
       ? []
       : detail.deliveries.filter(
-          (delivery) => delivery.state === "pending" || delivery.state === "dispatched",
+          (delivery) =>
+            (delivery.state === "pending" || delivery.state === "dispatched") &&
+            props.members.some((member) => member.id === delivery.botId),
         );
-  const held = botsOf(detail.deliveries.filter((delivery) => delivery.state === "held"));
+  const { plan, places } = useRoomLanding(messages, answering, detail, props.watched);
+  const reduced = useReducedMotion();
+  const { onArrive } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new rows, that the next follow makes way for them
+  useLayoutEffect(() => {
+    if (plan.live) onArrive();
+  }, [plan, onArrive]);
+  // Rows this old are off the page; the ones from here on glide.
+  const [glidesFrom] = useState(() => Math.max(0, messages.length - 40));
   const unanswered = detail.deliveries.filter(
     (delivery) => delivery.state === "interrupted" || delivery.state === "failed",
   );
@@ -2011,6 +2137,11 @@ function RoomLog(props: {
       continuesRun(messages[index - 1], message)
     );
   };
+  const ghosts = plan.ghosts.length ? (
+    <Animated.View key="ghosts" style={props.glide}>
+      <RoomGhosts plan={plan} avatarOf={(id) => botFor(id)?.avatar} />
+    </Animated.View>
+  ) : null;
   return (
     <>
       {messages.map((message, index) => {
@@ -2067,20 +2198,35 @@ function RoomLog(props: {
             ) ?? message.attachments?.[0])
           : null;
         const quote = quoteFor(source);
+        const glide = index >= glidesFrom ? props.glide : null;
+        const unread = message.seq === firstUnread;
+        const landing = plan.landed.has(message.id)
+          ? replyLanding(
+              divider || unread ? null : (plan.landed.get(message.id) ?? null),
+              { paddingTop: grouped ? 4 : 12, grouped, drop: BOT_FACE_DROP },
+              reduced,
+            )
+          : undefined;
         return (
           <Fragment key={message.id}>
-            {divider ? (
-              <MText variant="caption1" color="secondaryInk" style={styles.time}>
-                {roomClusterTime(message.createdAt)}
-              </MText>
-            ) : null}
-            {message.seq === firstUnread ? (
-              <MText
-                style={styles.unread}
-                variant="caption1"
-                weight="600"
-                color="secondaryInk"
-              >{gt`New Replies`}</MText>
+            {message.id === plan.first ? ghosts : null}
+            {divider || unread ? (
+              <Animated.View style={glide}>
+                {divider ? (
+                  <MText variant="caption1" color="secondaryInk" style={styles.time}>
+                    {roomClusterTime(message.createdAt)}
+                  </MText>
+                ) : null}
+                {unread ? (
+                  <View style={styles.unread}>
+                    <View style={styles.unreadRule} />
+                    <MText variant="caption1" weight="600" color="secondaryInk">
+                      {gt`New replies`}
+                    </MText>
+                    <View style={styles.unreadRule} />
+                  </View>
+                ) : null}
+              </Animated.View>
             ) : null}
             {matched ? (
               <View
@@ -2101,50 +2247,54 @@ function RoomLog(props: {
               />
             ) : null}
             <MeasuredRow id={message.id}>
-              {message.speaker === "user" ? (
-                <UserMessage
-                  matched={jumped || (matched && !props.matchAttachmentId)}
-                  matchAttachmentId={
-                    (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
-                  }
-                  chips={reactions.chips}
-                  menu={menu}
-                  quote={quote}
-                  ref={jump?.fromQuote ? quoteTarget : null}
-                  onPreview={props.onPreview}
-                  environmentId={props.environmentId}
-                  width={Math.min(300, Math.floor(available * 0.82))}
-                  message={message}
-                  grouped={grouped}
-                  caption={caption(message)}
-                />
-              ) : (
-                <BotMessage
-                  matched={jumped || (matched && !props.matchAttachmentId)}
-                  matchAttachmentId={
-                    (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
-                  }
-                  chips={reactions.chips}
-                  width={Math.floor((available - BOT_GUTTER) * 0.92)}
-                  menu={menu}
-                  quote={quote}
-                  ref={jump?.fromQuote ? quoteTarget : null}
-                  message={message}
-                  bot={botFor(message.speaker)}
-                  formerName={formerFor(message.speaker)?.name}
-                  grouped={grouped}
-                  last={!follows(index + 1)}
-                  handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
-                  environmentId={props.environmentId}
-                  onOpenChat={openChatOf}
-                  onPreview={props.onPreview}
-                />
-              )}
+              <Animated.View style={glide}>
+                {message.speaker === "user" ? (
+                  <UserMessage
+                    matched={jumped || (matched && !props.matchAttachmentId)}
+                    matchAttachmentId={
+                      (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
+                    }
+                    chips={reactions.chips}
+                    menu={menu}
+                    quote={quote}
+                    ref={jump?.fromQuote ? quoteTarget : null}
+                    onPreview={props.onPreview}
+                    environmentId={props.environmentId}
+                    width={Math.min(300, Math.floor(available * 0.82))}
+                    message={message}
+                    grouped={grouped}
+                    last={!follows(index + 1)}
+                    caption={caption(message)}
+                  />
+                ) : (
+                  <BotMessage
+                    landing={landing}
+                    matched={jumped || (matched && !props.matchAttachmentId)}
+                    matchAttachmentId={
+                      (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
+                    }
+                    chips={reactions.chips}
+                    width={Math.floor((available - BOT_GUTTER) * 0.92)}
+                    menu={menu}
+                    quote={quote}
+                    ref={jump?.fromQuote ? quoteTarget : null}
+                    message={message}
+                    bot={botFor(message.speaker)}
+                    formerName={formerFor(message.speaker)?.name}
+                    grouped={grouped}
+                    last={!follows(index + 1)}
+                    handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
+                    environmentId={props.environmentId}
+                    onOpenChat={openChatOf}
+                    onPreview={props.onPreview}
+                  />
+                )}
+              </Animated.View>
             </MeasuredRow>
             {missed.map((delivery) => {
               const bot = botFor(delivery.botId);
               return bot ? (
-                <View key={delivery.id} style={styles.missedRow}>
+                <Animated.View key={delivery.id} style={[styles.missedRow, glide]}>
                   <MissedNote
                     bot={bot}
                     roomId={room.id}
@@ -2164,23 +2314,28 @@ function RoomLog(props: {
                       onPress={() => props.onRetry?.(delivery, bot.name)}
                     />
                   ) : null}
-                </View>
+                </Animated.View>
               ) : null;
             })}
           </Fragment>
         );
       })}
-      {answering.map((delivery) => {
+      {plan.first === null ? ghosts : null}
+      {answering.map((delivery, index) => {
         const bot = props.members.find((member) => member.id === delivery.botId);
         return bot ? (
           <RoomDeliveryRow
-            key={delivery.id}
+            key={`${plan.epoch}:${delivery.id}`}
+            places={places}
+            arrives={plan.live && !reduced}
+            glide={props.glide}
             bot={bot}
             delivery={delivery}
             environmentId={props.environmentId}
             current={props.current && !room.controls?.heldBotIds.includes(bot.id)}
             roomId={room.id}
             onOpen={openDelivery}
+            named={index > 0 || messages.at(-1)?.speaker !== bot.id}
             quote={
               delivery.messageId === messages.at(-1)?.id
                 ? null
@@ -2193,35 +2348,8 @@ function RoomLog(props: {
           />
         ) : null;
       })}
-      {room.archivedAt === null && room.state === "paused" ? (
-        <View style={styles.noteBlock}>
-          <MText variant="footnote" color="secondaryInk" style={styles.center}>
-            {props.onContinue && held.length > 0
-              ? gt`Paused at the room’s limit. Continue lets ${{ names: handles(held) }} answer.`
-              : gt`Paused at the room’s limit.`}
-          </MText>
-          {props.onContinue ? (
-            <MButton
-              title={gt`Continue`}
-              icon="play.fill"
-              variant="tinted"
-              size="small"
-              onPress={props.onContinue}
-            />
-          ) : null}
-        </View>
-      ) : null}
-      {room.archivedAt === null && room.state === "stopped" ? (
-        <View style={styles.noteBlock}>
-          <MText variant="footnote" color="secondaryInk" style={styles.center}>
-            {props.onContinue
-              ? room.discussion?.linked
-                ? gt`Stopped. Your next message starts this discussion again.`
-                : gt`Stopped. Your next message starts the room again.`
-              : gt`Stopped`}
-          </MText>
-        </View>
-      ) : null}
+      {/* A bot that ends without a reply leaves its row's room, so the words over it hold still. */}
+      {plan.tail > 0 && !props.noticed ? <View style={{ height: plan.tail }} /> : null}
     </>
   );
 }
@@ -2241,16 +2369,14 @@ function UserMessage({
   readonly width: number;
   readonly message: MatterBotRoomMessage;
   readonly grouped: boolean;
+  /** The last of its run: the corners between two of its bubbles tighten. */
+  readonly last: boolean;
   readonly caption: string | null;
 }) {
-  const fill = useSentBubbleColor();
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const fill = useSentBubbleColor() ?? NEUTRAL_SENT_BUBBLE[scheme];
   return (
-    <Animated.View
-      entering={FadeIn.duration(180)
-        .easing(Easing.out(Easing.cubic))
-        .reduceMotion(ReduceMotion.Never)}
-      style={[styles.userRow, { paddingTop: props.grouped ? 3 : 14 }]}
-    >
+    <View style={[styles.userRow, { paddingTop: props.grouped ? 4 : 14 }]}>
       {props.message.attachments?.length ? (
         <ChatAttachments
           environmentId={props.environmentId}
@@ -2274,16 +2400,18 @@ function UserMessage({
           ref={ref}
           style={[
             styles.bubble,
-            fill !== null ? { backgroundColor: fill } : null,
+            {
+              backgroundColor: fill,
+              borderTopRightRadius: props.grouped ? 6 : 19,
+              borderBottomRightRadius: props.last ? 19 : 6,
+            },
             props.matched && styles.match,
           ]}
           accessible
           accessibilityLabel={props.message.text}
           {...chatMenuAccessibilityActions(props.menu)}
         >
-          <MText style={[styles.bubbleText, fill !== null ? { color: MatterColors.white } : null]}>
-            {props.message.text}
-          </MText>
+          <MText style={styles.bubbleText}>{props.message.text}</MText>
         </View>
       </ChatMessageMenu>
       {props.chips}
@@ -2292,7 +2420,7 @@ function UserMessage({
           {props.caption}
         </MText>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -2315,6 +2443,7 @@ function BotMessage({
   /** The last of its run, which carries the bot's face. */
   readonly last: boolean;
   readonly handedTo: string | null;
+  readonly landing: BotFrameLanding | undefined;
   readonly environmentId: EnvironmentId;
   readonly onOpenChat: (bot: Bot) => void;
   readonly onPreview: (source: FilePreviewSource) => void;
@@ -2342,6 +2471,8 @@ function BotMessage({
           text={props.message.text}
           maxTextWidth={props.width - 2 * BOT_BUBBLE_INSET_X}
           matched={props.matched}
+          lead={!props.grouped}
+          last={props.last}
         >
           {bot && bot.mainThreadId !== null ? (
             <BotMarkdown
@@ -2380,31 +2511,27 @@ function BotMessage({
     </View>
   );
   return (
-    <Animated.View
-      entering={FadeIn.duration(180)
-        .easing(Easing.out(Easing.cubic))
-        .reduceMotion(ReduceMotion.Never)}
-      style={{ paddingTop: props.grouped ? 3 : 12 }}
-    >
+    <View style={{ paddingTop: props.grouped ? 4 : 12 }}>
       {bot ? (
         <BotMessageFrame
           bot={{ direct: false, id: bot.id, name, avatar: bot.avatar }}
           lead={!props.grouped}
           last={props.last}
+          landing={props.landing}
         >
           {body}
         </BotMessageFrame>
       ) : (
-        <View style={styles.former}>
+        <Animated.View entering={props.landing?.body} style={styles.former}>
           {props.grouped ? null : (
             <MText variant="caption1" color="secondaryInk" style={styles.formerName}>
               {name}
             </MText>
           )}
           {body}
-        </View>
+        </Animated.View>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -2554,16 +2681,43 @@ const NO_ERROR = Atom.make<ThreadSyncError | null>(null);
 function RoomDeliveryRow(
   props: DeliveryProps & {
     readonly quote: ReactElement | null;
+    /** False while it goes on from this bot's own last message, which carries the name. */
+    readonly named: boolean;
+    readonly places: LiveRowPlaces;
+    readonly glide: ReturnType<typeof useFollowGlide>["style"];
+    /** It is seen arriving. */
+    readonly arrives: boolean;
   },
 ) {
-  const { bot, delivery } = props;
+  const { bot, delivery, places } = props;
+  // Another bot's reply can land over a row that shows: it keeps the lines it came with, so it
+  // never grows under the reader.
+  const [named] = useState(props.named);
+  const [quoted] = useState(props.quote !== null);
+  const place = (part: Partial<LiveRowPlace>) => {
+    const known = places.get(delivery.id);
+    places.set(delivery.id, {
+      ...(known ?? {
+        height: 0,
+        name: named ? bot.name : null,
+        nameHeight: 0,
+        lineTop: 0,
+        lineHeight: 0,
+        words: "",
+      }),
+      ...part,
+    });
+  };
+  const said = useStableCallback((words: string) => place({ words }));
+  const { fontScale } = useWindowDimensions();
+  // As tall as a one-line reply, which then takes its place without the chat getting shorter.
+  const lineHeight = useChatMarkdownStyle().lineHeight * fontScale + 2 * BOT_BUBBLE_INSET_Y;
   const gt = useGT();
   const ground = useChatGround().hex;
   const tint = useMatterTint();
   const target = useDeliveryTarget(props);
   const activity = roomDeliveryActivity(target, delivery);
   const typing = activity === "typing";
-  const workingLabel = useBotStateWords("working", null);
   const candidate = activity === "typing" ? null : activity;
   const answered =
     useRequestAnswer(candidate?.thread ?? null, candidate?.pending.id ?? null) !== null;
@@ -2588,65 +2742,111 @@ function RoomDeliveryRow(
         ? gt`Needs your input`
         : gt({ context: "bot state" })`Waiting`;
   return (
-    <Animated.View
-      entering={FadeIn.duration(180)
-        .easing(Easing.out(Easing.cubic))
-        .reduceMotion(ReduceMotion.Never)}
-      style={[styles.botRow, styles.typingRow]}
-    >
-      <View style={styles.avatarColumn}>
-        <MatterBotAvatar
-          avatar={bot.avatar}
-          identity={bot.id}
-          size={BOT_AVATAR_SIZE}
-          activity={decision ? "needs-you" : typing ? "working" : "waiting"}
-          ground={ground}
-        />
-      </View>
-      <View style={styles.deliveryBody}>
-        {typing ? (
-          <View
-            accessible
-            accessibilityLabel={gt`${{ name: bot.name }} is answering`}
-            style={styles.deliveryLink}
+    <Animated.View entering={props.arrives ? TYPING_IN : undefined} layout={ROOM_ROW_GLIDE}>
+      <Animated.View
+        style={[styles.typingRow, named ? null : styles.typingGrouped, props.glide]}
+        onLayout={(event) => place({ height: event.nativeEvent.layout.height })}
+      >
+        {named ? (
+          <MText
+            variant="caption1"
+            color="secondaryInk"
+            numberOfLines={1}
+            onLayout={(event) => place({ nameHeight: event.nativeEvent.layout.height })}
+            style={styles.typingName}
+            importantForAccessibility="no"
+            accessibilityElementsHidden
           >
-            <MText variant="subheadline" weight="600">
-              {bot.name}
-            </MText>
-            <MText variant="footnote" color="secondaryInk">
-              {workingLabel}
-            </MText>
-          </View>
-        ) : decision && candidate ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityHint={gt`Open ${{ name: bot.name }}’s chat`}
-            onPress={() => openDecision(candidate.pending.id, delivery)}
-            style={({ pressed }) => [styles.deliveryLink, pressed && styles.pressedNote]}
-          >
-            <MText variant="subheadline" weight="600">
-              {bot.name}
-            </MText>
-            <MText variant="footnote" color="secondaryInk">
-              {label}
-              {" · "}
-              <MText variant="footnote" weight="600" style={{ color: tint }}>
+            {bot.name}
+          </MText>
+        ) : null}
+        {quoted && props.quote ? <View style={styles.typingQuote}>{props.quote}</View> : null}
+        <View
+          style={[styles.botRow, { minHeight: lineHeight }]}
+          onLayout={(event) =>
+            place({
+              lineTop: event.nativeEvent.layout.y,
+              lineHeight: event.nativeEvent.layout.height,
+            })
+          }
+        >
+          <MatterBotAvatar
+            avatar={bot.avatar}
+            identity={bot.id}
+            size={BOT_AVATAR_SIZE}
+            activity={decision ? "needs-you" : typing ? "working" : "waiting"}
+            ground={ground}
+          />
+          {typing && target ? (
+            <RoomTypingPhrase
+              thread={target.thread}
+              title={target.source.title}
+              runId={delivery.runId}
+              onPhrase={said}
+              spoken={gt`${{ name: bot.name }} is answering`}
+            />
+          ) : decision && candidate ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${bot.name}, ${label}`}
+              accessibilityHint={gt`Open ${{ name: bot.name }}’s chat`}
+              onPress={() => openDecision(candidate.pending.id, delivery)}
+              hitSlop={4}
+              style={({ pressed }) => [styles.deliveryLink, pressed && styles.pressedNote]}
+            >
+              <MText variant="subheadline" weight="500" style={{ color: MatterColors.needsInk }}>
+                {label}
+              </MText>
+              <MText variant="subheadline" weight="600" style={{ color: tint }}>
                 {decision === "approval" ? gt`Review approval` : gt`Answer question`}
               </MText>
+            </Pressable>
+          ) : (
+            <MText
+              variant="subheadline"
+              color="secondaryInk"
+              accessibilityLabel={`${bot.name}, ${label}`}
+              style={styles.typingWords}
+            >
+              {label}
             </MText>
-          </Pressable>
-        ) : (
-          <MText variant="subheadline" color="secondaryInk">
-            <MText variant="subheadline" weight="600">
-              {bot.name}
-            </MText>
-            {" · "}
-            {label}
-          </MText>
-        )}
-        {props.quote}
-      </View>
+          )}
+        </View>
+      </Animated.View>
     </Animated.View>
+  );
+}
+
+/** What the bot is doing now, in the words its own chat's typing row uses. */
+function RoomTypingPhrase(props: {
+  readonly thread: ScopedThreadRef;
+  readonly title: string;
+  readonly runId: MatterBotRoomDelivery["runId"];
+  readonly spoken: string;
+  readonly onPhrase: (words: string) => void;
+}) {
+  const m = useMessages();
+  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread));
+  const phrase = props.runId
+    ? deriveLiveActivityPhrase(
+        { runs: [{ id: props.runId }], visibleTurnItems: entries },
+        props.title,
+        m,
+      )
+    : null;
+  const words = phrase ?? m(MATTER_AI_STATUS_LABELS.thinking);
+  const { onPhrase } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the last words for the copy that fades when the row leaves
+  useLayoutEffect(() => onPhrase(words), [words, onPhrase]);
+  return (
+    <View accessible accessibilityLabel={props.spoken} style={styles.typingWords}>
+      <MatterStatusText
+        text={words}
+        variant="subheadline"
+        color={MatterColors.secondaryInk}
+        glint={MatterColors.label}
+      />
+    </View>
   );
 }
 
@@ -2656,7 +2856,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  log: { flexGrow: 1, justifyContent: "flex-end" },
+  log: { flexGrow: 1 },
   title: { maxWidth: 260 },
   titleRow: {
     flexDirection: "row",
@@ -2681,21 +2881,24 @@ const styles = StyleSheet.create({
   userMenu: { maxWidth: "82%" },
   afterFiles: { marginTop: 4 },
   bubble: {
-    backgroundColor: BUBBLE_COLOR,
-    borderRadius: 20,
+    borderRadius: 19,
     borderCurve: "continuous",
     paddingHorizontal: BOT_BUBBLE_INSET_X,
     paddingVertical: BOT_BUBBLE_INSET_Y,
   },
-  bubbleText: { color: MatterColors.label },
+  bubbleText: { color: MatterColors.white },
   caption: { paddingRight: 6, textAlign: "right" },
   // The bot chats' group rhythm: the time over a cluster, the name over a run, the face at its foot.
   time: { textAlign: "center", paddingTop: 16, paddingBottom: 4 },
-  unread: { textAlign: "center", paddingTop: 14 },
+  unread: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14 },
+  unreadRule: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MatterColors.separator,
+  },
   former: { paddingLeft: BOT_GUTTER },
   formerName: { paddingBottom: 2 },
-  botRow: { flexDirection: "row", alignItems: "flex-start", gap: BOT_AVATAR_GAP },
-  avatarColumn: { width: BOT_AVATAR_SIZE },
+  botRow: { flexDirection: "row", alignItems: "center", gap: BOT_AVATAR_GAP },
   botBody: { alignItems: "flex-start", gap: 4 },
   handed: { paddingTop: 2 },
   missedRow: {
@@ -2723,8 +2926,21 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   archivedText: { flex: 1, gap: 1 },
-  noteBlock: { alignItems: "center", gap: 10, paddingVertical: 14, paddingHorizontal: 16 },
-  typingRow: { paddingTop: 14, alignItems: "center" },
-  deliveryBody: { flex: 1, minWidth: 0, gap: 8, alignItems: "flex-start" },
-  deliveryLink: { minHeight: 44, justifyContent: "center", borderRadius: 8 },
+  notice: { paddingBottom: 8 },
+  noticeStacked: { flexDirection: "column", alignItems: "flex-start" },
+  typingRow: { paddingTop: 12 },
+  typingGrouped: { paddingTop: 4 },
+  typingName: { paddingLeft: BOT_GUTTER, paddingBottom: 2 },
+  typingQuote: { paddingLeft: BOT_GUTTER, paddingTop: 2, alignItems: "flex-start" },
+  typingWords: { flexShrink: 1, minWidth: 0 },
+  deliveryLink: {
+    flexShrink: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 10,
+    rowGap: 4,
+    minHeight: 36,
+    borderRadius: 8,
+  },
 });

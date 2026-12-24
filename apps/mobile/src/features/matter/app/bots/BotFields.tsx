@@ -99,7 +99,7 @@ export function BotRoleMenu({ value, onSelect }: BotPreset) {
       <View style={open ? styles.menuOpen : null}>
         <MRow
           title={title}
-          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "person" }}
           value={current}
           accessory={
             <MSymbol
@@ -365,8 +365,8 @@ export function BotMachineRow(props: {
   return (
     <TaskMenuRow
       key={JSON.stringify(machines.map((item) => item.environmentId))}
-      title={gt`Runs On`}
-      icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
+      title={gt`Runs on`}
+      icon={{ glyph: "machine" }}
       choices={[
         ...(disconnected ? [{ value: props.environmentId, label: gt`Disconnected` }] : []),
         ...machines.map((machine) => ({ value: machine.environmentId, label: machine.label })),
@@ -471,7 +471,7 @@ export function BotPlacementSection(props: {
             <TaskMenuRow
               key="model"
               title={gt`Model`}
-              icon={{ name: "cpu", tile: MatterColors.indigo }}
+              icon={{ glyph: "agents" }}
               choices={
                 selectedModel === ""
                   ? [
@@ -509,7 +509,7 @@ export function BotPlacementSection(props: {
                   effortValues,
                 ])}
                 title={gt({ context: "model reasoning effort" })`Effort`}
-                icon={{ name: "brain", tile: MatterColors.orange }}
+                icon={{ name: "brain" }}
                 choices={[{ value: "", label: gt`Default` }, ...effortValues]}
                 selected={String(
                   currentSelection.options?.find((item) => item.id === effort.id)?.value ?? "",
@@ -532,7 +532,7 @@ export function BotPlacementSection(props: {
       {props.part === "model" ? null : props.projectLocked ? (
         <MRow
           title={gt`Project`}
-          icon={{ name: "folder.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "project" }}
           value={
             selectedProject?.title ??
             (props.draft.projectId
@@ -547,7 +547,7 @@ export function BotPlacementSection(props: {
             JSON.stringify([props.environmentId, projectChoices.map((item) => item.value)])
           }
           title={gt`Project`}
-          icon={{ name: "folder.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "project" }}
           choices={projectChoices}
           selected={selectedProject?.id ?? (needsProject ? "" : "none")}
           disabled={props.placementDisabled || (requiresProject && candidates.length === 0)}
@@ -561,7 +561,7 @@ export function BotPlacementSection(props: {
         <MSwitchRow
           title={gt({ context: "bot permission" })`Delegate work`}
           subtitle={gt`Start subagents and delegated tasks on other accounts.`}
-          icon={{ name: "person.2.fill", tile: MatterColors.indigo }}
+          icon={{ glyph: "bots" }}
           value={props.lead.delegate}
           disabled={props.lead.disabled}
           onValueChange={(value) => {

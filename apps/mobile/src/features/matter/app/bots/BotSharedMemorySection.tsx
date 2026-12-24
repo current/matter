@@ -3,7 +3,6 @@ import { useGT } from "gt-react-native";
 
 import { isMatterBotsRequestError, matterBotsActions } from "../api/matterBots";
 import { MRow, MSection } from "../ui/MList";
-import { MatterColors } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
@@ -77,7 +76,7 @@ export function BotSharedMemorySection({
             hour: "numeric",
             minute: "2-digit",
           })}
-          icon={{ name: "person.2.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "bots" }}
           onPress={() => onOpen(file.path)}
         />
       ))}

@@ -1,13 +1,6 @@
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  View,
-  type ColorValue,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 
 import { useChatGround } from "../chatColors";
 import { KEEPS_KEYBOARD } from "../../ui/keyboardGround";
@@ -18,7 +11,6 @@ import {
   MatterColors,
   MatterRadius,
   MatterSpace,
-  tileFill,
   useAccessibilityTextSize,
   useMatterGlyphScale,
 } from "../../ui/tokens";
@@ -57,8 +49,6 @@ export function CardSurface(props: {
 export function CardHeader(props: {
   readonly symbol: SFSymbol;
   readonly tone?: keyof typeof TONES;
-  /** A bot card's own colour, under a white glyph, in place of a tone. */
-  readonly tint?: ColorValue | undefined;
   /** What the card is about, on a pill beside its title. */
   readonly topic?: string | null;
   readonly title: string;
@@ -81,7 +71,7 @@ export function CardHeader(props: {
             width: tile,
             height: tile,
             borderRadius: tile * 0.27,
-            backgroundColor: props.tint === undefined ? tone.tile : tileFill(props.tint),
+            backgroundColor: tone.tile,
           },
         ]}
       >
@@ -89,7 +79,7 @@ export function CardHeader(props: {
           name={props.symbol}
           size={15 * Math.min(scale, 1.5)}
           weight="semibold"
-          tintColor={props.tint === undefined ? tone.ink : MatterColors.white}
+          tintColor={tone.ink}
         />
       </View>
       <View style={styles.headerText} accessibilityRole="header">

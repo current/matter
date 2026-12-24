@@ -230,40 +230,6 @@ function BotSettingsForm(props: {
           else commitText();
         }}
       />
-      <MSection iconInset>
-        <MRow
-          title={gt`Permissions`}
-          icon={{ name: "hand.raised.fill", tile: MatterColors.indigo }}
-          onPress={() => navigation.push("BotPermissions", { environmentId, botId: bot.id })}
-        />
-        <MRow
-          title={gt`Connections`}
-          subtitle={gt`Apps, Google accounts, MCP servers and APIs`}
-          icon={{ name: "link", tile: MatterColors.blue }}
-          onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}
-        />
-        {bot.enabled && bot.grants.browser ? (
-          <MRow
-            title={gt`Computer`}
-            icon={{ name: "display", tile: MatterColors.blue }}
-            onPress={() => navigation.push("BotComputer", { environmentId, botId: bot.id })}
-          />
-        ) : null}
-        <MRow
-          title={gt`Artifacts`}
-          icon={{ name: "doc.on.doc.fill", tile: MatterColors.indigo }}
-          onPress={() => navigation.push("BotArtifacts", { environmentId, botId: bot.id })}
-        />
-        {bot.mainThreadId ? (
-          <MRow
-            title={gt`Files`}
-            icon={{ name: "folder.fill", tile: MatterColors.blue }}
-            onPress={() =>
-              navigation.push("BotConversationFiles", { environmentId, botId: bot.id })
-            }
-          />
-        ) : null}
-      </MSection>
       {bot.avatar.kind === "mascot" ? (
         <BotAvatarSection
           identity={bot.id}
@@ -271,6 +237,40 @@ function BotSettingsForm(props: {
           onChange={(avatar) => void save({ avatar })}
         />
       ) : null}
+      <MSection iconInset>
+        <MRow
+          title={gt`Permissions`}
+          icon={{ glyph: "permission" }}
+          onPress={() => navigation.push("BotPermissions", { environmentId, botId: bot.id })}
+        />
+        <MRow
+          title={gt`Connections`}
+          subtitle={gt`Apps, Google accounts, MCP servers and APIs`}
+          icon={{ glyph: "connection" }}
+          onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}
+        />
+        {bot.enabled && bot.grants.browser ? (
+          <MRow
+            title={gt`Computer`}
+            icon={{ glyph: "machine" }}
+            onPress={() => navigation.push("BotComputer", { environmentId, botId: bot.id })}
+          />
+        ) : null}
+        <MRow
+          title={gt`Artifacts`}
+          icon={{ glyph: "copy" }}
+          onPress={() => navigation.push("BotArtifacts", { environmentId, botId: bot.id })}
+        />
+        {bot.mainThreadId ? (
+          <MRow
+            title={gt`Files`}
+            icon={{ glyph: "project" }}
+            onPress={() =>
+              navigation.push("BotConversationFiles", { environmentId, botId: bot.id })
+            }
+          />
+        ) : null}
+      </MSection>
       <SettingsPlacement
         key={JSON.stringify([
           session,
@@ -286,7 +286,7 @@ function BotSettingsForm(props: {
         save={save}
       />
       <MSection
-        header={gt`Reply Mode`}
+        header={gt`Reply mode`}
         footer={
           (bot.replyMode ?? "chat") === "messages"
             ? gt`Replies in short, conversational updates instead of long messages.`
@@ -303,42 +303,36 @@ function BotSettingsForm(props: {
           onSelect={(replyMode) => void save({ replyMode })}
         />
       </MSection>
-      <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
+      <MSection iconInset>
         <MSwitchRow
-          title={gt`Daily Check-Ins`}
-          icon={{ name: "checkmark.circle.fill", tile: MatterColors.blue }}
+          title={gt`Daily check-ins`}
+          subtitle={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}
+          icon={{ glyph: "done" }}
           value={bot.dailyCheckIns === true}
           disabled={!canOperate || saving > 0 || bot.archivedAt !== null}
           onValueChange={(dailyCheckIns) => void save({ dailyCheckIns })}
         />
-      </MSection>
-      <MSection
-        footer={gt`A paused bot keeps its chat and memory but runs no routines and takes no messages.`}
-      >
         <MSwitchRow
-          title={gt({ context: "a bot is switched on" })`Active`}
-          icon={{ name: "power", tile: MatterColors.green }}
-          {...(props.computer ? { subtitle: props.computer } : {})}
-          value={bot.enabled}
-          disabled={!canOperate}
-          onValueChange={(enabled) => void save({ enabled })}
-        />
-      </MSection>
-      <MSection
-        footer={
-          current && bot.primary !== true
-            ? gt`${{ name: current.name }} is the primary bot on this computer. Turning this on replaces it.`
-            : props.computer
-              ? gt`Listed first and gets your questions by default on ${{ computer: props.computer }}. One bot per computer.`
-              : gt`Listed first and gets your questions by default on this computer. One bot per computer.`
-        }
-      >
-        <MSwitchRow
-          title={gt`Primary Bot`}
-          icon={{ name: "star.fill", tile: MatterColors.orange }}
+          title={gt`Primary bot`}
+          subtitle={
+            current && bot.primary !== true
+              ? gt`${{ name: current.name }} is the primary bot on this computer. Turning this on replaces it.`
+              : props.computer
+                ? gt`Listed first and gets your questions by default on ${{ computer: props.computer }}. One bot per computer.`
+                : gt`Listed first and gets your questions by default on this computer. One bot per computer.`
+          }
+          icon={{ glyph: "primary" }}
           value={bot.primary === true}
           disabled={!canOperate || saving > 0}
           onValueChange={setPrimary}
+        />
+        <MSwitchRow
+          title={gt({ context: "a bot is switched on" })`Active`}
+          subtitle={gt`A paused bot keeps its chat but runs no routines and answers no one.`}
+          icon={{ name: "power" }}
+          value={bot.enabled}
+          disabled={!canOperate}
+          onValueChange={(enabled) => void save({ enabled })}
         />
       </MSection>
       <BotTurnCap
@@ -353,7 +347,7 @@ function BotSettingsForm(props: {
       >
         <MRow
           title={gt`Share as Template…`}
-          icon={{ name: "square.and.arrow.up", tile: MatterColors.blue }}
+          icon={{ glyph: "share" }}
           disabled={!connected || sharing || !profileSaved}
           accessory="none"
           onPress={shareTemplate}
@@ -366,7 +360,7 @@ function BotSettingsForm(props: {
         >
           <MRow
             title={gt`Move to Another Computer`}
-            icon={{ name: "arrow.right.arrow.left", tile: MatterColors.indigo }}
+            icon={{ name: "arrow.right.arrow.left" }}
             disabled={!profileSaved}
             onPress={openMove}
           />

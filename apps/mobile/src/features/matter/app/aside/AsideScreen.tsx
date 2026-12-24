@@ -4,12 +4,7 @@ import {
   isAsideUnread,
   type AsideActivity,
 } from "@t3tools/client-runtime/matter/aside";
-import type {
-  AsideChild,
-  AsideSession,
-  EnvironmentId,
-  MatterBotActivity,
-} from "@t3tools/contracts";
+import type { AsideChild, AsideSession, EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
@@ -17,7 +12,7 @@ import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "r
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { relativeTime } from "../../relativeTime";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { BotStatusMark } from "../bots/BotRow";
+import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
@@ -41,11 +36,11 @@ const GUTTER = 12;
 const DOT = 9;
 const CHILD_INDENT = 20;
 
-const MARK: Readonly<Record<AsideActivity, MatterBotActivity>> = {
-  running: "working",
-  needs_input: "needs-you",
+const MARK: Readonly<Record<AsideActivity, MatterState | null>> = {
+  running: "running",
+  needs_input: "needs",
   failed: "failed",
-  idle: "idle",
+  idle: null,
 };
 
 /**
@@ -281,10 +276,7 @@ function AsideRow(props: {
             }}
           />
         ) : (
-          <BotStatusMark
-            activity={MARK[props.activity]}
-            size={Math.round(DOT * Math.min(1.6, scale))}
-          />
+          <MStateMark state={MARK[props.activity]} size={Math.round(DOT * Math.min(1.6, scale))} />
         )}
       </View>
       <View style={styles.text} onLayout={onTextLayout}>
@@ -338,10 +330,7 @@ function AsideChildRow(props: { readonly child: AsideChild; readonly onPress: ()
       ]}
     >
       <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>
-        <BotStatusMark
-          activity={MARK[child.activity]}
-          size={Math.round(DOT * Math.min(1.6, scale))}
-        />
+        <MStateMark state={MARK[child.activity]} size={Math.round(DOT * Math.min(1.6, scale))} />
       </View>
       <View style={styles.text} onLayout={onTextLayout}>
         <MText variant="subheadline" numberOfLines={stacked ? 3 : 1}>

@@ -1,16 +1,20 @@
 import { useState, type ReactNode } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View, useColorScheme, useWindowDimensions } from "react-native";
 
 import {
   ACCESSIBILITY_FONT_SCALE,
+  BOT_BUBBLE,
   BOT_BUBBLE_INSET_X,
   BOT_BUBBLE_INSET_Y,
 } from "../../chat/bot/BotChatContext";
 import { bubbleMeasureRuns, canFitBubble } from "../../chat/bot/botChatRows";
 import { BubbleFit, fittedBubbleWidth, ProseFit } from "../../chat/bot/BubbleFit";
-import { BUBBLE_COLOR } from "../../chat/chatColors";
 import { useChatMarkdownStyle } from "../../chat/chatMarkdown";
 import { MatterColors } from "../../ui/tokens";
+
+/** A bot chat's corners. */
+const ROUND = 19;
+const JOINED = 6;
 
 /**
  * A bot's words in a room, in the bubble its own chat gives them: it hugs the text, a wrapped
@@ -21,10 +25,14 @@ export function RoomBubble(props: {
   /** The widest the bubble's text may go. */
   readonly maxTextWidth: number;
   readonly matched: boolean;
+  /** Whether it opens and closes the bot's run: the corners between two of its bubbles tighten. */
+  readonly lead: boolean;
+  readonly last: boolean;
   readonly children: ReactNode;
 }) {
   const { text, maxTextWidth } = props;
   const { fontScale } = useWindowDimensions();
+  const { fill } = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"];
   const style = useChatMarkdownStyle();
   const fitKey = `${fontScale}:${maxTextWidth}:${text}`;
   const [shown, setShown] = useState<number | null>(null);
@@ -63,6 +71,11 @@ export function RoomBubble(props: {
         }
         style={[
           styles.bubble,
+          {
+            backgroundColor: fill,
+            borderTopLeftRadius: props.lead ? ROUND : JOINED,
+            borderBottomLeftRadius: props.last ? ROUND : JOINED,
+          },
           { maxWidth: maxTextWidth + 2 * BOT_BUBBLE_INSET_X },
           width === undefined ? null : { width: width + 2 * BOT_BUBBLE_INSET_X },
           props.matched ? styles.match : null,
@@ -78,11 +91,10 @@ export function RoomBubble(props: {
 const styles = StyleSheet.create({
   bubble: {
     alignSelf: "flex-start",
-    borderRadius: 20,
+    borderRadius: ROUND,
     borderCurve: "continuous",
     paddingHorizontal: BOT_BUBBLE_INSET_X,
     paddingVertical: BOT_BUBBLE_INSET_Y,
-    backgroundColor: BUBBLE_COLOR,
   },
   match: { outlineWidth: 2, outlineColor: MatterColors.ink, outlineOffset: 3 },
   slack: { marginRight: -1 },

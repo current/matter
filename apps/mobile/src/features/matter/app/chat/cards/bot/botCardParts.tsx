@@ -15,8 +15,6 @@ import type { SFSymbol } from "expo-symbols";
 import type { useGT } from "gt-react-native";
 import { useRef, useState, type ReactNode } from "react";
 import {
-  DynamicColorIOS,
-  PlatformColor,
   Pressable,
   StyleSheet,
   View,
@@ -50,76 +48,42 @@ export interface BotCardViewProps<K extends MatterBotCardKind> {
 }
 
 export const KIND_SYMBOL: Record<MatterBotCardKind, SFSymbol> = {
-  learned: "brain",
-  memory: "magnifyingglass",
-  email_draft: "envelope.fill",
-  message_draft: "bubble.left.fill",
-  choice: "questionmark.bubble.fill",
-  form: "list.bullet.rectangle.fill",
-  confirm: "checkmark.shield.fill",
+  learned: "lightbulb",
+  memory: "brain",
+  email_draft: "envelope",
+  message_draft: "bubble.left",
+  choice: "questionmark.bubble",
+  form: "list.bullet.rectangle",
+  confirm: "checkmark.shield",
   event: "calendar",
-  table: "tablecells.fill",
+  table: "tablecells",
   link: "link",
-  file: "doc.text.fill",
+  file: "doc.text",
   checklist: "checklist",
-  connect: "powerplug.fill",
-  weather: "cloud.sun.fill",
+  connect: "powerplug",
+  weather: "cloud.sun",
   place: "mappin.and.ellipse",
-  product: "bag.fill",
-  shipment: "shippingbox.fill",
+  product: "bag",
+  shipment: "shippingbox",
   flight: "airplane",
-  contact: "person.crop.circle.fill",
+  contact: "person.crop.circle",
   time_slots: "calendar.badge.clock",
-  metrics: "chart.bar.fill",
-  chart: "chart.bar.fill",
-  plot: "chart.bar.fill",
-  comparison: "square.split.2x1.fill",
-  places: "map.fill",
+  metrics: "chart.bar",
+  chart: "chart.bar",
+  plot: "chart.bar",
+  comparison: "rectangle.split.3x1",
+  places: "map",
   quote: "chart.line.uptrend.xyaxis",
-  game: "sportscourt.fill",
+  game: "trophy",
   images: "photo.on.rectangle.angled",
   recipe: "fork.knife",
-  reservation: "ticket.fill",
+  reservation: "ticket",
 };
 
-/** A tile colour per family, as Settings colours its rows; undefined is the accent, for asks. */
-export function kindTint(kind: MatterBotCardKind): ColorValue | undefined {
-  switch (kind) {
-    case "email_draft":
-      return MatterColors.blue;
-    case "message_draft":
-      return MatterColors.green;
-    case "choice":
-    case "form":
-    case "confirm":
-    case "time_slots":
-    case "connect":
-      return undefined;
-    case "event":
-    case "reservation":
-      return MatterColors.red;
-    case "weather":
-      return PlatformColor("systemCyan");
-    case "place":
-    case "places":
-      return PlatformColor("systemPink");
-    case "product":
-    case "recipe":
-      return MatterColors.orange;
-    case "shipment":
-      return PlatformColor("systemBrown");
-    case "flight":
-      return PlatformColor("systemTeal");
-    case "metrics":
-    case "quote":
-    case "comparison":
-    case "table":
-      return MatterColors.indigo;
-    case "game":
-      return PlatformColor("systemPurple");
-    default:
-      return MatterColors.gray;
-  }
+/** The header's tone, as the Mac tints its card: a draft waits to go out, a plan or date is green. */
+export function kindTone(kind: MatterBotCardKind) {
+  if (kind === "email_draft" || kind === "message_draft") return "needs";
+  return kind === "checklist" || kind === "event" ? "done" : "quiet";
 }
 
 export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
@@ -129,9 +93,9 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
     case "memory":
       return gt({ context: "card title: passages the bot found in its memory" })`From memory`;
     case "email_draft":
-      return gt`Email Draft`;
+      return gt`Email draft`;
     case "message_draft":
-      return gt`Message Draft`;
+      return gt`Message draft`;
     case "choice":
       return gt({ context: "a card where the user picks an option" })`Question`;
     case "form":
@@ -149,7 +113,7 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
     case "checklist":
       return gt`Checklist`;
     case "connect":
-      return gt`Connect a Server`;
+      return gt`Connect a server`;
     case "weather":
       return gt`Weather`;
     case "place":
@@ -163,7 +127,7 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
     case "contact":
       return gt({ context: "noun, a person or business to reach" })`Contact`;
     case "time_slots":
-      return gt`Pick a Time`;
+      return gt`Pick a time`;
     case "chart":
     case "plot":
       return gt`Chart`;
@@ -189,9 +153,11 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
 export function statusLabel(key: BotCardStatusKey, gt: Gt): string {
   switch (key) {
     case "needs_you":
-      return gt`Needs You`;
+      return gt`Needs you`;
     case "sending":
       return gt`Sending…`;
+    case "adding":
+      return gt({ context: "status of a calendar event being created" })`Adding…`;
     case "failed":
       return gt({ context: "status of a send that did not work" })`Failed`;
     case "expired":
@@ -207,9 +173,9 @@ export function statusLabel(key: BotCardStatusKey, gt: Gt): string {
     case "sent":
       return gt({ context: "status of a message" })`Sent`;
     case "saved_draft":
-      return gt`Saved as Draft`;
+      return gt`Saved as draft`;
     case "none_of_these":
-      return gt`None of These`;
+      return gt`None of these`;
     case "picked":
       return gt({ context: "status of a card the user picked from" })`Picked`;
     case "answered":
@@ -219,7 +185,11 @@ export function statusLabel(key: BotCardStatusKey, gt: Gt): string {
     case "added":
       return gt({ context: "status of a calendar event" })`Added`;
     case "other_time":
-      return gt`Other Time Suggested`;
+      return gt`Other time suggested`;
+    case "reviewed":
+      return gt({
+        context: "status of the lines a bot learned, once the user went through them",
+      })`Reviewed`;
     case "done":
       return gt({ context: "status of a card" })`Done`;
   }
@@ -227,8 +197,8 @@ export function statusLabel(key: BotCardStatusKey, gt: Gt): string {
 
 /** Words in a tone at 4.5:1 on a card, light and dark. */
 export const TONE_INK: Record<CardTone, ColorValue> = {
-  warning: DynamicColorIOS({ light: "#B25000", dark: "#FFB340" }),
-  success: DynamicColorIOS({ light: "#1E7B34", dark: "#30D158" }),
+  warning: MatterColors.needsInk,
+  success: MatterColors.runningInk,
   danger: MatterColors.errorInk,
   accent: MatterColors.ink,
   neutral: MatterColors.secondaryInk,
@@ -243,11 +213,11 @@ const TONE_DOT: Record<CardTone, ColorValue> = {
 };
 
 const TONE_FILL: Record<CardTone, ColorValue> = {
-  warning: DynamicColorIOS({ light: "rgba(255,149,0,0.14)", dark: "rgba(255,159,10,0.18)" }),
-  success: DynamicColorIOS({ light: "rgba(52,199,89,0.14)", dark: "rgba(48,209,88,0.18)" }),
-  danger: DynamicColorIOS({ light: "rgba(255,59,48,0.12)", dark: "rgba(255,69,58,0.18)" }),
-  accent: DynamicColorIOS({ light: "rgba(118,118,128,0.12)", dark: "rgba(118,118,128,0.24)" }),
-  neutral: DynamicColorIOS({ light: "rgba(118,118,128,0.12)", dark: "rgba(118,118,128,0.24)" }),
+  warning: MatterColors.needsTint,
+  success: MatterColors.runningTint,
+  danger: MatterColors.errorTint,
+  accent: MatterColors.fill,
+  neutral: MatterColors.fill,
 };
 
 /** A card's state as a dotted capsule beside its title, as the Mac card shows it. */

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { useNowMinuteMs } from "../../../../lib/clock";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { matterBotRoomsActions, type MachineRoom } from "../api/matterBotRooms";
 import { RoomRow, type RoomRowAction } from "../bots/rooms/RoomRow";
@@ -33,6 +34,7 @@ export function BotModeRooms(props: {
   const root = useMatterRootNavigation();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
+  const nowMs = useNowMinuteMs();
   const several = machines.length > 1;
   const archiveKind = roomArchiveKind(rooms.archived.map(({ room }) => room));
   // A room needs two enabled bots on one machine this device may operate.
@@ -116,6 +118,7 @@ export function BotModeRooms(props: {
                     )?.label ?? null)
                   : null
               }
+              nowMs={nowMs}
               onAction={onRoomAction}
             />
           );

@@ -20,7 +20,7 @@ import {
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { useMatterTintFill } from "../ui/tokens";
 import { BotMoveForm } from "./BotMoveForm";
 import { hasMoveConnection, useMoveConnection, type MoveConnection } from "./botMoveHost";
 import { forgetMove, readMove } from "./botMoveRecovery";
@@ -242,7 +242,7 @@ function MovePicker({
             <MRow
               key={t.environmentId}
               title={t.label}
-              icon={{ name: "desktopcomputer", tile: MatterColors.indigo }}
+              icon={{ glyph: "machine" }}
               onPress={() => pick(t.environmentId)}
             />
           ))

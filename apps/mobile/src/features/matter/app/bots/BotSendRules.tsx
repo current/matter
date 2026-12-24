@@ -85,7 +85,7 @@ export function BotSendRules(props: {
               rule.kind === "auto_reply"
                 ? rule.threadTs
                   ? gt`Answers in a thread in ${{ where: rule.label }}`
-                  : gt`Answers in ${{ where: rule.label }}`
+                  : gt`Answers to ${{ where: rule.label }}`
                 : gt`Sends to ${{ recipient: rule.label }}`
             }
             subtitle={ruleDescription(rule, props.botName, gt)}

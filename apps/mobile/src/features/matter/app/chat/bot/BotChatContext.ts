@@ -22,7 +22,8 @@ export function useBotChat(): BotChatPresentation | null {
 }
 
 const neutralTheme = matterBotChatTheme(null);
-const neutralBubble = { light: "#1c1c1c", dark: "rgba(245, 245, 245, 0.18)" };
+/** A sent bubble with no colour to take: the bot has none of its own, or a room has several bots. */
+export const NEUTRAL_SENT_BUBBLE = { light: "#1c1c1c", dark: "rgba(245, 245, 245, 0.18)" };
 
 export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
   const bot = useBotChat();
@@ -30,7 +31,7 @@ export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
   if (!bot?.direct) return null;
   const theme = matterBotChatTheme(bot.avatar);
   return theme === neutralTheme && surface === "bubble"
-    ? { bubble: neutralBubble[scheme], ink: "#ffffff" }
+    ? { bubble: NEUTRAL_SENT_BUBBLE[scheme], ink: "#ffffff" }
     : theme[scheme];
 }
 

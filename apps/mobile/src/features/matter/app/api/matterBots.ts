@@ -918,42 +918,6 @@ const WAITING = new Set(["waiting", "queued"]);
  * A bot's activity from the live shells of its main chat and the chats under it, by the server's
  * rules (`activityOf`); the roster's snapshot when its chat isn't loaded here.
  */
-/** What a bot that needs you waits on, worded as the sidebar words its chat. */
-export type BotNeedsYouReason = "approval" | "question" | "plan" | "subagent";
-
-export function botNeedsYouReason(
-  entry: MachineBot,
-  shells: ReadonlyArray<EnvironmentThreadShell>,
-): BotNeedsYouReason | null {
-  const main = entry.bot.mainThreadId;
-  if (main === null) return null;
-  const own = shells.find(
-    (shell) => shell.environmentId === entry.environmentId && shell.id === main,
-  );
-  if (own?.hasPendingApprovals) return "approval";
-  if (own?.hasPendingUserInput) return "question";
-  if (own?.hasActionableProposedPlan) return "plan";
-  const asking = shells.find(
-    (shell) =>
-      isBotTopic(entry, shell) &&
-      (shell.hasPendingApprovals || shell.hasPendingUserInput || shell.hasActionableProposedPlan),
-  );
-  if (asking)
-    return asking.hasPendingApprovals
-      ? "approval"
-      : asking.hasPendingUserInput
-        ? "question"
-        : "plan";
-  const child = shells.some(
-    (shell) =>
-      shell.environmentId === entry.environmentId &&
-      shell.lineage.relationshipToParent === "subagent" &&
-      shell.lineage.rootThreadId === main &&
-      (shell.hasPendingApprovals || shell.hasPendingUserInput),
-  );
-  return child ? "subagent" : null;
-}
-
 export function liveBotActivity(
   entry: MachineBot,
   shells: ReadonlyArray<EnvironmentThreadShell>,

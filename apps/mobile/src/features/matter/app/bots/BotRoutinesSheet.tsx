@@ -70,10 +70,10 @@ import {
 import { useBotRequest } from "./useBotRequest";
 
 const starterIcons = {
-  morning: { name: "sunrise.fill", tile: MatterColors.orange },
-  blockers: { name: "flag.fill", tile: MatterColors.blue },
-  crew: { name: "person.2.fill", tile: MatterColors.indigo },
-  gmail: { name: "envelope.fill", tile: MatterColors.blue },
+  morning: { name: "sunrise" },
+  blockers: { name: "flag" },
+  crew: { glyph: "bots" },
+  gmail: { glyph: "email" },
 } as const;
 
 export function BotRoutinesSheet() {
@@ -502,8 +502,8 @@ export function BotRoutinesSheet() {
         detailColor="secondaryInk"
         icon={
           needsReview || watch.failed
-            ? { name: "exclamationmark.triangle.fill", tile: MatterColors.red }
-            : { name: "clock", tile: MatterColors.indigo }
+            ? { glyph: "warning", tone: "failed" }
+            : { glyph: "automations" }
         }
         {...(reviewId ? { accessibilityHint: gt`Review this routine.` } : {})}
         onPress={reviewId ? () => setReview(reviewId) : openRoutine}

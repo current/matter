@@ -304,6 +304,8 @@ export function useChatScroll(options: {
   column?: number;
   reflow?: (key: string, share: number, from: number, to: number) => number;
   onPill: (pill: ChatScrollState["pill"]) => void;
+  /** On the UI thread, as the chat follows its end by a distance no row above explains. */
+  onFollow?: (by: number) => void;
   /** Whether a waiting card is taller than its page, so the notices over the composer give way. */
   onCramped?: (cramped: boolean) => void;
   onDrag?: () => void;
@@ -331,6 +333,7 @@ export function useChatScroll(options: {
     column = 0,
     reflow,
     onPill,
+    onFollow,
     onCramped,
     onHistory,
     onDrag,
@@ -649,6 +652,8 @@ export function useChatScroll(options: {
         (Math.abs(next.top - top) > 0.5 &&
           (correcting || (!input && !end.dragging.get() && !momentum.get()))))
     ) {
+      if (onFollow && event === "layout" && next.mode !== "LIFTING" && positioned.get())
+        onFollow(next.top - before.top - frame.anchorDelta);
       move = { ...move, from: end.scrollY.get(), offset: next.top - move.owed };
       scrollTo(scrollRef, 0, move.offset, false);
     }

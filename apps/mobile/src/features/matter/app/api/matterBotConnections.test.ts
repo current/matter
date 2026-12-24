@@ -61,7 +61,7 @@ describe("bot connections on a paired host", () => {
       expect.objectContaining({ method: "POST", path: path + "/issues", body: {} }),
     );
     expect(after.connections).toEqual([failed]);
-    expect(serverAccess(after, after.connections[0]!)).toBe("whole");
+    expect(serverAccess(after, after.connections[0]!)).toBe("unlisted");
   });
 
   it("sends only the changed rule and preserves the host’s other changes and pending sessions", async () => {

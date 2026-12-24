@@ -12,7 +12,7 @@ import {
 import { SYSTEM_CAMERA_SOURCE } from "../../composer/composerCamera";
 import { MText } from "../../ui/MText";
 import { MSymbol } from "../../ui/MSymbol";
-import { MatterColors } from "../../ui/tokens";
+import { MatterColors, menuTint } from "../../ui/tokens";
 
 export function discardRoomFiles(files: readonly DraftComposerAttachment[]) {
   for (const file of files)
@@ -107,7 +107,7 @@ export function useRoomFiles(initial: readonly DraftComposerAttachment[] = []) {
 /** What the composer's + offers a room. */
 export function useRoomFileActions() {
   const gt = useGT();
-  const imageColor = useColorScheme() === "dark" ? "#FFFFFF" : "#000000";
+  const imageColor = menuTint(useColorScheme() === "dark");
   return [
     { id: "camera", title: gt`Camera`, image: "camera", imageColor },
     { id: "photos", title: gt`Photos`, image: "photo.on.rectangle", imageColor },

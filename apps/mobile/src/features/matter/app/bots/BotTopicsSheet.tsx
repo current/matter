@@ -102,7 +102,8 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
-import { BotStatusMark, useBotStateWords } from "./BotRow";
+import { MStateMark } from "../ui/MStateMark";
+import { BOT_STATE, useBotStateWord } from "./CrewRowContent";
 import {
   botTopicDefault,
   needsBotDefault,
@@ -946,7 +947,7 @@ function ConversationRow(props: {
   const gt = useGT();
   const time = useRoomTime();
   const { shell, activity, selected, archived, onArchive } = props;
-  const words = useBotStateWords(activity, null);
+  const words = useBotStateWord(activity);
   const queued = useThreadQueuedCount(
     selected ? { environmentId: shell.environmentId, threadId: shell.id } : null,
   );
@@ -978,7 +979,7 @@ function ConversationRow(props: {
           <MCheckmark />
         ) : (
           <View style={{ width: 17, alignItems: "center" }}>
-            <BotStatusMark activity={activity} size={9} />
+            <MStateMark state={BOT_STATE[activity]} />
           </View>
         )
       }

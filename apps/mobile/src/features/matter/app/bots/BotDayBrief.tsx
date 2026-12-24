@@ -29,7 +29,7 @@ import { decodeTaskList } from "../../tasks/matterTasksWire";
 import { matterBotsRequest, type MachineBot } from "../api/matterBots";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
-import { MRow, MSection } from "../ui/MList";
+import { MRow, MSection, type MRowIcon } from "../ui/MList";
 import { MatterColors } from "../ui/tokens";
 import { useRoutineReviews } from "./botRoutineReviews";
 import { botWatchSummary, routineReviewKey } from "./botWatchSummary";
@@ -214,7 +214,7 @@ function BriefData(props: BriefProps) {
   );
   const live = useEnvironmentQuery(ready && supportsRoutines ? stream : null);
   const routines = live.isSuccess ? (live.data?.tasks ?? null) : null;
-  const [limit, setLimit] = useState(3);
+  const [limit, setLimit] = useState(5);
   const [timeZone] = useState(() => new Intl.DateTimeFormat().resolvedOptions().timeZone);
   const rows = buildBotDayBrief({
     environmentId,
@@ -283,13 +283,18 @@ function BriefData(props: BriefProps) {
   const due = botDayDueCount(rows);
   return (
     <MSection
-      header={[gt`Today`, label, due > 0 && gt`${{ count: due }} due`].filter(Boolean).join(" · ")}
+      header={[
+        label ? gt`Today on ${{ computer: label }}` : gt`Today`,
+        due > 0 && gt`${{ count: due }} due`,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       captionInk={MatterColors.secondaryInk}
       footer={coverage || undefined}
     >
       {rows.slice(0, limit).map((row) => {
         const status =
-          row.kind === "running" && row.routineId ? gt`Awaiting reply` : m(kinds[row.kind]);
+          row.kind === "running" && row.routineId ? gt`Awaiting reply` : m(kinds[row.kind][1]);
         const time = row.at && formatTime(row.at, nowMs);
         const started =
           row.routineId &&
@@ -307,6 +312,7 @@ function BriefData(props: BriefProps) {
         return (
           <MRow
             key={row.key}
+            icon={kinds[row.kind][0]}
             title={row.title}
             subtitle={subtitle}
             value={row.linkedChatTitle ? gt`Open Chat` : null}
@@ -316,10 +322,10 @@ function BriefData(props: BriefProps) {
           />
         );
       })}
-      {rows.length > 3 ? (
+      {rows.length > 5 ? (
         <MRow
           title={rows.length > limit ? gt`Show more` : gt`Show less`}
-          onPress={() => setLimit(rows.length > limit ? limit + 10 : 3)}
+          onPress={() => setLimit(rows.length > limit ? limit + 10 : 5)}
           action
           accessory="none"
         />
@@ -336,6 +342,7 @@ function BriefData(props: BriefProps) {
         />
       ) : !rows.length ? (
         <MRow
+          icon={{ name: "calendar" }}
           title={gt`Nothing to show today`}
           subtitle={gt`Decisions, deadlines and activity from visible bot chats appear here.`}
           detailColor="secondaryInk"
@@ -345,24 +352,25 @@ function BriefData(props: BriefProps) {
   );
 }
 
+/** The Mac's glyph and words for each kind of row. */
 const kinds = {
-  approval: msg("Needs your approval"),
-  input: msg("Needs your input"),
-  plan: msg("Plan ready for review"),
-  missed: msg("Missed run"),
-  checkFailed: msg("Check failed"),
-  replyFailed: msg("Reply failed"),
-  overdue: msg("Overdue"),
-  dueToday: msg("Due today"),
-  upcoming: msg("Due soon"),
-  recovered: msg("Check recovered"),
-  running: msg("Running"),
-  completed: msg("Completed"),
-  nextRun: msg("Next run"),
-  nextCheck: msg("Next check"),
-} satisfies Record<BotDayRow["kind"], string>;
+  approval: [{ glyph: "permission" }, msg("Needs your approval")],
+  input: [{ name: "questionmark.circle" }, msg("Needs your input")],
+  plan: [{ glyph: "plan" }, msg("Plan ready for review")],
+  missed: [{ glyph: "error" }, msg("Missed run")],
+  checkFailed: [{ glyph: "error" }, msg("Check failed")],
+  replyFailed: [{ glyph: "error" }, msg("Reply failed")],
+  overdue: [{ glyph: "error" }, msg("Overdue")],
+  dueToday: [{ name: "calendar" }, msg("Due today")],
+  upcoming: [{ name: "calendar" }, msg("Due soon")],
+  recovered: [{ glyph: "done" }, msg("Check recovered")],
+  running: [{ glyph: "automations" }, msg("Running")],
+  completed: [{ glyph: "done" }, msg("Completed")],
+  nextRun: [{ glyph: "automations" }, msg("Next run")],
+  nextCheck: [{ glyph: "automations" }, msg("Next check")],
+} satisfies Record<BotDayRow["kind"], readonly [MRowIcon, string]>;
 
-function formatTime(at: string, nowMs: number) {
+export function formatTime(at: string, nowMs: number) {
   if (at.length === 10) {
     return new Date(at + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" });
   }

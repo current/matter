@@ -10,18 +10,13 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { useThreadShells } from "../../../../state/entities";
 import { useMatterBotInbox } from "../api/matterBotInbox";
-import {
-  botNeedsYouReason,
-  liveBotActivity,
-  useBotForChat,
-  type BotNeedsYouReason,
-} from "../api/matterBots";
+import { liveBotActivity, useBotForChat } from "../api/matterBots";
 import { useDuoLandscapePage } from "../chat/bot/duoStage";
 import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
-import { useBotStateWords } from "./BotRow";
+import { useBotStateWord } from "./CrewRowContent";
 
 /** A static face keeps live activity changes from moving the navigation title. */
 export function useBotChatTitle(
@@ -35,7 +30,6 @@ export function useBotChatTitle(
   const shells = useThreadShells();
   const inbox = useMatterBotInbox();
   const activity = entry === null ? "idle" : liveBotActivity(entry, shells, inbox);
-  const reason = entry === null ? null : botNeedsYouReason(entry, shells);
   const id = entry?.bot.id ?? null;
   const name = entry?.bot.name ?? "";
   const avatarKey = entry === null ? "" : JSON.stringify(entry.bot.avatar);
@@ -52,11 +46,10 @@ export function useBotChatTitle(
         name={name}
         avatar={avatar}
         activity={activity}
-        reason={reason}
         subtitle={subtitle}
       />
     );
-  }, [root, environmentId, canRead, id, name, avatarKey, activity, reason, subtitle]);
+  }, [root, environmentId, canRead, id, name, avatarKey, activity, subtitle]);
 }
 
 function BotChatTitle(props: {
@@ -65,11 +58,10 @@ function BotChatTitle(props: {
   readonly name: string;
   readonly avatar: MatterBotAvatarValue;
   readonly activity: MatterBotActivity;
-  readonly reason: BotNeedsYouReason | null;
   readonly subtitle: string;
 }) {
   const gt = useGT();
-  const state = useBotStateWords(props.activity, props.reason);
+  const state = useBotStateWord(props.activity);
   const line = state ?? props.subtitle;
   const landscape = useDuoLandscapePage();
   return (

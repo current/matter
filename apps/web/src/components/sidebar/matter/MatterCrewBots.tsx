@@ -1,14 +1,13 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mcb-*`, `msr-*` and `mts-*` classes come from the fork stylesheets matterCrewSidebar.css, matter/sidebar-rail.css and matter/timeline-sidebar.css, which load outside Tailwind. */
 import { useAtomValue } from "@effect/atom-react";
-import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
-import {
-  MATTER_ROOM_THREAD_PREFIX,
-  matterBotFamilyBotId,
-  matterBotMainThreadId,
-  type BotIdentity,
-  type ContextMenuItem,
-} from "@t3tools/contracts";
+import type { BotIdentity, ContextMenuItem } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  botDigests,
+  NO_BOT_DIGEST,
+  type BotDigest,
+} from "@t3tools/client-runtime/matter/bot-digest";
+import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { botRestingLine } from "@t3tools/client-runtime/matter/bot-resting-line";
 import { useGT, useMessages, part, plural } from "gt-react";
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
@@ -188,46 +187,13 @@ function useCrewBotNav(
   return { native, active, link, showMenu, shownSite };
 }
 
-export interface BotDigest {
-  /** The newest topic's title, when a topic (not Main) was the last chat it talked in. */
-  readonly topic: string | null;
-  readonly at: string | null;
-  readonly unread: boolean;
-}
-
-const NO_DIGEST: BotDigest = { topic: null, at: null, unread: false };
-
-/** Each bot's Main and topics: which it talked in last, and whether a reply waits unread. */
+/** Each bot's last conversation and whether a reply waits unread, by row. */
 export function useBotDigests(): (row: CrewRow) => BotDigest {
-  const shells = useQuietThreadShells();
-  const digests = new Map<string, { topic: string | null; at: string; unread: boolean }>();
-  for (const shell of shells) {
-    const botId = matterBotFamilyBotId(shell);
-    if (botId === null) continue;
-    const main = matterBotMainThreadId(botId);
-    // Main and its topics: top-level and rooted at Main, never room deliveries or side work.
-    const { lineage } = shell;
-    if (shell.id !== main && (lineage.rootThreadId !== main || lineage.parentThreadId !== null))
-      continue;
-    if (shell.id.startsWith(MATTER_ROOM_THREAD_PREFIX) || shell.archivedAt || shell.deletedAt)
-      continue;
-    const key = `${shell.environmentId}:${botId}`;
-    const previous = digests.get(key);
-    const unread = (previous?.unread ?? false) || hasUnseenCompletion(shell);
-    if (previous && previous.at >= shell.updatedAt) {
-      digests.set(key, { ...previous, unread });
-      continue;
-    }
-    digests.set(key, {
-      topic: shell.id === main ? null : shell.title,
-      at: shell.updatedAt,
-      unread,
-    });
-  }
+  const digests = botDigests(useQuietThreadShells());
   return (row) =>
     "environmentId" in row.bot
-      ? (digests.get(`${String(row.bot.environmentId)}:${row.bot.remoteBotId}`) ?? NO_DIGEST)
-      : NO_DIGEST;
+      ? (digests.get(botPinKey(row.bot.environmentId, row.bot.remoteBotId)) ?? NO_BOT_DIGEST)
+      : NO_BOT_DIGEST;
 }
 
 type FaceRingTone = "needs" | "working" | "error";

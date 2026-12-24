@@ -124,7 +124,7 @@ export function RoomFields(props: {
         footer={gt`After one of your messages, the room pauses at either limit until you tap Continue.`}
       >
         <StepperRow
-          title={gt`Bot Replies`}
+          title={gt`Replies per send`}
           value={draft.maxMessages}
           min={1}
           max={50}
@@ -132,7 +132,7 @@ export function RoomFields(props: {
           onChange={(maxMessages) => onChange({ maxMessages })}
         />
         <StepperRow
-          title={gt`Hand-Offs`}
+          title={gt`Rounds per send`}
           value={draft.maxRounds}
           min={1}
           max={10}
