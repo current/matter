@@ -43,6 +43,7 @@ import {
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { MachinesAway } from "../tasks/MachinesAway";
+import { noteMenusShut, useFilterGlyph } from "../ui/filterGlyph";
 import { PopUpButton } from "../ui/PopUpButton";
 import { SectionHeader } from "../ui/SectionHeader";
 import { MSkeletonSection } from "../ui/MSkeleton";
@@ -90,12 +91,17 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const usage = useUsage(period.window, machines, hidden, showing && focused);
   const { merged, environments, selectedEnvironments } = usage;
 
-  const toggleMachine = useStableCallback((id: EnvironmentId | null) =>
-    setMachines((picked) => (id === null ? null : pickMachine(picked, environments, id))),
-  );
-  const toggleProvider = useStableCallback((provider: UsageProviderKind | null) =>
-    setHidden((current) => toggleUsageProvider(current, provider)),
-  );
+  const { glyph, hold } = useFilterGlyph(machines !== null || hidden.size > 0);
+  const toggleMachine = useStableCallback((id: EnvironmentId | null) => {
+    // Picking a machine leaves the menu open.
+    if (id === null) noteMenusShut();
+    else hold();
+    setMachines((picked) => (id === null ? null : pickMachine(picked, environments, id)));
+  });
+  const toggleProvider = useStableCallback((provider: UsageProviderKind | null) => {
+    noteMenusShut();
+    setHidden((current) => toggleUsageProvider(current, provider));
+  });
   // The usage atom answers with new arrays as it streams; the menu changes only with these.
   const machinesKey = JSON.stringify(
     environments.map((environment) => [
@@ -107,7 +113,6 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter is a native bar item, set through the navigator's options
   useLayoutEffect(() => {
     const listed = JSON.parse(machinesKey) as [EnvironmentId, string, boolean][];
-    const filtered = machines !== null || hidden.size > 0;
     const choice = (label: string, on: boolean, onPress: () => void) => ({
       type: "action" as const,
       label,
@@ -122,12 +127,7 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
               {
                 type: "menu",
                 label: gt`Filter`,
-                icon: {
-                  type: "sfSymbol",
-                  name: filtered
-                    ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease",
-                },
+                icon: { type: "sfSymbol", name: glyph },
                 menu: {
                   items: [
                     ...(listed.length > 1
@@ -166,7 +166,17 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
               },
             ],
     });
-  }, [navigation, gt, showing, machinesKey, machines, hidden, toggleMachine, toggleProvider]);
+  }, [
+    navigation,
+    gt,
+    showing,
+    glyph,
+    machinesKey,
+    machines,
+    hidden,
+    toggleMachine,
+    toggleProvider,
+  ]);
 
   const refresh = () => {
     if (inFlight.current) return;

@@ -6,6 +6,7 @@ import { useLayoutEffect } from "react";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import { useSettingsEnvironmentFilter } from "../../../../settings/settings-environment-filter";
+import { noteMenusShut, useFilterGlyph } from "../../ui/filterGlyph";
 
 /**
  * The bar's scope menu on pages that write machine settings: which machines (and, where the page
@@ -26,7 +27,7 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
   } = useSettingsEnvironmentFilter();
   const showMachines = availableTargets.length > 1;
   const showProjects = options.projects && selectableProjectGroups.length > 0;
-  const filtered = selectedIds !== null || selectedProjectKey !== null;
+  const { glyph, hold } = useFilterGlyph(selectedIds !== null || selectedProjectKey !== null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
   useLayoutEffect(() => {
@@ -39,12 +40,7 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
         {
           type: "menu",
           label: gt`Applies To`,
-          icon: {
-            type: "sfSymbol",
-            name: filtered
-              ? "line.3.horizontal.decrease.circle.fill"
-              : "line.3.horizontal.decrease",
-          },
+          icon: { type: "sfSymbol", name: glyph },
           menu: {
             title: gt`Changes here apply to`,
             items: [
@@ -59,7 +55,10 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
                           type: "action" as const,
                           label: gt`All Machines`,
                           state: selectedIds === null ? ("on" as const) : ("off" as const),
-                          onPress: selectAll,
+                          onPress: () => {
+                            noteMenusShut();
+                            selectAll();
+                          },
                         },
                         ...availableTargets.map((entry) => ({
                           type: "action" as const,
@@ -76,7 +75,10 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
                               ? ("on" as const)
                               : ("off" as const),
                           keepsMenuPresented: true,
-                          onPress: () => toggleEnvironment(entry.environmentId),
+                          onPress: () => {
+                            hold();
+                            toggleEnvironment(entry.environmentId);
+                          },
                         })),
                       ],
                     },
@@ -93,7 +95,10 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
                           type: "action" as const,
                           label: gt`All Projects`,
                           state: selectedProjectKey === null ? ("on" as const) : ("off" as const),
-                          onPress: () => selectProject(null),
+                          onPress: () => {
+                            noteMenusShut();
+                            selectProject(null);
+                          },
                         },
                         ...selectableProjectGroups.map((group) => ({
                           type: "action" as const,
@@ -101,7 +106,10 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
                           subtitle: group.archived ? gt`Archived` : undefined,
                           state:
                             selectedProjectKey === group.key ? ("on" as const) : ("off" as const),
-                          onPress: () => selectProject(group.key),
+                          onPress: () => {
+                            noteMenusShut();
+                            selectProject(group.key);
+                          },
                         })),
                       ],
                     },
@@ -117,7 +125,8 @@ export function useSettingsScopeMenu(options: { readonly projects: boolean }) {
     gt,
     showMachines,
     showProjects,
-    filtered,
+    glyph,
+    hold,
     availableTargets,
     selectedIds,
     selectAll,

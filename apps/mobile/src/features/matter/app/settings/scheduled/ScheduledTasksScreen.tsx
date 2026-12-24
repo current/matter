@@ -58,6 +58,7 @@ import { MachineNotes } from "../../tasks/MachineNotes";
 import { MachinesAway, useMachinesReach } from "../../tasks/MachinesAway";
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { errorHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
+import { noteMenusShut, useFilterGlyph } from "../../ui/filterGlyph";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
@@ -145,6 +146,7 @@ export function ScheduledTasksScreen() {
   const showMachines = availableTargets.length > 1;
   const showProjects = selectableProjectGroups.length > 0;
   const filtered = selectedIds !== null || selectedProjectKey !== null;
+  const { glyph, hold } = useFilterGlyph(filtered);
   const firstVisible = visibleEnvironments[0];
   const hasVisible = firstVisible !== undefined;
   const onNewTask = useEffectEvent(() => newTask(firstVisible));
@@ -157,12 +159,7 @@ export function ScheduledTasksScreen() {
               {
                 type: "menu" as const,
                 label: gt`Filter`,
-                icon: {
-                  type: "sfSymbol" as const,
-                  name: filtered
-                    ? ("line.3.horizontal.decrease.circle.fill" as const)
-                    : ("line.3.horizontal.decrease" as const),
-                },
+                icon: { type: "sfSymbol" as const, name: glyph },
                 menu: {
                   title: gt`Show Tasks From`,
                   items: [
@@ -177,7 +174,10 @@ export function ScheduledTasksScreen() {
                                 type: "action" as const,
                                 label: gt`All Machines`,
                                 state: selectedIds === null ? ("on" as const) : ("off" as const),
-                                onPress: selectAll,
+                                onPress: () => {
+                                  noteMenusShut();
+                                  selectAll();
+                                },
                               },
                               ...availableTargets.map((entry) => ({
                                 type: "action" as const,
@@ -194,7 +194,10 @@ export function ScheduledTasksScreen() {
                                     ? ("on" as const)
                                     : ("off" as const),
                                 keepsMenuPresented: true,
-                                onPress: () => toggleEnvironment(entry.environmentId),
+                                onPress: () => {
+                                  hold();
+                                  toggleEnvironment(entry.environmentId);
+                                },
                               })),
                             ],
                           },
@@ -212,7 +215,10 @@ export function ScheduledTasksScreen() {
                                 label: gt`All Projects`,
                                 state:
                                   selectedProjectKey === null ? ("on" as const) : ("off" as const),
-                                onPress: () => selectProject(null),
+                                onPress: () => {
+                                  noteMenusShut();
+                                  selectProject(null);
+                                },
                               },
                               ...selectableProjectGroups.map((group) => ({
                                 type: "action" as const,
@@ -222,7 +228,10 @@ export function ScheduledTasksScreen() {
                                   selectedProjectKey === group.key
                                     ? ("on" as const)
                                     : ("off" as const),
-                                onPress: () => selectProject(group.key),
+                                onPress: () => {
+                                  noteMenusShut();
+                                  selectProject(group.key);
+                                },
                               })),
                             ],
                           },
@@ -247,7 +256,8 @@ export function ScheduledTasksScreen() {
     gt,
     showMachines,
     showProjects,
-    filtered,
+    glyph,
+    hold,
     availableTargets,
     selectedIds,
     selectAll,
