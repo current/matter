@@ -143,6 +143,8 @@ export interface ChatEndState {
   readonly keeps: SharedValue<boolean>;
   /** That room: it opens and is taken in the frames the rows shut and grow. */
   readonly kept: SharedValue<number>;
+  /** The most of it a page takes and still shows its last rows. */
+  readonly keepsMost: SharedValue<number>;
   /** The rows as the flat Duo's sidebar slides. */
   readonly slide: ChatSlideState;
   /** The page can take the height the newest turn's steps give up, so its reply stays put. */
@@ -175,6 +177,7 @@ export function makeChatEndState(): ChatEndState {
     reply: makeMutable<string | null>(null),
     keeps: makeMutable(false),
     kept: makeMutable(0),
+    keepsMost: makeMutable(Infinity),
     slide: makeChatSlideState(),
     takesFold: makeMutable(false),
     stepsAbove: makeMutable(false),
@@ -562,7 +565,8 @@ export function ChatShell(props: {
         step: (delta: number) => {
           "worklet";
           const kept = end.kept.get();
-          if (delta < 0 ? end.keeps.get() : kept > 0) end.kept.set(Math.max(0, kept - delta));
+          if (delta < 0 ? end.keeps.get() : kept > 0)
+            end.kept.set(Math.max(0, Math.min(end.keepsMost.get(), kept - delta)));
         },
         cut: () => {
           "worklet";

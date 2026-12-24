@@ -407,6 +407,7 @@ export function useChatScroll(options: {
   const head = useAnimatedRef<View>();
   const marker = useAnimatedRef<View>();
   const spacer = useAnimatedRef<View>();
+  const keptCut = useSharedValue(false);
   const pending = useSharedValue<ChatScrollEvent>("layout");
   const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
   /** How far a lift's clock runs behind, for the mount of its own commit that held its first frames. */
@@ -620,6 +621,18 @@ export function useChatScroll(options: {
         frames: frames + 1,
         behind: behind + startStall(frames + 1, clock - at),
       });
+    // Steps that fold leave their room under the rows, which never takes the rows off a page the
+    // keyboard or the dock made shorter. The room given up counts as gone until its commit.
+    const keptBox = box("kept");
+    const most = Math.max(0, viewport - chatScrollTuning.replyRoom);
+    end.keepsMost.set(most);
+    if (end.kept.get() > most) {
+      end.kept.set(most);
+      keptCut.set(true);
+    }
+    const cut = keptBox && keptCut.get() ? Math.max(0, keptBox.height - end.kept.get()) : 0;
+    if (cut < 0.5) keptCut.set(false);
+    const rowsEnd = last.pageY - start.pageY - cut;
     const lastMessage = typingRows ? box(answer ?? user) : undefined;
     const frame = {
       now: clock - liftClock.get().behind,
@@ -627,7 +640,7 @@ export function useChatScroll(options: {
       queuedIds: queued,
       top,
       viewport,
-      end: last.pageY - start.pageY,
+      end: rowsEnd,
       message,
       answerTop: box(answer)?.top,
       kind,
@@ -705,14 +718,13 @@ export function useChatScroll(options: {
     );
     // What the list still holds counts until UIKit has let go, however late that is.
     const footer = box("footer");
-    const kept = box("kept");
     end.replyLimit.set(
-      footer && kept && (holdsEnd.get() || nativeAnchor.get() === "end")
-        ? chatAnswerLimit(next, frame, kept.top - footer.top)
+      footer && keptBox && (holdsEnd.get() || nativeAnchor.get() === "end")
+        ? chatAnswerLimit(next, frame, keptBox.top - footer.top)
         : null,
     );
     end.keeps.set(
-      kept !== undefined &&
+      keptBox !== undefined &&
         working &&
         !reduced &&
         next.mode === "FOLLOW" &&
