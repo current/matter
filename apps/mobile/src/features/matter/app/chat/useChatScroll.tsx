@@ -204,6 +204,8 @@ export const CHAT_SCROLL_VIEW = ChatScrollView as NonNullable<
 const LANDING_FRAMES = 10;
 /** How long a scroll waits for the room it needs. An opening chat is blank meanwhile, so never for good. */
 const ROOM_FRAMES = 30;
+/** An end that grows by this much in one frame has a whole message in it: other rows grow in. */
+const WHOLE_MESSAGE = 48;
 /** How long after its page an opening list may land and still read as part of it. */
 const SEEN_EMPTY_MS = 150;
 /** Words that miss that show at once, faint, and take this long to reach full ink. */
@@ -420,6 +422,7 @@ export function useChatScroll(options: {
   const heldUntil = useSharedValue(0);
   const rewrapWait = useSharedValue(0);
   const roomWait = useSharedValue(0);
+  const messageWait = useSharedValue(0);
   /** The page's height when a waiting card outgrew it; 0 while none does. */
   const cramped = useSharedValue(0);
   const unread = useSharedValue<string | null>(null);
@@ -562,6 +565,21 @@ export function useChatScroll(options: {
       return;
     }
     doubted.set(false);
+    // A waiting message can be measured in the chat before a busy JS thread has said it joined. The
+    // end it adds is left alone until then, or the chat would jump to it instead of rising.
+    if (
+      event === "layout" &&
+      queued.length > 0 &&
+      (before.mode === "FOLLOW" || before.mode === "HOLD") &&
+      end.relayoutTail.get() === 0 &&
+      last.pageY - start.pageY - before.end >= WHOLE_MESSAGE &&
+      messageWait.get() < ROOM_FRAMES
+    ) {
+      messageWait.set(messageWait.get() + 1);
+      wake();
+      return;
+    }
+    messageWait.set(0);
     // Rows that rewrap beside the Duo's sidebar move the offset as UIKit mounts them, some frames
     // after they can be measured. A scroll sent before that would be moved with it.
     const rewrapping = rewraps && end.relayoutTail.get() > 0;
@@ -624,6 +642,8 @@ export function useChatScroll(options: {
       card: box(card),
       typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
+      // Another message waiting keeps the line where it is.
+      leaving: queued.length > 0 ? 0 : end.queuedLine.get(),
       dock: holdsDock ? composer.get() : undefined,
       typingTop: lastMessage && lastMessage.top + lastMessage.height,
       anchorDelta:

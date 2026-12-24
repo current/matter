@@ -182,6 +182,37 @@ describe("reading and streaming", () => {
     });
     expect(step(work, { ...folded, steered: false }, "dequeue").mode).toBe("LIFTING");
   });
+  it("rises once to where it rests when the line it waited on leaves", () => {
+    const line = (left: number) => ({ viewport: 600 - left, leaving: left });
+    const waited = step(work, { kind: "work", viewport: 544, now: 0 }, "queue");
+    const over = step(waited, { kind: "work", viewport: 544, now: 0 });
+    const frame = {
+      kind: "work",
+      working: true,
+      steered: true,
+      message: { ...message, id: "b", top: over.end + 16 },
+      end: over.end + 83,
+      liftMs: 290,
+    } as const;
+    let state = step(over, { ...frame, ...line(56), now: 0 }, "dequeue");
+    const tops = [over.top, state.top];
+    for (const [now, left] of [
+      [0, 56],
+      [40, 45],
+      [80, 24],
+      [160, 9],
+      [290, 3],
+      [340, 1],
+      [400, 0],
+    ] as const) {
+      state = step(state, { ...frame, ...line(left), now });
+      tops.push(state.top);
+    }
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+    expect(tops.slice(-3)).toEqual([1, 1, 1].map(() => frame.end - 600));
+    // With no message to carry, the words come down with the line.
+    expect(step(over, { kind: "work", ...line(20), now: 100 }).top).toBe(over.end - 580);
+  });
   it("moves only enough for cards, then resumes without a dismissal jump", () => {
     const card = step(work, { card: { top: 6600, height: 250 }, end: 7000 });
     expect(card.top).toBe(6250);

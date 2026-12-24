@@ -21,6 +21,7 @@ interface ChatBandSpace {
   readonly above: SharedValue<number>;
   /** How far the chat has made room for the row, 0 to 1. */
   readonly open: SharedValue<number>;
+  readonly queuedLine: SharedValue<number>;
 }
 
 export const ChatBandContext = createContext<ChatBandSpace | null>(null);
@@ -78,6 +79,7 @@ export function useChatBandSpace(opening: { open: boolean; room: number }, end: 
     taken: makeMutable(opening.open),
     above: makeMutable(0),
     open: makeMutable(opening.open ? 1 : 0),
+    queuedLine: end.queuedLine,
   }));
   const { room, taken, above, open } = space;
   useAnimatedReaction(

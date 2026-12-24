@@ -110,6 +110,8 @@ export interface ChatEndState {
   /** How far the reader has scrolled up from the end. */
   readonly fromEnd: SharedValue<number>;
   readonly insetBottom: SharedValue<number>;
+  /** How tall the Queued line over the composer stands. */
+  readonly queuedLine: SharedValue<number>;
   /** Temporary clearance while collapsing rows would otherwise clamp the native offset. */
   readonly shrinking: SharedValue<number>;
   readonly layoutVersion: SharedValue<number>;
@@ -155,6 +157,7 @@ export function makeChatEndState(): ChatEndState {
     scrollY: makeMutable(0),
     fromEnd: makeMutable(0),
     insetBottom: makeMutable(0),
+    queuedLine: makeMutable(0),
     shrinking: makeMutable(0),
     layoutVersion: makeMutable(0),
     latest: makeMutable(0),

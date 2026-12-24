@@ -66,6 +66,8 @@ export type ChatScrollFrame = {
   kept?: number | undefined;
   /** What stands over the end, where a line or a notice that leaves it must not bring the page down. */
   dock?: number | undefined;
+  /** How much of the dock is a line folding away: nothing moves up for it, or comes down after it. */
+  leaving?: number | undefined;
   /** Where the rows of bots at work start, which never push the sent message off the top. */
   typingTop?: number | undefined;
 };
@@ -239,6 +241,7 @@ export function chatScroll(
       : frame.end;
   const last = Math.max(0, frame.end - viewport);
   const bottom = Math.max(0, reach - viewport);
+  const settled = Math.max(0, bottom - (frame.leaving ?? 0));
   // The end can show with the first line of the reply it belongs to.
   const fits = words && bottom <= (frame.answerTop ?? -Infinity);
   const rowsEnd = reach - (frame.kept ?? 0);
@@ -268,7 +271,7 @@ export function chatScroll(
   // that grow after it do, once they pass its end.
   const follow = () => {
     "worklet";
-    if (state.answeredEnd === null) return bottom;
+    if (state.answeredEnd === null) return Math.min(bottom, Math.max(settled, state.top));
     const grew = rowsEnd > state.answeredEnd + 0.5;
     const top = grew ? Math.max(state.top, rowsEnd - viewport) : state.top;
     if (grew && top === bottom) state.answeredEnd = null;
@@ -358,7 +361,7 @@ export function chatScroll(
     const follows =
       state.explicitFollow ||
       (event === "dequeue" && frame.steered === true && state.mode === "FOLLOW");
-    const target = follows ? bottom : rest;
+    const target = follows ? settled : rest;
     if (
       visible &&
       !follows &&
@@ -387,7 +390,7 @@ export function chatScroll(
     const lift = state.lift;
     const forward = lift.forward;
     const nextTarget = lift.follows
-      ? bottom
+      ? settled
       : message && message.id === state.messageId
         ? rest
         : lift.target + delta;
@@ -413,7 +416,7 @@ export function chatScroll(
     const eased = frame.liftMs === undefined ? 1 - (1 - progress) ** 3 : chatLiftEase(progress);
     const current = from + (nextTarget - from) * eased;
     const limit = lift === previous.lift ? state.top : from;
-    // The end itself comes down while the queued line over the composer folds away.
+    // The end itself can come down as the dock over it does.
     state.top = lift.follows
       ? current
       : Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
