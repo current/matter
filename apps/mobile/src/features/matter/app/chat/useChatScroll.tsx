@@ -336,8 +336,9 @@ export function useChatScroll(options: {
   holdsLine?: boolean;
   onPill: (pill: ChatScrollState["pill"]) => void;
   /**
-   * On the UI thread, once a layout has moved the chat: `by` a distance no row above explains, whether
-   * the scroll is sent here or UIKit clamped the offset first, and `moved` in all.
+   * On the UI thread, as a layout moves the chat: `by` a distance no row above explains, whether
+   * the scroll is sent here or UIKit clamped the offset first, and `moved` in all. A scroll UIKit
+   * takes in parts calls it for each.
    */
   onFollow?: (by: number, moved: number) => void;
   /** Whether a waiting card is taller than its page, so the notices over the composer give way. */
@@ -452,6 +453,27 @@ export function useChatScroll(options: {
   // Read by the UI thread as they commit. A busy JS thread can leave its reactions on an older
   // render's values for hundreds of milliseconds, in which the chat would follow past an answer.
   const facts = useSharedValue({ user, answer, kind, queued, steered });
+  /**
+   * What the rows give back for a scroll UIKit hasn't taken yet, or only in part: it stops at the
+   * end of the rows it has mounted. Given before the offset moves, the page would drop by it for a
+   * frame. `from` is the offset given back so far.
+   */
+  const follow = useSharedValue<{ by: number; moved: number; from: number; top: number } | null>(
+    null,
+  );
+  const giveBack = (y: number) => {
+    "worklet";
+    const owed = follow.get();
+    if (!onFollow || !owed) return;
+    const landed = Math.abs(y - owed.top) < 1;
+    const moved = landed ? owed.moved : y - owed.from;
+    if (!landed && Math.abs(moved) < 1) return;
+    const by = landed
+      ? owed.by
+      : Math.max(Math.min(moved, Math.max(0, owed.by)), Math.min(0, owed.by));
+    follow.set(landed ? null : { ...owed, by: owed.by - by, moved: owed.moved - moved, from: y });
+    onFollow(by, moved);
+  };
   const wake = () => {
     "worklet";
     if (scheduled.get() || !mounted.get()) return;
@@ -748,8 +770,17 @@ export function useChatScroll(options: {
       positioned.get() &&
       !end.dragging.get() &&
       !momentum.get()
-    )
-      onFollow(next.top - before.top - frame.anchorDelta, next.top - before.top);
+    ) {
+      const moved = next.top - before.top;
+      const owed = follow.get();
+      if (owed || moved !== 0 || frame.anchorDelta !== 0)
+        follow.set({
+          by: (owed?.by ?? 0) + moved - frame.anchorDelta,
+          moved: (owed?.moved ?? 0) + moved,
+          from: owed?.from ?? before.top,
+          top: next.top,
+        });
+    } else if (follow.get()) follow.set(null);
     const correcting =
       (offset === undefined || input === "scroll") && Math.abs(frame.anchorDelta) > 0.5;
     if (
@@ -762,8 +793,9 @@ export function useChatScroll(options: {
       move = { ...move, from: end.scrollY.get(), offset: next.top - move.owed };
       if (!carried) scrollTo(scrollRef, 0, move.offset, false);
     }
+    giveBack(end.scrollY.get());
     anchorMove.set(move);
-    if (move.owed !== 0) wake();
+    if (move.owed !== 0 || follow.get()) wake();
     // The list shows once its first offset has landed: UIKit clamps one sent before the rows mount.
     // A short chat rests at its top, whatever room it waits for.
     if (!positioned.get() && (!waiting || next.top < 1)) {
@@ -877,6 +909,7 @@ export function useChatScroll(options: {
       const y = event.contentOffset.y;
       const moved = y !== end.scrollY.get();
       end.scrollY.set(y);
+      giveBack(y);
       if (moved && (end.dragging.get() || momentum.get())) {
         update("scroll", y);
         onHistory?.(event, false);

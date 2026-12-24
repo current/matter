@@ -419,7 +419,7 @@ export function useFollowGlide() {
       if (note > 0) inserted.set(0);
       if (Date.now() > until.get()) return;
       give(by);
-      if (note > 0) giveBelow(moved - note);
+      giveBelow(note > 0 ? moved - note : by);
     },
   };
 }
