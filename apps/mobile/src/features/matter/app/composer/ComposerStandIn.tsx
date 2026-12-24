@@ -18,7 +18,7 @@ import { useChatCreationDetail } from "../chat/chatCreation";
 import { usePageSlideDock } from "../navigation/PageSlideLayout";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useBarReach, useChatColumn, useLayoutMargin } from "../ui/tokens";
-import { composerKeyboardOffset, useComposerRestPadding } from "./ComposerCard";
+import { composerKeyboardOffset, oneRowSaving, useComposerRestPadding } from "./ComposerCard";
 import {
   afterComposerFocusSettled,
   clearComposerFocusHandoff,
@@ -31,6 +31,7 @@ import { composerEditorMetrics } from "./composerLogic";
 import { COMPOSER_QUIET_INK } from "./ComposerRow";
 import { ComposerSurface } from "./ComposerSurface";
 import { releaseKeyboard } from "./keyboardHold";
+import { useShortKeyboardPage } from "./oneRowBox";
 import { useComposerMetrics } from "./useComposerMetrics";
 
 /**
@@ -73,6 +74,8 @@ function StandInCard(props: { readonly threadKey: string; readonly height: numbe
   const dark = useColorScheme() === "dark";
   const fontFamily = useInterfaceFontFamilies().regular;
   const metrics = useComposerMetrics();
+  // It has the keyboard, so on a short page the composer it stands in for is in one row.
+  const oneRow = useShortKeyboardPage() && !metrics.accessibilitySize;
   const margin = useLayoutMargin();
   const restPadding = useComposerRestPadding();
   const reach = useBarReach();
@@ -105,8 +108,20 @@ function StandInCard(props: { readonly threadKey: string; readonly height: numbe
             paddingBottom: restPadding,
           }}
         >
-          <ComposerSurface radius={metrics.radius} style={styles.card}>
-            <View style={[styles.field, { paddingHorizontal: metrics.textInset }]}>
+          <ComposerSurface
+            radius={oneRow ? metrics.control / 2 : metrics.radius}
+            style={[styles.card, oneRow ? { marginTop: oneRowSaving(metrics) } : null]}
+          >
+            <View
+              style={
+                oneRow
+                  ? {
+                      paddingLeft: metrics.edgeInset + metrics.target,
+                      paddingRight: metrics.textInset,
+                    }
+                  : [styles.field, { paddingHorizontal: metrics.textInset }]
+              }
+            >
               <ComposerEditor
                 autoFocus
                 draftKey={props.threadKey}

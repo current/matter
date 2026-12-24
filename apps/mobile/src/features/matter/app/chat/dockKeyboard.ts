@@ -1,9 +1,8 @@
 import { makeMutable, type SharedValue } from "react-native-reanimated";
 
+import { makeOneRowBox, type OneRowBox } from "../composer/oneRowBox";
 import { KEYS_MIN_HEIGHT } from "../ui/useSoftwareKeyboard";
 
-/** With the keyboard up, a page under this height leaves the chat a few lines, so its dock keeps one row over the message box. */
-export const KEYBOARD_SHORT_PAGE = 700;
 /** The round arrow's size in the agents pill's row, and what it keeps clear beside it. */
 export const DOCK_ARROW = { size: 36, room: 44 } as const;
 
@@ -11,6 +10,8 @@ export const DOCK_ARROW = { size: 36, room: 44 } as const;
 export interface DockKeyboard {
   /** The row the dock closes while the keyboard is up. */
   readonly row: SharedValue<number>;
+  /** The message box, which closes to one row. */
+  readonly box: OneRowBox;
   /** The keyboard is up, or on its way. */
   readonly up: SharedValue<boolean>;
   /** The keyboard that moves is the on-screen one, not a hardware keyboard's thin bar. */
@@ -18,7 +19,12 @@ export interface DockKeyboard {
 }
 
 export function makeDockKeyboard(): DockKeyboard {
-  return { row: makeMutable(0), up: makeMutable(false), keys: makeMutable(false) };
+  return {
+    row: makeMutable(0),
+    box: makeOneRowBox(),
+    up: makeMutable(false),
+    keys: makeMutable(false),
+  };
 }
 
 /** The keyboard starts for `inset`; 0 as it closes, which keeps what kind it was. */

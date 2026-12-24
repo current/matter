@@ -11,7 +11,7 @@ import { animateComposerValue } from "../composer/composerMotion";
 import { MatterSpace } from "../ui/tokens";
 import { useMatterMotion } from "./chatMotion";
 import { CHAT_BAND } from "./ChatLiveLine";
-import { PILL_HEIGHT, SIDE_CHAT_PAD } from "./ChatWorkPill";
+import { SIDE_CHAT_PAD } from "./ChatWorkPill";
 import { JUMP_GAP } from "./DockGround";
 import { DOCK_ARROW } from "./dockKeyboard";
 import { COMPACT_DISC, JumpToLatestButton } from "./JumpToLatestButton";
@@ -36,8 +36,12 @@ export function DockJump(props: {
   readonly row: SharedValue<{ readonly width: number; readonly height: number }>;
   readonly margin: number;
   readonly sideChats: boolean;
+  /** The capsule whose row the arrow ends. */
+  readonly capsule: number;
+  /** That capsule comes down from over the line's row, rather than standing under it. */
+  readonly over: boolean;
 }) {
-  const { rowless, above, typing, yields, row, margin, sideChats } = props;
+  const { rowless, above, typing, yields, row, margin, sideChats, capsule, over } = props;
   const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
   const scale = Math.min(1, DOCK_ARROW.size / size);
   const { reduced } = useMatterMotion();
@@ -55,7 +59,9 @@ export function DockJump(props: {
     // Down from its own centre to the line's, or on to the pill's.
     const own = JUMP_GAP + size / 2;
     const toLine = own - (CHAT_BAND.gap + (row.get().height - CHAT_BAND.gap) / 2);
-    const toPill = own + PILL_HEIGHT / 2 + (sideChats ? SIDE_CHAT_PAD : 0);
+    const toPill = over
+      ? own - (JUMP_GAP + capsule / 2)
+      : own + capsule / 2 + (sideChats ? SIDE_CHAT_PAD : 0);
     return {
       transform: [
         { translateX: at * Math.max(0, row.get().width / 2 - margin - (size * scale) / 2) },

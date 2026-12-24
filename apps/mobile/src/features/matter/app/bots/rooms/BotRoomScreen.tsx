@@ -1626,7 +1626,7 @@ function RoomPage(props: {
               restingOffset={restingOffset}
               keyboardDismissMode="interactive"
               keyboardShouldPersistTaps="always"
-              offset={insets.bottom}
+              offset={insets.bottom - 8}
               contentContainerStyle={{
                 paddingLeft: reach.content.paddingLeft + margin - barReach.left,
                 paddingRight: reach.content.paddingRight + margin - barReach.right,

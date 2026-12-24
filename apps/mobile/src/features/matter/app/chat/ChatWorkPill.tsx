@@ -32,6 +32,7 @@ import Animated, {
   LinearTransition,
   ReduceMotion,
   useReducedMotion,
+  type SharedValue,
 } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
@@ -92,6 +93,8 @@ interface ChatWork {
   readonly clock: boolean;
   /** The round arrow stands at the end of its row. */
   readonly arrow: boolean;
+  /** How much of its lane is open, frame by frame. */
+  readonly height: SharedValue<number>;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
   /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
   readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
@@ -134,7 +137,12 @@ export function ChatWorkPill(props: ChatWork) {
   const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold open={current !== null || hasSideChats} anchor="top" fade={false}>
+    <ComposerFold
+      open={current !== null || hasSideChats}
+      anchor="top"
+      fade={false}
+      height={props.height}
+    >
       {hasSideChats ? (
         <SideChatLane
           key={JSON.stringify([props.environmentId, props.threadId])}

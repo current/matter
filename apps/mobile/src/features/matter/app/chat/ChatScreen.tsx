@@ -73,6 +73,7 @@ import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
 import { ComposerStandIn } from "../composer/ComposerStandIn";
+import { oneRowRoom } from "../composer/oneRowBox";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
 import { PlainGlassContext } from "../ui/GlassSurface";
@@ -235,8 +236,10 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const [dockKeyboard] = useState(makeDockKeyboard);
   const dockRoom = () => {
     "worklet";
-    const closed = dockKeyboard.up.get() ? dockKeyboard.row.get() : 0;
-    return Math.max(dockHeight.get() - Math.max(closed, spare.get()) + TRANSCRIPT_DOCK_GAP, deck);
+    const up = dockKeyboard.up.get();
+    const closed = Math.max(up ? dockKeyboard.row.get() : 0, spare.get());
+    const box = up ? oneRowRoom(dockKeyboard.box) : 0;
+    return Math.max(dockHeight.get() - closed - box + TRANSCRIPT_DOCK_GAP, deck);
   };
   useAnimatedReaction(dockRoom, (room) => contentInsetEndAdjustment.set(room));
   // Before the chat's new place is worked out, so UIKit carries it there in the keyboard's one move.

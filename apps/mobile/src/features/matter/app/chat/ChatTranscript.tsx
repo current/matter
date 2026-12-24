@@ -4,6 +4,7 @@ import { chatLiftEase, isQueuedChatSend } from "@t3tools/client-runtime/matter/c
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
+import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { ACCESSIBILITY_FONT_SCALE, BOT_BUBBLE, BotGroupTailContext } from "./bot/BotChatContext";
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import {
@@ -341,13 +342,15 @@ export function ChatTranscript({
   // Beside the bar the column starts or ends on it, a margin wider.
   const barReach = useBarReach();
   const pendingReveal = useRef<string | null>(null);
-  // The page's size until the transcript lays out: the window less the sides the shell keeps clear
-  // (the Duo's vertical bar), so the first page lays its rows out at the width they keep.
+  // The page's size until the transcript lays out: the window less the sides kept clear for the
+  // Duo's vertical bar, by the shell or, for a chat pushed over it, by its page, whose own insets
+  // come later. So the first page lays its rows out at the width they keep.
   const sides = use(ShellSideInsetsContext);
   const [viewport, setViewport] = useState(() => {
     const window = Dimensions.get("window");
+    const { left, right } = currentNativeLayoutMetrics()?.safeArea ?? sides;
     return {
-      width: Math.round(window.width - sides.left - sides.right),
+      width: Math.round(window.width - left - right),
       height: Math.round(window.height),
     };
   });
@@ -367,6 +370,7 @@ export function ChatTranscript({
   const above = listHeight - viewport.height;
   const width = pageWidth ?? viewport.width;
   const measuredWidth = useRef(viewport.width);
+  const laidOut = useRef(false);
   const measures = pageWidth === null;
   // The page can keep its size as the shell stops naming its width (half-open upright), so no
   // layout event follows to say what it measures.
@@ -1261,8 +1265,11 @@ export function ChatTranscript({
   }, [grows, grownStep, end, momentum, drawerReveal]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
+    // A page pushed over the shell lays out once at the window's width before its own insets come.
+    const early = !laidOut.current && event.nativeEvent.layout.width > measuredWidth.current + 1;
+    laidOut.current = true;
     const next = {
-      width: Math.round(event.nativeEvent.layout.width),
+      width: early ? measuredWidth.current : Math.round(event.nativeEvent.layout.width),
       height: Math.round(event.nativeEvent.layout.height),
     };
     measuredWidth.current = next.width;
