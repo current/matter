@@ -455,7 +455,7 @@ function CrewCard(props: {
             ) : null}
           </View>
           <View style={styles.status}>
-            <MStateMark state={BOT_STATE[bot.activity]} />
+            <MStateMark state={bot.quietSince === null ? BOT_STATE[bot.activity] : "quiet"} />
             <MText variant="footnote" color="secondaryInk" numberOfLines={1} style={styles.shrink}>
               {bot.status}
             </MText>

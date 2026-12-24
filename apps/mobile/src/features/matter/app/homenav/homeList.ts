@@ -13,6 +13,8 @@ export interface HomeBotRef {
   readonly botId: string;
   readonly environmentId: string;
   readonly name: string;
+  /** Since when its running chats have sent nothing, once that is long enough to say so. */
+  readonly quietSince?: string | null;
 }
 
 /**

@@ -54,7 +54,7 @@ struct MatterWidgetSnapshot: Codable {
     var provider: String
     var project: String?
     var tile: Tile
-    /// needs, failed, running, waiting, unread or idle.
+    /// needs, failed, running, quiet, waiting, unread or idle.
     var state: String
     var line: String?
     var at: Double

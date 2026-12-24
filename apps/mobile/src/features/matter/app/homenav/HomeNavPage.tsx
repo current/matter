@@ -2,9 +2,9 @@ import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selecti
 import { useIsFocused } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
-import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { Pressable, StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import {
   MATTER_MARK_ASPECT,
@@ -17,7 +17,6 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { strainedMachinesTitle, useStrainedMachines } from "../../../home/HostPressurePill";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useMatterBots } from "../api/matterBots";
@@ -28,7 +27,8 @@ import { useBotRestingText } from "../bots/useBotRestingText";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { PageRows, type RowState } from "../chats/ChatRowLine";
 import { botRowLine } from "../drawer/botRowLine";
-import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
+import { useChatSelection } from "../chats/ChatsScreen";
+import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
 import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
@@ -41,7 +41,6 @@ import type {
 import { ShellChromeContext, type MatterSection } from "../navigation/shellChrome";
 import {
   useMatterNavigation,
-  useMatterRootNavigation,
   type ChatParams,
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
@@ -75,6 +74,7 @@ type MenuAction = Extract<
 >;
 
 const HERO_FACE = 88;
+const HERO_FOOT = 18;
 
 /**
  * The Home navigation's root page, as Messages lays out a list of conversations: the primary
@@ -102,12 +102,24 @@ export function HomeNavPage() {
   const botsKey = JSON.stringify(
     crew
       .filter((bot) => bot !== primary)
-      .map((bot) => [rowKey(bot), bot.entry.bot.id, bot.entry.environmentId, bot.name]),
+      .map((bot) => [
+        rowKey(bot),
+        bot.entry.bot.id,
+        bot.entry.environmentId,
+        bot.name,
+        bot.quietSince,
+      ]),
   );
   const bots = useMemo(
     () =>
-      (JSON.parse(botsKey) as [string, string, string, string][]).map(
-        ([key, botId, environmentId, name]): HomeBotRef => ({ key, botId, environmentId, name }),
+      (JSON.parse(botsKey) as [string, string, string, string, string | null][]).map(
+        ([key, botId, environmentId, name, quietSince]): HomeBotRef => ({
+          key,
+          botId,
+          environmentId,
+          name,
+          quietSince,
+        }),
       ),
     [botsKey],
   );
@@ -151,18 +163,14 @@ export function HomeNavPage() {
     navigation.navigate(name),
   );
   const hasCanvas = chrome?.sections.includes("CanvasTab") ?? false;
-  const m = useMessages();
-  const strained = useStrainedMachines(true);
-  const trouble = strained.length > 0 ? m(strainedMachinesTitle(strained)) : null;
+  const machineTrouble = useMachineTrouble();
+  const trouble = machineTrouble?.text ?? null;
   const accountSymbol = homeAccountSymbol(useAccountFirstName(), trouble !== null);
-  const root = useMatterRootNavigation();
+  const openMachines = useOpenMachines();
   // Machines says what is wrong and offers what helps; Back leads on to Settings.
   const onAccount = useEffectEvent(() => {
     if (trouble === null) return chrome?.openSection("SettingsTab");
-    root.navigate("Main", {
-      screen: "SettingsTab",
-      params: { screen: "Machines", initial: false },
-    });
+    openMachines();
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's items are native UIBarButtonItems, set through the navigator's options
@@ -273,7 +281,6 @@ export function HomeNavPage() {
   ]);
 
   const { connectionState } = useWorkspaceConnectionState();
-  const offline = connectionState !== "connected" && connectionState !== "connecting";
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -317,7 +324,7 @@ export function HomeNavPage() {
           onScrollBeginDrag={closeOpenChatRow}
           style={[styles.fill, reach.frame]}
           ListHeaderComponent={
-            <>
+            <View>
               {primary ? (
                 <HomeHero
                   bot={primary}
@@ -328,8 +335,14 @@ export function HomeNavPage() {
               ) : (
                 <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
               )}
-              {offline ? <OfflineNotice /> : null}
-            </>
+              {machineTrouble?.kind === "not-connected" ? (
+                <HeroNotConnected
+                  ground={ground}
+                  text={machineTrouble.text}
+                  onOpen={openMachines}
+                />
+              ) : null}
+            </View>
           }
           ListEmptyComponent={
             timeline.empty && connectionState === "connecting" ? (
@@ -375,7 +388,7 @@ export function HomeNavPage() {
                   bot={{
                     id: bot.entry.bot.id,
                     avatar: bot.entry.bot.avatar,
-                    activity: bot.activity,
+                    activity: bot.quietSince === null ? bot.activity : "idle",
                     ...botRowLine(bot, restingText(bot.entry)),
                   }}
                 />
@@ -485,6 +498,35 @@ function HomeHero(props: {
   );
 }
 
+/**
+ * "Not connected" on the hero's second line, over the words that rest there, so it comes and goes
+ * without moving a row. It leads to Machines.
+ */
+function HeroNotConnected(props: {
+  readonly ground: ColorValue;
+  readonly text: string;
+  readonly onOpen: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={gt`Showing saved chats. Check your machines.`}
+      hitSlop={{ top: 6, bottom: 16, left: 16, right: 16 }}
+      onPress={props.onOpen}
+      style={({ pressed }) => [
+        styles.notConnected,
+        { backgroundColor: props.ground, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <MText variant="rowDetail" weight="500" color="secondaryInk" align="center" numberOfLines={1}>
+        {props.text}
+      </MText>
+      <MSymbol name="chevron.forward" size={11} weight="semibold" color="secondaryLabel" />
+    </Pressable>
+  );
+}
+
 /** With no primary bot, the Agent heads the page in its place; a tap starts a new chat. */
 function AgentHero(props: { readonly onOpen: () => void }) {
   const gt = useGT();
@@ -544,7 +586,18 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { paddingTop: 120 },
   selection: { paddingHorizontal: 12 },
-  hero: { alignItems: "center", paddingTop: 8, paddingBottom: 18 },
+  hero: { alignItems: "center", paddingTop: 8, paddingBottom: HERO_FOOT },
+  // As wide as the hero's words, so none show beside it.
+  notConnected: {
+    position: "absolute",
+    bottom: HERO_FOOT,
+    alignSelf: "center",
+    minWidth: 300,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
   heroWords: { alignItems: "center", gap: 1, maxWidth: 300 },
   heroButton: { alignItems: "center", gap: 8, paddingHorizontal: 16 },
   agentFace: {

@@ -914,6 +914,39 @@ export function useMachineBot(environmentId: string, botId: string): MachineBot 
 const WORKING = new Set(["starting", "preparing", "running"]);
 const WAITING = new Set(["waiting", "queued"]);
 
+const botFamily = (entry: MachineBot, shells: ReadonlyArray<EnvironmentThreadShell>) =>
+  shells.filter(
+    (shell) =>
+      shell.environmentId === entry.environmentId &&
+      (shell.id === entry.bot.mainThreadId ||
+        shell.lineage.rootThreadId === entry.bot.mainThreadId),
+  );
+/** The run at work, not the newest: a message queued behind it is the newest until its turn. */
+const botShellStatus = (shell: EnvironmentThreadShell) =>
+  shell.runtime?.status ?? shell.latestRun?.status ?? "idle";
+const botShellWorks = (shell: EnvironmentThreadShell) =>
+  WORKING.has(botShellStatus(shell)) && !shell.blockedOnThreadWait;
+
+/**
+ * Since when a working bot has sent nothing, for one quiet long enough to say so: every chat it
+ * works in is quiet, and this is the last of them to fall silent.
+ */
+export function botQuietSince(
+  entry: MachineBot,
+  shells: ReadonlyArray<EnvironmentThreadShell>,
+  quietSince: (shell: EnvironmentThreadShell) => string | null,
+): string | null {
+  if (entry.bot.mainThreadId === null) return null;
+  let last: string | null = null;
+  for (const shell of botFamily(entry, shells)) {
+    if (!botShellWorks(shell)) continue;
+    const since = quietSince(shell);
+    if (since === null) return null;
+    if (last === null || Date.parse(since) > Date.parse(last)) last = since;
+  }
+  return last;
+}
+
 /**
  * A bot's activity from the live shells of its main chat and the chats under it, by the server's
  * rules (`activityOf`); the roster's snapshot when its chat isn't loaded here.
@@ -932,11 +965,7 @@ export function liveBotActivity(
   if (bot.signInSite && !quiet) return "needs-you";
   const main = bot.mainThreadId;
   if (main === null) return bot.activity;
-  const family = shells.filter(
-    (shell) =>
-      shell.environmentId === entry.environmentId &&
-      (shell.id === main || shell.lineage.rootThreadId === main),
-  );
+  const family = botFamily(entry, shells);
   if (family.length === 0) return bot.activity;
   if (
     !quiet &&
@@ -946,12 +975,8 @@ export function liveBotActivity(
     )
   )
     return "needs-you";
-  // The run at work, not the newest: a message queued behind it is the newest until its turn.
-  const status = (shell: EnvironmentThreadShell) =>
-    shell.runtime?.status ?? shell.latestRun?.status ?? "idle";
-  if (family.some((shell) => WORKING.has(status(shell)) && !shell.blockedOnThreadWait))
-    return "working";
-  if (family.some((shell) => WAITING.has(status(shell)) || shell.blockedOnThreadWait))
+  if (family.some(botShellWorks)) return "working";
+  if (family.some((shell) => WAITING.has(botShellStatus(shell)) || shell.blockedOnThreadWait))
     return "waiting";
   if (
     family.some(

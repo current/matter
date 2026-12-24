@@ -2,14 +2,16 @@ import type { BotModeBot } from "../botmode/botModeTypes";
 import type { RowState } from "../chats/ChatRowLine";
 import type { MatterState } from "../ui/MStateMark";
 
-/** The state a bot's activity stands for; null at rest, and quiet while it is off or away. */
-export function botState(bot: Pick<BotModeBot, "activity" | "online">): MatterState | null {
+/** The state a bot's activity stands for; null at rest, off or away. */
+export function botState(
+  bot: Pick<BotModeBot, "activity" | "online" | "quietSince">,
+): MatterState | null {
   if (!bot.online) return null;
   switch (bot.activity) {
     case "needs-you":
       return "needs";
     case "working":
-      return "running";
+      return bot.quietSince === null ? "running" : "quiet";
     case "waiting":
       return "background";
     case "failed":

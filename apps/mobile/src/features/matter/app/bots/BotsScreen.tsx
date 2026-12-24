@@ -5,6 +5,8 @@ import {
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { useAtomValue } from "@effect/atom-react";
+import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
 import { botDigests, NO_BOT_DIGEST } from "@t3tools/client-runtime/matter/bot-digest";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import {
@@ -28,11 +30,13 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useNowMinuteMs } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
+import { environmentServerConfigsAtom } from "../../../../state/server";
 import { useThreadShells } from "../../../../state/entities";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
+  botQuietSince,
   liveBotActivity,
   matterBotsActions,
   useMatterBots,
@@ -64,6 +68,7 @@ export function BotsScreen() {
   const roster = useMatterBots();
   const shells = useThreadShells();
   const inbox = useMatterBotInbox();
+  const configs = useAtomValue(environmentServerConfigsAtom);
   const resting = useBotRestingText();
   const digests = botDigests(shells);
   const nowMs = useNowMinuteMs();
@@ -286,6 +291,10 @@ export function BotsScreen() {
       activity: online.has(entry.environmentId)
         ? liveBotActivity(entry, shells, inbox)
         : ("offline" as const),
+      quiet:
+        botQuietSince(entry, shells, (shell) =>
+          quietRunSince(configs.get(shell.environmentId), shell),
+        ) !== null,
     }))
     .sort(
       (left, right) =>
@@ -358,7 +367,7 @@ export function BotsScreen() {
     >
       {empty ?? (
         <MSection>
-          {rows.map(({ key, entry, activity, pinned }) => (
+          {rows.map(({ key, entry, activity, quiet, pinned }) => (
             <BotRow
               key={key}
               pinned={pinned}
@@ -370,6 +379,7 @@ export function BotsScreen() {
               namesake={duplicates.has(key)}
               compactMachine={shortLabels.size === labels.size}
               activity={activity}
+              quiet={quiet && activity === "working"}
               digest={digests.get(key) ?? NO_BOT_DIGEST}
               nowMs={nowMs}
               resting={resting(entry)}

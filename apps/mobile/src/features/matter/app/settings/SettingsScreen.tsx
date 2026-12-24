@@ -6,6 +6,7 @@ import { useRemoteConnectionStatus } from "../../../../state/use-remote-environm
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { filterSettingsSections } from "../../../settings/settings-search";
 import { BarSettingsHero } from "../barnav/BarSettingsHero";
+import { useMachineTrouble } from "../machines/useMachineTrouble";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
 import { useLargeTitle } from "../navigation/matterScreenOptions";
@@ -29,6 +30,7 @@ export function SettingsScreen() {
   const open = useOpenSettingsPage();
   const large = useLargeTitle();
   const { connectedEnvironments } = useRemoteConnectionStatus();
+  const trouble = useMachineTrouble();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const { setSearching: setShellSearching } = useShellChrome();
@@ -142,9 +144,13 @@ export function SettingsScreen() {
             key={page.route}
             page={page.route}
             value={
-              page.route === "Machines" && connectedEnvironments.length > 0
-                ? gt`${{ connected }} of ${{ total: connectedEnvironments.length }}`
-                : null
+              page.route !== "Machines"
+                ? null
+                : trouble
+                  ? trouble.short
+                  : connectedEnvironments.length > 0
+                    ? gt`${{ connected }} of ${{ total: connectedEnvironments.length }}`
+                    : null
             }
           />
         ))}

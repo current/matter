@@ -26,6 +26,7 @@ import { useAskBot } from "../botmode/useAskBot";
 import { useBotModeData } from "../botmode/useBotModeData";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { projectTile } from "../drawer/projectTile";
+import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
 import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
 import {
   ShellSideInsetsContext,
@@ -133,6 +134,8 @@ export function AppBar() {
   const openChat = useOpenChat();
   const { ask, busy } = useAskBot();
   const [query, setQuery] = useState("");
+  const trouble = useMachineTrouble();
+  const openMachines = useOpenMachines();
   const now = useNowMinuteMs();
 
   // The disc's choice: a bot by key, or the Agent (null, and any bot that has since gone).
@@ -188,7 +191,7 @@ export function AppBar() {
     sectionRow("TasksTab"),
     ...(has("PullRequestsTab") ? [sectionRow("PullRequestsTab")] : []),
     ...(has("CanvasTab") ? [sectionRow("CanvasTab")] : []),
-    sectionRow("SettingsTab"),
+    { ...sectionRow("SettingsTab"), subtitle: trouble?.short },
   ];
 
   const tileOf = (projectKey: string | null): BarTile => {
@@ -315,6 +318,7 @@ export function AppBar() {
       case "bot":
         return setBotModeBot(id === AGENT ? null : id);
       case "select":
+        if (id === "SettingsTab" && trouble) return openMachines();
         return id === "new" ? start() : show(id as MatterSection);
       case "action":
         if (id === "voice") return startBarVoice();

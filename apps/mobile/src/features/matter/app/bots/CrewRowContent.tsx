@@ -27,10 +27,10 @@ export const BOT_STATE = {
 } as const satisfies Record<MatterBotActivity, MatterState | null>;
 
 /** One word for a bot's state, as the Mac's Crew says it; null at rest. */
-export function useBotStateWord(activity: MatterBotActivity): string | null {
+export function useBotStateWord(activity: MatterBotActivity, quiet = false): string | null {
   const gt = useGT();
   const m = useMessages();
-  const state = BOT_STATE[activity];
+  const state = quiet ? "quiet" : BOT_STATE[activity];
   if (state !== null) return matterStateWord(state, m);
   return activity === "offline" ? gt({ context: "a bot that is switched off" })`Paused` : null;
 }
@@ -60,6 +60,8 @@ export function CrewRowContent(props: {
   readonly nowMs: number;
   readonly unread: boolean;
   readonly activity: MatterBotActivity;
+  /** Its run has sent nothing for a while. */
+  readonly quiet?: boolean;
   readonly line: string;
   readonly state: string | null;
   readonly pressed: boolean;
@@ -78,7 +80,10 @@ export function CrewRowContent(props: {
     <MText
       variant="rowState"
       numberOfLines={1}
-      style={[styles.state, { color: INK[props.activity] }]}
+      style={[
+        styles.state,
+        { color: props.quiet ? MatterColors.secondaryInk : INK[props.activity] },
+      ]}
     >
       {props.state}
     </MText>
@@ -90,7 +95,11 @@ export function CrewRowContent(props: {
         {props.face}
         <View style={styles.badge}>
           <MStateMark
-            state={BOT_STATE[props.activity] ?? (props.unread ? "unread" : null)}
+            state={
+              props.quiet
+                ? "quiet"
+                : (BOT_STATE[props.activity] ?? (props.unread ? "unread" : null))
+            }
             ground={ground}
           />
         </View>

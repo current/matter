@@ -43,6 +43,8 @@ export function BotRow(props: {
   readonly emailOn: boolean;
   readonly callsOn: boolean;
   readonly activity: MatterBotActivity;
+  /** Its run has sent nothing for a while. */
+  readonly quiet: boolean;
   readonly digest: BotDigest;
   readonly nowMs: number;
   /** Its latest message, else what it is for. */
@@ -56,7 +58,7 @@ export function BotRow(props: {
   const face = Math.round(CREW_FACE * Math.min(1.5, useMatterGlyphScale()));
   const { activity, digest } = props;
   const { bot } = props.entry;
-  const word = useBotStateWord(activity);
+  const word = useBotStateWord(activity, props.quiet);
   const state = props.disconnected ? gt`Disconnected` : word;
   const handle = props.namesake ? `@${bot.handle}` : null;
   const running = activity === "working" || activity === "waiting";
@@ -169,6 +171,7 @@ export function BotRow(props: {
             nowMs={props.nowMs}
             unread={unread}
             activity={activity}
+            quiet={props.quiet}
             line={line}
             state={state}
             pressed={pressed}
