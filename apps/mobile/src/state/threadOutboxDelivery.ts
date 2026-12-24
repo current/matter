@@ -1,4 +1,5 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { launchRefusalText } from "@t3tools/client-runtime/matter/failure-reason";
 import { trimMessageText } from "@t3tools/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
 import { errorDisplayMessage, wasLaunchThreadIdTaken } from "@t3tools/client-runtime/errors";
@@ -582,7 +583,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
         recordPendingThreadCreationOutcome({
           kind: "failed",
           message: queuedMessage,
-          reason: message,
+          reason: launchRefusalText(message, m),
         });
       }
       return "restored" as const;

@@ -60,6 +60,35 @@ export function failureReason(failure: RunFailure, resolve: M): string | null {
   return firstSentence(text);
 }
 
+/** The host's own wording for a chat it would not start, which names the project's folder. */
+const REFUSED_BRANCH = /^Base ref "(.+?)" does not resolve to a commit in project "(.+)" \(/su;
+const REFUSED_NOT_GIT = /^Project "(.+)" \(.*\) is not a Git repository/su;
+const REFUSED_GIT = /^Git cannot use the repository of project "(.+)" \(/su;
+
+/** Why a machine would not start a chat, for its page: plain words and no folder paths. */
+export function launchRefusalText(message: string, resolve: M): string {
+  const missing = REFUSED_BRANCH.exec(message);
+  if (missing !== null) {
+    const [, branch, project] = missing;
+    return resolve(
+      msg`Can't find the branch ${{ branch }} in ${{ project }}. Choose another branch and send again.`,
+    );
+  }
+  const plain = REFUSED_NOT_GIT.exec(message)?.[1];
+  if (plain !== undefined) {
+    return resolve(
+      msg`${{ project: plain }} isn't a Git repository, so a chat there can't have its own worktree.`,
+    );
+  }
+  const unusable = REFUSED_GIT.exec(message)?.[1];
+  if (unusable !== undefined) {
+    return resolve(
+      msg`Git can't read ${{ project: unusable }}. Check the project's Git settings on its machine.`,
+    );
+  }
+  return message.replace(/ \((?:\/|~|[A-Za-z]:\\)[^)]*\)/gu, "");
+}
+
 /** What gets past the failure when sending again wouldn't. */
 export function failureRemedy(failure: RunFailure): "sign-in" | "model" | null {
   const text = failure.lastError ?? "";
