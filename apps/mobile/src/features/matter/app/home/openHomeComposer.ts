@@ -1,9 +1,18 @@
 import { CommonActions } from "@react-navigation/native";
+import { Atom } from "effect/reactivity";
 
+import { appAtomRegistry } from "../../../../state/atom-registry";
 import { matterNavigationRef } from "../navigation/matterLinking";
 
-/** Shows Home's empty chat, whatever is over it. */
-export function openHomeComposer() {
+/** Set until Zen Mode's composer is left: Home opens on it rather than on Recents. */
+export const zenComposerAskedAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:zen-composer-asked"),
+);
+
+/** Shows Home's message box, whatever is over it. */
+export function openHomeComposer(zen: boolean) {
+  appAtomRegistry.set(zenComposerAskedAtom, zen);
   matterNavigationRef.dispatch(
     CommonActions.navigate({
       name: "Main",

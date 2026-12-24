@@ -1514,7 +1514,7 @@ export function ChatTranscript({
                                 size="small"
                                 onPress={() => {
                                   putBackRefusedChat(failedCreation.message.messageId);
-                                  openHomeComposer();
+                                  openHomeComposer(zen);
                                 }}
                               />
                             </MEmptyState>
