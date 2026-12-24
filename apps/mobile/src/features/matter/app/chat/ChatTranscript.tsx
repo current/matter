@@ -134,7 +134,7 @@ import {
   chatHistoryViewport,
   type ChatHistoryEvent,
 } from "./chatHistoryPrefetch";
-import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
+import { chatProseStyle, useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
@@ -572,6 +572,11 @@ export function ChatTranscript({
           (row) =>
             (row.kind === "user" || row.kind === "assistant") && row.item.messageId === jumpTo,
         );
+  // A reply its settled turn folded away comes back with that turn's steps.
+  const jumpGroup = jumpTo === null ? undefined : built.folded.get(jumpTo);
+  if (jumpGroup !== undefined && folds.get(jumpGroup) !== true) {
+    setFolds(new Map(folds).set(jumpGroup, true));
+  }
   const storeRequestFocus = useSyncExternalStore(subscribeThreadRequestFocus, () =>
     pendingThreadRequestFocus(threadKey),
   );
@@ -715,7 +720,9 @@ export function ChatTranscript({
               : Math.round((chatMarkdownStyle.fontSize * 22) / 17),
           ),
         }
-      : chatMarkdownStyle;
+      : botChat === null
+        ? chatProseStyle(chatMarkdownStyle, scale, fontScale, semibold)
+        : chatMarkdownStyle;
   const runtime = useRemoteEnvironmentRuntime(thread.environmentId);
   const connected = runtime?.connectionState === "connected";
   const providers = runtime?.serverConfig?.providers;

@@ -6,6 +6,9 @@ import {
 } from "./chatScrollRows";
 import {
   MessageId,
+  NodeId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -179,7 +182,17 @@ describe("buildChatRows", () => {
       [first, { ...follow, createdBy: "agent" as const }],
     ]) {
       const rows = buildChatRows(entries(items), [], idle);
-      expect(sentSpacing(rows.at(-1)).paddingTop).toBe(14);
+      expect(rows.at(-1)?.lead).toBeGreaterThan(0);
+    }
+  });
+
+  it("spaces rows by what stands above them, never by what comes after", () => {
+    const items = [user("one", 0), assistant("first", 1), user("two", 2), assistant("second", 3)];
+    const leads = (count: number) =>
+      buildChatRows(entries(items.slice(0, count)), [], running).map((row) => [row.key, row.lead]);
+    const all = leads(items.length);
+    for (let count = 1; count < items.length; count += 1) {
+      expect(leads(count)).toEqual(all.slice(0, count));
     }
   });
 
@@ -208,7 +221,7 @@ describe("buildChatRows", () => {
     ]);
   });
 
-  it("folds a run of work into one group that spans its steps", () => {
+  it("folds a settled turn's work into one line that spans the whole turn", () => {
     const rows = buildChatRows(
       entries([user("u", 0), reasoning("r", 1), command("c", 9), assistant("a", 10)]),
       [],
@@ -218,7 +231,8 @@ describe("buildChatRows", () => {
     const group = rows[1]!;
     if (group.kind !== "work-group") throw new Error("expected a group");
     expect(group.group).toMatchObject({ key: "work:r", count: 2, live: false, open: false });
-    expect(group.group.endedAtMs - group.group.startedAtMs).toBe(8_000);
+    expect(group.group).toMatchObject({ label: "worked", tally: { steps: 2 } });
+    expect(group.group.endedAtMs - group.group.startedAtMs).toBe(10_000);
   });
 
   it("counts the time a group's approval waited on the reader apart from its work", () => {
@@ -240,17 +254,133 @@ describe("buildChatRows", () => {
     ]);
   });
 
-  it("opens the trailing group while the thread works, and keeps a reader's fold", () => {
-    const items = entries([user("u", 0), reasoning("r", 1, true), command("c", 2)]);
-    const working = buildChatRows(items, [], running);
-    expect(working.map((row) => row.kind)).toEqual(["user", "work-group", "work", "work"]);
-    expect(working.at(-1)).toMatchObject({ kind: "work", last: true, groupKey: "work:r" });
+  it("counts a running turn's settled steps on one folded line, and keeps a reader's fold", () => {
+    const first = [user("u", 0), reasoning("r", 1, true)];
+    // The status line already shows the step that runs.
+    expect(buildChatRows(entries(first), [], running).map((row) => row.kind)).toEqual(["user"]);
 
-    const folded = buildChatRows(items, [], {
-      ...running,
-      folds: new Map([["work:r", false]]),
+    const items = entries([...first, command("c", 2)]);
+    const working = buildChatRows(items, [], running);
+    expect(working.map((row) => row.kind)).toEqual(["user", "work-group"]);
+    expect(working.at(-1)).toMatchObject({ group: { live: true, tally: { steps: 1 } } });
+
+    const opened = buildChatRows(items, [], { ...running, folds: new Map([["work:r", true]]) });
+    expect(opened.map((row) => row.kind)).toEqual(["user", "work-group", "work", "work"]);
+    expect(opened.at(-1)).toMatchObject({ kind: "work", last: true, groupKey: "work:r" });
+  });
+
+  it("leaves a settled turn's answer, and folds the replies before it with their steps", () => {
+    const turn = [
+      user("u", 0),
+      reasoning("r1", 1),
+      assistant("a1", 2, false, "Looking at the build now."),
+      { ...command("c1", 3), status: "failed" as const },
+      assistant("a2", 4, false, "The build passes."),
+    ];
+    const idleRows = buildChatTranscriptRows(entries(turn), [], idle);
+    expect(idleRows.rows.map((row) => row.key)).toEqual(["msg:m-u", "work:r1", "item:a2"]);
+    expect(idleRows.folded).toEqual(new Map([["m-a1", "work:r1"]]));
+
+    const opened = buildChatRows(entries(turn), [], {
+      ...idle,
+      folds: new Map([["work:r1", true]]),
     });
-    expect(folded.map((row) => row.kind)).toEqual(["user", "work-group"]);
+    expect(opened.map((row) => [row.kind, row.key])).toEqual([
+      ["user", "msg:m-u"],
+      ["work-group", "work:r1"],
+      ["work", "item:r1"],
+      ["assistant", "item:a1"],
+      ["work", "item:c1"],
+      ["assistant", "item:a2"],
+    ]);
+
+    // While it runs, each reply stands with the steps around it, and a new message settles it.
+    expect(buildChatRows(entries(turn), [], running).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:r1",
+      "item:a1",
+      "work:c1",
+      "item:a2",
+    ]);
+    const next = { ...user("next", 5), runId: RunId.make("next") };
+    expect(buildChatRows(entries([...turn, next]), [], running).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:r1",
+      "item:a2",
+      "msg:m-next",
+    ]);
+  });
+
+  it("folds a wake into the turn that launched its subagent, and counts what it reports", () => {
+    const child = ThreadId.make("child");
+    const wake = { runId: RunId.make("wake") };
+    const launched: OrchestrationV2TurnItem = {
+      ...base("s", 2),
+      type: "subagent",
+      subagentId: NodeId.make("task"),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      childThreadId: child,
+      prompt: "Review it",
+      result: null,
+    };
+    const finished: OrchestrationV2TurnItem = {
+      ...base("n", 20),
+      ...wake,
+      type: "notification",
+      source: { kind: "subagent", childThreadId: child },
+      outcome: "failed",
+      summary: "Review failed",
+    };
+    const options: ChatRowOptions = {
+      ...idle,
+      hasCard: (type) => type === "subagent" || type === "notification",
+    };
+    const rows = buildChatRows(
+      entries([
+        user("u", 0),
+        reasoning("r", 1),
+        launched,
+        assistant("a1", 3, false, "Waiting for the review."),
+        finished,
+        { ...assistant("a2", 24, false, "The review failed."), ...wake },
+      ]),
+      [],
+      options,
+    );
+    expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "work:r", "item:a2"]);
+    expect(rows[1]).toMatchObject({
+      group: { waitedMs: 17_000, tally: { agentsFailed: 1, agentsFinished: 0 } },
+    });
+    // A notice with nothing to fold beside it keeps its own row, in place of an empty gap.
+    expect(
+      buildChatRows(
+        entries([user("u", 0), assistant("a1", 3), finished, { ...assistant("a2", 24), ...wake }]),
+        [],
+        options,
+      ).map((row) => row.key),
+    ).toEqual(["msg:m-u", "item:a1", "item:n", "item:a2"]);
+  });
+
+  it("times the work after a steer apart, and says who stopped a turn once another starts", () => {
+    const steer = { ...user("s", 10), inputIntent: "steer" as const };
+    const stopped: OrchestrationV2TurnItem = {
+      ...base("stop", 20),
+      type: "run_interrupt_result",
+      message: "Stopped",
+    };
+    const labels = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+      buildChatRows(entries(items), [], idle).flatMap((row) =>
+        row.kind === "work-group" ? [row.group.label] : [],
+      );
+    const turn = [user("u", 0), reasoning("r", 1), steer, command("c", 12)];
+    expect(labels([...turn, assistant("a", 14)])).toEqual(["worked", "continued"]);
+    expect(labels([...turn, stopped])).toEqual([undefined, undefined]);
+    expect(labels([...turn, stopped, { ...user("u2", 30), runId: RunId.make("2") }])).toEqual([
+      "stopped",
+      "continued",
+    ]);
   });
 
   it("folds a group once a reply follows it, and every group as the turn ends", () => {
@@ -261,16 +391,13 @@ describe("buildChatRows", () => {
       );
     expect(groups(steps, running)).toEqual([
       ["work:r1", false],
-      ["work:c2", true],
+      ["work:c2", false],
     ]);
     expect(groups([...steps, assistant("a2", 4, true)], running)).toEqual([
       ["work:r1", false],
       ["work:c2", false],
     ]);
-    expect(groups(steps, idle)).toEqual([
-      ["work:r1", false],
-      ["work:c2", false],
-    ]);
+    expect(groups(steps, idle)).toEqual([["work:r1", false]]);
   });
 
   it("keeps the trailing group live between steps while the thread works", () => {
@@ -310,7 +437,6 @@ describe("buildChatRows", () => {
       row.kind === "assistant" ? [[row.item.id, row.final] as const] : [],
     );
     expect(finals).toEqual([
-      ["a1", false],
       ["file", false],
       ["a2", true],
       ["a3", false],
@@ -352,10 +478,10 @@ describe("buildChatRows", () => {
     // A turn with a reply hides all its work, before and after the reply, and the reply owns it.
     const finished = build(turn, hide);
     expect(finished.rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a"]);
-    expect(finished.rows[1]).toMatchObject({ groups: [{ key: "work:r" }, { key: "work:c" }] });
-    expect([...finished.hidden]).toEqual(["work:r", "work:c"]);
+    expect(finished.rows[1]).toMatchObject({ groups: [{ key: "work:r", count: 2 }] });
+    expect([...finished.hidden]).toEqual(["work:r"]);
 
-    // Each reply owns the work that led to it, not its turn's earlier work.
+    // While the turn runs, each reply owns the work that led to it, not its earlier work.
     const two = build(
       [
         user("u", 0),
@@ -364,7 +490,7 @@ describe("buildChatRows", () => {
         reasoning("r2", 3),
         assistant("a2", 4),
       ],
-      hide,
+      { ...hide, working: true },
     );
     expect(
       two.rows.map((row) => (row.kind === "assistant" ? row.groups.map((g) => g.key) : [])),
@@ -376,7 +502,13 @@ describe("buildChatRows", () => {
 
     // An unfolded group shows with its header, so the reply or the header can fold it again.
     const opened = build(turn, { ...hide, folds: new Map([["work:r", true]]) });
-    expect(opened.rows.map((row) => row.kind)).toEqual(["user", "work-group", "work", "assistant"]);
+    expect(opened.rows.map((row) => row.kind)).toEqual([
+      "user",
+      "work-group",
+      "work",
+      "assistant",
+      "work",
+    ]);
 
     // The live group starts folded with no header: the status line stands in for it.
     const live = build(turn, { ...hide, working: true });
@@ -571,11 +703,12 @@ describe("arrivedRowKeys", () => {
   });
 
   it("draws steps a sync adds to an open group in place", () => {
-    const before = buildChatRows(entries([user("u", 0), reasoning("r", 1, true)]), [], running);
+    const open = { ...running, folds: new Map([["work:r", true]]) };
+    const before = buildChatRows(entries([user("u", 0), reasoning("r", 1, true)]), [], open);
     const after = buildChatRows(
       entries([user("u", 0), reasoning("r", 1), command("c", 2)]),
       [],
-      running,
+      open,
     );
     const reopened = Date.parse("2026-12-02T11:00:00.000Z");
     expect(arrivedRowKeys(before, after, new Set(), reopened).size).toBe(0);
@@ -776,7 +909,7 @@ describe("bot chats", () => {
       open: false,
       deferredWorkItemIds: ["r1"],
     });
-    expect(groupRow.group.endedAtMs - groupRow.group.startedAtMs).toBe(44_000);
+    expect(groupRow.group.endedAtMs - groupRow.group.startedAtMs).toBe(45_000);
 
     // Identical rebuilds reuse the previous row array, including deferredWorkItemIds.
     expect(reuseChatRows(closed, buildChatRows(cold, [], idle))).toBe(closed);
@@ -824,7 +957,7 @@ describe("bot chats", () => {
       [],
       running,
     );
-    expect(built.rows.map((row) => row.kind)).toEqual(["user", "work-group", "work-group", "work"]);
+    expect(built.rows.map((row) => row.kind)).toEqual(["user", "work-group"]);
     expect(built.rows[1]).toMatchObject({
       kind: "work-group",
       group: {
@@ -836,11 +969,7 @@ describe("bot chats", () => {
         deferredWorkItemIds: ["c1"],
       },
     });
-    expect(built.rows[2]).toMatchObject({
-      kind: "work-group",
-      group: { key: "work:c151", count: 1, live: true, open: true },
-    });
-    expect(built.live?.key).toBe("work:c151");
+    expect(built.live).toMatchObject({ key: "work:c151", count: 1, live: true, open: false });
 
     // After expanding earlier work while still running, workAnchorId keeps its steps in the earlier group.
     const expandedEntries = [
@@ -858,8 +987,6 @@ describe("bot chats", () => {
       ["work-group", "work:c1"],
       ["work", "item:c1"],
       ["work", "item:c2"],
-      ["work-group", "work:c151"],
-      ["work", "item:c151"],
     ]);
   });
 

@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 
 import { ApprovalCard } from "./ApprovalCard";
 import { BotCardReceiptRow, DynamicToolCard } from "./bot/BotCardRows";
+import { NoticeRow } from "./NoticeRow";
 import { PlanCard } from "./PlanCard";
 import { QuestionCard } from "./QuestionCard";
 import { ReminderCard } from "./ReminderCard";
@@ -18,6 +19,8 @@ export interface MatterChatCardProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly entry: OrchestrationV2ProjectedTurnItem;
+  /** It stands inside an open batch of subagents. */
+  readonly member?: boolean;
 }
 
 /**
@@ -35,6 +38,13 @@ export const MATTER_CHAT_CARDS: Readonly<Partial<Record<string, MatterChatCard>>
   proposed_plan: PlanCard,
   todo_list: TodoCard,
   subagent: SubagentRow,
+  notification: NoticeRow,
+  compaction: NoticeRow,
+  error: NoticeRow,
+  run_interrupt_result: NoticeRow,
+  handoff: NoticeRow,
+  fork: NoticeRow,
+  thread_created: NoticeRow,
   reasoning: WorkStepRow,
   command_execution: WorkStepRow,
   file_change: WorkStepRow,

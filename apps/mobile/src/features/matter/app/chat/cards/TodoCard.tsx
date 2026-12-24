@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useMatterGlyphScale } from "../../ui/tokens";
+import { useMatterGlyphScale } from "../../ui/tokens";
 import { CardHeader, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 
@@ -20,7 +20,7 @@ export function TodoCard(props: MatterChatCardProps) {
     <CardSurface>
       <CardHeader
         symbol={finished ? "checkmark" : "checklist"}
-        tint={finished ? MatterColors.green : undefined}
+        tone={finished ? "done" : "quiet"}
         title={gt`To-dos`}
         caption={gt`${{ done }} of ${{ total: item.steps.length }} done`}
       />
@@ -57,7 +57,7 @@ export function TodoCard(props: MatterChatCardProps) {
                 variant="subheadline"
                 weight={running ? "600" : undefined}
                 color={completed ? "secondaryLabel" : "label"}
-                style={styles.stepText}
+                style={[styles.stepText, completed ? styles.stepDone : null]}
               >
                 {step.text}
               </MText>
@@ -73,4 +73,5 @@ const styles = StyleSheet.create({
   steps: { gap: 8 },
   step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   stepText: { flex: 1 },
+  stepDone: { textDecorationLine: "line-through" },
 });

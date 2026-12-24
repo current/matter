@@ -2,7 +2,6 @@ import { useMemo, type ReactNode } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-  ReduceMotion,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -13,18 +12,13 @@ import Animated, {
 
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { mediumHaptic } from "../ui/haptics";
-import { MATTER_MOMENTUM_SPRING, MATTER_REDUCED_TIMING } from "../ui/motion";
+import { MATTER_MOMENTUM_SPRING, MATTER_QUICK_SPRING, MATTER_REDUCED_TIMING } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors } from "../ui/tokens";
 import { swipeReplyNextArmed, swipeReplyOffset, swipeReplyProgress } from "./chatFocusedReplyLogic";
 import { useMatterMotion } from "./chatMotion";
 
 const BADGE_SIZE = 32;
-const BADGE_POP_SPRING = {
-  duration: 180,
-  dampingRatio: 0.75,
-  reduceMotion: ReduceMotion.Never,
-} as const;
 
 function makeSwipeReplyPan(params: {
   readonly enabled: boolean;
@@ -50,11 +44,11 @@ function makeSwipeReplyPan(params: {
       const nextArmed = swipeReplyNextArmed(event.translationX, wasArmed);
       if (nextArmed && !wasArmed) {
         armed.set(true);
-        if (!reduced) badgePop.set(withSpring(1.12, BADGE_POP_SPRING));
+        if (!reduced) badgePop.set(withSpring(1.12, MATTER_QUICK_SPRING));
         runOnJS(mediumHaptic)();
       } else if (!nextArmed && wasArmed) {
         armed.set(false);
-        if (!reduced) badgePop.set(withSpring(1, BADGE_POP_SPRING));
+        if (!reduced) badgePop.set(withSpring(1, MATTER_QUICK_SPRING));
       }
     })
     .onEnd((event) => {
@@ -67,7 +61,7 @@ function makeSwipeReplyPan(params: {
       const velocity = success ? releaseVelocity.get() : 0;
       releaseVelocity.set(0);
       armed.set(false);
-      if (!reduced) badgePop.set(withSpring(1, BADGE_POP_SPRING));
+      if (!reduced) badgePop.set(withSpring(1, MATTER_QUICK_SPRING));
       if (dragX.get() !== 0) {
         dragX.set(
           reduced

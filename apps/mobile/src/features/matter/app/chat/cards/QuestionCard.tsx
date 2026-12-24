@@ -36,6 +36,7 @@ import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import {
   MatterColors,
+  MatterRadius,
   MatterSpace,
   useAccessibilityTextSize,
   useMatterFillInk,
@@ -44,7 +45,7 @@ import {
   useMatterTintFill,
   useMatterTintOnFill,
 } from "../../ui/tokens";
-import { CardHeader, CardNote, CardRow, CardSeparator, CardSurface } from "./cardSurface";
+import { CardHeader, CardNote, CardRow, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
@@ -188,16 +189,13 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
     }, SINGLE_SELECT_ADVANCE_MS);
   };
 
-  const title =
-    progress.total > 1
-      ? gt`${{ count: progress.total }} Questions`
-      : gt({ context: "card title, the agent asks the user" })`Question`;
   const sentTitle = gt({ context: "an answer that reached the agent" })`Sent`;
   const sendingTitle = gt`Sending…`;
-  const submitTitle = gt({ context: "button that sends the answers to the agent" })`Submit`;
+  const submitTitle = gt({
+    context: "button that sends the answers to the agent's questions",
+  })`Submit`;
   const continueTitle = gt({ context: "button that goes to the next question" })`Continue`;
   const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
-  const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
 
   const resolvedRunId = props.runId ?? resolveRuntimeRequestRunId(structure?.projection, requestId);
   const highlighted = matchesThreadRequestFocus(transcript.highlightedRequest, {
@@ -209,28 +207,14 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
     <CardSurface style={highlighted ? { borderWidth: 2, borderColor: tint } : undefined}>
       <CardHeader
         symbol="questionmark"
-        title={title}
-        caption={topic}
+        title={gt`Questions`}
+        topic={topic}
         problem={
           away
             ? away.words
             : failedRequestId === requestId
               ? gt`Couldn't send your answer. Try again.`
               : null
-        }
-        trailing={
-          progress.total > 1 ? (
-            <QuestionStepper
-              index={progress.questionIndex}
-              total={progress.total}
-              onPrevious={progress.isFirstQuestion ? null : () => goTo(progress.questionIndex - 1)}
-              onNext={
-                progress.isLastQuestion || !progress.canAdvance
-                  ? null
-                  : () => goTo(progress.questionIndex + 1)
-              }
-            />
-          ) : null
         }
       />
       {question ? (
@@ -242,10 +226,10 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
           />
           {question.multiSelect ? (
             <MText variant="footnote" color="secondaryLabel">
-              {gt`Select all that apply.`}
+              {gt`Select all that apply`}
             </MText>
           ) : null}
-          <View>
+          <View style={styles.options}>
             {question.options.map((option, index) => {
               const value = option.value ?? option.label.trim();
               const selected = isPendingUserInputOptionSelected(
@@ -258,69 +242,70 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
                   ? option.description
                   : null;
               return (
-                <View key={`${question.id}:${value}`}>
-                  {index > 0 ? <CardSeparator inset={letterInset} /> : null}
-                  <CardRow
-                    accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
-                    accessibilityLabel={
-                      description ? `${option.label}, ${description}` : option.label
-                    }
-                    selected={selected}
-                    disabled={disabled}
-                    onPress={() => select(value)}
-                    style={stacked ? styles.stackedRow : undefined}
-                  >
-                    {stacked ? (
-                      // The trailing column is gone at these sizes, so the check joins the key.
-                      <View style={styles.keyLine}>
-                        <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
-                        {selected ? (
-                          <MSymbol
-                            name="checkmark"
-                            size={15 * scale}
-                            weight="semibold"
-                            tintColor={tint}
-                          />
-                        ) : null}
-                      </View>
-                    ) : (
+                <CardRow
+                  key={`${question.id}:${value}`}
+                  accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
+                  accessibilityLabel={
+                    description ? `${option.label}, ${description}` : option.label
+                  }
+                  selected={selected}
+                  disabled={disabled}
+                  onPress={() => select(value)}
+                  style={{
+                    ...styles.option,
+                    ...(stacked ? styles.stackedRow : null),
+                    ...(selected ? { borderColor: tint } : null),
+                  }}
+                >
+                  {stacked ? (
+                    // The trailing column is gone at these sizes, so the check joins the key.
+                    <View style={styles.keyLine}>
                       <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
-                    )}
-                    <View style={stacked ? styles.stackedText : styles.optionText}>
-                      <MText variant="body">{option.label}</MText>
-                      {description ? (
-                        <MText variant="footnote" color="secondaryLabel">
-                          {description}
-                        </MText>
+                      {selected && question.multiSelect ? (
+                        <MSymbol
+                          name="checkmark"
+                          size={15 * scale}
+                          weight="semibold"
+                          tintColor={tint}
+                        />
                       ) : null}
                     </View>
-                    {selected && !stacked ? (
-                      <MSymbol
-                        name="checkmark"
-                        size={15 * scale}
-                        weight="semibold"
-                        tintColor={tint}
-                      />
+                  ) : (
+                    <OptionKey label={matterOptionKeyLabel(index)} selected={selected} />
+                  )}
+                  <View style={stacked ? styles.stackedText : styles.optionText}>
+                    <MText variant="body">{option.label}</MText>
+                    {description ? (
+                      <MText variant="footnote" color="secondaryLabel">
+                        {description}
+                      </MText>
                     ) : null}
-                  </CardRow>
-                </View>
+                  </View>
+                  {selected && question.multiSelect && !stacked ? (
+                    <MSymbol
+                      name="checkmark"
+                      size={15 * scale}
+                      weight="semibold"
+                      tintColor={tint}
+                    />
+                  ) : null}
+                </CardRow>
               );
             })}
             {question.allowCustomAnswer !== false ? (
-              <>
-                {question.options.length > 0 ? <CardSeparator inset={letterInset} /> : null}
-                <CustomAnswerRow
-                  key={`${requestId}:${question.id}`}
-                  letter={matterOptionKeyLabel(question.options.length)}
-                  value={progress.customAnswer}
-                  active={progress.usingCustomAnswer}
-                  stacked={stacked}
-                  disabled={disabled}
-                  onChange={(text) =>
-                    requests.onChangeUserInputCustomAnswer(requestId, question.id, text)
-                  }
-                />
-              </>
+              <CustomAnswerRow
+                key={`${requestId}:${question.id}`}
+                letter={
+                  question.options.length > 0 ? matterOptionKeyLabel(question.options.length) : null
+                }
+                value={progress.customAnswer}
+                active={progress.usingCustomAnswer}
+                stacked={stacked}
+                disabled={disabled}
+                onChange={(text) =>
+                  requests.onChangeUserInputCustomAnswer(requestId, question.id, text)
+                }
+              />
             ) : null}
           </View>
         </>
@@ -337,6 +322,19 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
         <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       <View style={styles.actions}>
+        {progress.total > 1 ? (
+          <QuestionStepper
+            index={progress.questionIndex}
+            total={progress.total}
+            onPrevious={progress.isFirstQuestion ? null : () => goTo(progress.questionIndex - 1)}
+            onNext={
+              progress.isLastQuestion || !progress.canAdvance
+                ? null
+                : () => goTo(progress.questionIndex + 1)
+            }
+          />
+        ) : null}
+        <View style={styles.flex} />
         {input.dismissible ? (
           <Pressable
             accessibilityRole="button"
@@ -364,11 +362,10 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
             style={({ pressed }) => [styles.skip, { opacity: locked ? 0.45 : pressed ? 0.6 : 1 }]}
           >
             <MText variant="body" style={{ color: tint }}>
-              {gt({ context: "button, declines to answer the agent's questions" })`Skip`}
+              {gt({ context: "button that dismisses the agent's questions" })`Skip`}
             </MText>
           </Pressable>
         ) : null}
-        <View style={styles.flex} />
         <SubmitButton
           title={
             showSent
@@ -483,7 +480,8 @@ export function OptionKey(props: {
  * iOS keeps its autocorrection; it clears itself when an option replaces the answer.
  */
 function CustomAnswerRow(props: {
-  readonly letter: string;
+  /** Null when the question has no options, so nothing is lettered. */
+  readonly letter: string | null;
   readonly value: string;
   readonly active: boolean;
   readonly stacked: boolean;
@@ -491,6 +489,7 @@ function CustomAnswerRow(props: {
   readonly onChange: (text: string) => void;
 }) {
   const gt = useGT();
+  const tint = useMatterTint();
   const ref = useRef<TextInputInstance>(null);
   const [initial] = useState(props.value);
   const native = useRef(props.value);
@@ -506,16 +505,22 @@ function CustomAnswerRow(props: {
       selected={props.active}
       disabled={props.disabled}
       onPress={() => ref.current?.focus()}
-      style={props.stacked ? styles.stackedRow : undefined}
+      style={{
+        ...styles.option,
+        ...(props.stacked ? styles.stackedRow : null),
+        ...(props.active ? { borderColor: tint } : null),
+      }}
     >
-      <OptionKey label={props.letter} selected={props.active} hidden />
+      {props.letter === null ? null : (
+        <OptionKey label={props.letter} selected={props.active} hidden />
+      )}
       <TextInput
         ref={ref}
         defaultValue={initial}
         editable={!props.disabled}
         multiline
         submitBehavior="newline"
-        placeholder={gt`Something else…`}
+        placeholder={props.letter === null ? gt`Type your answer…` : gt`Something else…`}
         placeholderTextColor={MatterColors.placeholder}
         accessibilityLabel={gt`Your own answer`}
         onChangeText={(text) => {
@@ -617,7 +622,7 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
   return (
     <SettledRow
       symbol="checkmark.bubble"
-      tone="green"
+      tone="secondary"
       label={gt`${plural(
         { count: pairs.length },
         { one: part`Answered`, other: part`Answered ${{ count: pairs.length }} questions` },
@@ -640,6 +645,13 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  options: { gap: 6 },
+  option: {
+    marginHorizontal: 0,
+    borderWidth: 1,
+    borderColor: MatterColors.separator,
+    borderRadius: MatterRadius.control,
+  },
   optionText: { flex: 1, minWidth: 0, gap: 2 },
   keyLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   stackedRow: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },

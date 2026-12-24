@@ -19,7 +19,6 @@ import {
   chatRequestWaitSpans,
   chatUserWaitMs,
 } from "./chatAiStatus";
-import { subagentBatch } from "./subagentBatch";
 import {
   isViewedImagePathArgument,
   resolveWorkStepViewedImage,
@@ -99,36 +98,36 @@ const reply = (id: string, streaming: boolean) =>
     streaming,
   }) as unknown as OrchestrationV2TurnItem;
 
-const subagent = (id: string, status: OrchestrationV2TurnItem["status"]) =>
-  ({
-    ...base(id, status),
-    type: "subagent",
-    subagentId: id,
-    driver: "claudeAgent",
-    providerInstanceId: null,
-    childThreadId: null,
-    prompt: "Look",
-  }) as unknown as OrchestrationV2TurnItem;
-
 const resolve = m;
 
 describe("approvalOptions", () => {
-  it("offers Allow, Allow for This Chat and Deny when the provider names none", () => {
+  it("offers the Mac's four answers when the provider names none", () => {
     expect(approvalOptions(undefined, resolve).map((option) => option.decision)).toEqual([
       "accept",
       "acceptForSession",
       "decline",
+      "cancel",
     ]);
   });
 
-  it("lays one refusal and one accept out as a pair, anything else as a stack", () => {
+  it("lays Decline and Approve side by side with the rest behind them, and stacks other answers", () => {
     expect(
       approvalLayout([
         { decision: "accept", label: "Yes" },
         { decision: "decline", label: "No" },
       ]).kind,
     ).toBe("pair");
-    const stack = approvalLayout(approvalOptions(undefined, resolve));
+    const own = approvalLayout(approvalOptions(undefined, resolve));
+    expect(own).toMatchObject({
+      kind: "pair",
+      deny: { decision: "decline" },
+      allow: { decision: "accept" },
+      more: [{ decision: "acceptForSession" }, { decision: "cancel" }],
+    });
+    const stack = approvalLayout([
+      { decision: "cancel", label: "No" },
+      { decision: "decline", label: "Not now" },
+    ]);
     expect(stack.kind === "stack" && stack.options.at(-1)?.decision).toBe("decline");
   });
 
@@ -250,25 +249,6 @@ describe("chatAiStatusChangesAtOnce", () => {
     expect(chatAiStatusChangesAtOnce("thinking", "writing")).toBe(true);
     expect(chatAiStatusChangesAtOnce("writing", "thinking")).toBe(false);
     expect(chatAiStatusChangesAtOnce("thinking", "running")).toBe(false);
-  });
-});
-
-describe("subagentBatch", () => {
-  const turn = entries([
-    user("u"),
-    subagent("a", "running"),
-    subagent("b", "completed"),
-    command("c", "completed"),
-    subagent("d", "running"),
-  ]);
-
-  it("gives the first of two or more subagents in a row their statuses", () => {
-    expect(subagentBatch(turn, "a")).toEqual(["running", "completed"]);
-    expect(subagentBatch(turn, "b")).toBeNull();
-  });
-
-  it("leaves a lone subagent without a summary", () => {
-    expect(subagentBatch(turn, "d")).toBeNull();
   });
 });
 

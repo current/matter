@@ -22,6 +22,21 @@ export interface NativeMarkdownTextStyle {
   readonly boldFontWeight?: "normal";
   readonly monoFontFamily: string;
   readonly headingFontSizes?: ReadonlyArray<number>;
+  /**
+   * A chat reply's rhythm in points, with semibold headings and tables of plain rows with no box
+   * around them. Unset keeps the app-wide style.
+   */
+  readonly prose?: {
+    readonly paragraph: number;
+    readonly headingAbove: number;
+    readonly headingBelow: number;
+    readonly listItem: number;
+    readonly bullet: number;
+    readonly bulletGap: number;
+    readonly blockAbove: number;
+    readonly blockBelow: number;
+    readonly rowFill: string;
+  };
   /** How far a table wider than the text may scroll past it on each side, into the margins. */
   readonly tableBleed?: number;
   /** The widest a link chip may draw before it truncates; the text's own width when unset. */

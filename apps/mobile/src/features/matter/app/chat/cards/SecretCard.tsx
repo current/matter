@@ -84,7 +84,7 @@ export function SecretCard(props: MatterChatCardProps) {
                 ? "checkmark.shield"
                 : "minus.circle"
           }
-          tone={display.kind === "answered" && display.outcome === "saved" ? "green" : "secondary"}
+          tone="secondary"
           label={item.label}
           detail={display.label}
         />
@@ -227,7 +227,7 @@ function PendingSecretForm(props: {
 
   return (
     <CardSurface>
-      <CardHeader symbol="key.fill" title={item.label} />
+      <CardHeader symbol="key" title={item.label} />
       {item.reason.trim() ? (
         <MText variant="subheadline" selectable>
           {item.reason}

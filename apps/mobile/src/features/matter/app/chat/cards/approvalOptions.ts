@@ -7,41 +7,43 @@ import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
 
-/** What an approval asks, by kind, as a question the buttons answer. */
+/** What an approval is for, by kind, in the Mac's words. */
 export const APPROVAL_TITLES: Record<ProviderRequestKind, Parameters<MessageResolver>[0]> = {
-  command: msg`Run this command?`,
-  "file-read": msg`Read this file?`,
-  "file-change": msg`Make these changes?`,
-  "mcp-elicitation": msg`Share this information?`,
-  permission: msg`Allow this?`,
+  command: msg("Command approval"),
+  "file-read": msg("File read approval"),
+  "file-change": msg("File change approval"),
+  "mcp-elicitation": msg("App access approval"),
+  permission: msg("App permission approval"),
 };
 
 const DEFAULT_LABELS = {
-  accept: msg({ context: "verb, approves an agent's request once" })`Allow`,
-  acceptForSession: msg({ context: "approves the request for the session" })`Allow for This Chat`,
-  decline: msg({ context: "verb, rejects an agent's request" })`Deny`,
+  accept: msg({ context: "verb, response to an approval request" })`Approve`,
+  acceptForSession: msg("Always allow this session"),
+  decline: msg({ context: "verb, response to an approval request" })`Decline`,
+  cancel: msg({ context: "verb, response to an approval request" })`Cancel`,
 } as const;
 
-/** The provider's own options, else Allow, Allow for This Chat and Deny. */
+/** The provider's own options, else the Mac's four. */
 export function approvalOptions(
   options: ReadonlyArray<ProviderApprovalOption> | undefined,
   resolve: MessageResolver,
 ): ReadonlyArray<ProviderApprovalOption> {
   if (options && options.length > 0) return options;
-  return (["accept", "acceptForSession", "decline"] as const).map((decision) => ({
+  return (["accept", "acceptForSession", "decline", "cancel"] as const).map((decision) => ({
     decision,
     label: resolve(DEFAULT_LABELS[decision]),
   }));
 }
 
 export type ApprovalLayout =
-  /** Deny and Allow side by side, as an alert with two actions lays them out. */
+  /** Decline then Approve, as on the Mac, with the rarer answers in a menu before them. */
   | {
       readonly kind: "pair";
       readonly deny: ProviderApprovalOption;
       readonly allow: ProviderApprovalOption;
+      readonly more: ReadonlyArray<ProviderApprovalOption>;
     }
-  /** Three or more, stacked, the accepting ones first and the refusals last. */
+  /** A provider with answers of its own: stacked, the accepting ones first and refusals last. */
   | { readonly kind: "stack"; readonly options: ReadonlyArray<ProviderApprovalOption> };
 
 export function isRefusalDecision(decision: ProviderApprovalDecision): boolean {
@@ -51,8 +53,15 @@ export function isRefusalDecision(decision: ProviderApprovalDecision): boolean {
 export function approvalLayout(options: ReadonlyArray<ProviderApprovalOption>): ApprovalLayout {
   const refusals = options.filter((option) => isRefusalDecision(option.decision));
   const accepts = options.filter((option) => !isRefusalDecision(option.decision));
-  if (options.length === 2 && refusals.length === 1 && accepts.length === 1) {
-    return { kind: "pair", deny: refusals[0]!, allow: accepts[0]! };
+  const allow =
+    accepts.find((option) => option.decision === "accept") ??
+    (accepts.length === 1 ? accepts[0] : undefined);
+  const deny =
+    refusals.find((option) => option.decision === "decline") ??
+    (refusals.length === 1 ? refusals[0] : undefined);
+  if (allow !== undefined && deny !== undefined) {
+    const more = options.filter((option) => option !== allow && option !== deny);
+    return { kind: "pair", deny, allow, more };
   }
   return { kind: "stack", options: [...accepts, ...refusals] };
 }

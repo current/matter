@@ -93,7 +93,7 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
       return (
         <SettledRow
           symbol="checkmark.shield"
-          tone="green"
+          tone="secondary"
           label={gt({ context: "a settled approval the user allowed" })`Allowed`}
           detail={what}
         />
@@ -102,7 +102,7 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
       return (
         <SettledRow
           symbol="xmark.shield"
-          tone="red"
+          tone="secondary"
           label={gt({ context: "a settled approval the user denied" })`Denied`}
           detail={request?.feedback ? `${what}\n${request.feedback}` : what}
         />
