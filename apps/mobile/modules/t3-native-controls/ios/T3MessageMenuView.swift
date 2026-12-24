@@ -91,7 +91,13 @@ final class T3MessageMenuView: ExpoView, UIContextMenuInteractionDelegate {
     let parameters = UIPreviewParameters()
     if let platter {
       parameters.backgroundColor = platter
-      rect = rect.insetBy(dx: -Self.platterInset, dy: -Self.platterInset)
+      // A cut edge gets no margin, which would show half of the line beyond it.
+      let pad = Self.platterInset
+      let above = rect.minY > whole.minY ? 0 : pad
+      let below = rect.maxY < whole.maxY ? 0 : pad
+      rect = CGRect(
+        x: rect.minX - pad, y: rect.minY - above,
+        width: rect.width + 2 * pad, height: rect.height + above + below)
       radii = radii.map { max($0, Self.cutCorner) }
     } else {
       parameters.backgroundColor = .clear
@@ -119,7 +125,8 @@ final class T3MessageMenuView: ExpoView, UIContextMenuInteractionDelegate {
     return CGRect(x: whole.minX, y: top, width: whole.width, height: bottom - top)
   }
 
-  /// The middle of the widest run of rows with no ink in them, so a cut falls between two lines.
+  /// The middle of the widest run of rows that repeat the one above, so a cut falls between two
+  /// lines even beside a quote's bar or a table's border.
   private func lineGap(in message: UIView, from: CGFloat, to: CGFloat) -> CGFloat? {
     let width = Int(message.bounds.width), height = Int(to - from), gutter = 10
     guard width > gutter * 3, height > 0 else { return nil }
@@ -138,9 +145,9 @@ final class T3MessageMenuView: ExpoView, UIContextMenuInteractionDelegate {
     guard drawn else { return nil }
     var best = 0..<0, start: Int?
     for y in 0...height {
-      let clear = y < height && {
+      let clear = y > 0 && y < height && {
         let row = y * width
-        return (gutter..<(width - gutter)).allSatisfy { pixels[row + $0] == pixels[row + gutter] }
+        return (gutter..<(width - gutter)).allSatisfy { pixels[row + $0] == pixels[row - width + $0] }
       }()
       if clear {
         start = start ?? y
