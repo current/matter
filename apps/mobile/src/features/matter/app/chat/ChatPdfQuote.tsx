@@ -32,6 +32,7 @@ import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { SheetSides } from "../ui/SheetSides";
 import { MatterColors, PAGE_COLUMN, useMatterTint } from "../ui/tokens";
 import { useMatterMotion } from "./chatMotion";
 import { currentPdfMessage, startPdfQuote, type PdfPage } from "./chatPdfQuoteSession";
@@ -292,68 +293,73 @@ export function ChatPdfQuote({
           allowSwipeDismissal
         >
           <View style={styles.sheet}>
-            <View style={styles.bar}>
-              <MButton size="small" variant="plain" title={gt`Cancel`} onPress={close} />
-              <MButton
-                size="small"
-                title={gt`Add to Draft`}
-                disabled={!display?.text}
-                onPress={() => {
-                  if (display && shown.current === sheet && sheet.reader?.add(display))
-                    successHaptic();
-                }}
-              />
-            </View>
-            <NativeScrollView
-              automaticallyAdjustKeyboardInsets
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.content}
-            >
-              <MText accessibilityRole="header" variant="headline" align="center">
-                {file.name}
-              </MText>
-              {page ? (
-                <View style={styles.pages}>
-                  {step(-1, gt`Previous Page`)}
-                  <TextInput
-                    accessibilityLabel={gt`Page number`}
-                    inputMode="numeric"
-                    maxLength={16}
-                    selectTextOnFocus
-                    value={number}
-                    editable={status === "ready"}
-                    onChangeText={updateNumber}
-                    style={styles.field}
-                  />
-                  <MText tabular color="secondaryInk">{gt`of ${{ count: page.pageCount }}`}</MText>
-                  {step(1, gt`Next Page`)}
-                  {changed && status === "ready" ? (
-                    <MButton
-                      title={gt`Go`}
-                      size="small"
-                      variant="tinted"
-                      disabled={selected < 1 || selected > page.pageCount}
-                      onPress={() => jump(selected)}
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-              {display?.text ? (
-                <MText>{display.text}</MText>
-              ) : (
-                <MText align="center" color="secondaryInk" accessibilityLiveRegion="polite">
-                  {status === "failed"
-                    ? gt`Couldn’t read this page. The PDF may be protected or the page may contain too much text.`
-                    : status === "full"
-                      ? gt`There isn’t enough room in this draft for the page.`
-                      : status === "reading"
-                        ? gt`Reading PDF…`
-                        : changed
-                          ? gt`Enter a page number and tap Go.`
-                          : gt`This page has no selectable text.`}
+            <SheetSides>
+              <View style={styles.bar}>
+                <MButton size="small" variant="plain" title={gt`Cancel`} onPress={close} />
+                <MButton
+                  size="small"
+                  title={gt`Add to Draft`}
+                  disabled={!display?.text}
+                  onPress={() => {
+                    if (display && shown.current === sheet && sheet.reader?.add(display))
+                      successHaptic();
+                  }}
+                />
+              </View>
+              <NativeScrollView
+                automaticallyAdjustKeyboardInsets
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.content}
+              >
+                <MText accessibilityRole="header" variant="headline" align="center">
+                  {file.name}
                 </MText>
-              )}
-            </NativeScrollView>
+                {page ? (
+                  <View style={styles.pages}>
+                    {step(-1, gt`Previous Page`)}
+                    <TextInput
+                      accessibilityLabel={gt`Page number`}
+                      inputMode="numeric"
+                      maxLength={16}
+                      selectTextOnFocus
+                      value={number}
+                      editable={status === "ready"}
+                      onChangeText={updateNumber}
+                      style={styles.field}
+                    />
+                    <MText
+                      tabular
+                      color="secondaryInk"
+                    >{gt`of ${{ count: page.pageCount }}`}</MText>
+                    {step(1, gt`Next Page`)}
+                    {changed && status === "ready" ? (
+                      <MButton
+                        title={gt`Go`}
+                        size="small"
+                        variant="tinted"
+                        disabled={selected < 1 || selected > page.pageCount}
+                        onPress={() => jump(selected)}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+                {display?.text ? (
+                  <MText>{display.text}</MText>
+                ) : (
+                  <MText align="center" color="secondaryInk" accessibilityLiveRegion="polite">
+                    {status === "failed"
+                      ? gt`Couldn’t read this page. The PDF may be protected or the page may contain too much text.`
+                      : status === "full"
+                        ? gt`There isn’t enough room in this draft for the page.`
+                        : status === "reading"
+                          ? gt`Reading PDF…`
+                          : changed
+                            ? gt`Enter a page number and tap Go.`
+                            : gt`This page has no selectable text.`}
+                  </MText>
+                )}
+              </NativeScrollView>
+            </SheetSides>
           </View>
         </Modal>
       ) : null}
