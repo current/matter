@@ -5,14 +5,17 @@ import { memo, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { relativeTime } from "../../relativeTime";
-import type { EnvironmentPullRequestListEntry } from "../../../pull-requests/pullRequestList";
+import {
+  pullRequestListDiffStatsLabel,
+  type EnvironmentPullRequestListEntry,
+} from "../../../pull-requests/pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "../../../pull-requests/pullRequestLink";
 import { matterSymbol } from "../ui/matterGlyphs";
 import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { menuTint, MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
-import { useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, useMatterRowText } from "../ui/MList";
 import {
   openInBrowser,
   PULL_REQUEST_STATE_LOOK,
@@ -21,15 +24,17 @@ import {
   ROW_STATUS_LOOK,
   rowStatusLabel,
 } from "./pullRequestPresentation";
+import { PullRequestCounts } from "./PullRequestCounts";
+import { PullRequestTags } from "./PullRequestTags";
 
 const PRESSED = PlatformColor("systemGray4");
 
 type RowAction = "open" | "browser" | "copy" | "share";
 
 /**
- * A pull request in the list, as the Mac's row reads: its state glyph and title, then the number,
- * author and repository, then the one thing it waits on with its age trailing. A touch and hold
- * opens the row's menu.
+ * A pull request in the list, laid out as Mail lays out a message: its state glyph, the title with
+ * its age and the disclosure chevron trailing, the number, author, repository and first label,
+ * then the one thing it waits on beside its line counts. A touch and hold opens the row's menu.
  */
 export const PullRequestRow = memo(function PullRequestRow(props: {
   readonly entry: EnvironmentPullRequestListEntry;
@@ -43,7 +48,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   const scheme = useColorScheme();
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const { entry } = props;
   const state = pullRequestVisualState(entry);
   const look = PULL_REQUEST_STATE_LOOK[state];
@@ -53,11 +58,13 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   const age = relativeTime(entry.updatedAt, props.now, m);
   const waits = pullRequestRowStatus(entry);
   const waitsLook = waits ? ROW_STATUS_LOOK[waits] : null;
-  const waitsLabel = waits ? rowStatusLabel(waits, entry.baseBranch, m) : null;
+  // Merged, closed or with nothing to wait on it says its state, so every row has this line and
+  // the counts, which arrive after the rows, land in room that is already there.
+  const waitsLabel = waits ? rowStatusLabel(waits, entry.baseBranch, m) : stateLabel;
   const detail = [`#${entry.number}`, entry.author?.login, entry.repository, props.machine]
     .filter(Boolean)
     .join("\u00a0· ");
-  const ageText = <MText variant="rowTime">{age}</MText>;
+  const counted = entry.additions + entry.deletions > 0;
 
   // UIKit draws these menus' symbols only when tinted, and only with a plain colour.
   const menuIcon = (image: string) => ({
@@ -110,8 +117,10 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
         accessibilityLabel={[
           entry.title,
           stateLabel,
-          waits === "draft" ? null : waitsLabel,
+          waits === null || waits === "draft" ? null : waitsLabel,
           detail,
+          ...entry.labels.map((label) => label.name),
+          counted ? pullRequestListDiffStatsLabel(entry, m) : null,
           age,
         ]
           .filter(Boolean)
@@ -135,34 +144,34 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
         <View style={[styles.glyph, { width: 22 * scale, paddingTop: 2 * scale }]}>
           <MGlyph name={look.glyph} size={18 * scale} color={look.color} weight="medium" />
         </View>
-        <View style={styles.text} onLayout={onTextLayout}>
-          <MText variant="rowTitle" numberOfLines={stacked ? undefined : 2}>
-            {entry.title}
+        <View style={styles.text} {...rowText}>
+          <View style={styles.titleLine}>
+            <MText variant="rowTitle" numberOfLines={stacked ? undefined : 2} style={styles.fill}>
+              {entry.title}
+            </MText>
+            <View style={[styles.trailing, { height: 22 * scale }]}>
+              <MText variant="rowTime">{age}</MText>
+              <MChevron />
+            </View>
+          </View>
+          <MText variant="rowDetail" numberOfLines={stacked ? undefined : 2}>
+            {detail}
+            <PullRequestTags labels={entry.labels} />
           </MText>
           <View style={styles.line}>
-            <MText variant="rowDetail" numberOfLines={stacked ? undefined : 2} style={styles.fill}>
-              {detail}
-            </MText>
-            {waits ? null : ageText}
-          </View>
-          {waitsLook ? (
-            <View style={styles.line}>
+            {waitsLook ? (
               <MSymbol
                 name={waitsLook.symbol}
                 size={14 * scale}
                 weight="semibold"
                 color={waitsLook.color}
               />
-              <MText
-                variant="rowDetail"
-                numberOfLines={stacked ? undefined : 1}
-                style={styles.fill}
-              >
-                {waitsLabel}
-              </MText>
-              {ageText}
-            </View>
-          ) : null}
+            ) : null}
+            <MText variant="rowDetail" numberOfLines={stacked ? undefined : 1} style={styles.fill}>
+              {waitsLabel}
+            </MText>
+            {counted ? <PullRequestCounts {...entry} /> : null}
+          </View>
         </View>
       </Pressable>
     </MenuView>
@@ -180,6 +189,8 @@ const styles = StyleSheet.create({
   },
   glyph: { alignItems: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
+  titleLine: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  trailing: { flexDirection: "row", alignItems: "center", gap: 6 },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
   fill: { flex: 1, minWidth: 0 },
 });

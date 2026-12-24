@@ -1,4 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
+import type { PullRequestChecksLine } from "@t3tools/client-runtime/matter/pull-request-conversation";
 import type { PullRequestRowStatus } from "@t3tools/client-runtime/matter/pull-request-row";
 import type { PullRequestCheck, PullRequestListEntry, PullRequestState } from "@t3tools/contracts";
 import * as WebBrowser from "expo-web-browser";
@@ -33,7 +34,7 @@ export const PULL_REQUEST_STATE_LOOK: Record<
   { readonly glyph: MatterGlyphName; readonly color: MatterColorName }
 > = {
   open: { glyph: "pullRequests", color: "green" },
-  draft: { glyph: "pullRequests", color: "secondaryLabel" },
+  draft: { glyph: "pullRequestDraft", color: "secondaryLabel" },
   merged: { glyph: "pullRequestMerged", color: "indigo" },
   closed: { glyph: "pullRequestClosed", color: "red" },
 };
@@ -78,7 +79,7 @@ export const ROW_STATUS_LOOK: Record<
   "checks-failing": CHECK_LOOK.failure,
   conflicts: { symbol: "exclamationmark.triangle.fill", color: "red" },
   "changes-requested": { symbol: "person.fill.xmark", color: "orange" },
-  draft: { symbol: "pencil", color: "secondaryLabel" },
+  draft: { symbol: "circle.dashed", color: "secondaryLabel" },
   "your-review": { symbol: "eye.fill", color: "orange" },
   "checks-running": CHECK_LOOK.pending,
   "review-required": { symbol: "person.badge.clock", color: "secondaryLabel" },
@@ -120,32 +121,27 @@ export function sortedChecks(checks: readonly PullRequestCheck[]) {
   );
 }
 
-/** "3 passed, 1 failed, 2 running": every status that has a check, worst first. */
-export function checksSummary(checks: readonly PullRequestCheck[], m: Messages): string {
-  const count = (status: PullRequestCheck["status"]) =>
-    checks.filter((check) => check.status === status).length;
-  const failed = count("failure");
-  const action = count("action-required");
-  const cancelled = count("cancelled");
-  const running = count("pending");
-  const passed = count("success");
-  const skipped = count("skipped") + count("neutral");
-  return [
-    failed && m(msg({ context: "CI checks" })`${{ count: failed }} failed`),
-    action && m(msg({ context: "CI checks" })`${{ count: action }} need action`),
-    cancelled && m(msg({ context: "CI checks" })`${{ count: cancelled }} cancelled`),
-    running && m(msg({ context: "CI checks" })`${{ count: running }} running`),
-    passed && m(msg({ context: "CI checks" })`${{ count: passed }} passed`),
-    skipped && m(msg({ context: "CI checks" })`${{ count: skipped }} skipped`),
-  ]
-    .filter((part): part is string => typeof part === "string")
-    .join(", ");
-}
+export const CHECKS_LINE_LOOK: Record<
+  PullRequestChecksLine["kind"],
+  { readonly symbol: SFSymbol; readonly color: MatterColorName; readonly ink: MatterColorName }
+> = {
+  failing: { ...CHECK_LOOK.failure, ink: "errorInk" },
+  awaiting: { ...CHECK_LOOK["action-required"], ink: "needsInk" },
+  running: { ...CHECK_LOOK.pending, ink: "secondaryLabel" },
+  passing: { ...CHECK_LOOK.success, ink: "secondaryLabel" },
+  passed: { ...CHECK_LOOK.success, ink: "secondaryLabel" },
+};
 
-export function worstCheckStatus(
-  checks: readonly PullRequestCheck[],
-): PullRequestCheck["status"] | null {
-  return sortedChecks(checks)[0]?.status ?? null;
+/** The checks in one line, in the Mac's words. */
+export function checksLineLabel(line: PullRequestChecksLine, m: Messages): string {
+  if (line.kind === "passed") return m(msg({ context: "CI checks" })`All passed`);
+  const { count, total } = line;
+  return {
+    failing: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} failing`),
+    awaiting: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} awaiting action`),
+    running: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} running`),
+    passing: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} passing`),
+  }[line.kind];
 }
 
 /** The in-app Safari view, falling back to the browser where it can't open. */

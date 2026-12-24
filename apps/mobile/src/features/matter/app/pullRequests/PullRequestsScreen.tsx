@@ -5,12 +5,14 @@ import { groupPullRequestRows } from "@t3tools/client-runtime/matter/pull-reques
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useLayoutEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useEffect, useLayoutEffect, useState } from "react";
+
+import { View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { environmentPresentations } from "../../../../state/presentation";
+import { useDebouncedValue } from "../../../../state/queries";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
   filterPullRequestList,
@@ -23,12 +25,13 @@ import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { usePullRequestList } from "../../../pull-requests/usePullRequestList";
 import { usePullRequestListControls } from "../../../pull-requests/usePullRequestListControls";
 import { useMatterNavigation } from "../navigation/matterRoutes";
+import { useLargeTitle } from "../navigation/matterScreenOptions";
 import { selectionHaptic } from "../ui/haptics";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors } from "../ui/tokens";
 import { MachinesAway } from "../tasks/MachinesAway";
 import { SectionHeader } from "../tasks/SectionHeader";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
@@ -49,6 +52,9 @@ export function PullRequestsScreen() {
   const m = useMessages();
   const navigation = useMatterNavigation<PullRequestPagesParamList>();
   const now = useMinuteClock();
+  const large = useLargeTitle();
+  const [typed, setTyped] = useState("");
+  const query = useDebouncedValue(typed.trim(), 180);
   const environments = useWorkspaceEnvironments();
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const listControls = usePullRequestListControls();
@@ -91,13 +97,20 @@ export function PullRequestsScreen() {
     listControls.setControls(selectedMachine, { ...saved, ...patch });
   };
 
-  const input = pullRequestListInput(controls, "");
-  const targets = serving
+  const machinesListed = serving
     .map((environment) => environment.environmentId)
     .filter((environmentId) => selectedMachine === null || environmentId === selectedMachine)
-    .sort()
-    .map((environmentId) => ({ environmentId, input }));
-  const list = usePullRequestList(targets);
+    .sort();
+  const targetsFor = (words: string) =>
+    machinesListed.map((environmentId) => ({
+      environmentId,
+      input: pullRequestListInput(controls, words),
+    }));
+  // The whole list stays held under a search, so it narrows at once while the hosts answer, and
+  // clearing the field brings every row back without a read.
+  const whole = usePullRequestList(targetsFor(""));
+  const found = usePullRequestList(targetsFor(query));
+  const list = found.isPending && whole.entries.length > 0 ? whole : found;
   const connectedIds = new Set(
     environments
       .filter((environment) => environment.connectionState === "connected")
@@ -107,10 +120,24 @@ export function PullRequestsScreen() {
     list.entries,
     controls,
     list.data.viewers,
-    "",
-    list.data.localSearchHosts,
+    query,
+    // Rows still waiting on their host's answer narrow by their own words, whichever host it is.
+    list === found
+      ? list.data.localSearchHosts
+      : new Set(list.entries.map((entry) => `${entry.environmentId} ${entry.host}`)),
     connectedIds,
   );
+  // Counts are a second read the host charges for, so each page asks once, for all its rows.
+  const countRows = useStableCallback(() =>
+    list.onViewableItemsChanged({
+      viewableItems: list.entries.map((item) => ({ item, isViewable: true })),
+    }),
+  );
+  const listedKey = list.entries.map(scopedPullRequestListKey).join();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the shared list, built for a virtualized one, which rows are on screen
+  useEffect(() => {
+    if (listedKey !== "") countRows();
+  }, [listedKey, countRows]);
   const groups =
     pickedInvolvement === "all"
       ? groupPullRequestRows(
@@ -242,6 +269,24 @@ export function PullRequestsScreen() {
     pickMachine,
   ]);
 
+  const searchable = serving.length > 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native bar's, set through the navigator's options
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerSearchBarOptions: searchable
+        ? {
+            placement: large ? "stacked" : "integrated",
+            placeholder: gt`Search Pull Requests`,
+            hideWhenScrolling: true,
+            allowToolbarIntegration: false,
+            autoCapitalize: "none",
+            onChangeText: (event) => setTyped(event.nativeEvent.text),
+            onCancelButtonPress: () => setTyped(""),
+          }
+        : undefined,
+    });
+  }, [navigation, gt, large, searchable]);
+
   const groupTitle = {
     authored: gt({ context: "pull requests you opened" })`Authored`,
     "review-requested": gt`Review Requested`,
@@ -298,9 +343,7 @@ export function PullRequestsScreen() {
   if (list.isPending)
     return (
       <MGroupedScreen refreshControl={refreshControl}>
-        <View accessible accessibilityLabel={gt`Loading Pull Requests…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
+        <MSkeletonSection rows={6} leading={22} />
       </MGroupedScreen>
     );
   if (entries.length === 0 && list.error)
@@ -318,6 +361,20 @@ export function PullRequestsScreen() {
             onPress={() => list.onRefresh()}
           />
         </MEmptyState>
+      </MGroupedScreen>
+    );
+  if (entries.length === 0 && query !== "")
+    return (
+      <MGroupedScreen keyboard refreshControl={refreshControl}>
+        {list === found ? (
+          <MEmptyState
+            symbol="magnifyingglass"
+            title={gt`No Results for “${{ query }}”`}
+            description={gt`Check the spelling, or search a label with label:bug.`}
+          />
+        ) : (
+          <MSkeletonSection rows={3} leading={22} />
+        )}
       </MGroupedScreen>
     );
   if (entries.length === 0)
@@ -363,7 +420,8 @@ export function PullRequestsScreen() {
     );
 
   return (
-    <MGroupedScreen refreshControl={refreshControl}>
+    // Off at rest, or the list scrolls when the app comes back (see MGroupedScreen).
+    <MGroupedScreen keyboard={typed !== ""} refreshControl={refreshControl}>
       <MachineNotes notes={notes} />
       {groups.map((group) => (
         <View key={group.id ?? "rows"}>
@@ -397,7 +455,3 @@ export function PullRequestsScreen() {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
-});

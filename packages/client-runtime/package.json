@@ -321,6 +321,10 @@
       "types": "./src/matter/linkedChats.ts",
       "default": "./src/matter/linkedChats.ts"
     },
+    "./matter/pull-request-conversation": {
+      "types": "./src/matter/pullRequestConversation.ts",
+      "default": "./src/matter/pullRequestConversation.ts"
+    },
     "./matter/pull-request-row": {
       "types": "./src/matter/pullRequestRow.ts",
       "default": "./src/matter/pullRequestRow.ts"
