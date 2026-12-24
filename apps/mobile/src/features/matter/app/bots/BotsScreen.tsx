@@ -45,6 +45,7 @@ import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms, type MachineRoom } from "../api/matterBotRooms";
 import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { searchFieldOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -129,11 +130,7 @@ export function BotsScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placement: "stacked",
-        placeholder: gt`Search Bots`,
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        autoCapitalize: "none",
+        ...searchFieldOptions(gt`Search Bots`),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => setQuery(""),
       },
