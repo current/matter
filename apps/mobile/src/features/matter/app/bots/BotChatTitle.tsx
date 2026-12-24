@@ -17,13 +17,16 @@ import { GlassControl } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { useBotStateWord } from "./CrewRowContent";
+import { useRoomSide } from "./rooms/useRoomSide";
 
 /** A static face keeps live activity changes from moving the navigation title. */
 export function useBotChatTitle(
   chat: ChatParams | null,
   subtitle: string,
 ): (() => ReactElement) | null {
-  const entry = useBotForChat(chat);
+  const owner = useBotForChat(chat);
+  const roomSide = useRoomSide(chat);
+  const entry = owner ?? roomSide?.entry ?? null;
   const root = useMatterRootNavigation();
   const environmentId = entry?.environmentId ?? null;
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);

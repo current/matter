@@ -11,8 +11,6 @@ import {
   EnvironmentId,
   isProviderNativeSubagentThread,
   MATTER_ROOM_THREAD_PREFIX,
-  matterBotMainThreadId,
-  matterRoomThreadBinding,
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -22,9 +20,9 @@ import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
-import { useBotForChat, useMachineBot } from "../api/matterBots";
+import { useBotForChat } from "../api/matterBots";
 import { BotChatContext, useBotChatPresentation } from "./bot/BotChatContext";
-import { liveRoomThread } from "../bots/rooms/roomDelivery";
+import { useRoomSide } from "../bots/rooms/useRoomSide";
 import { botChatReadOnly, isBotConversation } from "../bots/botTopics";
 import { BotChatAssignments } from "../bots/BotChatAssignments";
 import { BotChatArtifacts } from "../bots/BotChatArtifacts";
@@ -37,7 +35,6 @@ import {
 } from "../../../../components/ui/FilePreviewModal";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentScope } from "../../../../state/session";
-import { useEnvironmentShellReadiness } from "../../../../state/shell";
 import { environmentThreads } from "../../../../state/threads";
 import { markFailedThreadCreationSeen } from "../../../../state/pending-thread-creation";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
@@ -165,32 +162,11 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const conversations = owner?.bot.topicsSupported === true;
   const readOnly = botChatReadOnly(thread.threadId, owner);
   const reserved = thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
-  const binding = matterRoomThreadBinding(thread.threadId);
-  const bot = useMachineBot(thread.environmentId, binding?.botId ?? "")?.bot;
-  const main = useQuietThreadShell(
-    binding
-      ? {
-          environmentId: thread.environmentId,
-          threadId: matterBotMainThreadId(binding.botId),
-        }
-      : null,
-  );
-  const { synced, hasError } = useEnvironmentShellReadiness(binding ? thread.environmentId : null);
-  const discussion =
-    binding &&
-    canRead &&
-    synced &&
-    !hasError &&
-    (!bot || bot.mainThreadId === main?.id) &&
-    liveRoomThread(thread, binding.roomId, binding.botId, bot?.projectId ?? null, shell, main)
-      ? binding.roomId
-      : null;
+  const roomSide = useRoomSide(props.chat);
+  const discussion = roomSide?.roomId ?? null;
   // The bot's own conversations speak as it: Main, its topics and its side of a room.
   const sideStatusBar = useSideStatusBar();
-  const botChat = useBotChatPresentation(
-    owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
-    !reserved,
-  );
+  const botChat = useBotChatPresentation(owner?.bot ?? roomSide?.entry?.bot ?? null, !reserved);
   const capsuleBar = botChat !== null;
   const showsRailTitle = sideStatusBar && !zen && botChat === null;
   const project = useProject(
