@@ -257,7 +257,6 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const shared = { merged, metric, hourly, timeZone: window.timeZone, totals };
   return page(
     <>
-      <MachineNotes notes={notes} />
       <ChartSection
         {...shared}
         slots={slots}
@@ -278,6 +277,7 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
           {gt`Counted once, since these machines share a history folder: ${{ machines: merged.duplicateSources.join(", ") }}.`}
         </Footnote>
       ) : null}
+      <MachineNotes notes={notes} />
     </>,
   );
 }

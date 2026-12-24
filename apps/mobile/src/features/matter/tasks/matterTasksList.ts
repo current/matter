@@ -228,7 +228,17 @@ export function matterTaskRowDetail(input: {
   return parts.filter((part): part is MatterTaskDetailPart => part !== null);
 }
 
-/** What went wrong with a tasks request, in words for an alert or the list. */
+/** Why a machine's list didn't load. What failed was reading it, so it never speaks of a change. */
+export function describeMatterTasksLoadError(error: unknown, resolve: MessageResolver): string {
+  if (isMatterTasksApiError(error)) {
+    if (error.status === 401 || error.status === 403)
+      return resolve(msg("This device isn't allowed to see the tasks on this machine."));
+    return resolve(msg`The machine couldn't load its tasks (${{ status: error.status }}).`);
+  }
+  return describeMatterTaskError(error, resolve);
+}
+
+/** What went wrong with a change to a task, in words for an alert. */
 export function describeMatterTaskError(error: unknown, resolve: MessageResolver): string {
   if (isMatterTasksUnreachable(error)) {
     return resolve(msg("Couldn't reach the server. Check its connection and try again."));

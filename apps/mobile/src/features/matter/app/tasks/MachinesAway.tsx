@@ -50,6 +50,7 @@ export function useMachinesReach() {
       environment.connection.phase !== "connected" && !arriving.includes(environment),
   );
   const names = away.map((environment) => environment.label).join(", ");
+  const connected = enabled.filter(({ connection }) => connection.phase === "connected");
   const note =
     away.length === 0
       ? null
@@ -73,7 +74,9 @@ export function useMachinesReach() {
     ];
   };
   return {
-    connected: enabled.filter(({ connection }) => connection.phase === "connected"),
+    connected,
+    /** The connected machines by name: all an empty list can speak for while another is away. */
+    connectedNames: connected.map((environment) => environment.label).join(", "),
     connecting: !isReady || arriving.length > 0,
     note,
     missingLines,
@@ -147,7 +150,9 @@ export function MachinesAway(props: {
                 title: only
                   ? gt`${{ machine: only.label }} Is Offline`
                   : gt`Your Machines Are Offline`,
-                text: props.offline,
+                text: only
+                  ? props.offline
+                  : gt`They may be asleep. What they have shows here once they’re on.`,
                 retry: true,
               };
   return (
