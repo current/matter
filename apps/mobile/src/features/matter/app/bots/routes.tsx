@@ -12,6 +12,7 @@ import { pageSlideLayout } from "../navigation/PageSlideLayout";
 import {
   pageOptions,
   rootPageOptions,
+  searchFieldOptions,
   sheetOptions,
   useLargeTitle,
 } from "../navigation/matterScreenOptions";
@@ -111,7 +112,10 @@ export function MatterBotsTab() {
       <BotsStack.Screen
         name="Bots"
         component={bot ? BarBotsScreen : BotsScreen}
-        options={rootPageOptions(gt`Bots`, large)}
+        options={{
+          ...rootPageOptions(gt`Bots`, large),
+          ...(bot ? {} : { headerSearchBarOptions: searchFieldOptions(gt`Search Bots`) }),
+        }}
       />
     </BotsStack.Navigator>
   );
@@ -132,7 +136,11 @@ export function botsPage<ParamList extends ParamListBase & { Bots: undefined }>(
       key="Bots"
       name="Bots"
       component={BotsScreen}
-      options={{ ...pageOptions(gt`Bots`), headerLargeTitle: large }}
+      options={{
+        ...pageOptions(gt`Bots`),
+        headerLargeTitle: large,
+        headerSearchBarOptions: searchFieldOptions(gt`Search Bots`),
+      }}
     />
   );
 }
