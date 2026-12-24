@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import { useLayoutEffect, useRef } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
@@ -30,6 +31,8 @@ export interface OneRowBox {
   readonly closes: SharedValue<number>;
   /** What an emptied draft still has to give back: its lines and its photos, folding away. */
   readonly emptying: SharedValue<number>;
+  /** Its page is in front, so the keyboard is this page's. */
+  readonly front: SharedValue<boolean>;
 }
 
 export function makeOneRowBox(): OneRowBox {
@@ -39,6 +42,7 @@ export function makeOneRowBox(): OneRowBox {
     saving: makeMutable(0),
     closes: makeMutable(0),
     emptying: makeMutable(0),
+    front: makeMutable(false),
   };
 }
 
@@ -51,6 +55,7 @@ export function oneRowDown(box: OneRowBox): number {
 /** Where it stands once the keyboard is up. */
 export function oneRowRoom(box: OneRowBox): number {
   "worklet";
+  if (!box.front.get()) return 0;
   return box.fits.get() * box.saving.get();
 }
 
@@ -75,19 +80,23 @@ export function useOneRowBox(
   const fits = short && input.fits;
   const reduced = useReducedMotion();
   const keyboard = useReanimatedKeyboardAnimation();
-  const typing = useSoftwareKeyboard() && short;
+  const front = useIsFocused();
+  const typing = useSoftwareKeyboard() && short && front;
+  // `up` only ever follows the keyboard of the page in front, from the first reading on: a chat
+  // opened by a link joins as the last one's keyboard leaves, and no change may follow.
   useAnimatedReaction(
-    () => short && -keyboard.height.get() > KEYS_MIN_HEIGHT,
+    () => short && front && -keyboard.height.get() > KEYS_MIN_HEIGHT,
     (next, before) => {
       if (next === before) return;
       const to = next ? 1 : 0;
-      if (before !== null) box.up.set(animateComposerValue(to, reduced));
+      box.up.set(before === null ? to : animateComposerValue(to, reduced));
     },
   );
   const mounted = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the box's height on the UI thread as the draft outgrows one row
   useLayoutEffect(() => {
     box.saving.set(saving);
+    box.front.set(front);
     const to = fits ? 1 : 0;
     box.closes.set(to);
     box.fits.set(mounted.current ? animateComposerValue(to, reduced) : to);
@@ -95,7 +104,7 @@ export function useOneRowBox(
     if (!mounted.current) box.up.set(typing ? 1 : 0);
     mounted.current = true;
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the keyboard counts only as the box joins
-  }, [box, fits, reduced, saving]);
+  }, [box, fits, front, reduced, saving]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a dock whose box has gone gives nothing back
   useLayoutEffect(() => () => box.fits.set(0), [box]);
   return typing && fits;

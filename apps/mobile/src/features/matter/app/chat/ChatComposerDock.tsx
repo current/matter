@@ -77,7 +77,7 @@ import {
   useAccessibilityTextSize,
 } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
-import { useSoftwareKeyboard } from "../ui/useSoftwareKeyboard";
+import { KEYS_MIN_HEIGHT, useSoftwareKeyboard } from "../ui/useSoftwareKeyboard";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useChatGround } from "./chatColors";
@@ -343,6 +343,15 @@ export function ChatComposerDock(props: {
   useAnimatedReaction(
     () => yields.get() * bandSize.get().height,
     (row) => dockKeyboard.row.set(row),
+  );
+  // The keyboard's start says so first; this holds where a chat joined or came back without one.
+  useAnimatedReaction(
+    () => -keyboard.height.get() > KEYS_MIN_HEIGHT,
+    (up, before) => {
+      if (up === before) return;
+      if (up) dockKeyboard.keys.set(true);
+      dockKeyboard.up.set(up);
+    },
   );
   const typing = useDerivedValue(() =>
     short && bandRoom > 0 && dockKeyboard.keys.get() ? keyboard.progress.get() : 0,
