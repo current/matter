@@ -86,7 +86,7 @@ import { useVoiceInputController } from "../../../../voice-input/useVoiceInputCo
 import { isBotReadCurrent, useMatterBots } from "../../api/matterBots";
 import { routineAlreadyExists, routineChat } from "../../bots/botRoutineStarters";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
-import { confirmBarItem } from "../../ui/confirmBarItem";
+import { confirmBarItems } from "../../ui/confirmBarItem";
 import { FormErrorReveal, useFormErrorReveal } from "../../ui/formErrorReveal";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -910,7 +910,7 @@ function TaskForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: () => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: draft.task || routine ? gt`Save` : gt`Add`,
           enabled: !saveDisabled,
           busy: saving,

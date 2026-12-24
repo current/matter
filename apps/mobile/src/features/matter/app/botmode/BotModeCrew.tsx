@@ -31,6 +31,7 @@ import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { usePageWidth } from "../navigation/useShellLayout";
+import { MachinesAway } from "../tasks/MachinesAway";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { tapHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
@@ -166,7 +167,7 @@ export function BotModeCrew(props: {
 }) {
   const gt = useGT();
   const { context } = props;
-  const { data, roster, machines, online, writable } = context;
+  const { data, machines, online, writable } = context;
   const dark = useColorScheme() === "dark";
   const ground = useChatGround();
   const insets = useSafeAreaInsets();
@@ -222,24 +223,32 @@ export function BotModeCrew(props: {
   };
 
   const empty = (() => {
-    if (machines.length === 0) {
+    if (context.empty === "away") {
+      return (
+        <MachinesAway
+          none={gt`Connect a machine to see its bots.`}
+          offline={gt`It may be asleep. Its bots come back when it is on.`}
+        />
+      );
+    }
+    if (context.empty === "unavailable") {
       return (
         <BotModeEmptyState
           underHeader={props.header !== undefined}
           symbol="person.2"
           title={gt`No Bots Available`}
-          description={gt`Connect to a machine with Matter Bots turned on.`}
+          description={context.reach.note ?? gt`Connect to a machine with Matter Bots turned on.`}
         />
       );
     }
-    if (!roster.loaded && data.crew.length === 0) {
+    if (context.empty === "loading") {
       return (
         <View accessible accessibilityLabel={gt`Loading Bots…`} style={styles.loading}>
           <ActivityIndicator color={MatterColors.secondaryLabel} />
         </View>
       );
     }
-    if (data.crew.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
+    if (context.empty === "failed") {
       return (
         <BotModeEmptyState
           underHeader={props.header !== undefined}
@@ -256,16 +265,18 @@ export function BotModeCrew(props: {
         </BotModeEmptyState>
       );
     }
-    if (data.crew.length === 0) {
+    if (context.empty === "none") {
       return (
         <BotModeEmptyState
           underHeader={props.header !== undefined}
           symbol="person.2"
           title={gt`No Bots Yet`}
           description={
-            data.canAddBot
-              ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
-              : undefined
+            context.reach.note !== null
+              ? context.reach.note
+              : data.canAddBot
+                ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
+                : undefined
           }
         >
           {data.canAddBot ? (

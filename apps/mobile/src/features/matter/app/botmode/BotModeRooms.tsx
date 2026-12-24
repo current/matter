@@ -15,8 +15,11 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { matterBotRoomsActions, type MachineRoom } from "../api/matterBotRooms";
 import { RoomRow, type RoomRowAction } from "../bots/rooms/RoomRow";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { CREW_FACE } from "../bots/CrewRowContent";
+import { MachinesAway } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MRow, MSection } from "../ui/MList";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MatterColors, useLayoutMargin } from "../ui/tokens";
 import { BotModeEmptyState, BotModeTitle } from "./BotModeCrew";
 import { BOT_BAR_RESERVED } from "./botModeLayout";
@@ -78,19 +81,27 @@ export function BotModeRooms(props: {
 
   const groups = roomGroups(rooms.rooms);
   const body =
-    machines.length === 0 ? (
+    context.empty === "away" ? (
+      <MachinesAway
+        none={gt`Connect a machine to see its rooms.`}
+        offline={gt`It may be asleep. Its rooms come back when it is on.`}
+      />
+    ) : context.empty === "loading" ||
+      (hosts.some((id) => online.has(id)) && !rooms.loaded && groups.length === 0) ? (
+      <MSkeletonSection rows={3} face={{ size: CREW_FACE, radius: CREW_FACE / 2 }} />
+    ) : context.empty === "unavailable" ? (
       <BotModeEmptyState
         underHeader={props.header !== undefined}
         symbol="person.2"
         title={gt`No Bots Available`}
-        description={gt`Connect to a machine with Matter Bots turned on.`}
+        description={context.reach.note ?? gt`Connect to a machine with Matter Bots turned on.`}
       />
     ) : groups.length === 0 && rooms.archived.length === 0 ? (
       <BotModeEmptyState
         underHeader={props.header !== undefined}
         symbol="bubble.left.and.bubble.right"
         title={gt`No Rooms`}
-        description={about}
+        description={context.reach.note ?? about}
       >
         {canRoom ? (
           <MButton size="small" variant="tinted" title={gt`New Room`} onPress={newRoom} />

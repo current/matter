@@ -1,13 +1,104 @@
 // "Chat" for upstream's "thread" in the sheets the iPhone app opens from a chat's menu, which calls it
-// a chat too. Only those files change (matter/mobile-rebrand-babel.cjs), and only on iOS: the web and
-// Android say thread around the same sentences.
+// a chat too, and those sheets' titles in the menu row's words. Only those files change
+// (matter/mobile-rebrand-babel.cjs), and only on iOS: the web and Android say thread around the same
+// sentences.
 import type { OwnWording } from "./machineTerms.ts";
 
 export const CHAT_WORDING_FILE =
-  /\/(features\/threads\/Thread(GuestShare|Handoff)Sheet\.tsx|client-runtime\/src\/matter\/guestLinkEnd\.ts)$/;
+  /\/(features\/threads\/(Thread(GuestShare|Handoff|Workspace|BackgroundWork)Sheet|ThreadQueueControl|CustomSnoozeSheet)\.tsx|client-runtime\/src\/matter\/guestLinkEnd\.ts)$/;
 
 /** By upstream's English. An entry does nothing once upstream changes its sentence. */
 export const CHAT_WORDING: Readonly<Record<string, OwnWording>> = {
+  "Share with guest": {
+    en: "Share with a Guest",
+    translations: {
+      de: "Mit einem Gast teilen",
+      es: "Compartir con un invitado",
+      fr: "Partager avec un invité",
+      ja: "ゲストと共有",
+      ko: "게스트와 공유",
+      pl: "Udostępnij gościowi",
+      "pt-BR": "Compartilhar com um convidado",
+      ru: "Поделиться с гостем",
+      sv: "Dela med en gäst",
+      zh: "与访客共享",
+    },
+  },
+  "Continue on another machine": {
+    en: "Continue on Another Machine",
+    translations: {
+      de: "Auf einem anderen Rechner fortsetzen",
+      es: "Continuar en otra máquina",
+      fr: "Continuer sur une autre machine",
+      ja: "別のマシンで続ける",
+      ko: "다른 머신에서 계속",
+      pl: "Kontynuuj na innym komputerze",
+      "pt-BR": "Continuar em outra máquina",
+      ru: "Продолжить на другом компьютере",
+      sv: "Fortsätt på en annan dator",
+      zh: "在另一台机器上继续",
+    },
+  },
+  "Move thread to project": {
+    en: "Move to Project",
+    translations: {
+      de: "In Projekt verschieben",
+      es: "Mover a un proyecto",
+      fr: "Déplacer vers un projet",
+      ja: "プロジェクトに移動",
+      ko: "프로젝트로 이동",
+      pl: "Przenieś do projektu",
+      "pt-BR": "Mover para um projeto",
+      ru: "Перенести в проект",
+      sv: "Flytta till projekt",
+      zh: "移动到项目",
+    },
+  },
+  "Background work": {
+    en: "Background Work",
+    translations: {
+      de: "Hintergrundarbeit",
+      es: "Trabajo en segundo plano",
+      fr: "Travail en arrière-plan",
+      ja: "バックグラウンドの作業",
+      ko: "백그라운드 작업",
+      pl: "Praca w tle",
+      "pt-BR": "Trabalho em segundo plano",
+      ru: "Фоновая работа",
+      sv: "Bakgrundsarbete",
+      zh: "后台工作",
+    },
+  },
+  Queued: {
+    en: "Queued Messages",
+    translations: {
+      de: "Nachrichten in der Warteschlange",
+      es: "Mensajes en cola",
+      fr: "Messages en file d’attente",
+      ja: "送信待ちのメッセージ",
+      ko: "대기 중인 메시지",
+      pl: "Wiadomości w kolejce",
+      "pt-BR": "Mensagens na fila",
+      ru: "Сообщения в очереди",
+      sv: "Meddelanden i kön",
+      zh: "排队的消息",
+    },
+  },
+  "Custom snooze": {
+    en: "Custom Snooze",
+    translations: {
+      de: "Benutzerdefiniert zurückstellen",
+      es: "Posponer personalizado",
+      fr: "Report personnalisé",
+      ja: "カスタムスヌーズ",
+      ko: "사용자 지정 다시 알림",
+      pl: "Niestandardowe uśpienie",
+      "pt-BR": "Adiamento personalizado",
+      ru: "Отложить до…",
+      sv: "Anpassad snooze",
+      zh: "自定义稍后处理",
+    },
+  },
   "Send or dismiss pending guest messages in the thread before creating a new link.": {
     en: "Send or dismiss pending guest messages in the chat before creating a new link.",
     translations: {

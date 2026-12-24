@@ -77,6 +77,10 @@ export function Row({ archivedAt }: { archivedAt: string }) {
     const sources = [
       "src/features/threads/ThreadGuestShareSheet.tsx",
       "src/features/threads/ThreadHandoffSheet.tsx",
+      "src/features/threads/ThreadWorkspaceSheet.tsx",
+      "src/features/threads/ThreadBackgroundWorkSheet.tsx",
+      "src/features/threads/ThreadQueueControl.tsx",
+      "src/features/threads/CustomSnoozeSheet.tsx",
       "../../packages/client-runtime/src/matter/guestLinkEnd.ts",
     ].map((file) => {
       const path = NodePath.join(MOBILE_ROOT, file);

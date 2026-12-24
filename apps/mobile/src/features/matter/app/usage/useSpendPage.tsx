@@ -205,7 +205,8 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const reported = selectedEnvironments.some((environment) => environment.summary !== null);
   if (!reported) {
     if (usage.isPending) return page(<MSkeletonSection face={null} rows={4} />);
-    if (selectedEnvironments.every((environment) => !environment.isConnected)) return page(away);
+    // Picked in the filter while another machine is connected, an away one is named in the notes.
+    if (environments.every((environment) => !environment.isConnected)) return page(away);
   }
 
   const mismatched = new Map(

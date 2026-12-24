@@ -35,7 +35,7 @@ import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint, useUnderBarReach } from "../ui/tokens";
 import type { MatterTasksStackParamList } from "./routes";
 import { MachineNotes } from "./MachineNotes";
-import { MachinesAway } from "./MachinesAway";
+import { MachinesAway, useMachinesReach } from "./MachinesAway";
 import { SectionHeader } from "../ui/SectionHeader";
 import { closeOpenTaskRow, TaskRow, type TaskRowAction } from "./TaskRow";
 import { useTasksToday } from "./useTasksToday";
@@ -57,12 +57,13 @@ const TASK_ROW_LAYOUT = LinearTransition.springify()
  */
 export function TasksScreen() {
   const gt = useGT();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
   const m = useMessages();
   const navigation = useMatterNavigation<MatterTasksStackParamList>();
   const openChat = useOpenChat();
   const reduceMotion = useReducedMotion();
   const tasks = useMachineTasks();
+  const reach = useMachinesReach();
   const threads = useThreadShells();
   const projects = useProjects();
   const today = useTasksToday();
@@ -234,7 +235,7 @@ export function TasksScreen() {
   ];
 
   const empty = (() => {
-    if (tasks.connectedCount === 0 && tasks.entries.length === 0 && !tasks.settling) {
+    if (tasks.connectedCount === 0 && tasks.entries.length === 0) {
       return (
         <MachinesAway
           none={gt`Connect one to see your tasks.`}
@@ -274,7 +275,9 @@ export function TasksScreen() {
           symbol="checklist"
           title={gt`No Tasks`}
           // The bar's + adds one, as in Reminders; a button here would sit under the tab bar.
-          description={gt`Capture something to do, then hand it to an agent when you’re ready.`}
+          description={
+            reach.note ?? gt`Capture something to do, then hand it to an agent when you’re ready.`
+          }
         />
       );
     }
@@ -286,8 +289,8 @@ export function TasksScreen() {
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenTaskRow}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-      style={[styles.screen, reach.frame]}
-      contentContainerStyle={[styles.content, reach.content]}
+      style={[styles.screen, barReach.frame]}
+      contentContainerStyle={[styles.content, barReach.content]}
     >
       {empty ?? (
         <>

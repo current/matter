@@ -24,7 +24,7 @@ import {
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
 import { MMenuRow } from "../../settings/kit/MSettingsRows";
-import { confirmBarItem } from "../../ui/confirmBarItem";
+import { confirmBarItems } from "../../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MSection } from "../../ui/MList";
@@ -124,7 +124,7 @@ export function NewRoomSheet() {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: gt({ context: "header button, create a new room" })`Create`,
           enabled: canCreate,
           busy: saving,

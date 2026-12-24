@@ -11,6 +11,7 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MatterColors, usePageMargins, useUnderBarReach } from "../ui/tokens";
@@ -23,7 +24,8 @@ import { useHiddenChatActions, useHiddenChats } from "./useHiddenChats";
  */
 export function HiddenScreen() {
   const gt = useGT();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
+  const reach = useMachinesReach();
   const openChat = useOpenChat();
   const margins = usePageMargins();
   const hidden = useHiddenChats();
@@ -37,10 +39,19 @@ export function HiddenScreen() {
     startOpeningEnvironmentThread(environmentId as EnvironmentId, threadId as ThreadId);
     openChat({ environmentId, threadId });
   });
+  // A machine that is away never answers, so only the connected ones hold the list back.
+  const unanswered = reach.connected.some(
+    ({ environmentId }) => !hidden.answered.has(environmentId),
+  );
   const empty =
-    hidden.loading && hidden.entries.length === 0 ? (
+    reach.connected.length === 0 ? (
+      <MachinesAway
+        none={gt`Connect a machine to see its chats.`}
+        offline={gt`It may be asleep. Its chats come back when it is on.`}
+      />
+    ) : reach.connecting || (unanswered && hidden.loading) ? (
       <ChatRowsLoading margins={margins} />
-    ) : hidden.failed ? (
+    ) : unanswered && hidden.failed ? (
       <View style={styles.empty}>
         <MEmptyState
           symbol="exclamationmark.triangle"
@@ -55,7 +66,10 @@ export function HiddenScreen() {
         <MEmptyState
           symbol="eye.slash"
           title={gt`No Archived Chats`}
-          description={gt`Chats you archive leave every list and wait here until you unarchive them.`}
+          description={
+            reach.note ??
+            gt`Chats you archive leave every list and wait here until you unarchive them.`
+          }
         />
       </View>
     );
@@ -70,8 +84,8 @@ export function HiddenScreen() {
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenChatRow}
       refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
-      style={[styles.fill, reach.frame]}
-      contentContainerStyle={[styles.content, reach.content]}
+      style={[styles.fill, barReach.frame]}
+      contentContainerStyle={[styles.content, barReach.content]}
       ListEmptyComponent={empty}
       renderItem={({ item: entry, index }) => {
         const shell = hidden.shellByKey.get(entry.key);

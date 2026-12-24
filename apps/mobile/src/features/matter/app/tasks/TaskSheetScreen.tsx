@@ -41,7 +41,7 @@ import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes"
 import { useOpenChat } from "../navigation/useOpenChat";
 import { projectFolderHint } from "../projectFolder";
 import type { MChoice } from "../settings/kit/MSettingsRows";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MRowTile, MSection, useMatterRowText, type MRowIcon } from "../ui/MList";
@@ -191,7 +191,7 @@ function NewTaskForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: gt({ context: "header button, save a new task" })`Add`,
           enabled: canAdd,
           busy: saving,

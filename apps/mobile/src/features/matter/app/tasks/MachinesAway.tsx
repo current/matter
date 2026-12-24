@@ -25,6 +25,43 @@ export function useNoMachineConnected(): boolean {
 }
 
 /**
+ * Whether an empty list can be believed: `connecting` while a machine is still on its way in, and
+ * `note` names the machines that can't be reached, for the empty state's second line.
+ */
+export function useMachinesReach() {
+  const gt = useGT();
+  const { environments, isReady } = useEnvironments();
+  const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
+  const [graceOver, setGraceOver] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a lost connection reads as offline only once it lasts
+  useEffect(() => {
+    const timer = setTimeout(() => setGraceOver(true), RECONNECT_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const enabled = environments.filter((environment) => environment.entry.enabled);
+  const arriving = enabled.filter(
+    ({ connection }) =>
+      network !== "offline" &&
+      (connection.phase === "connecting" || (connection.phase === "reconnecting" && !graceOver)),
+  );
+  const away = enabled.filter(
+    (environment) =>
+      environment.connection.phase !== "connected" && !arriving.includes(environment),
+  );
+  const names = away.map((environment) => environment.label).join(", ");
+  return {
+    connected: enabled.filter(({ connection }) => connection.phase === "connected"),
+    connecting: !isReady || arriving.length > 0,
+    note:
+      away.length === 0
+        ? null
+        : away.length === 1
+          ? gt`${{ machine: names }} isn’t connected. What it has shows here once it reconnects.`
+          : gt`${{ machines: names }} aren’t connected. What they have shows here once they reconnect.`,
+  };
+}
+
+/**
  * Stands in for a page none of whose machines can be read, and says why, as the Mac's does: none
  * added, this device offline, turned off here, refused, or out of reach.
  */
@@ -37,23 +74,13 @@ export function MachinesAway(props: {
   const gt = useGT();
   const m = useMessages();
   const root = useMatterRootNavigation();
-  const { environments, isReady } = useEnvironments();
+  const { environments } = useEnvironments();
   const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
   const retry = useRetryEnvironment();
+  const reach = useMachinesReach();
   const enabled = environments.filter((environment) => environment.entry.enabled);
-  const [graceOver, setGraceOver] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a lost connection reads as offline only once it lasts
-  useEffect(() => {
-    const timer = setTimeout(() => setGraceOver(true), RECONNECT_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  const connecting =
-    !isReady ||
-    (network !== "offline" &&
-      enabled.some(
-        ({ connection }) =>
-          connection.phase === "connecting" || (connection.phase === "reconnecting" && !graceOver),
-      ));
+  // A machine that has just connected may still be sending what the page reads.
+  const connecting = reach.connecting || reach.connected.length > 0;
   const only =
     environments.length === 1 ? environments[0]! : enabled.length === 1 ? enabled[0]! : null;
   const phase = only?.connection.phase;

@@ -111,7 +111,8 @@ export function MatterThreadRecapSheet({ route }: StaticScreenProps<RecapTarget>
         ]
       : [];
 
-  const title = gt`Recap`;
+  // Named as the row that opens it.
+  const title = Platform.OS === "ios" ? gt`Recap Chat` : gt`Recap`;
   const content = (
     <ScrollView
       className="flex-1"

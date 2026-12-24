@@ -47,6 +47,7 @@ import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSkeletonSection } from "../ui/MSkeleton";
@@ -56,6 +57,7 @@ import { setBotPinned, useBotPins } from "./botPins";
 import { useBotRestingText } from "./useBotRestingText";
 import { BotDayBrief } from "./BotDayBrief";
 import { BotHealth } from "./BotHealth";
+import { botsEmpty } from "./botsEmpty";
 import { CREW_FACE } from "./CrewRowContent";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
@@ -78,6 +80,7 @@ export function BotsScreen() {
   const pins = useBotPins();
   const environments = useWorkspaceEnvironments();
   const addons = useAddonMachines();
+  const reach = useMachinesReach();
   const emailHosts = new Set(
     addons.enabled("matter-email").machines.map((machine) => machine.environmentId),
   );
@@ -304,18 +307,34 @@ export function BotsScreen() {
     pinnedBotsFirst(ranked, pins),
     (row) => row.entry.bot.primary === true,
   );
+  const state = botsEmpty({
+    bots: bots.length,
+    online: online.size,
+    loaded: roster.loaded,
+    failed: roster.failed.length > 0,
+    reach,
+    addonsLoading: addons.loading,
+  });
   const empty = (() => {
-    if (machines.length === 0) {
+    if (state === "away") {
+      return (
+        <MachinesAway
+          none={gt`Connect a machine to see its bots.`}
+          offline={gt`It may be asleep. Its bots come back when it is on.`}
+        />
+      );
+    }
+    if (state === "unavailable") {
       return (
         <MEmptyState
           page
           symbol="person.2"
           title={gt`No Bots Available`}
-          description={gt`Connect to a machine with Matter Bots turned on.`}
+          description={reach.note ?? gt`Connect to a machine with Matter Bots turned on.`}
         />
       );
     }
-    if (!roster.loaded && bots.length === 0) {
+    if (state === "loading") {
       return (
         <MSkeletonSection
           rows={4}
@@ -325,7 +344,7 @@ export function BotsScreen() {
         />
       );
     }
-    if (bots.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
+    if (state === "failed") {
       return (
         <MEmptyState page symbol="exclamationmark.triangle" title={gt`Couldn’t Load Bots`}>
           <MButton
@@ -338,16 +357,18 @@ export function BotsScreen() {
         </MEmptyState>
       );
     }
-    if (bots.length === 0) {
+    if (state === "none") {
       return (
         <MEmptyState
           page
           symbol="person.2"
           title={gt`No Bots Yet`}
           description={
-            canAdd
-              ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
-              : undefined
+            reach.note !== null
+              ? reach.note
+              : canAdd
+                ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
+                : undefined
           }
         />
       );
