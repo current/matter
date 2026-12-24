@@ -19,7 +19,7 @@ import { ComposerAddSecretSheet } from "../../../threads/ComposerAddSecretSheet"
 import type { DraftComposerFileAttachment } from "../../../../lib/composerImages";
 import { useDuoBottomBarInset } from "../../../../native/native-layout-metrics";
 import { subscribeMatterReplyRequests, useMatterReply } from "../../replies/matterReplies";
-import { selectionHaptic } from "../ui/haptics";
+import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -54,7 +54,7 @@ import { ComposerSuggestions } from "./ComposerSuggestions";
 import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
 import { oneRowDown, useOneRowBox, useShortKeyboardPage, type OneRowBox } from "./oneRowBox";
-import { useComposerMetrics, type ComposerMetrics } from "./useComposerMetrics";
+import { CIRCLE_INSET, useComposerMetrics, type ComposerMetrics } from "./useComposerMetrics";
 
 // Row 1 starts this far below the card's top edge. Row 2 tucks ROW_TUCK under row 1 and keeps
 // ROW_FOOT under it, so as in Sleeve the placeholder's caps start 20pt down, row 2's centres sit
@@ -110,6 +110,10 @@ export function ComposerCard(props: {
   /** Bot chats use the one-line glass pill; agent chats and drafts keep the two-row card. */
   readonly variant?: ComposerVariant;
 }) {
+  // A question that takes only its card's choices leaves no message to write, so the box makes way,
+  // its draft kept. Voice Mode keeps it: the box holds its End.
+  const stopsOnly = props.controller.thread?.choosesAbove === true && props.voice !== true;
+  const hidden = props.hidden || stopsOnly;
   const pill = props.variant === "bot-pill";
   const stage = useDuoStage() !== null && pill;
   const metrics = useComposerMetrics(pill, stage);
@@ -145,7 +149,7 @@ export function ComposerCard(props: {
     short,
     fits:
       !props.readOnly &&
-      !props.hidden &&
+      !hidden &&
       !wraps &&
       !metrics.accessibilitySize &&
       chips.mode === null &&
@@ -216,7 +220,12 @@ export function ComposerCard(props: {
         <Animated.View pointerEvents="box-none" style={lowered}>
           <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
         </Animated.View>
-        <Animated.View style={[props.grow ? styles.grow : null, slot]}>
+        {stopsOnly && !props.hidden ? (
+          <BareStop controller={controller} metrics={metrics} grow={props.grow === true} />
+        ) : null}
+        <Animated.View
+          style={[props.grow ? styles.grow : null, slot, stopsOnly ? styles.hidden : null]}
+        >
           <ComposerSurface
             radius={
               pill
@@ -249,7 +258,7 @@ export function ComposerCard(props: {
                   controller={controller}
                   metrics={metrics}
                   editorRef={props.editorRef}
-                  hidden={props.hidden}
+                  hidden={hidden}
                   prediction={props.prediction}
                   autoFocus={props.autoFocus}
                   voice={props.voice === true}
@@ -280,7 +289,7 @@ export function ComposerCard(props: {
                   controller={controller}
                   metrics={metrics}
                   editorRef={props.editorRef}
-                  hidden={props.hidden}
+                  hidden={hidden}
                   prediction={props.prediction}
                   autoFocus={props.autoFocus}
                   voice={props.voice === true}
@@ -296,7 +305,7 @@ export function ComposerCard(props: {
                   controller={controller}
                   metrics={metrics}
                   padMic={props.grow === true}
-                  hidden={props.hidden}
+                  hidden={hidden}
                   box={box}
                   short={short}
                   rowWidth={rowWidth}
@@ -309,6 +318,35 @@ export function ComposerCard(props: {
         <Previews controller={controller} />
       </LayoutAnimationConfig>
     </Animated.View>
+  );
+}
+
+/** Stop alone, where the message box ends, while the card above takes the answer. */
+function BareStop(props: {
+  readonly controller: ComposerController;
+  readonly metrics: ComposerMetrics;
+  readonly grow: boolean;
+}) {
+  const gt = useGT();
+  const { thread } = props.controller;
+  const bot = useBotChat() !== null;
+  if (!thread?.canStop) return null;
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.bareStop, props.grow ? styles.grow : null, { marginRight: -CIRCLE_INSET }]}
+    >
+      <ComposerCircle
+        kind="stop"
+        metrics={props.metrics}
+        accessibilityLabel={bot ? gt`Stop` : gt`Stop agent`}
+        disabled={!thread.canOperate}
+        onPress={() => {
+          tapHaptic();
+          thread.stop();
+        }}
+      />
+    </View>
   );
 }
 
@@ -1033,6 +1071,7 @@ function Previews(props: { readonly controller: ComposerController }) {
 
 const styles = StyleSheet.create({
   hidden: { display: "none" },
+  bareStop: { flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-end" },
   suggestions: { position: "absolute", bottom: "100%", paddingBottom: 8 },
   grow: { flexGrow: 1 },
   editorClip: { overflow: "hidden" },

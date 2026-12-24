@@ -208,7 +208,9 @@ export function countMatterPreviousAgents(
 }
 
 /** The longest-running row's start, for the pill's one timer. */
-export function oldestMatterWhisperStart(rows: ReadonlyArray<MatterWhisperRow>): number | null {
+export function oldestMatterWhisperStart(
+  rows: ReadonlyArray<Pick<MatterWhisperRow, "startedAtMs">>,
+): number | null {
   let oldest: number | null = null;
   for (const row of rows) {
     if (row.startedAtMs !== null && (oldest === null || row.startedAtMs < oldest)) {
@@ -216,6 +218,27 @@ export function oldestMatterWhisperStart(rows: ReadonlyArray<MatterWhisperRow>):
     }
   }
   return oldest;
+}
+
+/** The turn's clock: since when it counts, and whether the turn is over. */
+export interface MatterWhisperTurnClock {
+  readonly startedAt: string | null;
+  readonly over: boolean;
+}
+
+/**
+ * Since when a pill over a turn's status counts: the turn's own start, so the two say one time. Once
+ * the turn is over, an agent that began before it (it was woken by its agents) keeps the longer count.
+ */
+export function matterWhisperTurnClock(
+  clock: MatterWhisperTurnClock,
+  agents: ReadonlyArray<Pick<MatterWhisperRow, "startedAtMs">>,
+): string | null {
+  const { startedAt, over } = clock;
+  if (startedAt !== null && !over) return startedAt;
+  const oldest = oldestMatterWhisperStart(agents);
+  if (oldest === null || (startedAt !== null && Date.parse(startedAt) <= oldest)) return startedAt;
+  return DateTime.formatIso(DateTime.makeUnsafe(oldest));
 }
 
 const MATTER_WHISPER_MAX_AVATARS = 3;

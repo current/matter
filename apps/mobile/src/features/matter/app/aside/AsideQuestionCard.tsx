@@ -4,11 +4,14 @@ import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
 import { matterOptionKeyLabel, shouldShowQuestionTopicPill } from "../../cards/matterQuestions";
-import { CardHeader, CardNote, CardSeparator, CardSurface } from "../chat/cards/cardSurface";
-import { OptionKey, QuestionStepper, SubmitButton } from "../chat/cards/QuestionCard";
-import { useChatTranscript } from "../chat/ChatTranscriptContext";
+import { CardNote, CardSeparator, CardSurface } from "../chat/cards/cardSurface";
+import {
+  OptionKey,
+  QuestionHeading,
+  QuestionStepper,
+  SubmitButton,
+} from "../chat/cards/QuestionCard";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
@@ -37,7 +40,6 @@ function AsideQuestion(props: {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const transcript = useChatTranscript();
   const machine = useAsideList().machines.find(
     (entry) => entry.environmentId === props.environmentId,
   );
@@ -63,10 +65,6 @@ function AsideQuestion(props: {
     }
   };
 
-  const title =
-    questions.length > 1
-      ? gt`${{ count: questions.length }} Questions`
-      : gt({ context: "card title, the agent asks the user" })`Question`;
   const openTitle =
     host === null
       ? gt({ context: "button that opens the chat in the Aside app" })`Open in Aside`
@@ -81,28 +79,9 @@ function AsideQuestion(props: {
 
   return (
     <CardSurface>
-      <CardHeader
-        symbol="questionmark"
-        title={title}
-        caption={topic}
-        trailing={
-          questions.length > 1 ? (
-            <QuestionStepper
-              index={page}
-              total={questions.length}
-              onPrevious={page === 0 ? null : () => setIndex(page - 1)}
-              onNext={page === questions.length - 1 ? null : () => setIndex(page + 1)}
-            />
-          ) : null
-        }
-      />
       {question ? (
         <>
-          <SelectableMarkdownText
-            markdown={question.question}
-            textStyle={transcript.markdownStyle}
-            {...transcript.links}
-          />
+          <QuestionHeading text={question.question} topic={topic} />
           <View>
             {question.options.map((option, optionIndex) => {
               const description =
@@ -141,6 +120,16 @@ function AsideQuestion(props: {
           : gt`Answer it in Aside on ${{ host }}. A reply here is sent as a message and doesn’t answer it.`}
       </CardNote>
       <View style={styles.actions}>
+        {questions.length > 1 ? (
+          <View style={styles.stepper}>
+            <QuestionStepper
+              index={page}
+              total={questions.length}
+              onPrevious={page === 0 ? null : () => setIndex(page - 1)}
+              onNext={page === questions.length - 1 ? null : () => setIndex(page + 1)}
+            />
+          </View>
+        ) : null}
         <View style={styles.flex} />
         <SubmitButton
           title={state === "opened" ? openedTitle : state === "opening" ? openingTitle : openTitle}
@@ -168,6 +157,8 @@ function AsideQuestion(props: {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  // The first chevron's glyph stands on the card's text edge, as in a chat's own questions.
+  stepper: { marginLeft: -13 },
   option: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   stackedOption: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },
   optionText: { flex: 1, minWidth: 0, gap: 2 },

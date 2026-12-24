@@ -27,9 +27,11 @@ import { sendRequestAnswer, useRequestResponse } from "./answeredRequests";
 import {
   deriveMatterQuestionProgress,
   matterOptionKeyLabel,
+  questionHeading,
   shouldShowQuestionTopicPill,
 } from "../../../cards/matterQuestions";
 import { ChatAttachments } from "../ChatAttachments";
+import { proseOpeningInset } from "../chatMarkdown";
 import { ChatSwap } from "../ChatMotionHeight";
 import { SHORT_PAGE } from "../crampedChat";
 import { useChatThread } from "../ChatThreadContext";
@@ -48,7 +50,7 @@ import {
   useMatterTintFill,
   useMatterTintOnFill,
 } from "../../ui/tokens";
-import { CardHeader, CardNote, CardRow, CardSurface } from "./cardSurface";
+import { CardHeader, CardNote, CardProblem, CardRow, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
@@ -201,6 +203,12 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
   const continueTitle = gt({ context: "button that goes to the next question" })`Continue`;
   const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
 
+  const problem = away
+    ? away.words
+    : failedRequestId === requestId
+      ? gt`Couldn't send your answer. Try again.`
+      : null;
+
   const resolvedRunId = props.runId ?? resolveRuntimeRequestRunId(structure?.projection, requestId);
   const highlighted = matchesThreadRequestFocus(transcript.highlightedRequest, {
     requestId,
@@ -209,25 +217,10 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
 
   return (
     <CardSurface style={highlighted ? { borderWidth: 2, borderColor: tint } : undefined}>
-      <CardHeader
-        symbol="questionmark"
-        title={gt`Questions`}
-        topic={topic}
-        problem={
-          away
-            ? away.words
-            : failedRequestId === requestId
-              ? gt`Couldn't send your answer. Try again.`
-              : null
-        }
-      />
+      {question ? <QuestionHeading text={question.question} topic={topic} /> : null}
+      {problem === null ? null : <CardProblem>{problem}</CardProblem>}
       {question ? (
         <>
-          <SelectableMarkdownText
-            markdown={question.question}
-            textStyle={transcript.markdownStyle}
-            {...transcript.links}
-          />
           {question.multiSelect ? (
             <MText variant="footnote" color="secondaryLabel">
               {gt`Select all that apply`}
@@ -405,6 +398,31 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
         </View>
       </View>
     </CardSurface>
+  );
+}
+
+/** What the agent asks is the card's heading, under the short label it gave the question. */
+export function QuestionHeading(props: { readonly text: string; readonly topic: string | null }) {
+  const { markdownStyle, links } = useChatTranscript();
+  const { heading, detail } = questionHeading(props.text);
+  const { fontSize } = markdownStyle;
+  return (
+    <View style={styles.heading}>
+      {props.topic === null ? null : <CardHeader symbol="questionmark" topic={props.topic} />}
+      <View style={{ marginTop: proseOpeningInset(heading, markdownStyle) }}>
+        <SelectableMarkdownText
+          markdown={heading}
+          textStyle={{
+            ...markdownStyle,
+            headingFontSizes: Array.from({ length: 6 }, () => fontSize),
+          }}
+          {...links}
+        />
+      </View>
+      {detail === null ? null : (
+        <SelectableMarkdownText markdown={detail} textStyle={markdownStyle} {...links} />
+      )}
+    </View>
   );
 }
 
@@ -694,6 +712,7 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  heading: { gap: 8 },
   options: { gap: 6 },
   option: {
     marginHorizontal: 0,

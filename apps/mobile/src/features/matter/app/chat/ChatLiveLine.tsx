@@ -5,6 +5,7 @@ import {
   threadRuntimeIsActive,
 } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { MatterWhisperTurnClock } from "@t3tools/client-runtime/matter/whisper";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { useGT, useMessages } from "gt-react-native";
@@ -57,14 +58,14 @@ export function useChatLine(props: {
   readonly awaitingUser: boolean;
   /** The capsule over the composer names agents or commands at work. */
   readonly pill: boolean;
-}): ChatLine | null {
-  const { shell, pill } = props;
+}): { readonly line: ChatLine | null; readonly clock: MatterWhisperTurnClock } {
+  const { shell } = props;
   const gt = useGT();
   const m = useMessages();
   const { sendingSince } = useChatLiveFacts(
     `${props.pane}:${scopedThreadKey(props.thread.environmentId, props.thread.threadId)}`,
   );
-  if (shell === null || props.away) return null;
+  if (shell === null || props.away) return NO_LINE;
   const runs = threadRuntimeIsActive(shell.runtime ?? null);
   const run = shell.latestRun ?? null;
   // Until a run has started, only when it was asked for is known, which a queue makes long ago.
@@ -75,21 +76,50 @@ export function useChatLine(props: {
   const startedAt = runs
     ? (sentAt(run, workingSince) ?? workingSince ?? sendingSince)
     : (sendingSince ?? workingSince);
+  const over = !runs && sendingSince === null;
+  const ended = over && run?.startedAt ? (sentAt(run, run.startedAt) ?? run.startedAt) : null;
+  return {
+    line: chatLine({
+      ...props,
+      shell,
+      runs,
+      startedAt,
+      sending: sendingSince !== null,
+      queued: gt`Queued for this account`,
+      waitingWord: matterStateWord("background", m),
+    }),
+    clock: { startedAt: startedAt ?? ended, over },
+  };
+}
+
+const NO_LINE = { line: null, clock: { startedAt: null, over: true } } as const;
+
+function chatLine(props: {
+  readonly shell: EnvironmentThreadShell;
+  readonly awaitingUser: boolean;
+  readonly pill: boolean;
+  readonly runs: boolean;
+  readonly sending: boolean;
+  readonly startedAt: string | null;
+  readonly queued: string;
+  readonly waitingWord: string;
+}): ChatLine | null {
+  const { shell, pill, runs, startedAt } = props;
   if (props.awaitingUser) return { kind: "input", text: null, startedAt };
-  if (!runs && sendingSince !== null) return { kind: "work", text: null, startedAt };
+  if (!runs && props.sending) return { kind: "work", text: null, startedAt };
   const waits =
     pill ||
     shell.remoteWorking === true ||
     backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks);
   if (!runs && !waits) return null;
   if (shell.source.activityRunWaitingForAccount) {
-    return { kind: "wait", text: gt`Queued for this account`, startedAt: null };
+    return { kind: "wait", text: props.queued, startedAt: null };
   }
   const waiting =
     !runs || shell.blockedOnThreadWait === true || shell.runtime?.status === "waiting";
   if (waiting && pill) return null;
   return waiting
-    ? { kind: "wait", text: matterStateWord("background", m), startedAt: null }
+    ? { kind: "wait", text: props.waitingWord, startedAt: null }
     : { kind: "work", text: null, startedAt };
 }
 
@@ -135,7 +165,7 @@ export function ChatLiveLine(props: {
   readonly pane: string;
   readonly title: string;
   readonly line: ReturnType<typeof useShownChatLine>;
-  /** A waiting card that needs the page says it all. */
+  /** A waiting card says it all. */
   readonly covered: boolean;
 }) {
   const { shown, showing, settling, onGone } = props.line;
@@ -147,7 +177,13 @@ export function ChatLiveLine(props: {
       importantForAccessibility={showing ? "auto" : "no-hide-descendants"}
     >
       <Presence visible={showing} onGone={onGone} look="line">
-        <ChatLineContent {...props} line={shown} settling={settling} />
+        {/* Uncovered, it starts on its new words: the ones nobody saw would sweep away in view. */}
+        <ChatLineContent
+          key={props.covered ? "covered" : "open"}
+          {...props}
+          line={shown}
+          settling={settling}
+        />
       </Presence>
     </View>
   );

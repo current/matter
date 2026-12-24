@@ -10,6 +10,8 @@ export const DOCK_ARROW = { size: 36, room: 44 } as const;
 export interface DockKeyboard {
   /** The row the dock closes while the keyboard is up. */
   readonly row: SharedValue<number>;
+  /** The Queued line gives up its room too. */
+  readonly dropsQueue: SharedValue<boolean>;
   /** The message box, which closes to one row. */
   readonly box: OneRowBox;
   /** The keyboard is up, or on its way. */
@@ -21,6 +23,7 @@ export interface DockKeyboard {
 export function makeDockKeyboard(): DockKeyboard {
   return {
     row: makeMutable(0),
+    dropsQueue: makeMutable(false),
     box: makeOneRowBox(),
     up: makeMutable(false),
     keys: makeMutable(false),

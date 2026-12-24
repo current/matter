@@ -25,6 +25,8 @@ function subscribe(listener: () => void) {
     // The keyboard's start, not its landing, so what shows with it moves with it.
     const subscriptions = [
       KeyboardEvents.addListener("keyboardWillShow", ({ height }) => set(height > KEYS_MIN_HEIGHT)),
+      // A fold or a turn can leave the keyboard at another height, or gone, than its start said.
+      KeyboardEvents.addListener("keyboardDidShow", ({ height }) => set(height > KEYS_MIN_HEIGHT)),
       KeyboardEvents.addListener("keyboardWillHide", () => set(false)),
       KeyboardEvents.addListener("keyboardDidHide", () => set(false)),
     ];

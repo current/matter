@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveMatterQuestionProgress,
   matterOptionKeyLabel,
+  questionHeading,
   shouldShowQuestionTopicPill,
 } from "./matterQuestions";
 
@@ -21,6 +22,19 @@ const sampleQuestions = [
     options: [{ label: "Auth" }, { label: "Billing" }, { label: "Analytics" }],
   },
 ] as const;
+
+describe("questionHeading", () => {
+  it("makes the first paragraph the heading and leaves a question that opens on a block alone", () => {
+    expect(questionHeading("Which `port`\nshould it use?\n\n- 8080 is taken\n\nSay why.")).toEqual({
+      heading: "### Which `port` should it use?",
+      detail: "- 8080 is taken\n\nSay why.",
+    });
+    expect(questionHeading("**Now** or later?").detail).toBeNull();
+    for (const block of ["- one\n- two", "1. one", "> quote", "## Title", "```ts\na\n\nb\n```"]) {
+      expect(questionHeading(block)).toEqual({ heading: block, detail: null });
+    }
+  });
+});
 
 describe("matterOptionKeyLabel", () => {
   it("uses A through I for the first nine options and numbers afterward", () => {

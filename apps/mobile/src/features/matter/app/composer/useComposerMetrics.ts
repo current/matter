@@ -21,7 +21,7 @@ const CARD_TEXT_INSET = 20;
 // as in Sleeve.
 const CARD_EDGE_INSET = 3;
 // The circle sits this far inside its 44pt target: Sleeve's 34pt circle.
-const CIRCLE_INSET = 5;
+export const CIRCLE_INSET = 5;
 // Row 2's targets stop growing here (a 48pt circle), so at accessibility sizes the controls stay
 // in proportion to the card; the field above keeps growing with its text.
 const ROW_TARGET_MAX = 56;

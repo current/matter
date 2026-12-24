@@ -235,6 +235,8 @@ export function MatterQuestionsCard({
 
   const total = prompt.questions.length;
   const asker = matterQuestionAsker(prompt);
+  // The question is the card's heading, under its short label and, from a subagent, who asks.
+  const topic = activeQuestion.header.trim().toLowerCase() !== "questions";
   const promptDirection = markdownProseDirection(
     prompt.questions
       .flatMap((question) => [question.question, ...question.options.map((option) => option.label)])
@@ -270,40 +272,40 @@ export function MatterQuestionsCard({
       aria-label={asker ? gt`Questions from ${{ title: asker.title }}` : gt`Questions`}
       aria-busy={isResponding || undefined}
     >
-      <header data-matter-qp-header="">
-        <span data-matter-qp-glyph={asker ? "asker" : "question"} aria-hidden>
-          {asker === undefined ? (
-            <MessageCircleQuestionIcon />
-          ) : asker.sideChat ? (
-            <MessagesSquareIcon />
-          ) : (
-            <BotIcon />
-          )}
-        </span>
-        {asker ? (
-          <span data-matter-qp-heading="" data-matter-qp-asker="">
-            <span data-matter-qp-asker-kind="">
-              {asker.sideChat
-                ? gt({
-                    context: "heading of a side chat's questions shown in its parent chat",
-                  })`Side chat asks`
-                : gt({
-                    context: "heading of a subagent's questions shown in its parent chat",
-                  })`Subagent asks`}
-            </span>
-            <span data-matter-qp-asker-title="" dir={textDirection(asker.title)}>
-              {asker.title}
-            </span>
+      {asker || topic ? (
+        <header data-matter-qp-header="">
+          <span data-matter-qp-glyph={asker ? "asker" : "question"} aria-hidden>
+            {asker === undefined ? (
+              <MessageCircleQuestionIcon />
+            ) : asker.sideChat ? (
+              <MessagesSquareIcon />
+            ) : (
+              <BotIcon />
+            )}
           </span>
-        ) : (
-          <span data-matter-qp-heading="">{gt`Questions`}</span>
-        )}
-        {activeQuestion.header.trim().toLowerCase() !== "questions" ? (
-          <span data-matter-qp-pill="" dir={textDirection(activeQuestion.header)}>
-            {activeQuestion.header}
-          </span>
-        ) : null}
-      </header>
+          {asker ? (
+            <span data-matter-qp-heading="" data-matter-qp-asker="">
+              <span data-matter-qp-asker-kind="">
+                {asker.sideChat
+                  ? gt({
+                      context: "heading of a side chat's questions shown in its parent chat",
+                    })`Side chat asks`
+                  : gt({
+                      context: "heading of a subagent's questions shown in its parent chat",
+                    })`Subagent asks`}
+              </span>
+              <span data-matter-qp-asker-title="" dir={textDirection(asker.title)}>
+                {asker.title}
+              </span>
+            </span>
+          ) : null}
+          {topic ? (
+            <span data-matter-qp-pill="" dir={textDirection(activeQuestion.header)}>
+              {activeQuestion.header}
+            </span>
+          ) : null}
+        </header>
+      ) : null}
 
       <div data-matter-height="" ref={matterAnimatedHeightRef}>
         <div>
