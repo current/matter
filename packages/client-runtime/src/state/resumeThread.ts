@@ -42,6 +42,11 @@ export async function resumeThread<E>(input: {
   readonly messageId: MessageId;
   /** Kept by a caller that may send this again, so a lost answer never sends it twice. */
   readonly commandId?: CommandId;
+  /**
+   * Hears how the message went, for a caller that keeps its ids. A run that went on before the
+   * queue refused says nothing, so the next tap finds it instead of sending again.
+   */
+  readonly settled?: (result: AtomCommandResult<unknown, E>) => void;
   readonly createdAt: string;
   readonly setRuntimeMode: Command<SetThreadRuntimeModeInput, E>;
   readonly setInteractionMode: Command<SetThreadInteractionModeInput, E>;
@@ -88,7 +93,12 @@ export async function resumeThread<E>(input: {
         dispatchMode: "start",
       },
     });
-    if (continued._tag === "Failure" || !input.queueHeld) return continued;
+    if (continued._tag === "Failure" || !input.queueHeld) {
+      input.settled?.(continued);
+      return continued;
+    }
   }
-  return input.resumeQueue({ environmentId, input: { threadId: thread.id } });
+  const released = await input.resumeQueue({ environmentId, input: { threadId: thread.id } });
+  if (released._tag !== "Failure") input.settled?.(released);
+  return released;
 }

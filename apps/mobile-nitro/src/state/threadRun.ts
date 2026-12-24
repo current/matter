@@ -5,6 +5,7 @@ import {
   makeQueuedRunsAtom,
   resolveQueuedEditExit,
 } from "@t3tools/client-runtime/queued-run-edit";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
@@ -174,6 +175,8 @@ export function stopThread(ref: ThreadRef, runId: RunId) {
   });
 }
 
+const resumes = createResendIds(randomUUID);
+
 /** apps/mobile's Resume: continues a stopped or usage-limited run, else releases the held queue. */
 export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelection | null) {
   const thread = appAtomRegistry.get(environmentThreadDetails.threadAtom(ref));
@@ -185,6 +188,8 @@ export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelec
     <W, A, E>(atom: Parameters<typeof runAtomCommand<W, A, E>>[1]) =>
     (request: W) =>
       runAtomCommand(appAtomRegistry, atom, request);
+  const resumableRunId = deriveResumableRunId(projection, runtime);
+  const resumed = `${ref.environmentId}:${ref.threadId}:${resumableRunId}`;
   const result = await resumeThread({
     thread: {
       environmentId: ref.environmentId,
@@ -192,12 +197,13 @@ export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelec
       runtimeMode: projection.thread.runtimeMode,
       interactionMode: projection.thread.interactionMode,
     },
-    resumableRunId: deriveResumableRunId(projection, runtime),
+    resumableRunId,
     queueHeld: workflow?.isHeld === true,
     runtimeMode: projection.thread.runtimeMode,
     interactionMode: projection.thread.interactionMode,
     modelSelection,
-    messageId: MessageId.make(randomUUID()),
+    ...resumes.take(resumed),
+    settled: (settled) => resumes.settle(resumed, settled),
     createdAt: new Date().toISOString(),
     setRuntimeMode: command(threadEnvironment.setRuntimeMode),
     setInteractionMode: command(threadEnvironment.setInteractionMode),

@@ -103,6 +103,7 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
 }));
 
 vi.mock(import("./useStartTaskThread"), () => ({
+  taskThreadDone: () => {},
   useStartTaskThread: () => mocks.startTaskThread as never,
 }));
 
