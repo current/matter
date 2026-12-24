@@ -3,14 +3,24 @@ import { StyleSheet, View } from "react-native";
 
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 
+import { useProjects } from "../../../../state/entities";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { useMatterTextScale } from "../../kit/useMatterTextScale";
+import { usePageWidth } from "../navigation/useShellLayout";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
 import { MatterColors, useLayoutMargin, useMatterGlyphScale } from "../ui/tokens";
 import { useSoftwareKeyboard } from "../ui/useSoftwareKeyboard";
-import { draftContextRows, FULL_ACCESS } from "./composerLogic";
+import { COMPOSER_CHIP_TEXT_MAX_SCALE, draftContextRows, FULL_ACCESS } from "./composerLogic";
 import { ComposerMenu, useComposerQuietInk } from "./ComposerRow";
+import {
+  DRAFT_CONTEXT_CHEVRON,
+  DRAFT_CONTEXT_GAP,
+  DRAFT_CONTEXT_PADDING,
+  draftContextMachine,
+  fitDraftContext,
+} from "./draftContext";
 import { useShortKeyboardPage } from "./oneRowBox";
 import type { ComposerController } from "./useComposerController";
 
@@ -26,9 +36,10 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
   const margin = useLayoutMargin();
   const glyphScale = useMatterGlyphScale();
   const { source, plus, chips, locked, composerMenu } = props.controller;
-  const machine = useWorkspaceEnvironments().find(
-    (environment) => environment.environmentId === source.environmentId,
-  )?.environmentLabel;
+  const environments = useWorkspaceEnvironments();
+  const projects = useProjects();
+  const room = usePageWidth() - 2 * margin;
+  const textScale = useMatterTextScale(COMPOSER_CHIP_TEXT_MAX_SCALE);
   const shortPage = useShortKeyboardPage();
   // In one row the card can't name the model.
   const typing = useSoftwareKeyboard() && shortPage;
@@ -41,6 +52,37 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
     (choice) => choice.id === FULL_ACCESS && choice.state === "on",
   );
   if (source.projectId === null || !project) return null;
+  const machine = environments.find(
+    (environment) => environment.environmentId === source.environmentId,
+  )?.environmentLabel;
+  const title = projects.find(
+    ({ environmentId, id }) => environmentId === source.environmentId && id === source.projectId,
+  )?.title;
+  const fit = fitDraftContext({
+    room,
+    textScale,
+    project,
+    machine: draftContextMachine({
+      machine,
+      others: environments
+        .filter(
+          ({ environmentId, isEnabled }) => isEnabled && environmentId !== source.environmentId,
+        )
+        .map(({ environmentId, environmentLabel }) => ({
+          name: environmentLabel,
+          hasProject: projects.some(
+            (other) => other.environmentId === environmentId && other.title === title,
+          ),
+        })),
+    }),
+    access: access ?? null,
+    model: model ?? null,
+  });
+  const text = {
+    variant: "footnote",
+    numberOfLines: 1,
+    maxFontSizeMultiplier: COMPOSER_CHIP_TEXT_MAX_SCALE,
+  } as const;
   const disabled = plus.disabled || locked;
   const spoken = [project, machine, access, model].filter(Boolean).join(", ");
   const accessibility = {
@@ -51,32 +93,35 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
     accessibilityState: { disabled },
   } as const;
   const words = (
-    <View {...(disabled ? accessibility : null)} style={styles.line}>
-      <MText variant="footnote" numberOfLines={1} style={[styles.shrink, { color: ink }]}>
+    <View
+      {...(disabled ? accessibility : null)}
+      style={[styles.line, fit.stacked ? styles.stacked : null]}
+    >
+      <MText {...text} style={[styles.shrink, { color: ink }]}>
         {project}
       </MText>
-      {machine ? (
-        <MText variant="footnote" numberOfLines={1} style={[styles.shrink, { color: ink }]}>
-          {`· ${machine}`}
+      {fit.machine ? (
+        <MText {...text} style={{ color: ink, maxWidth: fit.machine.width }}>
+          {`· ${fit.machine.text}`}
         </MText>
       ) : null}
       {access ? (
-        <MText variant="footnote" numberOfLines={1} style={{ color: ink }}>
-          {"· "}
-          <MText variant="footnote" style={{ color: fullAccess ? MatterColors.needsInk : ink }}>
+        <MText {...text} style={{ color: ink }}>
+          {fit.stacked ? null : "· "}
+          <MText {...text} style={{ color: fullAccess ? MatterColors.needsInk : ink }}>
             {access}
           </MText>
         </MText>
       ) : null}
-      {model ? (
-        <Animated.View entering={MODEL_IN} style={styles.shrink}>
-          <MText variant="footnote" numberOfLines={1} style={{ color: ink }}>{`· ${model}`}</MText>
+      {fit.model ? (
+        <Animated.View entering={MODEL_IN} style={{ maxWidth: fit.model.width }}>
+          <MText {...text} style={{ color: ink }}>{`· ${fit.model.text}`}</MText>
         </Animated.View>
       ) : null}
       {disabled ? null : (
         <MSymbol
           name="chevron.up.chevron.down"
-          size={10 * glyphScale}
+          size={DRAFT_CONTEXT_CHEVRON * glyphScale}
           weight="semibold"
           tintColor={ink}
         />
@@ -115,10 +160,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: DRAFT_CONTEXT_GAP,
     minHeight: 44,
     minWidth: 0,
-    paddingHorizontal: 12,
+    paddingHorizontal: DRAFT_CONTEXT_PADDING,
   },
+  stacked: { flexWrap: "wrap", rowGap: 0, paddingVertical: 4 },
   shrink: { flexShrink: 1 },
 });
