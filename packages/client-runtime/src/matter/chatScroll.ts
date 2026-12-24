@@ -97,6 +97,8 @@ export type ChatScrollState = {
   working: boolean;
   kind: ChatScrollFrame["kind"];
   cardVisible: boolean;
+  /** Enough of that card is on the page to be what the reader is at. */
+  cardShows: boolean;
   lift: { start: number | null; from: number; target: number; forward: boolean } | null;
 };
 
@@ -118,6 +120,7 @@ export function initialChatScroll(): ChatScrollState {
     working: false,
     kind: undefined,
     cardVisible: false,
+    cardShows: false,
     lift: null,
   };
 }
@@ -170,6 +173,7 @@ function present(s: ChatScrollState, f: ChatScrollFrame) {
   }
   if (hidden <= chatScrollTuning.bottom) s.unread = false;
   const cardShows = !!f.card && s.top + f.viewport - f.card.top > chatScrollTuning.cardShown;
+  s.cardShows = cardShows;
   s.pill =
     s.mode === "LIFTING" ||
     cardShows ||
@@ -370,6 +374,9 @@ export function chatScroll(
     viewport - previous.viewport > tuning.replyRoom
   )
     state.top = Math.min(state.top, bottom);
+  // Answering a card is the reader's own act, like a send: they are at the end again, and the next
+  // card or step may come into view.
+  if (state.mode === "FREE" && previous.cardShows && !frame.card) state.mode = "HOLD";
   if (state.mode === "FREE" || event === "restore" || event === "queue")
     return present(state, frame);
   const answerRest = chatAnswerRest(frame);
