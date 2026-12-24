@@ -55,7 +55,8 @@ export function MButton(props: {
       : tint;
   const filledColor = props.destructive ? MatterColors.dangerFill : fill;
   const ink = variant === "filled" ? (props.destructive ? MatterColors.white : fillInk) : color;
-  // A working button keeps its fill and its words, beside a spinner, as UIKit's does.
+  // A working button keeps its fill and its exact size: the spinner takes the icon's place, or the words'.
+  const spinnerOverWords = props.loading === true && !props.icon;
   const dimmed = props.disabled === true && props.loading !== true;
   const off = props.disabled === true || props.loading === true || props.held === true;
   const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;
@@ -73,17 +74,20 @@ export function MButton(props: {
             <MSymbol name={props.icon} size={iconSize} weight="semibold" tintColor={ink} />
           )}
         </View>
-      ) : props.loading ? (
-        <ActivityIndicator color={ink} />
       ) : null}
       <MText
         variant={large ? "headline" : "subheadline"}
         weight="600"
         align="center"
-        style={{ color: ink, flexShrink: 1 }}
+        style={{ color: ink, flexShrink: 1, opacity: spinnerOverWords ? 0 : 1 }}
       >
         {props.title}
       </MText>
+      {spinnerOverWords ? (
+        <View style={styles.spinner}>
+          <ActivityIndicator color={ink} />
+        </View>
+      ) : null}
     </View>
   );
   const shape = [styles.base, large ? styles.large : styles.small];

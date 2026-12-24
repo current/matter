@@ -1265,7 +1265,7 @@ export function ChatTranscript({
       <View style={styles.history}>
         {hasEarlier ? (
           <MButton
-            title={history.loading ? gt`Loading Earlier Messages…` : gt`Load Earlier Messages`}
+            title={gt`Load Earlier Messages`}
             variant="tinted"
             size="small"
             loading={history.loading}

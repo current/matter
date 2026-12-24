@@ -8,11 +8,13 @@ import { useMatterFillInk, useMatterTintFill } from "./tokens";
 
 /** The height UIKit gives a bar's prominent button. */
 const HEIGHT = NATIVE_LIQUID_GLASS_SUPPORTED ? 44 : 34;
+/** UIKit's room beside a bar button's words, so the swap to the spinner keeps the button's width. */
+const TITLE_INSET = 14;
 
 /**
  * A form's confirming button in the navigation bar: plain until the form can be sent, filled once it
- * can, and still filled, with a spinner beside the same words, while it works. UIKit has no busy
- * state for a bar item and dims a disabled one until it can't be read, so Matter draws that one.
+ * can, and still filled at the same size, with a spinner in the words' place, while it works. UIKit has
+ * no busy state for a bar item and dims a disabled one until it can't be read, so Matter draws that one.
  */
 export function confirmBarItem(props: {
   readonly title: string;
@@ -46,7 +48,7 @@ function BusyBarButton(props: { readonly title: string; readonly verticalBar?: b
   const fill = useMatterTintFill();
   const ink = useMatterFillInk();
   const shell = use(ShellChromeContext);
-  // The vertical bar has no room for the spinner and the words, so VoiceOver alone gets the words.
+  // A disc in the vertical bar, which is narrower than most words.
   const verticalBar = props.verticalBar ?? shell?.verticalBar ?? false;
   return (
     <View
@@ -56,13 +58,15 @@ function BusyBarButton(props: { readonly title: string; readonly verticalBar?: b
       accessibilityState={{ disabled: true, busy: true }}
       style={[styles.capsule, verticalBar ? styles.disc : null, { backgroundColor: fill }]}
     >
-      <ActivityIndicator color={ink} />
       {verticalBar ? null : (
-        // Bars keep the system font at one size, as UIKit's own items do.
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.title, { color: ink }]}>
+        // Unseen, the words hold the button's width; bars keep the system font at one size.
+        <Text allowFontScaling={false} numberOfLines={1} style={styles.title}>
           {props.title}
         </Text>
       )}
+      <View style={styles.spinner}>
+        <ActivityIndicator color={ink} />
+      </View>
     </View>
   );
 }
@@ -72,12 +76,11 @@ const styles = StyleSheet.create({
     height: HEIGHT,
     borderRadius: HEIGHT / 2,
     borderCurve: "continuous",
-    paddingHorizontal: 14,
-    flexDirection: "row",
+    paddingHorizontal: TITLE_INSET,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
   },
   disc: { width: HEIGHT, paddingHorizontal: 0 },
-  title: { fontSize: 17, fontWeight: "600" },
+  title: { fontSize: 17, fontWeight: "600", opacity: 0 },
+  spinner: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
 });
