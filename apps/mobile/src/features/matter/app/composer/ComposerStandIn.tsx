@@ -30,6 +30,7 @@ import {
 import { composerEditorMetrics } from "./composerLogic";
 import { COMPOSER_QUIET_INK } from "./ComposerRow";
 import { ComposerSurface } from "./ComposerSurface";
+import { releaseKeyboard } from "./keyboardHold";
 import { useComposerMetrics } from "./useComposerMetrics";
 
 /**
@@ -59,6 +60,7 @@ export function ComposerStandIn(props: {
   }, [shown, threadKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat that failed or closed before its composer came must not leave a handoff behind
   useEffect(() => {
+    if (failed) releaseKeyboard(threadKey);
     if (!shown) return;
     if (failed) clearComposerFocusHandoff(threadKey);
     return () => clearComposerFocusHandoff(threadKey);

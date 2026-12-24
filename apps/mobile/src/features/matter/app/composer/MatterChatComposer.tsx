@@ -14,6 +14,7 @@ import { PlainGlassContext } from "../ui/GlassSurface";
 import { ComposerCard } from "./ComposerCard";
 import { DraftContextLine } from "./DraftContextLine";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
+import { releaseKeyboard } from "./keyboardHold";
 import type { ComposerThreadRef } from "./composerSource";
 import { useComposerController } from "./useComposerController";
 import { MATTER_HOME_DRAFT_FLOW_KEY } from "./carriedDrafts";
@@ -100,6 +101,11 @@ function ThreadComposerBody(
       })(),
     );
   }, [threadKey]);
+  const { hidden } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the keyboard away when the chat opens on a question, whose field will not take it
+  useLayoutEffect(() => {
+    if (hidden) releaseKeyboard(threadKey);
+  }, [hidden, threadKey]);
   const controller = useComposerController({
     source,
     thread,

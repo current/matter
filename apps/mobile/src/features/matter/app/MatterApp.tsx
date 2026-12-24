@@ -26,6 +26,7 @@ import { canvasPages } from "./canvas/routes";
 import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
 import { isComposerFocusHandedOff } from "./composer/composerFocusHandoff";
 import { KeyboardHolder } from "./composer/KeyboardHolder";
+import { releaseKeyboardUnlessShowing } from "./composer/keyboardHold";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
 import {
   MATTER_INTERFACE_AVAILABLE,
@@ -40,6 +41,7 @@ import {
   matterPageFromState,
   matterPathnameFromState,
 } from "./navigation/matterLinking";
+import { chatKey, pushedChatShowing } from "./navigation/chatPlacement";
 import { classicThreadRedirect } from "./navigation/classicThreadRoute";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
 import { MatterShell } from "./navigation/MatterShell";
@@ -68,6 +70,7 @@ function handleReady() {
 function handleStateChange(state: NavigationState | undefined) {
   setAgentNotificationPathname(matterPathnameFromState(state));
   notePostureCoverPage(matterPageFromState(state));
+  releaseKeyboardUnlessShowing(chatKey(pushedChatShowing(state?.routes ?? [])));
 }
 
 function handleUnhandledAction(action: NavigationAction) {
