@@ -48,7 +48,7 @@ describe("mobile project icon thumbnails", () => {
     native.read.mockResolvedValueOnce(oversized).mockResolvedValueOnce(oversized);
     const thumbnail = await downscaleProjectFavicon(image, new AbortController().signal);
     expect(thumbnail).toBe(`data:image/png;base64,${png}`);
-    expect(native.load.mock.calls.map(([, options]) => options.maxWidth)).toEqual([144, 96, 48]);
+    expect(native.load.mock.calls.map(([, options]) => options.maxWidth)).toEqual([144, 128, 96]);
     expect(native.remove).toHaveBeenCalledTimes(3);
     for (const call of native.load.mock.results)
       expect((await call.value).release).toHaveBeenCalledOnce();

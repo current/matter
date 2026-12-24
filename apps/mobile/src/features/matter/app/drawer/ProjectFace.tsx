@@ -8,7 +8,6 @@ import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFavicon
 import { Atom } from "effect/reactivity";
 import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
-import { useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 
 import { ProjectIconGlyphView } from "../../../../components/ProjectFavicon";
@@ -16,7 +15,8 @@ import { resolveProjectIconGlyph } from "../../../../lib/projectIcon";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors } from "../ui/tokens";
-import { iconSharpness, isSharpIconSize } from "./projectIconSource";
+import { useProjectIconLook } from "./projectIconLook";
+import { projectIconSize } from "./projectIconSource";
 import { projectTileSymbol, projectTileTint } from "./projectTile";
 
 /** The one shape of the column. */
@@ -27,13 +27,12 @@ export function projectFaceRadius(size: number): number {
 }
 
 const NO_FAVICON = Atom.make<string | null>(null);
-// What each icon measured once decoded, so a row that mounts again draws it at once.
-const measured = new Map<string, boolean>();
 
 /**
- * A project as a conversation's face (Home's rows, the messenger sidebar, a chat's title capsule):
- * its own icon filling the slot edge to edge, or, where it has none large enough to stay sharp, its
- * symbol on its colour.
+ * A project as a conversation's face (Home's rows, the messenger sidebar, a chat's title capsule).
+ * Its own icon fills the slot edge to edge; one too small for that is drawn as large as it stays
+ * sharp, on its own edge colour, or on the project's colour where it has no ground. Only a project
+ * without an icon shows its symbol.
  */
 export function ProjectFace(props: {
   readonly project: EnvironmentProject | undefined;
@@ -59,9 +58,7 @@ export function ProjectFace(props: {
       : url.startsWith("data:")
         ? url
         : getProjectFaviconCacheKey(project.environmentId, cwd, url);
-  const [, setLoaded] = useState<string | null>(null);
-  const sharp =
-    key === null || url === null ? false : (measured.get(key) ?? iconSharpness(url) ?? null);
+  const look = useProjectIconLook(key, url);
   const curve = SHAPE === "circle" ? ("circular" as const) : ("continuous" as const);
   const shape = [
     styles.face,
@@ -87,65 +84,54 @@ export function ProjectFace(props: {
   }
 
   const tone = TONES[project ? projectTileTint(project) : "systemGray"] ?? TONES.systemGray!;
-  const name = (project ? projectTileSymbol(project) : "bubble.left.fill") as SFSymbol;
+  if (look === null || look === undefined || url === null || key === null) {
+    const name = (project ? projectTileSymbol(project) : "bubble.left.fill") as SFSymbol;
+    return (
+      <View style={[shape, { backgroundColor: dark ? tone.dark[0] : tone.light[0] }]}>
+        {/* An icon still being read leaves the slot empty rather than passing for a folder. */}
+        {look === undefined ? null : (
+          <MSymbol
+            name={name}
+            size={Math.round(size * 0.46)}
+            weight="medium"
+            tintColor={dark ? tone.dark[1] : tone.light[1]}
+          />
+        )}
+      </View>
+    );
+  }
+
+  const { color, light } = look.ground;
+  const drawn = projectIconSize(size, look.pixels, look.ground);
+  const fills = drawn === size;
+  // A mark is drawn for a light page, so it stands on a light ground in both schemes, off white
+  // where the page itself is white; a white one stands on the project's colour.
+  const ground = color ?? (light ? tone.light[1] : fills && !dark ? "#EFEFF4" : "#FFFFFF");
   return (
-    <View
-      style={[
-        shape,
-        // A favicon is drawn for a light page, so a see-through one stands on a light ground in both
-        // schemes, off white where the page itself is white.
-        {
-          backgroundColor: sharp
-            ? dark
-              ? "#FFFFFF"
-              : "#EFEFF4"
-            : dark
-              ? tone.dark[0]
-              : tone.light[0],
-        },
-      ]}
-    >
-      {sharp ? null : (
-        <MSymbol
-          name={name}
-          size={Math.round(size * 0.46)}
-          weight="medium"
-          tintColor={dark ? tone.dark[1] : tone.light[1]}
-        />
-      )}
-      {url === null || key === null || sharp === false ? null : (
-        <Image
-          source={
-            url.startsWith("data:")
-              ? { uri: resolveProjectFaviconColorScheme(url, "light") }
-              : { uri: url, cacheKey: key }
-          }
-          cachePolicy={url.startsWith("data:") ? "memory" : "memory-disk"}
-          recyclingKey={key}
-          contentFit="cover"
-          accessible={false}
-          onLoad={({ source }) => {
-            if (measured.has(key)) return;
-            measured.set(key, iconSharpness(url) ?? isSharpIconSize(source.width, source.height));
-            setLoaded(key);
-          }}
-          onError={() => {
-            measured.set(key, false);
-            setLoaded(key);
-          }}
-          style={[StyleSheet.absoluteFill, sharp === null ? styles.measuring : null]}
-        />
-      )}
-      {sharp ? (
-        // Holds the shape of an icon as white as the page.
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.edge,
-            { borderRadius: projectFaceRadius(size), borderCurve: curve },
-          ]}
-        />
+    <View style={[shape, { backgroundColor: ground }]}>
+      {color === null && !light && !fills ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.light[0] }]} />
       ) : null}
+      <Image
+        source={
+          url.startsWith("data:")
+            ? { uri: resolveProjectFaviconColorScheme(url, "light") }
+            : { uri: url, cacheKey: key }
+        }
+        cachePolicy={url.startsWith("data:") ? "memory" : "memory-disk"}
+        recyclingKey={key}
+        contentFit={fills ? "cover" : "contain"}
+        accessible={false}
+        style={{ width: drawn, height: drawn }}
+      />
+      {/* Holds the shape of an icon as white as the page. */}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.edge,
+          { borderRadius: projectFaceRadius(size), borderCurve: curve },
+        ]}
+      />
     </View>
   );
 }
@@ -213,6 +199,5 @@ const TONES: Readonly<
 
 const styles = StyleSheet.create({
   face: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  measuring: { opacity: 0 },
   edge: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(0, 0, 0, 0.1)" },
 });
