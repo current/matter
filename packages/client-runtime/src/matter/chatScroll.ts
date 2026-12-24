@@ -356,7 +356,11 @@ export function chatScroll(
     state.lift = { start, from, target: nextTarget, forward };
     if (progress === 1 || state.top === nextTarget) {
       state.mode = "HOLD";
-      if (frame.kind === "work" && frame.working && bottom > state.top && spare >= 0) {
+      if (
+        frame.kind === "work" &&
+        bottom > state.top &&
+        (frame.working === false || (frame.working && spare >= 0))
+      ) {
         state.mode = "FOLLOW";
         state.top = bottom;
       } else if (words) {
@@ -385,7 +389,7 @@ export function chatScroll(
       state.mode = "HOLD";
       if (answerRest < Infinity) state.top = Math.max(state.top, Math.min(bottom, answerRest));
     }
-    return present(state, frame);
+    if (words) return present(state, frame);
   }
   if (frame.now < state.quietUntil && !first) {
     if (state.mode === "FOLLOW" && viewport !== previous.viewport) state.top = bottom;
@@ -416,12 +420,13 @@ export function chatScroll(
     // The composer growing over a live line (a queued message, the keyboard) counts as it growing.
     const covered =
       viewport < previous.viewport && previous.end - previous.top <= previous.viewport;
+    // A reader at the end sees the next row whole, one that says why the turn failed included. With
+    // the end already below the page, only work follows, and never past a message this tall.
     if (
-      state.mode === "HOLD" &&
+      (state.mode === "HOLD" || (state.mode === "ANSWER_HOLD" && wasAtEnd)) &&
       frame.kind === "work" &&
-      frame.working !== false &&
       bottom > state.top &&
-      spare >= 0 &&
+      (wasAtEnd || (frame.working !== false && spare >= 0)) &&
       (frame.end > previous.end + delta || covered)
     )
       state.mode = "FOLLOW";
