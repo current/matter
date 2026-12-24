@@ -6,7 +6,11 @@ import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useCloudLinkState, usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
-import { expectConnectSignOut, useConnectSignInEnded } from "../../cloud/connectSignIn.matter";
+import {
+  expectConnectSignOut,
+  noteConnectSignedIn,
+  useConnectSignInEnded,
+} from "../../cloud/connectSignIn.matter";
 import { unlinkEnvironment } from "../../cloud/linkEnvironmentAtoms";
 import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -119,10 +123,11 @@ ${deleteAccountText(m)}`,
     );
     if (!confirmed) return;
     setDeleting(true);
+    // Clerk ends the session with the account, before the deletion resolves.
+    expectConnectSignOut();
     const result = await settlePromise(() => deleteAccount());
     setDeleting(false);
     if (result._tag === "Success") {
-      expectConnectSignOut();
       // The relay drops the link with the account, so this computer lets go of its dead address.
       if (link.target !== null && link.data?.cloudUserId === user.id) {
         await unlink({ target: link.target, clerkToken: null });
@@ -136,6 +141,7 @@ ${deleteAccountText(m)}`,
       });
       return;
     }
+    noteConnectSignedIn();
     const error = squashAtomCommandFailure(result);
     if (isReverificationCancelledError(error)) return;
     console.error("[connect] Could not delete the account", error);

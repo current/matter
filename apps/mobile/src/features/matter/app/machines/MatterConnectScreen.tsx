@@ -31,7 +31,7 @@ import {
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
-import { useConnectSignInEnded } from "./connectSignInEnded";
+import { clearConnectSignInEnded, useConnectSignInEnded } from "./connectSignInEnded";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
@@ -120,6 +120,7 @@ function ConfiguredMatterConnectScreen() {
     setDeleting(false);
     if (result._tag === "Success") {
       await signOut();
+      clearConnectSignInEnded();
       successHaptic();
       Dialog.alert(
         gt`Your Account Is Deleted`,
