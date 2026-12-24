@@ -3,7 +3,7 @@ import type { useGT } from "gt-react-native";
 
 import type { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
-import { pageOptions } from "../navigation/matterScreenOptions";
+import { pageOptions, searchFieldOptions } from "../navigation/matterScreenOptions";
 import { PullRequestChecksScreen } from "./PullRequestChecksScreen";
 import { PullRequestFilesScreen } from "./PullRequestFilesScreen";
 import { PullRequestScreen } from "./PullRequestScreen";
@@ -35,7 +35,11 @@ export function pullRequestPages<ParamList extends ParamListBase & PullRequestPa
       name="PullRequests"
       component={PullRequestsScreen}
       // A list page keeps its large title, as Mail's mailboxes do; the detail stays inline.
-      options={{ ...pageOptions(gt`Pull Requests`), headerLargeTitle: large }}
+      options={{
+        ...pageOptions(gt`Pull Requests`),
+        headerLargeTitle: large,
+        headerSearchBarOptions: searchFieldOptions(gt`Search Pull Requests`, large),
+      }}
     />,
     ...pullRequestDetailPages(Stack, gt),
   ];

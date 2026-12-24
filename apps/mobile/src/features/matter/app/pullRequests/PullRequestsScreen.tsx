@@ -28,7 +28,7 @@ import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { usePullRequestList } from "../../../pull-requests/usePullRequestList";
 import { usePullRequestListControls } from "../../../pull-requests/usePullRequestListControls";
 import { useMatterNavigation } from "../navigation/matterRoutes";
-import { useLargeTitle } from "../navigation/matterScreenOptions";
+import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { selectionHaptic } from "../ui/haptics";
 import { MSkeletonSection } from "../ui/MSkeleton";
 import { MButton } from "../ui/MButton";
@@ -277,23 +277,16 @@ export function PullRequestsScreen() {
     pickMachine,
   ]);
 
-  const searchable = serving.length > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native bar's, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerSearchBarOptions: searchable
-        ? {
-            placement: large ? "stacked" : "integrated",
-            placeholder: gt`Search Pull Requests`,
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            autoCapitalize: "none",
-            onChangeText: (event) => setTyped(event.nativeEvent.text),
-            onCancelButtonPress: () => setTyped(""),
-          }
-        : undefined,
+      headerSearchBarOptions: {
+        ...searchFieldOptions(gt`Search Pull Requests`, large),
+        onChangeText: (event) => setTyped(event.nativeEvent.text),
+        onCancelButtonPress: () => setTyped(""),
+      },
     });
-  }, [navigation, gt, large, searchable]);
+  }, [navigation, gt, large]);
 
   const groupTitle = {
     authored: gt({ context: "pull requests you opened" })`Authored`,

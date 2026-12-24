@@ -53,7 +53,12 @@ import type {
   SearchStackParamList,
   UsageStackParamList,
 } from "./matterRoutes";
-import { pageOptions, rootPageOptions, useLargeTitle } from "./matterScreenOptions";
+import {
+  pageOptions,
+  rootPageOptions,
+  searchFieldOptions,
+  useLargeTitle,
+} from "./matterScreenOptions";
 import { pageSlideLayout } from "./PageSlideLayout";
 import { ShellSideInsetsContext } from "./shellChrome";
 
@@ -113,7 +118,10 @@ function PullRequestsTab() {
       <PullRequestsStack.Screen
         name="PullRequests"
         component={PullRequestsScreen}
-        options={rootPageOptions(gt`Pull Requests`, large)}
+        options={{
+          ...rootPageOptions(gt`Pull Requests`, large),
+          headerSearchBarOptions: searchFieldOptions(gt`Search Pull Requests`, large),
+        }}
       />
       {pullRequestDetailPages(PullRequestsStack, gt)}
     </PullRequestsStack.Navigator>

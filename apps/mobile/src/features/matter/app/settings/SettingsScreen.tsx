@@ -9,7 +9,7 @@ import { BarSettingsHero } from "../barnav/BarSettingsHero";
 import { useMachineTrouble } from "../machines/useMachineTrouble";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
-import { useLargeTitle } from "../navigation/matterScreenOptions";
+import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useShellChrome } from "../navigation/shellChrome";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
@@ -51,13 +51,7 @@ export function SettingsScreen() {
       // raised field, whatever `hideNavigationBar` says; the title steps aside instead.
       title: searching ? "" : gt`Settings`,
       headerSearchBarOptions: {
-        placeholder: gt`Search`,
-        // Under the title, not iOS 26's bottom placement, which would float over the nav. A page
-        // wider than its column takes it on the bar's trailing edge, as iPad's do, rather than
-        // stretch a field past the column.
-        placement: large ? "stacked" : "integrated",
-        allowToolbarIntegration: false,
-        hideWhenScrolling: true,
+        ...searchFieldOptions(gt`Search`, large),
         onFocus: () => search(true),
         onBlur: () => search(false),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
