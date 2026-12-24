@@ -13,6 +13,7 @@ import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { relativeTime } from "../../relativeTime";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MachinesAway, useNoMachineConnected } from "../tasks/MachinesAway";
 import { MachineNotes } from "../tasks/MachineNotes";
@@ -64,6 +65,7 @@ export function AsideScreen() {
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
+  const large = useLargeTitle();
   useRetainAsideList();
   const away = useNoMachineConnected();
   const list = useAsideList();
@@ -75,10 +77,7 @@ export function AsideScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placement: "stacked",
-        placeholder: gt`Search Chats`,
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
+        ...searchFieldOptions(gt`Search Chats`, large),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => setQuery(""),
       },
@@ -94,7 +93,7 @@ export function AsideScreen() {
             ]
           : [],
     });
-  }, [navigation, gt, canAdd, newChat]);
+  }, [navigation, gt, large, canAdd, newChat]);
 
   const refresh = () => {
     setRefreshing(true);

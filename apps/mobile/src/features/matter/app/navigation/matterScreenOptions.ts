@@ -52,16 +52,16 @@ export function rootPageOptions(
 }
 
 /**
- * A page's own search field, for its route's options. A screen that first sets its field from an
- * effect joins the stack without one: UIKit then grows the bar under a page already on its way in,
- * and when that lands late the list keeps the shorter bar's offset, its first row under the field.
- * The screen still adds what the field does.
+ * A page's own search field, for its route's options: set only from the screen's effect, it can land
+ * after the push and leave the first row under it. The screen adds what the field does. A page wider
+ * than its column takes it on the bar's trailing edge, since a stacked one would hang off the column.
  */
 export function searchFieldOptions(
   placeholder: string,
+  large: boolean,
 ): NonNullable<NativeStackNavigationOptions["headerSearchBarOptions"]> {
   return {
-    placement: "stacked",
+    placement: large ? "stacked" : "integrated",
     placeholder,
     hideWhenScrolling: true,
     allowToolbarIntegration: false,

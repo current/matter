@@ -114,7 +114,7 @@ export function MatterBotsTab() {
         component={bot ? BarBotsScreen : BotsScreen}
         options={{
           ...rootPageOptions(gt`Bots`, large),
-          ...(bot ? {} : { headerSearchBarOptions: searchFieldOptions(gt`Search Bots`) }),
+          ...(bot ? {} : { headerSearchBarOptions: searchFieldOptions(gt`Search Bots`, large) }),
         }}
       />
     </BotsStack.Navigator>
@@ -139,7 +139,7 @@ export function botsPage<ParamList extends ParamListBase & { Bots: undefined }>(
       options={{
         ...pageOptions(gt`Bots`),
         headerLargeTitle: large,
-        headerSearchBarOptions: searchFieldOptions(gt`Search Bots`),
+        headerSearchBarOptions: searchFieldOptions(gt`Search Bots`, large),
       }}
     />
   );
