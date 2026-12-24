@@ -76,7 +76,8 @@ function readState() {
     }).values(),
   ];
   const shells = new Map(threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]));
-  return { threads, items, shells, projectByKey, nowMs };
+  const quietSince = quietChats(shells, appAtomRegistry.get(environmentServerConfigsAtom));
+  return { threads, items, shells, quietSince, projectByKey, nowMs };
 }
 
 function readFocusedChatKey(): string | null {
@@ -94,7 +95,7 @@ export function installMatterWidgetFeed(): () => void {
   let entriesAtom: Atom.Atom<ReadonlyArray<OrchestrationV2ProjectedTurnItem>> = NO_ENTRIES;
 
   const publishSnapshot = (force: boolean) => {
-    const { items, shells, projectByKey, nowMs } = readState();
+    const { items, shells, quietSince, projectByKey, nowMs } = readState();
     const presentations = appAtomRegistry.get(
       environmentPresentations.presentationsWithProvidersAtom,
     );
@@ -103,7 +104,7 @@ export function installMatterWidgetFeed(): () => void {
       nowMs,
       shells,
       replies: currentLatestReplies(),
-      quietSince: quietChats(shells, appAtomRegistry.get(environmentServerConfigsAtom)),
+      quietSince,
       projects: projectByKey,
       presentations,
       machine: connectedMachineName(presentations.values()),
@@ -140,6 +141,7 @@ export function installMatterWidgetFeed(): () => void {
         shells: state.shells,
         projects: state.projectByKey,
         latestReplies: currentLatestReplies(),
+        quietSince: state.quietSince,
         nowMs: state.nowMs,
       };
     },
@@ -166,7 +168,7 @@ export function installMatterWidgetFeed(): () => void {
     appAtomRegistry.subscribe(matterOrchestratorSummariesAtom, changed),
     appAtomRegistry.subscribe(environmentProjects.projectsAtom, () => snapshot.request()),
     // A machine reports its quiet runs with its config.
-    appAtomRegistry.subscribe(environmentServerConfigsAtom, () => snapshot.request()),
+    appAtomRegistry.subscribe(environmentServerConfigsAtom, changed),
     appAtomRegistry.subscribe(environmentPresentations.presentationsWithProvidersAtom, () =>
       snapshot.request(),
     ),
