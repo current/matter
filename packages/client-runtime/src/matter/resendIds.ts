@@ -3,10 +3,12 @@ import {
   CommandId,
   type EnvironmentId,
   MessageId,
+  OrchestrationV2DispatchCommandError,
   type ScheduledTaskId,
   type ScheduledTaskRunNowInput,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
 import { wasLaunchThreadIdTaken } from "../errors/orchestration.ts";
 import {
@@ -16,6 +18,8 @@ import {
   type AtomCommandResult,
 } from "../state/runtime.ts";
 import { shouldRetryThreadOutboxDelivery } from "../state/threadOutbox.ts";
+
+const isDispatchError = Schema.is(OrchestrationV2DispatchCommandError);
 
 export interface ResendIds {
   readonly commandId: CommandId;
@@ -45,10 +49,12 @@ export function createResendIds(newId: () => string) {
         return;
       }
       const ids = unsent.get(key);
+      const error = squashAtomCommandFailure(result);
+      // A host's plain no to a message reads as an unknown outcome, yet it is on record.
       const lost =
         isAtomCommandInterrupted(result) ||
-        isAtomCommandOutcomeUnknown(result) ||
-        shouldRetryThreadOutboxDelivery(squashAtomCommandFailure(result));
+        (isAtomCommandOutcomeUnknown(result) && !isDispatchError(error)) ||
+        shouldRetryThreadOutboxDelivery(error);
       if (ids && !lost) unsent.set(key, { ...ids, commandId: CommandId.make(newId()) });
     },
   };

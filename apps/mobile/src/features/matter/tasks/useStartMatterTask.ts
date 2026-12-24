@@ -45,7 +45,9 @@ export function useStartMatterTask(task: MatterTask, project: EnvironmentProject
   /** Starts the thread; `linked` is false when it started but the task could not record it. */
   const start = async (): Promise<{ ref: MatterTaskThreadRef; linked: boolean }> => {
     if (project === null || choice === null) throw new Error("Nothing to start.");
-    const startKey = `${project.environmentId}:${task.id}`;
+    const text = taskPrompt(task);
+    // Edited or moved to another project, the task asks for another chat.
+    const startKey = `${project.environmentId}:${project.id}:${task.id}:${text}`;
     const ids = starts.take(startKey);
     const modelSelection = taskModelSelection(choice);
     const result = await startTurn({
@@ -55,7 +57,7 @@ export function useStartMatterTask(task: MatterTask, project: EnvironmentProject
         createdAt: new Date().toISOString(),
         projectId: project.id,
         projectCwd: project.workspaceRoot,
-        text: taskPrompt(task),
+        text,
         titleText: task.title,
         uploadedAttachments: [],
         modelSelection,

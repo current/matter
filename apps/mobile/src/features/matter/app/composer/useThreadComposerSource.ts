@@ -85,9 +85,9 @@ const selectHasCompactableMessage = (rows: ReadonlyArray<ThreadStructureVisibleT
       ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
   );
 
-/** What only an existing thread's composer has: its run, queue, notices and approvals. */
 const resumes = createResendIds(uuidv4);
 
+/** What only an existing thread's composer has: its run, queue, notices and approvals. */
 export interface ComposerThreadState {
   readonly shell: EnvironmentThreadShell;
   readonly threadKey: string;
