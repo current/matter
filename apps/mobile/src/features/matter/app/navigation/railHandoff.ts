@@ -1,27 +1,52 @@
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import {
+  Easing,
+  ReduceMotion,
+  useAnimatedReaction,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+
 import { GLASS_PLATTER } from "../ui/GlassMaterial";
 import { MatterSpace } from "../ui/tokens";
 
-/** The Duo rail's capsules, and how far past the screen's edge one waits. */
+/** The width of the Duo rail's capsules. */
 export const RAIL_CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
-const RAIL_AWAY = 2 * RAIL_CAPSULE;
 
-// How much of the keyboard's travel each capsule takes. The middle stays empty: a busy phone draws the
-// two a frame apart, and at mid-travel a frame is a third of the way.
-const SHARE = 0.35;
+// Just past the screen's edge, and so far past it that a capsule carried there with the keyboard is
+// over the edge in the first third of the way.
+const WAITS = 2 * RAIL_CAPSULE;
+const LEAVES = 5 * RAIL_CAPSULE;
+const ENTER_AFTER_MS = 180;
+const ENTER = { duration: 220, easing: Easing.out(Easing.cubic) };
 
 /**
- * Where the rail's two capsules stand as the keyboard moves (0 down, 1 up): the tabs are over the
- * side before the keyboard's actions come in over it, so the two never share a place, whichever way
- * it goes.
+ * How far over the side one of the rail's two capsules stands: the tabs leave as the keyboard comes
+ * and its actions follow once they are gone, and back. iOS tells only where the keyboard will end, and
+ * UIKit carries a style set at that moment there with it, even while the app is busy: that takes the
+ * leaving capsule. The other comes in on its own clock.
  */
-export function railHandoffX(progress: number, which: "tabs" | "keys", side: "left" | "right") {
-  "worklet";
-  const away = Math.min(1, Math.max(0, (which === "tabs" ? progress : 1 - progress) / SHARE));
-  return (side === "left" ? -1 : 1) * RAIL_AWAY * away * away * (3 - 2 * away);
-}
-
-/** The same for a capsule that isn't there yet: `shown` runs from 0, over the side, to 1. */
-export function railEntranceX(shown: number, side: "left" | "right") {
-  "worklet";
-  return (side === "left" ? -1 : 1) * RAIL_AWAY * (1 - shown);
+export function useRailHandoff(which: "tabs" | "keys", side: "left" | "right") {
+  const keyboard = useReanimatedKeyboardAnimation();
+  const out = side === "left" ? -1 : 1;
+  const x = useSharedValue(which === "tabs" ? 0 : out * WAITS);
+  useAnimatedReaction(
+    () => keyboard.progress.get() > 0.5 === (which === "keys"),
+    (here, was) => {
+      if (here === was) return;
+      if (was === null || !here) {
+        x.set(here ? 0 : out * LEAVES);
+        return;
+      }
+      x.set(
+        withSequence(
+          withTiming(out * WAITS, { duration: 0 }),
+          withDelay(ENTER_AFTER_MS, withTiming(0, ENTER), ReduceMotion.Never),
+        ),
+      );
+    },
+  );
+  return x;
 }

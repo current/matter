@@ -1,7 +1,6 @@
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
@@ -15,7 +14,7 @@ import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { MATTER_PILL_SPRING, usePressScale } from "../ui/motion";
 import { tapHaptic } from "../ui/haptics";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
-import { RAIL_CAPSULE, railHandoffX } from "../navigation/railHandoff";
+import { RAIL_CAPSULE, useRailHandoff } from "../navigation/railHandoff";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import {
@@ -62,10 +61,8 @@ export function DuoActionRail(props: {
   const inset = useDuoBottomBarInset() ?? CAPSULE / 2;
   const title = gt`New chat`;
   const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
-  const keyboard = useReanimatedKeyboardAnimation();
-  const handoff = useAnimatedStyle(() => ({
-    transform: [{ translateX: railHandoffX(keyboard.progress.get(), "tabs", props.side) }],
-  }));
+  const away = useRailHandoff("tabs", props.side);
+  const handoff = useAnimatedStyle(() => ({ transform: [{ translateX: away.get() }] }));
   return (
     <Animated.View
       pointerEvents="box-none"
