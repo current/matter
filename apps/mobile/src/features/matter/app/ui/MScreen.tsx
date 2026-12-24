@@ -4,6 +4,7 @@ import type { RefreshControlProps, ScrollView } from "react-native";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useShellLayout } from "../navigation/useShellLayout";
 
+import { noteMenusShut } from "./filterGlyph";
 import { MatterColors, useUnderBarReach } from "./tokens";
 
 /**
@@ -29,6 +30,7 @@ export function MGroupedScreen({
     <NativeScrollView
       ref={scrollRef}
       scrollsToTop={!suppressScrollToTop}
+      onTouchStart={noteMenusShut}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={props.keyboard}
       keyboardShouldPersistTaps={props.keyboard ? "handled" : undefined}
