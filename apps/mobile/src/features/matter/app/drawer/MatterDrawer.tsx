@@ -609,7 +609,8 @@ export function MatterDrawer() {
     void list.current?.scrollIndexIntoView({
       index: openRow,
       animated: false,
-      viewportMargin: { start: 24, end: listBottom },
+      // Clear of the fades at both ends.
+      viewportMargin: { start: 24, end: listBottom + 28 },
     });
   });
   // The row marked while the list sits beside its chat. Rows that move later pull nothing along.

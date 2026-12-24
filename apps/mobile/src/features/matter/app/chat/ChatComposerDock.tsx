@@ -273,6 +273,7 @@ export function ChatComposerDock(props: {
       ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
       : pendingRequests.approvals.length > 0 || pendingRequests.userInputs.length > 0;
   const chatLine = useChatLine({
+    away,
     thread,
     pane: props.pane,
     shell,

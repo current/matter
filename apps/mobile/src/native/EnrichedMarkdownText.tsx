@@ -267,6 +267,9 @@ function imageFileName(url: string): string {
   }
 }
 
+// Body text's quiet step, 4.5:1 on a chat's ground.
+const MISSING_IMAGE_INK = { light: "#636363", dark: "#98989D" } as const;
+
 /** Stands where a picture that can't be drawn would, without the room the picture would take. */
 function MissingImageLine(props: {
   readonly reason: MarkdownImageFailureReason;
@@ -274,17 +277,17 @@ function MissingImageLine(props: {
   readonly textStyle: SelectableMarkdownTextProps["textStyle"];
 }) {
   const gt = useGT();
+  const { themeAppearance } = useAppearancePreferences();
   const { textStyle } = props;
   const words = props.reason === "gone" ? gt`Picture no longer available` : gt`Picture not loaded`;
   return (
     <Text
       numberOfLines={1}
       style={{
-        color: textStyle.mutedColor,
+        color: MISSING_IMAGE_INK[themeAppearance],
         fontFamily: textStyle.fontFamily,
         fontSize: textStyle.fontSize * 0.88,
         lineHeight: textStyle.lineHeight,
-        marginBottom: textStyle.prose?.blockBelow ?? 12,
       }}
     >
       {props.name === "" ? words : `${words} · ${props.name}`}
