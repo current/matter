@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { StackActions } from "@react-navigation/native";
-import { groupPullRequestRows } from "@t3tools/client-runtime/matter/pull-request-row";
+import {
+  groupPullRequestRows,
+  pullRequestRepositoryNames,
+} from "@t3tools/client-runtime/matter/pull-request-row";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
@@ -143,7 +146,14 @@ export function PullRequestsScreen() {
           (entry) => list.data.viewers[`${entry.environmentId} ${entry.host}`],
         )
       : [{ id: null, entries }];
-  const severalMachines = selectedMachine === null && serving.length > 1;
+  // Over the whole list, so a search never renames the rows it leaves.
+  const listed = [...whole.entries, ...list.entries];
+  const repositoryNames = pullRequestRepositoryNames(listed.map((entry) => entry.repository));
+  const listedOnSeveral = (entry: EnvironmentPullRequestListEntry) =>
+    listed.some(
+      (other) =>
+        other.repository === entry.repository && other.environmentId !== entry.environmentId,
+    );
 
   const open = (entry: EnvironmentPullRequestListEntry) =>
     navigation.dispatch(
@@ -292,12 +302,17 @@ export function PullRequestsScreen() {
   };
 
   const unsupportedNote = gt`${{ machines: unsupported.map((environment) => environment.environmentLabel).join(", ") }} can’t list pull requests.`;
+  const inView = (environment: { readonly environmentId: string }) =>
+    selectedMachine === null || environment.environmentId === selectedMachine;
   const notes: MachineNote[] = [
-    ...offline.map((environment) => ({
+    ...offline.filter(inView).map((environment) => ({
       key: `offline:${environment.environmentId}`,
       text: gt`${{ machine: environment.environmentLabel }} isn’t connected. These are the last pull requests it reported.`,
     })),
-    ...(unsupported.length > 0 ? [{ key: "unsupported", text: unsupportedNote }] : []),
+    // Only a machine that can list them can be picked, so this one is never the picked one.
+    ...(unsupported.length > 0 && selectedMachine === null
+      ? [{ key: "unsupported", text: unsupportedNote }]
+      : []),
     // An offline machine's failed read is the offline note already, not a transport error dump.
     ...list.data.errors
       .filter(
@@ -431,7 +446,10 @@ export function PullRequestsScreen() {
               <PullRequestRow
                 key={scopedPullRequestListKey(entry)}
                 entry={entry}
-                machine={severalMachines ? (machineLabels.get(entry.environmentId) ?? null) : null}
+                repository={repositoryNames.get(entry.repository) ?? entry.repository}
+                machine={
+                  listedOnSeveral(entry) ? (machineLabels.get(entry.environmentId) ?? null) : null
+                }
                 onOpen={open}
               />
             ))}
