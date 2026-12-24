@@ -23,7 +23,7 @@ export type PullRequestPagesParamList = {
 type StackWithPullRequests<ParamList extends ParamListBase & PullRequestPagesParamList> =
   ReturnType<typeof createV5StackNavigator<ParamList>>;
 
-/** The list, the detail and the detail's own pages, for any stack whose param list includes them. */
+/** The list and everything under it, for any stack whose param list includes them. */
 export function pullRequestPages<ParamList extends ParamListBase & PullRequestPagesParamList>(
   Stack: StackWithPullRequests<ParamList>,
   gt: ReturnType<typeof useGT>,
@@ -37,6 +37,16 @@ export function pullRequestPages<ParamList extends ParamListBase & PullRequestPa
       // A list page keeps its large title, as Mail's mailboxes do; the detail stays inline.
       options={{ ...pageOptions(gt`Pull Requests`), headerLargeTitle: large }}
     />,
+    ...pullRequestDetailPages(Stack, gt),
+  ];
+}
+
+/** A pull request and its own pages, for a stack that has the list as its root. */
+export function pullRequestDetailPages<ParamList extends ParamListBase & PullRequestPagesParamList>(
+  Stack: StackWithPullRequests<ParamList>,
+  gt: ReturnType<typeof useGT>,
+) {
+  return [
     <Stack.Screen
       key="PullRequest"
       name="PullRequest"

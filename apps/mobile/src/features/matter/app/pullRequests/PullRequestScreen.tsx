@@ -445,6 +445,12 @@ const VERDICT_LOOK = {
   AWAITING: { symbol: "clock", color: "secondaryLabel" },
 } as const satisfies Record<string, { symbol: string; color: MatterColorName }>;
 
+const HOST_DECISION = {
+  approved: "APPROVED",
+  "changes-requested": "CHANGES_REQUESTED",
+  "review-required": "AWAITING",
+} as const;
+
 /** Everyone asked and not yet heard from first, then the verdicts, under the decision they add up to. */
 function ReviewersSection(props: {
   readonly pr: PullRequestDetail;
@@ -481,13 +487,16 @@ function ReviewersSection(props: {
     COMMENTED: gt({ context: "review state" })`Commented`,
     AWAITING: gt`Awaiting Review`,
   };
-  const decision = rows.some((row) => row.kind === "CHANGES_REQUESTED")
+  // The host's own decision where it makes one, as it knows the branch's rules.
+  const decided = props.pr.reviewDecision ? HOST_DECISION[props.pr.reviewDecision] : null;
+  const derived = rows.some((row) => row.kind === "CHANGES_REQUESTED")
     ? "CHANGES_REQUESTED"
     : rows.some((row) => row.kind === "AWAITING")
       ? "AWAITING"
       : rows.some((row) => row.kind === "APPROVED" && !row.outdated)
         ? "APPROVED"
         : null;
+  const decision = decided ?? derived;
   return (
     <View>
       <SectionHeader

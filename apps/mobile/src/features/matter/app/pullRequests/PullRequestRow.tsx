@@ -33,8 +33,8 @@ type RowAction = "open" | "browser" | "copy" | "share";
 
 /**
  * A pull request in the list, laid out as Mail lays out a message: its state glyph, the title with
- * its age and the disclosure chevron trailing, the number, author, repository and first label,
- * then the one thing it waits on beside its line counts. A touch and hold opens the row's menu.
+ * its age and the disclosure chevron trailing, the number, author and repository, then the
+ * one thing it waits on with its first label, beside its line counts. A touch and hold opens the row's menu.
  */
 export const PullRequestRow = memo(function PullRequestRow(props: {
   readonly entry: EnvironmentPullRequestListEntry;
@@ -156,7 +156,6 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           </View>
           <MText variant="rowDetail" numberOfLines={stacked ? undefined : 2}>
             {detail}
-            <PullRequestTags labels={entry.labels} />
           </MText>
           <View style={styles.line}>
             {waitsLook ? (
@@ -169,6 +168,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
             ) : null}
             <MText variant="rowDetail" numberOfLines={stacked ? undefined : 1} style={styles.fill}>
               {waitsLabel}
+              <PullRequestTags labels={entry.labels} />
             </MText>
             {counted ? <PullRequestCounts {...entry} /> : null}
           </View>
