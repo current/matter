@@ -257,6 +257,18 @@ function codeBlockElement(
   return undefined;
 }
 
+type FailedImages = Readonly<Record<string, MarkdownImageFailureReason>>;
+
+function withImageFailure(
+  failed: FailedImages,
+  url: string,
+  reason: MarkdownImageFailureReason | null,
+): FailedImages {
+  if ((failed[url] ?? null) === reason) return failed;
+  const { [url]: _, ...others } = failed;
+  return reason === null ? others : { ...others, [url]: reason };
+}
+
 function imageFileName(url: string): string {
   const path = url.split(/[?#]/, 1)[0] ?? "";
   const name = path.slice(path.lastIndexOf("/") + 1);
@@ -457,16 +469,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     () => ({ ...baseMarkdownStyle, linkVariants }),
     [baseMarkdownStyle, linkVariants],
   );
-  const [failedImages, setFailedImages] = useState<
-    Readonly<Record<string, MarkdownImageFailureReason>>
-  >({});
+  const [failedImages, setFailedImages] = useState<FailedImages>({});
   const onImageFailure = useCallback(
     (url: string, reason: MarkdownImageFailureReason | null) =>
-      setFailedImages((failed) => {
-        if ((failed[url] ?? null) === reason) return failed;
-        const { [url]: _, ...others } = failed;
-        return reason === null ? others : { ...others, [url]: reason };
-      }),
+      setFailedImages((failed) => withImageFailure(failed, url, reason)),
     [],
   );
   const renderers = {
