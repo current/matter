@@ -1,5 +1,6 @@
 import {
   type ChatAttachment,
+  type GuestShareCutoff,
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_PARTICIPANT_LIMIT,
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
@@ -74,6 +75,10 @@ export function liveFullGuestShare(
   return Result.succeed({ ...share, guestName: resolvedName });
 }
 
+/** Tells the agent, through the message, that its sender can't see the chat's earlier messages. */
+export const hidesEarlier = (share: Pick<ThreadGuestShare, "hidesBefore">) =>
+  share.hidesBefore === undefined ? {} : { hidesEarlier: true as const };
+
 /** Matter: the agent reads a guest's words unmarked (matter/guests/guestAgentText.ts). */
 const guestAgentText = (_share: ThreadGuestShare, _name: string, text: string) =>
   matterGuestAgentText(text);
@@ -127,6 +132,7 @@ export function decideFullGuestMessage(input: {
           name: resolved.guestName,
           text: input.text,
           shareId: currentShare.id,
+          ...hidesEarlier(currentShare),
         },
       };
     },
@@ -201,6 +207,8 @@ export function decideGuestShareCommand(input: {
   readonly thread: OrchestrationV2AppThread;
   readonly command: GuestShareCommand;
   readonly now: DateTime.Utc;
+  /** Where the thread stands, for an open that hides what came before it. */
+  readonly cutoff?: GuestShareCutoff | undefined;
 }): Result.Result<OrchestrationV2AppThread, string> {
   const { thread, command, now } = input;
   const share = thread.guestShare ?? null;
@@ -210,12 +218,16 @@ export function decideGuestShareCommand(input: {
   switch (command.type) {
     case "thread.guest-share.open": {
       if (thread.archivedAt !== null) return Result.fail("Archived threads cannot be shared.");
+      if (command.hideEarlier === true && input.cutoff === undefined) {
+        return Result.fail("The thread's earlier messages could not be read.");
+      }
       if (share?.messages.some((message) => message.status === "pending")) {
         return Result.fail("Answer or dismiss waiting guest messages before replacing this link.");
       }
       return withShare({
         id: command.shareId,
         ...(command.access === undefined ? {} : { access: command.access }),
+        ...(input.cutoff === undefined ? {} : { hidesBefore: input.cutoff }),
         host: command.host,
         createdAt: DateTime.formatIso(now),
         expiresAt: command.expiresAt,
@@ -345,7 +357,13 @@ export function decideGuestMessageSend(input: {
   return Result.map(resolveMessage(share, input.guestMessageId, "sent"), (next) => ({
     thread: { ...input.thread, guestShare: next, updatedAt: input.now },
     text: guestAgentText(share, name, guestText),
-    guest: { guestMessageId: input.guestMessageId, name, text: guestText, shareId: share.id },
+    guest: {
+      guestMessageId: input.guestMessageId,
+      name,
+      text: guestText,
+      shareId: share.id,
+      ...hidesEarlier(share),
+    },
   }));
 }
 

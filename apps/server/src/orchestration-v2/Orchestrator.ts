@@ -252,8 +252,10 @@ import {
   releasedGuestAttachmentIds,
   withoutGuestAttribution,
   decideGuestShareCommand,
+  hidesEarlier,
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
+import { readGuestShareCutoff } from "../matter/guests/guestShareCutoff.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
 import type { OrchestrationEffectRequestV2, PendingOrchestrationEffectV2 } from "./EffectOutbox.ts";
@@ -5488,6 +5490,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
       );
     const thread = projection.thread;
+    const cutoff =
+      command.type === "thread.guest-share.open" && command.hideEarlier === true
+        ? yield* readGuestShareCutoff(projectionStore, command.threadId).pipe(
+            Effect.mapError(
+              (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+            ),
+          )
+        : undefined;
     const now = yield* DateTime.now;
     const decided =
       thread.deletedAt !== null
@@ -5496,6 +5506,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             thread,
             command,
             now,
+            cutoff,
           });
     if (Result.isFailure(decided)) {
       return yield* new OrchestratorDispatchError({
@@ -14612,6 +14623,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 name: guestShare.guestName,
                 text: userReply.text,
                 shareId: guestShare.id,
+                ...hidesEarlier(guestShare),
               },
             };
       if (userReply !== undefined) {
@@ -14802,6 +14814,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     name: guestShare.guestName,
                     text: replies.join("\n\n"),
                     shareId: guestShare.id,
+                    ...hidesEarlier(guestShare),
                   },
                 },
               }),

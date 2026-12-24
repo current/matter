@@ -88,6 +88,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.
 - Artifacts are documents and app previews you can open from a chat, edit, compare across versions and share with a link. They can hold pictures and sound, keep what you fill in on your device, and add your answer to the chat draft.
+- Share a thread with a guest, who opens it in a browser without an account. They can watch or work in it with you. Hide earlier messages and they see only what comes after the link.
 - With a Matter account, a shared link opens on share.matter.pm for anyone, also while your machine is off. Links can open from your machine or your own domain instead, and Settings lists everything you share.
 
 ## Appearance

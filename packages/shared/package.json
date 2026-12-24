@@ -66,6 +66,10 @@
       "types": "./src/matterSharedMcp.ts",
       "import": "./src/matterSharedMcp.ts"
     },
+    "./matterPlanApproval": {
+      "types": "./src/matterPlanApproval.ts",
+      "import": "./src/matterPlanApproval.ts"
+    },
     "./matterLiveIntent": {
       "types": "./src/matterLiveIntent.ts",
       "import": "./src/matterLiveIntent.ts"

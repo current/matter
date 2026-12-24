@@ -57,6 +57,13 @@ model.
   Answers stay inside what the owner's thread already allows: no secret or sign-in cards, no
   approval that raises the thread's access or runs push hooks, and no approval beyond this once. A
   thread that moves to another environment ends its share; the owner makes a new link there.
+- **A link that hides earlier messages is cut by run, never by time.** The share keeps the highest
+  run ordinal and what was open when it was made (`hidesBefore`), read under the thread lock.
+  [blindGuestView](../../apps/server/src/matter/guests/blindGuestView.ts) is the only way out for
+  such a link: a run up to the cutoff stays hidden to its end, and so does a later run that carries
+  it on, since either can repeat what came before. What it can't place is hidden. A new guest route,
+  a new event type or a new field on a thread or run must go through it, and ids, ordinals and
+  cursors are masked there because they count the hidden part.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or

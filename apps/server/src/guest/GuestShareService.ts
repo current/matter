@@ -37,8 +37,10 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -83,6 +85,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
+import { makeBlindGuestView } from "../matter/guests/blindGuestView.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
   classifyGuestUploads,
@@ -431,7 +434,17 @@ const make = Effect.gen(function* () {
     ) {
       return yield* inactive;
     }
-    return { thread, share, visitorName };
+    // Set on a link that hides earlier messages. Every read below then goes through it.
+    const blind =
+      share.hidesBefore === undefined
+        ? null
+        : makeBlindGuestView({
+            reads: orchestrator,
+            threadId: thread.id,
+            share,
+            cutoff: share.hidesBefore,
+          });
+    return { thread, share, visitorName, blind };
   });
 
   const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
@@ -456,6 +469,7 @@ const make = Effect.gen(function* () {
             ? null
             : DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: expiresInDays })),
         ...(input.access === undefined ? {} : { access: input.access }),
+        ...(input.hideEarlier === true ? { hideEarlier: true } : {}),
       })
       .pipe(
         // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error that carries only a reason code clients match on
@@ -682,7 +696,11 @@ const make = Effect.gen(function* () {
     session: string,
     request: GuestStopRequest,
   ) {
-    const { thread, share, visitorName } = yield* authorizeFull(session, request.shareId);
+    const { thread, share, visitorName, blind } = yield* authorizeFull(session, request.shareId);
+    // A turn from before a blind link isn't the guest's to end: their page doesn't show it.
+    if (blind !== null && !(yield* blind.canStop.pipe(Effect.mapError(() => unavailable)))) {
+      return yield* new GuestShareAccessError({ reason: "not_allowed" });
+    }
     yield* dispatchGuestCommand({
       type: "thread.stop",
       commandId: yield* commandId("stop"),
@@ -701,14 +719,22 @@ const make = Effect.gen(function* () {
     session: string,
     request: GuestRespondRequest,
   ) {
-    const { thread, share, visitorName } = yield* authorizeFull(session, request.shareId);
+    const { thread, share, visitorName, blind } = yield* authorizeFull(session, request.shareId);
     const { runtimeRequests } = yield* orchestrator
       .getThreadRecords(thread.id, ["runtimeRequests"], { runtimeRequestStatuses: ["pending"] })
       .pipe(Effect.mapError(() => unavailable));
     const pending = runtimeRequests.find(
-      (candidate) => candidate.id === request.requestId && candidate.status === "pending",
+      (candidate) =>
+        (blind === null ? candidate.id : blind.maskId(candidate.id)) === request.requestId &&
+        candidate.status === "pending",
     );
-    if (pending === undefined) return yield* unavailable;
+    if (
+      pending === undefined ||
+      (blind !== null &&
+        !(yield* blind.requestShown(pending).pipe(Effect.mapError(() => unavailable))))
+    ) {
+      return yield* unavailable;
+    }
     if (pending.kind === "user_input") {
       if (request.answers === undefined || request.decision !== undefined) return yield* notAllowed;
     } else {
@@ -823,7 +849,7 @@ const make = Effect.gen(function* () {
       readonly pruneOffWindowMessages?: boolean;
     },
   ) {
-    const { thread, share, visitorName } = yield* authorize(session, "session");
+    const { thread, share, visitorName, blind } = yield* authorize(session, "session");
     const dedupeBodies = options?.dedupeBodies === true;
     const textDeltas = options?.textDeltas === true;
     const compactItemBodies = options?.compactItemBodies === true;
@@ -849,7 +875,11 @@ const make = Effect.gen(function* () {
       guestShareView(current, guestThreadModel(current.modelSelection, providers), visitorName);
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
-    observe?.("guestWindow", snapshot.projection.visibleTurnItems);
+    const shown =
+      blind === null
+        ? snapshot.projection
+        : yield* blind.projection(snapshot.projection).pipe(Effect.mapError(() => inactive));
+    observe?.("guestWindow", shown.visibleTurnItems);
 
     const ended: GuestStreamEvent = { type: "ended" };
     const endsShare = endsShareFor(share.id);
@@ -864,6 +894,16 @@ const make = Effect.gen(function* () {
           (item): item is Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }> =>
             item.kind === "event",
         ),
+        blind === null
+          ? identity
+          : Stream.filterMapEffect((item) =>
+              // The end of the share is read from the thread itself, below.
+              endsShare(item.event)
+                ? Effect.succeed(Result.succeed(item))
+                : Effect.map(blind.event(item.event), (event) =>
+                    event === null ? Result.failVoid : Result.succeed({ ...item, event }),
+                  ),
+            ),
         Stream.map((item) => {
           if (endsShare(item.event)) return item;
           if (item.event.type === "turn-item.updated") rememberSent(share.id, [item.event.payload]);
@@ -884,12 +924,18 @@ const make = Effect.gen(function* () {
     const bounded = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
       projection: projectThreadProjectionForWire({
-        ...snapshot.projection,
-        turnItems: snapshot.projection.turnItems.map(guestTurnItem),
-        visibleTurnItems: snapshot.projection.visibleTurnItems.map(guestTurnItemRow),
+        ...shown,
+        turnItems: shown.turnItems.map(guestTurnItem),
+        visibleTurnItems: shown.visibleTurnItems.map(guestTurnItemRow),
       }),
       pruneOffWindowMessages,
     });
+    const blindCursor =
+      blind === null
+        ? undefined
+        : yield* blind
+            .windowCursor(bounded.projection.visibleTurnItems[0])
+            .pipe(Effect.mapError(() => inactive));
     const openingSnapshot: OrchestrationV2ThreadStreamItem = {
       kind: "snapshot",
       snapshotSequence: snapshot.snapshotSequence,
@@ -900,6 +946,9 @@ const make = Effect.gen(function* () {
         compactIds: options?.compactIds === true,
         compactItemBodies,
       }),
+      ...(blindCursor === undefined
+        ? {}
+        : { historyCursor: blindCursor, hasMoreHistory: blindCursor !== null }),
     };
     const withWireEncoding = <E, R>(
       items: Stream.Stream<OrchestrationV2ThreadStreamItem, E, R>,
@@ -983,8 +1032,12 @@ const make = Effect.gen(function* () {
     session: string,
     itemId: string,
   ) {
-    const { thread, share } = yield* authorize(session, "session");
+    const { thread, share, blind } = yield* authorize(session, "session");
     const id = TurnItemId.make(itemId);
+    if (blind !== null) {
+      const item = yield* blind.item(id).pipe(Effect.mapError(() => unavailable));
+      return item === null ? yield* unavailable : { thread, share, blind, item };
+    }
     const item =
       (yield* orchestrator
         .getTurnItem({ threadId: thread.id, itemId: id })
@@ -996,7 +1049,7 @@ const make = Effect.gen(function* () {
             Effect.map((page) => page.items[0]?.item ?? null),
             Effect.mapError(() => unavailable),
           ));
-    return item === null ? yield* unavailable : { thread, share, item };
+    return item === null ? yield* unavailable : { thread, share, blind, item };
   });
 
   const render = Effect.fn("GuestShareService.render")(function* (session: string, itemId: string) {
@@ -1013,9 +1066,11 @@ const make = Effect.gen(function* () {
   });
 
   const item = Effect.fn("GuestShareService.item")(function* (session: string, itemId: string) {
-    const { item } = yield* threadItem(session, itemId);
+    const { item, blind } = yield* threadItem(session, itemId);
     if (isToolOutputExpired(item)) return yield* unavailable;
-    const detail = projectTurnItemForDetail(guestTurnItem(item));
+    const shown =
+      blind === null ? item : yield* blind.detail(item).pipe(Effect.mapError(() => unavailable));
+    const detail = projectTurnItemForDetail(guestTurnItem(shown));
     observe?.("guestDetail", [detail]);
     return { item: detail };
   });
@@ -1025,10 +1080,11 @@ const make = Effect.gen(function* () {
     cursor: string,
     options?: { readonly compactItemBodies?: boolean },
   ) {
-    const { thread, share } = yield* authorize(session, "session");
-    const page = yield* orchestrator
-      .getThreadHistoryPage(thread.id, cursor)
-      .pipe(Effect.mapError(() => unavailable));
+    const { thread, share, blind } = yield* authorize(session, "session");
+    const page = yield* (
+      blind === null ? orchestrator.getThreadHistoryPage(thread.id, cursor) : blind.history(cursor)
+    ).pipe(Effect.mapError(() => unavailable));
+    if (page === null) return yield* unavailable;
     rememberSent(
       share.id,
       page.items.map((row) => row.item),
@@ -1072,36 +1128,37 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** A file one of the thread's messages holds, a fork's inherited ones included. */
+  const threadAttachment = Effect.fnUntraced(
+    function* (thread: OrchestrationV2AppThread, attachmentId: string) {
+      const { messages } = yield* orchestrator.getThreadRecords(thread.id, ["messages"]);
+      const own = messages
+        .flatMap((message) => message.attachments ?? [])
+        .find((candidate) => candidate.id === attachmentId);
+      if (own !== undefined || thread.forkedFrom === null) return own;
+      // A fork shows its source's earlier messages, which stay in the source thread.
+      const { items } = yield* orchestrator.getTimelinePage(thread.id, { attachmentId, limit: 1 });
+      return items
+        .flatMap(({ item }) => (item.type === "user_message" ? item.attachments : []))
+        .find((candidate) => candidate.id === attachmentId);
+    },
+    Effect.mapError(() => unavailable),
+  );
+
   const attachment = Effect.fn("GuestShareService.attachment")(function* (
     session: string,
     attachmentId: string,
   ) {
-    const { thread, share } = yield* authorize(session, "session");
+    const { thread, share, blind } = yield* authorize(session, "session");
     // A dismissed message's files are deleted with it.
     const fromShare = share.messages
       .flatMap((message) => (message.status === "dismissed" ? [] : (message.attachments ?? [])))
       .find((candidate) => candidate.id === attachmentId);
     const found =
       fromShare ??
-      (yield* orchestrator.getThreadRecords(thread.id, ["messages"]).pipe(
-        Effect.map(({ messages }) =>
-          messages
-            .flatMap((message) => message.attachments ?? [])
-            .find((candidate) => candidate.id === attachmentId),
-        ),
-        Effect.mapError(() => unavailable),
-      )) ??
-      // A fork shows its source's earlier messages, which stay in the source thread.
-      (thread.forkedFrom === null
-        ? undefined
-        : yield* orchestrator.getTimelinePage(thread.id, { attachmentId, limit: 1 }).pipe(
-            Effect.map(({ items }) =>
-              items
-                .flatMap(({ item }) => (item.type === "user_message" ? item.attachments : []))
-                .find((candidate) => candidate.id === attachmentId),
-            ),
-            Effect.mapError(() => unavailable),
-          ));
+      (blind === null
+        ? yield* threadAttachment(thread, attachmentId)
+        : yield* blind.attachment(attachmentId).pipe(Effect.mapError(() => unavailable)));
     const path =
       found === undefined ? null : resolveAttachmentPath({ attachmentsDir, attachment: found });
     if (found === undefined || path === null) return yield* unavailable;

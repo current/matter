@@ -6,6 +6,8 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 
+import { BLIND_GUEST_TITLE } from "../matter/guests/blindGuestView.ts";
+
 /** The thread's model as the owner's composer labels it, from the configured providers. */
 export function guestThreadModel(
   selection: OrchestrationV2AppThread["modelSelection"],
@@ -34,11 +36,12 @@ export function guestShareView(
   if (access !== "view" && guestName === null) return null;
   return {
     shareId: share.id,
-    title: thread.title,
+    title: share.hidesBefore === undefined ? thread.title : BLIND_GUEST_TITLE,
     guestName,
     access,
     expiresAt: share.expiresAt,
     messages: share.messages,
     model,
+    ...(share.hidesBefore === undefined ? {} : { hidesEarlier: true as const }),
   };
 }

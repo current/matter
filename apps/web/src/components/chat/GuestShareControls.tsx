@@ -4,9 +4,15 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   GUEST_LINK_LASTS,
   guestLinkEndsText,
+  guestLinkHideEarlierAbout,
+  guestLinkHideEarlierLabel,
+  guestLinkHideEarlierNote,
+  guestLinkHideEarlierRefusal,
+  guestLinkKindText,
   guestLinkLastsLabel,
   guestLinkNote,
 } from "@t3tools/client-runtime/matter/guest-link-end";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
   type AtomCommandResult,
@@ -62,6 +68,7 @@ import {
 import { Input } from "../ui/input";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Radio, RadioGroup } from "../ui/radio-group";
+import { Switch } from "../ui/switch";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -69,7 +76,11 @@ import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { GuestMessageAttachments } from "./GuestMessageAttachments";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
-import { canIssueGuestLink, guestLinkDestinations } from "./guestShareAvailability";
+import {
+  canHideEarlierAtom,
+  canIssueGuestLink,
+  guestLinkDestinations,
+} from "./guestShareAvailability";
 import { guestShareDialog } from "./guestShareDialogState";
 import { useHandoffProject } from "./useHandoffProject";
 
@@ -110,6 +121,7 @@ type CreateState =
       readonly expiresAt: string | null;
       /** A server older than access levels made a link whose messages wait for the owner. */
       readonly olderServer: boolean;
+      readonly kind: string | null;
     }
   | { readonly status: "failed"; readonly message: string };
 
@@ -156,6 +168,7 @@ function GuestShareDialog({
   const [state, setState] = useState<CreateState>({ status: "idle" });
   const [access, setAccess] = useState<GuestShareAccess>("view");
   const [lasts, setLasts] = useState<GuestShareDays | null>(GUEST_SHARE_DEFAULT_DAYS);
+  const [hideEarlier, setHideEarlier] = useState(false);
   const [machine, setMachine] = useState<string>(HERE);
   // Where the thread went once a move succeeded, so trying again only makes the link there.
   const [moved, setMoved] = useState<{
@@ -221,7 +234,7 @@ function GuestShareDialog({
   const failureText = (result: AtomCommandResult<unknown, unknown>, fallback: string) => {
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return null;
     const error = squashAtomCommandFailure(result);
-    return error instanceof Error ? error.message : fallback;
+    return errorDisplayMessage(error, m) ?? fallback;
   };
   const showFailure = (message: string | null) =>
     setState(message === null ? { status: "idle" } : { status: "failed", message });
@@ -230,7 +243,7 @@ function GuestShareDialog({
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, access, expiresInDays: lasts },
+      input: { threadId, access, expiresInDays: lasts, ...(hideEarlier ? { hideEarlier } : {}) },
     });
     if (result._tag !== "Success") return result;
     setState({
@@ -238,6 +251,7 @@ function GuestShareDialog({
       url: result.value.url,
       expiresAt: result.value.share.expiresAt,
       olderServer: result.value.share.access === undefined,
+      kind: guestLinkKindText(result.value.share, m),
     });
     return null;
   };
@@ -280,6 +294,10 @@ function GuestShareDialog({
       return;
     }
     const machineLabel = target.label;
+    if (hideEarlier && !appAtomRegistry.get(canHideEarlierAtom(target.environmentId))) {
+      showFailure(m(guestLinkHideEarlierRefusal(machineLabel)));
+      return;
+    }
     setState({ status: "moving", machine: machineLabel });
     const link = await readDestination({ target: { environmentId: target.environmentId } });
     if (link._tag !== "Success") {
@@ -343,10 +361,14 @@ function GuestShareDialog({
             <T>Share with guest</T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              Anyone with the link sees the thread as you do, including command output and
-              reasoning. Stop sharing anytime.
-            </T>
+            {hideEarlier ? (
+              guestLinkHideEarlierAbout(m)
+            ) : (
+              <T>
+                Anyone with the link sees the thread as you do, including command output and
+                reasoning. Stop sharing anytime.
+              </T>
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -371,6 +393,7 @@ function GuestShareDialog({
                   {state.expiresAt === null ? null : (
                     <> {guestLinkEndsText(state.expiresAt, m, { locale, withTime: true })}</>
                   )}
+                  {state.kind === null ? null : ` · ${state.kind}`}
                 </p>
                 {state.olderServer ? (
                   <p className="text-muted-foreground text-xs">
@@ -423,6 +446,25 @@ function GuestShareDialog({
                     <CheckIcon aria-hidden className="hidden" data-matter-guest-access-check="" />
                   </label>
                 </RadioGroup>
+                <label
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5"
+                  data-matter-guest-machine=""
+                >
+                  <span className="text-sm font-medium">{guestLinkHideEarlierLabel(m)}</span>
+                  <Switch
+                    aria-label={guestLinkHideEarlierLabel(m)}
+                    aria-describedby="matter-guest-hide-earlier"
+                    checked={hideEarlier}
+                    disabled={busy}
+                    onCheckedChange={setHideEarlier}
+                  />
+                  <p
+                    className="col-span-full text-muted-foreground text-xs"
+                    id="matter-guest-hide-earlier"
+                  >
+                    {guestLinkHideEarlierNote(m)}
+                  </p>
+                </label>
                 <div className="flex flex-col gap-1.5" data-matter-guest-machine="">
                   <span className="text-sm font-medium">
                     <T context="how long a guest link works, before a choice like 7 days">
@@ -630,22 +672,31 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
       : participants.length <= 2
         ? participants.join(", ")
         : `${participants[0]} + ${participants.length - 1}`;
+  // The longer line gets a wider pill (matter/native-sharing.css).
+  const hidesEarlier =
+    share.hidesBefore === undefined ? {} : { "data-matter-guest-hides-earlier": "" };
   const line = (who: string, withTime: boolean) =>
     [
       who,
       accessLabel,
+      guestLinkKindText(share, m),
       share.expiresAt === null ? null : guestLinkEndsText(share.expiresAt, m, { locale, withTime }),
     ]
       .filter((part) => part !== null)
       .join(" · ");
   if (participants.length === 0 && share.expiresAt === null) {
-    return <span data-matter-status="active">{line(summary, false)}</span>;
+    return (
+      <span data-matter-status="active" {...hidesEarlier}>
+        {line(summary, false)}
+      </span>
+    );
   }
   return (
     <SharedTooltipTrigger
       render={
         <span
           data-matter-status="active"
+          {...hidesEarlier}
           tabIndex={0}
           className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         />

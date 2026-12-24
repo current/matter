@@ -9,6 +9,7 @@ import {
   claudeSideQuestionPrompt,
   claudeSideReply,
 } from "../../matter/sideAnswers/claudeSideQuestion.ts";
+import { withoutBlindGuestNote } from "../../matter/guests/guestAgentText.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
 import * as Layer from "effect/Layer";
@@ -524,7 +525,7 @@ const CLAUDE_SIDE_ANSWER_TIMEOUT = "3 seconds";
 
 // Quotes the message it answers: a queued message opens the next run, so its answer shows under earlier ones.
 function claudeSideAnswerLabel(text: string, delivery: "steer" | "queued"): string {
-  const words = text
+  const words = withoutBlindGuestNote(text)
     .replace(/[`*_~[\]<>#|\\]/g, "")
     .replace(/\s+/g, " ")
     .trim();

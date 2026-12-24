@@ -10,6 +10,9 @@ import {
   type GuestShareAccess,
   type GuestStreamEvent,
   MessageId,
+  NodeId,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2TurnItem,
   ProjectId,
@@ -52,6 +55,8 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
+import { encodeThreadHistoryCursor } from "../orchestration-v2/threadHistoryPaging.ts";
+import { restartSteerPrompt } from "../orchestration-v2/restartSteerPrompt.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { docxFixture, docxParagraph } from "../../testkit/docxFixture.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
@@ -1707,6 +1712,333 @@ it.effect(
       assert.equal(
         (yield* Effect.flip(guestShares.media(session, olderShot))).reason,
         "unavailable",
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+// Everything said, run, raised or shown before the link holds the word SECRET; one link hides it and
+// one doesn't, so each road is known to carry it when nothing filters it.
+it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
+  "sends nothing from before a link that hides earlier messages, by any road: %o",
+  ({ hideEarlier }) =>
+    Effect.gen(function* () {
+      const { orchestrator, guestShares } = yield* shareThread;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+      const now = yield* DateTime.now;
+      let count = 0;
+      const write = (type: string, payload: object) =>
+        eventSink.write({
+          events: [
+            {
+              id: EventId.make(`event:blind-${(count += 1)}`),
+              type,
+              threadId,
+              driver: ProviderDriverKind.make("codex"),
+              providerInstanceId: instanceId,
+              occurredAt: now,
+              payload,
+            } as OrchestrationV2DomainEvent,
+          ],
+        });
+      const patchRun = (run: OrchestrationV2Run, patch: Partial<OrchestrationV2Run>) =>
+        write("run.updated", { ...run, ...patch });
+      const say = Effect.fn(function* (name: string, text: string, extra: object = {}) {
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`say:${name}`),
+          threadId,
+          messageId: MessageId.make(`message:${name}`),
+          text,
+          attachments: [],
+          dispatchMode: { type: "defer_start" },
+          createdBy: "user",
+          creationSource: "web",
+          ...extra,
+        });
+        const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+        return runs.find((run) => run.userMessageId === `message:${name}`)!;
+      });
+      const item = (run: OrchestrationV2Run, id: string, place: number, fields: object) =>
+        write("turn-item.updated", {
+          id: TurnItemId.make(id),
+          threadId,
+          runId: run.id,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: run.ordinal * 1_000_000 + place,
+          title: null,
+          status: "completed",
+          startedAt: now,
+          completedAt: now,
+          updatedAt: now,
+          ...fields,
+        });
+      const reply = (run: OrchestrationV2Run, id: string, place: number, text: string) =>
+        item(run, id, place, {
+          type: "assistant_message",
+          messageId: MessageId.make(id),
+          text,
+          streaming: false,
+        });
+      const ask = (run: OrchestrationV2Run, id: string) =>
+        Effect.gen(function* () {
+          yield* write("node.updated", {
+            id: NodeId.make(`node:${id}`),
+            threadId,
+            runId: run.id,
+            parentNodeId: null,
+            rootNodeId: NodeId.make(`node:${id}`),
+            kind: "user_input_request",
+            status: "waiting",
+            countsForRun: true,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            runtimeRequestId: RuntimeRequestId.make(id),
+            checkpointScopeId: null,
+            startedAt: now,
+            completedAt: null,
+          });
+          yield* write("runtime-request.updated", {
+            id: RuntimeRequestId.make(id),
+            nodeId: NodeId.make(`node:${id}`),
+            providerTurnId: null,
+            nativeRequestRef: null,
+            kind: "user_input",
+            status: "pending",
+            responseCapability: { type: "message" },
+            createdAt: now,
+            resolvedAt: null,
+          });
+        });
+
+      const directory = yield* fileSystem.makeTempDirectoryScoped();
+      const shot = `${directory}/SECRET.png`;
+      yield* fileSystem.writeFile(shot, PNG);
+      const oldFile = {
+        type: "image" as const,
+        id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+        name: "SECRET.png",
+        mimeType: "image/png",
+        sizeBytes: PNG.length,
+      };
+      yield* fileSystem.writeFile(
+        resolveAttachmentPath({ attachmentsDir, attachment: oldFile })!,
+        PNG,
+      );
+
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("old-title"),
+        threadId,
+        title: "SECRET title",
+        branch: "SECRET-branch",
+      });
+      const past = yield* say("old", "SECRET ask", { attachments: [oldFile] });
+      yield* reply(past, "item:old-reply", 1, `SECRET reply ![SECRET](${shot})`);
+      yield* item(past, "item:old-command", 2, {
+        type: "command_execution",
+        input: "cat SECRET",
+        output: "SECRET output",
+      });
+      yield* item(past, "item:old-compaction", 3, {
+        type: "compaction",
+        driver: null,
+        summary: "SECRET summary",
+      });
+      yield* patchRun(past, { status: "completed", completedAt: now });
+      const open = yield* say("open", "SECRET running");
+      yield* patchRun(open, { status: "running", startedAt: now });
+      yield* ask(open, "request:old");
+
+      const { url } = yield* guestShares.create({ threadId, access: "full", hideEarlier });
+      const credential = url.slice(url.indexOf("#") + 1);
+      const { token: session, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
+      const watching = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
+        Effect.forkChild,
+      );
+      yield* Effect.yieldNow;
+
+      const opened = Effect.gen(function* () {
+        const [view, first] = Array.from(
+          yield* Stream.runCollect(Stream.take(yield* guestShares.stream(session), 2)),
+        );
+        if (first?.type !== "thread" || first.item.kind !== "snapshot") {
+          return assert.fail("Expected the thread snapshot second.");
+        }
+        return { view, snapshot: first.item };
+      });
+      const empty = yield* opened;
+
+      // The turn that was running goes on, and a restart carries it further.
+      yield* reply(open, "item:open-late", 2, "SECRET late reply");
+      yield* patchRun(open, { status: "completed", completedAt: now });
+      const carried = {
+        ...open,
+        id: RunId.make(`${open.id}:carried`),
+        ordinal: open.ordinal + 1,
+        userMessageId: MessageId.make("message:carried"),
+        status: "completed" as const,
+        completedAt: now,
+        restartContinuationOfRunId: open.id,
+      };
+      yield* write("run.created", carried);
+      yield* write("message.updated", {
+        id: carried.userMessageId,
+        threadId,
+        runId: carried.id,
+        nodeId: null,
+        role: "user",
+        createdBy: "system",
+        creationSource: "server",
+        text: "SECRET carried on",
+        attachments: [],
+        streaming: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      yield* reply(carried, "item:carried", 2, "SECRET carried reply");
+      yield* reply(past, "item:old-reply", 1, `SECRET edited reply ![SECRET](${shot})`);
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("new-title"),
+        threadId,
+        title: "SECRET new title",
+      });
+
+      const fresh = yield* say("fresh", "Fresh ask", {
+        context: {
+          version: 1,
+          records: [
+            {
+              kind: "response",
+              id: "reply:1",
+              label: "Reply",
+              itemId: TurnItemId.make("item:old-reply"),
+              citation: {
+                version: 1,
+                environmentId: "environment",
+                threadId,
+                messageId: MessageId.make("item:old-reply"),
+                text: "SECRET quote",
+                start: 0,
+                end: 12,
+                prefix: "",
+                suffix: "",
+              },
+            },
+          ],
+        },
+      });
+      for (let index = 0; index < 30; index += 1) {
+        yield* item(fresh, `item:fresh-${index}`, index + 2, {
+          type: "user_message",
+          messageId: MessageId.make("message:fresh"),
+          text: `Fresh ${index}.`,
+          createdBy: "user",
+          creationSource: "web",
+          inputIntent: "turn_start",
+          attachments: [],
+        });
+      }
+      yield* reply(fresh, "item:fresh-reply", 40, "Fresh reply");
+
+      const reopened = yield* opened;
+      const pages: Array<OrchestrationV2ThreadHistoryPage> = [];
+      let cursor = reopened.snapshot.historyCursor ?? null;
+      while (cursor !== null) {
+        const page = yield* guestShares.history(session, cursor);
+        pages.push(page);
+        cursor = page.hasMoreHistory ? page.nextCursor : null;
+      }
+      const rawCursor = encodeThreadHistoryCursor({
+        snapshotSequence: 0,
+        sourceThreadId: threadId,
+        sourceItemId: "item:open-late",
+        position: 2_000_002,
+        ordinal: 2_000_002,
+      });
+      const old = TurnItemId.make("item:old-command");
+      const roads: Record<
+        string,
+        Effect.Effect<unknown, GuestShareService.GuestShareAccessError>
+      > = {
+        item: guestShares.item(session, old),
+        "late item": guestShares.item(session, TurnItemId.make("item:open-late")),
+        "carried item": guestShares.item(session, TurnItemId.make("item:carried")),
+        "command output": guestShares
+          .commandOutput(session, old)
+          .pipe(Effect.flatMap((frames) => Stream.runCollect(frames))),
+        attachment: guestShares.attachment(session, oldFile.id),
+        media: guestShares.media(session, shot),
+        "the thread's own cursor": guestShares.history(session, rawCursor),
+      };
+      for (const [road, read] of Object.entries(roads)) {
+        const exit = yield* Effect.exit(read);
+        assert.equal(Exit.isSuccess(exit), !hideEarlier, road);
+        if (Exit.isSuccess(exit)) assert.include(JSON.stringify(exit.value), "SECRET", road);
+      }
+      // An ordinary link gets as far as the request, which this provider no longer waits on.
+      const refused = yield* Effect.flip(
+        guestShares.respond(session, {
+          shareId,
+          requestId: RuntimeRequestId.make("request:old"),
+          answers: { q: "yes" },
+        }),
+      );
+      assert.equal(refused.reason === "unavailable", hideEarlier);
+
+      // The agent is told only on such a link, as the prompt goes out: the stored message is clean.
+      yield* guestShares.submit(session, { shareId, text: "Guest ask" }, []);
+      const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
+      const sentByGuest = messages.find((message) => message.context?.guest !== undefined)!;
+      assert.equal(sentByGuest.text, "Guest ask");
+      const { attempts } = yield* orchestrator.getThreadRecords(threadId, ["attempts"]);
+      const { promptText } = yield* restartSteerPrompt({
+        attempt: attempts.at(-1)!,
+        attempts: [],
+        providerMessage: sentByGuest,
+        manualResume: false,
+        session: {} as ProviderAdapter.ProviderAdapterSessionRuntime,
+      });
+      assert.equal(promptText.includes("They see none of the earlier messages"), hideEarlier);
+      assert.equal(promptText === "Guest ask", !hideEarlier);
+
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.close",
+        commandId: CommandId.make("close:blind"),
+        threadId,
+      });
+      const live = Array.from(yield* Fiber.join(watching));
+      assert.equal(live.at(-1)?.type, "ended");
+      const sent = { empty, live, reopened, pages };
+      for (const [road, value] of Object.entries(sent)) {
+        const text = JSON.stringify(value);
+        assert.equal(
+          /SECRET/.test(text),
+          !hideEarlier,
+          `${road}: ${/.{80}SECRET.{40}/.exec(text)}`,
+        );
+      }
+      // What came after the link all arrives, live and by paging.
+      const paged = JSON.stringify([reopened, pages]);
+      for (const text of ["Fresh ask", "Fresh 0.", "Fresh 29.", "Fresh reply"]) {
+        assert.include(JSON.stringify(live), text);
+        assert.include(paged, text);
+      }
+      if (!hideEarlier) return;
+      assert.deepEqual(empty.snapshot.projection.visibleTurnItems, []);
+      assert.isFalse(empty.snapshot.hasMoreHistory ?? false);
+      assert.notMatch(JSON.stringify(sent), /item:old|item:open|item:carried|request:old/);
+      // Nothing tells how much came before.
+      assert.deepEqual(
+        reopened.snapshot.projection.runs.map((run) => run.ordinal),
+        [2],
       );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );

@@ -4391,6 +4391,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     host: TrimmedNonEmptyString,
     expiresAt: Schema.NullOr(IsoDateTime),
     access: Schema.optional(ThreadGuestShareAccess),
+    hideEarlier: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-share.redeem"),

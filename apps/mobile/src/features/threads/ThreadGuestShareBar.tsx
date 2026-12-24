@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { guestLinkEndsText } from "@t3tools/client-runtime/matter/guest-link-end";
+import {
+  guestLinkEndsText,
+  guestLinkKindText,
+} from "@t3tools/client-runtime/matter/guest-link-end";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -118,6 +121,7 @@ export function ThreadGuestShareBar(props: {
           : share.access === "view"
             ? ` · ${gt({ context: "guest link access level" })`Can view`}`
             : null}
+        {share.hidesBefore === undefined || expired ? null : ` · ${guestLinkKindText(share, m)}`}
         {share.expiresAt === null || expired
           ? null
           : ` · ${guestLinkEndsText(share.expiresAt, m, { locale })}`}
