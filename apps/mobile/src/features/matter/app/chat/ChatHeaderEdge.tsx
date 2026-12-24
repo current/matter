@@ -182,8 +182,8 @@ export function ChatHeaderEdge(props: {
     styles.edge,
     { height: totalHeight, left: -reach, right: -Math.max(extra, reach) },
   ];
-  if (NativeTopEdgeBlur !== null) {
-    const blur = (
+  if (props.bare && NativeTopEdgeBlur !== null) {
+    return (
       <NativeTopEdgeBlur
         pointerEvents="none"
         accessibilityElementsHidden
@@ -194,23 +194,9 @@ export function ChatHeaderEdge(props: {
         style={edgeStyle}
       />
     );
-    if (props.bare) return blur;
-    // UIKit's dark blur greys a black page wherever something light passes under it, right across the
-    // screen. There the chat only dissolves into the page, as it does over the composer.
-    const dark = appearance === "dark";
-    return (
-      <>
-        {dark ? null : blur}
-        <View
-          pointerEvents="none"
-          style={[
-            ...edgeStyle,
-            { experimental_backgroundImage: chatHeaderTitleVeil(ground.rgb, held, dark) },
-          ]}
-        />
-      </>
-    );
   }
+  // No blur here: it smears a bubble's colour over the page beside it, and in dark greys the page.
+  // The chat only dissolves into the page, as it does over the composer.
   return (
     <View
       pointerEvents="none"
@@ -219,7 +205,9 @@ export function ChatHeaderEdge(props: {
       style={[
         ...edgeStyle,
         {
-          experimental_backgroundImage: chatHeaderEdgeFallbackGradient(ground.rgb, appearance),
+          experimental_backgroundImage: props.bare
+            ? chatHeaderEdgeFallbackGradient(ground.rgb, appearance)
+            : chatHeaderTitleVeil(ground.rgb, held),
         },
       ]}
     />

@@ -35,6 +35,8 @@ export function MButton(props: {
   readonly icon?: SFSymbol;
   readonly loading?: boolean;
   readonly disabled?: boolean;
+  /** Off for a moment, to touch and VoiceOver alike, without dimming. */
+  readonly held?: boolean;
   readonly destructive?: boolean;
   readonly accessibilityHint?: string;
   readonly accessibilityLabel?: string;
@@ -54,8 +56,9 @@ export function MButton(props: {
   const filledColor = props.destructive ? MatterColors.dangerFill : fill;
   const ink = variant === "filled" ? (props.destructive ? MatterColors.white : fillInk) : color;
   const inactive = props.disabled === true || props.loading === true;
+  const off = inactive || props.held === true;
   const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;
-  const press = usePressScale({ disabled: inactive || nativeGlass });
+  const press = usePressScale({ disabled: off || nativeGlass });
   const iconSize = (large ? 19 : 15) * scale;
   // UIKit's button keeps its size while it works: the spinner takes the icon's place, or the words'.
   const spinnerOverWords = props.loading === true && !props.icon;
@@ -93,8 +96,8 @@ export function MButton(props: {
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? props.title}
       accessibilityHint={props.accessibilityHint}
-      accessibilityState={{ disabled: inactive, busy: props.loading === true }}
-      disabled={inactive}
+      accessibilityState={{ disabled: off, busy: props.loading === true }}
+      disabled={off}
       hitSlop={large ? undefined : { top: SMALL_SLOP, bottom: SMALL_SLOP }}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}

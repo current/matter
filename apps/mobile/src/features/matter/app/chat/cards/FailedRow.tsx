@@ -94,6 +94,7 @@ function NextStep(props: {
         size="small"
         variant="tinted"
         title={gt`Sign In`}
+        held={active}
         onPress={() =>
           root.navigate("Main", {
             screen: "SettingsTab",
@@ -114,6 +115,7 @@ function NextStep(props: {
           size="small"
           variant="tinted"
           title={gt`Choose Another Model`}
+          held={active}
           onPress={() => {
             Keyboard.dismiss();
             root.navigate(
@@ -126,20 +128,16 @@ function NextStep(props: {
         />
       )
     ) : retryable ? (
-      <TryAgain thread={shell} />
+      <TryAgain thread={shell} held={active} />
     ) : null;
   if (button === null) return null;
-  return (
-    <View
-      pointerEvents={active ? "none" : "auto"}
-      style={[styles.next, { paddingLeft: lane + gap }]}
-    >
-      {button}
-    </View>
-  );
+  return <View style={[styles.next, { paddingLeft: lane + gap }]}>{button}</View>;
 }
 
-function TryAgain(props: { readonly thread: NonNullable<ReturnType<typeof useQuietThreadShell>> }) {
+function TryAgain(props: {
+  readonly thread: NonNullable<ReturnType<typeof useQuietThreadShell>>;
+  readonly held: boolean;
+}) {
   const { thread } = props;
   const gt = useGT();
   const away = useCardAway(thread.environmentId);
@@ -191,6 +189,7 @@ function TryAgain(props: { readonly thread: NonNullable<ReturnType<typeof useQui
         title={gt`Try Again`}
         loading={sending}
         disabled={away !== null}
+        held={props.held}
         onPress={() => void retry()}
       />
     </>

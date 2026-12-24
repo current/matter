@@ -41,17 +41,16 @@ export function chatHeaderEdgeFallbackGradient(rgb: string, appearance: "light" 
 }
 
 /**
- * The page's colour over the words behind a bar's own title and subtitle, which no glass separates
- * from the chat. It holds to the foot of the subtitle and is gone where the edge ends. `whole` hides
- * the words by itself, where no blur lies under it.
+ * The page's colour over the chat behind a bar: whole down to the bar's foot, then gone within a
+ * line. Any less shows a dark bubble as a grey block with faint words in it.
  */
-export function chatHeaderTitleVeil(rgb: string, barHeight: number, whole = false): string {
+export function chatHeaderTitleVeil(rgb: string, barHeight: number): string {
   const stops = [
-    `rgba(${rgb}, ${whole ? 1 : 0.95}) 0px`,
-    `rgba(${rgb}, ${whole ? 1 : 0.93}) ${barHeight - 12}px`,
-    `rgba(${rgb}, 0.7) ${barHeight - 3}px`,
-    `rgba(${rgb}, 0.22) ${barHeight + 8}px`,
-    `rgba(${rgb}, 0) ${barHeight + TOP_EDGE_BLUR_TAIL}px`,
+    `rgba(${rgb}, 1) ${barHeight}px`,
+    `rgba(${rgb}, 0.86) ${barHeight + 4}px`,
+    `rgba(${rgb}, 0.5) ${barHeight + 8}px`,
+    `rgba(${rgb}, 0.14) ${barHeight + 12}px`,
+    `rgba(${rgb}, 0) ${barHeight + 16}px`,
   ];
   return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
