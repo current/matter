@@ -27,6 +27,7 @@ import { errorHaptic } from "../ui/haptics";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { useMatterTintFill } from "../ui/tokens";
+import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { describeBotError } from "./botErrors";
 import { BotSendRules } from "./BotSendRules";
 import { useBotRequest } from "./useBotRequest";
@@ -126,23 +127,24 @@ function Permissions({
         setSaving(false);
       });
   };
-  const group = (computer: boolean) =>
-    grants
-      .filter(({ key }) => (key === "browser" || key === "desktopApps") === computer)
-      .map(({ key, title, description }) => (
-        <MSwitchRow
-          key={key}
-          title={m(title)}
-          subtitle={m(description)}
-          value={bot.grants[key] === true}
-          disabled={disabled(key)}
-          onValueChange={(value) => void toggle(key, value)}
-        />
-      ));
   return (
     <MGroupedScreen>
+      <MSection>
+        <MRow
+          title={bot.name}
+          subtitle={machineLabel}
+          leading={
+            <MatterBotAvatar
+              identity={bot.id}
+              avatar={bot.avatar}
+              activity={bot.activity}
+              size={40}
+              motion="static"
+            />
+          }
+        />
+      </MSection>
       <MSection
-        header={gt`Computer`}
         footer={
           !operate
             ? gt`This device isn’t allowed to change bots on that machine.`
@@ -153,10 +155,17 @@ function Permissions({
                 : undefined
         }
       >
-        <MRow title={bot.name} value={machineLabel} accessory="none" />
-        {group(true)}
+        {grants.map(({ key, title, description }) => (
+          <MSwitchRow
+            key={key}
+            title={m(title)}
+            subtitle={m(description)}
+            value={bot.grants[key] === true}
+            disabled={disabled(key)}
+            onValueChange={(value) => void toggle(key, value)}
+          />
+        ))}
       </MSection>
-      <MSection header={gt`Actions`}>{group(false)}</MSection>
       <BotSendRules environmentId={environmentId} botId={bot.id} botName={bot.name} />
       {addons.error || host.error ? (
         <MSection>

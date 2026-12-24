@@ -10,7 +10,6 @@ import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { MatterColors } from "../ui/tokens";
 import { MRow, MSection } from "../ui/MList";
 import { useNowMinuteMs } from "../../../../lib/clock";
-import { StatusPill } from "../chat/cards/bot/botCardParts";
 import { formatTime } from "./BotDayBrief";
 import { BotActionConfirmation } from "./BotActionConfirmation";
 import { describeBotError } from "./botErrors";
@@ -99,13 +98,14 @@ function MachineHealth({
           title={label}
           subtitle={error ? describeBotError(error, gt) : undefined}
           detailColor="secondaryInk"
-          value={!error && !value ? gt`Checking…` : undefined}
-          accessory={
-            error ? (
-              <StatusPill label={gt`Health unavailable`} tone="warning" />
-            ) : value && problems.length === 0 ? (
-              <StatusPill label={gt`All healthy`} tone="success" />
-            ) : undefined
+          value={
+            error
+              ? gt`Health unavailable`
+              : !value
+                ? gt`Checking…`
+                : problems.length === 0
+                  ? gt`All healthy`
+                  : undefined
           }
         />
         {error ? <MRow title={gt`Retry`} onPress={reload} action accessory="none" /> : null}
