@@ -76,6 +76,15 @@ export function unreadRow(before: ScrollRows, next: ScrollRows): string | null {
   return row === null || row === "end" ? row : row.id;
 }
 
+/** Whether a message came after everything shown before, rather than with older rows joining above. */
+function arrivedLast(before: ScrollRows, next: ScrollRows, id: string) {
+  const known = new Set(before.rows.map((row) => row.id));
+  return (
+    next.rows.findIndex((row) => row.id === id) >
+    next.rows.findLastIndex((row) => known.has(row.id))
+  );
+}
+
 export function scrollArrival(
   before: ScrollRows | null,
   next: ScrollRows,
@@ -95,7 +104,7 @@ export function scrollArrival(
     if (elsewhere) return "layout";
     if (next.user && before.queued.includes(next.user)) return "dequeue";
     if (next.local || sender !== undefined) return "send";
-    if (next.user) return "remote";
+    if (next.user && arrivedLast(before, next, next.user)) return "remote";
   }
   if (next.queued.some((key) => !before.queued.includes(key))) return "queue";
   return "layout";
