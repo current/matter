@@ -365,7 +365,7 @@ export function BotMachineRow(props: {
   return (
     <TaskMenuRow
       key={JSON.stringify(machines.map((item) => item.environmentId))}
-      title={gt`Runs On`}
+      title={gt`Runs on`}
       icon={{ glyph: "machine" }}
       choices={[
         ...(disconnected ? [{ value: props.environmentId, label: gt`Disconnected` }] : []),

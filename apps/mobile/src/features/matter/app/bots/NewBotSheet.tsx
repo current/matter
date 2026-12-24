@@ -542,7 +542,7 @@ function NewBotForm({
           {hostStatus.value ? (
             <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
               <MSwitchRow
-                title={gt`Daily Check-Ins`}
+                title={gt`Daily check-ins`}
                 icon={{ glyph: "done" }}
                 value={dailyCheckIns ?? hostStatus.value.newBotsCheckInDaily ?? true}
                 disabled={!canOperate || saving}
@@ -555,7 +555,7 @@ function NewBotForm({
       ) : null}
       {showOptions || created ? (
         <MSection
-          header={gt`First Message`}
+          header={gt`First message`}
           footer={gt`You can edit your first message and review attachments in chat before sending.`}
         >
           <TaskMenuRow
