@@ -96,16 +96,23 @@ export function resolveReservedTitleMaxWidth(
   );
 }
 
-/** The inline title's words, which slide clear of the shell's fixed toggle as the sidebar opens. */
+/**
+ * The inline title's words, which slide clear of the shell's fixed toggle as the sidebar opens. As
+ * it closes they take only the room there is by then before the trailing items. Mounted anew for
+ * each way (`key`), so the commit that turns it draws with that way's style, not the last one's.
+ */
 function BesideToggle(props: {
   readonly reserve: number;
   readonly open: boolean;
+  /** The words' width once the bar rests. */
+  readonly room: number;
   readonly edge: SharedValue<number>;
   readonly children: ReactNode;
 }) {
-  const { reserve, edge } = props;
-  const kept = props.open ? 0 : reserve;
+  const { reserve, open, room, edge } = props;
+  const kept = open ? 0 : reserve;
   const slide = useAnimatedStyle(() => ({
+    maxWidth: open ? room : Math.max(0, room - Math.max(0, edge.get() - reserve)),
     transform: [{ translateX: Math.max(0, reserve - edge.get()) - kept }],
   }));
   return <Animated.View style={slide}>{props.children}</Animated.View>;
@@ -572,11 +579,19 @@ export function V5StackHeader(props: {
       style={{
         paddingLeft: keptLeading,
         ...(reservedTitleMaxWidth !== undefined ? { maxWidth: reservedTitleMaxWidth } : null),
+        // UIKit lays the bar out for this width, so it stays put while the words' own changes.
+        width: beside?.sliding ? reservedTitleMaxWidth : undefined,
         justifyContent: "center",
       }}
     >
-      {beside ? (
-        <BesideToggle reserve={titleLeadingReserve} open={beside.open} edge={beside.edge}>
+      {beside && reservedTitleMaxWidth !== undefined ? (
+        <BesideToggle
+          key={beside.open ? "open" : "shut"}
+          reserve={titleLeadingReserve}
+          open={beside.open}
+          room={reservedTitleMaxWidth - keptLeading}
+          edge={beside.edge}
+        >
           {titleWords}
         </BesideToggle>
       ) : (
