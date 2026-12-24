@@ -125,7 +125,11 @@ export function ArchivedScreen() {
             <View style={styles.empty}>
               <MEmptyState
                 symbol="archivebox"
-                title={gt`No Settled Chats`}
+                title={
+                  reach.note === null
+                    ? gt`No Settled Chats`
+                    : gt`No Settled Chats on ${{ machines: reach.connectedNames }}`
+                }
                 description={reach.note ?? gt`Chats you settle wait here until you unsettle them.`}
               />
             </View>

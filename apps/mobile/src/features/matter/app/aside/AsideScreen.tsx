@@ -198,15 +198,6 @@ export function AsideScreen() {
     }
     return (
       <>
-        <MachineNotes
-          notes={failed.map((machine) => ({
-            key: machine.environmentId,
-            text:
-              machine.sessions === null
-                ? `${machine.label}: ${asideErrorMessage(machine.error, gt)}`
-                : gt`${{ machine: machine.label }} couldn’t refresh. Its chats show as they last were.`,
-          }))}
-        />
         {GROUPS.map((id) => {
           const group = rows.filter((row) => GROUP[row.activity] === id);
           return group.length === 0 ? null : (
@@ -233,6 +224,15 @@ export function AsideScreen() {
             </View>
           );
         })}
+        <MachineNotes
+          notes={failed.map((machine) => ({
+            key: machine.environmentId,
+            text:
+              machine.sessions === null
+                ? `${machine.label}: ${asideErrorMessage(machine.error, gt)}`
+                : gt`${{ machine: machine.label }} couldn’t refresh. Its chats show as they last were.`,
+          }))}
+        />
       </>
     );
   })();

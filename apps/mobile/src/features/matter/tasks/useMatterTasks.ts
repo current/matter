@@ -17,7 +17,7 @@ import { useEnvironments } from "../../../state/environments";
 import { environmentSession } from "../../../state/session";
 import { createMatterTasksApi } from "./matterTasksApi";
 import {
-  describeMatterTaskError,
+  describeMatterTasksLoadError,
   matterTaskEntryKey,
   type MatterTaskEntry,
 } from "./matterTasksList";
@@ -200,7 +200,7 @@ export function useMatterTasks() {
     errors: supported.flatMap(({ environment, state }) =>
       state.error === null
         ? []
-        : [{ environment, message: describeMatterTaskError(state.error, m) }],
+        : [{ environment, message: describeMatterTasksLoadError(state.error, m) }],
     ),
     loaded: isReady && !pending,
     connectedCount: connected.length,

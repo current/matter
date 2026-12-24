@@ -70,7 +70,11 @@ export function HiddenScreen() {
       <View style={styles.empty}>
         <MEmptyState
           symbol="eye.slash"
-          title={gt`No Archived Chats`}
+          title={
+            reach.note === null
+              ? gt`No Archived Chats`
+              : gt`No Archived Chats on ${{ machines: reach.connectedNames }}`
+          }
           description={
             reach.note ??
             gt`Chats you archive leave every list and wait here until you unarchive them.`

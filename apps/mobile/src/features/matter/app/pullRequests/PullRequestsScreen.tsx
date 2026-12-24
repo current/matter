@@ -386,7 +386,6 @@ export function PullRequestsScreen() {
   if (entries.length === 0)
     return (
       <MGroupedScreen refreshControl={refreshControl}>
-        <MachineNotes notes={notes} />
         <MEmptyState
           symbol={PullRequestGlyph.pullRequest}
           title={
@@ -422,13 +421,13 @@ export function PullRequestsScreen() {
             />
           ) : null}
         </MEmptyState>
+        <MachineNotes notes={notes} />
       </MGroupedScreen>
     );
 
   return (
     // Off at rest, or the list scrolls when the app comes back (see MGroupedScreen).
     <MGroupedScreen keyboard={typed !== ""} refreshControl={refreshControl}>
-      <MachineNotes notes={notes} />
       {groups.map((group) => (
         <View key={group.id ?? "rows"}>
           {group.id ? (
@@ -460,6 +459,7 @@ export function PullRequestsScreen() {
           />
         </MSection>
       ) : null}
+      <MachineNotes notes={notes} />
     </MGroupedScreen>
   );
 }

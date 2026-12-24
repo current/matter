@@ -202,7 +202,7 @@ export function TasksScreen() {
           const machine = tasks.sources.find(
             (source) => source.environmentId === entry.environmentId,
           )?.label;
-          // The note above the list already says why; a refusal needs no alert to dismiss.
+          // The note under the lists already says why; a refusal needs no alert to dismiss.
           AccessibilityInfo.announceForAccessibility(
             machine
               ? gt`${{ machine }} isn’t connected. Connect to it again to change this task.`
@@ -282,7 +282,11 @@ export function TasksScreen() {
         <MEmptyState
           page
           symbol="checklist"
-          title={gt`No Tasks`}
+          title={
+            reach.note === null
+              ? gt`No Tasks`
+              : gt`No Tasks on ${{ machines: reach.connectedNames }}`
+          }
           // The bar's + adds one, as in Reminders; a button here would sit under the tab bar.
           description={
             reach.note ?? gt`Capture something to do, then hand it to an agent when you’re ready.`
@@ -303,7 +307,6 @@ export function TasksScreen() {
     >
       {empty ?? (
         <>
-          <MachineNotes notes={notes} />
           {sections.map((section) => {
             const folded = section.id === "done" && !showDone;
             const rowLayout = reduceMotion ? undefined : TASK_ROW_LAYOUT;
@@ -349,6 +352,9 @@ export function TasksScreen() {
               </Animated.View>
             );
           })}
+          <Animated.View layout={reduceMotion ? undefined : TASK_ROW_LAYOUT}>
+            <MachineNotes notes={notes} />
+          </Animated.View>
         </>
       )}
       <View style={{ height: FLOATING_NAV_CLEARANCE }} />
