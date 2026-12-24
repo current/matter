@@ -65,7 +65,12 @@ import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
 import { LiveCallLane } from "../phone/LiveCallLane";
-import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
+import {
+  useChatColumn,
+  useBarReach,
+  useLayoutMargin,
+  useAccessibilityTextSize,
+} from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
@@ -186,6 +191,7 @@ export function ChatComposerDock(props: {
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const replyActive = useMatterReply(threadKey) !== null;
   const windowHeight = useWindowDimensions().height;
+  const largeText = useAccessibilityTextSize();
   const layoutMargin = useLayoutMargin();
   const stage = useDuoStage();
   const margin = stage ? DUO_STAGE.composer.leading : layoutMargin;
@@ -469,7 +475,7 @@ export function ChatComposerDock(props: {
                 <ChatWorkPill
                   {...thread}
                   work={work}
-                  clock={!line.shown?.startedAt}
+                  clock={largeText || !line.shown?.startedAt}
                   providers={serverConfig?.providers}
                   stop={{
                     enabled: canOperateThread,
