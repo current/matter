@@ -16,24 +16,30 @@ export const isMatterGuestMessage = (message: {
 const BLIND_GUEST_NOTE =
   "[Matter: a guest wrote this message through a link that hides everything from before the link was made. They see none of the earlier messages, files or results in this chat. Tell them what they need in your reply instead of pointing back to it, and quote or retell earlier messages only when their request needs it. Do not mention this note.]";
 
-// Providers parse a command from the start of a prompt, so one stays as sent.
-const LEADING_COMMAND = /^\s*(?:\/|\p{Sc}[a-zA-Z0-9:_-]*[a-zA-Z])/u;
+// Matter reads the rest of these commands as their argument, so they stay as sent.
+const WHOLE_MESSAGE_COMMAND = /^\s*\/(?:compact|goal)(?:\s|$)/i;
+
+interface GuestAuthored {
+  readonly context?:
+    | { readonly guest?: { readonly hidesEarlier?: true | undefined } | undefined }
+    | undefined;
+}
+
+/** Whether a guest wrote this through a link that hides earlier messages. */
+export const isBlindGuestMessage = (message: GuestAuthored): boolean =>
+  message.context?.guest?.hidesEarlier === true;
 
 /**
  * What the provider gets for a message. The note is added as a prompt goes out and never stored,
- * so no transcript, title, recap, prediction or handoff can hold it.
+ * so no transcript, title, recap, prediction or handoff can hold it. It goes after the text, since
+ * providers read a command from the start of a prompt.
  */
-export const withBlindGuestNote = (
-  message: {
-    readonly context?:
-      | { readonly guest?: { readonly hidesEarlier?: true | undefined } | undefined }
-      | undefined;
-  },
-  text: string,
-): string =>
-  message.context?.guest?.hidesEarlier !== true || LEADING_COMMAND.test(text)
+export const withBlindGuestNote = (message: GuestAuthored, text: string): string =>
+  !isBlindGuestMessage(message) || WHOLE_MESSAGE_COMMAND.test(text)
     ? text
-    : `${BLIND_GUEST_NOTE}\n\n${text}`;
+    : `${text}\n\n${BLIND_GUEST_NOTE}`;
 
 export const withoutBlindGuestNote = (text: string): string =>
-  text.startsWith(BLIND_GUEST_NOTE) ? text.slice(BLIND_GUEST_NOTE.length).trimStart() : text;
+  text.trimEnd().endsWith(BLIND_GUEST_NOTE)
+    ? text.trimEnd().slice(0, -BLIND_GUEST_NOTE.length).trimEnd()
+    : text;

@@ -425,6 +425,7 @@ const MATTER_ADDITIONS = [
   /<claude_cloud_advice>[\s\S]*?<\/claude_cloud_advice>/g,
   /<attached_file name="[^"\n]*">[\s\S]*?<\/attached_file>/g,
   /^\s*\[(?:T3 Code|Matter): (?:the agent in|scheduled task|this message came through) [^\n]*\]/,
+  /\[Matter: a guest wrote this message through a link that hides [^\]\n]*\]\s*$/,
 ];
 
 /** The user's own words in a message, without what Matter put around them for the session. */

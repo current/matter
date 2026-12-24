@@ -59,6 +59,7 @@ import {
 import * as ServerConfig from "../config.ts";
 import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
+import { CommandPolicyCapabilityUnsupportedError } from "../orchestration-v2/CommandPolicy.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -119,6 +120,8 @@ const GUEST_ACCESS_MESSAGES = {
   files_busy: GUEST_FAILURE.filesBusy,
   read_only: GUEST_FAILURE.readOnly,
   not_allowed: GUEST_FAILURE.notAllowed,
+  earlier_work: GUEST_FAILURE.earlierWork,
+  agent_busy: GUEST_FAILURE.agentBusy,
   answer_too_long: GUEST_FAILURE.answerTooLong,
   name_required: "Enter your name to join.",
 } as const;
@@ -142,6 +145,8 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "files_busy",
       "read_only",
       "not_allowed",
+      "earlier_work",
+      "agent_busy",
       "answer_too_long",
       "name_required",
     ]),
@@ -152,6 +157,8 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
     return GUEST_ACCESS_MESSAGES[this.reason];
   }
 }
+
+const isQueueUnsupported = Schema.is(CommandPolicyCapabilityUnsupportedError);
 
 const guestFailureReason = (cause: unknown): GuestShareAccessError["reason"] =>
   cause === GUEST_FAILURE.inactive
@@ -168,7 +175,11 @@ const guestFailureReason = (cause: unknown): GuestShareAccessError["reason"] =>
               ? "not_allowed"
               : cause === GUEST_FAILURE.answerTooLong
                 ? "answer_too_long"
-                : "rejected";
+                : cause === GUEST_FAILURE.earlierWork
+                  ? "earlier_work"
+                  : isQueueUnsupported(cause)
+                    ? "agent_busy"
+                    : "rejected";
 
 const SessionClaims = Schema.Struct({
   kind: Schema.Literal("session"),
@@ -696,11 +707,7 @@ const make = Effect.gen(function* () {
     session: string,
     request: GuestStopRequest,
   ) {
-    const { thread, share, visitorName, blind } = yield* authorizeFull(session, request.shareId);
-    // A turn from before a blind link isn't the guest's to end: their page doesn't show it.
-    if (blind !== null && !(yield* blind.canStop.pipe(Effect.mapError(() => unavailable)))) {
-      return yield* new GuestShareAccessError({ reason: "not_allowed" });
-    }
+    const { thread, share, visitorName } = yield* authorizeFull(session, request.shareId);
     yield* dispatchGuestCommand({
       type: "thread.stop",
       commandId: yield* commandId("stop"),

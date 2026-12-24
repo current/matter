@@ -1311,6 +1311,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                         ? "unknown"
                         : "failed",
                   exitCode: shell.exitCode,
+                  runId: started.runId,
                 },
               ]),
               detail: shell.command,

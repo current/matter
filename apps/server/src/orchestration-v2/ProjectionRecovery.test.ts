@@ -3,6 +3,8 @@ import {
   CommandId,
   ContextTransferId,
   EventId,
+  GuestMessageId,
+  GuestShareId,
   MessageId,
   NodeId,
   type OrchestrationV2AppThread,
@@ -158,10 +160,13 @@ it.effect.each(["startup", "shutdown"] as const)(
       const now = yield* DateTime.now;
       const bufferedThreads = [] as ThreadId[];
       const durableThreads = [] as ThreadId[];
-      for (const kind of ["buffered", "user", "notification", "delegated"] as const) {
+      const guestThreads = [] as ThreadId[];
+      for (const kind of ["buffered", "user", "notification", "delegated", "guest"] as const) {
         const threadId = yield* createThread(`wake:${trigger}:${kind}`);
         const buffered = kind === "buffered";
-        (buffered ? bufferedThreads : durableThreads).push(threadId);
+        (buffered ? bufferedThreads : kind === "guest" ? guestThreads : durableThreads).push(
+          threadId,
+        );
         const messageId = MessageId.make(`message:${threadId}`);
         const runId = yield* createRun(threadId, "queued", {
           userMessageId: messageId,
@@ -186,9 +191,25 @@ it.effect.each(["startup", "shutdown"] as const)(
             streaming: false,
             createdAt: now,
             updatedAt: now,
-            createdBy: kind === "user" ? "user" : "agent",
+            createdBy: kind === "user" || kind === "guest" ? "user" : "agent",
             creationSource: buffered ? "provider" : "server",
-            ...(kind === "user" || kind === "delegated"
+            // Its guest can't see the turn it waits for, and nobody else reviews it.
+            ...(kind === "guest"
+              ? {
+                  context: {
+                    version: 1 as const,
+                    records: [],
+                    guest: {
+                      shareId: GuestShareId.make("share"),
+                      guestMessageId: GuestMessageId.make("guest-message"),
+                      name: "Sam",
+                      text: "Queued work",
+                      hidesEarlier: true as const,
+                    },
+                  },
+                }
+              : {}),
+            ...(kind === "user" || kind === "delegated" || kind === "guest"
               ? {}
               : {
                   notification: {
@@ -205,7 +226,7 @@ it.effect.each(["startup", "shutdown"] as const)(
       }
       assert.deepEqual(
         new Set(yield* projections.getRecoveryThreadIds("runtime")),
-        new Set([...bufferedThreads, ...durableThreads]),
+        new Set([...bufferedThreads, ...durableThreads, ...guestThreads]),
       );
       const summary = yield* recovery.reconcile(trigger);
       assert.equal(summary.terminalizedRuns, 1);
@@ -221,7 +242,12 @@ it.effect.each(["startup", "shutdown"] as const)(
         assert.equal(projection.runs[0]?.status, "queued");
         assert.isTrue(projection.runs[0]?.queueHeld);
       }
-      assert.deepEqual(yield* projections.getRecoveryThreadIds("runtime"), []);
+      for (const threadId of guestThreads) {
+        const projection = yield* projections.getThreadProjection(threadId);
+        assert.equal(projection.runs[0]?.status, "queued");
+        assert.isNotTrue(projection.runs[0]?.queueHeld);
+      }
+      assert.deepEqual(yield* projections.getRecoveryThreadIds("runtime"), guestThreads);
     }).pipe(Effect.provide(layerRecoveryTest)),
 );
 

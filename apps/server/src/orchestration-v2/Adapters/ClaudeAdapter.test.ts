@@ -9153,7 +9153,10 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
             sessionId: "adopted-partial-wake-session",
           }),
         );
-        yield* h.awaitContinuation(1);
+        const wake = yield* h.awaitContinuation(1);
+        assert.deepEqual(wake.notification?.workRunIds, [
+          h.harness.eventsOf("node.updated")[0]!.node.runId!,
+        ]);
         const beforeExit = h.harness.eventsOf("provider_session.updated").length;
         yield* h.claude.endProcess(0);
         yield* h.harness.awaitMatchingEvent(
@@ -9234,6 +9237,9 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           { source: firstCont.notification?.source, outcome: firstCont.notification?.outcome },
           { source: { kind: "monitor" }, outcome: "updated" },
         );
+        assert.deepEqual(firstCont.notification?.workRunIds, [
+          h.harness.eventsOf("turn_item.updated")[0]!.turnItem.runId!,
+        ]);
 
         let settled = 1;
         const absorbWithUserTurn = Effect.fnUntraced(function* (result: SDKMessage) {

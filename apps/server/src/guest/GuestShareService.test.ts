@@ -3,6 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
+  CheckpointId,
+  CheckpointScopeId,
   CommandId,
   EventId,
   GUEST_SHARE_TTL_MS,
@@ -11,6 +13,7 @@ import {
   type GuestStreamEvent,
   MessageId,
   NodeId,
+  PlanId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadHistoryPage,
@@ -20,6 +23,7 @@ import {
   ProviderInstanceId,
   RunId,
   RuntimeRequestId,
+  ScheduledTaskId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -35,6 +39,7 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   createAttachmentId,
@@ -1726,7 +1731,7 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
       const eventSink = yield* EventSink.EventSinkV2;
       const fileSystem = yield* FileSystem.FileSystem;
       const { attachmentsDir } = yield* ServerConfig.ServerConfig;
-      const now = yield* DateTime.now;
+      let now = yield* DateTime.now;
       let count = 0;
       const write = (type: string, payload: object) =>
         eventSink.write({
@@ -1817,6 +1822,93 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
           });
         });
 
+      // A turn the host opens, as its services write one.
+      const hostTurn = Effect.fn(function* (
+        from: OrchestrationV2Run,
+        name: string,
+        text: string,
+        message: object,
+        run: Partial<OrchestrationV2Run> = {},
+      ) {
+        const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+        const opened = {
+          ...from,
+          id: RunId.make(`${from.id}:${name}`),
+          ordinal: Math.max(...runs.map((candidate) => candidate.ordinal)) + 1,
+          userMessageId: MessageId.make(`message:${name}`),
+          status: "completed" as const,
+          completedAt: now,
+          ...run,
+        };
+        yield* write("run.created", opened);
+        const sent = {
+          threadId,
+          runId: opened.id,
+          nodeId: null,
+          createdBy: "system",
+          creationSource: "server",
+          text,
+          attachments: [],
+          ...message,
+        };
+        yield* write("message.updated", {
+          ...sent,
+          id: opened.userMessageId,
+          role: "user",
+          streaming: false,
+          createdAt: now,
+          updatedAt: now,
+        });
+        yield* item(opened, `item:${name}`, 1, {
+          ...sent,
+          messageId: opened.userMessageId,
+          inputIntent: "turn_start",
+          type: "user_message",
+        });
+        return opened;
+      });
+      const steps = (...texts: ReadonlyArray<readonly [id: string, text: string]>) =>
+        texts.map(([id, text]) => ({ id, text, status: "pending" }));
+      const list = Effect.fn(function* (
+        run: OrchestrationV2Run,
+        listed: ReturnType<typeof steps>,
+        place: number,
+      ) {
+        const plan = {
+          runId: run.id,
+          threadId,
+          nodeId: NodeId.make("node:past"),
+          status: "active",
+          kind: "todo_list",
+          steps: listed,
+        };
+        yield* write("plan.updated", { ...plan, id: PlanId.make(`plan:${run.id}`) });
+        yield* item(run, `item:list:${run.ordinal}`, place, {
+          type: "todo_list",
+          planId: PlanId.make(`plan:${run.id}`),
+          explanation: "SECRET-explanation",
+          steps: listed,
+        });
+      });
+      const node = (run: OrchestrationV2Run, id: string) =>
+        write("node.updated", {
+          id: NodeId.make(id),
+          threadId,
+          runId: run.id,
+          parentNodeId: null,
+          rootNodeId: NodeId.make(id),
+          kind: "root_turn",
+          status: "completed",
+          countsForRun: true,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          runtimeRequestId: null,
+          checkpointScopeId: null,
+          startedAt: now,
+          completedAt: now,
+        });
+
       const directory = yield* fileSystem.makeTempDirectoryScoped();
       const shot = `${directory}/SECRET.png`;
       yield* fileSystem.writeFile(shot, PNG);
@@ -1851,11 +1943,15 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
         driver: null,
         summary: "SECRET summary",
       });
+      yield* item(past, "item:old-moved", 5, { type: "command_execution", input: "SECRET" });
+      yield* node(past, "node:past");
+      yield* list(past, steps(["step-1", "SECRET-step"], ["task-3", "SECRET-renamed before"]), 4);
       yield* patchRun(past, { status: "completed", completedAt: now });
       const open = yield* say("open", "SECRET running");
       yield* patchRun(open, { status: "running", startedAt: now });
       yield* ask(open, "request:old");
 
+      yield* TestClock.adjust("1 minute");
       const { url } = yield* guestShares.create({ threadId, access: "full", hideEarlier });
       const credential = url.slice(url.indexOf("#") + 1);
       const { token: session, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
@@ -1874,6 +1970,8 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
         return { view, snapshot: first.item };
       });
       const empty = yield* opened;
+      const before = now;
+      now = yield* DateTime.now;
 
       // The turn that was running goes on, and a restart carries it further.
       yield* reply(open, "item:open-late", 2, "SECRET late reply");
@@ -1948,6 +2046,117 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
       }
       yield* reply(fresh, "item:fresh-reply", 40, "Fresh reply");
 
+      // The host writes old work into turns that came after the link.
+      yield* node(fresh, "node:fresh");
+      yield* patchRun(fresh, {
+        restartCancelledBackgroundWork: [{ kind: "shell", label: "SECRET-lost command" }],
+      });
+      yield* list(
+        fresh,
+        steps(["step-1", "SECRET-step"], ["task-3", "SECRET-renamed now"], ["task-4", "New step"]),
+        41,
+      );
+      for (const [parent, brief] of [
+        ["node:past", "SECRET-moved brief"],
+        ["node:fresh", "New brief"],
+      ] as const) {
+        const id = NodeId.make(`subagent:${parent}`);
+        const task = {
+          origin: "provider_native",
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId: instanceId,
+          childThreadId: ThreadId.make(`child:${parent}`),
+          prompt: brief,
+          result: null,
+        };
+        yield* write("subagent.updated", {
+          ...task,
+          id,
+          threadId,
+          runId: fresh.id,
+          parentNodeId: NodeId.make(parent),
+          createdBy: "agent",
+          providerThreadId: null,
+          nativeTaskRef: null,
+          title: brief,
+          model: null,
+          status: "completed",
+          startedAt: now,
+          completedAt: now,
+          updatedAt: now,
+        });
+        yield* item(fresh, `item:${id}`, parent === "node:past" ? 42 : 43, {
+          ...task,
+          type: "subagent",
+          title: brief,
+          subagentId: id,
+        });
+      }
+      yield* item(fresh, "item:files", 44, {
+        type: "checkpoint",
+        checkpointId: CheckpointId.make("checkpoint:fresh"),
+        scopeId: CheckpointScopeId.make("scope:fresh"),
+        files: [{ path: "SECRET-changed.ts", kind: "modified", additions: 1, deletions: 0 }],
+      });
+      yield* item(fresh, "item:hook", 45, {
+        type: "notification",
+        source: { kind: "system" },
+        outcome: "updated",
+        summary: "SECRET-hook",
+      });
+      yield* item(fresh, "item:asks", 46, {
+        type: "dynamic_tool",
+        toolName: "mcp__t3-code__matter_ask_list",
+        input: {},
+        output: "SECRET-asks",
+      });
+      yield* item(past, "item:old-moved", 5, {
+        type: "command_execution",
+        runId: fresh.id,
+        startedAt: before,
+        input: "SECRET-command moved",
+      });
+      const opened1 = { ...fresh, status: "completed" as const, completedAt: now };
+      const phone = yield* hostTurn(opened1, "phone", "SECRET-phone result", {});
+      yield* reply(phone, "item:phone-reply", 2, "SECRET-phone reply");
+      yield* hostTurn(opened1, "reminder", "SECRET-reminder", {});
+      yield* hostTurn(opened1, "card", "SECRET-card receipt", { createdBy: "user" });
+      yield* hostTurn(opened1, "room", "SECRET-room delivery", {});
+      yield* hostTurn(opened1, "agent", "SECRET-agent message", {
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const wake = (name: string, summary: string, workRunIds?: ReadonlyArray<RunId>) =>
+        hostTurn(opened1, name, summary, {
+          createdBy: "agent",
+          notification: {
+            source: { kind: "command" },
+            outcome: "completed",
+            summary,
+            ...(workRunIds === undefined ? {} : { workRunIds }),
+          },
+        });
+      yield* wake("wake-unnamed", "SECRET-unnamed wake");
+      yield* wake("wake-hidden", "SECRET-hidden wake", [phone.id]);
+      yield* wake("wake-mixed", "SECRET-mixed wake", [fresh.id, phone.id]);
+      const own = yield* wake("wake-own", "Own command finished", [fresh.id]);
+      yield* reply(own, "item:own-reply", 2, "Own reply");
+      const scheduled = yield* hostTurn(opened1, "scheduled", "SECRET-schedule prompt", {
+        scheduledTaskId: ScheduledTaskId.make("schedule:old"),
+      });
+      yield* reply(scheduled, "item:scheduled-reply", 2, "Scheduled reply");
+      const resumed = yield* hostTurn(
+        opened1,
+        "resumed",
+        "SECRET-lost work",
+        {
+          createdBy: "agent",
+          notification: { source: { kind: "system" }, outcome: "updated", summary: "SECRET-lost" },
+        },
+        { restartContinuationOfRunId: fresh.id },
+      );
+      yield* reply(resumed, "item:resumed-reply", 2, "Resumed reply");
+
       const reopened = yield* opened;
       const pages: Array<OrchestrationV2ThreadHistoryPage> = [];
       let cursor = reopened.snapshot.historyCursor ?? null;
@@ -1974,6 +2183,11 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
         "command output": guestShares
           .commandOutput(session, old)
           .pipe(Effect.flatMap((frames) => Stream.runCollect(frames))),
+        "moved item": guestShares.item(session, TurnItemId.make("item:old-moved")),
+        "moved subagent": guestShares.item(session, TurnItemId.make("item:subagent:node:past")),
+        "changed files": guestShares.item(session, TurnItemId.make("item:files")),
+        "host's report": guestShares.item(session, TurnItemId.make("item:phone")),
+        "schedule's prompt": guestShares.item(session, TurnItemId.make("item:scheduled")),
         attachment: guestShares.attachment(session, oldFile.id),
         media: guestShares.media(session, shot),
         "the thread's own cursor": guestShares.history(session, rawCursor),
@@ -1983,6 +2197,13 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
         assert.equal(Exit.isSuccess(exit), !hideEarlier, road);
         if (Exit.isSuccess(exit)) assert.include(JSON.stringify(exit.value), "SECRET", road);
       }
+      const details = JSON.stringify([
+        yield* guestShares.item(session, TurnItemId.make("item:asks")),
+        yield* guestShares.item(session, TurnItemId.make(`item:list:${fresh.ordinal}`)),
+      ]);
+      assert.equal(details.includes("SECRET-asks"), !hideEarlier);
+      assert.equal(details.includes("SECRET-step"), !hideEarlier);
+      assert.include(details, "New step");
       // An ordinary link gets as far as the request, which this provider no longer waits on.
       const refused = yield* Effect.flip(
         guestShares.respond(session, {
@@ -2027,18 +2248,169 @@ it.effect.each([{ hideEarlier: false }, { hideEarlier: true }])(
       }
       // What came after the link all arrives, live and by paging.
       const paged = JSON.stringify([reopened, pages]);
-      for (const text of ["Fresh ask", "Fresh 0.", "Fresh 29.", "Fresh reply"]) {
+      const everything = JSON.stringify(sent);
+      const markers = new Set(everything.match(/SECRET-[a-z]+/g));
+      if (!hideEarlier) assert.isAtLeast(markers.size, 18);
+      for (const text of [
+        "Fresh ask",
+        "Fresh 0.",
+        "Fresh 29.",
+        "Fresh reply",
+        "New step",
+        "New brief",
+        "Own command finished",
+        "Own reply",
+        "Scheduled reply",
+        "Resumed reply",
+      ]) {
         assert.include(JSON.stringify(live), text);
         assert.include(paged, text);
       }
       if (!hideEarlier) return;
       assert.deepEqual(empty.snapshot.projection.visibleTurnItems, []);
       assert.isFalse(empty.snapshot.hasMoreHistory ?? false);
-      assert.notMatch(JSON.stringify(sent), /item:old|item:open|item:carried|request:old/);
+      assert.notMatch(JSON.stringify(sent), /item:old|item:open-|item:carried|request:old/);
       // Nothing tells how much came before.
-      assert.deepEqual(
-        reopened.snapshot.projection.runs.map((run) => run.ordinal),
-        [2],
-      );
+      assert.equal(reopened.snapshot.projection.runs[0]?.ordinal, 2);
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+it.effect("gives a guest who can't see the running turn a turn of their own", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares } = yield* shareThread;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const now = yield* DateTime.now;
+    let count = 0;
+    const write = (type: string, payload: object) =>
+      eventSink.write({
+        events: [
+          {
+            id: EventId.make(`event:own-turn-${(count += 1)}`),
+            type,
+            threadId,
+            driver: ProviderDriverKind.make("codex"),
+            providerInstanceId: instanceId,
+            occurredAt: now,
+            payload,
+          } as OrchestrationV2DomainEvent,
+        ],
+      });
+    const runOf = Effect.fn(function* (find: (text: string) => boolean) {
+      const { runs, messages } = yield* orchestrator.getThreadRecords(threadId, [
+        "runs",
+        "messages",
+      ]);
+      const message = messages.find((candidate) => find(candidate.text))!;
+      return runs.find((run) => run.userMessageId === message.id)!;
+    });
+    const patchRun = (run: OrchestrationV2Run, patch: Partial<OrchestrationV2Run>) =>
+      write("run.updated", { ...run, ...patch });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("say:earlier"),
+      threadId,
+      messageId: MessageId.make("message:earlier"),
+      text: "Earlier",
+      attachments: [],
+      dispatchMode: { type: "defer_start" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const earlier = yield* runOf((text) => text === "Earlier");
+    yield* patchRun(earlier, { status: "running", startedAt: now });
+
+    const { url } = yield* guestShares.create({ threadId, access: "full", hideEarlier: true });
+    const { token: session, shareId } = yield* guestShares.redeem({
+      credential: url.slice(url.indexOf("#") + 1),
+      name: "Sam",
+    });
+    yield* guestShares.submit(session, { shareId, text: "Guest ask" }, []);
+    const asked = yield* runOf((text) => text === "Guest ask");
+    assert.equal(asked.status, "queued");
+
+    // The owner can't move it into the turn the guest doesn't see.
+    const promoted = yield* Effect.exit(
+      orchestrator.dispatch({
+        type: "queued-message.promote-to-steer",
+        commandId: CommandId.make("promote:hidden"),
+        threadId,
+        queuedRunId: asked.id,
+        targetRunId: earlier.id,
+      }),
+    );
+    assert.include(JSON.stringify(promoted), "their message runs next as its own");
+    // Nor can the guest end it.
+    const refused = yield* Effect.flip(guestShares.stop(session, { shareId }));
+    assert.equal(refused.reason, "earlier_work");
+
+    // A page opened meanwhile learns that the message waits, and nothing of the other turn.
+    const [, first] = Array.from(
+      yield* Stream.runCollect(Stream.take(yield* guestShares.stream(session), 2)),
+    );
+    if (first?.type !== "thread" || first.item.kind !== "snapshot")
+      return assert.fail("Expected the thread snapshot second.");
+    assert.deepEqual(
+      first.item.projection.runs.map((run) => run.status),
+      ["queued"],
+    );
+    assert.deepEqual(
+      first.item.projection.messages.map((message) => message.text),
+      ["Guest ask"],
+    );
+
+    // Held by a Stop or a restart, it goes on by itself once a later turn completes.
+    yield* patchRun(asked, { queueHeld: true });
+    const released = yield* orchestrator.streamDomainEvents.pipe(
+      Stream.filter(
+        (event) =>
+          event.type === "run.updated" &&
+          event.payload.id === asked.id &&
+          event.payload.queueHeld === false,
+      ),
+      Stream.runHead,
+      Effect.forkChild,
+    );
+    yield* Effect.yieldNow;
+    yield* patchRun(earlier, { status: "completed", startedAt: now, completedAt: now });
+    yield* Fiber.join(released);
+
+    // Its own turn is the guest's to stop, and work from before the link goes on.
+    const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
+    const own = runs.find((run) => run.id === asked.id)!;
+    yield* patchRun(own, { status: "running", queueHeld: false, startedAt: now });
+    const task = NodeId.make("node:earlier-task");
+    yield* write("subagent.updated", {
+      id: task,
+      threadId,
+      runId: earlier.id,
+      parentNodeId: earlier.rootNodeId,
+      origin: "app_owned",
+      createdBy: "agent",
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: instanceId,
+      providerThreadId: null,
+      childThreadId: ThreadId.make("child:earlier"),
+      nativeTaskRef: null,
+      prompt: "Earlier task",
+      title: null,
+      model: null,
+      status: "running",
+      result: null,
+      startedAt: now,
+      completedAt: null,
+      updatedAt: now,
+    });
+    yield* guestShares.stop(session, { shareId });
+    const stopped = yield* orchestrator.getThreadRecords(threadId, ["turnItems", "subagents"]);
+    assert.deepEqual(
+      stopped.turnItems.flatMap((item) =>
+        item.type === "run_interrupt_request" ? [item.runId] : [],
+      ),
+      [asked.id],
+    );
+    assert.equal(stopped.subagents.find((candidate) => candidate.id === task)?.status, "running");
+    const sql = yield* SqlClient.SqlClient;
+    const effects = yield* sql`SELECT payload_json FROM orchestration_v2_effect_outbox`;
+    assert.notInclude(JSON.stringify(effects), "delegated-tasks.stop");
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );

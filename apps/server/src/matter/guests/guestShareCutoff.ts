@@ -18,11 +18,7 @@ export const readGuestShareCutoff = Effect.fn("readGuestShareCutoff")(function* 
   projections: Pick<ProjectionStoreV2["Service"], "getThreadRecords">,
   threadId: ThreadId,
 ) {
-  const { runs, subagents, providerThreads } = yield* projections.getThreadRecords(threadId, [
-    "runs",
-    "subagents",
-    "providerThreads",
-  ]);
+  const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
   const openRunIds = runs
     .filter(
       (run) => run.status === "queued" || LIVE_RUN_STATUSES.some((status) => status === run.status),
@@ -39,15 +35,5 @@ export const readGuestShareCutoff = Effect.fn("readGuestShareCutoff")(function* 
     runOrdinal: runs.reduce((newest, run) => Math.max(newest, run.ordinal), 0),
     openRunIds,
     openMessageIds: messages.map((message) => message.id),
-    openWork:
-      openRunIds.length > 0 ||
-      providerThreads.some((thread) => (thread.pendingBackgroundTasks ?? []).length > 0) ||
-      subagents.some(
-        (task) =>
-          task.parked === true ||
-          task.status === "pending" ||
-          task.status === "running" ||
-          task.status === "waiting",
-      ),
   } satisfies GuestShareCutoff;
 });

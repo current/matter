@@ -2,6 +2,7 @@ import {
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
+  GuestMessageId,
   GuestShareId,
   GuestStreamEvent,
   MessageId,
@@ -11,6 +12,7 @@ import {
   TurnItemId,
   type GuestShareView,
   type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -136,6 +138,7 @@ const opening = (
   turnItems: ReadonlyArray<OrchestrationV2TurnItem>,
   historyCursor?: string,
   viewOverride: GuestShareView = view,
+  messages: OrchestrationV2ThreadProjection["messages"] = [],
 ): ReadonlyArray<GuestStreamEvent> => [
   { type: "view", view: viewOverride },
   {
@@ -147,6 +150,7 @@ const opening = (
       projection: {
         ...fixture,
         runs,
+        messages,
         turnItems,
         visibleTurnItems: turnItems.map((item, position) => ({
           position,
@@ -419,6 +423,65 @@ describe("GuestPage", () => {
         body: JSON.stringify({ credential: "share-view.sig123" }),
       }),
     );
+  });
+
+  it.each([
+    [false, "The agent is finishing something else. Your message is next."],
+    [true, "Waiting for the owner to resume the agent."],
+  ])("keeps a guest's message in view while an earlier turn runs: held %s", async (held, line) => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    const guestMessageId = GuestMessageId.make("waiting");
+    const waiting = { ...run("run-2", 2, "queued"), startedAt: null, queueHeld: held };
+    const share: GuestShareView = {
+      ...view,
+      access: "full",
+      hidesEarlier: true,
+      messages: [
+        {
+          id: guestMessageId,
+          text: "What next?",
+          status: "sent",
+          guestName: "Sam",
+          submittedAt: "2026-10-23T10:00:00.000Z",
+        },
+      ],
+    };
+    const now = waiting.requestedAt;
+    using _stream = vi.spyOn(window, "EventSource").mockImplementation(
+      fakeEventSource(
+        opening([waiting], [], undefined, share, [
+          {
+            id: waiting.userMessageId,
+            threadId,
+            runId: waiting.id,
+            nodeId: null,
+            role: "user",
+            createdBy: "user",
+            creationSource: "web",
+            text: "What next?",
+            context: {
+              version: 1,
+              records: [],
+              guest: { guestMessageId, name: "Sam", text: "What next?" },
+            },
+            attachments: [],
+            streaming: false,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]),
+      ) as never,
+    );
+    using _fetch = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    // Opened again, as after a reload, with nothing remembered from before.
+    sessionStorage.clear();
+    await using screen = await render(<GuestPage />);
+
+    await expect.element(screen.getByText("What next?")).toBeVisible();
+    await expect.element(screen.getByText(line)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /stop/i })).not.toBeInTheDocument();
   });
 
   it("prompts for name on full-access links and remembers it in localStorage", async () => {

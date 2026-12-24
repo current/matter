@@ -7645,6 +7645,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         const clearWakeReports = (nativeThreadId: string) =>
           takeWakeReports(nativeThreadId).pipe(Effect.asVoid);
         // Empty roster levels can precede notifications; retain tasks for wake attribution.
+        /** The run each background task was first seen in, undefined when none was or it is unsure. */
+        const opaqueTaskRuns = new Map<string, RunId | undefined>();
         const lastKnownOpaqueTasks = yield* Ref.make(
           new Map<string, OrchestrationV2PendingBackgroundTask>(),
         );
@@ -7802,6 +7804,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               [...current.tasks.values()].some((task) => task.nativeThreadId === nativeThreadId),
             ),
           );
+        /** The run that started every Monitor here. An event doesn't name the one it came from. */
+        const monitorsRun = (nativeThreadId: string) =>
+          Ref.get(claudeMonitors).pipe(
+            Effect.map((current) => {
+              const runs = new Set(
+                [...current.tasks].flatMap(([taskId, task]) =>
+                  task.nativeThreadId === nativeThreadId ? [opaqueTaskRuns.get(taskId)] : [],
+                ),
+              );
+              return runs.size === 1 ? [...runs][0] : undefined;
+            }),
+          );
         // The buffer's first wake is a Monitor event: its result, once known, is a task notification's.
         const isClaudeMonitorEventWake = (messages: ReadonlyArray<SDKMessage>) => {
           const startIndex = messages.findIndex(isClaudeTurnStartMessage);
@@ -7834,15 +7848,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           });
           const outcome = claudeTaskOutcome(message.status);
           const label = task?.description;
+          const runId = opaqueTaskRuns.get(message.task_id);
           switch (task?.kind) {
             case "subagent":
-              return { kind: "subagent", label, outcome, childThreadId: task.childThreadId };
+              return { kind: "subagent", label, outcome, childThreadId: task.childThreadId, runId };
             case "monitor":
             case "background_task":
-              return { kind: task.kind, label, outcome };
+              return { kind: task.kind, label, outcome, runId };
             case "command":
             case undefined:
-              return { kind: "command", label, outcome };
+              return { kind: "command", label, outcome, runId };
           }
         });
         // `end` is the offered wake's last frame once known: its result, or the last frame a user turn absorbed.
@@ -8694,6 +8709,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
                 return updated;
               }).pipe(
+                Effect.andThen(Ref.get(activeTurn)),
+                Effect.tap((turn) =>
+                  Effect.sync(() => {
+                    // A subagent's own task can start in a turn after the one the subagent is from.
+                    for (const task of tasks)
+                      if (!opaqueTaskRuns.has(task.taskId))
+                        opaqueTaskRuns.set(
+                          task.taskId,
+                          task.parentTaskId === undefined ? turn?.input.runId : undefined,
+                        );
+                  }),
+                ),
                 Effect.andThen(
                   Ref.update(listedBackgroundTaskIds, (current) => {
                     if (tasks.every((task) => current.has(task.taskId))) return current;
@@ -12639,6 +12666,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   : undefined),
               outcome: claudeTaskOutcome(message.status),
               childThreadId: registered?.childThreadId,
+              runId: registered?.task.runId ?? undefined,
             });
           }
           if (message.type === "result") {
@@ -12740,7 +12768,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const reports = yield* takeWakeReports(nativeThreadId);
           const notification = backgroundWorkNotification(
             monitorEvent
-              ? [{ kind: "monitor", outcome: "updated" }]
+              ? [
+                  {
+                    kind: "monitor",
+                    outcome: "updated",
+                    runId: yield* monitorsRun(nativeThreadId),
+                  },
+                ]
               : [...(reports?.values() ?? [])].map((entry) => entry.report),
           );
           yield* Effect.logInfo("orchestration-v2.claude-wake-turn-detected", {
@@ -14549,6 +14583,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   label: registered?.task.title ?? undefined,
                   outcome: claudeTaskOutcome(message.status),
                   childThreadId: registered?.childThreadId,
+                  runId: registered?.task.runId ?? undefined,
                 });
               }
             }

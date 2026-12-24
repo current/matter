@@ -61,9 +61,13 @@ model.
   run ordinal and what was open when it was made (`hidesBefore`), read under the thread lock.
   [blindGuestView](../../apps/server/src/matter/guests/blindGuestView.ts) is the only way out for
   such a link: a run up to the cutoff stays hidden to its end, and so does a later run that carries
-  it on, since either can repeat what came before. What it can't place is hidden. A new guest route,
-  a new event type or a new field on a thread or run must go through it, and ids, ordinals and
-  cursors are masked there because they count the hidden part.
+  it on, since either can repeat what came before. The host also writes old work into new runs (a
+  phone result, a wake, a restart's note, a provider's task list), so the view shows only what is
+  known to be new: messages by origin, items by type, and records through the named fields in
+  [blindGuestFields](../../apps/server/src/matter/guests/blindGuestFields.ts). Add a new kind there
+  only once nothing old can reach it. A guest's message never steers into a run they can't see.
+  Ids, ordinals and cursors are masked because they count the hidden part; the stream's own
+  sequence numbers are the host's, as on every link, so they do show that something else happens.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or
