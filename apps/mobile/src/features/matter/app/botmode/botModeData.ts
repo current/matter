@@ -72,6 +72,8 @@ export interface BotModeInput {
   readonly writable: ReadonlySet<EnvironmentId>;
   /** A connected bot's live activity (`liveBotActivity`). */
   readonly activity: (entry: MachineBot) => MatterBotActivity;
+  /** Since when a working bot has sent nothing (`botQuietSince`). */
+  readonly quietSince?: (entry: MachineBot) => string | null;
   readonly items: readonly MatterThreadItem[];
   readonly shellByKey: ReadonlyMap<string, EnvironmentThreadShell>;
   /** Connected, readable machines by id, as Zen groups chats. */
@@ -83,7 +85,7 @@ export interface BotModeInput {
   readonly loaded: boolean;
   readonly canAddBot: boolean;
   /** The activity in words, localized by the caller. */
-  readonly status: (activity: MatterBotActivity, online: boolean) => string;
+  readonly status: (activity: MatterBotActivity, online: boolean, quiet: boolean) => string;
   readonly text: {
     readonly main: string;
     readonly chats: string;
@@ -102,13 +104,15 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
       const activity = online ? input.activity(entry) : connecting ? "idle" : "offline";
       const main = bot.mainThreadId;
       const lastLine = botLastLine(entry, input.replies);
-      const status = input.status(activity, online || connecting);
+      const quietSince = activity === "working" ? (input.quietSince?.(entry) ?? null) : null;
+      const status = input.status(activity, online || connecting, quietSince !== null);
       return {
         key: botPinKey(environmentId, bot.id),
         entry,
         name: bot.name,
         face: botModeFace(bot.avatar, input.ground),
         activity,
+        quietSince,
         status,
         lastLine,
         detail:

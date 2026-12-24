@@ -28,7 +28,14 @@ import { projectTile, type TileProject } from "../drawer/projectTile";
 export const WIDGET_SNAPSHOT_VERSION = 1;
 const ACTIVITY_ROWS = 6;
 
-export type WidgetChatState = "needs" | "failed" | "running" | "waiting" | "unread" | "idle";
+export type WidgetChatState =
+  | "needs"
+  | "failed"
+  | "running"
+  | "quiet"
+  | "waiting"
+  | "unread"
+  | "idle";
 
 export interface WidgetChatRow {
   readonly id: string;
@@ -123,6 +130,8 @@ export function buildWidgetActivity(input: {
   readonly nowMs: number;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
+  /** Since when a running chat has sent nothing, once that is long enough to say so. */
+  readonly quietSince?: ReadonlyMap<string, string>;
   readonly projects?: WidgetProjects;
   readonly chatUrl: (ref: ScopedThreadRef) => string;
   readonly resolve?: MessageResolver;
@@ -131,6 +140,7 @@ export function buildWidgetActivity(input: {
   const { waitingParents, entryFor } = chatEntries(input.items, input.nowMs, {
     shells: input.shells,
     replies: input.replies,
+    quietSince: input.quietSince,
   });
   const sections = buildTimelineSections(
     input.items.filter((item) => item.parentKey === null),
@@ -157,14 +167,17 @@ export function buildWidgetActivity(input: {
     .sort((left, right) => activityMs(right) - activityMs(left));
   const rows = [...needs, ...running, ...others].slice(0, ACTIVITY_ROWS).map((item) => {
     const entry = entryFor(item, true);
+    const quietSince = entry.preview.kind === "quiet" ? input.quietSince?.get(item.key) : undefined;
     const state: WidgetChatState =
-      entry.state.tone === "background"
-        ? "waiting"
-        : entry.state.tone === "idle"
-          ? item.unread
-            ? "unread"
-            : "idle"
-          : entry.state.tone;
+      quietSince !== undefined
+        ? "quiet"
+        : entry.state.tone === "background"
+          ? "waiting"
+          : entry.state.tone === "idle"
+            ? item.unread
+              ? "unread"
+              : "idle"
+            : entry.state.tone;
     const live = state === "running" || state === "waiting";
     return {
       id: item.key,
@@ -176,7 +189,12 @@ export function buildWidgetActivity(input: {
       ),
       state,
       line: chatPreviewText(entry.preview, resolve),
-      at: live ? runStart(item) : activityMs(item),
+      at:
+        quietSince !== undefined
+          ? Date.parse(quietSince)
+          : live
+            ? runStart(item)
+            : activityMs(item),
       url: input.chatUrl(item.ref),
       ...(item.orchestrator === true ? { orchestrator: true } : {}),
     } satisfies WidgetChatRow;
@@ -275,6 +293,7 @@ export function buildWidgetSnapshot(input: {
   readonly nowMs: number;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
+  readonly quietSince?: ReadonlyMap<string, string>;
   readonly projects?: WidgetProjects;
   readonly presentations: LimitPresentations;
   readonly machine: string | null;

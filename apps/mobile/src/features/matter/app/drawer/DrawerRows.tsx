@@ -33,6 +33,7 @@ import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MSkeletonGroup, MSkeletonRow } from "../ui/MSkeleton";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import {
   MatterColors,
@@ -152,6 +153,8 @@ export function SidebarNavRow(props: {
   readonly edge: number;
   /** A red count at the row's end (Needs You's waiting chats). */
   readonly badge?: number;
+  /** What is wrong behind it, as a badge at the row's end. */
+  readonly alert?: string | undefined;
   /** Under the bots, whose Rooms row starts on the content edge. */
   readonly flush?: boolean;
   readonly onPress: () => void;
@@ -165,7 +168,7 @@ export function SidebarNavRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[props.title, badgeText].filter(Boolean).join(", ")}
+      accessibilityLabel={[props.title, badgeText, props.alert].filter(Boolean).join(", ")}
       accessibilityState={props.selected ? { selected: true } : undefined}
       onPress={props.onPress}
       style={[
@@ -203,6 +206,7 @@ export function SidebarNavRow(props: {
             {props.title}
           </MText>
           {props.badge ? <NeedsYouBadge count={props.badge} /> : null}
+          {props.alert ? <MachineTroubleBadge /> : null}
         </>
       )}
     </Pressable>

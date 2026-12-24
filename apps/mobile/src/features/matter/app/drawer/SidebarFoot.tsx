@@ -16,6 +16,8 @@ import { useGT } from "gt-react-native";
 import { type ColorValue, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { useAccountFirstName } from "../homenav/accountName";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
+import type { MachineTrouble } from "../machines/useMachineTrouble";
 import { useGlassEffect } from "../ui/GlassSurface";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -47,10 +49,13 @@ export function SidebarFoot(props: {
   readonly edge: number;
   readonly trailing: number;
   readonly bottom: number;
+  /** What is wrong with a machine: the account wears a badge, and leads there. */
+  readonly trouble: MachineTrouble | null;
   readonly onAccount: () => void;
 }) {
   const gt = useGT();
   const name = useAccountFirstName();
+  const notConnected = props.trouble?.kind === "not-connected";
   const dark = useColorScheme() === "dark";
   const glass = useGlassEffect();
   return (
@@ -63,7 +68,7 @@ export function SidebarFoot(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={name ? `${name}, ${gt`Settings`}` : gt`Settings`}
+        accessibilityLabel={[name, gt`Settings`, props.trouble?.text].filter(Boolean).join(", ")}
         onPress={() => {
           selectionHaptic();
           props.onAccount();
@@ -83,9 +88,10 @@ export function SidebarFoot(props: {
           ) : (
             <MSymbol name="person.fill" size={14} color="secondaryLabel" />
           )}
+          {props.trouble ? <MachineTroubleBadge style={styles.alert} /> : null}
         </View>
         <MText numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.name}>
-          {name ?? gt`Settings`}
+          {notConnected ? props.trouble.text : (name ?? gt`Settings`)}
         </MText>
       </Pressable>
       <Host key={glass.key} matchContents alignment="trailing" ignoreSafeArea="all">
@@ -193,6 +199,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  alert: { position: "absolute", right: -4, bottom: -4 },
   initial: { fontSize: 13, lineHeight: 16 },
   name: { flexShrink: 1, fontSize: 17, color: MatterColors.label },
 });

@@ -4,22 +4,30 @@ import {
   AuthOrchestrationReadScope,
   type MatterBotActivity,
 } from "@t3tools/contracts";
+import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { useColorScheme } from "react-native";
 
 import { useThreadShells } from "../../../../state/entities";
+import { environmentServerConfigsAtom } from "../../../../state/server";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
-import { liveBotActivity, matterBotsActions, useMatterBots } from "../api/matterBots";
+import {
+  botQuietSince,
+  liveBotActivity,
+  matterBotsActions,
+  useMatterBots,
+} from "../api/matterBots";
 import { BOT_STATE } from "../bots/CrewRowContent";
-import { matterStateWord } from "../ui/stateWords";
 import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms } from "../api/matterBotRooms";
 import { useBotPins } from "../bots/botPins";
 import { useBotRestingWords } from "../bots/useBotRestingText";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useLatestReplies } from "../drawer/latestReplies";
+import { matterStateWord } from "../ui/stateWords";
 import { buildBotModeData } from "./botModeData";
 import type { BotModeData } from "./botModeTypes";
 
@@ -29,6 +37,8 @@ import type { BotModeData } from "./botModeTypes";
  */
 export function useBotModeContext() {
   const gt = useGT();
+  const m = useMessages();
+  const configs = useAtomValue(environmentServerConfigsAtom);
   const dark = useColorScheme() === "dark";
   const roster = useMatterBots();
   const shells = useThreadShells();
@@ -73,9 +83,9 @@ export function useBotModeContext() {
   const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
-  const m = useMessages();
-  const status = (activity: MatterBotActivity, connected: boolean) => {
+  const status = (activity: MatterBotActivity, connected: boolean, quiet: boolean) => {
     if (!connected) return gt`Disconnected`;
+    if (quiet) return matterStateWord("quiet", m);
     const state = BOT_STATE[activity];
     if (state !== null) return matterStateWord(state, m);
     return activity === "offline"
@@ -89,6 +99,10 @@ export function useBotModeContext() {
     connecting,
     writable,
     activity: (entry) => liveBotActivity(entry, shells, inbox),
+    quietSince: (entry) =>
+      botQuietSince(entry, shells, (shell) =>
+        quietRunSince(configs.get(shell.environmentId), shell),
+      ),
     items,
     shellByKey,
     labels: new Map(

@@ -6,7 +6,6 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
 import { repositoryGroupingDisplayNameOf, type EnvironmentId } from "@t3tools/contracts";
-import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
 import { AsyncResult } from "effect/reactivity";
 import { useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
@@ -47,6 +46,7 @@ import {
   inChatsScope,
   type ChatRowSources,
   type ChatsScope,
+  quietChats,
 } from "./chatsTimeline";
 
 const ALL: ChatsScope = { environmentId: null, projectKeys: null, projectRefs: null };
@@ -265,14 +265,12 @@ export function useChatsTimeline(
     [environments],
   );
   const sources = useMemo((): ChatRowSources => {
-    const quietSince = new Map<string, string>();
-    for (const [key, thread] of shellByKey) {
-      if (thread.runtime?.status !== "running") continue;
-      const since = quietRunSince(configs.get(thread.environmentId), thread);
-      if (since !== null) quietSince.set(key, since);
+    const quietSince = quietChats(shellByKey, configs);
+    for (const bot of bots ?? []) {
+      if (bot.quietSince) quietSince.set(bot.key, bot.quietSince);
     }
     return { shells: shellByKey, replies, quietSince, machineNames };
-  }, [shellByKey, replies, configs, machineNames]);
+  }, [shellByKey, replies, configs, machineNames, bots]);
   const { isListed, unloadedCount } = shelf;
   const { items, listedArchived, archivedTotal } = useMemo(() => {
     // A bot's conversations are listed by the bot, never as chats, archived ones included.

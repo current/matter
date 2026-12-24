@@ -11,6 +11,7 @@ import { environmentPresentations } from "../../../../state/presentation";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
 import { machineStatus } from "../machines/machineStatus";
+import { useMachineTrouble } from "../machines/useMachineTrouble";
 import { tapHaptic } from "../ui/haptics";
 import { MRowTile } from "../ui/MList";
 import { MStatusDot } from "../ui/MStatusDot";
@@ -59,12 +60,15 @@ export function BarSettingsHero(props: {
       : machines.length === 1
         ? (lead?.environmentLabel ?? gt`Machine`)
         : gt`${{ count: machines.length }} Machines`;
+  const trouble = useMachineTrouble();
   const machineLine =
-    machines.length === 0
-      ? gt`Pair one to start`
-      : machines.length === 1
-        ? (status?.label ?? "")
-        : gt`${{ connected: connected.length }} connected`;
+    trouble !== null && machines.length > 0
+      ? trouble.short
+      : machines.length === 0
+        ? gt`Pair one to start`
+        : machines.length === 1
+          ? (status?.label ?? "")
+          : gt`${{ connected: connected.length }} connected`;
   const machineTone = connected.length > 0 ? "running" : (status?.tone ?? "offline");
 
   // The tightest window any provider has left, as the sidebar's footer meter reads it.

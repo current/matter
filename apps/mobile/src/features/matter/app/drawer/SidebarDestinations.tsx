@@ -12,6 +12,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
 import { SIDEBAR_GLYPH } from "./DrawerRows";
@@ -60,6 +61,8 @@ export function SidebarDestinations(props: {
               <View style={styles.badge}>
                 <NeedsYouBadge count={nav.badge} />
               </View>
+            ) : nav.alert ? (
+              <MachineTroubleBadge style={styles.alert} />
             ) : null}
           </View>
         ))}
@@ -125,7 +128,7 @@ function DestinationButton(props: {
   const platter = useGlassPlatter();
   const { nav } = props;
   const badgeText = useNeedsYouText(nav.badge ?? 0);
-  const label = [nav.title, badgeText].filter(Boolean).join(", ");
+  const label = [nav.title, badgeText, nav.alert].filter(Boolean).join(", ");
   return (
     <Pressable
       accessibilityRole="button"
@@ -176,6 +179,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   slot: { height: MatterSpace.hit },
+  alert: { position: "absolute", top: 4, right: 3 },
   badge: { position: "absolute", top: 0, right: -2 },
   hintLane: {
     position: "absolute",

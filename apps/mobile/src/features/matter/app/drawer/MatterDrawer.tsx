@@ -40,15 +40,12 @@ import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { useChatRowActions } from "../chats/chatRowActions";
-import {
-  chatsFilterName,
-  ChatsPressureNotice,
-  ChatsUndoNotice,
-  useChatsFilterMenu,
-} from "../chats/ChatsListParts";
+import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
 import { closeOpenChatRow } from "../chats/ChatRow";
-import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
+import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
+import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
+import { useChatSelection } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
 import { chatKey } from "../navigation/chatPlacement";
@@ -105,7 +102,7 @@ import {
   useSidebarView,
   type DrawerGrouping,
 } from "./sidebarView";
-import type { SidebarNav } from "./SidebarRail";
+import { withMachineTrouble, type SidebarNav } from "./SidebarRail";
 
 /** A pinned column this narrow keeps a 16pt content edge, as UIKit's margins do; else 20. */
 const NARROW_COLUMN = 320;
@@ -398,6 +395,8 @@ export function MatterDrawer() {
     openChat(chat);
   });
 
+  const trouble = useMachineTrouble();
+  const openMachines = useOpenMachines();
   const section = (name: MatterSection, label: string, icon: SidebarNav["icon"]): SidebarNav => ({
     key: name,
     icon,
@@ -437,7 +436,7 @@ export function MatterDrawer() {
           ),
         ]
       : []),
-    section("SettingsTab", gt`Settings`, "gearshape"),
+    withMachineTrouble(section("SettingsTab", gt`Settings`, "gearshape"), trouble, openMachines),
   ];
   const wrapNeedsYou = (nav: SidebarNav, button: ReactElement) => (
     <NeedsYouMenu title={nav.title} count={nav.badge ?? 0} onOpen={openWaiting}>
@@ -540,15 +539,23 @@ export function MatterDrawer() {
       <AccessibleMenuView
         accessible
         accessibilityRole="button"
-        accessibilityLabel={gt`More`}
+        accessibilityLabel={[gt`More`, trouble?.text].filter(Boolean).join(", ")}
         actions={crewNavs
           .filter((nav) => !nav.badge)
-          .map((nav) => ({ id: nav.key, title: nav.title, image: nav.icon }))}
+          .map((nav) => ({
+            id: nav.key,
+            title: nav.title,
+            image: nav.icon,
+            ...(nav.alert ? { subtitle: nav.alert } : {}),
+          }))}
         onPressAction={({ nativeEvent }) =>
           crewNavs.find((nav) => nav.key === nativeEvent.event)?.onPress()
         }
       >
-        <SidebarIconButton icon="ellipsis" label={gt`More`} onPress={() => undefined} />
+        <View>
+          <SidebarIconButton icon="ellipsis" label={gt`More`} onPress={() => undefined} />
+          {trouble ? <MachineTroubleBadge style={styles.moreAlert} /> : null}
+        </View>
       </AccessibleMenuView>
     ) : null;
   const capsule = !crew && !barHoldsNewChat;
@@ -688,6 +695,7 @@ export function MatterDrawer() {
                         title={nav.title}
                         selected={nav.selected}
                         badge={nav.badge}
+                        alert={nav.alert}
                         edge={edge}
                         flush={crew && !pushes}
                         onPress={() => {
@@ -735,9 +743,6 @@ export function MatterDrawer() {
                     </View>
                   </>
                 ) : null}
-                {offline && !noChats ? <OfflineNotice /> : null}
-                {/* In the list's own flow, so it never lies over a row. */}
-                <ChatsPressureNotice margin={edge} onOpenThread={openChat} />
               </>
             }
             ListEmptyComponent={
@@ -882,7 +887,8 @@ export function MatterDrawer() {
                 edge={edge}
                 trailing={landscape ? 11.5 + crease : trailing}
                 bottom={landscape ? LANDSCAPE_FOOT : railFoot}
-                onAccount={() => chrome.openSection("SettingsTab")}
+                trouble={trouble}
+                onAccount={trouble ? openMachines : () => chrome.openSection("SettingsTab")}
               />
             ) : (
               <CrewFooter edge={edge} trailing={trailing} items={footer} bottom={railFoot} />
@@ -1050,6 +1056,7 @@ function useRailFoot(safeBottom: number): number {
 }
 
 const styles = StyleSheet.create({
+  moreAlert: { position: "absolute", top: 5, right: 4 },
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   crewDivider: {

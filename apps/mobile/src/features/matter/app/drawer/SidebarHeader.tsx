@@ -8,6 +8,7 @@ import Animated from "react-native-reanimated";
 import { usePressScale } from "../ui/motion";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { machineStatus } from "../machines/machineStatus";
+import { useNotConnected, useOpenMachines } from "../machines/useMachineTrouble";
 import { GlassControl } from "../ui/GlassMaterial";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { MSymbol } from "../ui/MSymbol";
@@ -40,7 +41,10 @@ export function SidebarHeader({
   readonly titleRef?: Ref<ComponentRef<typeof Text>>;
   readonly children?: ReactNode;
 }) {
+  const gt = useGT();
   const machine = useMachineLine();
+  const notConnected = useNotConnected();
+  const openMachines = useOpenMachines();
   return (
     <View
       style={[
@@ -58,7 +62,26 @@ export function SidebarHeader({
         >
           Matter
         </Text>
-        {machine ? (
+        {notConnected ? (
+          // On the machine's own line, so it moves nothing.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={gt`Showing saved chats. Check your machines.`}
+            hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}
+            onPress={openMachines}
+            style={({ pressed }) => [styles.machine, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <MStatusDot tone="failed" size={6} />
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={HEADER_TEXT_GROWTH}
+              style={[styles.subtitle, { color: MatterColors.secondaryInk }]}
+            >
+              {gt`Not connected`}
+            </Text>
+            <MSymbol name="chevron.forward" size={9} weight="semibold" color="secondaryLabel" />
+          </Pressable>
+        ) : machine ? (
           <View
             accessible
             accessibilityLabel={`${machine.label}, ${machine.status}`}

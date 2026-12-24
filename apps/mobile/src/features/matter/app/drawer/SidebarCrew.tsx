@@ -148,7 +148,13 @@ export function SidebarCrew({
                     size={71}
                     bleed
                     // The working row's face, whose expression the two share.
-                    activity={bot.activity === "waiting" ? "working" : bot.activity}
+                    activity={
+                      bot.quietSince !== null
+                        ? "idle"
+                        : bot.activity === "waiting"
+                          ? "working"
+                          : bot.activity
+                    }
                   />
                   <View style={[styles.star, { borderColor: ground }]}>
                     <MSymbol name="star.fill" size={11} weight="semibold" color="white" />
@@ -170,7 +176,11 @@ export function SidebarCrew({
                     size={landscape ? 45 : 46}
                     bleed={landscape}
                     // The badge says a run goes; a still face would freeze its typing dots.
-                    activity={mark === "running" || mark === "background" ? "idle" : bot.activity}
+                    activity={
+                      mark === "running" || mark === "background" || mark === "quiet"
+                        ? "idle"
+                        : bot.activity
+                    }
                     motion="static"
                   />
                 }

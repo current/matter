@@ -59,7 +59,7 @@ struct ProjectTile: View {
 }
 
 /// The sidebar's leading mark: orange waits on you, red failed, a green ring runs, a dotted green
-/// ring waits on background work, the ink is unread.
+/// ring waits on background work, a still amber arc has gone quiet, the ink is unread.
 struct ChatStateMark: View {
   let state: String
   var size: CGFloat = 8
@@ -76,6 +76,15 @@ struct ChatStateMark: View {
         Circle().strokeBorder(
           Color(uiColor: .systemGreen),
           style: StrokeStyle(lineWidth: size * 0.22, dash: [size * 0.3, size * 0.22]))
+      case "quiet":
+        ZStack {
+          Circle().strokeBorder(Color(uiColor: .systemOrange).opacity(0.25), lineWidth: size * 0.22)
+          Circle().inset(by: size * 0.11).trim(from: 0, to: 0.25)
+            .stroke(
+              Color(uiColor: .systemOrange),
+              style: StrokeStyle(lineWidth: size * 0.22, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+        }
       default: Color.clear
       }
     }
@@ -220,10 +229,10 @@ struct ActivityWidgetView: View {
 
   private var rows: [MatterWidgetSnapshot.Row] {
     entry.snapshot.activity.rows.map { row in
-      guard entry.stale, row.state == "running" || row.state == "waiting" else { return row }
-      var quiet = row
-      quiet.state = "idle"
-      return quiet
+      guard entry.stale, ["running", "waiting", "quiet"].contains(row.state) else { return row }
+      var resting = row
+      resting.state = "idle"
+      return resting
     }
   }
 

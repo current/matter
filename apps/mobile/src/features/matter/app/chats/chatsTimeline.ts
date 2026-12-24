@@ -8,7 +8,9 @@ import {
   type MatterTimelineRowState,
   type MatterTimelineSection,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { ScopedProjectRef } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
+import type { EnvironmentId, ScopedProjectRef, ServerConfig } from "@t3tools/contracts";
 
 import {
   chatPreview,
@@ -102,6 +104,20 @@ export interface ChatRowSources {
   /** Since when a running chat's agent has sent nothing, for chats quiet long enough to say so. */
   readonly quietSince?: ReadonlyMap<string, string> | undefined;
   readonly machineNames?: ReadonlyMap<string, string> | undefined;
+}
+
+/** Since when each running chat's agent has sent nothing, for `ChatRowSources.quietSince`. */
+export function quietChats(
+  shells: ReadonlyMap<string, EnvironmentThreadShell>,
+  configs: ReadonlyMap<EnvironmentId, Pick<ServerConfig, "quietRuns">>,
+): Map<string, string> {
+  const quietSince = new Map<string, string>();
+  for (const [key, thread] of shells) {
+    if (thread.runtime?.status !== "running") continue;
+    const since = quietRunSince(configs.get(thread.environmentId), thread);
+    if (since !== null) quietSince.set(key, since);
+  }
+  return quietSince;
 }
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
