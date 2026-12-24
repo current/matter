@@ -186,12 +186,13 @@ function present(s: ChatScrollState, f: ChatScrollFrame) {
     s.room = Math.max(0, -hidden);
   }
   if (hidden <= chatScrollTuning.bottom) s.unread = false;
+  // A reply it holds the page for hides nothing without saying so, however little.
+  const enter = s.mode === "ANSWER_HOLD" ? chatScrollTuning.bottom : chatScrollTuning.pill;
+  const leave = Math.min(enter, chatScrollTuning.pillLeave);
   const cardShows = !!f.card && s.top + f.viewport - f.card.top > chatScrollTuning.cardShown;
   s.cardShows = cardShows;
   s.pill =
-    s.mode === "LIFTING" ||
-    cardShows ||
-    hidden - (f.kept ?? 0) <= (s.pill === null ? chatScrollTuning.pill : chatScrollTuning.pillLeave)
+    s.mode === "LIFTING" || cardShows || hidden - (f.kept ?? 0) <= (s.pill === null ? enter : leave)
       ? null
       : f.needsInput
         ? "input"
@@ -221,6 +222,8 @@ export function chatScroll(
   const spare = message ? viewport - tuning.replyRoom - message.height : 0;
   const rest = message ? Math.max(0, message.top - Math.max(0, Math.min(peek, spare))) : 0;
   const words = frame.kind === "answer" || frame.kind === "prose";
+  // The end can show with the first line of the reply it belongs to.
+  const fits = words && bottom <= (frame.answerTop ?? -Infinity);
   const rowsEnd = frame.end - (frame.kept ?? 0);
   const least = previous.cardVisible ? rowsEnd : previous.answeredEnd;
   const state: ChatScrollState = {
@@ -396,9 +399,9 @@ export function chatScroll(
       if (lift.follows) {
         state.mode = "FOLLOW";
       } else if (
-        frame.kind === "work" &&
         bottom > state.top &&
-        ((frame.working === false && event !== "unread") || (frame.working && spare >= 0))
+        ((frame.kind === "work" && frame.working === false && event !== "unread") ||
+          (((frame.kind === "work" && frame.working) || fits) && spare >= 0))
       ) {
         state.mode = "FOLLOW";
         state.top = bottom;
@@ -423,10 +426,17 @@ export function chatScroll(
   if (state.mode === "FREE" || event === "restore" || event === "queue")
     return present(state, frame);
   const answerRest = chatAnswerRest(frame);
+  // A reply that lands whole, or that the dock or the keyboard comes over, shows its end when its first
+  // line can stay on the page; one that grows stops with that line in view.
+  const landed =
+    frame.answerTop !== undefined &&
+    (previous.answerTop === undefined || frame.answerTop > previous.answerTop + delta + 1);
+  const whole = (landed || viewport < previous.viewport) && fits;
   if (previous.working && frame.working === false && !frame.card && !state.explicitFollow) {
-    if (state.mode === "FOLLOW") {
+    if (state.mode === "FOLLOW" || (whole && wasAtEnd)) {
       state.mode = "HOLD";
-      if (answerRest < Infinity) state.top = Math.max(state.top, Math.min(bottom, answerRest));
+      const stop = whole ? bottom : answerRest;
+      if (stop < Infinity) state.top = Math.max(state.top, Math.min(bottom, stop));
     }
     if (words) return present(state, frame);
   }
@@ -468,7 +478,7 @@ export function chatScroll(
       frame.answerTop! + tuning.replyRoom > state.top + viewport;
     if (
       (state.mode === "HOLD" || (state.mode === "ANSWER_HOLD" && wasAtEnd)) &&
-      (frame.kind === "work" || (startsLow && wasAtEnd)) &&
+      (frame.kind === "work" || ((startsLow || whole) && wasAtEnd)) &&
       bottom > state.top &&
       (wasAtEnd || (frame.working !== false && spare >= 0)) &&
       (frame.end > previous.end + delta || covered)
@@ -476,14 +486,6 @@ export function chatScroll(
       state.mode = "FOLLOW";
     const target = follow();
     if (state.mode === "FOLLOW" && target >= answerRest) {
-      // A reply that lands whole, or a keyboard over one, can pass that stop and still end with its
-      // first line on the page. Stopped short, what is under it would hide with no pill to say so.
-      // One that grows into it stops there.
-      const landed =
-        frame.answerTop !== undefined &&
-        (previous.answerTop === undefined || frame.answerTop > previous.answerTop + delta + 1);
-      const whole =
-        (landed || viewport < previous.viewport) && target <= (frame.answerTop ?? -Infinity);
       state.top = Math.max(state.top, whole ? target : answerRest);
       state.mode = "ANSWER_HOLD";
     }

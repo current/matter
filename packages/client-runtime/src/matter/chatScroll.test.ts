@@ -273,6 +273,27 @@ describe("reading and streaming", () => {
     const moved = step(lands, { ...reply, end: 193, top: 0 }, "input");
     expect(step(moved, { ...reply, now: 9000, end: 700 })).toMatchObject({ mode: "FREE", top: 0 });
   });
+  it("shows a reply that lands whole under a held message to its end, or says there is more", () => {
+    // Closed Duo with the keyboard up: the typing row fits, its four-line reply ends under the field.
+    const page = { viewport: 220, working: true } as const;
+    const typing = { ...page, kind: "work", end: 6140 } as const;
+    const held = step(step(start, { viewport: 220 }, "open"), typing);
+    expect(held).toMatchObject({ mode: "HOLD", top: 5960 });
+    const reply = { ...page, kind: "answer", answerTop: 6080 } as const;
+    expect(step(held, { ...reply, end: 6200 })).toMatchObject({ top: 5980, room: 0, pill: null });
+    // As the run ends with it, too.
+    expect(step(held, { ...reply, end: 6200, working: false }).top).toBe(5980);
+    // It lands while the message still rises.
+    const rising = step(step(start, { viewport: 220 }), { viewport: 220, now: 0 }, "send");
+    const lands = step(rising, { ...reply, end: 6200, now: 300 });
+    expect(lands).toMatchObject({ mode: "FOLLOW", top: 5980 });
+    // One that grew there stays, and so does the page, but never without the pill.
+    const high = { ...reply, answerTop: 6060 } as const;
+    const first = step(held, { ...high, end: 6140 });
+    expect(step(first, { ...high, end: 6200 })).toMatchObject({ top: 5960, pill: "working" });
+    const read = step(held, { ...typing, top: 5900 }, "input");
+    expect(step(read, { ...reply, end: 6200 }).top).toBe(5900);
+  });
   it("opens at an unread answer even with a step under it", () => {
     const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;
     expect(step(start, unread, "unread")).toMatchObject({ mode: "HOLD", top: 5861 });
