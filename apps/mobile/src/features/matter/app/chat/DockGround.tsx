@@ -1,12 +1,18 @@
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useDerivedValue,
+  withTiming,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import { MatterSpace } from "../ui/tokens";
 import { useChatGround } from "./chatColors";
 
 /** The gap the dock keeps under the chat's last line, so the fade never touches it at rest. */
 const REST_FADE = 14;
-/** How far up words begin to dissolve while more of the chat lies under the dock. */
+/** How far up words begin to dissolve while the jump pill says more of the chat lies below. */
 const SCROLL_FADE = 28;
 /** Scrolled up, the ground reaches this far over the dock, past the pill standing in the line's room. */
 const SCROLL_SOLID = 10;
@@ -18,6 +24,7 @@ export const JUMP_OVER_DOCK = {
   top: -(JUMP_LIFT + MatterSpace.hit),
   alignSelf: "center",
 } as const;
+const GLIDE = { duration: 200, reduceMotion: ReduceMotion.Never } as const;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 const FADE_STOPS = [
@@ -30,26 +37,37 @@ const FADE_STOPS = [
 
 /**
  * The page's own ground under everything in the dock: the chat dissolves into it over the live row
- * and nothing shows under or beside the card, nor through its glass or the keyboard's.
+ * and nothing shows under or beside the card, nor through its glass or the keyboard's. Where nothing
+ * stands over the card the chat keeps that room, so a reply that ends a little below the page's end
+ * is still whole.
  */
 export function DockGround(props: {
-  readonly fromEnd: SharedValue<number>;
+  /** The jump pill is up: more of the chat lies below than fits under the dock. */
+  readonly raised: boolean;
+  /** An empty row at the dock's top that the chat may show through, once nothing is over it. */
+  readonly spare?: { readonly room: number; readonly above: SharedValue<number> };
   /** Its height from the dock's foot, where panels in the same dock float clear of it. */
   readonly height?: number;
 }) {
   const { rgb } = useChatGround();
-  const { fromEnd } = props;
+  const { raised, spare } = props;
+  const room = spare?.room ?? 0;
+  const above = spare?.above;
   const gradient = `linear-gradient(to bottom, ${FADE_STOPS.map(
     ([at, alpha]) => `rgba(${rgb}, ${alpha}) ${at * 100}%`,
   ).join(", ")})`;
-  const scrolled = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, fromEnd.get()) / 24),
-  }));
+  const lift = useDerivedValue(() => withTiming(raised ? 1 : 0, GLIDE));
+  const drop = useDerivedValue(() =>
+    withTiming(above !== undefined && above.get() < 1 ? room : 0, GLIDE),
+  );
+  const scrolled = useAnimatedStyle(() => ({ opacity: lift.get() }));
+  const place = useAnimatedStyle(() => ({ transform: [{ translateY: drop.get() }] }));
   return (
-    <View
+    <Animated.View
       pointerEvents="none"
       style={[
         styles.ground,
+        place,
         props.height === undefined
           ? null
           : { top: undefined, height: props.height + UNDER_KEYBOARD },
@@ -80,7 +98,7 @@ export function DockGround(props: {
         ]}
       />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgb(${rgb})` }]} />
-    </View>
+    </Animated.View>
   );
 }
 

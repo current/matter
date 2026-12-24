@@ -162,13 +162,7 @@ export function AsideChat(props: {
             onPill={setPill}
           />
           <ChatHeaderEdge />
-          <AsideComposerDock
-            dockKey={key}
-            height={dockHeight}
-            pill={pill}
-            onJumpToLatest={latest}
-            fromEnd={end.fromEnd}
-          >
+          <AsideComposerDock dockKey={key} height={dockHeight} pill={pill} onJumpToLatest={latest}>
             {queued ? <QueuedPreview text={queued.text} /> : null}
             {state.error !== null ? (
               <View style={{ paddingHorizontal: margin, paddingBottom: 8 }}>
@@ -214,7 +208,6 @@ function AsideComposerDock(props: {
   readonly height: SharedValue<number>;
   readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
-  readonly fromEnd: SharedValue<number>;
   readonly children: React.ReactNode;
 }) {
   const composerBottomInset = useComposerBottomInset();
@@ -234,7 +227,7 @@ function AsideComposerDock(props: {
     >
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame]}>
         <View onLayout={measure} style={styles.overlay}>
-          <DockGround fromEnd={props.fromEnd} />
+          <DockGround raised={props.pill !== null} />
           <JumpToLatestButton
             pill={props.pill}
             onPress={props.onJumpToLatest}

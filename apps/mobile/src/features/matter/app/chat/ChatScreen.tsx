@@ -323,7 +323,6 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                       onJumpToLatest={latest}
                       canOperate={canReply && (!reserved || discussion !== null)}
                       onHeight={(height) => dockHeight.set(height)}
-                      fromEnd={end.fromEnd}
                     />
                   )
                 ) : (
@@ -331,7 +330,6 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     pane={props.placement}
                     thread={thread}
                     contentInsetEndAdjustment={dockHeight}
-                    fromEnd={end.fromEnd}
                     pill={pill}
                     onJumpToLatest={latest}
                   />

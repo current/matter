@@ -7,7 +7,6 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
 
 import { useEnvironmentSessionId } from "../../../../state/session";
 import { threadEnvironment, threadFamilies } from "../../../../state/threads";
@@ -69,7 +68,6 @@ export function ReadOnlyBotDock({
   onJumpToLatest,
   canOperate,
   onHeight,
-  fromEnd,
 }: {
   shell: EnvironmentThreadShell;
   paused: boolean;
@@ -78,7 +76,6 @@ export function ReadOnlyBotDock({
   onJumpToLatest: () => void;
   canOperate: boolean;
   onHeight: (height: number) => void;
-  fromEnd: SharedValue<number>;
 }) {
   const gt = useGT();
   const paddingBottom = useComposerRestPadding();
@@ -99,7 +96,7 @@ export function ReadOnlyBotDock({
       }}
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
-      <DockGround fromEnd={fromEnd} />
+      <DockGround raised={pill !== null} />
       <JumpToLatestButton pill={pill} onPress={onJumpToLatest} style={JUMP_OVER_DOCK} />
       <View
         style={{
