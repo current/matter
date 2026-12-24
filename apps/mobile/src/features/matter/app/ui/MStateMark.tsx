@@ -1,7 +1,6 @@
 import { ActivityIndicator, StyleSheet, View, type ColorValue } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import { MSymbol } from "./MSymbol";
 import { type MatterColorName, MatterColors } from "./tokens";
 
 /** The states a chat or a bot shows, each with one mark. Resting shows none. */
@@ -11,7 +10,7 @@ export const MATTER_STATE_COLOR = {
   needs: MatterColors.orange,
   failed: MatterColors.red,
   running: MatterColors.green,
-  background: MatterColors.secondaryLabel,
+  background: MatterColors.secondaryInk,
   quiet: MatterColors.needsInk,
   unread: MatterColors.ink,
 } as const satisfies Record<MatterState, ColorValue>;
@@ -95,7 +94,20 @@ function Work(props: { readonly state: MatterState; readonly size: number }) {
     );
   }
   if (state === "background") {
-    return <MSymbol name="circle.dotted" size={size} weight="semibold" tintColor={color} />;
+    // The Mac's dotted ring: at this size `circle.dotted` is too faint to read as a mark.
+    return (
+      <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+        <Circle
+          cx={8}
+          cy={8}
+          r={5.5}
+          stroke={color}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeDasharray="0.01 2.87"
+        />
+      </Svg>
+    );
   }
   // A spinner held still, as the Mac draws a run gone quiet; SF Symbols has no such arc.
   return (

@@ -1,19 +1,14 @@
-import { Button, Host, HStack, Image, Menu, Section, Text, Toggle } from "@expo/ui/swift-ui";
+import { Button, Host, Image, Menu, Section, Text, Toggle } from "@expo/ui/swift-ui";
 import {
-  accessibilityElement,
   accessibilityLabel,
-  background,
   buttonBorderShape,
   buttonStyle,
-  clipShape,
   frame,
   menuOrder,
-  padding,
 } from "@expo/ui/swift-ui/modifiers";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { type ColorValue, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { useAccountFirstName } from "../homenav/accountName";
 import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
@@ -22,19 +17,8 @@ import { useGlassEffect } from "../ui/GlassSurface";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
-import { MatterColors, MatterTile } from "../ui/tokens";
+import { MatterColors } from "../ui/tokens";
 import type { SidebarNav } from "./SidebarRail";
-
-/** How a destination looks as a small app icon, in Settings' hues; the rest wear their own symbol on grey. */
-const TILES: Readonly<Record<string, { readonly fill: ColorValue; readonly symbol: SFSymbol }>> = {
-  BotsTab: { fill: MatterTile.amber, symbol: "person.2.fill" },
-  AsideTab: { fill: MatterTile.violet, symbol: "globe" },
-  CanvasTab: { fill: MatterTile.graphite, symbol: "square.on.square.dashed" },
-  UsageTab: { fill: MatterTile.green, symbol: "gauge.with.dots.needle.33percent" },
-  ArchivedTab: { fill: MatterTile.gray, symbol: "archivebox.fill" },
-  TasksTab: { fill: MatterTile.blue, symbol: "list.bullet.clipboard.fill" },
-};
-const TILE = 17;
 
 /**
  * The Duo sidebar's foot: the account, which opens Settings, and one glass button holding the rest.
@@ -97,31 +81,16 @@ export function SidebarFoot(props: {
       <Host key={glass.key} matchContents alignment="trailing" ignoreSafeArea="all">
         <Menu
           label={
-            <HStack
-              spacing={-5}
-              modifiers={[
-                padding({ horizontal: 0.7, vertical: 3.8 }),
-                accessibilityElement("ignore"),
-                accessibilityLabel(gt`More`),
-              ]}
-            >
-              {props.navs.slice(0, 3).map(({ key, icon }) => (
-                <Tile
-                  key={key}
-                  ink="#FFFFFF"
-                  {...(TILES[key] ?? { fill: MatterTile.gray, symbol: icon })}
-                />
-              ))}
-              <Tile
-                symbol="ellipsis"
-                ink={dark ? "#EBEBF5" : "#636366"}
-                fill={dark ? "#48484A" : "#FFFFFF"}
-              />
-            </HStack>
+            <Image
+              systemName="square.grid.2x2"
+              size={19}
+              color={dark ? "#FFFFFF" : "#000000"}
+              modifiers={[frame({ width: 30, height: 30 }), accessibilityLabel(gt`More`)]}
+            />
           }
           modifiers={[
             buttonStyle("glass"),
-            buttonBorderShape("capsule"),
+            buttonBorderShape("circle"),
             menuOrder("fixed"),
             accessibilityLabel(gt`More`),
           ]}
@@ -158,26 +127,6 @@ export function SidebarFoot(props: {
         </Menu>
       </Host>
     </View>
-  );
-}
-
-/** A destination as a small app icon, overlapping the one before it. */
-function Tile(props: {
-  readonly symbol: SFSymbol;
-  readonly ink: string;
-  readonly fill: ColorValue;
-}) {
-  return (
-    <Image
-      systemName={props.symbol}
-      size={8.5}
-      color={props.ink}
-      modifiers={[
-        frame({ width: TILE, height: TILE }),
-        background(props.fill),
-        clipShape("roundedRectangle", 4.5),
-      ]}
-    />
   );
 }
 

@@ -1,7 +1,7 @@
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
 import { useIsFocused } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
-import { LegendList } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useGT } from "gt-react-native";
 import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
 import { Pressable, StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
@@ -17,7 +17,6 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
@@ -59,14 +58,8 @@ import {
   useUnderBarReach,
 } from "../ui/tokens";
 import { useAccountFirstName } from "./accountName";
-import { HomeNeedsMoreRow } from "./HomeNeedsMoreRow";
-import {
-  foldHomeNeeds,
-  HOME_NEEDS_FOLD,
-  homeAccountSymbol,
-  type HomeBotRef,
-  type HomeEntry,
-} from "./homeList";
+import { HomeFoldedRow, HomeNeedsMoreRow, useHomeNeedsFold } from "./HomeNeedsMoreRow";
+import { foldHomeNeeds, homeAccountSymbol, type HomeBotRef, type HomeEntry } from "./homeList";
 
 type MenuAction = Extract<
   Extract<NativeStackHeaderItem, { type: "menu" }>["menu"]["items"][number],
@@ -132,13 +125,12 @@ export function HomeNavPage() {
         item.botId === primary.entry.bot.id &&
         item.ref.environmentId === primary.entry.environmentId,
     );
-  const { folds, loaded } = useMatterTimelineFolds();
-  const needsOpen = folds[HOME_NEEDS_FOLD] === true;
-  // Drawn once the fold is read, or a list left open would grow under the reader.
+  const fold = useHomeNeedsFold();
   const entries = useMemo(
-    () => (loaded ? foldHomeNeeds(timeline.entries, needsOpen) : []),
-    [loaded, timeline.entries, needsOpen],
+    () => foldHomeNeeds(timeline.entries, fold.lists),
+    [timeline.entries, fold.lists],
   );
+  const more = entries.find((entry) => entry.type === "needs-more");
   const { nowMs, projectByKey, shellByKey, archived } = timeline;
 
   const restingText = useBotRestingText();
@@ -311,12 +303,13 @@ export function HomeNavPage() {
   return (
     <PageRows>
       <View style={styles.fill}>
-        <LegendList
+        <AnimatedLegendList
+          itemLayoutAnimation={fold.layout}
           renderScrollComponent={NativeScrollView}
           data={entries}
           estimatedItemSize={80}
           // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
-          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}:${botsKey}`}
+          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${fold.open}:${margins.left}:${margins.right}:${botsKey}`}
           recycleItems={false}
           keyExtractor={(entry) => entry.key}
           contentInsetAdjustmentBehavior="automatic"
@@ -357,11 +350,19 @@ export function HomeNavPage() {
               </View>
             ) : undefined
           }
-          renderItem={({ item: entry, index }) => {
+          renderItem={({ item: entry, index }: { item: HomeEntry; index: number }) => {
+            const shell = shellByKey.get(entry.key);
             // The home list has no section headers.
             if (entry.type === "section") return null;
             if (entry.type === "needs-more") {
-              return <HomeNeedsMoreRow count={entry.count} open={entry.open} margins={margins} />;
+              return (
+                <HomeNeedsMoreRow
+                  count={entry.folded.size}
+                  open={fold.open}
+                  margins={margins}
+                  onToggle={fold.toggle}
+                />
+              );
             }
             if (entry.type === "more") {
               return (
@@ -375,27 +376,23 @@ export function HomeNavPage() {
               );
             }
             const bot = botByKey.get(entry.key);
-            if (bot) {
-              return (
-                <ChatRow
-                  separator={hasRowBelow(entries[index + 1])}
-                  entry={entry}
-                  margins={margins}
-                  ground={ground}
-                  project={undefined}
-                  selected={false}
-                  onOpen={openEntry}
-                  bot={{
-                    id: bot.entry.bot.id,
-                    avatar: bot.entry.bot.avatar,
-                    activity: bot.quietSince === null ? bot.activity : "idle",
-                    ...botRowLine(bot, restingText(bot.entry)),
-                  }}
-                />
-              );
-            }
-            const shell = shellByKey.get(entry.key);
-            return (
+            const row = bot ? (
+              <ChatRow
+                separator={hasRowBelow(entries[index + 1])}
+                entry={entry}
+                margins={margins}
+                ground={ground}
+                project={undefined}
+                selected={false}
+                onOpen={openEntry}
+                bot={{
+                  id: bot.entry.bot.id,
+                  avatar: bot.entry.bot.avatar,
+                  activity: bot.quietSince === null ? bot.activity : "idle",
+                  ...botRowLine(bot, restingText(bot.entry)),
+                }}
+              />
+            ) : (
               <ChatRow
                 separator={hasRowBelow(entries[index + 1])}
                 entry={entry}
@@ -416,6 +413,13 @@ export function HomeNavPage() {
                 onAction={runAction}
                 onSelectThread={selectThread}
               />
+            );
+            return more?.folded.has(entry.key) ? (
+              <HomeFoldedRow arrives={fold.arrives} leaves={!fold.open}>
+                {row}
+              </HomeFoldedRow>
+            ) : (
+              row
             );
           }}
         />

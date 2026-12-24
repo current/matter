@@ -18,6 +18,19 @@ export function subagentCountText(count: number, resolve: MessageResolver): stri
   );
 }
 
+/** The same count beside a row's live step, where the word has little room ("3 agents"). */
+export function agentCountText(count: number, resolve: MessageResolver): string {
+  return resolve(
+    msg`${plural(
+      { count },
+      {
+        one: part`${{ count }} agent`,
+        other: part`${{ count }} agents`,
+      },
+    )}`,
+  );
+}
+
 /** The state's word, as the Mac Timeline names it; null at rest. */
 export function chatStateWord(preview: ChatPreview, resolve: MessageResolver): string | null {
   switch (preview.kind) {
