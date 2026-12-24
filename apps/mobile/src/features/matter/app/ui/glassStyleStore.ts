@@ -10,4 +10,4 @@ const glassStyle = createDeviceChoice<GlassStyle>({
 });
 
 export const setGlassStyle = glassStyle.set;
-export const useGlassStyle = glassStyle.use;
+export const useGlassStyle = glassStyle.useChoice;

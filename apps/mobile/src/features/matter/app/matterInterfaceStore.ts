@@ -42,7 +42,7 @@ export function setMatterInterface(value: MatterInterface) {
 
 /** This device's interface. */
 export function useMatterInterface(): MatterInterface {
-  return choice.use().value;
+  return choice.useChoice().value;
 }
 
 /** Whether the new interface is the one showing. */

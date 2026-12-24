@@ -18,11 +18,11 @@ const interfaceFont = createDeviceChoice<InterfaceFontId>({
 export const setInterfaceFont = interfaceFont.set;
 
 /** This device's interface font. */
-export const useInterfaceFontSetting = interfaceFont.use;
+export const useInterfaceFontSetting = interfaceFont.useChoice;
 
 /** The interface font for drawing text. */
 export function useInterfaceFont(): InterfaceFontId {
-  return interfaceFont.use().value;
+  return interfaceFont.useChoice().value;
 }
 
 /** Regular and bold names of the interface font, for views that take one name per weight. */

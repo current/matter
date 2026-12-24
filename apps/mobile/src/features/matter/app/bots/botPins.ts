@@ -15,7 +15,7 @@ const pins = createDeviceChoice<readonly string[]>({
 });
 
 export function useBotPins() {
-  return pins.use().value;
+  return pins.useChoice().value;
 }
 
 export function setBotPinned(key: string, pinned: boolean) {

@@ -167,6 +167,7 @@ import {
   MatterColors,
   useAccessibilityTextSize,
   useBarReach,
+  useUnderBarReach,
   useChatColumn,
   useLayoutMargin,
   useMatterTint,
@@ -1012,8 +1013,9 @@ function RoomPage(props: {
   const insets = useSafeAreaInsets();
   const barInset = useBarInset();
   const margin = useLayoutMargin();
-  // Beside the bar the column starts or ends on it, as a chat's does.
-  const reach = useBarReach();
+  // The list scrolls from under the bar and its column starts or ends on it, as a chat's does.
+  const reach = useUnderBarReach();
+  const barReach = useBarReach();
   const columnWidth = useChatColumn();
   const windowHeight = useWindowDimensions().height;
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
@@ -1159,6 +1161,7 @@ function RoomPage(props: {
     registry: scrollRowRegistry,
     onLayout: onScrollLayout,
     onScroll: onListScroll,
+    restingOffset,
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
@@ -1602,7 +1605,7 @@ function RoomPage(props: {
   const column = { width: "100%" as const, maxWidth: columnWidth, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
-      <Animated.View {...HIDES_KEYBOARD} style={[styles.flex, scrollVisibility]}>
+      <Animated.View {...HIDES_KEYBOARD} style={[styles.flex, scrollVisibility, reach.frame]}>
         <ChatScrollRefContext value={scrollRef}>
           <ScrollRowsContext value={scrollRowRegistry}>
             <KeyboardChatScrollView
@@ -1613,13 +1616,13 @@ function RoomPage(props: {
               contentInsetAdjustmentBehavior="never"
               scrollIndicatorInsets={{ top: barInset, bottom: dockHeight + dockBottom }}
               keyboardLiftBehavior="never"
-              onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
+              restingOffset={restingOffset}
               keyboardDismissMode="interactive"
               keyboardShouldPersistTaps="always"
               offset={insets.bottom}
               contentContainerStyle={{
-                paddingLeft: margin - reach.left,
-                paddingRight: margin - reach.right,
+                paddingLeft: reach.content.paddingLeft + margin - barReach.left,
+                paddingRight: reach.content.paddingRight + margin - barReach.right,
                 paddingTop: barInset + 12,
                 paddingBottom: dockHeight + dockBottom + 12,
                 flexGrow: 1,

@@ -1020,6 +1020,7 @@ export function ChatTranscript({
     registry: scrollRowRegistry,
     onLayout: onScrollLayout,
     onScroll: onListScroll,
+    restingOffset,
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
@@ -1315,7 +1316,7 @@ export function ChatTranscript({
                         }}
                         offset={props.keyboardOffset}
                         keyboardLiftBehavior="never"
-                        onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
+                        restingOffset={restingOffset}
                         onLayout={onScrollLayout}
                         onContentSizeChange={onScrollLayout}
                         keyboardDismissMode="interactive"
