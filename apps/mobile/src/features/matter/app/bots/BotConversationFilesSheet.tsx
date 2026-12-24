@@ -595,7 +595,7 @@ function ThreadFiles({
           <MButton
             variant="tinted"
             size="small"
-            title={failed ? gt`Try Again` : gt`Load Earlier Activity`}
+            title={gt`Load Earlier Activity`}
             loading={loading}
             onPress={() => void loadMore()}
           />

@@ -305,7 +305,9 @@ export function CardButtons(props: {
       onPress={spec.onPress}
       // A disabled primary greys to the tinted capsule, as UIKit's does, not a faded accent.
       variant={
-        spec.variant === "filled" && spec.disabled === true ? "tinted" : (spec.variant ?? "tinted")
+        spec.variant === "filled" && spec.disabled === true && spec.loading !== true
+          ? "tinted"
+          : (spec.variant ?? "tinted")
       }
       {...(spec.destructive ? { destructive: true } : {})}
       {...(spec.icon ? { icon: spec.icon } : {})}

@@ -9390,7 +9390,6 @@
   "6a4f7f3313ff22bf": [["from"], ". Öppna rum"],
   "189057a15f3746d4": [["from"], ": ", ["message"]],
   "c0ac5926cd4fa89f": ["Kontext som botten fick: ", ["text"]],
-  "c2a3fd487166d58a": "Läser in tidigare meddelanden…",
   "0ea19b137ded6c86": "Läs in tidigare meddelanden",
   "39cd13e0167b3dca": "Det gick inte att hämta reaktionerna.",
   "77064e9fa0d3f206": "Chatten togs bort",

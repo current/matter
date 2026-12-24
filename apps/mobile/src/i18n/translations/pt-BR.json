@@ -9594,7 +9594,6 @@
   "6a4f7f3313ff22bf": [["from"], ". Abrir sala"],
   "189057a15f3746d4": [["from"], ": ", ["message"]],
   "c0ac5926cd4fa89f": ["Contexto que o bot recebeu: ", ["text"]],
-  "c2a3fd487166d58a": "Carregando mensagens anteriores…",
   "0ea19b137ded6c86": "Carregar mensagens anteriores",
   "39cd13e0167b3dca": "Não foi possível carregar as reações.",
   "77064e9fa0d3f206": "Chat excluído",

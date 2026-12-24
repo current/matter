@@ -9650,7 +9650,6 @@
   "6a4f7f3313ff22bf": [["from"], ". Ouvrir le salon"],
   "189057a15f3746d4": [["from"], ": ", ["message"]],
   "c0ac5926cd4fa89f": ["Contexte reçu par le bot : ", ["text"]],
-  "c2a3fd487166d58a": "Chargement des messages précédents…",
   "0ea19b137ded6c86": "Charger les messages précédents",
   "39cd13e0167b3dca": "Impossible de charger les réactions.",
   "77064e9fa0d3f206": "Discussion supprimée",
