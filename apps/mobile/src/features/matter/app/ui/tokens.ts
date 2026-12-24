@@ -33,6 +33,7 @@ export const MatterColors =
         errorInk: PlatformColor("?android:attr/colorError", "@android:color/holo_red_dark"),
         needsInk: "#C65D00",
         runningInk: "#198754",
+        mergedInk: "#5856D6",
         needsTint: "rgba(217, 119, 6, 0.15)",
         errorTint: "rgba(251, 44, 54, 0.13)",
         runningTint: "rgba(0, 188, 125, 0.14)",
@@ -74,6 +75,8 @@ export const MatterColors =
         needsInk: ink("#9A5200", "#FFB340", "#703C00"),
         /** Words that say something runs. */
         runningInk: ink("#1F7A35", "#30DB5B", "#0B5C22"),
+        /** A merged pull request, the one other state with a hue. */
+        mergedInk: ink("#5856D6", "#A5A3FF", "#3C3AA8", "#C7C6FF"),
         /** The quiet ground of a tile or pill whose glyph or words take the ink of the same name. */
         needsTint: "rgba(255, 149, 0, 0.16)",
         errorTint: "rgba(255, 59, 48, 0.14)",
@@ -115,6 +118,7 @@ export const MatterTile = {
   red: MatterColors.red,
   blue: MatterColors.blue,
   amber: MatterColors.orange,
+  graphite: Platform.OS === "android" ? "#48484A" : ink("#48484A", "#636366"),
 } as const;
 
 /** The fill behind a white glyph. UIKit's hues carry white in both schemes, so it is the color. */

@@ -37,7 +37,9 @@ import { MText } from "../ui/MText";
 import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "./ChatRow";
+import { PageRows } from "./ChatRowLine";
 import {
   ChatsFilterLine,
   chatsFilterName,
@@ -157,15 +159,17 @@ export function ChatsScreen(props: {
 
   return (
     <View style={styles.fill}>
-      <ChatsList
-        selected={props.onOpen ? (props.selected ?? null) : null}
-        onOpen={open}
-        header={props.header}
-        sidebar={props.onOpen != null && isRegularShell(window)}
-        ground={ground}
-        footer={inDrawer ? insets.bottom : 0}
-        cards={props.cards === true}
-      />
+      <PageRows>
+        <ChatsList
+          selected={props.onOpen ? (props.selected ?? null) : null}
+          onOpen={open}
+          header={props.header}
+          sidebar={props.onOpen != null && isRegularShell(window)}
+          ground={ground}
+          footer={inDrawer ? insets.bottom : 0}
+          cards={props.cards === true}
+        />
+      </PageRows>
       <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
     </View>
   );
@@ -203,21 +207,23 @@ function ChatsList(props: {
   const selectedKey = props.selected
     ? `${props.selected.environmentId}:${props.selected.threadId}`
     : null;
-  const openEntry = (chat: ChatEntry) => {
+  const openEntry = useStableCallback((chat: ChatEntry) => {
     if (bulk.selectionMode) {
       const thread = shellByKey.get(chat.key);
       if (thread) bulk.toggleSelection(thread);
       return;
     }
     props.onOpen({ environmentId: chat.item.ref.environmentId, threadId: chat.item.ref.threadId });
-  };
+  });
+  const runAction = useStableCallback(rowActions.run);
+  const selectThread = useStableCallback(bulk.startSelection);
   const offline = connectionState !== "connected" && connectionState !== "connecting";
   return (
     <>
       <LegendList
         renderScrollComponent={NativeScrollView}
         data={entries}
-        estimatedItemSize={66}
+        estimatedItemSize={80}
         // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
         extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}`}
         recycleItems={false}
@@ -239,11 +245,15 @@ function ChatsList(props: {
                 onOpen={openEntry}
               />
             ) : null}
-            {empty ? null : <ChatsFilterLine filter={filter} margins={margins} />}
+            {empty && connectionState !== "connecting" ? null : (
+              <ChatsFilterLine filter={filter} margins={margins} />
+            )}
           </>
         }
         ListEmptyComponent={
-          empty ? (
+          empty && connectionState === "connecting" ? (
+            <ChatRowsLoading margins={margins} />
+          ) : empty ? (
             <View style={styles.empty}>
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
@@ -268,7 +278,7 @@ function ChatsList(props: {
             </View>
           ) : undefined
         }
-        renderItem={({ item: entry }) => {
+        renderItem={({ item: entry, index }) => {
           if (entry.type === "section") {
             return <ChatsSectionHeader entry={entry} margins={margins} nowMs={nowMs} />;
           }
@@ -286,6 +296,7 @@ function ChatsList(props: {
           const shell = shellByKey.get(entry.key);
           return (
             <ChatRow
+              separator={entries[index + 1]?.type === "chat"}
               entry={entry}
               margins={margins}
               ground={props.ground}
@@ -300,8 +311,8 @@ function ChatsList(props: {
               onOpen={openEntry}
               shell={shell}
               actionsFor={rowActions.actionsFor}
-              onAction={rowActions.run}
-              onSelectThread={bulk.startSelection}
+              onAction={runAction}
+              onSelectThread={selectThread}
             />
           );
         }}

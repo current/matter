@@ -1,3 +1,4 @@
+import { chatRowTime } from "./chatRowTime";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -72,14 +73,45 @@ describe("buildChatsList", () => {
     expect(entries[1]).toMatchObject({ type: "chat", key: "parent" });
   });
 
-  it("draws no separator under a section's last chat", () => {
-    const entries = buildChatsList({
-      items: [chat("a"), chat("b", { activityAt: hoursAgo(2) })],
+  it("tells chats of one title apart by project, else machine, provider or start, never the branch", () => {
+    const tells = (first: Partial<MatterThreadItem>, second: Partial<MatterThreadItem>) =>
+      buildChatsList({
+        items: [
+          chat("a", { title: "Review", branch: "t3/one", ...first }),
+          chat("b", { title: "Review", branch: "t3/two", activityAt: hoursAgo(2), ...second }),
+          chat("c", { activityAt: hoursAgo(3) }),
+        ],
+        nowMs: NOW_MS,
+        folds: "open",
+      }).flatMap((entry) => (entry.type === "chat" ? [entry.tell] : []));
+    expect(tells({}, { projectName: "web" })).toEqual([
+      { kind: "name", name: "matter" },
+      { kind: "name", name: "web" },
+      null,
+    ]);
+    expect(tells({}, { providerName: "Codex" })).toEqual([
+      { kind: "name", name: "Claude" },
+      { kind: "name", name: "Codex" },
+      null,
+    ]);
+    expect(tells({ createdAt: hoursAgo(1) }, {})).toMatchObject([
+      { kind: "started", at: hoursAgo(1) },
+      { kind: "started", at: hoursAgo(48), today: false },
+      null,
+    ]);
+  });
+
+  it("says since when a running chat has sent nothing in place of its elapsed time", () => {
+    const [row] = buildChatsList({
+      items: [chat("a", { attention: "running", runningSince: hoursAgo(3) })],
       nowMs: NOW_MS,
-      folds: {},
+      folds: "open",
+      sources: { quietSince: new Map([["a", hoursAgo(1)]]) },
+    }).filter((entry) => entry.type === "chat");
+    expect(row).toMatchObject({
+      preview: { kind: "quiet" },
+      time: { kind: "elapsed", text: "1h" },
     });
-    const chats = entries.flatMap((entry) => (entry.type === "chat" ? [entry] : []));
-    expect(chats.map((entry) => entry.last)).toEqual([false, true]);
   });
 
   it("keeps a folded section's header, flagging an unread chat inside", () => {
@@ -117,18 +149,6 @@ describe("buildChatsList", () => {
     expect(entries.map((entry) => entry.type)).toEqual(["section", "chat", "chat", "more"]);
     expect(entries[0]).toMatchObject({ count: 10 });
     expect(entries[3]).toMatchObject({ hidden: 8 });
-    expect(entries[2]).toMatchObject({ last: false });
-  });
-
-  it("names the project alone on line two, never the branch", () => {
-    const [, row] = buildChatsList({
-      items: [chat("a", { branch: "t3/fix-login" })],
-      nowMs: NOW_MS,
-      folds: {},
-    });
-    expect(row).toMatchObject({ type: "chat" });
-    if (row?.type !== "chat") return;
-    expect(row.detail).toBe("matter");
   });
 });
 
@@ -150,5 +170,19 @@ describe("searchChats", () => {
 
   it("returns every top-level chat for an empty query", () => {
     expect(searchChats(items, "  ")).toHaveLength(2);
+  });
+});
+
+describe("chatRowTime", () => {
+  const now = new Date(2026, 5, 10, 15, 0).getTime();
+  const at = (...parts: [number, number, number]) =>
+    new Date(2026, parts[0], parts[1], parts[2]).toISOString();
+
+  it("dates today by the clock, then Yesterday, the weekday and the date", () => {
+    expect(chatRowTime(at(5, 10, 1), now)?.kind).toBe("time");
+    expect(chatRowTime(at(5, 9, 23), now)?.kind).toBe("yesterday");
+    expect(chatRowTime(at(5, 4, 12), now)?.kind).toBe("weekday");
+    expect(chatRowTime(at(5, 3, 12), now)?.kind).toBe("date");
+    expect(chatRowTime("not a date", now)).toBeNull();
   });
 });

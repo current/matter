@@ -3,12 +3,13 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useCallback } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -30,16 +31,15 @@ export function HiddenScreen() {
   const { refresh } = hidden;
   useFocusEffect(useCallback(() => refresh(), [refresh]));
 
-  const open = (chat: ChatEntry) => {
+  const runAction = useStableCallback(actions.run);
+  const open = useStableCallback((chat: ChatEntry) => {
     const { environmentId, threadId } = chat.item.ref;
     startOpeningEnvironmentThread(environmentId as EnvironmentId, threadId as ThreadId);
     openChat({ environmentId, threadId });
-  };
+  });
   const empty =
     hidden.loading && hidden.entries.length === 0 ? (
-      <View style={styles.empty}>
-        <ActivityIndicator />
-      </View>
+      <ChatRowsLoading margins={margins} />
     ) : hidden.failed ? (
       <View style={styles.empty}>
         <MEmptyState
@@ -64,7 +64,7 @@ export function HiddenScreen() {
     <LegendList
       renderScrollComponent={NativeScrollView}
       data={hidden.entries}
-      estimatedItemSize={66}
+      estimatedItemSize={48}
       recycleItems={false}
       keyExtractor={(entry) => entry.key}
       contentInsetAdjustmentBehavior="automatic"
@@ -73,10 +73,11 @@ export function HiddenScreen() {
       style={[styles.fill, reach.frame]}
       contentContainerStyle={[styles.content, reach.content]}
       ListEmptyComponent={empty}
-      renderItem={({ item: entry }) => {
+      renderItem={({ item: entry, index }) => {
         const shell = hidden.shellByKey.get(entry.key);
         return (
           <ChatRow
+            separator={hidden.entries[index + 1] !== undefined}
             entry={entry}
             margins={margins}
             ground={MatterColors.groupedBackground}
@@ -87,7 +88,7 @@ export function HiddenScreen() {
             onOpen={open}
             shell={shell && actions.allows(shell) ? shell : undefined}
             actionsFor={actions.actionsFor}
-            onAction={actions.run}
+            onAction={runAction}
           />
         );
       }}

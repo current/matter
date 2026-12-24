@@ -25,10 +25,8 @@ function Bar(props: { readonly variant: MatterTextVariant; readonly width: `${nu
 /** One row still loading, for a list that isn't an `MSection`; `style` is that list's own row. */
 export function MSkeletonRow(props: {
   readonly index?: number;
-  /** The leading mark's side in points at the default text size; 0 for none. */
-  readonly leading?: number;
-  /** The leading mark is a disc, as a bot's face is. */
-  readonly round?: boolean;
+  /** A leading icon that keeps its size at every text size; null for none, else a row's tile. */
+  readonly face?: { readonly size: number; readonly radius: number } | null;
   readonly lines?: 1 | 2;
   readonly title?: MatterTextVariant;
   readonly detail?: MatterTextVariant;
@@ -37,19 +35,15 @@ export function MSkeletonRow(props: {
   const scale = useMatterGlyphScale();
   const text = useMatterRowText();
   const index = props.index ?? 0;
-  const side = (props.leading ?? MatterSpace.iconTile) * scale;
+  const face =
+    props.face === undefined
+      ? { size: MatterSpace.iconTile * scale, radius: MatterSpace.iconTileRadius * scale }
+      : props.face;
   return (
     <View style={[styles.row, props.style]}>
-      {side > 0 ? (
+      {face ? (
         <View
-          style={[
-            styles.mark,
-            {
-              width: side,
-              height: side,
-              borderRadius: props.round ? side / 2 : MatterSpace.iconTileRadius * scale,
-            },
-          ]}
+          style={[styles.mark, { width: face.size, height: face.size, borderRadius: face.radius }]}
         />
       ) : null}
       <View style={styles.text} {...text}>
@@ -79,8 +73,7 @@ export function MSkeletonGroup(props: { readonly children: ReactNode }) {
 export function MSkeletonSection(props: {
   readonly header?: string;
   readonly rows?: number;
-  readonly leading?: number;
-  readonly round?: boolean;
+  readonly face?: { readonly size: number; readonly radius: number } | null;
   readonly lines?: 1 | 2;
 }) {
   const { header, rows = 3, ...row } = props;

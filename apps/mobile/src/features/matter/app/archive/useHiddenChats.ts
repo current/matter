@@ -20,7 +20,9 @@ import {
   useArchivedThreadSnapshots,
 } from "../../../archive/useArchivedThreadSnapshots";
 import { useArchivedThreadListActions } from "../../../home/useThreadListActions";
-import { menuTint, type ChatRowActionSet } from "../chats/chatRowActions";
+import type { ChatRowActionSet } from "../chats/chatRowActions";
+import { matterSymbol } from "../ui/matterGlyphs";
+import { menuTint } from "../ui/tokens";
 import { successHaptic } from "../ui/haptics";
 import { hiddenChatEntries } from "./archivedChats";
 
@@ -92,11 +94,11 @@ export function useHiddenChatActions() {
     (permissions.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS).canOperateThread;
   const actionsFor = (): ChatRowActionSet => {
     const menu: MenuAction[] = [
-      { id: "unarchive", title: unhide, image: "eye", imageColor: menuTint(dark) },
+      { id: "unarchive", title: unhide, image: matterSymbol("unhide"), imageColor: menuTint(dark) },
       {
         id: "delete",
         title: remove,
-        image: "trash",
+        image: matterSymbol("delete"),
         imageColor: menuTint(dark, true),
         attributes: { destructive: true },
       },
@@ -105,8 +107,8 @@ export function useHiddenChatActions() {
       fullSwipe: false,
       leading: [],
       trailing: [
-        { id: "unarchive", label: unhide, symbol: "eye", color: "indigo" },
-        { id: "delete", label: remove, symbol: "trash", color: "red" },
+        { id: "unarchive", label: unhide, symbol: matterSymbol("unhide"), color: "indigo" },
+        { id: "delete", label: remove, symbol: matterSymbol("delete"), color: "red" },
       ],
       menu,
     };

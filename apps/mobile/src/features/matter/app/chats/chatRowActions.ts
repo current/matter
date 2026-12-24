@@ -35,7 +35,8 @@ import {
   resolveThreadListSnoozePresets,
 } from "@t3tools/client-runtime/state/thread-list";
 import { markMatterThreadRead } from "../../timeline/matterMarkRead";
-import type { MatterColorName } from "../ui/tokens";
+import { matterSymbol } from "../ui/matterGlyphs";
+import { menuTint, type MatterColorName } from "../ui/tokens";
 
 /** One tile behind a swiped row, as Mail draws them. */
 export interface ChatSwipeAction {
@@ -79,12 +80,6 @@ const workspaceMoveEnvironmentIdsAtom = Atom.make((get) => {
   }
   return allowed;
 }).pipe(Atom.withLabel("matter:chat-row-workspace-move-environments"));
-
-// UIKit draws a menu's symbols only when tinted, and the tint must be a plain colour.
-export function menuTint(dark: boolean, destructive = false) {
-  if (destructive) return dark ? "#FF453A" : "#FF3B30";
-  return dark ? "#FFFFFF" : "#000000";
-}
 
 /**
  * What a chat row offers and runs: the classic list's thread actions (archive, snooze, pin, read
@@ -151,33 +146,33 @@ export function useChatRowActions() {
         ? {
             id: "unpin",
             label: gt({ context: "verb, thread action" })`Unpin`,
-            symbol: "pin.slash",
+            symbol: matterSymbol("unpin"),
             color: "orange",
           }
         : {
             id: "pin",
             label: gt({ context: "verb, thread action" })`Pin`,
-            symbol: "pin",
+            symbol: matterSymbol("pin"),
             color: "orange",
           };
     const archive: ChatSwipeAction = !settles
       ? {
           id: "archive",
           label: gt({ context: "verb, thread action" })`Archive`,
-          symbol: "eye.slash",
+          symbol: matterSymbol("hide"),
           color: "gray",
         }
       : settled
         ? {
             id: "unsettle",
             label: gt({ context: "verb, thread action" })`Unsettle`,
-            symbol: "tray.and.arrow.up",
+            symbol: matterSymbol("unarchive"),
             color: "indigo",
           }
         : {
             id: "settle",
             label: gt({ context: "verb, thread action" })`Settle`,
-            symbol: "archivebox",
+            symbol: matterSymbol("archive"),
             color: "indigo",
           };
     const snooze: ChatSwipeAction | null = snoozed
@@ -191,7 +186,7 @@ export function useChatRowActions() {
         ? {
             id: "snooze",
             label: gt({ context: "verb, thread action" })`Snooze`,
-            symbol: "moon.zzz",
+            symbol: matterSymbol("snooze"),
             // Beside a grey Hide it takes Archive's colour, so the two tiles stay apart.
             color: settles ? "gray" : "indigo",
             menu: snoozeMenu,
@@ -214,7 +209,7 @@ export function useChatRowActions() {
       ...(action.id === "settle" ? { subtitle: gt`Done, keep in list` } : {}),
       ...(action.menu ? { subactions: [...action.menu] } : {}),
     });
-    const triage = only([pin, read, snooze, settles ? archive : null]).map(item);
+    const triage = only([pin, snooze, settles ? archive : null, read]).map(item);
     const canMoveWorkspace =
       workspaceMoveEnvironments.has(env) &&
       threadCanChangeProject(thread) &&
@@ -225,7 +220,7 @@ export function useChatRowActions() {
             {
               id: "rename",
               title: gt({ context: "verb, thread action" })`Rename`,
-              image: "pencil",
+              image: matterSymbol("rename"),
               imageColor: menuTint(dark),
             },
           ]
@@ -235,7 +230,7 @@ export function useChatRowActions() {
             {
               id: "move-workspace",
               title: gt`Move to project…`,
-              image: "folder",
+              image: matterSymbol("project"),
               imageColor: menuTint(dark),
               attributes: threadCanArchive(thread.runtime) ? undefined : { disabled: true },
             },
@@ -244,9 +239,15 @@ export function useChatRowActions() {
       ...(allowed.canOperateThread
         ? [
             {
+              id: "copy-thread",
+              title: gt`Copy Link`,
+              image: matterSymbol("link"),
+              imageColor: menuTint(dark),
+            },
+            {
               id: "copy-thread-id",
               title: gt`Copy Thread ID`,
-              image: "doc.on.doc",
+              image: matterSymbol("copy"),
               imageColor: menuTint(dark),
             },
           ]
@@ -257,14 +258,14 @@ export function useChatRowActions() {
           {
             id: MATTER_MORE_MENU_ID,
             title: gt({ context: "submenu of rarer thread actions" })`More`,
-            image: "ellipsis",
+            image: matterSymbol("more"),
             imageColor: menuTint(dark),
             subactions: [
               {
                 id: "archive",
                 title: gt({ context: "verb, thread action" })`Archive`,
                 subtitle: gt`Out of the list, kept in Hidden Chats`,
-                image: "eye.slash",
+                image: matterSymbol("hide"),
                 imageColor: menuTint(dark),
               },
             ],
@@ -272,7 +273,7 @@ export function useChatRowActions() {
           {
             id: "delete",
             title: gt({ context: "verb, thread action" })`Delete`,
-            image: "trash",
+            image: matterSymbol("delete"),
             imageColor: menuTint(dark, true),
             attributes: { destructive: true },
           },

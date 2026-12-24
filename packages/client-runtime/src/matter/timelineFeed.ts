@@ -1080,6 +1080,48 @@ export function shortTimelineBranchLabel(branch: string, projectName: string | n
   return withoutWorktree || trimmed;
 }
 
+/** What tells a chat from another of the same title in the same list. */
+export type MatterThreadTell =
+  | { readonly kind: "name"; readonly name: string }
+  | { readonly kind: "started"; readonly at: string };
+
+/**
+ * For each title several items share, what only that item has: its project, else its machine, else
+ * its provider, else when it started. A title nobody shares needs none.
+ */
+export function tellThreadsApart(
+  items: ReadonlyArray<MatterThreadItem>,
+  machineName: (environmentId: string) => string | null,
+): ReadonlyMap<string, MatterThreadTell> {
+  // Hermes has no Map.groupBy.
+  const byTitle = new Map<string, MatterThreadItem[]>();
+  for (const item of items) {
+    const title = item.title.trim().toLowerCase();
+    const same = byTitle.get(title);
+    if (same) same.push(item);
+    else byTitle.set(title, [item]);
+  }
+  const tells = new Map<string, MatterThreadTell>();
+  const reads: ReadonlyArray<(item: MatterThreadItem) => string | null> = [
+    (item) => item.projectName,
+    (item) => machineName(item.ref.environmentId),
+    (item) => item.providerName,
+  ];
+  for (const same of byTitle.values()) {
+    if (same.length < 2) continue;
+    for (const item of same) {
+      const name = reads
+        .map((read) => ({ own: read(item), read }))
+        .find(
+          ({ own, read }) =>
+            own !== null && same.every((other) => other === item || read(other) !== own),
+        )?.own;
+      tells.set(item.key, name ? { kind: "name", name } : { kind: "started", at: item.createdAt });
+    }
+  }
+  return tells;
+}
+
 /** Overlay per-source state before counting, so a second question never adds another conversation. */
 export function withInboxDecisions<T extends MatterThreadItem>(
   items: readonly T[],

@@ -14,8 +14,8 @@ import { msg, part, plural } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
 import { type MessageResolver } from "../../../../i18n/messages";
-import { chatEntryFor, parentsWaitingOnChildren } from "../chats/chatsTimeline";
-import { chatPreview, type ChatPreviewShell, type LatestReply } from "../drawer/chatPreview";
+import { chatEntries } from "../chats/chatsTimeline";
+import type { ChatPreviewShell, LatestReply } from "../drawer/chatPreview";
 import { chatPreviewText } from "../drawer/chatPreviewText";
 import { projectTile, type TileProject } from "../drawer/projectTile";
 
@@ -123,10 +123,19 @@ export function buildWidgetActivity(input: {
   readonly resolve?: MessageResolver;
 }): WidgetSnapshot["activity"] {
   const resolve = input.resolve ?? m;
-  const needsChildParents = parentsWaitingOnChildren(input.items);
+  const { waitingParents, entryFor } = chatEntries(input.items, input.nowMs, {
+    shells: input.shells,
+    replies: input.replies,
+  });
   const sections = buildTimelineSections(
     input.items.filter((item) => item.parentKey === null),
-    { nowMs: input.nowMs, sort: "updated", projectFilter: null, filter: "all", needsChildParents },
+    {
+      nowMs: input.nowMs,
+      sort: "updated",
+      projectFilter: null,
+      filter: "all",
+      needsChildParents: waitingParents,
+    },
   );
   const needs = sections.find((section) => section.kind === "needs")?.items ?? [];
   const rest = sections
@@ -142,18 +151,7 @@ export function buildWidgetActivity(input: {
     .filter((item) => item.attention !== "running")
     .sort((left, right) => activityMs(right) - activityMs(left));
   const rows = [...needs, ...running, ...others].slice(0, ACTIVITY_ROWS).map((item) => {
-    const entry = chatEntryFor(item, {
-      nowMs: input.nowMs,
-      childNeedsYou: needsChildParents.has(item.key),
-      compact: true,
-      last: false,
-    });
-    const preview = chatPreview({
-      state: entry.state,
-      item,
-      shell: input.shells?.get(item.key),
-      reply: input.replies?.get(item.key) ?? null,
-    });
+    const entry = entryFor(item, true);
     const state: WidgetChatState =
       entry.state.tone === "background"
         ? "waiting"
@@ -172,7 +170,7 @@ export function buildWidgetActivity(input: {
         item.projectKey === null ? undefined : input.projects?.get(item.projectKey),
       ),
       state,
-      line: chatPreviewText(preview, resolve),
+      line: chatPreviewText(entry.preview, resolve),
       at: live ? runStart(item) : activityMs(item),
       url: input.chatUrl(item.ref),
       ...(item.orchestrator === true ? { orchestrator: true } : {}),

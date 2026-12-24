@@ -13,24 +13,24 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { type ColorValue, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { useAccountFirstName } from "../homenav/accountName";
 import { useGlassEffect } from "../ui/GlassSurface";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
-import { MatterColors } from "../ui/tokens";
+import { MatterColors, MatterTile } from "../ui/tokens";
 import type { SidebarNav } from "./SidebarRail";
 
-/** How a destination looks as a small app icon; the rest wear their own symbol on grey. */
-const TILES: Readonly<Record<string, { readonly fill: string; readonly symbol: SFSymbol }>> = {
-  BotsTab: { fill: "#FF9500", symbol: "person.2.fill" },
-  AsideTab: { fill: "#5856D6", symbol: "globe" },
-  CanvasTab: { fill: "#AF52DE", symbol: "square.on.square.dashed" },
-  UsageTab: { fill: "#34C759", symbol: "gauge.with.dots.needle.33percent" },
-  ArchivedTab: { fill: "#8E8E93", symbol: "archivebox.fill" },
-  TasksTab: { fill: "#007AFF", symbol: "list.bullet.clipboard.fill" },
+/** How a destination looks as a small app icon, in Settings' hues; the rest wear their own symbol on grey. */
+const TILES: Readonly<Record<string, { readonly fill: ColorValue; readonly symbol: SFSymbol }>> = {
+  BotsTab: { fill: MatterTile.amber, symbol: "person.2.fill" },
+  AsideTab: { fill: MatterTile.violet, symbol: "globe" },
+  CanvasTab: { fill: MatterTile.graphite, symbol: "square.on.square.dashed" },
+  UsageTab: { fill: MatterTile.green, symbol: "gauge.with.dots.needle.33percent" },
+  ArchivedTab: { fill: MatterTile.gray, symbol: "archivebox.fill" },
+  TasksTab: { fill: MatterTile.blue, symbol: "list.bullet.clipboard.fill" },
 };
 const TILE = 17;
 
@@ -70,7 +70,7 @@ export function SidebarFoot(props: {
         }}
         style={({ pressed }) => [styles.account, { opacity: pressed ? 0.55 : 1 }]}
       >
-        <View style={[styles.disc, { backgroundColor: dark ? "#3A3F47" : "#D6D9DF" }]}>
+        <View style={styles.disc}>
           {name ? (
             <MText
               weight="600"
@@ -103,7 +103,7 @@ export function SidebarFoot(props: {
                 <Tile
                   key={key}
                   ink="#FFFFFF"
-                  {...(TILES[key] ?? { fill: "#8E8E93", symbol: icon })}
+                  {...(TILES[key] ?? { fill: MatterTile.gray, symbol: icon })}
                 />
               ))}
               <Tile
@@ -156,7 +156,11 @@ export function SidebarFoot(props: {
 }
 
 /** A destination as a small app icon, overlapping the one before it. */
-function Tile(props: { readonly symbol: SFSymbol; readonly ink: string; readonly fill: string }) {
+function Tile(props: {
+  readonly symbol: SFSymbol;
+  readonly ink: string;
+  readonly fill: ColorValue;
+}) {
   return (
     <Image
       systemName={props.symbol}
@@ -185,6 +189,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
+    backgroundColor: MatterColors.fill,
     alignItems: "center",
     justifyContent: "center",
   },

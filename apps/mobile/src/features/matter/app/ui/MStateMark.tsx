@@ -2,7 +2,7 @@ import { ActivityIndicator, StyleSheet, View, type ColorValue } from "react-nati
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { MSymbol } from "./MSymbol";
-import { MatterColors } from "./tokens";
+import { type MatterColorName, MatterColors } from "./tokens";
 
 /** The states a chat or a bot shows, each with one mark. Resting shows none. */
 export type MatterState = "needs" | "failed" | "running" | "background" | "quiet" | "unread";
@@ -19,6 +19,16 @@ export const MATTER_STATE_COLOR = {
 /** UIKit's small spinner is 20pt. */
 const UIKIT_SPINNER = 20;
 const BADGE = 16;
+
+/** The ink of the word that says a state. */
+export const MATTER_STATE_INK = {
+  needs: "needsInk",
+  failed: "errorInk",
+  running: "runningInk",
+  background: "secondaryLabel",
+  quiet: "secondaryLabel",
+  unread: "label",
+} as const satisfies Record<MatterState, MatterColorName>;
 
 /**
  * One mark per state, with the Mac's meanings, in one box for every state so a change never moves the words beside

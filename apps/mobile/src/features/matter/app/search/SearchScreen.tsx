@@ -20,9 +20,11 @@ import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../../../threads/useThreadListSearchMatches";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { CHAT_ROW_LEAD, ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { PageRows } from "../chats/ChatRowLine";
 import { useChatRowActions } from "../chats/chatRowActions";
-import { chatEntryFor, searchChats } from "../chats/chatsTimeline";
+import { chatEntries, searchChats } from "../chats/chatsTimeline";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { PageHomeContext } from "../navigation/shellChrome";
 import { useOpenChat } from "../navigation/useOpenChat";
@@ -83,7 +85,7 @@ export function SearchScreen() {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const recentSearches = useRecentSearches();
-  const { items, nowMs, projectByKey, shellByKey } = useChatsTimeline(undefined, {
+  const { items, sources, nowMs, projectByKey, shellByKey } = useChatsTimeline(undefined, {
     pageArchived: false,
   });
   // A found chat offers what it does in the list, so an archived one can be unarchived here.
@@ -174,8 +176,13 @@ export function SearchScreen() {
     // pushes over it.
     openChat(chat);
   };
-  const entryFor = (item: SearchMessageHit["item"], last: boolean): ChatEntry =>
-    chatEntryFor(item, { nowMs, childNeedsYou: false, compact: false, last });
+  const { entryFor } = useMemo(() => chatEntries(items, nowMs, sources), [items, nowMs, sources]);
+  const messageIds = new Map(messages.map((hit) => [hit.item.key, hit.messageId]));
+  const openChatRow = useStableCallback((chat: ChatEntry) => open(chat.item.ref, null));
+  const openMessage = useStableCallback((chat: ChatEntry) =>
+    open(chat.item.ref, messageIds.get(chat.key) ?? null),
+  );
+  const runAction = useStableCallback(rowActions.run);
   const projectFor = (item: SearchMessageHit["item"]) =>
     item.projectKey ? projectByKey.get(item.projectKey) : undefined;
   const searchAgain = (recent: string) => {
@@ -185,11 +192,11 @@ export function SearchScreen() {
   };
 
   return (
-    <>
+    <PageRows>
       <LegendList
         renderScrollComponent={NativeScrollView}
         data={entries}
-        estimatedItemSize={66}
+        estimatedItemSize={80}
         extraData={`${trimmed}:${scope}`}
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
@@ -219,7 +226,13 @@ export function SearchScreen() {
             )}
           </View>
         }
-        renderItem={({ item: entry }: { readonly item: SearchEntry }) => {
+        renderItem={({
+          item: entry,
+          index,
+        }: {
+          readonly item: SearchEntry;
+          readonly index: number;
+        }) => {
           switch (entry.type) {
             case "header":
               return <SearchHeader kind={entry.kind} margins={margins} />;
@@ -237,21 +250,23 @@ export function SearchScreen() {
             case "chat":
               return (
                 <ChatRow
-                  entry={entryFor(entry.item, entry.last)}
+                  separator={entries[index + 1]?.type === entry.type}
+                  entry={entryFor(entry.item, false)}
                   margins={margins}
                   ground={MatterColors.groupedBackground}
                   project={projectFor(entry.item)}
                   selected={false}
-                  onOpen={(chat) => open(chat.item.ref, null)}
+                  onOpen={openChatRow}
                   shell={shellByKey.get(entry.item.key)}
                   actionsFor={rowActions.actionsFor}
-                  onAction={rowActions.run}
+                  onAction={runAction}
                 />
               );
             case "message":
               return (
                 <ChatRow
-                  entry={entryFor(entry.hit.item, entry.last)}
+                  separator={entries[index + 1]?.type === entry.type}
+                  entry={entryFor(entry.hit.item, false)}
                   margins={margins}
                   ground={MatterColors.groupedBackground}
                   project={projectFor(entry.hit.item)}
@@ -259,10 +274,10 @@ export function SearchScreen() {
                   shell={shellByKey.get(entry.hit.item.key)}
                   // A bot's chat is managed from the bot, never pinned or archived as a chat.
                   actionsFor={entry.hit.item.botId == null ? rowActions.actionsFor : undefined}
-                  onAction={rowActions.run}
+                  onAction={runAction}
                   detail={<Snippet text={entry.hit.snippet} query={search.query} />}
                   detailLabel={entry.hit.snippet}
-                  onOpen={(chat) => open(chat.item.ref, entry.hit.messageId)}
+                  onOpen={openMessage}
                 />
               );
           }
@@ -278,7 +293,7 @@ export function SearchScreen() {
           }}
         />
       ) : null}
-    </>
+    </PageRows>
   );
 }
 
@@ -379,7 +394,7 @@ function RecentSearchRow(props: {
         onPress={props.onPress}
         style={({ pressed }) => [styles.recentMain, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <View style={[styles.recentIcon, { width: Math.max(30, glyph) }]}>
+        <View style={[styles.recentIcon, { width: Math.max(CHAT_ROW_LEAD.width, glyph) }]}>
           <MSymbol name="clock.arrow.circlepath" size={glyph} tintColor={tint} />
         </View>
         <MText style={[styles.fill, { color: tint }]}>{props.query}</MText>
@@ -422,10 +437,10 @@ function SearchStatusRow(props: {
 function Snippet(props: { readonly text: string; readonly query: string }) {
   const large = useAccessibilityTextSize();
   return (
-    <MText variant="subheadline" color="secondaryLabel" numberOfLines={large ? 4 : 2}>
+    <MText variant="rowDetail" numberOfLines={large ? 4 : 2}>
       {highlightParts(props.text, props.query).map((part) =>
         part.match ? (
-          <MText key={part.start} variant="subheadline" weight="600" color="label">
+          <MText key={part.start} variant="rowDetail" weight="600" color="label">
             {part.text}
           </MText>
         ) : (
@@ -461,7 +476,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: CHAT_ROW_LEAD.gap,
     minHeight: MatterSpace.hit,
     paddingVertical: 8,
   },

@@ -19,7 +19,6 @@ import {
 } from "react";
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
@@ -48,7 +47,7 @@ import {
   useChatsFilterMenu,
 } from "../chats/ChatsListParts";
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
-import { ChatSwipe, closeOpenChatRow } from "../chats/ChatRow";
+import { closeOpenChatRow } from "../chats/ChatRow";
 import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
@@ -73,7 +72,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { SidebarCallButton } from "../phone/SidebarCallButton";
 import { NeedsYouMenu } from "../ui/NeedsYouMenu";
-import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import { MATTER_HAIRLINE, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { usePublishChatOrder } from "../keyboard/chatOrderStore";
 import {
@@ -85,12 +84,17 @@ import {
 import {
   chatPillMargin,
   DrawerChatRow,
+  DrawerRowsLoading,
   ProjectMoreRow,
   SidebarNavRow,
   SidebarSectionHeader,
   type DrawerChat,
 } from "./DrawerRows";
-import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
+import { LatestReplyCapture } from "./latestReplies";
+import { useSidebarShows } from "./useSidebarShows";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { RowsShowContext } from "../chats/ChatRowLine";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { CrewFooter, SidebarCrew } from "./SidebarCrew";
 import { SidebarDestinations } from "./SidebarDestinations";
 import { SidebarFoot } from "./SidebarFoot";
@@ -257,14 +261,13 @@ export function MatterDrawer() {
       }
     },
   };
-  const { items, nowMs, shellByKey, projectByKey } = timeline;
+  const { items, nowMs, shellByKey, projectByKey, sources } = timeline;
   const scoped = useMemo(
     () => items.filter((item) => inChatsScope(item, filter.scope)),
     [items, filter.scope],
   );
   // The open chat is the selected row only while it is the page, not under another section.
   const selectedKey = chrome.section === "HomeTab" ? chatKey(chrome.chat) : null;
-  const replies = useLatestReplies();
   const entries = useMemo(
     () =>
       buildDrawerChats({
@@ -279,8 +282,7 @@ export function MatterDrawer() {
         projectFolders: crew,
         projectChatLimit: crew && !filter.active ? PROJECT_CHAT_LIMIT : undefined,
         selectedKey,
-        shells: shellByKey,
-        replies,
+        sources,
       }),
     [
       crew,
@@ -293,8 +295,7 @@ export function MatterDrawer() {
       grouping,
       view,
       selectedKey,
-      shellByKey,
-      replies,
+      sources,
     ],
   );
   const drawnProjects = entries.flatMap((entry) => (entry.type === "project" ? [entry.key] : []));
@@ -336,6 +337,7 @@ export function MatterDrawer() {
     machine: gt`Unknown Machine`,
     recents: gt`Recents`,
   };
+  const rowsShow = useSidebarShows();
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -380,7 +382,11 @@ export function MatterDrawer() {
     if (next === null) return chrome.drawer?.close();
     openWaiting(next);
   };
-  const open = (entry: DrawerChat) => {
+  // Stable, so a working chat's updates redraw its own row and no other.
+  const runRowAction = useStableCallback((thread: EnvironmentThreadShell, id: string) =>
+    id === "select-thread" ? bulk.startSelection(thread) : rowActions.run(thread, id),
+  );
+  const open = useStableCallback((entry: DrawerChat) => {
     if (pushes && chrome.sidebarFold?.folds.takeDrag()) return;
     if (bulk.selectionMode) {
       const thread = shellByKey.get(entry.key);
@@ -390,7 +396,7 @@ export function MatterDrawer() {
     const chat = { environmentId: entry.item.ref.environmentId, threadId: entry.item.ref.threadId };
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
     openChat(chat);
-  };
+  });
 
   const section = (name: MatterSection, label: string, icon: SidebarNav["icon"]): SidebarNav => ({
     key: name,
@@ -639,224 +645,211 @@ export function MatterDrawer() {
             />
           </View>
         ) : null}
-        <LegendList
-          renderScrollComponent={NativeScrollView}
-          scrollsToTop={!suppressScrollToTop}
-          data={noChats ? [] : entries}
-          estimatedItemSize={landscape ? 86 : pushes ? 74 : 42}
-          onScrollBeginDrag={closeOpenChatRow}
-          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}:${JSON.stringify(view)}:${landscape}`}
-          recycleItems={false}
-          keyExtractor={(entry) => entry.key}
-          contentContainerStyle={{
-            paddingTop: landscape ? 24.3 : pushes ? 14 : LIST_LEAD,
-            paddingBottom: listBottom,
-          }}
-          style={[styles.fill, { marginRight: crease }]}
-          ListHeaderComponent={
-            <>
-              <View onLayout={({ nativeEvent }) => setCrewHeight(nativeEvent.layout.height)}>
-                {crew ? (
-                  <SidebarCrew
-                    items={items}
-                    nowMs={nowMs}
-                    edge={edge}
-                    selectedKey={selectedKey}
-                    landscape={landscape}
-                    limit={crewLimit}
-                    allBots={!listsNavs}
-                    onAll={() => chrome.openSection("BotsTab")}
-                  />
-                ) : null}
-                {(crew
-                  ? crewNavs.filter((nav) => nav.badge || listsNavs)
-                  : rows === null
-                    ? null
-                    : columnNavs
-                )?.map((nav) => {
-                  const row = (
-                    <SidebarNavRow
-                      key={nav.key}
-                      icon={nav.icon}
-                      title={nav.title}
-                      selected={nav.selected}
-                      badge={nav.badge}
+        <RowsShowContext value={rowsShow}>
+          <LegendList
+            renderScrollComponent={NativeScrollView}
+            scrollsToTop={!suppressScrollToTop}
+            data={noChats ? [] : entries}
+            estimatedItemSize={landscape ? 86 : pushes ? 74 : 42}
+            onScrollBeginDrag={closeOpenChatRow}
+            extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}:${JSON.stringify(view)}:${landscape}`}
+            recycleItems={false}
+            keyExtractor={(entry) => entry.key}
+            contentContainerStyle={{
+              paddingTop: landscape ? 24.3 : pushes ? 14 : LIST_LEAD,
+              paddingBottom: listBottom,
+            }}
+            style={[styles.fill, { marginRight: crease }]}
+            ListHeaderComponent={
+              <>
+                <View onLayout={({ nativeEvent }) => setCrewHeight(nativeEvent.layout.height)}>
+                  {crew ? (
+                    <SidebarCrew
+                      items={items}
+                      nowMs={nowMs}
                       edge={edge}
-                      flush={crew && !pushes}
-                      onPress={() => {
-                        selectionHaptic();
-                        nav.onPress();
-                      }}
+                      selectedKey={selectedKey}
+                      landscape={landscape}
+                      limit={crewLimit}
+                      allBots={!listsNavs}
+                      onAll={() => chrome.openSection("BotsTab")}
                     />
-                  );
-                  return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
-                })}
-              </View>
-              {creaseGap > 0 ? <View style={{ height: creaseGap }} /> : null}
-              {crew && pushes ? (
-                <View style={[styles.crewDivider, { marginHorizontal: 24, marginVertical: 10 }]} />
-              ) : crew ? (
-                <>
-                  <View style={[styles.crewDivider, { marginHorizontal: edge }]} />
-                  <View
-                    style={[
-                      styles.crewSectionBar,
-                      {
-                        paddingLeft: edge,
-                        paddingRight: Math.max(0, edge - 15),
-                      },
-                    ]}
-                  >
-                    <View style={styles.crewSectionTitleGroup}>
-                      <Text
-                        accessibilityRole="header"
-                        numberOfLines={1}
-                        style={styles.crewSectionTitle}
-                      >
-                        {grouping === "project" ? gt`Projects` : gt`Recents`}
-                      </Text>
-                    </View>
-                    {filterTrailing}
-                    <SidebarIconButton
-                      icon="square.and.pencil"
-                      label={gt`New Chat`}
-                      onPress={newChat}
-                    />
-                  </View>
-                </>
-              ) : null}
-              {offline && !noChats ? <OfflineNotice /> : null}
-              {/* In the list's own flow, so it never lies over a row. */}
-              <ChatsPressureNotice margin={edge} onOpenThread={openChat} />
-            </>
-          }
-          ListEmptyComponent={
-            <DrawerEmptyState
-              state={
-                offline
-                  ? "offline"
-                  : connectionState === "connecting"
-                    ? "loading"
-                    : filter.active
-                      ? "filtered"
-                      : "empty"
-              }
-              filterName={chatsFilterName(filter)}
-              onShowAll={filter.clear}
-            />
-          }
-          renderItem={({ item: entry }: { item: DrawerChatsEntry }) => {
-            if (entry.type === "section") {
-              const open = entry.open;
-              return (
-                <SidebarSectionHeader
-                  title={
-                    filter.environments.find(
-                      (environment) => environment.environmentId === entry.environmentId,
-                    )?.label ?? sectionTitle[entry.kind]
-                  }
-                  edge={edge}
-                  open={open ?? undefined}
-                  count={entry.count}
-                  activeCount={entry.activeCount}
-                  unreadCount={entry.unreadCount}
-                  tone={
-                    entry.kind === "needs"
-                      ? "needs"
-                      : entry.kind === "active"
-                        ? "active"
-                        : undefined
-                  }
-                  first={entry.first}
-                  onToggle={
-                    open === null
-                      ? undefined
-                      : () => {
+                  ) : null}
+                  {(crew
+                    ? crewNavs.filter((nav) => nav.badge || listsNavs)
+                    : rows === null
+                      ? null
+                      : columnNavs
+                  )?.map((nav) => {
+                    const row = (
+                      <SidebarNavRow
+                        key={nav.key}
+                        icon={nav.icon}
+                        title={nav.title}
+                        selected={nav.selected}
+                        badge={nav.badge}
+                        edge={edge}
+                        flush={crew && !pushes}
+                        onPress={() => {
                           selectionHaptic();
-                          setMatterTimelineFold(entry.fold, !open);
-                        }
+                          nav.onPress();
+                        }}
+                      />
+                    );
+                    return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
+                  })}
+                </View>
+                {creaseGap > 0 ? <View style={{ height: creaseGap }} /> : null}
+                {crew && pushes ? (
+                  <View
+                    style={[styles.crewDivider, { marginHorizontal: 24, marginVertical: 10 }]}
+                  />
+                ) : crew ? (
+                  <>
+                    <View style={[styles.crewDivider, { marginHorizontal: edge }]} />
+                    <View
+                      style={[
+                        styles.crewSectionBar,
+                        {
+                          paddingLeft: edge,
+                          paddingRight: Math.max(0, edge - 15),
+                        },
+                      ]}
+                    >
+                      <View style={styles.crewSectionTitleGroup}>
+                        <MText
+                          accessibilityRole="header"
+                          variant="sectionHeader"
+                          numberOfLines={1}
+                          style={styles.shrink}
+                        >
+                          {grouping === "project" ? gt`Projects` : gt`Recents`}
+                        </MText>
+                      </View>
+                      {filterTrailing}
+                      <SidebarIconButton
+                        icon="square.and.pencil"
+                        label={gt`New Chat`}
+                        onPress={newChat}
+                      />
+                    </View>
+                  </>
+                ) : null}
+                {offline && !noChats ? <OfflineNotice /> : null}
+                {/* In the list's own flow, so it never lies over a row. */}
+                <ChatsPressureNotice margin={edge} onOpenThread={openChat} />
+              </>
+            }
+            ListEmptyComponent={
+              connectionState === "connecting" ? (
+                <DrawerRowsLoading edge={edge} messenger={pushes} />
+              ) : (
+                <DrawerEmptyState
+                  state={offline ? "offline" : filter.active ? "filtered" : "empty"}
+                  filterName={chatsFilterName(filter)}
+                  onShowAll={filter.clear}
+                />
+              )
+            }
+            renderItem={({ item: entry }: { item: DrawerChatsEntry }) => {
+              if (entry.type === "section") {
+                const open = entry.open;
+                return (
+                  <SidebarSectionHeader
+                    title={
+                      filter.environments.find(
+                        (environment) => environment.environmentId === entry.environmentId,
+                      )?.label ?? sectionTitle[entry.kind]
+                    }
+                    edge={edge}
+                    open={open ?? undefined}
+                    count={entry.count}
+                    activeCount={entry.activeCount}
+                    unreadCount={entry.unreadCount}
+                    tone={
+                      entry.kind === "needs"
+                        ? "needs"
+                        : entry.kind === "active"
+                          ? "active"
+                          : undefined
+                    }
+                    first={entry.first}
+                    onToggle={
+                      open === null
+                        ? undefined
+                        : () => {
+                            selectionHaptic();
+                            setMatterTimelineFold(entry.fold, !open);
+                          }
+                    }
+                    trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
+                  />
+                );
+              }
+              if (entry.type === "project") {
+                return (
+                  <SidebarSectionHeader
+                    project={crew}
+                    projectData={entry.projectKey ? projectByKey.get(entry.projectKey) : undefined}
+                    title={entry.name ?? gt`No Project`}
+                    edge={edge}
+                    open={entry.open}
+                    count={entry.count}
+                    activeCount={entry.activeCount}
+                    needsCount={entry.needsCount}
+                    unreadCount={entry.unreadCount}
+                    workingSubagents={entry.workingSubagents}
+                    selected={entry.hasSelected}
+                    first={entry.first}
+                    moves={projectMoves(entry.key)}
+                    onToggle={() => {
+                      selectionHaptic();
+                      setMatterTimelineFold(entry.key, !entry.open);
+                    }}
+                    trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
+                  />
+                );
+              }
+              if (entry.type === "project-more") {
+                return (
+                  <ProjectMoreRow
+                    edge={edge}
+                    hidden={entry.hidden}
+                    onPress={() => {
+                      selectionHaptic();
+                      setMatterTimelineFold(entry.expandKey, entry.hidden > 0);
+                    }}
+                  />
+                );
+              }
+              const shell = shellByKey.get(entry.key);
+              return (
+                <DrawerChatRow
+                  messenger={pushes}
+                  landscape={landscape}
+                  outline={!pushes && crew && entry.grouped}
+                  entry={entry}
+                  selecting={bulk.selectionMode}
+                  selected={
+                    bulk.selectionMode
+                      ? !!shell && bulk.selectedThreadKeys.has(threadSelectionKey(shell))
+                      : entry.key === selectedKey
                   }
-                  trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
-                />
-              );
-            }
-            if (entry.type === "project") {
-              return (
-                <SidebarSectionHeader
-                  project={crew}
-                  projectData={entry.projectKey ? projectByKey.get(entry.projectKey) : undefined}
-                  title={entry.name ?? gt`No Project`}
                   edge={edge}
-                  open={entry.open}
-                  count={entry.count}
-                  activeCount={entry.activeCount}
-                  needsCount={entry.needsCount}
-                  unreadCount={entry.unreadCount}
-                  workingSubagents={entry.workingSubagents}
-                  selected={entry.hasSelected}
-                  first={entry.first}
-                  moves={projectMoves(entry.key)}
-                  onToggle={() => {
-                    selectionHaptic();
-                    setMatterTimelineFold(entry.key, !entry.open);
-                  }}
-                  trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
+                  project={
+                    entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
+                  }
+                  shell={shell}
+                  actionsFor={rowActions.actionsFor}
+                  onAction={runRowAction}
+                  // On the flat Duo a sideways drag on the sidebar closes it, as Grok's and Claude's do.
+                  swipes={!pushes}
+                  onOpen={open}
                 />
               );
-            }
-            if (entry.type === "project-more") {
-              return (
-                <ProjectMoreRow
-                  edge={edge}
-                  hidden={entry.hidden}
-                  onPress={() => {
-                    selectionHaptic();
-                    setMatterTimelineFold(entry.expandKey, entry.hidden > 0);
-                  }}
-                />
-              );
-            }
-            const shell = shellByKey.get(entry.key);
-            const actionSet =
-              shell && !bulk.selectionMode ? rowActions.actionsFor(shell, entry.item) : undefined;
-            const act = (id: string) => {
-              closeOpenChatRow();
-              if (!shell) return;
-              if (id === "select-thread") bulk.startSelection(shell);
-              else rowActions.run(shell, id);
-            };
-            const row = (
-              <DrawerChatRow
-                messenger={pushes}
-                landscape={landscape}
-                outline={!pushes && crew && entry.grouped}
-                entry={entry}
-                selecting={bulk.selectionMode}
-                selected={
-                  bulk.selectionMode
-                    ? !!shell && bulk.selectedThreadKeys.has(threadSelectionKey(shell))
-                    : entry.key === selectedKey
-                }
-                edge={edge}
-                project={
-                  entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
-                }
-                actionSet={actionSet}
-                act={act}
-                onOpen={open}
-              />
-            );
-            // On the flat Duo a sideways drag on the sidebar closes it, as Grok's and Claude's do, so
-            // its rows leave their swipe actions to the long-press menu.
-            return actionSet && !pushes ? (
-              <ChatSwipe ground={MatterColors.sidebar} actionSet={actionSet} act={act}>
-                {row}
-              </ChatSwipe>
-            ) : (
-              row
-            );
-          }}
-        />
+            }}
+          />
+        </RowsShowContext>
         {crew ? (
           <View
             pointerEvents="none"
@@ -927,11 +920,11 @@ export function MatterDrawer() {
 }
 
 /**
- * What the sidebar shows with no chats to list, as the system's ContentUnavailableView: still
- * loading, not connected, filtered to nothing (with the way back), or simply none yet.
+ * What the sidebar shows with no chats to list, as the system's ContentUnavailableView: not
+ * connected, filtered to nothing (with the way back), or simply none yet.
  */
 function DrawerEmptyState(props: {
-  readonly state: "loading" | "offline" | "filtered" | "empty";
+  readonly state: "offline" | "filtered" | "empty";
   readonly filterName: string;
   readonly onShowAll: () => void;
 }) {
@@ -939,14 +932,7 @@ function DrawerEmptyState(props: {
   const tint = useMatterTint();
   return (
     <View style={styles.empty}>
-      {props.state === "loading" ? (
-        <View style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-          <MText variant="headline" color="secondaryLabel" align="center">
-            {gt`Loading Chats`}
-          </MText>
-        </View>
-      ) : props.state === "offline" ? (
+      {props.state === "offline" ? (
         <MEmptyState
           symbol="wifi.exclamationmark"
           title={gt`Not Connected`}
@@ -1067,10 +1053,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   crewDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: MatterColors.separator,
+    ...MATTER_HAIRLINE,
     marginTop: 14,
-    opacity: 0.45,
   },
   crewSectionBar: {
     flexDirection: "row",
@@ -1085,12 +1069,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  crewSectionTitle: {
-    fontWeight: "600",
-    fontSize: 16,
-    color: MatterColors.label,
-    flexShrink: 1,
   },
   filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   capsuleSlot: { position: "absolute" },
@@ -1120,5 +1098,4 @@ const styles = StyleSheet.create({
   },
   searchIcon: { alignItems: "center" },
   empty: { paddingTop: 72 },
-  loading: { alignItems: "center", gap: 10 },
 });

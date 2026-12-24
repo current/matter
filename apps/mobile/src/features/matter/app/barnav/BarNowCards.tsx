@@ -1,15 +1,15 @@
-import { ChatTile } from "../drawer/DrawerRows";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
-import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
+import { useChatRowTimeLabel } from "../chats/chatRowTime";
+import { chatMark, ChatRowLine, useChatRowLabel } from "../chats/ChatRowLine";
 import type { ChatsListEntry } from "../chats/chatsTimeline";
-import { useLatestReplies } from "../drawer/latestReplies";
+import { ProjectFace } from "../drawer/ProjectFace";
 import { projectTileTint } from "../drawer/projectTile";
-import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
 import { tapHaptic } from "../ui/haptics";
+import { MStateMark } from "../ui/MStateMark";
 import { MText } from "../ui/MText";
 import { MatterColors, type PageMargins } from "../ui/tokens";
 
@@ -84,31 +84,15 @@ function NowCard(props: {
   readonly project: EnvironmentProject | undefined;
   readonly onOpen: (entry: ChatEntry) => void;
 }) {
-  const m = useMessages();
-  const orchestrate = useOrchestrateLabel();
   const dark = useColorScheme() === "dark";
-  const replies = useLatestReplies();
-  const { item, state } = props.entry;
-  const label = matterTimelineStateLabel(
-    { tone: state.tone, needsKind: state.tone === "needs" ? state.kind : null },
-    m,
-  );
-  const needs = state.tone === "needs";
-  const reply = replies.get(item.key)?.text.replace(/\s+/g, " ").trim() || null;
+  const { item } = props.entry;
+  const label = useChatRowLabel(props.entry);
+  const time = useChatRowTimeLabel()(props.entry.time);
   const tint = props.project ? projectTileTint(props.project) : "systemGray";
-  const name = [item.projectName, item.providerName].filter(Boolean).join(" · ");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[
-        item.title,
-        item.orchestrator === true ? orchestrate : null,
-        label,
-        name,
-        reply,
-      ]
-        .filter(Boolean)
-        .join(", ")}
+      accessibilityLabel={label}
       onPress={() => {
         tapHaptic();
         props.onOpen(props.entry);
@@ -126,51 +110,25 @@ function NowCard(props: {
         ]}
       />
       <View style={styles.top}>
-        <ChatTile project={props.project} size={BAR_CARD.glyph} />
-        {item.orchestrator === true ? (
-          <View style={styles.mark}>
-            <OrchestrateMark size={15} />
+        <View>
+          <ProjectFace project={props.project} size={BAR_CARD.glyph} />
+          <View style={styles.badge}>
+            <MStateMark state={chatMark(props.entry)} ground={MatterColors.groupedCell} />
           </View>
-        ) : null}
+        </View>
+        <MText variant="rowTime">{time}</MText>
       </View>
       <View style={styles.text}>
-        <MText variant="headline" numberOfLines={2}>
+        <MText variant="rowTitle" weight={item.unread ? "600" : "500"} numberOfLines={2}>
           {item.title}
         </MText>
-        {name ? (
-          <MText variant="footnote" color="secondaryInk" numberOfLines={1}>
-            {name}
-          </MText>
-        ) : null}
-        <View style={styles.state}>
-          <View
-            style={[
-              styles.dot,
-              {
-                backgroundColor: needs
-                  ? MatterColors.orange
-                  : state.tone === "failed"
-                    ? MatterColors.red
-                    : MatterColors.green,
-              },
-            ]}
-          />
-          <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.fill}>
-            {label}
-          </MText>
-        </View>
-        {reply ? (
-          <MText variant="footnote" color="secondaryInk" numberOfLines={3}>
-            {reply}
-          </MText>
-        ) : null}
+        <ChatRowLine entry={props.entry} variant="rowDetail" stacked={false} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   block: { gap: 10, paddingTop: 4, paddingBottom: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: BAR_CARD.gap },
   card: {
@@ -183,9 +141,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: MatterColors.groupedCell,
   },
-  top: { flexDirection: "row" },
-  mark: { flex: 1, alignItems: "flex-end" },
+  top: { flexDirection: "row", justifyContent: "space-between" },
+  badge: { position: "absolute", right: -1, bottom: -1 },
   text: { gap: 3 },
-  state: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  dot: { width: BAR_CARD.dot, height: BAR_CARD.dot, borderRadius: BAR_CARD.dot / 2 },
 });
