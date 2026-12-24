@@ -77,7 +77,7 @@ export function useComposerKeyboardButton(shown: boolean): boolean {
     countComposer(1);
     return () => countComposer(-1);
   }, [claims]);
-  return useSoftwareKeyboard() && shown;
+  return useSoftwareKeyboard() && claims;
 }
 
 export function useComposerHidesKeyboard(): boolean {
