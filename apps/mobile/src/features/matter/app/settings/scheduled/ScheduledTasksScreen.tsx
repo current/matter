@@ -1,3 +1,4 @@
+import { runScheduledTaskOnce } from "../../../runScheduledTaskOnce";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -397,7 +398,7 @@ function EnvironmentTasks(props: {
       return operate(async () => {
         const ok = report(
           task.matterTrigger?.type === "gmail" ? gt`Could Not Check Gmail` : gt`Could Not Run Task`,
-          await runNow({ environmentId, input: { id: task.id } }),
+          await runScheduledTaskOnce(runNow, environmentId, task.id),
         );
         if (ok) successHaptic();
         return ok;

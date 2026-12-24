@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
+import { createForkIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, type RunId, ThreadId } from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
@@ -13,7 +13,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 
-const forks = createChatResendIds(uuidv4);
+const forks = createForkIds(uuidv4);
 
 export function useForkFromRun(environmentId: EnvironmentId, sourceTitle: string) {
   const gt = useGT();

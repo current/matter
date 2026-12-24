@@ -78,6 +78,7 @@ vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
 }));
 vi.mock("../../state/threads", () => ({ threadFamilies: { familyAtom: () => null } }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
+vi.mock("../../lib/uuid", () => ({ uuidv4: () => "id" }));
 vi.mock("../voice-input/useVoiceInputController", () => ({
   useVoiceInputController: () => ({ blocksSubmission: false }),
 }));

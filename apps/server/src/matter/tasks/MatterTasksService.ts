@@ -145,10 +145,12 @@ export const make = Effect.gen(function* () {
     return yield* writeLock.withPermit(
       Effect.gen(function* () {
         const { tasks } = yield* load();
+        const repeated = tasks.find((task) => task.id === input.clientRequestId);
+        if (repeated) return repeated;
         const now = yield* nowIso;
         const status = input.status ?? "todo";
         const task: MatterTask = {
-          id: yield* random.uuidV4(),
+          id: input.clientRequestId ?? (yield* random.uuidV4()),
           title: input.title,
           note: input.note ?? "",
           status,

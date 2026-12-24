@@ -518,6 +518,14 @@
     "./provider-clients": "./src/providerClients.ts",
     "./provider-instance-ids": "./src/providerInstanceIds.ts",
     "./pull-request-references": "./src/pullRequestReferences.ts",
+    "./matter/scoped-settings": {
+      "types": "./src/matter/scopedSettings.ts",
+      "default": "./src/matter/scopedSettings.ts"
+    },
+    "./matter/settings-write-queue": {
+      "types": "./src/matter/settingsWriteQueue.ts",
+      "default": "./src/matter/settingsWriteQueue.ts"
+    },
     "./matter/resend-ids": {
       "types": "./src/matter/resendIds.ts",
       "default": "./src/matter/resendIds.ts"

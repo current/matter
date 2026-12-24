@@ -30,6 +30,7 @@ import {
   atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import { runScheduledTaskOnce } from "../../state/scheduledTaskRun.ts";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import {
   AuthOrchestrationOperateScope,
@@ -259,10 +260,7 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
     const input = { id: task.id };
     const outcome =
       action === "run"
-        ? await runAtomCommand(appAtomRegistry, serverEnvironment.runScheduledTaskNow, {
-            environmentId,
-            input,
-          })
+        ? await runScheduledTaskOnce(environmentId, task.id)
         : action === "toggle"
           ? await runAtomCommand(appAtomRegistry, serverEnvironment.setScheduledTaskEnabled, {
               environmentId,

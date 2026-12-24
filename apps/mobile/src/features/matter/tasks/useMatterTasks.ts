@@ -1,3 +1,4 @@
+import { createRequestIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { applyTaskMoves, sortTasks } from "@t3tools/client-runtime/matter/tasks";
 import type {
   EnvironmentId,
@@ -10,6 +11,7 @@ import { useMessages } from "gt-react-native";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { uuidv4 } from "../../../lib/uuid";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { useEnvironments } from "../../../state/environments";
 import { environmentSession } from "../../../state/session";
@@ -28,6 +30,8 @@ interface EnvironmentTasksState {
   readonly status: "loading" | "ready" | "unsupported" | "error";
   readonly error: unknown;
 }
+
+const additions = createRequestIds(uuidv4);
 
 type TasksStore = ReadonlyMap<EnvironmentId, EnvironmentTasksState>;
 
@@ -107,7 +111,10 @@ function replaceTask(environmentId: EnvironmentId, task: MatterTask) {
 export const matterTasksActions = {
   create: async (environmentId: EnvironmentId, input: MatterTaskCreateRequest) => {
     countWrite(environmentId);
-    const task = await apiFor(environmentId).create(input);
+    const key = JSON.stringify([environmentId, input]);
+    const clientRequestId = additions.take(key);
+    const task = await apiFor(environmentId).create({ ...input, clientRequestId });
+    additions.done(key);
     replaceTask(environmentId, task);
     return task;
   },

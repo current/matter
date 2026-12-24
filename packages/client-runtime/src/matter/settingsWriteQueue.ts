@@ -1,16 +1,17 @@
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- Settings pages run the queue outside an Effect runtime.
 import type {
   EnvironmentId,
   ProjectScopedServerSettingKey,
   ServerSettings,
   ServerSettingsPatch,
 } from "@t3tools/contracts";
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 
 import {
   planMobileScopedSettingsClear,
-  planMobileScopedSettingsPatch,
+  planServerSettingsWrites,
   type ScopedMobileSettingsTarget,
-} from "../../../../settings/settings-scoped-server";
+  type ScopedSettingsEnvironment,
+} from "./scopedSettings.ts";
 
 /**
  * How long a saved value stays up: the machine's new settings arrive on their own stream, sometimes
@@ -18,29 +19,23 @@ import {
  */
 const SETTLE_MS = 1_000;
 
-// Only servers with thread auto-settlement store these, so other targets get the rest of a patch.
-const AUTO_SETTLE_SETTING_KEYS: ReadonlySet<string> = new Set([
-  "sidebarAutoSettleOnMerge",
-  "sidebarAutoSettleAfterDays",
-  "autoResumeLimitedThreads",
-  "snoozeLimitedThreads",
-]);
-
 interface SettingsWrite {
   readonly environmentId: EnvironmentId;
   readonly patch: ServerSettingsPatch;
 }
 
-interface SettingsChange {
+type Target<E extends ScopedSettingsEnvironment> = ScopedMobileSettingsTarget<E>;
+
+interface SettingsChange<E extends ScopedSettingsEnvironment = ScopedSettingsEnvironment> {
   /** The page's targets, as one name: changes made for the same ones merge while they wait. */
   readonly key: string;
   /** The targets the change was made for, whatever the page shows once it is sent. */
-  readonly targets: readonly ScopedMobileSettingsTarget[];
+  readonly targets: readonly Target<E>[];
   readonly change:
     | { readonly patch: ServerSettingsPatch }
     | { readonly clear: readonly ProjectScopedServerSettingKey[] };
   readonly send: (
-    targets: readonly ScopedMobileSettingsTarget[],
+    targets: readonly Target<E>[],
     writes: readonly SettingsWrite[],
   ) => Promise<boolean>;
 }
@@ -57,24 +52,14 @@ function planSettingsChange(
 ): readonly SettingsWrite[] {
   if ("clear" in change) return planMobileScopedSettingsClear(targets, change.clear);
   const projects = targets.some((target) => target.projectId !== null);
-  const capable = targets.filter((target) => supportsSharedSettingsSync(target.environment));
-  const others = targets.filter((target) => !supportsSharedSettingsSync(target.environment));
-  const othersPatch = Object.fromEntries(
-    Object.entries(change.patch).filter(([key]) => !AUTO_SETTLE_SETTING_KEYS.has(key)),
-  ) as ServerSettingsPatch;
-  return [
-    ...planMobileScopedSettingsPatch(capable, projects, change.patch),
-    ...(Object.keys(othersPatch).length > 0
-      ? planMobileScopedSettingsPatch(others, projects, othersPatch)
-      : []),
-  ];
+  return planServerSettingsWrites(targets, projects, change.patch);
 }
 
 /** The targets as a change will leave them, so a control moves on the tap and stays where it went. */
-function withChange(
-  targets: readonly ScopedMobileSettingsTarget[],
+function withChange<E extends ScopedSettingsEnvironment>(
+  targets: readonly Target<E>[],
   change: SettingsChange["change"],
-): readonly ScopedMobileSettingsTarget[] {
+): readonly Target<E>[] {
   if ("clear" in change) return targets;
   return targets.map((target) => ({
     ...target,
@@ -82,13 +67,13 @@ function withChange(
   }));
 }
 
-interface SettingsWritesView {
+interface SettingsWritesView<E extends ScopedSettingsEnvironment> {
   /** What the targets of a key show while changes are on their way to them. */
-  readonly shown: ReadonlyMap<string, readonly ScopedMobileSettingsTarget[]>;
+  readonly shown: ReadonlyMap<string, readonly Target<E>[]>;
   readonly pending: boolean;
 }
 
-const shares = (left: SettingsChange, right: SettingsChange) => {
+const shares = (left: Pick<SettingsChange, "targets">, right: Pick<SettingsChange, "targets">) => {
   const ids = new Set(left.targets.map(targetId));
   return right.targets.some((target) => ids.has(targetId(target)));
 };
@@ -97,23 +82,25 @@ const shares = (left: SettingsChange, right: SettingsChange) => {
  * Settings writes, one at a time for each target, so an away machine never holds up another's.
  * Changes that wait for the same targets merge into one write.
  */
-export function createSettingsWriteQueue() {
-  const waiting: SettingsChange[] = [];
+export function createSettingsWriteQueue<
+  E extends ScopedSettingsEnvironment = ScopedSettingsEnvironment,
+>() {
+  const waiting: SettingsChange<E>[] = [];
   const listeners = new Set<() => void>();
-  let view: SettingsWritesView = { shown: new Map(), pending: false };
-  const show = (key: string, targets: readonly ScopedMobileSettingsTarget[] | null) => {
+  let view: SettingsWritesView<E> = { shown: new Map(), pending: false };
+  const show = (key: string, targets: readonly Target<E>[] | null) => {
     const shown = new Map(view.shown);
     if (targets === null) shown.delete(key);
     else shown.set(key, targets);
     view = { shown, pending: waiting.length > 0 || sending.size > 0 };
     for (const listener of listeners) listener();
   };
-  const sending = new Set<SettingsChange>();
+  const sending = new Set<SettingsChange<E>>();
   /** The project overrides last saved from here, until the machine's own stream shows them. */
   const saved = new Map<string, { readonly entry: unknown; readonly at: number }>();
 
   // A project's overrides are replaced whole, so a write starts from the last one saved.
-  const withSaved = (target: ScopedMobileSettingsTarget): ScopedMobileSettingsTarget => {
+  const withSaved = (target: Target<E>): Target<E> => {
     const last = saved.get(targetId(target));
     const { environment, projectId } = target;
     if (last === undefined || projectId === null) return target;
@@ -134,7 +121,7 @@ export function createSettingsWriteQueue() {
     };
   };
 
-  const keep = (change: SettingsChange, writes: readonly SettingsWrite[]) => {
+  const keep = (change: SettingsChange<E>, writes: readonly SettingsWrite[]) => {
     for (const target of change.targets) {
       if (target.projectId === null) continue;
       const overrides = writes.find(
@@ -146,7 +133,7 @@ export function createSettingsWriteQueue() {
     }
   };
 
-  const run = async (change: SettingsChange) => {
+  const run = async (change: SettingsChange<E>) => {
     sending.add(change);
     const targets = change.targets.map(withSaved);
     const writes = planSettingsChange(targets, change.change);
@@ -187,7 +174,7 @@ export function createSettingsWriteQueue() {
         listeners.delete(listener);
       };
     },
-    add: (change: SettingsChange) => {
+    add: (change: SettingsChange<E>) => {
       if (planSettingsChange(change.targets, change.change).length === 0) return;
       if (![...sending, ...waiting].some((other) => shares(other, change))) {
         for (const id of change.targets.map(targetId)) {

@@ -63,7 +63,7 @@ export const MatterTask = Schema.Struct({
 });
 export type MatterTask = typeof MatterTask.Type;
 
-/** Fields a client may set; the server owns `id`, `createdByThreadRef`, timestamps and `completedAt`. */
+/** Fields a client may set; the server owns `createdByThreadRef`, timestamps and `completedAt`. */
 const EditableFields = {
   note: Schema.optionalKey(TaskNote),
   status: Schema.optionalKey(MatterTaskStatus),
@@ -79,7 +79,12 @@ const EditableFields = {
   linkedThreadRef: Schema.optionalKey(Schema.NullOr(MatterTaskThreadRef)),
 };
 
-export const MatterTaskCreateRequest = Schema.Struct({ title: TaskTitle, ...EditableFields });
+export const MatterTaskCreateRequest = Schema.Struct({
+  title: TaskTitle,
+  ...EditableFields,
+  /** Becomes the task's id, so sending it again after a lost answer never adds a second task. */
+  clientRequestId: Schema.optionalKey(ShortId),
+});
 export type MatterTaskCreateRequest = typeof MatterTaskCreateRequest.Type;
 
 export const MatterTaskUpdateRequest = Schema.Struct({
