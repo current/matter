@@ -726,12 +726,17 @@ export function PushRevealDrawer(props: {
   // Each request to lay out again is numbered, so one landing in the batch that ends the last still
   // runs: a flag set again in that batch would never change, and its hold would stay.
   const [placed, setPlaced] = useState({ traits, stale: 0, laid: 0 });
-  // A turn or a fold can leave them on the last pose's safe area too (the Duo's bar on its other
-  // side): UIKit doesn't always tell them when it moves the bar. So once a new pose has kept still
-  // a moment, the page lays out again the same way.
-  const pose = [window.width, window.height, props.rail?.side, props.rail?.width, shellWidth].join(
-    " ",
-  );
+  // UIKit doesn't always tell the page's screens of a turn or a fold (the Duo's bar on its other side,
+  // the clock over the bar beside a sidebar that comes back as it opens flat). So once a new pose has
+  // kept still a moment, the page lays out again the same way.
+  const pose = [
+    window.width,
+    window.height,
+    props.rail?.side,
+    props.rail?.width,
+    shellWidth,
+    splitting,
+  ].join(" ");
   const [settledPose, setSettledPose] = useState(pose);
   // Under the settled posture cover UIKit has finished, so the pose need not keep still long.
   const nativeMetrics = useNativeLayoutMetrics();
