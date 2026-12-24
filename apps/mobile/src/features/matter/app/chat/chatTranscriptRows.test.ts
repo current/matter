@@ -1274,11 +1274,11 @@ describe("native scroll events", () => {
       opening: false,
     });
   });
-  it("holds still when the server queues a message that waited in the chat", () => {
+  it("lets go of a message that waited in the chat once the server queues it", () => {
     const start = rows([user("ask", 1)]);
     const waiting = { ...start, user: "msg:m-sent", local: true };
     expect(scrollArrival(start, waiting, false)).toBe("send");
-    expect(scrollArrival(waiting, { ...start, queued: ["msg:m-sent"] }, false)).toBe("queue");
+    expect(scrollArrival(waiting, { ...start, queued: ["msg:m-sent"] }, false)).toBe("withdrawn");
   });
   it("chooses the first queued prompt in a combined run and ignores queue reordering", () => {
     const start = rows([]);

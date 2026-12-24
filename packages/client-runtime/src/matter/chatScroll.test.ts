@@ -71,6 +71,15 @@ describe("lifting the sent message", () => {
       step(a, { now: 50, message: { ...message, id: "b", top: 6100 } }, "send").messageId,
     ).toBe("b");
   });
+  it("goes back to the end when the held message leaves for the queue, unless the reader moved", () => {
+    const left = { message: { id: "older", top: 4000, height: 60 }, end: 6000 };
+    expect(step(held, left, "withdrawn")).toMatchObject({ mode: "FOLLOW", top: 5400, room: 0 });
+    const moved = step(held, { top: 5000 }, "input");
+    expect(step(moved, { ...left, top: 5000 }, "withdrawn")).toMatchObject({
+      mode: "FREE",
+      top: 5000,
+    });
+  });
   it("cancels for input and failures, retries only offscreen", () => {
     const a = step(start, {}, "send");
     for (const event of ["failed", "input"] as const) {

@@ -81,6 +81,8 @@ export type ChatScrollEvent =
   | "dequeue"
   | "remote"
   | "failed"
+  /** The server queued the held message, so it left the chat for the Queued line. */
+  | "withdrawn"
   | "input"
   | "scroll"
   | "latest"
@@ -291,7 +293,7 @@ export function chatScroll(
     state.movedQueues = previous.movedQueues.filter((id) => ids.includes(id));
   }
   if (event === "queue" && state.queued === "none") state.queued = "pending";
-  if (event === "latest") {
+  if (event === "latest" || (event === "withdrawn" && previous.mode !== "FREE")) {
     state.top = last;
     state.reach = frame.end;
     state.mode = "FOLLOW";
