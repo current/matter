@@ -263,8 +263,7 @@ export function chatScroll(
     (remote &&
       (previous.mode === "FREE" ||
         !wasAtEnd ||
-        (message && message.top > frame.top + viewport + tuning.remote) ||
-        frame.now < state.quietUntil)) ||
+        (message && message.top > frame.top + viewport + tuning.remote))) ||
     (event === "dequeue" && (frame.queuedIds ? moved : previous.queued === "moved"))
   ) {
     state.mode = "FREE";

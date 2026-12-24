@@ -290,6 +290,11 @@ describe("a reader who scrolled to the end", () => {
     const grown = { ...page, end: 7100, kind: "work", working: true, now: 9000 } as const;
     expect(step(read, grown)).toMatchObject({ mode: "FOLLOW", pill: null });
   });
+  it.each([2100, 9000])("sees a message from another device arrive at %i ms", (now) => {
+    const sent = { ...message, id: "b", top: 6720 };
+    const arrived = step(read, { ...page, message: sent, end: 6790, now }, "remote");
+    expect(arrived).toMatchObject({ mode: "LIFTING", messageId: "b", unread: false });
+  });
 });
 
 describe("identity and layout changes", () => {
