@@ -26,10 +26,20 @@ export interface OneRowBox {
   readonly fits: SharedValue<number>;
   /** What one row gives back. */
   readonly saving: SharedValue<number>;
+  /** Where `fits` is on its way to. */
+  readonly closes: SharedValue<number>;
+  /** What an emptied draft still has to give back: its lines and its photos, folding away. */
+  readonly emptying: SharedValue<number>;
 }
 
 export function makeOneRowBox(): OneRowBox {
-  return { up: makeMutable(0), fits: makeMutable(0), saving: makeMutable(0) };
+  return {
+    up: makeMutable(0),
+    fits: makeMutable(0),
+    saving: makeMutable(0),
+    closes: makeMutable(0),
+    emptying: makeMutable(0),
+  };
 }
 
 /** How far the box's top stands under its full height now. */
@@ -42,6 +52,13 @@ export function oneRowDown(box: OneRowBox): number {
 export function oneRowRoom(box: OneRowBox): number {
   "worklet";
   return box.fits.get() * box.saving.get();
+}
+
+/** What a send has yet to take off the box's height. */
+export function boxLeaving(box: OneRowBox, keyboardUp: boolean): number {
+  "worklet";
+  const row = keyboardUp ? Math.max(0, box.closes.get() - box.fits.get()) * box.saving.get() : 0;
+  return row + box.emptying.get();
 }
 
 export function useShortKeyboardPage(): boolean {
@@ -72,6 +89,7 @@ export function useOneRowBox(
   useLayoutEffect(() => {
     box.saving.set(saving);
     const to = fits ? 1 : 0;
+    box.closes.set(to);
     box.fits.set(mounted.current ? animateComposerValue(to, reduced) : to);
     // A box that joins the window with the keyboard already up is drawn in one row at once.
     if (!mounted.current) box.up.set(typing ? 1 : 0);

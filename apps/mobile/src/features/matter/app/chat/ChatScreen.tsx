@@ -70,7 +70,7 @@ import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
 import { ComposerStandIn } from "../composer/ComposerStandIn";
-import { oneRowRoom } from "../composer/oneRowBox";
+import { boxLeaving, oneRowRoom } from "../composer/oneRowBox";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
 import { PlainGlassContext } from "../ui/GlassSurface";
@@ -210,19 +210,29 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   );
   const contentInsetEndAdjustment = useSharedValue(openingRoom);
   const [dockKeyboard] = useState(makeDockKeyboard);
-  const dockRoom = () => {
+  const queuedLine = end.queuedLine;
+  // One worklet that names every value it reads: a reaction reruns only for those.
+  const dockPlace = () => {
     "worklet";
     const up = dockKeyboard.up.get();
     const closed = Math.max(up ? dockKeyboard.row.get() : 0, spare.get());
     const box = up ? oneRowRoom(dockKeyboard.box) : 0;
-    return Math.max(dockHeight.get() - closed - box + TRANSCRIPT_DOCK_GAP, deck);
+    return {
+      room: Math.max(dockHeight.get() - closed - box + TRANSCRIPT_DOCK_GAP, deck),
+      line: queuedLine.get(),
+      box: boxLeaving(dockKeyboard.box, up),
+    };
   };
-  useAnimatedReaction(dockRoom, (room) => contentInsetEndAdjustment.set(room));
+  // What leaves goes with the room it is part of, or the two would disagree for a frame.
+  useAnimatedReaction(dockPlace, ({ room, line, box }) => {
+    end.leaving.set({ line, box });
+    contentInsetEndAdjustment.set(room);
+  });
   // Before the chat's new place is worked out, so UIKit carries it there in the keyboard's one move.
   const onKeyboard = (inset: number) => {
     "worklet";
     dockKeyboardMoves(dockKeyboard, inset);
-    contentInsetEndAdjustment.set(dockRoom());
+    contentInsetEndAdjustment.set(dockPlace().room);
   };
   const keyboardOffset =
     deck > 0

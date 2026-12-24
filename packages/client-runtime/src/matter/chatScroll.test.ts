@@ -213,6 +213,40 @@ describe("reading and streaming", () => {
     // With no message to carry, the words come down with the line.
     expect(step(over, { kind: "work", ...line(20), now: 100 }).top).toBe(over.end - 580);
   });
+  it("holds still while a send empties the message box, then rises over the room it left", () => {
+    const box = (dock: number, leaving: number) => ({
+      dock,
+      viewport: 700 - dock,
+      leaving,
+      end: 6700,
+    });
+    const typed = step(work, { kind: "work", ...box(210, 0) });
+    const emptied = step(typed, { kind: "work", ...box(182, 56) });
+    expect(emptied.top).toBe(typed.top);
+    const frame = {
+      kind: "work",
+      steered: true,
+      message: { ...message, id: "b", top: emptied.end + 16 },
+      end: emptied.end + 170,
+      liftMs: 290,
+    } as const;
+    let state = step(emptied, { ...box(170, 44), ...frame, now: 0 }, "dequeue");
+    const tops = [typed.top, state.top];
+    for (const [now, left] of [
+      [40, 30],
+      [160, 9],
+      [290, 0],
+    ] as const) {
+      state = step(state, { ...box(126 + left, left), ...frame, now });
+      tops.push(state.top);
+    }
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+    expect(state.top).toBe(frame.end - 574);
+    // The keyboard that closes meanwhile brings the words down with it.
+    expect(step(emptied, { kind: "work", ...box(182, 0), viewport: 800 }).top).toBe(
+      emptied.end - 800,
+    );
+  });
   it("moves only enough for cards, then resumes without a dismissal jump", () => {
     const card = step(work, { card: { top: 6600, height: 250 }, end: 7000 });
     expect(card.top).toBe(6250);

@@ -459,12 +459,13 @@ export function useChatScroll(options: {
   const landing = useSharedValue(0);
   const committedAt = useSharedValue(0);
   const shown = useSharedValue(0);
+  const dockRoom = useSharedValue<number | null>(null);
   const visibility = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
   // As tall as the dock the room was worked out for, so UIKit never finds the content short between
   // the two and pulls the page down.
   const dockStyle = useAnimatedStyle(
-    () => ({ height: (ready ? state.get().dock : undefined) ?? composer.get() }),
+    () => ({ height: (ready ? dockRoom.get() : null) ?? composer.get() }),
     [ready],
   );
   const { user, answer, kind, queued, steered } = rows;
@@ -643,8 +644,9 @@ export function useChatScroll(options: {
       typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
       // Another message waiting keeps the line where it is.
-      leaving: queued.length > 0 ? 0 : end.queuedLine.get(),
-      dock: holdsDock ? composer.get() : undefined,
+      leaving: end.leaving.get().box + (queued.length > 0 ? 0 : end.leaving.get().line),
+      // The box a send empties leaves its room to the message, which joins once the machine has it.
+      dock: holdsDock || queued.length > 0 ? composer.get() : undefined,
       typingTop: lastMessage && lastMessage.top + lastMessage.height,
       anchorDelta:
         readingTarget !== null
@@ -657,6 +659,7 @@ export function useChatScroll(options: {
       pending.set("layout");
     const next = chatScroll(before, frame, event);
     state.set(next);
+    dockRoom.set(composer.get());
     // The reader's own toggle moves the reply, so it lets go until those rows have settled.
     const toggled = !!input && !end.dragging.get() && !momentum.get();
     if (toggled) heldReply.set(null);

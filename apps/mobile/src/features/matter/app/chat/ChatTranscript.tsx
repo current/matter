@@ -1065,6 +1065,7 @@ export function ChatTranscript({
     marker: markerRef,
     spacer: spacerRef,
     roomStyle,
+    dockStyle,
   } = useChatScroll({
     key: scrollKey,
     rows: metadata,
@@ -1214,7 +1215,6 @@ export function ChatTranscript({
     }
   }, [activeRequestFocus, focusRequestIndex, focusIsPendingFooter, opened]);
   const keptStyle = useAnimatedStyle(() => ({ height: end.kept.get() }));
-  const composerStyle = useAnimatedStyle(() => ({ height: contentInsetEndAdjustment.get() }));
 
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
   // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go. So does
@@ -1486,7 +1486,7 @@ export function ChatTranscript({
                             collapsable={false}
                             style={roomStyle}
                           />
-                          <Animated.View collapsable={false} style={composerStyle} />
+                          <Animated.View collapsable={false} style={dockStyle} />
                           <Animated.View collapsable={false} style={relayoutTailStyle} />
                         </KeyboardChatScrollView>
                       </Animated.View>

@@ -66,7 +66,7 @@ export type ChatScrollFrame = {
   kept?: number | undefined;
   /** What stands over the end, where a line or a notice that leaves it must not bring the page down. */
   dock?: number | undefined;
-  /** How much of the dock is a line folding away: nothing moves up for it, or comes down after it. */
+  /** How much of the dock is folding away: a message rises to where it rests without it. */
   leaving?: number | undefined;
   /** Where the rows of bots at work start, which never push the sent message off the top. */
   typingTop?: number | undefined;
@@ -263,9 +263,12 @@ export function chatScroll(
         : Math.min(least + (previous.cardVisible ? 0 : delta), rowsEnd),
   };
   if (frame.dock !== undefined && previous.dock !== undefined && viewport !== previous.viewport) {
-    if (frame.dock < previous.dock && previous.mode === "FOLLOW" && event === "layout")
+    // The keyboard, or another page, moves the end whatever the dock does with it.
+    const page = Math.abs(viewport - previous.viewport - previous.dock + frame.dock) > 1;
+    if (page) state.answeredEnd = null;
+    else if (frame.dock < previous.dock && previous.mode === "FOLLOW" && event === "layout")
       state.answeredEnd ??= Math.min(previous.reach + delta, rowsEnd);
-    else if (frame.dock === previous.dock || bottom >= state.top) state.answeredEnd = null;
+    else if (bottom >= state.top) state.answeredEnd = null;
   }
   // An answered card folds and the composer comes back over it. Neither moves the page: only rows
   // that grow after it do, once they pass its end.

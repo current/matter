@@ -1,6 +1,6 @@
 import { useMessages, useGT } from "gt-react-native";
 import { OrchestrateChip } from "../orchestrate/OrchestrateChip";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import Animated, {
   LayoutAnimationConfig,
@@ -156,6 +156,19 @@ export function ComposerCard(props: {
       !isDictationShown(controller),
     saving: oneRowSaving(metrics),
   });
+  const { strip, queued, pendingImageCount } = controller.attachments;
+  const empty =
+    controller.draft.text.length === 0 && strip.length + queued.length + pendingImageCount === 0;
+  const extra = useRef({ lines: 0, photos: 0 });
+  // Measured in the same layouts as the dock, so the two never disagree on where the box ends.
+  const measureExtra = (part: "lines" | "photos", height: number) => {
+    extra.current[part] = Math.max(0, height);
+    if (empty) box.emptying.set(extra.current.lines + extra.current.photos);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread how much of the box leaves as a send empties it
+  useLayoutEffect(() => {
+    box.emptying.set(empty ? extra.current.lines + extra.current.photos : 0);
+  }, [box, empty]);
   const lowered = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
   const slot = useAnimatedStyle(() => ({ marginTop: oneRowDown(box) }));
   if (props.readOnly && controller.source.connectionState === "connected") {
@@ -226,8 +239,13 @@ export function ComposerCard(props: {
                   setExpanded(event.nativeEvent.layout.height > pillMetrics.height + 0.5)
                 }
               >
-                <Attachments controller={controller} metrics={metrics} />
+                <Attachments
+                  controller={controller}
+                  metrics={metrics}
+                  onHeight={(height) => measureExtra("photos", height)}
+                />
                 <BotPillBody
+                  onExtra={(height) => measureExtra("lines", height)}
                   controller={controller}
                   metrics={metrics}
                   editorRef={props.editorRef}
@@ -247,13 +265,18 @@ export function ComposerCard(props: {
                   style={StyleSheet.absoluteFill}
                   onPress={() => props.editorRef.current?.focus()}
                 />
-                <Attachments controller={controller} metrics={metrics} />
+                <Attachments
+                  controller={controller}
+                  metrics={metrics}
+                  onHeight={(height) => measureExtra("photos", height)}
+                />
                 <EditorRow
                   box={box}
                   oneRow={oneRow ? { lead, trail } : null}
                   lead={lead}
                   trail={trail}
                   onWords={short ? setWords : undefined}
+                  onExtra={(height) => measureExtra("lines", height)}
                   controller={controller}
                   metrics={metrics}
                   editorRef={props.editorRef}
@@ -333,6 +356,7 @@ function ReplyFocusBridge(props: {
 function Attachments(props: {
   readonly controller: ComposerController;
   readonly metrics: ComposerMetrics;
+  readonly onHeight: (height: number) => void;
 }) {
   const { controller } = props;
   const { attachments, environmentId } = controller;
@@ -349,22 +373,24 @@ function Attachments(props: {
       attachments.queued.length > 0 ||
       attachments.pendingImageCount > 0);
   return (
-    <ComposerFold open={open} anchor="top">
-      {environmentId === null ? null : (
-        <ComposerAttachments
-          environmentId={environmentId}
-          attachments={attachments.strip}
-          queuedAttachments={attachments.queued}
-          pendingImageCount={attachments.pendingImageCount}
-          locked={controller.locked}
-          onRemove={attachments.remove}
-          onRemoveQueued={attachments.removeQueued}
-          onPressPreview={attachments.onPressPreview}
-          onPressVideo={attachments.onPressVideo}
-          {...(attachments.openDocument ? { onPressDocument: openDocumentTile } : {})}
-        />
-      )}
-    </ComposerFold>
+    <View onLayout={(event) => props.onHeight(event.nativeEvent.layout.height)}>
+      <ComposerFold open={open} anchor="top">
+        {environmentId === null ? null : (
+          <ComposerAttachments
+            environmentId={environmentId}
+            attachments={attachments.strip}
+            queuedAttachments={attachments.queued}
+            pendingImageCount={attachments.pendingImageCount}
+            locked={controller.locked}
+            onRemove={attachments.remove}
+            onRemoveQueued={attachments.removeQueued}
+            onPressPreview={attachments.onPressPreview}
+            onPressVideo={attachments.onPressVideo}
+            {...(attachments.openDocument ? { onPressDocument: openDocumentTile } : {})}
+          />
+        )}
+      </ComposerFold>
+    </View>
   );
 }
 
@@ -393,6 +419,7 @@ function BotPillBody(props: {
   readonly voice: boolean;
   readonly replying: boolean;
   readonly grow: boolean;
+  readonly onExtra: (height: number) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -456,6 +483,7 @@ function BotPillBody(props: {
             />
             <EditorRow
               pill
+              onExtra={props.onExtra}
               controller={controller}
               metrics={metrics}
               editorRef={props.editorRef}
@@ -513,6 +541,8 @@ function EditorRow(props: {
   readonly voice: boolean;
   readonly replying: boolean;
   readonly pill?: boolean;
+  /** How much taller than one line the field stands. */
+  readonly onExtra: (height: number) => void;
   /** The two-row card's, which can close to one row with these insets. */
   readonly box?: OneRowBox;
   readonly lead?: number;
@@ -611,7 +641,15 @@ function EditorRow(props: {
         },
       ]}
     >
-      <Animated.View style={[styles.editorClip, { marginVertical: editorClip }, field.style]}>
+      <Animated.View
+        onLayout={(event) =>
+          props.onExtra(
+            event.nativeEvent.layout.height -
+              (editorFor(metrics.text.lineHeight).height - editorClip * 2),
+          )
+        }
+        style={[styles.editorClip, { marginVertical: editorClip }, field.style]}
+      >
         <ComposerEditor
           ref={editorRef}
           hidden={hidden}

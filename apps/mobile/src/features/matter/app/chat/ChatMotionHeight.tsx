@@ -112,6 +112,8 @@ export interface ChatEndState {
   readonly insetBottom: SharedValue<number>;
   /** How tall the Queued line over the composer stands. */
   readonly queuedLine: SharedValue<number>;
+  /** How much of the chat's inset is that line and the lines, row or photos a send empties the box of. */
+  readonly leaving: SharedValue<{ readonly line: number; readonly box: number }>;
   /** Temporary clearance while collapsing rows would otherwise clamp the native offset. */
   readonly shrinking: SharedValue<number>;
   readonly layoutVersion: SharedValue<number>;
@@ -158,6 +160,7 @@ export function makeChatEndState(): ChatEndState {
     fromEnd: makeMutable(0),
     insetBottom: makeMutable(0),
     queuedLine: makeMutable(0),
+    leaving: makeMutable({ line: 0, box: 0 }),
     shrinking: makeMutable(0),
     layoutVersion: makeMutable(0),
     latest: makeMutable(0),
