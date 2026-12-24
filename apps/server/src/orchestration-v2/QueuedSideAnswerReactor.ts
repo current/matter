@@ -7,6 +7,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import { forkParked } from "../serverActivation.ts";
+import { steersIntoHiddenRun } from "../matter/guests/blindGuestView.ts";
 import { withBlindGuestNote } from "../matter/guests/guestAgentText.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -69,6 +70,8 @@ const make = Effect.gen(function* () {
     ) {
       return;
     }
+    const { thread } = yield* projections.getThreadRecords(queued.threadId, []);
+    if (yield* steersIntoHiddenRun(projections.getThreadRecords, thread, message, run.id)) return;
     const session = yield* sessions.get(providerThread.providerSessionId);
     if (Option.isNone(session) || session.value.answerAside === undefined) return;
     const isCurrent = projections

@@ -6,6 +6,7 @@ import type {
   OrchestrationV2Subagent,
   OrchestrationV2ThreadReference,
   OrchestrationV2TurnItem,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 
@@ -20,7 +21,11 @@ export type BackgroundWork = {
   | { readonly kind: "background_task" }
 );
 
-export type BackgroundWorkReport = BackgroundWork & { readonly outcome: NotificationOutcome };
+export type BackgroundWorkReport = BackgroundWork & {
+  readonly outcome: NotificationOutcome;
+  /** The run that started it. Left out unless the provider knows. */
+  readonly runId?: RunId | undefined;
+};
 
 const LABEL_MAX_LENGTH = 80;
 
@@ -169,8 +174,14 @@ export function backgroundWorkNotification(
           const title = reportLabel(report.label);
           return [{ threadId: report.childThreadId, ...(title === undefined ? {} : { title }) }];
         });
+  // Guests may only learn of work from turns they can see, so one unknown run leaves all unnamed.
+  const runIds = reports.map((report) =>
+    report.kind === "subagent" && report.childThreadId === undefined ? undefined : report.runId,
+  );
+  const workRunIds = runIds.every((runId) => runId !== undefined) ? [...new Set(runIds)] : [];
   return {
     source: reportsSource([first, ...rest]),
+    ...(workRunIds.length === 0 ? {} : { workRunIds }),
     outcome,
     summary: reportsSummary([first, ...rest]),
     ...(threads.length === 0 ? {} : { threads }),

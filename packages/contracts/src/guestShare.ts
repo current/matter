@@ -72,8 +72,6 @@ export const GuestShareCutoff = Schema.Struct({
   openRunIds: Schema.Array(RunId),
   /** Their messages. One a finished turn never read opens a run of its own. */
   openMessageIds: Schema.Array(MessageId),
-  /** Background work was under way, so a wake that names no source may report on it. */
-  openWork: Schema.Boolean,
 });
 export type GuestShareCutoff = typeof GuestShareCutoff.Type;
 

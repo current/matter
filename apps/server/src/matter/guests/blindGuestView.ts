@@ -1,5 +1,4 @@
 import {
-  CheckpointId,
   type GuestShareCutoff,
   type NodeId,
   type OrchestrationMessageContext,
@@ -7,15 +6,18 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
+  type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type RunId,
   RuntimeRequestId,
   type ThreadGuestShare,
+  type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/shared/matterPlanApproval";
@@ -23,11 +25,24 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 
+import {
+  isBlindItemType,
+  pickAttempt,
+  pickItem,
+  pickMessage,
+  pickNode,
+  pickPlan,
+  pickRequest,
+  pickRun,
+  pickSubagent,
+} from "./blindGuestFields.ts";
 import { LIVE_RUN_STATUSES } from "./guestShareCutoff.ts";
+import type { OrchestratorV2Shape } from "../../orchestration-v2/Orchestrator.ts";
 import type {
-  OrchestratorV2Error,
-  OrchestratorV2Shape,
-} from "../../orchestration-v2/Orchestrator.ts";
+  ProjectionRecordField,
+  ProjectionRecordFilter,
+  ProjectionRecords,
+} from "../../orchestration-v2/ProjectionStore.ts";
 import { encodeThreadHistoryCursor } from "../../orchestration-v2/threadHistoryPaging.ts";
 
 /** A generated or renamed title can tell the topic, so a blind link's guests never get one. */
@@ -40,21 +55,34 @@ const NO_CUTOFF: GuestShareCutoff = {
   runOrdinal: 0,
   openRunIds: [],
   openMessageIds: [],
-  openWork: false,
 };
 
-type Reads = Pick<OrchestratorV2Shape, "getThreadRecords" | "getThreadHistoryPage" | "getTurnItem">;
+type FailsWith<F, E> = F extends (...args: infer A) => Effect.Effect<infer R, infer _>
+  ? (...args: A) => Effect.Effect<R, E>
+  : never;
+interface Reads<E> {
+  readonly getThreadRecords: <K extends ProjectionRecordField>(
+    threadId: OrchestrationV2AppThread["id"],
+    fields: ReadonlyArray<K>,
+    filter?: ProjectionRecordFilter,
+  ) => Effect.Effect<ProjectionRecords<K>, E>;
+  readonly getThreadHistoryPage: FailsWith<OrchestratorV2Shape["getThreadHistoryPage"], E>;
+  readonly getTurnItem: FailsWith<OrchestratorV2Shape["getTurnItem"], E>;
+}
+
+/** `reply`: the turn it opens is new, but its own words may hold what came before. */
+type Origin = "shown" | "reply" | "hidden";
 
 // Ids carry the thread's count of runs and messages, in plain or nested encoding.
 const COUNTED_ID = /\b(run|message)(:|%(?:25)*3A)thread\2(.+?)\2ordinal\2(\d+)/gi;
 
 /**
- * Every guest read of a link that hides earlier messages. The unit is a run: one up to the cutoff
- * stays hidden to its end, and so does a later one that carries it on (a restart, a retry, a wake,
- * an answer to its question, the approval of its plan). What can't be placed is left out.
+ * Every guest read of a link that hides earlier messages. A run up to the cutoff stays hidden, and
+ * so does a later one that carries it on. Old work also reaches new runs, so what isn't known to be
+ * new is left out: messages by origin, items by type, records by field (blindGuestFields.ts).
  */
-export function makeBlindGuestView(input: {
-  readonly reads: Reads;
+export function makeBlindGuestView<E>(input: {
+  readonly reads: Reads<E>;
   readonly threadId: OrchestrationV2AppThread["id"];
   readonly share: Pick<ThreadGuestShare, "id" | "createdAt">;
   readonly cutoff: GuestShareCutoff;
@@ -71,7 +99,10 @@ export function makeBlindGuestView(input: {
   const shownRuns = new Map<RunId, boolean>();
   const nodeRuns = new Map<NodeId, RunId | null>();
 
-  type Read<A> = Effect.Effect<A, OrchestratorV2Error>;
+  type Read<A> = Effect.Effect<A, E>;
+  // A clock never shows anything here. It only hides a record that was moved into a new turn.
+  const beganBefore = (startedAt: DateTime.Utc | null) =>
+    startedAt !== null && DateTime.isLessThan(startedAt, madeAt);
 
   const findMessage = Effect.fnUntraced(function* (id: OrchestrationV2ConversationMessage["id"]) {
     const known = messages.get(id);
@@ -88,54 +119,94 @@ export function makeBlindGuestView(input: {
     return true;
   });
 
+  /** One messaged again moves to the new turn with its old brief, so its parent must be new too. */
+  const subagentShown = Effect.fnUntraced(function* (
+    task: Pick<OrchestrationV2Subagent, "runId" | "parentNodeId" | "startedAt">,
+  ): Effect.fn.Return<boolean, E> {
+    return (
+      task.runId !== null &&
+      !beganBefore(task.startedAt) &&
+      (yield* runShown(task.runId)) &&
+      (yield* nodeShown(task.parentNodeId))
+    );
+  });
+
+  const allSubagentsShown = Effect.fnUntraced(function* (
+    tasks: ReadonlyArray<OrchestrationV2Subagent>,
+  ) {
+    for (const task of tasks) if (!(yield* subagentShown(task))) return false;
+    return tasks.length > 0;
+  });
+
+  const tasksShown = Effect.fnUntraced(function* (ids: ReadonlyArray<NodeId>) {
+    const { subagents } = yield* reads.getThreadRecords(threadId, ["subagents"], {
+      subagentIds: ids,
+    });
+    return subagents.length === new Set(ids).size && (yield* allSubagentsShown(subagents));
+  });
+
+  /** A wake that doesn't say which turn its work came from stays hidden. */
   const notificationShown = Effect.fnUntraced(function* (
-    notification: Pick<OrchestrationV2Notification, "source" | "sourceRunId">,
-  ): Effect.fn.Return<boolean, OrchestratorV2Error> {
-    if (notification.sourceRunId !== undefined) return yield* runShown(notification.sourceRunId);
-    const { source } = notification;
-    if (source.kind === "delegated_task") {
+    notification: Pick<
+      OrchestrationV2Notification,
+      "source" | "sourceRunId" | "workRunIds" | "threads"
+    >,
+  ): Effect.fn.Return<boolean, E> {
+    const { source, sourceRunId, workRunIds, threads = [] } = notification;
+    const childrenShown = Effect.fnUntraced(function* (childThreadId: ThreadId) {
       const { subagents } = yield* reads.getThreadRecords(threadId, ["subagents"], {
-        subagentIds: source.taskIds,
+        subagentChildThreadIds: [childThreadId],
       });
-      return (
-        subagents.length === new Set(source.taskIds).size &&
-        (yield* allRunsShown(subagents.map((task) => task.runId)))
-      );
-    }
-    if (source.kind === "subagent" && source.childThreadId !== undefined) {
-      const { subagents } = yield* reads.getThreadRecords(threadId, ["subagents"], {
-        subagentChildThreadIds: [source.childThreadId],
-      });
-      return yield* allRunsShown(subagents.map((task) => task.runId));
-    }
+      return yield* allSubagentsShown(subagents);
+    });
+    if (source.kind === "delegated_task") return yield* tasksShown(source.taskIds);
+    // Its summary can name a subagent that began before the link and was messaged again since.
+    for (const thread of threads) if (!(yield* childrenShown(thread.threadId))) return false;
+    if (source.kind === "subagent" && source.childThreadId !== undefined)
+      return yield* childrenShown(source.childThreadId);
     // A pull request watch and a system notice can date from any time before the link.
     if (source.kind === "system" || (source.kind === "monitor" && source.pullRequest !== undefined))
       return false;
-    return !cutoff.openWork;
+    return yield* allRunsShown([
+      ...(sourceRunId === undefined ? [] : [sourceRunId]),
+      ...(workRunIds ?? []),
+    ]);
   });
 
-  /** Whether what a message says began after the link was made, whichever run it is in. */
-  const originShown = Effect.fnUntraced(function* (
+  const messageOrigin = Effect.fnUntraced(function* (
     message: OrchestrationV2ConversationMessage,
-  ): Effect.fn.Return<boolean, OrchestratorV2Error> {
-    if (openMessageIds.has(message.id) || message.idleCompaction !== undefined) return false;
-    if (message.delegatedCompletion !== undefined)
-      return yield* runShown(message.delegatedCompletion.parentRunId);
-    if (message.notification !== undefined) return yield* notificationShown(message.notification);
+  ): Effect.fn.Return<Origin, E> {
+    const when = (shown: boolean): Origin => (shown ? "shown" : "hidden");
+    if (openMessageIds.has(message.id) || message.idleCompaction !== undefined) return "hidden";
+    // A guest's own words on this link came after it, whatever they say.
+    if (message.context?.guest?.shareId === input.share.id) return "shown";
+    if (message.delegatedCompletion !== undefined) {
+      const { parentRunId, taskIds } = message.delegatedCompletion;
+      return when((yield* runShown(parentRunId)) && (yield* tasksShown(taskIds)));
+    }
+    if (message.notification !== undefined)
+      return when(yield* notificationShown(message.notification));
     if (message.id.startsWith(ANSWER_MESSAGE_PREFIX)) {
       // The message quotes the question it answers.
       const { turnItems } = yield* reads.getThreadRecords(threadId, ["turnItems"], {
         turnItemRequestIds: [RuntimeRequestId.make(message.id.slice(ANSWER_MESSAGE_PREFIX.length))],
         messageRoles: [],
       });
-      return yield* allRunsShown(turnItems.map((item) => item.runId));
+      return when(yield* allRunsShown(turnItems.map((item) => item.runId)));
     }
+    // A schedule can be older than the link. Its prompt then is too, but not what it starts.
+    if (message.scheduledTaskId !== undefined) return "reply";
+    if (
+      message.createdBy !== "user" ||
+      (message.creationSource !== "web" && message.creationSource !== "mobile")
+    )
+      return "hidden";
     if (message.text.startsWith(PLAN_IMPLEMENTATION_PROMPT_PREFIX)) {
       // The message is the whole plan. Its run names the plan only when the message opened it.
       const run = message.runId === null ? undefined : yield* findRun(message.runId);
-      return run?.userMessageId === message.id && run.sourcePlanRef !== undefined;
+      return when(run?.userMessageId === message.id && run.sourcePlanRef !== undefined);
     }
-    return true;
+    return "shown";
   });
 
   const findRun = Effect.fnUntraced(function* (id: RunId) {
@@ -150,7 +221,7 @@ export function makeBlindGuestView(input: {
 
   const decideRun = Effect.fnUntraced(function* (
     run: OrchestrationV2Run,
-  ): Effect.fn.Return<boolean, OrchestratorV2Error> {
+  ): Effect.fn.Return<boolean, E> {
     if (
       run.threadId !== threadId ||
       run.ordinal <= cutoff.runOrdinal ||
@@ -158,13 +229,13 @@ export function makeBlindGuestView(input: {
       openMessageIds.has(run.userMessageId)
     )
       return false;
-    for (const source of [
+    const continued = [
       run.restartContinuationOfRunId,
       run.manualContinuationOfRunId,
       run.usageLimitContinuationOfRunId,
-    ]) {
-      if (source !== undefined && !(yield* runShown(source))) return false;
-    }
+    ].filter(Predicate.isNotUndefined);
+    // The host's words that carry a turn on can list older work it lost, so only the reply shows.
+    if (continued.length > 0) return yield* allRunsShown(continued);
     if (run.sourcePlanRef !== undefined) {
       const { planId, threadId: planThreadId } = run.sourcePlanRef;
       if (planThreadId !== threadId) return false;
@@ -174,7 +245,7 @@ export function makeBlindGuestView(input: {
       if (plan?.runId == null || !(yield* runShown(plan.runId))) return false;
     }
     const opening = yield* findMessage(run.userMessageId);
-    return opening !== undefined && (yield* originShown(opening));
+    return opening !== undefined && (yield* messageOrigin(opening)) !== "hidden";
   });
 
   const runShown: (id: RunId) => Read<boolean> = Effect.fnUntraced(function* (id) {
@@ -202,22 +273,27 @@ export function makeBlindGuestView(input: {
 
   const itemShown = Effect.fnUntraced(function* (
     item: OrchestrationV2TurnItem,
-  ): Effect.fn.Return<boolean, OrchestratorV2Error> {
-    if (item.threadId !== threadId || item.runId === null) return false;
-    // These summarize or point at what came before them.
-    if (item.type === "compaction" || item.type === "handoff" || item.type === "fork") return false;
+  ): Effect.fn.Return<boolean, E> {
+    if (item.threadId !== threadId || item.runId === null || !isBlindItemType(item.type))
+      return false;
+    if (item.ordinal < firstOrdinal || beganBefore(item.startedAt)) return false;
     if (!(yield* runShown(item.runId))) return false;
     if (item.type === "notification") return yield* notificationShown(item);
+    if (item.type === "subagent") return yield* tasksShown([item.subagentId]);
+    if (item.type === "todo_list")
+      return item.steps.length === 0 || (yield* newSteps(item.steps)).length > 0;
     if (item.type !== "user_message") return true;
     const message = yield* findMessage(item.messageId);
     // A window leaves the text out of messages it doesn't show, so the item's own is read.
-    return message !== undefined && (yield* originShown({ ...message, text: item.text }));
+    return (
+      message !== undefined && (yield* messageOrigin({ ...message, text: item.text })) === "shown"
+    );
   });
 
   const messageShown = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
-    return (
-      message.runId !== null && (yield* runShown(message.runId)) && (yield* originShown(message))
-    );
+    if (message.runId === null || !(yield* runShown(message.runId))) return false;
+    if (message.role === "assistant") return !beganBefore(message.createdAt);
+    return message.role === "user" && (yield* messageOrigin(message)) === "shown";
   });
 
   const findShownItem = Effect.fnUntraced(function* (id: TurnItemId) {
@@ -237,6 +313,39 @@ export function makeBlindGuestView(input: {
       kept.push(record);
     }
     return kept.length === context.records.length ? context : { ...context, records: kept };
+  });
+
+  type Step = Extract<OrchestrationV2TurnItem, { readonly type: "todo_list" }>["steps"][number];
+  // Other providers number the steps of each list, so only Claude's ids name the same task twice.
+  const stepKeys = (step: Step) =>
+    step.id.startsWith("task-") ? [`id:${step.id}`, `text:${step.text}`] : [`text:${step.text}`];
+
+  // A provider repeats its whole list in every turn, so steps a hidden turn held are taken out.
+  const readOldSteps = Effect.fnUntraced(function* () {
+    const { turnItems, plans } = yield* reads.getThreadRecords(threadId, ["turnItems", "plans"], {
+      turnItemTypes: ["todo_list"],
+      messageRoles: [],
+    });
+    const old = new Set<string>();
+    for (const list of [...turnItems, ...plans]) {
+      if (!("steps" in list)) continue;
+      const hidden = list.runId === null || !(yield* runShown(list.runId));
+      if (hidden) for (const step of list.steps) for (const key of stepKeys(step)) old.add(key);
+    }
+    return old;
+  });
+  // Read again for each window and event, since a hidden turn can still add to its list.
+  let oldSteps: ReadonlySet<string> | null = null;
+  const newSteps = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
+    const old = (oldSteps ??= yield* readOldSteps());
+    return steps.filter((step) => !stepKeys(step).some((key) => old.has(key)));
+  });
+
+  const cleanPlan = Effect.fnUntraced(function* (plan: OrchestrationV2PlanArtifact) {
+    const picked = pickPlan(plan);
+    return picked.kind === "todo_list"
+      ? { ...picked, steps: yield* newSteps(picked.steps) }
+      : picked;
   });
 
   const maskId = (id: string) =>
@@ -262,28 +371,22 @@ export function makeBlindGuestView(input: {
 
   const sinceCutoff = (ordinal: number) => Math.max(0, ordinal - cutoff.runOrdinal);
 
-  const cleanItem = Effect.fnUntraced(function* (item: OrchestrationV2TurnItem) {
-    const ordinal = Math.max(0, item.ordinal - firstOrdinal);
-    // A checkpoint's own id ends in how many there were.
-    if (item.type === "checkpoint")
-      return { ...item, ordinal, checkpointId: CheckpointId.make(`checkpoint:${item.id}`) };
-    if (item.type !== "user_message") return { ...item, ordinal };
-    const { modelSwitch: _from, context, ...shown } = item;
-    return {
-      ...shown,
-      ordinal,
-      ...(context === undefined ? {} : { context: yield* cleanContext(context) }),
-    };
+  const cleanItem = Effect.fnUntraced(function* (source: OrchestrationV2TurnItem) {
+    const item = { ...pickItem(source), ordinal: source.ordinal - firstOrdinal };
+    if (item.type === "todo_list") return { ...item, steps: yield* newSteps(item.steps) };
+    if (item.type !== "user_message" || item.context === undefined) return item;
+    return { ...item, context: yield* cleanContext(item.context) };
   });
 
-  const cleanMessage = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
+  const cleanMessage = Effect.fnUntraced(function* (source: OrchestrationV2ConversationMessage) {
+    const message = pickMessage(source);
     return message.context === undefined
       ? message
       : { ...message, context: yield* cleanContext(message.context) };
   });
 
-  const cleanRun = ({ queuePosition: _ahead, ...run }: OrchestrationV2Run): OrchestrationV2Run => ({
-    ...run,
+  const cleanRun = (run: OrchestrationV2Run): OrchestrationV2Run => ({
+    ...pickRun(run),
     ordinal: Math.max(1, sinceCutoff(run.ordinal)),
     contextHandoffId: null,
     checkpointId: null,
@@ -296,8 +399,14 @@ export function makeBlindGuestView(input: {
       NonNullable<OrchestrationV2ProviderThread["pendingBackgroundTasks"]>[number]
     > = [];
     for (const task of thread.pendingBackgroundTasks ?? []) {
-      if (task.runId !== undefined && (yield* runShown(task.runId)))
-        pendingBackgroundTasks.push(task);
+      if (task.runId === undefined || !(yield* runShown(task.runId))) continue;
+      // Not what it is: a task can outlive the turn that listed it first.
+      pendingBackgroundTasks.push({
+        kind: "background_task",
+        taskId: task.taskId,
+        runId: task.runId,
+        ...(task.awaited === undefined ? {} : { awaited: task.awaited }),
+      });
     }
     return {
       id: thread.id,
@@ -360,7 +469,10 @@ export function makeBlindGuestView(input: {
     for (const record of records) if (yield* shown(record)) kept.push(yield* clean(record));
     return kept;
   });
-  const asIs = <A>(record: A) => Effect.succeed(record);
+  const by =
+    <A, B>(clean: (record: A) => B) =>
+    (record: A) =>
+      Effect.succeed(clean(record));
   const inShownRun = (record: { readonly runId: RunId | null }): Read<boolean> =>
     record.runId === null ? Effect.succeed(false) : runShown(record.runId);
 
@@ -402,12 +514,22 @@ export function makeBlindGuestView(input: {
     yield* loadRuns(all);
     for (const run of all.toSorted((left, right) => left.ordinal - right.ordinal)) {
       if (run.status === "queued" || !(yield* runShown(run.id))) continue;
-      const { turnItems } = yield* reads.getThreadRecords(threadId, ["turnItems"], {
+      const openings = yield* reads.getThreadRecords(threadId, ["turnItems"], {
         turnItemRunIds: [run.id],
         turnItemTypes: ["user_message", "notification"],
         messageRoles: [],
       });
-      const shown = yield* keep(turnItems, itemShown, (item) => Effect.succeed(item.ordinal));
+      const ordinals = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+        keep(items, itemShown, (item) => Effect.succeed(item.ordinal));
+      let shown = yield* ordinals(openings.turnItems);
+      // What opened it can be hidden while its reply shows.
+      if (shown.length === 0) {
+        const { turnItems } = yield* reads.getThreadRecords(threadId, ["turnItems"], {
+          turnItemRunIds: [run.id],
+          messageRoles: [],
+        });
+        shown = yield* ordinals(turnItems);
+      }
       if (shown.length > 0) return Math.min(...shown);
     }
     return null;
@@ -453,6 +575,7 @@ export function makeBlindGuestView(input: {
 
   /** The stored item a guest names by the id it was sent. */
   const item = Effect.fn("BlindGuestView.item")(function* (id: TurnItemId) {
+    oldSteps = null;
     const direct = yield* findShownItem(id);
     if (direct !== null) return maskId(direct.id) === id ? direct : null;
     if (!id.includes("ordinal")) return null;
@@ -474,6 +597,7 @@ export function makeBlindGuestView(input: {
 
   const history = Effect.fn("BlindGuestView.history")(function* (cursor: string) {
     if (!cursor.startsWith(CURSOR_PREFIX)) return null;
+    oldSteps = null;
     const anchor = yield* item(cursor.slice(CURSOR_PREFIX.length) as TurnItemId);
     if (anchor === null) return null;
     const found = yield* pageBefore(anchor);
@@ -482,7 +606,7 @@ export function makeBlindGuestView(input: {
       items: found?.items ?? [],
       nextCursor: found?.nextCursor ?? null,
       hasMoreHistory: found !== null && found.nextCursor !== null,
-      subagents: yield* keep(found?.page.subagents ?? [], inShownRun, asIs),
+      subagents: yield* keep(found?.page.subagents ?? [], subagentShown, by(pickSubagent)),
       messages: yield* keep(found?.page.messages ?? [], messageShown, cleanMessage),
     };
     return mask(page);
@@ -492,6 +616,7 @@ export function makeBlindGuestView(input: {
   const projection = Effect.fn("BlindGuestView.projection")(function* (
     source: OrchestrationV2ThreadProjection,
   ) {
+    oldSteps = null;
     yield* loadRuns(source.runs);
     for (const node of source.nodes) nodeRuns.set(node.id, node.runId);
     for (const message of source.messages) messages.set(message.id, message);
@@ -504,7 +629,7 @@ export function makeBlindGuestView(input: {
     let visibleTurnItems = yield* cleanRows(source.visibleTurnItems, cleanOnce);
     let turnItems = yield* keep(source.turnItems, itemShown, cleanOnce);
     let shownMessages = yield* keep(source.messages, messageShown, cleanMessage);
-    let subagents = yield* keep(source.subagents, inShownRun, asIs);
+    let subagents = yield* keep(source.subagents, subagentShown, by(pickSubagent));
     const oldest = source.visibleTurnItems.find((row) => row.visibility === "local")?.item;
     // Work that carries on an earlier turn can fill the whole window and leave no row to show.
     if (visibleTurnItems.length === 0 && oldest !== undefined) {
@@ -516,18 +641,17 @@ export function makeBlindGuestView(input: {
           ...(yield* keep(older.page.messages ?? [], messageShown, cleanMessage)),
           ...shownMessages,
         ];
-        subagents = [...(yield* keep(older.page.subagents ?? [], inShownRun, asIs)), ...subagents];
+        subagents = [
+          ...(yield* keep(older.page.subagents ?? [], subagentShown, by(pickSubagent))),
+          ...subagents,
+        ];
       }
     }
     const shown: OrchestrationV2ThreadProjection = {
       thread: cleanThread(source.thread),
-      runs: yield* keep(
-        source.runs,
-        (run) => runShown(run.id),
-        (run) => Effect.succeed(cleanRun(run)),
-      ),
-      attempts: yield* keep(source.attempts, inShownRun, asIs),
-      nodes: yield* keep(source.nodes, inShownRun, asIs),
+      runs: yield* keep(source.runs, (run) => runShown(run.id), by(cleanRun)),
+      attempts: yield* keep(source.attempts, inShownRun, by(pickAttempt)),
+      nodes: yield* keep(source.nodes, inShownRun, by(pickNode)),
       subagents,
       providerSessions: [],
       providerThreads: (yield* Effect.forEach(source.providerThreads, cleanProviderThread)).filter(
@@ -537,10 +661,10 @@ export function makeBlindGuestView(input: {
       runtimeRequests: yield* keep(
         source.runtimeRequests,
         (request) => nodeShown(request.nodeId),
-        asIs,
+        by(pickRequest),
       ),
       messages: shownMessages,
-      plans: yield* keep(source.plans, inShownRun, asIs),
+      plans: yield* keep(source.plans, inShownRun, cleanPlan),
       turnItems,
       checkpointScopes: [],
       checkpoints: [],
@@ -566,8 +690,9 @@ export function makeBlindGuestView(input: {
   /** A live event as the guest gets it, or null. A type not named here is never sent. */
   const event = Effect.fnUntraced(function* (
     source: OrchestrationV2DomainEvent,
-  ): Effect.fn.Return<OrchestrationV2DomainEvent | null, OrchestratorV2Error> {
+  ): Effect.fn.Return<OrchestrationV2DomainEvent | null, E> {
     if (source.threadId !== threadId) return null;
+    oldSteps = null;
     switch (source.type) {
       case "thread.archived":
       case "thread.deleted":
@@ -584,19 +709,30 @@ export function makeBlindGuestView(input: {
           : null;
       case "run-attempt.created":
       case "run-attempt.updated":
-        return (yield* inShownRun(source.payload)) ? mask(source) : null;
+        return (yield* inShownRun(source.payload))
+          ? mask({ ...source, payload: pickAttempt(source.payload) })
+          : null;
       case "node.updated":
         nodeRuns.set(source.payload.id, source.payload.runId);
-        return (yield* inShownRun(source.payload)) ? mask(source) : null;
+        return (yield* inShownRun(source.payload))
+          ? mask({ ...source, payload: pickNode(source.payload) })
+          : null;
       case "subagent.updated":
+        return (yield* subagentShown(source.payload))
+          ? mask({ ...source, payload: pickSubagent(source.payload) })
+          : null;
       case "plan.updated":
-        return (yield* inShownRun(source.payload)) ? mask(source) : null;
+        return (yield* inShownRun(source.payload))
+          ? mask({ ...source, payload: yield* cleanPlan(source.payload) })
+          : null;
       case "provider-thread.updated": {
         const payload = yield* cleanProviderThread(source.payload);
         return payload === null ? null : mask({ ...source, payload });
       }
       case "runtime-request.updated":
-        return (yield* nodeShown(source.payload.nodeId)) ? mask(source) : null;
+        return (yield* nodeShown(source.payload.nodeId))
+          ? mask({ ...source, payload: pickRequest(source.payload) })
+          : null;
       case "message.updated":
         messages.set(source.payload.id, source.payload);
         return (yield* messageShown(source.payload))
@@ -621,23 +757,56 @@ export function makeBlindGuestView(input: {
     return undefined;
   });
 
-  /** Whether the turn a Stop would end is one the guest can see. */
-  const canStop = Effect.gen(function* () {
-    const { runs: live } = yield* reads.getThreadRecords(threadId, ["runs"], {
-      runStatuses: LIVE_RUN_STATUSES,
-    });
-    return yield* allRunsShown(live.map((run) => run.id));
+  /**
+   * What a guest's Stop may end: everything (`all`), only their own turn, or nothing. Work from
+   * before the link is not theirs, and a provider's interrupt also ends its background work.
+   */
+  const stoppable = Effect.fn("BlindGuestView.stoppable")(function* (): Effect.fn.Return<
+    { readonly runId: RunId; readonly all: boolean } | null,
+    E
+  > {
+    const records = yield* reads.getThreadRecords(threadId, [
+      "runs",
+      "subagents",
+      "providerThreads",
+    ]);
+    const isLive = (run: OrchestrationV2Run) =>
+      LIVE_RUN_STATUSES.some((status) => status === run.status);
+    const live = records.runs.filter(isLive);
+    const target = live.at(-1);
+    if (target === undefined || !(yield* allRunsShown(live.map((run) => run.id)))) return null;
+    for (const task of records.providerThreads.flatMap(
+      (thread) => thread.pendingBackgroundTasks ?? [],
+    )) {
+      if (task.runId === undefined || !(yield* runShown(task.runId))) return null;
+    }
+    let all = !(records.thread.pullRequests ?? []).some((link) => link.watch !== undefined);
+    for (const run of records.runs) {
+      if (run.status === "queued" && !(yield* runShown(run.id))) all = false;
+    }
+    for (const task of records.subagents) {
+      const open =
+        task.parked === true ||
+        task.status === "pending" ||
+        task.status === "running" ||
+        task.status === "waiting";
+      if (!open || (yield* subagentShown(task))) continue;
+      if (task.origin === "provider_native") return null;
+      all = false;
+    }
+    return { runId: target.id, all };
   });
 
   return {
     attachment,
-    canStop,
+    stoppable,
     event,
     history,
     item,
     /** The item as its row's detail, once `item` has found it. */
     detail: (source: OrchestrationV2TurnItem) => Effect.map(cleanItem(source), mask),
     projection,
+    runShown,
     /** Whether a guest-named request is this one, and one they can see. */
     requestShown: Effect.fnUntraced(function* (
       request: OrchestrationV2ThreadProjection["runtimeRequests"][number],
@@ -649,4 +818,43 @@ export function makeBlindGuestView(input: {
   };
 }
 
-export type BlindGuestView = ReturnType<typeof makeBlindGuestView>;
+/** The view for a command that only decides, under the thread's lock. */
+const deciding = <E>(
+  getThreadRecords: Reads<E>["getThreadRecords"],
+  threadId: OrchestrationV2AppThread["id"],
+  share: Pick<ThreadGuestShare, "id" | "createdAt">,
+  cutoff: GuestShareCutoff,
+) =>
+  makeBlindGuestView({
+    reads: {
+      getThreadRecords,
+      getThreadHistoryPage: () => Effect.die("unused"),
+      getTurnItem: () => Effect.die("unused"),
+    },
+    threadId,
+    share,
+    cutoff,
+  });
+
+/**
+ * Whether steering this message into the run would lose it: its link hides earlier messages and
+ * the run is one of those, so neither the message nor its answer would show on the guest's page.
+ */
+export const steersIntoHiddenRun = Effect.fn("steersIntoHiddenRun")(function* <E>(
+  getThreadRecords: Reads<E>["getThreadRecords"],
+  thread: Pick<OrchestrationV2AppThread, "id" | "guestShare">,
+  message: Pick<OrchestrationV2ConversationMessage, "context">,
+  runId: RunId,
+) {
+  const share = thread.guestShare;
+  if (share?.hidesBefore === undefined || message.context?.guest?.shareId !== share.id)
+    return false;
+  return !(yield* deciding(getThreadRecords, thread.id, share, share.hidesBefore).runShown(runId));
+});
+
+export const blindGuestStop = <E>(
+  getThreadRecords: Reads<E>["getThreadRecords"],
+  threadId: OrchestrationV2AppThread["id"],
+  share: Pick<ThreadGuestShare, "id" | "createdAt">,
+  cutoff: GuestShareCutoff,
+) => deciding(getThreadRecords, threadId, share, cutoff).stoppable();

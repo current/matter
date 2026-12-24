@@ -1723,6 +1723,7 @@ describe("CursorAdapter", () => {
         });
         assert.isTrue(yield* harness.session.hasPendingBackgroundWork!);
 
+        const runId = turn.runId;
         const providerThread = thread.currentProviderThread();
         // The agent names a shell by the pid Cursor showed it.
         assert.deepStrictEqual(
@@ -1780,6 +1781,7 @@ describe("CursorAdapter", () => {
               detail: "Background command completed (exit 0): sleep 6",
               notification: {
                 source: { kind: "command", commandCount: 1 },
+                workRunIds: [runId],
                 outcome: "completed",
                 summary: 'Command "sleep 6" finished (exit 0)',
                 detail: "sleep 6",
@@ -1792,6 +1794,7 @@ describe("CursorAdapter", () => {
               detail: "Background command completed (exit 1): sleep 8\n\nOutput: /terminals/8.txt",
               notification: {
                 source: { kind: "command", commandCount: 1 },
+                workRunIds: [runId],
                 outcome: "failed",
                 summary: 'Command "sleep 8" failed (exit 1)',
                 detail: "sleep 8",

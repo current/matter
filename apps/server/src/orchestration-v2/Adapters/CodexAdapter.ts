@@ -7204,6 +7204,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                                   ? "unknown"
                                   : "failed",
                             exitCode: item.exitCode ?? undefined,
+                            runId: context.projectionRunId ?? undefined,
                           },
                         ]),
                         detail: item.command,

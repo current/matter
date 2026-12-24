@@ -113,6 +113,21 @@ describe("notificationTurnItem", () => {
     task("c", "Update docs", "running"),
   ];
 
+  it("names the runs that started the work only when it knows them all", () => {
+    const report = (runId?: string) => ({
+      kind: "command" as const,
+      outcome: "completed" as const,
+      ...(runId === undefined ? {} : { runId: RunId.make(runId) }),
+    });
+    const runsOf = (...reports: ReadonlyArray<ReturnType<typeof report>>) =>
+      backgroundWorkNotification(reports)?.workRunIds;
+    assert.deepEqual(runsOf(report("run:1"), report("run:2"), report("run:1")), [
+      RunId.make("run:1"),
+      RunId.make("run:2"),
+    ]);
+    assert.isUndefined(runsOf(report("run:1"), report()));
+  });
+
   it("opens the child thread of a single delegated task", () => {
     const item = notificationTurnItem(userMessage, delivery(["a"]), tasks);
     assert.deepInclude(item, {

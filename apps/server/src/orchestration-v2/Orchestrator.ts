@@ -255,6 +255,8 @@ import {
   hidesEarlier,
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
+import { blindGuestStop, steersIntoHiddenRun } from "../matter/guests/blindGuestView.ts";
+import { isBlindGuestMessage } from "../matter/guests/guestAgentText.ts";
 import { readGuestShareCutoff } from "../matter/guests/guestShareCutoff.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
@@ -4299,6 +4301,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   // A hold waits for a person to review what they queued. Nobody reviews messages from agents,
   // the server or scheduled tasks, so a later completed run releases those unless it was stopped.
+  // A guest who can't see that run waits for it too.
   const releaseUnattendedHolds = Effect.fn("Orchestrator.releaseUnattendedHolds")(function* (
     threadId: ThreadId,
     completedRunId: RunId,
@@ -4326,7 +4329,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const { messages } = projection;
     const unattended = new Set(
       messages
-        .filter((message) => message.createdBy !== "user" || message.scheduledTaskId !== undefined)
+        .filter(
+          (message) =>
+            message.createdBy !== "user" ||
+            message.scheduledTaskId !== undefined ||
+            isBlindGuestMessage(message),
+        )
         .map((message) => message.id),
     );
     const now = yield* DateTime.now;
@@ -9788,6 +9796,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
+    if (
+      (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") &&
+      (yield* steersIntoHiddenRun(
+        projectionStore.getThreadRecords,
+        projection.thread,
+        command,
+        dispatchMode.targetRunId,
+      ).pipe(mapDispatchError(command)))
+    ) {
+      dispatchMode = { type: "queue_after_active" };
+    }
     let queuedRunStop:
       | { readonly runId: RunId; readonly reason: string; readonly skipsHeldQueue?: true }
       | undefined;
@@ -15047,6 +15066,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: "Automatic completion deliveries cannot be promoted to Steer.",
       });
     }
+    if (
+      yield* steersIntoHiddenRun(
+        projectionStore.getThreadRecords,
+        projection.thread,
+        queuedMessage,
+        command.targetRunId,
+      ).pipe(mapDispatchError(command))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "This guest can't see the current turn, so their message runs next as its own.",
+      });
+    }
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
@@ -20136,7 +20169,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.stop":
         if (command.guestActor !== undefined) {
-          yield* requireLiveFullGuestShare(command, command.guestActor);
+          const share = yield* requireLiveFullGuestShare(command, command.guestActor);
+          const allowed =
+            share.hidesBefore === undefined
+              ? undefined
+              : yield* blindGuestStop(
+                  projectionStore.getThreadRecords,
+                  command.threadId,
+                  share,
+                  share.hidesBefore,
+                ).pipe(mapDispatchError(command));
+          if (allowed === null) {
+            return yield* new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause: GUEST_FAILURE.earlierWork,
+            });
+          }
+          if (allowed?.all === false) {
+            // A thread stop would also end work from before the link.
+            cancelUnsettledEffects = yield* dispatchRunInterrupt(
+              {
+                type: "run.interrupt",
+                commandId: command.commandId,
+                threadId: command.threadId,
+                runId: allowed.runId,
+                ...(command.reason === undefined ? {} : { reason: command.reason }),
+              },
+              events,
+              effects,
+            );
+            break;
+          }
         }
         cancelUnsettledEffects = yield* dispatchThreadStop(command, events, effects);
         break;
