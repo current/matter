@@ -41,7 +41,6 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   isProviderNativeSubagentThread,
-  MessageId,
   type RunId,
   ThreadId,
   type ProjectScript,
@@ -159,6 +158,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -186,6 +186,8 @@ function firstRouteParam(value: string | string[] | undefined): string | null {
   const first = Array.isArray(value) ? value[0] : value;
   return first === undefined || first.trim().length === 0 ? null : first;
 }
+
+const resumes = createResendIds(uuidv4);
 
 const RECONNECT_ERROR_DELAY_MS = 5_000;
 const NO_ENVIRONMENT_ATOM = Atom.make(false);
@@ -1148,6 +1150,7 @@ function ThreadRouteContent(
 
   const handleResumeQueue = async () => {
     if (!selectedThread || missingWorkspace) return;
+    const resumed = `${scopedThreadKey(selectedThread.environmentId, selectedThread.id)}:${composer.resumableRunId}`;
     const result = await resumeThread({
       thread: selectedThread,
       resumableRunId: composer.resumableRunId,
@@ -1155,7 +1158,8 @@ function ThreadRouteContent(
       runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
       interactionMode: composer.interactionMode ?? selectedThread.interactionMode,
       modelSelection: composer.modelSelection,
-      messageId: MessageId.make(uuidv4()),
+      ...resumes.take(resumed),
+      settled: (settled) => resumes.settle(resumed, settled),
       createdAt: new Date().toISOString(),
       setRuntimeMode: setThreadRuntimeMode,
       setInteractionMode: setThreadInteractionMode,

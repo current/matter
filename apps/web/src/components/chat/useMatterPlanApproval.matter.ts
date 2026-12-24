@@ -1,3 +1,4 @@
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import type { AtomCommand, AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { matterRoomThreadBinding } from "@t3tools/contracts";
 import type {
@@ -9,7 +10,7 @@ import type {
 } from "@t3tools/contracts";
 import { use, useState } from "react";
 
-import { newMessageId } from "~/lib/utils";
+import { randomUUID } from "~/lib/utils";
 import { useQuietThreadProjection, useQuietThreadShell } from "~/state/entities";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
@@ -53,6 +54,8 @@ export function isRecentProposedPlan(
   return nowMs - latestMs <= MATTER_PLAN_AUTO_APPROVE_FRESHNESS_MS;
 }
 
+const approvals = createResendIds(randomUUID);
+
 type CommandValue<C> = C extends AtomCommand<infer W, infer _A, infer _E> ? W : never;
 
 /**
@@ -90,12 +93,15 @@ export async function approveMatterPlan(input: {
   }
   // A Plan pick still pending in the composer would otherwise pull the next turn back to Plan.
   useComposerDraftStore.getState().setInteractionMode(threadRef, null);
-  return input.startTurn({
+  const approval = `${environmentId}:${threadId}:${planId}`;
+  const { commandId, messageId } = approvals.take(approval);
+  const result = await input.startTurn({
     environmentId,
     input: {
+      commandId,
       threadId,
       message: {
-        messageId: newMessageId(),
+        messageId,
         role: "user",
         text: `${PLAN_IMPLEMENTATION_PROMPT_PREFIX}${input.planMarkdown}`,
         attachments: [],
@@ -106,6 +112,8 @@ export async function approveMatterPlan(input: {
       dispatchMode: "queue",
     },
   });
+  approvals.settle(approval, result);
+  return result;
 }
 
 /** Returns null where the thread cannot take a turn. */

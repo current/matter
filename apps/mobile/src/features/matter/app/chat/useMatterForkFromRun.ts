@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, type RunId, ThreadId } from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
@@ -34,6 +35,8 @@ export function watchMatterShownPage(): () => boolean {
   return () => shown !== null && shownMatterPage() === shown;
 }
 
+const forks = createChatResendIds(uuidv4);
+
 /** Forks a thread from a run and opens the new chat in Matter's navigation shell. */
 export function useMatterForkFromRun(
   environmentId: EnvironmentId,
@@ -47,13 +50,15 @@ export function useMatterForkFromRun(
   const fork = ({ sourceThreadId, runId }: { sourceThreadId: ThreadId; runId: RunId }) => {
     if (busy) return;
     const sourceTitle = typeof readSourceTitle === "function" ? readSourceTitle() : readSourceTitle;
-    const targetThreadId = ThreadId.make(uuidv4());
+    const forked = `${environmentId}:${sourceThreadId}:${runId}`;
+    const { commandId, threadId: targetThreadId } = forks.take(forked);
     const stillOnSourcePage = watchMatterShownPage();
     setBusy(true);
     void Haptics.selectionAsync();
     void forkFromRun({
       environmentId,
       input: {
+        commandId,
         sourceThreadId,
         targetThreadId,
         runId,
@@ -62,6 +67,8 @@ export function useMatterForkFromRun(
       },
     })
       .then(async (result) => {
+        if (result._tag === "Failure") await forks.failed(forked, result, async () => false);
+        else forks.done(forked);
         if (isAtomCommandInterrupted(result)) return;
         if (result._tag !== "Success") {
           Dialog.alert(

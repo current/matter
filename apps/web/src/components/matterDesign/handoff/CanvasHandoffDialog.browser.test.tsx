@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../lib/matterDesignApi", () => ({ ensureMatterDesignApi: () => mocks.api }));
 vi.mock("../../tasks/useStartTaskThread", () => ({
+  taskThreadDone: () => {},
   useStartTaskThread: () => mocks.startTaskThread,
 }));
 vi.mock("~/state/use-orchestration-command", () => ({

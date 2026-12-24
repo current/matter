@@ -14,7 +14,6 @@ import {
 import {
   AuthOrchestrationOperateScope,
   clampManagedRuntimeMode,
-  MessageId,
   type EnvironmentId,
   type RuntimeMode,
   type ThreadId,
@@ -66,6 +65,7 @@ import { useThreadComposerState } from "../../../../state/use-thread-composer-st
 import { useQuietVisibleTurnItemsValue } from "../../../../state/use-thread-detail";
 import { useThreadSelection } from "../../../../state/use-thread-selection";
 import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/models";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useStartSideChat } from "../../../threads/useStartSideChat";
@@ -86,6 +86,8 @@ const selectHasCompactableMessage = (rows: ReadonlyArray<ThreadStructureVisibleT
   );
 
 /** What only an existing thread's composer has: its run, queue, notices and approvals. */
+const resumes = createResendIds(uuidv4);
+
 export interface ComposerThreadState {
   readonly shell: EnvironmentThreadShell;
   readonly threadKey: string;
@@ -295,6 +297,7 @@ export function useThreadComposerSource(input: {
   };
 
   const resume = async () => {
+    const resumed = `${threadKey}:${composer.resumableRunId}`;
     await resumeThread({
       thread: shell,
       resumableRunId: composer.resumableRunId,
@@ -302,7 +305,8 @@ export function useThreadComposerSource(input: {
       runtimeMode: composer.runtimeMode ?? shell.runtimeMode,
       interactionMode: composer.interactionMode ?? shell.interactionMode,
       modelSelection: composer.modelSelection,
-      messageId: MessageId.make(uuidv4()),
+      ...resumes.take(resumed),
+      settled: (result) => resumes.settle(resumed, result),
       createdAt: new Date().toISOString(),
       setRuntimeMode: setRuntimeModeCommand,
       setInteractionMode: setInteractionModeCommand,

@@ -71,6 +71,7 @@ import {
   prependKeepingGoalCommand,
   resolveMatterModeSend,
 } from "@t3tools/client-runtime/matter/interaction-mode";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { parseMatterOrchestrateCommand } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import {
   clearPersistedComposerInteractionMode,
@@ -84,7 +85,7 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
 } from "@t3tools/shared/composerContextClipboard";
-import { newMessageId, newThreadId } from "~/lib/utils";
+import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { planAdvanceToNextThread } from "../../advanceToNextThread";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
@@ -244,6 +245,8 @@ type PendingThreadRequests = ReturnType<typeof usePendingThreadRequests>;
 type LocalDispatchState = ReturnType<typeof useLocalDispatchState>;
 type DraftEnvironmentRouting = ReturnType<typeof useDraftEnvironmentRouting>;
 type UsageLimitsPanel = ReturnType<typeof useUsageLimitsPanel>;
+
+const firstSends = createResendIds(randomUUID);
 
 interface ComposerSendInput {
   readonly workspaceMissing?: boolean;
@@ -1295,7 +1298,18 @@ export function useComposerSend(input: ComposerSendInput) {
     const outgoingMessageContext = buildOutgoingMessageContext(
       composerAttachmentsSnapshot.map((attachment) => attachment.id),
     );
-    const messageIdForSend = newMessageId();
+    // A new chat's first message keeps its ids while its words stay the same: sent again under new
+    // ones after a lost answer, it moves to another chat.
+    const firstSend = isLocalDraftThread
+      ? JSON.stringify([
+          environmentId,
+          threadIdForSend,
+          messageTextForSend,
+          outgoingMessageContext?.records.map((record) => record.contextId) ?? [],
+        ])
+      : null;
+    const firstSendIds = firstSend === null ? null : firstSends.take(firstSend);
+    const messageIdForSend = firstSendIds?.messageId ?? newMessageId();
     const messageCreatedAt = new Date().toISOString();
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
@@ -1821,6 +1835,7 @@ export function useComposerSend(input: ComposerSendInput) {
       const launch = startThreadTurn({
         environmentId,
         input: {
+          ...(firstSendIds === null ? {} : { commandId: firstSendIds.commandId }),
           threadId: threadIdForSend,
           message: {
             messageId: messageIdForSend,
@@ -1878,6 +1893,7 @@ export function useComposerSend(input: ComposerSendInput) {
         }
       }
       const startResult = await startPromise;
+      if (firstSend !== null) firstSends.settle(firstSend, startResult);
       if (startResult._tag === "Failure") {
         failure = startResult;
       } else {

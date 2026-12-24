@@ -5,16 +5,20 @@ import {
   taskPrompt,
   type TaskAgentChoice,
 } from "@t3tools/client-runtime/matter/tasks";
+import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskThreadRef } from "@t3tools/contracts";
 
-import { makeTurnCommandMetadata } from "../../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../../lib/projectThreadStartTurn";
+import { uuidv4 } from "../../../lib/uuid";
 import { threadEnvironment } from "../../../state/threads";
 import { useAtomCommand } from "../../../state/use-atom-command";
+import { waitForThreadShell } from "../../threads/threadForkNavigation";
 import { useNewTaskProjectDefaults } from "../../threads/use-new-task-project-defaults";
 import { matterTasksActions } from "./useMatterTasks";
+
+const starts = createChatResendIds(uuidv4);
 
 /**
  * The agent a task would start with in its project, and Start: the same launch the new-thread
@@ -41,12 +45,14 @@ export function useStartMatterTask(task: MatterTask, project: EnvironmentProject
   /** Starts the thread; `linked` is false when it started but the task could not record it. */
   const start = async (): Promise<{ ref: MatterTaskThreadRef; linked: boolean }> => {
     if (project === null || choice === null) throw new Error("Nothing to start.");
-    const metadata = makeTurnCommandMetadata();
+    const startKey = `${project.environmentId}:${task.id}`;
+    const ids = starts.take(startKey);
     const modelSelection = taskModelSelection(choice);
     const result = await startTurn({
       environmentId: project.environmentId,
       input: buildProjectThreadStartTurnInput({
-        ...metadata,
+        ...ids,
+        createdAt: new Date().toISOString(),
         projectId: project.id,
         projectCwd: project.workspaceRoot,
         text: taskPrompt(task),
@@ -61,10 +67,17 @@ export function useStartMatterTask(task: MatterTask, project: EnvironmentProject
         startFromOrigin: false,
       }),
     });
-    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+    const { environmentId } = project;
+    if (
+      result._tag === "Failure" &&
+      !(await starts.failed(startKey, result, (threadId) =>
+        waitForThreadShell({ environmentId, threadId }),
+      ))
+    )
+      throw squashAtomCommandFailure(result);
     const linkedThreadRef = {
       environmentId: String(project.environmentId),
-      threadId: metadata.threadId,
+      threadId: ids.threadId,
     };
     const linked = await matterTasksActions
       .update(project.environmentId, task.id, {
@@ -78,6 +91,8 @@ export function useStartMatterTask(task: MatterTask, project: EnvironmentProject
         () => true,
         () => false,
       );
+    // Unlinked, the task still offers Start, which then links this same chat.
+    if (linked) starts.done(startKey);
     return { ref: linkedThreadRef, linked };
   };
 

@@ -66,6 +66,20 @@ describe("resumeThread", () => {
     expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
   });
 
+  it("keeps the ids of a run that went on before the queue refused", async () => {
+    const { base } = setup();
+    const settled: unknown[] = [];
+    await resumeThread({
+      ...base,
+      resumableRunId: runId,
+      queueHeld: true,
+      settled: (result) => settled.push(result),
+      resumeQueue: async () => failure,
+    });
+
+    expect(settled).toEqual([]);
+  });
+
   it("saves changed modes to the thread before continuing", async () => {
     const { calls, base } = setup();
     await resumeThread({

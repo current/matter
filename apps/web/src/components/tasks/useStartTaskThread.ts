@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type {
@@ -12,13 +13,21 @@ import type {
 import { msg } from "gt-react";
 
 import { mSource as m } from "gt-react";
-import { newMessageId, newThreadId } from "~/lib/utils";
+import { randomUUID } from "~/lib/utils";
+import { waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { vcsEnvironment } from "../../state/vcs";
 
+const starts = createChatResendIds(randomUUID);
+
+/** What was started has its chat, so starting it again makes another. */
+export const taskThreadDone = starts.done;
+
 export interface StartTaskThreadInput {
+  /** What the chat is for: starting it again finds the same chat until `taskThreadDone`. */
+  readonly startKey: string;
   readonly project: EnvironmentProject;
   readonly title: string;
   readonly prompt: string;
@@ -54,14 +63,16 @@ export function useStartTaskThread() {
         throw new Error(m(msg("A worktree needs a Git project with a checked-out branch.")));
       }
     }
-    const threadId = newThreadId();
+    const { commandId, messageId, threadId } = starts.take(input.startKey);
+    const threadRef = scopeThreadRef(project.environmentId, threadId);
     const createdAt = new Date().toISOString();
     const result = await startThreadTurn({
       environmentId: project.environmentId,
       input: {
+        commandId,
         threadId,
         message: {
-          messageId: newMessageId(),
+          messageId,
           role: "user",
           text: input.prompt,
           attachments: input.attachments ?? [],
@@ -95,7 +106,11 @@ export function useStartTaskThread() {
         createdAt,
       },
     });
-    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-    return scopeThreadRef(project.environmentId, threadId);
+    if (
+      result._tag === "Failure" &&
+      !(await starts.failed(input.startKey, result, () => waitForThreadShell(threadRef)))
+    )
+      throw squashAtomCommandFailure(result);
+    return threadRef;
   };
 }

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { resolveV2ItemSupport } from "@t3tools/client-runtime/state/item-support";
 import { isAtomCommandInterrupted, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
@@ -121,13 +122,16 @@ function ForkButtonAction(props: {
   );
 }
 
+const forks = createChatResendIds(randomUUID);
+
 export function useForkFromRun(threadRef: ScopedThreadRef) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const [busy, setBusy] = useState(false);
   const fork = async ({ sourceThreadId, runId }: { sourceThreadId: ThreadId; runId: RunId }) => {
     if (busy) return;
     const { environmentId } = threadRef;
-    const targetThreadId = ThreadId.make(randomUUID());
+    const forked = `${environmentId}:${sourceThreadId}:${runId}`;
+    const { commandId, threadId: targetThreadId } = forks.take(forked);
     const sourceTitle =
       appAtomRegistry.get(environmentThreadShells.threadShellAtom(threadRef))?.title ??
       mNow(msg("Thread"));
@@ -137,6 +141,7 @@ export function useForkFromRun(threadRef: ScopedThreadRef) {
     const result = await runAtomCommand(appAtomRegistry, threadEnvironment.forkFromRun, {
       environmentId,
       input: {
+        commandId,
         sourceThreadId,
         targetThreadId,
         runId,
@@ -144,6 +149,8 @@ export function useForkFromRun(threadRef: ScopedThreadRef) {
         creationSource: "mobile",
       },
     });
+    if (result._tag === "Failure") await forks.failed(forked, result, async () => false);
+    else forks.done(forked);
     if (isAtomCommandInterrupted(result)) {
       setBusy(false);
       return;

@@ -60,7 +60,7 @@ import {
   usableTaskProviders,
 } from "./taskAgent";
 import { useOpenTaskThread, useTaskThread, useTaskThreadStateLabel } from "./TaskThreadChip";
-import { useStartTaskThread } from "./useStartTaskThread";
+import { taskThreadDone, useStartTaskThread } from "./useStartTaskThread";
 import { useTaskStatusLabel } from "./TaskStatusLabel";
 
 export function TaskInspector({
@@ -546,7 +546,9 @@ function TaskAgentSection({
       return;
     }
     setStarting(true);
+    const startKey = `task:${environmentId}:${task.id}`;
     const outcome = await startTaskThread({
+      startKey,
       project,
       title: task.title,
       prompt: taskPrompt(task),
@@ -578,7 +580,9 @@ function TaskAgentSection({
       model: choice.model.slug,
       effort: choice.effort,
     });
+    // Unlinked, the task still offers Start, which then links this same chat.
     if (!linkedSaved) return;
+    taskThreadDone(startKey);
     toastManager.add({
       type: "success",
       title: gt`Agent started`,
