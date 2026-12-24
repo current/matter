@@ -5,7 +5,10 @@ import { settingsWriteErrorText } from "@t3tools/client-runtime/matter/settings-
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { createFailureAlert } from "./failureAlert";
 import type { ScopedMobileSettingsTarget } from "./settings-scoped-server";
+
+const alertFailure = createFailureAlert();
 
 export function useSettingsWriter() {
   const gt = useGT();
@@ -36,8 +39,12 @@ export function useSettingsWriter() {
       }),
     );
     const failures = outcomes.filter((outcome) => outcome !== null);
-    if (failures.length > 0) {
-      Dialog.alert(gt`Could not save settings`, failures.join("\n\n"));
+    for (const failure of failures) {
+      alertFailure(failure, (message, closed) =>
+        Dialog.alert(gt`Could not save settings`, message, [{ text: gt`OK`, onPress: closed }], {
+          onDismiss: closed,
+        }),
+      );
     }
     return failures.length === 0;
   };

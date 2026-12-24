@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { pickSettingsMachine } from "./machineScope.ts";
+import { pickMachine } from "./machineScope.ts";
 
 const [a, b, offline] = ["a", "b", "offline"].map((id) => EnvironmentId.make(id)) as [
   EnvironmentId,
@@ -20,11 +20,6 @@ it.each([
   { name: "is All again once every machine is picked", from: [a, offline], tap: b, to: null },
   { name: "ignores a machine that has just gone", from: [a], tap: offline, to: [a] },
 ])("$name", ({ from, tap, to }) => {
-  const next = pickSettingsMachine(
-    from && new Set(from),
-    machines(a, b),
-    tap,
-    machines(a, b, offline),
-  );
+  const next = pickMachine(from && new Set(from), machines(a, b), tap, machines(a, b, offline));
   expect(next).toEqual(to && new Set(to));
 });

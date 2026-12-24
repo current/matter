@@ -3,7 +3,7 @@ import type {
   EnvironmentConnectionPhase,
   EnvironmentServerConfig,
 } from "@t3tools/client-runtime/connection";
-import { pickSettingsMachine } from "@t3tools/client-runtime/matter/machine-scope";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import { buildProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
   isSettingsConfigPending,
@@ -79,7 +79,7 @@ export function toggleSettingsScopeEnvironment(
 ): void {
   const current = appAtomRegistry.get(selectedEnvironmentIdsAtom);
   const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
-  const next = pickSettingsMachine(
+  const next = pickMachine(
     current,
     availableTargets,
     environmentId,

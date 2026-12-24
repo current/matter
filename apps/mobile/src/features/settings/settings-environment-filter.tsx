@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { pickSettingsMachine } from "@t3tools/client-runtime/matter/machine-scope";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import { buildProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { isSettingsScopeConfigPending } from "@t3tools/client-runtime/state/shared-settings";
 import { useLocale, useMessages } from "gt-react-native";
@@ -181,7 +181,7 @@ export function useSettingsEnvironmentFilter() {
       selectAll: () => setSelectedIds(null),
       toggleEnvironment: (environmentId: EnvironmentId) =>
         setSelectedIds((current) =>
-          pickSettingsMachine(current, availableTargets, environmentId, environments),
+          pickMachine(current, availableTargets, environmentId, environments),
         ),
     }),
     [
