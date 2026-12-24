@@ -11,18 +11,22 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
+import { StateWords, type StateTone } from "../tasks/StateWords";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
 import { MText } from "../ui/MText";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useAccessibilityTextSize, useMatterTintFill } from "../ui/tokens";
-import { CallDisc, CallQuietText, useOutcomeWords, useStandingWords } from "./CallParts";
+import { CallQuietText, useOutcomeWords, useStandingWords } from "./CallParts";
 import {
   callLengthMs,
   callStanding,
   callsForBot,
   formatCallClock,
   isCallOnLine,
+  outcomeTone,
+  type CallOutcomeTone,
+  type CallStanding,
   type MachineCall,
 } from "./phoneCalls";
 
@@ -120,9 +124,23 @@ export function BotCallsSheet() {
   );
 }
 
+const OUTCOME_TONE = {
+  green: "done",
+  orange: "needs",
+  red: "failed",
+  gray: "quiet",
+} as const satisfies Record<CallOutcomeTone, StateTone>;
+
+const standingTone = (standing: CallStanding): StateTone =>
+  standing === "asking" || standing === "ringing-you" || standing === "not-answered"
+    ? "needs"
+    : standing === "transfer-failed"
+      ? "failed"
+      : "running";
+
 /**
- * Recents' row: who, with the day trailing; then how it went in label ink, so the outcome is what
- * the eye lands on; then what the call reached.
+ * Recents' row: who, with the day trailing; then how it went as every state reads, a dot and its
+ * words, with when and how long; then what the call reached.
  */
 function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () => void }) {
   const standing = useStandingWords();
@@ -136,6 +154,7 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
   const day = placed.toLocaleDateString([], { month: "short", day: "numeric" });
   const time = placed.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const length = callLengthMs(call);
+  const tone = onLine ? standingTone(callStanding(call)) : OUTCOME_TONE[outcomeTone(call)];
   const state = onLine ? standing(callStanding(call)) : outcome(call);
   const facts = [time, length === null ? null : formatCallClock(length)]
     .filter(Boolean)
@@ -150,7 +169,6 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      <CallDisc call={call} size={29} />
       <View style={styles.text} onLayout={onTextLayout}>
         <View style={styles.titleLine}>
           <MText numberOfLines={largeText ? 2 : 1} style={styles.name}>
@@ -162,18 +180,18 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
             </CallQuietText>
           )}
         </View>
-        <MText variant="subheadline">
-          <MText variant="subheadline" weight="600">
-            {state}
-          </MText>
-          <CallQuietText variant="subheadline">
-            {`  ${largeText ? `${day}, ${facts}` : facts}`}
-          </CallQuietText>
-        </MText>
-        {detail ? (
+        <CallQuietText variant="subheadline">
+          <StateWords tone={tone}>{state}</StateWords>
+          {`\u00a0· ${largeText ? `${day}, ${facts}` : facts}`}
+        </CallQuietText>
+        {call.summary ? (
           <CallQuietText variant="subheadline" numberOfLines={2}>
-            {detail}
+            {call.summary}
           </CallQuietText>
+        ) : call.error ? (
+          <MText variant="subheadline" color="errorInk" numberOfLines={2}>
+            {call.error}
+          </MText>
         ) : null}
       </View>
       <MChevron />

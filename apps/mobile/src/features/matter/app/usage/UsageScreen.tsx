@@ -3,7 +3,6 @@ import { MaskedView } from "@expo/ui/community/masked-view";
 import { useIsFocused } from "@react-navigation/native";
 import { paceOf, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
@@ -12,8 +11,6 @@ import { useNowMinuteMs } from "../../../../lib/clock";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
-import { useMatterRootNavigation } from "../navigation/matterRoutes";
-import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -28,6 +25,7 @@ import {
   useMatterTint,
   usePageMargins,
 } from "../ui/tokens";
+import { MachinesAway } from "../tasks/MachinesAway";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { UsageGauge } from "./UsageGauge";
 import {
@@ -70,29 +68,13 @@ export function UsageScreen() {
     <RefreshControl refreshing={usage.refreshing} onRefresh={() => void usage.refresh()} />
   );
 
-  if (machines.length === 0) {
-    return (
-      <MGroupedScreen>
-        <MEmptyState
-          symbol="desktopcomputer"
-          title={gt`No Machines`}
-          description={gt`Add or turn on a machine to see its providers’ usage limits.`}
-        >
-          <ConnectMachineButton />
-        </MEmptyState>
-      </MGroupedScreen>
-    );
-  }
   if (empty && connected.length === 0) {
     return (
-      <MGroupedScreen refreshControl={refreshControl}>
-        <MEmptyState
-          symbol="wifi.slash"
-          title={gt`No Machines Connected`}
-          description={gt`Usage limits show once one of your machines is reachable.`}
-        >
-          <ConnectMachineButton />
-        </MEmptyState>
+      <MGroupedScreen refreshControl={machines.length === 0 ? undefined : refreshControl}>
+        <MachinesAway
+          none={gt`Connect a machine to see its providers’ usage limits.`}
+          offline={gt`It may be asleep. Its usage limits come back when it is on.`}
+        />
       </MGroupedScreen>
     );
   }
@@ -153,24 +135,6 @@ export function UsageScreen() {
   );
 }
 
-function ConnectMachineButton() {
-  const gt = useGT();
-  const root = useMatterRootNavigation();
-  return (
-    <MButton
-      title={gt`Connect a Machine`}
-      size="small"
-      variant="tinted"
-      onPress={() =>
-        root.navigate("Main", {
-          screen: "SettingsTab",
-          params: { screen: "Machines", initial: false },
-        })
-      }
-    />
-  );
-}
-
 function UsageSection(props: { readonly section: UsageSectionModel; readonly now: number }) {
   const { section, now } = props;
   return (
@@ -196,16 +160,16 @@ function UsageSection(props: { readonly section: UsageSectionModel; readonly now
 /** MSection's header, with the provider's mark in the header's ink before the name. */
 function UsageSectionHeader(props: { readonly title: string; readonly driver: string | null }) {
   const margins = usePageMargins();
-  const size = 15 * useMatterGlyphScale();
-  // The mark centres on the first line, so a name that wraps hangs from it.
-  const [firstLine, setFirstLine] = useState(size);
+  const scale = useMatterGlyphScale();
+  const size = 15 * scale;
   return (
     <View style={[styles.header, readableColumn(margins, ROW_PADDING)]}>
       {props.driver ? (
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={{ marginTop: Math.max(0, (firstLine - size) / 2) }}
+          // Centred on the first of the title's 20 pt lines, so a name that wraps hangs from it.
+          style={{ marginTop: 2.5 * scale }}
         >
           <MaskedView
             style={{ width: size, height: size }}
@@ -218,13 +182,9 @@ function UsageSectionHeader(props: { readonly title: string; readonly driver: st
       <MText
         variant="subheadline"
         weight="600"
-        color="secondaryLabel"
+        color="secondaryInk"
         accessibilityRole="header"
         style={styles.flex}
-        onTextLayout={(event) => {
-          const height = event.nativeEvent.lines[0]?.height;
-          if (height !== undefined && height !== firstLine) setFirstLine(height);
-        }}
       >
         {props.title}
       </MText>
@@ -237,7 +197,7 @@ function UsageAccountRow(props: { readonly account: UsageAccountModel }) {
     <View accessible accessibilityRole="header" style={styles.row}>
       <MText variant="headline">{props.account.name}</MText>
       {props.account.detail ? (
-        <MText variant="footnote" color="secondaryLabel">
+        <MText variant="footnote" color="secondaryInk">
           {props.account.detail}
         </MText>
       ) : null}
@@ -260,41 +220,37 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
       ? gt`Limit reached`
       : gt({ context: "a usage limit with 5% or less left" })`Almost used up`
     : null;
-  const details = [
-    resetLabel(window, props.now),
+  const reset = resetLabel(window, props.now);
+  const ahead =
     paceOf(window, props.now) === "ahead"
       ? gt({ context: "usage is being spent faster than time passes" })`Ahead of pace`
-      : null,
-  ].filter((part): part is string => part !== null);
+      : null;
   const color = critical ? MatterColors.red : remaining <= LOW_PERCENT ? MatterColors.orange : tint;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={[label, warning, ...details].filter(Boolean).join(", ")}
+      accessibilityLabel={[label, warning, reset, ahead].filter(Boolean).join(", ")}
       accessibilityValue={{ min: 0, max: 100, now: displayed, text: value }}
       style={[styles.row, styles.windowRow]}
     >
       <View style={stack ? null : styles.line}>
-        <MText style={stack ? null : styles.flex}>{label}</MText>
-        <MText
-          color={critical ? "red" : "secondaryLabel"}
-          weight={critical ? "600" : undefined}
-          tabular
-        >
-          {value}
-        </MText>
-      </View>
-      <UsageGauge value={displayed / 100} color={color} />
-      {warning || details.length > 0 ? (
-        <MText variant="footnote" color="secondaryLabel" tabular>
-          {warning ? (
-            <MText variant="footnote" color="red" weight="600">
-              {warning}
+        <MText style={stack ? null : styles.label}>{label}</MText>
+        <View style={stack ? null : styles.reading}>
+          {reset ? (
+            <MText variant="footnote" color="secondaryInk" tabular>
+              {reset}
             </MText>
           ) : null}
-          {warning && details.length > 0 ? "\u00a0· " : ""}
-          {details.join("\u00a0· ")}
+          <MText variant="subheadline" color={critical ? "errorInk" : "label"} weight="600" tabular>
+            {value}
+          </MText>
+        </View>
+      </View>
+      <UsageGauge value={displayed / 100} color={color} />
+      {warning || ahead ? (
+        <MText variant="footnote" color={warning ? "errorInk" : "secondaryInk"}>
+          {[warning, ahead].filter(Boolean).join("\u00a0· ")}
         </MText>
       ) : null}
     </View>
@@ -312,7 +268,7 @@ function UsageNoticeRow(props: { readonly notice: UsageNotice }) {
         type="hierarchical"
         color={warning ? "orange" : "secondaryLabel"}
       />
-      <MText variant="footnote" color="secondaryLabel" style={styles.flex}>
+      <MText variant="footnote" color="secondaryInk" style={styles.flex}>
         {props.notice.text}
       </MText>
     </View>
@@ -327,7 +283,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: ROW_PADDING,
     paddingBottom: 7,
   },
-  markFill: { flex: 1, backgroundColor: MatterColors.secondaryLabel },
+  markFill: { flex: 1, backgroundColor: MatterColors.secondaryInk },
   row: {
     minHeight: MatterSpace.rowMinHeight + 8,
     paddingHorizontal: ROW_PADDING,
@@ -336,7 +292,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   windowRow: { gap: 8 },
-  line: { flexDirection: "row", alignItems: "baseline", gap: 12 },
+  // The reset and the figure share the label's line, and drop under it whole when they don't fit.
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 12 },
+  label: { flexGrow: 1, flexShrink: 1 },
+  reading: { flexDirection: "row", alignItems: "baseline", gap: 8, marginLeft: "auto" },
   noticeRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   flex: { flex: 1, minWidth: 0 },
   loading: { paddingVertical: 96, alignItems: "center" },

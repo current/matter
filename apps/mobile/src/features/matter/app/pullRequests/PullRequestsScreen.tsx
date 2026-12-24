@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { StackActions } from "@react-navigation/native";
+import { groupPullRequestRows } from "@t3tools/client-runtime/matter/pull-request-row";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
@@ -21,35 +22,32 @@ import {
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { usePullRequestList } from "../../../pull-requests/usePullRequestList";
 import { usePullRequestListControls } from "../../../pull-requests/usePullRequestListControls";
-import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useMatterNavigation } from "../navigation/matterRoutes";
 import { selectionHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
+import { MachinesAway } from "../tasks/MachinesAway";
+import { SectionHeader } from "../tasks/SectionHeader";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { PullRequestRow } from "./PullRequestRow";
-import {
-  pullRequestListSections,
-  useMinuteClock,
-  type PullRequestListSectionId,
-} from "./pullRequestPresentation";
+import { useMinuteClock } from "./pullRequestPresentation";
 import type { PullRequestPagesParamList } from "./routes";
 
 const STATES: readonly PullRequestListState[] = ["open", "merged", "closed", "all"];
 const INVOLVEMENTS: readonly PullRequestInvolvement[] = ["all", "reviewing", "authored"];
 
 /**
- * Pull requests across every connected machine that lists them, grouped by what they ask of you:
- * your review, your own, then the rest. The bar's menu picks the state, whose pull requests and
+ * Pull requests across every connected machine that lists them, in the Mac's groups: your own,
+ * the ones that ask for your review, then the rest. The bar's menu picks the state, whose pull requests and
  * which machine; those picks are the classic list's, so both interfaces show the same scope.
  */
 export function PullRequestsScreen() {
   const gt = useGT();
   const m = useMessages();
   const navigation = useMatterNavigation<PullRequestPagesParamList>();
-  const root = useMatterRootNavigation();
   const now = useMinuteClock();
   const environments = useWorkspaceEnvironments();
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
@@ -113,7 +111,13 @@ export function PullRequestsScreen() {
     list.data.localSearchHosts,
     connectedIds,
   );
-  const sections = pullRequestListSections(entries, list.data.viewers);
+  const groups =
+    pickedInvolvement === "all"
+      ? groupPullRequestRows(
+          entries,
+          (entry) => list.data.viewers[`${entry.environmentId} ${entry.host}`],
+        )
+      : [{ id: null, entries }];
   const severalMachines = selectedMachine === null && serving.length > 1;
 
   const open = (entry: EnvironmentPullRequestListEntry) =>
@@ -150,9 +154,9 @@ export function PullRequestsScreen() {
       all: gt({ context: "pull request state filter" })`All States`,
     };
     const involvementLabels: Record<PullRequestInvolvement, string> = {
-      all: gt`Everyone’s`,
-      reviewing: gt`Review Requested`,
-      authored: gt({ context: "pull requests you opened" })`Yours`,
+      all: gt({ context: "pull request involvement filter" })`All`,
+      reviewing: gt({ context: "pull request involvement filter" })`Reviewing`,
+      authored: gt({ context: "pull requests you opened" })`Authored`,
     };
     navigation.setOptions({
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
@@ -238,14 +242,11 @@ export function PullRequestsScreen() {
     pickMachine,
   ]);
 
-  const sectionHeader = (id: PullRequestListSectionId) =>
-    ({
-      review: gt`Review Requested`,
-      yours: gt({ context: "pull requests you opened" })`Yours`,
-      open: gt({ context: "pull request state" })`Open`,
-      merged: gt({ context: "pull request state" })`Merged`,
-      closed: gt({ context: "pull request state" })`Closed`,
-    })[id];
+  const groupTitle = {
+    authored: gt({ context: "pull requests you opened" })`Authored`,
+    "review-requested": gt`Review Requested`,
+    others: gt({ context: "pull requests neither yours nor waiting on your review" })`Others`,
+  };
 
   const unsupportedNote = gt`${{ machines: unsupported.map((environment) => environment.environmentLabel).join(", ") }} can’t list pull requests.`;
   const notes: MachineNote[] = [
@@ -264,10 +265,12 @@ export function PullRequestsScreen() {
         const source = error.projectTitle || machineLabels.get(error.environmentId) || "";
         return {
           key: `error:${error.environmentId}:${error.message}`,
-          text: source ? `${source}: ${error.message}` : error.message,
+          text: [source, plainErrorText(error.message, m)].filter(Boolean).join(": "),
         };
       }),
-    ...(list.loadMoreError ? [{ key: "load-more", text: list.loadMoreError }] : []),
+    ...(list.loadMoreError
+      ? [{ key: "load-more", text: plainErrorText(list.loadMoreError, m) }]
+      : []),
   ].filter((note, index, all) => all.findIndex((other) => other.key === note.key) === index);
   const refreshControl = (
     <RefreshControl refreshing={list.refreshing} onRefresh={() => list.onRefresh()} />
@@ -276,23 +279,10 @@ export function PullRequestsScreen() {
   if (connected.length === 0)
     return (
       <MGroupedScreen>
-        <MEmptyState
-          symbol={PullRequestGlyph.pullRequest}
-          title={gt`No Machines Connected`}
-          description={gt`Connect a machine to see the pull requests in its projects.`}
-        >
-          <MButton
-            title={gt`Connect a Machine`}
-            size="small"
-            variant="tinted"
-            onPress={() =>
-              root.navigate("Main", {
-                screen: "SettingsTab",
-                params: { screen: "Machines", initial: false },
-              })
-            }
-          />
-        </MEmptyState>
+        <MachinesAway
+          none={gt`Connect a machine to see the pull requests in its projects.`}
+          offline={gt`It may be asleep. Its pull requests come back when it is on.`}
+        />
       </MGroupedScreen>
     );
   if (serving.length === 0)
@@ -375,18 +365,23 @@ export function PullRequestsScreen() {
   return (
     <MGroupedScreen refreshControl={refreshControl}>
       <MachineNotes notes={notes} />
-      {sections.map((section) => (
-        <MSection key={section.id} header={sectionHeader(section.id)}>
-          {section.entries.map((entry) => (
-            <PullRequestRow
-              key={scopedPullRequestListKey(entry)}
-              entry={entry}
-              now={now}
-              machine={severalMachines ? (machineLabels.get(entry.environmentId) ?? null) : null}
-              onOpen={open}
-            />
-          ))}
-        </MSection>
+      {groups.map((group) => (
+        <View key={group.id ?? "rows"}>
+          {group.id ? (
+            <SectionHeader title={groupTitle[group.id]} count={group.entries.length} />
+          ) : null}
+          <MSection>
+            {group.entries.map((entry) => (
+              <PullRequestRow
+                key={scopedPullRequestListKey(entry)}
+                entry={entry}
+                now={now}
+                machine={severalMachines ? (machineLabels.get(entry.environmentId) ?? null) : null}
+                onOpen={open}
+              />
+            ))}
+          </MSection>
+        </View>
       ))}
       {list.hasMore ? (
         <MSection>

@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
   PullRequestActivity,
@@ -9,10 +10,11 @@ import type {
   PullRequestDetail,
 } from "@t3tools/contracts";
 import * as Clipboard from "expo-clipboard";
-import { msg, useGT, useMessages, plural, part } from "gt-react-native";
+import { useGT, useMessages, plural, part } from "gt-react-native";
 import { use, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { isJustNow, relativeTime } from "../../relativeTime";
@@ -55,6 +57,7 @@ import {
 import {
   CHECK_LOOK,
   checksSummary,
+  checkStatusLabel,
   openInBrowser,
   PULL_REQUEST_STATE_LOOK,
   pullRequestStateLabel,
@@ -78,6 +81,7 @@ type Identity = PullRequestDetail | NonNullable<PullRequestParams["initialSummar
  */
 export function PullRequestScreen() {
   const gt = useGT();
+  const m = useMessages();
   const scale = useMatterGlyphScale();
   const navigation = useMatterNavigation<PullRequestPagesParamList>();
   const route = useMatterRoute<PullRequestPagesParamList, "PullRequest">();
@@ -175,7 +179,7 @@ export function PullRequestScreen() {
           <MEmptyState
             symbol="exclamationmark.triangle"
             title={gt`Couldn’t Load Pull Request`}
-            description={detail.error}
+            description={plainErrorText(detail.error, m)}
           >
             <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={detail.refresh} />
           </MEmptyState>
@@ -225,7 +229,7 @@ export function PullRequestScreen() {
           machine={environments.length > 1 ? (machine ?? null) : null}
         />
         {detail.error && pr === null ? (
-          <MSection footer={detail.error}>
+          <MSection footer={plainErrorText(detail.error, m)}>
             <MRow
               title={gt`Try Again`}
               action
@@ -301,8 +305,8 @@ function PullRequestHeader(props: {
         accessibilityLabel={`${stateLabel}, ${pr.repository} #${pr.number}`}
         style={styles.stateLine}
       >
-        <MSymbol name={look.symbol} size={15 * scale} weight="semibold" color={look.color} />
-        <MText variant="subheadline" weight="600" color={look.color}>
+        <SymbolView name={look.symbol} size={16 * scale} tintColor={MatterColors[look.color]} />
+        <MText variant="subheadline" weight="600">
           {stateLabel}
         </MText>
         <MText variant="subheadline" color="secondaryLabel" style={styles.shrink}>
@@ -382,7 +386,7 @@ function CheckRow(props: { readonly check: PullRequestCheck }) {
   const scale = useMatterGlyphScale();
   const { check } = props;
   const look = CHECK_LOOK[check.status];
-  const status = checkStatusLabel(check.status, m);
+  const status = checkStatusLabel(check, m);
   const url = check.url;
   return (
     <MRow
@@ -405,18 +409,6 @@ function CheckRow(props: { readonly check: PullRequestCheck }) {
       accessibilityHint={url ? gt`Opens the check’s details in Safari.` : undefined}
     />
   );
-}
-
-function checkStatusLabel(status: PullRequestCheck["status"], m: ReturnType<typeof useMessages>) {
-  return {
-    success: m(msg({ context: "CI check status" })`Passed`),
-    failure: m(msg({ context: "CI check status" })`Failed`),
-    cancelled: m(msg({ context: "CI check status" })`Cancelled`),
-    "action-required": m(msg({ context: "CI check status" })`Needs action`),
-    pending: m(msg({ context: "CI check status" })`Running`),
-    skipped: m(msg({ context: "CI check status" })`Skipped`),
-    neutral: m(msg({ context: "CI check status" })`Neutral`),
-  }[status];
 }
 
 const REVIEW_LOOK = {
@@ -524,6 +516,7 @@ function ConversationSection(props: {
   readonly now: number;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [showAll, setShowAll] = useState(false);
   if (props.pending)
     return (
@@ -533,7 +526,7 @@ function ConversationSection(props: {
     );
   if (props.error)
     return (
-      <MSection header={gt`Conversation`} footer={props.error}>
+      <MSection header={gt`Conversation`} footer={plainErrorText(props.error, m)}>
         <MRow title={gt`Try Again`} action accessory="none" onPress={props.onRetry} />
       </MSection>
     );

@@ -20,6 +20,9 @@ import { useStableCallback } from "../../../../lib/useStableCallback";
 import { BotStatusMark } from "../bots/BotRow";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { useOrchestrateNeedsInk } from "../orchestrate/OrchestrateMark";
+import { MachineNotes } from "../tasks/MachineNotes";
+import { SectionHeader } from "../tasks/SectionHeader";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
@@ -33,7 +36,6 @@ import {
   useAsideList,
   useAsideReportedChildren,
   useRetainAsideList,
-  type AsideMachineSessions,
 } from "./asideStore";
 
 const PRESSED = PlatformColor("systemGray4");
@@ -48,15 +50,25 @@ const MARK: Readonly<Record<AsideActivity, MatterBotActivity>> = {
   idle: "idle",
 };
 
+const GROUPS = ["needs", "working", "recent"] as const;
+const GROUP: Readonly<Record<AsideActivity, (typeof GROUPS)[number]>> = {
+  needs_input: "needs",
+  running: "working",
+  failed: "recent",
+  idle: "recent",
+};
+
 /**
- * Aside chats on every machine with the add-on on, newest first, as Messages lists conversations:
- * the state in the gutter, unread titles in semibold, a chat's running subagents under it. One
- * section, or one per machine when several have Aside.
+ * Aside chats on every machine with the add-on on, in the Mac's groups: what needs you, what is
+ * working, then the rest, newest first. The state sits in the gutter, unread titles are semibold
+ * and a chat's running subagents nest under it. A row names its machine when several have Aside.
  */
 export function AsideScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
+  const openChat = useOpenChat();
+  const needsInk = useOrchestrateNeedsInk();
   useRetainAsideList();
   const list = useAsideList();
   const [refreshing, setRefreshing] = useState(false);
@@ -109,6 +121,23 @@ export function AsideScreen() {
   const loading = list.machines.length > 0 && list.machines.every((m) => m.sessions === null);
   const count = list.machines.reduce((sum, m) => sum + (m.sessions?.length ?? 0), 0);
   const failed = list.machines.filter((m) => m.error !== null);
+  const reported = useAsideReportedChildren(list.machines.map((machine) => machine.environmentId));
+  const rows = matches
+    .flatMap((machine, index) =>
+      groupAsideSessions(machine.sessions ?? [], reported[index]).map((group) => ({
+        ...group,
+        environmentId: machine.environmentId,
+        machine: several ? machine.label : null,
+      })),
+    )
+    .sort((left, right) => right.session.updatedAt.localeCompare(left.session.updatedAt));
+  const open = (environmentId: EnvironmentId, id: string) =>
+    openChat({ environmentId, threadId: `aside:${id}` });
+  const groupTitle = {
+    needs: gt`Needs You`,
+    working: gt({ context: "a group of Aside chats" })`Working`,
+    recent: gt({ context: "a group of Aside chats" })`Recent`,
+  };
 
   const content = (() => {
     if (loading && failed.length < list.machines.length) {
@@ -148,7 +177,12 @@ export function AsideScreen() {
     }
     if (count === 0) {
       return (
-        <MEmptyState page symbol="globe" title={gt`No Aside Chats`}>
+        <MEmptyState
+          page
+          symbol="globe"
+          title={gt`No Aside Chats`}
+          description={gt`Chats you start here or in Aside show up here.`}
+        >
           <MButton
             size="small"
             title={gt`New Aside Chat`}
@@ -158,14 +192,54 @@ export function AsideScreen() {
         </MEmptyState>
       );
     }
-    if (search && !matches.some((machine) => machine.sessions?.length)) {
+    if (rows.length === 0) {
       return (
         <MEmptyState page symbol="magnifyingglass" title={gt`No Results`} description={query} />
       );
     }
-    return matches.map((machine) => (
-      <MachineSection key={machine.environmentId} machine={machine} named={several} />
-    ));
+    return (
+      <>
+        <MachineNotes
+          notes={failed.map((machine) => ({
+            key: machine.environmentId,
+            text:
+              machine.sessions === null
+                ? `${machine.label}: ${asideErrorMessage(machine.error, gt)}`
+                : gt`${{ machine: machine.label }} couldn’t refresh. Its chats show as they last were.`,
+          }))}
+        />
+        {GROUPS.map((id) => {
+          const group = rows.filter((row) => GROUP[row.activity] === id);
+          return group.length === 0 ? null : (
+            <View key={id}>
+              <SectionHeader
+                title={groupTitle[id]}
+                count={group.length}
+                ink={id === "needs" ? needsInk : undefined}
+              />
+              <MSection>
+                {group.flatMap((row) => [
+                  <AsideRow
+                    key={`${row.environmentId}:${row.session.id}`}
+                    machine={row.machine}
+                    session={row.session}
+                    activity={row.activity}
+                    onPress={() => open(row.environmentId, row.session.id)}
+                  />,
+                  ...row.liveChildren.map((child) => (
+                    <AsideChildRow
+                      key={`${row.environmentId}:${child.id}`}
+                      child={child}
+                      onPress={() => open(row.environmentId, child.id)}
+                    />
+                  )),
+                ])}
+              </MSection>
+            </View>
+          );
+        })}
+      </>
+    );
   })();
 
   return (
@@ -175,67 +249,9 @@ export function AsideScreen() {
   );
 }
 
-function MachineSection(props: {
-  readonly machine: AsideMachineSessions;
-  readonly named: boolean;
-}) {
-  const gt = useGT();
-  const openChat = useOpenChat();
-  const reported = useAsideReportedChildren(props.machine.environmentId);
-  const { machine } = props;
-  if (machine.sessions === null) {
-    return props.named && machine.error !== null ? (
-      <MSection header={machine.label} footer={asideErrorMessage(machine.error, gt)}>
-        {null}
-      </MSection>
-    ) : null;
-  }
-  const groups = groupAsideSessions(machine.sessions, reported);
-  if (groups.length === 0) return null;
-  const open = (id: string) =>
-    openChat({ environmentId: machine.environmentId, threadId: `aside:${id}` });
-  return (
-    <MSection
-      header={machine.label}
-      footer={
-        machine.error !== null
-          ? gt`Couldn’t refresh. These chats show as they last were.`
-          : undefined
-      }
-    >
-      {groups.flatMap((group) => [
-        <AsideRow
-          key={group.session.id}
-          environmentId={machine.environmentId}
-          session={group.session}
-          activity={group.activity}
-          onPress={() => open(group.session.id)}
-        />,
-        ...group.liveChildren.map((child) => (
-          <AsideChildRow key={child.id} child={child} onPress={() => open(child.id)} />
-        )),
-      ])}
-    </MSection>
-  );
-}
-
-function useActivityWords(activity: AsideActivity): string | null {
-  const gt = useGT();
-  switch (activity) {
-    case "running":
-      return gt({ context: "an Aside chat is busy" })`Working…`;
-    case "needs_input":
-      return gt`Has a question for you`;
-    case "failed":
-      return gt`Stopped with an error`;
-    case "idle":
-      return null;
-  }
-}
-
-/** A chat: its state in the gutter, the title (semibold while unread) and time, then its state. */
+/** A chat: its state in the gutter, the title (semibold while unread), then its state or age. */
 function AsideRow(props: {
-  readonly environmentId: EnvironmentId;
+  readonly machine: string | null;
   readonly session: AsideSession;
   readonly activity: AsideActivity;
   readonly onPress: () => void;
@@ -251,14 +267,16 @@ function AsideRow(props: {
     useAsideSeen()[session.id] ?? null,
   );
   const title = session.title.trim() || gt`Untitled Aside Chat`;
-  const lineTwo = useActivityWords(props.activity);
-  const when = relativeTime(session.updatedAt);
+  const needsInk = useOrchestrateNeedsInk();
+  const when = relativeTime(session.updatedAt, undefined, messages);
+  const state = props.activity === "idle" ? null : messages(ASIDE_ACTIVITY_LABELS[props.activity]);
   const label = [
     title,
     unread ? gt`Unread` : null,
     asideModelLabel(session, messages),
-    props.activity === "idle" ? null : messages(ASIDE_ACTIVITY_LABELS[props.activity]),
+    state,
     when,
+    props.machine,
   ]
     .filter(Boolean)
     .join(", ");
@@ -298,16 +316,21 @@ function AsideRow(props: {
           </MText>
           <View style={styles.trailing}>
             {stacked ? null : (
-              <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
-                {when}
+              <MText
+                variant="footnote"
+                color={props.activity === "failed" ? "errorInk" : "secondaryInk"}
+                numberOfLines={1}
+                style={props.activity === "needs_input" ? { color: needsInk } : null}
+              >
+                {state ?? when}
               </MText>
             )}
             <MChevron />
           </View>
         </View>
-        {lineTwo ? (
-          <MText variant="subheadline" color="secondaryLabel" numberOfLines={stacked ? 3 : 1}>
-            {lineTwo}
+        {props.machine || (stacked && state) ? (
+          <MText variant="subheadline" color="secondaryInk" numberOfLines={stacked ? 3 : 1}>
+            {[stacked ? state : null, props.machine].filter(Boolean).join("\u00a0· ")}
           </MText>
         ) : null}
       </View>

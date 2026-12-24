@@ -207,8 +207,6 @@ export function outcomeTone(
       return "green";
     case "partial":
       return isPhoneCallHungUpByUser(call) ? "gray" : "orange";
-    case "voicemail":
-      return "orange";
     case "failed":
       return "red";
     case "taken-over":
