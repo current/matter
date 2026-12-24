@@ -23,7 +23,7 @@ import {
 import { use, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   NativeWorkspaceTabActivityContext,
-  StackHostMountContext,
+  RootStackContext,
   WorkspaceSlotOptionsContext,
   slotScreenOptions,
 } from "./v5-workspace-context";
@@ -56,6 +56,9 @@ export function modalEnvelopeOptions(options: NativeStackNavigationOptions) {
   };
 }
 
+/** The longest the root stack waits for its first page to appear before it takes the next one. */
+const FIRST_PAGE_LIMIT_MS = 4_000;
+
 /** Keep outgoing screens until UIKit completes its pop, as required by v5. */
 export function V5CardStackView(
   props: V5StackViewProps & {
@@ -71,7 +74,18 @@ export function V5CardStackView(
   const isActiveTabSlot = () =>
     tabActivity === null || (tabActivity.isActive() && !tabActivity.headerOnly);
   // A new number mounts a fresh native stack, which shows no outgoing screens.
-  const hostMount = use(StackHostMountContext);
+  const rootStack = use(RootStackContext);
+  const hostMount = rootStack?.mount ?? 0;
+  // UIKit can lose a page pushed over the root stack's first one before that has appeared, as on a
+  // slow launch that opens a chat at once, so the pages over it wait until it has.
+  const [appearedMount, setAppearedMount] = useState<number | null>(null);
+  const holdsPages = rootStack !== null && appearedMount !== hostMount;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a lost appearance event never keeps a page back
+  useEffect(() => {
+    if (!holdsPages) return;
+    const timer = setTimeout(() => setAppearedMount(hostMount), FIRST_PAGE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [holdsPages, hostMount]);
   const nativePopSource = useRef<string | null>(null);
   // Back reveals the card beneath; a full-screen presentation covers the card without revealing one.
   const cardRevealed = useRef(false);
@@ -105,7 +119,7 @@ export function V5CardStackView(
     screens.observedDescriptors !== props.descriptors
   ) {
     const routes = reconcileStackScreens(
-      screens.hostMount === hostMount ? screens.routes : [],
+      screens.hostMount === hostMount && !holdsPages ? screens.routes : [],
       props.state.routes,
       screens.completedNativeDismissals,
     );
@@ -179,6 +193,7 @@ export function V5CardStackView(
     <View className="flex-1 bg-screen">
       <Stack.Host key={hostMount}>
         {screens.routes.map((route, index) => {
+          if (holdsPages && index > 0) return null;
           const descriptor = props.descriptors[route.key] ?? screens.descriptors[route.key];
           if (!descriptor) return null;
           const options = slotScreenOptions(slot, route.key, descriptor.options);
@@ -214,6 +229,7 @@ export function V5CardStackView(
                 });
               }}
               onDidAppear={() => {
+                if (index === 0) setAppearedMount(hostMount);
                 if (index > 0 && isActiveTabSlot()) props.onRootVisibilityChange?.(false);
                 const source = nativePopSource.current;
                 if (source === route.key) {
@@ -291,7 +307,7 @@ export function V5CardStackView(
                     }
                   >
                     <NativeScrollEdgeEffectsContext value={options.scrollEdgeEffects}>
-                      {descriptor.render()}
+                      <RootStackContext value={null}>{descriptor.render()}</RootStackContext>
                     </NativeScrollEdgeEffectsContext>
                   </NativeColumnContent>
                 </NavigationRouteContext>

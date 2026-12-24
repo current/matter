@@ -1,9 +1,9 @@
 import type { NavigationState } from "@react-navigation/native";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState, Dimensions } from "react-native";
 
 import { isRootPageMissing } from "../../../../native/root-page";
-import { StackHostMountContext } from "../../../../native/v5-workspace-context";
+import { RootStackContext } from "../../../../native/v5-workspace-context";
 import { matterNavigationRef } from "./matterLinking";
 import { createRootPageWatch } from "./rootPageWatch";
 
@@ -32,5 +32,6 @@ export function RootPageNet(props: { readonly children: ReactNode }) {
   useEffect(() => {
     if (host.state) matterNavigationRef.resetRoot(host.state);
   }, [host]);
-  return <StackHostMountContext value={host.mount}>{props.children}</StackHostMountContext>;
+  const root = useMemo(() => ({ mount: host.mount }), [host.mount]);
+  return <RootStackContext value={root}>{props.children}</RootStackContext>;
 }

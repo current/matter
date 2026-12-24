@@ -17,17 +17,18 @@ enum T3RootPage {
     return false
   }
 
-  /// A stack whose own view is off screen (a full-screen page covers it) can't be judged.
+  /// A stack whose own view is off screen can't be judged: a full-screen page covers it, or a new
+  /// one took its place, which UIKit leaves among its parent's children.
   private static func outermost(
     _ stackClass: AnyClass, under root: UIViewController
   ) -> UINavigationController? {
     var level = [root]
     while !level.isEmpty {
-      for controller in level where controller.isKind(of: stackClass) {
-        guard controller.viewIfLoaded?.window != nil else { return nil }
-        return controller as? UINavigationController
+      let shown = level.filter { $0.viewIfLoaded?.window != nil }
+      if let stack = shown.first(where: { $0.isKind(of: stackClass) }) {
+        return stack as? UINavigationController
       }
-      level = level.flatMap(\.children)
+      level = shown.flatMap(\.children)
     }
     return nil
   }
