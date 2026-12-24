@@ -11793,6 +11793,7 @@
   "41c048849a8eeb57": "Si Google a redirigé vers une URL que cet appareil n’a pas pu ouvrir, collez ci-dessous l’URL de redirection complète pour terminer la configuration.",
   "53da91382000a70c": "Ouvre les agents de cette discussion",
   "f60c1911f73be1b9": "Ouvre les travaux en arrière-plan de cette discussion",
+  "c2d2854c41d42826": [["count", "plural", { "one": [["count"], " message en file d’attente"], "other": [["count"], " messages en file d’attente"] }]],
   "825ab8d490f829d8": [["denial"], " Changez le mode de cette discussion pour continuer."],
   "d29ca5b402c282a3": "Votre prochain message démarre une nouvelle session. L’agent ne verra pas les messages précédents de cette discussion.",
   "e847c4fa08f1dd2f": "Reprendre la discussion",

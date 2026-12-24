@@ -12479,6 +12479,7 @@
   "41c048849a8eeb57": "Jeśli Google przekierował do adresu URL, którego to urządzenie nie mogło otworzyć, wklej poniżej pełny adres przekierowania, aby dokończyć konfigurację.",
   "53da91382000a70c": "Otwiera listę agentów tego czatu",
   "f60c1911f73be1b9": "Otwiera pracę w tle tego czatu",
+  "c2d2854c41d42826": [["count", "plural", { "few": [["count"], " wiadomości w kolejce"], "many": [["count"], " wiadomości w kolejce"], "one": [["count"], " wiadomość w kolejce"], "other": [["count"], " wiadomości w kolejce"] }]],
   "825ab8d490f829d8": [["denial"], " Przełącz tryb tego czatu, aby kontynuować."],
   "d29ca5b402c282a3": "Twoja następna wiadomość rozpocznie nową sesję. Agent nie zobaczy wcześniejszych wiadomości w tym czacie.",
   "e847c4fa08f1dd2f": "Wznów czat",

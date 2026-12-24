@@ -11934,6 +11934,7 @@
   "41c048849a8eeb57": "Wenn Google zu einer URL weitergeleitet hat, die dieses Gerät nicht öffnen konnte, füge unten die vollständige Weiterleitungs-URL ein, um die Einrichtung abzuschließen.",
   "53da91382000a70c": "Öffnet die Agenten dieses Chats",
   "f60c1911f73be1b9": "Öffnet die Hintergrundarbeit dieses Chats",
+  "c2d2854c41d42826": [["count", "plural", { "one": [["count"], " Nachricht in der Warteschlange"], "other": [["count"], " Nachrichten in der Warteschlange"] }]],
   "825ab8d490f829d8": [["denial"], " Wechsle den Modus dieses Chats, um fortzufahren."],
   "d29ca5b402c282a3": "Deine nächste Nachricht startet eine neue Sitzung. Der Agent sieht frühere Nachrichten in diesem Chat nicht.",
   "e847c4fa08f1dd2f": "Chat fortsetzen",

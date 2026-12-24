@@ -6,7 +6,7 @@ import { Atom } from "effect/reactivity";
 import { acknowledgedThreadMessagesAtom } from "../../../../state/acknowledged-thread-messages";
 import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
 import { useChatCreationDetail } from "./chatCreation";
-import { QUEUED_EDGE, QueuedPreview } from "./QueuedPreview";
+import { QUEUED_EDGE, QueuedPreview, QueuedTrace, useQueuedCount } from "./QueuedPreview";
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { ReadAloudBar } from "../../../read-aloud/ReadAloudBar";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
@@ -108,29 +108,38 @@ function useQueuedMessage(thread: ScopedThreadRef, busy: boolean) {
   const acknowledged = useAtomValue(acknowledgedThreadMessagesAtom).filter(
     (message) => scopedThreadKey(message.environmentId, message.threadId) === threadKey,
   );
-  const pending = [...acknowledged, ...outbox].find((message) =>
+  const pending = [...acknowledged, ...outbox].filter((message) =>
     isQueuedChatSend(busy, message.dispatchMode),
   );
-  const first = queue?.queuedRuns[0];
-  return { text: first?.text ?? pending?.text ?? null, opens: first !== undefined };
+  const runs = queue?.queuedRuns ?? [];
+  return {
+    text: runs[0]?.text ?? pending[0]?.text ?? null,
+    opens: runs.length > 0,
+    // One on its way into the running turn waits for a moment only: a count would flash.
+    count: new Set(
+      [...runs, ...pending.filter((message) => message.dispatchMode === "queue")].map(
+        (message) => message.messageId,
+      ),
+    ).size,
+  };
 }
 
 function QueuedMessage(props: {
-  readonly thread: ScopedThreadRef;
   readonly text: string | null;
-  readonly opens: boolean;
+  readonly count: number;
+  readonly onOpen: (() => void) | undefined;
   readonly height: SharedValue<number>;
 }) {
-  const { text } = props;
-  const navigation = useNavigation();
+  const { text, count } = props;
   // Kept while the line folds away, so it never folds empty.
-  const [shown, setShown] = useState(text);
-  if (text !== null && text !== shown) setShown(text);
+  const [shown, setShown] = useState({ text, count });
+  if (text !== null && (text !== shown.text || count !== shown.count)) setShown({ text, count });
   return (
     <ComposerFold open={text !== null} anchor="bottom" height={props.height}>
       <QueuedPreview
-        text={text ?? shown ?? ""}
-        onPress={props.opens ? () => navigation.navigate("ThreadQueue", props.thread) : undefined}
+        text={text ?? shown.text ?? ""}
+        count={text === null ? shown.count : count}
+        onPress={props.onOpen}
       />
     </ComposerFold>
   );
@@ -388,6 +397,11 @@ export function ChatComposerDock(props: {
   const onBox = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
   const line = useShownChatLine(chatLine, typingShort ? yieldsRow : pill !== null);
   const queued = useQueuedMessage(thread, threadRuntimeIsActive(shell?.runtime ?? null));
+  const navigation = useNavigation();
+  const openQueue = queued.opens ? () => navigation.navigate("ThreadQueue", thread) : undefined;
+  // While the Queued line is away, whatever has the one row left says at its end how many wait.
+  const queuedCount = useQueuedCount(queued.count);
+  const trace = typingShort ? queuedCount : null;
   // The ground starts over the highest line without glass, and follows it down.
   const rowPlace = useAnimatedStyle(() => {
     const queued = queuedHeight.get() * (1 - typing.get());
@@ -455,6 +469,9 @@ export function ChatComposerDock(props: {
   const passes = voiceJump || keysShort ? "box-none" : "auto";
   // The card on the page asks, so no line repeats it; its row stays, so answering moves nothing.
   const covered = awaitingUser;
+  const lineSays = line.showing && !covered && bandRoom > 0;
+  // With no words of its own the row keeps the count alone.
+  const bareTrace = yieldsRow || lineSays || replyActive ? null : trace;
   // The turn's time stands once: on the live line, else on what stands under it.
   const clockBelow = largeText || covered || !line.showing || !line.shown?.startedAt;
 
@@ -551,6 +568,7 @@ export function ChatComposerDock(props: {
             <LiveCallLane
               thread={thread}
               end={callRow && typingShort && pill !== null ? DOCK_ARROW.room : 0}
+              queued={overRow && asks === null ? trace : null}
             />
           </Animated.View>
           <Animated.View
@@ -558,7 +576,12 @@ export function ChatComposerDock(props: {
             accessibilityElementsHidden={typingShort}
             style={[styles.over, queuedStyle]}
           >
-            <QueuedMessage thread={thread} {...queued} height={queuedHeight} />
+            <QueuedMessage
+              text={queued.text}
+              count={queued.count}
+              onOpen={openQueue}
+              height={queuedHeight}
+            />
           </Animated.View>
           <View
             pointerEvents="box-none"
@@ -570,8 +593,7 @@ export function ChatComposerDock(props: {
                 <Animated.View pointerEvents="none" style={[styles.under, styles.row, rowPlace]}>
                   <Presence
                     visible={
-                      (queued.text !== null && !typingShort) ||
-                      (line.showing && !covered && bandRoom > 0)
+                      (queued.text !== null && !typingShort) || lineSays || bareTrace !== null
                     }
                     onGone={() => undefined}
                     look="ground"
@@ -582,7 +604,11 @@ export function ChatComposerDock(props: {
               )}
               {replyActive ? null : (
                 <Animated.View pointerEvents="box-none" style={lowered}>
-                  <OrchestrateAsksLane thread={thread} asks={asks} />
+                  <OrchestrateAsksLane
+                    thread={thread}
+                    asks={asks}
+                    queued={overRow ? trace : null}
+                  />
                   <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
                     <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
                   </View>
@@ -607,10 +633,16 @@ export function ChatComposerDock(props: {
                           title={shell.title}
                           line={line}
                           covered={covered}
+                          queued={yieldsRow ? null : trace}
                         />
                       </Animated.View>
                     )}
                   </ChatBand>
+                )}
+                {bareTrace === null ? null : (
+                  <View pointerEvents="none" style={[styles.bareTrace, { left: margin }]}>
+                    <QueuedTrace queued={bareTrace} first />
+                  </View>
                 )}
                 {cramped && composerHidden ? null : (
                   <DockJump
@@ -634,6 +666,8 @@ export function ChatComposerDock(props: {
                   <ChatWorkPill
                     {...thread}
                     work={work}
+                    queued={yieldsRow && !overRow ? trace : null}
+                    onOpenQueue={openQueue}
                     clock={clockBelow ? clock : null}
                     arrow={typingShort && pill !== null}
                     height={pillLane}
@@ -748,6 +782,7 @@ const styles = StyleSheet.create({
   over: { zIndex: 1 },
   // The jump pill stands on what folds open under it.
   band: { zIndex: 1 },
+  bareTrace: { position: "absolute", top: 0, bottom: CHAT_BAND.gap, justifyContent: "center" },
   // Its fade reaches over the composer's edge, behind the capsules there.
   under: { zIndex: -1 },
   // The lines over the capsules have no glass, so the ground starts over them while they show.

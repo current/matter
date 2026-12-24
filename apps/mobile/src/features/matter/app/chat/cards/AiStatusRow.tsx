@@ -57,6 +57,7 @@ import { ChatLiveWorkContext, type ChatLiveWorkToggle } from "../ChatTranscriptC
 import type { ChatTurnEntry } from "../chatTranscriptRows";
 import { CrampedChatContext, SHORT_PAGE } from "../crampedChat";
 import { DisclosureChevron } from "../DisclosureChevron";
+import { type QueuedCount, QueuedTrace } from "../QueuedPreview";
 import { MATTER_FADE } from "../../ui/motion";
 import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
 import {
@@ -185,8 +186,9 @@ export function BotWorkingLine(props: {
   readonly text: string;
   readonly phase: MatterAiStatusPhase;
   readonly live: boolean;
+  readonly queued?: QueuedCount | null;
 }) {
-  const { bot } = props;
+  const { bot, queued = null } = props;
   const stage = useDuoStage();
   const { reduced } = useMatterMotion();
   const ground = useChatGround();
@@ -195,7 +197,7 @@ export function BotWorkingLine(props: {
     <View
       style={[styles.botWorking, stage ? styles.stageWorking : null]}
       accessible
-      accessibilityLabel={label}
+      accessibilityLabel={queued === null ? label : `${label}, ${queued.spoken}`}
     >
       <Animated.View
         entering={reduced ? REDUCED_IN : AVATAR_IN}
@@ -218,7 +220,7 @@ export function BotWorkingLine(props: {
           glint={stage.colors?.ink ?? MatterColors.label}
         />
       ) : (
-        <View style={styles.botPhraseWrap}>
+        <View style={[styles.botPhraseWrap, queued === null ? null : styles.trailedPhrase]}>
           <MatterStatusText
             text={label}
             variant="subheadline"
@@ -226,9 +228,11 @@ export function BotWorkingLine(props: {
             glint={MatterColors.label}
             live={props.live}
             {...(reduced ? {} : { over: LiveGlint })}
+            {...(queued === null ? {} : { trailing: <QueuedTrace queued={queued} /> })}
           />
         </View>
       )}
+      {stage && queued !== null ? <QueuedTrace queued={queued} /> : null}
     </View>
   );
 }
@@ -334,12 +338,14 @@ export function LiveStatus(props: {
   readonly settling: boolean;
   /** A waiting card says it all: the line keeps its place unseen, so answering moves nothing. */
   readonly covered: boolean;
+  /** Messages waiting for the turn, while the Queued line gives way to the keyboard. */
+  readonly queued?: QueuedCount | null;
 }) {
   const gt = useGT();
   const m = useMessages();
   const { reduced } = useMatterMotion();
   // With work details hidden, the line stands in for the live group's header and unfolds it.
-  const { steps } = props;
+  const { steps, queued = null } = props;
   const waiting = props.waiting === true;
   // A bot's chat says who works, as a messenger says someone is typing.
   const bot = useBotChat();
@@ -408,7 +414,7 @@ export function LiveStatus(props: {
         accessible={!props.covered}
         accessibilityElementsHidden={props.covered}
         disabled={props.covered}
-        accessibilityLabel={label}
+        accessibilityLabel={queued === null ? label : `${label}, ${queued.spoken}`}
         {...(steps === null
           ? {}
           : {
@@ -484,7 +490,7 @@ export function LiveStatus(props: {
             onChange={(next) => setDrawn({ words: next, mark })}
             {...(asks || waiting || reduced ? {} : { over: LiveGlint })}
             trailing={
-              clockStart !== null || steps !== null ? (
+              clockStart !== null || steps !== null || queued !== null ? (
                 <View style={styles.trailing}>
                   {clockStart === null ? null : (
                     <Animated.View
@@ -507,6 +513,7 @@ export function LiveStatus(props: {
                       <DisclosureChevron open={steps.open} />
                     </Animated.View>
                   )}
+                  {queued === null ? null : <QueuedTrace queued={queued} />}
                 </View>
               ) : null
             }
@@ -533,6 +540,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  trailedPhrase: { flexDirection: "column", alignItems: "stretch", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", minHeight: CHAT_ACTIVITY.height },
   avatar: {
     width: BOT_AVATAR_SIZE,

@@ -57,6 +57,7 @@ import { NO_ENTRIES_ATOM, useTurnElapsed } from "./cards/AiStatusRow";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatGround } from "./chatColors";
 import { DOCK_ARROW } from "./dockKeyboard";
+import type { QueuedCount } from "./QueuedPreview";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
 // segments keep 44pt targets through their slop.
@@ -95,6 +96,9 @@ interface ChatWork {
   readonly work: PillContent | null;
   /** The turn's clock while nothing above the pill keeps the time. */
   readonly clock: MatterWhisperTurnClock | null;
+  /** Messages waiting for the turn, while the Queued line gives way to the keyboard. */
+  readonly queued: QueuedCount | null;
+  readonly onOpenQueue: (() => void) | undefined;
   /** The round arrow stands at the end of its row. */
   readonly arrow: boolean;
   /** How much of its lane is open, frame by frame. */
@@ -138,7 +142,16 @@ export function ChatWorkPill(props: ChatWork) {
   }
   if (hasSideChats && current === null && shown !== null) setShown(null);
   const content = current ?? shown;
-  const work = content === null ? null : <PillCapsule {...props} content={content} />;
+  const work =
+    content !== null ? (
+      <PillCapsule {...props} content={content} />
+    ) : props.queued === null ? null : (
+      <PillGlass>
+        <View style={styles.row}>
+          <QueuedSegment {...props} queued={props.queued} divided={false} />
+        </View>
+      </PillGlass>
+    );
 
   return (
     <ComposerFold
@@ -321,7 +334,8 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
   const open = useOpenMatterWork(props);
   const direct = useBotChat()?.direct === true;
   // Three counts and the time would run under the arrow.
-  const fits = !props.arrow || summary.segments.length < 3;
+  const { queued: waiting } = props;
+  const fits = !props.arrow || summary.segments.length + (waiting === null ? 0 : 1) < 3;
   const clock =
     direct || !fits ? null : props.clock && matterWhisperTurnClock(props.clock, summary.agents);
   const solo = summary.segments.length === 1;
@@ -360,7 +374,10 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
           onPress={() => open(kind)}
         >
           <AgentStack rows={summary.agents} providers={props.providers} />
-          <Count>{queued === count ? gt`${{ count }} queued` : agentLabel}</Count>
+          <Count>
+            {/* Beside waiting messages, "2 queued" would say too little of the agents. */}
+            {queued === count && waiting === null ? gt`${{ count }} queued` : agentLabel}
+          </Count>
           {clock === null ? null : <Elapsed thread={props} startedAt={clock} />}
         </Segment>
       );
@@ -434,6 +451,7 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
       <PillGlass>
         <View style={styles.row}>
           {summary.segments.map(segment)}
+          {waiting === null ? null : <QueuedSegment {...props} queued={waiting} divided />}
           {canStop && props.stop.enabled ? (
             <Animated.View layout={resize} style={styles.stopSlot}>
               <Pressable
@@ -461,11 +479,27 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
   );
 }
 
+function QueuedSegment(props: {
+  readonly queued: QueuedCount;
+  readonly onOpenQueue: (() => void) | undefined;
+  readonly divided: boolean;
+}) {
+  return (
+    <Segment
+      divided={props.divided}
+      accessibilityLabel={props.queued.spoken}
+      onPress={props.onOpenQueue}
+    >
+      <Count>{props.queued.shown}</Count>
+    </Segment>
+  );
+}
+
 function Segment(props: {
   readonly divided: boolean;
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
-  readonly onPress: () => void;
+  readonly onPress: (() => void) | undefined;
   readonly children: ReactNode;
 }) {
   const reduced = useReducedMotion();
@@ -473,7 +507,8 @@ function Segment(props: {
     <Animated.View layout={reduced ? RESIZE_REDUCED : RESIZE} style={styles.segmentSlot}>
       {props.divided ? <View style={styles.divider} /> : null}
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={props.onPress ? "button" : "text"}
+        disabled={!props.onPress}
         accessibilityLabel={props.accessibilityLabel}
         accessibilityHint={props.accessibilityHint}
         hitSlop={SEGMENT_SLOP}

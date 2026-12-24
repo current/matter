@@ -11734,6 +11734,7 @@
   "41c048849a8eeb57": "Se o Google redirecionou para uma URL que este dispositivo não conseguiu abrir, cole abaixo a URL completa de redirecionamento para concluir a configuração.",
   "53da91382000a70c": "Abre os agentes deste chat",
   "f60c1911f73be1b9": "Abre o trabalho em segundo plano deste chat",
+  "c2d2854c41d42826": [["count", "plural", { "one": [["count"], " mensagem na fila"], "other": [["count"], " mensagens na fila"] }]],
   "825ab8d490f829d8": [["denial"], " Mude o modo deste chat para continuar."],
   "d29ca5b402c282a3": "Sua próxima mensagem inicia uma sessão nova. O agente não verá as mensagens anteriores deste chat.",
   "e847c4fa08f1dd2f": "Retomar chat",

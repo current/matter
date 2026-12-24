@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 
 import { useChatGround } from "../chat/chatColors";
+import { type QueuedCount, QueuedTrace } from "../chat/QueuedPreview";
 import { ComposerFold } from "../composer/ComposerFold";
 import { useFloatingQuietInk } from "../composer/ComposerRow";
 import type { ChatParams } from "../navigation/matterRoutes";
@@ -46,6 +47,7 @@ export function useOpenAsks(
 export function OrchestrateAsksLane(props: {
   readonly thread: ChatParams;
   readonly asks: Counts | null;
+  readonly queued: QueuedCount | null;
 }) {
   const margin = useLayoutMargin();
   const current = props.asks;
@@ -59,14 +61,18 @@ export function OrchestrateAsksLane(props: {
     <ComposerFold open={current !== null} anchor="bottom" fade={false}>
       {content === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
-          <AsksPill thread={props.thread} counts={content} />
+          <AsksPill thread={props.thread} counts={content} queued={props.queued} />
         </View>
       )}
     </ComposerFold>
   );
 }
 
-function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts }) {
+function AsksPill(props: {
+  readonly thread: ChatParams;
+  readonly counts: Counts;
+  readonly queued: QueuedCount | null;
+}) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const quietInk = useFloatingQuietInk();
@@ -92,7 +98,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={decisionText === null ? asks : `${asks}, ${decisionText}`}
+      accessibilityLabel={[asks, decisionText, props.queued?.spoken].filter(Boolean).join(", ")}
       accessibilityHint={gt`Lists what you asked the lead and where each ask stands`}
       onPress={() => {
         Keyboard.dismiss();
@@ -116,6 +122,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
             {`· ${decisionText}`}
           </MText>
         )}
+        {props.queued === null ? null : <QueuedTrace queued={props.queued} />}
         <MSymbol name="chevron.up" size={10} weight="semibold" tintColor={quietInk} />
       </GlassControl>
     </Pressable>

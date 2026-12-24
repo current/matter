@@ -11280,6 +11280,7 @@
   "41c048849a8eeb57": "If Google redirected to a URL this device couldn’t open, paste the full redirect URL below to finish setup.",
   "53da91382000a70c": "Opens this chat's agents",
   "f60c1911f73be1b9": "Opens this chat's background work",
+  "c2d2854c41d42826": [["count", "plural", { "one": [["count"], " queued message"], "other": [["count"], " queued messages"] }]],
   "825ab8d490f829d8": [["denial"], " Switch this chat's mode to continue."],
   "d29ca5b402c282a3": "Your next message starts a fresh session. The agent won't see earlier messages in this chat.",
   "e847c4fa08f1dd2f": "Resume chat",

@@ -11526,6 +11526,7 @@
   "41c048849a8eeb57": "Om Google omdirigerade till en URL som enheten inte kunde öppna klistrar du in hela omdirigerings-URL:en nedan för att slutföra konfigurationen.",
   "53da91382000a70c": "Öppnar chattens agenter",
   "f60c1911f73be1b9": "Öppnar chattens bakgrundsarbete",
+  "c2d2854c41d42826": [["count", "plural", { "one": [["count"], " köat meddelande"], "other": [["count"], " köade meddelanden"] }]],
   "825ab8d490f829d8": [["denial"], " Byt chattens läge för att fortsätta."],
   "d29ca5b402c282a3": "Ditt nästa meddelande startar en ny session. Agenten ser inte tidigare meddelanden i chatten.",
   "e847c4fa08f1dd2f": "Återuppta chatt",

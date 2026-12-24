@@ -7,6 +7,7 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { useEnvironmentScope } from "../../../../state/session";
 import { matterPhoneActions, useMatterPhone } from "../api/matterPhone";
 import { useChatGround } from "../chat/chatColors";
+import { type QueuedCount, QueuedTrace } from "../chat/QueuedPreview";
 import { ComposerFold } from "../composer/ComposerFold";
 import { useFloatingQuietInk } from "../composer/ComposerRow";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
@@ -70,7 +71,9 @@ export function LiveCallLane(props: {
   readonly thread: { readonly environmentId: string; readonly threadId: string } | null;
   /** What the call's row keeps clear at its end for the round arrow. */
   readonly end?: number;
+  readonly queued?: QueuedCount | null;
 }) {
+  const { queued = null } = props;
   const margin = useLayoutMargin();
   const current = useLaneCall(props.thread);
   const [shown, setShown] = useState(current);
@@ -87,10 +90,10 @@ export function LiveCallLane(props: {
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
           {content.kind === "here" ? (
             <View style={[styles.fill, { marginRight: props.end ?? 0 }]}>
-              <CallRow entry={content.entry} />
+              <CallRow entry={content.entry} queued={queued} />
             </View>
           ) : (
-            <ReturnToCallPill entry={content.entry} />
+            <ReturnToCallPill entry={content.entry} queued={queued} />
           )}
         </View>
       )}
@@ -98,7 +101,16 @@ export function LiveCallLane(props: {
   );
 }
 
-function CallRow(props: { readonly entry: MachineCall }) {
+interface CallProps {
+  readonly entry: MachineCall;
+  readonly queued: QueuedCount | null;
+}
+
+/** What VoiceOver reads of a call, then of the messages waiting beside it. */
+const withQueued = (label: string, queued: QueuedCount | null) =>
+  queued === null ? label : `${label}, ${queued.spoken}`;
+
+function CallRow(props: CallProps) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const words = useStandingWords();
@@ -149,11 +161,12 @@ function CallRow(props: { readonly entry: MachineCall }) {
     <GlassControl ground={ground} radius={CALL_ROW_HEIGHT / 2} style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={
+        accessibilityLabel={withQueued(
           asking
             ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
-            : gt`Call with ${{ name: call.recipientName }}, ${{ status: spoken }}`
-        }
+            : gt`Call with ${{ name: call.recipientName }}, ${{ status: spoken }}`,
+          props.queued,
+        )}
         accessibilityHint={
           asking ? gt`Opens the call to reply` : gt`Opens the call and its live transcript`
         }
@@ -182,6 +195,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
               maxFontSizeMultiplier={1.4}
               style={{ color: quietInk }}
             />
+            {props.queued === null ? null : <QueuedTrace queued={props.queued} />}
           </View>
           {/* Status in label ink; the call's colour stays on its mark. A question or a problem gets two lines. */}
           <MText
@@ -236,7 +250,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
 }
 
 /** Any chat but the call's, and Home: one tap back to the chat the call is in. */
-function ReturnToCallPill(props: { readonly entry: MachineCall }) {
+function ReturnToCallPill(props: CallProps) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
@@ -253,11 +267,12 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={
+      accessibilityLabel={withQueued(
         asking
           ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
-          : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`
-      }
+          : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`,
+        props.queued,
+      )}
       accessibilityHint={asking ? gt`Opens the call to reply` : gt`Opens the chat the call is in`}
       onPress={() => {
         Keyboard.dismiss();
@@ -314,6 +329,7 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
             />
           </>
         )}
+        {props.queued === null ? null : <QueuedTrace queued={props.queued} />}
       </GlassControl>
     </Pressable>
   );

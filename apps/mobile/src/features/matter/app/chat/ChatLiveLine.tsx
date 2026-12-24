@@ -27,6 +27,7 @@ import { useChatCreationDetail } from "./chatCreation";
 import { useChatLiveFacts } from "./chatLiveLineStore";
 import { useHoldWhileRevealing } from "./ChatMotionHeight";
 import { Presence } from "./JumpToLatestButton";
+import type { QueuedCount } from "./QueuedPreview";
 
 /**
  * The working line's row over the composer, always kept. An idle chat ends in it (see
@@ -167,6 +168,7 @@ export function ChatLiveLine(props: {
   readonly line: ReturnType<typeof useShownChatLine>;
   /** A waiting card says it all. */
   readonly covered: boolean;
+  readonly queued: QueuedCount | null;
 }) {
   const { shown, showing, settling, onGone } = props.line;
   if (shown === null) return null;
@@ -227,6 +229,7 @@ function ChatLineContent(
       startedAt={line.startedAt}
       settling={props.settling}
       covered={props.covered}
+      queued={props.queued}
     />
   );
 }
@@ -236,6 +239,7 @@ function BotLine(props: {
   readonly text: string;
   readonly bot: NonNullable<ReturnType<typeof useBotChat>>;
   readonly settling: boolean;
+  readonly queued: QueuedCount | null;
 }) {
   const phase = useAtomValue(
     environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread),
@@ -245,7 +249,15 @@ function BotLine(props: {
         nowMs: toServerClock(props.thread.environmentId, Date.now()),
       }),
   );
-  return <BotWorkingLine bot={props.bot} text={props.text} phase={phase} live={!props.settling} />;
+  return (
+    <BotWorkingLine
+      bot={props.bot}
+      text={props.text}
+      phase={phase}
+      live={!props.settling}
+      queued={props.queued}
+    />
+  );
 }
 
 /** The line's room, empty while nothing works. */
