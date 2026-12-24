@@ -53,11 +53,18 @@ export class CloudEnvironmentLinkError extends Schema.TaggedError<CloudEnvironme
 
 export const isCloudEnvironmentLinkError = Schema.is(CloudEnvironmentLinkError);
 
+const isRelayRequestTimeoutError = Schema.is(ManagedRelay.ManagedRelayRequestTimeoutError);
+const isRelayRequestFailedError = Schema.is(ManagedRelay.ManagedRelayRequestFailedError);
+
 const relayClientRpcError = (message: string) => (cause: unknown) =>
   new CloudEnvironmentLinkError({
     message,
     cause,
   });
+
+// The host ends a stalled download by itself. These cover a host that stops answering.
+const RELAY_CLIENT_STATUS_TIMEOUT = "15 seconds";
+const RELAY_CLIENT_INSTALL_TIMEOUT = "15 minutes";
 
 const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientAvailable")(
   function* (
@@ -68,13 +75,14 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
     const status = yield* registry
       .run(environmentId, request(WS_METHODS.cloudGetRelayClientStatus, {}))
       .pipe(
+        Effect.timeout(RELAY_CLIENT_STATUS_TIMEOUT),
         Effect.mapError(relayClientRpcError(m(msg("Could not check relay client availability.")))),
       );
     if (status.status === "available") return;
     if (status.status === "unsupported") {
       return yield* new CloudEnvironmentLinkError({
         message: m(
-          msg`T3 Code cannot install the relay client automatically on ${{ platform: status.platform }}-${{ arch: status.arch }}.`,
+          msg("Matter can’t install cloudflared, Cloudflare’s connection tool, on this computer."),
         ),
       });
     }
@@ -99,6 +107,7 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
       )
       .pipe(
         Stream.runLast,
+        Effect.timeout(RELAY_CLIENT_INSTALL_TIMEOUT),
         Effect.mapError(relayClientRpcError(m(msg("Could not install the relay client.")))),
         Effect.ensuring(Effect.sync(finishRelayClientInstall)),
       );
@@ -113,7 +122,9 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
         message:
           installedStatus.status === "unsupported"
             ? m(
-                msg`T3 Code cannot install the relay client automatically on ${{ platform: installedStatus.platform }}-${{ arch: installedStatus.arch }}.`,
+                msg(
+                  "Matter can’t install cloudflared, Cloudflare’s connection tool, on this computer.",
+                ),
               )
             : m(msg("The relay client is still unavailable after installation.")),
       });
@@ -143,6 +154,12 @@ function decodedRelayClientError(message: string, m: M) {
       ...(traceId ? { traceId } : {}),
     });
   };
+}
+
+function isRelayTimeout({ cause }: CloudEnvironmentLinkError): boolean {
+  return (
+    isRelayRequestTimeoutError(cause) || (isRelayRequestFailedError(cause) && cause.status === 504)
+  );
 }
 
 function findEnvironmentCloudApiError(cause: unknown): { readonly message: string } | null {
@@ -451,63 +468,70 @@ export const linkEnvironmentToCloud: (input: {
     yield* ensureRelayClientAvailable(input.target.environmentId);
   }
 
-  const challenge = yield* relayClient
-    .createEnvironmentLinkChallenge({
-      clerkToken: input.clerkToken,
-      payload: {
-        notificationsEnabled: true,
-        liveActivitiesEnabled: true,
-        managedTunnelsEnabled,
-      },
-    })
-    .pipe(
-      Effect.mapError(
-        decodedRelayClientError(
-          m(msg`${{ url: `${configuredRelayUrl}/v1/client/environment-link-challenges` }} failed`),
-          m,
+  const registerOnRelay = Effect.gen(function* () {
+    const challenge = yield* relayClient
+      .createEnvironmentLinkChallenge({
+        clerkToken: input.clerkToken,
+        payload: {
+          notificationsEnabled: true,
+          liveActivitiesEnabled: true,
+          managedTunnelsEnabled,
+        },
+      })
+      .pipe(
+        Effect.mapError(
+          decodedRelayClientError(
+            m(
+              msg`${{ url: `${configuredRelayUrl}/v1/client/environment-link-challenges` }} failed`,
+            ),
+            m,
+          ),
         ),
-      ),
-    );
-  const proof = yield* connectRequest(
-    input.target,
-    {
-      method: "POST",
-      url: (urls) => urls.linkProof(),
-      request: ({ client, headers }) =>
-        client.linkProof({
-          headers,
-          payload: {
-            challenge: challenge.challenge,
-            relayIssuer: configuredRelayUrl,
-            endpoint: { ...endpoint, providerKind },
-            origin: endpointOrigin(endpoint.httpBaseUrl),
-          },
-        }),
-    },
-    {
-      message: msg("Could not obtain environment link proof."),
-      withDetail: ({ detail }: { detail: string }) =>
-        msg`Could not obtain environment link proof: ${{ detail }}`,
-    },
-  );
-  const link = yield* relayClient
-    .linkEnvironment({
-      clerkToken: input.clerkToken,
-      payload: {
-        proof,
-        notificationsEnabled: true,
-        liveActivitiesEnabled: true,
-        managedTunnelsEnabled,
+      );
+    const proof = yield* connectRequest(
+      input.target,
+      {
+        method: "POST",
+        url: (urls) => urls.linkProof(),
+        request: ({ client, headers }) =>
+          client.linkProof({
+            headers,
+            payload: {
+              challenge: challenge.challenge,
+              relayIssuer: configuredRelayUrl,
+              endpoint: { ...endpoint, providerKind },
+              origin: endpointOrigin(endpoint.httpBaseUrl),
+            },
+          }),
       },
-    })
-    .pipe(
-      Effect.mapError(
-        decodedRelayClientError(
-          m(msg`${{ url: `${configuredRelayUrl}/v1/client/environment-links` }} failed`),
-          m,
-        ),
-      ),
+      {
+        message: msg("Could not obtain environment link proof."),
+        withDetail: ({ detail }: { detail: string }) =>
+          msg`Could not obtain environment link proof: ${{ detail }}`,
+      },
     );
+    return yield* relayClient
+      .linkEnvironment({
+        clerkToken: input.clerkToken,
+        payload: {
+          proof,
+          notificationsEnabled: true,
+          liveActivitiesEnabled: true,
+          managedTunnelsEnabled,
+        },
+      })
+      .pipe(
+        Effect.mapError(
+          decodedRelayClientError(
+            m(msg`${{ url: `${configuredRelayUrl}/v1/client/environment-links` }} failed`),
+            m,
+          ),
+        ),
+      );
+  });
+  // Moving a computer between accounts can outlast the relay's own limit, which undoes nothing it
+  // finished, so a second try picks up from there. Each try signs a new challenge.
+  const link = yield* registerOnRelay.pipe(Effect.retry({ times: 1, while: isRelayTimeout }));
   yield* ensureLinkedEnvironmentMatches(
     {
       expectedEnvironmentId: input.target.environmentId,

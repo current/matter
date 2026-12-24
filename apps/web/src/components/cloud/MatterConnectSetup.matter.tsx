@@ -28,6 +28,8 @@ import {
   withRelayClientInstallApproved,
 } from "~/cloud/relayClientInstallDialog";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
+import { withinConnectStep } from "~/cloud/connectDeadline.matter";
+import { connectUnreachableText } from "~/cloud/connectReachabilityText.matter";
 import { isShareSignInWaiting } from "~/cloud/shareSignInWait.matter";
 import { isHostedStaticApp } from "~/hostedPairing";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -255,11 +257,21 @@ function OfferStep({
     const approvalSaved =
       !approval ||
       approvalAlreadyOn ||
-      (await new Promise<boolean>((resolve) =>
-        updateSettings(
-          { requireConnectDeviceApproval: true },
-          { onSaved: () => resolve(true), onFailed: () => resolve(false) },
+      (await withinConnectStep(
+        new Promise<boolean>((resolve) =>
+          updateSettings(
+            { requireConnectDeviceApproval: true },
+            { onSaved: () => resolve(true), onFailed: () => resolve(false) },
+          ),
         ),
+        () => {
+          toastManager.add({
+            type: "error",
+            title: gt`Matter Connect isn’t on`,
+            description: gt`This computer took too long to answer. Try again.`,
+          });
+          return false;
+        },
       ));
     let result: TurnOnResult = "failed";
     const linked =
@@ -400,6 +412,7 @@ function OnStep({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const link = controller.linkState.data;
   const reachability = link?.reachability;
   const reachable = reachability?.status === "reachable";
@@ -430,7 +443,7 @@ function OnStep({
               <T>Checked just now.</T>
             </span>
           ) : reachability?.status === "unreachable" ? (
-            [reachability.reason, reachability.hint, reachability.fix].filter(Boolean).join(" ")
+            connectUnreachableText(reachability, m)
           ) : (
             <span className="flex items-center gap-1.5">
               <Spinner className="size-3.5" />

@@ -20,6 +20,7 @@ import { useMessages, msg } from "gt-react";
 import { toastManager } from "../components/ui/toast";
 
 import { stackedThreadToast } from "../components/ui/toastHelpers";
+import { withinConnectStep } from "./connectDeadline.matter";
 import { relayFailureReason } from "./relayFailureReason";
 import { relayEnvironmentDiscovery } from "../state/relay";
 import {
@@ -171,7 +172,11 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     if (!canManageLink()) return false;
     const wantsLink = desired.managedTunnel || desired.publish;
     if (wantsLink && readLinkState() === null) return false;
-    const tokenResult = await settlePromise(() => getToken(resolveRelayClerkTokenOptions()));
+    const tokenResult = await settlePromise(() =>
+      withinConnectStep(getToken(resolveRelayClerkTokenOptions()), () => {
+        throw new Error(m(msg("T3 Connect timed out. Try again.")));
+      }),
+    );
     if (!canManageLink()) return false;
 
     // A failed mutation may have partially applied, so refresh server state on every exit.

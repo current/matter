@@ -1,13 +1,18 @@
 import { ManagedRelay, relayRequestFailureDetail } from "@t3tools/client-runtime/relay";
+import { RemoteEnvironmentAuthTimeoutError } from "@t3tools/client-runtime/rpc";
 import * as Schema from "effect/Schema";
 import { type M, msg } from "gt-react";
 
 const isRequestFailed = Schema.is(ManagedRelay.ManagedRelayRequestFailedError);
+const isComputerTimeout = Schema.is(RemoteEnvironmentAuthTimeoutError);
 const isRequestTimeout = Schema.is(ManagedRelay.ManagedRelayRequestTimeoutError);
 
 /** One short line for an error toast saying why a T3 Connect request failed. */
 export function relayFailureReason(cause: unknown, m: M): string | null {
   for (let current = cause, depth = 0; current instanceof Error && depth < 4; depth += 1) {
+    if (isComputerTimeout(current)) {
+      return m(msg("This computer took too long to answer. Try again."));
+    }
     if (isRequestTimeout(current)) return m(msg("T3 Connect timed out. Try again."));
     if (isRequestFailed(current)) {
       if (current.transportFailed) return m(msg("Could not reach T3 Connect. Check your network."));

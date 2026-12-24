@@ -5,6 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Hex from "effect/encoding/Hex";
@@ -209,6 +210,44 @@ describe("RelayClient", () => {
         ),
       ),
     ),
+  );
+
+  it.effect("gives up on a download that sends nothing for 30 seconds", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const baseDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-cloudflared-test-" });
+      const clock = yield* Clock.Clock;
+      const waiting = yield* Deferred.make<void>();
+      let answered = false;
+      const manager = yield* RelayClient.makeCloudflaredRelayClient({
+        baseDir,
+        releaseAsset: testReleaseAsset,
+      }).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) =>
+            Effect.sync(() => {
+              answered = true;
+              return HttpClientResponse.fromWeb(request, new Response(new ReadableStream()));
+            }),
+          ),
+        ),
+      );
+      const installing = yield* manager.install.pipe(
+        Effect.provideService(Clock.Clock, {
+          ...clock,
+          sleep: (duration) =>
+            answered && Duration.toSeconds(duration) === 30
+              ? Deferred.succeed(waiting, undefined).pipe(Effect.andThen(clock.sleep(duration)))
+              : clock.sleep(duration),
+        }),
+        Effect.flip,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(waiting);
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* Fiber.join(installing)).toMatchObject({ reason: "download_failed" });
+    }).pipe(Effect.scoped, Effect.provide(layerInstallRuntime("linux"))),
   );
 
   it.effect.skipIf(windowsHost)(

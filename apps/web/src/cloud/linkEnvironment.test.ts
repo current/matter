@@ -26,7 +26,11 @@ import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { __resetDesktopPrimaryAuthForTests } from "../environments/primary/desktopAuth";
 
-import { readCloudLinkState, unlinkEnvironmentFromCloud } from "./linkEnvironment";
+import {
+  linkEnvironmentToCloud,
+  readCloudLinkState,
+  unlinkEnvironmentFromCloud,
+} from "./linkEnvironment";
 
 const TARGET = {
   environmentId: "environment-1",
@@ -325,6 +329,61 @@ describe("web cloud link environment client", () => {
         `POST ${TARGET.httpBaseUrl}/api/connect/unlink`,
         `DELETE https://relay.example.test/v1/client/environment-links/${TARGET.environmentId}`,
       ]);
+    }),
+  );
+
+  it.effect("signs a new challenge once when the relay runs out of time", () =>
+    Effect.gen(function* () {
+      let links = 0;
+      const requests: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const { pathname } = new URL(new Request(input, init).url);
+          requests.push(pathname);
+          switch (pathname) {
+            case "/v1/client/environment-link-challenges":
+              return Response.json({ challenge: "challenge", expiresAt: "2026-12-23T12:00:00Z" });
+            case "/api/connect/link-proof":
+              return Response.json("proof");
+            case "/v1/client/environment-links":
+              links += 1;
+              return links === 1
+                ? Response.json({ error: "relay_request_deadline_exceeded" }, { status: 504 })
+                : Response.json({
+                    ok: true,
+                    cloudUserId: "user-1",
+                    environmentId: TARGET.environmentId,
+                    endpoint: {
+                      httpBaseUrl: TARGET.httpBaseUrl,
+                      wsBaseUrl: TARGET.wsBaseUrl,
+                      providerKind: "manual",
+                    },
+                    endpointRuntime: null,
+                    relayIssuer: "https://relay.example.test",
+                    environmentCredential: "credential",
+                    cloudMintPublicKey: "key",
+                  });
+            default:
+              return Response.json({ ok: true, endpointRuntimeStatus: { status: "disabled" } });
+          }
+        }),
+      );
+
+      yield* withServices(
+        linkEnvironmentToCloud({
+          target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
+          clerkToken: "clerk-token",
+          mode: "publish_only",
+        }),
+      );
+
+      const attempt = [
+        "/v1/client/environment-link-challenges",
+        "/api/connect/link-proof",
+        "/v1/client/environment-links",
+      ];
+      expect(requests).toEqual([...attempt, ...attempt, "/api/connect/relay-config"]);
     }),
   );
 });

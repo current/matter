@@ -415,16 +415,298 @@ const ROWS: ReadonlyArray<
       "Matter 无法移除这台电脑。",
     ],
   ],
+  [
+    ["Only this machine can connect, plus your own devices when Matter Connect is on."],
+    "Only this computer can connect, plus your own devices when Matter Connect is on.",
+    [
+      "Nur dieser Computer kann sich verbinden, und deine eigenen Geräte, wenn Matter Connect an ist.",
+      "Solo puede conectarse este ordenador, además de tus propios dispositivos cuando Matter Connect está activado.",
+      "Seul cet ordinateur peut se connecter, ainsi que vos propres appareils lorsque Matter Connect est activé.",
+      "接続できるのはこのコンピューターだけです。Matter Connect がオンのときは、自分のデバイスも接続できます。",
+      "이 컴퓨터만 연결할 수 있으며, Matter Connect가 켜져 있으면 내 기기도 연결할 수 있습니다.",
+      "Łączyć się może tylko ten komputer, a także Twoje urządzenia, gdy Matter Connect jest włączone.",
+      "Só este computador pode se conectar, além dos seus próprios dispositivos quando o Matter Connect está ativado.",
+      "Подключаться может только этот компьютер, а также ваши устройства, когда Matter Connect включён.",
+      "Bara den här datorn kan ansluta, och dina egna enheter när Matter Connect är på.",
+      "只有这台电脑可以连接；Matter Connect 开启时，你自己的设备也可以连接。",
+    ],
+  ],
+  [
+    ["Only this machine can connect."],
+    "Only this computer can connect.",
+    [
+      "Nur dieser Computer kann sich verbinden.",
+      "Solo puede conectarse este ordenador.",
+      "Seul cet ordinateur peut se connecter.",
+      "接続できるのはこのコンピューターだけです。",
+      "이 컴퓨터만 연결할 수 있습니다.",
+      "Łączyć się może tylko ten komputer.",
+      "Só este computador pode se conectar.",
+      "Подключаться может только этот компьютер.",
+      "Bara den här datorn kan ansluta.",
+      "只有这台电脑可以连接。",
+    ],
+  ],
+  [
+    ["Only this machine can connect. Restart with a non-loopback host for remote pairing."],
+    "Only this computer can connect. Restart with a non-loopback host for remote pairing.",
+    [
+      "Nur dieser Computer kann sich verbinden. Starte mit einem Nicht-Loopback-Host neu, um aus der Ferne zu koppeln.",
+      "Solo puede conectarse este ordenador. Reinicia con un host que no sea loopback para emparejar de forma remota.",
+      "Seul cet ordinateur peut se connecter. Redémarrez avec un hôte autre que loopback pour l’appairage à distance.",
+      "接続できるのはこのコンピューターだけです。リモートでペアリングするには、ループバック以外のホストで再起動してください。",
+      "이 컴퓨터만 연결할 수 있습니다. 원격으로 페어링하려면 루프백이 아닌 호스트로 다시 시작하세요.",
+      "Łączyć się może tylko ten komputer. Aby parować zdalnie, uruchom ponownie z hostem innym niż loopback.",
+      "Só este computador pode se conectar. Reinicie com um host que não seja loopback para parear remotamente.",
+      "Подключаться может только этот компьютер. Для удалённого сопряжения перезапустите с хостом, отличным от loopback.",
+      "Bara den här datorn kan ansluta. Starta om med en annan värd än loopback för att parkoppla på distans.",
+      "只有这台电脑可以连接。要远程配对，请使用非环回主机重新启动。",
+    ],
+  ],
+  [
+    ["Give this URL to an agent running on this machine: "],
+    "Give this URL to an agent running on this computer: ",
+    [
+      "Gib diese URL einem Agenten, der auf diesem Computer läuft: ",
+      "Dale esta URL a un agente que se ejecute en este ordenador: ",
+      "Donnez cette URL à un agent exécuté sur cet ordinateur : ",
+      "この URL を、このコンピューターで実行しているエージェントに渡してください: ",
+      "이 컴퓨터에서 실행 중인 에이전트에 이 URL을 전달하세요: ",
+      "Przekaż ten URL agentowi działającemu na tym komputerze: ",
+      "Forneça esta URL a um agente em execução neste computador: ",
+      "Передайте этот URL агенту, работающему на этом компьютере: ",
+      "Ge den här URL:en till en agent som körs på den här datorn: ",
+      "请将此 URL 提供给在这台电脑上运行的智能体：",
+    ],
+  ],
+  [
+    [
+      "Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.",
+    ],
+    "Lets other devices open this computer's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this computer.",
+    [
+      "Erlaubt anderen Geräten, die lokalen Server dieses Computers zu öffnen: auf dem Gerät geladene Browser-Tabs, Auf diesem Gerät öffnen und Portweiterleitung. Aus: Browser-Tabs werden von diesem Computer gestreamt.",
+      "Permite que otros dispositivos abran los servidores locales de este ordenador: pestañas del navegador cargadas en el dispositivo, Abrir en este dispositivo y reenvío de puertos. Desactivado: las pestañas del navegador se transmiten desde este ordenador.",
+      "Permet à d’autres appareils d’ouvrir les serveurs locaux de cet ordinateur : onglets de navigateur chargés sur l’appareil, Ouvrir sur cet appareil et redirection de ports. Désactivé : les onglets du navigateur sont diffusés depuis cet ordinateur.",
+      "ほかのデバイスがこのコンピューターのローカルサーバーを開けるようにします：デバイス上で読み込むブラウザタブ、「このデバイスで開く」、ポートフォワーディング。オフ：ブラウザタブはこのコンピューターからストリーミングされます。",
+      "다른 기기에서 이 컴퓨터의 로컬 서버를 열 수 있게 합니다: 기기에서 불러오는 브라우저 탭, 이 기기에서 열기, 포트 포워딩. 끔: 브라우저 탭이 이 컴퓨터에서 스트리밍됩니다.",
+      "Pozwala innym urządzeniom otwierać lokalne serwery tego komputera: karty przeglądarki ładowane na urządzeniu, Otwórz na tym urządzeniu i przekierowanie portów. Wyłączone: karty przeglądarki są przesyłane strumieniowo z tego komputera.",
+      "Permite que outros dispositivos abram os servidores locais deste computador: abas do navegador carregadas no dispositivo, Abrir neste dispositivo e encaminhamento de portas. Desativado: as abas do navegador são transmitidas deste computador.",
+      "Позволяет другим устройствам открывать локальные серверы этого компьютера: вкладки браузера, загружаемые на устройстве, «Открыть на этом устройстве» и переадресацию портов. Выключено: вкладки браузера транслируются с этого компьютера.",
+      "Låter andra enheter öppna den här datorns lokala servrar: webbläsarflikar som läses in på enheten, Öppna på den här enheten och portvidarebefordran. Av: webbläsarflikar strömmas från den här datorn.",
+      "允许其他设备打开这台电脑的本地服务器：在设备上加载的浏览器标签页、“在此设备上打开”以及端口转发。关闭：浏览器标签页从这台电脑串流。",
+    ],
+  ],
+  [
+    [
+      "Environments registered to your account. Connections on this device are managed in Settings.",
+    ],
+    "Computers on your account. Connections on this device are managed in Settings.",
+    [
+      "Computer in deinem Konto. Verbindungen auf diesem Gerät verwaltest du in den Einstellungen.",
+      "Ordenadores de tu cuenta. Las conexiones de este dispositivo se gestionan en Ajustes.",
+      "Ordinateurs de votre compte. Les connexions de cet appareil se gèrent dans les paramètres.",
+      "アカウントのコンピューターです。このデバイスの接続は設定で管理します。",
+      "내 계정의 컴퓨터입니다. 이 기기의 연결은 설정에서 관리합니다.",
+      "Komputery na Twoim koncie. Połączeniami na tym urządzeniu zarządzasz w ustawieniach.",
+      "Computadores da sua conta. As conexões deste dispositivo são gerenciadas nas configurações.",
+      "Компьютеры вашего аккаунта. Подключениями на этом устройстве можно управлять в настройках.",
+      "Datorer på ditt konto. Anslutningar på den här enheten hanteras i inställningarna.",
+      "你账户中的电脑。此设备上的连接在设置中管理。",
+    ],
+  ],
+  [
+    ["Managed tunnel"],
+    "Reachable from your devices",
+    [
+      "Von deinen Geräten erreichbar",
+      "Accesible desde tus dispositivos",
+      "Accessible depuis vos appareils",
+      "自分のデバイスから接続できます",
+      "내 기기에서 연결 가능",
+      "Dostępny z Twoich urządzeń",
+      "Acessível pelos seus dispositivos",
+      "Доступен с ваших устройств",
+      "Kan nås från dina enheter",
+      "可从你的设备访问",
+    ],
+  ],
+  [
+    ["Activity publishing only"],
+    "Phone notifications only",
+    [
+      "Nur Mitteilungen aufs Handy",
+      "Solo notificaciones en el móvil",
+      "Notifications sur le téléphone uniquement",
+      "スマートフォンへの通知のみ",
+      "휴대폰 알림만",
+      "Tylko powiadomienia na telefon",
+      "Apenas notificações no celular",
+      "Только уведомления на телефон",
+      "Endast aviseringar i mobilen",
+      "仅手机通知",
+    ],
+  ],
+  [
+    ["Matter Connect access was revoked and a host space is now available."],
+    "Your other devices can no longer reach it through Matter Connect.",
+    [
+      "Deine anderen Geräte können ihn nicht mehr über Matter Connect erreichen.",
+      "Tus otros dispositivos ya no pueden acceder a él a través de Matter Connect.",
+      "Vos autres appareils ne peuvent plus y accéder via Matter Connect.",
+      "ほかのデバイスから Matter Connect で接続できなくなりました。",
+      "다른 기기에서 더 이상 Matter Connect로 연결할 수 없습니다.",
+      "Twoje inne urządzenia nie mogą się już z nim połączyć przez Matter Connect.",
+      "Seus outros dispositivos não conseguem mais acessá-lo pelo Matter Connect.",
+      "Другие ваши устройства больше не могут подключиться к нему через Matter Connect.",
+      "Dina andra enheter kan inte längre nå den via Matter Connect.",
+      "你的其他设备无法再通过 Matter Connect 访问它。",
+    ],
+  ],
+  [
+    [
+      "Matter Connect access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.",
+    ],
+    "Your other devices can no longer reach it through Matter Connect. Connections on your own network keep working.",
+    [
+      "Deine anderen Geräte können ihn dann nicht mehr über Matter Connect erreichen. Verbindungen in deinem eigenen Netzwerk funktionieren weiter.",
+      "Tus otros dispositivos ya no podrán acceder a él a través de Matter Connect. Las conexiones en tu propia red seguirán funcionando.",
+      "Vos autres appareils ne pourront plus y accéder via Matter Connect. Les connexions sur votre propre réseau continuent de fonctionner.",
+      "ほかのデバイスから Matter Connect で接続できなくなります。自分のネットワーク内の接続はそのまま使えます。",
+      "다른 기기에서 더 이상 Matter Connect로 연결할 수 없습니다. 내 네트워크에서의 연결은 계속 작동합니다.",
+      "Twoje inne urządzenia nie będą mogły połączyć się z nim przez Matter Connect. Połączenia w Twojej sieci nadal będą działać.",
+      "Seus outros dispositivos não conseguirão mais acessá-lo pelo Matter Connect. As conexões na sua própria rede continuam funcionando.",
+      "Другие ваши устройства больше не смогут подключаться к нему через Matter Connect. Подключения в вашей сети продолжат работать.",
+      "Dina andra enheter kan inte längre nå den via Matter Connect. Anslutningar i ditt eget nätverk fungerar som vanligt.",
+      "你的其他设备将无法再通过 Matter Connect 访问它。你自己网络内的连接不受影响。",
+    ],
+  ],
+  [
+    ["Could not check relay client availability."],
+    "Matter couldn’t check for cloudflared, Cloudflare’s connection tool. Try again.",
+    [
+      "Matter konnte nicht prüfen, ob cloudflared, das Verbindungstool von Cloudflare, vorhanden ist. Versuche es noch einmal.",
+      "Matter no pudo comprobar si está cloudflared, la herramienta de conexión de Cloudflare. Inténtalo de nuevo.",
+      "Matter n’a pas pu vérifier la présence de cloudflared, l’outil de connexion de Cloudflare. Réessayez.",
+      "Cloudflare の接続ツール cloudflared を確認できませんでした。もう一度お試しください。",
+      "Cloudflare의 연결 도구인 cloudflared를 확인하지 못했습니다. 다시 시도하세요.",
+      "Matter nie mógł sprawdzić, czy jest cloudflared, narzędzie połączeń Cloudflare. Spróbuj ponownie.",
+      "O Matter não conseguiu verificar o cloudflared, a ferramenta de conexão da Cloudflare. Tente de novo.",
+      "Не удалось проверить наличие cloudflared, инструмента подключения Cloudflare. Попробуйте ещё раз.",
+      "Matter kunde inte kontrollera cloudflared, Cloudflares anslutningsverktyg. Försök igen.",
+      "Matter 无法检查 Cloudflare 的连接工具 cloudflared。请重试。",
+    ],
+  ],
+  [
+    [
+      "Could not install the relay client.",
+      "Could not confirm relay client installation.",
+      "The relay client install completed without a final status.",
+      "The relay client is still unavailable after installation.",
+    ],
+    "Matter couldn’t download or install cloudflared, Cloudflare’s connection tool. Check your internet connection and try again.",
+    [
+      "Matter konnte cloudflared, das Verbindungstool von Cloudflare, nicht laden oder installieren. Prüfe deine Internetverbindung und versuche es noch einmal.",
+      "Matter no pudo descargar o instalar cloudflared, la herramienta de conexión de Cloudflare. Comprueba tu conexión a internet e inténtalo de nuevo.",
+      "Matter n’a pas pu télécharger ou installer cloudflared, l’outil de connexion de Cloudflare. Vérifiez votre connexion internet et réessayez.",
+      "Cloudflare の接続ツール cloudflared をダウンロードまたはインストールできませんでした。インターネット接続を確認して、もう一度お試しください。",
+      "Cloudflare의 연결 도구인 cloudflared를 다운로드하거나 설치하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
+      "Matter nie mógł pobrać lub zainstalować cloudflared, narzędzia połączeń Cloudflare. Sprawdź połączenie z internetem i spróbuj ponownie.",
+      "O Matter não conseguiu baixar ou instalar o cloudflared, a ferramenta de conexão da Cloudflare. Verifique sua conexão com a internet e tente de novo.",
+      "Не удалось загрузить или установить cloudflared, инструмент подключения Cloudflare. Проверьте подключение к интернету и попробуйте ещё раз.",
+      "Matter kunde inte hämta eller installera cloudflared, Cloudflares anslutningsverktyg. Kontrollera internetanslutningen och försök igen.",
+      "Matter 无法下载或安装 Cloudflare 的连接工具 cloudflared。请检查网络连接后重试。",
+    ],
+  ],
+  [
+    ["Relay client installation was cancelled."],
+    "The download was cancelled.",
+    [
+      "Der Download wurde abgebrochen.",
+      "Se canceló la descarga.",
+      "Le téléchargement a été annulé.",
+      "ダウンロードをキャンセルしました。",
+      "다운로드가 취소되었습니다.",
+      "Pobieranie anulowano.",
+      "O download foi cancelado.",
+      "Загрузка отменена.",
+      "Hämtningen avbröts.",
+      "下载已取消。",
+    ],
+  ],
+  [
+    ["Could not list relay client devices."],
+    "Matter couldn’t load your phones.",
+    [
+      "Matter konnte deine Handys nicht laden.",
+      "Matter no pudo cargar tus móviles.",
+      "Matter n’a pas pu charger vos téléphones.",
+      "スマートフォンを読み込めませんでした。",
+      "휴대폰을 불러오지 못했습니다.",
+      "Matter nie mógł wczytać Twoich telefonów.",
+      "O Matter não conseguiu carregar seus celulares.",
+      "Не удалось загрузить ваши телефоны.",
+      "Matter kunde inte läsa in dina mobiler.",
+      "Matter 无法加载你的手机。",
+    ],
+  ],
+  [
+    ["Could not list relay client devices:"],
+    "Matter couldn’t load your phones:",
+    [
+      "Matter konnte deine Handys nicht laden:",
+      "Matter no pudo cargar tus móviles:",
+      "Matter n’a pas pu charger vos téléphones :",
+      "スマートフォンを読み込めませんでした:",
+      "휴대폰을 불러오지 못했습니다:",
+      "Matter nie mógł wczytać Twoich telefonów:",
+      "O Matter não conseguiu carregar seus celulares:",
+      "Не удалось загрузить ваши телефоны:",
+      "Matter kunde inte läsa in dina mobiler:",
+      "Matter 无法加载你的手机：",
+    ],
+  ],
+  [
+    ["Relay client device listing timed out."],
+    "Loading your phones took too long.",
+    [
+      "Das Laden deiner Handys hat zu lange gedauert.",
+      "Tus móviles tardaron demasiado en cargarse.",
+      "Le chargement de vos téléphones a pris trop de temps.",
+      "スマートフォンの読み込みに時間がかかりすぎました。",
+      "휴대폰을 불러오는 데 시간이 너무 오래 걸렸습니다.",
+      "Wczytywanie telefonów trwało zbyt długo.",
+      "Seus celulares demoraram demais para carregar.",
+      "Загрузка телефонов заняла слишком много времени.",
+      "Det tog för lång tid att läsa in dina mobiler.",
+      "加载你的手机耗时过长。",
+    ],
+  ],
 ];
 
-export const CONNECT_WORDING: Readonly<Record<string, OwnWording>> = Object.fromEntries(
-  ROWS.flatMap(([upstream, en, translations]) => {
+/**
+ * Pieces of sentences that hold a link or a name. A piece can't be matched to a translation's own
+ * pieces, so the other languages keep upstream's sentence.
+ */
+const PIECES: Readonly<Record<string, string>> = {
+  "It stays on your Matter Connect account and keeps its host space. Deregister it in":
+    "It stays on your Matter account and keeps its place there. Remove it in",
+  "This doesn't change your Matter Connect account. To deregister it there, use":
+    "This doesn’t change your Matter account. To remove it there, use",
+  " account and keeps its host space. Deregister it under ":
+    " account and keeps its place there. Remove it under ",
+  " account. To deregister it there, use ": " account. To remove it there, use ",
+};
+
+export const CONNECT_WORDING: Readonly<Record<string, OwnWording>> = Object.fromEntries([
+  ...Object.entries(PIECES).map(([piece, en]) => [piece, { en }] as const),
+  ...ROWS.flatMap(([upstream, en, translations]) => {
     const wording = {
       en,
       translations: Object.fromEntries(
         LANGUAGES.map((language, index) => [language, translations[index]!]),
       ),
     };
-    return upstream.map((message) => [message, wording]);
+    return upstream.map((message) => [message, wording] as const);
   }),
-);
+]);

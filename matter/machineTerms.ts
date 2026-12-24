@@ -830,7 +830,9 @@ export function translateMachineTerms(
   text: string,
   terms: OwnWording | "words" = "words",
 ): string {
-  if (terms !== "words" && terms.translations?.[locale]) return terms.translations[locale];
+  const own = terms === "words" ? undefined : terms.translations?.[locale];
+  // A sentence that ends in a value keeps it: `{h1}` stands for one (rebrandCatalogSentence).
+  if (own) return own.includes("{h") ? own : own + (/(?:\{h\d+\})+$/.exec(text)?.[0] ?? "");
   // An entry nobody translated yet still holds the English words.
   if (/\benvironments?\b/i.test(text)) return rebrandMachineText(text);
   return TRANSLATE[locale]?.(text) ?? text;

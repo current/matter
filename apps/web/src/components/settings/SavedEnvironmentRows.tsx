@@ -63,6 +63,7 @@ import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useT3ConnectTurnOn } from "~/cloud/useT3ConnectTurnOn";
 import { useConnectAccountMayBeGone } from "../../cloud/connectSignIn.matter";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
+import { connectUnreachableText } from "~/cloud/connectReachabilityText.matter";
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
 import { t3ConnectMcpUrl } from "~/cloud/t3ConnectState";
 import { useManagedTunnelUsage } from "~/cloud/managedRelayState";
@@ -801,9 +802,7 @@ function ConfiguredCloudLinkRow({
       </SharedTooltipTrigger>
     ) : reachability?.status === "unreachable" ? (
       <span className="block text-destructive">
-        {[reachability.reason, reachability.hint, gt`Fix: ${{ fix: reachability.fix }}`]
-          .filter(Boolean)
-          .join(" ")}{" "}
+        {connectUnreachableText(reachability, messages)}{" "}
         <a
           href={connectReachabilityHelpUrl(reachability.cause)}
           target="_blank"

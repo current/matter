@@ -369,6 +369,34 @@ describe("matter/rebrand", () => {
     );
   });
 
+  it("words Matter Connect for people, also where JSX wraps a sentence", () => {
+    const source = (path: string) => {
+      const file = NodePath.join(REPO_ROOT, "apps/web/src", path);
+      const code = NodeFS.readFileSync(file, "utf8");
+      const shown = rebrandSource(code, file);
+      expect(shown.split("\n")).toHaveLength(code.split("\n").length);
+      return shown.replace(/\s+/g, " ");
+    };
+    const linking = source("cloud/linkEnvironment.ts");
+    expect(linking).not.toMatch(/relay client[^"]*\."/i);
+    const remove = source("components/clerk/RemoveT3ConnectEnvironmentDialog.tsx");
+    expect(remove).toContain("keeps its place there. Remove it in");
+    expect(remove).not.toMatch(/Deregister|host space/);
+    const account = source("components/clerk/T3ConnectUserProfilePage.tsx");
+    expect(account).toContain("Your other devices can no longer reach it through Matter Connect.");
+    expect(account).not.toMatch(/managed tunnel|host space/i);
+    const access = source("components/settings/ConnectionsSettings.tsx");
+    expect(access).not.toMatch(/Only this machine|this machine's local/);
+
+    const file = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/de.json");
+    const german = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+    const url = ["Give this URL to an agent running on this computer: ", ["url"]];
+    expect(german[gtHashCatalogEntry({ source: url, dataFormat: "MESSAGE_TREE" })]).toEqual([
+      "Gib diese URL einem Agenten, der auf diesem Computer läuft: ",
+      ["url"],
+    ]);
+  });
+
   it("rewords upstream copy that reads badly, with its translations", () => {
     const shown = (text: string) => rebrandTerminologyText(rebrandCopy(text));
     expect(shown('Delete thread "this thread"?')).toBe("Delete this thread?");

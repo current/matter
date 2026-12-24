@@ -1,6 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.remove cannot remove an empty directory nonrecursively.
 import * as NodeFSP from "node:fs/promises";
 import * as Cache from "effect/Cache";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import type {
   RelayClientInstallProgressEvent,
@@ -24,6 +25,7 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { isWindowsRenameLock } from "./atomicWrite.ts";
@@ -35,6 +37,8 @@ export const CLOUDFLARED_MIN_VERSION = "2026.10.3";
 const CLOUDFLARED_PATH_ENV_NAME = "T3CODE_CLOUDFLARED_PATH";
 
 const CLOUDFLARED_DOWNLOAD_TIMEOUT = "10 minutes";
+/** A download that stops sending for this long has stalled: a slow one still sends something. */
+const CLOUDFLARED_DOWNLOAD_STALL_TIMEOUT = "30 seconds";
 
 export type RelayClientExecutableSource = "override" | "managed" | "path";
 
@@ -486,7 +490,7 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
   ) {
     yield* report("downloading");
     const response = yield* httpClient.execute(HttpClientRequest.get(asset.url)).pipe(
-      Effect.timeout(CLOUDFLARED_DOWNLOAD_TIMEOUT),
+      Effect.timeout(CLOUDFLARED_DOWNLOAD_STALL_TIMEOUT),
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.mapError(
         (cause) =>
@@ -497,17 +501,20 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
           }),
       ),
     );
-    const bytes = new Uint8Array(
-      yield* response.arrayBuffer.pipe(
-        Effect.timeout(CLOUDFLARED_DOWNLOAD_TIMEOUT),
-        Effect.mapError(
-          (cause) =>
-            new RelayClientInstallError({
-              reason: "download_failed",
-              message: "Could not read the downloaded relay client binary.",
-              cause,
-            }),
-        ),
+    const bytes = yield* response.stream.pipe(
+      Stream.timeoutOrElse({
+        duration: CLOUDFLARED_DOWNLOAD_STALL_TIMEOUT,
+        orElse: () => Stream.fail(new Cause.TimeoutError("The download stalled.")),
+      }),
+      Stream.mkUint8Array,
+      Effect.timeout(CLOUDFLARED_DOWNLOAD_TIMEOUT),
+      Effect.mapError(
+        (cause) =>
+          new RelayClientInstallError({
+            reason: "download_failed",
+            message: "Could not read the downloaded relay client binary.",
+            cause,
+          }),
       ),
     );
     yield* report("verifying");

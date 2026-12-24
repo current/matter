@@ -26,6 +26,7 @@ import { checkReachability, readLinkState } from "~/cloud/linkEnvironmentAtoms";
 import { isManagedTunnelActive } from "~/cloud/t3ConnectState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { readCachedCloudLinkState } from "~/cloud/cloudLinkState";
+import { connectUnreachableText } from "~/cloud/connectReachabilityText.matter";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
@@ -377,6 +378,7 @@ function GateScreen({
 }) {
   const name = environment.label;
   const gt = useGT();
+  const m = useMessages();
   const turnOnHere = useT3ConnectTurnOn(environment.environmentId);
   const { openAuthPrompt } = useT3ConnectAuthPrompt();
   const retry = (onClick: () => void) => (
@@ -445,7 +447,7 @@ function GateScreen({
         return (
           <GateMessage
             title={reachability ? offlineTitle : cannotCheckTitle}
-            lines={reachability ? [reachability.reason, gt`Fix: ${{ fix: reachability.fix }}`] : []}
+            lines={reachability ? [connectUnreachableText(reachability, m)] : []}
           >
             {checkAgain}
           </GateMessage>

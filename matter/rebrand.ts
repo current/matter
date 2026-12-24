@@ -482,6 +482,16 @@ function __matterRebrandServerError(text: string): string {
 }
 `;
 
+/** A sentence with its own wording, found even where JSX wraps it. Keeps its line count. */
+function ownJsxWording(segment: string): string | null {
+  const [, lead, text, tail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(segment)!;
+  const sentence = text!.replace(/\s*\n\s*/g, " ");
+  if (sentence === text || !Object.hasOwn(OWN_WORDING, sentence)) {
+    return Object.hasOwn(OWN_WORDING, text!) ? `${lead}${OWN_WORDING[text!]!.en}${tail}` : null;
+  }
+  return `${lead}${OWN_WORDING[sentence]!.en}${"\n".repeat(text!.split("\n").length - 1)}${tail}`;
+}
+
 /** Rewrites user-facing copy in TS/TSX source without touching code identifiers, keys, or routes. */
 export function rebrandTerminologyInSource(code: string, filePath: string): string {
   const isZipOrProjectFile = ZIP_OR_PROJECT_FILE.test(filePath);
@@ -527,12 +537,15 @@ export function rebrandTerminologyInSource(code: string, filePath: string): stri
 
   if (filePath.endsWith(".tsx")) {
     next = next.replace(JSX_T_ELEMENT, (full, open: string, body: string, close: string) => {
-      const replaced = rewriteJsxTextSegments(body, (segment) =>
-        rebrandTerminologyText(segment, {
-          skipArchiveToHide: isZipOrProjectFile,
-          skipSettleToArchive: isStreamAnimationFile,
-          isScheduledTaskFile,
-        }),
+      const replaced = rewriteJsxTextSegments(
+        body,
+        (segment) =>
+          ownJsxWording(segment) ??
+          rebrandTerminologyText(segment, {
+            skipArchiveToHide: isZipOrProjectFile,
+            skipSettleToArchive: isStreamAnimationFile,
+            isScheduledTaskFile,
+          }),
       );
       return replaced === body ? full : `${open}${replaced}${close}`;
     });
@@ -871,7 +884,11 @@ function getCatalogKeyAliases(translationsDir: string): {
     const rebrandable =
       REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue)) ||
       (typeof enValue === "string" &&
-        (SENTENCE_CASE.has(enValue) || Object.hasOwn(OWN_WORDING, enValue)));
+        (SENTENCE_CASE.has(enValue) || Object.hasOwn(OWN_WORDING, enValue))) ||
+      // A sentence that ends in a value: "Give this URL to an agent running on this machine: {url}".
+      (Array.isArray(enValue) &&
+        typeof enValue[0] === "string" &&
+        Object.hasOwn(OWN_WORDING, enValue[0]));
     let dataFormat: "MESSAGE_TREE" | "JSX" | null = null;
     let context: string | undefined;
 
@@ -1263,6 +1280,16 @@ export function rebrandServerSource(code: string, filePath: string): string {
   }
   if (/\/TriageService\.ts$/.test(filePath)) {
     working = working.replace('"(app.t3.codes)"', '"(hosted web app)"');
+  }
+  // What people know the "relay client" as: the download asks for it by this name.
+  if (
+    /\/(?:relayClient|connect|connectRequest|ConnectReachability|ManagedEndpointRuntime)\.ts$/.test(
+      filePath,
+    )
+  ) {
+    working = working
+      .replace("Relay client ready · cloudflared ", "cloudflared ready · ")
+      .replace(/\b(?:[Tt]he )?(?:T3 (?:Connect )?)?[Rr]elay client\b/g, "cloudflared");
   }
   if (/\/t3ProjectFile\.ts$/.test(filePath)) {
     working = working.replace(" See https://t3.codes for documentation.", "");
