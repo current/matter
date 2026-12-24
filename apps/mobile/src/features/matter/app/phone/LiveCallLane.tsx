@@ -40,7 +40,7 @@ import {
   type MachineCall,
 } from "./phoneCalls";
 
-const ROW_HEIGHT = 56;
+export const CALL_ROW_HEIGHT = 56;
 const PILL_HEIGHT = 36;
 const END_DISC = 36;
 const REPLY_HEIGHT = 32;
@@ -48,6 +48,17 @@ const REPLY_HEIGHT = 32;
 type Shown =
   | { readonly kind: "here"; readonly entry: MachineCall }
   | { readonly kind: "elsewhere"; readonly entry: MachineCall };
+
+/** What the lane over a composer shows of a live call. */
+export function useLaneCall(
+  thread: { readonly environmentId: string; readonly threadId: string } | null,
+): Shown | null {
+  const calls = useMatterPhone().calls;
+  const here = thread === null ? null : liveCallForThread(calls.values(), thread);
+  if (here !== null) return { kind: "here", entry: here };
+  const elsewhere = liveCallElsewhere(calls.values(), thread);
+  return elsewhere === null ? null : { kind: "elsewhere", entry: elsewhere };
+}
 
 /**
  * The live call, in the lane over a composer. In the chat that placed it, a row with who is being
@@ -57,17 +68,11 @@ type Shown =
  */
 export function LiveCallLane(props: {
   readonly thread: { readonly environmentId: string; readonly threadId: string } | null;
+  /** What the call's row keeps clear at its end for the round arrow. */
+  readonly end?: number;
 }) {
   const margin = useLayoutMargin();
-  const calls = useMatterPhone().calls;
-  const here = props.thread === null ? null : liveCallForThread(calls.values(), props.thread);
-  const elsewhere = here === null ? liveCallElsewhere(calls.values(), props.thread) : null;
-  const current: Shown | null =
-    here !== null
-      ? { kind: "here", entry: here }
-      : elsewhere !== null
-        ? { kind: "elsewhere", entry: elsewhere }
-        : null;
+  const current = useLaneCall(props.thread);
   const [shown, setShown] = useState(current);
   if (
     current !== null &&
@@ -81,7 +86,7 @@ export function LiveCallLane(props: {
       {content === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
           {content.kind === "here" ? (
-            <View style={styles.fill}>
+            <View style={[styles.fill, { marginRight: props.end ?? 0 }]}>
               <CallRow entry={content.entry} />
             </View>
           ) : (
@@ -141,7 +146,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
     );
   };
   return (
-    <GlassControl ground={ground} radius={ROW_HEIGHT / 2} style={styles.row}>
+    <GlassControl ground={ground} radius={CALL_ROW_HEIGHT / 2} style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -320,7 +325,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: ROW_HEIGHT,
+    minHeight: CALL_ROW_HEIGHT,
     paddingLeft: 10,
     // The Hang Up disc sits 10pt in; its 44pt target takes the rest.
     paddingRight: 10 - (MatterSpace.hit - END_DISC) / 2,
@@ -329,7 +334,7 @@ const styles = StyleSheet.create({
   open: {
     flex: 1,
     minWidth: 0,
-    minHeight: ROW_HEIGHT,
+    minHeight: CALL_ROW_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,

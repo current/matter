@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import Animated, {
   LayoutAnimationConfig,
+  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -52,6 +53,7 @@ import { DUO_STAGE, useDuoStage } from "../chat/bot/duoStage";
 import { ComposerSuggestions } from "./ComposerSuggestions";
 import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
+import { oneRowDown, useOneRowBox, useShortKeyboardPage, type OneRowBox } from "./oneRowBox";
 import { useComposerMetrics, type ComposerMetrics } from "./useComposerMetrics";
 
 // Row 1 starts this far below the card's top edge. Row 2 tucks ROW_TUCK under row 1 and keeps
@@ -61,6 +63,13 @@ const CARD_PAD = 4;
 const FIELD_START = { start: 0, end: 0 };
 const ROW_TUCK = 6.5;
 const ROW_FOOT = 3;
+// In one row the buttons stand on the field's own line, in targets that close up to the mic's.
+const MIC_TUCK = 1.5;
+const FIELD_GAP = 4;
+// Words this close to the buttons take the whole width, before the field wraps them itself; once
+// they have it they keep it until they are clearly shorter, so one letter never turns the box.
+const ONE_ROW_SPARE = 14;
+const ONE_ROW_RETURN = 44;
 // The read-only card is one short line; at the card's 28pt corner it would read as a capsule.
 const READ_ONLY_RADIUS = 20;
 // Above the keyboard the card keeps this gap.
@@ -94,6 +103,8 @@ export function ComposerCard(props: {
   readonly autoFocus: boolean;
   /** The card fills its parent's height, its empty part focusing the field (the tabletop deck). */
   readonly grow?: boolean;
+  /** Closes to one row while the keyboard is up on a short page. */
+  readonly box: OneRowBox;
   /** Voice Mode runs in this chat: the field is for typing beside it, as the desktop says. */
   readonly voice?: boolean;
   /** Bot chats use the one-line glass pill; agent chats and drafts keep the two-row card. */
@@ -110,6 +121,43 @@ export function ComposerCard(props: {
   const { controller } = props;
   const replying = useMatterReply(props.replyKey) !== null;
   const pillMetrics = botPillMetrics(metrics.target);
+  const { box } = props;
+  const [rowWidth, setRowWidth] = useState(() => lastRowWidth);
+  const [words, setWords] = useState({ width: 0, height: 0 });
+  const { chips } = controller;
+  const lead = metrics.edgeInset + metrics.target;
+  const trail =
+    metrics.edgeInset +
+    metrics.target * 2 -
+    MIC_TUCK +
+    (controller.voice.showsMic ? metrics.target - MIC_TUCK : 0) +
+    FIELD_GAP;
+  const room = rowWidth - lead - trail - ONE_ROW_SPARE;
+  const [wide, setWide] = useState(false);
+  const wraps =
+    controller.draft.text.length > 0 &&
+    (words.height > metrics.text.lineHeight * 1.5 ||
+      words.width > (wide ? room - ONE_ROW_RETURN : room));
+  if (wraps !== wide) setWide(wraps);
+  const short = useShortKeyboardPage() && !pill && props.grow !== true;
+  // What needs a row of its own keeps the two: a mode to leave, a suggestion to take, dictation.
+  const oneRow = useOneRowBox(box, {
+    short,
+    fits:
+      !props.readOnly &&
+      !props.hidden &&
+      !wraps &&
+      !metrics.accessibilitySize &&
+      chips.mode === null &&
+      chips.orchestrate === null &&
+      (props.prediction?.text ?? null) === null &&
+      (controller.thread?.approvalPlaceholder ?? null) === null &&
+      props.voice !== true &&
+      !isDictationShown(controller),
+    saving: oneRowSaving(metrics),
+  });
+  const lowered = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
+  const slot = useAnimatedStyle(() => ({ marginTop: oneRowDown(box) }));
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
       <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
@@ -124,6 +172,7 @@ export function ComposerCard(props: {
     (menu.items.length > 0 || menu.trigger.kind === "pull-request");
   return (
     <Animated.View
+      pointerEvents={short ? "box-none" : "auto"}
       style={[
         { paddingHorizontal: margin },
         bottom,
@@ -133,8 +182,8 @@ export function ComposerCard(props: {
     >
       {/* A restored menu needs its entering callback to materialize the glass. */}
       {suggestionsOpen ? (
-        <View
-          style={[styles.suggestions, { left: margin, right: margin }]}
+        <Animated.View
+          style={[styles.suggestions, { left: margin, right: margin }, lowered]}
           pointerEvents="box-none"
         >
           <ComposerSuggestions
@@ -148,75 +197,101 @@ export function ComposerCard(props: {
               menu.onSelect(item);
             }}
           />
-        </View>
+        </Animated.View>
       ) : null}
       <LayoutAnimationConfig skipEntering>
-        <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
-        <ComposerSurface
-          radius={pill ? (expanded ? 18 : pillMetrics.radius) : metrics.radius}
-          style={props.grow ? styles.grow : undefined}
-        >
-          {props.replyKey === null ? null : (
-            <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
-          )}
-          {pill ? (
-            <View
-              style={props.grow ? styles.grow : undefined}
-              onLayout={(event) =>
-                setExpanded(event.nativeEvent.layout.height > pillMetrics.height + 0.5)
-              }
-            >
-              <Attachments controller={controller} metrics={metrics} />
-              <BotPillBody
-                controller={controller}
-                metrics={metrics}
-                editorRef={props.editorRef}
-                hidden={props.hidden}
-                prediction={props.prediction}
-                autoFocus={props.autoFocus}
-                voice={props.voice === true}
-                replying={replying}
-                grow={props.grow === true}
-              />
-            </View>
-          ) : (
-            <>
-              {/* Everything in the card that isn't a control is the message box. */}
-              <Pressable
-                accessible={false}
-                style={StyleSheet.absoluteFill}
-                onPress={() => props.editorRef.current?.focus()}
-              />
-              <Attachments controller={controller} metrics={metrics} />
-              <EditorRow
-                controller={controller}
-                metrics={metrics}
-                editorRef={props.editorRef}
-                hidden={props.hidden}
-                prediction={props.prediction}
-                autoFocus={props.autoFocus}
-                voice={props.voice === true}
-                replying={replying}
-              />
-              {props.grow ? (
-                <ComposerPad
+        <Animated.View pointerEvents="box-none" style={lowered}>
+          <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
+        </Animated.View>
+        <Animated.View style={[props.grow ? styles.grow : null, slot]}>
+          <ComposerSurface
+            radius={
+              pill
+                ? expanded
+                  ? 18
+                  : pillMetrics.radius
+                : oneRow
+                  ? metrics.control / 2
+                  : metrics.radius
+            }
+            style={props.grow ? styles.grow : undefined}
+          >
+            {props.replyKey === null ? null : (
+              <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
+            )}
+            {pill ? (
+              <View
+                style={props.grow ? styles.grow : undefined}
+                onLayout={(event) =>
+                  setExpanded(event.nativeEvent.layout.height > pillMetrics.height + 0.5)
+                }
+              >
+                <Attachments controller={controller} metrics={metrics} />
+                <BotPillBody
                   controller={controller}
-                  onType={() => props.editorRef.current?.focus()}
+                  metrics={metrics}
+                  editorRef={props.editorRef}
+                  hidden={props.hidden}
+                  prediction={props.prediction}
+                  autoFocus={props.autoFocus}
+                  voice={props.voice === true}
+                  replying={replying}
+                  grow={props.grow === true}
                 />
-              ) : null}
-              <ControlRow
-                controller={controller}
-                metrics={metrics}
-                padMic={props.grow === true}
-                hidden={props.hidden}
-              />
-            </>
-          )}
-        </ComposerSurface>
+              </View>
+            ) : (
+              <>
+                {/* Everything in the card that isn't a control is the message box. */}
+                <Pressable
+                  accessible={false}
+                  style={StyleSheet.absoluteFill}
+                  onPress={() => props.editorRef.current?.focus()}
+                />
+                <Attachments controller={controller} metrics={metrics} />
+                <EditorRow
+                  box={box}
+                  oneRow={oneRow ? { lead, trail } : null}
+                  lead={lead}
+                  trail={trail}
+                  onWords={short ? setWords : undefined}
+                  controller={controller}
+                  metrics={metrics}
+                  editorRef={props.editorRef}
+                  hidden={props.hidden}
+                  prediction={props.prediction}
+                  autoFocus={props.autoFocus}
+                  voice={props.voice === true}
+                  replying={replying}
+                />
+                {props.grow ? (
+                  <ComposerPad
+                    controller={controller}
+                    onType={() => props.editorRef.current?.focus()}
+                  />
+                ) : null}
+                <ControlRow
+                  controller={controller}
+                  metrics={metrics}
+                  padMic={props.grow === true}
+                  hidden={props.hidden}
+                  box={box}
+                  short={short}
+                  rowWidth={rowWidth}
+                  onRowWidth={setRowWidth}
+                />
+              </>
+            )}
+          </ComposerSurface>
+        </Animated.View>
         <Previews controller={controller} />
       </LayoutAnimationConfig>
     </Animated.View>
   );
+}
+
+/** What the card gives back in one row. */
+export function oneRowSaving(metrics: Pick<ComposerMetrics, "target">): number {
+  return CARD_PAD + metrics.target + ROW_FOOT - ROW_TUCK;
 }
 
 /** The card's gap to the screen's bottom edge without the keyboard, for a bottom inset. */
@@ -438,6 +513,14 @@ function EditorRow(props: {
   readonly voice: boolean;
   readonly replying: boolean;
   readonly pill?: boolean;
+  /** The two-row card's, which can close to one row with these insets. */
+  readonly box?: OneRowBox;
+  readonly lead?: number;
+  readonly trail?: number;
+  readonly oneRow?: { readonly lead: number; readonly trail: number } | null;
+  readonly onWords?:
+    | ((size: { readonly width: number; readonly height: number }) => void)
+    | undefined;
 }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
@@ -502,15 +585,25 @@ function EditorRow(props: {
     ghost === null &&
     controller.draft.text.length === 0 &&
     (!pill || botName !== null);
-  const fieldPaddingLeft = pill ? 0 : metrics.textInset;
-  const fieldPaddingRight = pill ? 4 : metrics.textInset;
+  const { box, lead = 0, trail = 0 } = props;
+  const fieldPaddingLeft = pill ? 0 : (props.oneRow?.lead ?? metrics.textInset);
+  const fieldPaddingRight = pill ? 4 : (props.oneRow?.trail ?? metrics.textInset);
+  const { textInset } = metrics;
+  const insets = useAnimatedStyle(() => {
+    if (box === undefined) return { paddingTop: 0, paddingLeft: 0, paddingRight: 4 };
+    const one = box.up.get() * box.fits.get();
+    return {
+      paddingTop: CARD_PAD * (1 - one),
+      paddingLeft: interpolate(one, [0, 1], [textInset, lead]),
+      paddingRight: interpolate(one, [0, 1], [textInset, trail]),
+    };
+  });
   return (
-    <View
+    <Animated.View
       style={[
-        pill ? styles.pillField : styles.editorRow,
+        pill ? styles.pillField : null,
+        insets,
         {
-          paddingLeft: fieldPaddingLeft,
-          paddingRight: fieldPaddingRight,
           minHeight:
             ghost === null
               ? undefined
@@ -557,7 +650,8 @@ function EditorRow(props: {
           placeholderColor={
             stagePlaceholder ?? (dark ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light)
           }
-          onContentSizeChange={({ height }) => {
+          onContentSizeChange={({ width, height }) => {
+            props.onWords?.({ width, height });
             field.drive(editorFor(height).height - editorClip * 2);
             setContentHeight(height);
           }}
@@ -633,7 +727,7 @@ function EditorRow(props: {
           </View>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -647,18 +741,41 @@ function ControlRow(props: {
   readonly metrics: ComposerMetrics;
   readonly padMic: boolean;
   readonly hidden: boolean;
+  readonly box: OneRowBox;
+  /** With the keyboard up the row keeps to what one row holds; the rest stays in the + menu. */
+  readonly short: boolean;
+  readonly rowWidth: number;
+  readonly onRowWidth: (width: number) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const dark = useColorScheme() === "dark";
-  const { controller, metrics } = props;
-  const [rowWidth, setRowWidth] = useState(() => lastRowWidth);
+  const { controller, metrics, box, rowWidth } = props;
   const { voice, circle, chips } = controller;
   const rowMic = voice.showsMic && !props.padMic;
   const dictationShown = isDictationShown(controller);
-  const voiceBeside = controller.voiceBesideStop;
   const keyboardUp = useComposerKeyboardButton(!props.hidden);
-  const rowTargets = 2 + (rowMic ? 1 : 0) + (voiceBeside ? 1 : 0) + (keyboardUp ? 1 : 0);
+  const typing = keyboardUp && props.short;
+  const voiceBeside = typing ? null : controller.voiceBesideStop;
+  const { target } = metrics;
+  const place = useAnimatedStyle(() => {
+    const one = box.up.get() * box.fits.get();
+    return {
+      marginTop: interpolate(one, [0, 1], [-ROW_TUCK, -target]),
+      paddingBottom: ROW_FOOT * (1 - one),
+    };
+  });
+  // Gone before the field's words come down over them, and back once those have left.
+  const restingInk = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - 4 * box.up.get()) }));
+  const resting = {
+    pointerEvents: typing ? "none" : "auto",
+    accessibilityElementsHidden: typing,
+  } as const;
+  const rowTargets =
+    2 +
+    (rowMic ? 1 : 0) +
+    (controller.voiceBesideStop ? 1 : 0) +
+    (keyboardUp && !props.short ? 1 : 0);
   const freeWidth = rowWidth - metrics.edgeInset * 2 - metrics.target * rowTargets;
   const fitted = composerRowChips({
     freeWidth,
@@ -669,20 +786,16 @@ function ControlRow(props: {
     compactWidth: chips.compact ? COMPACT_CHIP_WIDTH : 0,
   });
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
       onLayout={(event) => {
         lastRowWidth = event.nativeEvent.layout.width;
-        setRowWidth(lastRowWidth);
+        props.onRowWidth(lastRowWidth);
       }}
       style={[
         styles.controlRow,
-        {
-          minHeight: metrics.target,
-          paddingHorizontal: metrics.edgeInset,
-          paddingBottom: ROW_FOOT,
-          marginTop: -ROW_TUCK,
-        },
+        { minHeight: metrics.target, paddingHorizontal: metrics.edgeInset },
+        place,
       ]}
     >
       {dictationShown ? (
@@ -743,35 +856,39 @@ function ControlRow(props: {
               />
             ) : null}
             {chips.model !== null && fitted.modelChip ? (
-              <ComposerQuietChip
-                metrics={metrics}
-                label={chips.model.label}
-                detail={chips.model.effort}
-                accessibilityLabel={gt`Model: ${{ model: chips.model.fullLabel }}`}
-                indicator={false}
-                besidePlus={
-                  !(chips.mode !== null && fitted.modePill) &&
-                  !(chips.orchestrate !== null && fitted.orchestrateChip)
-                }
-                actions={chips.model.actions}
-                disabled={!chips.model.canChange}
-                onPick={(id) => {
-                  selectionHaptic();
-                  chips.model?.onPick(id);
-                }}
-              />
+              <Animated.View {...resting} style={[styles.chipSlot, restingInk]}>
+                <ComposerQuietChip
+                  metrics={metrics}
+                  label={chips.model.label}
+                  detail={chips.model.effort}
+                  accessibilityLabel={gt`Model: ${{ model: chips.model.fullLabel }}`}
+                  indicator={false}
+                  besidePlus={
+                    !(chips.mode !== null && fitted.modePill) &&
+                    !(chips.orchestrate !== null && fitted.orchestrateChip)
+                  }
+                  actions={chips.model.actions}
+                  disabled={!chips.model.canChange}
+                  onPick={(id) => {
+                    selectionHaptic();
+                    chips.model?.onPick(id);
+                  }}
+                />
+              </Animated.View>
             ) : null}
             {chips.compact !== null && fitted.compactChip ? (
-              <ComposerCompactChip
-                metrics={metrics}
-                tokens={chips.compact.tokens}
-                compacts={chips.compact.compacts}
-                disabled={controller.locked}
-                onToggle={() => {
-                  selectionHaptic();
-                  chips.compact?.toggle();
-                }}
-              />
+              <Animated.View {...resting} style={restingInk}>
+                <ComposerCompactChip
+                  metrics={metrics}
+                  tokens={chips.compact.tokens}
+                  compacts={chips.compact.compacts}
+                  disabled={controller.locked}
+                  onToggle={() => {
+                    selectionHaptic();
+                    chips.compact?.toggle();
+                  }}
+                />
+              </Animated.View>
             ) : null}
           </View>
           <View style={styles.controlTrailing}>
@@ -813,7 +930,7 @@ function ControlRow(props: {
           </View>
         </>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -880,7 +997,6 @@ const styles = StyleSheet.create({
   hidden: { display: "none" },
   suggestions: { position: "absolute", bottom: "100%", paddingBottom: 8 },
   grow: { flexGrow: 1 },
-  editorRow: { paddingTop: CARD_PAD },
   editorClip: { overflow: "hidden" },
   editor: { position: "absolute", left: 0, right: 0 },
   measure: { position: "absolute", top: 0, opacity: 0 },
@@ -910,6 +1026,7 @@ const styles = StyleSheet.create({
   pillTrailing: { flexDirection: "row", alignItems: "center" },
   controlTrailing: { flexDirection: "row", alignItems: "center" },
   chips: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
+  chipSlot: { flexShrink: 1, minWidth: 0 },
   fill: { flex: 1, minWidth: 0 },
   readOnly: {
     flexDirection: "row",

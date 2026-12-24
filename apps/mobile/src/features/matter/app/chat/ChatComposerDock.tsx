@@ -39,6 +39,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { usePageSlideDock } from "../navigation/PageSlideLayout";
+import { oneRowDown, useShortKeyboardPage } from "../composer/oneRowBox";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useQuietThreadShell, useSideChats } from "../../../../state/entities";
@@ -67,8 +68,8 @@ import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { machinesAwayAtom } from "../machines/machinesAwayAtom";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
-import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
-import { LiveCallLane } from "../phone/LiveCallLane";
+import { OrchestrateAsksLane, useOpenAsks } from "../orchestrate/OrchestrateAsksLane";
+import { CALL_ROW_HEIGHT, LiveCallLane, useLaneCall } from "../phone/LiveCallLane";
 import {
   useChatColumn,
   useBarReach,
@@ -85,9 +86,9 @@ import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { ChatBand, CHAT_BAND, ChatLiveLine, useChatLine, useShownChatLine } from "./ChatLiveLine";
 import { useBandAbove } from "./chatBandSpace";
-import { DockGround } from "./DockGround";
-import { DOCK_ARROW, KEYBOARD_SHORT_PAGE, type DockKeyboard } from "./dockKeyboard";
-import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
+import { DockGround, JUMP_GAP } from "./DockGround";
+import { DOCK_ARROW, type DockKeyboard } from "./dockKeyboard";
+import { ChatWorkPill, PILL_HEIGHT, useChatWork } from "./ChatWorkPill";
 import { CrampedChatContext, SHORT_PAGE } from "./crampedChat";
 import { DockJump } from "./DockJump";
 import { Presence } from "./JumpToLatestButton";
@@ -259,7 +260,10 @@ export function ChatComposerDock(props: {
   const aboveHeight = useSharedValue(0);
   const bandTop = useSharedValue(0);
   const measureRest = (part: "above" | "below") => (event: LayoutChangeEvent) => {
-    restParts.current[part] = event.nativeEvent.layout.height;
+    const { height } = event.nativeEvent.layout;
+    // The message box turns inside a height that stays, but for a pixel's rounding.
+    if (Math.abs((restParts.current[part] ?? -1) - height) < 0.5) return;
+    restParts.current[part] = height;
     const { above, below } = restParts.current;
     if (above !== undefined) aboveHeight.set(above);
     if (above !== undefined && below !== undefined) restHeight.set(above + below);
@@ -307,10 +311,26 @@ export function ChatComposerDock(props: {
     handedOff || (cramped && composerHidden) ? 0 : stage ? DUO_STAGE.workRoom : CHAT_BAND.room;
 
   // With the keyboard up a short page keeps one row over the message box: the agents pill's, which
-  // says that work goes on, else the line's own. What the reader must answer keeps the line.
-  const short = pad === 0 && windowHeight < KEYBOARD_SHORT_PAGE;
-  const yieldsRow = short && bandRoom > 0 && works && !replyActive && chatLine?.kind !== "input";
-  const typingShort = useSoftwareKeyboard() && short && bandRoom > 0;
+  // says that work goes on, else the line's own. What the reader must answer keeps the line, and side
+  // chats, asks and a call, which say nothing of the work, take the row only while it is empty.
+  const shortPage = useShortKeyboardPage();
+  const short = pad === 0 && shortPage;
+  const sideChats = useSideChats(thread).length > 0;
+  const call = useLaneCall(thread);
+  const asks = useOpenAsks(thread, shell?.latestRun ?? null);
+  const yieldsRow =
+    short &&
+    bandRoom > 0 &&
+    !replyActive &&
+    (works
+      ? chatLine?.kind !== "input"
+      : chatLine === null && (sideChats || asks !== null || call !== null));
+  // Asks and a call stand over the row, where the agents pill and side chats stand under it.
+  const overRow = yieldsRow && !works && !sideChats;
+  const callRow = overRow && asks === null && call?.kind === "here";
+  const capsule = callRow ? CALL_ROW_HEIGHT : PILL_HEIGHT;
+  const keysShort = useSoftwareKeyboard() && short;
+  const typingShort = keysShort && bandRoom > 0;
   const { reduced } = useMatterMotion();
   const yields = useSharedValue(yieldsRow ? 1 : 0);
   // The pill folds in and out on the same spring, so the two rows trade places and nothing moves.
@@ -326,10 +346,16 @@ export function ChatComposerDock(props: {
   const typing = useDerivedValue(() =>
     short && bandRoom > 0 && dockKeyboard.keys.get() ? keyboard.progress.get() : 0,
   );
-  // What stands over the row comes down as it closes, with the keyboard.
+  // What stands over the row comes down as it closes, with the keyboard, and all of it with the
+  // message box's top.
+  const { box } = dockKeyboard;
   const lowered = useAnimatedStyle(() => ({
     transform: [{ translateY: typing.get() * dockKeyboard.row.get() }],
   }));
+  const loweredAbove = useAnimatedStyle(() => ({
+    transform: [{ translateY: typing.get() * dockKeyboard.row.get() + oneRowDown(box) }],
+  }));
+  const onBox = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
   const line = useShownChatLine(chatLine, typingShort ? yieldsRow : pill !== null);
   const queued = useQueuedMessage(thread, threadRuntimeIsActive(shell?.runtime ?? null));
   // The ground starts over the highest line without glass, and follows it down.
@@ -345,8 +371,12 @@ export function ChatComposerDock(props: {
       if (closed !== before) lineInk.set(withTiming(closed ? 0 : 1, closed ? LINE_OUT : LINE_IN));
     },
   );
+  const pillLane = useSharedValue(0);
+  const pillGround = useAnimatedStyle(() => {
+    const over = overRow ? typing.get() * (capsule + JUMP_GAP) : 0;
+    return { transform: [{ translateY: -Math.max(pillLane.get(), over) }] };
+  });
   const lineStyle = useAnimatedStyle(() => ({ opacity: lineInk.get() }));
-  const sideChats = useSideChats(thread).length > 0;
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
@@ -389,7 +419,9 @@ export function ChatComposerDock(props: {
   // Voice Mode's stage holds the jump button while it runs here, clear of the orb.
   const voiceJump = voiceHere && !composerHidden && stage === null && pad === 0;
   // Over a chat scrolled up the stage is a bar, and the messages above it take their own touches.
-  const passes = voiceJump ? "box-none" : "auto";
+  // One in one row leaves its room over it to the capsules that came down.
+  // The views that take this never collapse: rebuilt around the field, they would drop its keyboard.
+  const passes = voiceJump || keysShort ? "box-none" : "auto";
   // A card waiting for an answer needs the page, so on a short one the row gives way first.
   const covered = awaitingUser && (cramped || windowHeight < SHORT_PAGE);
 
@@ -405,13 +437,20 @@ export function ChatComposerDock(props: {
       }}
     >
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame, padStyle]}>
-        <ChatFocusedReplyStage threadKey={threadKey} style={[composerColumn, styles.centred]} />
+        <Animated.View pointerEvents="box-none" style={onBox}>
+          <ChatFocusedReplyStage threadKey={threadKey} style={[composerColumn, styles.centred]} />
+        </Animated.View>
         <View
+          collapsable={false}
           pointerEvents={passes}
           onLayout={measureOverlay}
           style={[styles.overlay, pad > 0 ? styles.grow : null]}
         >
-          <Animated.View pointerEvents="box-none" onLayout={measureRest("above")} style={lowered}>
+          <Animated.View
+            pointerEvents="box-none"
+            onLayout={measureRest("above")}
+            style={[styles.over, loweredAbove]}
+          >
             <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
               <ThreadHandoffCard thread={shell} />
             </View>
@@ -476,9 +515,12 @@ export function ChatComposerDock(props: {
                 />
               </Animated.View>
             ) : null}
-            <LiveCallLane thread={thread} />
+            <LiveCallLane
+              thread={thread}
+              end={callRow && typingShort && pill !== null ? DOCK_ARROW.room : 0}
+            />
           </Animated.View>
-          <Animated.View pointerEvents="box-none" style={[styles.queued, lowered]}>
+          <Animated.View pointerEvents="box-none" style={[styles.over, loweredAbove]}>
             <QueuedMessage thread={thread} {...queued} height={queuedHeight} />
           </Animated.View>
           <View
@@ -486,86 +528,95 @@ export function ChatComposerDock(props: {
             onLayout={measureRest("below")}
             style={pad > 0 ? styles.grow : null}
           >
-            {pad > 0 || replyActive ? null : (
-              <Animated.View pointerEvents="none" style={[styles.under, styles.row, rowPlace]}>
-                <Presence
-                  visible={queued.text !== null || (line.showing && !covered && bandRoom > 0)}
-                  onGone={() => undefined}
-                  look="ground"
-                >
-                  <DockGround />
-                </Presence>
-              </Animated.View>
-            )}
-            {replyActive ? null : (
-              <Animated.View pointerEvents="box-none" style={lowered}>
-                <OrchestrateAsksLane thread={thread} latestRun={shell.latestRun ?? null} />
+            <Animated.View pointerEvents="box-none" style={onBox}>
+              {pad > 0 || replyActive ? null : (
+                <Animated.View pointerEvents="none" style={[styles.under, styles.row, rowPlace]}>
+                  <Presence
+                    visible={queued.text !== null || (line.showing && !covered && bandRoom > 0)}
+                    onGone={() => undefined}
+                    look="ground"
+                  >
+                    <DockGround />
+                  </Presence>
+                </Animated.View>
+              )}
+              {replyActive ? null : (
+                <Animated.View pointerEvents="box-none" style={lowered}>
+                  <OrchestrateAsksLane thread={thread} asks={asks} />
+                  <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
+                    <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
+                  </View>
+                </Animated.View>
+              )}
+              <View
+                style={[composerColumn, styles.centred, styles.band]}
+                pointerEvents="box-none"
+                onLayout={(event) => {
+                  const { y, width, height } = event.nativeEvent.layout;
+                  bandTop.set(y);
+                  bandSize.set({ width, height });
+                }}
+              >
+                {bandRoom === 0 ? null : (
+                  <ChatBand margin={margin} room={bandRoom} end={short ? DOCK_ARROW.room : 0}>
+                    {replyActive ? null : (
+                      <Animated.View pointerEvents="box-none" style={lineStyle}>
+                        <ChatLiveLine
+                          thread={thread}
+                          pane={props.pane}
+                          title={shell.title}
+                          line={line}
+                          covered={covered}
+                        />
+                      </Animated.View>
+                    )}
+                  </ChatBand>
+                )}
+                {cramped && composerHidden ? null : (
+                  <DockJump
+                    pill={voiceJump ? null : pill}
+                    onPress={props.onJumpToLatest}
+                    compact={stage !== null}
+                    rowless={bandRoom === 0}
+                    above={overBand}
+                    typing={typing}
+                    yields={yields}
+                    row={bandSize}
+                    margin={margin}
+                    sideChats={sideChats}
+                    capsule={capsule}
+                    over={overRow}
+                  />
+                )}
+              </View>
+              {replyActive ? null : (
                 <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
-                  <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
+                  <ChatWorkPill
+                    {...thread}
+                    work={work}
+                    clock={largeText || !line.showing || !line.shown?.startedAt}
+                    arrow={typingShort && pill !== null}
+                    height={pillLane}
+                    providers={serverConfig?.providers}
+                    stop={{
+                      enabled: canOperateThread,
+                      pending: stopPending,
+                      run: () => void stopBackgroundWork(),
+                    }}
+                  />
                 </View>
-              </Animated.View>
-            )}
-            <View
-              style={[composerColumn, styles.centred, styles.band]}
-              pointerEvents="box-none"
-              onLayout={(event) => {
-                const { y, width, height } = event.nativeEvent.layout;
-                bandTop.set(y);
-                bandSize.set({ width, height });
-              }}
-            >
-              {bandRoom === 0 ? null : (
-                <ChatBand margin={margin} room={bandRoom} end={short ? DOCK_ARROW.room : 0}>
-                  {replyActive ? null : (
-                    <Animated.View pointerEvents="box-none" style={lineStyle}>
-                      <ChatLiveLine
-                        thread={thread}
-                        pane={props.pane}
-                        title={shell.title}
-                        line={line}
-                        covered={covered}
-                      />
-                    </Animated.View>
-                  )}
-                </ChatBand>
               )}
-              {cramped && composerHidden ? null : (
-                <DockJump
-                  pill={voiceJump ? null : pill}
-                  onPress={props.onJumpToLatest}
-                  compact={stage !== null}
-                  rowless={bandRoom === 0}
-                  above={overBand}
-                  typing={typing}
-                  yields={yields}
-                  row={bandSize}
-                  margin={margin}
-                  sideChats={sideChats}
-                />
+              {pad > 0 || replyActive ? null : (
+                <View pointerEvents="none" style={styles.under}>
+                  <DockGround />
+                  <Animated.View style={[styles.row, pillGround]}>
+                    <DockGround behind={capsule} />
+                  </Animated.View>
+                </View>
               )}
-            </View>
-            {replyActive ? null : (
-              <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
-                <ChatWorkPill
-                  {...thread}
-                  work={work}
-                  clock={largeText || !line.showing || !line.shown?.startedAt}
-                  arrow={typingShort && pill !== null}
-                  providers={serverConfig?.providers}
-                  stop={{
-                    enabled: canOperateThread,
-                    pending: stopPending,
-                    run: () => void stopBackgroundWork(),
-                  }}
-                />
-              </View>
-            )}
-            {pad > 0 || replyActive ? null : (
-              <View pointerEvents="none" style={styles.under}>
-                <DockGround />
-              </View>
-            )}
+            </Animated.View>
             <View
+              collapsable={false}
               pointerEvents={passes}
               style={pad > 0 ? styles.grow : null}
               onLayout={(event) => {
@@ -575,6 +626,7 @@ export function ChatComposerDock(props: {
             >
               {pad > 0 || replyActive ? <KeyboardGapFade progress={keyboard.progress} /> : null}
               <View
+                collapsable={false}
                 pointerEvents={passes}
                 style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}
               >
@@ -588,6 +640,7 @@ export function ChatComposerDock(props: {
                     readOnly={!canOperateThread}
                     hidden={composerHidden}
                     grow={pad > 0}
+                    box={box}
                     jump={voiceJump ? { pill, onPress: props.onJumpToLatest } : undefined}
                   />
                 )}
@@ -645,7 +698,7 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1 },
   centred: { alignSelf: "center" },
   // Over the ground, which the next part of the dock draws.
-  queued: { zIndex: 1 },
+  over: { zIndex: 1 },
   // The jump pill stands on what folds open under it.
   band: { zIndex: 1 },
   // Its fade reaches over the composer's edge, behind the capsules there.

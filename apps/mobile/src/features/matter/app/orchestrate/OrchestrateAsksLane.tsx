@@ -25,25 +25,30 @@ interface Counts {
   readonly decisions: number;
 }
 
+/** An Orchestrate chat's open asks; null outside Orchestrate and with nothing open. */
+export function useOpenAsks(
+  thread: ChatParams,
+  latestRun: { readonly runId: string; readonly status: string } | null,
+): Counts | null {
+  const ref = scopeThreadRef(thread.environmentId as EnvironmentId, thread.threadId as ThreadId);
+  const state = useMatterOrchestratorThread(ref, {
+    refreshKey: `${latestRun?.runId ?? ""}:${latestRun?.status ?? ""}`,
+    live: latestRun !== null && LIVE_RUNS.has(latestRun.status),
+  });
+  const counts = state?.enabled ? matterAskCounts(state.asks) : null;
+  return counts !== null && counts.open > 0 ? counts : null;
+}
+
 /**
  * An Orchestrate chat's open asks, in the lane over its composer as the call capsule sits:
- * "3 asks · 1 decision". Opens the asks sheet. Hidden outside Orchestrate and with nothing open.
+ * "3 asks · 1 decision". Opens the asks sheet.
  */
 export function OrchestrateAsksLane(props: {
   readonly thread: ChatParams;
-  readonly latestRun: { readonly runId: string; readonly status: string } | null;
+  readonly asks: Counts | null;
 }) {
   const margin = useLayoutMargin();
-  const ref = scopeThreadRef(
-    props.thread.environmentId as EnvironmentId,
-    props.thread.threadId as ThreadId,
-  );
-  const state = useMatterOrchestratorThread(ref, {
-    refreshKey: `${props.latestRun?.runId ?? ""}:${props.latestRun?.status ?? ""}`,
-    live: props.latestRun !== null && LIVE_RUNS.has(props.latestRun.status),
-  });
-  const counts = state?.enabled ? matterAskCounts(state.asks) : null;
-  const current = counts !== null && counts.open > 0 ? counts : null;
+  const current = props.asks;
   // Keeps the last counts drawn while the lane folds away.
   const [shown, setShown] = useState(current);
   if (current !== null && (shown?.open !== current.open || shown.decisions !== current.decisions)) {

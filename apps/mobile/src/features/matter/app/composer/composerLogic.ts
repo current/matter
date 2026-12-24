@@ -488,11 +488,19 @@ export function buildPlusMenuActions(
   return sections;
 }
 
-/** The + menu's rows for where a new chat runs and what it may do, for the line over the card. */
-export function draftContextRows(actions: ReadonlyArray<MenuAction>): MenuAction[] {
+const DRAFT_CONTEXT_ROWS = new Set(["project", "workspace", "permissions"]);
+
+/**
+ * The + menu's rows for where a new chat runs and what it may do, for the line over the card, and
+ * the model's while the card has no room to name it.
+ */
+export function draftContextRows(
+  actions: ReadonlyArray<MenuAction>,
+  namesModel = false,
+): MenuAction[] {
   return actions
     .flatMap((section) => section.subactions ?? [])
-    .filter((row) => row.id === "project" || row.id === "workspace" || row.id === "permissions");
+    .filter((row) => DRAFT_CONTEXT_ROWS.has(row.id ?? "") || (namesModel && row.id === "model"));
 }
 
 export type ComposerCircleKind = "stop" | "resume" | "send" | "voice";

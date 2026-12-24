@@ -1,14 +1,20 @@
 import { useGT } from "gt-react-native";
 import { StyleSheet, View } from "react-native";
 
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
 import { MatterColors, useLayoutMargin, useMatterGlyphScale } from "../ui/tokens";
+import { useSoftwareKeyboard } from "../ui/useSoftwareKeyboard";
 import { draftContextRows, FULL_ACCESS } from "./composerLogic";
 import { ComposerMenu, useComposerQuietInk } from "./ComposerRow";
+import { useShortKeyboardPage } from "./oneRowBox";
 import type { ComposerController } from "./useComposerController";
+
+const MODEL_IN = FadeIn.duration(160).reduceMotion(ReduceMotion.Never);
 
 /**
  * Where a new chat will run and what its agent may do, over the card: the + menu holds all three,
@@ -19,11 +25,15 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
   const ink = useComposerQuietInk();
   const margin = useLayoutMargin();
   const glyphScale = useMatterGlyphScale();
-  const { source, plus, locked, composerMenu } = props.controller;
+  const { source, plus, chips, locked, composerMenu } = props.controller;
   const machine = useWorkspaceEnvironments().find(
     (environment) => environment.environmentId === source.environmentId,
   )?.environmentLabel;
-  const rows = draftContextRows(plus.actions);
+  const shortPage = useShortKeyboardPage();
+  // In one row the card can't name the model.
+  const typing = useSoftwareKeyboard() && shortPage;
+  const model = typing ? chips.model?.label : undefined;
+  const rows = draftContextRows(plus.actions, model !== undefined);
   const project = source.project?.label;
   const permissions = rows.find((row) => row.id === "permissions");
   const access = permissions?.subtitle;
@@ -32,7 +42,7 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
   );
   if (source.projectId === null || !project) return null;
   const disabled = plus.disabled || locked;
-  const spoken = [project, machine, access].filter(Boolean).join(", ");
+  const spoken = [project, machine, access, model].filter(Boolean).join(", ");
   const accessibility = {
     accessible: true,
     accessibilityRole: "button",
@@ -57,6 +67,11 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
             {access}
           </MText>
         </MText>
+      ) : null}
+      {model ? (
+        <Animated.View entering={MODEL_IN} style={styles.shrink}>
+          <MText variant="footnote" numberOfLines={1} style={{ color: ink }}>{`· ${model}`}</MText>
+        </Animated.View>
       ) : null}
       {disabled ? null : (
         <MSymbol

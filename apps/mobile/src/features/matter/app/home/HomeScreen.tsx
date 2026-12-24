@@ -61,6 +61,7 @@ import {
 import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
 import { MATTER_HOME_DRAFT_FLOW_KEY, moveTypedAfterSend } from "../composer/carriedDrafts";
 import { holdKeyboard } from "../composer/keyboardHold";
+import { makeOneRowBox, oneRowDown } from "../composer/oneRowBox";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
@@ -576,6 +577,8 @@ function HomePage() {
   const padStyle = useAnimatedStyle(() => ({
     minHeight: tabletopPadOverKeyboard(pad, -keyboard.height.get()),
   }));
+  const [box] = useState(makeOneRowBox);
+  const onBox = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
   const region = useSharedValue(0);
   const block = useSharedValue(0);
   const leaveShown = use(HomeGreetingShown);
@@ -651,9 +654,12 @@ function HomePage() {
       >
         <Animated.View pointerEvents="box-none" style={[styles.composerDock, dockFrame, tabsStyle]}>
           {/* Outside the composer's measured height, which a chat's dock opens with. */}
-          <View pointerEvents="box-none" style={[styles.composer, { maxWidth: column }]}>
+          <Animated.View
+            pointerEvents="box-none"
+            style={[styles.composer, { maxWidth: column }, onBox]}
+          >
             <LiveCallLane thread={null} />
-          </View>
+          </Animated.View>
           <MMeasured
             style={[styles.composer, { maxWidth: column }]}
             onSize={(size) => {
@@ -669,6 +675,7 @@ function HomePage() {
                 readOnly={false}
                 hidden={false}
                 grow={pad > 0}
+                box={box}
                 onCardLayout={(height) => {
                   if (pad === 0) primeComposerHeight(height);
                 }}
