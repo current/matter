@@ -455,6 +455,8 @@ export function ChatComposerDock(props: {
   const passes = voiceJump || keysShort ? "box-none" : "auto";
   // The card on the page asks, so no line repeats it; its row stays, so answering moves nothing.
   const covered = awaitingUser;
+  // The turn's time stands once: on the live line, else on what stands under it.
+  const clockBelow = largeText || covered || !line.showing || !line.shown?.startedAt;
 
   return (
     <KeyboardStickyView
@@ -632,9 +634,7 @@ export function ChatComposerDock(props: {
                   <ChatWorkPill
                     {...thread}
                     work={work}
-                    clock={
-                      largeText || covered || !line.showing || !line.shown?.startedAt ? clock : null
-                    }
+                    clock={clockBelow ? clock : null}
                     arrow={typingShort && pill !== null}
                     height={pillLane}
                     providers={serverConfig?.providers}
@@ -673,7 +673,12 @@ export function ChatComposerDock(props: {
                 style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}
               >
                 {subagent ? (
-                  <SubagentBar thread={thread} shell={shell} providers={serverConfig?.providers} />
+                  <SubagentBar
+                    thread={thread}
+                    shell={shell}
+                    providers={serverConfig?.providers}
+                    clock={clockBelow}
+                  />
                 ) : (
                   <MatterChatComposer
                     paneKey={props.pane + ":" + threadKey}

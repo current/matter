@@ -69,6 +69,8 @@ export function SubagentBar(props: {
   readonly thread: ScopedThreadRef;
   readonly shell: EnvironmentThreadShell;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  /** Nothing over the bar keeps the time. */
+  readonly clock: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -155,7 +157,7 @@ export function SubagentBar(props: {
                   maxFontSizeMultiplier={MAX_TEXT_SCALE}
                   style={[styles.statusText, { color: quietInk }]}
                 >
-                  {live ? <LiveStatus status={status} /> : announced}
+                  {live && props.clock ? <LiveStatus status={status} /> : announced}
                 </MText>
               </View>
             </View>
