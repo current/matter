@@ -329,8 +329,6 @@ export function ChatComposerDock(props: {
   const bandRoom =
     handedOff || (cramped && composerHidden) ? 0 : stage ? DUO_STAGE.workRoom : CHAT_BAND.room;
 
-  const bandEmpty = line.shown === null && props.pill === null;
-
   return (
     <KeyboardStickyView
       pointerEvents="box-none"
@@ -349,12 +347,6 @@ export function ChatComposerDock(props: {
           onLayout={measureOverlay}
           style={[styles.overlay, pad > 0 ? styles.grow : null]}
         >
-          {pad > 0 || replyActive ? null : (
-            <DockGround
-              raised={props.pill !== null}
-              spare={{ room: bandEmpty ? bandRoom : 0, above: overBand }}
-            />
-          )}
           <View pointerEvents="box-none" onLayout={measureRest("above")}>
             <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
               <ThreadHandoffCard thread={shell} />
@@ -485,6 +477,11 @@ export function ChatComposerDock(props: {
                 />
               </View>
             )}
+            {pad > 0 || replyActive ? null : (
+              <View pointerEvents="none" style={styles.under}>
+                <DockGround />
+              </View>
+            )}
             <View
               pointerEvents={passes}
               style={pad > 0 ? styles.grow : null}
@@ -566,5 +563,7 @@ const styles = StyleSheet.create({
   centred: { alignSelf: "center" },
   // The jump pill stands on what folds open under it.
   band: { zIndex: 1 },
+  // Its fade reaches over the composer's edge, behind the capsules there.
+  under: { zIndex: -1 },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
 });

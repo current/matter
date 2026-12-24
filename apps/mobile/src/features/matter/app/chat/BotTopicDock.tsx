@@ -96,7 +96,7 @@ export function ReadOnlyBotDock({
       }}
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
-      <DockGround raised={pill !== null} />
+      <DockGround />
       <JumpToLatestButton pill={pill} onPress={onJumpToLatest} style={JUMP_OVER_DOCK} />
       <View
         style={{

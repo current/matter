@@ -140,7 +140,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
     );
   };
   return (
-    <GlassControl radius={ROW_HEIGHT / 2} style={styles.row}>
+    <GlassControl washed radius={ROW_HEIGHT / 2} style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -260,7 +260,7 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
       }}
       style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <GlassControl radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <GlassControl washed radius={PILL_HEIGHT / 2} style={styles.pill}>
         <MSymbol
           name={asking ? "questionmark.bubble.fill" : "phone.fill"}
           size={asking ? 15 : 13}

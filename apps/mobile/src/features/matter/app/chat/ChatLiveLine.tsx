@@ -20,6 +20,7 @@ import { chatAiStatusPhase } from "./cards/chatAiStatus";
 import { useLivePhrase } from "./cards/livePhrase";
 import { useBotChat } from "./bot/BotChatContext";
 import { CHAT_ACTIVITY } from "./chatSpacing";
+import { useChatGround } from "./chatColors";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatLiveFacts } from "./chatLiveLineStore";
 import { useHoldWhileRevealing } from "./ChatMotionHeight";
@@ -34,6 +35,9 @@ export const CHAT_BAND = {
   gap: 8,
   room: CHAT_ACTIVITY.height + 8,
 } as const;
+
+/** How softly the line's own ground ends over and under it. */
+const LINE_FADE = 8;
 
 export interface ChatLine {
   readonly kind: "input" | "work" | "wait";
@@ -130,8 +134,25 @@ export function ChatLiveLine(props: {
   if (shown === null) return null;
   return (
     <Presence visible={live} onGone={onGone} look="line">
+      {props.covered ? null : <LineGround />}
       <ChatLineContent {...props} line={shown} settling={settling} />
     </Presence>
+  );
+}
+
+/** The line has no glass, so where the chat runs on behind it, it brings a little ground of its own. */
+function LineGround() {
+  const { rgb } = useChatGround();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.ground,
+        {
+          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${rgb}, 0), rgb(${rgb}) ${LINE_FADE}px, rgb(${rgb}) ${CHAT_BAND.height + LINE_FADE}px, rgba(${rgb}, 0))`,
+        },
+      ]}
+    />
   );
 }
 
@@ -211,5 +232,6 @@ export function ChatBand(props: {
 }
 
 const styles = StyleSheet.create({
+  ground: { position: "absolute", top: -LINE_FADE, bottom: -LINE_FADE, left: -100, right: -100 },
   band: { justifyContent: "center", paddingBottom: CHAT_BAND.gap },
 });

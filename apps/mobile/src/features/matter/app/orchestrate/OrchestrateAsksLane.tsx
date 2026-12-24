@@ -93,7 +93,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
       }}
       style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <GlassControl radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <GlassControl washed radius={PILL_HEIGHT / 2} style={styles.pill}>
         <MSymbol name={ORCHESTRATE_SYMBOL} size={13} weight="medium" tintColor={quietInk} />
         <MText variant="subheadline" weight="500" numberOfLines={1} maxFontSizeMultiplier={1.6}>
           {asks}

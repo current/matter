@@ -17,7 +17,7 @@ const REST_GAP = 8;
 
 /**
  * The jump pill of a chat's dock. It stands in the working line's room while that is empty, and
- * rises over the line and everything above it, past the fade, once there is one.
+ * rises over the line and everything above it once there is one.
  */
 export function DockJump(props: {
   readonly pill: ChatScrollState["pill"];
