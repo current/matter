@@ -20,6 +20,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { KeyboardController } from "react-native-keyboard-controller";
 import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
@@ -407,6 +408,66 @@ export function ComposerMic(props: {
           </View>
         ) : (
           <MicGlyph size={props.metrics.glyph} />
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/**
+ * Hides the keyboard, shown only while it is up: with little page left above the keys there is no
+ * room to drag it down. Drawn like the mic it stands beside.
+ */
+export function ComposerHideKeyboard(props: {
+  readonly metrics: ComposerMetrics;
+  readonly pill?: boolean;
+}) {
+  const gt = useGT();
+  const motion = useComposerMotion();
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const size = props.metrics.target;
+  const discInk = usePillDiscInk();
+  const disc = botPillMetrics(size).disc;
+  return (
+    <Animated.View
+      entering={motion.glyphEntering}
+      exiting={motion.glyphExiting}
+      style={props.pill ? undefined : styles.mic}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Hide Keyboard`}
+        onPress={() => void KeyboardController.dismiss()}
+        style={({ pressed }) => [
+          styles.center,
+          { width: props.pill ? size - 8 : size, height: size, opacity: pressed ? 0.5 : 1 },
+        ]}
+      >
+        {props.pill ? (
+          <View
+            style={[
+              styles.center,
+              {
+                width: disc,
+                height: disc,
+                borderRadius: disc / 2,
+                backgroundColor: PILL_DISC_FILL[scheme],
+              },
+            ]}
+          >
+            <MSymbol
+              name="keyboard.chevron.compact.down"
+              size={Math.round(botPillGlyphSize(disc) * 0.95)}
+              weight="medium"
+              tintColor={discInk}
+            />
+          </View>
+        ) : (
+          <MSymbol
+            name="keyboard.chevron.compact.down"
+            size={Math.round(props.metrics.glyph * 1.1)}
+            color="label"
+          />
         )}
       </Pressable>
     </Animated.View>

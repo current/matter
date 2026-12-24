@@ -21,7 +21,7 @@ import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/u
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
-import { ChatRow, closeOpenChatRow, HOME_TEXT_INSET, type ChatEntry } from "../chats/ChatRow";
+import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
 import { ChatsPressureNotice, ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
@@ -260,7 +260,7 @@ export function HomeNavPage() {
               <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
             )}
             {offline ? <OfflineNotice /> : null}
-            <ChatsPressureNotice margin={margin} onOpenThread={openChat} />
+            <ChatsPressureNotice margin={margins.left} onOpenThread={openChat} />
           </>
         }
         ListEmptyComponent={
@@ -284,7 +284,7 @@ export function HomeNavPage() {
                 loading={archived.loading}
                 failed={archived.failed}
                 margins={margins}
-                textInset={HOME_TEXT_INSET}
+                textInset={margins.left}
                 onPress={archived.showMore}
               />
             );

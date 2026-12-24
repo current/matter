@@ -148,6 +148,7 @@ import {
 } from "../../navigation/matterRoutes";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { errorHaptic, selectionHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
+import { HIDES_KEYBOARD } from "../../ui/keyboardGround";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { GlassControl, GlassLayer } from "../../ui/GlassMaterial";
@@ -1554,7 +1555,7 @@ function RoomPage(props: {
   const column = { width: "100%" as const, maxWidth: PAGE_COLUMN, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
-      <Animated.View style={[styles.flex, scrollVisibility]}>
+      <Animated.View {...HIDES_KEYBOARD} style={[styles.flex, scrollVisibility]}>
         <ChatScrollRefContext value={scrollRef}>
           <ScrollRowsContext value={scrollRowRegistry}>
             <KeyboardChatScrollView
@@ -1567,7 +1568,7 @@ function RoomPage(props: {
               keyboardLiftBehavior="never"
               onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
               keyboardDismissMode="interactive"
-              keyboardShouldPersistTaps="handled"
+              keyboardShouldPersistTaps="always"
               offset={insets.bottom}
               contentContainerStyle={{
                 paddingHorizontal: margin,
@@ -1690,6 +1691,7 @@ function RoomPage(props: {
             style={archived || readOnly || search ? styles.gone : null}
           >
             <RoomComposer
+              shown={!(archived || readOnly || search)}
               initial={props.initial}
               ref={composer}
               onJump={jumpToQuote}

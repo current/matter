@@ -1,4 +1,5 @@
 import { ChatStatusMark, ChatTile } from "../drawer/DrawerRows";
+import { ProjectFace } from "../drawer/ProjectFace";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -110,8 +111,8 @@ interface ChatRowProps {
   readonly detail?: ReactNode;
   readonly detailLabel?: string;
   /**
-   * The Home navigation's row, as Messages draws one: the state's mark in the leading gutter, a
-   * 44pt circle, the title in regular weight with the date on its right, and one line of preview.
+   * The Home navigation's row: a 44pt icon on the page's content edge with the state as a badge on
+   * its corner, the title in regular weight with the date on its right, and one line of preview.
    */
   readonly home?: boolean;
   /** In place of the project's tile, such as a bot's face. */
@@ -136,7 +137,7 @@ function ChatRowView(props: ChatRowProps) {
   const time = props.home ? homeRowDate(item.activityAt, locale, gt) : stateTime(state);
   const trailing = label && !props.home ? `${label} ${time}`.trim() : time;
   const slot = props.home ? HOME_SLOT : ICON_SLOT;
-  const iconSize = props.home ? HOME_SLOT : compact ? 22 : ICON_SLOT;
+  const iconSize = compact ? 22 : ICON_SLOT;
   const leading = props.selecting ? (
     <MSymbol
       name={props.selected ? "checkmark.circle.fill" : "circle"}
@@ -145,8 +146,10 @@ function ChatRowView(props: ChatRowProps) {
     />
   ) : props.leading ? (
     props.leading
-  ) : props.project || props.home ? (
-    <ChatTile project={props.project} size={iconSize} round={props.home} />
+  ) : props.home ? (
+    <ProjectFace project={props.project} size={HOME_SLOT} />
+  ) : props.project ? (
+    <ChatTile project={props.project} size={iconSize} />
   ) : (
     <ProviderIcon provider={item.driver ?? undefined} size={iconSize} />
   );
@@ -231,7 +234,12 @@ function ChatRowView(props: ChatRowProps) {
       style={[
         styles.row,
         props.home
-          ? { gap: 0, paddingRight: sideBar ? HOME_BAR_GAP : HOME_EDGE, minHeight: HOME_PITCH }
+          ? {
+              gap: HOME_GAP,
+              paddingLeft: props.margins.left,
+              paddingRight: sideBar ? HOME_BAR_GAP : props.margins.right,
+              minHeight: HOME_PITCH,
+            }
           : {
               paddingLeft: props.margins.left,
               paddingRight: props.margins.right,
@@ -256,29 +264,24 @@ function ChatRowView(props: ChatRowProps) {
               ]}
             />
           ) : null}
-          {props.home ? (
-            // Where Messages keeps its unread dot: the row's state, or nothing at rest.
-            <View style={[styles.gutter, stacked ? styles.leadingTop : null]}>
-              <ChatStatusMark entry={props.entry} size={dot + 1} />
+          <View style={[styles.leading, stacked ? styles.leadingTop : null, { width: slot }]}>
+            <View>
+              <View style={{ opacity: quiet ? 0.5 : 1 }}>{leading}</View>
+              {props.home && !props.selecting ? (
+                <View style={styles.homeBadge}>
+                  <ChatStatusMark
+                    entry={props.entry}
+                    size={dot}
+                    ground={pressed || highlighted ? PlatformColor("systemGray5") : props.ground}
+                  />
+                </View>
+              ) : null}
             </View>
-          ) : null}
-          <View
-            style={[
-              styles.leading,
-              stacked ? styles.leadingTop : null,
-              { width: slot, opacity: quiet ? 0.5 : 1 },
-            ]}
-          >
-            {leading}
           </View>
           <View
             style={[
               styles.body,
-              props.home
-                ? styles.homeBody
-                : props.entry.last || props.inset
-                  ? null
-                  : styles.separator,
+              props.home || props.entry.last || props.inset ? null : styles.separator,
             ]}
           >
             <View style={styles.line}>
@@ -675,16 +678,12 @@ function SwipeTiles(props: {
 const ROW_GAP = 12;
 // One-line rows draw a smaller icon in the same slot, so every row's text starts on one edge.
 const ICON_SLOT = 30;
-// Messages' row: a 44pt face or circle after a gutter for the unread dot, on an 80pt pitch.
+// Messages' face and pitch, with nothing in the margin.
 const HOME_SLOT = 44;
-const HOME_EDGE = 22;
-const HOME_GAP = 16;
+const HOME_GAP = 14;
 const HOME_PITCH = 80;
 /** Beside the Duo's vertical bar, whose discs already keep their own margin. */
 const HOME_BAR_GAP = 12;
-
-/** Where a home row's title starts, for the rows in its list that line up with it. */
-export const HOME_TEXT_INSET = HOME_EDGE + HOME_SLOT + HOME_GAP;
 
 /** Where a row's title starts, for rows in the same list that line up with it. */
 export function chatRowTextInset(margin: number): number {
@@ -696,8 +695,8 @@ const styles = StyleSheet.create({
   insetHighlight: { left: 8, right: 8, borderRadius: 12, borderCurve: "continuous" },
   leading: { alignItems: "center", justifyContent: "center" },
   leadingTop: { justifyContent: "flex-start", paddingTop: ICON_TOP },
-  gutter: { width: HOME_EDGE, alignItems: "center", justifyContent: "center" },
-  homeBody: { marginLeft: HOME_GAP },
+  // Where a face's running badge sits, so the column has one place for a state.
+  homeBadge: { position: "absolute", right: -1, bottom: -1 },
   body: { flex: 1, minWidth: 0, justifyContent: "center", paddingVertical: 10, gap: 2 },
   separator: {
     borderBottomWidth: StyleSheet.hairlineWidth,

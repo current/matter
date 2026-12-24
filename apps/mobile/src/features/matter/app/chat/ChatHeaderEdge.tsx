@@ -32,6 +32,7 @@ import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { ChatTile } from "../drawer/DrawerRows";
+import { ProjectFace } from "../drawer/ProjectFace";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
@@ -175,7 +176,11 @@ export function RailChatTitle(props: {
         >
           <GlassLayer radius={22} lightTint={0.62}>
             <View style={styles.row}>
-              <ChatTile project={project ?? undefined} size={25} round={centred} />
+              {centred ? (
+                <ProjectFace project={project ?? undefined} size={25} />
+              ) : (
+                <ChatTile project={project ?? undefined} size={25} />
+              )}
               <MText
                 variant="subheadline"
                 weight={centred ? undefined : "600"}
