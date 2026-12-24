@@ -50,7 +50,7 @@ export function useLiveStep(
         changed();
       };
       const release = appAtomRegistry.subscribe(thread, () => {
-        timer ??= setTimeout(take, READ_EVERY_MS);
+        if (timer === null) timer = setTimeout(take, READ_EVERY_MS);
       });
       timer = setTimeout(take, 0);
       return () => {
