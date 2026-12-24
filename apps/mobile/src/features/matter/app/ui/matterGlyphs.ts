@@ -47,7 +47,7 @@ const MATTER_GLYPHS = {
   subagent: "person.2",
   // Git
   branch: "arrow.triangle.branch",
-  worktree: "arrow.triangle.branch",
+  worktree: "square.on.square",
   commit: "smallcircle.filled.circle",
   diff: "plus.forwardslash.minus",
   pullRequestDraft: "circle.dashed",

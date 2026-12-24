@@ -16,6 +16,36 @@ export interface OwnWording {
  */
 export const OWN_WORDING: Readonly<Record<string, OwnWording>> = {
   ...CONNECT_WORDING,
+  "Always allow this session": {
+    en: "Always allow in this chat",
+    translations: {
+      de: "In diesem Chat immer erlauben",
+      es: "Permitir siempre en este chat",
+      fr: "Toujours autoriser dans ce chat",
+      ja: "このチャットでは常に許可",
+      ko: "이 채팅에서 항상 허용",
+      pl: "Zawsze zezwalaj w tym czacie",
+      "pt-BR": "Sempre permitir neste chat",
+      ru: "Всегда разрешать в этом чате",
+      sv: "Tillåt alltid i den här chatten",
+      zh: "在此聊天中始终允许",
+    },
+  },
+  "No in-app sign-in advertised. Follow the provider's docs to finish setup.": {
+    en: "Not signed in. See the provider's docs.",
+    translations: {
+      de: "Nicht angemeldet. Siehe Dokumentation des Anbieters.",
+      es: "Sin iniciar sesión. Consulta la documentación del proveedor.",
+      fr: "Non connecté. Consultez la documentation du fournisseur.",
+      ja: "サインインしていません。プロバイダーのドキュメントをご覧ください。",
+      ko: "로그인되지 않았습니다. 제공업체 문서를 참고하세요.",
+      pl: "Nie zalogowano. Zobacz dokumentację dostawcy.",
+      "pt-BR": "Sem login. Consulte a documentação do provedor.",
+      ru: "Вход не выполнен. См. документацию провайдера.",
+      sv: "Inte inloggad. Se leverantörens dokumentation.",
+      zh: "未登录。请查看提供商的文档。",
+    },
+  },
   "Turn off local environment?": {
     en: "Turn off agents on this machine?",
     translations: {

@@ -816,6 +816,17 @@ describe("matter/rebrand desktop copy", () => {
     expect(mcpCode).toContain('name: "Matter"');
     expect(mcpCode).toContain("T3-Mode-Limit");
 
+    // Clients show the server's label as it comes, so it has to say what theirs say.
+    for (const file of [
+      "orchestration-v2/Adapters/ClaudeAdapter.ts",
+      "provider/CodexMcpElicitation.ts",
+    ]) {
+      const path = NodePath.join(REPO_ROOT, "apps/server/src", file);
+      expect(rebrandServerSource(NodeFS.readFileSync(path, "utf8"), path)).toContain(
+        `"${rebrandTerminologyText("Always allow this session")}"`,
+      );
+    }
+
     const policyPath = NodePath.join(REPO_ROOT, "apps/server/src/policy/policyTemplates.ts");
     const policyCode = transformServer(NodeFS.readFileSync(policyPath, "utf8"), policyPath);
     expect(policyCode).toContain('label: "Remote: phones, other computers, web app"');

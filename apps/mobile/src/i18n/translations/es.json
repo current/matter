@@ -10768,6 +10768,7 @@
   "b8769de4131b9f99": "Permite que los agentes usen el navegador compartido. Los proyectos pueden anularlo.",
   "eaaff507e57b5fac": "Límites de uso",
   "4aade0e144617518": "Navegador",
+  "8dff2401e1d4c973": "Chats nuevos y archivado automático",
   "fa6f617339772e2c": "Reanudar tras los límites de uso",
   "8bdbaef0bb41819b": "Reanuda automáticamente los chats cuando se restablecen sus límites de uso. Puedes cancelar la reanudación automática en cada chat.",
   "55490cc6b60966e2": "Posponer hasta que se restablezcan los límites",

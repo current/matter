@@ -450,7 +450,7 @@ export function rewriteMessageTemplates(
 }
 
 const TERMINOLOGY_WORD =
-  /archiv|settl|routine|schedul|environment|computer|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new/i;
+  /archiv|settl|routine|schedul|environment|computer|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new|in-app sign-in/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";
@@ -1293,6 +1293,10 @@ export function rebrandServerSource(code: string, filePath: string): string {
   }
   if (/\/t3ProjectFile\.ts$/.test(filePath)) {
     working = working.replace(" See https://t3.codes for documentation.", "");
+  }
+  // The approval button's label comes from the server; clients say it in the same words.
+  if (/\/(?:ClaudeAdapter|CodexMcpElicitation)\.ts$/.test(filePath)) {
+    working = working.replace('"Always allow this session"', '"Always allow in this chat"');
   }
   return rebrandCopy(working);
 }

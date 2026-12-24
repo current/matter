@@ -196,7 +196,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
 
   {
     route: "Threads",
-    label: msg("Chats"),
+    label: msg("New Chats & Auto-Settle"),
     icon: { glyph: "chat" },
     parent: "ChatBehavior",
     classicId: "SettingsThreads",
