@@ -2240,6 +2240,7 @@ function RoomLog(props: {
           ? replyLanding(
               divider || unread ? null : (plan.landed.get(message.id) ?? null),
               { paddingTop: grouped ? 4 : 12, grouped, drop: BOT_FACE_DROP },
+              plan.displaces,
               reduced,
             )
           : undefined;
