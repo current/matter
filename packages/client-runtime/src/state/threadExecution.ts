@@ -17,6 +17,7 @@ import {
   type ProviderInstanceId,
   type OrchestrationV2NotificationSource,
   type OrchestrationV2PendingBackgroundTask,
+  type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderGoal,
   type OrchestrationV2ProviderSession,
   type ProviderOptionDescriptor,
@@ -26,6 +27,7 @@ import {
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2LimitRecovery,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
   orchestrationV2RunWorkStartedAt,
   WORKSPACE_MISSING_ERROR_CODE,
   type RunId,
@@ -528,13 +530,30 @@ export function canRetryFailedRun(
   if (run?.status !== "failed" || run.unattended === true) return false;
   if (projection.runtimeRequests.some((request) => request.status === "pending")) return false;
   const failure = latestRootProviderFailure(run, projection.turnItems);
+  return failure === null || failureAllowsRetry(failure);
+}
+
+/**
+ * The same, asked by a failure on screen. A run ends a moment after the failure that ends it shows,
+ * and a way on that only came then would push what stands under it.
+ */
+export function canRetryFailure(
+  projection: Pick<ThreadStructure, "runs" | "turnItems" | "runtimeRequests">,
+  item: Pick<Extract<OrchestrationV2TurnItem, { type: "error" }>, "runId" | "failure">,
+): boolean {
+  const run = latestExecutedRun(projection.runs);
+  return run?.id === item.runId && ACTIVITY_RUN_STATUSES.has(run.status)
+    ? run.unattended !== true && failureAllowsRetry(item.failure)
+    : canRetryFailedRun(projection);
+}
+
+function failureAllowsRetry(failure: OrchestrationV2ProviderFailure): boolean {
   return (
-    failure === null ||
-    (failure.retryable !== false &&
-      failure.code !== WORKSPACE_MISSING_ERROR_CODE &&
-      (failure.class === "provider_error" ||
-        failure.class === "transport_error" ||
-        failure.class === "unknown"))
+    failure.retryable !== false &&
+    failure.code !== WORKSPACE_MISSING_ERROR_CODE &&
+    (failure.class === "provider_error" ||
+      failure.class === "transport_error" ||
+      failure.class === "unknown")
   );
 }
 

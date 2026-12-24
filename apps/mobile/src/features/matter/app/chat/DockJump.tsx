@@ -1,14 +1,15 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   type SharedValue,
 } from "react-native-reanimated";
 
-import { JUMP_LIFT } from "./ChatLiveLine";
 import { matterSpring, useMatterMotion } from "./chatMotion";
+import { JUMP_LIFT } from "./DockGround";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
 /** Its gap to the composer or the work capsule while no line shows. */
@@ -32,9 +33,12 @@ export function DockJump(props: {
   const { reduced } = useMatterMotion();
   const raised = useSharedValue(over ? 1 : 0);
   const shown = props.pill !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the pill's place on the UI thread as the line comes or goes; unseen, it is there already
+  const wasShown = useRef(shown);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the pill's place on the UI thread as the line comes or goes; it arrives in its place and fades out where it stands
   useEffect(() => {
-    raised.set(shown ? matterSpring(over ? 1 : 0, reduced) : over ? 1 : 0);
+    if (!shown) cancelAnimation(raised);
+    else raised.set(wasShown.current ? matterSpring(over ? 1 : 0, reduced) : over ? 1 : 0);
+    wasShown.current = shown;
   }, [over, raised, reduced, shown]);
   const place = useAnimatedStyle(() => {
     const top = room + above.get() + JUMP_LIFT;

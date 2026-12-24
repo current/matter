@@ -72,7 +72,8 @@ import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useChatGround } from "./chatColors";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
-import { ChatBand, CHAT_BAND, ChatLiveLine, DockGround, useChatLine } from "./ChatLiveLine";
+import { ChatBand, CHAT_BAND, ChatLiveLine, useChatLine, useShownChatLine } from "./ChatLiveLine";
+import { DockGround } from "./DockGround";
 import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
 import { CrampedChatContext, SHORT_PAGE } from "./crampedChat";
 import { DockJump } from "./DockJump";
@@ -262,13 +263,14 @@ export function ChatComposerDock(props: {
     pendingRequests === null
       ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
       : pendingRequests.approvals.length > 0 || pendingRequests.userInputs.length > 0;
-  const line = useChatLine({
+  const chatLine = useChatLine({
     thread,
     pane: props.pane,
     shell,
     awaitingUser,
     pill: work !== null && work.summary.agents.length + work.summary.commands.length > 0,
   });
+  const line = useShownChatLine(chatLine);
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
@@ -450,7 +452,7 @@ export function ChatComposerDock(props: {
                   pill={voiceJump ? null : pill}
                   onPress={props.onJumpToLatest}
                   compact={stage !== null}
-                  over={line !== null || bandRoom === 0}
+                  over={line.shown !== null || bandRoom === 0}
                   room={bandRoom}
                   above={overBand}
                 />
@@ -461,7 +463,7 @@ export function ChatComposerDock(props: {
                 <ChatWorkPill
                   {...thread}
                   work={work}
-                  clock={line === null || line.startedAt === null}
+                  clock={!line.shown?.startedAt}
                   providers={serverConfig?.providers}
                   stop={{
                     enabled: canOperateThread,

@@ -27,6 +27,7 @@ import { nativeMenuItems, PageChatBarContext, pageChatBar, sf } from "../chat/ch
 import { ChatHeaderEdge } from "../chat/ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "../chat/ChatMotionHeight";
 import { ChatTranscript, type ChatTranscriptSource } from "../chat/ChatTranscript";
+import { DockGround, JUMP_LIFT } from "../chat/DockGround";
 import { JumpToLatestButton } from "../chat/JumpToLatestButton";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
 import { openChatAction } from "../navigation/chatPlacement";
@@ -161,7 +162,13 @@ export function AsideChat(props: {
             onPill={setPill}
           />
           <ChatHeaderEdge />
-          <AsideComposerDock dockKey={key} height={dockHeight} pill={pill} onJumpToLatest={latest}>
+          <AsideComposerDock
+            dockKey={key}
+            height={dockHeight}
+            pill={pill}
+            onJumpToLatest={latest}
+            fromEnd={end.fromEnd}
+          >
             {queued ? <QueuedPreview text={queued.text} /> : null}
             {state.error !== null ? (
               <View style={{ paddingHorizontal: margin, paddingBottom: 8 }}>
@@ -207,6 +214,7 @@ function AsideComposerDock(props: {
   readonly height: SharedValue<number>;
   readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
+  readonly fromEnd: SharedValue<number>;
   readonly children: React.ReactNode;
 }) {
   const composerBottomInset = useComposerBottomInset();
@@ -226,6 +234,7 @@ function AsideComposerDock(props: {
     >
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame]}>
         <View onLayout={measure} style={styles.overlay}>
+          <DockGround fromEnd={props.fromEnd} />
           <JumpToLatestButton
             pill={props.pill}
             onPress={props.onJumpToLatest}
@@ -407,5 +416,5 @@ const styles = StyleSheet.create({
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   centred: { alignSelf: "center" },
-  jump: { position: "absolute", bottom: "100%", marginBottom: 16, alignSelf: "center" },
+  jump: { position: "absolute", bottom: "100%", marginBottom: JUMP_LIFT, alignSelf: "center" },
 });

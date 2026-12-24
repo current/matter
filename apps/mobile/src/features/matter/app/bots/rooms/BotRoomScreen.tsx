@@ -15,6 +15,7 @@ import { chatScrollTuning, type ChatScrollState } from "@t3tools/client-runtime/
 import { makeChatEndState } from "../../chat/ChatMotionHeight";
 import { CHAT_SCROLL_VIEW, ChatScrollRefContext } from "../../chat/useChatScroll";
 import { MeasuredRow, ScrollRowsContext, useChatScroll } from "../../chat/useChatScroll";
+import { DockGround, JUMP_LIFT } from "../../chat/DockGround";
 import { JumpToLatestButton } from "../../chat/JumpToLatestButton";
 import { useAppActive } from "../../../../../lib/appState";
 import {
@@ -1696,10 +1697,16 @@ function RoomPage(props: {
             },
           ]}
         >
+          <DockGround fromEnd={end.fromEnd} height={dockHeight + dockBottom} />
           <JumpToLatestButton
             pill={search ? null : pill}
             onPress={() => end.latest.set(end.latest.get() + 1)}
-            style={{ position: "absolute", bottom: "100%", marginBottom: 12, alignSelf: "center" }}
+            style={{
+              position: "absolute",
+              bottom: "100%",
+              marginBottom: JUMP_LIFT,
+              alignSelf: "center",
+            }}
           />
           {search ? (
             <MMeasured onSize={(size) => setSearchHeight(Math.ceil(size.height))}>

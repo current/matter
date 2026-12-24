@@ -90,6 +90,9 @@ export interface ChatLiveWorkToggle {
   readonly onToggle: () => void;
 }
 
+/** A message is on its way, so what the last failure offers is behind the reader. */
+export const ChatSendingContext = createContext(false);
+
 export const ChatLiveWorkContext = createContext<ChatLiveWorkToggle | null>(null);
 
 export function useChatTranscript(): ChatTranscriptValue {

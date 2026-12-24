@@ -113,7 +113,8 @@ export function useChatWork(props: {
 
 /**
  * The glass capsule on the composer's leading edge. It folds in and out inside the dock's measured
- * height, so the transcript moves with it, and keeps its last counts drawn while it folds away.
+ * height, so the transcript moves with it, and keeps its last counts drawn while it folds away. It
+ * comes from behind the composer's edge: held in place, the fold would cut it across the middle.
  */
 export function ChatWorkPill(props: ChatWork) {
   const { work: current } = props;
@@ -131,7 +132,7 @@ export function ChatWorkPill(props: ChatWork) {
   const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold open={current !== null || hasSideChats} anchor="bottom" fade={false}>
+    <ComposerFold open={current !== null || hasSideChats} anchor="top" fade={false}>
       {hasSideChats ? (
         <SideChatLane
           key={JSON.stringify([props.environmentId, props.threadId])}

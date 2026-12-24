@@ -7,6 +7,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
 
 import { useEnvironmentSessionId } from "../../../../state/session";
 import { threadEnvironment, threadFamilies } from "../../../../state/threads";
@@ -18,6 +19,7 @@ import { MButton } from "../ui/MButton";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
 import { useOpenDiscussion } from "./ChatRoomDeliveryRow";
+import { DockGround, JUMP_LIFT } from "./DockGround";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
 export function BotTopicFamily({
@@ -67,6 +69,7 @@ export function ReadOnlyBotDock({
   onJumpToLatest,
   canOperate,
   onHeight,
+  fromEnd,
 }: {
   shell: EnvironmentThreadShell;
   paused: boolean;
@@ -75,6 +78,7 @@ export function ReadOnlyBotDock({
   onJumpToLatest: () => void;
   canOperate: boolean;
   onHeight: (height: number) => void;
+  fromEnd: SharedValue<number>;
 }) {
   const gt = useGT();
   const paddingBottom = useComposerRestPadding();
@@ -95,10 +99,11 @@ export function ReadOnlyBotDock({
       }}
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
+      <DockGround fromEnd={fromEnd} />
       <JumpToLatestButton
         pill={pill}
         onPress={onJumpToLatest}
-        style={{ position: "absolute", bottom: "100%", marginBottom: 16 }}
+        style={{ position: "absolute", bottom: "100%", marginBottom: JUMP_LIFT }}
       />
       <View
         style={{

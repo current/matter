@@ -471,7 +471,8 @@ export function ChatShell(props: {
     },
   );
 
-  const settle = (natural: number, isOpen: boolean) => {
+  /** `fades`: what it loses fades out first, under Reduce Motion before the height takes its size. */
+  const settle = (natural: number, isOpen: boolean, fades = !isOpen) => {
     "worklet";
     const to = isOpen ? natural : 0;
     const fade = isOpen ? 1 : 0;
@@ -504,10 +505,10 @@ export function ChatShell(props: {
       if (shrink) end.shrinking.set(Math.max(0, end.shrinking.get() - shrink));
     };
     if (reduced) {
-      // The fade plays first; the height then takes its size in one step.
+      // Content that left without a fade takes its room along, in one step either way.
       motion.height.set(
         withDelay(
-          shrink > 0 ? MATTER_REDUCED_FADE_MS : 0,
+          shrink > 0 && fades ? MATTER_REDUCED_FADE_MS : 0,
           withTiming(to, { duration: 0, reduceMotion: ReduceMotion.Never }, (finished) => {
             releaseSpace();
             if (!finished) return;
@@ -563,7 +564,7 @@ export function ChatShell(props: {
       const measured = pixelCeil(box.height);
       if (measured !== content.get()) {
         content.set(measured);
-        settle(measured, target.get() === 1);
+        settle(measured, target.get() === 1, true);
       }
     }
     // Queued after the spring's own start, so both land in one frame.

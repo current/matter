@@ -3,11 +3,10 @@ import { failureReason, failureRemedy } from "@t3tools/client-runtime/matter/fai
 import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import { canRetryFailedRun } from "@t3tools/client-runtime/state/thread-execution";
+import { canRetryFailure } from "@t3tools/client-runtime/state/thread-execution";
 import { isMatterBotFamilyThread, MessageId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 
 import { scopedThreadKey } from "../../../../../lib/scopedEntities";
@@ -22,16 +21,13 @@ import { errorHaptic, selectionHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MText } from "../../ui/MText";
 import { useChatThread } from "../ChatThreadContext";
-import { useChatTranscript } from "../ChatTranscriptContext";
+import { ChatSendingContext, useChatTranscript } from "../ChatTranscriptContext";
 import type { MatterChatCardProps } from "./index";
 import { useCardAway } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
 import { useWorkLane } from "./workLane";
 
 type ErrorItem = Extract<MatterChatCardProps["entry"]["item"], { type: "error" }>;
-
-const selectRetryable = (structure: ThreadStructure | null) =>
-  structure !== null && canRetryFailedRun(structure);
 
 const plain = (text: string) => text.trim().replace(/\.$/u, "");
 
@@ -76,16 +72,22 @@ function NextStep(props: {
   const shell = useQuietThreadShell(thread);
   const { canReply } = useChatTranscript();
   const { lane, gap } = useWorkLane();
-  const retryable = useThreadStructureValue(thread, selectRetryable);
+  // It leaves as the message joins: gone later, its room would move the message once it rests.
+  const sending = use(ChatSendingContext);
+  const retryable = useThreadStructureValue(
+    thread,
+    (structure) => structure !== null && canRetryFailure(structure, item),
+  );
   const last = useAtomValue(
     environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
     (entries) =>
       entries.findLast(({ item: { type } }) => type === "user_message" || type === "error")?.item
         .id === item.id,
   );
-  if (shell === null || !canReply || !last || threadRuntimeIsActive(shell.runtime ?? null)) {
-    return null;
-  }
+  if (shell === null || !canReply || !last || sending) return null;
+  // The run that failed ends a moment after its failure shows; the button is there by then.
+  const active = threadRuntimeIsActive(shell.runtime ?? null);
+  if (active && shell.latestRun?.runId !== item.runId) return null;
   const button =
     remedy === "sign-in" ? (
       <MButton
@@ -127,7 +129,14 @@ function NextStep(props: {
       <TryAgain thread={shell} />
     ) : null;
   if (button === null) return null;
-  return <View style={[styles.next, { paddingLeft: lane + gap }]}>{button}</View>;
+  return (
+    <View
+      pointerEvents={active ? "none" : "auto"}
+      style={[styles.next, { paddingLeft: lane + gap }]}
+    >
+      {button}
+    </View>
+  );
 }
 
 function TryAgain(props: { readonly thread: NonNullable<ReturnType<typeof useQuietThreadShell>> }) {
