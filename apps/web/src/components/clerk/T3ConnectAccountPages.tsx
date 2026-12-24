@@ -4,6 +4,8 @@ import { msg, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useManagedRelayT3ChatLink } from "../../cloud/managedRelayState";
+import { clerkModalWindow } from "./clerkModalWindow.matter";
 import { MobileClientsUserProfilePage } from "./MobileClientsUserProfilePage";
 import { T3ChatUserProfilePage } from "./T3ChatUserProfilePage";
 import { T3ConnectUserProfilePage } from "./T3ConnectUserProfilePage";
@@ -40,6 +42,7 @@ export function useT3ConnectAccountPage(): {
 } {
   const clerk = useClerk();
   const { isSignedIn } = useAuth();
+  const hasT3Chat = useManagedRelayT3ChatLink().data?.available === true;
   const m = useMessages();
   const [targets, setTargets] = useState<PortalTargets>({});
 
@@ -47,8 +50,12 @@ export function useT3ConnectAccountPage(): {
     const setTarget = (key: string, element: HTMLDivElement | undefined) =>
       setTargets((current) => ({ ...current, [key]: element }));
     clerk.openUserProfile({
+      ...clerkModalWindow(() => clerk.closeUserProfile()),
       __experimental_startPath: `/${page}`,
-      customPages: T3_CONNECT_ACCOUNT_PAGES.map((page) => ({
+      // Matter's own service has no T3 Chat plans to link.
+      customPages: T3_CONNECT_ACCOUNT_PAGES.filter(
+        (page) => page.url !== "t3-chat" || hasT3Chat,
+      ).map((page) => ({
         label: m(page.label),
         url: page.url,
         mount: (element: HTMLDivElement) => setTarget(`content:${page.url}`, element),

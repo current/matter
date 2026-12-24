@@ -115,6 +115,8 @@ NodeFS.cpSync(NodePath.join(here, "public"), dist, { recursive: true });
 
 page("index", read("src/index.html").toString(), "base.css", "front.css");
 page("404", read("src/404.html").toString(), "base.css", "text.css");
+// Where Clerk sends someone who made an account in the browser.
+page("signed-in", read("src/signed-in.html").toString(), "base.css", "text.css");
 const { parse } = await import(installed("marked@*/node_modules/marked/lib/marked.esm.js"));
 for (const [name, title, about] of [
   [

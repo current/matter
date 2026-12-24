@@ -17,6 +17,9 @@ import { resolveRelayClerkTokenOptions } from "./publicConfig";
 /** The computer a person pressed Sign in for. Signing in can close the dialog that asked. */
 let waitingFor: EnvironmentId | null = null;
 
+/** Signing in to publish a page is its own task, so it doesn't lead to setting up Connect. */
+export const isShareSignInWaiting = () => waitingFor !== null;
+
 /**
  * Signs a computer in to Matter so it can publish pages. It links without a tunnel and leaves
  * activity sharing off, so nothing else about the computer changes.

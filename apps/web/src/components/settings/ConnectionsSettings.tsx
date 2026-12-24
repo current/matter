@@ -1,3 +1,7 @@
+import {
+  MatterConnectAccountSection,
+  MatterConnectAddressRow,
+} from "./MatterConnectAccount.matter";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
@@ -1329,6 +1333,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       : undefined);
   const primarySettings = (
     <>
+      <MatterConnectAccountSection />
       {accessEnvironmentPicker}
       {renameDialog}
       {accessEnvironmentId !== null ? (
@@ -1467,6 +1472,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 }
               />
             ) : null}
+            {isPrimaryAccess ? <MatterConnectAddressRow /> : null}
             {isPrimaryAccess && accessEnvironment ? (
               <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
             ) : null}

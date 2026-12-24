@@ -1,7 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useAuth } from "@clerk/react";
+import { useAuth, useClerk } from "@clerk/react";
 import { findErrorTraceId, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { AuthRelayReadScope, AuthRelayWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  endDeadConnectSession,
+  isEndedSession,
+} from "@t3tools/client-runtime/matter/connect-session";
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import {
   isAtomCommandInterrupted,
@@ -57,6 +61,7 @@ function tunnelLimitFromLinkFailure(cause: unknown): number | null {
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const m = useMessages();
   const { getToken, isSignedIn } = useAuth();
+  const clerk = useClerk();
   const refreshRelayEnvironments = useAtomCommand(relayEnvironmentDiscovery.refresh, {
     reportFailure: false,
   });
@@ -81,7 +86,10 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     const message = thrownErrorMessage(cause, m) ?? m(msg("Could not update T3 Connect access."));
     const traceId = findErrorTraceId(cause);
     console.error("[t3-connect] Could not update T3 Connect", { message, traceId, cause });
-    setOperationError(traceId ? m(msg`${{ message }} Trace ID: ${{ traceId }}`) : message);
+    setOperationError(
+      relayFailureReason(cause, m) ??
+        (traceId ? m(msg`${{ message }} Trace ID: ${{ traceId }}`) : message),
+    );
     toastManager.add(
       stackedThreadToast({
         type: "error",
@@ -193,7 +201,10 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       const currentLinkState = readLinkState();
       if (currentLinkState === null) return false;
       if (tokenResult._tag === "Failure") {
-        reportUpdateFailure(squashAtomCommandFailure(tokenResult));
+        const cause = squashAtomCommandFailure(tokenResult);
+        // Matter: signing out says why by itself, in place of Clerk's session error.
+        if (isEndedSession(cause)) await endDeadConnectSession(clerk);
+        else reportUpdateFailure(cause);
         return false;
       }
       const clerkToken = tokenResult.value;

@@ -1,9 +1,11 @@
 import { ClerkProvider } from "@clerk/react";
 import { clerkJSScriptUrl, clerkUIScriptUrl } from "@clerk/react/internal";
+import { useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
 import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { clerkAppearance } from "./clerkAppearance";
+import { clerkLocalization } from "./clerkLocalization.matter";
 import { preloadClerkScript } from "./preloadClerkScript";
 
 /** Lazy-load Clerk so cloudless local mode never downloads it. */
@@ -17,7 +19,11 @@ export default function BrowserManagedAuthShell({
   preloadClerkScript(clerkJSScriptUrl({ publishableKey }));
   preloadClerkScript(clerkUIScriptUrl({ publishableKey }));
   return (
-    <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey}>
+    <ClerkProvider
+      localization={clerkLocalization(useMessages())}
+      appearance={clerkAppearance}
+      publishableKey={publishableKey}
+    >
       <ManagedRelayAuthProvider>{children}</ManagedRelayAuthProvider>
     </ClerkProvider>
   );

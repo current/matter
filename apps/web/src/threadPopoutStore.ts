@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { isElectron } from "./env";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 import { trackPenPresses } from "./lib/pressPointer";
+import { mirrorScriptedRules } from "./threadPopoutScriptedStyles.matter";
 
 export interface ThreadPopout {
   readonly key: string;
@@ -193,6 +194,7 @@ function resolvePopoutBackgroundColor(name: string, isDark: boolean): string {
  */
 function mirrorDocumentStyles(child: Document, name: string): () => void {
   const copies = new Map<Node, Node>();
+  const scripted = new Map<Node, (() => void) | undefined>();
   const overlay = windowControlsOverlayOf(child.defaultView);
   const syncHead = () => {
     const sources = document.head.querySelectorAll('style, link[rel="stylesheet"]');
@@ -201,6 +203,8 @@ function mirrorDocumentStyles(child: Document, name: string): () => void {
       if (live.has(source)) continue;
       copy.parentNode?.removeChild(copy);
       copies.delete(source);
+      scripted.get(source)?.();
+      scripted.delete(source);
     }
     for (const source of sources) {
       const previous = copies.get(source);
@@ -209,6 +213,8 @@ function mirrorDocumentStyles(child: Document, name: string): () => void {
       if (previous) previous.parentNode?.replaceChild(copy, previous);
       else child.head.appendChild(copy);
       copies.set(source, copy);
+      scripted.get(source)?.();
+      scripted.set(source, mirrorScriptedRules(source, copy));
     }
   };
   const syncRoot = () => {
@@ -259,6 +265,7 @@ function mirrorDocumentStyles(child: Document, name: string): () => void {
   return () => {
     headObserver.disconnect();
     rootObserver.disconnect();
+    for (const stop of scripted.values()) stop?.();
     overlay?.removeEventListener("geometrychange", syncRoot);
     stopThemeCss();
   };

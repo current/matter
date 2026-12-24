@@ -309,6 +309,10 @@
       "types": "./src/matter/guestLinkEnd.ts",
       "default": "./src/matter/guestLinkEnd.ts"
     },
+    "./matter/connect-session": {
+      "types": "./src/matter/connectSession.ts",
+      "default": "./src/matter/connectSession.ts"
+    },
     "./matter/share-hosting": {
       "types": "./src/matter/shareHosting.ts",
       "default": "./src/matter/shareHosting.ts"

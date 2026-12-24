@@ -1,6 +1,7 @@
 import { useAuth, useUser } from "@clerk/expo";
 import { MenuView } from "@react-native-menu/menu";
 import { errorDisplayMessage, findErrorTraceId } from "@t3tools/client-runtime/errors";
+import { deleteAccountText, signInEndedText } from "@t3tools/client-runtime/matter/connect-session";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -29,6 +30,7 @@ import {
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
+import { useConnectSignInEnded } from "./connectSignInEnded";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
@@ -37,6 +39,13 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors } from "../ui/tokens";
+
+const isReverificationHint = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "errors" in error &&
+  Array.isArray(error.errors) &&
+  error.errors.some((entry) => entry?.code === "session_reverification_required");
 
 /** A product name, so it isn't translated. */
 const PRODUCT = "Matter Connect";
@@ -66,6 +75,9 @@ function NotConfigured() {
 
 function ConfiguredMatterConnectScreen() {
   const gt = useGT();
+  const m = useMessages();
+  const ended = useConnectSignInEnded();
+  const [deleting, setDeleting] = useState(false);
   const root = useMatterRootNavigation();
   const { isLoaded, isSignedIn, signOut } = useAuth({ treatPendingAsSignedOut: false });
   const { user } = useUser();
@@ -84,8 +96,12 @@ function ConfiguredMatterConnectScreen() {
         <MEmptyState
           page
           symbol="globe"
-          title={PRODUCT}
-          description={gt`Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.`}
+          title={ended ? gt`You’re Signed Out` : PRODUCT}
+          description={
+            ended
+              ? signInEndedText(m)
+              : gt`Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.`
+          }
         >
           <MButton
             title={gt`Sign In`}
@@ -96,6 +112,29 @@ function ConfiguredMatterConnectScreen() {
       </MGroupedScreen>
     );
   }
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await user?.delete();
+      await signOut();
+      successHaptic();
+      Dialog.alert(
+        gt`Your Account Is Deleted`,
+        gt`We’ll email you when everything is off our servers.`,
+      );
+    } catch (error) {
+      errorHaptic();
+      Dialog.alert(
+        gt`Your Account Wasn’t Deleted`,
+        // Clerk only deletes an account soon after a sign-in.
+        isReverificationHint(error)
+          ? gt`To show it’s you, sign out, sign in again and delete the account within 10 minutes.`
+          : gt`Check your connection and try again, or write to support@matter.pm.`,
+      );
+    }
+    setDeleting(false);
+  };
 
   const email = user?.primaryEmailAddress?.emailAddress ?? null;
   const name = user?.fullName ?? null;
@@ -138,6 +177,21 @@ function ConfiguredMatterConnectScreen() {
               onConfirm: () => void signOut(),
             })
           }
+        />
+        <MRow
+          destructive
+          title={gt`Delete Account…`}
+          accessory={deleting ? "spinner" : "none"}
+          onPress={() => {
+            if (deleting) return;
+            void Dialog.confirm({
+              title: gt`Delete your Matter account?`,
+              message: deleteAccountText(m),
+              confirmText: gt`Delete Account`,
+              destructive: true,
+              onConfirm: () => void deleteAccount(),
+            });
+          }}
         />
       </MSection>
     </MGroupedScreen>

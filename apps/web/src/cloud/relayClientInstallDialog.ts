@@ -26,6 +26,8 @@ export type RelayClientInstallDialogState =
       readonly status: "installing";
       readonly version: string;
       readonly stage: RelayClientInstallProgressStage;
+      /** Matter: the dialog that asked shows the progress itself. */
+      readonly inline?: true;
     }
   | {
       readonly status: "closing";
@@ -40,6 +42,7 @@ export type RelayClientInstallDialogState =
 
 const idleState: RelayClientInstallDialogState = { status: "idle" };
 let state: RelayClientInstallDialogState = idleState;
+let approvedInline = false;
 let resolveConfirmation: ((confirmed: boolean) => void) | null = null;
 const listeners = new Set<() => void>();
 
@@ -61,6 +64,16 @@ export function subscribeRelayClientInstallDialog(listener: () => void): () => v
   };
 }
 
+/** Matter: links a computer from a dialog whose own button already allowed the download. */
+export async function withRelayClientInstallApproved<T>(link: () => Promise<T>): Promise<T> {
+  approvedInline = true;
+  try {
+    return await link();
+  } finally {
+    approvedInline = false;
+  }
+}
+
 export function requestRelayClientInstallConfirmation(version: string): Promise<boolean> {
   if (state.status !== "idle") {
     const activeInstall = state.status === "closing" ? state.view : state;
@@ -76,6 +89,10 @@ export function requestRelayClientInstallConfirmation(version: string): Promise<
     );
   }
 
+  if (approvedInline) {
+    publish({ status: "installing", version, stage: "checking", inline: true });
+    return Promise.resolve(true);
+  }
   publish({ status: "confirming", version });
   return new Promise<boolean>((resolve) => {
     resolveConfirmation = resolve;
@@ -107,7 +124,9 @@ export function reportRelayClientInstallProgress(event: RelayClientInstallProgre
 export function finishRelayClientInstall(): void {
   resolveConfirmation?.(false);
   resolveConfirmation = null;
-  if (state.status === "confirming" || state.status === "installing") {
+  if (state.status === "installing" && state.inline) {
+    publish(idleState);
+  } else if (state.status === "confirming" || state.status === "installing") {
     publish({ status: "closing", view: state });
   }
 }
