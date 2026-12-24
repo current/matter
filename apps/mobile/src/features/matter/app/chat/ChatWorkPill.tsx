@@ -31,10 +31,7 @@ import Animated, {
   FadeOut,
   LinearTransition,
   ReduceMotion,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,
 } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
@@ -53,7 +50,6 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { useBotChat } from "./bot/BotChatContext";
-import { useChatGround } from "./chatColors";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
 // segments keep 44pt targets through their slop.
@@ -167,18 +163,6 @@ function SideChatLane(props: {
   const needs = props.chats.map(resolveThreadRequest);
   const waits = needs.some((request) => request !== null);
   const label = gt`Side chats`;
-
-  const ground = useChatGround().rgb;
-  const width = useSharedValue(0);
-  const content = useSharedValue(0);
-  const offset = useSharedValue(0);
-  const scroll = useAnimatedScrollHandler((event) => {
-    offset.set(event.contentOffset.x);
-  });
-  const left = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, offset.get() / 16)) }));
-  const right = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, (content.get() - width.get() - offset.get()) / 16)),
-  }));
   if (!multiple && props.children === null) {
     return (
       <View
@@ -189,55 +173,44 @@ function SideChatLane(props: {
       </View>
     );
   }
-  const fade = {
-    experimental_backgroundImage: `linear-gradient(to right, rgb(${ground}), rgba(${ground}, 0))`,
-  };
   return (
     <>
-      <View style={{ marginHorizontal: props.margin - 6 }}>
-        <Animated.ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.pills}
-          onLayout={(event) => width.set(event.nativeEvent.layout.width)}
-          onContentSizeChange={(size) => content.set(size)}
-          onScroll={scroll}
-          scrollEventThrottle={8}
-        >
-          {props.children}
-          {multiple ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              accessibilityLabel={label}
-              accessibilityValue={{ text: String(props.chats.length) }}
-              onPress={() => {
-                tapHaptic();
-                setExpanded(!expanded);
-              }}
-              style={styles.toggle}
-            >
-              <PillGlass>
-                <View style={styles.sideChat}>
-                  {waits ? <MStateMark state="needs" size={7} /> : null}
-                  <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
-                    {label}
-                  </MText>
-                  <MText variant="footnote" tabular color="secondaryLabel">
-                    {props.chats.length}
-                  </MText>
-                  <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
-                </View>
-              </PillGlass>
-            </Pressable>
-          ) : (
-            <ThreadSideChatButtons sideChats={props.chats} renderPill={renderSideChatPill} />
-          )}
-        </Animated.ScrollView>
-        <Animated.View pointerEvents="none" style={[styles.edge, { left: 0 }, fade, left]} />
-        <Animated.View pointerEvents="none" style={[styles.edge, styles.rightEdge, fade, right]} />
-      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.pills, { paddingHorizontal: props.margin }]}
+      >
+        {props.children}
+        {multiple ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityLabel={label}
+            accessibilityValue={{ text: String(props.chats.length) }}
+            onPress={() => {
+              tapHaptic();
+              setExpanded(!expanded);
+            }}
+            style={styles.toggle}
+          >
+            <PillGlass>
+              <View style={styles.sideChat}>
+                {waits ? <MStateMark state="needs" size={7} /> : null}
+                <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
+                  {label}
+                </MText>
+                <MText variant="footnote" tabular color="secondaryLabel">
+                  {props.chats.length}
+                </MText>
+                <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
+              </View>
+            </PillGlass>
+          </Pressable>
+        ) : (
+          <ThreadSideChatButtons sideChats={props.chats} renderPill={renderSideChatPill} />
+        )}
+      </ScrollView>
       {expanded && multiple ? (
         <Animated.View
           entering={reduced ? LIST_REDUCED_IN : LIST_IN}
@@ -272,7 +245,11 @@ function SideChatLane(props: {
 }
 
 function PillGlass({ children }: { readonly children: ReactNode }) {
-  return <ComposerSurface radius={PILL_HEIGHT / 2}>{children}</ComposerSurface>;
+  return (
+    <ComposerSurface washed radius={PILL_HEIGHT / 2}>
+      {children}
+    </ComposerSurface>
+  );
 }
 
 function renderSideChatPill(title: string, indicator: ReactNode) {
@@ -556,9 +533,7 @@ function AgentStack(props: {
 
 const styles = StyleSheet.create({
   lane: { flexDirection: "row", paddingBottom: 8 },
-  edge: { position: "absolute", top: 0, bottom: 4, width: 24 },
-  rightEdge: { right: 0, transform: [{ scaleX: -1 }] },
-  pills: { alignItems: "center", gap: 8, paddingHorizontal: 6, paddingBottom: 4 },
+  pills: { alignItems: "center", gap: 8, paddingBottom: 4 },
   toggle: { paddingVertical: 4 },
   chatList: {
     maxHeight: 176,

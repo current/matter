@@ -26,6 +26,8 @@ export function GlassLayer(props: {
   readonly children?: ReactNode;
   readonly radius: number;
   readonly lightTint?: number;
+  /** It floats over the words of a page and has words of its own. */
+  readonly washed?: boolean;
   /** Clips the content to the corners; the shadow stays outside. */
   readonly clip?: boolean;
   readonly style?: StyleProp<ViewStyle>;
@@ -41,7 +43,9 @@ export function GlassLayer(props: {
         style={StyleSheet.absoluteFill}
       >
         <GlassSurface radius={props.radius} style={StyleSheet.absoluteFill} />
-        {light && (props.lightTint ?? 0) > 0 && glass.ready ? (
+        {props.washed && glass.ready ? (
+          <GlassWash radius={props.radius} />
+        ) : light && (props.lightTint ?? 0) > 0 && glass.ready ? (
           <View
             style={[
               StyleSheet.absoluteFill,
@@ -73,8 +77,26 @@ export function GlassLayer(props: {
   );
 }
 
+/** The quiet ink keeps 4.5:1 on it over a black picture in light and a white one in dark. */
+const GLASS_WASH = { light: "rgba(255, 255, 255, 0.78)", dark: "rgba(32, 32, 34, 0.9)" } as const;
+
 /** Laid in glass that floats over words, so those under it don't read through its own. */
-const GLASS_WASH = { light: "rgba(255, 255, 255, 0.78)", dark: "rgba(32, 32, 34, 0.8)" } as const;
+function GlassWash(props: { readonly radius: number }) {
+  const dark = useColorScheme() === "dark";
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          borderRadius: props.radius,
+          borderCurve: "continuous",
+          backgroundColor: dark ? GLASS_WASH.dark : GLASS_WASH.light,
+        },
+      ]}
+    />
+  );
+}
 
 /**
  * The same material for controls: the content sits inside interactive glass, which answers the
@@ -93,23 +115,10 @@ export function GlassControl(props: {
   readonly washed?: boolean;
 }) {
   const glass = useGlassEffect();
-  const dark = useColorScheme() === "dark";
   return (
     <View key={glass.key} collapsable={false}>
       <GlassSurface radius={props.radius} style={props.style}>
-        {props.washed && glass.ready ? (
-          <View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                borderRadius: props.radius,
-                borderCurve: "continuous",
-                backgroundColor: dark ? GLASS_WASH.dark : GLASS_WASH.light,
-              },
-            ]}
-          />
-        ) : null}
+        {props.washed && glass.ready ? <GlassWash radius={props.radius} /> : null}
         {props.children}
       </GlassSurface>
       {props.overlay ? (

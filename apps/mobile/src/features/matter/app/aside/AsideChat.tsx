@@ -227,7 +227,7 @@ function AsideComposerDock(props: {
     >
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame]}>
         <View onLayout={measure} style={styles.overlay}>
-          <DockGround raised={props.pill !== null} />
+          <DockGround />
           <JumpToLatestButton
             pill={props.pill}
             onPress={props.onJumpToLatest}
