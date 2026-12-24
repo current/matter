@@ -50,6 +50,7 @@ describe("swapFadeFrame", () => {
     swap.frame(openedAt + 100);
     expect(swap.state.current).toBeGreaterThan(0.7);
     const startedAt = openedAt + 100 - 1000 / 60;
+    swap.frame(startedAt + 26);
     swap.frame(startedAt + 34);
     // After that a slow frame lands where the clock says, not a frame's worth further.
     swap.frame(startedAt + 70);
