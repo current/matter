@@ -11,6 +11,7 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MachineNotes } from "../tasks/MachineNotes";
 import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -45,6 +46,7 @@ export function HiddenScreen() {
       hidden.unanswered.get(environmentId) === state ? [environmentId] : [],
     );
   const failed = unread("failed");
+  const missing = reach.missingLines(new Set(failed));
   const empty =
     reach.connected.length === 0 ? (
       <MachinesAway
@@ -90,6 +92,14 @@ export function HiddenScreen() {
       style={[styles.fill, barReach.frame]}
       contentContainerStyle={[styles.content, barReach.content]}
       ListEmptyComponent={empty}
+      // Under the rows: a machine that drops out must not move them.
+      ListFooterComponent={
+        hidden.entries.length > 0 && missing.length > 0 ? (
+          <View style={styles.notes}>
+            <MachineNotes notes={missing.map((text) => ({ key: text, text }))} />
+          </View>
+        ) : null
+      }
       renderItem={({ item: entry, index }) => {
         const shell = hidden.shellByKey.get(entry.key);
         return (
@@ -117,4 +127,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingTop: 8 },
   empty: { paddingTop: 120 },
+  notes: { paddingTop: 20 },
 });

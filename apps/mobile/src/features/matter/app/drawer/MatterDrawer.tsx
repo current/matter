@@ -35,10 +35,15 @@ import { useDeviceType, useNativeLayoutMetrics } from "../../../../native/native
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import {
+  useFailedShellEnvironments,
+  useHasSyncingConnectedEnvironment,
+  useWorkspaceConnectionState,
+} from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
+import { ChatsNotLoaded } from "../chats/ChatsNotLoaded";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
@@ -355,6 +360,8 @@ export function MatterDrawer() {
     },
   );
   const { connectionState } = useWorkspaceConnectionState();
+  const syncing = useHasSyncingConnectedEnvironment();
+  const unsynced = useFailedShellEnvironments();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
   // The open chat's latest reply becomes its row's preview; never while a run streams into it.
   const selectedItem = items.find((item) => item.key === selectedKey);
@@ -754,8 +761,13 @@ export function MatterDrawer() {
               </>
             }
             ListEmptyComponent={
-              connectionState === "connecting" ? (
+              connectionState === "connecting" || (items.length === 0 && syncing) ? (
                 <DrawerRowsLoading edge={edge} messenger={pushes} />
+              ) : unsynced.length > 0 &&
+                (items.length === 0 || unsynced.some((id) => id === filter.environmentId)) ? (
+                <View style={styles.empty}>
+                  <ChatsNotLoaded failed={unsynced} />
+                </View>
               ) : (
                 <DrawerEmptyState
                   state={offline ? "offline" : filter.active ? "filtered" : "empty"}

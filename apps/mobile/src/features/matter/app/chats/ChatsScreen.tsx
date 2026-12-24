@@ -18,7 +18,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import {
+  useFailedShellEnvironments,
+  useHasSyncingConnectedEnvironment,
+  useWorkspaceConnectionState,
+} from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import {
@@ -49,6 +53,7 @@ import {
   ChatsUndoNotice,
   ShowMoreRow,
 } from "./ChatsListParts";
+import { ChatsNotLoaded } from "./ChatsNotLoaded";
 import { useChatRowActions } from "./chatRowActions";
 import { useChatsFilter, useChatsTimeline } from "./useChatsTimeline";
 import { splitNowEntries } from "../barnav/barChats";
@@ -229,6 +234,9 @@ function ChatsList(props: {
   const { nowMs, projectByKey, empty, shellByKey, archived } = timeline;
 
   const { connectionState } = useWorkspaceConnectionState();
+  const syncing = useHasSyncingConnectedEnvironment();
+  const unsynced = useFailedShellEnvironments();
+  const loading = connectionState === "connecting" || syncing;
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     timeline.entries.flatMap((entry) =>
@@ -281,13 +289,11 @@ function ChatsList(props: {
                 />
               </RowsOnScreenContext>
             ) : null}
-            {empty && connectionState !== "connecting" ? null : (
-              <ChatsFilterLine filter={filter} margins={margins} />
-            )}
+            {empty && !loading ? null : <ChatsFilterLine filter={filter} margins={margins} />}
           </>
         }
         ListEmptyComponent={
-          empty && connectionState === "connecting" ? (
+          empty && loading ? (
             <ChatRowsLoading margins={margins} />
           ) : empty && reach.connected.length === 0 ? (
             <MachinesAway
@@ -295,6 +301,11 @@ function ChatsList(props: {
               offline={gt`It may be asleep. Its chats come back when it is on.`}
               loading={<ChatRowsLoading margins={margins} />}
             />
+          ) : unsynced.length > 0 &&
+            (empty || unsynced.some((id) => id === filter.environmentId)) ? (
+            <View style={styles.empty}>
+              <ChatsNotLoaded failed={unsynced} />
+            </View>
           ) : empty ? (
             <View style={styles.empty}>
               <MEmptyState

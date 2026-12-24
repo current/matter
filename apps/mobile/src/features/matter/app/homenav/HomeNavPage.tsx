@@ -21,7 +21,11 @@ import {
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import {
+  useFailedShellEnvironments,
+  useHasSyncingConnectedEnvironment,
+  useWorkspaceConnectionState,
+} from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
@@ -37,6 +41,7 @@ import { botRowLine } from "../drawer/botRowLine";
 import { useChatSelection } from "../chats/ChatsScreen";
 import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
 import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { ChatsNotLoaded } from "../chats/ChatsNotLoaded";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -295,6 +300,8 @@ export function HomeNavPage() {
   ]);
 
   const { connectionState } = useWorkspaceConnectionState();
+  const syncing = useHasSyncingConnectedEnvironment();
+  const unsynced = useFailedShellEnvironments();
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -404,8 +411,12 @@ export function HomeNavPage() {
             </View>
           }
           ListEmptyComponent={
-            timeline.empty && connectionState === "connecting" ? (
+            timeline.empty && (connectionState === "connecting" || syncing) ? (
               <ChatRowsLoading margins={margins} />
+            ) : timeline.empty && unsynced.length > 0 ? (
+              <View style={styles.empty}>
+                <ChatsNotLoaded failed={unsynced} />
+              </View>
             ) : timeline.empty && crew.length === 0 ? (
               <View style={styles.empty}>
                 <MEmptyState

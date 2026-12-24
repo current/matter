@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createEnvironmentShellSummaryAtom } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
+import { useMemo } from "react";
 
 import { environmentShell } from "./shell";
 import { isEnvironmentShellPending, projectWorkspaceState } from "./workspaceModel";
@@ -33,17 +35,25 @@ const hasSyncingConnectedEnvironmentAtom = Atom.make((get) =>
 
 /** Connected machines whose chat list failed to sync, so an empty one says nothing about them. */
 const failedShellEnvironmentsAtom = Atom.make((get) =>
-  get(workspaceConnections.environmentsAtom).flatMap((environment) => {
-    if (!environment.isEnabled || environment.connectionState !== "connected") return [];
-    const shell = get(environmentShell.stateValueAtom(environment.environmentId));
-    return Option.isSome(shell.error) && !isEnvironmentShellPending(shell)
-      ? [environment.environmentId]
-      : [];
-  }),
+  // One string, so a chat changing on any machine doesn't draw the lists that read this again.
+  get(workspaceConnections.environmentsAtom)
+    .flatMap((environment) => {
+      if (!environment.isEnabled || environment.connectionState !== "connected") return [];
+      const shell = get(environmentShell.stateValueAtom(environment.environmentId));
+      return Option.isSome(shell.error) && !isEnvironmentShellPending(shell)
+        ? [environment.environmentId]
+        : [];
+    })
+    .join("\u0000"),
 ).pipe(Atom.withLabel("mobile:failed-shell-environments"));
 
-export function useFailedShellEnvironments() {
-  return useAtomValue(failedShellEnvironmentsAtom);
+export function useFailedShellEnvironments(): ReadonlyArray<EnvironmentId> {
+  const key = useAtomValue(failedShellEnvironmentsAtom);
+  return useMemo(() => (key === "" ? [] : (key.split("\u0000") as EnvironmentId[])), [key]);
+}
+
+export function useHasSyncingConnectedEnvironment() {
+  return useAtomValue(hasSyncingConnectedEnvironmentAtom);
 }
 
 export function useWorkspaceEnvironments() {

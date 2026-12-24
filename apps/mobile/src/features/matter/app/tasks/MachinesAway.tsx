@@ -56,28 +56,30 @@ export function useMachinesReach() {
       : away.length === 1
         ? gt`${{ machine: names }} isn’t connected. What it has shows here once it reconnects.`
         : gt`${{ machines: names }} aren’t connected. What they have shows here once they reconnect.`;
+  /** What a list lacks: the connected machines it failed on, then those away. */
+  const missingLines = (failed: ReadonlySet<EnvironmentId>): ReadonlyArray<string> => {
+    const silent = enabled.filter(
+      ({ connection, environmentId }) =>
+        connection.phase === "connected" && failed.has(environmentId),
+    );
+    const machines = silent.map((environment) => environment.label).join(", ");
+    return [
+      ...(silent.length === 0
+        ? []
+        : silent.length === 1
+          ? [gt`${{ machine: machines }} is connected, but its list didn’t load.`]
+          : [gt`${{ machines }} are connected, but their lists didn’t load.`]),
+      ...(note === null ? [] : [note]),
+    ];
+  };
   return {
     connected: enabled.filter(({ connection }) => connection.phase === "connected"),
     connecting: !isReady || arriving.length > 0,
     note,
-    /** Under a list that didn't load: the connected machines it failed on, then those away. */
-    missing: (failed: ReadonlySet<EnvironmentId>) => {
-      const silent = enabled.filter(
-        ({ connection, environmentId }) =>
-          connection.phase === "connected" && failed.has(environmentId),
-      );
-      const machines = silent.map((environment) => environment.label).join(", ");
-      const unread =
-        silent.length === 0
-          ? null
-          : silent.length === 1
-            ? gt`${{ machine: machines }} is connected, but its list didn’t load.`
-            : gt`${{ machines }} are connected, but their lists didn’t load.`;
-      return (
-        [unread, note].filter((line) => line !== null).join("\n") ||
-        gt`Check that your machines are online, then try again.`
-      );
-    },
+    missingLines,
+    /** For a list that didn't load, as an empty state's second line. */
+    missing: (failed: ReadonlySet<EnvironmentId>) =>
+      missingLines(failed).join("\n") || gt`Check that your machines are online, then try again.`,
   };
 }
 

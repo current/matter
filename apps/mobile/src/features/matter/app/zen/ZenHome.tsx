@@ -16,12 +16,13 @@ import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
+import { useMachinesReach } from "../tasks/MachinesAway";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterGlyphScale } from "../ui/tokens";
 import { ZenChatRow, ZenPreview, type ChatActions } from "./ZenChatRow";
 import { ZenLibrary } from "./ZenLibrary";
 import { faint, INSET, pageStyles, tile, ZenFoot, ZenPage } from "./ZenPage";
-import { useZenChats } from "./useZenChats";
+import { useZenChats, useZenChatsNotLoaded } from "./useZenChats";
 import { CHATS, type ZenChat, type ZenGroup } from "./zenChats";
 
 export interface ZenHomeProps {
@@ -99,6 +100,7 @@ export function ZenHome(props: ZenHomeProps) {
         <Recents
           key={selected?.key ?? "recent"}
           offline={offline}
+          owner={selected?.owner ?? null}
           chats={selected?.chats.filter((chat) => !chat.snoozed) ?? recent}
           actions={actions}
           active={active}
@@ -226,12 +228,16 @@ function Switcher(props: {
 
 function Recents(props: {
   readonly offline: boolean;
+  /** Whose chats these are; null for everyone's. */
+  readonly owner: ZenGroup["owner"];
   readonly chats: readonly ZenChat[];
   readonly actions: ChatActions;
   readonly active: ZenGroup;
   readonly onPicker: () => void;
 }) {
   const gt = useGT();
+  const reach = useMachinesReach();
+  const notLoaded = useZenChatsNotLoaded(props.owner);
   const [expanded, setExpanded] = useState(false);
   const scale = useMatterGlyphScale();
   const more = props.chats.length > 3;
@@ -261,16 +267,22 @@ function Recents(props: {
       ) : (
         <View style={styles.empty}>
           <MText style={pageStyles.regular}>
-            {props.offline ? gt`Not Connected` : gt`No Chats Yet`}
+            {props.offline
+              ? gt`Not Connected`
+              : notLoaded.length > 0
+                ? gt`Couldn’t Load Chats`
+                : gt`No Chats Yet`}
           </MText>
           <MText color="secondaryInk" variant="subheadline" style={pageStyles.regular}>
             {props.offline
               ? gt`Your chats show up once a machine connects.`
-              : props.active.writable
-                ? gt`Tap + to start a chat.`
-                : props.active.owner && !props.active.owner.bot.enabled
-                  ? gt`This bot is paused.`
-                  : gt`Read only`}
+              : notLoaded.length > 0
+                ? reach.missing(new Set(notLoaded))
+                : props.active.writable
+                  ? gt`Tap + to start a chat.`
+                  : props.active.owner && !props.active.owner.bot.enabled
+                    ? gt`This bot is paused.`
+                    : gt`Read only`}
           </MText>
         </View>
       )}

@@ -29,8 +29,10 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import type { MenuAction } from "@react-native-menu/menu";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import {
   isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
@@ -1824,6 +1826,11 @@ function EnvironmentTasks({
         : action === "toggle"
           ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
           : await remove({ environmentId, input: { id: task.id } });
+    // A lost answer is not a failure: the machine may have started it.
+    if (action === "run" && result._tag === "Failure" && isAtomCommandOutcomeUnknown(result)) {
+      Dialog.alert(task.title, commandErrorText(environment.label, result, await getMessages()));
+      return;
+    }
     failure(
       action === "run"
         ? gt`Could not run task`
