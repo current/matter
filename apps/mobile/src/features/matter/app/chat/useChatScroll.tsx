@@ -74,7 +74,7 @@ export const NativeAnchorContext = createContext<{
   readonly reply: SharedValue<string | null>;
   /** The open steps: the reader's own toggle lets the reply move in the commit that brings it. */
   readonly folds: ReadonlyMap<string, boolean>;
-  /** The newest message, unless it steered the running turn: the lift carries it up from the composer. */
+  /** The newest message: the lift carries it up from the composer. */
   readonly sent: string | null;
 } | null>(null);
 

@@ -169,10 +169,16 @@ describe("reading and streaming", () => {
       steered: true,
     } as const;
     expect(work.mode).toBe("FOLLOW");
-    expect(step(work, folded, "dequeue")).toMatchObject({
+    // It rises to the end from where the chat stood, while the queued line folds away under it.
+    const joins = step(work, { ...folded, viewport: 560, now: 0 }, "dequeue");
+    expect(joins).toMatchObject({ mode: "LIFTING", top: work.top, messageId: "b" });
+    const rising = step(joins, { ...folded, viewport: 580, now: 100 });
+    expect(rising.top).toBeGreaterThan(work.top);
+    expect(rising.top).toBeLessThan(6180);
+    expect(step(rising, { ...folded, now: 1000 })).toMatchObject({
       mode: "FOLLOW",
       top: 6160,
-      messageId: "b",
+      room: 0,
     });
     expect(step(work, { ...folded, steered: false }, "dequeue").mode).toBe("LIFTING");
   });
@@ -230,6 +236,10 @@ describe("reading and streaming", () => {
     expect(step(work, { ...request, viewport: 300 }).pill).toBeNull();
     expect(step(work, { ...request, viewport: 200 }).pill).toBeNull();
     expect(step(work, { ...request, top: 5480 }, "input").pill).toBe("input");
+  });
+  it("opens at an unread answer even with a step under it", () => {
+    const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;
+    expect(step(start, unread, "unread")).toMatchObject({ mode: "HOLD", top: 5861 });
   });
   it("shows why a turn failed whole, on a page too short to follow its work", () => {
     const short = { viewport: 160, kind: "work" } as const;
@@ -304,7 +314,8 @@ describe("reading and streaming", () => {
   it("honors the saved switch and the reader's previous position", () => {
     expect(parseStoredSendToTop(JSON.stringify({ [SEND_TO_TOP_STORAGE_KEY]: false }))).toBe(false);
     expect(parseStoredSendToTop(null)).toBe(true);
-    expect(step(start, { enabled: false }, "send").top).toBe(5460);
+    const sent = step(start, { enabled: false }, "send");
+    expect(step(sent, { enabled: false, now: 9000 })).toMatchObject({ mode: "FOLLOW", top: 5460 });
     expect(step(step(start, { top: 500 }, "input"), { enabled: false }, "send")).toMatchObject({
       mode: "FREE",
       top: 500,

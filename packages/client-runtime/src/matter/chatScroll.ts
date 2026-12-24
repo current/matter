@@ -103,7 +103,14 @@ export type ChatScrollState = {
   cardShows: boolean;
   /** The least the rows have reached since a card left; null once the end is followed again. */
   answeredEnd: number | null;
-  lift: { start: number | null; from: number; target: number; forward: boolean } | null;
+  lift: {
+    start: number | null;
+    from: number;
+    target: number;
+    forward: boolean;
+    /** It rises to the chat's end, which is followed again from there. */
+    follows: boolean;
+  } | null;
 };
 
 export function initialChatScroll(): ChatScrollState {
@@ -295,12 +302,6 @@ export function chatScroll(
     state.unread = true;
     return present(state, frame);
   }
-  if (event === "dequeue" && frame.steered && message && state.mode === "FOLLOW") {
-    state.messageId = message.id;
-    state.explicitFollow = false;
-    state.top = bottom;
-    return present(state, frame);
-  }
   const repeat = event === "send" && message?.id === previous.messageId;
   if ((own || remote || event === "unread") && message && !repeat) {
     const visible =
@@ -315,17 +316,21 @@ export function chatScroll(
     state.explicitFollow = false;
     state.unread = false;
     state.kind = frame.kind;
-    if (frame.enabled === false) {
-      state.mode = wasAtEnd ? "FOLLOW" : "FREE";
-      state.explicitFollow = wasAtEnd;
-      state.top = wasAtEnd ? bottom : state.top;
-      state.unread = !wasAtEnd;
+    if (frame.enabled === false && !wasAtEnd) {
+      state.mode = "FREE";
+      state.unread = true;
       return present(state, frame);
     }
+    state.explicitFollow = frame.enabled === false;
     state.quietUntil = 0;
-    const target = rest;
+    // Steered into a turn whose end is followed, or never brought to the top, it stops at the end.
+    const follows =
+      state.explicitFollow ||
+      (event === "dequeue" && frame.steered === true && state.mode === "FOLLOW");
+    const target = follows ? bottom : rest;
     if (
       visible &&
+      !follows &&
       frame.top + viewport - message.top - message.height > viewport / 2 &&
       event !== "unread" &&
       event !== "open"
@@ -340,6 +345,7 @@ export function chatScroll(
       from: Math.max(target - viewport, Math.min(target + viewport, frame.top)),
       target,
       forward: target >= frame.top,
+      follows,
     };
   }
   if (state.mode === "LIFTING" && frame.card) {
@@ -349,7 +355,11 @@ export function chatScroll(
   if (state.mode === "LIFTING" && state.lift) {
     const lift = state.lift;
     const forward = lift.forward;
-    const nextTarget = message && message.id === state.messageId ? rest : lift.target + delta;
+    const nextTarget = lift.follows
+      ? bottom
+      : message && message.id === state.messageId
+        ? rest
+        : lift.target + delta;
     const from = lift === previous.lift ? lift.from + delta : lift.from;
     const instant =
       frame.reducedMotion ||
@@ -372,15 +382,20 @@ export function chatScroll(
     const eased = frame.liftMs === undefined ? 1 - (1 - progress) ** 3 : chatLiftEase(progress);
     const current = from + (nextTarget - from) * eased;
     const limit = lift === previous.lift ? state.top : from;
-    state.top = Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
+    // The end itself comes down while the queued line over the composer folds away.
+    state.top = lift.follows
+      ? current
+      : Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
     state.room = Math.max(0, Math.max(state.top, nextTarget) + viewport - frame.end);
-    state.lift = { start, from, target: nextTarget, forward };
+    state.lift = { ...lift, start, from, target: nextTarget };
     if (progress === 1 || state.top === nextTarget) {
       state.mode = "HOLD";
-      if (
+      if (lift.follows) {
+        state.mode = "FOLLOW";
+      } else if (
         frame.kind === "work" &&
         bottom > state.top &&
-        (frame.working === false || (frame.working && spare >= 0))
+        ((frame.working === false && event !== "unread") || (frame.working && spare >= 0))
       ) {
         state.mode = "FOLLOW";
         state.top = bottom;

@@ -1300,7 +1300,7 @@ export function ChatTranscript({
                       rowAt: (key) => shown.findIndex((item) => item.row.key === key) + 1,
                       reply: heldReply,
                       folds,
-                      sent: metadata.steered ? null : metadata.user,
+                      sent: metadata.user,
                     }}
                   >
                     <View {...HIDES_KEYBOARD} style={styles.flex} onLayout={handleLayout}>
