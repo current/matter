@@ -346,6 +346,8 @@ export function useChatScroll(options: {
   /** Whether a waiting card is taller than its page, so the notices over the composer give way. */
   onCramped?: (cramped: boolean) => void;
   onDrag?: () => void;
+  /** On the UI thread, as the keyboard starts for `inset` and before the chat's new place is worked out. */
+  onKeyboard?: (inset: number) => void;
   onHistory?: (event: NativeScrollEvent, begin: boolean) => void;
 }) {
   const {
@@ -377,6 +379,7 @@ export function useChatScroll(options: {
     onCramped,
     onHistory,
     onDrag,
+    onKeyboard,
   } = options;
   const { reduced } = useMatterMotion();
   const { value: enabled, loaded } = useSendToTopSetting();
@@ -948,6 +951,7 @@ export function useChatScroll(options: {
    */
   const restingOffset = (inset: number) => {
     "worklet";
+    onKeyboard?.(inset);
     end.insetBottom.set(inset);
     if (end.dragging.get() || momentum.get()) return null;
     const before = state.get();

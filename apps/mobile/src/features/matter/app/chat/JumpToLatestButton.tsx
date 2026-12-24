@@ -10,6 +10,7 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -22,7 +23,8 @@ import { MatterSpace } from "../ui/tokens";
 import { useChatGround } from "./chatColors";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, matterSpring, useMatterMotion } from "./chatMotion";
 
-const COMPACT_DISC = 33;
+export const COMPACT_DISC = 33;
+const LABEL_GAP = 6;
 
 const JUMP_EASE = Easing.out(Easing.cubic);
 const JUMP_FADE = {
@@ -44,6 +46,8 @@ export function JumpToLatestButton(props: {
   readonly onPress: () => void;
   /** Compact Duo controls still have a 44pt hit target. */
   readonly compact?: boolean;
+  /** How far it has closed to its round arrow: 1 leaves no words. */
+  readonly round?: SharedValue<number>;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const visible = props.pill !== null;
@@ -75,7 +79,7 @@ export function JumpToLatestButton(props: {
             }
           >
             <GlassControl ground={ground} radius={size / 2} style={[styles.circle, frame]}>
-              <JumpLabel label={label} />
+              <JumpLabel label={label} {...(props.round ? { round: props.round } : {})} />
               <MSymbol
                 name={props.compact ? "chevron.down" : "arrow.down"}
                 size={props.compact ? 13 : 17}
@@ -142,7 +146,8 @@ export function Presence(props: {
  * Words that cross-fade while the capsule's width glides to the new ones. Driven by shared values:
  * an exit animation here would keep the whole dock on screen as its chat closes.
  */
-function JumpLabel(props: { readonly label: string }) {
+function JumpLabel(props: { readonly label: string; readonly round?: SharedValue<number> }) {
+  const { round } = props;
   const { reduced } = useMatterMotion();
   const [words, setWords] = useState<readonly string[]>([props.label]);
   if (words.at(-1) !== props.label) setWords([words.at(-1)!, props.label]);
@@ -155,7 +160,15 @@ function JumpLabel(props: { readonly label: string }) {
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- words still on screen from the last swap report no new layout when they come back
   useEffect(glide, [props.label, reduced, width]);
-  const slot = useAnimatedStyle(() => ({ width: width.get() ?? undefined }));
+  const slot = useAnimatedStyle(() => {
+    const open = Math.min(1, Math.max(0, 1 - (round?.get() ?? 0)));
+    return {
+      width: open === 0 ? 0 : width.get() === null ? undefined : width.get()! * open,
+      marginRight: LABEL_GAP * open,
+      // Gone before the capsule cuts them.
+      opacity: Math.max(0, 2 * open - 1),
+    };
+  });
   return (
     <Animated.View style={[styles.label, slot]}>
       {/* Sizes the capsule until the words are measured. */}
@@ -213,8 +226,7 @@ const styles = StyleSheet.create({
   word: { position: "absolute", alignSelf: "center" },
   circle: {
     flexDirection: "row",
-    gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     alignItems: "center",
     justifyContent: "center",
   },

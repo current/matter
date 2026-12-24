@@ -326,6 +326,7 @@ export function ChatTranscript({
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onPill: (pill: ChatScrollState["pill"]) => void;
   readonly onCramped?: (cramped: boolean) => void;
+  readonly onKeyboard?: (inset: number) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1096,6 +1097,7 @@ export function ChatTranscript({
     holdsLine: stage === null,
     onPill: props.onPill,
     onCramped: props.onCramped,
+    onKeyboard: props.onKeyboard,
     onHistory: (event, begin) => {
       "worklet";
       if (!canPrefetch || end.relayoutTail.get() > 0) return;

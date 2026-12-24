@@ -51,10 +51,13 @@ import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { useBotChat } from "./bot/BotChatContext";
 import { useChatGround } from "./chatColors";
+import { DOCK_ARROW } from "./dockKeyboard";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
 // segments keep 44pt targets through their slop.
-const PILL_HEIGHT = 36;
+export const PILL_HEIGHT = 36;
+/** What a lane with side chats keeps over its capsules, whose own targets are taller. */
+export const SIDE_CHAT_PAD = 4;
 const SEGMENT_SLOP = { top: (MatterSpace.hit - PILL_HEIGHT) / 2, bottom: 4 } as const;
 const STOP_DISC = 26;
 const PILL_EASE = Easing.out(Easing.cubic);
@@ -87,6 +90,8 @@ interface ChatWork {
   readonly work: PillContent | null;
   /** Nothing above it keeps the time. */
   readonly clock: boolean;
+  /** The round arrow stands at the end of its row. */
+  readonly arrow: boolean;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
   /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
   readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
@@ -135,6 +140,7 @@ export function ChatWorkPill(props: ChatWork) {
           key={JSON.stringify([props.environmentId, props.threadId])}
           margin={margin}
           chats={sideChats}
+          arrow={props.arrow}
         >
           {work}
         </SideChatLane>
@@ -149,6 +155,7 @@ export function ChatWorkPill(props: ChatWork) {
 
 function SideChatLane(props: {
   readonly margin: number;
+  readonly arrow: boolean;
   readonly children: ReactNode;
   readonly chats: ReturnType<typeof useSideChats>;
 }) {
@@ -181,7 +188,13 @@ function SideChatLane(props: {
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.pills, { paddingHorizontal: props.margin }]}
+        contentContainerStyle={[
+          styles.pills,
+          {
+            paddingLeft: props.margin,
+            paddingRight: props.margin + (props.arrow ? DOCK_ARROW.room : 0),
+          },
+        ]}
       >
         {props.children}
         {multiple ? (
@@ -295,7 +308,10 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
   const { summary, serverPorts, canStop } = props.content;
   const open = useOpenMatterWork(props);
   const direct = useBotChat()?.direct === true;
-  const oldestAgent = direct || !props.clock ? null : oldestMatterWhisperStart(summary.agents);
+  // Three counts and the time would run under the arrow.
+  const fits = !props.arrow || summary.segments.length < 3;
+  const oldestAgent =
+    direct || !props.clock || !fits ? null : oldestMatterWhisperStart(summary.agents);
   const solo = summary.segments.length === 1;
   const stopLook = composerCircleLook({
     kind: "stop",
@@ -537,7 +553,7 @@ function AgentStack(props: {
 const styles = StyleSheet.create({
   lane: { flexDirection: "row", paddingBottom: 8 },
   pills: { alignItems: "center", gap: 8, paddingBottom: 4 },
-  toggle: { paddingVertical: 4 },
+  toggle: { paddingVertical: SIDE_CHAT_PAD },
   chatList: {
     maxHeight: 176,
     marginBottom: 8,

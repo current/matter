@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 
 // With a hardware keyboard UIKit still reports the field's thin assistant bar.
-const KEYS_MIN_HEIGHT = 120;
+export const KEYS_MIN_HEIGHT = 120;
 
 let shown = false;
 const listeners = new Set<() => void>();
@@ -47,7 +47,7 @@ const isShown = () => (stop === null ? readShown() : shown);
 export const useKeyboardShown = () => useSyncExternalStore(subscribe, isShown);
 
 /** Whether the on-screen keyboard covers part of an iPhone's page; an iPad's has a hide key. */
-function useSoftwareKeyboard(): boolean {
+export function useSoftwareKeyboard(): boolean {
   const up = useKeyboardShown();
   return up && !(Platform.OS === "ios" && Platform.isPad);
 }

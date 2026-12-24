@@ -211,12 +211,21 @@ function BotLine(props: {
 export function ChatBand(props: {
   readonly margin: number;
   readonly room: number;
+  /** Kept clear at the row's end for the round arrow, at rest too, so the time never shifts. */
+  readonly end: number;
   readonly children: React.ReactNode;
 }) {
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.band, { paddingHorizontal: props.margin, minHeight: props.room }]}
+      style={[
+        styles.band,
+        {
+          paddingLeft: props.margin,
+          paddingRight: props.margin + props.end,
+          minHeight: props.room,
+        },
+      ]}
     >
       {props.children}
     </View>
