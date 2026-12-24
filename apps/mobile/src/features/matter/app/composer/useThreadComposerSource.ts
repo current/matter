@@ -74,6 +74,7 @@ import { deriveMatterMobileInteractionMode } from "../../composer/matterComposer
 import { useHoldWhileRevealing } from "../chat/ChatMotionHeight";
 import { useMatterForkFromRun, watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { useThreadOrchestrate } from "../orchestrate/useComposerOrchestrate";
+import { questionTakesChoicesOnly } from "./composerLogic";
 import type { ComposerSource } from "./composerSource";
 
 /** Outside the hook, so a tool call that leaves the answer alone renders nothing. */
@@ -106,6 +107,8 @@ export interface ComposerThreadState {
   /** A send declines the open approval and redirects the agent, or answers it as feedback. */
   readonly redirectsApproval: boolean;
   readonly approvalPlaceholder: string | null;
+  /** An open question takes only its card's choices, so the field rests and keeps its draft. */
+  readonly choosesAbove: boolean;
   readonly compactBeforeSend: {
     readonly tokens: number;
     readonly keepFullHistory: boolean;
@@ -251,6 +254,7 @@ export function useThreadComposerSource(input: {
   const activeUserInput = requests.activePendingUserInput;
   const approvalsRedirect = requests.activePendingApprovals.length > 0 && activeUserInput === null;
   const queuedEdit = composer.queuedRunEdit;
+  const choosesAbove = queuedEdit === null && questionTakesChoicesOnly(activeUserInput);
   const freshSessionAvailable =
     canOperateThread &&
     queuedEdit === null &&
@@ -310,6 +314,7 @@ export function useThreadComposerSource(input: {
   // Sending to a thread with an approval open declines it and redirects the agent, as the classic
   // screen does; approval feedback goes back as the answer instead.
   const send: ComposerSource["send"] = async ({ followUp, stillSendable }) => {
+    if (choosesAbove) return { sent: false };
     const approvals = requests.activePendingApprovals;
     const beforeDispatch = approvalsRedirect
       ? async (text: string, hasAttachmentsOrContext: boolean) => {
@@ -439,6 +444,7 @@ export function useThreadComposerSource(input: {
         ? gt`Decline with feedback`
         : gt`Decline with a message`
       : null,
+    choosesAbove,
     compactBeforeSend: composer.compactBeforeSend,
     hasCompactableConversation: hasCompactableConversation && !composer.isCompacting,
     canForkCommand: canRunThreadCommand,
