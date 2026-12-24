@@ -125,8 +125,15 @@ export function MatterStatusText(props: {
     heldUntil.current = live ? performance.now() + holdMs : 0;
   });
   const start = () => setStage({ kind: "measure", to: text });
+  // A final phrase waits for nothing, and nothing waits for it.
+  const [shownLive, setShownLive] = useState(live);
+  if (text === shown && shownLive !== live) setShownLive(live);
 
-  if (stage.kind === "rest" ? text !== shown && !(animate && live) : !live && text !== stage.to) {
+  if (
+    stage.kind === "rest"
+      ? text !== shown && !(animate && live && shownLive)
+      : !live && text !== stage.to
+  ) {
     // What a final phrase interrupts is shown as if it had ended.
     if (stage.kind === "sweep" || stage.kind === "fade") setShown(stage.to);
     if (animate) start();

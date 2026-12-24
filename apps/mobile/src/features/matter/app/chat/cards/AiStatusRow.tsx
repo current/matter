@@ -21,6 +21,8 @@ import Animated, {
   LayoutAnimationConfig,
   ZoomIn,
   ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
   withDelay,
   withTiming,
   type EntryExitAnimationFunction,
@@ -375,8 +377,15 @@ export function LiveStatus(props: {
   const groupTail = use(BotGroupTailContext);
   const continuesGroup =
     groupTail !== null && startMs !== null && startMs - groupTail < BOT_GROUP_GAP_MS;
-  const timed = props.startedAt !== null && phase !== "input";
   const works = !props.settling && phase !== "input";
+  // Ink, glint and clock belong to the phrase on screen too, as its glyph does.
+  const asks = drawn.mark === "input";
+  const trail = useSharedValue(asks ? 0 : 1);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the clock's fade on the UI thread as a question comes or goes
+  useEffect(() => {
+    trail.set(withTiming(asks ? 0 : 1, { ...MATTER_FADE, reduceMotion: ReduceMotion.Never }));
+  }, [asks, trail]);
+  const trailStyle = useAnimatedStyle(() => ({ opacity: trail.get() }));
   const { glyph, lane, gap } = useWorkLane();
   return (
     // The row's own shell fades the first phase in; only later phases swap.
@@ -457,15 +466,15 @@ export function LiveStatus(props: {
           <MatterStatusText
             text={label}
             variant="subheadline"
-            color={phase === "input" ? MatterColors.label : MatterColors.secondaryInk}
+            color={asks ? MatterColors.label : MatterColors.secondaryInk}
             glint={MatterColors.label}
             live={works}
             onChange={(next) => setDrawn({ words: next, mark })}
-            {...(phase === "input" || waiting || reduced ? {} : { over: LiveGlint })}
+            {...(asks || waiting || reduced ? {} : { over: LiveGlint })}
             trailing={
-              timed || steps !== null ? (
-                <View style={styles.trailing}>
-                  {timed ? (
+              props.startedAt !== null || steps !== null ? (
+                <Animated.View style={[styles.trailing, trailStyle]}>
+                  {props.startedAt === null ? null : (
                     <Clock
                       thread={props.thread}
                       detailRef={props.entries === null ? props.detailRef : null}
@@ -473,9 +482,9 @@ export function LiveStatus(props: {
                       startedAt={props.startedAt}
                       ticking={works}
                     />
-                  ) : null}
+                  )}
                   {steps === null ? null : <DisclosureChevron open={steps.open} />}
-                </View>
+                </Animated.View>
               ) : null
             }
           />
