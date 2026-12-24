@@ -2,7 +2,12 @@ import { useAuth, useUser } from "@clerk/expo";
 import { MenuView } from "@react-native-menu/menu";
 import { errorDisplayMessage, findErrorTraceId } from "@t3tools/client-runtime/errors";
 import {
+  deleteAccountLines,
+  signInEndedText,
+} from "@t3tools/client-runtime/matter/connect-session";
+import {
   isAtomCommandInterrupted,
+  settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -29,6 +34,7 @@ import {
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
+import { clearConnectSignInEnded, useConnectSignInEnded } from "./connectSignInEnded";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
@@ -37,6 +43,13 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors } from "../ui/tokens";
+
+const isReverificationHint = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "errors" in error &&
+  Array.isArray(error.errors) &&
+  error.errors.some((entry) => entry?.code === "session_reverification_required");
 
 /** A product name, so it isn't translated. */
 const PRODUCT = "Matter Connect";
@@ -66,6 +79,9 @@ function NotConfigured() {
 
 function ConfiguredMatterConnectScreen() {
   const gt = useGT();
+  const m = useMessages();
+  const ended = useConnectSignInEnded();
+  const [deleting, setDeleting] = useState(false);
   const root = useMatterRootNavigation();
   const { isLoaded, isSignedIn, signOut } = useAuth({ treatPendingAsSignedOut: false });
   const { user } = useUser();
@@ -84,8 +100,12 @@ function ConfiguredMatterConnectScreen() {
         <MEmptyState
           page
           symbol="globe"
-          title={PRODUCT}
-          description={gt`Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.`}
+          title={ended ? gt`You’re Signed Out` : PRODUCT}
+          description={
+            ended
+              ? signInEndedText(m)
+              : gt`Reach your machines from anywhere through the managed relay, with no network setup. Sign in with the account your machines use.`
+          }
         >
           <MButton
             title={gt`Sign In`}
@@ -96,6 +116,42 @@ function ConfiguredMatterConnectScreen() {
       </MGroupedScreen>
     );
   }
+
+  const leave = async () => {
+    const result = await settlePromise(() => signOut());
+    if (result._tag === "Success") return;
+    console.error("[connect] Could not sign out", squashAtomCommandFailure(result));
+    errorHaptic();
+    Dialog.alert(
+      gt`You’re Still Signed In`,
+      gt`Matter couldn’t sign you out. Check your connection and try again.`,
+    );
+  };
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    const result = await settlePromise(() => user?.delete() ?? Promise.resolve());
+    setDeleting(false);
+    if (result._tag === "Success") {
+      // Clerk already ended this session with the account, so a refusal here changes nothing.
+      await settlePromise(() => signOut());
+      clearConnectSignInEnded();
+      successHaptic();
+      Dialog.alert(
+        gt`Your Account Is Deleted`,
+        gt`We’ll email you when everything is off our servers.`,
+      );
+      return;
+    }
+    errorHaptic();
+    Dialog.alert(
+      gt`Your Account Wasn’t Deleted`,
+      // Clerk only deletes an account soon after a sign-in.
+      isReverificationHint(squashAtomCommandFailure(result))
+        ? gt`To show it’s you, sign out, sign in again and delete the account within 10 minutes.`
+        : gt`Check your connection and try again, or write to support@matter.pm.`,
+    );
+  };
 
   const email = user?.primaryEmailAddress?.emailAddress ?? null;
   const name = user?.fullName ?? null;
@@ -131,13 +187,28 @@ function ConfiguredMatterConnectScreen() {
           accessory="none"
           onPress={() =>
             Dialog.confirm({
-              title: gt`Sign out of ${{ product: PRODUCT }}?`,
+              title: gt`Sign out of your Matter account?`,
               message: gt`Machines you reach through the relay stop syncing on this device until you sign in again. Machines on your network or tailnet keep working.`,
               confirmText: gt`Sign Out`,
               destructive: true,
-              onConfirm: () => void signOut(),
+              onConfirm: () => void leave(),
             })
           }
+        />
+        <MRow
+          destructive
+          title={gt`Delete Account…`}
+          accessory={deleting ? "spinner" : "none"}
+          onPress={() => {
+            if (deleting) return;
+            void Dialog.confirm({
+              title: gt`Delete your Matter account?`,
+              message: deleteAccountLines(m).join("\n\n"),
+              confirmText: gt`Delete Account`,
+              destructive: true,
+              onConfirm: () => void deleteAccount(),
+            });
+          }}
         />
       </MSection>
     </MGroupedScreen>
@@ -191,10 +262,10 @@ function RegisteredServers(props: {
     const message =
       cause instanceof Error
         ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : gt`Could not deregister the server.`;
+        : gt`Matter couldn’t remove the computer.`;
     const traceId = findErrorTraceId(cause);
     Dialog.alert(
-      gt`Could not deregister server`,
+      gt`Couldn’t Remove the Computer`,
       traceId ? gt`${{ message }}\n\nTrace ID: ${{ traceId }}` : message,
       traceId
         ? [
@@ -210,9 +281,9 @@ function RegisteredServers(props: {
 
   const confirm = (environment: RelayClientEnvironmentRecord) =>
     Dialog.confirm({
-      title: gt`Deregister ${{ server: environment.label }}?`,
+      title: gt`Remove ${{ server: environment.label }}?`,
       message: gt`It's removed from this account: ${{ product: PRODUCT }} access is revoked, any managed tunnel is removed, and a host space becomes available. Connections on your network or tailnet don't change.`,
-      confirmText: gt`Deregister`,
+      confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => void run(environment),
     });
@@ -226,7 +297,7 @@ function RegisteredServers(props: {
   );
   const loading = !servers.accountId || (servers.data === null && !servers.error);
   const header = gt`Registered Servers`;
-  const footer = gt`Servers linked to this account from their own Settings. Deregister one to free a host space.`;
+  const footer = gt`Computers linked to this account from their own Settings. Remove one to make room for another.`;
   if (servers.error) {
     return (
       <MSection header={header} footer={servers.error}>
@@ -282,7 +353,7 @@ function RegisteredServers(props: {
             actions={[
               {
                 id: "deregister",
-                title: gt`Deregister…`,
+                title: gt`Remove…`,
                 image: "trash",
                 attributes: { destructive: true, disabled: deregistering !== null },
               },

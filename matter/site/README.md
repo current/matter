@@ -8,6 +8,7 @@ The landing page, the terms, the privacy policy and the page for a missing addre
 | `src/front.css`, `front.js` | Its styles, inlined at build, and its script                               |
 | `src/base.css`              | What every page shares: type, colours, the top bar and the foot            |
 | `src/text.html`, `text.css` | `/privacy` and `/terms`, from the Markdown in `legal/`                     |
+| `src/signed-in.html`        | `/signed-in`, where Clerk sends someone who made an account in the browser |
 | `src/art/`                  | The photograph and the picture of the app, in the sizes the page asks for  |
 | `public/`                   | Files copied as they are: headers, robots, sitemap, icon and share picture |
 | `build.mjs`                 | Writes `dist/`                                                             |

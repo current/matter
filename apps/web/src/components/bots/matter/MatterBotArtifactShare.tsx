@@ -317,10 +317,10 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const canFollowLatest = status.data?.canFollowLatest === true;
   const [picked, setPicked] = useState<MatterArtifactLinkHost | null>(null);
   const hosting = status.data?.hosting;
-  const linkHost = shareLinkHost(hosting, picked, share);
+  const ownOrigin = domain ?? artifactShareOrigin(config.baseUrl);
+  const linkHost = shareLinkHost(hosting, picked, share, ownOrigin);
   const hosted = linkHost === "matter" ? hosting : undefined;
   const needsSignIn = hosted?.signedIn === false;
-  const ownOrigin = domain ?? artifactShareOrigin(config.baseUrl);
   const origin = hosted?.origin ?? ownOrigin;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
@@ -425,6 +425,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
       {hosting && mayShare && (!share || confirming) ? (
         <ShareHostField
           hosting={hosting}
+          ownOrigin={ownOrigin}
           value={linkHost}
           disabled={pending}
           onChange={(next) => {

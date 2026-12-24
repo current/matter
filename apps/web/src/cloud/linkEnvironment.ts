@@ -46,6 +46,8 @@ export class CloudEnvironmentLinkError extends Schema.TaggedError<CloudEnvironme
     i18nMessage: Schema.optionalKey(MarkedText),
     cause: Schema.optional(Schema.Defect()),
     traceId: Schema.optional(Schema.String),
+    /** The person said no to the download, so there is nothing to report. */
+    declined: Schema.optionalKey(Schema.Boolean),
   },
 ) {}
 
@@ -84,6 +86,7 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
     if (!confirmed) {
       return yield* new CloudEnvironmentLinkError({
         message: m(msg("Relay client installation was cancelled.")),
+        declined: true,
       });
     }
 

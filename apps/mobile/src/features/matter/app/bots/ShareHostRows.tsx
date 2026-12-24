@@ -26,11 +26,16 @@ export const hostedErrorText = (
 export function ShareHostRow(props: {
   readonly title: string;
   readonly hosting: MatterArtifactHosting;
+  /** Null when nobody else can reach the computer, so there is nothing to pick. */
+  readonly ownOrigin?: string | null | undefined;
   readonly value: MatterArtifactLinkHost;
   readonly disabled: boolean;
   readonly onSelect: (host: MatterArtifactLinkHost) => void;
 }) {
   const gt = useGT();
+  if (props.ownOrigin === null) {
+    return <MRow title={props.title} value={shareHostName(props.hosting.origin)} />;
+  }
   return (
     <MMenuRow
       title={props.title}

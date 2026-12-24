@@ -1,3 +1,4 @@
+import { MatterComputerLimit } from "../cloud/MatterComputerLimit.matter";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { SessionPermissions } from "./SessionPermissions";
@@ -60,6 +61,7 @@ import {
 } from "~/versionSkew";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useT3ConnectTurnOn } from "~/cloud/useT3ConnectTurnOn";
+import { useConnectAccountMayBeGone } from "../../cloud/connectSignIn.matter";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
 import { t3ConnectMcpUrl } from "~/cloud/t3ConnectState";
@@ -372,6 +374,12 @@ export function SavedBackendListRow({
               diagnosis={diagnosis}
               retryAt={connectionState.phase === "backoff" ? connectionState.retryAt : null}
               attempt={connectionState.attempt}
+              approvalCode={
+                connectionState.lastFailure?.reason === "approval-pending" &&
+                connectionState.lastFailure._tag === "ConnectionTransientError"
+                  ? (connectionState.lastFailure.verificationCode ?? null)
+                  : null
+              }
               expanded={diagnosisOpen}
               onToggle={() => setDiagnosisOpen((open) => !open)}
             />
@@ -562,7 +570,11 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
   const tunnelMcpUrl = t3ConnectMcpUrl({
     thisMachine: true,
-    tunnelHostname: cloudLink.data?.tunnelHostname,
+    // Matter: an address that was removed never comes back.
+    tunnelHostname:
+      cloudLink.data?.managedTunnelActive === false || cloudLink.data?.linkRevoked
+        ? undefined
+        : cloudLink.data?.tunnelHostname,
     relayEndpoint: undefined,
   });
   const mcpUrl = tunnelMcpUrl ?? localEnvironmentMcpUrl({ entry });
@@ -668,7 +680,9 @@ function T3ConnectTunnelUsage({ tunnelLimit }: { readonly tunnelLimit: number | 
       {meter || showLimitAlert ? (
         <div className="flex flex-col gap-3 pb-3">
           {meter}
-          {showLimitAlert ? (
+          {showLimitAlert && tunnelLimit !== null && !usage.upgrade ? (
+            <MatterComputerLimit limit={tunnelLimit} />
+          ) : showLimitAlert ? (
             <TunnelLimitAlert
               upgrade={usage.upgrade}
               onLinkT3Chat={openAccountPage ? () => openAccountPage("t3-chat") : null}
@@ -699,6 +713,7 @@ function ConfiguredCloudLinkRow({
     isSignedIn,
     linkState: cloudLinkState,
     linkRevoked,
+    otherAccount,
     relayMismatch,
     linkedRelayHost,
     configuredRelayHost,
@@ -739,7 +754,7 @@ function ConfiguredCloudLinkRow({
     relayMismatch && linkedRelayHost !== null && configuredRelayHost !== null;
   const configureReason = gt`This connection needs the relay configuration permission to configure T3 Connect.`;
   const tunnelNeedsConfigure = needsRelayConfiguration({
-    managedTunnel: !managedTunnelActive,
+    managedTunnel: otherAccount || !managedTunnelActive,
     publish: publishAgentActivity,
   });
   const publishNeedsConfigure = needsRelayConfiguration({
@@ -755,6 +770,7 @@ function ConfiguredCloudLinkRow({
   // sign-in button instead of its switch; the onboarding dialog that opens after
   // a fresh sign-in offers both linking and publishing.
   const signedOut = isSignedIn === false;
+  const accountMayBeGone = useConnectAccountMayBeGone();
   const signInButton = (
     <Button size="sm" variant="outline" onClick={openAuthPrompt}>
       <T>Sign in</T>
@@ -777,7 +793,12 @@ function ConfiguredCloudLinkRow({
   const reachability = managedTunnelActive ? cloudLinkState.data?.reachability : undefined;
   const reachabilityStatus =
     reachability?.status === "reachable" ? (
-      formatConnectReachable(reachability)
+      <SharedTooltipTrigger
+        render={<span className="w-fit" />}
+        label={formatConnectReachable(reachability)}
+      >
+        <T>Connected</T>
+      </SharedTooltipTrigger>
     ) : reachability?.status === "unreachable" ? (
       <span className="block text-destructive">
         {[reachability.reason, reachability.hint, gt`Fix: ${{ fix: reachability.fix }}`]
@@ -856,6 +877,13 @@ function ConfiguredCloudLinkRow({
     setIsUpdating(false);
   };
 
+  /** Matter: unlinking needs no account, and this one has nothing linked here to keep. */
+  const turnOffLeftOver = async () => {
+    setIsUpdating(true);
+    await reconcileCloudState({ managedTunnel: false, publish: false });
+    setIsUpdating(false);
+  };
+
   const updatePublishAgentActivity = async (enabled: boolean) => {
     if (!readEnvironmentScope(environmentId, AuthRelayWriteScope)) return;
     setIsUpdatingPreference(true);
@@ -905,6 +933,14 @@ function ConfiguredCloudLinkRow({
                   ? gt`Connected to an older relay (${{ oldHost: linkedRelayHost }}). Sign in and reconnect to switch tunnels and guest links to ${{ newHost: configuredRelayHost }}.`
                   : gt`Connected to an older relay (${{ oldHost: linkedRelayHost }}). Reconnect to switch tunnels and guest links to ${{ newHost: configuredRelayHost }}.`}
               </span>
+            ) : signedOut && managedTunnelActive ? (
+              accountMayBeGone ? (
+                gt`Matter Connect is still on here from a sign-in that ended. Sign in again, or turn it off.`
+              ) : (
+                gt`Matter Connect is still on. Devices you paired can reach this computer until you turn it off.`
+              )
+            ) : otherAccount && managedTunnelActive ? (
+              gt`Matter Connect is on here for another account. Turn it off, or move this computer to yours.`
             ) : signedOut ? (
               gt`Sign in to make this environment available to your other devices through T3 Connect.`
             ) : linkRevoked ? (
@@ -923,7 +959,11 @@ function ConfiguredCloudLinkRow({
               gt`Make this environment available to your other devices through T3 Connect.`
             )
           }
-          status={operationError ?? cloudLinkState.error ?? reachabilityStatus}
+          status={
+            operationError ??
+            cloudLinkState.error ??
+            (signedOut || otherAccount ? null : reachabilityStatus)
+          }
           managed={managedTunnelActive ? undefined : connectDenial}
           control={
             showRelayMismatch && connectDenial === undefined ? (
@@ -944,6 +984,29 @@ function ConfiguredCloudLinkRow({
                   />
                 </div>
               )
+            ) : (signedOut || otherAccount) && managedTunnelActive ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canManageRelay || isBusy}
+                  onClick={() => void turnOffLeftOver()}
+                >
+                  <T>Turn off</T>
+                </Button>
+                {signedOut ? (
+                  signInButton
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={switchDisabled || tunnelNeedsConfigure}
+                    onClick={() => void updateManagedTunnel(true)}
+                  >
+                    <T>Move to my account</T>
+                  </Button>
+                )}
+              </div>
             ) : signedOut ? (
               signInButton
             ) : (
@@ -956,7 +1019,7 @@ function ConfiguredCloudLinkRow({
             )
           }
         >
-          {signedOut || connectDenial !== undefined ? null : (
+          {signedOut || otherAccount || connectDenial !== undefined ? null : (
             <T3ConnectTunnelUsage tunnelLimit={tunnelLimit} />
           )}
         </SettingsRow>
@@ -980,7 +1043,7 @@ function ConfiguredCloudLinkRow({
           description={gt`Run \`t3 connect link\` on the host, then restart T3 Code there.`}
         />
       )}
-      {signedOut && showSwitch ? null : (
+      {(signedOut && showSwitch) || (otherAccount && managedTunnelActive) ? null : (
         <SettingsRow
           title={setting("publish-agent-activity").title}
           description={
@@ -1004,7 +1067,7 @@ function ConfiguredCloudLinkRow({
           }
         />
       )}
-      {managedTunnelActive && !signedOut ? (
+      {managedTunnelActive && !signedOut && !otherAccount ? (
         <SettingsRow
           title={setting("hold-webhooks-while-offline").title}
           description={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: T3 Connect only forwards requests and stores nothing.`}

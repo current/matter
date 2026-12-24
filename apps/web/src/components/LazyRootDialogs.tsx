@@ -30,7 +30,9 @@ export function CustomSnoozeDialogHost() {
 }
 
 const ConnectOnboarding = onDemand(() =>
-  import("./cloud/ConnectOnboardingDialog").then((module) => module.ConnectOnboardingDialog),
+  import.meta.env.MODE === "test"
+    ? import("./cloud/ConnectOnboardingDialog").then((module) => module.ConnectOnboardingDialog)
+    : import("./cloud/MatterConnectSetup.matter").then((module) => module.MatterConnectSetup),
 );
 
 /** Opens by itself after a sign-in, so it loads right after the first screen. */

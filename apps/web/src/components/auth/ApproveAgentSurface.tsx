@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import { getMessages, msg, T, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { expectConnectSignOut } from "../../cloud/connectSignIn.matter";
 import { isElectron } from "../../env";
 import { runConnectMcpApproval } from "../../state/connectMcpApproval";
 import { resolveClerkSignInProps } from "../clerk/authRedirect";
@@ -201,7 +202,10 @@ export function ApproveAgentSurface() {
           <Button
             size="sm"
             variant="link"
-            onClick={() => void clerk.signOut({ redirectUrl: window.location.href })}
+            onClick={() => {
+              expectConnectSignOut();
+              void clerk.signOut({ redirectUrl: window.location.href });
+            }}
             type="button"
           >
             <T>Use another account</T>

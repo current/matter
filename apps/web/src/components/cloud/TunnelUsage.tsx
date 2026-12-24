@@ -47,7 +47,7 @@ export function TunnelUsageMeterSkeleton() {
   );
 }
 
-/** "2 of 3 tunnels in use" with one bar slot per tunnel. */
+/** "2 of 3 computers linked" with one bar slot per computer. */
 export function TunnelUsageMeter({
   used,
   limit,
@@ -66,13 +66,13 @@ export function TunnelUsageMeter({
     <div className={cn("flex max-w-sm flex-col gap-1.5", className)}>
       <div className="flex items-baseline justify-between gap-3 text-xs">
         <span className={cn("tabular-nums", full ? "text-warning-foreground" : "text-foreground")}>
-          {gt`${{ used }} of ${{ limit }} tunnels in use`}
+          {gt`${{ used }} of ${{ limit }} computers linked`}
         </span>
         {action}
       </div>
       <div
         role="meter"
-        aria-label={gt`T3 Connect tunnels in use`}
+        aria-label={gt`Computers linked to T3 Connect`}
         aria-valuemin={0}
         aria-valuemax={limit}
         aria-valuenow={used}

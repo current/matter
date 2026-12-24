@@ -1,5 +1,9 @@
 import { useClerk } from "@clerk/react";
 import {
+  endDeadConnectSession,
+  isEndedSession,
+} from "@t3tools/client-runtime/matter/connect-session";
+import {
   createCloudAccountService,
   ManagedRelay,
   setManagedRelaySession,
@@ -16,6 +20,7 @@ import { useEffect, type ReactNode } from "react";
 import { environmentCatalog } from "../connection/catalog";
 import { runtime } from "../lib/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { noteConnectSignedIn, noteConnectSignedOut } from "./connectSignIn.matter";
 import { resolveRelayClerkTokenOptions } from "./publicConfig";
 
 export function deactivateManagedRelayAuthentication(): void {
@@ -35,12 +40,21 @@ export function activateManagedRelayAuthentication(
 type ClerkInstance = ReturnType<typeof useClerk>;
 
 function clerkTokenReader(clerk: ClerkInstance): () => Promise<string | null> {
-  return async () =>
-    clerk.session ? await clerk.session.getToken(resolveRelayClerkTokenOptions()) : null;
+  return async () => {
+    if (!clerk.session) return null;
+    try {
+      return await clerk.session.getToken(resolveRelayClerkTokenOptions());
+    } catch (error) {
+      if (!isEndedSession(error)) throw error;
+      await endDeadConnectSession(clerk);
+      return null;
+    }
+  };
 }
 
 // A failed route removal fails the switch, so the next account never activates over the old routes.
 async function cleanUpManagedRelayAccount(): Promise<void> {
+  if (managedRelayAccountService.getState()._tag === "SignedOut") noteConnectSignedOut();
   const [removal, tokenReset] = await Promise.all([
     runAtomCommand(appAtomRegistry, environmentCatalog.removeRelayEnvironments, undefined, {
       reportFailure: false,
@@ -60,8 +74,10 @@ const managedRelayAccountService = createCloudAccountService<ClerkInstance>({
   deactivate: deactivateManagedRelayAuthentication,
   detach: deactivateManagedRelayAuthentication,
   cleanUp: cleanUpManagedRelayAccount,
-  activate: ({ source, accountId }) =>
-    activateManagedRelayAuthentication(accountId, clerkTokenReader(source)),
+  activate: ({ source, accountId }) => {
+    noteConnectSignedIn();
+    activateManagedRelayAuthentication(accountId, clerkTokenReader(source));
+  },
 });
 
 export function ManagedRelayAuthProvider({ children }: { readonly children: ReactNode }) {

@@ -11,6 +11,7 @@ import {
   type MatterArtifactSharedItem,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { artifactShareOrigin } from "@t3tools/shared/matterArtifactLinks";
 import { useGT, useLocale, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
@@ -56,6 +57,8 @@ export function MatterSharedLinks({
   const refresh = () => setReload((previous) => previous + 1);
   if (!config || !list.data) return null;
   const { shares, hosting, incomplete } = list.data;
+  const ownWorks = domain !== null || artifactShareOrigin(config.baseUrl) !== null;
+  const preferred = ownWorks ? hosting?.preferred : "matter";
   const stop = async (item: MatterArtifactSharedItem | null) => {
     const confirmed = await (requestConfirmDialog(
       item
@@ -86,25 +89,29 @@ export function MatterSharedLinks({
         <SettingsRow
           {...searchableSetting("matter-artifact-link-host")}
           description={
-            hosting.preferred === "matter"
+            preferred === "matter"
               ? hostedStorageNote(m)
               : gt`Links work while this computer is on and can be reached.`
           }
           control={
-            <MatterSegmented
-              label={gt`New links open from`}
-              value={hosting.preferred}
-              options={[
-                { value: "matter", label: shareHostName(hosting.origin) },
-                { value: "computer", label: gt`Your computer` },
-              ]}
-              onChange={(matterArtifactLinkHost) => {
-                if (!disabled) update({ matterArtifactLinkHost }, { onSaved: refresh });
-              }}
-            />
+            !ownWorks ? (
+              <span className="text-sm">{shareHostName(hosting.origin)}</span>
+            ) : (
+              <MatterSegmented
+                label={gt`New links open from`}
+                value={hosting.preferred}
+                options={[
+                  { value: "matter", label: shareHostName(hosting.origin) },
+                  { value: "computer", label: gt`Your computer` },
+                ]}
+                onChange={(matterArtifactLinkHost) => {
+                  if (!disabled) update({ matterArtifactLinkHost }, { onSaved: refresh });
+                }}
+              />
+            )
           }
         >
-          {hosting.preferred === "matter" && !hosting.signedIn ? (
+          {preferred === "matter" && !hosting.signedIn ? (
             <div className="flex flex-wrap items-center gap-2 pt-2 pb-2.5 text-xs text-muted-foreground">
               <p>{gt`These links need a Matter account.`}</p>
               <SignInButton environmentId={environmentId} onSignedIn={refresh} />

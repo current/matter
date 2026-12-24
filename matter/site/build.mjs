@@ -102,10 +102,9 @@ function page(name, source, ...sheets) {
     .join("")
     .replaceAll(/\/\*[^]*?\*\/|^\s+/gm, "");
   styles.add(`'sha256-${hash(style).digest("base64")}'`);
-  const html = fill(source).replace(
-    /<style>\s*\{\{style\}\}\s*<\/style>/,
-    () => `<style>${style}</style>`,
-  );
+  const slot = /<style>\s*\{\{style\}\}\s*<\/style>/;
+  if (!slot.test(source)) throw new Error(`${name}.html needs {{style}} alone in its <style>`);
+  const html = fill(source).replace(slot, () => `<style>${style}</style>`);
   NodeFS.writeFileSync(NodePath.join(dist, `${name}.html`), html);
 }
 
@@ -115,6 +114,8 @@ NodeFS.cpSync(NodePath.join(here, "public"), dist, { recursive: true });
 
 page("index", read("src/index.html").toString(), "base.css", "front.css");
 page("404", read("src/404.html").toString(), "base.css", "text.css");
+// Where Clerk sends someone who made an account in the browser.
+page("signed-in", read("src/signed-in.html").toString(), "base.css", "text.css", "signed-in.css");
 const { parse } = await import(installed("marked@*/node_modules/marked/lib/marked.esm.js"));
 for (const [name, title, about] of [
   [

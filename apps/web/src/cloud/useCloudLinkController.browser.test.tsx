@@ -20,6 +20,7 @@ import { act, render } from "../../test/render";
 
 const testState = vi.hoisted(() => ({
   scopes: new Set<string>(),
+  userId: "account-1",
   snapshot: null as EnvironmentCloudLinkStateResult | null,
   renderedSnapshot: null as EnvironmentCloudLinkStateResult | null,
   relayProviderKind: null as RelayManagedEndpointProviderKind | null,
@@ -50,7 +51,12 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
 }));
 vi.mock(import("@clerk/react"), async (original) => ({
   ...(await original()),
-  useAuth: (() => ({ getToken: testState.getToken, isSignedIn: true })) as never,
+  useAuth: (() => ({
+    getToken: testState.getToken,
+    isSignedIn: true,
+    userId: testState.userId,
+  })) as never,
+  useClerk: (() => ({})) as never,
 }));
 vi.mock(import("../components/ui/toast"), async (original) => {
   const actual = await original();
@@ -279,6 +285,29 @@ describe("useCloudLinkController", () => {
       target,
       publishAgentActivity: true,
     });
+  });
+
+  it("takes the computer off another account before linking it, and stops if that fails", async () => {
+    using _setup = setup();
+    using _account = { [Symbol.dispose]: () => void (testState.userId = "account-1") };
+    testState.userId = "account-2";
+    testState.snapshot = { ...linkedState, publishAgentActivity: true };
+    testState.renderedSnapshot = testState.snapshot;
+    testState.unlink.mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("offline"))));
+    await using screen = await mountController();
+
+    expect(screen.controller()?.otherAccount).toBe(true);
+    expect(screen.controller()?.publishAgentActivity).toBe(false);
+    expect(await screen.reconcile({ managedTunnel: true, publish: false })).toBe(false);
+    expect(testState.link).not.toHaveBeenCalled();
+
+    expect(await screen.reconcile({ managedTunnel: true, publish: false })).toBe(true);
+    expect(testState.unlink).toHaveBeenLastCalledWith({
+      target,
+      clerkToken: null,
+      linkedRelayUrl: linkedState.relayUrl,
+    });
+    expect(testState.link).toHaveBeenCalledOnce();
   });
 
   it("passes linkedRelayUrl when unlinking a mismatched relay", async () => {

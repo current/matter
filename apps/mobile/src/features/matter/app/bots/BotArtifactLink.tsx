@@ -103,7 +103,7 @@ export function BotArtifactLink() {
   const followLatest = status.value?.canFollowLatest === true;
   const [picked, setPicked] = useState<MatterArtifactLinkHost | null>(null);
   const hosting = status.value?.hosting;
-  const linkHost = shareLinkHost(hosting, picked, active);
+  const linkHost = shareLinkHost(hosting, picked, active, ownOrigin);
   const hosted = linkHost === "matter" ? hosting : undefined;
   const origin = hosted?.origin ?? ownOrigin;
   const needsSignIn = hosted?.signedIn === false;
@@ -440,6 +440,7 @@ export function BotArtifactLink() {
           <ShareHostRow
             title={gt`Opens From`}
             hosting={hosting}
+            ownOrigin={ownOrigin}
             value={linkHost}
             disabled={busy !== null}
             onSelect={(host) => {

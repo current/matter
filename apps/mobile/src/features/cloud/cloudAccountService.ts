@@ -1,5 +1,9 @@
 import type { getClerkInstance } from "@clerk/expo";
 import {
+  endDeadConnectSession,
+  isEndedSession,
+} from "@t3tools/client-runtime/matter/connect-session";
+import {
   createCloudAccountService,
   ManagedRelay,
   setManagedRelaySession,
@@ -23,6 +27,10 @@ import {
   setAgentAwarenessRelayTokenProvider,
   unregisterAgentAwarenessDeviceForCurrentUser,
 } from "../agent-awareness/remoteRegistration";
+import {
+  clearConnectSignInEnded,
+  noteConnectSignInEnded,
+} from "../matter/app/machines/connectSignInEnded";
 import { removeCloudEnvironments } from "./cloud-drafts";
 import { clearConnectOnboardingRequest, requestConnectOnboarding } from "./connectOnboarding";
 import { resolveRelayClerkTokenOptions } from "./publicConfig";
@@ -46,8 +54,16 @@ export function activateCloudRelayAccount(
 }
 
 function clerkTokenReader(clerk: ClerkInstance): () => Promise<string | null> {
-  return async () =>
-    clerk.session ? await clerk.session.getToken(resolveRelayClerkTokenOptions()) : null;
+  return async () => {
+    if (!clerk.session) return null;
+    try {
+      return await clerk.session.getToken(resolveRelayClerkTokenOptions());
+    } catch (error) {
+      if (!isEndedSession(error)) throw error;
+      if (await endDeadConnectSession(clerk)) noteConnectSignInEnded();
+      return null;
+    }
+  };
 }
 
 const cleanUpCloudAccount = async (
@@ -101,6 +117,7 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     await restoreCloudComposerDrafts(accountId);
   },
   activate: ({ source, accountId, isAccountTransition }) => {
+    clearConnectSignInEnded();
     activateCloudRelayAccount(accountId, clerkTokenReader(source));
     // Issued after cleanup so the sheet never lists the previous account's environments.
     if (isAccountTransition) requestConnectOnboarding(accountId);

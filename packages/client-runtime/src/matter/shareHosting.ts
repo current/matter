@@ -9,14 +9,17 @@ import { guestLinkEndsText } from "./guestLinkEnd.ts";
 
 /**
  * Where a new artifact link will open. A replacement stays where the current link is until the
- * person picks. Without a page host on offer it is always the computer's.
+ * person picks. Without a page host on offer it is always the computer's, and a computer nobody can
+ * reach (`ownOrigin` null) never is while there is one.
  */
 export function shareLinkHost(
   hosting: MatterArtifactHosting | undefined,
   picked: MatterArtifactLinkHost | null,
   current: { readonly hosted?: boolean | undefined } | null | undefined,
+  ownOrigin: string | null,
 ): MatterArtifactLinkHost {
   if (!hosting) return "computer";
+  if (ownOrigin === null) return "matter";
   return picked ?? (current ? (current.hosted ? "matter" : "computer") : hosting.preferred);
 }
 

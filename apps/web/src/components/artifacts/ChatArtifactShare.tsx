@@ -153,11 +153,11 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
   const [picked, setPicked] = useState<MatterArtifactLinkHost | null>(null);
   const share = status.data?.share;
   const hosting = status.data?.hosting;
-  const linkHost = shareLinkHost(hosting, picked, share);
-  const hosted = linkHost === "matter" ? hosting : undefined;
   const created = share && !share.slug && !share.hosted && share === issued;
   const hostOrigin = artifactShareOrigin(api.config.baseUrl);
   const ownOrigin = (domain && artifactShareOrigin(domain)) || hostOrigin;
+  const linkHost = shareLinkHost(hosting, picked, share, ownOrigin);
+  const hosted = linkHost === "matter" ? hosting : undefined;
   const origin = hosted?.origin ?? ownOrigin;
   const needsSignIn = hosted?.signedIn === false;
   // Edits to a link already on the page host need the account too.
@@ -241,6 +241,7 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
           {hosting ? (
             <ShareHostField
               hosting={hosting}
+              ownOrigin={ownOrigin}
               value={linkHost}
               disabled={pending}
               onChange={(next) => {

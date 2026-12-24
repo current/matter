@@ -21,11 +21,14 @@ import { Spinner } from "../ui/spinner";
 /** Where a new link opens: on Matter's page host or from the computer that has the artifact. */
 export function ShareHostField({
   hosting,
+  ownOrigin,
   value,
   disabled,
   onChange,
 }: {
   hosting: MatterArtifactHosting;
+  /** Null when nobody else can reach the computer, so there is nothing to pick. */
+  ownOrigin: string | null;
   value: MatterArtifactLinkHost;
   disabled: boolean;
   onChange: (host: MatterArtifactLinkHost) => void;
@@ -34,17 +37,21 @@ export function ShareHostField({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-foreground">
       <span className="font-medium">{gt`Opens from`}</span>
-      <MatterSegmented
-        label={gt`Opens from`}
-        value={value}
-        onChange={(next) => {
-          if (!disabled) onChange(next);
-        }}
-        options={[
-          { value: "matter", label: shareHostName(hosting.origin) },
-          { value: "computer", label: gt`Your computer` },
-        ]}
-      />
+      {ownOrigin === null ? (
+        <span>{shareHostName(hosting.origin)}</span>
+      ) : (
+        <MatterSegmented
+          label={gt`Opens from`}
+          value={value}
+          onChange={(next) => {
+            if (!disabled) onChange(next);
+          }}
+          options={[
+            { value: "matter", label: shareHostName(hosting.origin) },
+            { value: "computer", label: gt`Your computer` },
+          ]}
+        />
+      )}
     </div>
   );
 }
