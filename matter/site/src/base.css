@@ -23,7 +23,7 @@
   background: #fff;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-top: 40px;
+  scroll-padding-top: calc(40px + env(safe-area-inset-top));
 }
 /* On a phone, sizes in rem follow the text size chosen in its settings. */
 @supports (-webkit-touch-callout: none) {

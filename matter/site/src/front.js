@@ -74,32 +74,65 @@ for (const choice of choices)
     said.focus({ preventScroll: true });
   });
 
-/** Folding or turning a phone lays the page out again, so it goes back to what was being read. */
-const marks = document.querySelectorAll("main h2, main .panel, .lanes");
-let across = innerWidth;
-let place;
-let settled;
-function keep() {
-  if (innerWidth !== across || settled) return;
-  const mark = [...marks].find((el) => el.getBoundingClientRect().bottom > 0);
-  place = scrollY > innerHeight / 2 &&
-    mark && [mark, mark.getBoundingClientRect().top / innerHeight];
-}
-function goBack() {
-  if (place) scrollBy(0, place[0].getBoundingClientRect().top - place[1] * innerHeight);
-}
-addEventListener("scroll", keep, { passive: true });
-addEventListener("resize", () => {
-  if (innerWidth === across && !settled) return;
-  across = innerWidth;
-  goBack();
-  // Safari resizes in steps and moves the page itself in between.
-  clearTimeout(settled);
-  settled = setTimeout(() => {
+/** Folding or turning a phone lays the page out again, so it goes back to the section being read. */
+if (matchMedia("(hover: none) and (pointer: coarse)").matches) {
+  const root = document.documentElement;
+  const sections = document.querySelectorAll("main > section:not(.hero, .pair), .pair > div");
+  let across = root.clientWidth;
+  let place;
+  let moving;
+  let spot;
+  /** The last section to start in the top half. Of two side by side, the one it was already. */
+  const reading = () => {
+    if (scrollY + innerHeight > root.scrollHeight - 40) return sections[sections.length - 1];
+    let found;
+    let start = -Infinity;
+    for (const section of sections) {
+      const { top } = section.getBoundingClientRect();
+      if (top > innerHeight / 2) break;
+      if (top > start || section === place) found = section;
+      start = top;
+    }
+    return found;
+  };
+  const keep = () => {
+    if (root.clientWidth === across) place = reading();
+  };
+  /** The heading comes last in a section whose picture is on top, and has to show as well. */
+  const goBack = () => {
+    place?.scrollIntoView();
+    place?.querySelector("h2").scrollIntoView({ block: "nearest" });
+    spot = scrollY;
+  };
+  const settle = () => {
+    clearTimeout(moving);
+    moving = setTimeout(() => (moving = undefined), 400);
     goBack();
-    settled = undefined;
-  }, 300);
-});
+  };
+  keep();
+  // While the page is being laid out only a finger moves it for the reader. Safari moves it too.
+  addEventListener(
+    "scroll",
+    () => {
+      if (!moving) keep();
+      else if (scrollY !== spot) settle();
+    },
+    { passive: true },
+  );
+  addEventListener(
+    "touchmove",
+    () => {
+      clearTimeout(moving);
+      moving = undefined;
+    },
+    { passive: true },
+  );
+  addEventListener("resize", () => {
+    if (root.clientWidth === across && !moving) return;
+    across = root.clientWidth;
+    settle();
+  });
+}
 
 /** Each piece plays once, when most of it can be seen, and rests in its end state. */
 const accounts = document.querySelector("[data-accounts]");
