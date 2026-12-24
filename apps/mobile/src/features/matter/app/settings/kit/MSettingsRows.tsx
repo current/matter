@@ -15,7 +15,7 @@ import {
 } from "react-native";
 
 import { selectionHaptic } from "../../ui/haptics";
-import type { MRowProps } from "../../ui/MList";
+import { MRowTile, type MRowIcon } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -31,14 +31,6 @@ export interface MChoice<Value> {
   readonly disabled?: boolean;
 }
 
-function RowIcon(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
-  return (
-    <View style={[styles.tile, { backgroundColor: props.icon.tile }]}>
-      <MSymbol name={props.icon.name} size={17} tintColor={MatterColors.white} weight="medium" />
-    </View>
-  );
-}
-
 /**
  * A row whose value opens a pull-down menu, as Settings' pop-up rows do. `selected` null shows
  * "Mixed" (the scoped machines disagree) with no item checked.
@@ -46,7 +38,7 @@ function RowIcon(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
 export function MMenuRow<Value extends string | number | null>(props: {
   readonly title: string;
   readonly subtitle?: string | null;
-  readonly icon?: MRowProps["icon"];
+  readonly icon?: MRowIcon;
   readonly choices: readonly MChoice<Value>[];
   readonly selected: Value | undefined;
   /** Shown when nothing matches `selected`. Defaults to "Mixed". */
@@ -75,7 +67,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
       accessibilityState={{ disabled: props.disabled === true }}
       style={styles.row}
     >
-      {props.icon ? <RowIcon icon={props.icon} /> : null}
+      {props.icon ? <MRowTile icon={props.icon} /> : null}
       <View style={styles.text}>
         <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
         {props.subtitle ? (
@@ -126,7 +118,7 @@ export function MCheckRow(props: {
   /** Draws the title in its own face, for choices that preview a font. */
   readonly titleFontFamily?: string;
   readonly subtitle?: string | null;
-  readonly icon?: MRowProps["icon"];
+  readonly icon?: MRowIcon;
   readonly leading?: ReactNode;
   readonly checked: boolean;
   readonly disabled?: boolean;
@@ -145,7 +137,7 @@ export function MCheckRow(props: {
       }}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      {props.icon ? <RowIcon icon={props.icon} /> : null}
+      {props.icon ? <MRowTile icon={props.icon} /> : null}
       {props.leading}
       <View style={styles.text}>
         <MText
@@ -434,14 +426,6 @@ const styles = StyleSheet.create({
   },
   noteRow: { alignItems: "flex-start" },
   multilineRow: { alignItems: "stretch" },
-  tile: {
-    width: MatterSpace.iconTile,
-    height: MatterSpace.iconTile,
-    borderRadius: MatterSpace.iconTileRadius,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   text: { flex: 1, minWidth: 0, gap: 1 },
   menuValue: {
     flexDirection: "row",

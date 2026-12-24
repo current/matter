@@ -51,7 +51,7 @@ export function MButton(props: {
     : variant === "tinted"
       ? tintOnFill
       : tint;
-  const filledColor = props.destructive ? MatterColors.red : fill;
+  const filledColor = props.destructive ? MatterColors.dangerFill : fill;
   const ink = variant === "filled" ? (props.destructive ? MatterColors.white : fillInk) : color;
   const inactive = props.disabled === true || props.loading === true;
   const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;

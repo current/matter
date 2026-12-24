@@ -27,12 +27,17 @@ export const MATTER_MOMENTUM_SPRING = {
   reduceMotion: ReduceMotion.Never,
 } as const;
 
-/** Crisp selection platter slide between tab or rail slots without noticeable overshoot jitter. */
-export const MATTER_PILL_SPRING = {
-  duration: 280,
-  dampingRatio: 0.92,
+/**
+ * The same spring for something small and near: a selection's platter, a glyph that turns, a chip.
+ * The Mac's folds too run at about two thirds of a page's pace.
+ */
+export const MATTER_QUICK_SPRING = {
+  duration: 240,
+  dampingRatio: 1,
   reduceMotion: ReduceMotion.Never,
 } as const;
+
+export const MATTER_PILL_SPRING = MATTER_QUICK_SPRING;
 
 /** Reduce Motion swaps every spring for this cross-fade. */
 export const MATTER_REDUCED_FADE_MS = 200;
@@ -50,7 +55,8 @@ const PRESS_IN_TIMING = {
   reduceMotion: ReduceMotion.Never,
 } as const;
 
-const PRESS_OUT_TIMING = {
+/** What appears, leaves or swaps in place without travelling. */
+export const MATTER_FADE = {
   duration: 160,
   easing: MATTER_EASE_OUT,
   reduceMotion: ReduceMotion.Never,
@@ -84,7 +90,7 @@ export function usePressScale(options?: PressScaleOptions) {
 
   const onPressOut = () => {
     if (pressed.get() === 0) return;
-    pressed.set(withTiming(0, PRESS_OUT_TIMING));
+    pressed.set(withTiming(0, MATTER_FADE));
   };
 
   const style = useAnimatedStyle(() => {

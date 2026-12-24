@@ -20,9 +20,12 @@ import {
   type ColorValue,
 } from "react-native";
 
+import { MGlyph } from "./MGlyph";
+import type { MatterGlyphName } from "./matterGlyphs";
 import { MSymbol } from "./MSymbol";
 import { MText } from "./MText";
 import {
+  MATTER_HAIRLINE,
   MatterColors,
   MatterSpace,
   readableColumn,
@@ -30,6 +33,7 @@ import {
   useMatterGlyphScale,
   useMatterSwitchTrack,
   useMatterTint,
+  tileFill,
   usePageMargins,
 } from "./tokens";
 
@@ -92,9 +96,7 @@ export function MSection(props: {
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
       {props.header ? (
         <MText
-          variant="subheadline"
-          weight="600"
-          color="secondaryLabel"
+          variant="sectionHeader"
           accessibilityRole="header"
           style={[styles.header, captionInk]}
         >
@@ -110,7 +112,7 @@ export function MSection(props: {
                 {above ? (
                   <View
                     style={[
-                      styles.separator,
+                      MATTER_HAIRLINE,
                       { marginLeft: textEdges[above.key] ?? separatorInset },
                     ]}
                   />
@@ -136,13 +138,22 @@ export function MSection(props: {
 
 export type MRowAccessory = "chevron" | "check" | "spinner" | "none";
 
+/**
+ * A row's leading tile: the Mac's glyph for a thing, or an SF Symbol the map has no thing for. As
+ * on the Mac it is a quiet square with a secondary glyph; `tile` colors it for the sections that
+ * open Settings, and `tone` for a row whose state it says.
+ */
+export type MRowIcon = (
+  | { readonly glyph: MatterGlyphName; readonly name?: undefined }
+  | { readonly name: SFSymbol; readonly glyph?: undefined }
+) & { readonly tile?: ColorValue; readonly tone?: "needs" | "failed" | "running" };
+
 export interface MRowProps {
   readonly title: string;
   readonly subtitle?: string | null;
   /** Trailing secondary text, like a setting's current value. */
   readonly value?: string | null;
-  /** A Settings-style tile: a white glyph on a colored rounded square. */
-  readonly icon?: { readonly name: SFSymbol; readonly tile: ColorValue };
+  readonly icon?: MRowIcon;
   /** Custom leading content (a status light, a provider mark). */
   readonly leading?: ReactNode;
   readonly accessory?: MRowAccessory | ReactNode;
@@ -156,13 +167,25 @@ export interface MRowProps {
   readonly detailColor?: "secondaryLabel" | "secondaryInk";
 }
 
+const TONE_TILE = {
+  needs: { fill: MatterColors.needsTint, ink: MatterColors.needsInk },
+  failed: { fill: MatterColors.errorTint, ink: MatterColors.errorInk },
+  running: { fill: MatterColors.runningTint, ink: MatterColors.runningInk },
+} as const;
+
 /**
- * A Settings icon tile: a white glyph on a colored rounded square. It grows with Dynamic Type up
- * to 2x, so the leading column keeps its proportion beside accessibility-size titles.
+ * An `MRowIcon` on its rounded square. It grows with Dynamic Type up to 2x, so the leading column
+ * keeps its proportion beside accessibility-size titles.
  */
-export function MRowTile(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
+export function MRowTile(props: { readonly icon: MRowIcon }) {
   const scale = useMatterGlyphScale();
   const size = MatterSpace.iconTile * scale;
+  const { icon } = props;
+  const look = icon.tone
+    ? TONE_TILE[icon.tone]
+    : icon.tile
+      ? { fill: tileFill(icon.tile), ink: MatterColors.white }
+      : { fill: MatterColors.fill, ink: MatterColors.secondaryLabel };
   return (
     <View
       style={[
@@ -171,16 +194,15 @@ export function MRowTile(props: { readonly icon: NonNullable<MRowProps["icon"]> 
           width: size,
           height: size,
           borderRadius: MatterSpace.iconTileRadius * scale,
-          backgroundColor: props.icon.tile,
+          backgroundColor: look.fill,
         },
       ]}
     >
-      <MSymbol
-        name={props.icon.name}
-        size={17 * scale}
-        tintColor={MatterColors.white}
-        weight="medium"
-      />
+      {icon.glyph ? (
+        <MGlyph name={icon.glyph} size={18 * scale} tintColor={look.ink} />
+      ) : (
+        <MSymbol name={icon.name} size={17 * scale} tintColor={look.ink} weight="medium" />
+      )}
     </View>
   );
 }
@@ -214,7 +236,7 @@ export function MRow(props: MRowProps) {
   const titleColor = props.disabled
     ? MatterColors.tertiaryLabel
     : props.destructive
-      ? MatterColors.red
+      ? MatterColors.errorInk
       : props.action
         ? tint
         : MatterColors.label;
@@ -322,7 +344,7 @@ export function MRow(props: MRowProps) {
 export function MSwitchRow(props: {
   readonly title: string;
   readonly subtitle?: string | null;
-  readonly icon?: MRowProps["icon"];
+  readonly icon?: MRowIcon;
   readonly value: boolean;
   readonly disabled?: boolean;
   readonly onValueChange: (value: boolean) => void;
@@ -372,7 +394,6 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     overflow: "hidden",
   },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: MatterColors.separator },
   row: {
     minHeight: MatterSpace.rowMinHeight + 8,
     paddingHorizontal: ROW_PADDING,

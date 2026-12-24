@@ -2,6 +2,7 @@ import {
   Platform,
   DynamicColorIOS,
   PlatformColor,
+  StyleSheet,
   useWindowDimensions,
   type ColorValue,
 } from "react-native";
@@ -13,7 +14,24 @@ import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { layoutMarginForWidth, readableTint } from "./metrics";
 
-/** UIKit's semantic colors. They follow the app's light/dark choice, which sets the scheme. */
+/**
+ * One ink of the Mac's (matter/ink.css, native-contrast.css, timeline-sidebar.css) in both schemes;
+ * Increase Contrast takes the second pair.
+ */
+const ink = (light: string, dark: string, highContrastLight = light, highContrastDark = dark) =>
+  DynamicColorIOS({ light, dark, highContrastLight, highContrastDark });
+
+const SECONDARY_INK =
+  Platform.OS === "android"
+    ? PlatformColor("?android:attr/textColorSecondary")
+    : ink("#64646F", "#A1A1A1", "#3F3F46", "#D4D4D8");
+
+/**
+ * Grounds, fills and hairlines are UIKit's; inks and state colors are the Mac's. Green works, orange
+ * (the Mac's amber) needs you, red failed: those three light a mark or a glyph, and words in the
+ * same meaning take `runningInk`, `needsInk` and `errorInk`, 4.5:1 or more on every ground here.
+ * Nothing else has a hue. They follow the app's light/dark choice, which sets the scheme.
+ */
 export const MatterColors =
   Platform.OS === "android"
     ? ({
@@ -21,6 +39,14 @@ export const MatterColors =
         secondaryLabel: PlatformColor("?android:attr/textColorSecondary"),
         secondaryInk: PlatformColor("?android:attr/textColorSecondary"),
         errorInk: PlatformColor("?android:attr/colorError", "@android:color/holo_red_dark"),
+        needsInk: "#C65D00",
+        runningInk: "#198754",
+        needsTint: "rgba(217, 119, 6, 0.15)",
+        errorTint: "rgba(251, 44, 54, 0.13)",
+        runningTint: "rgba(0, 188, 125, 0.14)",
+        needsFill: "#B45309",
+        needsFillInk: "#ffffff",
+        dangerFill: "#C9252D",
         tertiaryLabel: PlatformColor("?android:attr/textColorTertiary"),
         quaternaryLabel: PlatformColor("?android:attr/textColorHint"),
         placeholder: PlatformColor("?android:attr/textColorHint"),
@@ -47,14 +73,28 @@ export const MatterColors =
     : ({
         pressed: PlatformColor("systemGray4"),
         label: PlatformColor("label"),
-        secondaryLabel: PlatformColor("secondaryLabel"),
-        /** Guidance a reader must be able to act on: quieter than label, 4.5:1 on cells, glass and grouped pages. */
-        secondaryInk: DynamicColorIOS({ light: "#5A5A5E", dark: "#B0B0B5" }),
-        /** An error line in small text: UIKit's increased-contrast red, 4.5:1 on grouped pages. */
-        errorInk: DynamicColorIOS({ light: "#D70015", dark: "#FF6961" }),
+        /** The Mac's secondary ink. UIKit's secondaryLabel is 3.1:1 on a grouped page in light. */
+        secondaryLabel: SECONDARY_INK,
+        /** The same ink, under the name it had while `secondaryLabel` was UIKit's. */
+        secondaryInk: SECONDARY_INK,
+        /** Words that say something failed, and destructive words. */
+        errorInk: ink("#C10007", "#FF6467"),
+        /** Words that say something waits on you. */
+        needsInk: ink("#9A5200", "#FBBF24"),
+        /** Words that say something runs. */
+        runningInk: ink("#007A55", "#00D492"),
+        /** The quiet ground of a tile or pill whose glyph or words take the ink of the same name. */
+        needsTint: "rgba(217, 119, 6, 0.15)",
+        errorTint: "rgba(251, 44, 54, 0.13)",
+        runningTint: "rgba(0, 188, 125, 0.14)",
+        /** A count of what waits on you, and the words on it. */
+        needsFill: ink("#B45309", "#FBBF24"),
+        needsFillInk: ink("#FFFFFF", "#1C1917"),
+        /** Behind white words on a destructive button. */
+        dangerFill: "#C9252D",
         tertiaryLabel: PlatformColor("tertiaryLabel"),
         quaternaryLabel: PlatformColor("quaternaryLabel"),
-        placeholder: PlatformColor("placeholderText"),
+        placeholder: ink("#71717B", "#8E8E93"),
         background: PlatformColor("systemBackground"),
         groupedBackground: PlatformColor("systemGroupedBackground"),
         groupedCell: PlatformColor("secondarySystemGroupedBackground"),
@@ -63,18 +103,46 @@ export const MatterColors =
         separator: PlatformColor("separator"),
         fill: PlatformColor("tertiarySystemFill"),
         secondaryFill: PlatformColor("quaternarySystemFill"),
-        green: PlatformColor("systemGreen"),
-        orange: PlatformColor("systemOrange"),
-        red: PlatformColor("systemRed"),
+        green: ink("#007A55", "#00D492"),
+        orange: ink("#D97706", "#FBBF24"),
+        red: ink("#FB2C36", "#FB414A"),
         blue: PlatformColor("systemBlue"),
         /** The mark's ink, for marks no theme colours: the unread dot, a found message's ring. */
-        ink: DynamicColorIOS({ light: "#1A1A1C", dark: "#EDEDEF" }),
+        ink: ink("#1A1A1C", "#EDEDEF"),
         indigo: PlatformColor("systemIndigo"),
         gray: PlatformColor("systemGray"),
         white: "#ffffff",
       } as const satisfies Record<string, ColorValue>);
 
 export type MatterColorName = keyof typeof MatterColors;
+
+/**
+ * The tiles that lead the sections opening Settings, in the Mac's hues (native-mac.css, `--tile`):
+ * white reads on each in both schemes. Rows inside a page take the quiet tile, with no hue.
+ */
+export const MatterTile = {
+  gray: "#818187",
+  violet: "#8353E8",
+  green: "#22B95D",
+  red: "#F43C5D",
+  blue: "#1384EC",
+  amber: "#F9950B",
+  graphite: "#38383B",
+} as const;
+
+const TILE_FOR_COLOR = new Map<ColorValue, string>([
+  [MatterColors.green, MatterTile.green],
+  [MatterColors.orange, MatterTile.amber],
+  [MatterColors.red, MatterTile.red],
+  [MatterColors.blue, MatterTile.blue],
+  [MatterColors.indigo, MatterTile.violet],
+  [MatterColors.gray, MatterTile.gray],
+]);
+
+/** A tile named by a state color takes the hue of that name, since white doesn't read on the mark. */
+export function tileFill(color: ColorValue): ColorValue {
+  return TILE_FOR_COLOR.get(color) ?? color;
+}
 
 /**
  * The user's theme accent for tinted words and glyphs (actions, checks, tab bar), lightened in
@@ -127,6 +195,23 @@ export function useMatterGlyphScale(): number {
   return useMatterTextScale(2);
 }
 
+/**
+ * Corners, stepped as the Mac's are (6 item, 7 control, 10 popup, 13 card) and scaled for touch.
+ * All are continuous; an inner corner is the outer one less the gap between them.
+ */
+export const MatterRadius = {
+  /** A 29pt icon tile. */
+  tile: 7,
+  /** A button, a field or a chip in a card that isn't a capsule. */
+  control: 10,
+  /** A selected or pressed row's pill, a well of code. */
+  item: 12,
+  /** A card in a chat or on a page. */
+  card: 18,
+  /** A grouped section, UIKit's own. */
+  group: 26,
+} as const;
+
 /** UIKit layout metrics. */
 export const MatterSpace = {
   /** Smallest tappable size. */
@@ -134,10 +219,22 @@ export const MatterSpace = {
   rowMinHeight: 44,
   rowVertical: 11,
   sectionGap: 35,
-  groupRadius: 26,
+  groupRadius: MatterRadius.group,
   iconTile: 29,
-  iconTileRadius: 7,
+  iconTileRadius: MatterRadius.tile,
 } as const;
+
+/** The line between rows, an inner edge of a card, a rule: one device pixel of UIKit's separator. */
+export const MATTER_HAIRLINE = {
+  height: StyleSheet.hairlineWidth,
+  backgroundColor: MatterColors.separator,
+} as const;
+
+/** What a native menu's symbols need: a plain colour, the label's or UIKit's destructive red. */
+export function menuTint(dark: boolean, destructive = false): string {
+  if (destructive) return dark ? "#FF453A" : "#FF3B30";
+  return dark ? "#FFFFFF" : "#000000";
+}
 
 /**
  * How far a page's empty state sits below its title: about the middle of what the bar leaves,
